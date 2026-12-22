@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.network.sensorspike
 
+import org.visadahyu.datapavan.network.sensors.InCall
 import org.visadahyu.datapavan.network.sensors.Moment
 import org.visadahyu.datapavan.network.sensors.Reason
 import org.visadahyu.datapavan.network.sensors.SensorKind
@@ -13,7 +14,7 @@ import org.visadahyu.datapavan.network.sensors.SensorSnapshot
  */
 object ProductDump {
     fun lines(log: SensorSnapshot, name: (String) -> String): List<String> = log.sessions.map { session(it, name) } + listOf(
-        "sensor-totals dropped=${log.dropped} sees_microphone=${log.seesMicrophone} sees_cameras=${log.seesCameras}",
+        "sensor-totals dropped=${log.dropped} sees_microphone=${log.seesMicrophone} sees_cameras=${log.seesCameras} other_profiles=${log.otherProfiles}",
         log.screenOff.let {
             "sensor-off from=${it?.from ?: "-"} until=${it?.until ?: "-"} microphone_ms=${it?.microphoneMs ?: 0} " +
                 "silenced_ms=${it?.silencedMs ?: 0} camera_ms=${it?.cameraMs ?: 0} call_microphone_ms=${it?.callMicrophoneMs ?: 0} " +
@@ -33,7 +34,7 @@ object ProductDump {
         if (recording) append(" silenced=" + s.stretches.joinToString("|") { "${it.from}:${it.silenced}" })
         append(moment("start", s.start))
         s.end?.let { append(moment("end", it)) }
-        append(" during_call=${s.duringCall} started_by=${s.startedBy.name} ended_by=${s.endedBy?.name ?: "-"}")
+        append(" during_call=${s.inCall != InCall.NO} in_call=${s.inCall.name} use=${s.use} started_by=${s.startedBy.name} ended_by=${s.endedBy?.name ?: "-"}")
         append(" said=${s.inferred.said.name} more=${s.inferred.more}")
         append(" candidates=" + s.inferred.candidates.joinToString(";") { c ->
             "${name(c.app)}/${c.reasons.sorted().joinToString("+", transform = ::word)}/${if (c.granted) "granted" else "denied"}/${c.tier}"

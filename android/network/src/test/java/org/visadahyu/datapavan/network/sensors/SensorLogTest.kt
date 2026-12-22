@@ -8,6 +8,8 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.visadahyu.datapavan.network.activity.ReadingRules
+import org.visadahyu.datapavan.network.activity.States
 import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.FIXTURE
 import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.IN_CALL
 import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.IN_COMMUNICATION
@@ -34,28 +36,30 @@ class SensorLogTest {
         phone.pass(1_000)
         phone.recordings(sound(17))
         phone.camera("0", inUse = true)
-        phone.pass(10_000)
+        phone.pass(10_100)
         phone.recordings(silence(17))
         phone.mode(IN_CALL)
         phone.pass(1_000)
         phone.mode(IN_COMMUNICATION)
         phone.pass(29_000)
         phone.mode(NORMAL)
-        phone.pass(5_000)
+        phone.pass(15_000)
         phone.recordings()
         phone.camera("0", inUse = false)
         phone.pass(70_000)
         val parts = phone.sessions().filter { it.kind == SensorKind.MICROPHONE }
-        assertEquals(listOf(false, true, false), parts.map { it.duringCall })
-        assertEquals(listOf(10_000L, 30_000L, 5_000L), parts.map { it.end!!.elapsed - it.start.elapsed })
+        assertEquals(listOf(InCall.NO, InCall.MAYBE, InCall.NO), parts.map { it.inCall })
+        assertEquals(listOf(10_100L, 30_000L, 15_000L), parts.map { it.end!!.elapsed - it.start.elapsed })
         assertEquals(listOf(Edge.SENSOR, Edge.CALL, Edge.CALL), parts.map { it.startedBy })
         assertEquals(listOf(Edge.CALL, Edge.CALL, Edge.SENSOR), parts.map { it.endedBy })
-        assertEquals(setOf(17), parts.map { it.audioSession }.toSet())
+        assertEquals("they are one recording", setOf(1L), parts.map { it.use }.toSet())
         assertEquals("each part begins with the silence that holds", listOf(true), parts[1].stretches.map { it.silenced })
         assertEquals(setOf(listOf(FIXTURE)), parts.map { phone.names(it) }.toSet())
         assertEquals("the camera likewise", 3, phone.sessions().count { it.kind == SensorKind.CAMERA })
         val calls = phone.snapshot().calls!!
-        assertEquals(CallDay(calls.day, recordings = 1, microphoneMs = 30_000, cameras = 1, cameraMs = 30_000), calls)
+        assertEquals("under the phone's own mode, for a second", CallDay(calls.day, 1, 1_000, 1, 1_000), calls)
+        val recording = phone.uses.single { it.kind == SensorKind.MICROPHONE }
+        assertEquals("whole, with its own two times", parts.first().start to parts.last().end, recording.times?.let { it.start to it.end })
     }
 
     /** The app that records is the same through the call: the parts keep the answer of the recording's own start. */
@@ -104,10 +108,10 @@ class SensorLogTest {
         assertEquals(listOf(CallDay(day("2026-12-22"), recordings = 1, microphoneMs = 10 * 60_000L)), phone.days)
         assertEquals(CallDay(day("2026-12-23"), recordings = 1, microphoneMs = 15 * 60_000L), phone.snapshot().calls)
         phone.pass(24 * 3_600_000L)
-        phone.log.event(phone.moment())
+        phone.snapshot()
         assertEquals(2, phone.days.size)
         phone.pass(24 * 3_600_000L)
-        phone.log.event(phone.moment())
+        phone.snapshot()
         assertEquals("a day with no call hands over the same record, all noughts", CallDay(day("2026-12-24")), phone.days.last())
     }
 
@@ -130,7 +134,7 @@ class SensorLogTest {
         phone.screen(false)
         phone.recordings(sound(17))
         phone.pass(1_000)
-        phone.setBack(3_600_000)
+        phone.setClock(-3_600_000)
         phone.pass(120_000)
         phone.recordings()
         phone.pass(70_000)
@@ -140,22 +144,56 @@ class SensorLogTest {
         assertEquals("asked before the clock was set, answered after", listOf(FIXTURE), phone.names(session))
     }
 
-    /** A session begun on the new clock before the setting was found is asked for at its own moment, not an hour before. */
+    /** A session begun on the new clock before the setting was found is asked for at its own moment, either way. */
     @Test
-    fun aSessionBegunOnceTheClockWasSetBackIsAskedForWhenItWas() {
+    fun aSessionBegunOnceTheClockWasSetIsAskedForWhenItWas() {
+        for (step in listOf(-3_600_000L, 3_600_000L)) {
+            val phone = SensorBench()
+            phone.service(FIXTURE, microphone)
+            phone.pass(5_000)
+            phone.read()
+            phone.pass(1_000)
+            // Android's time was set, the session began, and only then the tracker found it.
+            phone.setClock(step, found = false)
+            phone.pass(100)
+            phone.recordings(sound(17))
+            phone.pass(100)
+            phone.read()
+            phone.pass(10_000)
+            assertEquals("$step", listOf(FIXTURE), phone.names(phone.sessions().single()))
+        }
+    }
+
+    /** The clock set ahead before a session's question is answered: the recorder, whose event Android moved, is found. */
+    @Test
+    fun aClockSetAheadBeforeTheAnswerLosesNoApp() {
         val phone = SensorBench()
-        phone.service(FIXTURE, microphone)
-        phone.pass(5_000)
+        phone.front(LAUNCHER)
+        phone.pass(30_000)
         phone.read()
+        phone.screen(false, shown = LAUNCHER)
         phone.pass(1_000)
-        // Android's time was set, the session began, and only then the tracker found it.
-        phone.setClock(phone.wall - 3_600_000)
-        phone.pass(100)
+        phone.service(FIXTURE, microphone)
         phone.recordings(sound(17))
-        phone.pass(100)
-        phone.clockFoundSetBack(3_600_000)
-        phone.pass(10_000)
-        assertEquals(listOf(FIXTURE), phone.names(phone.sessions().single()))
+        phone.pass(1_000)
+        phone.setClock(3_600_000)
+        phone.pass(120_000)
+        assertEquals(listOf(FIXTURE, LAUNCHER), phone.names(phone.sessions().single()))
+    }
+
+    /** Two told apart before the clock is set, and answered after: the one in front of then, not of an hour before. */
+    @Test
+    fun aClockSetMovesWhenTwoWereToldApart() {
+        val phone = SensorBench()
+        phone.service(SECOND, microphone)
+        phone.front(FIXTURE)
+        phone.recordings(sound(17))
+        phone.pass(30_000)
+        phone.recordings(sound(17), silence(18))
+        phone.pass(500)
+        phone.setClock(-3_600_000)
+        phone.pass(20_000)
+        assertEquals(listOf(FIXTURE, SECOND), phone.names(phone.sessions().first()))
     }
 
     /** Each window with the screen off begins anew, and ends as the screen comes on. */
@@ -245,8 +283,8 @@ class SensorLogTest {
     /** Without usage access no app is named, which is said; once it is given, the sessions held are answered too. */
     @Test
     fun withoutUsageAccessThatIsSaidAndOnceGivenTheAppsAreTold() {
-        val phone = SensorBench(basis = Basis.NO_ACCESS)
-        phone.named = Named(assistant = "assistant")
+        val phone = SensorBench(knows = States.NO_ACCESS)
+        phone.namedNow = Named(assistant = "assistant")
         phone.service(FIXTURE, microphone)
         phone.pass(1_000)
         phone.recordings(sound(17))
@@ -260,16 +298,18 @@ class SensorLogTest {
         assertEquals(Said.NO_USAGE_ACCESS, session.inferred.said)
         assertEquals("no list, which would leave out the likeliest", emptyList<Candidate>(), session.inferred.candidates)
         phone.pass(3_600_000)
-        val readings = phone.readings
-        phone.pass(3_600_000)
-        assertEquals("it does not go on asking", readings, phone.readings)
-        phone.basis = Basis.EVENTS
+        assertEquals("it does not go on asking", 1, phone.readings)
+        phone.knows = States.KNOWN
         phone.read()
         assertEquals(listOf(FIXTURE, "assistant"), phone.names(phone.sessions().single()))
-        phone.basis = Basis.LOCKED
-        phone.recordings(sound(18))
-        phone.pass(10_000)
-        assertEquals(listOf(Said.ONE_OF_THESE, Said.BEFORE_UNLOCK), phone.sessions().map { it.inferred.said })
+        for ((knows, said) in listOf(States.LOCKED to Said.BEFORE_UNLOCK, ReadingRules.REFUSED to Said.NOT_ANSWERED)) {
+            phone.knows = knows
+            phone.recordings(sound(18))
+            phone.pass(10_000)
+            phone.recordings()
+            assertEquals(said, phone.sessions().last().inferred.said)
+        }
+        assertEquals("what was answered stays", Said.ONE_OF_THESE, phone.sessions().first().inferred.said)
     }
 
     /** One reading a session, within ADR 0046's rates: five seconds with the screen on, a minute with it off. */
@@ -298,7 +338,7 @@ class SensorLogTest {
         assertEquals(2, phone.readings)
     }
 
-    /** The sessions held have a bound: the oldest that ended goes, and how many went is said; one still running stays. */
+    /** The sessions held have a bound, and how many went is said; one still running stays. */
     @Test
     fun theLogKeepsItsBoundAndSaysWhatItDropped() {
         val phone = SensorBench()
@@ -313,7 +353,25 @@ class SensorLogTest {
         assertEquals(10, now.dropped)
         assertEquals("the recording still running", 1L, now.sessions.first().number)
         assertNull(now.sessions.first().end)
-        assertEquals(12L, now.sessions[1].number)
+        assertEquals("the oldest of the equally short went", 12L, now.sessions[1].number)
+    }
+
+    /** A flood of short sessions pushes out no long one, and the latest show, short as they are. */
+    @Test
+    fun aFloodPushesOutNoLongSession() {
+        val phone = SensorBench()
+        phone.recordings(sound(1))
+        phone.pass(3_600_000)
+        phone.recordings()
+        repeat(2 * SensorLog.MAX_SESSIONS) { i ->
+            phone.recordings(sound(i + 2))
+            phone.pass(200 - i % 100L)
+            phone.recordings()
+        }
+        val held = phone.sessions().map { it.number }
+        assertEquals("the hour", 1L, held.first())
+        val last = 2L * SensorLog.MAX_SESSIONS + 1
+        assertEquals((last - SensorLog.RECENT_SESSIONS + 1..last).toList(), held.takeLast(SensorLog.RECENT_SESSIONS))
     }
 
     /** An app that has its recording silenced and given sound again and again fills no memory; the ends are kept. */
@@ -340,7 +398,7 @@ class SensorLogTest {
     /**
      * ADR 0047's profile, along a screen-off and a screen-on as the network process clears at each: with the screen off
      * nothing is recorded and no time added up; what still runs shows from the clear, its app asked for anew; and nothing
-     * of before is left, not the sessions, their numbers, the counts, nor the app that was on screen.
+     * of before is left, not the sessions, their numbers, the counts, nor the name of the app that was on screen.
      */
     @Test
     fun underTheProfileNothingIsKeptAcrossTheClear() {
@@ -361,7 +419,10 @@ class SensorLogTest {
         phone.pass(1_000)
         phone.camera("1", inUse = true)
         phone.mode(IN_CALL)
-        phone.pass(30_000)
+        phone.pass(2_000)
+        phone.read()
+        assertEquals("all that is held while the screen is off", setOf(FIXTURE), phone.watch.timeline.held())
+        phone.pass(28_000)
         phone.mode(NORMAL)
         val off = phone.snapshot()
         assertEquals(emptyList<SensorSession>(), off.sessions)
@@ -373,16 +434,88 @@ class SensorLogTest {
         phone.clear()
         phone.pass(5_000)
         val session = phone.sessions().single()
-        assertEquals(1L, session.number)
+        assertEquals(1L to 1L, session.number to session.use)
         assertEquals(on, session.start.wall)
         assertEquals(Edge.LOG, session.startedBy)
         assertEquals(on, session.stretches.single().from)
         assertEquals("the app left before the screen went off is not told", listOf(FIXTURE), phone.names(session))
+        assertEquals("nor its name held", setOf(FIXTURE), phone.watch.timeline.held())
         assertNull(phone.snapshot().screenOff)
-        assertEquals(emptyList<CallDay>(), phone.days)
+        phone.recordings()
         phone.pass(48 * 3_600_000L)
-        phone.log.event(phone.moment())
-        assertEquals("and no day is ever handed over", emptyList<CallDay>(), phone.days)
+        phone.snapshot()
+        assertEquals("no day is ever handed over", emptyList<CallDay>(), phone.days)
+        assertEquals("nor a recording", emptyList<SensorUse>(), phone.uses)
+    }
+
+    /** The review's M1 (2026-12-22): an app used before the lock is named nowhere in the timeline, an hour and a clear later. */
+    @Test
+    fun theNamesOfTheAppsUsedBeforeAClearGo() {
+        val phone = SensorBench(profile = true)
+        phone.front("app.before")
+        phone.pass(5_000)
+        phone.recordings(sound(17))
+        phone.pass(10_000)
+        phone.recordings()
+        phone.front(LAUNCHER, from = "app.before")
+        phone.pass(3_000)
+        phone.read()
+        assertTrue("app.before" in phone.watch.timeline.held())
+        phone.screen(false, shown = LAUNCHER)
+        phone.clear()
+        assertEquals("at once, but for what was still open", setOf(LAUNCHER), phone.watch.timeline.held())
+        phone.pass(2_500)
+        phone.read()
+        assertEquals("nothing runs: no name at all", emptySet<String>(), phone.watch.timeline.held())
+        phone.pass(3_600_000)
+        phone.screen(true)
+        phone.clear()
+        phone.pass(60_000)
+        phone.read()
+        assertEquals(emptySet<String>(), phone.watch.timeline.held())
+    }
+
+    /** A wipe with the screen off and no profile: once the screen is on again, an app just left is a candidate as ever. */
+    @Test
+    fun afterAWipeWithTheScreenOffTheAppsAreToldAgainFromItsComingOn() {
+        val phone = SensorBench()
+        phone.screen(false)
+        phone.clear()
+        phone.pass(60_000)
+        phone.screen(true)
+        phone.unlock()
+        phone.front(FIXTURE)
+        phone.pass(5_000)
+        phone.front(LAUNCHER, from = FIXTURE)
+        phone.denied += LAUNCHER
+        phone.pass(5_000)
+        phone.recordings(sound(17))
+        phone.pass(10_000)
+        assertEquals(listOf(FIXTURE, LAUNCHER), phone.names(phone.sessions().single()))
+    }
+
+    /** The review's minor 3: a clock set back after a clear, and the app in front is still told. */
+    @Test
+    fun aClockSetBackAfterAClearHidesNoApp() {
+        val phone = SensorBench(profile = true)
+        phone.front(LAUNCHER)
+        phone.pass(5_000)
+        phone.screen(false, shown = LAUNCHER)
+        phone.clear()
+        phone.pass(60_000)
+        phone.screen(true)
+        phone.clear()
+        phone.unlock()
+        phone.front(FIXTURE)
+        phone.pass(10_000)
+        phone.read()
+        phone.setClock(-3_600_000)
+        phone.pass(60_000)
+        phone.front("app.after", from = FIXTURE)
+        phone.pass(1_000)
+        phone.recordings(sound(17))
+        phone.pass(20_000)
+        assertEquals(listOf("app.after", FIXTURE), phone.names(phone.sessions().single()))
     }
 
     /** Android's word of before a clear that comes after it shows nothing of before it. */
@@ -392,7 +525,7 @@ class SensorLogTest {
         val before = phone.moment()
         phone.pass(500)
         phone.clear()
-        phone.log.recordings(before, listOf(sound(17)), Named())
+        phone.late(before) { phone.recordings(sound(17)) }
         val session = phone.sessions().single()
         assertEquals(phone.wall, session.start.wall)
         assertEquals(Edge.LOG, session.startedBy)
@@ -401,8 +534,23 @@ class SensorLogTest {
         phone.screen(false)
         phone.pass(100)
         phone.clear()
-        phone.log.recordings(on, listOf(sound(17), sound(18)), Named())
+        phone.late(on) { phone.recordings(sound(17), sound(18)) }
         assertEquals(emptyList<SensorSession>(), phone.sessions())
+    }
+
+    /** A word that comes behind a later one, from another thread, is late for the lengths too: no second is counted twice. */
+    @Test
+    fun aLateWordCountsNoTimeTwice() {
+        val phone = SensorBench()
+        phone.screen(false)
+        phone.recordings(sound(17))
+        phone.pass(10_000)
+        val before = phone.moment()
+        phone.pass(5_000)
+        phone.snapshot()
+        phone.late(before) { phone.recordings(sound(17), sound(18)) }
+        phone.pass(5_000)
+        assertEquals(20_000L, phone.snapshot().screenOff!!.microphoneMs)
     }
 
     /** Turning the profile on forgets what was held; off again, the log keeps from then on, and restores nothing. */
@@ -414,18 +562,46 @@ class SensorLogTest {
         phone.camera("0", inUse = true)
         phone.pass(1_000)
         phone.camera("0", inUse = false)
-        phone.log.follow(phone.moment(), false, Named())
+        phone.watch.follow(false)
         assertEquals("no change", 2, phone.sessions().size)
-        phone.log.follow(phone.moment(), true, Named())
+        phone.watch.follow(true)
         val session = phone.sessions().single()
         assertEquals(17 to Edge.LOG, session.audioSession to session.startedBy)
         assertNull(phone.snapshot().calls)
-        phone.log.follow(phone.moment(), false, Named())
+        phone.pass(20_000)
+        phone.watch.follow(false)
+        val off = phone.moment()
         assertEquals(1, phone.sessions().size)
         assertEquals(CallDay(day("2026-12-22")), phone.snapshot().calls)
         phone.screen(false)
         phone.pass(1_000)
         assertEquals(1_000L, phone.snapshot().screenOff!!.microphoneMs)
+        phone.recordings()
+        phone.pass(60_000)
+        phone.snapshot()
+        assertEquals("the history has it from the switch only", off to Edge.LOG, phone.uses.single().times?.let { it.start to it.startedBy })
+    }
+
+    /** The review's minor 7: the switch turned off within a call: what runs is counted with its minutes. */
+    @Test
+    fun theSwitchTurnedOffWithinACallCountsWhatRuns() {
+        val phone = SensorBench(profile = true)
+        phone.mode(IN_CALL)
+        phone.recordings(sound(17))
+        phone.pass(1_000)
+        phone.watch.follow(false)
+        phone.pass(60_000)
+        assertEquals(1 to 60_000L, phone.snapshot().calls!!.let { it.recordings to it.microphoneMs })
+    }
+
+    /** The review's minor 8: the switch turned on in the moment the tunnel starts, told while nothing runs yet, is followed. */
+    @Test
+    fun aSwitchTurnedOnAsTheTunnelStartsIsFollowed() {
+        val phone = SensorBench(profile = false, profileNext = true)
+        phone.screen(false)
+        phone.recordings(sound(17))
+        assertEquals(emptyList<SensorSession>(), phone.sessions())
+        assertNull(phone.snapshot().calls)
     }
 
     /** Without the profile a wipe forgets the same way, and the log goes on, the screen off included. */
@@ -442,6 +618,11 @@ class SensorLogTest {
         assertEquals(1, now.sessions.size)
         assertEquals("a call's count begins anew with it", 1 to 0L, now.calls!!.let { it.recordings to it.microphoneMs })
         assertEquals(ScreenOffUse(phone.wall, null), now.screenOff)
+        phone.mode(NORMAL)
+        assertEquals("what runs on is one event of the window that began with it", 1, phone.snapshot().screenOff!!.events)
+        phone.pass(1_000)
+        phone.clear()
+        assertEquals("and of the next", 1, phone.snapshot().screenOff!!.events)
     }
 
     /** An answer that comes after a clear reaches nothing of after it. */
@@ -449,17 +630,12 @@ class SensorLogTest {
     fun anAnswerOfBeforeAClearIsDropped() {
         val phone = SensorBench()
         phone.service(SECOND, microphone)
-        phone.front(LAUNCHER)
-        phone.recordings(sound(17))
         phone.pass(1_000)
-        var asked = 0
-        phone.log.answer(phone.wall + 60_000) { question ->
-            asked++
-            phone.log.clear(phone.moment(), Named())
-            assertEquals(SensorKind.MICROPHONE, question.kind)
-            Inferred(Basis.EVENTS, listOf(Candidate("stale", setOf(Reason.SERVICE), true)))
-        }
-        assertEquals(1, asked)
+        phone.recordings(sound(17))
+        phone.pass(3_000)
+        phone.whileAnswering = { phone.clear() }
+        phone.pass(1_200)
+        assertNull("the answer was under way", phone.whileAnswering)
         assertEquals(Said.NOT_YET, phone.sessions().single().inferred.said)
     }
 
@@ -471,23 +647,155 @@ class SensorLogTest {
         phone.front(FIXTURE)
         phone.pass(1_000)
         phone.recordings(sound(17))
-        phone.pass(1_000)
-        phone.log.answer(phone.wall + 1_000) { question ->
-            assertNull(question.contest)
-            phone.recordings(sound(17), silence(18))
-            Inferred(Basis.EVENTS, listOf(SECOND, FIXTURE).map { Candidate(it, setOf(Reason.SERVICE), true) })
-        }
-        assertEquals(listOf(SECOND, FIXTURE), phone.names(phone.sessions().first()))
+        phone.pass(3_000)
+        phone.whileAnswering = { phone.recordings(sound(17), silence(18)) }
+        phone.pass(1_200)
+        assertEquals("the service of the microphone's type first", listOf(SECOND, FIXTURE), phone.names(phone.sessions().first()))
         phone.pass(10_000)
         assertEquals("the app in front, which Android gave sound", listOf(FIXTURE, SECOND), phone.names(phone.sessions().first()))
     }
 
-    /** What Android did not tell the log of is said, never read as nothing used. */
+    /** Which of two Android gave sound is taken once, as they were first told apart, with the screen as it was then. */
+    @Test
+    fun whichOfTwoHasSoundIsTakenOnce() {
+        val phone = SensorBench()
+        phone.service(SECOND, microphone)
+        phone.front(FIXTURE)
+        phone.pass(1_000)
+        phone.recordings(sound(17), silence(18))
+        phone.pass(200)
+        phone.recordings(silence(17), sound(18))
+        phone.pass(200)
+        phone.screen(false, shown = FIXTURE)
+        phone.pass(70_000)
+        assertEquals(listOf(FIXTURE, SECOND), phone.sessions().map { phone.names(it).first() })
+    }
+
+    /** With the screen off, of two the one whose service started last has the sound, though an app was in front before. */
+    @Test
+    fun twoToldApartWithTheScreenOffAreToldByTheirServices() {
+        val phone = SensorBench()
+        phone.service(SECOND, microphone)
+        phone.front(FIXTURE)
+        phone.pass(30_000)
+        phone.recordings(sound(18))
+        phone.pass(10_000)
+        phone.screen(false)
+        phone.recordings(sound(18), silence(17))
+        phone.pass(100_000)
+        assertEquals("not the app that was in front as the first began", SECOND, phone.names(phone.sessions().first()).first())
+    }
+
+    /** The phone sleeps before the reading comes: an hour later the apps of the session's own moment are still told. */
+    @Test
+    fun aReadingAnHourLateTellsOfTheMomentAsked() {
+        val phone = SensorBench()
+        phone.front(FIXTURE)
+        phone.pass(30_000)
+        phone.read()
+        phone.recordings(sound(17))
+        phone.pass(500)
+        phone.screen(false, shown = FIXTURE)
+        phone.pass(3_600_000, asleep = true)
+        assertEquals(listOf(FIXTURE), phone.names(phone.sessions().single()))
+    }
+
+    /** The review's minor 6: a camera taken out is told "unavailable" as one in use is; it is in no use. */
+    @Test
+    fun aCameraTakenOutIsNotInUse() {
+        val phone = SensorBench()
+        phone.there = setOf("0", "ext")
+        phone.camera("ext", inUse = false)
+        phone.there = setOf("0")
+        phone.camera("ext", inUse = true)
+        assertEquals(emptyList<SensorSession>(), phone.sessions())
+        phone.camera("7", inUse = true)
+        assertEquals("one Android never listed is in use", "7", phone.sessions().single().camera)
+        phone.there = null
+        phone.camera("0", inUse = true)
+        assertEquals("and where it lists none now, each is", 2, phone.sessions().size)
+    }
+
+    /** Taken out while in use, Android says nothing more of it: its use ends when the screen changes, or the log is shown. */
+    @Test
+    fun aCameraTakenOutWhileInUseEnds() {
+        for (shown in listOf(true, false)) {
+            val phone = SensorBench()
+            phone.there = setOf("0", "ext")
+            phone.camera("ext", inUse = false)
+            phone.camera("ext", inUse = true)
+            phone.pass(60_000)
+            phone.there = setOf("0")
+            if (!shown) phone.screen(false)
+            val taken = phone.moment()
+            phone.pass(if (shown) 0 else 8 * 3_600_000L)
+            assertEquals(taken, phone.sessions().single().end)
+            assertEquals(0L, phone.snapshot().screenOff?.cameraMs ?: 0)
+        }
+    }
+
+    /** A camera in use over midnight, in a call, counts on both days as a recording does. */
+    @Test
+    fun aCameraInACallOverMidnightCountsOnBothDays() {
+        val phone = SensorBench(start = at("2026-12-22T23:59:00"))
+        phone.mode(IN_CALL)
+        phone.camera("0", inUse = true)
+        phone.pass(120_000)
+        val today = phone.snapshot().calls
+        assertEquals(listOf(CallDay(day("2026-12-22"), cameras = 1, cameraMs = 60_000)), phone.days)
+        assertEquals(CallDay(day("2026-12-23"), cameras = 1, cameraMs = 60_000), today)
+    }
+
+    /** A log begun with the screen off counts its window from then; one begun with it on has none. */
+    @Test
+    fun aLogBegunWithTheScreenOffCountsFromThen() {
+        val phone = SensorBench(interactive = false)
+        phone.recordings(sound(17), already = true)
+        phone.pass(5_000)
+        assertEquals(ScreenOffUse(SensorBench.START, microphoneMs = 5_000, events = 1), phone.snapshot().screenOff)
+    }
+
+    /** A change of silence during a call is kept, as any other. */
+    @Test
+    fun aChangeOfSilenceDuringACallIsKept() {
+        val phone = SensorBench()
+        phone.mode(IN_CALL)
+        phone.recordings(silence(17))
+        phone.pass(1_000)
+        phone.recordings(sound(17))
+        phone.pass(1_000)
+        assertEquals(listOf(true, false), phone.sessions().single().stretches.map { it.silenced })
+    }
+
+    /** What Android did not tell the log of is said, never read as nothing used; so is another profile, whose apps it hides. */
     @Test
     fun whatIsNotSeenIsSaid() {
         val phone = SensorBench()
-        val now = phone.log.snapshot(phone.moment(), seesMicrophone = false, seesCameras = true)
+        assertTrue(phone.snapshot().seesMicrophone && phone.snapshot().seesCameras && !phone.snapshot().otherProfiles)
+        phone.watch.sees(microphone = false, cameras = true)
+        phone.others = true
+        val now = phone.snapshot()
         assertFalse(now.seesMicrophone)
-        assertTrue(now.seesCameras)
+        assertTrue(now.seesCameras && now.otherProfiles)
+    }
+
+    /** With the tunnel the log ends: nothing is told or shown any more, and what ran is handed over to there. */
+    @Test
+    fun theLogEndsWithTheTunnel() {
+        val phone = SensorBench()
+        phone.service(FIXTURE, microphone)
+        phone.pass(1_000)
+        phone.recordings(sound(17))
+        phone.pass(10_000)
+        assertEquals(phone.watch, SensorWatch.current)
+        val end = phone.moment()
+        phone.watch.stop()
+        assertNull(SensorWatch.current)
+        assertNull(phone.watch.snapshot())
+        phone.recordings(sound(17), sound(18))
+        phone.watch.clear()
+        val use = phone.uses.single()
+        assertEquals(end to Edge.LOG, use.times?.let { it.end to it.endedBy })
+        assertEquals(FIXTURE, use.inferred.candidates.single().app)
     }
 }

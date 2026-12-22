@@ -29,20 +29,20 @@ class SpikeSessionsTest {
     private val camera = Candidates.TYPE_CAMERA
 
     private fun bench(toldEveryMode: Boolean = true) = SensorBench(toldEveryMode).apply {
-        named = Named(assistant = ASSISTANT, keyboard = KEYS)
+        namedNow = Named(assistant = ASSISTANT, keyboard = KEYS)
         denied += LAUNCHER
         front(LAUNCHER)
         pass(10_000)
     }
 
     /** The one session of a case: logged from [from] for [length] ms, with no call, the fixture first. */
-    private fun SensorBench.alone(from: Long, length: Long, call: Boolean = false): SensorSession {
+    private fun SensorBench.alone(from: Long, length: Long, call: InCall = InCall.NO): SensorSession {
         pass(70_000)
         val session = sessions().single()
         assertEquals(from, session.start.wall)
         assertEquals(from + length, session.end?.wall)
         assertEquals(Edge.SENSOR to Edge.SENSOR, session.startedBy to session.endedBy)
-        assertEquals(call, session.duringCall)
+        assertEquals(call, session.inCall)
         assertEquals("first of ${names(session)}", FIXTURE, names(session).firstOrNull())
         return session
     }
@@ -265,12 +265,21 @@ class SpikeSessionsTest {
             phone.recordings()
             phone.pass(1_000)
             phone.mode(NORMAL)
-            val session = phone.alone(from, 4_000, call = true)
+            val session = phone.alone(from, 4_000, call = if (inCallThroughout) InCall.YES else InCall.MAYBE)
             assertEquals(if (inCallThroughout) IN_CALL else IN_COMMUNICATION, session.start.mode)
             val now = phone.snapshot()
-            assertEquals("never as use while the screen was off without a call", 0L to 0, now.screenOff!!.let { it.microphoneMs + it.silencedMs to it.events })
-            assertEquals("given apart", 4_000L, now.screenOff.callMicrophoneMs)
-            assertEquals(1 to 4_000L, now.calls!!.let { it.recordings to it.microphoneMs })
+            assertEquals("never as use while the screen was off without a call", 0L to 0, now.screenOff!!.let { it.microphoneMs to it.events })
+            assertEquals("Android silenced it: heard nothing, so in no minutes", 0L to 4_000L, now.screenOff.let { it.callMicrophoneMs to it.silencedMs })
+            val use = phone.uses.single()
+            assertEquals("no time, whichever the mode", null, use.times)
+            if (inCallThroughout) {
+                assertEquals(1 to 4_000L, now.calls!!.let { it.recordings to it.microphoneMs })
+                assertEquals("the day's count alone", false, use.hasRow)
+            } else {
+                assertEquals("the phone's mode was gone", 0 to 0L, now.calls!!.let { it.recordings to it.microphoneMs })
+                assertEquals("its day, its minutes and its candidates", 4_000L, use.days.single().maybeMs)
+                assertEquals(FIXTURE, use.inferred.candidates.first().app)
+            }
         }
     }
 
@@ -296,6 +305,7 @@ class SpikeSessionsTest {
             assertEquals("the mode is kept as itself", IN_COMMUNICATION, session.start.mode)
             val now = phone.snapshot()
             assertEquals(12_000L to 1, now.screenOff!!.let { it.microphoneMs + it.cameraMs to it.events })
+            assertEquals("with its times and its app in the history", from, phone.uses.single().times?.start?.wall)
             assertEquals(0 to 0, now.calls!!.let { it.recordings to it.cameras })
         }
     }
@@ -326,29 +336,33 @@ class SpikeSessionsTest {
     /** Android 10 and 11: a call that begins and ends between a recording's own start and end, told by the calls' state. */
     @Test
     fun beforeAndroid12ACallWithinARecordingIsSplitOffByTheStateOfTheCalls() {
-        val phone = bench(toldEveryMode = false)
-        phone.service(FIXTURE, microphone)
-        phone.pass(1_000)
-        phone.recordings(sound(17))
-        phone.pass(5_000)
-        phone.mode(RINGTONE)
-        phone.callState(any = true)
-        phone.pass(4_000)
-        // Off the hook: Android says so a moment before it sets the mode, which is read again a second later.
-        phone.callState(any = true)
-        phone.mode(IN_CALL)
-        phone.pass(1_000)
-        phone.modeReadAgain()
-        phone.pass(20_000)
-        phone.callState(any = false)
-        phone.mode(NORMAL)
-        phone.pass(3_000)
-        phone.recordings()
-        phone.pass(70_000)
-        val sessions = phone.sessions()
-        assertEquals(listOf(false, true, false), sessions.map { it.duringCall })
-        assertEquals(listOf(10_000L, 20_000L, 3_000L), sessions.map { it.end!!.elapsed - it.start.elapsed })
-        assertEquals(listOf(FIXTURE, FIXTURE, FIXTURE), sessions.map { phone.names(it).first() })
-        assertEquals(1 to 20_000L, phone.snapshot().calls!!.let { it.recordings to it.microphoneMs })
+        for (phonesModeFor in listOf(20_000L, 1_000L)) {
+            val phone = bench(toldEveryMode = false)
+            phone.service(FIXTURE, microphone)
+            phone.pass(1_000)
+            phone.recordings(sound(17))
+            phone.pass(5_000)
+            phone.mode(RINGTONE)
+            phone.calls(any = true)
+            phone.pass(4_000)
+            // Off the hook: Android says so a moment before it sets the mode, which may be the phone's for a second only.
+            phone.calls(any = true)
+            phone.pass(20)
+            phone.mode(IN_CALL)
+            phone.pass(phonesModeFor)
+            phone.mode(if (phonesModeFor < 20_000) IN_COMMUNICATION else IN_CALL)
+            phone.pass(20_000 - phonesModeFor)
+            phone.calls(any = false)
+            phone.pass(200)
+            phone.mode(NORMAL)
+            phone.pass(14_800)
+            phone.recordings()
+            phone.pass(70_000)
+            val sessions = phone.sessions()
+            assertEquals(listOf(InCall.NO, if (phonesModeFor < 20_000) InCall.MAYBE else InCall.YES, InCall.NO), sessions.map { it.inCall })
+            assertEquals("the mode is read a tenth of a second after", listOf(9_100L, 19_920L, 15_000L), sessions.map { it.end!!.elapsed - it.start.elapsed })
+            assertEquals(listOf(FIXTURE, FIXTURE, FIXTURE), sessions.map { phone.names(it).first() })
+            assertEquals(1, phone.snapshot().calls!!.recordings)
+        }
     }
 }

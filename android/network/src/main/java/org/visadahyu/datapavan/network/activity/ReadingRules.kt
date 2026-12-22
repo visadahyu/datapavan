@@ -48,8 +48,19 @@ internal object ReadingRules {
         lastWall != null && wall + SET_BACK_MS <= lastWall + (elapsed - lastElapsed)
 
     /**
+     * By how much the wall clock was set between two readings: ahead, or back where negative; 0 for less than
+     * [SET_BACK_MS] either way. The sensor log's moments follow it both ways (ADR 0060).
+     */
+    fun step(lastWall: Long?, lastElapsed: Long, wall: Long, elapsed: Long): Long {
+        if (lastWall == null) return 0
+        val step = wall - (lastWall + (elapsed - lastElapsed))
+        return if (step >= SET_BACK_MS || step <= -SET_BACK_MS) step else 0
+    }
+
+    /**
      * What one reading knows, and its events: without usage access, nothing ([States.NO_ACCESS]); before
-     * the user's first unlock, nothing either ([States.LOCKED]); else the events `query` gives. Android
+     * the user's first unlock, nothing either ([States.LOCKED]); where Android refuses the query though access is given,
+     * nothing, said apart ([REFUSED]); else the events `query` gives. Android
      * gives an app an empty record in both cases rather than none, so access is asked again after a query
      * that found nothing, as when it was taken away meanwhile (review b1 of W5's second part, Kotlin,
      * finding 3; review b2, N6: no test held it).
@@ -57,10 +68,16 @@ internal object ReadingRules {
     fun <E> know(access: () -> Boolean, unlocked: () -> Boolean, query: () -> List<E>?): Pair<Int, List<E>> {
         if (!access()) return States.NO_ACCESS to emptyList()
         if (!unlocked()) return States.LOCKED to emptyList()
-        val events = query() ?: return States.NO_ACCESS to emptyList()
+        val events = query() ?: return (if (access()) REFUSED else States.NO_ACCESS) to emptyList()
         if (events.isEmpty() && !access()) return States.NO_ACCESS to emptyList()
         return States.KNOWN to events
     }
+
+    /**
+     * Android refused the query with usage access given: beside the codes of [States], never told to the engine, whose
+     * seconds then have no state as without access; the sensor log does not say that access is missing (BH2's review).
+     */
+    const val REFUSED = 3
 
     /** A little past the margin, for the screen-off event to be in Android's record. */
     private const val SCREEN_OFF_SLACK_MS = 500L

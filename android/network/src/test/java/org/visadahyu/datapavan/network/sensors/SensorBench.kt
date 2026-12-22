@@ -1,27 +1,33 @@
 package org.visadahyu.datapavan.network.sensors
 
 import java.time.ZoneId
+import org.visadahyu.datapavan.network.activity.EventsSource
 import org.visadahyu.datapavan.network.activity.ReadingRules
+import org.visadahyu.datapavan.network.activity.States
+import org.visadahyu.datapavan.network.activity.Turns
 import org.visadahyu.datapavan.network.activity.UsageStates
 import org.visadahyu.datapavan.network.activity.UsageStates.Event
 import org.visadahyu.datapavan.network.activity.UsageStates.Kind
 import org.visadahyu.datapavan.network.log.LogClock
 
 /**
- * A phone for the sensor log's JVM tests: what Android tells [SensorWatch], in the order and at the times it tells it, with
- * the usage events read when ADR 0046's rates allow ([ReadingRules]) and not before. [SensorWatch] itself is Android calls
- * only; this does with the pure parts what it does.
+ * A made-up phone that drives the real [SensorWatch] in the JVM tests: it is [SensorPhone], Android as the watch asks it,
+ * and the tracker that reads the usage events, by the same rules of when ([ReadingRules], [Turns]). It tells the watch what
+ * Android tells, in the order and at the times it does; the watch, the log and the rules are the product's own.
  */
 internal class SensorBench(
     /** Android 12 and later tell every change of the audio mode. */
-    private val toldEveryMode: Boolean = true,
+    override val toldEveryMode: Boolean = true,
     profile: Boolean = false,
     start: Long = START,
     val zone: ZoneId = ZoneId.of("UTC"),
     interactive: Boolean = true,
-    /** Whether the reading knows the events, or why not. */
-    var basis: Basis = Basis.EVENTS,
-) : Phone {
+    mode: Int = NORMAL,
+    /** Whether the tracker's reading knows the events, or why not: a code of [States] or [ReadingRules.REFUSED]. */
+    var knows: Int = States.KNOWN,
+    /** What the switch reads from the second time on, for a change as the tunnel starts. */
+    profileNext: Boolean = profile,
+) : SensorPhone, EventsSource {
     var wall = start
         private set
     var elapsed = 1_000_000L
@@ -29,75 +35,107 @@ internal class SensorBench(
     var interactive = interactive
         private set
     var locked = !interactive
-    var mode = 0
+    var mode = mode
         private set
 
-    /** The days handed over, and how many readings were made. */
+    /** What the log handed over, and how many readings of the usage events were made. */
     val days = mutableListOf<CallDay>()
+    val uses = mutableListOf<SensorUse>()
     var readings = 0
         private set
 
     private val clock = object : LogClock {
         override fun now() = wall
-        override fun zone() = zone
+        override fun zone() = this@SensorBench.zone
     }
-    val log = SensorLog(clock) { days += it }
-    val timeline = UsageTimeline()
-    private val call = PhoneCall(toldEveryMode)
-    private val events = mutableListOf<Event>()
-    private val booted = start - 1_000_000L
+    private var events = mutableListOf<Event>()
+    private var booted = start - 1_000_000L
     private var lastRead = Long.MIN_VALUE / 2
-    private var due: Long? = null
+    private val turns = Turns()
+    private var stepped = 0L
+    private val waiting = mutableListOf<Pair<Long, () -> Unit>>()
 
     val denied = mutableSetOf<String>()
     val types = mutableMapOf<Service, Int>()
-    var named = Named()
+    var others = false
+    var there: Set<String>? = setOf("0", "1")
+    var namedNow = Named()
+    private val switches = ArrayDeque(listOf(profile, profileNext))
+
+    /** Runs once, the next time a ranking asks for a permission: what comes while an answer is being made. */
+    var whileAnswering: (() -> Unit)? = null
+
+    /** The moment the next word is of, for one that comes behind a later one. */
+    private var late: Moment? = null
+
     override val own = "org.visadahyu.datapavan.advanced"
-    override fun granted(app: String, kind: SensorKind) = app !in denied
+    override fun granted(app: String, kind: SensorKind): Boolean {
+        whileAnswering?.also { whileAnswering = null }?.invoke()
+        return app !in denied
+    }
     override fun types(service: Service) = types[service] ?: 0
+    override fun moment() = late ?: Moment(wall, elapsed, interactive, locked, mode)
+    override fun named() = namedNow
+    override fun profile() = switches.removeFirstOrNull() ?: false
+    override fun otherProfiles() = others
+    override fun cameras() = there
+    override fun watch(events: SensorEvents) = events.sees(microphone = true, cameras = true)
+    override fun unwatch() = Unit
+    override fun later(ms: Long, work: () -> Unit) {
+        waiting += (elapsed + ms) to work
+    }
+
+    val watch = SensorWatch(this, clock, { days += it }, { uses += it })
 
     init {
         events += Event(booted, Kind.STARTUP, "android")
         if (!interactive) events += Event(wall - 60_000, Kind.SCREEN_OFF, "android")
-        log.begin(moment(), profile, call.mode(mode, elapsed))
+        watch.start(this)
     }
 
-    fun moment() = Moment(wall, elapsed, interactive, locked, mode)
-
-    /** The time goes on by [ms], with the readings that fall due on the way. */
-    fun pass(ms: Long) {
+    /** The time goes on by [ms], with what falls due on the way; [asleep], only once the phone wakes at the end. */
+    fun pass(ms: Long, asleep: Boolean = false) {
         val end = elapsed + ms
-        while (true) {
-            val at = due ?: break
+        while (!asleep) {
+            val at = listOfNotNull(turns.due, waiting.minOfOrNull { it.first }).minOrNull() ?: break
             if (at > end) break
-            wall += at - elapsed
-            elapsed = at
-            due = null
-            read()
+            go(at)
+            due()
         }
-        wall += end - elapsed
-        elapsed = end
+        go(end)
+        if (asleep) due()
     }
 
-    private fun ask() {
-        val next = log.nextQuestion() ?: return
-        due = elapsed + ReadingRules.waitFor(next, wall, elapsed, lastRead, interactive).coerceAtLeast(0)
+    private fun go(to: Long) {
+        wall += (to - elapsed).coerceAtLeast(0)
+        elapsed = maxOf(to, elapsed)
     }
+
+    /** What is due now: the works posted for later, then a reading. */
+    private fun due() {
+        waiting.filter { it.first <= elapsed }.forEach {
+            waiting.remove(it)
+            it.second()
+        }
+        if (turns.due?.let { it <= elapsed } == true) read()
+    }
+
+    override fun wantedFor(moment: Long) {
+        val wait = ReadingRules.waitFor(moment, wall, elapsed, lastRead, interactive)
+        if (turns.ask(elapsed, maxOf(wait, 1)) == null) return
+    }
+
+    override fun forget(at: Long) = watch.forget(at)
 
     /** One reading of the events, as the tracker makes it, for the log or for the engine. */
     fun read() {
         readings++
+        turns.read()
         lastRead = elapsed
+        if (stepped != 0L) watch.clockSet(wall, stepped)
+        stepped = 0
         val until = wall - UsageStates.MARGIN_MS
-        if (basis == Basis.EVENTS) {
-            timeline.oldest = log.oldestQuestion()
-            timeline.read(events.filter { it.time < until }, until, booted, interactive)
-            log.answer(until) { Candidates.infer(it, timeline::around, this) }
-            ask()
-        } else {
-            timeline.unknown()
-            log.unknown(basis)
-        }
+        if (knows == States.KNOWN) watch.read(events.filter { it.time < until }, until, booted, interactive) else watch.unknown(knows)
     }
 
     fun event(kind: Kind, app: String, name: String? = null, time: Long = wall) {
@@ -128,7 +166,7 @@ internal class SensorBench(
             event(Kind.KEYGUARD_SHOWN, "android")
             if (shown != null) event(Kind.STOPPED, shown, "$shown.Main", time = wall + 100)
         }
-        log.screen(moment(), on)
+        watch.screen(on)
     }
 
     fun unlock() {
@@ -136,55 +174,39 @@ internal class SensorBench(
         event(Kind.KEYGUARD_HIDDEN, "android")
     }
 
-    /** ADR 0047's clear, as the network process runs it at each screen-off and screen-on under the profile. */
-    fun clear() {
-        timeline.forget(wall)
-        log.clear(moment(), named)
-        ask()
-    }
+    /** ADR 0047's clear, as the network process runs it at each screen-off and screen-on under the profile, and a wipe. */
+    fun clear() = watch.clear()
 
-    fun recordings(vararg listed: SensorLog.Recording, already: Boolean = false) {
-        log.call(moment(), call.mode(mode, elapsed))
-        log.recordings(moment(), listed.toList(), named, already)
-        ask()
-    }
+    fun recordings(vararg listed: SensorLog.Recording, already: Boolean = false) = watch.recordings(listed.toList(), already)
 
-    fun camera(id: String, inUse: Boolean, already: Boolean = false) {
-        log.call(moment(), call.mode(mode, elapsed))
-        log.camera(moment(), id, inUse, named, already)
-        ask()
-    }
+    fun camera(id: String, inUse: Boolean, already: Boolean = false) = watch.camera(id, inUse, already)
 
     /** The audio mode changes; before Android 12 nothing tells of it. */
     fun mode(mode: Int) {
         this.mode = mode
-        if (toldEveryMode) log.call(moment(), call.mode(mode, elapsed))
+        if (toldEveryMode) watch.mode(mode)
     }
 
-    /** Android 10 and 11: the state of the phone's calls, and the mode read again a second later, as [SensorWatch] does. */
-    fun callState(any: Boolean) {
-        call.state(any, elapsed)
-        log.call(moment(), call.mode(mode, elapsed))
+    /** Android 10 and 11: a call of any app that manages one rings or runs, or none does. */
+    fun calls(any: Boolean) = watch.calls(any)
+
+    /** Runs [word], which is of the moment [at] and comes only now, as from another thread. */
+    fun late(at: Moment, word: () -> Unit) {
+        late = at
+        word()
+        late = null
     }
 
-    fun modeReadAgain() = log.call(moment(), call.mode(mode, elapsed))
-
-    /** The wall clock is set back by [by], and the tracker finds it at once, told by Android's broadcast. */
-    fun setBack(by: Long) {
-        setClock(wall - by)
-        clockFoundSetBack(by)
+    /** The wall clock is set by [by], back where negative, and Android moves its events with it; the tracker finds it so far or not. */
+    fun setClock(by: Long, found: Boolean = true) {
+        wall += by
+        booted += by
+        events = events.mapTo(mutableListOf()) { it.copy(time = it.time + by) }
+        stepped += by
+        if (found) read()
     }
 
-    fun setClock(to: Long) {
-        wall = to
-    }
-
-    fun clockFoundSetBack(by: Long) {
-        timeline.setBack(wall, by)
-        log.setBack(moment())
-    }
-
-    fun snapshot() = log.snapshot(moment(), seesMicrophone = true, seesCameras = true)
+    fun snapshot() = checkNotNull(watch.snapshot())
     fun sessions() = snapshot().sessions
     fun names(session: SensorSession) = session.inferred.candidates.map { it.app }
 
@@ -202,6 +224,7 @@ internal class SensorBench(
         const val FIXTURE = "org.visadahyu.lab.sensorfixture"
         const val SECOND = "org.visadahyu.lab.sensorfixture.second"
         const val LAUNCHER = "com.example.launcher"
+        const val DIALER = "com.example.incallui"
         const val ASSISTANT = "com.example.assistant"
         const val KEYS = "com.example.keyboard"
 

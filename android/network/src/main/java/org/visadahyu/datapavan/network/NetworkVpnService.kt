@@ -1744,7 +1744,7 @@ class NetworkVpnService : VpnService() {
         TunnelState.ran(this, isAlwaysOn, isLockdownEnabled)
         live = this
         summary.start()
-        val watch = org.visadahyu.datapavan.network.sensors.SensorWatch(this)
+        val watch = org.visadahyu.datapavan.network.sensors.SensorWatch(org.visadahyu.datapavan.network.sensors.AndroidPhone(this))
         val states = org.visadahyu.datapavan.network.activity.StateTracker(this, watch) { Engine.nativeStates(it) }
         tracker = states
         // The sensors first, so that they follow the tracker's first reading, which goes back to the phone's start.

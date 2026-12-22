@@ -87,23 +87,85 @@ class UsageTimelineTest {
         assertEquals(setOf("app400"), waiting.around(4_005_000, true).inUse.keys)
     }
 
-    /** Under the profile, what left the screen before a clear is not told after it; the services running are. */
+    /** Only the names an interval holds are held: an app that is gone for minutes is named nowhere, one that runs on is. */
     @Test
-    fun afterAClearWhatLeftBeforeIsNotTold() {
+    fun itHoldsNoNameButTheirs() {
+        event(1_000, Kind.SERVICE_START, "running", "S")
+        for (i in 0 until 50) {
+            event(i * 10_000L + 2_000, Kind.RESUMED, "app$i")
+            event(i * 10_000L + 9_000, Kind.PAUSED, "app$i")
+            event(i * 10_000L + 9_100, Kind.STOPPED, "app$i")
+        }
+        for (until in 50_000L..500_000L step 50_000L) read(until)
+        assertTrue("held ${timeline.held()}", "running" in timeline.held() && timeline.held().size <= 15)
+        assertTrue("app0" !in timeline.held() && "app49" in timeline.held())
+    }
+
+    /** A tap on an app's notification is no use of it: the app is neither on screen nor just left. */
+    @Test
+    fun aTapOnANotificationIsNoUse() {
+        event(5_000, Kind.INTERACTION, "tapped", null)
+        read(60_000)
+        assertEquals(Apps(), timeline.around(6_000, true))
+        assertEquals(emptySet<String>(), timeline.held())
+    }
+
+    /** One app is one of them: on screen, or just left, never both. */
+    @Test
+    fun anAppBackOnScreenHasNotLeft() {
+        event(1_000, Kind.RESUMED, "app")
+        event(5_000, Kind.PAUSED, "app")
+        event(5_100, Kind.STOPPED, "app")
+        event(8_000, Kind.RESUMED, "app")
+        read(60_000)
+        val around = timeline.around(10_000, true)
+        assertEquals(mapOf("app" to 8_000L), around.inUse)
+        assertEquals(emptyMap<String, Long>(), around.left)
+    }
+
+    /** At a clear, what left the screen or ended before it is neither told nor held, not even in an event; what runs is. */
+    @Test
+    fun afterAClearWhatLeftBeforeIsNotToldNorHeld() {
         event(1_000, Kind.RESUMED, "before")
-        event(5_000, Kind.STOPPED, "before")
+        event(35_000, Kind.PAUSED, "before")
+        event(35_100, Kind.STOPPED, "before")
         event(2_000, Kind.SERVICE_START, "running", "S")
-        event(20_000, Kind.RESUMED, "after")
-        event(25_000, Kind.STOPPED, "after")
+        event(2_000, Kind.SERVICE_START, "ended", "S")
+        event(34_000, Kind.SERVICE_STOP, "ended", "S")
         read(40_000)
-        assertEquals(setOf("before", "after"), timeline.around(30_000, true).left.keys)
-        timeline.forget(10_000)
-        assertEquals(setOf("after"), timeline.around(30_000, true).left.keys)
-        assertEquals(1, timeline.around(30_000, true).services.size)
-        assertEquals(3, timeline.size)
-        read(41_000)
-        assertEquals("nor by a reading that tells it again", setOf("after"), timeline.around(30_000, true).left.keys)
-        assertEquals("nor held any more", 2, timeline.size)
+        assertEquals(setOf("before", "running", "ended"), timeline.held())
+        timeline.forget(39_000)
+        assertEquals(setOf("running"), timeline.held())
+        event(41_000, Kind.RESUMED, "after")
+        event(45_000, Kind.PAUSED, "after")
+        event(45_100, Kind.STOPPED, "after")
+        read(43_000)
+        read(47_000)
+        assertEquals("nor by a reading that tells of it again", setOf("running", "after"), timeline.held())
+        val around = timeline.around(46_000, true)
+        assertEquals(setOf("after"), around.left.keys)
+        assertEquals(1, around.services.size)
+    }
+
+    /** While the screen is off after a clear, what stops as it goes off is not held either, in an event or as a name. */
+    @Test
+    fun whileTheScreenIsOffNothingThatStoppedIsHeld() {
+        event(1_000, Kind.RESUMED, "before")
+        event(2_000, Kind.SERVICE_START, "running", "S")
+        read(30_000)
+        timeline.forget(Long.MAX_VALUE)
+        // Android logs these a moment after the clear.
+        event(30_500, Kind.SCREEN_OFF, "android", null)
+        event(30_600, Kind.STOPPED, "before")
+        read(33_000, screen = false)
+        assertEquals(setOf("running"), timeline.held())
+        event(90_000, Kind.SCREEN_ON, "android", null)
+        event(91_000, Kind.RESUMED, "after")
+        event(95_000, Kind.STOPPED, "after")
+        read(89_000, screen = false)
+        timeline.forget(90_100)
+        read(100_000)
+        assertEquals("from the screen's coming on it tells again", setOf("after"), timeline.around(96_000, true).left.keys)
     }
 
     /** Without knowledge nothing is told, and the next reading that knows tells of the time before it too. */
@@ -117,15 +179,48 @@ class UsageTimelineTest {
         assertEquals(mapOf(Service("app", "S") to 1_000L), timeline.around(20_000, true).services)
     }
 
-    /** A clock set back moves what is held onto the new clock. */
+    /** After a clock set back, a reading that knew nothing loses nothing of what was open at the set: the tracker's rule. */
     @Test
-    fun aClockSetBackMovesWhatIsHeld() {
+    fun aServiceIsKeptThroughAClockSetBackAndAReadingThatKnewNothing() {
         event(1_000, Kind.SERVICE_START, "app", "S")
         read(100_000)
-        timeline.setBack(at = 42_000, by = 60_000)
-        assertEquals(setOf(Service("app", "S")), timeline.around(30_000, true).services.keys)
+        timeline.clockSet(at = 42_000, step = -60_000)
         events.clear()
+        read(50_000)
+        timeline.unknown()
         read(70_000)
         assertEquals(setOf(Service("app", "S")), timeline.around(60_000, true).services.keys)
+    }
+
+    /** A clock set, back or ahead, moves what is held onto the new clock: each app at its own moments, not a minute off. */
+    @Test
+    fun aClockSetMovesWhatIsHeld() {
+        for (step in listOf(-60_000L, 60_000L)) {
+            val timeline = UsageTimeline()
+            val at = 1_000_000L
+            val told = listOf(
+                Event(at + 10_000, Kind.RESUMED, "first", "A"),
+                Event(at + 90_000, Kind.PAUSED, "first", "A"),
+                Event(at + 90_100, Kind.STOPPED, "first", "A"),
+                Event(at + 90_200, Kind.RESUMED, "second", "A"),
+            )
+            timeline.oldest = at
+            timeline.read(told, at + 100_000, 0, true)
+            timeline.clockSet(at + 100_000 + step, step)
+            assertEquals("$step", setOf("first"), timeline.around(at + step + 50_000, true).inUse.keys)
+            assertEquals("$step", setOf("second"), timeline.around(at + step + 95_000, true).inUse.keys)
+        }
+    }
+
+    /** Set ahead, an event Android wrote before the set and the reading had not seen is read with the time Android moved it to. */
+    @Test
+    fun anEventNotReadYetWhenTheClockWasSetAheadIsStillRead() {
+        event(1_000, Kind.SERVICE_START, "early", "S")
+        read(50_000)
+        event(55_000, Kind.SERVICE_START, "app", "S")
+        timeline.clockSet(at = 3_660_000, step = 3_600_000)
+        val moved = events.map { it.copy(time = it.time + 3_600_000) }
+        timeline.read(moved, 3_670_000, 0, true)
+        assertEquals(setOf("early", "app"), timeline.around(3_665_000, true).services.keys.map { it.app }.toSet())
     }
 }

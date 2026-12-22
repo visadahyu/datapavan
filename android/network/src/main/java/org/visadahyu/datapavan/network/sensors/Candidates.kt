@@ -15,6 +15,9 @@ enum class Basis {
 
     /** The phone was not unlocked yet since it started, and Android gives no usage events before that. */
     LOCKED,
+
+    /** Android refused to give its usage events, though Datapavan has the access. */
+    REFUSED,
 }
 
 /** What a screen says of a session's app; the words themselves are strings of their own (ADR 0060, decisions 2 and 6). */
@@ -25,7 +28,13 @@ enum class Said {
     /** "Inferred: one of these apps, most likely first." */
     ONE_OF_THESE,
 
-    /** "No candidate: the system or an app Android lets record without these", never "no app". */
+    /** The apps there were, none of which holds the sensor's permission: it was none of them, or Android let one without. */
+    NONE_MAY,
+
+    /**
+     * "No candidate: the system or an app Android lets record without these", never "no app". Where the phone has another
+     * profile ([SensorSnapshot.otherProfiles]) it may be an app of that, as for the two above.
+     */
     NO_CANDIDATE,
 
     /** That the apps cannot be told without usage access, with the way to give it; never "no candidate". */
@@ -33,6 +42,9 @@ enum class Said {
 
     /** That Android tells no app's use before the phone's first unlock. */
     BEFORE_UNLOCK,
+
+    /** That Android did not answer which apps were in use; never that usage access is missing. */
+    NOT_ANSWERED,
 }
 
 /** Why an app is a candidate, in the order of the tiers; reasons of one [tier] are equal, with no order between them. */
@@ -82,7 +94,12 @@ data class Inferred(
             Basis.NOT_YET -> Said.NOT_YET
             Basis.NO_ACCESS -> Said.NO_USAGE_ACCESS
             Basis.LOCKED -> Said.BEFORE_UNLOCK
-            Basis.EVENTS -> if (candidates.isEmpty()) Said.NO_CANDIDATE else Said.ONE_OF_THESE
+            Basis.REFUSED -> Said.NOT_ANSWERED
+            Basis.EVENTS -> when {
+                candidates.isEmpty() -> Said.NO_CANDIDATE
+                candidates.none { it.granted } -> Said.NONE_MAY
+                else -> Said.ONE_OF_THESE
+            }
         }
 }
 

@@ -79,6 +79,10 @@ class CandidatesTest {
         assertEquals(Said.NOT_YET, Inferred(Basis.NOT_YET).said)
         assertEquals(Said.NO_USAGE_ACCESS, Inferred(Basis.NO_ACCESS).said)
         assertEquals(Said.BEFORE_UNLOCK, Inferred(Basis.LOCKED).said)
+        assertEquals("access is given, and Android did not answer", Said.NOT_ANSWERED, Inferred(Basis.REFUSED).said)
+        denied += "launcher"
+        assertEquals("none of them may record", Said.NONE_MAY, rank(Apps(inUse = mapOf("launcher" to 1L))).said)
+        assertEquals(Said.ONE_OF_THESE, rank(Apps(inUse = mapOf("launcher" to 1L, "app" to 2L))).said)
     }
 
     @Test
