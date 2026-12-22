@@ -146,17 +146,21 @@ class Match:
     resent: float = 0.0
 
 
+def datagrams_of(log, plan):
+    """(us, size) of each datagram the log says was sent, the marks and the answers among them, in order."""
+    return sorted(log.marks + [(us, plan.sends[i].size) for us, i in log.sent if plan.sends[i].channel == "u"] + [(us, size) for us, _, size in log.replies])
+
+
 def match(log, plan, trace, uid):
     """Sets the log beside the packets of `uid` in `trace`, which may hold other sessions. Every datagram in the trace between the
     marks is one the app sent, with its size, in order. One the app sent may be missing: on its direct path the engine
     counts a datagram once its socket took it, and one that found the socket full it drops uncounted. What it wrote on a connection is there by its bytes, since TCP cuts and joins writes and may send again. Sends left out or
     refused are no misfit: the log says they were not made, and the label is cut there."""
-    problems = []
-    wanted = sorted(log.marks + [(us, plan.sends[i].size) for us, i in log.sent if plan.sends[i].channel == "u"] + [(us, size) for us, _, size in log.replies])
+    problems, wanted = [], datagrams_of(log, plan)
     up = [p for p in trace.events if isinstance(p, Packet) and p.uid == uid and not p.down and p.payload]
     datagrams = [p for p in up if p.protocol == UDP]
     streams = sorted((us, plan.sends[i].size, plan.sends[i].channel) for us, i in log.sent if plan.sends[i].channel != "u")
-    found = _between_marks(wanted, datagrams)
+    found = between_marks(wanted, datagrams)
     if found is None:
         return Match(0, 0, 0, problems + ["the datagrams of the log are not in the trace"])
     uncounted, pairs = len(wanted) - len(found), list(zip(wanted, found))
@@ -171,9 +175,9 @@ def match(log, plan, trace, uid):
     return Match(offset, max(lags) - min(lags), len(found), problems, uncounted, resent)
 
 
-def _between_marks(wanted, datagrams):
+def between_marks(wanted, datagrams, slack_us=SLACK_US):
     """The trace's datagrams from the session's first mark to its last, each one of `wanted`, in order, some of them left out; or
-    None. The marks stand as far apart in both, within SLACK_US: another datagram may have a mark's size."""
+    None. The marks stand as far apart in both, within `slack_us`: another datagram may have a mark's size."""
     sizes, apart = [size for _, size in wanted], wanted[-1][0] - wanted[0][0]
     for at, first in enumerate(datagrams):
         if first.payload != sizes[0]:
@@ -188,7 +192,7 @@ def _between_marks(wanted, datagrams):
             found.append(q)
             place += 1
             if place == len(sizes):
-                if abs(q.us - first.us - apart) <= SLACK_US:
+                if abs(q.us - first.us - apart) <= slack_us:
                     return found
                 break
     return None

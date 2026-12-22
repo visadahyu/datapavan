@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The shell app's other end (lab/shapes-app): gives it its plan, plays the peer's side of it, and keeps the app's log.
 
-    python3 -I lab/shapes/peer.py --plans DIR --out DIR [--bind 127.0.0.1] [--port 18850] [--count N]
+    python3 -I lab/shapes/peer.py --plans DIR --out DIR [--bind 127.0.0.1] [--port 18850] [--count N] [--tls DIR]
 
 --plans: a folder of NAME.plan files (plans.py). --out: a folder that gets one folder a session, NAME/, with the plan as it was
 given, the app's log and a line on what the peer sent and received; a session it holds already is refused. One that
@@ -11,7 +11,8 @@ after so many sessions whole; by default on SIGTERM or SIGINT.
 
 Ports, all on --bind, which must be a private or loopback IPv4 address (an emulator reaches the host's 127.0.0.1 as
 10.0.2.2): PORT for the plan and the log (TCP), PORT + 1 for datagrams, PORT + 2 for a TCP connection, PORT + 3 for a TLS
-one, whose certificate is made anew at each start and named to the app by its hash. One session at a time.
+one, whose certificate is made anew at each start and named to the app by its hash. One session at a time. --tls: a folder with
+key.pem and cert.pem to use instead, for a place without openssl; `--tls DIR --make-tls` makes them there and ends.
 
 A session: the app says `shapes 1 NAME`; the peer answers `plan LENGTH SHA256 CERTIFICATE_SHA256` and the plan, or `no WORDS`; the app
 opens the channels the plan uses, says `ready`, and the peer `go`: both begin half a second later. At the end the app sends
@@ -56,7 +57,7 @@ class Refused(Exception):
 
 
 class Peer:
-    def __init__(self, plans_dir, out, bind="127.0.0.1", port=PORT, say=lambda words: None):
+    def __init__(self, plans_dir, out, bind="127.0.0.1", port=PORT, say=lambda words: None, tls=None):
         self.plans, self.out, self.say = plans_dir, out, say
         self.bind = private(bind)
         self.stopping = threading.Event()
@@ -75,7 +76,7 @@ class Peer:
             self.datagrams.bind((self.bind, self.port + 1))
             self.datagrams.settimeout(0.25)
             self.listeners = {"t": self._listen(self.port + 2), "s": self._listen(self.port + 3)}
-            self.tls, self.certificate = _tls()
+            self.tls, self.certificate = _tls(tls)
         except BaseException:
             self.close()
             raise
@@ -259,32 +260,45 @@ class Peer:
         return ("\n".join(lines + [f"late {late}", f"sends {sum(1 for s in plan.sends if s.side == plans.PEER)}"]) + "\n").encode("ascii")
 
 
-def _tls():
-    """A server's TLS context with a certificate made now, and the SHA-256 of that certificate."""
-    with tempfile.TemporaryDirectory() as folder:
-        key, cert = os.path.join(folder, "key.pem"), os.path.join(folder, "cert.pem")
-        subprocess.run(
-            ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "30",
-             "-subj", "/CN=shapes lab peer", "-keyout", key, "-out", cert], check=True, capture_output=True)
-        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
-        context.minimum_version = ssl.TLSVersion.TLSv1_3
-        context.load_cert_chain(cert, key)
-        with open(cert, encoding="ascii") as f:
-            der = ssl.PEM_cert_to_DER_cert(f.read())
-    return context, hashlib.sha256(der).hexdigest()
+def make_tls(folder):
+    """A key and a certificate of its own, made now, into `folder`."""
+    subprocess.run(
+        ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "30",
+         "-subj", "/CN=shapes lab peer", "-keyout", os.path.join(folder, "key.pem"), "-out", os.path.join(folder, "cert.pem")], check=True, capture_output=True)
+
+
+def _tls(folder=None):
+    """A server's TLS context with the certificate in `folder`, by default one made now, and the SHA-256 of that certificate."""
+    if folder is None:
+        with tempfile.TemporaryDirectory() as made:
+            make_tls(made)
+            return _tls(made)
+    cert = os.path.join(folder, "cert.pem")
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.minimum_version = ssl.TLSVersion.TLSv1_3
+    context.load_cert_chain(cert, os.path.join(folder, "key.pem"))
+    with open(cert, encoding="ascii") as f:
+        return context, hashlib.sha256(ssl.PEM_cert_to_DER_cert(f.read())).hexdigest()
 
 
 def main():
     parser = argparse.ArgumentParser(description="The shell app's other end (lab/shapes/README.md).")
-    parser.add_argument("--plans", required=True)
-    parser.add_argument("--out", required=True)
+    parser.add_argument("--plans")
+    parser.add_argument("--out")
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--count", type=int, default=0)
+    parser.add_argument("--tls")
+    parser.add_argument("--make-tls", action="store_true")
     args = parser.parse_args()
+    if args.make_tls and args.tls:
+        make_tls(args.tls)
+        return 0
+    if args.make_tls or not (args.plans and args.out):
+        parser.error("--plans and --out, or --tls and --make-tls")
     os.makedirs(args.out, exist_ok=True)
     try:
-        peer = Peer(args.plans, args.out, args.bind, args.port, lambda words: print(words, flush=True))
+        peer = Peer(args.plans, args.out, args.bind, args.port, lambda words: print(words, flush=True), args.tls)
     except (OSError, ValueError, OverflowError) as e:
         print(f"peer.py: {type(e).__name__}: {e}", file=sys.stderr)
         return 1
