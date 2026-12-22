@@ -63,7 +63,7 @@ public final class GapsRows {
      * whose dialog does not say what the amendment of ADR 0048 says it shows.
      */
     static final String NO_STOP = "no-stop";
-    private static final String READ = "2026-11-14";
+    static final String READ = "2026-11-14";
     private static final String UNDATED = "-";
     /** The keys of a part's map that are not columns: the facts two runs are compared by. */
     private static final String FACT = "fact:";
@@ -156,6 +156,11 @@ public final class GapsRows {
         /** A run on the lab's own phone (M6), or a dry run of its script, which names its device as a phone's does. */
         boolean phone() {
             return facts.containsKey("device");
+        }
+
+        /** A phone's run whose sessions a person beside it confirmed (ADR 0048's amendment of 2026-12-22). */
+        boolean attended() {
+            return phone() && fact("attended").equals("yes");
         }
 
         /** A phone's run without a capture, which says so: never read as a capture that saw nothing. */
@@ -360,7 +365,7 @@ public final class GapsRows {
                 if (!boot.fact("quiet").equals("yes")) throw new IllegalStateException("a timing run of M1 without \"quiet yes\" in run.txt");
                 if (!boot.fact("alone").equals("yes")) throw new IllegalStateException("a timing run of M1 without \"alone yes\" in run.txt");
             }
-            if (gates && boot.counted() && boot.fact("behaviour").equals("indicators") && !boot.fact("alone").equals("yes")) {
+            if (gates && boot.counted() && !boot.phone() && boot.fact("behaviour").equals("indicators") && !boot.fact("alone").equals("yes")) {
                 throw new IllegalStateException("an indicators run of M1 without \"alone yes\" in run.txt");
             }
             // one-vpn drives Settings and reads the notification shade: alone, as indicators (M2's pre-registration); and
@@ -379,7 +384,8 @@ public final class GapsRows {
         // Whether every boot's steps all ended: run.txt's "alone" line is written after the last step.
         boolean ended = boots.stream().allMatch(b -> b.facts.containsKey(b.phone() ? "ended" : "alone") || !b.m1());
         List<Map<String, String>> parts = new ArrayList<>();
-        switch (run.fact("behaviour")) {
+        if (run.attended()) parts.add(GapsAttended.part(run));
+        else switch (run.fact("behaviour")) {
             case "vpn-seen": parts.add(vpnSeen(run)); break;
             case "appops-closed": parts.add(appOpsClosed(run)); break;
             case "proc-net": parts.add(procNet(run)); break;
@@ -427,7 +433,8 @@ public final class GapsRows {
                 throw new IllegalStateException("a run on a phone has the purpose m6 (M6's pre-registration) or smoke, not " + purpose);
             }
             if (!GapsPhone.serves(run)) {
-                throw new IllegalStateException("M6 does not run " + run.fact("behaviour") + " (parts " + run.fact("parts") + ") on a phone");
+                throw new IllegalStateException("M6 does not run " + run.fact("behaviour") + " (parts " + run.fact("parts") + ") on a phone"
+                        + (run.attended() ? " with a person beside it" : " with nobody beside it"));
             }
             return;
         }
@@ -512,7 +519,7 @@ public final class GapsRows {
         return fields;
     }
 
-    private static Map<String, String> row(String result, String measured, String source, String read, String advanced) {
+    static Map<String, String> row(String result, String measured, String source, String read, String advanced) {
         Map<String, String> row = new HashMap<>();
         row.put("result", result);
         row.put("measured", measured);

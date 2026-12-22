@@ -24,7 +24,9 @@ home and pocket (ADR 0048's amendment of 2026-12-21; phone_problems below): only
 line, that lab/run-phone.sh writes; only the lab's exact addresses, no other of 10/8, no link-local and no unique local one;
 no package but the lab's three and the resolver module's; no app's UID but the lab's; no time of day, no date but the run's own in
 UTC, no millisecond but of the lab's own flows; and nothing shaped like a serial, an IMEI, a number, a MAC address or a time
-zone. A problem there is told by its file, line and rule alone.
+zone. A problem there is told by its file, line and rule alone. A run whose run.txt says "attended yes"
+(lab/run-phone-attended.sh, ADR 0048's amendment of 2026-12-22) may hold the lab's fixture, and the lines that script
+writes, besides: each count there is of the lab's own, and no other run may hold them.
 """
 import csv
 import ipaddress
@@ -97,6 +99,40 @@ PHONE_LINES = {
     "rows.csv": [r".*"],
 }
 
+# The lines that lab/run-phone-attended.sh's sessions hold besides.
+FIXTURE_PACKAGE = "org.visadahyu.lab.gapsfixture"
+_YES = "(?:yes|no)"
+_GIVEN = "(?:true|false|unread)"
+ATTENDED_LINES = {
+    "run.txt": [r"behaviour (?:appops-closed|indicators)", r"attended yes", r"parts no-internet"],
+    "uids.txt": [r"package:org\.visadahyu\.lab\.gapsfixture uid:\d{5,7}"],
+    "observed.txt": [
+        rf"grant step=history-[a-z-]+ given={_GIVEN} after={_GIVEN}", r"appops-state (?:fixture|probe) [A-Z_]+ (?:yes|no|unread)",
+        r"seeded contact=one picture=one", r"reading kind=unread",
+        rf"reading kind=toast n=\d+ from=\d+ to=\d+ read={_YES} control=\d fixture=\d system=\d other=\d",
+        rf"reading kind=bar n=\d+ from=\d+ to=\d+ read={_YES} lab=\d mic=\d fixture=\d",
+        rf"reading kind=items n=\d+ from=\d+ to=\d+ read={_YES} fixture=\d",
+        rf"reading kind=notifications n=\d+ from=\d+ to=\d+ read={_YES} probe=\d fixture=\d named=\d",
+        rf"person icon={_YES} message={_YES} notification={_YES}",
+    ],
+    "probe.log": [
+        r"appops-closed watch (?:ready|done|callback op=android:(?:record_audio|camera) who=(?:own|fixture) active=(?:true|false)|end own=\d+ fixture=\d+ other=\d+)",
+        r"appops-closed self-mic (?:recorded bytes=\d+|done)", r"appops-closed self-instrument (?:as=history-[a-z-]+ answer=[a-z-]+(?: error=\w+)?|done)",
+        r"appops-closed history-[a-z-]+ (?:done|instrumented uid=\d{5,7}|scope=(?:fixture|own|own-later) answer=[a-z]+(?: stage=[a-z]+)?(?: error=\w+)?"
+        r"(?: uids=(?:0|1|more) sought=(?:present|absent))?)",
+        r"indicators control-(?:before|after|end) (?:toast=shown|notification=cancelled|done)",
+        r"fixture (?:waiting confirm|confirmed t=\d+|done)", r"fixture read kind=(?:contacts|media) answer=read count=(?:0|1|more) t=\d+",
+        r"fixture read kind=[a-z]+ answer=refused error=\w+ t=\d+", r"fixture read kind=mic open=yes t=\d+",
+        r"fixture read kind=mic answer=read bytes=\d+ from=\d+ to=\d+", r"fixture socket v4 answer=(?:refused|opened) errno=\w+(?: error=\w+)?",
+    ],
+}
+
+
+def is_attended(directory):
+    """Whether a phone's run or session is one that a person confirmed: its run.txt says so."""
+    text = directory / "run.txt"
+    return text.is_file() and "attended yes" in text.read_text(encoding="utf-8", errors="replace").splitlines()
+
 
 def phone_text(text, allowed_packages=PHONE_PACKAGES):
     """The rules a phone's text breaks, by their names and nothing of what it holds: an address that is not one of the lab's exact ones, a
@@ -157,6 +193,8 @@ def phone_flow(line, uids):
 def phone_problems(directory):
     """The problems of one phone's run, or of one session of it, each "<file>:<line>: <rule>"; never the text itself."""
     problems = []
+    attended = is_attended(directory)
+    packages = PHONE_PACKAGES | ({FIXTURE_PACKAGE} if attended else set())
     for path in sorted(directory.rglob("*")):
         if path.is_symlink() or not (path.is_dir() or path.is_file()):
             problems.append(f"{shown(path)}: neither a file nor a directory")
@@ -183,13 +221,15 @@ def phone_problems(directory):
                 # What the row took from the phone; the other columns are the tools' own words and the repository's sources.
                 found = phone_row(next(csv.reader([line])))
             else:
-                if not any(re.fullmatch(kind, line) for kind in PHONE_LINES[path.name]):
+                if not any(re.fullmatch(kind, line) for kind in PHONE_LINES[path.name] + (ATTENDED_LINES.get(path.name, []) if attended else [])):
                     found.append("a line that a phone's run has not")
+                if path.name == "probe.log" and any(uid not in uids for uid in re.findall(r"\buid=(\d+)", line)):
+                    found.append("the UID of an app that is not the lab's")
                 # The build's fingerprint holds the maker's build name, shaped like a serial: its own form is checked above.
                 scanned = re.sub("^fingerprint " + FINGERPRINT + "$", "fingerprint", line)
                 scanned = re.sub(r"^(probe_commit|tools_sha256|observer_apk_sha256|lab_apk_sha256 gaps-[a-z-]+\.apk) [0-9a-f]+(-dirty)?$", r"", scanned)
                 scanned = re.sub(r"^(device) .*$", r"\1", scanned)
-                found += phone_text(scanned)
+                found += phone_text(scanned, packages)
                 if MILLISECONDS.search(line):
                     found.append("a time to the millisecond")
             problems += [f"{shown(path)}:{number}: {rule}" for rule in dict.fromkeys(found)]
@@ -504,6 +544,46 @@ PHONE_PLANTED = [
 ]
 
 
+# The same of a session that a person confirmed, and what it must not hold; a line of the first in a session with nobody there fails too.
+ATTENDED_SESSION = {
+    "run.txt": PHONE_SESSION["run.txt"].replace("behaviour short-lived", "behaviour indicators").replace("device SM-A405FN\n", "device SM-A405FN\nattended yes\n")
+               .replace("observer reference\nobserver_routes lab\nobserver_apps lab\nobserver_apk_sha256 " + "0f" * 32 + "\n", "")
+               .replace("gaps-probe.apk", "gaps-fixture-lab-phone.apk").replace("-short-lived-", "-indicators-"),
+    "image.txt": PHONE_SESSION["image.txt"],
+    "uids.txt": "package:org.visadahyu.lab.gapsfixture uid:10313\npackage:org.visadahyu.lab.gapsprobe uid:10310\n",
+    "observed.txt": "seeded contact=one picture=one\nreading kind=toast n=1 from=100 to=300 read=yes control=1 fixture=0 system=0 other=2\n"
+                    "reading kind=bar n=1 from=100 to=2300 read=yes lab=1 mic=0 fixture=0\nreading kind=items n=1 from=1 to=2 read=no fixture=0\n"
+                    "reading kind=notifications n=1 from=1 to=2 read=yes probe=1 fixture=0 named=0\nappops-state fixture RECORD_AUDIO yes\n"
+                    "grant step=history-granted given=true after=false\nperson icon=no message=no notification=no\n",
+    "probe.log": "indicators control-before toast=shown\nindicators control-before done\nfixture waiting confirm\nfixture confirmed t=31000\n"
+                 "fixture read kind=contacts answer=read count=1 t=31002\nfixture read kind=mic open=yes t=31100\n"
+                 "fixture read kind=mic answer=read bytes=320000 from=31100 to=41150\nfixture done\n"
+                 "appops-closed watch callback op=android:record_audio who=own active=true\nappops-closed watch end own=2 fixture=0 other=1\n"
+                 "appops-closed history-instrumented instrumented uid=10310\nappops-closed history-instrumented scope=fixture answer=opened uids=1 sought=present\n"
+                 "appops-closed history-self-instrumented scope=fixture answer=refused stage=call error=SecurityException\n"
+                 "fixture socket v4 answer=refused errno=EPERM error=SocketException\n",
+}
+ATTENDED_PLANTED = [
+    ("observed.txt", "seeded contact=214 picture=one"),
+    ("observed.txt", "reading kind=toast n=1 from=1 to=2 read=yes control=0 fixture=0 system=0 other=0 text=Copied"),
+    ("observed.txt", "reading kind=bar n=1 from=1 to=2 read=yes lab=0 mic=0 fixture=0 desc=Ada: see you at nine"),
+    ("observed.txt", "chip \"Chat notification: Ada\""),
+    ("observed.txt", "notification com.example.chat messages"),
+    ("observed.txt", "person icon=no message=no notification=no name=Ada"),
+    ("observed.txt", "screen-row Allowed | Example Bank"),
+    ("probe.log", "fixture read kind=contacts answer=read count=214 t=31002"),
+    ("probe.log", "fixture read kind=sms answer=read count=1 t=31002"),
+    ("probe.log", "fixture read kind=media answer=read count=1 t=31002 at=13:45"),
+    ("probe.log", "fixture confirmed t=31000 zone=Antarctica/Troll"),
+    ("probe.log", "appops-closed watch callback op=android:record_audio who=other active=true"),
+    ("probe.log", "appops-closed history-instrumented scope=all answer=opened uids=32 sought=present"),
+    ("probe.log", "appops-closed history-instrumented scope=fixture answer=opened uids=32 sought=present"),
+    ("probe.log", "appops-closed history-instrumented instrumented uid=10199"),
+    ("uids.txt", "package:com.example.chat uid:10200"),
+    ("window.xml", "anything"),
+]
+
+
 def phone_self_test():
     """A phone's session as lab/run-phone.sh writes it passes; each planted text, alone, fails, and is not repeated."""
     import contextlib
@@ -512,14 +592,14 @@ def phone_self_test():
     import tempfile
     failures = []
 
-    def written(base, change=None):
+    def written(base, change=None, of=PHONE_SESSION):
         run = pathlib.Path(base) / "runs" / "run"
         session = run / "session-1"
         session.mkdir(parents=True, exist_ok=True)
         for path in session.iterdir():
             path.unlink()
-        (run / "run.txt").write_text(PHONE_SESSION["run.txt"].replace("session 1/5\n", "sessions 5\nobservers reference,reference\n"), encoding="utf-8")
-        for name, text in PHONE_SESSION.items():
+        (run / "run.txt").write_text(of["run.txt"].replace("session 1/5\n", "sessions 5\nobservers reference,reference\n"), encoding="utf-8")
+        for name, text in of.items():
             (session / name).write_text(text, encoding="utf-8")
         if change:
             path = session / change[0]
@@ -543,6 +623,19 @@ def phone_self_test():
                 failures.append(f"a phone's {change[0]} passed with: {change[1]}")
             if max(change[1].split(" "), key=len) in said:
                 failures.append(f"the check repeated what it found: {said}")
+        code, said = written(base, of=ATTENDED_SESSION)
+        if code != 0:
+            failures.append(f"a session that a person confirmed failed: {said}")
+        for change in ATTENDED_PLANTED:
+            code, said = written(base, change, ATTENDED_SESSION)
+            if code == 0:
+                failures.append(f"a confirmed session's {change[0]} passed with: {change[1]}")
+            if max(change[1].split(" "), key=len) in said:
+                failures.append(f"the check repeated what it found: {said}")
+        for name in ("observed.txt", "probe.log", "uids.txt"):
+            for line in ATTENDED_SESSION[name].splitlines():
+                if "gapsprobe uid" not in line and written(base, (name, line))[0] == 0:
+                    failures.append(f"a session with nobody there passed with a confirmed one's line: {line}")
         written(base)
         run = pathlib.Path(base) / "runs" / "run"
         # A device named by the session alone, so that the run would be read by the emulators' looser rules.
