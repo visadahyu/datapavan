@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Runs the plan in the lab, against one network, and keeps what the client said apart from what the network was.
 
-    python3 -I run.py LIST OUT [--at-once N]
+    python3 -I run.py LIST OUT [--at-once N] [--for MINUTES]
 
 LIST is a file of JSON lines, a network each:  {"name", "policy", "seed", "lab": [...]}  the policy's file (from the list's
 own folder) and the words for lab.sh that make the confounders ("--down", "loss 2%", "--split" ...). For each one:
@@ -11,7 +11,7 @@ own folder) and the words for lab.sh that make the confounders ("--down", "loss 
   OUT/NAME/lab/            the policy, the words and the seed, the box's log and the witnesses' lines, and how it ended
 
 A run whose lab lost packets or died (lab.sh: 97, 98) leaves no client.jsonl; it is tried again, three times in all. What
-is there already is not run again."""
+is there already is not run again; with --for no run is begun after so many minutes, and the same words go on with it."""
 
 import concurrent.futures
 import json
@@ -19,6 +19,7 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LAB = os.path.dirname(HERE)
@@ -39,12 +40,14 @@ def inside(seed, families):
         subprocess.run([CLIENT], input=plan.written(part, seed, families), text=True, check=True)
 
 
-def one(network, folder, out):
+def one(network, folder, out, until):
     name = network["name"]
     place = os.path.join(out, name)
     done = os.path.join(place, "client.jsonl")
     if os.path.exists(done):
         return name, "there already"
+    if time.monotonic() > until:
+        return name, "LEFT"
     policy = os.path.join(folder, network["policy"])
     for turn in range(AGAIN):
         shutil.rmtree(place, ignore_errors=True)
@@ -72,25 +75,26 @@ def main():
     words = sys.argv[1:]
     if words[:1] == ["--inside"] and len(words) == 2:
         return inside(int(words[1]), plan.FAMILIES)
-    at_once = 4
-    if "--at-once" in words:
-        place = words.index("--at-once")
-        at_once = int(words[place + 1])
-        del words[place:place + 2]
+    options = {"--at-once": 4, "--for": 10 ** 6}
+    for option in options:
+        if option in words:
+            place = words.index(option)
+            options[option] = int(words[place + 1])
+            del words[place:place + 2]
     if len(words) != 2:
         sys.exit(__doc__)
     listed, out = words
     with open(listed) as file:
         networks = [json.loads(line) for line in file]
-    void = 0
-    with concurrent.futures.ThreadPoolExecutor(at_once) as pool:
-        waiting = [pool.submit(one, network, os.path.dirname(os.path.abspath(listed)), os.path.abspath(out))
+    void, until = 0, time.monotonic() + 60 * options["--for"]
+    with concurrent.futures.ThreadPoolExecutor(options["--at-once"]) as pool:
+        waiting = [pool.submit(one, network, os.path.dirname(os.path.abspath(listed)), os.path.abspath(out), until)
                    for network in networks]
         for ended in concurrent.futures.as_completed(waiting):
             name, how = ended.result()
             void += how.startswith("VOID")
             print(name, how, flush=True)
-    return void
+    return min(void, 100)
 
 
 if __name__ == "__main__":

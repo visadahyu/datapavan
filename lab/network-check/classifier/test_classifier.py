@@ -590,9 +590,9 @@ class Rule(unittest.TestCase):
         self.assertEqual((times(1).verdict, times(2).verdict, times(2).families), (UNKNOWN, rule.SEEN, (4,)))
 
     def test_answers_without_an_address(self):
-        found = self.only(of({"rcode": 2, "addresses": []}, "dns-x"))
-        self.assertEqual((found["dns-address"].verdict, found["dns-no-such-name"].verdict), (UNKNOWN, UNKNOWN))
-        self.assertEqual(self.only(of({"rcode": 0, "addresses": []}, "dns-x"))["dns-address"].verdict, UNKNOWN)
+        for code in (0, 2, 5):
+            found = self.only(of({"rcode": code, "addresses": []}, "dns-x"), "dns-no-answer")
+            self.assertEqual((found["dns-address"].verdict, found["dns-no-such-name"].verdict), (rule.NOT_SEEN, rule.NOT_SEEN))
 
     def test_a_page_for_every_host_twice(self):
         def times(count):

@@ -63,7 +63,7 @@ SOMETIMES = 2
 KINDS = {
     "dns-address": "the tested name gets another address from the network's resolver than over the encrypted one",
     "dns-no-such-name": "the network's resolver says that the tested name does not exist, the encrypted one that it does",
-    "dns-no-answer": "questions for the tested name stay unanswered, others are answered",
+    "dns-no-answer": "questions for the tested name stay unanswered, or get an answer without an address; others are answered",
     "dns-made-up": "names that do not exist get an address",
     "dns-intercepted": "questions to another resolver are answered by one that is not it",
     "dns-tcp": "the tested name asked over TCP is not answered, though others are",
@@ -332,16 +332,23 @@ class Look:
         answered = Side([went for went in asked.tries if went.answer], judge)
         for kind, word in (("dns-address", "another address"), ("dns-no-such-name", "no such name")):
             wrong = [went for went, bad in zip(answered.tries, answered.faults) if bad == word]
+            others = Side([went for went, bad in zip(answered.tries, answered.faults) if bad != word], lambda went: None)
             if len(wrong) >= LEAST_ACTIVE:
                 self.say(kind, SEEN, test=answered, control=control, families=sorted({went.arm.family for went in wrong}),
                          about=sorted({went.arm.type for went in wrong}))
             elif not all(truth.values()):
                 self.say(kind, UNKNOWN, "the encrypted resolver gave nothing to hold the answers against", test=answered)
-            elif wrong or not clear(answered, plan.LEAST_SHARE_OF_NAMES):
+            elif wrong or not clear(others, plan.LEAST_SHARE_OF_NAMES):
                 self.say(kind, UNKNOWN, "too few answers", test=answered)
             else:
                 self.say(kind, NOT_SEEN, test=answered)
-        self.ask("dns-no-answer", self.side("dns-x dns-x6", judge=lambda went: None if went.answer else fault(went)), control,
+
+        def useful(went):
+            if went.answer is None:
+                return fault(went)
+            # Refused in words: an answer that holds nothing where the encrypted resolver has an address.
+            return "refused" if went.answer[0] != 3 and not went.answer[1] and truth[went.arm.type] else None
+        self.ask("dns-no-answer", self.side("dns-x dns-x6", judge=useful), self.side("dns-c dns-c6", judge=useful),
                  plan.LEAST_SHARE_OF_NAMES, why="the network's resolver answers nothing")
 
         made_up = self.side("dns-m dns-w", judge=lambda went: fault(went) if not went.answer else
