@@ -300,6 +300,11 @@ lab_gates() {
     python3 -I "$ROOT/lab/sensor-log/check.py" --self-test
     python3 -I "$ROOT/lab/sensor-log/peer.py" --self-test
     bash -n "$ROOT/lab/sensor-log/run.sh"
+    # BH3's spike of Android's record of use, by the same run and fixture (docs/spikes/2026-12-bh3-ops-record.md): the
+    # check of a run, each of its expectations broken once, and its scripts' syntax.
+    python3 -I "$ROOT/lab/sensor-log/check_ops.py" --self-test
+    bash -n "$ROOT/lab/sensor-log/build-ops.sh"
+    bash -n "$ROOT/lab/sensor-log/image-build.sh"
 }
 
 # A lab app's manifest $1, and the APK $2 its build made, name no INTERNET permission: the fixture never uploads

@@ -778,6 +778,9 @@ def phone_filter(out, raw):
                 kept.append(line)
             else:
                 dropped += 1
+        elif line.startswith("sensor-ops-grant "):
+            # BH3's spike (check_ops.py): when the observer saw the grant, a time and a yes or no, outside any use.
+            kept.append(line)
         elif line.startswith("sensor-") and "at" in d:
             if any(lo <= int(d["at"]) <= hi for lo, hi in spans):
                 kept.append(line)

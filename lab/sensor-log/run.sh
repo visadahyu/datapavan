@@ -4,7 +4,7 @@
 #
 #   lab/sensor-log/run.sh --serial SERIAL --out DIR [--peer HOST:PORT] [--cases LIST] [--package PKG]
 #                         [--phone (--fixture-only | --with-advanced [--attended] | --calls)] [--advanced APK] [--installed]
-#                         [--no-check]
+#                         [--ops [--update APK]] [--no-check]
 #
 #   --serial     the device: an emulator (emulator-NNNN), or with --phone the lab's phone; every adb command names it
 #   --out        where the run's files go (made; an existing run there is refused)
@@ -30,7 +30,11 @@
 #   --installed  the fixtures, and with --with-advanced Advanced's debug build, are installed already, by the maintainer
 #                from their terminal (the lab's phone; the lane guard reads each install's path): the run checks that
 #                they are there and installs nothing
-#   --no-check   leaves the check to a later `lab/sensor-log/check.py DIR`
+#   --ops        BH3's spike instead: Android's own record of use, read with GET_APP_OPS_STATS granted over adb, beside
+#                BH2's sessions, and the clipboard's and the grant's cases (check_ops.py --cases; "BH3's spike" below)
+#   --update     with --ops, the same build with a higher version code, for the case grant-update
+#                (lab/sensor-log/build-ops.sh makes both); by default build/ops-spike/advanced-update.apk
+#   --no-check   leaves the check to a later `lab/sensor-log/check.py DIR` (with --ops, then check_ops.py DIR)
 #
 # On an emulator it installs Advanced's debug build and the two fixtures, grants the VPN, usage access and the
 # fixtures' permissions with adb, starts the tunnel, starts the network part's observer (`sensor-start`) and the
@@ -39,6 +43,14 @@
 # sessions within the fixture's own uses (check.py --phone-filter), never the phone's log, and every package that is not
 # the project's shows as "other" in the observer's dump (SensorSpike.kt); it checks the call state before each step
 # that drives the screen and stops if a call is up; it changes no setting of the phone.
+#
+# BH3's spike (--ops; DESIGN §13.3, BH3; ADR 0060, decision 4; docs/spikes/2026-12-bh3-ops-record.md): the same fixtures
+# and observer, no traffic and no trace. The record is asked without the grant, then `pm grant` gives it and the
+# observer reads the record beside each session (OpsSpike.kt); the fixture then acts on the clipboard, each act followed
+# by one reading of the clipboard's operation; every operation of the list is read once beside the shell's own dump; and,
+# on emulators only, Advanced is updated, Android's reset of unused apps' permissions and hibernation are forced as
+# Android's documentation says, and the device restarts, the grant read after each. On a phone it changes no setting: it
+# grants the permission to the debug build and replaces the clipboard's clip, nothing else.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -53,12 +65,15 @@ FIX=org.visadahyu.lab.sensorfixture
 FIX2=org.visadahyu.lab.sensorfixture.second
 ACT=org.visadahyu.lab.sensorfixture.SensorFixture
 RCV=org.visadahyu.lab.sensorfixture.SensorCommand
+# The development permission that opens Android's record of use to an app that declares it (BH3's spike).
+GRANT=android.permission.GET_APP_OPS_STATS
 # The phone number the emulator's modem calls from (adb emu gsm): made up.
 CALLER=5551234
 
-SERIAL="" OUT="" PEER="" CASES="" PHONE=0 MODE="" ATTENDED=0 CHECK=1 INSTALLED=0
+SERIAL="" OUT="" PEER="" CASES="" PHONE=0 MODE="" ATTENDED=0 CHECK=1 INSTALLED=0 OPS=0
+UPDATE_APK="$ROOT/build/ops-spike/advanced-update.apk"
 ADVANCED_APK="$ROOT/android/app/build-advanced/outputs/apk/debug/app-debug.apk"
-usage() { sed -n '4,33p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '4,37p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case $1 in
         --serial) SERIAL=$2; shift 2 ;;
@@ -73,6 +88,8 @@ while [ $# -gt 0 ]; do
         --attended) ATTENDED=1; shift ;;
         --advanced) ADVANCED_APK=$2; shift 2 ;;
         --installed) INSTALLED=1; shift ;;
+        --ops) OPS=1; shift ;;
+        --update) UPDATE_APK=$2; shift 2 ;;
         --no-check) CHECK=0; shift ;;
         *) usage ;;
     esac
@@ -124,12 +141,17 @@ else
         *) echo "on the lab's phone: --fixture-only, or --with-advanced at the maintainer's word" >&2; exit 2 ;;
     esac
 fi
+# BH3's spike reads the record through the observer in Advanced: not with the fixture alone, and not in the calls' session.
+[ "$OPS" = 0 ] || [ "$KIND" = emulator ] || [ "$KIND" = phone ] || { echo "--ops runs on an emulator, or with --phone --with-advanced" >&2; exit 2; }
 [ ! -e "$OUT/run.txt" ] || { echo "$OUT already holds a run" >&2; exit 2; }
 mkdir -p "$OUT"
 : >"$OUT/run.log"
 RUN=r$(date -u +%Y%m%d%H%M%S)
 SDK_INT=$(ad shell getprop ro.build.version.sdk | tr -d '\r')
-[ -n "$CASES" ] || CASES=$(python3 -I "$HERE/check.py" --cases "$KIND" | paste -sd, -)
+CASE_LIST=check.py
+[ "$OPS" = 0 ] || CASE_LIST=check_ops.py
+[ -n "$CASES" ] || CASES=$(python3 -I "$HERE/$CASE_LIST" --cases "$KIND" | paste -sd, -)
+case ,$CASES, in *,grant-update,*) [ -f "$UPDATE_APK" ] || die "no update of Advanced at $UPDATE_APK: lab/sensor-log/build-ops.sh" ;; esac
 if [ "$KIND" = emulator ]; then
     FIXTURES="$ROOT/build/sensor-fixture"
     APK1="$FIXTURES/sensor-fixture.apk" APK2="$FIXTURES/sensor-fixture-second.apk"
@@ -340,6 +362,18 @@ install_apk() {
     return 1
 }
 
+# The network part's tunnel started through its screen's debug start, waited for at most 30 s; fails where it is not up.
+start_tunnel() {
+    local uid
+    timeout -k 5 60 "$ADB" -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez start true </dev/null >/dev/null || true
+    uid=$(uid_of "$ADVANCED")
+    for _ in $(seq 1 30); do
+        grep -qE "(OwnerUid|EstablishingAppUid): $uid[] ]" <<<"$(ad shell dumpsys connectivity | tr -d '\r')" && return 0
+        sleep 1
+    done
+    grep -qE "(OwnerUid|EstablishingAppUid): $uid[] ]" <<<"$(ad shell dumpsys connectivity | tr -d '\r')"
+}
+
 # The lab build's tunnel stopped at the run's end (--calls), never during a call: its screen's debug stop, then the app
 # closed; the released Advanced is left as it is, for the maintainer to switch on again.
 stop_tunnel() {
@@ -380,6 +414,8 @@ cleanup() {
             ad shell run-as "$ADVANCED" sh -c "'rm -f no_backup/lab/trace-*.bin'" >/dev/null 2>&1 || true
         fi
         [ "$KIND" = phone-calls ] || ad shell rm -f /data/local/tmp/sensor-qs.xml >/dev/null 2>&1 || true
+        # BH3's grant is the run's own: the phone's debug build is left without it.
+        [ "$OPS" = 0 ] || ad shell pm revoke "$ADVANCED" "$GRANT" >/dev/null 2>&1 || true
         stop_tunnel
         # The phone keeps none of the apps this run installed; those the maintainer installed stay for the next run.
         if [ "$INSTALLED" = 0 ]; then
@@ -405,7 +441,7 @@ trap cleanup EXIT
     echo "advanced $ADVANCED"
     echo "cases $CASES"
 } >"$OUT/run.txt"
-say "BH2's sensor log spike: run $RUN, $KIND, API $SDK_INT"
+say "$([ "$OPS" = 0 ] && echo "BH2's sensor log spike" || echo "BH3's spike of Android's record of use"): run $RUN, $KIND, API $SDK_INT"
 
 if [ "$KIND" = emulator ]; then
     ad logcat -G 16M >/dev/null 2>&1 || true
@@ -445,7 +481,7 @@ else
     done
 fi
 
-OBSERVED=0
+OBSERVED=0 RESTARTED=0
 if [ "$KIND" != phone-fixture-only ]; then
     if [ "$INSTALLED" = 1 ]; then
         grep -q 'DEBUGGABLE' <<<"$(ad shell dumpsys package "$ADVANCED" | tr -d '\r' | grep -m1 'pkgFlags=')" ||
@@ -477,20 +513,18 @@ if [ "$KIND" != phone-fixture-only ]; then
     else
         screen_on
     fi
-    timeout -k 5 60 "$ADB" -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez start true </dev/null >/dev/null || true
-    uid=$(uid_of "$ADVANCED")
-    for _ in $(seq 1 30); do
-        grep -qE "(OwnerUid|EstablishingAppUid): $uid[] ]" <<<"$(ad shell dumpsys connectivity | tr -d '\r')" && break
-        sleep 1
-    done
-    grep -qE "(OwnerUid|EstablishingAppUid): $uid[] ]" <<<"$(ad shell dumpsys connectivity | tr -d '\r')" ||
-        die "the network part's tunnel did not come up"
+    start_tunnel || die "the network part's tunnel did not come up"
     say "the tunnel is up"
     # Only the commands' own lines: the rest of the service's dump names the phone's networks and other apps' UIDs.
     if [ "$KIND" = phone-calls ]; then
         # Room for a run of calls (the engine's most, 1048576 events, 24 MiB): the trace is drained after each call too.
         trace=$(net lab-trace start 1048576 | grep '^lab-trace' || true)
         named="named=$CALL_APPS"
+    elif [ "$OPS" = 1 ]; then
+        trace="none, not asked for"
+        named="ops"
+        # A run on a phone may find the grant of the run before.
+        ad shell pm revoke "$ADVANCED" "$GRANT" >/dev/null 2>&1 || true
     else
         trace=$(net lab-trace start | grep '^lab-trace' || true)
         named=""
@@ -691,6 +725,201 @@ case_manual_call() {
     say "manual-call: ended"
 }
 
+# --- BH3's spike (--ops): Android's own record of use, the clipboard's entries, and what becomes of the grant. ---
+
+# One reading of the record through the network part, kept under the label $1; the rest are the dump's arguments (op=...,
+# forced: OpsSpike.kt).
+ops_read() {
+    local label=$1
+    shift
+    net sensor-ops-read "label=$label" "$@" | grep '^sensor-ops-' >>"$OUT/ops.txt" || say "the record was not read ($label)"
+}
+# A runtime or development permission $2 of the package $1 as Android's package service says it: granted, denied, or
+# absent where it lists none. Read whole: under pipefail a reader that stops early fails the pipe.
+permission_of() {
+    local held
+    held=$(ad shell dumpsys package "$1" | tr -d '\r' | sed -n "s/^ *android\.permission\.$2: granted=\(true\|false\).*/\1/p" | sort | tail -n 1)
+    case $held in true) echo granted ;; false) echo denied ;; *) echo absent ;; esac
+}
+# The grant after the step $1, for run.txt: as the package service says it, with Advanced's version and whether Android
+# holds it stopped; and the control, whether the two fixtures still hold the microphone's permission.
+grant_state() {
+    local dump version stopped
+    dump=$(ad shell dumpsys package "$ADVANCED" | tr -d '\r')
+    version=$(sed -n 's/^ *versionCode=\([0-9]*\).*/\1/p' <<<"$dump" | sed -n 1p)
+    stopped=$(sed -n 's/^ *User 0:.* stopped=\(true\|false\).*/\1/p' <<<"$dump" | sed -n 1p)
+    echo "grant $1 shell=$(permission_of "$ADVANCED" GET_APP_OPS_STATS) version=${version:-?} stopped=${stopped:-?}" >>"$OUT/run.txt"
+    echo "control $1 first=$(permission_of "$FIX" RECORD_AUDIO) second=$(permission_of "$FIX2" RECORD_AUDIO)" >>"$OUT/run.txt"
+    say "$(tail -n 2 "$OUT/run.txt" | paste -sd' ' -)"
+}
+# Advanced started again after a step that stopped it, and the record read by it.
+read_again() {
+    screen_on
+    start_tunnel || say "the network part's tunnel did not come up after the step $1"
+    ops_read "$1" op=record_audio
+}
+case_ops_ungranted() {
+    front "$FIX" ops-ungranted --es do mic --es seconds 3
+    wait_done ops-ungranted 1 20
+    front "$FIX2" ops-ungranted --es do mic --es seconds 3
+    wait_done ops-ungranted 2 20
+    front "$FIX" ops-ungranted --es do ops
+    wait_done ops-ungranted 3 20
+    ops_read ungranted forced op=record_audio,camera,read_clipboard
+}
+case_ops_grant() {
+    ad shell pm grant "$ADVANCED" "$GRANT"
+    # The same process, not started again: whether the app sees the grant at once.
+    ops_read granted op=record_audio
+    grant_state granted
+    # The observer's next readings see it too, before the first session.
+    sleep 2
+}
+# A clip of the lab's own words, set by the second fixture in front, so that the first reads another app's.
+COPIES=0
+clip_copy() {
+    COPIES=$((COPIES + 1))
+    front "$FIX2" clip-copy --es do clip --es clip copy --es delay 1500
+    wait_done clip-copy "$COPIES" 20
+}
+# The same from the background: Android lets an app out of sight set the clip.
+clip_change() {
+    COPIES=$((COPIES + 1))
+    send "$FIX2" clip-copy --es do clip --es clip copy
+}
+clip_read() { sleep 1; ops_read "$1-after" op=read_clipboard; }
+clip_front() { # $1 case, $2 act; the delay lets the window have the focus, which Android asks of a reader
+    clip_copy
+    front "$FIX" "$1" --es do clip --es clip "$2" --es delay 2500
+    wait_done "$1" 1 20
+    clip_read "$1"
+}
+clip_back() { # $1 case, $2 act
+    clip_copy
+    from_background "$1" --es do clip --es clip "$2"
+    clip_read "$1"
+}
+case_clip_read_front() { clip_front clip-read-front read; }
+case_clip_read_back() { clip_back clip-read-back read; }
+case_clip_has_front() { clip_front clip-has-front has; }
+case_clip_has_back() { clip_back clip-has-back has; }
+case_clip_change_front() {
+    front "$FIX" clip-change-front --es do clip --es clip listen --es seconds 7 --es delay 2500
+    sleep 5
+    clip_change
+    wait_done clip-change-front 1 25
+    clip_read clip-change-front
+}
+case_clip_change_back() {
+    front "$FIX" clip-change-back --es do clip --es clip listen --es seconds 9 --es delay 1000
+    sleep 2
+    home
+    sleep 1
+    clip_change
+    wait_done clip-change-back 1 30
+    clip_read clip-change-back
+}
+case_clip_keyboard() {
+    local keyboard
+    keyboard=$(ad shell settings get secure default_input_method | tr -d '\r')
+    [ "$KIND" != emulator ] || echo "keyboard ${keyboard%%/*}" >>"$OUT/run.txt"
+    front "$FIX2" clip-keyboard --ez field true --es do clip --es clip copy --es delay 5000
+    wait_done clip-keyboard 1 30
+    clip_read clip-keyboard
+}
+# Every operation of the list, once; on an emulator beside what the shell's own dump lists for the operation now: its
+# apps and operations, cut before any history of theirs, which this spike reads nowhere.
+case_ops_all() {
+    ops_read all
+    [ "$KIND" = emulator ] || return 0
+    local op
+    for op in RECORD_AUDIO CAMERA READ_CLIPBOARD; do
+        ad shell dumpsys appops --op "$op" | tr -d '\r' | sed '/[Hh]istor/,$d' >"$OUT/appops-${op,,}.txt" || true
+    done
+}
+case_grant_update() {
+    finish_observer
+    install_apk "$UPDATE_APK" || { say "the update did not install"; return 1; }
+    grant_state update
+    read_again update
+}
+# Whether Android says Advanced is hibernated, for run.txt.
+hibernation_state() {
+    [ "$SDK_INT" -ge 31 ] || return 0
+    echo "hibernation $1 state=$(ad shell cmd app_hibernation get-state "$ADVANCED" 2>&1 | tr -d '\r' | tr ' ' _ | sed -n 1p)" >>"$OUT/run.txt"
+}
+# Android's reset of unused apps' permissions, forced as its documentation says (developer.android.com, "App
+# hibernation", "Manually invoke hibernation behavior"): unused after a second, then the permission controller's job. The
+# job skips its first run after it was scheduled, and skips an app that runs: so the three apps are stopped first, and
+# the job runs up to three times, until the control, the fixtures' microphone permission, is gone.
+case_grant_reset() {
+    finish_observer
+    [ "$SDK_INT" -ge 30 ] || { say "the reset of unused apps' permissions: not in this version of Android (from 11 on)"; return 0; }
+    local controller threshold pkg
+    controller=$(ad shell cmd package list packages | tr -d '\r' | sed -n 's/^package:\(com\.\(google\.\)\?android\.permissioncontroller\)$/\1/p' | sort | tail -n 1)
+    [ -n "$controller" ] || { say "no permission controller found: the reset cannot be forced"; return 1; }
+    threshold=$(ad shell device_config get permissions auto_revoke_unused_threshold_millis2 | tr -d '\r')
+    [ "$SDK_INT" -lt 31 ] || ad shell device_config put app_hibernation app_hibernation_enabled true
+    ad shell device_config put permissions auto_revoke_unused_threshold_millis2 1000
+    home
+    for pkg in "$ADVANCED" "$FIX" "$FIX2"; do ad shell am force-stop "$pkg"; done
+    sleep 10
+    timeout -k 5 60 "$ADB" -s "$SERIAL" shell am wait-for-broadcast-idle </dev/null >/dev/null 2>&1 || true
+    for _ in 1 2 3; do
+        echo "reset job $(ad shell cmd jobscheduler run -u 0 -f "$controller" 2 2>&1 | tr -d '\r' | tr ' ' _ | sed -n 1p)" >>"$OUT/run.txt" || true
+        for _ in $(seq 1 10); do
+            [ "$(permission_of "$FIX" RECORD_AUDIO)$(permission_of "$FIX2" RECORD_AUDIO)" != denieddenied ] || break 2
+            sleep 2
+        done
+    done
+    # Advanced comes in the same run of the job as the control: a moment for it, then the state.
+    sleep 5
+    case $threshold in
+        "" | null) ad shell device_config delete permissions auto_revoke_unused_threshold_millis2 >/dev/null ;;
+        *) ad shell device_config put permissions auto_revoke_unused_threshold_millis2 "$threshold" ;;
+    esac
+    hibernation_state reset
+    grant_state reset
+    read_again reset
+}
+case_grant_hibernate() {
+    finish_observer
+    [ "$SDK_INT" -ge 31 ] || { say "app hibernation: not in this version of Android (from 12 on)"; return 0; }
+    ad shell device_config put app_hibernation app_hibernation_enabled true
+    ad shell am force-stop "$ADVANCED"
+    ad shell cmd app_hibernation set-state --user 0 "$ADVANCED" true
+    ad shell cmd app_hibernation set-state --global "$ADVANCED" true
+    sleep 3
+    hibernation_state hibernate
+    grant_state hibernate
+    read_again hibernate
+}
+# The restart, the run's last case. Android 10 writes a change of its packages' settings some ten seconds later, and a
+# restart sooner can lose it (docs/spikes, the opwatch probe, 2026-12-10): the grant itself is minutes old here.
+case_grant_reboot() {
+    finish_observer
+    ad logcat -d -v epoch >"$OUT/logcat.txt" 2>/dev/null || true
+    ad logcat -d -v epoch -s SensorFixture:I >"$OUT/fixture-dump.log" 2>/dev/null || true
+    RESTARTED=1
+    sleep 15
+    ad shell sync
+    timeout -k 5 60 "$ADB" -s "$SERIAL" reboot </dev/null || true
+    sleep 20
+    timeout 300 "$ADB" -s "$SERIAL" wait-for-device </dev/null || { say "the emulator did not come back"; return 1; }
+    for _ in $(seq 1 120); do
+        [ "$(timeout -k 5 20 "$ADB" -s "$SERIAL" shell getprop sys.boot_completed </dev/null 2>/dev/null | tr -d '\r')" != 1 ] || break
+        sleep 2
+    done
+    sleep 5
+    screen_on
+    for _ in $(seq 1 30); do
+        grep -q 'RUNNING_UNLOCKED' <<<"$(ad shell dumpsys user | tr -d '\r')" && break
+        sleep 2
+    done
+    grant_state reboot
+    read_again reboot
+}
+
 # A real call on the maintainer's own phone (--calls): the run says what the case asks, waits up to 10 min for the audio
 # mode of a call, then, reading only the mode and driving nothing, for it to be normal again (at most 20 min). A call
 # already up when the case begins is the case's call: in the A56's first session (2026-12-21) an IMO call began as the
@@ -762,6 +991,23 @@ drain_trace() {
     say "the engine's trace: $drain"
 }
 
+# The observer's sessions and timeline kept, the trace drained and both stopped: at the run's end, or before the first of
+# BH3's cases that stop the network part.
+FINISHED=0
+finish_observer() {
+    [ "$OBSERVED" = 1 ] && [ "$FINISHED" = 0 ] || return 0
+    FINISHED=1
+    if [ "$KIND" = emulator ]; then
+        net sensor-dump >"$OUT/observer.txt"
+    else
+        net sensor-dump | python3 -I "$HERE/check.py" --phone-filter "$OUT"
+    fi
+    say "the observer logged $(grep -c '^sensor-session ' "$OUT/observer.txt" || true) sessions"
+    [ "$KIND" = phone-calls ] || [ "$OPS" = 1 ] || drain_trace end
+    net sensor-stop >/dev/null
+    net lab-trace stop >/dev/null
+}
+
 if [ "$KIND" != phone-calls ]; then
     screen_on
     home
@@ -788,25 +1034,24 @@ for name in ${CASES//,/ }; do
     sleep 2
 done
 
-if [ "$OBSERVED" = 1 ]; then
-    if [ "$KIND" = emulator ]; then
-        net sensor-dump >"$OUT/observer.txt"
-    else
-        net sensor-dump | python3 -I "$HERE/check.py" --phone-filter "$OUT"
-    fi
-    say "the observer logged $(grep -c '^sensor-session ' "$OUT/observer.txt" || true) sessions"
-    [ "$KIND" = phone-calls ] || drain_trace end
-    net sensor-stop >/dev/null
-    net lab-trace stop >/dev/null
-fi
-[ "$KIND" = phone-calls ] || ad logcat -d -v epoch -s SensorFixture:I >"$OUT/fixture-dump.log" 2>/dev/null || true
+finish_observer
+# After BH3's restart the device's log no longer holds the run: it was kept before it.
+[ "$KIND" = phone-calls ] || [ "$RESTARTED" = 1 ] || ad logcat -d -v epoch -s SensorFixture:I >"$OUT/fixture-dump.log" 2>/dev/null || true
 [ -z "${LOGCAT:-}" ] || kill "$LOGCAT" 2>/dev/null || true
 LOGCAT=""
 stop_tunnel
-[ "$KIND" != emulator ] || ad logcat -d -v epoch >"$OUT/logcat.txt" 2>/dev/null || true
+[ "$KIND" != emulator ] || ad logcat -d -v epoch >"$OUT/logcat$([ "$RESTARTED" = 0 ] || echo -after-restart).txt" 2>/dev/null || true
 [ "$failed" = 0 ] || say "a case did not end in time (above)"
 [ "$CHECK" = 1 ] || exit "$failed"
 code=0
-python3 -I "$HERE/check.py" "$OUT" || code=$?
+if [ "$OPS" = 1 ]; then
+    # BH2's check joins each use to the observer's session (results.tsv); its criteria are BH2's, and only reported here.
+    bh2=0
+    python3 -I "$HERE/check.py" "$OUT" >/dev/null || bh2=$?
+    say "BH2's own criteria on these sessions: $([ "$bh2" = 0 ] && echo met || echo "not all met (summary.txt; exit $bh2)"), not judged by this run"
+    python3 -I "$HERE/check_ops.py" "$OUT" || code=$?
+else
+    python3 -I "$HERE/check.py" "$OUT" || code=$?
+fi
 [ "$code" != 0 ] || [ "$failed" = 0 ] || code=1
 exit "$code"

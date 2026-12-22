@@ -1,0 +1,10 @@
+// BH3's spike (lab/sensor-log/build-ops.sh): Advanced's debug build once more with its version code raised by one, so that
+// a run can update the app as a release does and read whether the grant of GET_APP_OPS_STATS holds (ADR 0060, decision
+// 7). An init script, so that the product's build has no switch for it; the debug build type alone.
+allprojects {
+    plugins.withId("com.android.application") {
+        androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
+            variant.outputs.each { it.versionCode.set(it.versionCode.get() + 1) }
+        }
+    }
+}
