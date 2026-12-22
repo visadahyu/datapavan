@@ -9,8 +9,8 @@ and CI checks that the two agree.
 
 Rows are added as they are run and checked. A missing row has no published result. A result that differs from
 its public source towards more exposure, or a behaviour that no public source states, is a possible new finding: it
-goes to Google first, under coordinated disclosure, and stays out of this repository until a fix ships or 90 days
-pass (ADR 0048, decision 4). A result more closed than its source is not a weakness; but the tools cannot tell the
+goes to its maker first (Google, or the phone's), under coordinated disclosure, and stays out of this repository until
+the maker answers or 45 days pass (ADR 0048, decision 4). A result more closed than its source is not a weakness; but the tools cannot tell the
 two apart, so every `not held`, and every trigger that M1 registered before its runs, stops the row until it has
 been read privately ([M1's pre-registration](M1-PREREGISTRATION.md)).
 
