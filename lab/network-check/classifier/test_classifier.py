@@ -778,6 +778,82 @@ class Rule(unittest.TestCase):
                           not (arm.host == "a" and arm.family == 4 and number < count) else None)["tls-name"].sometimes()
         self.assertEqual((passes(1), passes(2)), (False, True))
 
+    def rates(self, test, control, tested):
+        """Transfers at these rates, by turns, for the arms that are `tested` and for the others."""
+        left = {True: list(test), False: list(control)}
+        return looked(lambda arm, number: {"curve": made.curve(left[tested(arm)].pop(0), plan.BYTES)}
+                      if arm.kind == "get" and left[tested(arm)] else None)
+
+    def test_how_sharp_an_order_must_be(self):
+        """One of 36 pairs the wrong way round is 2 in 924: enough for a name, not for one of five ways."""
+        slow, fast = [10, 11, 12, 13, 14, 31], [30, 40, 41, 42, 43, 44]
+        near = self.rates(slow, fast + [45] * 6, lambda arm: arm.name == "x")
+        self.assertEqual((near["slow-name"].verdict, near["slow-path"].verdict), (rule.SEEN, UNKNOWN))
+        # The tested name's come first in the plan, then the control's, which server c's are held against.
+        far = [self.rates(slow, rest, lambda arm: arm.host == "c")["slow-path"].verdict
+               for rest in ([2000] * 6 + fast, [2000] * 6 + fast[1:] + [32])]
+        self.assertEqual(far, [UNKNOWN, rule.SEEN])
+
+    def test_a_port_that_is_slow(self):
+        for port in (443, 8443):
+            self.assertEqual(self.only(self.slow(17.5, "get", port=port), "slow-path")["slow-path"].about, str(port))
+            self.assertEqual(self.only(self.stop("get", port=port), "cut-path")["cut-path"].about, str(port))
+
+    def test_transfers_of_one_server_that_were_not_run(self):
+        """Every server's transfers must have come through for "not seen" of a path; the tested name's are apart."""
+        found = looked(of(made.SKIPPED, "get", host="b"))
+        self.assertEqual((found["cut-path"].verdict, found["slow-path"].verdict), (UNKNOWN, UNKNOWN))
+        found = looked(of(made.SKIPPED, "get", host="c"))
+        self.assertEqual((found["cut-path"].verdict, found["cut-name"].verdict, found["slow-name"].verdict),
+                         (UNKNOWN, rule.NOT_SEEN, rule.NOT_SEEN))
+
+    def test_the_encrypted_resolver_over_one_family(self):
+        """Silent over IPv6 alone, its port 53 as well: that server, over that family."""
+        found = self.only(of(made.NO_WAY_IN, "doh", "dns-who", family=6), "encrypted-dns", "address")
+        self.assertEqual((found["address"].about, found["address"].families), (["out"], (6,)))
+        # Its port 53 answers: not the server.
+        self.only(of(made.NO_WAY_IN, "doh"), "encrypted-dns")
+
+    def test_four_tries_are_enough_for_the_other_resolver(self):
+        def network(arm, number):
+            if arm.kind in ("doh", "dns") and arm.host == "out" and arm.family == 4:
+                return made.NO_WAY_IN if arm.kind == "doh" or number < 4 else made.SKIPPED
+            return None
+        self.assertEqual(looked(network)["address"].about, ["out"])
+
+    def test_requests_that_were_lost(self):
+        """Some are lost, none is answered by another: enough came through to say that no page stands in every server's place."""
+        def some(count):
+            return looked(lambda arm, number: {"how": "timeout", "stage": "answer"} if arm.kind == "http" and arm.name == "c" and
+                          number < count else None)["http-any-host"].verdict
+        self.assertEqual((some(4), some(5), some(6)), (rule.NOT_SEEN, UNKNOWN, UNKNOWN))
+
+    def test_datagrams_of_one_port_that_were_not_sent(self):
+        found = looked(of(made.SKIPPED, "udp", port=443))
+        self.assertEqual((found["udp"].verdict, found["udp-port"].verdict), (rule.NOT_SEEN, UNKNOWN))
+        # Server c's datagrams alone are silent, on both ports: no word of a port.
+        found = looked(of(made.SILENT, "udp", host="c"))
+        self.assertEqual((found["udp-port"].verdict, found["udp"].verdict), (UNKNOWN, rule.NOT_SEEN))
+
+    def test_quic_where_the_control_was_not_tried(self):
+        found = looked(of(made.SKIPPED, "quic", host="c"))
+        self.assertEqual((found["quic"].verdict, found["quic-name"].verdict), (rule.NOT_SEEN, rule.NOT_SEEN))
+        found = looked(of(made.SKIPPED, "quic-x"))
+        self.assertEqual((found["quic"].verdict, found["quic-name"].verdict), (rule.NOT_SEEN, UNKNOWN))
+
+    def test_one_made_up_name_that_was_not_asked(self):
+        self.assertEqual(looked(of(made.SKIPPED, "dns-m"))["dns-made-up"].verdict, UNKNOWN)
+        self.assertEqual(looked(of(made.SKIPPED, "dns-w"))["dns-made-up"].verdict, UNKNOWN)
+
+    def test_a_page_for_half_of_the_requests(self):
+        """At one server, some requests for the control's Host are answered by another and the rest are lost."""
+        def network(arm, number):
+            if arm.kind in ("http", "lines") and arm.host == "b":
+                return made.PAGE if number % 3 and arm.kind == "http" else {"how": "timeout", "stage": "answer"}
+            return None
+        found = looked(network)
+        self.assertEqual((found["http-any-host"].verdict, found["address"].verdict), (rule.SEEN, UNKNOWN))
+
     def test_loss_alone(self):
         """Tries that fail by chance, at any rate, whatever the test: not more false findings than the threshold allows."""
         for rate in (0.05, 0.3, 0.6):
