@@ -133,7 +133,7 @@ def score(truths, runs, words):
     return tallies, left_out
 
 
-def show(tallies, left_out, out=sys.stdout):
+def show(tallies, left_out, out):
     def say(*said):
         print(*said, file=out)
     for family, tally in tallies.items():
@@ -169,7 +169,7 @@ def main():
         sys.exit(__doc__)
     with open(arguments[0], encoding="utf-8") as file:
         truths = [json.loads(line) for line in file]
-    show(*score(truths, arguments[1], words))
+    show(*score(truths, arguments[1], words), sys.stdout)
 
 
 if __name__ == "__main__":

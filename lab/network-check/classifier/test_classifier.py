@@ -4,6 +4,7 @@
 
     python3 -I test_classifier.py [CLASS[.TEST] ...]"""
 
+import contextlib
 import io
 import json
 import math
@@ -177,6 +178,9 @@ class Reader(unittest.TestCase):
         run = lines.read("".join(json.dumps(line) + "\n" for line in self.lines))
         self.assertEqual((run.seed, run.forbidden, run.parts), (1, None, plan.PARTS))
         self.assertEqual(sum(bool(went.arm.after) for went in run.tries), 4 * len(plan.AFTER))
+        # A try's time is the part's own beginning and its own time in it.
+        late = next(went for went in run.tries if (went.arm.label, went.round) == ("tls-c@b:443/4", 2))
+        self.assertEqual(late.at, 2 * 300_000 + 2 * 3000)
 
     def test_the_labs_truth_is_refused(self):
         self.refused(self.changed("tls-c", mode="name-reset"), "mode")
@@ -902,6 +906,9 @@ class Score(unittest.TestCase):
         self.assertEqual(tallies["one"].false, [])
         self.assertEqual((tallies["two"].false, tallies["two"].none), ([("false", False, ["tls-name"])], 3))
         self.assertIn("a false finding in networks without blocking: 1 of 3 (33 %; 1 to 91 %)", said)
+        self.assertIn("a false finding in networks with blocking: 0 of 3 (0 %; 0 to 71 %)", said)
+        self.assertIn("networks with a false open: 1 of 3 (33 %; 1 to 91 %)", said)
+        self.assertIn("two: 3 networks, 3 without blocking", said)
         self.assertEqual(dict(tallies["one"].whole), {"with a false open": 1, "with all of it named": 1,
                                                       "with all of it named and nothing else": 1})
 
@@ -953,8 +960,40 @@ class Score(unittest.TestCase):
         self.assertEqual((dict(tallies), len(left_out)), ({}, 2))
         self.assertIn("In no share: 2 runs", said)
 
+    def test_how_often_it_could_not_tell(self):
+        """Nothing was sent, and everything was seen to pass: all of the questions of one of two networks."""
+        head = json.loads(made.run().splitlines()[0])
+        head["run"]["forbidden"] = "another VPN"
+        truths = [{"name": name, "family": "one", "acts": []} for name in ("sent", "not")]
+        tallies, _, said = self.score(truths, {"sent": lambda arm, number: None, "not": json.dumps(head)})
+        self.assertEqual(sorted(tallies["one"].unknown), [0, 1])
+        self.assertIn('"could not tell": 50 % of the 25 questions', said)
+
+    def test_the_command(self):
+        with tempfile.TemporaryDirectory() as folder:
+            os.makedirs(os.path.join(folder, "it"))
+            for name, text in (("it/client.jsonl", made.run(of(made.SILENT, "tls-x"))), ("words", '{"sni": ["tls-name"]}'),
+                               ("truth", json.dumps({"name": "it", "family": "one", "acts": ["sni"]}))):
+                with open(os.path.join(folder, name), "w", encoding="utf-8") as file:
+                    file.write(text)
+            out, sys.argv = io.StringIO(), ["score.py", "--words", f"{folder}/words", f"{folder}/truth", folder]
+            with contextlib.redirect_stdout(out):
+                score.main()
+            self.assertIn("tls-name: right 1 of 1", out.getvalue())
+            out, sys.argv = io.StringIO(), ["rule.py", f"{folder}/it/client.jsonl"]
+            with contextlib.redirect_stdout(out):
+                rule.main()
+            *found, last = map(json.loads, out.getvalue().splitlines())
+            self.assertEqual([one["kind"] for one in found], list(rule.KINDS))
+            self.assertEqual(set(last), {"not_told_apart", "not_looked_at"})
+            for words in ([], [f"{folder}/truth"]):
+                sys.argv = ["rule.py", *words]
+                self.assertRaises(SystemExit, rule.main)
+
     def test_shares(self):
         self.assertEqual(score.share(0, 0), "none")
+        self.assertEqual(score.share(200, 200), "200 of 200 (100 %; 98 to 100 %)")
+        self.assertEqual(score.share(100, 200), "100 of 200 (50 %; 43 to 57 %)")
         self.assertTrue(math.isclose(exact.interval(0, 40)[1], 0.0881, abs_tol=1e-3))
 
 
