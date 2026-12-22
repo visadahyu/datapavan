@@ -340,7 +340,11 @@ maintainer is recorded).**
   tunnel's DNS address, asks Android again whose socket sent it when the app was silent for a second
   (`Limits::udp_reask`), or thirty seconds after Android last named it. The datagram waits for the answer, off the
   event loop: about 3 ms on the Galaxy A40, 11 ms in deep idle (the engine spike of 2026-11). Linux hands out a
-  free port at random among about 28,000, so a port rarely comes back to another app within a second. The cost is
+  free port at random among about 28,000, so a port rarely comes back to another app within a second. Rarely is not
+  never, for an app that closes its socket at once: in the handover check's run 51192420202, one of 132,498 datagrams from
+  sockets closed as soon as they had sent left directly, from Datapavan's own port, though its app goes through the tool; it
+  came as the tunnel was set up again, so Android was asked late. By Android's code it names whoever holds the port when it is
+  asked; that this was so here is reasoned, not shown. The cost is
   one Binder call for each pause of an app socket, and one every thirty seconds for one that never pauses: a socket
   that keeps a connection alive every 30 s adds about 1,400 a night, beside the 984 lookups of a whole night in
   that spike. Lookups cost more: one takes no answer asked before it came (below), so a lookup that finds no flow

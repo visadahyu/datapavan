@@ -14,6 +14,7 @@ import java.net.InetSocketAddress;
 import java.net.NetworkInterface;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -29,7 +30,9 @@ import java.util.concurrent.atomic.AtomicLong;
  * One case's traffic, each kind on threads of its own until the case is halted:
  *
  * - {@code tcp-new}: a new TCP connection after another, each of which sends its mark once it is made;
- * - {@code udp-new}: a new UDP socket every 2 ms, which says the way out it is given and sends a datagram;
+ * - {@code udp-new}: a new UDP socket every 2 ms, which says the way out it is given and sends a datagram; it is closed a second
+ *   later, as an app that waits for an answer closes it, not at once: Android tells whose a datagram is by who holds the port
+ *   when it is asked, which may be another app by then (ADR 0044, "Whose a datagram is");
  * - {@code name-c}: names asked through the C library's getaddrinfo, which Java's InetAddress calls, each on a thread of its
  *   own, so that one goes out all along also where answers take seconds;
  * - {@code name-api}: names asked through Android's own DnsResolver;
@@ -52,6 +55,8 @@ final class HandoverTraffic {
     private static final Map<String, HandoverTraffic> RUNNING = new ConcurrentHashMap<>();
     private static final Map<InetAddress, String> KNOWN = new ConcurrentHashMap<>();
     private static final Executor SAME_THREAD = Runnable::run;
+    /** How long a new UDP socket stays open after its datagram. */
+    private static final long KEPT_MS = 1_000;
     private static final int TCP_THREADS = 3;
     /** Lookups of a kind that may wait for their answer at once: Android's resolver takes 256 of an app's. */
     private static final int WAITING = 96;
@@ -318,7 +323,13 @@ final class HandoverTraffic {
     private void udpNew(Sum sum) throws Exception {
         String last = null;
         long sent = 0;
+        ArrayDeque<FileDescriptor> kept = new ArrayDeque<>();
+        ArrayDeque<Long> since = new ArrayDeque<>();
         while (going()) {
+            while (!since.isEmpty() && SystemClock.elapsedRealtime() - since.peek() >= KEPT_MS) {
+                since.remove();
+                Os.close(kept.remove());
+            }
             String way = "none";
             FileDescriptor socket = null;
             try {
@@ -331,6 +342,9 @@ final class HandoverTraffic {
                     Os.write(socket, mark, 0, mark.length);
                     sum.sent(way);
                     sent = now;
+                    kept.add(socket);
+                    since.add(now);
+                    socket = null;
                 }
             } catch (ErrnoException | IOException e) {
                 // Refused: the way it had, or none, is what is told.
@@ -349,6 +363,7 @@ final class HandoverTraffic {
             }
             Thread.sleep(2);
         }
+        for (FileDescriptor socket : kept) Os.close(socket);
     }
 
     private void nameC(Sum sum) {
