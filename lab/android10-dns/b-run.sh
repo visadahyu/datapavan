@@ -1,11 +1,16 @@
 #!/usr/bin/env bash
 # The harness of option B's prototype (ADR 0058, point 9; the strategy repository's
 # research/2026-11-w9/b-prototype-plan-2026-12-10.md, section 4): experiments 4, 5, 6, 7, 10 and 11 of the frontier
-# research of 2026-12-10, each by one command, on dp-api29 (Android 10), and experiments 5 and 7 on the A40 (Android
-# 11) in `forced-all`. Each writes its raw results to a folder, B_OUT (build/android10-b/<UTC time>/ by default):
-# results.txt (every `result` line it prints), env.tsv, status.tsv (B's status line and the resolver's lines at each
-# step), fetches.tsv (each try of the workload app), and an experiment's own files (memory.tsv, screenshots, the
-# lab's logs). It prints the numbers each settle criterion needs on `result` lines.
+# research of 2026-12-10, each by one command, on an Android 10 emulator (.github/workflows/standins-spike.yml, or
+# dp-api29 here), and experiments 5, 7 and 11 on the A40 (Android 11) in `auto` and `forced-all`. Each writes its raw
+# results to a folder, B_OUT (build/android10-b/<UTC time>/ by default): results.txt (every `result` line it prints),
+# env.tsv, status.tsv (B's status line and the resolver's lines at each step), fetches.tsv (each try of the workload
+# app), and an experiment's own files (memory.tsv, cpu.tsv, screenshots, the lab's logs). It prints the numbers each
+# settle criterion needs on `result` lines; lab/android10-dns/b_check.py judges a run's folder by the criteria.
+#
+# B's modes since BH8's unit 1 (2026-12-22): `auto`, B for each lookup Android names no app for and A's way for every
+# lookup an app makes under its own UID, decided lookup by lookup; and `forced-all`. Until then `auto` turned B off for a
+# minute at any app's own lookup (so whenever a browser was used), and `forced` was today's `auto`.
 #
 #   ANDROID_SERIAL=emulator-5554 lab/android10-dns/b-run.sh EXPERIMENT...
 #
@@ -14,20 +19,25 @@
 #            encrypted way, the tunnel and the tool only); fresh and warm names, B_TRIES tries each (20)
 #   5        breakage: the image's apps (Chrome, YouTube, Maps, GMS, which need the engine's own resolvers, so this part
 #            runs first) and the project's fixtures (the workload app's TCP, UDP and two names of one address, WebView,
-#            ping, the tunnel), directly and through the tool, under A, B forced and B auto (B_MODES); the auto runs
-#            record each turn of the gate, the share of lookups B answered and the UIDs that turned it off
+#            ping, the tunnel, and the gate's case: an app's own lookup, as a browser's DNS client makes one, then a
+#            fetch by name within the same minute), directly and through the tool, under A and B auto (B_MODES); the auto
+#            runs record the share of lookups B answered, how many flows of lookups were apps' own, and their UIDs
 #   6        engine restart: a handover (setup-again; addresses-force spare), the network process killed with
 #            always-on set, and ADR 0047's profile on with the screen off and on; A against B
 #   7        stale stand-ins after the tunnel stops the user's way: a fetch each second for 90 s; A against B
 #   10       the tool reconnecting, and which names go plain: its own connection, again, with the encrypted ways
 #            censored and a direct app fetching, after a handover, after the process dies; A, B fetch on, B fetch off
 #   11       memory and CPU: core/net/tests/standins_memory.rs (bytes per name, B_NO_CARGO=1 skips it); the network
-#            process's footprint with 0, 1,024 and 4,096 names (the map's cap) and after `clear`, B_CYCLES cycles (5);
-#            the CPU of B_CPU_TRIES fetches (100) under A and B
-#   smoke    11 shortened (one cycle, ten fetches, no cargo): the harness end to end, for its own check
+#            process's footprint with 0, 1,024 and 4,096 names (the map's cap) and after `clear`, B_CYCLES cycles (5),
+#            each from a force-stop, its 0-name point read once the app gave its freed pages back and its heap settled;
+#            the network process's CPU over B_CPU_ROUNDS rounds (6) under A and B in turn, of B_CPU_TRIES connections
+#            by name (300) and of B_CPU_MB MB downloaded by name (200)
+#            B_PARTS ("memory cpu") runs one part alone
+#   smoke    11 shortened (one cycle, one round of ten fetches and 20 MB, no cargo): the harness end to end
 #
-# On dp-api29 (B_VENUE=emulator, the default): the emulator is started with `-dns-server 10.153.53.1`, the DNS lab's
-# resolver. The network part must be the lab's build, installed by the operator from its literal path (the lane
+# On an emulator (B_VENUE=emulator, the default): it is started with `-dns-server 10.153.53.1`, the DNS lab's resolver,
+# but for experiment 5 and experiment 4's way direct-censored, which need a network Android validates: without it. The
+# network part must be the lab's build, installed by the operator from its literal path (the lane
 # guard), this script installs no build of it:
 #   (cd android && ./gradlew --offline --no-daemon -Pdatapavan.edition=advanced --project-cache-dir .gradle-advanced \
 #       -Pdatapavan.standInsB=true -Pdatapavan.rustRelease=true :app:assembleDebug)
@@ -42,13 +52,17 @@
 # one goes directly, so that Android's lookups reach option A's ways and B's gate. At the end it puts back what it
 # changed, removes its lab apps, and stops the labs it started (stop, not down).
 #
-# On the A40 (B_VENUE=a40): nothing is installed or cleared. The lab build, its tunnel running, the encrypted resolver
-# on, and for experiment 7 the workload app are the maintainer's, installed from his terminal. The call state is read
-# before every input (adb-ui.sh's call_idle); it never taps. Experiment 5 runs the apps of B_A40_APPS (packages, by
-# commas) under A and `forced-all`, each started from its launcher and left 30 s, the screen kept, stopping at nothing
-# because it answers nothing; experiment 7 fetches B_A40_FETCH (example.com:80).
+# On the A40 (B_VENUE=a40; lab/android10-dns/A40.md holds the commands): nothing is installed or cleared. The lab build,
+# its tunnel running, the encrypted resolver on, an app routed for `auto` (B answers lookups only while a tunnel or the
+# tool carries some app), and for experiments 7 and 11 the workload app are the maintainer's, installed from his
+# terminal. The call state is read before every input (adb-ui.sh's call_idle); it never taps. Experiment 5 runs the apps
+# of B_A40_APPS (packages, by commas) under A, `auto` and `forced-all`, each started from its launcher and left 30 s, the
+# screen kept, stopping at nothing because it answers nothing; experiment 7 fetches B_A40_FETCH (example.com:80);
+# experiment 11 force-stops the lab build and starts it again in each cycle, and its CPU part, only with
+# B_A40_CPU_FETCH (a server of the project's own, NAME:PORT), makes the connections alone.
 #
-#   B_TRIES (20), B_CYCLES (5), B_CPU_TRIES (100), B_MODES, B_WAYS (experiment 4's), B_OUT, B_NO_CARGO, B_KEEP_LABS=1
+#   B_TRIES (20), B_CYCLES (5), B_CPU_ROUNDS (6), B_CPU_TRIES (300), B_CPU_MB (200), B_PARTS, B_MODES, B_WAYS (experiment 4's),
+#   B_OUT, B_NO_CARGO, B_KEEP_LABS=1
 #   (leave the labs running), B_CHROME=1 (experiments 6 and 7 also reload a lab page in Chrome, once it is past its
 #   first-run screen, which this script never answers)
 set -euo pipefail
@@ -66,7 +80,9 @@ CHROME=com.android.chrome
 VENUE=${B_VENUE:-emulator}
 TRIES=${B_TRIES:-20}
 CYCLES=${B_CYCLES:-5}
-CPU_TRIES=${B_CPU_TRIES:-100}
+CPU_TRIES=${B_CPU_TRIES:-300}
+CPU_ROUNDS=${B_CPU_ROUNDS:-6}
+CPU_MB=${B_CPU_MB:-200}
 # This computer's address on the DNS lab's network b-lab, which every name under b-lab.test answers.
 B_HOST=198.51.100.1
 ENCRYPTED_FRONTS=(relay target-a target-b doh dot)
@@ -83,7 +99,7 @@ case $VENUE in
     a40)
         is_emulator && { echo "B_VENUE=a40: $ANDROID_SERIAL is an emulator" >&2; exit 2; }
         for e in "$@"; do
-            case $e in 5 | 7) ;; *) echo "on the A40 only experiments 5 and 7 run (forced-all)" >&2; exit 2 ;; esac
+            case $e in 5 | 7 | 11) ;; *) echo "on the A40 only experiments 5, 7 and 11 run (auto and forced-all)" >&2; exit 2 ;; esac
         done
         ;;
     *) echo "B_VENUE is emulator or a40" >&2; exit 2 ;;
@@ -143,7 +159,7 @@ trap cleanup EXIT
 b_status() { dump standins-b status | sed -n 's/^ *\(standins-b mode .*\)$/\1/p' | head -1; }
 # The value after the word $1 on B's status line $2.
 b_field() { awk -v k="$1" '{ for (i = 2; i < NF; i += 2) if ($i == k) { print $(i + 1); exit } }' <<<"$2"; }
-# B's mode $1 (off, auto, forced, forced-all) and fetch $2 (on, off), checked on its status line.
+# B's mode $1 (off, auto, forced-all) and fetch $2 (on, off), checked on its status line.
 b_set() {
     local line
     dump standins-b mode "$1" >/dev/null
@@ -155,9 +171,8 @@ b_set() {
 mode_of() {
     case $1 in
         A) echo "off on" ;;
-        B-fetch-on | B-forced) echo "forced on" ;;
-        B-fetch-off) echo "forced off" ;;
-        B-auto) echo "auto on" ;;
+        B-fetch-on | B-auto) echo "auto on" ;;
+        B-fetch-off) echo "auto off" ;;
         B-forced-all) echo "forced-all on" ;;
         *) fail "no such mode label: $1" ;;
     esac
@@ -277,6 +292,9 @@ setup_emulator() {
     EMULATOR_DNS=${before% *}
     [ "$EMULATOR_DNS" = 10.53.5.5 ] || echo "  note: the emulator's own resolver is not the lab's (probe.dnslab.test: $before); experiment 7 needs it: start the emulator with -dns-server 10.153.53.1"
     tool_start
+    # The lab's CA alone before the network part's first exchange, which builds its trust once (use_lab_dns): the lab's
+    # tables then take whenever they are applied, and the shipped ones answer until then (the probe of 2026-12-11).
+    dnslab_push_ca "$WORK"
     tunnel_start
     [ -n "$(b_status)" ] || fail "the network part answers no standins-b status: it is not the lab's build (-Pdatapavan.standInsB=true); install it from $APK_NAMED"
     b_set off on
@@ -335,6 +353,7 @@ write_env() {
         printf 'installed_apk_path\t%s\n' "$(adb shell pm path "$PKG" </dev/null | tr -d '\r' | head -1)"
         printf 'sdk\t%s\n' "$(adb shell getprop ro.build.version.sdk </dev/null | tr -d '\r')"
         printf 'fingerprint\t%s\n' "$(adb shell getprop ro.build.fingerprint </dev/null | tr -d '\r')"
+        printf 'huge_pages\t%s\n' "$(huge_pages)"
         printf 'private_dns_mode_before\t%s\n' "${PRIVATE_MODE:-unchanged}"
         printf 'emulator_dns_probe\t%s\n' "${EMULATOR_DNS:--}"
         printf 'test_server_port\t%s\n' "${PORT:--}"
@@ -342,6 +361,7 @@ write_env() {
     } >"$OUT/env.tsv"
 }
 
+# (Experiment 11 starts its processes afresh by a force-stop instead: `fresh_network_process`.)
 # The network process ended as Android's low-memory killer ends one, always-on set; where Android does not start the
 # tunnel again within 15 s (Android 10 did not within 60 s, 2026-12-11, dp-api29), the service is started again from
 # its screen. Prints how it came back ("always-on N s" or "started N s"), and the lab's tables are read again.
@@ -397,10 +417,13 @@ route_way() {
 # Fetches each name of $3 (by commas) at port $4, $5 times over, $6 ms apart, each connection within $7 ms; each try a
 # row of fetches.tsv under the experiment $1 and case $2. Prints how many tries were ok, out of how many.
 fetch_case() {
-    local exp=$1 case=$2 names=$3 port=$4 repeat=${5:-1} gap=${6:-0} timeout=${7:-8000} count
+    local exp=$1 case=$2 names=$3 port=$4 repeat=${5:-1} gap=${6:-0} timeout=${7:-8000} count wait
     count=$(tr ',' '\n' <<<"$names" | grep -c . || true)
-    WORKLOAD_WAIT=$((count * repeat * (gap / 1000 + timeout / 1000 + 7) + 30)) \
-        workload --es fetch "$names:$port" --ei fetch-repeat "$repeat" --ei fetch-gap "$gap" --ei fetch-timeout "$timeout" ||
+    # Every try may run into its timeout; ten minutes at most, so that an app that hangs ends in this run's own words.
+    wait=$((count * repeat * (gap / 1000 + timeout / 1000 + 7) + 30))
+    [ "$wait" -le 600 ] || wait=600
+    WORKLOAD_WAIT=$wait \
+        workload --es fetch "$names:$port" --ei fetch-repeat "$repeat" --ei fetch-gap "$gap" --ei fetch-timeout "$timeout" ${FETCH_PATH:+--es fetch-path "$FETCH_PATH"} ||
         echo "  note: the workload app did not finish case $case in time" >&2
     { workload_log | grep '^fetch ' || true; } | awk -v e="$exp" -v c="$case" 'BEGIN { OFS = "\t" } {
         last = $12; for (i = 13; i <= NF; i++) last = last " " $i
@@ -561,7 +584,7 @@ app_present() { installed "$1" && echo yes || echo no; }
 
 # The image's apps, under the engine's own resolvers (no lab tables yet).
 experiment_5_apps() {
-    local modes=(${B_MODES:-A B-forced B-auto}) way mode app uid sites site n verdict line
+    local modes=(${B_MODES:-A B-auto}) way mode app uid sites site n verdict line
     sites=(${B_SITES:-https://www.wikipedia.org/ https://www.bbc.com/ https://github.com/ https://www.openstreetmap.org/ https://www.cloudflare.com/})
     if [ "$LAB_DNS" = 1 ]; then
         result "5 apps skipped: the engine reads the lab's tables already; run experiment 5 first or alone"
@@ -617,18 +640,22 @@ experiment_5_apps() {
     done
 }
 
-# The auto runs (audit M4): the gate's turns, the share of lookups B answered, the UIDs that turned it off.
+# The auto runs: the share of lookups Android names no app for that B gave a stand-in, and beside them the flows of
+# lookups apps made under their own UIDs (`named`), which stay A's and turn nothing off, with the last of those UIDs.
 auto_line() {
     [ "$3" = B-auto ] || return 0
     local line
     line=$(b_status)
-    result "$1 auto $2 turns $(b_field turns "$line") asked $(b_field asked "$line") given $(b_field given "$line") real $(b_field real "$line") off $(b_field off "$line") share-given $(awk -v g="$(b_field given "$line")" -v a="$(b_field asked "$line")" 'BEGIN { if (a > 0) printf "%.2f", g / a; else print "-" }') asked-by $(b_field asked-by "$line")"
+    result "$1 auto $2 named $(b_field named "$line") asked $(b_field asked "$line") given $(b_field given "$line") real $(b_field real "$line") off $(b_field off "$line") share-given $(awk -v g="$(b_field given "$line")" -v a="$(b_field asked "$line")" 'BEGIN { if (a > 0) printf "%.2f", g / a; else print "-" }') asked-by $(b_field asked-by "$line")"
 }
 
 # The project's own fixtures, under the lab's resolvers.
 experiment_5_fixtures() {
     use_lab_dns
-    local modes=(${B_MODES:-A B-forced B-auto}) way mode name said line
+    local modes=(${B_MODES:-A B-auto}) way mode name said line dns
+    # The network part's own DNS address, as Android's resolver asks it (the dump's third address).
+    dns=$(sed -n 's/^ *addresses [^ ]* [^ ]* \([^ ]*\) .*/\1/p' <<<"$(dump)")
+    [ -n "$dns" ] || fail "the dump names no DNS address of the network part's"
     for way in direct tool tunnel; do
         route_way "$way"
         for mode in "${modes[@]}"; do
@@ -661,6 +688,13 @@ experiment_5_fixtures() {
                 said=$(adb shell "ping -c 2 -W 2 p$RUN-${mode,,}-$way.b-lab.test >/dev/null 2>&1 && echo answered || echo no-answer" </dev/null | tr -d '\r')
                 result "5 fixtures $way $mode ping $said (ICMP to a stand-in is refused by design: B's gap, not its breakage)"
             fi
+            # The gate per lookup: the app's own lookup, from its own socket and so under its own UID, as Chrome's DNS
+            # client makes one on Android 10, then at once a fetch by name through Android's resolver. The first is A's
+            # (a real address for a direct app), and the second still gets B's stand-in and is answered.
+            name="n$RUN-${mode,,}-$way.b-lab.test"
+            [ "$way" != tunnel ] || name="a43-$RUN-${mode,,}.b-lab.test"
+            workload --es own-dns "own-$name@$dns" --es fetch "$name:$([ "$way" = tunnel ] && echo 8080 || echo "$PORT")" || true
+            result "5 fixtures $way $mode gate own-lookup $(workload_log | awk '$1 == "own-dns" { print ($3 == "failed:") ? "failed" : $3 }' | tail -1) then fetch $(workload_log | awk '$1 == "fetch" { print $5, $10 }' | tail -1)"
             auto_line 5 "fixtures/$way/$mode" "$mode"
             note_status 5 "fixtures/$way/$mode" after
             line=$(b_status)
@@ -669,11 +703,11 @@ experiment_5_fixtures() {
     done
 }
 
-# On the A40: the maintainer's apps under A and forced-all, each from its launcher, no input past that.
+# On the A40: the maintainer's apps under A, auto and forced-all, each from its launcher, no input past that.
 experiment_5_a40() {
     [ -n "${B_A40_APPS:-}" ] || fail "B_A40_APPS names the A40's apps for experiment 5 (packages, by commas)"
-    local mode app uid
-    for mode in A B-forced-all; do
+    local mode app uid modes=(${B_MODES:-A B-auto B-forced-all})
+    for mode in "${modes[@]}"; do
         set_label "$mode"
         note_status 5 "a40/$mode" before
         for app in ${B_A40_APPS//,/ }; do
@@ -687,6 +721,7 @@ experiment_5_a40() {
             call_idle || fail "the phone is in a call"
             adb shell am force-stop "$app" </dev/null
         done
+        auto_line 5 "a40/$mode" "$mode"
         note_status 5 "a40/$mode" after
     done
 }
@@ -873,36 +908,78 @@ experiment_10() {
 
 # --- experiment 11: memory and CPU ---------------------------------------------------------------------------------
 
-# The network process's footprint and native heap, in KB: "FOOTPRINT NATIVE", or "- -".
-footprint_kb() {
-    local pid dump=$WORK/meminfo
-    pid=$(adb shell pidof "$PKG:network" </dev/null | tr -d '\r')
-    [ -n "$pid" ] || { echo "- -"; return; }
-    { adb shell dumpsys meminfo -d "$pid" </dev/null || true; } | tr -d '\r' >"$dump"
-    python3 -I "$ROOT/scripts/network-memory.py" read "$dump" | awk '{ v[$1] = $2 } END { print v["footprint"], v["native_heap"] }'
+# The kernel's transparent huge pages, as set now: "always", "madvise", "never", or "-" where it cannot be read. Android
+# 10's pinned image has "always", under which the footprint of one build was seen to swing by up to 10 MB between cycles
+# with the same live memory (the unit android10-pages, 2026-12-22, its cause not proven then).
+huge_pages() {
+    local said
+    said=$({ adb shell su 0 cat /sys/kernel/mm/transparent_hugepage/enabled </dev/null 2>/dev/null || true; } | sed -n 's/.*\[\([a-z]*\)\].*/\1/p')
+    echo "${said:--}"
 }
-# A network process of its own for a cycle: the allocator keeps what a clear freed, and a later fill reuses it, so each
-# cycle starts in a new process, ended as Android's low-memory killer ends one and started again by always-on.
+# The network process's footprint, native heap, native heap allocated (the Native Heap row's Heap Alloc, the live memory
+# the allocator handed out, whatever pages it keeps) and huge pages (its AnonHugePages, by the image's root), in KB:
+# "FOOTPRINT NATIVE ALLOC HUGE", "-" for what could not be read.
+footprint_kb() {
+    local pid huge dump=$WORK/meminfo
+    pid=$(adb shell pidof "$PKG:network" </dev/null | tr -d '\r')
+    [ -n "$pid" ] || { echo "- - - -"; return; }
+    huge=""
+    [ "$VENUE" != emulator ] || huge=$({ adb shell su 0 cat "/proc/$pid/smaps_rollup" </dev/null 2>/dev/null || true; } | tr -d '\r' | awk '$1 == "AnonHugePages:" { print $2; exit }')
+    { adb shell dumpsys meminfo -d "$pid" </dev/null || true; } | tr -d '\r' >"$dump"
+    python3 -I "$ROOT/scripts/network-memory.py" read "$dump" |
+        awk -v alloc="$(awk '$1 == "Native" && $2 == "Heap" && NF >= 9 { print $(NF - 1); exit }' "$dump")" -v huge="${huge:--}" \
+            '{ v[$1] = $2 } END { print v["footprint"], v["native_heap"], (alloc == "" ? "-" : alloc), huge }'
+}
+# How often the network part gave its freed pages back (FreedPages, 5 s after the last of its screens stops): the state
+# docs/network-memory.md's `alone` is read in, so that a read here is one of what the process holds, not of its start.
+given_back() { sed -n 's/^ *freed-pages given \([0-9]*\) .*/\1/p' <<<"$(dump)" | head -1; }
+# The network screen opened (and the tunnel started, with $1 = start) and left by Home, until the freed pages were given
+# back once more.
+screen_and_back() {
+    local before
+    before=$(given_back)
+    if [ "$VENUE" = a40 ]; then call_idle || fail "the phone is in a call"; fi
+    if [ "${1:-}" = start ]; then
+        start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
+        within 30 vpn_up || fail "the tunnel did not come up in a new process"
+        before=0
+    else
+        start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
+    fi
+    if [ "$VENUE" = a40 ]; then call_idle || fail "the phone is in a call"; fi
+    adb shell input keyevent KEYCODE_HOME </dev/null
+    more_given() { local now; now=$(given_back); [ "${now:-0}" -gt "${before:-0}" ]; }
+    within 40 more_given || fail "the network part did not give its freed pages back within 40 s of its screen's close"
+}
+# A network process of its own for a cycle, as the release check's cycles have (scripts/network-memory.sh): a
+# force-stop, then the tunnel started from its screen and the screen left. The allocator keeps what a clear freed, and a
+# later fill reuses it. Its 0-name point is read only once the process settled: its freed pages given back, then two
+# reads 5 s apart within 256 KB of native heap. The runs of 2026-12-11 and 12 read it before that, over a moving start.
 fresh_network_process() {
-    network_restart >/dev/null || fail "the tunnel did not come back after the network process ended"
-    # A new process loads its tables and settles: until two reads 5 s apart differ by under 256 KB of native heap.
+    if [ "$VENUE" = a40 ]; then call_idle || fail "the phone is in a call"; fi
+    adb shell am force-stop "$PKG" </dev/null
+    LAB_DNS=0
+    sleep 2
+    screen_and_back start
     local before after
     before=$(footprint_kb)
     for _ in $(seq 1 18); do
         sleep 5
         after=$(footprint_kb)
-        awk -v a="${before#* }" -v b="${after#* }" 'BEGIN { d = b - a; exit !(d < 256 && d > -256) }' && break
+        awk -v a="$(cut -d' ' -f2 <<<"$before")" -v b="$(cut -d' ' -f2 <<<"$after")" 'BEGIN { d = b - a; exit !(a != "-" && b != "-" && d < 256 && d > -256) }' && return 0
         before=$after
     done
+    echo "  note: the network process's native heap did not settle within 90 s"
 }
-# Three reads 3 s apart, the median of each column: "FOOTPRINT NATIVE".
+# Three reads 3 s apart, the median of each column: "FOOTPRINT NATIVE ALLOC HUGE".
 settled_kb() {
-    local reads=""
+    local reads="" k out=""
     for _ in 1 2 3; do
         reads+="$(footprint_kb)"$'\n'
         sleep 3
     done
-    echo "$(awk '{ print $1 }' <<<"$reads" | grep -v '^-$' | median_of) $(awk '{ print $2 }' <<<"$reads" | grep -v '^-$' | median_of)"
+    for k in 1 2 3 4; do out+="$(awk -v k="$k" 'NF { print $k }' <<<"$reads" | { grep -v '^-$' || true; } | median_of) "; done
+    echo "${out% }"
 }
 cpu_ticks() {
     local pid
@@ -911,55 +988,93 @@ cpu_ticks() {
     adb shell cat "/proc/$pid/stat" </dev/null | tr -d '\r' | awk '{ print $14 + $15 }'
 }
 median_of() { sort -n | awk '{ a[NR] = $1 } END { if (NR == 0) print "-"; else print (NR % 2) ? a[(NR + 1) / 2] : (a[NR / 2] + a[NR / 2 + 1]) / 2 }'; }
+# The median over the cycles of the point $1's growth over its own cycle's 0 names, in the column $2 of memory.tsv.
+growth() {
+    awk -F'\t' -v p="$1" -v k="$2" '$2 == "0" { z[$1] = $k } $2 == p && z[$1] != "" && z[$1] != "-" && $k != "-" { print $k - z[$1] }' "$OUT/memory.tsv" | median_of
+}
 
 experiment_11() {
-    local cycles=$1 cpu_tries=$2 cargo=$3 c point kb line
+    local cycles=$1 rounds=$2 cargo=$3 line
     if [ "$cargo" = 1 ]; then
         say "11 (a): core/net/tests/standins_memory.rs, with B's feature"
         (cd "$ROOT/core" && timeout 2400 cargo test -q -p datapavan-net --features standins-b --test standins_memory --locked -- --ignored --nocapture) \
             >"$OUT/standins-memory.txt" 2>&1 || fail "standins_memory failed: $OUT/standins-memory.txt"
         grep '^standins-memory ' "$OUT/standins-memory.txt" | while IFS= read -r line; do result "11 here ${line#standins-memory }"; done
     fi
+    case " ${B_PARTS:-memory cpu} " in *" memory "*) experiment_11_memory "$cycles" ;; esac
+    case " ${B_PARTS:-memory cpu} " in *" cpu "*) experiment_11_cpu "$rounds" ;; esac
+}
+
+experiment_11_memory() {
+    local cycles=$1 c point kb line
     say "11 (b): the network process's footprint and native heap with B's map filled, $cycles cycles, each in a new process"
-    printf 'cycle\tpoint\tfootprint_kb\tnative_heap_kb\n' >"$OUT/memory.tsv"
+    # `full-given`: the full map again once a screen's close gave the freed pages back, as `alone` is read; `cleared`: the
+    # same after `clear`. `4096` is read as it stands after the fill, the pages the allocator took on the way with it.
+    printf 'cycle\tpoint\tfootprint_kb\tnative_heap_kb\tnative_alloc_kb\tanon_huge_kb\theld\n' >"$OUT/memory.tsv"
+    result "11 device huge pages $(huge_pages)"
     for c in $(seq 1 "$cycles"); do
         fresh_network_process
-        for point in 0 1024 4096 cleared; do
+        for point in 0 1024 4096 full-given cleared; do
             case $point in
-                0 | cleared) dump standins-b clear >/dev/null ;;
+                0) dump standins-b clear >/dev/null ;;
+                full-given) screen_and_back ;;
+                cleared) dump standins-b clear >/dev/null; screen_and_back ;;
                 *) dump standins-b fill "$point" >/dev/null ;;
             esac
             sleep 3
             kb=$(settled_kb)
-            printf '%s\t%s\t%s\t%s\n' "$c" "$point" "${kb% *}" "${kb#* }" >>"$OUT/memory.tsv"
-            echo "  cycle $c, $point names: footprint ${kb% *} KB, native heap ${kb#* } KB, held $(b_field held "$(b_status)")"
+            line=$(b_field held "$(b_status)")
+            printf '%s\t%s\t%s\t%s\n' "$c" "$point" "${kb// /$'\t'}" "${line:--}" >>"$OUT/memory.tsv"
+            echo "  cycle $c, $point: footprint, native heap, allocated, huge pages ${kb// /, } KB, held ${line:--}"
         done
     done
     dump standins-b clear >/dev/null
-    # Each cycle's growth over its own 0, then the median over the cycles.
-    local column what d1 d4 dc
-    for column in 3 4; do
-        what=footprint
-        [ "$column" = 3 ] || what=native-heap
-        d1=$(awk -F'\t' -v k="$column" '$2 == "0" { z[$1] = $k } $2 == "1024" { print $k - z[$1] }' "$OUT/memory.tsv" | median_of)
-        d4=$(awk -F'\t' -v k="$column" '$2 == "0" { z[$1] = $k } $2 == "4096" { print $k - z[$1] }' "$OUT/memory.tsv" | median_of)
-        dc=$(awk -F'\t' -v k="$column" '$2 == "0" { z[$1] = $k } $2 == "cleared" { print $k - z[$1] }' "$OUT/memory.tsv" | median_of)
-        result "11 device $what growth over 0 names, median of $cycles cycles: 1024 names +$d1 KB, 4096 (the cap) +$d4 KB, after clear +$dc KB (kept by the allocator)"
+    local column=2 what
+    for what in footprint native-heap native-alloc anon-huge; do
+        column=$((column + 1))
+        result "11 device $what growth over 0 names, median of $cycles cycles: 1024 names $(growth 1024 "$column") KB, 4096 (the cap) $(growth 4096 "$column") KB, full once freed pages were given back $(growth full-given "$column") KB, cleared $(growth cleared "$column") KB"
     done
-    result "11 budget: release alone 33.9 MB + the full map's native growth $(awk -v d="$d4" 'BEGIN { printf "%.2f", d / 1024 }') MB = $(awk -v d="$d4" 'BEGIN { printf "%.2f", 33.9 + d / 1024 }') MB against 36 MB"
-    say "11 (c): the network process's CPU over $cpu_tries fetches, A against B"
-    use_lab_dns
-    route_way direct
-    local mode t0 t1 got names
-    for mode in A B-fetch-on; do
-        set_label "$mode"
-        names="cpu$RUN-${mode,,}.warm.b-lab.test"
-        fetch_case 11 "cpu/$mode/warm-up" "$names" "$PORT" >/dev/null
-        t0=$(cpu_ticks)
-        got=$(fetch_case 11 "cpu/$mode" "$names" "$PORT" "$cpu_tries" 0)
-        t1=$(cpu_ticks)
-        result "11 cpu $mode ok $got ticks $((t1 - t0)) per-fetch $(awk -v t=$((t1 - t0)) -v n="$cpu_tries" 'BEGIN { printf "%.3f", t / n }') $(case_line 11 "cpu/$mode") b $(b_status | awk '{ for (i = 2; i < NF; i += 2) if ($i == "given" || $i == "dialled" || $i == "failed") printf "%s %s ", $i, $(i + 1) }')"
+}
+
+experiment_11_cpu() {
+    local rounds=$1
+    [ "$VENUE" = emulator ] || [ -n "${B_A40_CPU_FETCH:-}" ] || { result "11 cpu not run: B_A40_CPU_FETCH names no server"; return 0; }
+    # A and B in turn on one process, A B, B A, ..., so that what drifts over the run falls on both.
+    say "11 (c): the network process's CPU, $rounds rounds of A and B in turn"
+    local mode order m t0 t1 got names port=${PORT:-} modes=(A B-auto) work works=(connections download)
+    if [ "$VENUE" = emulator ]; then
+        use_lab_dns
+        route_way direct
+    else
+        # The A40's connections: the workload app's own lookups, which only forced-all gives stand-ins.
+        modes=(A B-forced-all) works=(connections)
+        names=${B_A40_CPU_FETCH%:*} port=${B_A40_CPU_FETCH##*:}
+    fi
+    printf 'round\torder\twork\tmode\tticks\tok\ttries\n' >"$OUT/cpu.tsv"
+    for m in $(seq 1 "$rounds"); do
+        if [ $((m % 2)) = 1 ]; then order=("${modes[@]}"); else order=("${modes[1]}" "${modes[0]}"); fi
+        for work in "${works[@]}"; do
+            for mode in "${order[@]}"; do
+                set_label "$mode"
+                [ "$VENUE" = a40 ] || names="cpu$RUN-${mode,,}.warm.b-lab.test"
+                fetch_case 11 "cpu/$work/$mode/warm-up" "$names" "$port" >/dev/null
+                t0=$(cpu_ticks)
+                case $work in
+                    connections) got=$(fetch_case 11 "cpu/$work/$mode" "$names" "$port" "$CPU_TRIES" 0) ;;
+                    # Four downloads one after another.
+                    download) got=$(FETCH_PATH="/bytes/$((CPU_MB * 250000))" fetch_case 11 "cpu/$work/$mode" "$names" "$port" 4 0 30000) ;;
+                esac
+                t1=$(cpu_ticks)
+                printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$m" "${order[*]}" "$work" "$mode" "$((t1 - t0))" "${got%/*}" "${got#*/}" >>"$OUT/cpu.tsv"
+            done
+        done
     done
+    for work in "${works[@]}"; do
+        for mode in "${modes[@]}"; do
+            result "11 cpu $work $mode ticks median $(awk -F'\t' -v w="$work" -v m="$mode" '$3 == w && $4 == m { print $5 }' "$OUT/cpu.tsv" | median_of) over $rounds rounds, tries ok $(awk -F'\t' -v w="$work" -v m="$mode" '$3 == w && $4 == m { o += $6; n += $7 } END { print o + 0 "/" n + 0 }' "$OUT/cpu.tsv")"
+        done
+    done
+    note_status 11 cpu after
 }
 
 # --- the run ---------------------------------------------------------------------------------------------------------
@@ -985,8 +1100,9 @@ for e in "${ordered[@]}"; do
         emulator/6) experiment_6 ;;
         */7) experiment_7 ;;
         emulator/10) experiment_10 ;;
-        emulator/11) experiment_11 "$CYCLES" "$CPU_TRIES" "$([ "${B_NO_CARGO:-}" = 1 ] && echo 0 || echo 1)" ;;
-        emulator/smoke) experiment_11 1 10 0 ;;
+        emulator/11) experiment_11 "$CYCLES" "$CPU_ROUNDS" "$([ "${B_NO_CARGO:-}" = 1 ] && echo 0 || echo 1)" ;;
+        a40/11) experiment_11 "$CYCLES" "$CPU_ROUNDS" 0 ;;
+        emulator/smoke) CPU_TRIES=10 CPU_MB=20; experiment_11 1 1 0 ;;
     esac
     note_status "$e" end end
     result "time $e $((SECONDS - started)) s"

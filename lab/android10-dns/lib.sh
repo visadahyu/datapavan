@@ -95,6 +95,12 @@ dnslab_push() {
     adb shell run-as "$PKG" sh -c "'mkdir -p files/dnslab && cp /data/local/tmp/dnslab/* files/dnslab/'" </dev/null
     adb shell rm -rf /data/local/tmp/dnslab </dev/null
 }
+# The lab's CA alone of $1/data, where the network part's lab trust reads it (NetworkVpnService.labRoots, debug builds).
+dnslab_push_ca() {
+    adb push "$1/data/ca.pem" /data/local/tmp/dnslab-ca.pem >/dev/null
+    adb shell run-as "$PKG" sh -c "'mkdir -p files/dnslab && cp /data/local/tmp/dnslab-ca.pem files/dnslab/ca.pem'" </dev/null
+    adb shell rm -f /data/local/tmp/dnslab-ca.pem </dev/null
+}
 # The network part's tunnel started from its screen, with ADR 0047's switch off as a user who answered "No" has it.
 tunnel_start() {
     allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"

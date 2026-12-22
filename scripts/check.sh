@@ -306,6 +306,14 @@ lab_gates() {
     # check of a run, each of its expectations broken once, and its scripts' syntax.
     python3 -I "$ROOT/lab/sensor-log/check_ops.py" --self-test
     bash -n "$ROOT/lab/sensor-log/build-ops.sh"
+    # Option B's runs (ADR 0058, point 9; BH8; .github/workflows/standins-spike.yml): the check of a run, each of its
+    # expectations broken once, its scripts' syntax, and the workflow's jobs as its driver names them.
+    echo "== Lab: option B's runs are judged by a check whose every expectation can fail"
+    python3 -I "$ROOT/lab/android10-dns/b_check.py" --self-test
+    bash -n "$ROOT/lab/android10-dns/b-run.sh"
+    bash -n "$ROOT/lab/android10-dns/lib.sh"
+    bash -n "$ROOT/lab/android10-dns/b-job.sh"
+    "$ROOT/lab/android10-dns/b-job.sh" matrix all | python3 -I -m json.tool >/dev/null
 }
 
 # A lab app's manifest $1, and the APK $2 its build made, name no INTERNET permission: the fixture never uploads

@@ -42,10 +42,14 @@ import java.nio.charset.StandardCharsets;
  * for "fetch-path" (/ping), and the whole to the answer's end. Each try is one line, "fetch N NAME PORT ADDRESS
  * RESOLVE-MS CONNECT-MS FIRST-BYTE-MS TOTAL-MS OUTCOME AT-MS LAST-LINE", "-" for a part not reached, OUTCOME "ok" or
  * where it failed ("resolve:", "connect:", "read:" and the exception's class), AT-MS the try's start on the boot clock
- * (SystemClock.elapsedRealtime), LAST-LINE the answer's last line. "udp-pair" (first,second:port) sends a datagram to
+ * (SystemClock.elapsedRealtime), LAST-LINE the answer's last line, or for a path "/bytes/N" (a download of N bytes)
+ * "bytes" and how many came. "udp-pair" (first,second:port) sends a datagram to
  * each of two names from one socket, again each 500 ms until answered, up to 10 times, and logs "udp-pair TARGET got
  * N" with how many echoes came back from the name's own address: two names of one address meet option B's direct UDP
- * collision.
+ * collision. "own-dns" (name@server) is a lookup of the app's own, as a browser's built-in DNS client makes one: an A
+ * question from a socket of the app's to the server's port 53, never through Android's resolver, so that on Android 10
+ * too Android names the app for it. It is done before "fetch", and logs "own-dns NAME ADDRESS", ADDRESS "none" for an
+ * answer without one.
  */
 public final class WorkActivity extends Activity {
     static final String TAG = "DatapavanWorkload";
@@ -67,6 +71,7 @@ public final class WorkActivity extends Activity {
         String service = getIntent().getStringExtra("service");
         String fetch = getIntent().getStringExtra("fetch");
         String udpPair = getIntent().getStringExtra("udp-pair");
+        String ownDns = getIntent().getStringExtra("own-dns");
         int fetchRepeat = getIntent().getIntExtra("fetch-repeat", 1);
         int fetchGap = getIntent().getIntExtra("fetch-gap", 0);
         int fetchTimeout = getIntent().getIntExtra("fetch-timeout", 8000);
@@ -91,6 +96,7 @@ public final class WorkActivity extends Activity {
             if (tcp != null) tcp(tcp);
             if (udp != null) udp(udp);
             if (stun != null) stun(stun);
+            if (ownDns != null) ownDns(ownDns);
             if (fetch != null) {
                 fetch(fetch, fetchRepeat, fetchGap, fetchTimeout, fetchPath == null ? "/ping" : fetchPath);
             }
@@ -300,13 +306,23 @@ public final class WorkActivity extends Activity {
                 ByteArrayOutputStream answer = new ByteArrayOutputStream();
                 byte[] buffer = new byte[4096];
                 int got = in.read(buffer);
+                long all = Math.max(got, 0);
                 if (got > 0) {
                     first = Long.toString((System.nanoTime() - connected) / 1_000_000);
                     answer.write(buffer, 0, got);
-                    for (int more; (more = in.read(buffer)) > 0; ) answer.write(buffer, 0, more);
+                    for (int more; (more = in.read(buffer)) > 0; all += more) {
+                        // A download's bytes are counted, never kept: only its head stays.
+                        if (answer.size() < 65_536) answer.write(buffer, 0, more);
+                    }
                 }
                 String[] lines = answer.toString("US-ASCII").trim().split("\n");
                 last = lines[lines.length - 1].trim().replace('\r', ' ');
+                if (path.startsWith("/bytes/")) {
+                    // The body the server announced, whole or not (scripts/network-lab/server.py).
+                    long body = Long.parseLong(path.substring("/bytes/".length()));
+                    last = "bytes " + all;
+                    if (all < body) outcome = "read:short";
+                }
                 if (got <= 0) outcome = "read:empty";
             }
         } catch (Exception e) {
@@ -315,6 +331,51 @@ public final class WorkActivity extends Activity {
         long total = (System.nanoTime() - began) / 1_000_000;
         return "fetch " + n + " " + name + " " + port + " " + address + " " + resolve + " " + connect + " " + first
                 + " " + total + " " + outcome + " " + at + " " + (last.isEmpty() ? "-" : last);
+    }
+
+    /** Option B's lab: an A question for the name of [target] (name@server) from the app's own socket (see the class). */
+    private static void ownDns(String target) {
+        String[] nameServer = target.split("@", 2);
+        String name = nameServer[0];
+        try (DatagramSocket socket = new DatagramSocket()) {
+            ByteArrayOutputStream query = new ByteArrayOutputStream();
+            byte[] id = new byte[2];
+            new java.security.SecureRandom().nextBytes(id);
+            query.write(id);
+            query.write(new byte[] {1, 0, 0, 1, 0, 0, 0, 0, 0, 0});
+            for (String label : name.split("\\.")) {
+                query.write(label.length());
+                query.write(label.getBytes(StandardCharsets.US_ASCII));
+            }
+            query.write(new byte[] {0, 0, 1, 0, 1});
+            byte[] out = query.toByteArray();
+            socket.setSoTimeout(5000);
+            socket.send(new DatagramPacket(out, out.length, InetAddress.getByName(nameServer[1]), 53));
+            byte[] in = new byte[1500];
+            DatagramPacket reply = new DatagramPacket(in, in.length);
+            do socket.receive(reply); while (reply.getLength() < out.length || in[0] != id[0] || in[1] != id[1]);
+            Log.i(TAG, "own-dns " + name + " " + firstAddress(in, reply.getLength(), out.length));
+        } catch (Exception e) {
+            Log.i(TAG, "own-dns " + name + " failed: " + e);
+        }
+    }
+
+    /** The first A record's address in the answer of [length] bytes, whose records begin at [at], or "none". */
+    private static String firstAddress(byte[] answer, int length, int at) throws java.net.UnknownHostException {
+        int records = (answer[6] & 0xff) << 8 | answer[7] & 0xff;
+        for (int i = 0; i < records && at < length; i++) {
+            while (at < length && answer[at] != 0 && (answer[at] & 0xc0) != 0xc0) at += 1 + answer[at];
+            at += at < length && answer[at] == 0 ? 1 : 2;
+            if (at + 10 > length) break;
+            int type = (answer[at] & 0xff) << 8 | answer[at + 1] & 0xff;
+            int size = (answer[at + 8] & 0xff) << 8 | answer[at + 9] & 0xff;
+            at += 10;
+            if (type == 1 && size == 4 && at + 4 <= length) {
+                return InetAddress.getByAddress(java.util.Arrays.copyOfRange(answer, at, at + 4)).getHostAddress();
+            }
+            at += size;
+        }
+        return "none";
     }
 
     /** Option B's lab: a datagram to each of two names from one socket, as the class says. */

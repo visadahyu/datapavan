@@ -1,0 +1,327 @@
+# Option B of ADR 0058's point 9 (DESIGN §13.3, BH8, unit 1): the prototype's experiments again, with the gate per lookup
+# and the map's cap of 4,096 names, on Android 10, the one version the product needs B on. Advanced's lab build (the engine
+# with the standins-b feature, -Pdatapavan.standInsB=true, as it ships otherwise) and Advanced's unsigned release of the
+# same commit are built once; then lab/android10-dns/b-job.sh runs each job's experiments on an emulator of its own, and
+# lab/android10-dns/b_check.py judges them by the prototype's own criteria. The memory job runs the release build's own
+# memory gate first (scripts/verify-network-release.sh), so that what a full map adds is held to the network part's budget
+# (36 MB, docs/network-memory.md) over the release measured in the same job; a second memory job does the same with the
+# kernel's huge pages off, which the image has on and which are suspected of the footprint's swing between cycles: that
+# one judges the cap, and both are reported. The reconnect job compares the CPU.
+#
+# It changes nothing CI runs: ci.yml and its scope rule are not touched, and this workflow runs only on pushes to the unit's
+# branch that change what it runs, or by hand, one job alone if asked:
+#   gh workflow run standins-spike.yml --ref bh8-standins -f job=memory
+#
+# Android 10's image is CI's own, pinned by scripts/emulator-images.tsv and fetched with tries of its own before the
+# emulator runner (scripts/emulator-image.sh), as ci.yml's "The system image" does. No suspect app and no account: the
+# project's own apps and fixtures, and the Google apps the image carries, opened and left at whatever they first show.
+name: Stand-ins spike (BH8)
+
+on:
+  push:
+    branches: [bh8-standins]
+    paths:
+      - ".github/workflows/standins-spike.yml"
+      - "lab/android10-dns/**"
+      - "android/**"
+      - "core/**"
+      - "scripts/adb-ui.sh"
+      - "scripts/dnslab.sh"
+      - "scripts/dnslab/**"
+      - "scripts/emulator-image.sh"
+      - "scripts/emulator-images.tsv"
+      - "scripts/emulator-stop.sh"
+      - "scripts/host-ports.sh"
+      - "scripts/network-lab/**"
+      - "scripts/network-memory.py"
+      - "scripts/network-memory.sh"
+      - "scripts/proxy-fixture/**"
+      - "scripts/test-tool/**"
+      - "scripts/verify-network-release.sh"
+      - "scripts/verify-private-dns.sh"
+      - "scripts/wglab.sh"
+      - "scripts/workload-app/**"
+      - "spikes/wireguard-core/peer/**"
+  workflow_dispatch:
+    inputs:
+      job:
+        description: The job to run alone, or all
+        type: choice
+        default: all
+        options: [all, first-byte, breakage, restart, reconnect, memory, memory-no-huge-pages, strict]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: standins-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    outputs:
+      matrix: ${{ steps.jobs.outputs.matrix }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    env:
+      CARGO_NDK_VERSION: "4.1.2"
+      CARGO_DENY_VERSION: "0.20.2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      # Before the build, so that a job it does not know stops the run at once.
+      - name: The jobs to run
+        id: jobs
+        env:
+          ASKED: ${{ inputs.job }}
+        run: |
+          matrix=$(lab/android10-dns/b-job.sh matrix "${ASKED:-all}")
+          echo "$matrix"
+          echo "matrix=$matrix" >>"$GITHUB_OUTPUT"
+
+      - name: Validate the Gradle wrapper jar against the official checksum
+        run: |
+          version=$(sed -n 's/.*gradle-\([0-9.]*\)-bin\.zip.*/\1/p' android/gradle/wrapper/gradle-wrapper.properties)
+          expected=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 "https://services.gradle.org/distributions/gradle-${version}-wrapper.jar.sha256")
+          echo "${expected}  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Android SDK packages
+        run: |
+          ndk=$(sed -n 's/^ *ndkVersion = "\(.*\)"/\1/p' android/app/build.gradle.kts)
+          test -n "$ndk"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-37.0" "build-tools;37.0.0" "ndk;$ndk"
+
+      # The same cache as ci.yml's build job, so that a branch run restores main's tools.
+      - name: Cache cargo tools and registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-ndk
+            ~/.cargo/bin/cargo-deny
+            ~/.cargo/registry
+          key: cargo-${{ runner.os }}-ndk${{ env.CARGO_NDK_VERSION }}-deny${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('core/Cargo.lock', 'rust-toolchain.toml') }}
+
+      - name: Rust toolchain and cargo-ndk
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          command -v cargo-ndk || cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
+
+      - name: Cache Gradle's distribution and Hugo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            build/tools
+          key: downloads-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'scripts/build-site.sh') }}
+
+      - name: Fetch Gradle's distribution with the workflow's token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-fetch.sh
+
+      - name: Restore Gradle's dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/*.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: gradle-modules-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle/verification-metadata.xml', 'android/gradle/libs.versions.toml', 'android/*.gradle.kts', 'android/*/build.gradle.kts', 'scripts/prepush-resolve.init.gradle.kts') }}
+          restore-keys: |
+            gradle-modules-${{ runner.os }}-
+
+      - name: Gradle's plugins and dependencies
+        timeout-minutes: 15
+        run: scripts/check.sh resolve
+
+      # The map's memory by the engine's own test, on the runner (experiment 11 (a)): bytes a name at 1,024, 2,048 and
+      # 4,096 names, each in a process of its own.
+      - name: Option B's map, bytes a name
+        run: |
+          set -o pipefail
+          mkdir -p build/standins
+          (cd core && cargo test -q -p datapavan-net --features standins-b --test standins_memory --locked -- --ignored --nocapture) |
+            tee build/standins/standins-memory.txt
+          grep -c '^standins-memory ' build/standins/standins-memory.txt
+
+      # The lab's build, and the release beside it with none of it: verifyApkRelease fails a release APK whose library or
+      # code names the prototype (android/app/build.gradle.kts, absentNames).
+      - name: Advanced's lab build of option B, and its release without it
+        working-directory: android
+        run: |
+          gradle=(./gradlew --no-daemon --stacktrace -Pdatapavan.edition=advanced --project-cache-dir .gradle-advanced)
+          "${gradle[@]}" :app:assembleRelease :app:verifyApkRelease
+          "${gradle[@]}" -Pdatapavan.standInsB=true -Pdatapavan.rustRelease=true :app:assembleDebug
+          sha256sum app/build-advanced/outputs/apk/*/*.apk
+
+      - name: Keep the APKs for the emulators
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: standins-apks
+          path: |
+            android/app/build-advanced/outputs/apk/debug/app-debug.apk
+            android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk
+          if-no-files-found: error
+          retention-days: 7
+
+      - name: Keep the map's own measure
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: standins-map
+          path: build/standins/
+          if-no-files-found: error
+          retention-days: 90
+
+  emulator:
+    name: ${{ matrix.job }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        # dns: the emulator's own resolver is the DNS lab's (-dns-server), on which Android validates no network; peers: the
+        # WireGuard lab's kernel peers, for the ways through a tunnel (lab/android10-dns/b-job.sh, JOBS).
+        include: ${{ fromJSON(needs.build.outputs.matrix) }}
+    env:
+      WGLAB_REQUIRED: ${{ matrix.peers && '1' || '' }}
+      WGLAB_NO_BUILD: ${{ matrix.peers && '1' || '' }}
+      DNSLAB_REQUIRED: "1"
+      # The strict job's provider answers outside the private ranges, so that option B gives its name a stand-in: this
+      # runner's own address on option B's lab network (scripts/dnslab/compose.yaml, b-lab).
+      DNSLAB_RESOLVER_ADDR: ${{ matrix.job == 'strict' && '198.51.100.1' || '10.153.53.1' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # The lab's own apps build with the SDK's tools alone, and the release check signs with apksigner.
+      - name: Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Fetch the APKs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: standins-apks
+          path: android/app/build-advanced/outputs/apk
+
+      - name: Free disk space for the emulator
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h / | tail -1
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: The system image
+        timeout-minutes: 15
+        run: scripts/emulator-image.sh install 29
+
+      # The peers of the WireGuard lab, as ci.yml's wireguard shard has them: the module, and the image from the Actions
+      # cache, tried twice, a minute apart.
+      - name: The wireguard module
+        if: matrix.peers
+        timeout-minutes: 2
+        run: |
+          sudo modprobe wireguard || { echo "::error title=No wireguard module::modprobe wireguard failed on Linux $(uname -r)"; exit 1; }
+          echo "the wireguard module $(cat /sys/module/wireguard/version) on Linux $(uname -r)"
+
+      - name: Docker Buildx for the lab's peer image
+        if: matrix.peers
+        timeout-minutes: 5
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: The lab's peer image
+        id: peer-image
+        if: matrix.peers
+        continue-on-error: true
+        timeout-minutes: 10
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: spikes/wireguard-core/peer
+          load: true
+          tags: datapavan-wglab-peer:latest
+          cache-from: type=gha,scope=wglab-peer
+
+      - name: The lab's peer image, after a minute
+        if: matrix.peers && steps.peer-image.outcome == 'failure'
+        timeout-minutes: 2
+        run: sleep 60
+
+      - name: The lab's peer image, second attempt
+        if: matrix.peers && steps.peer-image.outcome == 'failure'
+        timeout-minutes: 10
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: spikes/wireguard-core/peer
+          load: true
+          tags: datapavan-wglab-peer:latest
+          cache-from: type=gha,scope=wglab-peer
+
+      # Up before the emulator, whose resolver it is in the jobs that name it: the lab's address on this runner's bridge
+      # exists only while the lab's network does.
+      - name: The DNS lab
+        timeout-minutes: 20
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends dnsutils python3-cryptography
+          scripts/dnslab.sh up
+
+      - name: The experiments
+        timeout-minutes: 56
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: "29"
+          target: google_apis
+          arch: x86_64
+          # CI's emulator build and hardware, as the network part's memory is measured on (ci.yml, docs/network-memory.md).
+          emulator-build: 16970787
+          pre-emulator-launch-script: scripts/emulator-image.sh pin 29
+          profile: pixel_7
+          disable-animations: true
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot ${{ matrix.dns && '-dns-server 10.153.53.1' || '' }}
+          # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's
+          # stop is on the run's line, and the step ends with the run's status.
+          script: |
+            ANDROID_SERIAL=emulator-5554 timeout -k 30 50m lab/android10-dns/b-job.sh ${{ matrix.job }}; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+
+      # The labs' logs name the lab's own names alone, no one's.
+      - name: Keep the labs' logs
+        if: always()
+        run: |
+          mkdir -p build/standins/labs
+          for service in relay target-a target-b doh dot resolver censor; do
+            scripts/dnslab.sh log "$service" >"build/standins/labs/$service.log" 2>&1 || true
+          done
+          scripts/dnslab.sh stop || true
+
+      - name: Keep the run's files
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: standins-${{ matrix.job }}
+          path: build/standins/
+          if-no-files-found: warn
+          retention-days: 90
