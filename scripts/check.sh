@@ -218,6 +218,9 @@ netlab_gate() {
         return 1
     fi
     cargo test -p datapavan-net --test netlab --locked -- --ignored
+    # The packet trace against the kernel's own tap on the tunnel: its feature's one test here (packettrace.rs).
+    cargo test -p datapavan-net --test netlab --locked --features lab-trace -- --ignored --exact \
+        the_packet_trace_holds_what_the_tunnel_carried
 }
 
 # The lab's probe of Android's platform gaps (ADR 0048, decision 7): its apps built with the SDK's build tools
@@ -302,6 +305,10 @@ lab_gates() {
     python3 -I "$ROOT/lab/sensor-log/check.py" --self-test
     python3 -I "$ROOT/lab/sensor-log/peer.py" --self-test
     bash -n "$ROOT/lab/sensor-log/run.sh"
+    # BH3's spike of Android's record of use, by the same run and fixture (docs/spikes/2026-12-bh3-ops-record.md): the
+    # check of a run, each of its expectations broken once, and its scripts' syntax.
+    python3 -I "$ROOT/lab/sensor-log/check_ops.py" --self-test
+    bash -n "$ROOT/lab/sensor-log/build-ops.sh"
 }
 
 # A lab app's manifest $1, and the APK $2 its build made, name no INTERNET permission: the fixture never uploads
@@ -343,9 +350,10 @@ rust_gates() {
     cd "$ROOT/core"
     cargo fmt --all --check
     cargo clippy --workspace --all-targets --locked -- -D warnings
-    # The A40 real-apps lab's burst trace (core/net/src/engine/labtrace.rs, and the JNI crate's entry for it), which only
-    # the lab's debug build turns on (-Pdatapavan.labTrace=true): linted and tested here, since no other build compiles
-    # it. The network crate's whole suite runs with it, since its hook sits where every flow's bytes are counted.
+    # The A40 real-apps lab's burst trace and the shapes lab's packet trace (core/net/src/engine/labtrace.rs and
+    # packettrace.rs, and the JNI crate's entry for them), which only the lab's debug build turns on
+    # (-Pdatapavan.labTrace=true): linted and tested here, since no other build compiles them. The network crate's whole
+    # suite runs with them, since their hooks sit where every flow's bytes are counted.
     cargo clippy -p datapavan-net --all-targets --locked --features lab-trace -- -D warnings
     cargo clippy -p datapavan-network-jni --all-targets --locked --features lab-trace -- -D warnings
     # For Android through cargo-ndk, as Gradle builds the library: since W7, GotaTun's aws-lc-sys compiles C

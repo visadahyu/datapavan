@@ -14,6 +14,10 @@
     (SensorTraffic.java holds no reference to a recording). MODIFY_AUDIO_SETTINGS lets it set the communication mode, as
     any app may. The foreground service declares the microphone and camera types, with their permissions from Android 14.
 
+    BH3's spike of Android's own record of use (ADR 0060, decision 4) adds acts on the clipboard, of which it logs only
+    that there was a clip (SensorClip.java), and one question of that record asked without its permission, which this
+    app never declares (SensorOps.java).
+
     The same APK is built a second time under another package (lab/sensor-fixture/build.sh, by aapt2's renaming of the
     manifest's package), so that two apps of the project's can record at once.
 -->
@@ -35,13 +39,20 @@
         <!--
             The cases run while the app is visible: started by adb with the case in its extras. Only a caller that holds
             DUMP may start it, which the shell does and no installed app can (signature): another app on the phone cannot
-            make the fixture record (the spike's review, finding 13).
+            make the fixture record (the spike's review, finding 13). It is on the launcher because Android exempts an app
+            that is not from its reset of unused apps' permissions and from hibernation, and in BH3's spike this app is
+            the control that shows the reset ran; a tap there opens nothing, since no launcher holds DUMP.
         -->
         <activity
             android:name="org.visadahyu.lab.sensorfixture.SensorFixture"
             android:exported="true"
             android:launchMode="singleTask"
-            android:permission="android.permission.DUMP" />
+            android:permission="android.permission.DUMP">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
         <!-- The cases run while the app is not visible: an explicit broadcast from adb, which grants no exemption. -->
         <receiver
             android:name="org.visadahyu.lab.sensorfixture.SensorCommand"

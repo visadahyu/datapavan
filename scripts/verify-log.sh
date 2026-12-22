@@ -116,9 +116,16 @@ vpn_up() {
 # Android's own count of the shell's traffic through the VPN, as "up down": the entries of the VPN's
 # network for UID 2000 (printed "type=17" from Android 12, "type=VPN" before), every bucket, all tags
 # together (tag 0x0). Android 11 also repeats that traffic under the network beneath; those entries are
-# left out.
+# left out. Android is made to count first: by the shell, or by the image's own root where the image refuses the shell, as
+# those of Android 11 and 12 do (BH4's spike, docs/spikes/2026-12-bh4-byte-count.md). Unasked, it counts when it sees fit,
+# and two reads two seconds apart are alike while a megabyte is still to come: CI run 51002815193, Android 12, 908,605
+# bytes sent of an upload of 1,000,000.
+android_counts_now() {
+    grep -q '^Forced poll' <<<"$(adb shell "$@" dumpsys netstats --poll </dev/null 2>&1 | tr -d '\r')"
+}
 android_bytes() {
-    adb shell dumpsys netstats --poll >/dev/null
+    android_counts_now || { is_emulator && android_counts_now su 0; } ||
+        echo "  Android refused to count now: its count may be behind" >&2
     adb shell dumpsys netstats --uid | tr -d '\r' | python3 -I -c '
 import re, sys
 uid, up, down, on = sys.argv[1], 0, 0, False

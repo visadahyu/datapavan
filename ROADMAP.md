@@ -185,7 +185,7 @@ time, and every release costs an offline signing session and texts reviewed in e
 The milestones of 0.2.0, W1 to W9, with what each must show before it counts as done, are in
 [DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools).
 
-Where it stands on 2026-12-21: the four items before W1 are drafted (ADRs
+Where it stands on 2026-12-22: the four items before W1 are drafted (ADRs
 [0034](docs/decisions/0034-network-permissions.md), [0035](docs/decisions/0035-wireguard-upstream.md) and
 [0036](docs/decisions/0036-ip-to-organisation-dataset.md), accepted; the table of tools in `data/tools/`).
 W1, the network part's skeleton, and W2, the packet engine in the product, are in `main`: every app's traffic passes
@@ -225,6 +225,8 @@ which keeps nothing of use, in [ADR 0047](docs/decisions/0047-profile-for-phones
 The probe app that ADR 0041 promised, which measures where stock Android leaves privacy tools blind or exposed on
 the Android 10 to 17 emulators, is decided in [ADR 0048](docs/decisions/0048-lab-probe-of-android-gaps.md); its amendment of 2026-11-29, accepted the same day, adds several boots per row, a reference observer of the
 lab's own beside Advanced and the shared DNS cache's parts, for the lab's step M1 ([the pre-registration](docs/platform-gaps/M1-PREREGISTRATION.md)); its amendments of 2026-12-11 and 2026-12-12, accepted those days, add the behaviours one-vpn and, for the lab's step M3, adb-trace ([its pre-registration](docs/platform-gaps/M3-PREREGISTRATION.md)).
+Its amendments of 2026-12-21 and 2026-12-22, accepted those days, let the lab's own phone, a Galaxy A40 with Android 11, give rows
+too, the first from a maker's build ([the results](docs/platform-gaps/README.md)).
 Datapavan Advanced's own offline signing key, a rehearsed key rotation for both editions and encrypted backup sticks
 of every key (a 2-of-3 split until 2026-12-05), all needed before 0.2.0, are decided in [ADR 0049](docs/decisions/0049-signing-keys-of-the-editions.md),
 whose build in the product is in `main`. Advanced's key was made offline on 2026-12-08 and its certificate published;
@@ -257,7 +259,9 @@ The four records that 0.2.2's BH2 waited for were accepted by the maintainer on 
 and the grant over USB ([ADR 0060](docs/decisions/0060-sensor-log-and-the-usb-grant.md)), traffic shapes and the
 destination split ([ADR 0061](docs/decisions/0061-traffic-shapes-and-the-destination-split.md)), ranges for kinds of
 app from the lab ([ADR 0028](docs/decisions/0028-ranges-for-kinds-of-app-from-the-lab.md)) and the transparency log
-([ADR 0062](docs/decisions/0062-transparency-log-of-releases.md)).
+([ADR 0062](docs/decisions/0062-transparency-log-of-releases.md)). On 2026-12-22 the maintainer accepted amendments
+to two of 0.2.2's records: ADR 0060, on silence, calls and the grant's reach, and
+[ADR 0050](docs/decisions/0050-operators-and-sim-cards.md), on when an app is said to be installed by the phone's own software.
 
 The items, in order:
 
@@ -269,7 +273,7 @@ The items, in order:
 - Apps that bypass Datapavan's resolver are flagged; TLS fingerprints identify the client library.
 - A sensor activity log: when the microphone recorded or the camera was on, and whether the screen was off. Outside the app only counts appear: the summary notification's minutes of use while the screen was off, and an opt-in notice that names no app (ADR 0025's list of what may show outside the app, amended for 0.2.2). Android hides which app records, so the app is inferred from what was on screen and which services ran. A feasibility spike comes first.
 - Apps that keep their own always-on connection instead of the system push service are flagged.
-- An optional advanced mode, granted once over USB, reads Android's own record of each app's last use of the microphone and cameras, and of each app's last read of the clipboard (its time, never what it held; the amendment of 2026-12-19), and names the app where one fits; Android's history of that use stays closed to apps ([ADR 0060](docs/decisions/0060-sensor-log-and-the-usb-grant.md)).
+- An optional advanced mode, granted once over USB, reads Android's own record of each app's last use of the microphone and cameras, and of each app's last read of the clipboard (its time, never what it held; the amendment of 2026-12-19), and names the app where that record rules out every other; Android's history of that use, which the same permission can open on Android 11 to 16 to an app built for it, is not read, and the build refuses the means (the amendment of 2026-12-22) ([ADR 0060](docs/decisions/0060-sensor-log-and-the-usb-grant.md)).
 - Cross-checks report contradictions: our sensor log against Android's record, and Android's per-app data accounting against what the VPN saw.
 - Changes in behaviour: what each app sends is compared with its own past on the device, and what differs is stated as a fact on its page, never as a warning; a steady upload is stated by its rhythm and size, for example many small packets a second while the microphone was in use, never by what it may carry. Because a learned baseline only detects change, uploads are also split by destination (analytics, advertising and the other kinds of tracker, the app's own company, and other destinations, not on the tracker list; [ADR 0061](docs/decisions/0061-traffic-shapes-and-the-destination-split.md)) and, in the guided check only, compared with lab reference measurements. Ranges for kinds of app come from the project's lab ([docs/LAB.md](docs/LAB.md)): measured on its own phones, published with every run, and compared with a user's guided check, which can be repeated; their ADR ([ADR 0028](docs/decisions/0028-ranges-for-kinds-of-app-from-the-lab.md), accepted 2026-12-15) ships no range until the lab's phones, its pilot and its legal review exist, and leaves reports from users to ADR 0016's own procedure.
 

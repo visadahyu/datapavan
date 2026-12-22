@@ -13,20 +13,23 @@ use common::{
     ConnectMode, ConnectProxy, ConnectSettings, Got, Settings, connect_proxy, named, origin, proxy,
     read_response,
 };
+use datapavan_net::catalogue::Catalogue;
 use datapavan_net::engine::{Addresses, Limits};
 use datapavan_net::{
-    Beneath, BlockSetting, Chain, Config, Engine, Handover, Platform, Via, packet,
+    Beneath, BlockSetting, Carry, Chain, Config, DnsConfig, Engine, Exchange, Exchanges, Handover,
+    Platform, Reply, Via, packet,
 };
 use socket2::{Domain, Protocol, Socket, Type};
 use std::collections::{HashMap, HashSet};
+use std::fmt::Write as _;
 use std::future::Future;
 use std::io;
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::os::fd::{AsFd, OwnedFd, RawFd};
 use std::process::{Command, Stdio};
-use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
-use std::time::Duration;
+use std::sync::{Arc, Condvar, Mutex, OnceLock, PoisonError};
+use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpSocket, TcpStream, UdpSocket};
 use tokio::sync::{mpsc, oneshot};
@@ -1227,6 +1230,112 @@ fn lab_chain(proxy: SocketAddr) -> Chain {
         udp: true,
         log_destinations: false,
     }
+}
+
+/// The shapes lab's packet trace (F2) holds each packet of an app's TCP connections that crossed the tunnel once, with
+/// its own payload and IP bytes, as the kernel's own tap on the tunnel saw them: directly and through the user's tool,
+/// from the SYN to the last acknowledgement of a close, or to a reset. What the engine's listener and the fake peer say
+/// to each other on the same tunnel is not the app's, and not in it.
+#[cfg(feature = "lab-trace")]
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn the_packet_trace_holds_what_the_tunnel_carried() -> Outcome {
+    use common::packets::{Row, read, what};
+    use datapavan_net::engine::packettrace;
+    /// Below what the tap's buffer holds, were its thread to stand still.
+    const SAID: usize = 60_000;
+    lab(
+        "the_packet_trace_holds_what_the_tunnel_carried",
+        &Limits::default(),
+        |engine| async move {
+            // Every packet of every protocol (ETH_P_ALL), from its IP header on.
+            let all = Protocol::from(i32::from(3_u16.to_be()));
+            let tap = Socket::new(Domain::PACKET, Type::DGRAM, Some(all))?;
+            tap.set_read_timeout(Some(Duration::from_millis(500)))?;
+            let _ = tap.set_recv_buffer_size(4 << 20);
+            let over = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let tapping = {
+                let over = Arc::clone(&over);
+                std::thread::spawn(move || {
+                    let (mut seen, mut buffer) = (Vec::new(), vec![0u8; 65_535]);
+                    loop {
+                        match io::Read::read(&mut &tap, &mut buffer) {
+                            Ok(n) => seen.push(buffer[..n].to_vec()),
+                            Err(_) if over.load(Ordering::Relaxed) => return seen,
+                            Err(_) => {}
+                        }
+                    }
+                })
+            };
+            let listener = TcpListener::bind((SERVER, 0)).await?;
+            let server = listener.local_addr()?;
+            tokio::spawn(async move {
+                while let Ok((mut connection, _)) = listener.accept().await {
+                    tokio::spawn(async move {
+                        let (mut from, mut to) = connection.split();
+                        let _ = tokio::io::copy(&mut from, &mut to).await;
+                    });
+                }
+            });
+            assert!(packettrace::start(&[APP], 16_384).is_some());
+            let tool = proxy(Settings::default()).await?;
+            let mut ports = Vec::new();
+            for (chained, resets) in [(false, false), (false, true), (true, false), (true, true)] {
+                engine.chain(chained.then(|| lab_chain(tool.address)));
+                let mut app = app_connect(server).await?;
+                ports.push(app.local_addr()?.port());
+                let (mut heard, said) = (vec![0u8; SAID], vec![0x5a; SAID]);
+                let (mut from, mut to) = app.split();
+                let both =
+                    async { tokio::try_join!(to.write_all(&said), from.read_exact(&mut heard)) };
+                within("the server's echo", both).await?;
+                if resets {
+                    let _ = app.set_zero_linger();
+                } else {
+                    app.shutdown().await?;
+                    let end = within("the server's close", app.read(&mut heard)).await?;
+                    assert_eq!(end, 0);
+                }
+                drop(app);
+                // The last of its packets.
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
+            assert_eq!(tool.commands(), [1, 1], "two connections through the tool");
+            packettrace::stop();
+            over.store(true, Ordering::Relaxed);
+            let tapped = tapping.join().map_err(|_| "the tap")?;
+            let ((_, dropped, _), rows) = read(&packettrace::drain());
+            assert_eq!(dropped, 0);
+            let mut flows: Vec<_> = rows.iter().map(|r| r.flow).collect();
+            flows.dedup();
+            assert_eq!(flows.len(), 4, "one flow after another: {flows:?}");
+            for (port, flow) in ports.into_iter().zip(flows) {
+                let app = SocketAddr::from((Addresses::COMMON.tun4, port));
+                for down in [false, true] {
+                    let ends = if down { (server, app) } else { (app, server) };
+                    let carried: Vec<_> = tapped
+                        .iter()
+                        .filter(|p| {
+                            packet::parse(p).is_ok_and(|p| (p.source, p.destination) == ends)
+                        })
+                        .filter_map(|p| what(p, down))
+                        .collect();
+                    let held: Vec<_> = rows
+                        .iter()
+                        .filter(|r| r.flow == flow)
+                        .map(Row::what)
+                        .filter(|r| r.0 == down)
+                        .collect();
+                    assert_eq!(held, carried, "of port {port}, down {down}");
+                    // The tap saw the whole exchange, what a stack sent twice too, and packets without payload.
+                    assert!(carried.iter().map(|p| p.2).sum::<usize>() >= SAID);
+                    assert!(carried.iter().any(|p| p.2 == 0));
+                }
+            }
+            assert!(rows.iter().all(|r| r.uid == APP));
+            Ok(())
+        },
+    )
 }
 
 /// ADR 0044, decision 2: a chained app's socket reaches two servers over one `UDP ASSOCIATE`, so both
@@ -6942,4 +7051,144 @@ fn a_head_cut_by_the_apps_close_reaches_no_proxy() -> Outcome {
             Ok(())
         },
     )
+}
+
+/// Android in the minutes after a phone's boot, for the flood of lookups (docs/ci-flakes.md, runs 49556583015,
+/// 50905375817 and 51002815193): it names an app in [`FLOODED_QUESTION`], ten times what the Galaxy A40 takes, and at
+/// most [`BINDER_THREADS`] questions at once, as `system_server`'s Binder threads do; and no resolver answers a name of
+/// the flood, encrypted or the network's, while any other name is answered in [`GOOD_ANSWER`].
+struct Flooded {
+    exchanges: OnceLock<Arc<Exchanges>>,
+    asked: Mutex<usize>,
+    done: Condvar,
+}
+
+const FLOODED_QUESTION: Duration = Duration::from_millis(30);
+const BINDER_THREADS: usize = 31;
+const GOOD_ANSWER: Duration = Duration::from_millis(50);
+
+impl Platform for Flooded {
+    fn owner(&self, protocol: u8, local: SocketAddr, remote: SocketAddr) -> Option<u32> {
+        let mut asked = self.asked.lock().unwrap_or_else(PoisonError::into_inner);
+        while *asked == BINDER_THREADS {
+            asked = self
+                .done
+                .wait(asked)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+        *asked += 1;
+        drop(asked);
+        std::thread::sleep(FLOODED_QUESTION);
+        *self.asked.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+        self.done.notify_one();
+        Lab.owner(protocol, local, remote)
+    }
+
+    fn protect(&self, _: RawFd) -> bool {
+        true
+    }
+
+    fn log(&self, _: &[u8]) {}
+
+    fn exchange(&self, ticket: u64, request: &Exchange) -> bool {
+        let good = request.body.windows(5).any(|w| w == b"\x04good");
+        if let Some(exchanges) = self.exchanges.get().filter(|_| good) {
+            let mut answer = request.body.clone();
+            // The question alone, answered with one A record: 198.51.100.9 by an encrypted way, .10 by the network's.
+            let end = 12 + answer[12..].iter().position(|&b| b == 0).unwrap_or(0) + 5;
+            answer.truncate(end);
+            answer[2..12].copy_from_slice(&[0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0]);
+            answer.extend_from_slice(&[0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 198, 51, 100]);
+            answer.push(if request.carry == Carry::Network {
+                10
+            } else {
+                9
+            });
+            let exchanges = Arc::clone(exchanges);
+            std::thread::spawn(move || {
+                std::thread::sleep(GOOD_ANSWER);
+                exchanges.complete(ticket, Reply::Answer(answer));
+            });
+        }
+        true
+    }
+}
+
+/// The flood of lookups of a phone just booted, or back from a day offline (docs/ci-flakes.md, runs 49556583015,
+/// 50905375817 and 51002815193): one app asks for four hundred names no resolver answers, and at each moment of the
+/// flood, before its lookups time out, while every encrypted way is held for them and once they were given up, another
+/// app's TCP connection opens and its lookup is answered within two seconds (measured: 31 to 438 ms). So nothing of the engine waits for the
+/// flood: a connection that gets no answer in such a flood is the network's or Android's, not the engine's.
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn a_flood_of_lookups_holds_up_no_other_connection_nor_lookup() -> Outcome {
+    const NAMES: usize = 400;
+    if let Some(outcome) = in_namespace(
+        "a_flood_of_lookups_holds_up_no_other_connection_nor_lookup",
+        &[],
+    ) {
+        return outcome;
+    }
+    let android = Arc::new(Flooded {
+        exchanges: OnceLock::new(),
+        asked: Mutex::new(0),
+        done: Condvar::new(),
+    });
+    let engine = Engine::start(
+        io::stdin().as_fd().try_clone_to_owned()?,
+        lab_config(&Limits::default()),
+        Arc::clone(&android) as Arc<dyn Platform>,
+        None,
+    )?;
+    let _ = android.exchanges.set(engine.exchanges());
+    let presets: String = ["p", "q", "r"]
+        .map(|p| format!("{p}\t{p}\t{p} Co\tXA\tdoh\thttps://{p}.test/dns-query\t192.0.2.5\t-\tno logs\t-\tnone\thttps://{p}.test/\t-\t-\n"))
+        .concat();
+    let catalogue = Catalogue::parse("", "", "", &presets);
+    engine.dns(Some(Arc::new(DnsConfig::read(catalogue, "strict 0"))));
+    engine.network_changed(Some(IpAddr::V4(SERVER)), true);
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(async {
+            let dns = SocketAddr::from((Addresses::COMMON.dns4, 53));
+            let server = echo_server().await?;
+            let mut flood = Vec::new();
+            let began = Instant::now();
+            for i in 0..NAMES {
+                let socket = UdpSocket::bind((Addresses::COMMON.tun4, 0)).await?;
+                socket.send_to(&query_for(&format!("n{i}.flood.test")), dns).await?;
+                flood.push(socket);
+            }
+            let mut told = String::new();
+            let mut slowest = Duration::ZERO;
+            for (turn, at) in [0, 1_000, 3_600, 5_000, 9_000].into_iter().enumerate() {
+                tokio::time::sleep_until((began + Duration::from_millis(at)).into()).await;
+                let port = SECOND_PORTS.start + 2 * u16::try_from(turn)?;
+                let asked = Instant::now();
+                let socket = TcpSocket::new_v4()?;
+                socket.bind(SocketAddr::from((Addresses::COMMON.tun4, port)))?;
+                let mut app = within("the connection in the flood", socket.connect(server)).await?;
+                let connected = asked.elapsed();
+                assert_eq!(exchange(&mut app, b"through").await?, b"through");
+                let asked = Instant::now();
+                let app = UdpSocket::bind((Addresses::COMMON.tun4, port + 1)).await?;
+                app.send_to(&query_for(&format!("t{turn}.good.test")), dns).await?;
+                let (answer, _) = app_receive(&app).await?;
+                let answered = asked.elapsed();
+                assert_eq!(answer[3] & 0x0f, 0, "at {at} ms: the lookup's answer");
+                let status = engine.dns_status();
+                let held = status.lines().find(|l| l.starts_with("held ")).unwrap_or("");
+                writeln!(
+                    told,
+                    "at {at} ms: connected in {connected:?}, looked up in {answered:?} by .{}, {held}",
+                    answer.last().copied().unwrap_or(0),
+                )?;
+                slowest = slowest.max(connected).max(answered);
+            }
+            println!("{told}{}", engine.dns_status());
+            assert!(slowest < Duration::from_secs(2), "{told}");
+            drop(flood);
+            Ok(())
+        })
 }

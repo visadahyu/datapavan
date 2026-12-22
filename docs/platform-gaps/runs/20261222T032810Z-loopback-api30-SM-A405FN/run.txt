@@ -1,0 +1,16 @@
+behaviour loopback
+android 11
+api 30
+date 2026-12-22T03:28:10Z
+probe_commit 5e8d48ce681a
+tools_sha256 67b4d448ebdce8de860372abeebc8ce0d22d573374ecd29e2a8b706daaa5d62c
+purpose m6
+trials 1
+device SM-A405FN
+sessions 2
+observers reference,reference
+lab_apk_sha256 gaps-probe.apk 50a4524f929cd71bed4eedf9d07da9ccf8e53909a4e84361269867b43009c0e1
+lab_apk_sha256 gaps-probe-peer.apk def4bcd8c0f7be405a57ce489896045efb374f213bcd1c60114ca3f4cfab96ee
+lab_apk_sha256 gaps-observer.apk 6feed66e494c5445f277b3aa02f7a2da626bf4b8cee2b6f773cda00ca3002417
+observer_apk_sha256 6feed66e494c5445f277b3aa02f7a2da626bf4b8cee2b6f773cda00ca3002417
+run runs/20261222T032810Z-loopback-api30-SM-A405FN

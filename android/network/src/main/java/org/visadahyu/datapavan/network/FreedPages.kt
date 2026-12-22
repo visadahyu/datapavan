@@ -38,8 +38,9 @@ internal class OpenScreens {
  * When the network part's screens have closed, as a user closes them, the memory they freed goes back to the system:
  * the Java objects they left by a collection, and what those held natively with them, then the native allocator's free
  * pages by its own purge ([Engine.nativePurgeMemory]). The maintainer's decision of 2026-12-19 (docs/network-memory.md):
- * the footprint after the screen closes is the network part's lasting memory, which Android 10's allocators had held
- * over the 36 MB budget with the same live memory (CI run 50458609334), and the budget stays.
+ * the footprint after the screen closes is the network part's lasting memory, which read over the 36 MB budget on Android
+ * 10 with the same live memory (CI run 50458609334), and the budget stays. What Android 10's kernel holds beyond what the
+ * allocator could give back is [SmallPages]'s.
  *
  * Asked [AFTER_MS] after the last screen stopped, once the screens' own ends have run, and dropped if a screen starts
  * again before; also at Android's `TRIM_MEMORY_UI_HIDDEN` and above ([NetworkVpnService.onTrimMemory]), which Android
