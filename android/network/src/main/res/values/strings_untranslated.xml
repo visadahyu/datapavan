@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    ADR 0034, amended on 2026-12-22: the one notification after the tunnel stopped by itself more than once in a row and was
+    not started again (Return.kt). In English only until ADR 0030's next round translates it into the seven other languages;
+    the words then move into strings.xml. Until then the plain-language gate holds this file (scripts/check.sh), and lint's
+    check for missing translations is lifted for it alone. A release needs it gone (docs/RELEASE.md, "Strings").
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- The notification's title, all that a locked screen shows of it. -->
+    <string name="stopped_title">Datapavan\'s VPN is off</string>
+    <string name="stopped_text">It stopped by itself more than once. Until you turn it on, no app\'s traffic goes through Datapavan.</string>
+</resources>

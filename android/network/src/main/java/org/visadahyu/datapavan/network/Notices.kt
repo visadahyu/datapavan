@@ -45,6 +45,12 @@ internal object Notices {
          * [LOST]'s, which names nothing either.
          */
         SETTINGS_LOST(7_204, R.string.lost_title, R.string.settings_lost_notice),
+
+        /**
+         * The tunnel stopped by itself more than once in a row and is off ([Return]): made ready before the second start in a
+         * row, taken away once that tunnel ran for a while, and left where it stays off, until the user starts it.
+         */
+        STOPPED(7_205, R.string.stopped_title, R.string.stopped_text),
     }
 
     private const val CHANNEL = "network-unlock"

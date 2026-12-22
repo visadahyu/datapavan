@@ -148,6 +148,19 @@
             android:theme="@style/Theme.Network" />
 
         <!--
+            Android tells Advanced that an update replaced it, which ends the tunnel: it starts again where it was meant to run
+            (ADR 0034, amended on 2026-12-22; Return.kt). Not exported: only the system sends this broadcast. No permission.
+        -->
+        <receiver
+            android:name=".Return$Replaced"
+            android:exported="false"
+            android:process=":network">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!--
             The two Quick Settings tiles (ADR 0046 (c); ADR 0053, decision 6 (c); ADR 0034's exported components; W9,
             part 2): "Datapavan" turns the network part on and off, "Pause blocking" pauses tracker blocking for ten
             minutes. Exported, as tiles are, and guarded by BIND_QUICK_SETTINGS_TILE, so that only SystemUI binds them;

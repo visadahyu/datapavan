@@ -420,8 +420,22 @@ class NetworkVpnService : VpnService() {
     private fun addressesNow(): TunnelAddresses.Set = forced
         ?: if (active) TunnelAddresses.goOn(addresses, networksBeneath()) else TunnelAddresses.choose(networksBeneath())
 
+    /**
+     * Whether the tunnel is meant to run: from a start until [stop]. While it is, the service is sticky, so that Android makes
+     * it again after its process died ([Return]). Main thread only.
+     */
+    private var meant = false
+
+    /** Whether this start is the tunnel's return by itself ([Return]), and the token of what waits for it to have run a while. */
+    private var returning = false
+    private val soundCheck = Any()
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        when (intent?.action) {
+        if (intent == null) {
+            comeBack()
+            return if (meant) START_STICKY else START_NOT_STICKY
+        }
+        when (intent.action) {
             // The user's own stop: the next boot shows plain "Off", not "Off until you turn it on" (W9, part 2).
             ACTION_STOP -> {
                 TunnelState.stopped(this, byUser = true)
@@ -448,9 +462,62 @@ class NetworkVpnService : VpnService() {
                 if (active) applyRoutes()
                 setUpAgain()
             }
-            else -> startMeasured(intent)
+            ACTION_RETURN -> startReturned(intent)
+            else -> {
+                // The user's own start, or Android's always-on VPN's: a row of returns ends with it.
+                if (!active) {
+                    returning = false
+                    TunnelState.ranSound(this)
+                }
+                meant = true
+                startMeasured(intent)
+            }
         }
-        return START_NOT_STICKY
+        return if (meant) START_STICKY else START_NOT_STICKY
+    }
+
+    /** Android made the service again after its process died, with no intent: the tunnel comes back where it was meant to run. */
+    private fun comeBack() {
+        if (active) return
+        meant = true
+        val ticket = ++starts
+        Return.decide(this, Return.After.DEATH) { next ->
+            // A start or a stop that came meanwhile decides.
+            if (ticket != starts || active) return@decide
+            if (next == Return.Next.START) startReturned(null) else stop()
+        }
+    }
+
+    /** The tunnel's start by itself, once [Return.decide] said so. */
+    private fun startReturned(intent: Intent?) {
+        if (active) return
+        meant = true
+        returning = true
+        startMeasured(intent)
+    }
+
+    /**
+     * Android binds a VPN's service itself; [Return.start] binds it where Android lets it start none from the background, and
+     * the tunnel's return begins with it.
+     */
+    override fun onBind(intent: Intent?): android.os.IBinder? {
+        if (intent?.action != ACTION_RETURN) return super.onBind(intent)
+        main.post { startReturned(intent) }
+        return null
+    }
+
+    /**
+     * Once a returned tunnel is up: the service is started, where it was only bound for the return, which Android allows now
+     * that it has bound it as a VPN's; the notice made ready for it goes after a while, and the row ends after a longer one.
+     */
+    private fun returned() {
+        try {
+            startService(Intent(this, NetworkVpnService::class.java).setAction(ACTION_RETURN))
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "The service was not started after its tunnel's return", e)
+        }
+        Return.release(this)
+        main.postDelayed({ Notices.show(this, Notices.Kind.STOPPED, false) }, soundCheck, Return.UP_MS)
     }
 
     /**
@@ -1710,12 +1777,16 @@ class NetworkVpnService : VpnService() {
         val established = establish(wantedSetup())
         // null: the user's consent is missing or was withdrawn.
         if (established == null || !startEngine(established)) {
+            // Another VPN took the slot while nothing of the network part ran, which Android then told nobody ([onRevoke]).
+            if (established == null && returning) TunnelState.revoked(this)
             stop()
             return
         }
         countersSince = SystemClock.elapsedRealtime()
         active = true
         state.value = true
+        if (returning) returned() else Notices.show(this, Notices.Kind.STOPPED, false)
+        main.postDelayed({ TunnelState.ranSound(this) }, soundCheck, Return.SOUND_MS)
         heldState.value = holding
         // Android's always-on VPN and lockdown, which it answers to the VPN's own app while its tunnel is established
         // (W9, part 2): for the checklist, the tile's Off under lockdown and "Off until you turn it on".
@@ -1954,7 +2025,10 @@ class NetworkVpnService : VpnService() {
     private fun stop() {
         // A start still waiting for its measure does not come after it.
         starts++
+        meant = false
         close()
+        if (returning) Return.release(this)
+        returning = false
         stopSelf()
     }
 
@@ -1965,6 +2039,7 @@ class NetworkVpnService : VpnService() {
         settingsHeld = false
         settingsReleasing = false
         main.removeCallbacksAndMessages(settingsRetry)
+        main.removeCallbacksAndMessages(soundCheck)
         heldState.value = false
         org.visadahyu.datapavan.network.proxy.ProxyContext.clear()
         // The next run reads the tools again before it hands any app or tool the user chose (the proxy record's units C
@@ -2320,6 +2395,7 @@ class NetworkVpnService : VpnService() {
         writer.println("mtu-narrowest ${TunnelState.narrowestMtu(this) ?: "-"}")
         writer.println("setups kept $setupsKept anew $setupsAnew")
         writer.println("setups-skipped $setupsSkipped")
+        writer.println("returned ${if (returning) "by-itself" else "no"} in-a-row ${TunnelState.returns(this)}")
         writer.println("counters ${ProxyFacts.dumpedCounters(Engine.nativeCounters(), debuggable).joinToString(" ")}")
         writer.println("counters-since $countersSince")
         writer.println("organisations ${Engine.nativeOrganisations().ifEmpty { "none" }}")
@@ -3567,6 +3643,9 @@ class NetworkVpnService : VpnService() {
 
         const val ACTION_START = "org.visadahyu.datapavan.network.START"
         const val ACTION_STOP = "org.visadahyu.datapavan.network.STOP"
+
+        /** The tunnel's return after an update ([Return]), and the service's own start once it is up. */
+        const val ACTION_RETURN = "org.visadahyu.datapavan.network.RETURN"
 
         /**
          * From the network screens and the store itself: the user's choice for one app changed (the proxy record's unit

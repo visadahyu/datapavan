@@ -94,6 +94,29 @@ internal object TunnelState {
     }
 
     /**
+     * Whether the tunnel was meant to run when its process ended (ADR 0034, amended on 2026-12-22): it ran in this boot
+     * ([ran]), and neither the user ([stopped]) nor another VPN ([revoked]) ended it since.
+     */
+    fun meantToRun(context: Context): Boolean {
+        val prefs = prefs(context)
+        return meantToRun(prefs.getInt(BOOT, -1), boot(context), prefs.getBoolean(SLOT_TAKEN, false))
+    }
+
+    /** The rule of [meantToRun], for the JVM tests. */
+    fun meantToRun(ranIn: Int, now: Int, slotTaken: Boolean): Boolean = ranIn >= 0 && ranIn == now && !slotTaken
+
+    /** How many times in a row the tunnel was started again by itself ([Return]); a number alone. */
+    fun returns(context: Context): Int = prefs(context).getInt(RETURNS, 0)
+
+    /** The count of [returns], written to the disk before it returns, since the process may die again at once. */
+    fun returned(context: Context, inARow: Int) = SealedSettings.of(context).section(Stores.NETWORK_STATE).edit(commit = true) {
+        if (inARow > 0) putInt(RETURNS, inARow) else remove(RETURNS)
+    }
+
+    /** A row of [returns] ended: the user or Android started the tunnel, or it ran for [Return.SOUND_MS]. */
+    fun ranSound(context: Context) = write(context) { prefs -> if (prefs.contains(RETURNS)) prefs.edit { remove(RETURNS) } }
+
+    /**
      * Whether Android took the slot from the network part's last run, and the user has not started or stopped it since; and
      * while the sealed settings cannot be opened, taken (m2), as [slotTaken]'s rule says for the JVM tests.
      */
@@ -206,6 +229,7 @@ internal object TunnelState {
     private const val LOCKDOWN = "lockdown"
     private const val BOOT = "boot"
     private const val SLOT_TAKEN = "slot_taken"
+    private const val RETURNS = "returns"
     private const val MTU = "mtu"
     private const val MTU_BEFORE = "mtu_before"
     private const val TILE = "tile_"

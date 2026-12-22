@@ -53,6 +53,9 @@ CASES = OrderedDict((
     ("mtu", ("plain", "mtu", 6)),
     ("death", ("plain", "death", 1)),
     ("update", ("plain", "update", 1)),
+    ("stopped", ("plain", "stopped", 1)),
+    ("other-vpn", ("plain", "other", 1)),
+    ("crash-loop", ("plain", "loop", 1)),
     ("death-on-1", ("always-on", "death", 1)),
     ("death-on-2", ("always-on", "death", 1)),
     ("update-on", ("always-on", "update", 1)),
@@ -69,7 +72,13 @@ SAID = {"nothing": "nothing done", "same": "the same list of apps asked for agai
         "kept": "set up again with the list kept", "address": "set up again with other addresses",
         "free": "on the spare addresses, no network using the common ones",
         "mtu": "a narrower first hop met", "update": "Advanced updated",
-        "death": "the network part's process killed"}
+        "death": "the network part's process killed", "stopped": "stopped by the user, then its process killed",
+        "other": "another VPN took the slot, then its process killed and Advanced updated", "loop": "crashed each time it was up"}
+# After which the tunnel must come back by itself, and after which it must not (ADR 0034, amended on 2026-12-22; Return.kt).
+COMES_BACK = ("death", "update")
+STAYS_OFF = ("stopped", "other", "loop")
+# How often in a row it comes back at the most (Return.MOST).
+MOST = 3
 FILTER = {"clear": "Android's ingress filter does not hold Advanced", "held": "ANDROID'S INGRESS FILTER HOLDS ADVANCED",
           "none": "this image has no ingress filter",
           "unread": "Android's ingress filter could not be read"}
@@ -391,6 +400,20 @@ def check(run):
             bad = any(left.values()) or bool(stretches(run.turns[name]))
             failed |= bad
             lines.append(f"{'FAIL' if bad else 'ok  '} {name}: nothing leaves outside the tunnel")
+        how = next((e[1] for e in run.events[name] if e[0] == "back"), None)
+        if done in COMES_BACK + STAYS_OFF:
+            if how is None:
+                missing.append(f"missing: {name}: the run does not say how the tunnel came back")
+            else:
+                bad = (how == "self") != (done in COMES_BACK)
+                failed |= bad
+                lines.append(f"{'FAIL' if bad else 'ok  '} {name}: the tunnel {'comes back by itself' if done in COMES_BACK else 'stays off until it is started by hand'}")
+        if done == "loop":
+            _, returns, notice = next(e for e in run.events[name] if e[0] == "loop")
+            bad = not 1 <= int(returns) <= MOST or notice != "notice"
+            failed |= bad
+            lines.append(f"{'FAIL' if bad else 'ok  '} {name}: it came back {returns} times in a row, {MOST} at the most, and then "
+                         + ("a notice says that it is off" if notice == "notice" else "NOTHING SAYS THAT IT IS OFF"))
         if done == "free":
             had = run.info.get("next-addresses")
             if had is None:
@@ -414,7 +437,7 @@ def check(run):
             missing.append(f"missing: {name}: {why}")
     lines += missing
     code = 2 if missing else 1 if failed else 0
-    lines.append({0: "PASS", 1: "FAIL: something left outside the tunnel where nothing may, or a start did not have what it should",
+    lines.append({0: "PASS", 1: "FAIL: something left outside the tunnel where nothing may, or a start or a return was not as it should",
                   2: "NOT JUDGED: the run is not whole"}[code])
     return lines, rows, code
 
@@ -528,20 +551,25 @@ class MadeUp:
                 self.straight(name, n, "direct")
         events = []
         for i in range(times - (fault == "fewer")):
+            if done == "loop":
+                events.append(f"event {name} loop {4 if fault == 'endless' else 3} {'nothing' if fault == 'silent' else 'notice'}")
+                self.outside(name, range(100, 104))
+                self.turned(name, "direct", 1_500)
+                continue
             events.append(f"event {name} {done}" + ((" made" if fault == "made" else " skipped") if done == "same" else ""))
             if done == "mtu":
                 events[-1] += " told" if i == 0 else " measured"
             if done in ("same", "free", "mtu"):
                 continue
-            if done in ("list", "death", "update"):
+            if done in ("list", "death", "update", "stopped", "other"):
                 self.outside(name, range(100 + 2 * i, 102 + 2 * i))
                 self.turned(name, "direct", 150 if done == "list" else 9_000)
             else:
                 self.straight(name, 200 + i, "inside", "10.1.10.1")
                 self.ask(name, "a", 200 + i, "10.1.10.3")
                 self.turned(name, "direct", 12)
-        if done in ("death", "update"):
-            events.append(f"event {name} back {'hand' if done == 'update' else 'self'} 9000")
+        if done in COMES_BACK + STAYS_OFF and fault != "no-back":
+            events.append(f"event {name} back {'self' if (done in COMES_BACK) != (fault == 'other-way') else 'hand'} 9000")
         if fault == "syn":
             self.ip(6, "10.0.2.15", "10.0.2.2", 45000, self.ports[0], b"", 0x02)
         elif fault == "lookup":
@@ -605,8 +633,12 @@ def self_test():
                  "fact: kept: set up again with the list kept, 6 times: without the VPN 6 times, for 12 to 12 ms; outside the tunnel: "
                  "6 lookups by Android's DnsResolver (6 packets to the tunnel's DNS address, 500 tried); 6 marks of an open connection (6 packets "
                  "from the tunnel's address); 6 marks of an open UDP socket",
-                 "fact: update: Advanced updated: without the VPN 1 times, for 9000 to 9000 ms; the tunnel came back only once it was "
-                 "started by hand, 9 s after; outside",
+                 "fact: update: Advanced updated: without the VPN 1 times, for 9000 to 9000 ms; the tunnel came back by itself, "
+                 "9 s after; outside",
+                 "ok   update: the tunnel comes back by itself", "ok   death-on-2: the tunnel comes back by itself",
+                 "ok   stopped: the tunnel stays off until it is started by hand",
+                 "ok   other-vpn: the tunnel stays off until it is started by hand",
+                 "ok   crash-loop: it came back 3 times in a row, 3 at the most, and then a notice says that it is off",
                  "fact: death-on-1: the network part's process killed: without the VPN 1 times, for 9000 to 9000 ms; the tunnel came back "
                  "by itself, 9 s after; outside",
                  "fact: 2 new connections left between the cases, which none of them counts\n",
@@ -622,12 +654,18 @@ def self_test():
         for fault in ("syn", "lookup", "lookup6", "datagram", "open", "moved", "turn"):
             code, text, _ = judged(f"{fault}:{name}")
             assert code == 1 and f"FAIL {name}: nothing leaves" in text, (fault, name, text)
+    for fault, why in (("other-way:death", "death: the tunnel comes back by itself"), ("other-way:update-on", "update-on: the tunnel comes back"),
+                       ("other-way:stopped", "stopped: the tunnel stays off"), ("other-way:other-vpn", "other-vpn: the tunnel stays off"),
+                       ("endless:crash-loop", "crash-loop: it came back 4 times"), ("silent:crash-loop", "crash-loop: it came back 3 times in a row, 3 at the most, and then NOTHING")):
+        code, text, _ = judged(fault)
+        assert code == 1 and f"FAIL {why}" in text, (fault, text)
     code, text, _ = judged("rare")
     assert code == 1 and "FAIL address-back: the next start has the common addresses (it has the spare ones)" in text, text
     code, text, _ = judged("wide")
     assert code == 1 and "FAIL mtu: the next start has the narrowest first hop met, 1380 (it has 1500)" in text, text
     # Each way in which a run is not whole.
-    for fault, why in (("no-next-addresses", "address-back: no start after it said its addresses"),
+    for fault, why in (("no-back:stopped", "stopped: the run does not say how the tunnel came back"),
+                       ("no-next-addresses", "address-back: no start after it said its addresses"),
                        ("no-next-start", "mtu: no start after it said its MTU"),
                        ("blind:still", "still: the capture holds nothing of tcp-open that Advanced carried"),
                        ("not-inside:list", "list: the app was direct at its start"),

@@ -21,7 +21,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import check  # noqa: E402
 
 ADVANCED, FIXTURE = "org.visadahyu.datapavan.advanced", "org.visadahyu.lab.handoverfixture"
-UIDS = {ADVANCED: 10204, f"{FIXTURE}.routed": 10201, f"{FIXTURE}.straight": 10202, f"{FIXTURE}.other": 10203}
+UIDS = {ADVANCED: 10204, f"{FIXTURE}.routed": 10201, f"{FIXTURE}.straight": 10202, f"{FIXTURE}.other": 10203,
+        "org.visadahyu.lab.gapsobserver": 10205}
 
 
 class Wire(check.MadeUp):
@@ -53,6 +54,7 @@ class Device:
         self.installed, self.tunnel, self.gone_until, self.setups = set(), False, 0.0, {"kept": 0, "anew": 0}
         self.settings, self.always_on, self.locked, self.address = {}, False, False, "common"
         self.link, self.narrowest, self.mtu = 1500, 1500, 1500
+        self.meant, self.returns, self.observer = False, 0, False
 
     def way(self):
         """The way Android gives a new socket now."""
@@ -102,20 +104,27 @@ class Device:
 
     def end_tunnel(self, comes_back):
         self.tunnel, self.setups, self.mtu, self.address = False, {"kept": 0, "anew": 0}, self.narrowest, "common"
-        if comes_back:
+        if comes_back and self.meant and not self.observer and self.returns < 3:
+            self.returns += 1
             threading.Timer(1, lambda: setattr(self, "tunnel", True)).start()
+
+    def by_hand(self, start):
+        self.tunnel = self.meant = start
+        self.returns = 0
 
     def restart(self):
         self.running.clear()
         self.log.clear()
         self.always_on = self.settings.get("always_on_vpn_app") == ADVANCED
         self.locked = self.settings.get("always_on_vpn_lockdown") == "1"
+        # Android's own start of its always-on VPN begins no row of returns.
+        self.returns = -1 if self.always_on else 0
         self.end_tunnel(self.always_on)
 
     def install(self, name):
         if "advanced" in name:
             if ADVANCED in self.installed:
-                self.end_tunnel(False)
+                self.end_tunnel(True)
             self.installed.add(ADVANCED)
         return "Success"
 
@@ -175,15 +184,20 @@ class Device:
                 (r"shell dumpsys connectivity trafficcontroller", lambda: "mUidOwnerMap:\n    10204 HAPPY_BOX_MATCH"),
                 (r"shell dumpsys connectivity", lambda: "\n".join(
                     ["Active default network: 100", "  NetworkAgentInfo{network{100} ni{MOBILE CONNECTED extra: }"]
-                    + (["  NetworkAgentInfo{network{102} ni{VPN CONNECTED extra: } nc{[ OwnerUid: 10204 ]}"] if self.tunnel else []))),
+                    + (["  NetworkAgentInfo{network{102} ni{VPN CONNECTED extra: } nc{[ OwnerUid: 10204 ]}"] if self.tunnel else [])
+                    + (["  NetworkAgentInfo{network{103} ni{VPN CONNECTED extra: } nc{[ OwnerUid: 10205 ]}"] if self.observer else []))),
                 (r"shell settings put secure ", lambda: self.settings.update({words[-2]: words[-1]})),
                 (r"shell su 0 ip route show", lambda: "default dev tun0 table 1016 proto static\ndefault via 10.0.2.2 dev eth0 table 1002 proto static"),
                 (r"shell su 0 ip link set dev eth0 mtu ", lambda: setattr(self, "link", int(words[-1]))),
                 (r"shell pidof", lambda: "4321"),
-                (r"shell run-as \S+ kill -9 4321", lambda: self.end_tunnel(self.always_on)),
+                (r"shell run-as \S+ kill -9 4321", lambda: self.end_tunnel(True)),
+                (r"shell am crash 4321", lambda: self.end_tunnel(True)),
+                (r"shell am start .*gapsobserver", lambda: (setattr(self, "observer", True), setattr(self, "meant", False), self.end_tunnel(False))),
+                (r"shell am force-stop .*gapsobserver", lambda: setattr(self, "observer", False)),
+                (r"shell dumpsys notification", lambda: f"NotificationRecord(0x1: pkg={ADVANCED} user=0 id=7205 tag=null)" if self.returns >= 3 else ""),
                 (r"reboot", self.restart),
                 (r"shell dumpsys activity service", lambda: self.service(words)),
-                (r"shell am start .*network\.MainActivity", lambda: setattr(self, "tunnel", x.get("start") == "true")),
+                (r"shell am start .*network\.MainActivity", lambda: self.by_hand(x.get("start") == "true")),
                 (r"shell am start ", lambda: self.fixture(name.split("/")[0], x))):
             if re.match(pattern, said):
                 return reply() or ""

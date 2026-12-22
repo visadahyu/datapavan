@@ -117,6 +117,7 @@ jobs:
           path: |
             build/handover/advanced.apk
             build/handover-fixture/*.apk
+            build/gaps-observer/gaps-observer.apk
           if-no-files-found: error
           retention-days: 7
 

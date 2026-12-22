@@ -40,7 +40,9 @@ ACT=$FIXTURE.HandoverFixture
 ROUTED=$FIXTURE.routed STRAIGHT=$FIXTURE.straight OTHER=$FIXTURE.other
 # How long the tunnel is waited for after a death or an update, before it is started by hand: longer where Android's
 # always-on VPN may start it.
-BACK_PLAIN=8 BACK_ALWAYS_ON=60
+BACK_PLAIN=30 BACK_ALWAYS_ON=60
+# How long a tunnel that must stay off is watched.
+OFF=20
 
 SERIAL="" OUT="" PORTS=8811,8812 CASES="" APK="$ROOT/build/handover/advanced.apk"
 usage() { sed -n '5,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
@@ -73,7 +75,8 @@ note() { echo "$*" >>"$OUT/run.txt"; }
 now_ms() { date +%s%3N; }
 # A pause of $1 seconds that gives a device time; a tenth of it and less on lab/handover/test-run.sh's made-up one.
 pause() { if [ -z "${HANDOVER_QUICK:-}" ]; then sleep "$1"; else sleep "0.$1"; fi; }
-[ -z "${HANDOVER_QUICK:-}" ] || BACK_PLAIN=1 BACK_ALWAYS_ON=2
+[ -z "${HANDOVER_QUICK:-}" ] || BACK_PLAIN=3 BACK_ALWAYS_ON=3 OFF=2
+OBSERVER=org.visadahyu.lab.gapsobserver
 
 declare -A PHASE=() DOES=() TIMES=()
 ORDER=()
@@ -334,14 +337,81 @@ back() {
     fi
     pause 3
 }
-do_death() {
-    local pid at
-    pid=$(ad shell pidof "$ADVANCED:network" | tr -d '\r')
+network_pid() { ad shell pidof "$ADVANCED:network" | tr -d '\r'; }
+kill_network() {
+    local pid
+    pid=$(network_pid)
     [[ $pid =~ ^[0-9]+$ ]] || die "the network part's process was not found ('$pid')"
-    at=$(now_ms)
     kill_app_process "$ADVANCED" "$pid" || die "the network part's process could not be killed"
+}
+do_death() {
+    local at
+    at=$(now_ms)
+    kill_network
     note "event $1 death"
     back "$1" "$at"
+}
+# A tunnel that must stay off since $2: watched for a while, then started by hand.
+stays_off() {
+    local how=hand
+    ! within "$OFF" tunnel_up || how=self
+    [ "$how" = self ] || { start_tunnel; in_sight; }
+    note "event $1 back $how $(($(now_ms) - $2))"
+    pause 3
+}
+do_stopped() {
+    local at
+    at=$(now_ms)
+    timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez stop true </dev/null >/dev/null || true
+    within 20 tunnel_down || die "the tunnel did not stop"
+    in_sight
+    kill_network
+    note "event $1 stopped"
+    stays_off "$1" "$at"
+}
+# The lab's own VPN (lab/gaps-observer) takes the slot, as a circumvention tool does; then the network part's process dies, and
+# Advanced is updated. Neither may take the slot back.
+observer_up() { vpn_owned_by "$(uid_of "$OBSERVER")" "$(vpns)"; }
+do_other() {
+    local at
+    at=$(now_ms)
+    install_apk "$ROOT/build/gaps-observer/gaps-observer.apk" || die "the lab's VPN did not install (lab/gaps-observer/build.sh)"
+    ad shell appops set "$OBSERVER" ACTIVATE_VPN allow
+    ad shell am start -n "$OBSERVER/.GapsObserver" --es routes lab --es apps every >/dev/null
+    within 20 observer_up || die "the lab's VPN did not come up"
+    within 10 tunnel_down || die "two VPNs are up"
+    [ -z "$(network_pid)" ] || kill_network
+    pause 5
+    install_apk "$APK" || die "Advanced could not be updated"
+    note "event $1 other"
+    if within "$OFF" tunnel_up || ! observer_up; then
+        note "event $1 back self $(($(now_ms) - at))"
+    else
+        ad shell am force-stop "$OBSERVER"
+        within 20 not_observer || die "the lab's VPN did not stop"
+        stays_off "$1" "$at"
+    fi
+    ad uninstall "$OBSERVER" >/dev/null 2>&1 || true
+}
+not_observer() { ! observer_up; }
+# A crash each time the tunnel is up, as a fault that comes back does. Android waits longer before each start: 1 s, 4, 16, 64.
+notified() { grep -qE 'id=7205( |$)' <<<"$(ad shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' | grep "pkg=$ADVANCED " || true)"; }
+do_loop() {
+    local at returns=0 pid
+    at=$(now_ms)
+    [ "$SDK_INT" -lt 33 ] || ad shell pm grant "$ADVANCED" android.permission.POST_NOTIFICATIONS
+    while [ "$returns" -le 4 ]; do
+        pid=$(network_pid)
+        [[ $pid =~ ^[0-9]+$ ]] || die "the network part's process was not found ('$pid')"
+        ad shell am crash "$pid" || die "the network part could not be made to crash"
+        within 10 tunnel_down || true
+        within "$((returns < 3 ? 45 : 90))" tunnel_up || break
+        returns=$((returns + 1))
+        say "$1: back $returns, $(($(now_ms) - at)) ms after the first crash"
+        pause 2
+    done
+    if notified; then note "event $1 loop $returns notice"; else note "event $1 loop $returns nothing"; fi
+    if tunnel_up; then note "event $1 back self $(($(now_ms) - at))"; else stays_off "$1" "$at"; fi
 }
 do_update() {
     local at
@@ -390,7 +460,7 @@ one() {
     begin "$1"
     "do_${DOES[$1]}" "$1" "${TIMES[$1]}"
     end "$1"
-    case $1 in still | update*) ask "$1" ;; esac
+    case $1 in still | update | update-on) ask "$1" ;; esac
 }
 phase() { local name; for name in "${ORDER[@]}"; do [ "${PHASE[$name]}" != "$1" ] || one "$name"; done; }
 wanted() { local name; for name in "${ORDER[@]}"; do [ "${PHASE[$name]}" != "$1" ] || ! asked "$name" || return 0; done; return 1; }

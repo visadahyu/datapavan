@@ -6,6 +6,9 @@
   7, `GET_APP_OPS_STATS`, which Android grants only over USB; `DUMP` is never requested. Amended on 2026-12-19 by ADR
   0060's amendment of that day, by the maintainer: item 7's audit page also shows each app's last read of the
   clipboard; and on 2026-12-22 by its amendment of that day: when item 7 names an app, and what the grant can open.
+- Amended by the maintainer on 2026-12-22: the tunnel starts again by itself after its process died and after Advanced was
+  updated, where it was meant to run; no permission is added («بله، روشن شود», "yes, let it start", to the coordinator's
+  proposal; the section "Amended by the maintainer on 2026-12-22").
 - See also: [ADR 0045](0045-three-editions-of-one-app.md), decisions 9 and 10: the network part is a library that only
   Advanced includes, and each edition's merged manifest is checked against its own allowlist;
   [ADR 0040](0040-own-safety-in-an-untrusted-environment.md) for `HIDE_OVERLAY_WINDOWS` (item 6);
@@ -271,7 +274,8 @@ part, and so no connection log, which fits ADR 0031: it stays without the VPN.
 - **`RECEIVE_BOOT_COMPLETED`.** With always-on VPN, Android starts Advanced's VpnService itself when the
   user unlocks the phone and again after Advanced is updated [code]. Onboarding recommends always-on with
   "Block connections without VPN" ([VPN.md](../VPN.md)). Without always-on, the tunnel stays off after a
-  restart until the user turns it on, and the tile and the network screen say so.
+  restart until the user turns it on, and the tile and the network screen say so. After its process died, and after an
+  update without always-on, the network part starts it again itself (amended on 2026-12-22, below).
 - **`REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`.** It only allows a one-tap system dialog [doc]. The setup checklist (W9,
   part 2: ADR 0034's health check) opens the system's list (`ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS`) or Advanced's
   app page, and reads `isIgnoringBatteryOptimizations`, `isBackgroundRestricted` and the standby bucket; none needs a
@@ -525,3 +529,47 @@ This repository: [ADR 0012](0012-packet-engine.md), [ADR 0014](0014-v0.1-permiss
 [VPN.md](../VPN.md), the [M2 spike](../spikes/2026-10-m2-access.md), the
 [packet-engine spike](../spikes/2026-11-packet-engine.md), and Basic's packaged release
 manifest under `android/app/build/intermediates/packaged_manifests/`.
+
+## Amended by the maintainer on 2026-12-22: the tunnel starts again by itself
+
+«بله، روشن شود» ("yes, let it start"), to the coordinator's proposal. This amendment was drafted with AI help.
+
+**Why.** When the network part's process dies, or an update replaces Advanced, the tunnel is gone and every app goes out
+directly, the ones sent through a tool or a WireGuard configuration among them. On Google's emulators of Android 14 and 15
+the tunnel did not come back within a minute after its process was killed, with Android's always-on VPN set; after an update
+it came back in 1.3 to 3.0 s with always-on, and not at all without (`lab/handover`, run 51034900940). Read in AOSP (`Vpn.java`,
+Android 10 to 16): Android starts an always-on VPN when it is set, at the user's first unlock and once its package was
+replaced, never after a death; and the network part asked Android for no start either (`START_NOT_STICKY`).
+
+**What it does** (`Return.kt`).
+- **After a death:** while the tunnel is meant to run, its service is sticky, so Android makes it again, about a second
+  later, and the network part starts the tunnel.
+- **After an update:** a receiver that is not exported hears `MY_PACKAGE_REPLACED` and starts the service. Android 10 and 11
+  let no app start a service from the background: the app binds its own there, and it starts itself once its tunnel is up.
+- Neither needs a permission, a foreground service or an exported component.
+
+**Only where the tunnel was meant to run:**
+- it ran in this boot, and the user did not stop it;
+- no other VPN took the slot: `VpnService.prepare` is not called, and Android gives a tunnel only to the app that holds it;
+- onboarding is done;
+- with sealed settings that do not open, after a death alone, and every app is then held until they do (ADR 0047).
+
+A restart of the phone changes nothing: without always-on the tunnel stays off, as above.
+
+**At most three starts in a row.** Android itself waits longer before each: 1 s, then 4 and 16. A row ends when the user or
+Android's always-on VPN starts the tunnel, or when it ran for ten minutes. After the third the tunnel stays off, and one
+notification says that Datapavan's VPN is off and that no app's traffic goes through it until the user turns it on. It is made
+ready before the second start in a row and goes once that tunnel ran for ten seconds, since Android may give up an app that
+crashes twice within a minute, and nothing would then be left to say so. From Android 13 it needs the user's leave for
+notifications.
+
+**What is kept:** one number, the starts in a row, beside the boot the tunnel last ran in, which was kept already
+(`network_state`, sealed; ADR 0047), with no time and no cause. A wipe takes both.
+
+**What stays.** Apps go out directly until the tunnel is back: some seconds, which `lab/handover` measures on each version. A
+"Force stop" in Android's settings is the user's own stop, and nothing starts after it. Phones whose makers end background
+apps in ways of their own are not measured.
+
+**The check** (`lab/handover`, always-on off and on): the tunnel comes back by itself after a death and after an update; it stays
+off after the user's stop and a death, and while the lab's own VPN holds the slot through a death and an update; and in a
+crash loop it comes back three times at the most, and then the notification stands.
