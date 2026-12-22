@@ -4,7 +4,8 @@
 one policy says (modes/*.json). It has no thresholds of anyone's classifier: it is the ground truth, and its log says
 what it did to which connection.
 
-    python3 -I box.py POLICY LOG        lab.sh starts it in the box's network namespace; "ready" in LOG.ready
+    python3 -I box.py POLICY LOG        lab.sh starts it in the box's network namespace; "ready" in LOG.ready.
+                                        SIGHUP: it reads POLICY anew, then "read" in POLICY.read
 
 A policy is JSON:
   mode, about, source   its name, what it does, and where its parameters were published
@@ -483,6 +484,7 @@ def main():
     # A signal wakes the selector through this pair, so that the last lines are written on the way out.
     ours, theirs = socket.socketpair()
     signal.signal(signal.SIGTERM, lambda *_: theirs.send(b"x"))
+    signal.signal(signal.SIGHUP, lambda *_: theirs.send(b"p"))
     selector = selectors.DefaultSelector()
     selector.register(queue, selectors.EVENT_READ)
     selector.register(ours, selectors.EVENT_READ)
@@ -493,7 +495,14 @@ def main():
             for ident, raw in queue.packets():
                 queue.verdict(ident, box.handle(raw))
         elif ours in ready:
-            break
+            if ours.recv(1) == b"x":
+                break
+            # Another policy in the same file: everything the box knew of the connections so far is forgotten.
+            with open(sys.argv[1]) as file:
+                policy = json.load(file)
+            box = Box(policy, box.log, inject)
+            print(json.dumps({"did": "policy", "mode": policy["mode"], "wall": time.time()}), file=out)
+            open(sys.argv[1] + ".read", "w").close()
     print(json.dumps({"did": "end", "mode": policy["mode"], "lost": queue.lost(), **box.counts}), file=out)
 
 

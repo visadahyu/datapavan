@@ -29,8 +29,8 @@ pub enum Trust {
 pub enum Shares {
     /// X25519 alone: the whole `ClientHello` fits one segment.
     Small,
-    /// The library's own choice, with a post-quantum share, which may not.
-    Stock,
+    /// A post-quantum share first (X25519MLKEM768), as browsers send: more than one segment.
+    Large,
 }
 
 /// The settings of one connection.
@@ -43,9 +43,10 @@ pub fn client_config(
     ech_grease: bool,
 ) -> Result<ClientConfig, Error> {
     let mut provider = aws_lc_rs::default_provider();
-    if shares == Shares::Small {
-        provider.kx_groups = vec![kx_group::X25519];
-    }
+    provider.kx_groups = match shares {
+        Shares::Small => vec![kx_group::X25519],
+        Shares::Large => vec![kx_group::X25519MLKEM768, kx_group::X25519],
+    };
     let provider = Arc::new(provider);
     let builder = ClientConfig::builder_with_provider(Arc::clone(&provider));
     let builder = if ech_grease {

@@ -152,11 +152,13 @@ pub(crate) fn run(arm: &Arm, settings: &Settings, path: &dyn Path, until: Instan
         } => trying.dns_tcp(name, *kind),
         What::Doh {
             resolver,
+            hello,
             authorities,
             name,
             kind,
         } => trying.doh(
             resolver,
+            *hello,
             &Trust::Authorities(authorities.clone()),
             name,
             *kind,
@@ -320,15 +322,16 @@ impl Trying<'_> {
         }
     }
 
-    fn doh(&mut self, resolver: &str, trust: &Trust, name: &str, kind: Kind) -> Result<(), End> {
+    fn doh(
+        &mut self,
+        resolver: &str,
+        hello: Hello,
+        trust: &Trust,
+        name: &str,
+        kind: Kind,
+    ) -> Result<(), End> {
         let question =
             dns::question(name, kind).ok_or_else(|| "a name that cannot be asked".to_owned())?;
-        let hello = Hello {
-            shares: Shares::Stock,
-            cut: Cut::Whole,
-            ech_grease: false,
-            preface: 0,
-        };
         let mut secure = self.secure(resolver, hello, trust)?;
         let head = format!(
             "POST /dns-query HTTP/1.1\r\nHost: {resolver}\r\nContent-Type: application/dns-message\r\n\

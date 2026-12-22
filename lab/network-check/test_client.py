@@ -60,7 +60,7 @@ def arm(label, family, **more):
         elif rest[1:]:
             how = rest[1]
             what.update({"cut": CUTS[how]} if how in CUTS else {"ech_grease": True} if how == "ech" else
-                        {"shares": "stock"} if how == "stock" else {"preface": int(how.removeprefix("pad"))})
+                        {"shares": "large"} if how == "stock" else {"preface": int(how.removeprefix("pad"))})
     return {**said, **what, **more}
 
 
@@ -293,6 +293,20 @@ class Conduct(modes.Checks):
         line, = self.run_of("cut", [arm("get.c.ordinary.49152", 4)]).tries
         self.assertEqual((line["how"], line["bytes"], line["curve"][-1][1]), ("timeout", 0, line["wire"]))
         self.assertGreater(line["wire"], 14000)
+
+    def test_a_large_hello_is_cut_by_the_network_itself(self):
+        """Of its own accord it takes two segments, so a box that joins none does not see the name, and one that reads a
+        cut record sees it when it ends in the first: where that is, the client says."""
+        for mode, seen in (("name-reset", lambda line: False), ("name-reset-reassembled", lambda line: True),
+                           ("name-reset-partial", lambda line: line["name_ends"] <= 1448 - 20 * (line["family"] == 6))):
+            run = self.run_of(mode, [arm("tls.a.listed.stock", family) for family in (4, 6)], tries=6)
+            for line in run.tries:
+                self.assertGreater(line["hello"], 1448)
+                self.assertEqual(line["how"], "reset" if seen(line) else "done", (mode, line))
+        # And a box that lets whole messages of known protocols pass takes it for none, whatever it names.
+        run = self.run_of("allow-protocol", [arm("tls.a.ordinary.stock", 4), arm("tls.b.ordinary", 4)])
+        self.assertEqual({line["try"]: line["how"] for line in run.tries},
+                         {"tls.a.ordinary.stock/4": "timeout", "tls.b.ordinary/4": "done"})
 
     def test_another_key_is_said_to_be_one(self):
         """The same tests against a client told to trust a key that is not the server's: the authority's own."""

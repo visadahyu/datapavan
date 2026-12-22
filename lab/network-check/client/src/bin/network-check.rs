@@ -141,7 +141,7 @@ fn size(words: &mut Object, key: &str) -> Result<u32, Failure> {
 fn hello(words: &mut Object) -> Result<Hello, Failure> {
     let shares = match words.text_or("shares", "small")?.as_str() {
         "small" => Shares::Small,
-        "stock" => Shares::Stock,
+        "large" => Shares::Large,
         other => return Err(format!("{}: unknown shares {other}", words.what).into()),
     };
     let cut = match words.text_or("cut", "whole")?.as_str() {
@@ -179,6 +179,7 @@ fn what(words: &mut Object, authorities: &[CertificateDer<'static>]) -> Result<W
         },
         "doh" => What::Doh {
             resolver: words.text("resolver")?,
+            hello: hello(words)?,
             authorities: authorities.to_vec(),
             name: words.text("name")?,
             kind: kind(words)?,

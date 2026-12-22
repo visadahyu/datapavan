@@ -20,7 +20,8 @@
 #
 # The QUIC server is built beforehand (cargo build --release in client/); LAB_PEER names it elsewhere.
 # The command finds LAB_CA (the lab's throwaway authority) and LAB_CERTIFICATE (its servers') in its environment, and the lab's resolver in
-# /etc/resolv.conf. Exit: the command's own; 97 when the lab did not come up; 98 when a part of it ended early or the
+# /etc/resolv.conf; LAB_BOX is the box's process, which reads the policy in LAB_POLICY anew at a SIGHUP. Exit: the
+# command's own; 97 when the lab did not come up; 98 when a part of it ended early or the
 # box or a witness lost packets, so that the run says nothing.
 #
 # Nothing is made on the host: the namespaces, the interfaces, the rules and the files are inside one user, mount and
@@ -30,7 +31,7 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PATH="$PATH:/usr/sbin:/sbin"
-usage() { sed -n '7,26s/^# \{0,1\}//p' "$HERE/lab.sh" >&2; exit 2; }
+usage() { sed -n '7,27s/^# \{0,1\}//p' "$HERE/lab.sh" >&2; exit 2; }
 
 if [ "${1:-}" != --inside ]; then
     policy="$HERE/modes/pass.json" down="" up="" out="" access=""
@@ -218,7 +219,9 @@ start "$work/quic.ready" nsenter --net=/run/netns/server "$LAB_PEER" serve "$wor
     "$work/quic.ready" $(python3 -I "$HERE/labmap.py" quic-addresses)
 [ -z "$split" ] || start "$work/relay.ready" nsenter --net=/run/netns/access python3 -I "$HERE/relay.py" 3128 "$work/relay.ready"
 servers=${#parts[@]}
-start "$out/box.jsonl.ready" nsenter --net=/run/netns/box python3 -I "$HERE/box.py" "$policy" "$out/box.jsonl"
+cp "$policy" "$work/policy.json"
+start "$out/box.jsonl.ready" nsenter --net=/run/netns/box python3 -I "$HERE/box.py" "$work/policy.json" "$out/box.jsonl"
+box=${parts[-1]}
 if [ "$out" != "$work/log" ]; then
     for tap in client=to-access "box client-side=to-access server-side=to-server" server=to-box; do
         ns=${tap%%[= ]*}
@@ -241,7 +244,8 @@ done
 
 trap - ERR
 status=0
-LAB_CA="$work/ca.pem" LAB_CERTIFICATE="$work/server.pem" nsenter --net=/run/netns/client -- "$@" || status=$?
+LAB_CA="$work/ca.pem" LAB_CERTIFICATE="$work/server.pem" LAB_POLICY="$work/policy.json" LAB_BOX=$box \
+    nsenter --net=/run/netns/client -- "$@" || status=$?
 
 # Both ends fall silent, then what is still under way arrives, so that no packet is between two witnesses at the end.
 for ns in client server; do

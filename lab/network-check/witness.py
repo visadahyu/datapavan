@@ -74,9 +74,9 @@ def main():
     ours, theirs = socket.socketpair()
     signal.signal(signal.SIGTERM, lambda *_: theirs.send(b"x"))
     selector.register(ours, selectors.EVENT_READ, None)
-    file = open(out, "w")
     open(out + ".ready", "w").close()
-    going = True
+    # Kept as they come and described at the end: describing takes longer than the next packet does to come.
+    going, came = True, []
     while going:
         for key, _ in selector.select():
             if key.data is None:
@@ -87,17 +87,18 @@ def main():
                     raw, control, _, peer = key.fileobj.recvmsg(65536, 64)
                 except BlockingIOError:
                     break
-                line = describe(raw)
-                if line is None:
-                    continue
-                four = raw[0] >> 4 == 4
-                line["length"] = int.from_bytes(raw[2:4], "big") if four else 40 + int.from_bytes(raw[4:6], "big")
-                seconds, nanos = struct.unpack("=qq", control[0][2])
-                print(json.dumps({"at": key.data, "t": seconds + nanos / 1e9, "out": peer[2] == PACKET_OUTGOING, **line}),
-                      file=file)
+                came.append((key.data, raw, control[0][2], peer[2] == PACKET_OUTGOING))
     missed = sum(struct.unpack("=II", tap.getsockopt(SOL_PACKET, PACKET_STATISTICS, 8))[1] for tap in taps)
-    print(json.dumps({"at": "end", "missed": missed}), file=file)
-    file.close()
+    with open(out, "w") as file:
+        for name, raw, stamp, outgoing in came:
+            line = describe(raw)
+            if line is None:
+                continue
+            seconds, nanos = struct.unpack("=qq", stamp)
+            four = raw[0] >> 4 == 4
+            line["length"] = int.from_bytes(raw[2:4], "big") if four else 40 + int.from_bytes(raw[4:6], "big")
+            print(json.dumps({"at": name, "t": seconds + nanos / 1e9, "out": outgoing, **line}), file=file)
+        print(json.dumps({"at": "end", "missed": missed}), file=file)
 
 
 if __name__ == "__main__":

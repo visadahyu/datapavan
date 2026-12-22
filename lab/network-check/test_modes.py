@@ -346,6 +346,16 @@ class Modes(Checks):
         files = {name[:-5] for name in os.listdir(os.path.join(HERE, "modes"))}
         self.assertEqual(files, set(BATTERY) | APART)
 
+    def test_another_policy_while_it_runs(self):
+        """The box takes the policy written over its own, and what it knew before is gone."""
+        script = 'python3 -I "$0" tls.a.listed/4; cp "$1" "$LAB_POLICY"; kill -HUP "$LAB_BOX"; ' \
+                 'until [ -e "$LAB_POLICY.read" ]; do sleep 0.05; done; python3 -I "$0" tls.a.listed/4 tls.a.ordinary/4'
+        done = lab("sh", "-c", script, PROBES[2], os.path.join(HERE, "modes", "name-reset.json"))
+        self.assertEqual(done.returncode, 0, done.stderr)
+        first, *then = (json.loads(line) for line in done.stdout.splitlines())
+        self.assertEqual((first["how"], {line["probe"]: line["how"] for line in then}),
+                         ("done", {"tls.a.listed": "reset", "tls.a.ordinary": "done"}))
+
     def test_cut(self):
         for line in battery("cut").result().lines:
             if to(line, "c") and line["probe"].startswith("get"):

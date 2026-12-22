@@ -143,6 +143,8 @@ pub enum What {
     Doh {
         /// The resolver's own name.
         resolver: String,
+        /// Its first message.
+        hello: Hello,
         /// The authorities its certificate may come from.
         authorities: Vec<CertificateDer<'static>>,
         /// The name asked for.
