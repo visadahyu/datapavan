@@ -13,7 +13,9 @@
   out every other, from Android 12 by the session's stretches with sound; what the page may say of a use's time, its
   duration and the background; and what the grant can open beyond what Datapavan reads, which the build holds Datapavan to
   (the Context, decisions 4, 7 and 8; «بله، هر سه», "yes, all three", to the coordinator's three proposals; the section
-  "Amended by the maintainer on 2026-12-22").
+  "Amended by the maintainer on 2026-12-22"). And the same day, before BH2's second unit: the summary's minutes leave out
+  what Android gave silence, and the history gives no time for a recording with an edge inside the phone's own call
+  (decisions 3, 7 and 8; «بله، هر دو», "yes, both"; the section "Amended again on 2026-12-22").
 - Date: 2026-12-15
 - Decided by: the maintainer, 2026-12-13, on 0.2.2's plan (DESIGN §13.3): every recommendation taken, among them the
   two surfaces outside the app with ADR 0025's list amended by name (the plan's decision 1); under the profile, nothing
@@ -184,7 +186,11 @@ by BH2 within the network part's memory gate (36 MB of footprint, [docs/network-
   flows of its batch, and a run of such rows would give each call's length. So the day's counts are **held in
   `:network`'s memory** and written as **one record per day, once the day is over**: at the first write after the day's
   end, as a late record of an earlier day is, under a key of its own (ADR 0037, decision 2). Its place in the file then
-  says only that a day ended. What it costs: a stop or a death of the network part before the day ends loses that day's
+  says only that a day ended. **A session that a call only touches** (amended 2026-12-22): one that began before the call
+  and ended after it is one session with its own two times, and nothing is said of a call; one with an edge inside the call
+  gets no time at all, only its day, its candidates (or the named app) and its minutes outside the call, written with the
+  day's record, since its other edge would be the call's. The stretch inside the call counts in the day's counts either
+  way. "Now", in memory, keeps the session split where the call began or ended. What it costs: a stop or a death of the network part before the day ends loses that day's
   counts so far, as any record not yet handed to the log is lost (ADR 0037); they are not written at a stop, since
   several stops a day would each leave a partial count and so date the calls between them. Under retention "none" and the profile, nothing is written.
 
@@ -192,7 +198,8 @@ by BH2 within the network part's memory gate (36 MB of footprint, [docs/network-
 - **The summary's count line** (ADR 0046's summary, on by default for users without the profile, asked at
   onboarding): with its "While the screen was off" form, the minutes the microphone and the cameras were in use while the screen was off, with the minutes
   during a call given apart, for example "The microphone was in use for 4 min while the screen was off, and 12 min
-  during calls." Calls are counted apart, never left out: leaving them out would hide call recording, the classic
+  during calls." Time in which Android gave a recording silence is not in the minutes, since nothing was heard; the session
+  stays in "Now" and the history with its silence said, and still feeds the opt-in notice below (amended 2026-12-22). Calls are counted apart, never left out: leaving them out would hide call recording, the classic
   stalkerware feature. No app is named. The line never reaches the widget or the tile, which show traffic's counts
   only (ADR 0046, decision 2 (b) and (c)).
 - **The opt-in notice** (ADR 0046's flag notice, off by default): one more input, a recording or a camera session
@@ -367,6 +374,9 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
   another app streams; a camera cut before its stream; and a use an app reports of itself. **The build refuses** an
   `<instrumentation>` in either edition's manifest, and in either edition's code the names of the calls that read the
   history or start an instrumentation (`getHistoricalOps`, `startInstrumentation`), in debug and release builds alike.
+  **The history's test of calls** gains recordings that begin before a call and end after it, that begin in one and end
+  after, that begin before and end in one, and that begin within seconds of its start or end: the file holds the same rows
+  wherever in the day the call was, but for a session's own two times where both lie outside it.
 
 ### 8. Accepted limits
 
@@ -412,6 +422,10 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
   assistant listens. On the audit's page a later use covers an earlier one. Whether an app on 16 and 17 can push its
   microphone use past the 2,000 accesses at which Android's answer stops (the Context) is to be tried or read before BH3
   is built.
+- **What a call takes from the history** (amended 2026-12-22). A recorder that starts within a call and goes on for hours
+  leaves its day, its candidates and its minutes, not its times; "Now" has the times while it holds the session. A recording
+  that begins or ends within seconds of a call, outside it, keeps its times, which then lie near the call's: a recorder
+  that waits for the phone to ring does this. BH2 measures how near, and treats an edge that near as inside.
 - **A crash can take the record's last half hour,** since Android writes it at most every 30 minutes; a clean restart keeps
   it [lab: BH3's spike; amended 2026-12-22].
 - **The rarely opened Basic:** neither Android's reset of unused apps' permissions (11 to 16) nor hibernation (12 to 16)
@@ -732,6 +746,28 @@ checks in `android/app/build.gradle.kts`.
 **Against the field.** Naming a session from Android's record, and refusing to name it where that record is silent, with
 the inferred candidates beside it, has no equal known to the project among installed apps; it was not searched for again
 for this amendment. **No frontier research is needed:** what stays open is a measurement.
+
+## Amended again on 2026-12-22: silence in the summary, and a recording that a call touches
+
+«بله، هر دو» ("yes, both"), to the coordinator's two proposals before BH2's second unit, the second corrected after the
+maintainer asked whether it was best in class. Drafted with AI help.
+
+1. **The summary's minutes leave out the time Android gave a recording silence,** since nothing was heard. The attempt is not
+   hidden: the session stays in "Now" and the history with its silence said, and still feeds the opt-in notice. Counting it
+   was the other choice: it tells of an attempt outside the app too, and states more than was heard.
+2. **No row of the history tells when a call was.** A session split at a call's start and end told it by the split. One whole
+   session with its outer times, the first proposal, told it too wherever an edge lies inside the call: a call recorder
+   starts with the call and stops seconds after it. So such a session keeps its day, its candidates and its minutes, and no
+   time, and is written once the day is over (decision 3). No app sheds its name by starting within a call.
+
+**What changes in this record,** in its text above: decision 3 (the history; the summary's line), decision 7 (the history's
+test of calls), decision 8 (what a call takes from the history). **Elsewhere:** DESIGN §13.3's BH2 row, the same day; PRIVACY.md
+and its translations with BH2's strings, before it ships.
+
+**Against the field.** Android's dashboard and iOS's App Privacy Report keep the times of apps' use of the microphone; none
+known to the project keeps a recording and hides when the call beside it was. Not searched again for this amendment. **No
+frontier research is needed:** both are rules of writing. What stays open is a measurement: how makers' phones of Android
+12 and later report silence, and a call's start and end.
 
 ## Consequences
 
