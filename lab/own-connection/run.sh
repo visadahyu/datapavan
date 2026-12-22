@@ -1,0 +1,449 @@
+#!/usr/bin/env bash
+# BH7's spike of apps that keep a connection of their own (DESIGN §13.3, BH7): runs a night of forced Doze, an hour long, on
+# one device and checks it (lab/own-connection/check.py); docs/spikes/2026-12-bh7-own-connection.md says how, where, and what
+# came out.
+#
+#   lab/own-connection/run.sh --serial SERIAL --out DIR [--port PORT] [--advanced APK] [--no-check]
+#                             [--phone --bind ADDRESS --installed --package PKG]
+#
+#   --serial     the device: an emulator (emulator-NNNN), or with --phone the lab's phone; every adb command names it
+#   --out        where the run's files go (made; an existing run there is refused)
+#   --port       the port of the lab's server (lab/own-connection/server.py), which the run starts and stops; 8805 by default
+#   --advanced   Advanced's debug APK with the engine's trace; build/own-connection/advanced.apk by default (build.sh)
+#   --no-check   leaves the check to a later `lab/own-connection/check.py DIR`
+#   --phone      the device is the lab's phone, not an emulator, and then:
+#     --bind       this computer's address on the phone's network, where the server listens
+#     --installed  the fixtures and Advanced's lab build are installed already, by the maintainer from their terminal (the
+#                  lane guard reads each install's path): the run checks that they are there and installs nothing
+#     --package    the lab's build beside the released Advanced: org.visadahyu.datapavan.advanced.lab
+#
+# It installs Advanced's debug build and one fixture for each role of `check.py --roles`, exempts some of them from battery
+# optimisation, starts the tunnel, the connection log and the engine's trace, opens each app once and leaves it, and then
+# forces the phases of `check.py --night`: the screen off, light Doze, its window, deep Doze, its window, deep Doze again,
+# and the device awake. In each it reads Doze's state and each process's every 30 s, and wakes the app built for push once, as
+# a push would. In the night it asks nothing of Advanced: `dumpsys activity service` lifts Android's freezer for every app
+# while it runs (run 51005703202). After the night it drains the trace, exports the log, cuts the log's records every few
+# seconds for two minutes, so that a keep-alive without a byte shows its rhythm, and asks the reader what an app can tell
+# without the network. On the lab's phone it keeps the counts of the project's own apps alone, checks the call state before it drives the
+# screen, stops if a call is up or a VPN is on, and gives Doze, the battery's state and the exemptions back at its end.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}"
+command -v adb >/dev/null || PATH="$PATH:$SDK/platform-tools"
+ADVANCED=org.visadahyu.datapavan.advanced
+NETWORK_SCREEN=org.visadahyu.datapavan.network.MainActivity
+LAB=org.visadahyu.lab.connfixture
+ACT=$LAB.ConnFixture
+CMD=$LAB.ConnCommand
+READER=$LAB.ConnReader
+
+SERIAL="" OUT="" PORT=8805 CHECK=1 PHONE=0 BIND=127.0.0.1 INSTALLED=0
+ADVANCED_APK="$ROOT/build/own-connection/advanced.apk"
+usage() { sed -n '6,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+while [ $# -gt 0 ]; do
+    case $1 in
+        --serial) SERIAL=$2; shift 2 ;;
+        --out) OUT=$2; shift 2 ;;
+        --port) PORT=$2; shift 2 ;;
+        --advanced) ADVANCED_APK=$2; shift 2 ;;
+        --no-check) CHECK=0; shift ;;
+        --phone) PHONE=1; shift ;;
+        --bind) BIND=$2; shift 2 ;;
+        --installed) INSTALLED=1; shift ;;
+        --package) ADVANCED=$2; shift 2 ;;
+        *) usage ;;
+    esac
+done
+[ -n "$SERIAL" ] && [ -n "$OUT" ] || usage
+[[ $ADVANCED =~ ^org\.visadahyu\.datapavan\.advanced(\.lab)?$ ]] || { echo "--package names an Advanced build of the project's" >&2; exit 2; }
+NETWORK_SERVICE=$ADVANCED/org.visadahyu.datapavan.network.NetworkVpnService
+export ANDROID_SERIAL=$SERIAL
+# The helpers that read the networks, the VPN's owner and Wi-Fi's state, on ANDROID_SERIAL's device.
+# shellcheck source=scripts/emulator-networks.sh
+. "$ROOT/scripts/emulator-networks.sh"
+
+# adb with the device's serial, each command bounded at 90 s, its stdin closed.
+ad() { timeout -k 5 90 adb -s "$SERIAL" "$@" </dev/null; }
+say() { echo "== $*" | tee -a "$OUT/run.log"; }
+die() { echo "!! $*" | tee -a "$OUT/run.log" >&2; exit 1; }
+
+[ "$(ad get-state 2>/dev/null)" = device ] || { echo "no device $SERIAL" >&2; exit 1; }
+qemu=$(ad shell getprop ro.kernel.qemu | tr -d '\r')$(ad shell getprop ro.boot.qemu | tr -d '\r')
+if [[ $qemu == *1* ]]; then
+    [ "$PHONE" = 0 ] || { echo "$SERIAL is an emulator; --phone is for the lab's phone" >&2; exit 2; }
+    KIND=emulator SERVER=10.0.2.2:$PORT FIXTURE=connection-fixture
+else
+    [ "$PHONE" = 1 ] || { echo "$SERIAL is not an emulator: this runs on a phone only with --phone, the lab's phone" >&2; exit 2; }
+    [ "$INSTALLED" = 1 ] && [ "$BIND" != 127.0.0.1 ] && [[ $ADVANCED == *.lab ]] ||
+        { echo "on the lab's phone: --installed --bind ADDRESS --package $ADVANCED.lab" >&2; exit 2; }
+    KIND=phone SERVER=$BIND:$PORT FIXTURE=connection-fixture-lab-phone
+fi
+PEM="$ROOT/build/$FIXTURE/server.pem"
+[ -s "$PEM" ] || { echo "no $PEM: build the fixtures first (lab/own-connection/fixture/build.sh)" >&2; exit 2; }
+[ ! -e "$OUT/run.txt" ] || { echo "$OUT already holds a run" >&2; exit 2; }
+mkdir -p "$OUT"
+: >"$OUT/run.log"
+: >"$OUT/phases.tsv"
+: >"$OUT/states.tsv"
+: >"$OUT/fixture-all.log"
+RUN=k$(date -u +%Y%m%d%H%M%S)
+SDK_INT=$(ad shell getprop ro.build.version.sdk | tr -d '\r')
+mapfile -t ROLES < <(python3 -I "$HERE/check.py" --roles)
+mapfile -t NIGHT < <(python3 -I "$HERE/check.py" --night)
+[ "${#ROLES[@]}" -gt 0 ] && [ "${#NIGHT[@]}" -gt 0 ] || die "check.py gave no roles or no night"
+
+# On CI, the image is the one pinned for its version (lab/own-connection/emulator-images.tsv; scripts/emulator-image.sh pin
+# leaves its mark before the emulator starts), as scripts/emulator-shard.sh requires of the shards.
+if [ "${GITHUB_ACTIONS:-}" = true ] && [ "$KIND" = emulator ]; then
+    mark=${PIN_MARK:-${RUNNER_TEMP:-/tmp}/emulator-image-pinned}
+    [ -s "$mark" ] || die "the AVD was not set on the pinned image (scripts/emulator-image.sh pin's lines above)"
+    expected=$(EMULATOR_IMAGES="$HERE/emulator-images.tsv" "$ROOT/scripts/emulator-image.sh" fingerprint "$SDK_INT")
+    fingerprint=$(ad shell getprop ro.build.fingerprint | tr -d '\r')
+    [ "$fingerprint" = "$expected" ] || die "the emulator booted $fingerprint, not the pinned $expected"
+    say "the image is the one pinned for API level $SDK_INT ($(cat "$mark"))"
+fi
+
+device_s() { ad shell date +%s | tr -d '\r'; }
+uid_of() { ad shell cmd package list packages -U "$1" | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\).*$/\1/p"; }
+# The lab phone's rule: nothing is driven during a call.
+idle() {
+    [ "$KIND" = phone ] || return 0
+    local states
+    states=$(ad shell dumpsys telephony.registry | tr -d '\r' | sed -n 's/.*mCallState=\([0-9]*\).*/\1/p' | sort -u | paste -sd, -) || states=unread
+    [ "$states" = 0 ] || die "the phone's call state is '$states', not idle: the run stops and drives nothing"
+}
+role_names() { printf '%s\n' "${ROLES[@]}" | cut -d' ' -f1; }
+
+SERVER_PID="" TUNNEL=0 DOZE=0
+# Doze and the battery as they were before the night, tried again where the device did not answer, and said loudly where it
+# never did: a phone left so is in Doze, and believes it is off its charger, until it restarts.
+give_back() {
+    [ "$DOZE" = 1 ] || return 0
+    local try
+    for try in 1 2 3 4 5 6; do
+        if ad shell dumpsys deviceidle unforce >/dev/null 2>&1 && ad shell dumpsys deviceidle enable all >/dev/null 2>&1 &&
+            ad shell dumpsys battery reset >/dev/null 2>&1 && [ "$(ad shell dumpsys deviceidle get force 2>/dev/null | tr -d '\r')" = false ]; then
+            DOZE=0
+            return 0
+        fi
+        sleep 10
+    done
+    echo "!! DOZE IS STILL FORCED on $SERIAL, and its battery still unplugged by the run. Give them back by hand: adb -s $SERIAL shell" \
+        "'dumpsys deviceidle unforce; dumpsys deviceidle enable all; dumpsys battery reset'" | tee -a "$OUT/run.log" >&2
+    return 1
+}
+cleanup() {
+    [ -z "$SERVER_PID" ] || kill "$SERVER_PID" 2>/dev/null || true
+    give_back || true
+    if [ "$KIND" = emulator ]; then
+        [ -s "$OUT/logcat.txt" ] || ad logcat -d -v epoch >"$OUT/logcat.txt" 2>/dev/null || true
+        return
+    fi
+    for role in $(role_names); do
+        ad shell cmd deviceidle whitelist "-$LAB.$role" >/dev/null 2>&1 || true
+        ad shell am force-stop "$LAB.$role" >/dev/null 2>&1 || true
+    done
+    # Every app's connections are in the trace's own files: none stays on the phone.
+    ad shell run-as "$ADVANCED" sh -c "'rm -f no_backup/lab/trace-*.bin no_backup/lab/log-*.jsonl'" >/dev/null 2>&1 || true
+    end_tunnel
+}
+trap cleanup EXIT
+
+{
+    echo "run $RUN"
+    echo "kind $KIND"
+    echo "sdk $SDK_INT"
+    echo "release $(ad shell getprop ro.build.version.release | tr -d '\r')"
+    echo "model $(ad shell getprop ro.product.model | tr -d '\r' | tr ' ' _)"
+    if [ "$KIND" = emulator ]; then
+        echo "build $(ad shell getprop ro.build.fingerprint | tr -d '\r')"
+    else
+        # The firmware's build: the same on every phone of the model, never a device's own identifier.
+        echo "build $(ad shell getprop ro.build.display.id | tr -d '\r' | tr ' ' _)"
+    fi
+} >"$OUT/run.txt"
+say "BH7's own connection spike: run $RUN, $KIND, API $SDK_INT"
+
+python3 -I "$HERE/server.py" --port "$PORT" --bind "$BIND" --pem "$PEM" --log "$OUT/server.jsonl" >>"$OUT/run.log" 2>&1 &
+SERVER_PID=$!
+sleep 1
+kill -0 "$SERVER_PID" 2>/dev/null || die "the lab's server did not start on port $PORT"
+
+if [ "$KIND" = emulator ]; then
+    ad logcat -G 16M >/dev/null 2>&1 || true
+    ad logcat -c >/dev/null 2>&1 || true
+    ad shell svc power stayon true
+    ad shell input keyevent KEYCODE_WAKEUP
+    ad shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    # Both networks up before anything is installed: bringing mobile data back may boot the emulator anew.
+    wait_up 60 || mobile_again || say "no mobile data ($(networks))"
+    wait_up 60 wifi || wifi_again 60
+    up WIFI || die "the emulator has no Wi-Fi ($(networks); $(wifi_state))"
+fi
+
+# Installs an APK once Android's package service answers, at most 5 tries 10 s apart, as lab/sensor-log/run.sh does.
+install_apk() {
+    local apk=$1 out try
+    for try in 1 2 3 4 5; do
+        if grep -q 'Service package: found' <<<"$(ad shell service check package 2>/dev/null | tr -d '\r')" &&
+            out=$(ad install -r "$apk" 2>&1) && grep -q Success <<<"$out"; then
+            return 0
+        fi
+        echo "== install of $(basename "$apk") failed (try $try of 5): $(tr '\n' ' ' <<<"${out:-no package service}" | cut -c1-200)" >>"$OUT/run.log"
+        out=""
+        sleep 10
+    done
+    return 1
+}
+if [ "$INSTALLED" = 0 ]; then
+    [ -f "$ADVANCED_APK" ] || die "no Advanced debug build at $ADVANCED_APK (lab/own-connection/build.sh)"
+    for apk in $(role_names | sed "s|.*|$ROOT/build/$FIXTURE/$FIXTURE-&.apk|") "$ROOT/build/$FIXTURE/$FIXTURE"-{pushes,reader}.apk "$ADVANCED_APK"; do
+        install_apk "$apk" || die "$apk did not install"
+        echo "sha256 $(basename "$apk") $(sha256sum "$apk" | cut -d' ' -f1)" >>"$OUT/run.txt"
+    done
+fi
+grep -q 'DEBUGGABLE' <<<"$(ad shell dumpsys package "$ADVANCED" | tr -d '\r' | grep -m1 'pkgFlags=' || true)" ||
+    die "$ADVANCED is not installed as a debug build"
+OWN_UIDS=""
+for role in $(role_names) pushes reader; do
+    uid=$(uid_of "$LAB.$role")
+    [ -n "$uid" ] || die "the fixture $role is not installed"
+    echo "uid $role $uid" >>"$OUT/run.txt"
+    OWN_UIDS=$OWN_UIDS${OWN_UIDS:+/}$uid
+done
+UID_ADVANCED=$(uid_of "$ADVANCED")
+echo "uid advanced $UID_ADVANCED" >>"$OUT/run.txt"
+if [ "$KIND" = emulator ]; then
+    uid=$(uid_of com.google.android.gms)
+    [ -z "$uid" ] || echo "uid gms $uid" >>"$OUT/run.txt"
+fi
+
+FROM=$(($(device_s) - 60))000
+ad shell appops set "$LAB.reader" GET_USAGE_STATS allow
+# What the reader tells, kept under the name $1: on an emulator of every app, on a phone of the lab's own alone.
+facts() {
+    local file="$OUT/facts-$1.txt" args=()
+    [ "$KIND" = phone ] || args+=(--ez all true)
+    ad shell am broadcast --include-stopped-packages --receiver-foreground -n "$LAB.reader/$READER" --el from "$FROM" "${args[@]}" |
+        tr -d '\r' >"$file"
+    grep -q '^done' "$file" || die "the reader gave no whole answer ($1): $(tail -c 300 "$file")"
+}
+facts before
+for line in "${ROLES[@]}"; do
+    read -r role _ exempt notify _ <<<"$line"
+    [ "$exempt" != exempt ] || grep -q "^Added: $LAB.$role" <<<"$(ad shell cmd deviceidle whitelist "+$LAB.$role" | tr -d '\r')" ||
+        die "Android did not take $role on its list of apps exempt from battery optimisation"
+    [ "$notify" != notify ] || [ "$SDK_INT" -lt 33 ] || ad shell pm grant "$LAB.$role" android.permission.POST_NOTIFICATIONS
+done
+facts after
+
+# --- The tunnel, the log and the trace --------------------------------------------------------------------------------
+
+vpns() { ad shell dumpsys connectivity | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' || true; }
+tunnel_up() { vpn_owned_by "$UID_ADVANCED" "$(vpns)"; }
+tunnel_down() { ! tunnel_up; }
+stop_tunnel() {
+    timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez stop true </dev/null >/dev/null || true
+    within 30 tunnel_down || return 1
+    TUNNEL=0
+}
+# The tunnel stopped through the lab build's screen, never during a call: the maintainer then stops it there.
+end_tunnel() {
+    [ "$TUNNEL" = 1 ] || return 0
+    if ! (idle) >/dev/null 2>&1; then
+        say "a call is up, or could not be ruled out: stop the lab build's tunnel in its screen after it"
+    elif ! stop_tunnel; then
+        say "the lab build's tunnel did not stop: stop it in its screen"
+    fi
+}
+net() { ad shell dumpsys activity service "$NETWORK_SERVICE" "$@" | tr -d '\r' | sed 's/^ *//'; }
+idle
+if [ "$KIND" = phone ]; then
+    [ -z "$(vpns)" ] || die "a VPN is on: switch it off for the night, then run again (the run changes no VPN setting)"
+fi
+allow_vpn "$ADVANCED" || die "Android did not take the VPN consent for $ADVANCED"
+# The profile off and the first start's screens seen, as a user who answered them has it.
+profile_off "$ADVANCED"
+[[ $ADVANCED != *.lab ]] || setup_done "$ADVANCED"
+# The app's state beside each record comes from Android's usage events (ADR 0046).
+ad shell appops set "$ADVANCED" GET_USAGE_STATS allow
+timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez start true </dev/null >/dev/null || true
+TUNNEL=1
+within 30 tunnel_up || die "the network part's tunnel did not come up"
+grep -q '^log-retention 30 set$' <<<"$(net log-retention 30)" || die "the connection log's retention could not be set"
+grep -q '^lab-trace started ' <<<"$(net lab-trace start 1048576)" || die "the engine has no trace: build Advanced by lab/own-connection/build.sh"
+say "the tunnel, the connection log and the engine's trace are on"
+
+# A file of Advanced's lab folder, taken from the device and removed there: $1 its name, $2 what filters it on a phone.
+pull() {
+    if [ "$KIND" = emulator ]; then
+        timeout -k 5 180 adb -s "$SERIAL" exec-out run-as "$ADVANCED" cat "no_backup/lab/$1" </dev/null
+    else
+        timeout -k 5 180 adb -s "$SERIAL" exec-out run-as "$ADVANCED" cat "no_backup/lab/$1" </dev/null | python3 -I "$HERE/check.py" "$2" "$OWN_UIDS"
+    fi
+    ad shell run-as "$ADVANCED" rm -f "no_backup/lab/$1" >/dev/null
+}
+DRAINS=0
+drained() { grep -q "^lab-trace drained $1 " <<<"$(net lab-trace poll "$1")"; }
+drain() {
+    local answer n
+    answer=$(net lab-trace drain | grep '^lab-trace' || true)
+    n=$(sed -n 's/^lab-trace drain-started \([0-9]*\) .*/\1/p' <<<"$answer")
+    [ -n "$n" ] || die "the engine's trace did not drain: ${answer:-no answer}"
+    within 60 drained "$n" || die "the engine's trace was not written ($answer)"
+    DRAINS=$((DRAINS + 1))
+    pull "trace-$n.bin" --own-trace >"$OUT/trace-$DRAINS.bin"
+    echo "drain $DRAINS $1 $answer" >>"$OUT/run.txt"
+}
+exported() { grep -qE "^log-json $1 [0-9]+$" <<<"$(net log-json-poll "$1")"; }
+# The log's records since $1, in milliseconds of the device's clock, to the file $2.
+export_log() {
+    local answer n
+    answer=$(net log-json "$1" "$(($(device_s) + 60))000" | grep '^log-json' || true)
+    n=$(sed -n 's/^log-json-started \([0-9]*\)$/\1/p' <<<"$answer")
+    [ -n "$n" ] || die "the connection log was not exported: ${answer:-no answer}"
+    within 180 exported "$n" || die "the connection log's export did not end"
+    pull "log-$n.jsonl" --own-log >"$OUT/$2"
+}
+
+# --- The apps, each opened once and left ------------------------------------------------------------------------------
+
+keep_lines() { ad logcat -d -v epoch -s ConnFixture:I 2>/dev/null | grep " run=$RUN " >>"$OUT/fixture-all.log" || true; }
+opened() { grep -q " run=$RUN role=$1 .*kind=open" <<<"$(ad logcat -d -v epoch -s ConnFixture:I 2>/dev/null || true)"; }
+for line in "${ROLES[@]}"; do
+    read -r role hold _ _ asked <<<"$line"
+    idle
+    if [[ " $asked " == *" do=fetch "* ]]; then
+        # Built for push: opened as a user would, it does nothing until it is woken.
+        ad shell am start -n "$LAB.$role/$ACT" >/dev/null
+        continue
+    fi
+    extras=()
+    for pair in $asked; do extras+=(--es "${pair%%=*}" "${pair#*=}"); done
+    ad shell am start -n "$LAB.$role/$ACT" --es run "$RUN" --es role "$role" --es hold "$hold" --es server "$SERVER" "${extras[@]}" >/dev/null
+    within 40 opened "$role" || die "the app $role opened no connection within 40 s"
+done
+idle
+ad shell input keyevent KEYCODE_HOME
+echo "background $(device_s)000" >>"$OUT/run.txt"
+say "every app has its connection and is off the screen"
+
+# --- The night --------------------------------------------------------------------------------------------------------
+
+# A line of states.tsv: the device's time, light and deep Doze, the screen and the charger, and each of the lab's processes.
+sample() {
+    ad shell 'date +%s; dumpsys deviceidle get light; dumpsys deviceidle get deep; dumpsys deviceidle get screen; dumpsys deviceidle get charging; dumpsys activity processes' |
+        tr -d '\r' | python3 -I "$HERE/check.py" --sample >>"$OUT/states.tsv" || echo "== a sample could not be read" >>"$OUT/run.log"
+}
+doze_is() { [ "$(ad shell dumpsys deviceidle get "$1" | tr -d '\r')" = "$2" ]; }
+# Forces Doze of the kind $1 (light or deep); Android may refuse it a moment for a sensor or an alarm.
+force() {
+    local try answer
+    for try in 1 2 3 4 5 6; do
+        answer=$(ad shell dumpsys deviceidle force-idle "$1" | tr -d '\r' | paste -sd' ' -)
+        ! doze_is "$1" IDLE || return 0
+        echo "== forcing $1 Doze, try $try: $answer" >>"$OUT/run.log"
+        sleep 5
+    done
+    say "$1 Doze could not be forced: $answer"
+}
+# Opens a window of the Doze $1. On Android 15 a step from deep Doze once came back in Doze (run 51005703202).
+step() {
+    local try
+    for try in 1 2 3; do
+        say "stepped: $(ad shell dumpsys deviceidle step "$1" | tr -d '\r' | paste -sd' ' -)"
+        ! doze_is "$1" IDLE_MAINTENANCE || return 0
+        sleep 2
+    done
+    say "no window of $1 Doze opened"
+}
+enter() {
+    case $1 in
+        screen-off)
+            DOZE=1
+            ad shell dumpsys battery unplug >/dev/null
+            ad shell dumpsys deviceidle disable all >/dev/null
+            [ "$KIND" = phone ] || ad shell svc power stayon false
+            idle
+            ad shell input keyevent KEYCODE_SLEEP
+            ;;
+        light)
+            ad shell dumpsys deviceidle enable all >/dev/null
+            force light
+            ;;
+        light-window) step light ;;
+        deep | deep-again) force deep ;;
+        deep-window) step deep ;;
+        awake)
+            give_back || die "the device was not given back after the night"
+            [ "$KIND" = phone ] || ad shell svc power stayon true
+            idle
+            ad shell input keyevent KEYCODE_WAKEUP
+            [ "$KIND" = phone ] || ad shell wm dismiss-keyguard >/dev/null 2>&1 || true
+            ;;
+        *) die "no phase $1 in run.sh" ;;
+    esac
+}
+# The app built for push, woken as Google's service wakes one: it may use the network for some seconds, Doze or not.
+wake_push() {
+    ad shell cmd deviceidle tempwhitelist -d 15000 "$LAB.push" >/dev/null || true
+    ad shell am broadcast --include-stopped-packages --receiver-foreground -n "$LAB.push/$CMD" --es cmd fetch --es run "$RUN" --es role push \
+        --es server "$SERVER" --es size 2000 >/dev/null
+}
+samples=0
+for line in "${NIGHT[@]}"; do
+    read -r phase seconds wake <<<"$line"
+    enter "$phase"
+    begun=$(device_s)
+    say "phase $phase, $seconds s"
+    spent=0
+    while [ "$spent" -lt "$seconds" ]; do
+        sample
+        samples=$((samples + 1))
+        [ $((samples % 5)) != 0 ] || keep_lines
+        part=$((seconds - spent < 30 ? seconds - spent : 30))
+        if [ "$wake" -gt "$spent" ] && [ "$wake" -le $((spent + part)) ]; then wake_push; fi
+        # By the device's clock, so that what the samples take does not stretch the phase.
+        spent=$((spent + part))
+        left=$((begun + spent - $(device_s)))
+        [ "$left" -le 0 ] || sleep "$left"
+    done
+    printf '%s\t%s\t%s\n' "$phase" "$begun" "$(device_s)" >>"$OUT/phases.tsv"
+done
+keep_lines
+
+# --- After it ---------------------------------------------------------------------------------------------------------
+
+# The whole night's trace: some thousands of counts, far below its room of a million.
+drain night
+# The seconds not told yet get their app's state (ADR 0046: a reading at most every 5 s, with the screen on), then the log.
+sleep 12
+export_log "$FROM" log-night.jsonl
+# The records cut every few seconds: what the engine counts of a keep-alive that carries no byte, by its time.
+kinds=$(device_s)000
+echo "kinds $kinds" >>"$OUT/run.txt"
+for _ in $(seq 1 24); do
+    net log-flush >/dev/null
+    sleep 4
+done
+export_log "$kinds" log-kinds.jsonl
+facts end
+keep_lines
+sort -u "$OUT/fixture-all.log" >"$OUT/fixture.log"
+rm -f "${OUT:?}/fixture-all.log"
+if [ "$KIND" = emulator ]; then
+    ad logcat -d -v epoch >"$OUT/logcat.txt" 2>/dev/null || true
+    # What Android did to each process: its starts, its ends, its freezing, and each time a command lifted the freezer.
+    { ad logcat -d -b events -v epoch 2>/dev/null | grep -E "am_[a-z_]+: .*$LAB" || true; grep "freezer override set to" "$OUT/logcat.txt" || true; } >"$OUT/processes.txt"
+    ad shell dumpsys deviceidle whitelist | tr -d '\r' >"$OUT/exempt.txt" || true
+else
+    end_tunnel
+fi
+kill "$SERVER_PID" 2>/dev/null || true
+wait "$SERVER_PID" 2>/dev/null || true
+SERVER_PID=""
+echo "ended" >>"$OUT/run.txt"
+[ "$CHECK" = 1 ] || exit 0
+python3 -I "$HERE/check.py" "$OUT"

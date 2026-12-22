@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    BH7's spike of apps that keep a connection of their own (DESIGN §13.3, BH7; docs/spikes/2026-12-bh7-own-connection.md):
+    an app of the project's own that keeps, or makes, connections to the lab's own server (lab/own-connection/server.py) in
+    the way its role says (ConnRole.java). lab/own-connection/run.sh drives it over adb; nothing in it is shipped.
+
+    The same APK is built under one package for each role (fixture/build.sh, by aapt2's renaming of the manifest's package),
+    so that Android, the engine and the check each tell the roles apart as apps. Three more manifests with the same code:
+    fixture/push, an app built for Google's push service; fixture/pushes, one that declares the components of the other
+    push services; fixture/reader, the only one that reads anything of other apps.
+
+    What it sends is made up; it logs its own times alone.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.connfixture">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- Given to one role alone: from Android 13 the network part says "with its notification" only of an app that holds it. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <application android:label="Connection fixture (lab)" android:hasCode="true">
+        <!-- Only a caller that holds DUMP may start or command it, which the shell does and no installed app can. -->
+        <activity
+            android:name="org.visadahyu.lab.connfixture.ConnFixture"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:permission="android.permission.DUMP" />
+        <receiver
+            android:name="org.visadahyu.lab.connfixture.ConnCommand"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+        <service
+            android:name="org.visadahyu.lab.connfixture.ConnService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+    </application>
+</manifest>
