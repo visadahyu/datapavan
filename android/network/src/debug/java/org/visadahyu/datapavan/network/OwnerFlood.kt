@@ -23,7 +23,7 @@ import org.visadahyu.datapavan.network.owner.Owners
  * - `udp`: an unconnected UDP socket of its own, found only by the second, wider search;
  * - `none`: a connection that does not exist, for which every search comes back with nothing.
  *
- * Nothing leaves the phone. Each thousand is a line in Android's log too, since a dump may fail once Android's system
+ * Nothing leaves the phone. Its start and each thousand are lines in Android's log too, since a dump may fail once Android's system
  * process has no descriptor left.
  */
 internal object OwnerFlood {
@@ -75,6 +75,7 @@ internal object OwnerFlood {
     }
 
     private fun run(connectivity: ConnectivityManager, run: Run) {
+        Log.i(TAG, "$run ${Owners.said()}")
         val loopback = InetAddress.getByName("127.0.0.1")
         ServerSocket(0, 1, loopback).use { server ->
             Socket(loopback, server.localPort).use { connection ->

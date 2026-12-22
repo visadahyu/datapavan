@@ -3,11 +3,14 @@
 #   - Android 10's image with root: system_server's descriptors before and after a counted number of questions, of three
 #     kinds at two rates each, so that one descriptor a question is shown or refuted;
 #   - Android 11's the same way, where Google closes the descriptor: the control;
-#   - Android 10's image as users have it, which refuses root: questions until no descriptor is left, and what the phone
-#     then does and shows, once with the tunnel started by hand and once under Android's always-on VPN.
-# A job fails where it shows nothing (a count, a reading or a process lost, or the limit not reached), never for what it
-# shows. It sends nothing off the emulator but the emulator's own traffic, changes nothing CI runs, and runs only on pushes
-# to its own branch that change what it runs, or by hand.
+#   - Android 10's image as users have it, which refuses root, with a PIN and under Android's always-on VPN: what a user
+#     still can do, by keys and touches alone, before the questions, at four counts on the way, at the limit, a minute after
+#     the questions stopped, and after the phone's restart. Run 51058827498 read Android's settings as shut at the limit
+#     from commands of adb's, which fail there whatever a user can do. The emergency dialer's own screen is opened, nothing
+#     is typed in it, and no call is ever placed.
+# A job fails where it shows less than it was for (a count, a reading, a process or a step lost, or the limit not reached),
+# never for what it shows. It sends nothing off the emulator but the emulator's own traffic, changes nothing CI runs, and
+# runs only on pushes to its own branch that change what it runs, or by hand.
 #
 # The two images with root are pinned by lab/sensor-log/emulator-images.tsv, whose Android 10 row is CI's. The users' image
 # is the newest revision of google_apis_playstore (9 on 2026-12-22, 1328071660 bytes, SHA-1
