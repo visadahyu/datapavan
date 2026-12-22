@@ -78,12 +78,12 @@ PHONE_LINES = {
         r"test_emulator yes", r"sessions \d+", r"observers (?:none|reference)(?:,(?:none|reference))*", r"parts resolver", r"session \d+/\d+",
         r"observer reference", r"observer_routes (?:lab|all)", r"observer_apps (?:lab|lab,peer)", r"observer_apk_sha256 [0-9a-f]{64}",
         r"lab_apk_sha256 gaps-[a-z-]+\.apk [0-9a-f]{64}", r"capture none", r"started \d{10}", r"finished \d{10}", r"ended yes", r"restored yes",
-        r"phone_(?:before|after) load1=[\d.]+ battery=\d+ temperature_c=[\d.-]+ screen=(?:on|off) thermal=(?:\d|unread)",
+        r"phone_(?:before|after) load1=(?:[\d.]+|unread) battery=(?:\d+|unread) temperature_c=(?:[\d.-]+|unread) screen=(?:on|off|unread) thermal=(?:\d|unread)",
         r"run runs/[A-Za-z0-9_-]+(?:/session-\d+)?",
     ],
     "image.txt": [
-        r"maker [A-Za-z0-9 ._-]{1,30}", r"maker_version (?:One UI \d+(?:\.\d+){1,2}|none)", "fingerprint " + FINGERPRINT, r"security_patch \d{4}-\d{2}-\d{2}",
-        r"play_update (?:\d{4}-\d{2}|none)", r"resolver (?:com\.(?:google\.)?android\.resolv@\d+|none)",
+        r"maker [A-Za-z0-9 ._-]{1,30}", r"maker_version (?:One UI \d+(?:\.\d+){1,2}|none|unread)", "fingerprint " + FINGERPRINT, r"security_patch (?:\d{4}-\d{2}-\d{2}|unread)",
+        r"play_update (?:\d{4}-\d{2}|none|unread)", r"resolver (?:com\.(?:google\.)?android\.resolv@\d+|none|unread)",
     ],
     "uids.txt": [r"package:org\.visadahyu\.lab\.(?:gapsprobe|gapsprobe\.peer|gapsobserver) uid:\d{5,7}"],
     "observed.txt": [
@@ -532,6 +532,11 @@ def phone_self_test():
         code, said = written(base)
         if code != 0:
             failures.append(f"a phone's session of the lab's own content failed: {said}")
+        for name, unread in (("run.txt", "phone_after load1=unread battery=unread temperature_c=unread screen=unread thermal=unread"),
+                             ("image.txt", "maker unread\nmaker_version unread\nsecurity_patch unread\nplay_update unread\nresolver unread")):
+            code, said = written(base, (name, unread))
+            if code != 0:
+                failures.append(f"a phone's session whose facts were not read failed: {said}")
         for change in PHONE_PLANTED:
             code, said = written(base, change)
             if code == 0:

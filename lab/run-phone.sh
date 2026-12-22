@@ -217,7 +217,7 @@ snapshot() {
     list=$(a shell cmd appops query-op --user 0 ACTIVATE_VPN allow) && [ -n "$list" ] || return 1
     echo "vpn-consents $(printf '%s\n' "$list" | tr -d '\r' | LC_ALL=C sort | digest)"
     networks=$(a shell dumpsys connectivity | checks networks 0) || return 1
-    [[ $networks == vpns=* ]] || return 1
+    [[ $networks =~ ^vpns=[0-9]+\ .*default=[a-z_]+$ ]] && [[ $networks != *unread* ]] || return 1
     echo "vpns ${networks%% *}"
     echo "default-network $(printf '%s\n' "${networks##*default=}" | digest)"
     for name in $SETTINGS; do
@@ -626,37 +626,36 @@ private_dns() {
 }
 
 # --- a session's parts ---------------------------------------------------------------------------------------------------
-phone_now() {
-    local load level temperature screen thermal
-    load=$(a shell cat /proc/loadavg | awk '{ print $1 }')
-    level=$(a shell dumpsys battery | tr -d '\r' | awk '$1 == "level:" && l == "" { l = $2 } $1 == "temperature:" && t == "" { t = $2 / 10 } END { print l + 0, t + 0 }')
-    temperature=${level#* }
-    screen=$(a shell dumpsys power | tr -d '\r' | awk '/mWakefulness=/ && s == "" { s = /=Awake/ ? "on" : "off" } END { print (s == "" ? "off" : s) }')
-    thermal=$(a shell dumpsys thermalservice | tr -d '\r' | awk '/Thermal Status:/ && s == "" { s = $NF } END { print (s ~ /^[0-9]$/ ? s : "unread") }')
-    echo "phone_$1 load1=$load battery=${level% *} temperature_c=$temperature screen=$screen thermal=$thermal"
+# One answer of the phone, whole, or nothing when it was not read to its end (lab/gaps-lib.sh's facts take that as unread).
+phone_says() {
+    local said
+    said=$(a shell "$@") || return 0
+    printf '%s\n' "$said"
 }
+phone_now() {
+    local battery
+    battery=$(phone_says dumpsys battery | fact_battery)
+    echo "phone_$1 load1=$(phone_says cat /proc/loadavg | fact_load) battery=${battery% *} temperature_c=${battery#* }" \
+        "screen=$(phone_says dumpsys power | fact_screen) thermal=$(phone_says dumpsys thermalservice | fact_thermal)"
+}
+# One UI's version, on a phone whose maker is $1.
 one_ui() {
-    # Samsung's own version: One UI's, or, where the phone does not name it, its platform's, which is 90000 above.
-    local v
-    v=$(prop ro.build.version.oneui)
-    if ! [[ $v =~ ^[0-9]{5,6}$ ]]; then
-        v=$(prop ro.build.version.sep)
-        if [[ $v =~ ^[0-9]{5,6}$ ]] && [ "$v" -gt 90000 ]; then v=$((v - 90000)); else v=""; fi
-    fi
-    if [ -z "$v" ]; then echo none; return 0; fi
-    local patch=$((v % 100))
-    echo "One UI $((v / 10000)).$((v / 100 % 100))$([ "$patch" -eq 0 ] || echo ".$patch")"
+    local oneui sep
+    oneui=$(prop ro.build.version.oneui) || oneui=unread
+    sep=$(prop ro.build.version.sep) || sep=unread
+    fact_one_ui "$oneui" "$sep" "$1"
 }
 identity_facts() {
-    local play resolver
-    echo "maker $(prop ro.product.manufacturer)"
-    echo "maker_version $(one_ui)"
-    echo "fingerprint $(prop ro.build.fingerprint)"
-    echo "security_patch $(prop ro.build.version.security_patch)"
-    play=$(a shell dumpsys package com.google.android.modulemetadata | tr -d '\r' | sed -n 's/^ *versionName=\([0-9]\{4\}-[0-9]\{2\}\).*/\1/p' | sed -n 1p)
-    echo "play_update ${play:-none}"
-    resolver=$(a shell pm list packages --apex-only --show-versioncode | tr -d '\r' | sed -n 's/^package:\(com\.[a-z.]*resolv\) versionCode:\([0-9]*\)$/\1@\2/p' | sed -n 1p)
-    echo "resolver ${resolver:-none}"
+    local maker updatable resolver
+    maker=$(phone_says getprop ro.product.manufacturer | fact_word '[A-Za-z0-9 ._-]{1,30}')
+    echo "maker $maker"
+    echo "maker_version $(one_ui "$maker")"
+    echo "fingerprint $(phone_says getprop ro.build.fingerprint | fact_word "$FINGERPRINT_SHAPE")"
+    echo "security_patch $(phone_says getprop ro.build.version.security_patch | fact_word "$DATE_SHAPE")"
+    echo "play_update $(phone_says dumpsys package com.google.android.modulemetadata | fact_play_update)"
+    updatable=$(phone_says getprop ro.apex.updatable | tr -d '\r')
+    resolver=$(phone_says pm list packages --apex-only --show-versioncode | fact_packages 'com[.][a-z.]*resolv' "$updatable")
+    echo "resolver ${resolver%%$'\n'*}"
 }
 # One of the lab's apps, installed for the phone's first user alone. While Android weighs it, the screen is watched: whatever
 # comes up over what was there ends the session, and is never answered.
@@ -916,6 +915,8 @@ session() {
         echo "run runs/$ATTEMPT/session-$N"
     } >"$DIR/run.txt"
     identity_facts >"$DIR/image.txt"
+    # A row that cannot name the build it is true of is none.
+    ! grep -qxF "fingerprint unread" "$DIR/image.txt" || stop failed "the phone's build was not read"
     : >"$DIR/probe.log"
     [ "$BEHAVIOUR" != carried-by-system ] || echo "$DNS_WORDS" >"$DIR/observed.txt"
     for app in "${NEEDS[@]}"; do install "$app"; done

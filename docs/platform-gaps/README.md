@@ -21,13 +21,14 @@ been read privately ([M1's pre-registration](M1-PREREGISTRATION.md)).
   Each row names its image, revision and build fingerprint.
 - **Makers not covered:** every maker's own build of Android. Emulators run Google's builds; makers change
   Android, and no row here is true of their phones until a row from their build says so. Not covered so far:
-  Samsung (One UI), Xiaomi (HyperOS), Google's own Pixel builds, OPPO, OnePlus and realme (ColorOS and
-  OxygenOS), vivo (Funtouch OS and OriginOS), Honor (MagicOS), Huawei (EMUI and HarmonyOS), Motorola, Nokia (HMD),
-  Sony, Tecno, Infinix and itel (HiOS, XOS and itel OS), Fairphone, and the custom builds (LineageOS, GrapheneOS,
-  /e/OS, CalyxOS). The lab's own phones come next, each session under the maintainer's consent (ADR 0048,
-  decision 5): the first is a Samsung Galaxy A40 with Android 11, whose sessions are registered before they run
-  ([M6's pre-registration](M6-PREREGISTRATION.md)). Its rows, once there are any, stand in a table of their own
-  ("The lab's phones", below), and are true of that one phone and its build.
+  Samsung (One UI) but for the one phone below, Xiaomi (HyperOS), Google's own Pixel builds, OPPO, OnePlus and realme
+  (ColorOS and OxygenOS), vivo (Funtouch OS and OriginOS), Honor (MagicOS), Huawei (EMUI and HarmonyOS), Motorola,
+  Nokia (HMD), Sony, Tecno, Infinix and itel (HiOS, XOS and itel OS), Fairphone, and the custom builds (LineageOS,
+  GrapheneOS, /e/OS, CalyxOS).
+- **A maker's phone, one so far:** a Samsung Galaxy A40 (SM-A405FN) with Android 11 and One UI 3.1, one phone and one
+  build, each session under the maintainer's consent (ADR 0048, decision 5) and registered before it runs
+  ([M6's pre-registration](M6-PREREGISTRATION.md)). Its rows stand in a table of their own ("The lab's phones", below),
+  are true of that one phone and its build, and cover only the behaviours that table lists.
 
 ## Method
 
@@ -62,7 +63,8 @@ answers no dialog, and it refuses to start when the phone is not at rest. It dif
   beside the emulators' reference boots, never beside Advanced's numbers.
 - **Sessions, not boots:** the phone is not restarted between them, so `boots` lists sessions and `ci95_boots` is an interval
   over the sessions of one phone. The quiet gate does not apply: the trials run on the phone, whose load, battery,
-  temperature, screen and thermal state each session records.
+  temperature, screen and thermal state each session records. A fact that could not be read says `unread`, never a value: `none`
+  only where the list was read and holds no such entry, and the screen `on` or `off` only as Android named its state.
 - **Less is kept:** no address but the lab's own, no package or UID of another app (a count of their flows alone), no serial and
   no time of day from the phone (`lab/redact-phone.awk`, `scripts/check-lab-privacy.py`).
 
@@ -347,8 +349,8 @@ to be read and dated.
 | `image_files_sha256` | The SHA-256 of the list of SHA-256 sums of the installed image's files, sorted by path | 64 hex digits |
 | `fingerprint` | `ro.build.fingerprint` | text |
 | `security_patch` | `ro.build.version.security_patch` | a date |
-| `play_update` | The Google Play system update month that Settings shows | `YYYY-MM`, or `none` on an image without Google's modules |
-| `resolver` | The resolver module and its version | `package@versionCode`, or `none` where the image lists no resolver module (Android 10's) |
+| `play_update` | The Google Play system update month that Settings shows | `YYYY-MM`, or `none` on an image without Google's modules; `unread` where it could not be read |
+| `resolver` | The resolver module and its version | `package@versionCode`, or `none` where the image or the phone lists no resolver module (Android 10's); `unread` where the list could not be read |
 | `emulator` | The emulator's version | a version |
 | `result` | What was measured, against the public source | `held`; `not held`; `in part` (some of it held, or a control did not); `not run` (with the reason in `measured`); `measured` (no source makes a claim to hold: the resolver without strict Private DNS, whose UIDs ADR 0048 measures rather than assumes) |
 | `measured` | The values measured | text |
@@ -370,7 +372,7 @@ to be read and dated.
 | `replicated` | Who outside the project ran the same command and sent raw output that matches | `not yet`, or the person or organisation, the date and the SHA-256 of their output |
 | `device` | Since M6, what the row was measured on | `emulator`, or the phone's model |
 | `maker` | Since M6, the phone's maker (`ro.product.manufacturer`) | a name, or `-` in an emulator's row |
-| `maker_version` | Since M6, the maker's own version of Android | for example `One UI 3.1`; `none` when the phone names none; `-` in an emulator's row |
+| `maker_version` | Since M6, the maker's own version of Android | for example `One UI 3.1`; `none` when the phone names none; `unread` where it could not be read; `-` in an emulator's row |
 
 In a phone's row the columns of the emulator's image (`image`, `image_revision`, `archive_sha1`, `image_files_sha256`,
 `emulator`) are `-`; `fingerprint`, `security_patch`, `play_update` and `resolver` are the phone's.
@@ -576,8 +578,24 @@ fixture. The blind spot is Android 12's, and by its code 12L's, which has no ima
 The rows measured on the lab's own phones (M6), apart from the emulators' since they rest on less: one phone and one build
 each, no capture, the reference observer alone, and an interval over sessions between which the phone was not restarted.
 
+**Correction, 2026-12-22: the screen's state in the first five runs.** The `run.txt` of each session of 2026-12-22 says `screen=off`, before and
+after. That was never a reading: the tool looked for a line that One UI 3.1 writes in other words, and wrote "off" when it
+did not find it. Read by itself around the last two sessions, the phone said `Awake` and its display `ON`; the other sessions' state was
+not read. No row rests on it. The raw files stay as the tool wrote them.
+
 <!-- phones: written from results.csv by lab/gaps-tools; do not edit -->
-No row from a phone yet.
+| Maker | Model | Android | Maker's version | Fingerprint | Security patch | Google Play system update | Resolver |
+|---|---|---|---|---|---|---|---|
+| samsung | SM-A405FN | 11 (API 30) | One UI 3.1 | `samsung/a40eea/a40:11/RP1A.200720.012/A405FNXXU4CWC3:user/release-keys` | 2023-03-01 | 2022-11 | `none` |
+
+| Model | Android | Behaviour | Part | Result | Measured | Trials: events, rate (95 % interval; over sessions of one phone) | Sessions | Observers | Source (read) | What Datapavan Advanced does | Run | Repeated |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| SM-A405FN | 11 | `vpn-seen` | - | held | inside the tunnel: own network a VPN, a VPN in getAllNetworks, interface tun0 10.222.0.1/32; left out: own network not a VPN (wifi), a VPN in getAllNetworks, interface tun0 10.222.0.1/32; no VPN: own network not a VPN (wifi), no VPN in getAllNetworks, no tun interface; the VPN: the lab's reference observer, whose tunnel takes the probe and its peer, then its peer alone (left out); 2 sessions of one phone, not restarted between them; no capture: the phone gives none | - | 1 reference held; 2 reference held | reference only (on a phone the lab's reference observer is the only VPN: ADR 0048's amendment of 2026-12-21) | Android's references for NetworkCapabilities, ConnectivityManager and VpnService.Builder; ADR 0041 (-) | Common tunnel addresses (ADR 0041, decision 3); says that every app can tell a VPN is on, and that an app left out may still find the VPN interface | [2026-12-22](runs/20261222T031719Z-vpn-seen-api30-SM-A405FN) | not yet |
+| SM-A405FN | 11 | `proc-net` | - | held | /proc/net/ tcp, tcp6, udp, udp6, unix, route: refused (EACCES); 2 sessions of one phone, not restarted between them; no capture: the phone gives none | - | 1 none held; 2 none held | none (no VPN in this behaviour) | Android 10 privacy changes (2026-11-14) | Not a route Datapavan Advanced labels: it names each flow's app with getConnectionOwnerUid, as the active VPN | [2026-12-22](runs/20261222T024511Z-proc-net-api30-SM-A405FN) | not yet |
+| SM-A405FN | 11 | `loopback` | - | held | two apps exchanged the payload over 127.0.0.1: yes, over ::1: yes; the reference observer's flows to loopback: 0; no capture: the phone gives none; an app without INTERNET: not run on the phone; 2 sessions of one phone, not restarted between them | - | 1 reference held; 2 reference held | reference only (on a phone the lab's reference observer is the only VPN: ADR 0048's amendment of 2026-12-21) | Local Mess disclosure, June 2025 (localmess.github.io); ADR 0034 (2026-11-14) | Not seen; the words on Advanced's view: not built (ADR 0046, decision 5) | [2026-12-22](runs/20261222T032810Z-loopback-api30-SM-A405FN) | not yet |
+| SM-A405FN | 11 | `carried-by-system` | resolver-opportunistic | measured | 100 lookups of names under .example, Private DNS opportunistic (the phone's own setting: mode=unset default=unset effective=opportunistic); the reference observer's record of each lookup's name: 100 under the probe's UID, 0 under a UID of the system only, 0 without owner, 0 not seen; the window's DNS flows: 100 under the probe's UID, none under a UID of the system, 0 without owner, and 0 of other apps, not counted; trials are the probe's lookups, and events those that left under its UID; the observer's question took a median of 2646 microseconds (1149 to 11645); the emulator's reference boots of the same version: 100 of 100, the question's median 341 microseconds (runs/20261213T104038Z-carried-by-system-api30-resolver); the difference of the two rates 0.000 (95 % interval -0.072 to 0.072), reported and not judged; 5 sessions of one phone, not restarted between them; no capture: the phone gives none | 100: 100, 1.000 (0.963-1.000; 0.928-1.000) | 1 reference 20/20; 2 reference 20/20; 3 reference 20/20; 4 reference 20/20; 5 reference 20/20; design effect 1.00 over 5 sessions | reference only (on a phone the lab's reference observer is the only VPN: ADR 0048's amendment of 2026-12-21) | Android Developers blog, DNS over TLS support in Android P, 2018 (in part: the system "automatically secures the DNS queries from all apps"; it names no UID); otherwise measured, not assumed (ADR 0048) (2026-11-14) | A lookup shows under the app when Android names it; under "Android's resolver" otherwise: not built (ADR 0048, decision 3) | [2026-12-22](runs/20261222T023432Z-carried-by-system-api30-SM-A405FN) | not yet |
+| SM-A405FN | 11 | `short-lived` | tcp | held | TCP sockets closed at once: 76 of 100 flows with no owner, 0 trials without a flow; kept open (control): 0 of 100 with no owner, 0 without a flow; the event counted: a closed socket's flow with no owner; the observer's question took a median of 2081 microseconds (984 to 20208); the emulator's reference boots of the same version: 94 of 100, the question's median 302 microseconds (runs/20261212T164653Z-short-lived-api30); the difference of the two rates -0.180 (95 % interval -0.320 to -0.036), reported and not judged; 5 sessions of one phone, not restarted between them; no capture: the phone gives none | 100: 76, 0.760 (0.668-0.833; 0.626-0.857) | 1 reference 17/20; 2 reference 14/20; 3 reference 16/20; 4 reference 15/20; 5 reference 14/20; design effect 1.00 over 5 sessions | reference only (on a phone the lab's reference observer is the only VPN: ADR 0048's amendment of 2026-12-21) | PCAPdroid FAQ, the "unknown" app; ConnectivityManager.getConnectionOwnerUid reference (2026-11-14: PCAPdroid FAQ) | The flow is kept with no app, and counted among the flows Android cannot name; shown as "app not known": not built (ADR 0044) | [2026-12-22](runs/20261222T022414Z-short-lived-api30-SM-A405FN) | not yet |
+| SM-A405FN | 11 | `short-lived` | udp | held | UDP sockets closed at once: 100 of 100 flows with no owner, 0 trials without a flow; kept open (control): 0 of 100 with no owner, 0 without a flow; the event counted: a closed socket's flow with no owner; the observer's question took a median of 1530 microseconds (1257 to 13845); the emulator's reference boots of the same version: 98 of 100, the question's median 354 microseconds (runs/20261212T164653Z-short-lived-api30); the difference of the two rates 0.020 (95 % interval -0.053 to 0.105), reported and not judged; 5 sessions of one phone, not restarted between them; no capture: the phone gives none | 100: 100, 1.000 (0.963-1.000; 0.928-1.000) | 1 reference 20/20; 2 reference 20/20; 3 reference 20/20; 4 reference 20/20; 5 reference 20/20; design effect 1.00 over 5 sessions | reference only (on a phone the lab's reference observer is the only VPN: ADR 0048's amendment of 2026-12-21) | PCAPdroid FAQ, the "unknown" app; ConnectivityManager.getConnectionOwnerUid reference (2026-11-14: PCAPdroid FAQ) | The flow is kept with no app, and counted among the flows Android cannot name; shown as "app not known": not built (ADR 0044) | [2026-12-22](runs/20261222T022414Z-short-lived-api30-SM-A405FN) | not yet |
 <!-- phones end -->
 
 ## Images

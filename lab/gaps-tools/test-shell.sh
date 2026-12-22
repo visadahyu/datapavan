@@ -3,7 +3,8 @@
 #
 #   lab/gaps-tools/test-shell.sh
 #
-# - lab/gaps-lib.sh's helpers: the VPN's netId as Android 10 and 11 and as Android 12 and later print it, flows new by
+# - lab/gaps-lib.sh's helpers: the facts read of a device, each "unread" for an empty answer and for one of another shape,
+#   in a whole run too; the VPN's netId as Android 10 and 11 and as Android 12 and later print it, flows new by
 #   identity, the observers' order A, R, R, A, the quiet gate (its threshold, threads, sample), the screen on top, "am
 #   start -W" bounded; M2's one-vpn: the VPN networks of dumpsys connectivity, the taps on Android's VPN screens (a
 #   dialog's title under any package, and one without a title), the content descriptions of a screen, what Advanced's
@@ -26,8 +27,13 @@
 #   rows, which holds the run (its status says "held"), with its ledger line in build/gaps-hold only; a boot that
 #   fails part-way with no trigger in what it wrote, a public "failed" line; and one that fails after its steps with a
 #   trigger in what it wrote, held; and a one-vpn run of the part advanced with no Advanced build, refused. These
-#   need the machine's rule (ADR 0048, decision 7: threads, and 14 GB free beside the emulator's 4 GB); where it
-#   does not hold, as on CI's runners, they are said NOT RUN.
+#   need a computer of 12 threads or more, for the emulator's CPUs; where it has fewer, as CI's runners, they are said
+#   NOT RUN. How busy it is does not matter: its free memory and the emulators on it, which lab/run.sh judges by the
+#   machine's rule (ADR 0048, decision 7), are this file's own to say, by an awk and a pgrep that stand before the computer's in the path,
+#   as the fake SDK does for adb. lab/run.sh knows nothing of them, and has no switch that passes over its rule. The floor
+#   itself is tested: one megabyte under it is refused, and every other run has just enough. What stays the computer's
+#   own: its threads, its time (a boot's windows and bounds), and its ports (the lab's server's, one run at a time:
+#   ~/.local/state/datapavan/check-lab.lock).
 # Everything is written under build/gaps-shell-test/, which each run makes anew.
 set -euo pipefail
 
@@ -69,6 +75,47 @@ contains() {
 # --- lab/gaps-lib.sh ---------------------------------------------------------------------------------------------
 # shellcheck source=lab/gaps-lib.sh
 . "$REAL/lab/gaps-lib.sh"
+# --- facts read of a device: its value, "none" where a list that was read has no such entry, and "unread" for an empty answer
+# and one of another shape, never a value nobody read.
+says() { printf "$1" | "${@:2}"; }
+FOREIGN='Can not find service: x\n  no such line = 12\nmWakefulnessChanging=true\nversionCode=7\n'
+for fact in "fact_word $DATE_SHAPE" "fact_word $FINGERPRINT_SHAPE" "fact_word [A-Za-z0-9_.-]+" fact_play_update fact_load fact_screen fact_thermal \
+    "fact_packages com[.][a-z.]*resolv" "fact_packages com[.][a-z.]*resolv true"; do
+    # shellcheck disable=SC2086
+    expect unread "$(says '' $fact)" "$fact, of an empty answer"
+    # shellcheck disable=SC2086
+    expect unread "$(says "$FOREIGN" $fact)" "$fact, of an answer of another shape"
+done
+expect "unread unread" "$(says '' fact_battery)" "a battery's empty dump"
+expect "unread unread" "$(says "$FOREIGN" fact_battery)" "a battery's dump of another shape"
+expect "84 28.4" "$(says 'Current Battery Service state:\r\n  level: 84\r\n  scale: 100\r\n  temperature: 284\r\n' fact_battery)" "a battery's level and temperature"
+expect "0 0" "$(says '  level: 0\n  temperature: 0\n' fact_battery)" "a battery that says 0"
+expect "84 unread" "$(says '  level: 84\n  temperature: warm\n' fact_battery)" "a temperature in words"
+expect "unread -5.1" "$(says '  level: 840\n  temperature: -51\n' fact_battery)" "a level that is no percentage"
+expect 17.59 "$(says '17.59 18.01 18.20 3/3000 4242\n' fact_load)" "the load"
+expect on "$(says 'POWER MANAGER (dumpsys power)\n  mWakefulness=Awake\n  mWakefulnessChanging=false\n' fact_screen)" "Android's word for a screen that is on"
+expect on "$(says 'Power Manager State:\n  getWakefulnessLocked()=Awake\r\n' fact_screen)" "One UI's word for it"
+for word in Asleep Dozing Dreaming; do expect off "$(says "  mWakefulness=$word\n" fact_screen)" "a screen that is $word"; done
+expect unread "$(says '  mWakefulness=Awake\n  getWakefulnessLocked()=Asleep\n' fact_screen)" "two words that disagree"
+expect unread "$(says '  mWakefulness=1\n' fact_screen)" "a state that is no word of Android's"
+expect 0 "$(says 'IsStatusOverride: false\nThermal Status: 0\n' fact_thermal)" "the thermal status"
+expect unread "$(says 'Thermal Status: none\n' fact_thermal)" "a thermal status that is no number"
+expect 2023-03-01 "$(says '2023-03-01\r\n' fact_word "$DATE_SHAPE")" "a security patch"
+expect 2022-11 "$(says '  Package [com.google.android.modulemetadata] (1a):\n    versionCode=1 minSdk=29\n    versionName=2022-11-01\n' fact_play_update)" "a Google Play system update"
+expect none "$(says 'Database versions:\n\nUnable to find package: com.google.android.modulemetadata\r\n' fact_play_update)" "a device without Google's modules"
+expect unread "$(says '    versionName=S-1\n' fact_play_update)" "a version that is no month"
+APEX='package:com.google.android.media versionCode:300900704\npackage:com.google.android.resolv versionCode:300900700\r\n'
+expect com.google.android.resolv@300900700 "$(says "$APEX" fact_packages 'com[.][a-z.]*resolv' true)" "a module"
+expect none "$(says "$APEX" fact_packages 'com[.][a-z.]*tethering' true)" "a module that a list read does not hold"
+expect none "$(says '' fact_packages 'com[.][a-z.]*resolv' false)" "a device that has no APEX packages, and says so"
+expect unread "$(says 'Error: Unknown option: --apex-only\n' fact_packages 'com[.][a-z.]*resolv' false)" "a list refused, on such a device"
+expect unread "$(says 'package:com.google.android.media\npackage:com.google.android.resolv\n' fact_packages 'com[.][a-z.]*resolv' true)" "a list without version codes"
+expect "One UI 3.1" "$(fact_one_ui "" 120100 samsung)" "One UI by its platform's version"
+expect "One UI 6.1.1" "$(fact_one_ui 60101 150100 samsung)" "One UI by its own version"
+expect none "$(fact_one_ui "" "" samsung)" "a phone that names neither"
+expect unread "$(fact_one_ui "" "" unread)" "a phone that answered no property"
+expect none "$(fact_one_ui "" 90000 samsung)" "a platform older than One UI"
+for pair in "unread " "x 120100" " unread" " 12" " 95000"; do expect unread "$(fact_one_ui "${pair%% *}" "${pair#* }" samsung)" "One UI of <$pair>"; done
 # Android 12 and later, and Android 10 and 11 (as scripts/real-apps/test_device.py records Android 11's lines).
 expect 102 "$(vpn_netid <<'EOF'
   NetworkAgentInfo{network{100}  handle{1}  ni{MOBILE[HSPA] CONNECTED extra: x} nc{[ Transports: CELLULAR Capabilities: INTERNET&NOT_VPN OwnerUid: 1001 ]}}
@@ -920,11 +967,28 @@ refused "$m4older" "are older than the pre-registration's last commit"
 contains "$(tail -1 "$LEDGER")" "M4-PREREGISTRATION.md" "the refusal names M4's page"
 
 # --- lab/run.sh on a fake SDK ----------------------------------------------------------------------------------------
-free_mb=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)
-if [ "$(getconf _NPROCESSORS_ONLN)" -lt 12 ] || [ "$free_mb" -lt $((14336 + 4096 + 1024)) ] || [ -n "$(pgrep -f '^[^ ]*qemu-system' || true)" ]; then
-    echo "!! lab/run.sh's ends were NOT RUN here: they need the machine's rule (12 threads or more, 19.5 GB free, no emulator running); $passed checks passed"
+if [ "$(getconf _NPROCESSORS_ONLN)" -lt 12 ]; then
+    echo "!! lab/run.sh's ends were NOT RUN here: they need a computer of 12 threads or more; $passed checks passed"
     exit 0
 fi
+# The computer as lab/run.sh reads it, in $H/machine-bin: the free memory is what $H/meminfo says, at first just enough for
+# one emulator (14 GB beside its 4 GB), and no other emulator runs. All else is the computer's own awk's and pgrep's.
+mkdir -p "$H/machine-bin"
+cat >"$H/machine-bin/awk" <<EOF
+#!/usr/bin/env bash
+[ "\${!#}" != /proc/meminfo ] || set -- "\${@:1:\$#-1}" "$H/meminfo"
+exec $(type -P awk) "\$@"
+EOF
+cat >"$H/machine-bin/pgrep" <<EOF
+#!/usr/bin/env bash
+case "\$*" in *qemu-system*) [ "\${1:-}" != -c ] || echo 0; exit 1 ;; esac
+exec $(type -P pgrep) "\$@"
+EOF
+chmod +x "$H/machine-bin/awk" "$H/machine-bin/pgrep"
+export PATH="$H/machine-bin:$PATH"
+memory() { printf 'MemTotal:       64000000 kB\nMemFree:          100000 kB\nMemAvailable:   %s kB\n' $(($1 * 1024)) >"$H/meminfo"; }
+ENOUGH=$((14336 + 4096))
+memory "$ENOUGH"
 SDK="$H/sdk"
 mkdir -p "$SDK/platform-tools" "$SDK/emulator" "$SDK/cmdline-tools/latest/bin" "$SDK/system-images/android-35/google_apis/x86_64" "$H/state"
 echo "Pkg.Revision=9" >"$SDK/system-images/android-35/google_apis/x86_64/source.properties"
@@ -958,8 +1022,17 @@ case $cmd in
     shell) ;;
     *) exit 0 ;;
 esac
+# FAKE_FACTS=foreign: what the image's identity and the covariates are read from answers in another shape.
+if [ "${FAKE_FACTS:-}" = foreign ]; then
+    case "$*" in "getprop ro.build."[fiv]*[dty] | "getprop ro.build.version.security_patch" | "dumpsys package com.google.android.modulemetadata" | "pm list packages --"*) echo "no answer: $*"; exit 0 ;; esac
+fi
 case "$*" in
-    "getprop sys.boot_completed" | "getprop ro.boot.qemu") echo 1 ;;
+    "getprop ro.build.id") echo AE3A.1 ;;
+    "getprop ro.apex.updatable") echo true ;;
+    # Booted once this run's own emulator is up, which writes its process last: on a busy computer it may be slower than adb's
+    # first question, and the name of the run before would answer.
+    "getprop sys.boot_completed") ! kill -0 "$(cat "$S/emu.pid" 2>/dev/null || echo none)" 2>/dev/null || echo 1 ;;
+    "getprop ro.boot.qemu") echo 1 ;;
     "getprop persist.sys.timezone") echo Etc/UTC ;;
     "getprop ro.build.version.sdk") echo 35 ;;
     "getprop ro.build.fingerprint") echo google/sdk_gphone64_x86_64/emu64xa:15/AE3A/1:userdebug/dev-keys ;;
@@ -1172,12 +1245,12 @@ while [ $# -gt 0 ]; do
     esac
 done
 echo "$avd" >"$S/avd"
-echo $$ >"$S/emu.pid"
 if [ "${FAKE_PCAP:-}" = corrupt ]; then printf 'xyz' >"$pcap"
 else printf '\xd4\xc3\xb2\xa1\x02\x00\x04\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\x00\x00\x01\x00\x00\x00' >"$pcap"; fi
 echo "$pcap" >"$S/pcap"
 # FAKE_PCAP=frame: one frame more, stamped at the epoch's first second, outside any window of a run.
 [ "${FAKE_PCAP:-}" != frame ] || printf '\x01\x00\x00\x00\x00\x00\x00\x00\x0e\x00\x00\x00\x0e\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x08\x00' >>"$pcap"
+echo $$ >"$S/emu.pid"
 exec sleep 600
 EOF
 cat >"$SDK/cmdline-tools/latest/bin/avdmanager" <<'EOF'
@@ -1205,10 +1278,26 @@ run() {
 }
 lines() { [ -f "$1" ] && grep -c "$2" "$1" || echo 0; }
 
+# The floor of free memory: one megabyte under it, the run is refused before anything starts, and its ledger line says why; with
+# just enough, the runs below go on. A real run reads the computer's own figure, by a line that takes nothing from outside.
+memory $((ENOUGH - 1))
+run 2 short FAKE_PROC=refused
+expect 2 "$status" "a run without the memory ($(tail -3 "$H/short.log"))"
+contains "$(cat "$H/short.log")" "only 18431 MB of memory available; 14 GB must stay free beside the emulator's 4096 MB" "the reason, on the terminal"
+contains "$(tail -1 "$LEDGER")" ",refused,boot 1 of 2 (none): only 18431 MB of memory available" "the refused run's ledger line"
+[ ! -e "$H/state/emu.pid" ] || fail "an emulator was started without the memory"
+ok
+memory "$ENOUGH"
+expect 1 "$(grep -cxF "free_mb=\$(awk '/MemAvailable/ {print int(\$2 / 1024)}' /proc/meminfo)" "$REAL/lab/run.sh")" "the line that reads the memory"
+expect 2 "$(grep -c 'free_mb=\|free_mb -' "$REAL/lab/run.sh")" "nothing else sets or judges it"
+
 # A run of two boots, done: its rows from both boots, its ledger line, and its tools copied, which it ran.
 run 2 done FAKE_PROC=refused
 expect 0 "$status" "a run that is done ($(tail -3 "$H/done.log"))"
 contains "$(cat "$R/build/gaps-out/done/rows.csv")" "1 none held; 2 none held" "the rows of both boots"
+expect "fingerprint google/sdk_gphone64_x86_64/emu64xa:15/AE3A/1:userdebug/dev-keys security_patch 2024-09-05 play_update 2024-07 resolver com.google.android.resolv@350820300" \
+    "$(grep -E '^(fingerprint|security_patch|play_update|resolver) ' "$R/build/gaps-out/done/boot-1/image.txt" | paste -sd' ' -)" "the image's identity"
+expect "connectivity_module none build_id AE3A.1" "$(grep -E '^(connectivity_module|build_id) ' "$R/build/gaps-out/done/boot-1/run.txt" | paste -sd' ' -)" "the covariates"
 contains "$(tail -1 "$LEDGER")" ",done,rows in build" "the done run's ledger line"
 contains "$(cat "$R/build/gaps-out/done/run.txt")" "tools_sha256 " "the run's tools' digest"
 contains "$(grep '^probe_commit ' "$R/build/gaps-out/done/boot-1/run.txt")" "probe_commit $(git -C "$R" rev-parse --short=12 HEAD)" "a clean commit"
@@ -1219,6 +1308,12 @@ expect "$(sed -n 's/^tools_sha256 //p' "$R/build/gaps-out/done/run.txt")" "$(sed
 # The run promotes: the registered code, no Advanced, its rows made again from its raw output.
 out=$("$R/lab/promote.sh" "$R/build/gaps-out/done" 2>&1) || fail "the done run did not promote: $out"
 contains "$(tail -1 "$LEDGER")" ",promoted,runs/done" "the promoted run's ledger line"
+
+# A boot whose identity answers in another shape: unread, each of it, and never none.
+run 2 foreign FAKE_PROC=refused FAKE_FACTS=foreign
+expect 0 "$status" "a run whose image's facts are not read ($(tail -3 "$H/foreign.log"))"
+expect "fingerprint unread security_patch unread play_update unread resolver unread connectivity_module unread build_id unread" \
+    "$(cat "$R/build/gaps-out/foreign/"{image,run}.txt "$R/build/gaps-out/foreign/boot-1/"{image,run}.txt 2>/dev/null | grep -E '^(fingerprint|security_patch|play_update|resolver|connectivity_module|build_id) ' | paste -sd' ' -)" "facts nobody read"
 
 # A trigger in the first boot's rows: the boot's status says "held", the run is held with no row, and its line is in
 # build/gaps-hold's ledger only.
