@@ -209,6 +209,19 @@ class Known(unittest.TestCase):
         self.assertEqual(bounds, {"small_share_pm": [(800, ["upload"], []), (900, [], ["datachannel-40"])], "spread_pm": [(150, [], ["game-input-60"]), (250, ["screen-share-15"], [])],
                                   "min_per_s": [(8, ["backup"], []), (12, [], ["game-sync-30"])], "hold_s": [None, None]})
 
+    def test_bounds_further_off_and_at_the_grids_end(self):
+        # Between 6 a second, stated falsely at the grid's first rate alone, and 16, missed at its last: the choice lies between, and
+        # each side is looked for as far as it is.
+        f = fitted([session("game-sync-30", even(16)), session("datachannel-40", even(100)), session("backup", even(5))])
+        choice = f.choose()
+        self.assertGreater(choice.point[2], 1)
+        self.assertEqual(f.bounds(choice)["min_per_s"], [(4, ["backup"], []), (20, [], ["game-sync-30"])])
+        said = []
+        fit.tell(f, said.append)
+        self.assertIn("    min_per_s down to 4: false: backup", said)
+        self.assertIn("    min_per_s up to 20: missed: game-sync-30", said)
+        self.assertIn("    hold_s up: nothing within the grid holds it", said)
+
     def test_without_a_class(self):
         # The backup's 13 a second alone forbids the lower rates: without it they are chosen, and it is stated.
         sessions = [session("game-sync-30", even(16)), session("backup", even(13)), session("upload", even(3))]

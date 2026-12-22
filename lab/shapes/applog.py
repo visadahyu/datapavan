@@ -237,8 +237,8 @@ def shortfalls(log, plan, fit):
     due = len(log.sent) + len(log.late) + len(log.failed)
     failed = len(log.failed) + log.refused
     received = received_share(log, plan)
-    shares = [("left out for lateness", len(log.late) / due if due else 0, 0.01), ("failed", failed / due if due else failed, 0),
-              ("not counted", fit.uncounted / due if due else fit.uncounted, 0), ("not received", 0 if received is None else 1 - received, 0.01)]
+    shares = [("left out for lateness", len(log.late) / due if due else 0, 0.01), ("failed", failed / due if due else float(failed > 0), 0),
+              ("not counted", fit.uncounted / due if due else float(fit.uncounted > 0), 0), ("not received", 0 if received is None else 1 - received, 0.01)]
     return [f"{share:.1%} {words}" for words, share, most in shares if share > most]
 
 

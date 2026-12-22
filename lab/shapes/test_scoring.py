@@ -175,7 +175,8 @@ class Table(unittest.TestCase):
 
     def test_the_shares_of_sends(self):
         r, = self.row(session("mqtt", [], sends=dict(made=960, late=35, failed=5, uncounted=50, received_pm=990, resent_pm=30, lag_ms=2.5, behind_ms=7.0)),
-                      session("mqtt", [], sends=dict(made=1000, late=0, failed=0, uncounted=10, received_pm=None, resent_pm=0, lag_ms=9.5, behind_ms=0.5)))
+                      session("mqtt", [], sends=dict(made=1000, late=0, failed=0, uncounted=10, received_pm=None, resent_pm=0, lag_ms=9.5, behind_ms=0.5)),
+                      session("mqtt", [], sends=SENDS | {"received_pm": 1000}))
         self.assertEqual((r["late_share"], r["failed_share"], r["uncounted_share"]), ("0.0175", "0.0025", "0.0300"))
         self.assertEqual((r["received_least"], r["resent_most"], r["lag_most_ms"], r["behind_most_ms"]), ("0.990", "0.030", "9.5", "7.0"))
         self.assertEqual(self.row(session("mqtt", []))[0]["late_share"], "-")

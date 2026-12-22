@@ -51,9 +51,9 @@ class Log(unittest.TestCase):
         # 460 and 860 ms join the audio, not the steady. (testdata/app.plan)
         self.assertEqual(applog.intervals(self.log, self.plan, STEADY), [(0, 60_000), (1_000_000, 1_040_000)])
         self.assertEqual(applog.intervals(self.log, self.plan, AUDIO), [(0, 1_040_000)])
-        label = applog.label(self.log, self.plan, applog.Match(7_250_400, 0, 0, [], 2, 0.0104), 5, [], {"network": "wifi"})
+        label = applog.label(self.log, self.plan, applog.Match(7_250_400, 12_345, 0, [], 2, 0.0104), 5, [], {"network": "wifi"})
         self.assertEqual((label["from_ms"], label["to_ms"]), (7250, 10250))
-        self.assertEqual(label["sends"], {"made": 8, "late": 3, "failed": 2, "uncounted": 2, "received_pm": 43200, "resent_pm": 10, "lag_ms": 0.0, "behind_ms": 0.0})
+        self.assertEqual(label["sends"], {"made": 8, "late": 3, "failed": 2, "uncounted": 2, "received_pm": 43200, "resent_pm": 10, "lag_ms": 12.3, "behind_ms": 0.0})
         self.assertEqual((label["steady_ms"], label["audio_ms"]), ([[7250, 7310], [8250, 8290]], [[7250, 8290]]))
         self.assertEqual((label["class"], label["family"], label["condition"]), ("voice-20-dtx", "jvm", {"awake": "yes", "network": "wifi", "screen": "off"}))
         self.assertEqual((label["split"], label["made"], label["plan"]), ("training", {"pool": "training"}, self.plan.sha256()))
@@ -67,8 +67,7 @@ class Log(unittest.TestCase):
         late = [150_000, 40_000] + [1_000] * 18
         log = applog.Log(sent=[(i * 100_000 + ms, i) for i, ms in enumerate(late)])
         self.assertEqual((applog.behind_ms(log, plan), applog.behind_ms(applog.Log(), plan)), (150.0, 0.0))
-        log.sent.append((2_000_000, 19))
-        self.assertEqual(applog.behind_ms(log, plan, 0.9), 40.0)
+        self.assertEqual((applog.behind_ms(log, plan, 0.9), applog.behind_ms(log, plan, 1)), (40.0, 150.0))
 
     def test_the_apps_constants_are_these(self):
         with open(os.path.join(HERE, "..", "shapes-app", "src", "org", "visadahyu", "lab", "shapesapp", "ShapesLabPacer.java"), encoding="utf-8") as f:
@@ -191,6 +190,11 @@ class Match(unittest.TestCase):
         self.assertEqual(applog.shortfalls(log, plan, fit), ["50.0% not received"])
         log.received = {}
         self.assertEqual(applog.shortfalls(log, plan, fit), ["100.0% not received"])
+        # Of two channels the one that came worse says it.
+        both = plans.Plan("x", "mqtt", 9, [plans.Send(0, "p", "u", 100), plans.Send(1, "p", "t", 100)], made={"pool": "trial"})
+        self.assertEqual(applog.received_share(applog.Log(received={"u": (1, 100), "t": (1, 40)}), both), 0.4)
+        self.assertEqual(applog.received_share(applog.Log(received={"t": (1, 100)}), both), 0)
+        self.assertEqual(applog.shortfalls(applog.Log(refused=2), plan, fit), ["100.0% failed", "100.0% not received"])
         plan, log, _ = played("upload")
         self.assertEqual((applog.received_share(log, plan), applog.shortfalls(log, plan, fit)), (None, []))
         log.sent, log.late = log.sent[:-40], [(us, i) for us, i in log.sent[-40:]]
