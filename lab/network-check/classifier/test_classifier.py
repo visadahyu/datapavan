@@ -785,6 +785,8 @@ class Score(unittest.TestCase):
         self.assertEqual(tallies["one"].false, [])
         self.assertEqual((tallies["two"].false, tallies["two"].none), ([("false", False, ["tls-name"])], 3))
         self.assertIn("a false finding in networks without blocking: 1 of 3 (33 %; 1 to 91 %)", said)
+        self.assertEqual(dict(tallies["one"].whole), {"with a false open": 1, "with all of it named": 1,
+                                                      "with all of it named and nothing else": 1})
 
     def test_another_kind(self):
         """Named as something else: neither right, nor a false open."""
@@ -793,6 +795,10 @@ class Score(unittest.TestCase):
         self.assertEqual(dict(tallies["one"].matrix["tls-name"]), {"tls-other-names": 1})
         self.assertEqual(dict(tallies["one"].acts["tls-name"]), {score.OTHER: 1})
         self.assertEqual(tallies["one"].false, [("it", True, ["tls-other-names"])])
+        # What acts is named, and more beside it.
+        tallies, _, _ = self.score(truths, {"it": any_of(of(made.SILENT, "tls-x"), of(made.PAGE, "http-x"))})
+        self.assertEqual(dict(tallies["one"].whole), {"with a false open": 0, "with all of it named": 1,
+                                                      "with all of it named and nothing else": 0})
 
     def test_what_cannot_be_told_apart(self):
         truths = [{"name": "it", "family": "one", "acts": [], "either": [["tls-name", "tls-other-names"]]}]

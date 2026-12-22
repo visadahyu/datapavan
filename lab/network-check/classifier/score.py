@@ -20,10 +20,11 @@ What is counted, for each family and each kind that acts:
   no word     "could not tell"
   false open  "not seen", though it acts: the error that weighs most
   other       nothing of the above: another kind was named and this one is "could not tell"; its cell of the matrix says which
-and in each network the kinds that were named and are neither acting nor "may": false findings. They are counted by run,
-apart for the networks without any blocking, where nothing else can be read from them. Each share has Clopper and
-Pearson's interval of 95 % over the runs. A network run more than once counts once, with its worst run: its runs are not
-independent. A run that is void, refused or missing is listed and in no share."""
+and in each network the kinds that were named and are neither acting nor "may": false findings, apart for the networks
+without any blocking. Then three shares of whole networks: with a false open among what acts; with everything that acts
+named; and that with no false finding either. Each share has Clopper and Pearson's interval of 95 %, with the network as
+the unit, since the kinds of one network and its runs are not independent: a network run more than once counts once, with
+its worst run. A run that is void, refused or missing is listed and in no share."""
 
 import collections
 import json
@@ -81,10 +82,16 @@ class Tally:
         self.acts = collections.defaultdict(collections.Counter)
         self.matrix = collections.defaultdict(collections.Counter)
         self.false, self.networks, self.none, self.unknown = [], 0, 0, []
+        self.whole = collections.Counter()
 
     def add(self, name, acts, runs, share):
         self.networks += 1
         self.none += not acts
+        worst = [min((outcomes[place][0] for outcomes, _ in runs), key=WORST.index) for place in range(len(acts))]
+        if acts:
+            self.whole["with a false open"] += OPEN in worst
+            self.whole["with all of it named"] += set(worst) == {RIGHT}
+            self.whole["with all of it named and nothing else"] += set(worst) == {RIGHT} and not any(wrong for _, wrong in runs)
         for place, act in enumerate(acts):
             word = " or ".join(sorted(act))
             outcome = min((outcomes[place] for outcomes, _ in runs), key=lambda found: WORST.index(found[0]))
@@ -133,8 +140,11 @@ def show(tallies, left_out, out=sys.stdout):
         say(f"\n== {family}: {tally.networks} networks, {tally.none} without blocking that a client could see")
         for word, counts in sorted(tally.acts.items()):
             of = sum(counts.values())
-            say(f"  {word}: " + "; ".join(f"{outcome} {share(counts[outcome], of)}" for outcome in WORST[::-1]))
+            say(f"  {word}: right {share(counts[RIGHT], of)}, false open {share(counts[OPEN], of)}, no word "
+                f"{counts[NO_WORD]}, other {counts[OTHER]}")
             say(f"      named: {', '.join(f'{kind} {count}' for kind, count in tally.matrix[word].most_common())}")
+        for word, count in tally.whole.items():
+            say(f"  networks {word}: {share(count, tally.networks - tally.none)}")
         for blocked, what in ((False, "without blocking"), (True, "with blocking")):
             wrong = [one for one in tally.false if one[1] == blocked]
             of = tally.networks - tally.none if blocked else tally.none
