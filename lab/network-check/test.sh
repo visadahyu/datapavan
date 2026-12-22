@@ -32,6 +32,9 @@ fi
 python3 -I "$HERE/test_box.py"
 # The parts side by side; each one's words are kept until all have ended.
 said="$(mktemp -d)"
+# The parts' own temporary folders go with it, also when a part is ended before it could remove them.
+mkdir "$said/tmp"
+export TMPDIR="$said/tmp"
 running=()
 ending() {
     # Each part is a process group of its own: what a job of this script starts would outlive a Ctrl-C.
