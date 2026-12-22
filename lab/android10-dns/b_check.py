@@ -24,20 +24,24 @@ CPU's gate, which is the project's own relative one.
   5  breakage. Each fixture answers under B as under A, but for B's two designed gaps, which are reported: two names of one
      address on one socket directly (at least one is answered, and the refusal is counted), and ICMP. The gate per
      lookup: an app's own lookup gets no stand-in of B's (a real address for a direct or a tunnelled app), and a
-     fetch by name at once after it is answered by one. Where the image's apps made lookups of their own, B still
-     answered Android's resolver's.
+     fetch by name at once after it is answered by one. The image's apps ran, some of them made lookups of their own, and
+     B still answered Android's resolver's meanwhile.
   6  engine restart. No event meets a stand-in the map lost; a handover and a change of addresses fail no try A does not;
-     after a process's death and ADR 0047's clear, B answers within Java's cache time (2 s) of when A does.
-  7  stale stand-ins. After the tunnel stops, B's first answer comes within Java's 2 s, one try's bound (1 s) and the
-     second between two tries, or as soon as A's.
+     over a process's death and ADR 0047's clear, B's longest outage is at most Java's cache time (2 s) over A's. B's tries
+     were by stand-ins.
+  7  stale stand-ins. The tunnel stopped, B's tries go from stand-ins to the real address with an outage of at most Java's
+     2 s, one try's bound (1 s) and the second between two tries, or A's own.
+     An outage is read from the tries: from the start of a failed one to the start of the next that is answered. Until
+     2026-12-22 the first answer after the stop's command was read instead, which in run 51026981333 was one that still
+     went through the tunnel: 90 ms, beside a try that timed out at a stand-in and the next, answered 2.1 s after it.
   10 the tool reconnecting. Its own connection opens in every case where A's does, and the names B sent in plain are A's,
      and the tool's alone; with the fetch off, censored and its name not learned, it is refused and nothing goes plain.
   11 the budgets. Memory: the release build's median footprint with the service alone, in this job, and the median over the
      cycles of what a full map (4,096 names) adds to the network process, read at once and once freed pages were given
      back, the larger of the two, within the budget of scripts/network-memory.sh (36 MB). Where the kernel's huge pages are
-     "always", as in Android 10's image, the footprint swings between cycles of one build with the same live memory, so
+     "always", as in Android 10's image, the footprint holds some 10 MB more for the same live memory, so
      that run's sum is reported and the cap is judged by the run that has them "never" (b-job.sh's memory-no-huge-pages);
-     both say the swing, the huge pages and the live allocation. CPU: over rounds of A and B in
+     both say the spread over the cycles, the huge pages and the live allocation. CPU: over rounds of A and B in
      turn, B's ticks are not higher by the project's relative gate (scripts/network-memory.py: an exact one-sided rank-sum
      p of 0.05 at most and a rise of 5 % or more of the median), for connections and for a download, each work's p
      adjusted by Holm's method; every try of both answered.
@@ -56,6 +60,7 @@ WARM_MS = 5.0
 JAVA_MS = 2000
 TRY_MS = 1000
 GAP_MS = 1000
+FIRST = 1024
 FULL = 4096
 EXPERIMENTS = ["4", "5", "6", "7", "10", "11-memory", "11-cpu"]
 WAYS = ["direct-enc", "direct-tunnel", "direct-censored", "tunnel", "tool"]
@@ -151,6 +156,10 @@ def check_4(run, out, wanted):
             bar = WARM_MS if kind == "warm" else lookup + WARM_MS
             good = bt - at < bar if kind == "warm" else bt - at <= bar
             out.say(good, f"{what}: B's median whole fetch {bt:g} ms, A's {at:g} ({bt - at:+g}; the bar {bar:g})")
+            # The part B adds by its design, the name asked again at the connection, apart from the runner's own noise in
+            # the lookup before it, which both make alike.
+            ac, bc = median(numbers(a, "connect")), median(numbers(b, "connect"))
+            out.note(f"{what}: of it the connection, B {bc:g} ms, A {ac:g}")
     crossed = [f for f in run.fetches if f["exp"] == "4" and f["case"].startswith("tunnel/") and f["outcome"] == "ok"
                and not names_its_own(f)]
     out.say(not crossed, f"4 tunnel: {len(crossed)} answers named another address than their name's")
@@ -161,6 +170,26 @@ def names_its_own(fetch):
     wanted = re.match(r"^a(\d+)-", fetch["name"])
     reached = re.search(r"\breached (\S+)", fetch["last"])
     return bool(wanted and reached and reached.group(1) == f"203.0.113.{wanted.group(1)}")
+
+
+def outage(run, experiment, case):
+    """The case's longest time without an answer, in ms: from the start of a failed try to the start of the next answered one
+    (inf when none came); 0 when none failed; None when it holds no try."""
+    tries = [f for f in run.fetches if (f["exp"], f["case"]) == (experiment, case)]
+    longest, since = 0, None
+    for f in tries:
+        if f["outcome"] != "ok":
+            since = int(f["at"]) if since is None else since
+        elif since is not None:
+            longest, since = max(longest, int(f["at"]) - since), None
+    if not tries:
+        return None
+    return float("inf") if since is not None else longest
+
+
+def addresses(run, experiment, case):
+    """Whether each of the case's answered tries went to a stand-in, in order."""
+    return [is_stand_in(f["address"]) for f in run.fetches if (f["exp"], f["case"], f["outcome"]) == (experiment, case, "ok")]
 
 
 def fixtures(run):
@@ -207,16 +236,18 @@ def check_5(run, out):
         v6only = fields(found.get((way, "B-auto", "b"), "")).get("v6only")
         out.say(v6only == "0", f"5 {way}: {v6only or 'no'} names refused for having IPv6 addresses alone")
     apps = [line for line in run.results if line.startswith("5 auto apps/")]
-    if not apps:
-        out.note("5: the image's apps did not run (the run's lines say why)")
+    ran = sorted(line.split(" ")[2].split("/")[1] for line in apps)
+    out.say(ran == ["direct", "tool"], f"5: the image's apps ran {', '.join(ran) or 'on no way'} (the run's lines say why not)")
+    put = 0
     for line in apps:
         counts = fields(line.split(" ", 3)[3])
         named, asked = int(counts.get("named", "0")), int(counts.get("asked", "0"))
-        what = f"5 {line.split(' ')[2]}: {named} flows of apps' own lookups, {asked} of Android's resolver's lookups B's"
-        if named == 0:
-            out.note(f"{what}: no app asked by itself, so the gate was not put to it")
-        else:
-            out.say(asked > 0 and int(counts.get("off", "0")) == 0, what)
+        put += named
+        out.say(asked > 0 and counts.get("off") == "0",
+                f"5 {line.split(' ')[2]}: {named} flows of apps' own lookups, {asked} of Android's resolver's lookups B's, "
+                f"{counts.get('off', '-')} A's")
+    if apps:
+        out.say(put > 0, f"5: the image's apps made {put} flows of lookups of their own (none, and the gate was not put to them)")
 
 
 def fields(text):
@@ -225,44 +256,41 @@ def fields(text):
     return dict(zip(words[::2], words[1::2]))
 
 
-def recovery(line):
-    found = re.search(r"\bfailed (\d+) \([^)]*\) first-ok-after (\d+|never)\b", line)
-    if not found:
-        return None
-    return int(found.group(1)), (float("inf") if found.group(2) == "never" else int(found.group(2)))
-
-
 def check_6(run, out):
     rows = {}
     for line in run.results:
-        words = line.split(" ")
-        if words[0] == "6" and len(words) > 3 and recovery(line):
-            rows[(words[1], words[2])] = (recovery(line), int(re.search(r"unknown \+(-?\d+)", line).group(1)))
+        words, unknown = line.split(" "), re.search(r"unknown \+(-?\d+)", line)
+        if words[0] == "6" and unknown:
+            rows[(words[1], words[2])] = int(unknown.group(1))
     events = sorted({event for event, _ in rows})
     out.say(events == ["handover", "kill", "profile", "spare"], f"6: events run: {', '.join(events) or 'none'}")
     for event in events:
-        a, b = rows.get((event, "A")), rows.get((event, "B-fetch-on"))
-        if not a or not b:
+        a_case, b_case = f"{event}/A", f"{event}/B-fetch-on"
+        a_out, b_out = outage(run, "6", a_case), outage(run, "6", b_case)
+        if (event, "B-fetch-on") not in rows or a_out is None or b_out is None:
             out.say(False, f"6 {event}: A or B did not run")
             continue
-        (a_failed, a_first), (b_failed, b_first), unknown = a[0], b[0], b[1]
-        out.say(unknown == 0, f"6 {event}: {unknown} flows of B's to a stand-in the map had lost")
+        out.say(rows[(event, "B-fetch-on")] == 0, f"6 {event}: {rows[(event, 'B-fetch-on')]} flows of B's to a stand-in the map had lost")
+        out.say(any(addresses(run, "6", b_case)), f"6 {event}: B's tries went by stand-ins")
+        a_failed, b_failed = [sum(1 for f in run.fetches if (f["exp"], f["case"]) == ("6", case) and f["outcome"] != "ok")
+                              for case in (a_case, b_case)]
         if event in ("handover", "spare"):
             out.say(b_failed <= a_failed, f"6 {event}: {b_failed} of B's tries failed, {a_failed} of A's")
         else:
-            out.say(b_first <= a_first + JAVA_MS, f"6 {event}: B's first answer after {b_first} ms, A's after {a_first} "
-                                                  f"(within {JAVA_MS} ms of it)")
+            out.say(b_out <= a_out + JAVA_MS, f"6 {event}: B's longest outage {b_out} ms ({b_failed} tries failed), A's {a_out} "
+                                              f"({a_failed}); at most {JAVA_MS} ms over it")
 
 
 def check_7(run, out):
-    rows = {line.split(" ")[1]: recovery(line) for line in run.results
-            if line.startswith("7 ") and " tunnel stopped " in line and recovery(line)}
-    if "A" not in rows or "B-fetch-on" not in rows:
+    a, b = outage(run, "7", "A"), outage(run, "7", "B-fetch-on")
+    if a is None or b is None:
         out.say(False, "7: A or B did not run")
         return
-    bound = max(JAVA_MS + TRY_MS + GAP_MS, rows["A"][1])
-    out.say(rows["B-fetch-on"][1] <= bound, f"7: once the tunnel stopped, B's first answer after {rows['B-fetch-on'][1]} "
-                                            f"ms, A's after {rows['A'][1]} (the bar {bound})")
+    went = addresses(run, "7", "B-fetch-on")
+    out.say(bool(went) and went[0] and not went[-1], f"7: B's answered tries: {sum(went)} by a stand-in, then "
+                                                     f"{len(went) - sum(went)} at the real address (both, or the stop was not seen)")
+    bound = max(JAVA_MS + TRY_MS + GAP_MS, a)
+    out.say(b <= bound, f"7: the tunnel stopped, B's longest outage {b} ms, A's {a} (the bar {bound})")
 
 
 def check_10(run, out):
@@ -292,14 +320,14 @@ def check_10(run, out):
     out.say(len(opened) == len(cases), f"10: A's own connection opened in {len(opened)} of {len(cases)} cases")
 
 
-def grown(rows, point, column):
-    """The point's growth over 0 names in its own cycle, a value a cycle."""
-    zero = {(r["folder"], r["cycle"]): r for r in rows if r["point"] == "0"}
+def grown(rows, point, column, base="0"):
+    """The point's growth over the point `base` (0 names) in its own cycle, a value a cycle."""
+    zero = {(r["folder"], r["cycle"]): r for r in rows if r["point"] == base}
     out = []
     for r in rows:
-        base = zero.get((r["folder"], r["cycle"]))
-        if r["point"] == point and base and r[column].isdigit() and base[column].isdigit():
-            out.append(int(r[column]) - int(base[column]))
+        before = zero.get((r["folder"], r["cycle"]))
+        if r["point"] == point and before and r[column].isdigit() and before[column].isdigit():
+            out.append(int(r[column]) - int(before[column]))
     return out
 
 
@@ -337,9 +365,12 @@ def check_memory(run, release_kb, budget, out):
     if over:
         out.note(f"11: {len(over)} of {cycles} cycles would pass the budget by themselves, by up to "
                  f"{(release_kb + max(over)) / 1024 - budget:.1f} MB (the project gates the median)")
-    allocated = grown(run.memory, "4096", "native_alloc_kb")
-    if allocated:
-        out.note(f"11: allocated by a full map: {median(allocated) * 1024 / FULL:.0f} bytes a name (the median of {len(allocated)})")
+    # From 1,024 names, not from none: the seconds after a process settles still free some of its start, which hid as much
+    # as a third of the map in run 51026981333 (170 and 238 bytes a name read from none).
+    live = grown(run.memory, "4096", "native_alloc_kb", "1024")
+    if live:
+        out.note(f"11: live allocation from {FIRST:,} to {FULL:,} names: {median(live) * 1024 / (FULL - FIRST):.0f} bytes a name "
+                 f"(the median of {len(live)} cycles, {min(live) / 1024:+.2f} to {max(live) / 1024:+.2f} MB)")
 
 
 def check_cpu(run, out):
@@ -366,6 +397,7 @@ def check_cpu(run, out):
     for (work, a, b, _), p in zip(rows, adjusted):
         rise = median(b) / median(a) - 1
         higher = p <= gate.COMPARE_ALPHA and rise >= gate.COMPARE_FLOOR
+        out.note(f"11 cpu {work}: rounds of A {min(a)} to {max(a)} ticks, of B {min(b)} to {max(b)}: a rise is seen only past that")
         out.say(not higher, f"11 cpu {work}: B {median(b):g} ticks a round, A {median(a):g} ({rise:+.1%}, one-sided p {p:.3f} "
                             "after Holm's)")
 
@@ -427,12 +459,23 @@ def good_run():
             said["b"] = "held 9 dialled 2 v6only 0 collision 0 udp-direct 2 udp-collision 10"
             results += [f"5 fixtures {way} {mode} {k} {v}" for k, v in said.items()]
     results.append("5 auto apps/direct/B-auto named 12 asked 40 given 9 real 5 off 0 share-given 0.23 asked-by 10122,10134")
+    results.append("5 auto apps/tool/B-auto named 0 asked 31 given 8 real 5 off 0 share-given 0.26 asked-by 10122,10134")
+
+    def loop(experiment, case, b, fails, until):
+        """20 tries a second apart: by a stand-in under B before the try `until`, those of `fails` failed."""
+        for n in range(1, 21):
+            address = "198.18.0.5" if b and n < until else "198.51.100.1"
+            outcome = "connect:SocketTimeoutException" if n in fails else "ok"
+            fetches.append("\t".join(map(str, [experiment, case, n, "r1.b-lab.test", 8790, address, 1, 1, 0, 3, outcome,
+                                               5000 + 1000 * n, "pong"])))
+
     for event in ("handover", "spare", "kill", "profile"):
         for mode in ("A", "B-fetch-on"):
             results.append(f"6 {event} {mode} failed 0 (-) first-ok-after 800 ms; b before held 1 mode off, after held 1 mode "
                            "off unknown +0")
-    results += [f"7 {mode} tunnel stopped at the 10th fetch: failed 0 (-) first-ok-after {ms} ms; the route"
-                for mode, ms in (("A", 900), ("B-fetch-on", 1200))]
+            loop("6", f"{event}/{mode}", mode != "A", (12,) if event == "kill" and mode != "A" else (), 21)
+    for mode in ("A", "B-fetch-on"):
+        loop("7", mode, mode != "A", (12,) if mode != "A" else (), 13)
     for mode in ("A", "B-fetch-on", "B-fetch-off"):
         for case in ("first", "again", "censored", "handover", "process"):
             results.append(f"10 {mode} {case} own open plain {'tool' if case == 'censored' else 'none'}")
@@ -504,7 +547,7 @@ def self_test():
     broken("an answer through the tunnel is another name's", "another address",
            edit("fetches.tsv", r"(tunnel/B-fetch-on/warm\t3\t.*reached )203\.0\.113\.33", r"\g<1>203.0.113.34"))
     broken("a way was not measured", "ways measured: direct-enc (wanted", drop("fetches.tsv", r"^4\ttunnel/"))
-    broken("experiment 4 did not run", "ways measured: none", lambda files: files.update({"fetches.tsv": []}))
+    broken("experiment 4 did not run", "ways measured: none", drop("fetches.tsv", r"^4\t"))
     # Experiment 5.
     for fixture, said in (("workload-tcp", "failed: X"), ("workload-udp", "failed: X"), ("webview", "failed: X")):
         broken(f"{fixture} fails under B", fixture, edit("results.txt", rf"(5 fixtures direct B-auto {fixture}) .*", rf"\1 {said}"))
@@ -523,17 +566,27 @@ def self_test():
     broken("names of IPv6 alone were refused", "IPv6 addresses alone", edit("results.txt", r"(tool B-auto b .*v6only) 0", r"\1 2"))
     broken("the image's apps' own lookups turned B off", "Android's resolver's lookups", edit("results.txt", r"asked 40", "asked 0"))
     broken("B was off for some of them", "Android's resolver's lookups", edit("results.txt", r"off 0 share", "off 7 share"))
+    broken("the image's apps did not run on a way", "the image's apps ran direct", drop("results.txt", r"5 auto apps/tool"))
+    broken("the image's apps did not run", "the image's apps ran on no way", drop("results.txt", r"5 auto apps/"))
+    broken("no app asked by itself", "lookups of their own", edit("results.txt", r"named 12", "named 0"))
     # Experiment 6.
     broken("a flow met a lost stand-in", "had lost", edit("results.txt", r"(6 spare B-fetch-on .*unknown) \+0", r"\1 +1"))
-    broken("the handover fails a try A does not", "of B's tries failed", edit("results.txt", r"(6 handover B-fetch-on) failed 0", r"\1 failed 1"))
-    broken("B is back 2 s after A", "first answer after", edit("results.txt", r"(6 kill B-fetch-on .*first-ok-after) 800", r"\1 2801"))
-    broken("B never comes back", "first answer after", edit("results.txt", r"(6 profile B-fetch-on .*first-ok-after) 800", r"\1 never"))
+    def fail_tries(case, tries):
+        return edit("fetches.tsv", rf"^({case}\t(?:{tries})\t.*\t)ok(\t\d+\tpong)$", r"\1read:X\2", every)
+
+    broken("the handover fails a try A does not", "of B's tries failed", fail_tries("6\\thandover/B-fetch-on", "9"))
+    broken("B is back over 2 s after A", "longest outage 3000", fail_tries("6\\tkill/B-fetch-on", "13|14"))
+    broken("B never comes back", "longest outage inf", fail_tries("6\\tprofile/B-fetch-on", "1[5-9]|20"))
+    broken("B's tries went by no stand-in", "went by stand-ins",
+           edit("fetches.tsv", r"^(6\tspare/B-fetch-on\t.*\t)198\.18\.0\.5\t", r"\g<1>198.51.100.1\t", every))
     broken("an event did not run", "events run", drop("results.txt", r"6 kill "))
     broken("B did not run in an event", "did not run", drop("results.txt", r"6 kill B"))
+    broken("B's tries in an event are missing", "did not run", drop("fetches.tsv", r"^6\tkill/B"))
     # Experiment 7.
-    broken("a stale stand-in outlives Java's cache", "once the tunnel stopped",
-           edit("results.txt", r"(7 B-fetch-on .*first-ok-after) 1200", r"\1 4001"))
-    broken("experiment 7 did not run under B", "7: A or B", drop("results.txt", r"7 B-fetch-on"))
+    broken("a stale stand-in outlives Java's cache", "the tunnel stopped", fail_tries("7\\tB-fetch-on", "13|14|15|16"))
+    broken("the stop was never seen", "the stop was not seen",
+           edit("fetches.tsv", r"^(7\tB-fetch-on\t.*\t)198\.51\.100\.1\t", r"\g<1>198.18.0.5\t", every))
+    broken("experiment 7 did not run under B", "7: A or B", drop("fetches.tsv", r"^7\tB-fetch-on"))
     # Experiment 10.
     broken("the tool does not reconnect", "own connection", edit("results.txt", r"(10 B-fetch-on censored own) open", r"\1 no-answer"))
     broken("another app's name goes plain", "names in plain", edit("results.txt", r"(10 B-fetch-on censored .*plain) tool", r"\1 app,tool"))

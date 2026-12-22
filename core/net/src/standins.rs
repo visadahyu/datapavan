@@ -29,10 +29,10 @@ use std::time::Duration;
 const BASE: u32 = u32::from_be_bytes([198, 18, 0, 0]);
 /// The number of addresses in 198.18.0.0/15.
 const SIZE: u32 = 1 << 17;
-/// The most names held at once, within the network part's footprint budget of 36 MB (docs/network-memory.md). Option
-/// B's experiment 11 measured 16,384 names at 6.5 MB of native heap on Android 10 (the median of five processes), which
-/// took the release build's 33.9 MB past the budget, and 4,096 at 1.45 MB, within it (2026-12-11): the map of the chain
-/// (ADR 0038) and B's prototype both hold at most 4,096. Each name is one allocation, shared by both indexes.
+/// The most names held at once, of the chain (ADR 0038) and of option B's prototype together. A full map is about 1.0 to
+/// 1.2 MB of live memory on Android 10 (259 to 300 bytes a name, run 51026981333; 274 on a computer), each name one
+/// allocation that both indexes share, within the network part's budget of 36 MB (docs/network-memory.md). It was 16,384
+/// until 0.2.1; no run held more than 32 (docs/spikes/2026-12-bh8-stand-ins.md).
 pub const CAPACITY: usize = 4_096;
 
 /// Whether `ip` is in the stand-ins' range.

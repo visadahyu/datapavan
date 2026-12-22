@@ -9,9 +9,8 @@ All notable changes to this project are documented here. The format follows
 ### Changed
 
 - Datapavan Advanced: the addresses it gives the names that apps sent through your circumvention tool look up are
-  held for at most 4,096 names at once, down from 16,384, and each name is kept once in memory. A full map of 16,384
-  names added about 6.5 MB, which took Advanced's network part past its memory budget of 36 MB on Android 10, to about
-  40.4 MB; 4,096 names stay within it. The name used least recently gives way to a new one, as before.
+  held for at most 4,096 names at once, down from 16,384, and each name is kept once in memory: a full list takes about
+  1 MB of Advanced's network part instead of about 5. The name used least recently gives way to a new one, as before.
 
 ## [0.2.1] - 2026-12-11
 

@@ -13,8 +13,8 @@
 #   memory       the release build's own memory gate (scripts/verify-network-release.sh), then 11's memory part
 #                                                         (without, as CI's own memory check has it)
 #   memory-no-huge-pages  the same with the kernel's transparent huge pages set to "never" by the image's root before
-#                either app starts (without). Android 10's image has them "always", the suspected cause of the footprint's
-#                swing between cycles of one build: this arm judges the map's cap, and the other reports it
+#                either app starts (without). Android 10's image has them "always", which adds some 10 MB to the footprint
+#                for the same live memory: this arm judges the map's cap, and the other reports it
 #   strict       Android's Private DNS in strict mode, its provider at a public address, under A and under B
 #                (scripts/verify-private-dns.sh; without)
 #   matrix JOB|all   the jobs as the workflow's matrix reads them, in JSON: each job's name, whether its emulator's resolver
@@ -112,7 +112,7 @@ case $job in
         [ "${DNSLAB_RESOLVER_ADDR:-}" = 198.51.100.1 ] || { echo "the strict job needs DNSLAB_RESOLVER_ADDR=198.51.100.1 (scripts/verify-private-dns.sh says why)" >&2; exit 2; }
         for mode in A B; do
             said=met
-            PRIVATE_DNS_STANDINS_B=$([ "$mode" = A ] || echo 1) DNSLAB_REQUIRED=1 \
+            PRIVATE_DNS_STANDINS_B=$([ "$mode" = A ] && echo off || echo auto) DNSLAB_REQUIRED=1 \
                 scripts/verify-private-dns.sh 2>&1 | tee "$OUT/$mode.txt" || { said="NOT met"; status=1; }
             echo "strict Private DNS under $mode: $said" | tee -a "$OUT/verdicts.txt"
         done

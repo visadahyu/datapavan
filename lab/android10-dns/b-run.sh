@@ -30,7 +30,7 @@
 #   11       memory and CPU: core/net/tests/standins_memory.rs (bytes per name, B_NO_CARGO=1 skips it); the network
 #            process's footprint with 0, 1,024 and 4,096 names (the map's cap) and after `clear`, B_CYCLES cycles (5),
 #            each from a force-stop, its 0-name point read once the app gave its freed pages back and its heap settled;
-#            the network process's CPU over B_CPU_ROUNDS rounds (6) under A and B in turn, of B_CPU_TRIES connections
+#            the network process's CPU over B_CPU_ROUNDS rounds (10) under A and B in turn, of B_CPU_TRIES connections
 #            by name (300) and of B_CPU_MB MB downloaded by name (200)
 #            B_PARTS ("memory cpu") runs one part alone
 #   smoke    11 shortened (one cycle, one round of ten fetches and 20 MB, no cargo): the harness end to end
@@ -61,7 +61,7 @@
 # experiment 11 force-stops the lab build and starts it again in each cycle, and its CPU part, only with
 # B_A40_CPU_FETCH (a server of the project's own, NAME:PORT), makes the connections alone.
 #
-#   B_TRIES (20), B_CYCLES (5), B_CPU_ROUNDS (6), B_CPU_TRIES (300), B_CPU_MB (200), B_PARTS, B_MODES, B_WAYS (experiment 4's),
+#   B_TRIES (20), B_CYCLES (5), B_CPU_ROUNDS (10), B_CPU_TRIES (300), B_CPU_MB (200), B_PARTS, B_MODES, B_WAYS (experiment 4's),
 #   B_OUT, B_NO_CARGO, B_KEEP_LABS=1
 #   (leave the labs running), B_CHROME=1 (experiments 6 and 7 also reload a lab page in Chrome, once it is past its
 #   first-run screen, which this script never answers)
@@ -81,7 +81,7 @@ VENUE=${B_VENUE:-emulator}
 TRIES=${B_TRIES:-20}
 CYCLES=${B_CYCLES:-5}
 CPU_TRIES=${B_CPU_TRIES:-300}
-CPU_ROUNDS=${B_CPU_ROUNDS:-6}
+CPU_ROUNDS=${B_CPU_ROUNDS:-10}
 CPU_MB=${B_CPU_MB:-200}
 # This computer's address on the DNS lab's network b-lab, which every name under b-lab.test answers.
 B_HOST=198.51.100.1
@@ -457,6 +457,8 @@ crossed() {
 uptime_ms() { adb shell cat /proc/uptime </dev/null | tr -d '\r' | awk '{ printf "%d\n", $1 * 1000 }'; }
 # After the moment $3 (ms on the boot clock) in the experiment $1's case $2: tries that failed, how they failed, and
 # the time to the first ok try ("never" when none).
+# That first ok try may still be one from before the event took hold (the tunnel's stop, run 51026981333): the recovery
+# b_check.py judges is the longest time without an answer, read from the tries themselves.
 recovery() {
     awk -F'\t' -v e="$1" -v c="$2" -v t="$3" '$1 == e && $2 == c && $12 + 0 >= t + 0 {
             if ($11 == "ok") { if (first == "") first = $12 - t } else { failed++; kinds[$11]++ } }
@@ -592,7 +594,10 @@ experiment_5_apps() {
     fi
     result "5 present chrome $(app_present "$CHROME") youtube $(app_present com.google.android.youtube) maps $(app_present com.google.android.apps.maps) gms $(app_present com.google.android.gms)"
     # After a lookup of the shell's: the way is shown only once a lookup went through it (`lab_way_asked`).
-    own_way() { shell_lookup "$(fresh)"; sed -n 's/^ *dns-way //p' <<<"$(dump)" | grep -qE '^(odoh|doh|dot) '; }
+    # Any encrypted way of the engine's (core/net/src/engine/resolver.rs: `odoh RELAY TARGET`, `doh-target TARGET`,
+    # `preset ID`). Until 2026-12-22 `doh-target` was not among them, and run 51026981333, whose oblivious way did not
+    # answer from GitHub, skipped this part on a resolver that did.
+    own_way() { shell_lookup "$(fresh)"; sed -n 's/^ *dns-way //p' <<<"$(dump)" | grep -qE '^(odoh|doh-target|preset) '; }
     if ! within 30 own_way; then
         result "5 apps skipped: the engine's own resolvers do not answer here (dns-way $(sed -n 's/^ *dns-way //p' <<<"$(dump)" | head -1)), and real sites need them"
         return 0
@@ -642,11 +647,17 @@ experiment_5_apps() {
 
 # The auto runs: the share of lookups Android names no app for that B gave a stand-in, and beside them the flows of
 # lookups apps made under their own UIDs (`named`), which stay A's and turn nothing off, with the last of those UIDs.
+# Each count is the case's own: B's counters run on through the cases, so what they read before it (its row `before` of
+# status.tsv) is taken off.
 auto_line() {
     [ "$3" = B-auto ] || return 0
-    local line
+    local line before key said=""
     line=$(b_status)
-    result "$1 auto $2 named $(b_field named "$line") asked $(b_field asked "$line") given $(b_field given "$line") real $(b_field real "$line") off $(b_field off "$line") share-given $(awk -v g="$(b_field given "$line")" -v a="$(b_field asked "$line")" 'BEGIN { if (a > 0) printf "%.2f", g / a; else print "-" }') asked-by $(b_field asked-by "$line")"
+    before=$(awk -F'\t' -v e="$1" -v c="$2" '$1 == e && $2 == c && $3 == "before" { row = $4 } END { print row }' "$OUT/status.tsv")
+    for key in named asked given real off; do
+        said+="$key $(( $(b_field "$key" "$line") - $(b_field "$key" "$before") )) "
+    done
+    result "$1 auto $2 ${said}share-given $(awk '{ print ($4 > 0) ? sprintf("%.2f", $6 / $4) : "-" }' <<<"$said") asked-by $(b_field asked-by "$line")"
 }
 
 # The project's own fixtures, under the lab's resolvers.
@@ -909,8 +920,8 @@ experiment_10() {
 # --- experiment 11: memory and CPU ---------------------------------------------------------------------------------
 
 # The kernel's transparent huge pages, as set now: "always", "madvise", "never", or "-" where it cannot be read. Android
-# 10's pinned image has "always", under which the footprint of one build was seen to swing by up to 10 MB between cycles
-# with the same live memory (the unit android10-pages, 2026-12-22, its cause not proven then).
+# 10's pinned image has "always", under which the release build's footprint read 37.3 MB with the service alone, and 27.2
+# with "never", for the same live memory (run 51026981333; docs/spikes/2026-12-bh8-stand-ins.md).
 huge_pages() {
     local said
     said=$({ adb shell su 0 cat /sys/kernel/mm/transparent_hugepage/enabled </dev/null 2>/dev/null || true; } | sed -n 's/.*\[\([a-z]*\)\].*/\1/p')

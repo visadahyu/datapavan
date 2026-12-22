@@ -5,8 +5,8 @@
 # lab/android10-dns/b_check.py judges them by the prototype's own criteria. The memory job runs the release build's own
 # memory gate first (scripts/verify-network-release.sh), so that what a full map adds is held to the network part's budget
 # (36 MB, docs/network-memory.md) over the release measured in the same job; a second memory job does the same with the
-# kernel's huge pages off, which the image has on and which are suspected of the footprint's swing between cycles: that
-# one judges the cap, and both are reported. The reconnect job compares the CPU.
+# kernel's huge pages off, which the image has on and which add some 10 MB to the footprint for the same live memory (run
+# 51026981333): that one judges the cap, and both are reported. The reconnect job compares the CPU.
 #
 # It changes nothing CI runs: ci.yml and its scope rule are not touched, and this workflow runs only on pushes to the unit's
 # branch that change what it runs, or by hand, one job alone if asked:

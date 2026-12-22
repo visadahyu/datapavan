@@ -4,8 +4,8 @@
   stays open" lists)
 - Date: 2026-12-22
 - Decided by: nobody yet. The maintainer chose on 2026-12-09 to have option A in 0.2.0 and B after it, in a record of
-  its own («الف حالا، ب بعدا»). This draft was written with AI help, from the prototype's runs of 2026-12-11 and 12
-  and BH8's first unit.
+  its own («الف حالا، ب بعدا»). This draft was written with AI help, from the prototype's runs of 2026-12-11, 12 and
+  22 and BH8's first unit ([record](../spikes/2026-12-bh8-stand-ins.md)).
 - Builds on: ADRs [0035](0035-wireguard-upstream.md) (question 7), [0038](0038-dns-of-chained-apps.md) (the
   stand-ins), [0042](0042-dns-of-apps-that-go-directly.md) (the encrypted ways),
   [0044](0044-udp-mapping-and-budgets.md), [0047](0047-profile-for-phones-that-may-be-searched.md) (the clears),
@@ -29,9 +29,10 @@ to it, Android names the app, and only then is the route decided, for the name: 
 tool.
 
 A prototype of B exists in the engine, behind a build feature that only the lab's debug build turns on
-(`core/net/src/engine/standins_b.rs`). Tags below: **[run]** measured on the Android 10 emulator, 2026-12-11 and 12,
-by `lab/android10-dns/b-run.sh`; **[test]** held by the engine's tests; **[code]** read from the code; **[source]**
-read in the named project's source in the research of 2026-12-10; **[open]** not measured.
+(`core/net/src/engine/standins_b.rs`). Tags below: **[run]** measured on the Android 10 emulator, on 2026-12-11 and 12
+here and on 2026-12-22 on GitHub (run 51026981333), by `lab/android10-dns/b-run.sh`; **[test]** held by the engine's
+tests; **[code]** read from the code; **[source]** read in the named project's source in the research of 2026-12-10;
+**[open]** not measured.
 
 ## Decision
 
@@ -40,15 +41,15 @@ read in the named project's source in the research of 2026-12-10; **[open]** not
    who else looked something up. A lookup an app makes under its own UID keeps its app's way.
 
    The prototype's first gate turned B off for a minute at any app's own lookup. On Android 10 Chrome and the Google
-   app make lookups of their own, so B answered none in either case with the image's apps [run]. Per lookup, B answers
-   beside them [test].
+   app make lookups of their own, so B answered none in either case with the image's apps [run]. Per lookup, a name
+   fetched right after an app's own lookup gets its stand-in, directly, in a tunnel and through the tool [run].
 2. **The answer.** An A question gets a stand-in from ADR 0038's range, 198.18.0.0/15, to live 0 seconds; AAAA gets
    "no data"; HTTPS and SVCB lose their address hints and keep the rest; a stand-in's reverse lookup gets its name.
 3. **Only where A's own way gave an address.** The real answer is fetched first, exactly as A would, so B sends no
    name anywhere A would not. A failed lookup, a name that does not exist and a blocked name reach the app as they
-   are. Giving the stand-in before any answer saves that fetch (44 ms directly, 82 ms through the tool, on new names
-   alone [run]), but turns "no such name" into a refused connection, which apps read differently; it stays a lab
-   variant.
+   are. Giving the stand-in before any answer saves that fetch (44 to 53 ms directly, 70 to 82 through the tool, on
+   new names alone [run]), but turns "no such name" into a refused connection, which apps read differently; it stays a
+   lab variant.
 4. **Always the real answer:** local names and the network's search domains; answers whose addresses are all local, so
    that printers and casting work; the tool's own server names (ADR 0058, decision 4); time servers, STUN and TURN,
    and the connectivity checks of the systems and browsers, by a short list in the code.
@@ -68,8 +69,9 @@ read in the named project's source in the research of 2026-12-10; **[open]** not
    10 looks its provider's own name up at the network part's DNS address and holds the answer for as long as the
    network lasts. Given a stand-in, its encrypted lookups went to one and were refused as those of a UID no package
    holds [test], which leaves the phone without any name, as before ADR 0058. So Android's own encrypted DNS over TCP
-   to a stand-in (ports 853 and 443, by the UIDs of ADR 0058's decision 1) is dialled by name, directly, and the map
-   keeps that one stand-in through every clear and past its cap.
+   to a stand-in (ports 853 and 443, by the UIDs of ADR 0058's decision 1) is dialled by name, directly: names then
+   resolve by the provider, as under A [run]. The map keeps that one stand-in through every clear and past its cap
+   [test].
 8. **The tool's server name** is learned from the tool's own connection to its stand-in, under the conditions A learns
    it by, so what may go in plain stays what A allows: that name alone, when nothing else answers. As under A, it is
    not learned while some app made a lookup of its own in the last minute, a browser for one. B could learn it then
@@ -84,7 +86,7 @@ read in the named project's source in the research of 2026-12-10; **[open]** not
 |---|---|---|
 | A tunnelled app | Its own tunnel's DNS server decides its addresses, also with several tunnels; tracker blocking by name, for TCP and UDP | A name with IPv6 addresses alone does not connect; up to one lookup in the tunnel at the first connection |
 | A chained app | The tool gets the name and resolves it where its traffic leaves, as on Android 11 | Nothing measured: B adds no time through the tool [run] |
-| A direct app | Exact names for its flows, also behind shared addresses; tracker blocking by name before the connection | Its connections now depend on Datapavan's map, which ADR 0038 refused for direct apps; UDP to a name with IPv6 addresses alone does not connect; no IPv6 where a name has both; 44 ms more at a new name on the oblivious way, 7 ms on the presets, nothing measurable where the answer is kept [run] |
+| A direct app | Exact names for its flows, also behind shared addresses; tracker blocking by name before the connection | Its connections now depend on Datapavan's map, which ADR 0038 refused for direct apps; UDP to a name with IPv6 addresses alone does not connect; no IPv6 where a name has both; at a new name, the name asked again at the connection: 14 to 44 ms more on the oblivious way, about 7 on the presets, nothing measurable where the answer is kept [run] |
 | Every app | A fake-TLS proxy can be inferred as on Android 11, once the real address is given to that check too (decision 9) | Its names resolve to 198.18.0.0/15, which any app can read as "a tool that uses stand-ins runs here"; `ping` by name is refused; an app that hands an address to another device or compares it with its own list gets a stand-in |
 | The circumvention tool | Reconnects wherever it does under A [run] | Nothing new |
 
@@ -109,7 +111,8 @@ it must be measured in a current Chrome before B is on.
   the same memory holds much of it: the names given to up to 8,192 addresses, kept from an hour to a day. B adds the
   names' order and times, and names that were looked up and never connected to.
 - **Under the profile** (ADR 0047) the map is cleared at each screen-off and screen-on, but for the names of flows
-  still open and for the name of the Private DNS provider, which Android's own settings show.
+  still open and for the name of the Private DNS provider, which Android's own settings show. A clear frees the names'
+  memory and does not overwrite it [code].
 - **In another app's files or logs:** an address of 198.18.0.0/15 and no name; without the map it cannot be read back.
   Addresses are given in order from the start of the network part, so two of them tell which name was looked up first.
 - **After the network part ends** nothing of the map is left. It is written nowhere.
@@ -132,23 +135,27 @@ under strict Private DNS, where every lookup is encrypted past Datapavan, so the
 
 ## What was measured
 
-On the Android 10 emulator, 2026-12-11 and 12 [run], in the prototype's mode that answered every lookup Android names
-no app for, as this record's gate does:
+On Android 10 emulators [run]; the [record](../spikes/2026-12-bh8-stand-ins.md) has the method, every number and what
+the runs' own scripts had wrong.
 
-| Question | Result |
-|---|---|
-| The whole fetch of a name already used, against A | +0 to +1 ms at the median, on each of five ways |
-| Of a new name | +44 ms on the oblivious way, +7 on the presets, +1 or less on the others |
-| A handover, a change of addresses, the process killed, ADR 0047's clear | No failed try that A does not have |
-| The tunnel stopped | The first answer 0.2 s later; no stand-in outlived it in an app on Java's 2 s cache |
-| Names in plain | The tool's own alone, in the cases where A sends it |
-| Memory of a full map | 16,384 names: +6.5 MB, past the budget; 4,096: +1.2 to 1.6 MB at the median, about 35 of 36 MB with the release then |
-| CPU for 100 fetches | 22 clock ticks against 21 |
-| The native library with the prototype, 2026-12-22 | +46 KB on arm64 (1.95 of 2.10 MB allowed), +35 KB on armv7, +57 KB on x86_64 (2.19 of 2.36 MB) |
+| Question | 2026-12-11 and 12, here | 2026-12-22, on GitHub, with this record's gate, cap and Private DNS rule |
+|---|---|---|
+| The whole fetch of a name used before, against A | +0 to +1 ms at the median, five ways | +0 to +1 ms on four ways, 9 less on the fifth |
+| Of a new name, the connection alone | +44 ms on the oblivious way, +7 on the presets | +14 and +6.5 |
+| A handover, a change of addresses, the process killed, ADR 0047's clear | No failed try, under A or B | The same |
+| The tunnel stopped | No try went to a stand-in after it | One did and timed out; the next, 2.1 s later, was answered |
+| Names in plain | The tool's own alone, where A sends it | The same |
+| A full map of 4,096 names | +1.2 to 1.6 MB | +1.2 MB; with the release alone 28.4 of 36 MB |
+| CPU | 22 ticks against 21, 100 fetches | Connections 262 against 263, downloads 1,953 against 1,985 |
+| Strict Private DNS, its provider at a public address | Not run | Names resolve by the provider, over connections to its stand-in |
 
-The memory's figures are medians of five processes whose footprint swung more than a full map weighs, so they may
-carry that swing. What does not: on a computer, a full map takes 325 bytes a name with each name stored twice and 274
-with it stored once, 5.1 and 4.3 MB for 16,384 names, which the budget had no room for either.
+- **The memory's budget** is judged with the kernel's huge pages off. Android 10's emulator image has them on, and
+  there the release alone, with nothing of B, reads 37.3 MB for the same live memory.
+- **The cap** was lowered on 2026-12-11 because 16,384 names passed the budget on that image. By its live size, 4 to 5
+  MB, the old map would fit without huge pages. The lower cap is kept because it costs nothing seen: no run held more
+  than 32 names.
+- **The native library** with the prototype: 46 KB more on arm64 (1.95 of 2.10 MB allowed), 35 on armv7, 57 on x86_64
+  (2.19 of 2.36 MB).
 
 ## Checks
 
@@ -161,25 +168,25 @@ with it stored once, 5.1 and 4.3 MB for 16,384 names, which the budget had no ro
   - time to first byte: under 5 ms more at a known name; at a new one, one lookup of the app's way;
   - breakage: each of the project's fixtures as under A, and the gate's own case, an app's own lookup followed at once
     by a fetch by name;
-  - restart, stale stand-ins, the tool reconnecting and the names in plain, as before;
-  - memory: the release build measured in the same job plus a full map, within 36 MB, once as the emulator's image is
-    and once with its kernel's huge pages off, which are suspected of the footprint's swing between cycles; the second
-    judges the cap, and both say the live allocation; CPU: no rise of 5 % or more that a rank test confirms;
-  - strict Private DNS with its provider at a public address, under A and under B, also after a clear.
+  - restart, stale stand-ins, the tool reconnecting and the names in plain, as before;  - memory: the release build
+    measured in the same job plus a full map, within 36 MB, once as the emulator's image is and once with its kernel's
+    huge pages off; the second judges the cap, and both say the live allocation; CPU: no rise of 5 % or more that a
+    rank test confirms;
+  - strict Private DNS with its provider at a public address, under A and under B, also over a connection made after a
+    clear.
 - **On the A40** (Android 11), `auto` and `forced-all`: `lab/android10-dns/A40.md`.
 
 ## What stays open
 
-1. The runs above, with this record's gate, cap and Private DNS rule in the engine. None had run when this draft was
-   written.
-2. The A40: ten real apps on stand-ins, whether UID 1051 asks anything on Android 11, the budgets on a phone.
+1. One more run on GitHub: the image's own apps (Google's services, YouTube, Maps, the Google app with its own lookups
+   beside B's), which the run of 2026-12-22 skipped by a fault of its script; strict Private DNS over a connection
+   made after a clear, which it did not reach; and the times again, since the encrypted resolver's transport has
+   changed.
+2. What only the A40 can tell: which real, current apps break; how many names a phone's day holds, and how often two
+   of one address meet on one socket; whether UID 1051 asks anything on Android 11; the memory and the CPU on a phone.
 3. Chrome past its first screen, whose terms are the maintainer's to accept: ordinary sites, Local Network Access, a
    call in the browser.
 4. IPv6-only names, never met in a run.
-5. Whether the network part starts again by itself after its process dies (decided apart, DESIGN §13.3). It is not
-   B's: on the emulator Android's always-on had not started it again 15 s after it was killed, in both tries, under A
-   and under B, and meanwhile every app went out directly; no app was left holding a stand-in, since Android dropped
-   the apps' kept addresses when the tunnel went [run].
 
 ## Consequences
 
