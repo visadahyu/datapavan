@@ -26,6 +26,10 @@
 # low-memory killer ends one, and Advanced is updated with the same build; the run waits to see whether the tunnel comes back
 # by itself. While connections without a VPN are blocked the tunnel is left alone: that switch with the tunnel gone, or away for
 # a moment, is lane 2's (ADR 0051), and the run refuses a case of it.
+#
+# Android 10 did not last through a run at the others' pace, some 850 new flows a second (run 51042026108). There the fixtures
+# leave a gap between two sends of a thread in the VPN, and send at once when it goes, and the emulator is started anew between
+# two cases once it has taken enough of their flows; check.py judges no run in which it took more than MOST_FLOWS.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -96,6 +100,10 @@ if [ "${GITHUB_ACTIONS:-}" = true ]; then
     fingerprint=$(ad shell getprop ro.build.fingerprint | tr -d '\r')
     [ "$fingerprint" = "$expected" ] || die "the emulator booted $fingerprint, not the pinned $expected"
 fi
+
+# The gap in ms, and how many of the fixtures' new flows the emulator takes before it is started anew; 0 for neither.
+GAP=0 ROOM=0 TOOK=0
+[ "$SDK_INT" -gt 29 ] || GAP=150 ROOM=2000
 
 RUN=h$(date -u +%Y%m%d%H%M%S)
 {
@@ -180,9 +188,15 @@ uid_of() { ad shell cmd package list packages -U "$1" | tr -d '\r' | sed -n "s/^
 vpns() { ad shell dumpsys connectivity | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' || true; }
 tunnel_up() { vpn_owned_by "$UID_ADVANCED" "$(vpns)"; }
 tunnel_down() { ! tunnel_up; }
+# Started by hand, once; $1 times where given, just after a start of the emulator, whose screens may not take one yet.
 start_tunnel() {
-    timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez start true </dev/null >/dev/null || true
-    within 30 tunnel_up || die "the network part's tunnel did not come up"
+    local try
+    for try in $(seq 1 "${1:-1}"); do
+        timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez start true </dev/null >/dev/null || true
+        ! within 30 tunnel_up || return 0
+        echo "== the tunnel did not come up within 30 s (try $try of ${1:-1})" >>"$OUT/run.log"
+    done
+    die "the network part's tunnel did not come up"
 }
 # Android 10 answered "Error dumping service info: (Unknown error -2147483646)" at times (run 51034900940), a transaction that
 # failed and so asked nothing of the service: it is asked again.
@@ -208,8 +222,9 @@ set_up_since() { [ "$(setups)" -gt "$1" ]; }
 # --- The traffic ------------------------------------------------------------------------------------------------------
 
 fixture() { ad shell am start -n "$1/$ACT" "${@:2}" >/dev/null; }
-# Both fixtures in sight again, after Advanced's screen covered them: Android would freeze them there.
-in_sight() { fixture "$ROUTED"; fixture "$STRAIGHT"; }
+# Both fixtures in sight again, after Advanced's screen covered them: Android would freeze them there. The home screen between
+# them and Advanced's: under see-through apps it would stay open, and a process with a screen open dies and returns otherwise.
+in_sight() { ad shell input keyevent KEYCODE_HOME; fixture "$ROUTED"; fixture "$STRAIGHT"; }
 fixture_said() { # whether the fixtures' log holds $2 lines or more of the case $1 that match $3
     [ "$(grep "run=$RUN case=$1 " "$OUT/fixture.log" | grep -E -- "$3" | sort -u | wc -l)" -ge "$2" ]
 }
@@ -217,7 +232,7 @@ begin() {
     note "begin $1"
     # The straight app begins first and ends last: its open socket's datagrams tell the check the case's time.
     fixture "$STRAIGHT" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS#*,}" --es do tcp-open,udp-open
-    fixture "$ROUTED" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS%,*}" --es do tcp-new,udp-new,name-c,name-api
+    fixture "$ROUTED" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS%,*}" --es do tcp-new,udp-new,name-c,name-api --ei gap "$GAP"
     within 20 fixture_said "$1" 3 'kind=(turn|opened)' || say "$1: the fixtures were slow to begin"
     pause 2
 }
@@ -228,6 +243,12 @@ end() {
     # The last lookups end once Android gives them up.
     within 90 fixture_said "$1" 6 ' total ' || say "$1: the fixtures did not say all they did"
     note "end $1"
+    TOOK=$((TOOK + $(flows "$1")))
+}
+# How many new flows the fixtures began in the VPN in the case $1: the routed app's, since the other's marks go in two.
+flows() {
+    { grep "run=$RUN case=$1 " "$OUT/fixture.log" || true; } | sort -u |
+        sed -nE 's/.* kind=(tcp-new|udp-new|name-c|name-api) total .*within=([0-9]*) .*/\2/p' | awk '{ n += $1 } END { print n + 0 }'
 }
 
 # --- What is done in a case -------------------------------------------------------------------------------------------
@@ -285,7 +306,7 @@ before_free() {
     takes 'addresses-forced spare$' addresses-force spare
     replaced "$before" "with the spare addresses"
 }
-AFTER_SPARE=""
+AFTER_SPARE="" NARROWEST=""
 do_free() {
     local i before
     for i in $(seq 1 "$2"); do
@@ -296,17 +317,25 @@ do_free() {
     done
     AFTER_SPARE=1
 }
-# The emulator's own link made narrower step by step, as a phone meets networks, and the first hop measured each time; where
-# the kernel's answer does not follow the link, the network part is told the number instead, and the event says so.
+# The emulator's own link and its route made narrower step by step, as a phone meets networks, and the first hop measured each
+# time: a route that names an MTU of its own, as Android's may, is asked before its link. Where the kernel's answer does not
+# follow them, the network part is told the number instead, and the event says so.
 narrowest_is() { grep -q "^mtu-narrowest $1$" <<<"$(net)"; }
-NARROWEST=""
 do_mtu() {
-    local i link mtu=1500
-    link=$(ad shell su 0 ip route show table all 2>/dev/null | tr -d '\r' | sed -n 's/^default .*dev \([a-z0-9_]*\) .*/\1/p' | grep -v '^tun' | head -1) || true
+    local i route link mtu=1500 way
+    route=$(ad shell su 0 ip route show table all 2>/dev/null | tr -d '\r' | sed -n '/^default .*dev [a-z0-9_]* /p' | grep -vE ' dev (tun|dummy)' | head -1) || true
+    link=$(sed -n 's/.* dev \([a-z0-9_]*\) .*/\1/p' <<<"$route")
     [ -n "$link" ] || say "$1: the emulator's link was not found"
+    echo "== the emulator's route: $route" >>"$OUT/run.log"
+    # Split into its words below; without the MTU it may name.
+    way=$(sed 's/ mtu [0-9]*//' <<<"$route")
     for i in $(seq 1 "$2"); do
         mtu=$((mtu - 20))
-        [ -z "$link" ] || ad shell su 0 ip link set dev "$link" mtu "$mtu" >>"$OUT/run.log" 2>&1 || true
+        if [ -n "$link" ]; then
+            ad shell su 0 ip link set dev "$link" mtu "$mtu" >>"$OUT/run.log" 2>&1 || true
+            # shellcheck disable=SC2086
+            ad shell su 0 ip route change $way mtu "$mtu" >>"$OUT/run.log" 2>&1 || true
+        fi
         takes 'first-hop-measure$' first-hop-measure
         if within 4 narrowest_is "$mtu"; then
             note "event $1 mtu measured"
@@ -317,16 +346,15 @@ do_mtu() {
         fi
         pause 1
     done
-    [ -z "$link" ] || ad shell su 0 ip link set dev "$link" mtu 1500 >>"$OUT/run.log" 2>&1 || true
+    if [ -n "$link" ]; then
+        ad shell su 0 ip link set dev "$link" mtu 1500 >>"$OUT/run.log" 2>&1 || true
+        # shellcheck disable=SC2086
+        ad shell su 0 ip route change $route >>"$OUT/run.log" 2>&1 || true
+    fi
     NARROWEST=$mtu
 }
-# The tunnel gone since $2 (now_ms): waited for, then started by hand; how it came back, and how long after, are noted.
-back() {
-    local wait=$BACK_ALWAYS_ON how=self
-    [ "${PHASE[$1]}" != plain ] || wait=$BACK_PLAIN
-    within 10 tunnel_down || true
-    within "$wait" tunnel_up || { how=hand; start_tunnel; in_sight; }
-    note "event $1 back $how $(($(now_ms) - $2))"
+# What the tunnel's next start has after the cases address-back and mtu, noted once.
+next_start() {
     if [ -n "$AFTER_SPARE" ]; then
         note "next-addresses $(net | sed -n 's/^addresses \([a-z]*\) .*/\1/p')"
         AFTER_SPARE=""
@@ -335,21 +363,42 @@ back() {
         note "next-start $NARROWEST $(net | sed -n 's/^mtu \([0-9]*\) first-hop .*/\1/p')"
         NARROWEST=""
     fi
-    pause 3
 }
 network_pid() { ad shell pidof "$ADVANCED:network" | tr -d '\r'; }
+# Whether the tunnel is up in another process than $1, in which it was: a return may be over before it is looked for.
+tunnel_anew() { local now; now=$(network_pid); [ -n "$now" ] && [ "$now" != "$1" ] && tunnel_up; }
+# The tunnel gone since $2 (now_ms) with the process $3: waited for, then started by hand; how it came back, and how long after,
+# are noted.
+back() {
+    local wait=$BACK_ALWAYS_ON how=self
+    [ "${PHASE[$1]}" != plain ] || wait=$BACK_PLAIN
+    within "$wait" tunnel_anew "$3" || { how=hand; start_tunnel; in_sight; }
+    note "event $1 back $how $(($(now_ms) - $2))"
+    next_start
+    pause 3
+    notice_goes "$1"
+}
+# The one notification that says the VPN is off (Notices.STOPPED), among those shown now: Android's list of the last ones that
+# went holds it too, as another kind of record.
+notified() { grep -qE 'id=7205( |$)' <<<"$(ad shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' | grep "NotificationRecord(.*pkg=$ADVANCED " || true)"; }
+not_notified() { ! notified; }
+# Whether it goes once the tunnel is on again: after a second start in a row it stays for ten seconds.
+notice_goes() { if within 15 not_notified; then note "event $1 notice gone"; else note "event $1 notice left"; fi; }
+PID=""
+find_network() {
+    PID=$(network_pid)
+    [[ $PID =~ ^[0-9]+$ ]] || die "the network part's process was not found ('$PID')"
+}
 kill_network() {
-    local pid
-    pid=$(network_pid)
-    [[ $pid =~ ^[0-9]+$ ]] || die "the network part's process was not found ('$pid')"
-    kill_app_process "$ADVANCED" "$pid" || die "the network part's process could not be killed"
+    find_network
+    kill_app_process "$ADVANCED" "$PID" || die "the network part's process could not be killed"
 }
 do_death() {
     local at
     at=$(now_ms)
     kill_network
     note "event $1 death"
-    back "$1" "$at"
+    back "$1" "$at" "$PID"
 }
 # A tunnel that must stay off since $2: watched for a while, then started by hand.
 stays_off() {
@@ -358,6 +407,7 @@ stays_off() {
     [ "$how" = self ] || { start_tunnel; in_sight; }
     note "event $1 back $how $(($(now_ms) - $2))"
     pause 3
+    notice_goes "$1"
 }
 do_stopped() {
     local at
@@ -367,6 +417,20 @@ do_stopped() {
     in_sight
     kill_network
     note "event $1 stopped"
+    stays_off "$1" "$at"
+}
+# The user's "Force stop" in Android's settings; then the network screen opened, which says that the tunnel is off, and left so;
+# then an update of Advanced.
+do_forced() {
+    local at
+    at=$(now_ms)
+    ad shell am force-stop "$ADVANCED"
+    within 20 tunnel_down || die "the tunnel did not stop"
+    timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" </dev/null >/dev/null || true
+    pause 3
+    in_sight
+    install_apk "$APK" || die "Advanced could not be updated"
+    note "event $1 forced"
     stays_off "$1" "$at"
 }
 # The lab's own VPN (lab/gaps-observer) takes the slot, as a circumvention tool does; then the network part's process dies, and
@@ -395,17 +459,15 @@ do_other() {
 }
 not_observer() { ! observer_up; }
 # A crash each time the tunnel is up, as a fault that comes back does. Android waits longer before each start: 1 s, 4, 16, 64.
-notified() { grep -qE 'id=7205( |$)' <<<"$(ad shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' | grep "pkg=$ADVANCED " || true)"; }
 do_loop() {
-    local at returns=0 pid
+    local at returns=0 wait
     at=$(now_ms)
-    [ "$SDK_INT" -lt 33 ] || ad shell pm grant "$ADVANCED" android.permission.POST_NOTIFICATIONS
     while [ "$returns" -le 4 ]; do
-        pid=$(network_pid)
-        [[ $pid =~ ^[0-9]+$ ]] || die "the network part's process was not found ('$pid')"
-        ad shell am crash "$pid" || die "the network part could not be made to crash"
-        within 10 tunnel_down || true
-        within "$((returns < 3 ? 45 : 90))" tunnel_up || break
+        wait=$((returns < 3 ? 45 : 90))
+        [ -z "${HANDOVER_QUICK:-}" ] || wait=4
+        find_network
+        ad shell am crash "$PID" || die "the network part could not be made to crash"
+        within "$wait" tunnel_anew "$PID" || break
         returns=$((returns + 1))
         say "$1: back $returns, $(($(now_ms) - at)) ms after the first crash"
         pause 2
@@ -416,9 +478,10 @@ do_loop() {
 do_update() {
     local at
     at=$(now_ms)
+    find_network
     install_apk "$APK" || die "Advanced could not be updated"
     note "event $1 update"
-    back "$1" "$at"
+    back "$1" "$at" "$PID"
 }
 
 # Whether the straight app is answered, and whether Android holds Advanced under its VPN's ingress filter, once Android has
@@ -454,6 +517,12 @@ filter_of() {
 
 one() {
     asked "$1" || return 0
+    # The death after an update's return comes in the same run of Android: it asks whether that return holds.
+    if [ "$ROOM" != 0 ] && [ "$TOOK" -ge "$ROOM" ] && [ "$1" != death-again ]; then
+        say "the emulator has taken $TOOK of the fixtures' flows since its start: it is started anew"
+        # shellcheck disable=SC2086
+        restart $STARTED
+    fi
     [ "${PHASE[$1]}" != locked ] || [ "${DOES[$1]}" = nothing ] || die "$1: the tunnel gone, or away for a moment, while connections without a VPN are blocked is lane 2's"
     say "case $1"
     if declare -F "before_${DOES[$1]}" >/dev/null; then "before_${DOES[$1]}"; pause 2; fi
@@ -478,12 +547,14 @@ restart() {
     keep_logs
     ad shell sync
     ad reboot >/dev/null 2>&1 || true
+    note "started"
+    TOOK=0 STARTED="$1 $2"
     pause 20
     timeout -k 5 240 adb -s "$SERIAL" wait-for-device </dev/null || die "the emulator did not come back"
     within 240 booted || die "the emulator did not start again"
     awake
     if [ "$1" != always-on ]; then
-        start_tunnel
+        start_tunnel 3
     elif ! within 120 tunnel_up; then
         say "Android did not start its always-on VPN within 120 s: it is started by hand"
         start_tunnel
@@ -491,9 +562,12 @@ restart() {
     mobile_only
     within 30 says "always-on $([ "$1" = always-on ] && echo true || echo false) lockdown $([ "$2" = 1 ] && echo true || echo false)" ||
         die "the network part reads Android's always-on otherwise: $(net | grep '^always-on' || true)"
+    next_start
     in_sight
     install_told 90 2>>"$OUT/run.log"
 }
+# How the emulator was last started: restart's own arguments.
+STARTED="by-hand 0"
 booted() { [ "$(ad shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
 says() { grep -q "^$1" <<<"$(net 2>/dev/null)"; }
 
@@ -517,6 +591,7 @@ note "sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
 consent() { ad shell appops set "$ADVANCED" ACTIVATE_VPN allow >/dev/null 2>&1; grep -q 'ACTIVATE_VPN: allow' <<<"$(ad shell appops get "$ADVANCED" ACTIVATE_VPN 2>/dev/null)"; }
 within 10 consent || die "the VPN's consent was not given"
 setup_done "$ADVANCED"
+[ "$SDK_INT" -lt 33 ] || ad shell pm grant "$ADVANCED" android.permission.POST_NOTIFICATIONS
 ad shell run-as "$ADVANCED" sh -c "'printf off > /data/data/$ADVANCED/no_backup/profile'"
 start_tunnel
 takes 'dns-applied' dns-choice doh "https://doh.handover.invalid:9/dns-query" 10.0.2.2

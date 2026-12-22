@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """A made-up Android for lab/handover/test-run.sh: it answers what run.sh asks of adb, and writes the capture that the
-emulator would, with the fixtures' packets in it while the tunnel is up, being replaced, or gone. A death's tunnel comes back
-by itself under always-on, an update's never.
+emulator would, with the fixtures' packets in it while the tunnel is up, being replaced, or gone. Its Android is $TEST_SDK's, 35
+by default; the fixtures say that they began as many new flows as the real ones do in the time that the real run takes.
 
     lab/handover/test_device.py serve SOCKET CAPTURE [FAULT]   the device; FAULT: leaks (a lookup leaves while nothing is done)
     lab/handover/test_device.py adb ARGS...                    one adb command, to the device at $TEST_DEVICE
@@ -54,7 +54,7 @@ class Device:
         self.installed, self.tunnel, self.gone_until, self.setups = set(), False, 0.0, {"kept": 0, "anew": 0}
         self.settings, self.always_on, self.locked, self.address = {}, False, False, "common"
         self.link, self.narrowest, self.mtu = 1500, 1500, 1500
-        self.meant, self.returns, self.observer = False, 0, False
+        self.meant, self.returns, self.observer, self.pid = False, 0, False, 4321
 
     def way(self):
         """The way Android gives a new socket now."""
@@ -68,9 +68,10 @@ class Device:
         self.wire.run, self.wire.ports = x["run"], tuple(int(p) for p in os.environ["TEST_PORTS"].split(","))
         name, routed, last = x["case"], pkg.endswith("routed"), None
         self.say(x, pkg, f"kind=begin at={int(time.time() * 1000)}")
-        direct = 0
+        direct, inside, gap, before = 0, 0.0, int(x.get("gap", 0)), time.time()
         while self.running.get((pkg, name)):
             number, way = number + 1, self.way()
+            inside, before = inside + (time.time() - before if way == "inside" else 0), time.time()
             if routed:
                 if way != last:
                     self.say(x, pkg, f"kind=turn at={int(time.time() * 1000)} from={last or 'start'} to={way}")
@@ -86,8 +87,10 @@ class Device:
                 self.wire.straight(name, number, way)
             last = way
             time.sleep(0.005)
+        # A case here takes a quarter of a real one's time, about. The rates are run 51042026108's, and the gap's for six threads.
+        within = int(inside * 4 * (6_000 / gap if gap else 850) / len(check.ROUTED))
         for kind in check.ROUTED if routed else check.STRAIGHT:
-            self.say(x, pkg, f"kind={kind} total tried={number} inside=1 direct={direct} none=0 opened=1 at={int(time.time() * 1000)}")
+            self.say(x, pkg, f"kind={kind} total tried={number} within={within} inside=1 direct={direct} none=0 opened=1 at={int(time.time() * 1000)}")
 
     def fixture(self, pkg, x):
         if "halt" in x:
@@ -103,6 +106,7 @@ class Device:
         self.setups[how] += 1
 
     def end_tunnel(self, comes_back):
+        self.pid += 1
         self.tunnel, self.setups, self.mtu, self.address = False, {"kept": 0, "anew": 0}, self.narrowest, "common"
         if comes_back and self.meant and not self.observer and self.returns < 3:
             self.returns += 1
@@ -170,9 +174,9 @@ class Device:
     def answer(self, words):
         words = words[2:] if words[:1] == ["-s"] else words
         said = " ".join(words)
-        x = {words[i + 1]: words[i + 2] for i, w in enumerate(words) if w in ("--es", "--ez")}
+        x = {words[i + 1]: words[i + 2] for i, w in enumerate(words) if w in ("--es", "--ez", "--ei")}
         name = words[words.index("-n") + 1] if "-n" in words else ""
-        properties = {"sys.boot_completed": "1", "ro.kernel.qemu": "1", "ro.boot.qemu": "1", "ro.build.version.sdk": "35"}
+        properties = {"sys.boot_completed": "1", "ro.kernel.qemu": "1", "ro.boot.qemu": "1", "ro.build.version.sdk": os.environ.get("TEST_SDK", "35")}
         for pattern, reply in (
                 (r"install ", lambda: self.install(words[-1])),
                 (r"logcat .*-s ", lambda: "\n".join(self.log)),
@@ -181,7 +185,7 @@ class Device:
                 (r"shell cmd package list", lambda: "\n".join(f"package:{p} uid:{u}" for p, u in UIDS.items())),
                 (r"shell dumpsys package", lambda: "    pkgFlags=[ DEBUGGABLE HAS_CODE ]"),
                 (r"shell appops get", lambda: "ACTIVATE_VPN: allow"),
-                (r"shell dumpsys connectivity trafficcontroller", lambda: "mUidOwnerMap:\n    10204 HAPPY_BOX_MATCH"),
+                (r"shell (dumpsys connectivity|su 0 dumpsys netd) trafficcontroller", lambda: "mUidOwnerMap:\n    10204 HAPPY_BOX_MATCH"),
                 (r"shell dumpsys connectivity", lambda: "\n".join(
                     ["Active default network: 100", "  NetworkAgentInfo{network{100} ni{MOBILE CONNECTED extra: }"]
                     + (["  NetworkAgentInfo{network{102} ni{VPN CONNECTED extra: } nc{[ OwnerUid: 10204 ]}"] if self.tunnel else [])
@@ -189,18 +193,22 @@ class Device:
                 (r"shell settings put secure ", lambda: self.settings.update({words[-2]: words[-1]})),
                 (r"shell su 0 ip route show", lambda: "default dev tun0 table 1016 proto static\ndefault via 10.0.2.2 dev eth0 table 1002 proto static"),
                 (r"shell su 0 ip link set dev eth0 mtu ", lambda: setattr(self, "link", int(words[-1]))),
-                (r"shell pidof", lambda: "4321"),
-                (r"shell run-as \S+ kill -9 4321", lambda: self.end_tunnel(True)),
-                (r"shell am crash 4321", lambda: self.end_tunnel(True)),
+                (r"shell pidof", lambda: str(self.pid)),
+                (rf"shell run-as \S+ kill -9 {self.pid}$", lambda: self.end_tunnel(True)),
+                (rf"shell am crash {self.pid}$", lambda: self.end_tunnel(True)),
+                (rf"shell am force-stop {ADVANCED}$", lambda: self.end_tunnel(False)),
                 (r"shell am start .*gapsobserver", lambda: (setattr(self, "observer", True), setattr(self, "meant", False), self.end_tunnel(False))),
                 (r"shell am force-stop .*gapsobserver", lambda: setattr(self, "observer", False)),
-                (r"shell dumpsys notification", lambda: f"NotificationRecord(0x1: pkg={ADVANCED} user=0 id=7205 tag=null)" if self.returns >= 3 else ""),
+                # One that went stays in Android's list of the last ones, as another kind of record.
+                (r"shell dumpsys notification", lambda: f"    StatusBarNotification(pkg={ADVANCED} user=UserHandle{{0}} id=7205 tag=null)"
+                    + (f"\n    NotificationRecord(0x1: pkg={ADVANCED} user=0 id=7205 tag=null)" if self.returns >= 3 and not self.tunnel else "")),
                 (r"reboot", self.restart),
                 (r"shell dumpsys activity service", lambda: self.service(words)),
                 (r"shell am start .*network\.MainActivity", lambda: self.by_hand(x.get("start") == "true")),
                 (r"shell am start ", lambda: self.fixture(name.split("/")[0], x))):
             if re.match(pattern, said):
-                return reply() or ""
+                said = reply()
+                return said if isinstance(said, str) else ""
         return ""
 
 

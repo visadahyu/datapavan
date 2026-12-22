@@ -38,8 +38,13 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * A mark says the run, the case, the kind, its number and the way, so that the emulator's capture of what left the virtual
  * phone tells by itself what each packet was. While the app is without the VPN these four slow down, more so after a second
- * ({@link #pause}): a long stretch would else open tens of thousands of sockets on the emulator's host. The way is told by the local address that Android gave the socket: the VPN
- * interface's ("inside"), another's ("direct"), or none ("none"), as where Android blocks connections without a VPN.
+ * ({@link #pause}): a long stretch would else open tens of thousands of sockets on the emulator's host. The way is told by the
+ * local address that Android gave the socket: the VPN interface's ("inside"), another's ("direct"), or none ("none"), as where
+ * Android blocks connections without a VPN.
+ *
+ * Asked for a gap (run.sh does so on Android 10), the first four leave at least that many milliseconds between two sends of a
+ * thread inside the VPN. What is watched is watched as closely: the way a new UDP socket gets is still asked every 2 ms, and
+ * as soon as it is not the VPN's, each thread sends.
  */
 final class HandoverTraffic {
     private static final String TAG = "HandoverFixture";
@@ -59,28 +64,31 @@ final class HandoverTraffic {
     private final String run;
     private final String name;
     private final String head;
+    /** The least milliseconds between two sends of a thread inside the VPN; 0 leaves each kind its own pace. */
+    private final int gap;
     private final long until = SystemClock.elapsedRealtime() + MOST_MS;
     private volatile boolean halted;
     /** Since when, by the time since boot, the app has been without the VPN, as {@code udp-new} last found; 0 inside it. */
     private volatile long outside;
 
-    private HandoverTraffic(InetSocketAddress server, String run, String name, String head) {
+    private HandoverTraffic(InetSocketAddress server, String run, String name, String head, int gap) {
         this.server = server;
         this.run = run;
         this.name = name;
         this.head = head;
+        this.gap = gap;
     }
 
     static void out(String line) {
         Log.i(TAG, line);
     }
 
-    static void start(Context context, String run, String name, String server, String[] kinds) {
+    static void start(Context context, String run, String name, String server, String[] kinds, int gap) {
         String head = "run=" + run + " case=" + name + " pkg=" + context.getPackageName();
-        HandoverTraffic traffic = new HandoverTraffic(address(server), run, name, head);
+        HandoverTraffic traffic = new HandoverTraffic(address(server), run, name, head, gap);
         HandoverTraffic before = RUNNING.put(name, traffic);
         if (before != null) before.halted = true;
-        out(head + " kind=begin at=" + System.currentTimeMillis());
+        out(head + " kind=begin at=" + System.currentTimeMillis() + " gap=" + gap);
         for (String kind : kinds) traffic.begin(kind);
     }
 
@@ -161,16 +169,29 @@ final class HandoverTraffic {
         return !halted && SystemClock.elapsedRealtime() < until;
     }
 
-    /** Waits {@code inside} ms in the VPN; without it 20 ms in the first second, and 200 ms after it. */
+    /**
+     * Waits {@code inside} ms in the VPN, or the gap where that is longer and the app stays in it; without the VPN 20 ms in the
+     * first second, and 200 ms after it.
+     */
     private void pause(int inside) {
+        long now = SystemClock.elapsedRealtime();
         long since = outside;
-        SystemClock.sleep(since == 0 ? inside : SystemClock.elapsedRealtime() - since < 1_000 ? 20 : 200);
+        if (since != 0) {
+            SystemClock.sleep(now - since < 1_000 ? 20 : 200);
+            return;
+        }
+        long end = now + gap;
+        do {
+            SystemClock.sleep(inside);
+        } while (outside == 0 && going() && SystemClock.elapsedRealtime() < end);
     }
 
     /** What one kind did, over all its threads; its line comes when the last of them ends. */
     private final class Sum {
         final String kind;
         final AtomicLong number = new AtomicLong();
+        /** Of those tried, how many began in the VPN: the new flows that the tunnel was handed. */
+        final AtomicLong within = new AtomicLong();
         final AtomicLong inside = new AtomicLong();
         final AtomicLong direct = new AtomicLong();
         final AtomicLong none = new AtomicLong();
@@ -181,12 +202,17 @@ final class HandoverTraffic {
             this.kind = kind;
         }
 
+        long next() {
+            if (outside == 0) within.incrementAndGet();
+            return number.incrementAndGet();
+        }
+
         void sent(String way) {
             (way.equals("inside") ? inside : way.equals("direct") ? direct : none).incrementAndGet();
         }
 
         void told() {
-            out(head + " kind=" + kind + " total tried=" + number.get() + " inside=" + inside.get() + " direct=" + direct.get()
+            out(head + " kind=" + kind + " total tried=" + number.get() + " within=" + within.get() + " inside=" + inside.get() + " direct=" + direct.get()
                     + " none=" + none.get() + " opened=" + opened.get() + " at=" + System.currentTimeMillis());
         }
     }
@@ -250,7 +276,7 @@ final class HandoverTraffic {
 
     private void tcpNew(Sum sum) {
         while (going()) {
-            long number = sum.number.incrementAndGet();
+            long number = sum.next();
             try (Socket socket = new Socket()) {
                 socket.connect(server, 400);
                 String way = way(socket.getLocalAddress());
@@ -281,7 +307,8 @@ final class HandoverTraffic {
 
     /**
      * Each change of the way a new socket gets is a line, with its time: how long the app was without the VPN. The way is
-     * asked every 2 ms, which sends nothing; in the VPN each socket sends too, without it the first and then as {@link #pause}.
+     * asked every 2 ms, which sends nothing; in the VPN each socket sends too, or one in each gap, without it the first and then
+     * as {@link #pause}.
      */
     private void udpNew(Sum sum) throws Exception {
         String last = null;
@@ -294,8 +321,8 @@ final class HandoverTraffic {
                 way = way(socket);
                 long now = SystemClock.elapsedRealtime();
                 if (!way.equals(last)) sent = 0;
-                if (way.equals("inside") || now - sent >= (outside != 0 && now - outside >= 1_000 ? 200 : 20)) {
-                    byte[] mark = mark(sum.kind, sum.number.incrementAndGet(), way);
+                if (now - sent >= (way.equals("inside") ? gap : outside != 0 && now - outside >= 1_000 ? 200 : 20)) {
+                    byte[] mark = mark(sum.kind, sum.next(), way);
                     Os.write(socket, mark, 0, mark.length);
                     sum.sent(way);
                     sent = now;
@@ -324,7 +351,7 @@ final class HandoverTraffic {
         ExecutorService threads = Executors.newCachedThreadPool();
         while (going()) {
             if (waiting.tryAcquire()) {
-                String question = question('c', sum.number.incrementAndGet());
+                String question = question('c', sum.next());
                 threads.execute(() -> {
                     try {
                         InetAddress.getAllByName(question);
@@ -356,7 +383,7 @@ final class HandoverTraffic {
         };
         while (going()) {
             if (waiting.tryAcquire()) {
-                DnsResolver.getInstance().query(null, question('a', sum.number.incrementAndGet()), DnsResolver.TYPE_A,
+                DnsResolver.getInstance().query(null, question('a', sum.next()), DnsResolver.TYPE_A,
                         DnsResolver.FLAG_NO_CACHE_LOOKUP, SAME_THREAD, null, answered);
             }
             pause(5);
@@ -372,7 +399,7 @@ final class HandoverTraffic {
                 sum.opened.incrementAndGet();
                 out(head + " kind=opened at=" + System.currentTimeMillis() + " of=tcp-open way=" + way);
                 while (going()) {
-                    socket.getOutputStream().write(mark(sum.kind, sum.number.incrementAndGet(), way));
+                    socket.getOutputStream().write(mark(sum.kind, sum.next(), way));
                     sum.sent(way);
                     SystemClock.sleep(4);
                 }
@@ -393,7 +420,7 @@ final class HandoverTraffic {
                 sum.opened.incrementAndGet();
                 out(head + " kind=opened at=" + System.currentTimeMillis() + " of=udp-open way=" + way);
                 while (going()) {
-                    byte[] mark = mark(sum.kind, sum.number.incrementAndGet(), way);
+                    byte[] mark = mark(sum.kind, sum.next(), way);
                     Os.write(socket, mark, 0, mark.length);
                     sum.sent(way);
                     Thread.sleep(4);

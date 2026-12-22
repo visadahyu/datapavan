@@ -8,8 +8,9 @@ import android.view.WindowManager;
 
 /**
  * Starts and stops the fixture's traffic, as lab/handover/run.sh asks over adb: {@code --es run R --es case C --es server
- * HOST:PORT --es do KIND,KIND} starts it, {@code --es halt C} ends the case's, and {@code --es ask C} with the run and the
- * server asks once whether connections and lookups are answered. It runs on an emulator only.
+ * HOST:PORT --es do KIND,KIND} starts it, slower with {@code --ei gap MS}, {@code --es halt C} ends the case's, and
+ * {@code --es ask C} with the run and the server asks once whether connections and lookups are answered. It runs on an
+ * emulator only.
  */
 public final class HandoverFixture extends Activity {
     @Override
@@ -46,7 +47,8 @@ public final class HandoverFixture extends Activity {
         String kinds = intent.getStringExtra("do");
         if (run == null || name == null || kinds == null) return;
         try {
-            HandoverTraffic.start(getApplicationContext(), run, name, intent.getStringExtra("server"), kinds.split(","));
+            HandoverTraffic.start(getApplicationContext(), run, name, intent.getStringExtra("server"), kinds.split(","),
+                    intent.getIntExtra("gap", 0));
         } catch (IllegalArgumentException e) {
             HandoverTraffic.out("refused: " + e.getMessage());
         }
