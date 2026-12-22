@@ -405,12 +405,25 @@ async fn open(
     else {
         return refused(&held, &shared, &nat);
     };
+    // Option B's prototype: a tunnelled app's connection to a stand-in, its name resolved in its tunnel while the port
+    // is still held, so that a repeated SYN is absorbed (engine/standins_b.rs).
+    #[cfg(feature = "standins-b")]
+    let (upstream, tunnel, proxied, real) = super::standins_b::through_tunnel(
+        &shared,
+        uid,
+        (app, destination),
+        (upstream, tunnel, proxied),
+    )
+    .await;
     // Through a WireGuard tunnel (W7): no upstream connection, and the SYN never reaches Android's stack.
     // Its packets go into the tunnel, its own TCP end to end with the server.
     if let Some(t) = tunnel {
         lock(&nat).release(held.port);
-        if let Some(answer) =
-            super::tunnels::open_tcp(&shared, (uid, t), (held.packet, held.parsed))
+        #[cfg(feature = "standins-b")]
+        let answer = super::tunnels::open_tcp(&shared, (uid, t), (held.packet, held.parsed), real);
+        #[cfg(not(feature = "standins-b"))]
+        let answer = super::tunnels::open_tcp(&shared, (uid, t), (held.packet, held.parsed));
+        if let Some(answer) = answer
             && tun.send(&answer).await.is_ok()
         {
             Counters::add(&shared.counters.packets_out, 1);
@@ -681,6 +694,25 @@ async fn upstream(
         }
         if shared.is_tunnel_dns(destination.ip()) && destination.port() == 53 {
             shared.lookup_asked(uid);
+        }
+        // Option B's prototype dials a direct app's connection to its stand-in by name (engine/standins_b.rs).
+        #[cfg(feature = "standins-b")]
+        if let Some((upstream, proxied)) =
+            super::standins_b::dial_direct(shared, uid, (app, destination)).await
+        {
+            return Some((uid, upstream, Some(share), None, None, proxied));
+        }
+        // And sends a tunnelled app's into its tunnel, the name resolved there before the SYN leaves (`open`).
+        #[cfg(feature = "standins-b")]
+        if let Some(t) = super::standins_b::tunnel_of(shared, uid, destination) {
+            return Some((
+                uid,
+                Err(io::ErrorKind::Other.into()),
+                Some(share),
+                None,
+                Some(t),
+                false,
+            ));
         }
         let (upstream, via, proxied) = match shared.route(uid, destination) {
             // Android 17's local network (M1), directly or through the tool, which would reach it under its own grant
@@ -1722,6 +1754,220 @@ mod tests {
             log_destinations: false,
         }));
         (shared, platform)
+    }
+
+    /// Option B's prototype end to end on TCP (its plan's point 5): a held SYN to a B stand-in, of an app whose route is
+    /// direct (here the chained tool's own), leaves for the address option A's way gave the stand-in's name, from a
+    /// protected socket, directly and through no tool.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_syn_to_a_b_stand_in_leaves_for_its_names_address() -> io::Result<()> {
+        let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
+        let port = listener.local_addr()?.port();
+        let (shared, platform) = owned(10_200);
+        let mut query = vec![0x77, 1, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+        query.extend_from_slice(b"\x04site\x07example\x00\x00\x01\x00\x01");
+        let mut answer = query.clone();
+        answer[2] = 0x81;
+        answer[3] = 0x80;
+        answer[7] = 1;
+        answer.extend_from_slice(&[0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 127, 0, 0, 1]);
+        shared
+            .resolver
+            .keep_for_tests(&answer, shared.clock.since_boot());
+        let stand_in = lock(&shared.stand_ins)
+            .address_b("site.example", true)
+            .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+        let app = SocketAddr::from(([10, 1, 10, 1], 40_000));
+        let Some((named, stream, _, via, tunnel, false)) =
+            upstream(&shared, app, SocketAddr::new(IpAddr::V4(stand_in), port)).await
+        else {
+            unreachable!("decided")
+        };
+        assert_eq!(named, Some(10_200));
+        assert!(via.is_none() && tunnel.is_none(), "directly");
+        assert_eq!(
+            stream?.peer_addr()?,
+            SocketAddr::from(([127, 0, 0, 1], port))
+        );
+        assert!(platform.protected.load(Ordering::SeqCst) >= 1);
+        let (_accepted, _) = listener.accept().await?;
+        Ok(())
+    }
+
+    /// Option B's prototype, step 7, end to end on TCP (ADR 0058, decision 4's third rung): the chained tool's own SYN to
+    /// a B stand-in, dialled to the address option A's way gave its name, teaches the tool's name, as its connection to
+    /// that address would under A; a name another app's flow was named by is never the tool's, though the tool's own
+    /// connection reaches it too.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_tools_syn_to_a_b_stand_in_teaches_its_name() -> io::Result<()> {
+        let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
+        let port = listener.local_addr()?.port();
+        let (shared, _) = owned(10_200);
+        shared.lookup_asked(Some(super::super::unnamed::AID_DNS));
+        let stand_in = |name: &str| {
+            let mut answer = vec![0x77, 1, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0];
+            for label in name.split('.') {
+                answer.push(u8::try_from(label.len()).unwrap_or(0));
+                answer.extend_from_slice(label.as_bytes());
+            }
+            answer.extend_from_slice(&[0, 0, 1, 0, 1, 0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4]);
+            answer.extend_from_slice(&[127, 0, 0, 1]);
+            shared
+                .resolver
+                .keep_for_tests(&answer, shared.clock.since_boot());
+            let address = lock(&shared.stand_ins)
+                .address_b(name, true)
+                .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+            SocketAddr::new(IpAddr::V4(address), port)
+        };
+        let (flow, _) = opened_through(&shared, stand_in("vpn.tool.example")).await?;
+        assert_eq!(flow.outcome, Outcome::Opened);
+        let (_accepted, _) = listener.accept().await?;
+        assert!(shared.tool_connected_to("vpn.tool.example"));
+        let site = stand_in("site.example");
+        let _ = shared.begin(site, Some(10_077));
+        let (flow, _) = opened_through(&shared, site).await?;
+        assert_eq!(flow.outcome, Outcome::Opened);
+        let (_accepted, _) = listener.accept().await?;
+        assert!(!shared.tool_connected_to("site.example"));
+        Ok(())
+    }
+
+    /// Option B's prototype end to end through a tunnel (its plan's point 5; its audit's m3): a held SYN to a B stand-in
+    /// of an app sent through a tunnel is given that tunnel by `upstream`; its name is asked in the tunnel while its port
+    /// is still held, so that the SYN the app sends again meanwhile is absorbed; once the tunnel's server answers, the SYN
+    /// enters the tunnel for the name's address, and the port is let go.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_syn_to_a_b_stand_in_enters_its_apps_tunnel_for_its_names_address() -> io::Result<()>
+    {
+        use super::super::tunnels::tests::kept_tunnel;
+        let (shared, _) = owned(10_300);
+        let sent = kept_tunnel(&shared, "0.0.0.0/0", false);
+        let stand_in = |name: &str| {
+            let address = lock(&shared.stand_ins)
+                .address_b(name, true)
+                .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+            SocketAddr::new(IpAddr::V4(address), 443)
+        };
+        let destination = stand_in("site.example");
+        let app = SocketAddr::from(([10, 1, 10, 1], 40_001));
+        let Some((named, _, _, via, tunnel, false)) = upstream(&shared, app, destination).await
+        else {
+            unreachable!("decided")
+        };
+        assert_eq!((named, tunnel), (Some(10_300), Some(1)));
+        assert!(via.is_none());
+        let Some(mut syn) = packet::tcp_reset(app, destination, 7_000, None) else {
+            unreachable!("a segment")
+        };
+        syn[20 + 13] = SYN;
+        let parsed =
+            packet::parse(&syn).map_err(|_| io::Error::from(io::ErrorKind::InvalidData))?;
+        let nat = Arc::new(Mutex::new(Nat::with_limits(&shared.limits)));
+        let Lookup::New(port) = lock(&nat).lookup(app, destination, true, Instant::now()) else {
+            unreachable!("a new connection")
+        };
+        let (engine_end, _app_end) = std::os::unix::net::UnixDatagram::pair()?;
+        engine_end.set_nonblocking(true)?;
+        let tun = Arc::new(Tun::new(std::os::fd::OwnedFd::from(engine_end))?);
+        let Some(waiting) = Waiting::take(&shared) else {
+            unreachable!("room to wait")
+        };
+        let held = Held {
+            packet: syn,
+            parsed,
+            port,
+        };
+        let pending: Pending = Arc::new(Mutex::new(crate::map()));
+        let task = tokio::spawn(open(
+            held,
+            waiting,
+            tun,
+            Arc::clone(&shared),
+            Arc::clone(&nat),
+            pending,
+        ));
+        for _ in 0..100 {
+            if !lock(&sent).is_empty() {
+                break;
+            }
+            tokio::task::yield_now().await;
+        }
+        assert_eq!(lock(&sent).len(), 1, "the name asked in the tunnel");
+        assert!(
+            matches!(
+                lock(&nat).lookup(app, destination, true, Instant::now()),
+                Lookup::Waiting
+            ),
+            "the port held: the SYN sent again is absorbed"
+        );
+        let mut answer = vec![0, 0, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0];
+        answer.extend_from_slice(b"\x04site\x07example\x00\x00\x01\x00\x01");
+        answer.extend_from_slice(&[0xc0, 12, 0, 1, 0, 1, 0, 0, 0, 60, 0, 4, 93, 184, 216, 34]);
+        assert!(shared.tunnels.answer_ask_for_tests(&shared, 1, &answer));
+        task.await?;
+        let packets = lock(&sent).clone();
+        assert_eq!(packets.len(), 2);
+        let parsed =
+            packet::parse(&packets[1]).map_err(|_| io::Error::from(io::ErrorKind::InvalidData))?;
+        assert_eq!(
+            (parsed.source, parsed.destination),
+            (
+                SocketAddr::from(([10, 77, 0, 2], 40_001)),
+                SocketAddr::from(([93, 184, 216, 34], 443))
+            )
+        );
+        assert_ne!(packet::tcp_flags(&packets[1], &parsed) & SYN, 0);
+        assert!(
+            matches!(
+                lock(&nat).lookup(app, destination, true, Instant::now()),
+                Lookup::New(_)
+            ),
+            "the port let go"
+        );
+        Ok(())
+    }
+
+    /// Option B's prototype through a tunnel (its plan's point 5, as corrected at step 5): the tunnel's swap keeps a
+    /// packet's IP version, so a SYN to the B stand-in of a name with IPv6 addresses alone gets the app a reset, counted,
+    /// and nothing enters the tunnel.
+    #[cfg(feature = "standins-b")]
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_syn_to_a_b_stand_in_of_an_ipv6_only_name_gets_a_reset() -> io::Result<()> {
+        use super::super::tunnels::tests::{keep_in_tunnel, kept_tunnel};
+        let (shared, _) = owned(10_300);
+        let sent = kept_tunnel(&shared, "0.0.0.0/0", false);
+        let stand_in = |name: &str| {
+            let address = lock(&shared.stand_ins)
+                .address_b(name, true)
+                .unwrap_or(std::net::Ipv4Addr::UNSPECIFIED);
+            SocketAddr::new(IpAddr::V4(address), 443)
+        };
+        let mut six = vec![0, 0, 0x81, 0x80, 0, 1, 0, 0, 0, 1, 0, 0];
+        six.extend_from_slice(b"\x03six\x07example\x00\x00\x01\x00\x01");
+        six.extend_from_slice(&[0xc0, 12, 0, 6, 0, 1, 0, 0, 0, 60, 0, 22, 0, 0]);
+        for field in [1u32, 60, 60, 60, 60] {
+            six.extend_from_slice(&field.to_be_bytes());
+        }
+        keep_in_tunnel(&shared, 1, &six);
+        let mut six = vec![0, 0, 0x81, 0x80, 0, 1, 0, 1, 0, 0, 0, 0];
+        six.extend_from_slice(b"\x03six\x07example\x00\x00\x1c\x00\x01");
+        six.extend_from_slice(&[0xc0, 12, 0, 28, 0, 1, 0, 0, 0, 60, 0, 16]);
+        six.extend_from_slice(&[
+            0x20, 1, 0x48, 0x60, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x88, 0x88,
+        ]);
+        keep_in_tunnel(&shared, 1, &six);
+        let (flow, answer) = opened_through(&shared, stand_in("six.example")).await?;
+        let reset =
+            packet::parse(&answer).map_err(|_| io::Error::from(io::ErrorKind::InvalidData))?;
+        assert_ne!(packet::tcp_flags(&answer, &reset) & RST, 0, "a reset");
+        assert_eq!(flow.outcome, Outcome::Refused);
+        assert!(lock(&sent).is_empty(), "nothing entered the tunnel");
+        assert!(shared.standins_b_status().contains("v6only 1"));
+        Ok(())
     }
 
     /// ADR 0058 end to end on TCP, with the network part's known apps set: Android's resolver's DNS over TLS (UID 1051 or

@@ -93,8 +93,9 @@ configurations.configureEach {
  * GotaTun declares one, which nothing loads. Until the size pass (2026-11-24, ADR 0053) every Advanced APK carried
  * it beside the engine: 324,064 bytes on x86_64, 304,968 on arm64-v8a and 11,808 on armeabi-v7a.
  *
- * The crate's [features] are passed after it, none but for the A40 real-apps lab's debug build (`lab-trace`); a task
- * given a [refusal] fails when it runs, not when Gradle configures it, so that a build of other variants goes on.
+ * The crate's [features] are passed after it, none but for a lab's debug build (`lab-trace` for the A40 real-apps lab,
+ * `standins-b` for option B's prototype); a task given a [refusal] fails when it runs, not when Gradle configures it, so
+ * that a build of other variants goes on.
  */
 abstract class CargoNdkTask : DefaultTask() {
     @get:InputFiles
@@ -107,7 +108,7 @@ abstract class CargoNdkTask : DefaultTask() {
     @get:Input
     abstract val crate: Property<String>
 
-    /** The crate's Cargo features, after `-p crate`: none, but `lab-trace` for the lab's debug build. */
+    /** The crate's Cargo features, after `-p crate`: none, but a lab's ([labExports]) for its debug build. */
     @get:Input
     abstract val features: ListProperty<String>
 
@@ -147,6 +148,9 @@ abstract class CargoNdkTask : DefaultTask() {
     @get:Inject
     abstract val execOperations: ExecOperations
 
+    /** Each lab's Cargo feature of the network crate, with the JNI export that only a library built with it holds. */
+    private val labExports = mapOf("lab-trace" to "nativeLabTrace", "standins-b" to "nativeStandInsB")
+
     @TaskAction
     fun build() {
         refusal.orNull?.let { throw GradleException(it) }
@@ -169,11 +173,13 @@ abstract class CargoNdkTask : DefaultTask() {
                 "ANDROID_NDK_HOME" to ndkPath.get(),
                 "CARGO_ENCODED_RUSTFLAGS" to rustFlags.get().joinToString("\u001f"),
             ) +
-            // The lab's build in a target directory of its own: cargo-ndk builds every ABI before it copies the
-            // uplifted libraries from the target directory, so a release build beside it in the shared one could
-            // otherwise swap a lab library into a release APK, or the other way round (review-T-engine M1).
+            // A lab's build in a target directory of its own, one for each set of features: cargo-ndk builds every ABI
+            // before it copies the uplifted libraries from the target directory, so a release build beside it in the
+            // shared one could otherwise swap a lab library into a release APK, or the other way round
+            // (review-T-engine M1). The lab-trace build keeps the directory it always had.
             if (features.get().isEmpty()) emptyMap() else mapOf(
-                "CARGO_TARGET_DIR" to workspaceDir.get().asFile.resolve("target/lab-trace").absolutePath,
+                "CARGO_TARGET_DIR" to workspaceDir.get().asFile.resolve("target/" + features.get().sorted().joinToString("+"))
+                    .absolutePath,
             )
         execOperations.exec {
             workingDir = workspaceDir.get().asFile
@@ -183,11 +189,14 @@ abstract class CargoNdkTask : DefaultTask() {
         abis.get().forEach { abi ->
             val kept = out.resolve("$abi/${library.get()}")
             if (!kept.isFile) throw GradleException("cargo-ndk left no ${library.get()} for $abi in $out")
-            // The library copied must be the one these features build: the lab's export in a lab build, never in
-            // another (review-T-engine M1).
-            val lab = String(kept.readBytes(), Charsets.ISO_8859_1).contains("nativeLabTrace")
-            if (lab != "lab-trace" in features.get()) {
-                throw GradleException("$kept ${if (lab) "carries" else "lacks"} the lab's trace, against this build's features")
+            // The library copied must be the one these features build: each lab's export in a build with its
+            // feature, never in another (review-T-engine M1).
+            val text = String(kept.readBytes(), Charsets.ISO_8859_1)
+            labExports.forEach { (feature, export) ->
+                val lab = text.contains(export)
+                if (lab != feature in features.get()) {
+                    throw GradleException("$kept ${if (lab) "carries" else "lacks"} $export, against this build's features")
+                }
             }
             kept.parentFile.listFiles().orEmpty().filter { it != kept }.forEach { other ->
                 if (!other.delete()) throw GradleException("could not remove $other from the native libraries")
@@ -314,6 +323,11 @@ var shippedAbis: List<String> = emptyList()
 // -Pdatapavan.rustRelease=true too so that the engine runs as it ships. A release variant's Rust task refuses it.
 val labTrace = providers.gradleProperty("datapavan.labTrace").orNull == "true"
 
+// -Pdatapavan.standInsB=true: option B's prototype in the engine (ADR 0058, point 9; core/net/src/engine/standins_b.rs)
+// and its JNI entry, for a debug variant alone, built with -Pdatapavan.rustRelease=true so that the lab measures the
+// engine as it ships. A release variant's Rust task refuses it.
+val standInsB = providers.gradleProperty("datapavan.standInsB").orNull == "true"
+
 // Whether this tree pins the organisation table as the submodule data/asn-table (.gitmodules), and whether the build
 // was told to go on without it (OrganisationTable).
 val tablePinned = providers.fileContents(repositoryRoot.file(".gitmodules")).asText.orElse("").get()
@@ -339,9 +353,18 @@ androidComponents {
             sources.from(listOf("clients.tsv", "names.tsv", "telegram-cidr.txt").map { repositoryRoot.file("data/messengers/$it") })
             workspaceDir.set(rustWorkspace)
             crate.set("datapavan-network-jni")
-            features.set(if (labTrace && variant.buildType == "debug") listOf("lab-trace") else emptyList())
+            features.set(
+                buildList {
+                    if (labTrace && variant.buildType == "debug") add("lab-trace")
+                    if (standInsB && variant.buildType == "debug") add("standins-b")
+                },
+            )
             val rustRelease = providers.gradleProperty("datapavan.rustRelease").orNull == "true"
-            if (labTrace && variant.buildType != "debug") {
+            if (standInsB && variant.buildType != "debug") {
+                refusal.set("-Pdatapavan.standInsB=true is for debug builds only: option B's prototype never ships in ${variant.name}")
+            } else if (standInsB && !rustRelease) {
+                refusal.set("-Pdatapavan.standInsB=true needs -Pdatapavan.rustRelease=true: the lab measures the shipped engine")
+            } else if (labTrace && variant.buildType != "debug") {
                 refusal.set("-Pdatapavan.labTrace=true is for debug builds only: the lab's trace never ships in ${variant.name}")
             } else if (labTrace && !rustRelease) {
                 // The lab measures the engine as it ships (audit-T-plan 1.2), never the dev profile (review-T-engine m1).

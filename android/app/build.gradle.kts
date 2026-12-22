@@ -791,8 +791,9 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
     /**
      * Names neither the APK's native libraries nor its code may hold: for a release APK the A40 real-apps lab's trace
      * (`nativeLabTrace`), which only the lab's debug build has (android/network/build.gradle.kts, -Pdatapavan.labTrace),
-     * and the words of BH2's spike of the sensor log and of BH3's of Android's record of use, which only debug builds
-     * carry (network/src/debug), the record's permission and its call among them.
+     * option B's prototype (`nativeStandInsB`, the dump's word `standins-b`; -Pdatapavan.standInsB), and the words of
+     * BH2's spike of the sensor log and of BH3's of Android's record of use, which only debug builds carry
+     * (network/src/debug), the record's permission and its call among them.
      */
     @get:Input
     abstract val absentNames: ListProperty<String>
@@ -1079,10 +1080,13 @@ androidComponents {
             callbackClass.set(jniCallbackClass)
             labTag.set("DatapavanAttestationLab")
             labTagExpected.set(variant.buildType == "debug")
-            // The lab's trace, and BH2's and BH3's spikes (network/src/debug/.../SensorSpike.kt and OpsSpike.kt): their
+            // The labs' words, which only their debug builds may hold: the A40 lab's trace, and option B's prototype, its
+            // export and the dump's command word (its plan's audit, m14).
+            val labs = listOf("nativeLabTrace", "nativeStandInsB", "standins-b")
+            // BH2's and BH3's spikes (network/src/debug/.../SensorSpike.kt and OpsSpike.kt): their
             // dump's words, and the record of use's permission and call, which BH3's build takes off this list.
             val spikes = listOf("sensor-session", "sensor-started", "sensor-ops-read", "GET_APP_OPS_STATS", "getPackagesForOps")
-            absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace") + spikes)
+            absentNames.set(if (variant.buildType == "debug") emptyList() else labs + spikes)
             neverNames.set(listOf("getHistoricalOps", "startInstrumentation"))
             // Their positive control: Advanced's debug APK holds the spikes' words (Basic carries no network part).
             presentNames.set(if (variant.buildType == "debug" && advanced) spikes else emptyList())

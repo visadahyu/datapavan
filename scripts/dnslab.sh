@@ -8,7 +8,9 @@
 #   DoT (nginx's stream TLS)                                           10.53.4.4
 #   the network's plain resolver (UDP and TCP 53, and DoT on 853)      10.53.5.5   (printer.home.arpa 192.168.1.50)
 #   a forged answer of the censor (inject)                             10.53.6.6
-# and name-N.dnslab.test answers 10.53.0.(N mod 256) everywhere. Every server is reached through the censor, whose
+# and name-N.dnslab.test answers 10.53.0.(N mod 256) everywhere, and every name under b-lab.test 198.51.100.1, this
+# computer's own address on the lab's network b-lab, with TTL 300 under warm.b-lab.test (option B's lab,
+# lab/android10-dns/b-run.sh). Every server is reached through the censor, whose
 # fronts listen on the host's loopback alone (an emulator reaches 127.0.0.1 as 10.0.2.2); the network's resolver
 # also on 10.153.53.1:53 and :853 (this computer's address on the lab's own bridge, which only the lab's containers share), for an emulator started with `-dns-server 10.153.53.1`. The lab's CA
 # (scripts/dnslab/certs, test keys, public on purpose) signs every server's certificate.

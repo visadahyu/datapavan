@@ -13,6 +13,11 @@ publish.workspace = true
 # (android/network/build.gradle.kts refuses it there). Every line of it is under this feature, so that the
 # engine built without it is main's.
 lab-trace = []
+# Option B of ADR 0058's point 9, a prototype (engine/standins_b.rs): stand-ins for the lookups Android names no app
+# for, and each connection dialled by name on its app's way. Off by default, and never in a release build
+# (android/network/build.gradle.kts refuses it there); every line of it is under this feature, so that the engine
+# built without it is main's.
+standins-b = []
 
 [build-dependencies]
 # Deflates the tables compiled into the engine (build.rs; the cold paths' fourth pass, ADR 0053): the crate and version

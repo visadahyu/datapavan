@@ -7,8 +7,10 @@ check can tell which way answered. On UDP and TCP port 53:
   network's resolver: docs in scripts/dnslab.sh);
 - name-N.dnslab.test A (any decimal N): 10.53.0.(N mod 256), for latency runs without caches;
 - each --extra NAME=ADDRESS (the network's resolver: printer.home.arpa=192.168.1.50), and its zone;
+- with --b-lab ADDRESS, every name under b-lab.test A: ADDRESS, a public address of this computer's (option B's lab,
+  lab/android10-dns/b-run.sh), with TTL 300 under warm.b-lab.test and 0 elsewhere;
 - every other type of those names: no data (NOERROR, the zone's SOA in the authority section); every other name:
-  NXDOMAIN. TTL 0 everywhere, so that no cache keeps an answer between two steps of a check.
+  NXDOMAIN. TTL 0 everywhere else, so that no cache keeps an answer between two steps of a check.
 
 EDNS(0): an OPT is echoed when the query has one (payload 1232, the DO bit copied, BADVERS for a version above
 0); when the query carries a padding option (RFC 7830, code 12), the answer is padded to a multiple of 468 bytes
@@ -102,12 +104,18 @@ def encode_name(name):
     return b"".join(bytes([len(label)]) + label.encode() for label in name.split(".") if label) + b"\0"
 
 
+B_LAB = "b-lab.test"
+WARM = "warm." + B_LAB
+WARM_TTL = 300
+
+
 class Zone:
-    def __init__(self, probe, extras):
+    def __init__(self, probe, extras, b_lab=None):
         self.records = {"probe.dnslab.test": probe}
         self.records.update(extras)
-        self.zones = sorted({"dnslab.test"} | {".".join(name.split(".")[-2:]) for name in extras},
-                            key=len, reverse=True)
+        self.b_lab = b_lab
+        self.zones = sorted({"dnslab.test"} | {".".join(name.split(".")[-2:]) for name in extras}
+                            | ({B_LAB} if b_lab else set()), key=len, reverse=True)
 
     def zone_of(self, name):
         for zone in self.zones:
@@ -118,6 +126,8 @@ class Zone:
     def address(self, name):
         if name in self.records:
             return self.records[name]
+        if self.b_lab and name.endswith("." + B_LAB):
+            return self.b_lab
         first, _, rest = name.partition(".")
         if rest == "dnslab.test" and first.startswith("name-") and first[5:].isdigit():
             return f"10.53.0.{int(first[5:]) % 256}"
@@ -125,6 +135,10 @@ class Zone:
 
     def exists(self, name):
         return self.address(name) is not None or name in self.zones
+
+    def ttl(self, name):
+        """Option B's warm zone keeps its answers 300 s; every other answer is kept by no one."""
+        return WARM_TTL if self.b_lab and name.endswith("." + WARM) else 0
 
 
 def soa(zone):
@@ -147,7 +161,8 @@ def answer(query, zone, limit):
     else:
         address = zone.address(query.name)
         if address and query.qtype in (1, 255):
-            answers.append(b"\xc0\x0c" + struct.pack(">HHIH", 1, 1, 0, 4) + socket.inet_aton(address))
+            ttl = zone.ttl(query.name)
+            answers.append(b"\xc0\x0c" + struct.pack(">HHIH", 1, 1, ttl, 4) + socket.inet_aton(address))
             said = address
         elif query.qtype == 6 and query.name in zone.zones:
             answers.append(soa(query.name)[len(encode_name(query.name)):])
@@ -243,6 +258,7 @@ def main():
     parser.add_argument("--name", required=True, help="the way's name, for the log")
     parser.add_argument("--probe", required=True, help="probe.dnslab.test's address from this way")
     parser.add_argument("--extra", action="append", default=[], help="NAME=ADDRESS, answered too")
+    parser.add_argument("--b-lab", help="the address every name under b-lab.test answers (option B's lab)")
     parser.add_argument("--port", type=int, default=53)
     args = parser.parse_args()
     ipaddress.IPv4Address(args.probe)
@@ -251,7 +267,9 @@ def main():
         name, _, address = item.partition("=")
         ipaddress.IPv4Address(address)
         extras[name.lower().rstrip(".")] = address
-    zone = Zone(args.probe, extras)
+    if args.b_lab:
+        ipaddress.IPv4Address(args.b_lab)
+    zone = Zone(args.probe, extras, args.b_lab)
     udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     udp.bind(("0.0.0.0", args.port))
     tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)

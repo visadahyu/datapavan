@@ -2,7 +2,9 @@
 //! address as its source, and what comes back gets the tunnel's address again, each checksum updated
 //! incrementally (RFC 1624), as a basic NAT does (RFC 3022); an ICMP error has its quoted packet swapped
 //! too (RFC 5508). Ports are never changed: each app socket on the tunnel's address has its own, and the
-//! configuration's address is this phone's alone. A tunnelled SYN's MSS is clamped to the tunnel's MTU.
+//! configuration's address is this phone's alone; only the lab's `standins-b` build gives a flow a port of the
+//! engine's choosing, where two stand-ins of one address would share the way back. A tunnelled SYN's MSS is clamped
+//! to the tunnel's MTU.
 //!
 //! TCP and UDP take [`crate::packet::set_ends`], the swap the system stack already makes; this module adds
 //! what an echo, an error and the back path need. Every function reads bytes a peer chose, bounded by
@@ -288,6 +290,41 @@ pub fn swap_error(
     packet
         .get_mut(message + 2..message + 4)?
         .copy_from_slice(&checksum.to_be_bytes());
+    Some(())
+}
+
+/// Gives the TCP or UDP packet an error from the tunnel quotes the source port `port`, the app's, where its flow left
+/// from a port of the engine's choosing (the lab's B build, `engine::tunnels::Tunnels::admit_b`). The quoted transport
+/// checksum, where the quote holds it, is updated (RFC 1624); an IPv4 UDP checksum of 0 stays 0. Called before
+/// [`swap_error`], which makes the error's own checksum anew. `None`, changing nothing, when the packet does not hold
+/// what the error says.
+#[cfg(feature = "standins-b")]
+pub fn quoted_source_port(packet: &mut [u8], error: &IcmpError, port: u16) -> Option<()> {
+    let udp = match error.protocol {
+        TCP => false,
+        UDP => true,
+        _ => return None,
+    };
+    let (at, end) = (error.inner_transport, error.length);
+    if end > packet.len() || at + 2 > end {
+        return None;
+    }
+    let old: [u8; 2] = packet.get(at..at + 2)?.try_into().ok()?;
+    let new = port.to_be_bytes();
+    let checksum_at = at + if udp { 6 } else { 16 };
+    if checksum_at + 2 <= end {
+        let checksum = u16_at(packet, checksum_at)?;
+        if !(udp && error.source.is_ipv4() && checksum == 0) {
+            let mut adjusted = adjust(checksum, &old, &new);
+            if udp && adjusted == 0 {
+                adjusted = 0xffff;
+            }
+            packet
+                .get_mut(checksum_at..checksum_at + 2)?
+                .copy_from_slice(&adjusted.to_be_bytes());
+        }
+    }
+    packet.get_mut(at..at + 2)?.copy_from_slice(&new);
     Some(())
 }
 
@@ -688,6 +725,61 @@ mod tests {
             0xffff,
             "the error's own checksum holds"
         );
+    }
+
+    /// The lab's B build: an error about a packet that left from a port of the engine's choosing quotes the app's own
+    /// port once it is given back and the quote swapped, every checksum holding, the quoted ones included; an echo's
+    /// quote has no port to give back.
+    #[cfg(feature = "standins-b")]
+    #[test]
+    fn an_error_gets_the_apps_own_port_back_in_its_quote() {
+        for (tun, config, server, router) in [
+            (
+                IpAddr::V4(TUN4),
+                IpAddr::V4(CONFIG4),
+                IpAddr::V4(SERVER4),
+                IpAddr::V4(ROUTER4),
+            ),
+            (
+                IpAddr::V6(TUN6),
+                IpAddr::V6(CONFIG6),
+                IpAddr::V6(SERVER6),
+                IpAddr::V6(SERVER6),
+            ),
+        ] {
+            let kind = if tun.is_ipv4() { (3, 1) } else { (1, 3) };
+            for sent in [tcp(config, server, b"data"), udp(config, server, b"query")] {
+                let Some(mut error) = packet::path_error(&sent, (router, config), kind, [0; 4])
+                else {
+                    unreachable!("no error")
+                };
+                let Back::Error(read) = super::read(&error) else {
+                    unreachable!("not an error")
+                };
+                assert_ne!(read.from.port(), 51_000);
+                assert_eq!(quoted_source_port(&mut error, &read, 51_000), Some(()));
+                assert_eq!(swap_error(&mut error, &read, tun, (tun, server)), Some(()));
+                let Back::Error(swapped) = super::read(&error) else {
+                    unreachable!("not an error")
+                };
+                assert_eq!(swapped.from, SocketAddr::new(tun, 51_000));
+                assert_eq!(swapped.to, read.to);
+                assert!(checksums_hold(&error), "{tun}");
+                assert!(
+                    checksums_hold(&error[swapped.inner..swapped.length]),
+                    "{tun}"
+                );
+            }
+            let Some(mut error) =
+                packet::path_error(&echo(config, server, false), (router, config), kind, [0; 4])
+            else {
+                unreachable!("no error")
+            };
+            let Back::Error(read) = super::read(&error) else {
+                unreachable!("not an error")
+            };
+            assert_eq!(quoted_source_port(&mut error, &read, 51_000), None);
+        }
     }
 
     #[test]

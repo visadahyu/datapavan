@@ -25,13 +25,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 APK="${1:-$ROOT/android/app/build-advanced/outputs/apk/debug/app-debug.apk}"
-PKG=org.visadahyu.datapavan.advanced
-NETWORK_SCREEN=org.visadahyu.datapavan.network.MainActivity
-WORKLOAD=org.visadahyu.datapavan.workload
-TOOL=org.visadahyu.datapavan.testtool
-TOOL_PORT=10870
-LAB="$ROOT/scripts/dnslab.sh"
-. "$ROOT/scripts/adb-ui.sh"
+# shellcheck source=lab/android10-dns/lib.sh
+. "$ROOT/lab/android10-dns/lib.sh"
 
 [ -n "${ANDROID_SERIAL:-}" ] || { echo "set ANDROID_SERIAL to the emulator's serial" >&2; exit 2; }
 is_emulator || { echo "this study runs on an emulator only" >&2; exit 2; }
@@ -51,67 +46,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" "$@" </dev/null | tr -d '\r'; }
-flows() { dump | sed -n 's/^ *flow //p'; }
-workload_log() { tag_log DatapavanWorkload; }
-tool_log() { tag_log DatapavanTestTool; }
-fail() { echo "STUDY STOPPED: $*" >&2; exit 1; }
-result() { echo "result $*"; }
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
-}
-# The engine's count of lookups Android names no app for, by the way each went: "encrypted tool plain failed".
-unnamed() { sed -n 's/^ *dns-unnamed encrypted \([0-9]*\) tool \([0-9]*\) plain \([0-9]*\) failed \([0-9]*\)$/\1 \2 \3 \4/p' <<<"$(dump)"; }
-unnamed_total() { awk '{ t = $1 + $2 + $3 + $4 } END { print t + 0 }' <<<"$(unnamed)"; }
-# The lab's queries for the name $1, of the type $2, over every server whose log holds queries.
-lab_count() {
-    local service total=0 n
-    for service in resolver doh dot target-a target-b; do
-        n=$("$LAB" log "$service" 2>/dev/null | tr -d '\000' | grep -c "^query .* name=$1 type=$2 " || true)
-        total=$((total + n))
-    done
-    echo "$total"
-}
-# A fresh name of the lab, which answers it with 10.53.0.(N mod 256).
-fresh() { echo "name-$((RANDOM * 32768 + RANDOM)).dnslab.test"; }
-# The workload app looks up $1, once; prints the address or "failed", and its time in ms after a space.
-workload_lookup() {
-    adb shell am force-stop "$WORKLOAD"
-    clear_log
-    start_w -n "$WORKLOAD/.WorkActivity" --es name "$1" >/dev/null
-    for _ in $(seq 1 30); do
-        grep -qx done <<<"$(workload_log)" && break
-        sleep 1
-    done
-    local log line ms
-    log=$(workload_log)
-    line=$(grep -E "^(resolved|resolve) $1 " <<<"$log" | tail -1)
-    ms=$(sed -n "s/^resolve-ms $1 //p" <<<"$log" | tail -1)
-    case $line in
-        "resolved $1 "*) echo "${line##* } ${ms:--}" ;;
-        *) echo "failed ${ms:--}" ;;
-    esac
-}
-# The shell (UID 2000) looks up $1 by ping, which needs no answer from the address.
-shell_lookup() { adb shell "ping -c 1 -W 1 $1 >/dev/null 2>&1; true" </dev/null; }
-# Waits until the engine's count of unnamed lookups has not moved for three seconds, so that a case starts quiet.
-settle() {
-    local before after
-    for _ in $(seq 1 10); do
-        before=$(unnamed_total)
-        sleep 3
-        after=$(unnamed_total)
-        [ "$before" = "$after" ] && return 0
-    done
-    echo "  note: the engine's unnamed lookups kept moving; the counts below may hold other lookups"
-}
-
-command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 || fail "no Docker answers here, which the DNS lab needs"
-"$LAB" up >"$WORK/fronts" || fail "the DNS lab did not start"
-. <(sed -n 's/^\([a-z-]*\)=\(.*\)$/FRONT_\1=\2/p' "$WORK/fronts" | tr '-' '_')
-"$LAB" data "$WORK/data" >/dev/null || fail "the lab's datasets were not written"
+dnslab_up "$WORK"
 echo "ok: the DNS lab runs"
 
 "$ROOT/scripts/workload-app/build.sh" >/dev/null
@@ -122,9 +57,7 @@ adb uninstall "$WORKLOAD" >/dev/null 2>&1 || true
 adb install "$ROOT/build/workload-app/workload-app.apk" >/dev/null
 adb uninstall "$TOOL" >/dev/null 2>&1 || true
 adb install "$ROOT/build/test-tool/test-tool.apk" >/dev/null
-adb push "$WORK/data/." /data/local/tmp/dnslab >/dev/null
-adb shell run-as "$PKG" sh -c "'mkdir -p files/dnslab && cp /data/local/tmp/dnslab/* files/dnslab/'"
-adb shell rm -rf /data/local/tmp/dnslab
+dnslab_push "$WORK"
 PRIVATE_MODE=$(adb shell settings get global private_dns_mode | tr -d '\r')
 adb shell settings put global private_dns_mode off
 
@@ -133,20 +66,10 @@ adb shell settings put global private_dns_mode off
 before_vpn=$(workload_lookup probe.dnslab.test)
 [ "${before_vpn% *}" = 10.53.5.5 ] || fail "the emulator's resolver is not the lab's (probe.dnslab.test: $before_vpn): start it with -dns-server 10.153.53.1"
 
-clear_log
-adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" >/dev/null </dev/null
-listening() { grep -q "^listening $TOOL_PORT" <<<"$(tool_log)"; }
-within 10 listening || fail "the test tool does not listen"
-allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
-profile_off "$PKG"
-start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up"
-applied=$(sed -n 's/^ *dns-applied //p' <<<"$(dump dns-apply)")
-[ "$applied" = "1 2 2 2" ] || fail "the network part did not read the lab's tables: '$applied'"
-dump dns-network-resolver "10.0.2.2:${FRONT_resolver_alt##*:}" >/dev/null
+tool_start
+tunnel_start
+dns_lab_apply
 grep -q "chain-stored on" <<<"$(dump chain-stored on "$WORKLOAD")" || fail "the chain's stored setting could not be turned on"
-chained() { [ "$(dump chain-tool | sed -n 's/^ *chain-tool //p')" = "$TOOL_PORT" ]; }
 within 40 chained || fail "the service's search did not chain through the tool"
 own_dns=$(sed -n 's/^ *addresses [^ ]* [^ ]* \([^ ]*\) .*/\1/p' <<<"$(dump)")
 [ -n "$own_dns" ] || fail "the network part's DNS address was not in its dump"
