@@ -2,6 +2,8 @@ package org.visadahyu.datapavan.network.sensorspike
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.visadahyu.datapavan.network.sensors.SensorUse
+import org.visadahyu.datapavan.network.log.SensorRecord
 import org.visadahyu.datapavan.network.sensors.Basis
 import org.visadahyu.datapavan.network.sensors.Candidate
 import org.visadahyu.datapavan.network.sensors.CallDay
@@ -51,6 +53,28 @@ class ProductDumpTest {
                 "sensor-calls day=20000 recordings=1 microphone_ms=2 cameras=3 camera_ms=4",
             ),
             ProductDump.lines(log, SensorFormat::redacted),
+        )
+    }
+
+    /** The history's rows, each kind in its words, its apps as a session's (check.py, criterion 6). */
+    @Test
+    fun theHistorysRowsInTheChecksWords() {
+        val apps = Inferred(Basis.EVENTS, listOf(Candidate("a.b", setOf(Reason.SERVICE, Reason.JUST_LEFT), granted = true)))
+        fun line(record: SensorRecord) = ProductDump.row(20_000, record) { it }
+        assertEquals(
+            "sensor-row what=session day=20000 kind=mic sensor=MIC start=5 end=9 started_by=SENSOR ended_by=- silence=PARTLY candidates=a.b/fgs+recently-used/granted/3",
+            line(SensorRecord.Session(SensorKind.MICROPHONE, 1, null, SensorRecord.Side(5, Edge.SENSOR), SensorRecord.Side(9, null), SensorUse.Silence.PARTLY, apps)),
+        )
+        assertEquals(
+            "sensor-row what=session day=20000 kind=camera sensor=0 start=5 end=9 started_by=- ended_by=LOG silence=- candidates=-",
+            line(SensorRecord.Session(SensorKind.CAMERA, null, "0", SensorRecord.Side(5, null), SensorRecord.Side(9, Edge.LOG), null, Inferred(Basis.NO_ACCESS))),
+        )
+        assertEquals(
+            "sensor-row what=untimed day=20000 kind=mic outside_min=1 maybe_min=2 silenced_min=3 candidates=-",
+            line(SensorRecord.Untimed(SensorKind.MICROPHONE, 1, 2, 3, Inferred(Basis.EVENTS))),
+        )
+        assertEquals(
+            "sensor-row what=calls day=20000 recordings=1 microphone_min=2 cameras=3 camera_min=4 left_out=5", line(SensorRecord.Calls(1, 2, 3, 4, 5)),
         )
     }
 }

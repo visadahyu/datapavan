@@ -18,6 +18,9 @@ same run with the product's own log (`sensor-log`, android/network/src/main/.../
 observer, held to the same criteria, and it is what the run is judged by; its sessions say themselves whether they ran
 during the phone's own call.
 
+On an emulator product/ also holds `history.txt`, what the same log had sealed into the history by then, read back
+(`sensor-history`), which criterion 6 holds to its sessions.
+
 The criteria (DESIGN §13.3, BH2; ADR 0060, decision 7), each over every use the fixture logged:
   1. every recording and camera session the fixture made is logged, its start and end within 1 s of the fixture's own
      (a camera Android opened and then cut: of its cut);
@@ -29,7 +32,9 @@ The criteria (DESIGN §13.3, BH2; ADR 0060, decision 7), each over every use the
      decision 1, amended 2026-12-21, after the Galaxy A56's calls); a session under an app's own MODE_IN_COMMUNICATION
      is no call, whatever its traffic;
   5. no session of a case without the phone's own call is logged as a call, not even in part (the stalkerware case,
-     ADR 0060 decision 8; added after the spike's review), an app's communication mode with two-way traffic included.
+     ADR 0060 decision 8; added after the spike's review), an app's communication mode with two-way traffic included;
+  6. (the product's log) the history holds a row for each session no call touched, with its times, sensor, silence and
+     candidates, and none for any other (ADR 0060 decision 3): `history_faults`.
 Android 10's own list of recordings, the only word any app has of them, leaves some out while the Google app listens for
 its wake word (the spike's record, "Android 10 fails criterion 1"). Such a one is named and counted apart, never judged,
 only where the run itself shows that it is Android's own (`androids_own`); any other the log lacks is a failure.
@@ -442,6 +447,39 @@ def androids_own(run, uses, sessions):
         for u in control)
 
 
+# How long after a call a use begun has no time in the history (SensorLog.begin, the call's screen being one just left), and
+# what the run cannot say of a call's own end, which comes seconds after the last recording in it.
+AFTER_CALL_MS = 120_000
+CALL_SLACK_MS = 30_000
+
+
+def history_faults(sessions, rows):
+    """What the history's rows with times (`sensor-row what=session`) have wrong against the log's own sessions: a row that is
+    no session's, or is one's a call touched; and a session with none that no call can have touched."""
+    calls = [s for s in sessions if s.get("in_call", "NO") != "NO"]
+    touched = {s["use"] for s in calls}
+    faults, left = [], list(rows)
+    for s in sessions:
+        if s["end"] is None:
+            continue
+        def same(row):
+            silences = {v for _, v in s["silenced_list"]}
+            silence = "-" if s["kind"] == "camera" else "NEVER" if silences == {False} else "THROUGHOUT" if silences == {True} else "PARTLY"
+            return (row["kind"] == s["kind"] and row["sensor"] == (s["key"] if s["kind"] == "camera" else s.get("source"))
+                    and abs(int(row["start"]) - s["start"]) <= TOLERANCE_MS and abs(int(row["end"]) - s["end"]) <= TOLERANCE_MS
+                    and row["silence"] == silence and row["candidates"] == s.get("candidates"))
+        found = next((row for row in left if same(row)), None)
+        near = any(c["start"] - CALL_SLACK_MS <= s["end"] and (c["end"] or s["end"]) + AFTER_CALL_MS + CALL_SLACK_MS >= s["start"] for c in calls)
+        if found is not None:
+            left.remove(found)
+            if s["use"] in touched:
+                faults.append(f"session {s['n']}, which a call touches, is in the history with its times")
+        elif not near:
+            faults.append(f"session {s['n']} ({s['kind']}) has no row in the history like it")
+    faults += [f"a row is no session's: {row['kind']} {row['sensor']} {row['start']} to {row['end']} {row['silence']} {row['candidates']}" for row in left]
+    return faults
+
+
 def silenced_summary(pairs):
     states = [s for _, s in pairs if s is not None]
     if not states:
@@ -756,6 +794,20 @@ def check(out, quiet=False):
         for key, label in names.items():
             got, of = counts[key]
             lines.append(f"{'PASS' if got == of else 'FAIL'} {label}: {got} of {of}")
+        history = os.path.join(out, "history.txt")
+        if os.path.exists(history):
+            with open(history, encoding="utf-8", errors="replace") as f:
+                told = [line.strip() for line in f if line.startswith("sensor-row ") or line.startswith("sensor-history ")]
+            rows_read = [fields(line) for line in told if line.startswith("sensor-row ")]
+            timed = [row for row in rows_read if row.get("what") == "session"]
+            if not any(line.startswith("sensor-history open") for line in told):
+                faults = ["the history did not open"]
+            else:
+                faults = history_faults(sessions, timed)
+            for fault in faults:
+                fail("6 history", fault)
+            lines.append(f"{'FAIL' if faults else 'PASS'} 6 the history holds the sessions no call touched, and no other: "
+                         f"{len(timed)} rows with times, {len(rows_read) - len(timed)} without")
         if apart or late:
             lines.append(f"Android 10's own list, not judged: held nowhere {len(apart)}{' ' + ','.join(apart) if apart else ''}; "
                          f"held late {len(late)}{' ' + ','.join(late) if late else ''}")
@@ -1027,6 +1079,41 @@ def self_test():
             assert check(out, quiet=True) == 3
             mutated = open(os.path.join(out, "summary.txt")).read()
             assert expected in mutated and "FAIL 1 every session logged: 6 of 7" in mutated, mutated
+        # The history against the product's sessions: right as it is, and each way it can be wrong.
+        def logged(n, key, start, end, in_call="NO", use=None, silenced="false", kind="mic", apps=good):
+            return (f"sensor-session n={n} kind={kind} key={key} " + (f"source=MIC silenced={start}:{silenced} " if kind == "mic" else "") +
+                    f"start={start} end={end} during_call={'false' if in_call == 'NO' else 'true'} in_call={in_call} use={use or n} candidates={apps}")
+
+        def sealed(sensor, start, end, kind="mic", silence="NEVER", apps=good):
+            return f"sensor-row what=session kind={kind} sensor={sensor} start={start} end={end} silence={silence} candidates={apps}"
+
+        in_log = [logged(1, 11, t0, t0 + 4000), logged(2, 0, t0 + 10000, t0 + 14000, kind="camera"),
+                  logged(3, 13, t0 + 300000, t0 + 310000), logged(4, 13, t0 + 310000, t0 + 320000, "YES", use=3, silenced="true"),
+                  logged(5, 14, t0 + 400000, t0 + 404000), logged(6, 15, t0 + 500000, t0 + 504000, silenced="true"),
+                  logged(7, 16, t0 + 600000, "open")]
+        rows_right = [sealed("MIC", t0 + 3, t0 + 4001), sealed("0", t0 + 10000, t0 + 14000, "camera", "-"),
+                      sealed("MIC", t0 + 500000, t0 + 504000, silence="THROUGHOUT"), "sensor-row what=calls recordings=1"]
+        no_fault = "PASS 6 the history holds the sessions no call touched, and no other: "
+        for what, rows_now, right in (
+                ("as it is", rows_right, no_fault + "3 rows with times, 1 without"),
+                ("one soon after the call may have its times or not", rows_right + [sealed("MIC", t0 + 400000, t0 + 404000)], no_fault + "4 rows"),
+                ("a row lost", rows_right[1:], "problem 6 history: session 1 (mic) has no row in the history like it"),
+                ("a camera's lost", rows_right[:1] + rows_right[2:], "problem 6 history: session 2 (camera) has no row"),
+                ("one the call touches, with its times", rows_right + [sealed("MIC", t0 + 300000, t0 + 310000)], "problem 6 history: session 3, which a call touches"),
+                ("one that is no session's", rows_right + [sealed("MIC", t0 + 700000, t0 + 710000)], "problem 6 history: a row is no session's: mic MIC"),
+                ("one twice", rows_right + rows_right[:1], "problem 6 history: a row is no session's: mic MIC"),
+                ("a time 2 s off", [sealed("MIC", t0 + 2000, t0 + 4000)] + rows_right[1:], "problem 6 history: session 1 (mic) has no row"),
+                ("another silence", rows_right[:2] + [sealed("MIC", t0 + 500000, t0 + 504000)], "problem 6 history: session 6 (mic) has no row"),
+                ("other apps", [sealed("MIC", t0, t0 + 4000, apps="x/fgs/granted")] + rows_right[1:], "problem 6 history: session 1 (mic) has no row"),
+                ("another source", [sealed("CAMCORDER", t0, t0 + 4000)] + rows_right[1:], "problem 6 history: session 1 (mic) has no row"),
+                ("it did not open", None, "problem 6 history: the history did not open")):
+            for name, text in (("observer.txt", in_log), ("history.txt", ["sensor-history locked"] if rows_now is None else ["sensor-history open"] + rows_now)):
+                with open(os.path.join(out, name), "w") as f:
+                    f.write("\n".join(text) + "\n")
+            check(out, quiet=True)
+            mutated = open(os.path.join(out, "summary.txt")).read()
+            assert right in mutated and ("FAIL 6" in mutated) == right.startswith("problem"), f"{what}:\n{mutated}"
+        os.remove(os.path.join(out, "history.txt"))
         # Android 10's own list: a recording it held nowhere, and one it held late, are named and not judged where the run
         # shows them to be Android's; each part of what shows it, broken, makes the first a failure again.
         run_text = open(os.path.join(out, "run.txt")).read()

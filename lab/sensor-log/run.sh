@@ -521,6 +521,8 @@ if [ "$KIND" != phone-fixture-only ]; then
     fi
     start_tunnel || die "the network part's tunnel did not come up"
     say "the tunnel is up"
+    # The history the product's log is held to (check.py, criterion 6): an emulator's alone, since a phone's is its user's.
+    [ "$KIND" != emulator ] || net log-retention 30 | grep -q '^log-retention 30 set$' || die "the log did not take its retention"
     # Only the commands' own lines: the rest of the service's dump names the phone's networks and other apps' UIDs.
     if [ "$KIND" = phone-calls ]; then
         # Room for a run of calls (the engine's most, 1048576 events, 24 MiB): the trace is drained after each call too.
@@ -1053,15 +1055,18 @@ drain_trace() {
 }
 
 # The product's own sensor log of the same run (`sensor-log`), in product/ with the files check.py reads beside it: the
-# last session's apps are told by a reading of the usage events a few seconds after its start (ADR 0046's rates).
+# last session's apps are told by a reading of the usage events a few seconds after its start (ADR 0046's rates), and its
+# row is due once ten seconds have shown that no call began beside its end.
 PRODUCT="$OUT/product"
 product_files() { cp "$OUT/run.txt" "$OUT"/fixture*.log "$PRODUCT/"; }
 product_log() {
-    sleep 6
+    sleep 16
     mkdir -p "$PRODUCT"
     product_files
     if [ "$KIND" = emulator ]; then
         net sensor-log >"$PRODUCT/observer.txt"
+        # The same log's sealed history, written and read back (check.py, criterion 6).
+        net sensor-history >"$PRODUCT/history.txt"
     else
         net sensor-log | python3 -I "$HERE/check.py" --phone-filter "$PRODUCT"
     fi

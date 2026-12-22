@@ -1,6 +1,8 @@
 package org.visadahyu.datapavan.network.sensorspike
 
+import org.visadahyu.datapavan.network.log.SensorRecord
 import org.visadahyu.datapavan.network.sensors.InCall
+import org.visadahyu.datapavan.network.sensors.Inferred
 import org.visadahyu.datapavan.network.sensors.Moment
 import org.visadahyu.datapavan.network.sensors.Reason
 import org.visadahyu.datapavan.network.sensors.SensorKind
@@ -26,9 +28,26 @@ object ProductDump {
         },
     )
 
+    /** A row of the sealed history of [day] (days since 1970), as it is read back; its apps as in a session's line. */
+    internal fun row(day: Long, record: SensorRecord, name: (String) -> String): String = "sensor-row " + when (record) {
+        is SensorRecord.Session -> "what=session day=$day kind=${kind(record.kind)} sensor=${record.camera ?: SensorFormat.source(record.source)} " +
+            "start=${record.start.wall} end=${record.end.wall} started_by=${record.start.by?.name ?: "-"} ended_by=${record.end.by?.name ?: "-"} " +
+            "silence=${record.silence?.name ?: "-"} candidates=${candidates(record.inferred, name)}"
+        is SensorRecord.Untimed -> "what=untimed day=$day kind=${kind(record.kind)} outside_min=${record.outsideMinutes} " +
+            "maybe_min=${record.maybeMinutes} silenced_min=${record.silencedMinutes} candidates=${candidates(record.inferred, name)}"
+        is SensorRecord.Calls -> "what=calls day=$day recordings=${record.recordings} microphone_min=${record.microphoneMinutes} " +
+            "cameras=${record.cameras} camera_min=${record.cameraMinutes} left_out=${record.leftOut}"
+    }
+
+    private fun kind(kind: SensorKind) = if (kind == SensorKind.MICROPHONE) "mic" else "camera"
+
+    private fun candidates(inferred: Inferred, name: (String) -> String) = inferred.candidates.joinToString(";") { c ->
+        "${name(c.app)}/${c.reasons.sorted().joinToString("+", transform = ::word)}/${if (c.granted) "granted" else "denied"}/${c.tier}"
+    }.ifEmpty { "-" }
+
     private fun session(s: SensorSession, name: (String) -> String) = buildString {
         val recording = s.kind == SensorKind.MICROPHONE
-        append("sensor-session n=${s.number} kind=${if (recording) "mic" else "camera"} key=${s.audioSession ?: s.camera}")
+        append("sensor-session n=${s.number} kind=${kind(s.kind)} key=${s.audioSession ?: s.camera}")
         if (recording) append(" source=${SensorFormat.source(s.source)}")
         append(" start=${s.start.wall} end=${s.end?.wall ?: "open"}")
         if (recording) append(" silenced=" + s.stretches.joinToString("|") { "${it.from}:${it.silenced}" })
@@ -36,9 +55,7 @@ object ProductDump {
         s.end?.let { append(moment("end", it)) }
         append(" during_call=${s.inCall != InCall.NO} in_call=${s.inCall.name} use=${s.use} started_by=${s.startedBy.name} ended_by=${s.endedBy?.name ?: "-"}")
         append(" said=${s.inferred.said.name} more=${s.inferred.more}")
-        append(" candidates=" + s.inferred.candidates.joinToString(";") { c ->
-            "${name(c.app)}/${c.reasons.sorted().joinToString("+", transform = ::word)}/${if (c.granted) "granted" else "denied"}/${c.tier}"
-        }.ifEmpty { "-" })
+        append(" candidates=" + candidates(s.inferred, name))
     }
 
     private fun moment(which: String, at: Moment) =
