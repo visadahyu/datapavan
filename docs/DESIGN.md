@@ -870,8 +870,10 @@ apps inside go out directly,** which this document denied: it is established whi
 hands over with a gap all the same, 57 to 309 ms where the list of apps left out changes and up to 94 ms where it stays
 (BH4's run 51009439922, on Android 10 to 13, 15 and 16). An app sent through a tool or a WireGuard configuration then
 connects from the phone's own address. "Block connections without VPN" stops the apps' TCP and UDP in it, at the price of
-no network for that moment and none at all for the apps left out; lookups pass it, as AOSP's code reads, which
-`lab/handover` measures. So the tunnel is set up again only for another list of apps left out, for a network that uses its
+no network for that moment and none at all for the apps left out. It is no complete guard: Mullvad reported in 2024 that
+lookups can leave outside a VPN that is set up again with that switch on ([its
+post](https://mullvad.net/en/blog/dns-traffic-can-leak-outside-the-vpn-tunnel-on-android)), and AOSP's netd marks its
+resolver's sockets as ones a VPN's rules do not hold. So the tunnel is set up again only for another list of apps left out, for a network that uses its
 addresses, whose common set then comes back at the next start alone (ADR 0041's amendment of that day), and at the end of
 a hold; and the old engine hands the new one its chain, resolver, stand-ins, names and
 counters before the new one reads a packet, so that a chained app's traffic goes its way again from the new tunnel's first

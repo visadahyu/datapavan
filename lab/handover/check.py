@@ -59,13 +59,14 @@ CASES = OrderedDict((
     ("still-locked", ("locked", "nothing", 0)),
     ("list-locked", ("locked", "list", 6)),
     ("kept-locked", ("locked", "kept", 6)),
-    ("death-locked", ("locked", "death", 1)),
-    ("update-locked", ("locked", "update", 1)),
 ))
+# What may be done while connections without a VPN are blocked: the tunnel left alone or set up again, never gone. That switch
+# with no tunnel is lane 2's (ADR 0051, the maintainer, 2026-12-15): no case of it is added here.
+LOCKED = ("nothing", "list", "kept")
 # The cases in which nothing may leave outside the tunnel. A setup again that is said to have no gap is added here.
 HOLDS = ("still", "same", "address-back", "mtu", "still-locked")
 # When the straight app asks whether it is answered: "first" is after the first install, its tunnel started at once.
-ASKS = ("first", "still", "update", "update-on", "update-locked")
+ASKS = ("first", "still", "update", "update-on")
 SAID = {"nothing": "nothing done", "same": "the same list of apps asked for again", "list": "another app left out or taken back",
         "kept": "set up again with the list kept", "address": "set up again with other addresses",
         "free": "on the spare addresses, no network using the common ones",
@@ -614,6 +615,7 @@ def self_test():
                  "fact: 2 new connections left between the cases, which none of them counts\n",
                  "fact: first: 5 of 5 connections and 5 of 5 lookups answered (rcodes 3,3,3,3,3); Android's ingress filter does not hold"):
         assert fact in text, f"not told: {fact}\n{text}"
+    assert all(done in LOCKED for phase, done, _ in CASES.values() if phase == "locked"), "that switch with no tunnel is lane 2's"
     assert HOLDS == ("still", "same", "address-back", "mtu", "still-locked"), "a case that holds needs its broken runs below"
     assert "the tunnel set up again 3 times" in judged("made:same")[1]
     code, text, _ = judged("cut-off:update-on")
@@ -637,7 +639,7 @@ def self_test():
                        ("fewer:death-on-1", "death-on-1: 'death' was done 0 times, not 1"),
                        ("unsaid:kept", "kept: the fixture did not say what it did of name-api"),
                        ("idle:kept", "kept: the fixture did nothing of tcp-new"),
-                       ("unended:update-locked", "update-locked: it did not run to its end"),
+                       ("unended:kept-locked", "kept-locked: it did not run to its end"),
                        ("no-answers:first", "first: the fixture did not say whether it was answered"),
                        ("no-filter:update", "update: Android's ingress filter was not asked for")):
         code, text, _ = judged(fault)

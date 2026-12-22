@@ -22,8 +22,10 @@
 #
 # The cases run in four phases, in check.py's order: with no tunnel, the control; with the tunnel started by hand; with
 # Android's always-on VPN; and with "Block connections without VPN" too, for which the emulator is started anew, as Android
-# reads both when its user starts. In each of the last three the network part's process is killed, as Android's low-memory
-# killer ends one, and Advanced is updated with the same build; the run waits to see whether the tunnel comes back by itself.
+# reads both when its user starts. In the two phases before that one the network part's process is killed, as Android's
+# low-memory killer ends one, and Advanced is updated with the same build; the run waits to see whether the tunnel comes back
+# by itself. While connections without a VPN are blocked the tunnel is left alone or set up again, never ended: that switch
+# with no tunnel is lane 2's (ADR 0051), and the run refuses a case of it.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -359,6 +361,7 @@ filter_of() {
 
 one() {
     asked "$1" || return 0
+    [ "${PHASE[$1]}" != locked ] || [[ ${DOES[$1]} =~ ^(nothing|list|kept)$ ]] || die "$1: the tunnel gone while connections without a VPN are blocked is lane 2's"
     say "case $1"
     if declare -F "before_${DOES[$1]}" >/dev/null; then "before_${DOES[$1]}"; pause 2; fi
     begin "$1"

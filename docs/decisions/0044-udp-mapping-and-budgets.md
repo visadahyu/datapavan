@@ -2426,8 +2426,12 @@ Read in AOSP's code of Android 10 to 16 (`Vpn.java`, `ConnectivityService.java`,
   there.
 - **The list is kept:** `establish` takes the old interface down as it returns, and the routes into the new one are set
   after, on another thread.
-- In that moment an app's packets fall to the network beneath, and so do its lookups, whose sockets netd exempts from
-  "Block connections without VPN". No call or order of calls that Android offers an app avoids it.
+- In that moment an app's packets fall to the network beneath, and so do its lookups. No call or order of calls that Android
+  offers an app avoids it.
+- **"Block connections without VPN"** stops the apps' TCP and UDP in it. It is no complete guard: Mullvad reported in 2024
+  that lookups can leave outside a VPN that is set up again with that switch on ([its
+  post](https://mullvad.net/en/blog/dns-traffic-can-leak-outside-the-vpn-tunnel-on-android)), and netd marks its resolver's
+  sockets as ones a VPN's rules do not hold (`getNetworkForDnsLocked`, Android 10 to 16).
 
 So the tunnel is set up again as seldom as can be.
 
