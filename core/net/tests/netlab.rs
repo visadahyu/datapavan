@@ -1277,7 +1277,7 @@ fn the_packet_trace_holds_what_the_tunnel_carried() -> Outcome {
                     });
                 }
             });
-            assert!(packettrace::start(16_384).on);
+            assert!(packettrace::start(&[APP], 16_384).is_some());
             let tool = proxy(Settings::default()).await?;
             let mut ports = Vec::new();
             for (chained, resets) in [(false, false), (false, true), (true, false), (true, true)] {

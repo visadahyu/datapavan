@@ -179,11 +179,20 @@ impl FlowBytes {
         self.wire(&self.wire_down, wire, now);
     }
 
-    /// One IP packet of the flow, of `wire` bytes with `app` of the app's in them, counted at the wall clock's reading and
+    /// Counts an ICMP error about the flow given to its app, `wire` IP bytes with none of the app's: as
+    /// [`FlowBytes::down`] does, and known as an error where a packet's protocol is kept ([`FlowBytes::packet`]).
+    pub(super) fn down_error(&self, log: &Shared, wire: usize) {
+        #[cfg(feature = "lab-trace")]
+        let _error = super::packettrace::IcmpError::now();
+        self.down(log, 0, wire);
+    }
+
+    /// One packet of the flow, of `wire` IP bytes with `app` of the app's in them, counted at the wall clock's reading and
     /// sent by the app or received, as `read` says: the one place each packet is counted, whatever its path, UDP's, a
-    /// tunnel's or TCP's. A count without IP bytes, as of a relay's read, is no packet. Only the lab's packet trace reads
-    /// it now ([`super::packettrace`]); ADR 0061's packets per second (decision 1) are to be counted here, the payload of
-    /// TCP's packets then given to [`FlowBytes::up`] and [`FlowBytes::down`], not by the lab's guard.
+    /// tunnel's or TCP's. A count without IP bytes, as of a relay's read, is no packet; a datagram in fragments is one, put
+    /// together before it comes here. Only the lab's packet trace reads it now ([`super::packettrace`]); ADR 0061's packets
+    /// per second (decision 1) are to be counted here, the payload of TCP's packets then given to [`FlowBytes::up`] and
+    /// [`FlowBytes::down`], not by the lab's guard.
     #[cfg(feature = "lab-trace")]
     fn packet(&self, log: &Shared, read: (u64, bool), (app, wire): (usize, usize)) {
         if wire > 0 {
