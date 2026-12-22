@@ -237,7 +237,7 @@ final class GapsAttended {
         boolean barBefore = false;
         boolean barAfter = false;
         boolean microphoneBefore = false;
-        int otherToasts = 0;
+        boolean otherToast = false;
         // The probe's second toast ends the watch: what comes after it was not asked about.
         long over = micTo;
         long watched = readings(run).stream().filter(r -> r.kind().equals("toast") && r.read() && over >= 0 && r.from() >= over && r.count("control") > 0)
@@ -258,7 +258,7 @@ final class GapsAttended {
                     if (inside) toastsInside++;
                     if (counts && r.count("fixture") > 0) told.add("a toast that names the fixture");
                     if (counts && r.count("system") > 0) told.add("a toast of Android's or the maker's own");
-                    if (counts && r.from() <= watched && r.count("other") > 0) otherToasts++;
+                    if (counts && r.from() <= watched && r.count("other") > 0) otherToast = true;
                     break;
                 case "bar":
                     barBefore |= before && lab;
@@ -286,7 +286,7 @@ final class GapsAttended {
         if (!barBefore || !barAfter) failed.add("the probe's own icon was not read in the status bar " + (barBefore ? "after" : barAfter ? "before" : "before or after") + " the reads");
         if (barsInside < 1) failed.add("no whole reading of the status bar while the microphone was open");
         if (toastsInside < TOAST_READINGS) failed.add(toastsInside + " readings of the toasts while the microphone was open, not " + TOAST_READINGS);
-        if (otherToasts > 0) failed.add("a toast of another app came, which was not read (in " + otherToasts + " readings)");
+        if (otherToast) failed.add("a toast of another app came, which was not read");
         if (!probeListed) failed.add("the probe's own notification was not in Android's list");
         Map<String, String> person = run.observedAfter("person ").stream().map(GapsRows::keys).findFirst().orElse(Map.of());
         List<String> seen = new ArrayList<>();

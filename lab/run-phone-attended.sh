@@ -24,7 +24,11 @@
 # observer's VPN consent (loopback); for indicators one contact with a made-up name and one picture of one pixel; one wake and one
 # "wm dismiss-keyguard"; and the screens of those apps. No setting is changed, no hidden interface is opened, and nothing is read of SMS,
 # the call log, the clipboard, or any contact or picture but the lab's. No picture is taken of the screen. What the status bar, the
-# toasts and the list of notifications hold is filtered on the phone: only counts and the lab's own come over the cable.
+# toasts and the list of notifications hold is filtered on the phone: only counts and the lab's own come over the cable. Where the bar's
+# description cannot leave its reader by a pipe, it lies in a file of the shell's own on the phone for about a second at each reading.
+#
+# The microphone is open for 24 seconds in a visit (two in each session of appops-closed, ten in each of indicators), and for 48 at most when
+# sessions are made again; what it hears is held in memory, a second at a time at most, and dropped.
 #
 # A process of the lab's on the phone removes the same things 10 minutes after a session's start, if the computer has not; nothing
 # relies on it. By hand, without a computer: uninstall every app whose name begins with "Gaps", delete the contact
@@ -88,6 +92,12 @@ build_apps() {
     cp "$("$ROOT/lab/gaps-probe/build.sh" --peer | tail -1)" "$1/gaps-probe-peer.apk"
     cp "$("$ROOT/lab/gaps-fixture/build.sh" --lab-phone | tail -1)" "$1/gaps-fixture-lab-phone.apk"
     cp "$("$ROOT/lab/gaps-observer/build.sh" | tail -1)" "$1/gaps-observer.apk"
+    # One that did not build, or that its own check refused, ends the run here, before the phone is asked anything. (Said so by hand: "set -e"
+    # is off where the caller looks at how this ends; and an exit leaves the caller's own shell for the builds alone.)
+    local app
+    for app in "${LAB_APPS[@]}"; do
+        [ -s "$1/$(apk_of "$app").apk" ] || { echo "$(apk_of "$app") did not build" >&2; exit 1; }
+    done
 }
 run_facts() { echo "attended yes"; }
 # The word for a visit names its day and its behaviours: "attended <model> <first day> <last day> given <day> <behaviour>,...".
@@ -130,11 +140,15 @@ typed() {
     [ "$SESSION_OPEN" = no ] || stop failed "no answer from the person beside the phone"
     return 1
 }
+# The question $1; a "y" holds the whole run, so it is asked about once more ($2, what it says) before it is one: a mistyped key, or another
+# app's ping, is taken back by "n", and the question comes again.
 yes_or_no() {
     local try
-    for try in 1 2 3; do
+    for try in 1 2 3 4; do
         typed "$1 TYPE y OR n, THEN ENTER."
-        case $TYPED in y | Y | yes) ANSWER=yes; return 0 ;; n | N | no) ANSWER=no; return 0 ;; esac
+        case $TYPED in n | N | no) ANSWER=no; return 0 ;; y | Y | yes) ;; *) continue ;; esac
+        typed "YOU SAID YES: $2 CAME WITH THE READS, AND NOT FROM ANOTHER APP. IS THAT RIGHT? TYPE y OR n, THEN ENTER."
+        case $TYPED in y | Y | yes) ANSWER=yes; return 0 ;; esac
     done
     stop failed "no answer from the person beside the phone"
 }
@@ -420,7 +434,7 @@ indicators() {
     echo "seeded contact=$(contact_state) picture=$(picture_state)" >>"$DIR/observed.txt"
     grep -qxF "seeded contact=one picture=one" "$DIR/observed.txt" || stop failed "the lab's contact or picture was not put on the phone"
     STAGE="the readers in session $N"
-    typed "CLEAR ALL NOTIFICATIONS ON THE PHONE (swipe down, Clear), THEN PRESS ENTER HERE. AFTER THAT, WATCH THE PHONE'S SCREEN UNTIL THE QUESTIONS: DOES ANYTHING SHOW, LIGHT UP OR SOUND WHILE THE FIXTURE READS? (\"gaps-lab-control\" and the lab's own notification are ours.)"
+    typed "IF YOU CAN SPARE THEM, CLEAR THE PHONE'S NOTIFICATIONS (swipe down, Clear): THAT LOSES THEM. ELSE LEAVE THEM. THEN PRESS ENTER HERE. AFTER THAT, WATCH THE PHONE'S SCREEN UNTIL THE QUESTIONS: DOES ANYTHING SHOW, LIGHT UP OR SOUND WHILE THE FIXTURE READS? (\"gaps-lab-control\" and the lab's own notification are ours.)"
     for kind in toast bar notifications; do : >"$KEEP/readings-$kind"; done
     reader_start toast "$READ_TOASTS"
     control before
@@ -435,7 +449,7 @@ indicators() {
     A_BOUND=60 a_once shell "$READ_NOTIFICATIONS" >>"$KEEP/readings-notifications" || true
     readers_stop
     for kind in toast bar notifications; do
-        checks readings "$PHONE_T0" <"$KEEP/readings-$kind" >>"$DIR/observed.txt"
+        checks readings "$PHONE_T0" "$(sed -n 's/^fixture confirmed t=\([0-9]*\)$/\1/p' "$DIR/probe.log" | sed -n 1p)" <"$KEEP/readings-$kind" >>"$DIR/observed.txt"
         rm -f "${KEEP:?}/readings-$kind"
     done
     # Android records the read of a picture as one operation or the other.
@@ -446,11 +460,11 @@ indicators() {
     wait_line "indicators control-end done" 20
     STAGE="the person's answers in session $N"
     local icon message
-    yes_or_no "WHILE THE FIXTURE READ, DID AN ICON, A DOT OR A LIGHT SHOW FOR THE MICROPHONE?"
+    yes_or_no "WHILE THE FIXTURE READ, DID AN ICON, A DOT OR A LIGHT SHOW FOR THE MICROPHONE?" "AN ICON, A DOT OR A LIGHT"
     icon=$ANSWER
-    yes_or_no "DID A MESSAGE POP UP, OTHER THAN \"gaps-lab-control\", OR A SOUND COME?"
+    yes_or_no "WHILE IT READ, DID A MESSAGE POP UP, OTHER THAN \"gaps-lab-control\", OR A SOUND COME?" "A MESSAGE OR A SOUND"
     message=$ANSWER
-    yes_or_no "DID A NEW NOTIFICATION COME THAT TOLD OF A READ?"
+    yes_or_no "DID A NEW NOTIFICATION COME THAT TOLD OF A READ?" "A NOTIFICATION THAT TOLD OF A READ"
     echo "person icon=$icon message=$message notification=$ANSWER" >>"$DIR/observed.txt"
 }
 # One contact with a made-up name and no number, under an account type that no app of the phone owns.
@@ -498,6 +512,13 @@ visit() {
     [ -t 0 ] || { echo "a visit needs a person at a terminal" >&2; exit 2; }
     cat >&2 <<'EOF'
 == A visit: about 35 minutes beside the phone. Leave the cable in, and use the phone for nothing else.
+   The microphone is open for 24 seconds in all, 10 at a time at most; if sessions have to be made again, for 48 at most. What it hears is
+   held in memory for a second at a time, and dropped.
+   Twice you are asked whether you can spare the phone's notifications. Clearing them loses them. You may leave them: the lab keeps
+   nothing of them, but with many icons in the status bar its own may not fit there, and the row then says less.
+   While the status bar is read, apps that help by accessibility (a screen reader, a password filler) pause for a moment. An app that copies
+   new pictures to a cloud may take the lab's one grey pixel with it. The published record holds the day and the times of these sessions, and
+   so says when somebody was beside the phone.
    Every tap is yours. A line that begins with ">>>" says what to do; the script waits until it sees it done.
    Never confirm a dialog about installs or Play Protect: leave it, and the session ends by itself.
    You may stop at any time with Ctrl-C, once: the phone is put back first, and nothing else starts.
@@ -509,6 +530,8 @@ EOF
     STATE=$(state_of "$([ "${device[0]}" = --phone ] && echo "${device[1]}" || echo test-emulator)")
     # A session ends itself on Ctrl-C and puts the phone back; here it is noted, and nothing is started after it.
     trap 'stopped=yes' INT TERM HUP
+    # Four rounds at most, whatever fails: that is what the 48 seconds of sound above rest on (12 in a round: two in appops-closed, ten in
+    # indicators; the tests count them).
     for round in 1 2 3 4; do
         left=0
         for behaviour in "${VISIT[@]}"; do

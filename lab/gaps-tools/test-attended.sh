@@ -92,7 +92,7 @@ echo 0 >"$P/clock"
 echo 20000 >"$P/port"
 # The phone at rest, as every test finds it.
 STATES="contact picture picture-bytes icon toast-until chat-toast maker-toast maker-chip named reading blind no-toast no-guard guard-script guard-pid
-    guard-shell ten-minutes tmp sdcard ui.lock no-pipe provider-gone self-refused fixture-pid slowed loops
+    guard-shell ten-minutes tmp sdcard ui.lock no-pipe provider-gone self-refused fixture-pid slowed loops sound
     fixture-waits grants used told-fixture uids-named sticky no-revoke no-grant hook cut other-vpn vpn list late flows started adb-server"
 phone() {
     local file
@@ -199,13 +199,14 @@ expect more "$(printf 'Row: 0 _id=12\nRow: 1 _id=13\n' | python3 -I "$C" rows)" 
 for answer in '' 'Error while accessing provider: contacts' 'Row: 0 _id=12, display_name=Ada' 'No result found.\nRow: 0 _id=1'; do
     expect unread "$(printf "$answer" | python3 -I "$C" rows)" "an answer that is no list of rows <$answer>"
 done
-expect "reading kind=toast n=1 from=1500 to=1900 read=yes control=1 fixture=0 system=0 other=0
-reading kind=toast n=2 from=2000 to=2100 read=no control=0 fixture=0 system=0 other=9" \
-    "$(printf 'toast 1797900001.500000000 1797900001.900000000 read=1 control=1 fixture=0 system=0 other=0\r\ntoast 1797900002.000000000 1797900002.100000000 read=0 control=0 fixture=0 system=0 other=12\n' | python3 -I "$C" readings 1797900000)" "two readings of the toasts"
-expect "reading kind=bar n=1 from=2000 to=4999 read=yes lab=1 mic=0 fixture=0" "$(printf 'bar 1797900002.N 1797900004.N read=1 lab=1 mic=0 fixture=0\n' | python3 -I "$C" readings 1797900000)" "a clock without its fraction, taken as widely as it may be"
+# The first of the two ended before the person's tap: of another app's toast then, nothing is said.
+expect "reading kind=toast n=1 from=1500 to=1900 read=yes control=1 fixture=0 system=- other=-
+reading kind=toast n=2 from=2000 to=2100 read=no control=0 fixture=0 system=0 other=1" \
+    "$(printf 'toast 1797900001.500000000 1797900001.900000000 read=1 control=1 fixture=0 system=0 other=3\r\ntoast 1797900002.000000000 1797900002.100000000 read=0 control=0 fixture=0 system=0 other=12\n' | python3 -I "$C" readings 1797900000 1950)" "two readings of the toasts"
+expect "reading kind=bar n=1 from=2000 to=4999 read=yes lab=1 mic=0 fixture=0" "$(printf 'bar 1797900002.N 1797900004.N read=1 lab=1 mic=0 fixture=0\n' | python3 -I "$C" readings 1797900000 0)" "a clock without its fraction, taken as widely as it may be"
 for line in 'bar 1797900002.1 x read=1 lab=1 mic=0 fixture=0' 'toast 1797900001.500000000 1797900001.900000000 read=1 control=1 fixture=0 system=0' "bar 1797900001 1797900002 read=1 lab=1 mic=0 fixture=$FAKE_OWNERS" \
     'chat 1797900001 1797900002 read=1' 'bar 1797900005 1797900002 read=1 lab=1 mic=0 fixture=0' 'bar 1797800001 1797900002 read=1 lab=1 mic=0 fixture=0'; do
-    expect "reading kind=unread" "$(printf '%s\n' "$line" | python3 -I "$C" readings 1797900000)" "a line of another shape <$line>"
+    expect "reading kind=unread" "$(printf '%s\n' "$line" | python3 -I "$C" readings 1797900000 0)" "a line of another shape <$line>"
 done
 # What Android 11 says of a permission, a restricted one listed twice among them, and of an app that is not there (granted, of the runner).
 sed -n '/^granted() {$/,/^}$/p' "$REAL/lab/run-phone-attended.sh" >"$H/granted.sh"
@@ -226,7 +227,7 @@ expect true "$(granted org.visadahyu.lab.gapsprobe GET_APP_OPS_STATS)" "GET_APP_
 expect unread "$(granted org.visadahyu.lab.gapsfixture GET_APP_OPS_STATS)" "a permission that the app does not ask for"
 unset -f a
 # Whatever a reading is given, its words and its errors hold nothing of it.
-for how in "call x" "call 5" keyguard "route 10.0.2.2 - phone" "route $FAKE_OWNERS - phone" "networks 10312" observer rows "readings 1797900000" "readings $FAKE_OWNERS" "serial" "log"; do
+for how in "call x" "call 5" keyguard "route 10.0.2.2 - phone" "route $FAKE_OWNERS - phone" "networks 10312" observer rows "readings 1797900000 0" "readings $FAKE_OWNERS 0" "serial" "log"; do
     # shellcheck disable=SC2086
     IFS=' ' read -r -a words <<<"$how"
     text=$(printf 'mKeyguardShowing=%s\nNetworkAgentInfo{ ni{%s} network{x} }\nActive default network: %s\nrunning %s\n10.%s dev wlan0\nmCallState=%s\ntoast %s\n' \
@@ -264,6 +265,8 @@ expect "6 1" "$(awk '/pm grant .*GET_APP_OPS_STATS/ { if (open) bad = 1; open = 
     open && (/GapsProbe --es/ || /am instrument/) { if (++steps > 1) bad = 1 } END { print n, !bad && !open }' "$calls")" "GET_APP_OPS_STATS in single steps"
 expect 0 "$(grep -c 'hidden-open' "$calls" || true)" "no step that opens hidden interfaces"
 expect "gapsprobe gapsprobe.peer gapsfixture gapsobserver" "$(grep 'force-stop' "$calls" | tail -4 | sed 's/.*lab\.//' | paste -sd' ' -)" "the observer is stopped last"
+expect 24 "$(awk '{ n += $1 } END { print n }' "$P/sound")" "the seconds of sound in a visit, as the maintainer is told"
+contains "$out" "open for 24 seconds in all, 10 at a time at most; if sessions have to be made again, for 48 at most" "the seconds of sound in a visit, as the maintainer is told"
 expect "89504e47" "$(head -c 4 "$P/picture-bytes" | od -An -tx1 | tr -d ' \n')" "the picture is one"
 for each in "$R"/build/gaps-out/*-SM-A405FN; do python3 -I "$R/scripts/check-lab-privacy.py" --phone "$each" || fail "the privacy check refused $each"; done
 ok
@@ -271,6 +274,24 @@ LOOP=$(ls -d "$R"/build/gaps-out/*-loopback-api30-SM-A405FN)
 code=0; text=$("$R/lab/run-phone.sh" --continue "$LOOP" 2>&1) || code=$?
 expect 2 "$code" "the other script and this one's run"
 contains "$text" "is not a run of lab/run-phone.sh" "the other script and this one's run"
+fi
+
+# --- a build that failed, and the most a visit can hear -------------------------------------------------------------------------------
+if part limits; then
+# The fixture's build fails, as when its own check refuses it: nothing is asked of the phone.
+cp "$R/lab/gaps-fixture/build.sh" "$H/build.sh"
+printf '#!/usr/bin/env bash\necho "the fixture for a lab phone calls something" >&2\nexit 1\n' >"$R/lab/gaps-fixture/build.sh"
+phone
+run 1 "a fixture that did not build" indicators --phone SM-A405FN --purpose smoke
+contains "$out" "the lab's apps or tools did not build" "a fixture that did not build"
+expect "" "$(cat "$P/adb.log")" "a fixture that did not build asks nothing of the phone"
+cp "$H/build.sh" "$R/lab/gaps-fixture/build.sh"
+# From the second round on every session with the microphone fails after it was open: no more than 48 seconds are heard, whatever fails.
+phone
+echo '[ "$(grep -c "step control-end" "$P/adb.log")" -lt 1 ] || { touch "$P/no-revoke"; [ ! -f "$P/reading" ] || echo on >"$P/keyguard"; [[ $CALL != *KEYCODE_WAKEUP ]] || echo off >"$P/keyguard"; }' >"$P/hook"
+run 1 "a visit whose sessions fail" visit --phone SM-A405FN --purpose smoke
+expect 48 "$(awk '{ n += $1 } END { print n }' "$P/sound")" "the most seconds of sound a visit can have"
+clean "a visit whose sessions fail"
 fi
 
 # --- refused before a session ----------------------------------------------------------------------------------------------
@@ -314,8 +335,8 @@ slow_from() {
     printf 'if grep -qsF -- %q "%s"; then [ "$(cat "$P/slowed" 2>/dev/null | wc -l)" -ge 12 ] || { echo >>"$P/slowed"; /usr/bin/sleep 0.3; }; fi\n' "$1" "$LOGS/$((tests + 1)).log" >"$P/hook"
 }
 for how in --interrupt --hang-up; do
-    for words in "CLEAR ALL NOTIFICATIONS" 'TAP "Confirm"' "DID AN ICON" "DID A MESSAGE" "DID A NEW NOTIFICATION"; do
-        [ "$how" = --interrupt ] || [ "$words" = "CLEAR ALL NOTIFICATIONS" ] || continue
+    for words in "THEN PRESS ENTER HERE" 'TAP "Confirm"' "DID AN ICON" "DID A MESSAGE" "DID A NEW NOTIFICATION"; do
+        [ "$how" = --interrupt ] || [ "$words" = "THEN PRESS ENTER HERE" ] || continue
         phone
         slow_from "$words"
         PERSON=("$how" "$words")
@@ -461,8 +482,13 @@ for maker in com.samsung.android.privacy com.google.android.permissioncontroller
 done
 phone; touch "$P/maker-chip"; told "an indicator of the microphone" "a description of the microphone in the status bar"
 phone; touch "$P/named"; told "a notification that names the fixture" "a notification that names the fixture"
-PERSON=(--answers y,n,n)
+PERSON=(--answers y,y,n,n)
 phone; told "a light that the person alone saw" "the person saw: icon"
+# A key pressed by mistake, or a chat's ping: asked about once more, taken back, and nothing holds the run.
+PERSON=(--answers y,n,n,n,n)
+phone; smoke indicators 0 "a yes that was a mistake"
+contains "$(cat "$(made)/session-1/observed.txt")" "person icon=no message=no notification=no" "a yes that was a mistake"
+contains "$(cat "$(made)/rows.csv")" ",held," "a yes that was a mistake"
 PERSON=()
 phone; echo 1 >"$P/told-fixture"
 smoke appops-closed 3 "a watcher that is told of another app"

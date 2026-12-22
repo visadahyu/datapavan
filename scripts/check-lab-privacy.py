@@ -109,9 +109,9 @@ ATTENDED_LINES = {
     "observed.txt": [
         rf"grant step=history-[a-z-]+ given={_GIVEN} after={_GIVEN}", r"appops-state (?:fixture|probe) [A-Z_]+ (?:yes|no|unread)",
         r"seeded contact=one picture=one", r"reading kind=unread",
-        rf"reading kind=toast n=\d+ from=\d+ to=\d+ read={_YES} control=\d fixture=\d system=\d other=\d",
-        rf"reading kind=bar n=\d+ from=\d+ to=\d+ read={_YES} lab=\d mic=\d fixture=\d",
-        rf"reading kind=notifications n=\d+ from=\d+ to=\d+ read={_YES} probe=\d fixture=\d named=\d",
+        rf"reading kind=toast n=\d+ from=\d+ to=\d+ read={_YES} control=\d fixture=\d system=[01-] other=[01-]",
+        rf"reading kind=bar n=\d+ from=\d+ to=\d+ read={_YES} lab=\d mic=[01] fixture=\d",
+        rf"reading kind=notifications n=\d+ from=\d+ to=\d+ read={_YES} probe=\d fixture=\d named=[01]",
         rf"person icon={_YES} message={_YES} notification={_YES}",
     ],
     "probe.log": [
@@ -550,7 +550,8 @@ ATTENDED_SESSION = {
                .replace("gaps-probe.apk", "gaps-fixture-lab-phone.apk").replace("-short-lived-", "-indicators-"),
     "image.txt": PHONE_SESSION["image.txt"],
     "uids.txt": "package:org.visadahyu.lab.gapsfixture uid:10313\npackage:org.visadahyu.lab.gapsprobe uid:10310\n",
-    "observed.txt": "seeded contact=one picture=one\nreading kind=toast n=1 from=100 to=300 read=yes control=1 fixture=0 system=0 other=2\n"
+    "observed.txt": "seeded contact=one picture=one\nreading kind=toast n=1 from=100 to=300 read=yes control=1 fixture=0 system=- other=-\n"
+                    "reading kind=toast n=2 from=31200 to=31400 read=yes control=0 fixture=0 system=0 other=1\n"
                     "reading kind=bar n=1 from=100 to=2300 read=yes lab=1 mic=0 fixture=0\n"
                     "reading kind=notifications n=1 from=1 to=2 read=yes probe=1 fixture=0 named=0\nappops-state fixture RECORD_AUDIO yes\n"
                     "grant step=history-granted given=true after=false\nperson icon=no message=no notification=no\n",
@@ -564,6 +565,7 @@ ATTENDED_SESSION = {
 }
 ATTENDED_PLANTED = [
     ("observed.txt", "seeded contact=214 picture=one"),
+    ("observed.txt", "reading kind=toast n=1 from=1 to=2 read=yes control=0 fixture=0 system=0 other=2"),
     ("observed.txt", "reading kind=toast n=1 from=1 to=2 read=yes control=0 fixture=0 system=0 other=0 text=Copied"),
     ("observed.txt", "reading kind=bar n=1 from=1 to=2 read=yes lab=0 mic=0 fixture=0 desc=Ada: see you at nine"),
     ("observed.txt", "chip \"Chat notification: Ada\""),

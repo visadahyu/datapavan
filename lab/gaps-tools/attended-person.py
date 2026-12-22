@@ -2,11 +2,11 @@
 # SPDX-License-Identifier: Apache-2.0
 """The person beside the phone, played for a test of lab/run-phone-attended.sh; never part of a counted session.
 
-    lab/gaps-tools/attended-person.py [--pause S] [--answers y|n,y|n,y|n] [--no-tap] [--interrupt WORDS | --hang-up WORDS | --kill WORDS] [--log FILE]
+    lab/gaps-tools/attended-person.py [--pause S] [--answers y|n,...] [--no-tap] [--interrupt WORDS | --hang-up WORDS | --kill WORDS] [--log FILE]
                                        --tap COMMAND -- RUNNER ARGUMENTS...
 
 Runs the runner at a terminal of its own, reads what it says, and does what each ">>>" line asks for: it types what is to be
-typed, answers the three questions of indicators (--answers, "n,n,n" by default), and for a tap runs COMMAND, S seconds after
+typed, answers the questions of indicators (--answers, in the order they come, "n,n,n" by default: a "y" is asked about once more), and for a tap runs COMMAND, S seconds after
 it was asked (a person's slowness, 5 in the dry run on an emulator). At the line that holds WORDS it presses Ctrl-C (--interrupt), closes
 the terminal (--hang-up), or kills the runner and closes the terminal, as a computer that dies (--kill), in the place of an answer, once. The runner refuses to start without a terminal and cannot
 tell this one from a person's: so this file refuses a phone (only a fake phone, or --test-emulator)."""

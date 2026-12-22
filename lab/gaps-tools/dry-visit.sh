@@ -109,7 +109,7 @@ worst=0
 ctrl_c="not begun"
 if [ "$(minutes)" -lt "$LAST_CTRL_C" ]; then
     code=0
-    person ctrl-c --interrupt "CLEAR ALL NOTIFICATIONS" -- indicators --test-emulator "$DEVICE" --purpose smoke || code=$?
+    person ctrl-c --interrupt "THEN PRESS ENTER HERE" -- indicators --test-emulator "$DEVICE" --purpose smoke || code=$?
     after=$(left)
     ctrl_c="failed (exit $code, left $after)"
     if { [ "$code" -eq 130 ] || [ "$code" -eq 143 ]; } && [ "$after" = "$NOTHING" ]; then ctrl_c=clean; else worst=1; fi

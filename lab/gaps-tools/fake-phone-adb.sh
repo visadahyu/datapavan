@@ -206,6 +206,7 @@ case "$*" in
                 holds org.visadahyu.lab.gapsprobe RECORD_AUDIO || { said "appops-closed self-mic error SecurityException"; said "appops-closed self-mic done"; exit 0; }
                 said "appops-closed watch callback op=android:record_audio who=own active=true"
                 said "appops-closed watch callback op=android:record_audio who=own active=false"
+                echo 1 >>"$P/sound"
                 said "appops-closed self-mic recorded bytes=32000"; said "appops-closed self-mic done"
                 echo "org.visadahyu.lab.gapsprobe RECORD_AUDIO" >>"$P/used"
                 # The watcher's minute ends a moment later.

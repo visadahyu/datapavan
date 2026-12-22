@@ -20,6 +20,7 @@ for kind in ${reads//,/ }; do
         mic)
             may RECORD_AUDIO IllegalStateException || continue
             used RECORD_AUDIO
+            if [ "$reads" = mic ]; then echo 1; else echo 10; fi >>"$P/sound"
             from=$(t)
             said "read kind=mic open=yes t=$from"
             if [ "$reads" = mic ]; then bytes=32000; else bytes=320000; /usr/bin/sleep "${TAP_MIC_S:-4}"; fi

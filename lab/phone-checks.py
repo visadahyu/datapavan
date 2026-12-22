@@ -15,8 +15,10 @@
                                                 from "dumpsys connectivity"; "late" is the observer's VPN, not up yet
     lab/phone-checks.py observer      <DUMP     the observer's own state, one line, from its dump
     lab/phone-checks.py rows          <ANSWER   "none", "one", "more" or "unread", from "content query --projection _id"
-    lab/phone-checks.py readings T0   <LINES    the readings of indicators (lab/run-phone-attended.sh), their times in milliseconds since
-                                                the phone's second T0; a line of any other shape is "reading kind=unread"
+    lab/phone-checks.py readings T0 CONFIRMED <LINES    the readings of indicators (lab/run-phone-attended.sh), their times in milliseconds
+                                                since the phone's second T0; a line of any other shape is "reading kind=unread". Whether
+                                                another app's toast was there is said, never how many, and only after CONFIRMED, the time
+                                                of the person's tap: before it that would tell of the owner's phone and nothing of the reads
     lab/phone-checks.py install APK SECONDS     installs one app for the phone's first user: "Success", or Android's own code for a
                                                 refusal, and nothing else that adb said (GAPS_ADB, GAPS_SERIAL)
     lab/phone-checks.py log OUT SINCE [attended]    the lab's apps' lines, streamed into OUT (GAPS_ADB, GAPS_SERIAL); with
@@ -229,7 +231,11 @@ READINGS = {"toast": ("control", "fixture", "system", "other"), "bar": ("lab", "
             "notifications": ("probe", "fixture", "named")}
 
 
-def readings(text, since):
+# What tells of apps that are not the lab's: said as there or not.
+OTHERS = ("system", "other", "mic", "named")
+
+
+def readings(text, since, confirmed):
     """The lines of the readers on the phone, each "<kind> <began> <ended> read=<n> <what>=<n> ..." with the phone's clock as
     "date +%s.%N" gives it. A clock without its fraction is taken as widely as it may be: a second's start, a second's end."""
     out = []
@@ -250,7 +256,7 @@ def readings(text, since):
                 ended += 999
             number[kind] = number.get(kind, 0) + 1
             if 0 <= began <= ended < 3600000:
-                counts = " ".join(f"{n}={min(int(v), 9)}" for n, v in pairs[1:])
+                counts = " ".join(f"{n}={'-' if kind == 'toast' and n in OTHERS and ended <= confirmed else min(int(v), 1 if n in OTHERS else 9)}" for n, v in pairs[1:])
                 said = f"reading kind={kind} n={number[kind]} from={began} to={ended} read={'yes' if int(pairs[0][1]) else 'no'} {counts}"
         out.append(said)
     return "\n".join(out)
@@ -319,8 +325,8 @@ def main(args):
         return install(args[1], int(args[2]))
     elif what == "rows":
         print(rows(sys.stdin.read()))
-    elif what == "readings" and len(args) == 2:
-        print(readings(sys.stdin.read(), int(args[1])))
+    elif what == "readings" and len(args) == 3:
+        print(readings(sys.stdin.read(), int(args[1]), int(args[2])))
     elif what == "log" and (len(args) == 3 or args[3:] == ["attended"]):
         log(args[1], args[2], len(args) == 4)
     else:

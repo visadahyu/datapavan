@@ -212,7 +212,8 @@ final class GapsAttendedTest {
 
     private static Map<String, String> indicators() {
         StringBuilder seen = new StringBuilder("seeded contact=one picture=one\n");
-        seen.append(toast(1, 10_000, "control=1 fixture=0 system=0 other=0"));
+        // Of another app's toast nothing is said before the person's tap.
+        seen.append(toast(1, 10_000, "control=1 fixture=0 system=- other=-"));
         for (int i = 0; i < 12; i++) seen.append(toast(2 + i, 30_200 + i * 800, "control=0 fixture=0 system=0 other=0"));
         seen.append(toast(14, 43_000, "control=1 fixture=0 system=0 other=0"));
         seen.append(bar(1, 11_000, 13_500, "lab=1 mic=0 fixture=0")).append(bar(2, 31_000, 34_000, "lab=1 mic=0 fixture=0")).append(bar(3, 34_100, 37_000, "lab=1 mic=0 fixture=0"))
@@ -261,7 +262,7 @@ final class GapsAttendedTest {
             {seen, "fixture RECORD_AUDIO yes", "fixture RECORD_AUDIO unread", "read of mic was not read"},
             // A picture's read stands in one of two operations: one that was not read may be the one.
             {seen, "fixture READ_MEDIA_IMAGES yes", "fixture READ_MEDIA_IMAGES unread", "read of media was not read"},
-            {seen, "from=39000 to=39300 read=yes control=0 fixture=0 system=0 other=0", "from=39000 to=39300 read=yes control=0 fixture=0 system=0 other=1", "a toast of another app came, which was not read (in 1 readings)"},
+            {seen, "from=39000 to=39300 read=yes control=0 fixture=0 system=0 other=0", "from=39000 to=39300 read=yes control=0 fixture=0 system=0 other=1", "a toast of another app came, which was not read"},
             {"probe.log", "bytes=320000", "bytes=100000", "not each of the three reads was made whole"},
             {"probe.log", "kind=contacts answer=read count=1", "kind=contacts answer=read count=0", "not each of the three reads was made whole"},
         };
@@ -276,9 +277,9 @@ final class GapsAttendedTest {
         Map<String, String> row = row(run("indicators", late));
         equal("in part", row.get("result"));
         check(row.get("measured").contains("no whole reading of the status bar while the microphone was open; 4 readings of the toasts while the microphone was open, not 5"), row.get("measured"));
-        // Another app's toast before the person's tap, or after the probe's second toast, says nothing of the reads.
+        // A toast that is not the lab's before the person's tap, or another app's after the probe's second toast, says nothing of the reads.
         Map<String, String> chatty = indicators();
-        chatty.put(seen, chatty.get(seen).replace("from=10000 to=10300 read=yes control=1 fixture=0 system=0 other=0", "from=10000 to=10300 read=yes control=1 fixture=0 system=0 other=1")
+        chatty.put(seen, chatty.get(seen).replace("from=10000 to=10300 read=yes control=1 fixture=0 system=- other=-", "from=10000 to=10300 read=yes control=1 fixture=0 system=1 other=1")
                 + toast(15, 44_000, "control=0 fixture=0 system=0 other=1"));
         row = row(run("indicators", chatty));
         equal("held", row.get("result"));
