@@ -1269,8 +1269,8 @@ impl Shared {
     }
 
     /// The names the engine holds for the answers it gave, forgotten at each clear of the live view under ADR 0047's
-    /// profile (W9, the threat model's fixes, M5; its audit's J8): the two caches of answers (the direct apps' and the
-    /// chained apps' through the tool), the encrypted resolver's answers and what it renews ([`resolver::Resolver`]'s
+    /// profile (W9, the threat model's fixes, M5; its audit's J8): the caches of answers (the direct apps', the
+    /// chained apps' through the tool and, since 2026-12-23, each WireGuard tunnel's own), the encrypted resolver's answers and what it renews ([`resolver::Resolver`]'s
     /// own, its ladder, the targets' keys and the bound on their fetches kept), and every stand-in but those of the flows
     /// still open (K J-1), a hidden flow's read from beside its stripped record ([`logbook::Live`]'s `stand_in`, E3),
     /// since under the profile every chained flow is hidden. Each lock alone, the live flows' read before the
@@ -1286,6 +1286,7 @@ impl Shared {
         // The names the tool's own flows connected to, which name its servers (ADR 0058, decision 4).
         lock(&self.tool_names).clear();
         lock(&self.tool_answers).clear();
+        self.tunnels.forget_names();
         self.resolver.forget_answers();
         let open: Vec<Ipv4Addr> = lock(&self.live)
             .values()

@@ -22,6 +22,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Advanced, with the profile for phones that may be searched: a clear, at each time the screen goes off or on, left in memory the
+  names that apps sent through a WireGuard configuration had looked up, for their time to live. They are forgotten with the
+  others now (ADR 0047). 0.2.1 has this fault; nothing of it was ever written to storage.
 - A store is believed only where Android names it as the app that ran the install, and only as that store: a system app, or
   one signed with the store's recorded key. Until now the audit took the installer on Android's record for it, and an install
   over USB can write any app's name there: an app put on the phone that way with Google Play's name got no finding, and the

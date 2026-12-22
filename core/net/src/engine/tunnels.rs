@@ -834,6 +834,14 @@ impl Tunnels {
             .answer(query, now)
     }
 
+    /// Every tunnel's answers forgotten, at a clear under ADR 0047's profile (`Shared::forget_names`): the names the
+    /// apps sent through it looked up.
+    pub(super) fn forget_names(&self) {
+        for tunnel in lock(&self.table).tunnels.values_mut() {
+            tunnel.answers.clear();
+        }
+    }
+
     /// Whether any app is sent through any tunnel.
     pub(super) fn any(&self) -> bool {
         self.any.load(Ordering::Acquire)
@@ -3572,6 +3580,14 @@ pub(super) mod tests {
                 .cached_answer(1, &question, shared.clock.since_boot())
                 .is_some(),
             "kept in the tunnel's answers"
+        );
+        shared.clear_activity();
+        assert_eq!(
+            shared
+                .tunnels
+                .cached_answer(1, &question, shared.clock.since_boot()),
+            None,
+            "forgotten at a clear, as every other cache of names is (ADR 0047)"
         );
         assert!(
             !shared.tunnels.answer_ask_for_tests(&shared, 1, &reply),
