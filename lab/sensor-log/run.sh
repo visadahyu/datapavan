@@ -908,16 +908,23 @@ case_grant_reboot() {
     finish_observer
     ad logcat -d -v epoch >"$OUT/logcat.txt" 2>/dev/null || true
     ad logcat -d -v epoch -s SensorFixture:I >"$OUT/fixture-dump.log" 2>/dev/null || true
-    local before now="" up="" consent
+    local before now="" up="" consent i ask="svc power reboot"
+    # Android 10's shell does not hold REBOOT, and the power service refused it (run 50958187184: the device never went
+    # down); the emulator's own root asks there, for the same clean restart.
+    [ "$SDK_INT" -ge 30 ] || ask="su 0 svc power reboot"
     before=$(boot_id)
     [ -n "$before" ] || { say "the boot's id was not read: the restart could not be told from the system before it"; return 1; }
     RESTARTED=1
-    timeout -k 5 60 "$ADB" -s "$SERIAL" shell svc power reboot </dev/null >/dev/null 2>&1 || true
-    for _ in $(seq 1 180); do
+    timeout -k 5 60 "$ADB" -s "$SERIAL" shell "$ask" </dev/null >/dev/null 2>&1 || true
+    for i in $(seq 1 180); do
         now=$(boot_id)
         if [ -n "$now" ] && [ "$now" != "$before" ]; then
             up=$(timeout -k 5 20 "$ADB" -s "$SERIAL" shell getprop sys.boot_completed </dev/null 2>/dev/null | tr -d '\r' || true)
             [ "$up" != 1 ] || break
+        elif [ -n "$now" ] && [ "$i" -ge 60 ]; then
+            say "the device did not restart: the system of before still answers, two minutes after '$ask'"
+            RESTARTED=0
+            return 1
         fi
         sleep 2
     done
