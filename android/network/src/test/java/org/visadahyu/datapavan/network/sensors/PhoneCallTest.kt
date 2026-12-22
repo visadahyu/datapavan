@@ -23,10 +23,13 @@ class PhoneCallTest {
         assertEquals("a redirect is the phone's too (API 33)", listOf(true, false), told(5, NORMAL))
     }
 
-    /** A messenger's call, and a recorder that claims one: any app may set these modes, so neither begins a call. */
+    /**
+     * A messenger's call, and a recorder that claims one: the communication mode is any app's to set, so it begins no call;
+     * nor does its redirect (6) or Android 17's assistant conversation (7), which are not the phone's call modes.
+     */
     @Test
     fun anAppsOwnModeIsNoCall() {
-        assertEquals(listOf(false, false, false, false), told(IN_COMMUNICATION, 6, RINGTONE, NORMAL))
+        assertEquals(listOf(false, false, false, false, false), told(IN_COMMUNICATION, 6, 7, RINGTONE, NORMAL))
     }
 
     /** Before Android 12, with nothing told of the phone's calls, a reading of a mode not the phone's ends the call. */

@@ -53,7 +53,10 @@ internal class SensorWatch(service: Context) : EventsFollower {
     private val power = context.getSystemService(PowerManager::class.java)
     private val keyguard = context.getSystemService(KeyguardManager::class.java)
 
-    /** A thread of its own, so that nothing on the main thread delays the times taken here. */
+    /**
+     * A thread of its own, on which Android is asked and answers, so that nothing on the main thread delays the times taken
+     * here, nor this the tunnel's start.
+     */
     private val thread = HandlerThread("network-sensors")
     private val handler by lazy { Handler(thread.looper) }
 
@@ -74,7 +77,7 @@ internal class SensorWatch(service: Context) : EventsFollower {
     @Volatile
     private var seesCameras = false
 
-    /** Set behind Android's first answers of the cameras, which say what was in use before. The handler's thread only. */
+    /** Set behind Android's first answers of the cameras ([watch]). This and the listeners: the handler's thread only. */
     private var camerasTold = false
 
     private val recordings = object : AudioManager.AudioRecordingCallback() {
@@ -103,7 +106,6 @@ internal class SensorWatch(service: Context) : EventsFollower {
     /** Begins with [tracker]'s readings. Main thread. */
     fun start(tracker: StateTracker) {
         this.tracker = tracker
-        thread.start()
         // Before the switch is read, so that a change of it from here on reaches this ([follow]).
         current = this
         val at = moment()
@@ -114,13 +116,22 @@ internal class SensorWatch(service: Context) : EventsFollower {
         }
         // The screen first: one that turns off from here on is told.
         SystemBroadcasts.register(context, screen, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) })
+        thread.start()
+        handler.post(::watch)
+    }
+
+    /**
+     * Has Android tell of the call, the recordings and the cameras, on [handler]'s thread, where it then tells them: so
+     * what is read here once each is registered comes before any change of it.
+     */
+    private fun watch() {
         watchCalls()
         seesMicrophone = watched("the recordings") {
-            // What records already, ahead of any change, which comes on the same thread.
-            handler.post { recordings(audio.activeRecordingConfigurations, already = true) }
             audio.registerAudioRecordingCallback(recordings, handler)
+            recordings(audio.activeRecordingConfigurations, already = true)
         }
         seesCameras = watched("the cameras") {
+            // Android answers with every camera's state at once: what it says ahead of the mark was in use before.
             cameras.registerAvailabilityCallback(availability, handler)
             handler.post { camerasTold = true }
         }
@@ -144,6 +155,8 @@ internal class SensorWatch(service: Context) : EventsFollower {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val listener = AudioManager.OnModeChangedListener { mode(it) }
             if (watched("the audio mode") { audio.addOnModeChangedListener(executor, listener) }) modes = listener
+            // A change since the log began and before the listener.
+            mode(audio.mode)
         } else {
             val listener = object : PhoneStateListener(executor) {
                 override fun onCallStateChanged(state: Int, phoneNumber: String?) = callState(state != TelephonyManager.CALL_STATE_IDLE)
@@ -154,7 +167,6 @@ internal class SensorWatch(service: Context) : EventsFollower {
     }
 
     /** Ends with the tunnel: nothing more is told, and what was held goes with this. Main thread. */
-    @Suppress("DEPRECATION")
     fun stop() {
         synchronized(log) {
             if (!running) return
@@ -163,13 +175,20 @@ internal class SensorWatch(service: Context) : EventsFollower {
         if (current === this) current = null
         tracker = null
         context.unregisterReceiver(screen)
+        handler.post(::unwatch)
+        // What is posted already, the line above last, still runs.
+        thread.quitSafely()
+    }
+
+    /** Undoes [watch], on the same thread. */
+    @Suppress("DEPRECATION")
+    private fun unwatch() {
         audio.unregisterAudioRecordingCallback(recordings)
         cameras.unregisterAvailabilityCallback(availability)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             (modes as? AudioManager.OnModeChangedListener)?.let { audio.removeOnModeChangedListener(it) }
         }
         calls?.let { context.getSystemService(TelephonyManager::class.java)?.listen(it, PhoneStateListener.LISTEN_NONE) }
-        thread.quitSafely()
     }
 
     /**

@@ -120,8 +120,8 @@ internal class SensorLog(
 
     /**
      * Android's list of recordings is [listed]: one not listed any more ends, a new one starts, and a change of silence
-     * is kept. Two of one audio session are two, since an app may choose its recording's session (`AudioRecord.Builder.
-     * setSessionId`) and so hide it behind another's. [already]: what was listed when the log began.
+     * is kept. Two of one audio session are two, since an app may give its recording a session of another's (the NDK's
+     * `AAudioStreamBuilder_setSessionId`) and so hide it behind that one. [already]: what was listed when the log began.
      */
     fun recordings(at: Moment, listed: List<Recording>, named: Named, already: Boolean = false) {
         val now = event(at)
