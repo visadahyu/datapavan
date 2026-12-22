@@ -150,7 +150,8 @@ the rule does not rest on it.
   keeps the title "Not from a known app store" and says what Android records and what it does not.
 - Where the phone's package installer is not found, nothing is said, since every opened APK would count.
 
-It differs from ADR 0050's words in two points, both from the rows:
+It differs from ADR 0050's words of 2026-11-14 in two points, both from the rows. The maintainer took both into the ADR on
+2026-12-22 (decision 1, "Amended by the maintainer on 2026-12-22"):
 
 1. **The shell.** From Android 14 an install over adb names `com.android.shell` as the initiating package, a system app that
    holds `INSTALL_PACKAGES`. By the ADR's words every app installed over adb would count as the phone's own software's.
@@ -163,6 +164,40 @@ It differs from ADR 0050's words in two points, both from the rows:
 What the rule cannot tell, said in the app: who installed an app before its last update; whether the person agreed to an
 install; whether an unlisted store of a maker's is one. What it misses without a word on the app's page, and says under the
 list of such apps: an app the phone's software installed and a store has updated since reads as the store's.
+
+## The stores, by the same rows
+
+Until these rows, the audit took the installer of record for the source: a store on record gave no finding, and Google Play
+or the maker's store on record turned the warning about a leaked or public system key into a note. Whoever installs over
+adb writes that name (`adb-names-store`), so an app put on a phone over USB could silence both. `StoreRecord`
+(`audit/Stores.kt`) now believes a store only as the initiating package. Its test runs over all 80 rows, with the lab's
+ordinary store as the one store known:
+
+| Android's record | Which rows | What the app says |
+|---|---|---|
+| a store ran the install | the store's, renamed afterwards or not, on all five | from that store, as before |
+| a store of record, another app ran it | over adb with the store's name, 14 and 16; the system app that named the store, 14 and 16 | a finding: the installer on record did not install the app; for the phone's own software, its own finding |
+| a store of record, no app that ran it | over adb with the store's name, 11 to 13 | no finding; the page's line gives the installer on record and says that Android does not name the app that ran the install |
+
+- **What the shell's name means.** Android 14 records `com.android.shell` for every install by the shell's or root's user
+  (`PackageInstallerService.createSessionInternal`, android14-release **[code]**). That is adb from a computer, and also an
+  app on the phone that was given adb's rights. The finding says both.
+- **An ordinary app cannot write a store's name:** Android asks for `INSTALL_PACKAGES`, or a package of the caller's own
+  (the same method **[code]**). A system app can, from Android 14 on (the row above).
+- **Phones updated from Android 10.** Android 10 stores no initiating package, and Android 11 reads none for what 10 stored
+  (`Settings.java`, android11-release **[code]**, not run). So an app installed under Android 10 and not updated since has a
+  store on record that nothing confirms, as every store's app on Android 10 has. A finding there would light up the whole
+  list, so there is none.
+- **The key's warning** is not silenced by a store that nothing confirms. For an app installed after the phone was made it is
+  of medium weight, for an update of an app that came with the phone low, both with words that claim neither the store nor
+  another source, and neither makes a card in the plan. On a Samsung phone of Android 10 these are the maker's apps that
+  the Galaxy Store updated: the A40 had six store apps signed with the leaked key, and 254 of its 473 system packages carry
+  it (ADR 0023). How many of those have been updated is not known.
+- **An install over adb no longer passes for the phone's own setup** where Android names the shell: a leaked key with no
+  installer on record is a warning from Android 14 on.
+- **Not measured:** a real store on a phone, and what Samsung's own agents write. If one of them names the Galaxy Store as
+  the installer from Android 14 on and is not in `SystemKeys`, its apps with the leaked key get the full warning. A
+  reading of a Samsung phone of Android 14 or later, before the release, settles it.
 
 ## Not measured
 

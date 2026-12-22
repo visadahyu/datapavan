@@ -29,6 +29,8 @@ class SystemKeysTest {
         updated: Boolean = false,
         installer: String? = null,
         uid: Int = 10_100,
+        // The app that ran the install, as Android 11 and later name it: the installer itself, unless a test says otherwise.
+        initiating: String? = installer,
     ) = AppFacts(
         packageName = packageName,
         label = packageName,
@@ -45,6 +47,7 @@ class SystemKeysTest {
         vpnAuthorised = false,
         signing = AppSigning(signers, emptyList(), debug = false),
         uid = uid,
+        initiating = initiating,
     )
 
     private val platform = AppSigning(listOf(maker), emptyList(), debug = false)
@@ -117,6 +120,48 @@ class SystemKeysTest {
             // Samsung's installers are Samsung's only: on another maker's phone they are a source like any other.
             assertTrue(installer, FindingKind.UNTRUSTED_SYSTEM_KEY in findings(later, manufacturer = "xiaomi"))
         }
+    }
+
+    @Test
+    fun believesAStoreForAKeyOnlyWhereItRanTheInstall() {
+        val leakedPlatform = AppSigning(listOf(leaked), emptyList(), debug = false)
+        fun findings(app: AppFacts) = Rules.forApp(app, keys = keys.facts(app, leakedPlatform, "samsung"))
+        val shell = PhoneInstalls.SHELL
+        for (store in listOf("com.android.vending", "com.sec.android.app.samsungapps", "com.samsung.android.app.updatecenter")) {
+            for (key in listOf(leaked, test)) {
+                fun later(initiating: String?) = findings(app(signers = listOf(key), installer = store, initiating = initiating))
+                fun update(initiating: String?) = findings(app(signers = listOf(key), isSystem = true, updated = true, installer = store, initiating = initiating))
+                val name = "$store $key"
+                // It ran the install: a note on a leaked key, nothing on the others, as before.
+                assertEquals(name, if (key == leaked) listOf(FindingKind.LEAKED_KEY_FROM_STORE) else emptyList(), later(store))
+                assertEquals(name, if (key == leaked) listOf(FindingKind.LEAKED_KEY_FROM_STORE) else emptyList(), update(store))
+                // Over adb with the store's name, and any other app that wrote it: the warning, whole.
+                for (other in listOf(shell, "com.example.agent")) {
+                    assertTrue("$name $other", FindingKind.UNTRUSTED_SYSTEM_KEY in later(other))
+                    assertEquals("$name $other", listOf(FindingKind.UNTRUSTED_SYSTEM_KEY), update(other))
+                }
+                // Android names no app that ran it: neither the store's app nor an unknown one, and never the store's note.
+                assertEquals(name, listOf(FindingKind.KEY_STORE_UNCONFIRMED), later(null))
+                assertEquals(name, listOf(FindingKind.KEY_STORE_UNCONFIRMED_UPDATE), update(null))
+            }
+        }
+        // What came in the system image is what the phone shipped with, whatever the record says.
+        assertEquals(emptyList<FindingKind>(), findings(app(signers = listOf(leaked), isSystem = true, installer = "com.android.vending", initiating = null)))
+        assertEquals(Severity.MEDIUM, FindingKind.KEY_STORE_UNCONFIRMED.severity)
+        assertEquals(Severity.LOW, FindingKind.KEY_STORE_UNCONFIRMED_UPDATE.severity)
+    }
+
+    @Test
+    fun takesNoInstallOverAdbForThePhonesSetup() {
+        val leakedPlatform = AppSigning(listOf(leaked), emptyList(), debug = false)
+        fun setup(initiating: String?) = keys.facts(app(signers = listOf(leaked), installer = null, initiating = initiating), leakedPlatform, "samsung")
+        // From Android 14 on the shell is named; an installer that cleared its name from the record is too.
+        assertFalse(setup(PhoneInstalls.SHELL).fromSetup)
+        assertFalse(setup("com.example.files").fromSetup)
+        val overAdb = app(signers = listOf(leaked), installer = null, initiating = PhoneInstalls.SHELL)
+        assertTrue(FindingKind.UNTRUSTED_SYSTEM_KEY in Rules.forApp(overAdb, keys = keys.facts(overAdb, leakedPlatform, "samsung")))
+        // With nothing named, setup and an install over adb before Android 14 cannot be told apart.
+        assertTrue(setup(null).fromSetup)
     }
 
     @Test

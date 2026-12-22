@@ -26,15 +26,20 @@ data class KeyFacts(
     /** Why one of its signing keys cannot be trusted, or null. */
     val untrusted: KeyKind?,
     val origin: Origin,
-    /** Installed from Google Play or from the phone maker's own store or installer, by what the installer reported. */
-    val fromTrustedStore: Boolean,
+    /** Google Play, or the phone maker's own store or installer, in Android's record of the install. */
+    val trustedStore: StoreRecord,
     /**
      * Signed with this phone's system key and installed with no installer: put there by the phone's
      * own setup, as Samsung does with apps a user may later remove. An app installed from a file always
-     * has an installer; one installed over adb has none, but adb needs USB debugging, a finding of its own.
+     * has an installer. One installed over adb has none: from Android 14 on Android names the shell as the app
+     * that ran it, so it does not count here; before, the two cannot be told apart, but adb needs USB debugging, a
+     * finding of its own.
      */
     val fromSetup: Boolean = false,
-)
+) {
+    /** Installed from one of them: Android names it as the app that ran the install. */
+    val fromTrustedStore: Boolean get() = trustedStore == StoreRecord.RAN
+}
 
 /**
  * The fingerprints of system signing keys that cannot be trusted, and the rules that read an app's
@@ -62,8 +67,9 @@ class SystemKeys private constructor(private val keys: Map<String, KeyKind>) {
         }
         val stores = setOf(PLAY_STORE) + makerStores(manufacturer) + MAKER_INSTALLERS[manufacturer.lowercase()].orEmpty()
         return KeyFacts(
-            signedWithSystemKey, app.uid == SYSTEM_UID, untrusted(app.signing), origin, app.installer in stores,
-            fromSetup = signedWithSystemKey && app.installer == null,
+            signedWithSystemKey, app.uid == SYSTEM_UID, untrusted(app.signing), origin,
+            trustedStore = StoreRecord.of(app.installer, app.initiating, stores),
+            fromSetup = signedWithSystemKey && app.installer == null && app.initiating == null,
         )
     }
 

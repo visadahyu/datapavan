@@ -158,6 +158,17 @@ class PlanTest {
     }
 
     @Test
+    fun aKeyWhoseStoreIsNotConfirmedMakesNoCard() {
+        // The card asks to uninstall a doubtful copy; where a store is on record and nothing confirms or refutes it, most
+        // such apps are the maker's own.
+        fun items(kind: FindingKind) = Plan.items(input(listOf(app("keyed") to listOf(kind))), PlanLevel.STRICT).items.map { it.reason }
+        assertEquals(listOf(PlanReason.DOUBTFUL_COPY), items(FindingKind.UNTRUSTED_SYSTEM_KEY))
+        assertEquals(emptyList<PlanReason>(), items(FindingKind.KEY_STORE_UNCONFIRMED))
+        assertEquals(emptyList<PlanReason>(), items(FindingKind.KEY_STORE_UNCONFIRMED_UPDATE))
+        assertEquals(emptyList<PlanReason>(), items(FindingKind.STORE_DID_NOT_INSTALL))
+    }
+
+    @Test
     fun theFloorLeavesAppsAloneAndSaysWhich() {
         val keyboard = app("keyboard", granted = listOf(camera), sensors = setOf(Sensor.CAMERA))
         val own = app("org.visadahyu.datapavan", special = setOf(SpecialAccess.USAGE_ACCESS))

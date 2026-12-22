@@ -34,7 +34,8 @@ sealed interface PhoneInstall {
  *   INSTALL_PACKAGES too, but the install came from a computer.
  */
 object PhoneInstalls {
-    private const val SHELL = "com.android.shell"
+    /** Whose name Android 14 and later record for every install by the shell's or root's user, whatever was asked. */
+    const val SHELL = "com.android.shell"
 
     /**
      * [installer] is the installer of record and [initiating] the app that ran the install, null where Android names none.

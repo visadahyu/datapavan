@@ -34,8 +34,20 @@ enum class FindingKind(val severity: Severity) {
      * ([PhoneInstall.OnRecord]): under [UNKNOWN_SOURCE]'s title, with words that say what cannot be told.
      */
     PHONE_ON_RECORD(Severity.INFO),
+    /** A store is on record as the installer, and Android names another app that ran the install ([StoreRecord.ANOTHER_RAN]). */
+    STORE_DID_NOT_INSTALL(Severity.INFO),
     SIGNER_UNKNOWN(Severity.INFO),
     LEAKED_KEY_FROM_STORE(Severity.INFO),
+    /**
+     * [UNTRUSTED_SYSTEM_KEY]'s key on an app whose record names a store that nothing confirms ([StoreRecord.UNCONFIRMED]):
+     * neither a store's app nor an unknown one, and said so, with no card in the plan.
+     */
+    KEY_STORE_UNCONFIRMED(Severity.MEDIUM),
+    /**
+     * The same on an update of an app that came with the phone. Low: the maker signs most of its own apps with this key, so
+     * on a phone of Android 10, or one updated from it, every such app the store updated has it.
+     */
+    KEY_STORE_UNCONFIRMED_UPDATE(Severity.LOW),
 
     // Device
     SYSTEM_KEY_PUBLIC(Severity.HIGH),
@@ -149,12 +161,14 @@ object Rules {
         keys?.untrusted?.let { kind ->
             // Code from the system image is what the phone shipped with; anything installed later, or an
             // update, could be malware posing as a system app, unless the maker's store, Play or the
-            // phone's own setup put it there.
-            val later = keys.origin != Origin.SYSTEM_IMAGE
+            // phone's own setup put it there. A store that is only on record does not settle it: whoever installs over
+            // adb writes that name.
             when {
-                later && !keys.fromTrustedStore && !keys.fromSetup -> add(FindingKind.UNTRUSTED_SYSTEM_KEY)
-                later && kind == KeyKind.LEAKED -> add(FindingKind.LEAKED_KEY_FROM_STORE)
-                else -> Unit
+                keys.origin == Origin.SYSTEM_IMAGE -> Unit
+                keys.fromTrustedStore || keys.fromSetup -> if (kind == KeyKind.LEAKED) add(FindingKind.LEAKED_KEY_FROM_STORE)
+                keys.trustedStore == StoreRecord.UNCONFIRMED ->
+                    add(if (keys.origin == Origin.INSTALLED_LATER) FindingKind.KEY_STORE_UNCONFIRMED else FindingKind.KEY_STORE_UNCONFIRMED_UPDATE)
+                else -> add(FindingKind.UNTRUSTED_SYSTEM_KEY)
             }
         }
         if (SdkCategory.TRAFFIC_SHARING in sdks) add(FindingKind.TRAFFIC_SHARING)
@@ -178,13 +192,16 @@ object Rules {
         if (!app.isSystem && app.sensors.isNotEmpty()) add(FindingKind.SENSORS)
         if (trackers != null && trackers.embedded.isNotEmpty()) add(FindingKind.TRACKERS)
         // What the phone's own software installed is told as that, whatever installer of record it named (ADR 0050, decision
-        // 1): Samsung's update center installs Calendar and Clock on the Galaxy A56. Where Android does not say which app
-        // ran the install, the maker's own stores and installers on its phones (keys.fromTrustedStore, `SystemKeys`) are
-        // no unknown source, as before, and another app of the phone's own on record is told as no more than that.
+        // 1): Samsung's update center installs Calendar and Clock on the Galaxy A56. A store, one of the known ones or the
+        // maker's own on its phones (`SystemKeys`), is believed where it ran the install. Where it is on record and another
+        // app ran the install, that is a finding; where Android names no app that ran it, the page's line says so and no
+        // finding is given, since every app of an Android 10 phone is so.
+        val store = StoreRecord.of(app.installer, app.initiating, KNOWN_STORES).or(keys?.trustedStore ?: StoreRecord.NONE)
         when {
             app.isSystem -> Unit
             app.phoneInstall is PhoneInstall.Ran -> add(FindingKind.INSTALLED_BY_PHONE)
-            app.installer in KNOWN_STORES || keys?.fromTrustedStore == true -> Unit
+            store == StoreRecord.RAN || store == StoreRecord.UNCONFIRMED -> Unit
+            store == StoreRecord.ANOTHER_RAN -> add(FindingKind.STORE_DID_NOT_INSTALL)
             app.phoneInstall is PhoneInstall.OnRecord -> add(FindingKind.PHONE_ON_RECORD)
             else -> add(FindingKind.UNKNOWN_SOURCE)
         }

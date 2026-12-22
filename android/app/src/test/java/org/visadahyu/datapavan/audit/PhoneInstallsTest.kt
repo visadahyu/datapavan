@@ -105,6 +105,8 @@ class PhoneInstallsTest {
         for (store in Stores.names.keys) assertNull(store, judge(store, store))
         assertNull(judge("com.heytap.market", "com.heytap.market", makerStores = SystemKeys.makerStores("OPPO")))
         assertEquals(PhoneInstall.Ran("com.heytap.market"), judge("com.heytap.market", "com.heytap.market", makerStores = SystemKeys.makerStores("samsung")))
+        // F-Droid's Privileged Extension is a system app that holds INSTALL_PACKAGES, and a store.
+        assertTrue("org.fdroid.fdroid.privileged" in Stores.names)
         // Samsung's update center is its installer, not a store.
         val center = "com.samsung.android.app.updatecenter"
         assertEquals(PhoneInstall.Ran(center), judge(center, center, makerStores = SystemKeys.makerStores("samsung")))
@@ -130,11 +132,11 @@ class PhoneInstallsTest {
         assertEquals(listOf(FindingKind.INSTALLED_BY_PHONE), findings(PhoneInstall.Ran(agent), agent))
         // Even where the installer named a store, or the maker's own installer vouches for the key.
         assertEquals(listOf(FindingKind.INSTALLED_BY_PHONE), findings(PhoneInstall.Ran(agent), "com.android.vending"))
-        val vouched = KeyFacts(systemKey = false, runsAsSystem = false, untrusted = null, origin = Origin.INSTALLED_LATER, fromTrustedStore = true)
+        val vouched = KeyFacts(systemKey = false, runsAsSystem = false, untrusted = null, origin = Origin.INSTALLED_LATER, trustedStore = StoreRecord.RAN)
         assertEquals(listOf(FindingKind.INSTALLED_BY_PHONE), findings(PhoneInstall.Ran(agent), agent, vouched))
         assertEquals(listOf(FindingKind.PHONE_ON_RECORD), findings(PhoneInstall.OnRecord(agent), agent))
         assertEquals(emptyList<FindingKind>(), findings(PhoneInstall.OnRecord(agent), agent, vouched))
-        // As before for ordinary apps, for no installer, and for the stores.
+        // As before for ordinary apps, for no installer, and for a store that nothing contradicts.
         assertEquals(listOf(FindingKind.UNKNOWN_SOURCE), findings(null, "com.example.files"))
         assertEquals(listOf(FindingKind.UNKNOWN_SOURCE), findings(null, null))
         assertEquals(emptyList<FindingKind>(), findings(null, "com.android.vending"))

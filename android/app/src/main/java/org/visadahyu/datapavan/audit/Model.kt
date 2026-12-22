@@ -66,6 +66,11 @@ data class AppFacts(
     val vpnUnread: Boolean = false,
     /** Where the phone's own software stands in the record of this app's install ([PhoneInstalls], ADR 0050, decision 1). */
     val phoneInstall: PhoneInstall? = null,
+    /**
+     * The app that ran the last install or update (the initiating package), which, unlike [installer], nothing else can
+     * set; null where Android names none, as Android 10 never does ([StoreRecord]).
+     */
+    val initiating: String? = null,
 )
 
 /**

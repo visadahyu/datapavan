@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
     ADR 0050, decision 1: which apps the phone's own software installed, in place of "Not from a known app store" for them.
+    And the installer on Android's record where it is a store that did not run the install, or that nothing confirms.
     The words hold to ADR 0025's list: what Android records and what it does not, never that the user did not agree, which
     Datapavan cannot know. In English only until ADR 0030's next round translates them into the seven other languages; they
     then move into strings.xml, where scripts/check-translations.py holds them to every language. Until then the
@@ -27,4 +28,22 @@
     <!-- The app list's filter for the finding above, and the note under its list. -->
     <string name="filter_phone_installed">Installed by the phone\'s software</string>
     <string name="phone_installed_note">Android keeps only the last installer of each app. An app that a store has updated since is not in this list, and Android 10 does not say which app ran an install.</string>
+    <!-- An installer of record is only a name, which an install over adb sets to anything. On an app's page, in place of
+         "Installed from %1$s", where a store is on record and Android does not name the app that ran the install; %1$s is
+         the store's name. -->
+    <string name="detail_store_unconfirmed">Installer on Android\'s record: %1$s. Android does not say which app ran the install.</string>
+    <!-- The same where Android names another app that ran the install, which the finding below tells. -->
+    <string name="detail_store_on_record">Installer on Android\'s record: %1$s</string>
+    <!-- A finding, of information. -->
+    <string name="finding_record_title">The installer on record did not install this app</string>
+    <!-- Where Android's shell ran the install, as every install over adb does from Android 14 on; %1$s is the installer on
+         record (installer_named). An app on the phone can be given adb's rights too, so no computer is claimed. -->
+    <string name="finding_record_shell_body">Android\'s record names %1$s as the installer, but the install was run through Android\'s debugging (adb). A computer connected by USB installs apps this way. So can an app on the phone that was given the same rights. Both can put any app\'s name on the record. If this was not you, someone who had your phone unlocked may have done it.</string>
+    <!-- Where another app ran it: %1$s is the installer on record, %2$s the app that ran the install. -->
+    <string name="finding_record_app_body">Android\'s record names %1$s as the installer, but %2$s ran the install. The name on the record can be changed, so it does not show where the app came from.</string>
+    <!-- Under "Signed with a leaked or public system key", where the store on record cannot be confirmed; %1$s is that store
+         (installer_named). It never says that the app did not come from there. -->
+    <string name="finding_key_unconfirmed_body">This app is signed with one of Android\'s public test keys or a phone maker\'s leaked system key. Android\'s record names %1$s as its installer but does not say which app ran the install, so Datapavan cannot confirm it. Some phone makers still sign their own apps with such a key, and malware is signed this way too. If you do not know this app, find out where it comes from.</string>
+    <!-- The same for an update of an app that came with the phone. -->
+    <string name="finding_key_unconfirmed_update_body">This app came with the phone and was updated since. It is signed with one of Android\'s public test keys or a phone maker\'s leaked system key. Android\'s record names %1$s as the installer of the update but does not say which app ran it, so Datapavan cannot confirm it. Some phone makers still sign their own apps with such a key. Anyone who holds it can make such an update too.</string>
 </resources>

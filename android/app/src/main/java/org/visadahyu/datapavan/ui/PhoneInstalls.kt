@@ -56,6 +56,6 @@ internal fun phoneInstallText(words: PhoneInstallWords, labels: (String) -> Stri
 
 /** An installer by its name on this phone, which is its own choice, and its package name, which always shows. */
 @Composable
-private fun installerNamed(packageName: String, label: String?): String =
+internal fun installerNamed(packageName: String, label: String?): String =
     label?.takeIf { it.isNotBlank() && it != packageName }?.let { stringResource(R.string.installer_named, isolate(it), isolateLtr(packageName)) }
         ?: isolateLtr(packageName)

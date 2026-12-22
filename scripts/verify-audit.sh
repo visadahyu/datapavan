@@ -9,7 +9,8 @@
 # needing it (ADR 0021). Usage access is checked both ways: without it, the overview asks for it;
 # with it, the overview shows network use, and the fixture's page its use and that it was never
 # opened (ADR 0022). Last, the fixture is signed with AOSP's public platform test key and must be
-# reported as signed with a key that cannot be trusted (ADR 0023). Everything is undone afterwards.
+# reported as signed with a key that cannot be trusted (ADR 0023), and installed once more over adb with
+# a store's name on Android's record, which must not be believed. Everything is undone afterwards.
 #
 # Android 10 lets no ordinary app read another app's app-ops (ADR 0059): there the fixture's install
 # unknown apps and its VPN permission, which it holds, must be said to be unreadable on its page and
@@ -29,6 +30,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 FIXTURE=org.visadahyu.datapavan.fixture
 IMPOSTOR=com.github.dyhkwong.sagernet
+STORE=org.fdroid.basic
+STORE_PUT=""
 DATAPAVAN=org.visadahyu.datapavan
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
@@ -48,6 +51,7 @@ cleanup() {
     adb shell settings delete secure enabled_accessibility_services >/dev/null 2>&1 || true
     adb uninstall "$FIXTURE" >/dev/null 2>&1 || true
     adb uninstall "$IMPOSTOR" >/dev/null 2>&1 || true
+    [ -z "$STORE_PUT" ] || adb uninstall "$STORE" >/dev/null 2>&1 || true
     if [ -n "$CA_FILE" ]; then
         adb shell rm -f "/data/misc/user/0/cacerts-added/$CA_FILE" >/dev/null 2>&1 || true
     fi
@@ -285,6 +289,31 @@ within 15 fixture_page || fail "the public-key fixture's page did not open withi
 open_sections
 expect "Signed with a leaked or public system key"
 expect "Its key is one of Android"
+
+# The same app installed over adb with a store's name on Android's record: the store is not believed (ADR 0050's lab rows,
+# docs/spikes/2026-12-bh10-install-sources.md). The store is the fixture again, under F-Droid Basic's package name. From
+# Android 14 on Android names the shell as the app that ran the install, and the page says so; before, it names none, and
+# the page says that and gives no finding. The key's warning stands either way: F-Droid vouches for no system key.
+if adb shell pm path "$STORE" >/dev/null 2>&1; then fail "$STORE is on this emulator already: this check puts a stand-in there"; fi
+store_apk=$("$ROOT/scripts/fixture-app/build.sh" "$STORE" | tail -1)
+adb uninstall "$FIXTURE" >/dev/null 2>&1 || true
+STORE_PUT=1
+adb install -r "$store_apk" >/dev/null
+adb install -i "$STORE" "$public_key_apk" >/dev/null
+adb shell am force-stop "$DATAPAVAN"
+# Opened by its package: the stand-in store has the same name on the list.
+start_w -n "$DATAPAVAN/org.visadahyu.datapavan.MainActivity" --es screen_for_tests "app:$FIXTURE" >/dev/null
+within 60 fixture_page || fail "the fixture's page did not open with a store on its record"
+scroll_to_top
+if sdk_below 34; then
+    expect_holding "Android does not say which app ran the install"
+    nowhere_holding "The installer on record did not install this app" || fail "a finding is given where Android names no app that ran the install"
+else
+    expect "The installer on record did not install this app"
+    expect_holding "but the install was run through Android"
+fi
+nowhere_holding "Installed from F-Droid" || fail "the page says that the store installed an app that was installed over adb"
+expect "Signed with a leaked or public system key"
 
 no_crash_since "$run_mark" "$DATAPAVAN" || fail "$(crash_said $? verify-audit.sh "$DATAPAVAN")"
 echo "ok: no crash"

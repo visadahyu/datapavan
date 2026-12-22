@@ -19,6 +19,16 @@ All notable changes to this project are documented here. The format follows
   project's own apps. **Not measured yet:** the installs of a real phone maker's or operator's software, with a SIM made for
   the lab, and what a phone holds after a factory reset. Both wait for the lab.
 
+### Fixed
+
+- A store is believed only where Android names it as the app that ran the install. Until now the audit took the installer
+  on Android's record for it, and an install over USB can write any app's name there: an app put on the phone that way with
+  Google Play's name got no finding, and the warning about a leaked or public system key became a note. From Android 14 on
+  the page now says that the installer on record did not install the app, and that it was installed through Android's
+  debugging. Where Android does not name the app that ran the install, as on Android 10 and for apps installed before a
+  phone was updated from it, the page says so and gives no finding for that alone; the key's warning then stays, at a lower
+  level, and says that the store cannot be confirmed.
+
 ## [0.2.1] - 2026-12-11
 
 The first release of **Datapavan Advanced**, and **Datapavan Basic 0.2.1**, from one commit under one tag. 0.2.0 was

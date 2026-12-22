@@ -252,6 +252,7 @@ class AppCollector(private val context: Context) {
             phoneInstall = PhoneInstalls.judge(
                 isSystem, source.installer, source.initiating, installers, SystemKeys.makerStores(Build.MANUFACTURER.orEmpty()), ::installerFacts,
             ),
+            initiating = source.initiating,
         )
     }
 
