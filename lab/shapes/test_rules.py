@@ -44,14 +44,33 @@ class Steady(unittest.TestCase):
         self.assertFalse(R1(window_s=4, spread_pm=374).holds(seconds([12, 16, 20, 32])))
         self.assertTrue(R1(window_s=4, spread_pm=375).holds(seconds([12, 16, 20, 32])))
 
+    def test_the_seconds_far_from_the_median(self):
+        rule = lambda **more: R1(**{"window_s": 5, "spread": rules.MEDIAN, "spread_pm": 100, "off_s": 1, **more})
+        # The median is 20, a tenth of it 2: 18 and 22 are near, 17 and 23 far.
+        self.assertTrue(rule(off_s=0).holds(seconds([18, 20, 22, 20, 21])))
+        self.assertTrue(rule().holds(seconds([17, 20, 22, 20, 21])))
+        self.assertTrue(rule().holds(seconds([18, 20, 23, 20, 21])))
+        self.assertFalse(rule().holds(seconds([17, 20, 23, 20, 21])))
+        self.assertTrue(rule(off_s=2).holds(seconds([17, 20, 23, 20, 21])))
+        # Of an even number the median lies between the two in the middle, 20 and 25: 22.5, and a tenth of it 2.25.
+        self.assertEqual([rules.far_from_median([20, 20, 25, 25], pm) for pm in (111, 112)], [4, 0])
+        # Of an odd number it is the one in the middle, whatever stands beside it.
+        self.assertEqual(rules.far_from_median([10, 18, 20, 22, 30], 100), 2)
+        self.assertEqual(rules.far_from_median([20], 1), 0)
+        # One quiet second in five: the deviation is half the mean, and the median does not move.
+        self.assertFalse(R1(window_s=5, spread_pm=499).holds(seconds([20, 0, 20, 20, 20])))
+        self.assertTrue(rule().holds(seconds([20, 0, 20, 20, 20])))
+
     def test_what_is_received_plays_no_part(self):
         window = [Second(20, 900, 20, 2000, 900_000)] * 30
         self.assertTrue(R1().holds(window))
 
     def test_constants_out_of_range(self):
+        R1(spread=rules.MEDIAN, off_s=29)
         R1(window_s=60, small_share_pm=1000), R1(window_s=2, small_share_pm=501, hold_s=0, min_per_s=1, small_max=0, spread_pm=1)
         for bad in (dict(window_s=61), dict(window_s=1), dict(small_share_pm=500), dict(small_share_pm=1001), dict(spread_pm=0),
-                    dict(min_per_s=0), dict(hold_s=-1), dict(small_max=-1)):
+                    dict(min_per_s=0), dict(hold_s=-1), dict(small_max=-1), dict(off_s=1), dict(spread="range"), dict(spread=rules.MEDIAN, off_s=-1),
+                    dict(spread=rules.MEDIAN, off_s=30)):
             with self.assertRaises(ValueError):
                 R1(**bad)
 
@@ -83,6 +102,12 @@ class Statements(unittest.TestCase):
         # 0, 30, 30: mean 20, standard deviation 14.1, 0.707 of it.
         self.assertEqual(self.said([0, 30, 30], R1(window_s=3, spread_pm=708)), [(100, 103, 103)])
         self.assertEqual(self.said([0, 30, 30], R1(window_s=3, spread_pm=707)), [])
+
+    def test_runs(self):
+        self.assertEqual(rules.runs([1, 2, 3, 5, 6, 9]), [[1, 3], [5, 6], [9, 9]])
+        self.assertEqual(rules.runs([]), [])
+        # Runs apart by less than the hold are one statement, whose end is the last's.
+        self.assertEqual([rules.spans([(0, 2), (5, 6)], 4, hold) for hold in (1, 2)], [[(0, 4, 6), (5, 9, 10)], [(0, 4, 10)]])
 
     def test_its_packets_and_bytes(self):
         s, = rules.statements(run([20, 20, 20, 21], size=80), self.RULE)

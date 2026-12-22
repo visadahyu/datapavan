@@ -18,7 +18,7 @@ python3 -I lab/shapes/shapes.py counts OUT/voice-20-0/trace-0.bin
 python3 -I lab/shapes/shapes.py statements OUT/voice-20-0/trace-0.bin
 python3 -I lab/shapes/shapes.py score OUT/*
 python3 -I lab/shapes/shapes.py rules                  each constant, and where its value comes from
-lab/shapes/test.sh                                     the tools' tests, a quarter minute
+lab/shapes/test.sh                                     the tools' tests, a minute
 lab/shapes/test.sh speech                              and every speech table made again, a minute
 lab/shapes/test.sh engine                              and the engine's own code on the shared vectors, a few minutes
 lab/shapes-app/test.sh                                 the sender's tests, and the chain from it to the table, two minutes
@@ -31,6 +31,7 @@ lab/shapes-app/test.sh                                 the sender's tests, and t
 | [rules.py](rules.py) | R1, a steady small-packet upload (ADR 0061, decision 3), and R0, two-way traffic (ADR 0060, decision 1, as accepted on 2026-12-15) |
 | [classes.py](classes.py) | The classes of traffic, each with its two labels: steady and small, and carrying audio |
 | [scoring.py](scoring.py) | A session's label and files, and the score table |
+| [fit.py](fit.py) | Fixes R1's free constants on the training sessions, and says how far the choice rests on one sender |
 | [intervals.py](intervals.py) | The table's 95 % intervals |
 | [plans.py](plans.py) | What each class sends, by moment and size: a plan the sender and its peer play |
 | [peer.py](peer.py) | The sender's other end: gives it the plan, plays its own side, keeps the sender's log |
@@ -92,7 +93,8 @@ person, and no packet trace is published.
   Once ADR 0061 is built, its code replaces this copy, or a test of its own reads the same vectors with packets added.
 - **R1's constants are not the product's.** ADR 0061 gives a first window (30 seconds) and a first size (300 bytes). How
   much of it must be small, how much the rate may vary, the least rate and how long a statement outlives a break are
-  marked "training" by `shapes.py rules`: the values here only let the tools run.
+  marked "training" by `shapes.py rules`: the values here only let the tools run. `fit.py` fixes them, on training sessions
+  alone, before the registration; it refuses made-up sessions for that.
 - **R0 does not ship.** ADR 0060's amendment of 2026-12-21 took the traffic test out of what counts as a call.
 - **A row is one class, one condition and one family of senders.** The table has no total: a rate over several classes would
   be that of the mix the lab chose.

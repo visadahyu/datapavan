@@ -99,11 +99,17 @@ def check_label(label):
         raise SessionError(name + "a steady class without steady_ms")
 
 
-def load(folder):
-    """The session in `folder`, its files checked against their hashes."""
+def load_label(folder):
+    """The label of the session in `folder`."""
     with open(os.path.join(folder, "session.json"), encoding="utf-8") as f:
         label = json.load(f)
     check_label(label)
+    return label
+
+
+def load(folder):
+    """The session in `folder`, its files checked against their hashes."""
+    label = load_label(folder)
     blobs = []
     for entry in label["files"]:
         if os.path.basename(entry["name"]) != entry["name"]:
@@ -137,26 +143,45 @@ def _common(a, b):
     return max(0, min(a.stop, b.stop) - max(a.start, b.start))
 
 
+def times(label, wall_start):
+    """The session's whole seconds, and those of each of its steady intervals, on the wall clock of its counts."""
+    return _seconds(wall_start, (label["from_ms"], label["to_ms"])), [_seconds(wall_start, i) for i in label["steady_ms"]]
+
+
+def raised_within(stated, whole):
+    """Whether a statement first shown at `stated` is the session's: its window may reach into the second the session began
+    in."""
+    return whole.start < stated <= whole.stop
+
+
+def is_false(first, stated, steady, window_s):
+    """Whether less than half of the window that raised a statement lies in steady seconds. In whole numbers, twice the
+    seconds shared against the window."""
+    return 2 * sum(_common(range(first, stated), i) for i in steady) < window_s
+
+
+def finds(first, end, episode, window_s):
+    """Whether a statement spans at least half a window of an episode."""
+    return 2 * _common(range(first, end), episode) >= window_s
+
+
 def score(session, r1, r0):
     """What the session gives the table."""
     label, start = session.label, session.trace.wall_start
-    whole = _seconds(start, (label["from_ms"], label["to_ms"]))
-    steady = [_seconds(start, i) for i in label["steady_ms"]]
+    whole, steady = times(label, start)
     out = Scored(outside=len(whole) - sum(len(s) for s in steady))
     said = []
-    # A statement is the session's when it was raised within it: its window may reach into the second the session began in.
     for run in counters.derive(session.trace.events, r1.small_max, r1.counting):
-        said += [s for s in rules.statements(run, r1) if s.uid == label["uid"] and whole.start < s.stated <= whole.stop]
+        said += [s for s in rules.statements(run, r1) if s.uid == label["uid"] and raised_within(s.stated, whole)]
     out.statements = len(said)
-    # Twice the seconds shared against the window: at least half, in whole numbers.
-    out.false = sum(1 for s in said if 2 * sum(_common(range(s.first, s.stated), i) for i in steady) < r1.window_s)
+    out.false = sum(1 for s in said if is_false(s.first, s.stated, steady, r1.window_s))
     # From the end of the window that raised it to the check that ends it, a second after the last that held it, and its hold.
     shown = {t for s in said for t in range(s.stated, s.end + 1 + r1.hold_s)}
     out.outside_shown = len(shown.intersection(whole)) - sum(len(shown.intersection(s)) for s in steady)
     for interval, seconds in zip(label["steady_ms"], steady):
         if len(seconds) < r1.window_s:
             continue
-        spans = [s for s in said if 2 * _common(range(s.first, s.end), seconds) >= r1.window_s]
+        spans = [s for s in said if finds(s.first, s.end, seconds, r1.window_s)]
         if out.episodes == 0 and spans:
             out.first = (spans[0].stated * 1000 - start - interval[0]) / 1000
         out.episodes += 1
@@ -172,7 +197,7 @@ def score(session, r1, r0):
 
 
 def table(sessions, r1, r0):
-    """(rows, voids): the sessions scored, by class, condition and family; and (name, why) of each that is void."""
+    """(rows, voids): the sessions, one at a time as they come, scored by class, condition and family; and (name, why) of each that is void."""
     rows, voids = {}, []
     for s in sessions:
         why = void(s.trace)
@@ -207,17 +232,17 @@ def cells(row):
     c["outside_hours"], c["false"] = f"{hours:.2f}", sum(x.false for x in s)
     if hours:
         low, high = intervals.poisson(c["false"], hours)
-        c.update(false_per_hour=_rate(c["false"] / hours), poisson_low=_rate(low), poisson_high=_rate(high))
+        c.update(false_per_hour=rate(c["false"] / hours), poisson_low=rate(low), poisson_high=rate(high))
         c["outside_shown_share"] = f"{sum(x.outside_shown for x in s) / sum(x.outside for x in s):.3f}"
         exposed = [x for x in s if x.outside]
         fit = intervals.negative_binomial([x.false for x in exposed], [x.outside / 3600 for x in exposed])
         if fit:
-            c.update(nb_low=_rate(fit[2]), nb_high=_rate(fit[3]))
+            c.update(nb_low=rate(fit[2]), nb_high=rate(fit[3]))
     with_episodes = [x for x in s if x.episodes]
     c["episodes"], c["missed"] = sum(x.episodes for x in s), sum(x.missed for x in s)
     if with_episodes:
         c["miss_share"] = f"{c['missed'] / c['episodes']:.3f}"
-        _bounds(c, "miss", intervals.cluster_wilson([x.missed for x in with_episodes], [x.episodes for x in with_episodes]))
+        bounds(c, "miss", intervals.cluster_wilson([x.missed for x in with_episodes], [x.episodes for x in with_episodes]))
         c["shown_share"] = f"{sum(x.shown_seconds for x in s) / sum(x.episode_seconds for x in s):.3f}"
         firsts = sorted(x.first for x in s if x.first is not None)
         # A first episode with no statement has no time to it: it is among the missed, and not in the median.
@@ -225,12 +250,12 @@ def cells(row):
             c["first_median_s"] = f"{(firsts[(len(firsts) - 1) // 2] + firsts[len(firsts) // 2]) / 2:.1f}"
             c["first_max_s"] = f"{firsts[-1]:.1f}"
     c["sessions_stated"] = sum(1 for x in s if x.statements)
-    _bounds(c, "stated", intervals.wilson(c["sessions_stated"], n))
+    bounds(c, "stated", intervals.wilson(c["sessions_stated"], n))
     judged = [x for x in s if x.windows]
     if judged:
         c["r0_windows"], c["r0_held"] = sum(x.windows for x in judged), sum(x.held for x in judged)
         c["r0_share"] = f"{c['r0_held'] / c['r0_windows']:.3f}"
-        _bounds(c, "r0", intervals.cluster_wilson([x.held for x in judged], [x.windows for x in judged]))
+        bounds(c, "r0", intervals.cluster_wilson([x.held for x in judged], [x.windows for x in judged]))
     return [str(c[k]) for k in COLUMNS]
 
 
@@ -238,13 +263,15 @@ def _yes(label):
     return "yes" if label else "no"
 
 
-def _rate(x):
+def rate(x):
+    """A rate an hour as text; "none" where it is no bound at all."""
     return "none" if x > NO_BOUND else f"{x:.3f}"
 
 
-def _bounds(c, name, interval):
+def bounds(c, name, interval, form="{:.3f}".format):
+    """Writes an interval, where there is one, into the columns NAME_low and NAME_high."""
     if interval:
-        c[f"{name}_low"], c[f"{name}_high"] = (f"{x:.3f}" for x in interval)
+        c[f"{name}_low"], c[f"{name}_high"] = map(form, interval)
 
 
 def registration(path):
@@ -254,17 +281,20 @@ def registration(path):
     return data["registered_ms"], rules.from_json(rules.R1, data["r1"]), rules.from_json(rules.R0, data["r0"])
 
 
-def may_score(sessions, registered_ms):
-    """The one split of `sessions`. Refused: none; two splits together; a held-out or external session with no
-    registration; a held-out one recorded before it."""
-    splits = {s.label["split"] for s in sessions}
+def may_score(labels, registered_ms):
+    """The one split of the sessions with these labels. Refused: none; two splits together; a held-out or external session
+    with no registration."""
+    splits = {label["split"] for label in labels}
     if len(splits) != 1:
         raise SessionError(f"one split at a time, not {sorted(splits) or 'none'}")
     split, = splits
     if split in ("heldout", "external") and registered_ms is None:
         raise SessionError(f"{split} sessions are read only by registered rules (--registration)")
-    if split == "heldout":
-        early = [s.label["session"] for s in sessions if s.trace.wall_start <= registered_ms]
-        if early:
-            raise SessionError(f"recorded before the registration: {', '.join(early)}")
     return split
+
+
+def recorded_after(session, registered_ms):
+    """The session; refused where it is held out and was recorded before the registration."""
+    if session.label["split"] == "heldout" and session.trace.wall_start <= registered_ms:
+        raise SessionError(f"recorded before the registration: {session.label['session']}")
+    return session

@@ -78,14 +78,14 @@ def statements(args):
 
 def score(args):
     registered, r1, r0 = chosen(args)
-    sessions = [scoring.load(folder) for folder in args.session]
-    split = scoring.may_score(sessions, registered)
+    split = scoring.may_score([scoring.load_label(folder) for folder in args.session], registered)
+    # One trace at a time in memory: a night's are gigabytes.
+    rows, voids = scoring.table((scoring.recorded_after(scoring.load(folder), registered) for folder in args.session), r1, r0)
     if split == "test":
         print("# Made-up sessions: this table tests the tools. It measures no rule.")
     elif split == "training":
         print("# Training sessions: the rules' constants may have been fitted to them. Not an error to cite.")
     print(f"# split={split} r1={json.dumps(rules.asdict(r1))} r0={json.dumps(rules.asdict(r0))}")
-    rows, voids = scoring.table(sessions, r1, r0)
     tsv("split", *scoring.COLUMNS)
     for row in rows:
         tsv(split, *scoring.cells(row))

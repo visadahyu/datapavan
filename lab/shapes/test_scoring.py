@@ -221,14 +221,18 @@ class Labels(unittest.TestCase):
             scoring.check_label(label)
 
     def test_which_sessions_may_be_read(self):
-        s = lambda split, start=WALL: session("mqtt", [], split=split, start=start)
-        self.assertEqual(scoring.may_score([s("training"), s("training")], None), "training")
-        self.assertEqual(scoring.may_score([s("external")], WALL + 1), "external")
-        self.assertEqual(scoring.may_score([s("heldout", WALL + 1)], WALL), "heldout")
-        for sessions, registered in (([], None), ([s("training"), s("test")], None), ([s("heldout")], None), ([s("external")], None),
-                                     ([s("heldout", WALL + 1), s("heldout")], WALL)):
+        s = lambda split: session("mqtt", [], split=split)
+        may = lambda splits, registered: scoring.may_score([s(split).label for split in splits], registered)
+        self.assertEqual(may(["training", "training"], None), "training")
+        self.assertEqual(may(["external"], WALL), "external")
+        self.assertEqual(may(["heldout"], WALL), "heldout")
+        for splits in ([], ["training", "test"], ["heldout"], ["external"]):
             with self.assertRaises(SessionError):
-                scoring.may_score(sessions, registered)
+                may(splits, None)
+        self.assertEqual(scoring.recorded_after(s("heldout"), WALL - 1).label["split"], "heldout")
+        self.assertEqual(scoring.recorded_after(s("external"), WALL).label["split"], "external")  # others recorded it, years before
+        with self.assertRaises(SessionError):
+            scoring.recorded_after(s("heldout"), WALL)
 
 
 class CommandLine(unittest.TestCase):

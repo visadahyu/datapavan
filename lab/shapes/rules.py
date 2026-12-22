@@ -11,11 +11,18 @@ R0 is ADR 0060 decision 1 as accepted on 2026-12-15: in each 5-second window of 
 and received at least 10 packets and 1 KB each way. The amendment of 2026-12-21 took the test out of the product, so R0's
 error is of a rule that does not ship. With `both_s` 4 it is the form BH2's spike measured.
 
+The ADR's "spread" is a word, not a statistic. Two are here: the packets per second's standard deviation over their mean, and,
+in case one quiet second costs the first too much, the seconds that lie far from the median. Which one, the training
+sessions say (fit.py).
+
 All arithmetic is in whole numbers, so that an engine that builds the same rule gets the same answers to the last bit.
 """
 from dataclasses import asdict, dataclass, fields
 
 from counters import PAYLOAD
+
+DEVIATION = "deviation"  # the standard deviation over the mean stays below spread_pm
+MEDIAN = "median"  # at most off_s seconds of the window lie further than spread_pm of the median from it
 
 
 @dataclass(frozen=True)
@@ -25,7 +32,9 @@ class R1:
     window_s: int = 30
     small_max: int = 300
     small_share_pm: int = 900
+    spread: str = DEVIATION
     spread_pm: int = 250
+    off_s: int = 0
     min_per_s: int = 10
     hold_s: int = 0
     counting: str = PAYLOAD
@@ -34,7 +43,9 @@ class R1:
         "window_s": "adr",  # "first 30 seconds"; the engine keeps 60, so at most 60
         "small_max": "adr",  # decision 1: "first 300 bytes"
         "small_share_pm": "training",  # "mostly small ones"
-        "spread_pm": "training",  # the bound on the packets per second's standard deviation over their mean
+        "spread": "training",  # which statistic "the spread of its packets per second" is
+        "spread_pm": "training",  # its bound: "below a bound"
+        "off_s": "training",  # of the median's statistic alone: how many seconds may lie further than that
         "min_per_s": "training",  # not in the ADR: without it one packet a second, perfectly steady, is stated
         "hold_s": "training",  # not in the ADR: how long a statement outlives a window that fails, before a new one
         "counting": "open",  # not in the ADR: whether a packet without payload counts (counters.py)
@@ -47,18 +58,65 @@ class R1:
             raise ValueError("small_share_pm: mostly small means more than half")
         if self.spread_pm <= 0 or self.min_per_s < 1 or self.hold_s < 0 or self.small_max < 0:
             raise ValueError("a bound out of its range")
+        if self.spread not in (DEVIATION, MEDIAN) or not 0 <= self.off_s < self.window_s or (self.spread == DEVIATION and self.off_s):
+            raise ValueError("spread: deviation, which takes no off_s, or median with off_s below the window")
 
     def holds(self, window):
-        """Whether the rule holds over `window`, one Second for each of its seconds. The spread is the population's
-        standard deviation over the mean: n * sum(x^2) - sum(x)^2 against (spread * sum(x))^2, strictly below."""
+        """Whether the rule holds over `window`, one Second for each of its seconds."""
         n = len(window)
-        total = sum(s.up for s in window)
+        ups = [s.up for s in window]
+        total = sum(ups)
         if total < self.min_per_s * n:
             return False
         if sum(s.small for s in window) * 1000 < self.small_share_pm * total:
             return False
-        squares = sum(s.up * s.up for s in window)
-        return (n * squares - total * total) * 1_000_000 < self.spread_pm * self.spread_pm * total * total
+        if self.spread == DEVIATION:
+            return below_deviation(n, total, sum(x * x for x in ups), self.spread_pm)
+        return far_from_median(sorted(ups), self.spread_pm) <= self.off_s
+
+
+def below_deviation(n, total, squares, bound_pm):
+    """Whether the population's standard deviation over the mean is strictly below the bound, squared to stay whole:
+    n * sum(x^2) - sum(x)^2 against (bound * sum(x))^2."""
+    return (n * squares - total * total) * 1_000_000 < bound_pm * bound_pm * total * total
+
+
+def far_from_median(ordered, bound_pm):
+    """How many of the `ordered` counts lie further from their median than `bound_pm` of it. Twice the median is the sum of the
+    two in the middle, so that an even number of seconds stays whole."""
+    twice = ordered[(len(ordered) - 1) // 2] + ordered[len(ordered) // 2]
+    return sum(1 for x in ordered if abs(2 * x - twice) * 1000 > bound_pm * twice)
+
+
+def spans(held, window_s, hold_s):
+    """The statements that windows raise, as (first, stated, end): `held` gives, in order, the runs of window starts at which
+    the rule holds, each run's first and last. A window that holds more than `hold_s` checks after the last one that
+    did raises a new statement."""
+    out = []
+    for first, last in held:
+        if out and first + window_s <= out[-1][2] + 1 + hold_s:
+            out[-1][2] = last + window_s
+        else:
+            out.append([first, first + window_s, last + window_s])
+    return [tuple(s) for s in out]
+
+
+def runs(numbers):
+    """The runs of consecutive whole numbers in `numbers`, given in order: each run's first and last."""
+    out = []
+    for n in numbers:
+        if out and n == out[-1][1] + 1:
+            out[-1][1] = n
+        else:
+            out.append([n, n])
+    return out
+
+
+def starts(run, uid, window_s):
+    """The first seconds of the app's windows within `run`, in order. Only the windows that hold a second with counts: a clock
+    set forward by years leaves no loop over them."""
+    near = {s - back for s in run.apps[uid] for back in range(window_s)}
+    return sorted(s for s in near if run.first <= s <= run.last - window_s + 1)
 
 
 @dataclass(frozen=True)
@@ -80,23 +138,10 @@ def statements(run, rule):
     an engine that holds the last seconds would; a flow of no app raises none."""
     out = []
     for uid in sorted(u for u in run.apps if u is not None):
-        first, stated, end = None, None, None
-
-        def close():
-            if first is not None:
-                span = run.window(uid, first, end - first)
-                out.append(Statement(uid, first, stated, end, sum(s.up for s in span), sum(s.up_bytes for s in span)))
-
-        # Only the windows that hold a second with counts: a clock set forward by years leaves no loop over them.
-        starts = {s - back for s in run.apps[uid] for back in range(rule.window_s)}
-        for start in sorted(s for s in starts if run.first <= s <= run.last - rule.window_s + 1):
-            now = start + rule.window_s
-            if rule.holds(run.window(uid, start, rule.window_s)):
-                if first is None or now > end + 1 + rule.hold_s:
-                    close()
-                    first, stated = start, now
-                end = now
-        close()
+        held = [s for s in starts(run, uid, rule.window_s) if rule.holds(run.window(uid, s, rule.window_s))]
+        for first, stated, end in spans(runs(held), rule.window_s, rule.hold_s):
+            span = run.window(uid, first, end - first)
+            out.append(Statement(uid, first, stated, end, sum(s.up for s in span), sum(s.up_bytes for s in span)))
     return sorted(out, key=lambda s: (s.first, s.uid))
 
 
