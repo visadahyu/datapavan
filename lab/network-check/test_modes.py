@@ -213,7 +213,8 @@ def resolves_outside(line):
 ANY = object()
 SILENCE = [None, 0, ANY, 0]
 UNANSWERED = [None, 0, 0, 0]
-RESET = [None, 1, ANY, 1]       # the client may have sent its last packet twice before the reset came
+# Each packet of the client's with data is answered, so a hello in two segments, or sent again, gets more than one.
+RESET = [None, None, ANY, None]
 TIMEOUT = {"how": "timeout"}
 HELLO_RESET = {"how": "reset", "stage": "handshake"}
 HELLO_SILENT = {"how": "timeout", "stage": "handshake"}
@@ -248,14 +249,14 @@ BATTERY = {
     "name-silence": (lambda line: names_listed(line, *UNSEEN), HELLO_SILENT, SILENCE),
     "name-silence-later": (lambda line: names_listed(line, *UNSEEN), TIMEOUT, [ANY, 0, ANY, 0]),
     "name-turned": (lambda line: names_listed(line, *UNSEEN), HELLO_RESET, [0, 0, None, None]),
-    "host-page": (host_listed, lambda line: page("host-page", line), [None, 0, ANY, 2]),
+    "host-page": (host_listed, lambda line: page("host-page", line), [None, 0, ANY, None]),
     # Linux throws away what a packet with the reset flag carries, so the page is never seen.
-    "host-page-reset": (host_listed, {"how": "reset", "stage": "answer", "bytes": 0}, [None, 0, ANY, 1]),
+    "host-page-reset": (host_listed, {"how": "reset", "stage": "answer", "bytes": 0}, [None, 0, ANY, None]),
     "host-reset": (host_listed, {"how": "reset", "stage": "answer"}, RESET),
     "port": (lambda line: ":8443" in line["probe"], {"how": "timeout", "stage": "connect"}, UNANSWERED),
     "address-silence": (lambda line: to(line, "c"), TIMEOUT, UNANSWERED),
     "address-reset": (lambda line: to(line, "c") and flow(line)[0] == "tcp", {"how": "refused", "stage": "connect"},
-                      [1, 0, 0, 1]),
+                      [None, 0, 0, None]),
     "udp-all": (lambda line: line["probe"].startswith(("udp.", "big.", "quic.", "dns.out.")), TIMEOUT, UNANSWERED),
     "udp-port": (lambda line: flow(line)[0] == "udp" and flow(line)[4] == 443, TIMEOUT, UNANSWERED),
     "quic-name": (lambda line: quic(line, ".listed"), HELLO_SILENT, UNANSWERED),
@@ -277,7 +278,7 @@ BATTERY = {
     "residual-refreshed": (lambda line: names_listed(line, *UNSEEN), {"how": "timeout", "stage": "answer"}, UNANSWERED),
     "portal": (lambda line: not to(line, "page", "net") and not line["probe"].startswith("raw."),
                lambda line: page("portal", line) if line["probe"].startswith("http.") else TIMEOUT,
-               lambda line: [None, 0, ANY, 1] if line["probe"].startswith("http.") else UNANSWERED),
+               lambda line: [None, 0, ANY, None] if line["probe"].startswith("http.") else UNANSWERED),
     "combined": (lambda line: asks_listed(line) or names_listed(line, *UNSEEN) or quic(line) or
                  line["probe"].startswith("udp.") and line["probe"].endswith(".443"),
                  lambda line: FORGED_RACE[0](line) if asks_listed(line) else HELLO_RESET if names_listed(line) else TIMEOUT,
@@ -304,10 +305,15 @@ class Checks(unittest.TestCase):
                     touched[flow(line)] = line
                     expected = sees(line) if callable(sees) else sees
                 self.assertEqual({key: line.get(key) for key in expected}, expected, line)
-        # What the box drops as a piece of a packet is no connection's, and a diverted one has a second half.
-        whole = {key for key in touched if key[0] != "fragment"}
+        # The box names a datagram in pieces by the ports its first piece shows; the mode that drops all pieces has no
+        # rule and names none. A diverted connection has a second half.
+        whole = {("udp", key[1], line["cport"], key[3], 5000) if key[0] == "fragment" else key
+                 for key, line in touched.items() if (key[0], run.mode) != ("fragment", "fragments")}
         others = {diverted(line) for line in touched.values()} if run.mode == "dns-diverted" else set()
-        self.assertEqual(run.logged(), whole, "the connections in the box's log")
+        # An error about a datagram (ICMP) has no port; the box names it by its addresses, those of a touched connection.
+        hosts = {key[3] for key in touched}
+        logged = {key for key in run.logged() if key[0] != "icmp" or key[2] or key[3] not in hosts}
+        self.assertEqual(logged, whole, "the connections in the box's log")
         self.assertLessEqual(set(run.box), set(touched) | others, "a packet lost or forged on another connection")
         self.assertEqual((run.access, run.far), ({}, {}), "a packet lost or forged beside the box")
         for key, line in touched.items():
@@ -365,29 +371,57 @@ class Modes(Checks):
                 self.assertLessEqual(sum(came.values()), 16384)
                 self.assertEqual(line["wire"], sum(came.values()))
 
-    def test_rate(self):
-        run = battery("rate").result()
+    def held(self, run, line, up):
+        """That a transfer's packets one way, as they left the box, were held to 140 kbit/s and a burst of 10,000 bytes."""
         rate, burst = 140000 / 8, 10000
-        gets = [line for line in run.lines if line["probe"].startswith("get.a.")]
-        for line in gets:
-            head = 20 if line["family"] == 4 else 40
-            came = [(p["t"], p["size"] + head + 20) for p in run.packets(line, "client-side", True, False)]
-            total = sum(size for _, size in came)
-            took = came[-1][0] - came[0][0]
-            with self.subTest(line["probe"], family=line["family"]):
-                if ".listed." not in line["probe"]:
-                    self.assertNotIn(flow(line), run.box, "another name's transfer loses nothing")
+        at = ("server-side" if up else "client-side", True)
+        passed = [(p["t"], p["length"]) for p in run.packets(line, *at, up)]
+        total, took = sum(size for _, size in passed), passed[-1][0] - passed[0][0]
+        self.assertGreater(run.box[flow(line)][0 if up else 2], 0, "a policer drops")
+        self.assertLess(total / took, 1.35 * rate)
+        self.assertGreater(total / took, 0.6 * rate)
+        # From any packet on, no more than the burst and the rate: nothing slipped past the count. 5 ms are the
+        # witness's own clock.
+        for start in range(len(passed)):
+            sent = 0
+            for t, size in passed[start:]:
+                sent += size
+                self.assertLessEqual(sent, burst + rate * (t - passed[start][0] + 0.005))
+
+    def test_rate(self):
+        """Each direction by the transfer that goes that way, for the mode by name and the one by address."""
+        for mode, about in (("rate", lambda line: names_listed(line)), ("rate-range", lambda line: to(line, "c"))):
+            run, held = battery(mode).result(), 0
+            for line in run.lines:
+                if not line["probe"].startswith(("get", "put")):
                     continue
-                self.assertGreater(run.box[flow(line)][2], 0, "a policer drops")
-                self.assertLess(total / took, 1.35 * rate)
-                self.assertGreater(total / took, 0.6 * rate)
-                # From any packet on, no more than the burst and the rate: nothing slipped past the count. The TCP
-                # options are not in the sizes above, so the bound is not reached; 5 ms are the witness's own clock.
-                for start in range(len(came)):
-                    passed = 0
-                    for t, size in came[start:]:
-                        passed += size
-                        self.assertLessEqual(passed, burst + rate * (t - came[start][0] + 0.005) + 1500)
+                with self.subTest(mode, probe=line["probe"], family=line["family"]):
+                    if about(line):
+                        self.held(run, line, line["probe"].startswith("put"))
+                        held += 1
+                    else:
+                        self.assertNotIn(flow(line), run.box, "another's transfer loses nothing")
+            self.assertEqual(held, 4)
+
+    def test_five_packets_still_pass(self):
+        run = battery("name-silence-later").result()
+        about = [line for line in run.lines if names_listed(line, *UNSEEN)]
+        self.assertGreater(len(about), 6)
+        for line in about:
+            hello = next(p["t"] for p in run.packets(line, "server-side", True, True) if p["size"])
+            after = [p for at, up in (("server-side", True), ("client-side", False))
+                     for p in run.packets(line, at, True, up) if p["t"] > hello]
+            self.assertEqual(len(after), 5, line["probe"])
+
+    def test_a_refusal_outlasts_a_loss(self):
+        """Where a fifth of what comes to the client is lost, a box that refuses is asked again and refuses again."""
+        for mode, probe, how in (("address-reset", "tls.c.ordinary/4", "refused"),
+                                 ("name-reset", "tls.a.listed/4", "reset")):
+            steps = [f"{probe}@{n * 0.02:.2f}" for n in range(60)]
+            run = POOL.submit(Run, mode, steps, down="loss 20% seed 11", bound="8").result()
+            ends = collections.Counter(line["how"] for line in run.lines)
+            # Three losses in a row, one try in 125, may still end in silence.
+            self.assertGreaterEqual(ends[how], 57, (mode, ends))
 
     def test_residual(self):
         seconds = 2

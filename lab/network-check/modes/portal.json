@@ -2,7 +2,6 @@
   "mode": "portal",
   "about": "A captive portal before anyone has signed in: names resolve, every HTTP request is sent to the portal's page, and nothing else passes.",
   "source": "The lab's reading of a portal; RFC 8952 describes the parts, not one behaviour.",
-  "fragments": "drop",
   "rules": [
     {
       "name": "portal-page",

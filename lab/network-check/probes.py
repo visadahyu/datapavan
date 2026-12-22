@@ -58,10 +58,10 @@ BATTERY = [
     "http.page.ordinary", "udp.a.443", "udp.a.5000", "udp.b.443", "udp.c.5000",
     "dns.net.whoami.A", "dns.out.whoami.A", "dns.out.whoami.AAAA", "dnstcp.out.whoami.A", "dnstcp.net.ordinary.A",
     "doh.out.listed.A", "tls.a.listed.records", "tls.a.listed.pad60", "tls.a.listed.pad200", "tls.a.ordinary.ech",
-    "tls.b.ordinary.ech", "raw.a", "big.a.5000", "ping.a", "ping.c", "quic.a.ordinary", "quic.a.listed",
+    "tls.b.ordinary.ech", "raw.a", "big.a.5000", "big.c.5000", "ping.a", "ping.c", "quic.a.ordinary", "quic.a.listed",
     "quic.b.listed", "quic.c.ordinary",
     "get.a.ordinary.49152", "get.a.listed.49152", "get.c.ordinary.49152",
-    "put.a.ordinary.49152", "put.a.listed.49152",
+    "put.a.ordinary.49152", "put.a.listed.49152", "put.c.ordinary.49152",
 ]
 
 

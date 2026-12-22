@@ -17,7 +17,8 @@ NXDOMAIN = 3
 
 
 class Packet:
-    __slots__ = ("raw", "family", "proto", "src", "dst", "sport", "dport", "seq", "ack", "flags", "l4", "data_at")
+    __slots__ = ("raw", "family", "proto", "src", "dst", "sport", "dport", "seq", "ack", "flags", "l4", "data_at", "bare",
+                 "piece")
 
     @property
     def payload(self):
@@ -46,8 +47,14 @@ def parse(raw):
     else:
         return None
     raw = raw[:total]
-    p.raw, p.family, p.l4 = raw, version, l4
+    p.raw, p.family, p.l4, p.bare, p.piece = raw, version, l4, False, None
     p.src, p.dst = str(ipaddress.ip_address(src)), str(ipaddress.ip_address(dst))
+    return p if ports(p) else None
+
+
+def ports(p):
+    """Reads the transport header at p.l4; false when there is none that is known."""
+    raw, l4 = p.raw, p.l4
     p.seq = p.ack = p.flags = 0
     if p.proto == TCP and len(raw) >= l4 + 20:
         p.sport, p.dport, p.seq, p.ack, offset, p.flags = struct.unpack("!HHIIBB", raw[l4:l4 + 14])
@@ -60,7 +67,31 @@ def parse(raw):
         p.sport, p.dport = (ident, 0) if raw[l4] == PINGS[p.proto][0] else (0, ident)
         p.data_at = l4 + 8
     else:
+        return False
+    return True
+
+
+def unread(raw):
+    """What parse() makes nothing of, by its IP header, or None when it is no IP packet. Its ports are 0 and it is bare,
+    but for the first piece of a packet, whose transport header is there to read. piece: of a packet in pieces, what
+    all its pieces share and whether this is the first."""
+    if len(raw) >= 20 and raw[0] >> 4 == 4:
+        l4, proto, src, dst = (raw[0] & 15) * 4, raw[9], raw[12:16], raw[16:20]
+        offset, ident = int.from_bytes(raw[6:8], "big") & 0x1FFF, raw[4:6]
+    elif len(raw) >= 40 and raw[0] >> 4 == 6:
+        l4, proto, src, dst, offset, ident = 40, raw[6], raw[8:24], raw[24:40], 0, b""
+        if proto == 44 and len(raw) >= 48:
+            l4, proto, offset, ident = 48, raw[40], int.from_bytes(raw[42:44], "big") >> 3, raw[44:48]
+    else:
         return None
+    p = Packet()
+    p.raw, p.family, p.proto, p.l4 = raw, raw[0] >> 4, proto, l4
+    p.src, p.dst = str(ipaddress.ip_address(src)), str(ipaddress.ip_address(dst))
+    p.piece = ((p.src, p.dst, proto, ident), offset == 0) if is_fragment(raw) else None
+    p.bare = not (p.piece and offset == 0 and ports(p))
+    if p.bare:
+        p.sport = p.dport = p.seq = p.ack = p.flags = 0
+        p.data_at = len(raw)
     return p
 
 

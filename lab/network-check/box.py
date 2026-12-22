@@ -7,7 +7,9 @@ what it did to which connection.
     python3 -I box.py POLICY LOG        lab.sh starts it in the box's network namespace; "ready" in LOG.ready.
                                         SIGHUP: it reads POLICY anew, then "read" in POLICY.read
 
-A policy is JSON:
+    python3 -I box.py --check POLICY ...  says of each file whether the box takes it, and why not (policy.py)
+
+A policy is JSON. What the box does not know or could not do, and what would have no effect, is refused at the start:
   mode, about, source   its name, what it does, and where its parameters were published
   seed                  for the rules with a probability
   fragments             "drop": no piece of an IP packet passes (default: they pass, unread)
@@ -15,8 +17,8 @@ A policy is JSON:
                         nothing of a TLS record cut short by the segment's end. {"reassemble": true} joins segments
                         until the record is whole; {"records": true}, with it, joins a ClientHello spread over several
                         records; {"partial": true} reads a record cut short as far as it goes; {"packets": N} goes on
-                        reading, each packet by itself, up to the N-th, unless one it cannot read is longer than
-                        "gives_up_over" bytes
+                        reading, each packet by itself, up to the N-th; with "gives_up_over" no further than one it
+                        cannot read that is longer than so many bytes
   rules                 tried in order; the first that matches a connection holds for the rest of it
 
 A rule has a name, "when" (all of these must hold) and "do":
@@ -25,7 +27,7 @@ A rule has a name, "when" (all of these must hold) and "do":
   when.address    server prefixes;    when.not_address  the opposite, for an allowlist
   when.name       TLS server names, as shell patterns;  when.not_name  the opposite (the client's first data was read,
                   and it is no ClientHello that names one of these)
-  when.ech        true: the ClientHello has the Encrypted Client Hello extension
+  when.ech        true: the ClientHello has the Encrypted Client Hello extension; false: it has not
   when.host       the Host of an HTTP request, as patterns
   when.dns_tcp    names asked over TCP port 53
   when.quic_name  names in the ClientHello of a QUIC version 1 Initial, read from a flow's first datagram alone;
@@ -36,28 +38,36 @@ A rule has a name, "when" (all of these must hold) and "do":
   when.nxdomain   true: the resolver's answer that such a name does not exist, not the question
   do.action       "silence"   drops the packet and what follows; "direction": "both" (default) or "to-server";
                               "after_packets": N lets N more packets of the connection pass first
-                  "reset"     a forged TCP reset to each of "to" (default both ends); what follows is dropped
+                  "reset"     a forged TCP reset to each of "to" (default both ends); what follows is dropped, and each
+                              packet of the client's that carries data or opens the connection is answered so again
+                              ("once": true: only the first is)
                   "turn"      lets the packet through and turns every packet of the server's that follows into a reset
                               with its payload gone
                   "page"      forges the server's answer, "body", with "flags" "fin" or "reset", then, with "then":
-                              "reset", a reset; what follows is dropped
+                              "reset", a reset; what follows is dropped, and answered again as with "reset"
                   "answer"    forges a DNS answer: "addresses", "ttl", "authoritative"; "race": true lets the question
                               through as an on-path injector must, so that the real answer follows the forged one
                   "nxdomain"  forges the answer that the name does not exist ("race" as above)
                   "divert"    sends the connection to another server, "to" (an IPv4 and an IPv6 address), whose answers
                               come back as if from the one asked
-                  "cut"       lets "bytes" of TCP payload from the server through, then silence both ways
+                  "cut"       lets "bytes" of TCP payload from the server through, those sent again counted again, then
+                              silence both ways
                   "rate"      drops what exceeds "bits_per_second" with "burst_bytes", each direction on its own
   do.trigger_passes  silence and reset: the packet that triggered still goes on (default false)
   probability     of acting on a connection that matches, decided once per connection from the seed
   every           {"seconds", "of"}: the rule acts only in the first "seconds" of every "of" since the box began
-  residual        after acting: {"seconds", "tuple": 3 or 4, "refresh", "after"}: every packet from the client to the
+  residual        {"seconds", "tuple": 3 or 4, "refresh", "after"}: from the act on, every packet from the client to the
                   same server address and port (and from the same client port, for 4) is dropped until the time is over;
                   "refresh": true starts the time again at each packet dropped; "after" is how long the box takes to
-                  begin (default 0). The connection that triggered it is dropped by the same time and no longer, unless
-                  do.direction is "both"
+                  begin (default 0). For a "cut" and "after_packets" it begins when the silence does. The connection that
+                  triggered it is dropped by the same time and no longer, unless do.direction is "both"; its own packets
+                  are still answered by "reset" and "page". Not with "turn", "divert" or "rate", which let it go on
 
-What it does not read, and passes: IPv6 extension headers, ICMP that is no ping."""
+A packet the box cannot read (another IP protocol, an IPv6 extension header, an ICMP error) has no port and no name: only
+rules about nothing but addresses, or protocols and ports it does not have ("not_port"), hold for it, and only "silence"
+and "rate" act on it. A packet in pieces is judged by its first piece, whose ports and beginning can be read, and the
+others share its fate; a piece that comes before the first is judged as one that cannot be read. Pieces are not
+diverted. A TCP connection whose first packet the box did not see is read no further than its addresses and ports."""
 
 import fnmatch
 import hashlib
@@ -75,17 +85,13 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import labmap  # noqa: E402
 import nfqueue  # noqa: E402
 import packet as pk  # noqa: E402
+import policy as policies  # noqa: E402
 
 QUEUE = 0
 LONGEST_HELLO = 16384 + 5
-ACTIONS = {"silence", "reset", "turn", "page", "answer", "nxdomain", "divert", "cut", "rate"}
 # What a rule can only know once the client has said something, over TCP and over UDP.
 SAID_TCP = {"name", "not_name", "ech", "host", "dns_tcp"}
 SAID_UDP = {"quic_name"}
-WHEN = {"proto", "port", "not_port", "address", "not_address", "dns", "dns_type", "nxdomain", "client_port_above",
-        "quic_bytes", "unknown_protocol"} | SAID_TCP | SAID_UDP
-DO = {"action", "direction", "after_packets", "to", "body", "flags", "then", "addresses", "ttl", "authoritative", "race",
-      "bytes", "bits_per_second", "burst_bytes", "trigger_passes"}
 
 
 def chance(seed, rule, ordinal, probability):
@@ -116,24 +122,15 @@ class Bucket:
 
 class Rule:
     def __init__(self, spec):
-        extra = set(spec) - {"name", "when", "do", "probability", "every", "residual"}
-        extra |= set(spec["when"]) - WHEN | set(spec["do"]) - DO
-        if extra or spec["do"]["action"] not in ACTIONS:
-            raise ValueError(f"rule {spec.get('name')}: unknown {sorted(extra) or spec['do']['action']}")
         self.name, self.when, self.do = spec["name"], spec["when"], spec["do"]
         self.action = self.do["action"]
         self.probability, self.residual = spec.get("probability", 1), spec.get("residual")
-        self.nets = [ipaddress.ip_network(n) for n in self.when.get("address", self.when.get("not_address", []))]
+        self.within, self.without = ([ipaddress.ip_network(net) for net in self.when.get(key, [])]
+                                     for key in ("address", "not_address"))
         self.every = spec.get("every")
         self.over_tcp, self.over_udp = SAID_TCP & set(self.when), SAID_UDP & set(self.when)
         self.about_dns = "dns" in self.when
         self.seen = 0
-        if self.action in ("reset", "turn", "page") and not self.over_tcp and self.when.get("proto") != "tcp":
-            raise ValueError(f"rule {self.name}: only TCP can be reset")
-        if self.action == "page" and "host" not in self.when:
-            raise ValueError(f"rule {self.name}: a page answers an HTTP request, so it needs when.host")
-        if self.about_dns != (self.action in ("answer", "nxdomain")):
-            raise ValueError(f"rule {self.name}: a DNS rule answers or says nxdomain, and no other does")
 
     def matches_flow(self, flow):
         when = self.when
@@ -141,11 +138,10 @@ class Rule:
             return False
         if "port" in when and flow.sport not in when["port"] or flow.sport in when.get("not_port", []):
             return False
-        if self.nets:
-            server = ipaddress.ip_address(flow.server)
-            if any(server in net for net in self.nets) != ("address" in when):
-                return False
-        return True
+        server = ipaddress.ip_address(flow.server)
+        if self.within and not any(server in net for net in self.within):
+            return False
+        return not any(server in net for net in self.without)
 
     def matches_said(self, flow):
         """Whether what the client said first, once read, is what the rule is about."""
@@ -159,7 +155,7 @@ class Rule:
         return all((
             "name" not in when or kind == "tls" and known and named(name, when["name"]),
             "not_name" not in when or not (kind == "tls" and known and named(name, when["not_name"])),
-            "ech" not in when or kind == "tls" and ech,
+            "ech" not in when or kind == "tls" and ech == when["ech"],
             "host" not in when or kind == "http" and known and named(name, when["host"]),
             "dns_tcp" not in when or kind == "dns" and known and named(name, when["dns_tcp"]),
             "quic_name" not in when or kind == "quic" and known and named(name, when["quic_name"]),
@@ -169,7 +165,7 @@ class Rule:
         when = self.when
         if "quic_bytes" in when and not (up and p.size >= when["quic_bytes"] and pk.is_quic_v1(p.payload)):
             return False
-        if "client_port_above" in when and flow.cport <= flow.sport:
+        if when.get("client_port_above") and flow.cport <= flow.sport:
             return False
         return "unknown_protocol" not in when or up and not flow.fits and flow.spoke >= when["unknown_protocol"]
 
@@ -209,22 +205,18 @@ class Flow:
 
 class Box:
     def __init__(self, policy, log, inject, now=time.monotonic):
-        extra = set(policy) - {"mode", "about", "source", "seed", "fragments", "hello", "rules"}
-        extra |= set(policy.get("hello", {})) - {"reassemble", "records", "partial", "packets", "gives_up_over"}
-        if extra:
-            raise ValueError(f"unknown in the policy: {sorted(extra)}")
+        policies.check(policy)
         self.seed = policy.get("seed", 0)
         self.fragments = policy.get("fragments", "pass")
-        self.reads = {"reassemble": False, "records": False, "partial": False, "packets": 1, "gives_up_over": 0,
+        self.reads = {"reassemble": False, "records": False, "partial": False, "packets": 1, "gives_up_over": None,
                       **policy.get("hello", {})}
         self.rules = [Rule(spec) for spec in policy["rules"]]
-        if any(rule.residual and rule.residual["tuple"] not in (3, 4) for rule in self.rules):
-            raise ValueError("a residual block's tuple is 3 or 4")
         self.log, self.inject, self.now = log, inject, now
         self.clients = [ipaddress.ip_network(net) for net in labmap.CLIENT_NETS]
         self.is_client = {}
         self.began = now()
         self.flows = {}
+        self.pieces = {}            # what a packet's pieces share -> (its connection, whether the first piece passed)
         self.diverted = {}          # (protocol, client, its port, the other server, port) -> the connection
         # Residual blocks: (client, client port or None, server, server port) -> [end, rule, begin].
         self.blocks = {}
@@ -253,28 +245,54 @@ class Box:
         """Whether the packet passes, always as it came: what the box changes, it drops and forges anew."""
         self.counts["packets"] += 1
         p = pk.parse(raw)
-        if p is None:
-            self.counts["unknown"] += 1
-            verdict = not (self.fragments == "drop" and pk.is_fragment(raw))
-        else:
-            verdict = self.decide(p)
+        verdict = self.unread(raw) if p is None else self.decide(p)
         self.counts["passed" if verdict else "dropped"] += 1
         return verdict
 
-    def decide(self, p):
-        up = self.from_client(p.src)
-        ends = (p.src, p.sport, p.dst, p.dport) if up else (p.dst, p.dport, p.src, p.sport)
-        key = (p.proto, *ends)
-        if not up and key in self.diverted:
-            self.send(pk.readdressed(p, self.diverted[key].server, p.dst))
+    def unread(self, raw):
+        """What becomes of a piece of a packet, or of one that is not read."""
+        self.counts["unknown"] += 1
+        if self.fragments == "drop" and pk.is_fragment(raw):
             return False
-        flow = self.flows.get(key)
+        p = pk.unread(raw)
+        if p is None:
+            return True
+        if p.piece and p.bare and p.piece[0] in self.pieces:
+            flow, passed = self.pieces[p.piece[0]]
+            if not passed or flow.buckets is None:
+                return passed
+            return flow.buckets[self.from_client(p.src)].takes(len(raw), self.now())
+        verdict = self.decide(p)
+        if p.piece and not p.bare:
+            self.pieces[p.piece[0]] = self.flow_of(p)[0], verdict
+        return verdict
+
+    def flow_of(self, p):
+        """The packet's connection as the box knows it (None: not yet), its key and whether the packet is the client's."""
+        up = self.from_client(p.src)
+        key = (p.proto, p.src, p.sport, p.dst, p.dport) if up else (p.proto, p.dst, p.dport, p.src, p.sport)
+        return self.flows.get(key), key, up
+
+    def decide(self, p):
+        flow, key, up = self.flow_of(p)
+        if key in self.diverted and not p.piece:
+            if not up:
+                self.send(pk.readdressed(p, self.diverted[key].server, p.dst))
+                return False
+            # The client uses the same port with that server itself: what comes from there is that connection's now.
+            del self.diverted[key]
         opens = p.proto == pk.TCP and up and p.flags & (pk.SYN | pk.ACK) == pk.SYN
         if flow is None or opens and flow.first_seq != p.seq:
-            flow = self.flows[key] = Flow(*ends, pk.NAMES[p.proto], p.seq)
-        if up and self.blocked(flow):
-            return False
-        if ("up" if up else "down") in flow.drops:
+            flow = self.flows[key] = Flow(*key[1:], pk.NAMES.get(p.proto, f"ip-{p.proto}"), p.seq)
+            if p.proto == pk.TCP and not opens:
+                flow.said = (None, pk.NO_NAME, False)
+                flow.fits = True
+        if up and flow.drops and (p.size or p.flags & pk.SYN) and flow.rule and not flow.rule.do.get("once"):
+            if flow.rule.action == "reset":
+                self.reset(flow.rule, flow, p, False)
+            elif flow.rule.action == "page" and p.size:
+                self.page(flow.rule, p)
+        if up and self.blocked(flow) or ("up" if up else "down") in flow.drops:
             return False
         if up and p.size:
             flow.spoke += 1
@@ -336,6 +354,9 @@ class Box:
                 hello = pk.quic_hello(p.payload) if any(rule.over_udp for rule in self.rules) else None
                 flow.said = ("quic", hello.name, hello.ech) if hello else (None, pk.NO_NAME, False)
         for rule in self.rules:
+            if p.bare and rule.action not in policies.ADDRESS_ACTIONS or \
+                    rule.action == "divert" and p.proto not in (pk.TCP, pk.UDP):
+                continue
             if not rule.about_dns and self.on(rule) and rule.matches_flow(flow) and rule.matches_said(flow) and \
                     rule.matches_packet(flow, p, up) and self.acts(rule, flow):
                 return rule
@@ -345,7 +366,9 @@ class Box:
         """Reads what the client says first over TCP, as far as the policy's box can."""
         data, nothing = p.payload, (None, pk.NO_NAME, False)
         if self.reads["reassemble"]:
-            flow.hello.setdefault((p.seq - flow.first_seq - 1) & 0xFFFFFFFF, data)
+            # What is sent again may come in other sizes: the longer of two pieces that begin at one place is kept.
+            place = (p.seq - flow.first_seq - 1) & 0xFFFFFFFF
+            flow.hello[place] = max(flow.hello.get(place, b""), data, key=len)
             data = b""
             while len(data) in flow.hello and flow.hello[len(data)]:
                 data += flow.hello[len(data)]
@@ -365,20 +388,18 @@ class Box:
         elif self.reads["reassemble"]:
             if found.name is not pk.MORE or len(data) > LONGEST_HELLO:
                 flow.said = nothing
-        elif flow.spoke >= self.reads["packets"] or p.size > self.reads["gives_up_over"]:
+        elif flow.spoke >= self.reads["packets"] or \
+                self.reads["gives_up_over"] is not None and p.size > self.reads["gives_up_over"]:
             flow.said = nothing
 
     def start(self, rule, flow, p):
         """The rule's first act on a connection; None when the packet still goes through the rule's own count."""
         passes = rule.do.get("trigger_passes", False)
-        if rule.residual:
-            cport = flow.cport if rule.residual["tuple"] == 4 else None
-            begin = self.now() + rule.residual.get("after", 0)
-            self.blocks[(flow.proto, flow.client, cport, flow.server, flow.sport)] = \
-                [begin + rule.residual["seconds"], rule, begin]
         if rule.action == "silence" and "after_packets" in rule.do:
             flow.passes = rule.do["after_packets"]
             return True
+        if rule.action in ("silence", "reset", "page"):
+            self.outlast(rule, flow)
         if rule.action == "silence":
             if rule.do.get("direction", "both") == "both":
                 flow.drops = ("up", "down")
@@ -403,6 +424,15 @@ class Box:
             self.note(flow, rule, "divert", to=to)
         return None
 
+    def outlast(self, rule, flow):
+        """Begins the rule's residual block, if it has one: at the act, which for a cut or a later silence comes later."""
+        if not rule.residual:
+            return
+        cport = flow.cport if rule.residual["tuple"] == 4 else None
+        begin = self.now() + rule.residual.get("after", 0)
+        self.blocks[(flow.proto, flow.client, cport, flow.server, flow.sport)] = \
+            [begin + rule.residual["seconds"], rule, begin]
+
     def page(self, rule, p):
         """The server's forged answer to the request in p, then, if the rule says so, a reset."""
         body, last = rule.do["body"].encode(), {"fin": pk.FIN | pk.PSH, "reset": pk.RST}[rule.do["flags"]]
@@ -422,6 +452,7 @@ class Box:
                                     pk.RST | pk.ACK))
 
     def answer(self, rule, flow, p, message):
+        self.outlast(rule, flow)
         if rule.action == "nxdomain":
             forged = pk.dns_answer(message, [], 0, pk.NXDOMAIN)
         else:
@@ -436,12 +467,13 @@ class Box:
 
     def go_on(self, flow, p, up):
         do = flow.rule.do
-        if flow.diverted:
+        if flow.diverted and not p.piece:
             self.send(pk.readdressed(p, p.src, flow.diverted))
             return False
         if "after_packets" in do:
             if flow.passes == 0:
                 flow.drops = ("up", "down")
+                self.outlast(flow.rule, flow)
                 self.note(flow, flow.rule, "silence")
                 return False
             flow.passes -= 1
@@ -452,6 +484,7 @@ class Box:
         elif flow.rule.action == "cut" and not up:
             if flow.from_server + p.size > do["bytes"]:
                 flow.drops = ("up", "down")
+                self.outlast(flow.rule, flow)
                 self.note(flow, flow.rule, "cut", passed=flow.from_server)
                 return False
             flow.from_server += p.size
@@ -465,6 +498,17 @@ class Box:
 
 
 def main():
+    if sys.argv[1:2] == ["--check"] and sys.argv[2:]:
+        bad = 0
+        for name in sys.argv[2:]:
+            try:
+                with open(name) as file:
+                    policies.check(json.load(file))
+                print(f"{name}: taken")
+            except ValueError as error:
+                bad = 1
+                print(f"{name}: refused: {error}")
+        sys.exit(bad)
     if len(sys.argv) != 3:
         sys.exit(__doc__)
     with open(sys.argv[1]) as file:

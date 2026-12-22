@@ -19,6 +19,7 @@ sys.path.insert(0, HERE)
 import box as boxes  # noqa: E402
 import labmap  # noqa: E402
 import packet as pk  # noqa: E402
+import policy as policies  # noqa: E402
 
 CLIENT, SERVER, OTHER = "192.0.2.2", "198.51.100.10", "198.51.100.20"
 CLIENT6, SERVER6 = "2001:db8:1::2", "2001:db8:2::10"
@@ -172,13 +173,100 @@ class Modes(unittest.TestCase):
                 self.assertTrue(policy["about"] and policy["source"])
                 Bench(mode)
 
-    def test_unknown_words_are_refused(self):
-        for spec in ({"name": "x", "when": {"nme": []}, "do": {"action": "silence"}},
-                     {"name": "x", "when": {}, "do": {"action": "tarpit"}},
-                     {"name": "x", "when": {}, "do": {"action": "reset"}},
-                     {"name": "x", "when": {"dns": ["*"]}, "do": {"action": "silence"}}):
-            with self.assertRaises(ValueError):
-                boxes.Rule(spec)
+    def test_what_the_box_cannot_do_is_refused(self):
+        def policy(when=None, do=None, **more):
+            whole = {key: more.pop(key) for key in ("hello", "fragments", "seed") if key in more}
+            return {"mode": "x", "rules": [{"name": "x", "when": {"proto": "tcp"} if when is None else when,
+                                            "do": do or {"action": "silence"}, **more}], **whole}
+        policies.check(policy())
+        for said, words in (
+                (policy({"nme": ["a"]}), "nme"), (policy(do={"action": "tarpit"}), "tarpit"),
+                (policy({}, {"action": "reset"}), "TCP alone"), (policy({"dns": ["*"]}), "about dns"),
+                (policy(colour=1), "colour"), (policy({"proto": "sctp"}), "proto is not one of"),
+                (policy({"port": 443}), "port is no list"), (policy({"port": ["443"]}), "no whole number"),
+                (policy({"port": [0]}), "at least 1"), (policy({"address": ["198.51.100.10/24"]}), "no address prefix"),
+                (policy({"name": "listed.lab.test"}), "name is no list"), (policy({"name": ["Listed"]}), "capital"),
+                (policy({"proto": "udp", "name": ["a"]}), "not said over udp"),
+                (policy({"name": ["a"], "host": ["a"]}), "at once"), (policy({"proto": "icmp", "port": [1]}), "no port"),
+                (policy(do={"action": "silence", "direction": "up"}), "direction"),
+                (policy(do={"action": "silence", "bytes": 5}), "without effect here: bytes"),
+                (policy(do={"action": "rate", "bits_per_second": 1000}), "lacks burst_bytes"),
+                (policy(do={"action": "rate", "bits_per_second": 0, "burst_bytes": 1}), "above 0"),
+                (policy({}, {"action": "cut", "bytes": 5}), "TCP alone"),
+                (policy({"dns": ["a"]}, {"action": "answer", "addresses": ["x"], "ttl": 1}), "no address"),
+                (policy({"port": [53]}, {"action": "divert", "to": ["192.0.2.1"]}), "one IPv4 and one IPv6"),
+                (policy({"proto": "icmp"}, {"action": "divert", "to": ["192.0.2.1", "2001:db8::1"]}), "not diverted"),
+                (policy(probability=26), "at most 1"), (policy(probability="0.2"), "no number"),
+                (policy(residual={"seconds": 5}), "lacks tuple"), (policy(residual={"seconds": 5, "tuple": 2}), "tuple"),
+                (policy(do={"action": "rate", "bits_per_second": 9, "burst_bytes": 9},
+                        residual={"seconds": 5, "tuple": 3}), "no residual"),
+                (policy(every={"seconds": 5, "of": 3}), "more seconds"), (policy(fragments="cut"), "fragments"),
+                (policy(hello={"records": True}), "only with reassemble"),
+                (policy(hello={"gives_up_over": 9}), "no effect"),
+                (policy(hello={"reassemble": True, "packets": 4}), "no effect"),
+                ({**policy(), "rules": policy()["rules"] * 2}, "two rules"), ({"mode": "x"}, "lacks rules")):
+            with self.subTest(words), self.assertRaisesRegex(ValueError, words):
+                policies.check(said)
+
+    def test_a_block_outlasts_whatever_brought_it(self):
+        def lasting(policy):
+            policy["rules"][0]["residual"] = {"seconds": 30, "tuple": 3}
+        c4 = labmap.address("c", 4)
+        # A question: from its forged answer on, that resolver is silent for this client.
+        b = Bench("dns-forged", lasting)
+        ask = pk.udp_packet(CLIENT, 7, SERVER, 53, pk.dns_query(1, labmap.LISTED, pk.A))
+        other = pk.udp_packet(CLIENT, 8, SERVER, 53, pk.dns_query(1, labmap.ORDINARY, pk.A))
+        self.assertIs(b.box.handle(other), True)
+        self.assertIs(b.box.handle(ask), False)
+        self.assertIs(b.box.handle(other), False)
+        b.time += 30
+        self.assertIs(b.box.handle(other), True)
+        # A cut and a later silence: from the act, not from the rule's first sight of the connection.
+        b = Bench("cut", lasting)
+        b.open(1, server=c4)
+        self.assertIs(b.open(2, server=c4), True)
+        while b.hear(1, bytes(1000), server=c4):
+            pass
+        self.assertIs(b.open(3, server=c4), False)
+        b = Bench("name-silence-later", lasting)
+        b.open(1)
+        b.say(1, LISTED)
+        self.assertIs(b.open(2), True)
+        for _ in range(6):
+            b.hear(1, b"x")
+        self.assertIs(b.open(3), False)
+        # A reset: the connection itself is still answered, the next one is not.
+        b = Bench("name-reset", lasting)
+        b.open(1)
+        b.say(1, LISTED)
+        before = len(b.sent)
+        self.assertIs(b.say(1, LISTED), False)
+        self.assertEqual(len(b.sent), before + 2)
+        self.assertIs(b.open(2), False)
+
+    def test_reading_on_without_a_limit(self):
+        b = Bench("name-reset", lambda policy: policy.update(hello={"packets": 3}))
+        b.open(1)
+        self.assertIs(b.say(1, bytes(1000)), True)
+        self.assertIs(b.say(1, LISTED, at=1000), False)
+
+    def test_a_diversion_leaves_pings_alone(self):
+        b = Bench("dns-diverted", lambda policy: policy["rules"][0]["when"].pop("port"))
+        ping = pk.parse(pk.udp_packet(CLIENT, 1, SERVER, 2, b"x"))
+        raw = bytearray(ping.raw)
+        raw[9], raw[20:28] = 1, bytes([8, 0, 0, 0, 0, 7, 0, 1])
+        self.assertIs(b.box.handle(bytes(raw)), True)
+        self.assertIs(b.box.handle(ping.raw), False)
+
+    def test_a_hello_without_ech_can_be_asked_for(self):
+        b = Bench("ech", lambda policy: policy["rules"][0]["when"].update(ech=False))
+        b.open(1)
+        self.assertIs(b.say(1, LISTED), False)
+
+    def test_both_kinds_of_address_hold_together(self):
+        b = Bench("address-silence", lambda policy: policy["rules"][0]["when"].update(
+            address=["198.51.100.0/24"], not_address=["198.51.100.20/32"]))
+        self.assertEqual([b.open(1, server=server) for server in (SERVER, OTHER, "203.0.113.10")], [False, True, True])
 
     def test_residual_lasts_180_seconds_and_is_not_restarted(self):
         b = Bench("residual")
@@ -279,6 +367,94 @@ class Modes(unittest.TestCase):
         self.assertIs(b.box.handle(pk.udp_packet(net, 53, CLIENT, 7, b"answer")), False)
         self.assertEqual((pk.parse(b.sent[-1]).src, pk.parse(b.sent[-1]).payload), (out, b"answer"))
         self.assertIs(b.box.handle(pk.udp_packet(CLIENT, 8, net, 53, pk.dns_query(1, "x.test", pk.A))), True)
+
+    def pieces(self, packet, size=800):
+        """An IPv4 or IPv6 packet in two pieces."""
+        four = packet[0] >> 4 == 4
+        head, data = packet[:20 if four else 40], packet[20 if four else 40:]
+        cut = []
+        for offset, part in ((0, data[:size]), (size, data[size:])):
+            more = offset == 0
+            if four:
+                cut.append(head[:2] + (20 + len(part)).to_bytes(2, "big") + b"id" +
+                           (more << 13 | offset // 8).to_bytes(2, "big") + head[8:] + part)
+            else:
+                cut.append(head[:4] + (8 + len(part)).to_bytes(2, "big") + b"\x2c" + head[7:] + head[6:7] + b"\0" +
+                           (offset | more).to_bytes(2, "big") + b"iden" + part)
+        return cut
+
+    def test_what_cannot_be_read_does_not_pass_a_rule_about_addresses(self):
+        c4, c6 = labmap.HOSTS["c"]
+        for mode in ("address-silence", "allow-address", "portal"):
+            for client, server in ((CLIENT, c4), (CLIENT6, c6)):
+                b = Bench(mode)
+                whole = pk.udp_packet(client, 7, server, 5000, bytes(1500))
+                back = pk.udp_packet(server, 5000, client, 7, bytes(1500))
+                gre = bytearray(whole)
+                gre[9 if client == CLIENT else 6] = 47
+                for raw in (*self.pieces(whole), *self.pieces(back), bytes(gre), *self.pieces(whole)[1:]):
+                    self.assertIs(b.box.handle(raw), False, (mode, client))
+                self.assertIs(Bench("pass").box.handle(bytes(gre)), True)
+        # An allowed server's pieces pass, and so do those of a rule that is about something else.
+        for mode in ("allow-address", "name-reset", "udp-port"):
+            self.assertEqual([Bench(mode).box.handle(raw) for raw in self.pieces(
+                pk.udp_packet(CLIENT, 7, SERVER, 5000, bytes(1500)))], [True, True], mode)
+
+    def test_pieces_share_the_first_ones_fate(self):
+        b = Bench("udp-port")
+        for port, passes in ((443, False), (5000, True)):
+            pieces = self.pieces(pk.udp_packet(CLIENT, 7, SERVER, port, bytes(1500)))
+            self.assertEqual([b.box.handle(raw) for raw in pieces], [passes] * 2, port)
+        self.assertEqual([(line["cport"], line["sport"]) for line in b.log], [(7, 443)])
+        # And they are counted with their connection where there is a rate.
+        b = Bench("rate-range")
+        server, passed = labmap.address("c", 4), 0
+        for _ in range(3000):
+            b.time += 0.02
+            passed += sum(len(raw) * b.box.handle(raw) for raw in self.pieces(
+                pk.udp_packet(CLIENT, 7, server, 5000, bytes(1500))))
+        self.assertLess(passed, 10000 + 60 * 140000 / 8 + 1600)
+        self.assertGreater(passed, 0.7 * 60 * 140000 / 8)
+
+    def test_a_reset_is_given_again(self):
+        for mode, server, first in (("address-reset", labmap.address("c", 4), None), ("name-reset", SERVER, LISTED)):
+            b = Bench(mode)
+            b.open(1, server=server)
+            if first:
+                b.say(1, first, server=server)
+            before = len(b.sent)
+            for _ in range(3):
+                self.assertIs(b.say(1, first, server=server) if first else b.open(1, server=server), False)
+            self.assertEqual(len(b.sent), 4 * before, mode)
+            # An empty acknowledgement is not answered.
+            b.box.handle(pk.tcp_packet(CLIENT, 1, server, 443, 101, 501, pk.ACK))
+            self.assertEqual(len(b.sent), 4 * before, mode)
+        b = Bench("name-reset", lambda policy: policy["rules"][0]["do"].update(once=True))
+        b.open(1)
+        b.say(1, LISTED)
+        b.say(1, LISTED)
+        self.assertEqual(len(b.sent), 2)
+
+    def test_a_hello_sent_again_in_one_piece_is_read(self):
+        b = Bench("name-reset-reassembled")
+        b.open(1)
+        self.assertIs(b.say(1, LISTED[:100]), True)
+        self.assertIs(b.say(1, LISTED), False)
+
+    def test_a_connection_from_before_the_policy_is_not_read(self):
+        b = Bench("name-reset")
+        self.assertIs(b.say(1, LISTED), True)
+        self.assertIs(b.say(1, LISTED), True)
+        self.assertIs(Bench("allow-protocol").say(1, b"ECHO", sport=80), True)
+        self.assertIs(Bench("address-silence").say(1, LISTED, server=labmap.address("c", 4)), False)
+
+    def test_a_diversion_ends_with_a_direct_question(self):
+        b = Bench("dns-diverted")
+        out, net = labmap.address("out", 4), labmap.address("net", 4)
+        question = pk.dns_query(1, "x.test", pk.A)
+        b.box.handle(pk.udp_packet(CLIENT, 7, out, 53, question))
+        self.assertIs(b.box.handle(pk.udp_packet(CLIENT, 7, net, 53, question)), True)
+        self.assertIs(b.box.handle(pk.udp_packet(net, 53, CLIENT, 7, b"answer")), True)
 
     def test_rate(self):
         b = Bench("rate")
