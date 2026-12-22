@@ -15,7 +15,9 @@
   (the Context, decisions 4, 7 and 8; «بله، هر سه», "yes, all three", to the coordinator's three proposals; the section
   "Amended by the maintainer on 2026-12-22"). And the same day, before BH2's second unit: the summary's minutes leave out
   what Android gave silence, and the history gives no time for a recording with an edge inside the phone's own call
-  (decisions 3, 7 and 8; «بله، هر دو», "yes, both"; the section "Amended again on 2026-12-22").
+  (decisions 3, 7 and 8; «بله، هر دو», "yes, both"); and a phone's call that a mode any app can set holds up has two ends,
+  one for the history and one for the minutes and the notice (decisions 1, 3, 7 and 8; «بله، شکل تازه», "yes, the new
+  form"; the section "Amended again on 2026-12-22").
 - Date: 2026-12-15
 - Decided by: the maintainer, 2026-12-13, on 0.2.2's plan (DESIGN §13.3): every recommendation taken, among them the
   two surfaces outside the app with ADR 0025's list amended by name (the plan's decision 1); under the profile, nothing
@@ -147,6 +149,17 @@ Android 12, with no listener of the mode, the mode is read at each session's sta
 the phone's ends the call there. A session under an app's own `MODE_IN_COMMUNICATION` or `MODE_COMMUNICATION_REDIRECT`
 outside such a call is a session with no call, a call through WhatsApp, IMO or the like among them, kept with its times
 and candidates as any other; no traffic is looked at for it.
+
+**Two ends of a call** (amended 2026-12-22). Where another app holds `MODE_IN_COMMUNICATION` and records when the phone's call
+ends, Android from 12 on never reports a normal mode [code: `AudioService.java` android14-release, read by the review of BH2's
+first unit], so a recorder could pass hours off as "during a call". So the call has two ends:
+- **for the history, the careful one:** the next normal mode. Until then no time is written. Under a phone's own mode a session
+  counts in the day's counts; while the mode is one any app can set, it keeps its day, its candidates and its minutes, said as
+  "may have been during a call" (decision 3);
+- **for the screen-off minutes and the notice, the early one:** the first sign that the call is over: the mode goes from a phone's
+  to any app's after the call's first seconds (within them it is how the A56 shows a carrier's call), or the recording the call
+  itself opened has ended and none of its kind began within seconds. On the A56 that recording ended 1.8 and 1.7 s before the
+  mode was normal [lab: BH2's spike, two carrier calls].
 
 Event-driven only: a callback per change, one incremental reading of usage events at each start and end within ADR
 0046's rates, no timer and no wake. The recording's own source (`VOICE_COMMUNICATION`) is kept as a fact; it is never
@@ -383,7 +396,9 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
 - **Calls are told from the audio mode** (amended 2026-12-21). `MODE_IN_COMMUNICATION` is set by voice and video apps,
   and any app with `MODIFY_AUDIO_SETTINGS`, a normal permission, can set it, visible or not, and on 17 keep it while it
   records [code: `AudioService.java` `setMode`, android12- and android17-release, read by this record's audit]; since
-  the amendment it counts for nothing, so a recorder that claims a call gains nothing. `MODE_IN_CALL` cannot be set so
+  the amendment it counts for nothing where the phone has no call, so a recorder that claims a call gains nothing. One that
+  holds it over a phone's call, on Android 12 and later, puts its own times in the history out of reach until the mode is
+  normal again, never its day, name among the candidates or minutes (decision 1's two ends, amended 2026-12-22). `MODE_IN_CALL` cannot be set so
   [code: as above; lab: BH2's spike, where the lab app asked for it and for call screening and got `MODE_NORMAL` on 10
   to 16 and the A40]. **What stays:** a call through an app keeps its times and candidates in the history, under the
   user's retention and behind Advanced's lock, and nothing of it under the profile (ADR 0047, decision 6): the history
@@ -768,6 +783,20 @@ and its translations with BH2's strings, before it ships.
 known to the project keeps a recording and hides when the call beside it was. Not searched again for this amendment. **No
 frontier research is needed:** both are rules of writing. What stays open is a measurement: how makers' phones of Android
 12 and later report silence, and a call's start and end.
+
+**The same day, after the review of BH2's first unit: two ends of a call.** «بله، شکل تازه» ("yes, the new form"), to the
+coordinator's proposal, made better twice after the maintainer's question whether it was best in class. The review showed that
+a recorder which holds the communication mode through one phone call had everything it recorded after it, three hours in the
+review's run, counted as "during a call": no screen-off minutes, no notice, and in the history no name. A first form, one early
+end for everything, would have written the time of a call that changes its bearer in the middle, and left the recorder out of
+the minutes on phones like the A56. With two ends an error costs little on each side: the history never tells when a call was
+and never loses a recorder's name, and a false sign costs a notice too many. What stays: a recorder that opens a call-like
+recording at the very moment the call's own ends stays out of the minutes and the notice, not out of the history; with the
+grant (decision 4) Android's record names it. Not taken: `READ_PHONE_STATE`, which would tell the end exactly, at the price of a
+phone permission in a privacy tool; and the rule as it was, with a limit beside it. **What changes:** decisions 1 and 8, and
+decision 7's test of calls, which gains a recorder that holds the mode over a call, a call whose mode changes in its middle, and
+a call-like recording opened at the call's end. The evidence is two calls on one Samsung phone: other makers' are to be measured.
+No frontier research is needed.
 
 ## Consequences
 
