@@ -44,12 +44,15 @@ final class ByteAndroid {
         if (status != DownloadManager.STATUS_SUCCESSFUL) moved.error = "download-status-" + status + "-reason-" + reason;
     }
 
-    /** Names under .invalid, which no resolver knows (RFC 6761), each asked once: no answer comes from a cache. */
+    /**
+     * Names under .invalid, which no resolver knows (RFC 6761), each asked once: no answer comes from a cache. No label may
+     * pass 63 characters, or nothing is asked.
+     */
     static void lookUp(String run, String name, long count, ByteWork.Moved moved) {
         long deadline = SystemClock.elapsedRealtime() + LOOKUPS_WAIT_MS;
         for (long i = 0; i < count && SystemClock.elapsedRealtime() < deadline; i++) {
             try {
-                InetAddress.getByName(run + "-" + name + "-" + i + "-a-name-of-the-lab-that-does-not-exist.bh4.invalid");
+                InetAddress.getByName(run + "-" + name + "-" + i + ".a-name-of-the-lab-that-does-not-exist.bh4.invalid");
             } catch (UnknownHostException e) {
                 // As meant.
             }

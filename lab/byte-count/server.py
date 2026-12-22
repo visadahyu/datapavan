@@ -110,7 +110,8 @@ class Server:
                     if ahead > 0:
                         time.sleep(ahead)
             conn.shutdown(socket.SHUT_WR)
-            # Until the other end has read it all and closed.
+            # Until the other end has read it all and closed, 5 s at most, so that the log is not kept waiting.
+            conn.settimeout(5)
             whole = conn.recv(1) == b""
         except OSError:
             whole = False

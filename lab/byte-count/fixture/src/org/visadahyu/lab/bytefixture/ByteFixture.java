@@ -3,6 +3,7 @@ package org.visadahyu.lab.bytefixture;
 import android.app.Activity;
 import android.content.Intent;
 import android.os.Bundle;
+import android.view.WindowManager;
 import android.widget.TextView;
 
 /**
@@ -18,6 +19,8 @@ public final class ByteFixture extends Activity {
         text.setText("Byte fixture (lab)\n\n" + getPackageName() + "\n\nMoves made-up bytes to and from the lab's own "
                 + "server when a lab run asks, and logs how many.");
         setContentView(text);
+        // The screen stays on while a case runs, on a phone too.
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         handle(getIntent());
     }
 

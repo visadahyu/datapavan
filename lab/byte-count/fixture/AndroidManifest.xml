@@ -25,11 +25,16 @@
         android:label="Byte fixture (lab)"
         android:hasCode="true"
         android:usesCleartextTraffic="true">
-        <!-- Only a caller that holds DUMP may start either, which the shell does and no installed app can. -->
+        <!--
+            Only a caller that holds DUMP may start either, which the shell does and no installed app can. The activity is
+            see-through, so that a fixture beneath the other's stays visible: Android freezes an app that is out of sight,
+            some seconds later, in the middle of a case where both move bytes.
+        -->
         <activity
             android:name="org.visadahyu.lab.bytefixture.ByteFixture"
             android:exported="true"
             android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:permission="android.permission.DUMP" />
         <receiver
             android:name="org.visadahyu.lab.bytefixture.ByteReader"
