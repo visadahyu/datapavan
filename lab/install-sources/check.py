@@ -8,6 +8,8 @@
     lab/install-sources/check.py --pages                  the cases after which run.sh --basic opens Basic's page
     lab/install-sources/check.py --page UI.XML            which finding that page gives of the install (FINDINGS); fails
                                                           where its card is not on the screen
+    lab/install-sources/check.py --line UI.XML            who that page's line says installed the app (LINES); fails
+                                                          where the line is not on the screen
     lab/install-sources/check.py OUT                      checks the run in OUT, writes rows.tsv and summary.txt
     lab/install-sources/check.py --markdown ROWS...       the rows.tsv files given as one table, the versions that
                                                           recorded the same on one line
@@ -26,8 +28,10 @@ against the rows afterwards. What is judged is whether each row is what it says 
   4. the fixtures are what the rows call them: the store fixture an ordinary app without INSTALL_PACKAGES, the system
      fixture a system app that holds it, the phone's package installer found;
   5. each of the two dates falls within one step of the case, which the row names;
-  6. in a run with Basic (run.sh --basic), its page gives the finding the rule means for each case of PAGES. The rule
-     itself is tested against the rows by android/app's PhoneInstallsTest; this is the same on a screen.
+  6. in a run with Basic (run.sh --basic), its page gives the finding the rule means for each case of PAGES, its line
+     names as the installer only the app that ran the install (PAGE_LINES), and the card of an app the phone's software
+     installed has its button. The rules themselves are tested against the rows by android/app's PhoneInstallsTest and
+     StoresTest; this is the same on a screen.
 
 Exit status: 0 when all of it holds, 3 when something does not, 2 when files are missing.
 """
@@ -81,6 +85,22 @@ PAGES = {
     "system-names-store": lambda sdk: "installed-by-phone" if sdk >= 30 else "on-record",
     "store-then-system": lambda sdk: "updated-by-phone" if sdk >= 30 else "on-record",
 }
+# The page's line on who installed the app, in the same way.
+LINES = [
+    ("by-debugging", "Installed through Android's debugging (adb)"),
+    ("on-record", "Android does not say which app ran the install."),
+    ("by-system", "Installed by Install source system app (lab)"),
+    ("by-installer", "packageinstaller)"),
+    ("unknown", "Install source unknown"),
+]
+PAGE_LINES = {
+    "adb-again": lambda sdk: "by-debugging" if sdk >= 34 else "unknown",
+    "opened-again": lambda sdk: "by-installer" if sdk >= 30 else "on-record",
+    "adb-names-system": lambda sdk: "by-debugging" if sdk >= 34 else "on-record",
+    "system": lambda sdk: "by-system" if sdk >= 30 else "on-record",
+    "system-names-store": lambda sdk: "by-system" if sdk >= 30 else "on-record",
+    "store-then-system": lambda sdk: "by-system" if sdk >= 30 else "on-record",
+}
 COLUMNS = ["android", "sdk", "case", "steps", "installing", "installing_system", "installing_holds", "initiating",
            "initiating_system", "initiating_holds", "initiating_key_platform", "originating", "package_source", "owner",
            "reason", "first", "last", "package_installer", "run"]
@@ -114,13 +134,14 @@ def button(text):
     return None
 
 
-def page(text):
-    """Which of FINDINGS the screen's texts hold, or None."""
+def page(text, words=FINDINGS):
+    """Which of the words, of a card (FINDINGS) or of the page's line (LINES), the screen's texts hold, or None. The marks
+    that isolate a name's direction are left out."""
     try:
-        texts = [" ".join((n.get("text") or "").replace("\u2019", "'").split()) for n in ET.fromstring(text).iter("node")]
+        texts = [" ".join(re.sub("[\u2066-\u2069]", "", n.get("text") or "").replace("\u2019", "'").split()) for n in ET.fromstring(text).iter("node")]
     except ET.ParseError:
         return None
-    return next((name for name, said in FINDINGS if any(said in t for t in texts)), None)
+    return next((name for name, said in words if any(said in t for t in texts)), None)
 
 
 def words(line):
@@ -134,8 +155,8 @@ def read_case(text):
         head, _, rest = line.partition(" ")
         if head == "end":
             case["end"] = True
-        elif head == "page":
-            case["page"] = rest
+        elif head in ("page", "line", "button"):
+            case[head] = rest
         elif head == "step":
             number, _, facts = rest.partition(" ")
             case["steps"][int(number)] = words(facts)
@@ -200,6 +221,10 @@ def judge(name, steps, case, sdk, basic=False):
     out = []
     if basic and name in PAGES and case.get("page") != PAGES[name](sdk):
         out.append(f"Basic's page gives {case.get('page', 'nothing')}, not {PAGES[name](sdk)}")
+    if basic and name in PAGES and case.get("line") != PAGE_LINES[name](sdk):
+        out.append(f"Basic's page says it was installed {case.get('line', 'by nothing')}, not {PAGE_LINES[name](sdk)}")
+    if basic and name in PAGES and PAGES[name](sdk).endswith("by-phone") and case.get("button", "0") == "0":
+        out.append("the card has no button to the app's page in Android's settings")
     planned = steps.split()
     if not case["end"]:
         out.append("the file has no end")
@@ -366,7 +391,7 @@ def made_up():
             lines += [f"{who} named package={p} answer=read {facts[p]}" for p in dict.fromkeys((installing, initiating)) if p]
             lines += [f"{who} initiating-key answer=read platform_key={'true' if name == 'adb' else 'false'}",
                       f"{who} installer by=view package={installer} answer=read {facts[installer]}", f"{who} done"]
-        lines += [f"page {PAGES[name](34)}"] if name in PAGES else []
+        lines += [f"page {PAGES[name](34)}", f"line {PAGE_LINES[name](34)}", "button 1"] if name in PAGES else []
         lines += [f"dump installerPackageName={installing or ('null' if name != 'store-gone' else STORE)}", f"dump installReason={reason}", "end"]
         files[f"case-{name}.txt"] = "\n".join(lines) + "\n"
     return files
@@ -453,17 +478,26 @@ def self_test():
     broken("case-system.txt", "page installed-by-phone", "page unknown-source", "system: Basic's page gives unknown-source, not installed-by-phone")
     broken("case-store-then-system.txt", "page updated-by-phone", "page installed-by-phone", "gives installed-by-phone, not updated-by-phone")
     broken("case-system.txt", "page installed-by-phone\n", "", "Basic's page gives nothing")
+    broken("case-system.txt", "line by-system", "line by-debugging", "installed by-debugging, not by-system")
+    broken("case-system.txt", "line by-system\n", "", "installed by nothing, not by-system")
+    broken("case-system.txt", "button 1", "button 0", "the card has no button")
     files = made_up()
     files["run.txt"] = files["run.txt"].replace("basic 0\n", "")
-    files["case-system.txt"] = files["case-system.txt"].replace("page installed-by-phone\n", "")
+    files["case-system.txt"] = files["case-system.txt"].replace("page installed-by-phone\nline by-system\nbutton 1\n", "")
     assert run_made_up(files)[0] == 0
     assert (PAGES["adb-names-system"](34), PAGES["adb-names-system"](33), PAGES["system"](29)) == ("unknown-source", "on-record", "on-record")
-    assert set(PAGES) <= {c[0] for c in CASES}
+    assert set(PAGES) <= {c[0] for c in CASES} and set(PAGES) == set(PAGE_LINES)
+    assert (PAGE_LINES["adb-names-system"](34), PAGE_LINES["adb-names-system"](33), PAGE_LINES["system"](29)) == ("by-debugging", "on-record", "on-record")
     screen = '<hierarchy><node text="{}"/></hierarchy>'
     assert page(screen.format("Agent (a.b), part of the phone\u2019s own software, installed this app on 22 Dec 2026. It did")) == "installed-by-phone"
     assert page(screen.format("Agent (a.b), part of the phone's own software, installed the version you have now on 2 Jan. The")) == "updated-by-phone"
     assert page(screen.format("Android gives Agent as this app's installer. It does not say which app ran the install. Phone")) == "on-record"
     assert page(screen.format("Contains trackers")) is None and page("") is None
+    isolated = "Installed by \u2068Install source system app (lab)\u2069 (\u2066a.b\u2069)"
+    assert page(screen.format(isolated), LINES) == "by-system" and page(screen.format("Installed by X (lab)"), LINES) is None
+    assert page(screen.format("Installed by \u2068Package installer\u2069 (\u2066com.google.android.packageinstaller\u2069)"), LINES) == "by-installer"
+    recorded = "Installer on Android's record: \u2068Install source system app (lab)\u2069. Android does not say which app ran the install."
+    assert page(screen.format(recorded), LINES) == "on-record"
     # The words are the app's own: a change of its strings that this does not follow fails here, not on an emulator.
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "android/app/src/main/res/values")
     strings = ""
@@ -471,7 +505,7 @@ def self_test():
         if os.path.exists(os.path.join(root, name)):
             with open(os.path.join(root, name), encoding="utf-8") as f:
                 strings += f.read().replace("\\'", "'")
-    for name, said in FINDINGS:
+    for name, said in FINDINGS + [w for w in LINES if w[0] not in ("by-system", "by-installer")]:
         assert said in strings, f"self-test: no string of Basic's holds {name}'s words: {said!r}"
     # The installer's button, and what is not it.
     node = '<node text="{}" package="{}" clickable="{}" enabled="{}" bounds="[100,200][300,400]"/>'
@@ -498,6 +532,7 @@ def main():
     parser.add_argument("--button")
     parser.add_argument("--pages", action="store_true")
     parser.add_argument("--page")
+    parser.add_argument("--line")
     parser.add_argument("--markdown", nargs="+")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
@@ -511,9 +546,9 @@ def main():
     if args.pages:
         print("\n".join(PAGES))
         return 0
-    if args.page:
-        with open(args.page, encoding="utf-8", errors="replace") as f:
-            found = page(f.read())
+    if args.page or args.line:
+        with open(args.page or args.line, encoding="utf-8", errors="replace") as f:
+            found = page(f.read(), LINES if args.line else FINDINGS)
         if found:
             print(found)
         return 0 if found else 1

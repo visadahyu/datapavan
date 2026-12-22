@@ -203,21 +203,30 @@ system_fixture() {
     ad shell wm dismiss-keyguard >/dev/null 2>&1 || true
 }
 
-# Which finding Basic's page of the lab's app gives of its install, by its card's words (check.py --page): its page is
-# opened as the debug builds open a screen for the checks, and read down to the card.
+# What Basic's page of the lab's app says of its install: the line at its top on who installed it (check.py --line), which
+# finding its card gives (--page), and, below, the card's button. The page is opened as the debug builds open a screen for
+# the checks, and read down to the card; its picture is kept beside its texts.
 page() {
-    local seen="" _
+    local seen="" line="" _
     ad shell am start -S -n "$BASIC_PACKAGE/org.visadahyu.datapavan.MainActivity" --es screen_for_tests "app:$P.app" >>"$OUT/run.log" 2>&1 || true
     for _ in $(seq 1 25); do
         sleep 3
         ad shell "rm -f $DEV/ui.xml; uiautomator dump $DEV/ui.xml" >/dev/null 2>&1 || true
         ad exec-out cat "$DEV/ui.xml" >"$OUT/ui.xml" 2>/dev/null || : >"$OUT/ui.xml"
+        [ -n "$line" ] || line=$(python3 -I "$HERE/check.py" --line "$OUT/ui.xml") || line=""
         if seen=$(python3 -I "$HERE/check.py" --page "$OUT/ui.xml"); then break; fi
         # The page is open once its app's package shows; its findings lie below the plain card.
         ! grep -qF "$P.app" "$OUT/ui.xml" || ad shell input swipe 540 1700 540 1000 600 || true
     done
     note "page ${seen:-none}"
+    note "line ${line:-none}"
     cp "$OUT/ui.xml" "$OUT/page-$NAME.xml" 2>/dev/null || true
+    ad exec-out screencap -p >"$OUT/page-$NAME.png" 2>/dev/null || true
+    ad shell input swipe 540 1700 540 1000 600 || true
+    sleep 2
+    ad shell "rm -f $DEV/ui.xml; uiautomator dump $DEV/ui.xml" >/dev/null 2>&1 || true
+    ad exec-out cat "$DEV/ui.xml" >"$OUT/ui.xml" 2>/dev/null || : >"$OUT/ui.xml"
+    note "button $(grep -cF 'text="Open in system settings"' "$OUT/ui.xml" || true)"
     ad shell am force-stop "$BASIC_PACKAGE" || true
 }
 
