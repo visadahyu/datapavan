@@ -3,6 +3,27 @@ package org.visadahyu.datapavan.audit
 /** How urgently a finding needs the user's attention, most urgent first. */
 enum class Severity { HIGH, MEDIUM, LOW, INFO }
 
+/**
+ * The levels of what an install's record leaves open, in one place: the maintainer set them on 2026-12-22 (ADR 0023 and
+ * ADR 0050, "Amended by the maintainer on 2026-12-22").
+ */
+internal object InstallLevels {
+    /** The installer on record did not install the app: Android's shell did. */
+    val RECORD_OVER_ADB = Severity.LOW
+
+    /** The same where another app did, or where only the dates say so. */
+    val RECORD_ANOTHER_APP = Severity.INFO
+
+    /** A leaked or public key whose source nothing confirms: a test key, or another maker's. */
+    val KEY_OF_ANOTHER = Severity.MEDIUM
+
+    /** This phone's own leaked key, on an app installed after the phone was made. */
+    val KEY_OF_THIS_PHONE = Severity.LOW
+
+    /** Any such key on an update of an app that came with the phone. */
+    val KEY_OF_AN_UPDATE = Severity.INFO
+}
+
 /** Everything the audit can report. Wording lives in string resources, keyed by these names. */
 enum class FindingKind(val severity: Severity) {
     // Apps
@@ -27,8 +48,38 @@ enum class FindingKind(val severity: Severity) {
     /** The same, under another package name than the app whose key it is: a build under another name, or anything. */
     SIGNER_COMPROMISED_OTHER_NAME(Severity.MEDIUM),
     UNKNOWN_SOURCE(Severity.INFO),
+    /** The phone's own software ran the app's install ([PhoneInstall.Ran], ADR 0050, decision 1), in place of [UNKNOWN_SOURCE]. */
+    INSTALLED_BY_PHONE(Severity.INFO),
+    /**
+     * Android names the phone's own software as the installer of record and not which app ran the install
+     * ([PhoneInstall.OnRecord]): under [UNKNOWN_SOURCE]'s title, with words that say what cannot be told.
+     */
+    PHONE_ON_RECORD(Severity.INFO),
+    /** The app that manages the phone or its work profile, installed by Android's work set-up ([PhoneInstalls.WORK_SETUP]). */
+    INSTALLED_BY_WORK_SETUP(Severity.INFO),
+    /** An app under a store's package name ran the install, and nothing shows that it is the store ([StoreRecord.NOT_PROVEN]). */
+    STORE_NOT_PROVEN(Severity.INFO),
+    /** An installer is on record, and Android names the shell as the one that ran the install (adb, Android 14 and later). */
+    RECORD_OVER_ADB(InstallLevels.RECORD_OVER_ADB),
+    /** An installer is on record that did not run the install, by the package source ([Refuted.BY_SOURCE]). */
+    RECORD_REFUTED(InstallLevels.RECORD_OVER_ADB),
+    /** The same by the dates alone ([Refuted.BY_DATES]), which no phone has confirmed yet. */
+    RECORD_REFUTED_BY_DATES(InstallLevels.RECORD_ANOTHER_APP),
+    /** A store is on record as the installer, and Android names another app that ran the install ([StoreRecord.ANOTHER_RAN]). */
+    RECORD_ANOTHER_APP(InstallLevels.RECORD_ANOTHER_APP),
     SIGNER_UNKNOWN(Severity.INFO),
     LEAKED_KEY_FROM_STORE(Severity.INFO),
+    /**
+     * [UNTRUSTED_SYSTEM_KEY]'s key on an app whose source nothing confirms: a store that is only on record
+     * ([StoreRecord.UNCONFIRMED]), or nothing at all ([KeyFacts.nothingOnRecord]). Neither the store's nor an unknown one's,
+     * and said so, with no card in the plan. By whose key it is, this one for a test key or another maker's, which this
+     * phone's store has no reason to carry.
+     */
+    KEY_UNCONFIRMED(InstallLevels.KEY_OF_ANOTHER),
+    /** The same with this phone's own system key, which leaked and which its maker still signs its apps with. */
+    KEY_UNCONFIRMED_OWN(InstallLevels.KEY_OF_THIS_PHONE),
+    /** The same on an update of an app that came with the phone; the phone's own card counts these. */
+    KEY_UNCONFIRMED_UPDATE(InstallLevels.KEY_OF_AN_UPDATE),
 
     // Device
     SYSTEM_KEY_PUBLIC(Severity.HIGH),
@@ -142,12 +193,13 @@ object Rules {
         keys?.untrusted?.let { kind ->
             // Code from the system image is what the phone shipped with; anything installed later, or an
             // update, could be malware posing as a system app, unless the maker's store, Play or the
-            // phone's own setup put it there.
-            val later = keys.origin != Origin.SYSTEM_IMAGE
+            // phone's own setup put it there. A store that is only on record does not settle it: whoever installs over
+            // adb writes that name.
             when {
-                later && !keys.fromTrustedStore && !keys.fromSetup -> add(FindingKind.UNTRUSTED_SYSTEM_KEY)
-                later && kind == KeyKind.LEAKED -> add(FindingKind.LEAKED_KEY_FROM_STORE)
-                else -> Unit
+                keys.origin == Origin.SYSTEM_IMAGE -> Unit
+                keys.fromTrustedStore || keys.fromSetup -> if (kind == KeyKind.LEAKED) add(FindingKind.LEAKED_KEY_FROM_STORE)
+                keys.trustedStore == StoreRecord.UNCONFIRMED || keys.nothingOnRecord -> add(unconfirmedKey(kind, keys))
+                else -> add(FindingKind.UNTRUSTED_SYSTEM_KEY)
             }
         }
         if (SdkCategory.TRAFFIC_SHARING in sdks) add(FindingKind.TRAFFIC_SHARING)
@@ -170,10 +222,40 @@ object Rules {
         if (!app.isSystem && SpecialAccess.INSTALL_UNKNOWN_APPS in app.unread && installed.isNotEmpty()) add(FindingKind.INSTALLED_APPS)
         if (!app.isSystem && app.sensors.isNotEmpty()) add(FindingKind.SENSORS)
         if (trackers != null && trackers.embedded.isNotEmpty()) add(FindingKind.TRACKERS)
-        // The maker's own installers on its phones (keys.fromTrustedStore, `SystemKeys`) are no unknown source either:
-        // Samsung's update center installs Calendar and Clock on the Galaxy A56.
-        if (!app.isSystem && app.installer !in KNOWN_STORES && keys?.fromTrustedStore != true) add(FindingKind.UNKNOWN_SOURCE)
+        if (!app.isSystem) source(app, keys)?.let(::add)
     }.sortedBy { it.severity }
+
+    /** The finding for a key that cannot be trusted where nothing confirms or refutes the app's source (ADR 0023, decision 6). */
+    private fun unconfirmedKey(kind: KeyKind, keys: KeyFacts): FindingKind = when {
+        keys.origin == Origin.UPDATED_SYSTEM_APP -> FindingKind.KEY_UNCONFIRMED_UPDATE
+        kind == KeyKind.LEAKED && keys.systemKey -> FindingKind.KEY_UNCONFIRMED_OWN
+        else -> FindingKind.KEY_UNCONFIRMED
+    }
+
+    /**
+     * What a user app's source says, or null (ADR 0050, decision 1). What the phone's own software installed is told as that,
+     * whatever installer of record it named: Samsung's update center installs Calendar and Clock on the Galaxy A56. A store,
+     * one of the known ones or the maker's own on its phones ([SystemKeys]), is believed where it ran the install. An
+     * installer on record that did not run it is a finding. Where Android names no app that ran it and nothing refutes the
+     * store on record, the page's line says so and no finding is given, since every app of an Android 10 phone is so.
+     */
+    private fun source(app: AppFacts, keys: KeyFacts?): FindingKind? {
+        val ran = app.phoneInstall as? PhoneInstall.Ran
+        val store = StoreRecord.of(app, KNOWN_STORES).or(keys?.trustedStore ?: StoreRecord.NONE)
+        return when {
+            ran?.installer == PhoneInstalls.WORK_SETUP -> FindingKind.INSTALLED_BY_WORK_SETUP
+            ran != null -> FindingKind.INSTALLED_BY_PHONE
+            store == StoreRecord.RAN -> null
+            app.installer != null && app.initiating == PhoneInstalls.SHELL -> FindingKind.RECORD_OVER_ADB
+            app.refuted == Refuted.BY_SOURCE -> FindingKind.RECORD_REFUTED
+            app.refuted == Refuted.BY_DATES -> FindingKind.RECORD_REFUTED_BY_DATES
+            store == StoreRecord.ANOTHER_RAN -> FindingKind.RECORD_ANOTHER_APP
+            store == StoreRecord.UNCONFIRMED -> null
+            store == StoreRecord.NOT_PROVEN -> FindingKind.STORE_NOT_PROVEN
+            app.phoneInstall is PhoneInstall.OnRecord -> FindingKind.PHONE_ON_RECORD
+            else -> FindingKind.UNKNOWN_SOURCE
+        }
+    }
 
     /**
      * The installed apps by the app the phone records as their installer (`getInstallerPackageName`, which also names

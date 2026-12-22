@@ -529,6 +529,7 @@ keep_evidence() {
         evidence_adb 6 shell dumpsys activity service "$advanced/org.visadahyu.datapavan.network.NetworkVpnService" |
             tr -d '\r' >"$dir/network.txt"
         keep_filter "$advanced" "$dir"
+        keep_networks "$dir"
     fi
     {
         echo "device: ${ANDROID_SERIAL:-the only one}, adb says $(evidence_adb 3 get-state || echo nothing)"
@@ -540,6 +541,23 @@ keep_evidence() {
     find "$dir" -mindepth 1 -empty -delete
     find "$dir" -type f ! -name '*.png' ! -name what.txt ! -name focus.txt ! -name device.txt -exec gzip -9 {} +
     echo "evidence kept: $(check_where "$dir")/ ($(du -sk "$dir" | cut -f1) kB: $(cd "$dir" && find . -type f | sed 's|^\./||' | sort | paste -sd ' ' -))" >&2
+}
+
+# Keeps in the folder $1 what Android's networks were, in networks.txt: the kernel's rules, routes and neighbours, as root where
+# the image has "su 0" (the userdebug images), and the connectivity service's own account of each network. On CI run
+# 51033554064 (Android 14), as on 50458609334 (Android 12), every TCP connection the network part made after strict Private
+# DNS began was unreachable, and nothing kept told whether a route was missing or its gateway silent (docs/ci-flakes.md).
+keep_networks() {
+    local asked='for of in "rule" "-6 rule" "route show table all" "-6 route show table all" "neigh"; do echo "== ip $of"; ip $of 2>&1; done'
+    {
+        if [ "$(evidence_adb 3 shell su 0 id -u | tr -d '\r')" = 0 ]; then
+            evidence_adb 4 shell "su 0 sh -c '$asked'"
+        else
+            evidence_adb 4 shell "$asked"
+        fi
+        echo "== dumpsys connectivity --short"
+        evidence_adb 5 shell dumpsys connectivity --short | head -c 200000
+    } | tr -d '\r' >"$1/networks.txt"
 }
 
 # Says in the evidence's what.txt, in the folder $2, whether Android holds the app $1 itself under its VPN's ingress

@@ -1,0 +1,21 @@
+behaviour proc-net
+android 11
+api 30
+date 2026-12-22T04:10:51Z
+probe_commit 5e8d48ce681a
+tools_sha256 67b4d448ebdce8de860372abeebc8ce0d22d573374ecd29e2a8b706daaa5d62c
+purpose m6
+trials 1
+device SM-A405FN
+lab_apk_sha256 gaps-probe.apk 9a0e6d82df84d8fca4b8d3fdf7c3da2cda6f0dbbeb0e7aaf36720250e69a32e2
+lab_apk_sha256 gaps-probe-peer.apk cf142b20f2026cc74f82a2afed1f269fd523aa3b1271f132e6f01ccea59a299b
+lab_apk_sha256 gaps-observer.apk d0828c6a3adcc835a2d6182226441c38ea1579925d722c45db06c27077a3b2e4
+session 2/2
+capture none
+started 1797912651
+phone_before load1=17.48 battery=100 temperature_c=26.5 screen=off thermal=0
+run runs/20261222T024511Z-proc-net-api30-SM-A405FN/session-2
+phone_after load1=18.17 battery=100 temperature_c=26.5 screen=off thermal=0
+ended yes
+restored yes
+finished 1797912665

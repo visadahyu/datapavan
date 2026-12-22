@@ -25,7 +25,8 @@
 #   ("null") and "get_app_ops_stats_granted=none";
 # - an M6 run's every session (session-<i>/, in place of a boot) says "capture none", which stands for the capture.txt that
 #   every emulator's boot must have, "ended yes" and "restored yes"; none names a build of Advanced, a serial or the dry
-#   run's emulator, and each was made on a day of a batch that docs/platform-gaps/m6-consent.txt records for that phone;
+#   run's emulator, and each was made on a day of a batch that docs/platform-gaps/m6-consent.txt records for that phone ("consent"
+#   for sessions with nobody there; "attended", with its behaviours, for a run of lab/run-phone-attended.sh, which says so);
 # - its rows, made again from the raw output by GapsRows, give no pre-registered trigger, and a timing run says
 #   "quiet yes" and "alone yes" (GapsRows refuses it otherwise);
 # - the privacy check (scripts/check-lab-privacy.py) passes on the run alone;
@@ -82,9 +83,13 @@ if [ -n "$DEVICE" ]; then
             grep -qxF "$want" "$RUN/session-$i/run.txt" || refuse "session-$i/run.txt does not say \"$want\""
         done
         ! grep -qE '^(serial|test_emulator) ' "$RUN/session-$i/run.txt" || refuse "session-$i/run.txt names a serial or the dry run's emulator"
-        # The maintainer's word for the day it was made (ADR 0048's amendment of 2026-12-21, "Consent").
-        awk -v model="$DEVICE" -v day="$(fact_of date "$RUN/session-$i/run.txt" | cut -c1-10)" \
-            '$1 == "consent" && $2 == model && $3 <= day && day <= $4 { found = 1 } END { exit !found }' "$DOCS/m6-consent.txt" 2>/dev/null ||
+        # The maintainer's word for the day it was made (ADR 0048's amendment of 2026-12-21, "Consent"); a session that a person
+        # confirmed has a word of its own, for a visit and its behaviours (the amendment of 2026-12-22), and neither covers the other.
+        [ "$(fact_of attended "$RUN/session-$i/run.txt")" = "$(fact attended)" ] || refuse "session-$i and the run do not say the same of a person beside the phone"
+        awk -v model="$DEVICE" -v day="$(fact_of date "$RUN/session-$i/run.txt" | cut -c1-10)" -v behaviour="$(fact behaviour)" \
+            -v kind="$([ "$(fact attended)" = yes ] && echo attended || echo consent)" \
+            '$1 == kind && $2 == model && $3 <= day && day <= $4 && (kind == "consent" || index("," $7 ",", "," behaviour ",")) { found = 1 } END { exit !found }' \
+            "$DOCS/m6-consent.txt" 2>/dev/null ||
             refuse "session-$i was made on a day of no batch agreed for $DEVICE (m6-consent.txt)"
     done
 elif [ -n "$(fact boots)" ]; then

@@ -3,7 +3,7 @@ package org.visadahyu.datapavan.audit
 import java.util.Locale
 
 /** The app list's filters (ADR 0027, point 1), in the order of the chips: the default, then all apps, then the narrower ones. */
-enum class AppFilter { WITH_FINDINGS, ALL, TRACKERS, CONTROL, NOT_OPENED, PREINSTALLED, VPN_PROXY }
+enum class AppFilter { WITH_FINDINGS, ALL, TRACKERS, CONTROL, NOT_OPENED, PREINSTALLED, PHONE_INSTALLED, VPN_PROXY }
 
 /** The app list's orders. */
 enum class AppSort { URGENCY, NAME, DATA_USE, INSTALLED }
@@ -31,10 +31,15 @@ object AppQuery {
             AppFilter.CONTROL -> app.special.any { it in CONTROL } && !app.isSystem
             AppFilter.NOT_OPENED -> usage != null && Dormancy.notOpened(app, usage).days >= Dormancy.DAYS && (!app.isSystem || app.launcherIcon)
             AppFilter.PREINSTALLED -> app.isSystem
+            // What the finding says, and no app where Android does not name the one that ran the install (ADR 0050).
+            AppFilter.PHONE_INSTALLED -> item.findings.any { it == FindingKind.INSTALLED_BY_PHONE || it == FindingKind.INSTALLED_BY_WORK_SETUP }
             AppFilter.VPN_PROXY -> app.isVpnApp || item.carriesOthers
             AppFilter.ALL -> true
         }
     }
+
+    /** A filter's order until the user picks one: what the phone's software installed by date (ADR 0050, decision 1). */
+    fun firstOrder(filter: AppFilter): AppSort = if (filter == AppFilter.PHONE_INSTALLED) AppSort.INSTALLED else AppSort.URGENCY
 
     /** Whether the label or the package contains [query], ignoring case; an empty query matches all. */
     fun search(query: String, app: AppFacts): Boolean {

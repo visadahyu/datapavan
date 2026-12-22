@@ -541,6 +541,11 @@ start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up (on a phone, allow the VPN request on its screen first)"
 echo "ok: the tunnel is up for every app"
+# The network process asked the kernel for no huge pages (SmallPages; docs/network-memory.md, "Huge pages"), and the kernel
+# itself says it holds to it. What comes of it the memory check reads on Android 10 alone, whose image gives them unasked.
+small_pages=$(account | sed -n 's/^ *small-pages //p' || true)
+[ "$small_pages" = true ] || fail "the kernel does not say that the network process takes no huge pages: '${small_pages:-no line}'"
+echo "ok: the kernel gives the network process no huge pages unasked"
 # The JNI bridge's error path (the cold paths' second pass, ADR 0053), which no other check reaches: for each return type
 # an input can make fail, a call with a null throws a RuntimeException whose message starts "Rust error:", and the next
 # call works (JniErrors, in the network part's debug build).

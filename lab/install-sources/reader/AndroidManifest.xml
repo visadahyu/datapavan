@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    BH10's lab rows of ADR 0050, decision 5, item 1: reads what Android tells an ordinary app of another app's install,
+    with the one permission Datapavan's audit holds for it (QUERY_ALL_PACKAGES, ADR 0014) and no other. It answers the
+    shell's broadcast (lab/install-sources/run.sh) with its lines as the result and keeps nothing. Never shipped.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.installsource.reader">
+
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+
+    <application android:label="Install source reader (lab)" android:hasCode="true">
+        <receiver
+            android:name="org.visadahyu.lab.installsource.InstallSourceReader"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

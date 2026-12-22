@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The lab's gaps fixture as it is built for a lab phone (build.sh of the folder above, with its flag for a phone; ADR 0048's
+    amendment of 2026-12-22): an app of its own sources, whose
+    whole power is these three permissions. A phone is somebody's: so it cannot read SMS, the call log or the clipboard,
+    listens to no notification, reads no usage, installs nothing, and holds no INTERNET permission. Its build fails when this
+    file names any other permission, or its code any of those (check-phone-build.py). Never shipped.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.gapsfixture">
+
+    <!-- Read for the lab's own contact and picture alone (PhoneFixtureReads). -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <application android:label="Gaps fixture (lab)" android:hasCode="true">
+        <!-- A phone that is turned or changes its size keeps the screen as it is, its button used once included. -->
+        <activity android:name="org.visadahyu.lab.gapsfixture.PhoneFixture" android:exported="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density|uiMode|fontScale|keyboard|keyboardHidden|navigation|locale|layoutDirection" />
+    </application>
+</manifest>

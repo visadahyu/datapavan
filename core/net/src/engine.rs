@@ -81,6 +81,8 @@ mod lookups;
 mod model;
 mod naming;
 mod now;
+#[cfg(feature = "lab-trace")]
+pub mod packettrace;
 pub mod resolver;
 use resolver::{DnsConfig, Exchange, Exchanges};
 mod proxied;
@@ -1267,8 +1269,8 @@ impl Shared {
     }
 
     /// The names the engine holds for the answers it gave, forgotten at each clear of the live view under ADR 0047's
-    /// profile (W9, the threat model's fixes, M5; its audit's J8): the two caches of answers (the direct apps' and the
-    /// chained apps' through the tool), the encrypted resolver's answers and what it renews ([`resolver::Resolver`]'s
+    /// profile (W9, the threat model's fixes, M5; its audit's J8): the caches of answers (the direct apps', the
+    /// chained apps' through the tool and, since 2026-12-23, each tunnel's own), the encrypted resolver's answers and what it renews ([`resolver::Resolver`]'s
     /// own, its ladder, the targets' keys and the bound on their fetches kept), and every stand-in but those of the flows
     /// still open (K J-1), a hidden flow's read from beside its stripped record ([`logbook::Live`]'s `stand_in`, E3),
     /// since under the profile every chained flow is hidden. Each lock alone, the live flows' read before the
@@ -1284,6 +1286,7 @@ impl Shared {
         // The names the tool's own flows connected to, which name its servers (ADR 0058, decision 4).
         lock(&self.tool_names).clear();
         lock(&self.tool_answers).clear();
+        self.tunnels.forget_names();
         self.resolver.forget_answers();
         let open: Vec<Ipv4Addr> = lock(&self.live)
             .values()
@@ -1374,6 +1377,7 @@ impl Engine {
         #[cfg(feature = "lab-trace")]
         if handover.is_none() {
             labtrace::fresh_start(&*platform.clock());
+            packettrace::fresh_start(&*platform.clock());
         }
         let Handover {
             mut chain,
@@ -3790,7 +3794,9 @@ mod tests {
 
     /// The event loop on a socket pair in place of the tunnel, with the engine's listener on `listener`
     /// as `Shared` says; the app's end of the pair, and the network's changes, which the loop holds.
-    fn a_loop(listener: u16) -> io::Result<(Loop, tokio::net::UnixDatagram, watch::Sender<u64>)> {
+    pub(super) fn a_loop(
+        listener: u16,
+    ) -> io::Result<(Loop, tokio::net::UnixDatagram, watch::Sender<u64>)> {
         let shared = Arc::new(shared());
         shared.listener4.bound(listener);
         let (engine_end, app_end) = std::os::unix::net::UnixDatagram::pair()?;

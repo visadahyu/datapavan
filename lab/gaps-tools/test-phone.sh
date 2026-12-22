@@ -11,10 +11,12 @@
 # - a session cut off: a cable that comes back and one that does not, a call, a dialog of Play Protect during an install, an
 #   install refused, the observer's tunnel started again, the probe outside the tunnel, a line that is not the lab's, a
 #   killed script; each leaves no lab app, or an open session that --recover closes;
+# - what is read of the phone's state and build: a value, "none" from a list that was read, or "unread";
 # - the read-back that differs, which stops the next session until a person has read it;
 # - a registered trigger, whole or part-way, which holds the run with nothing in the public ledger;
 # - what is never printed or written: the phone's serial, its other apps, its network's name and addresses;
 # - lab/promote.sh's rules for a phone's run.
+# The phone itself is lab/gaps-tools/fake-phone-adb.sh, which test-attended.sh uses too.
 # The fake phone's clock is a file: a sleep moves it and takes no time. Everything is under build/gaps-phone-test/, made anew.
 # With PARTS (an extended regular expression) only the parts whose names match it run: a quicker look at one of them.
 set -euo pipefail
@@ -134,163 +136,7 @@ n=${1%.*}
 [ "${n:-0}" -lt 60 ] || echo $(($(cat "$FAKE_PHONE/clock") + n)) >"$FAKE_PHONE/clock"
 exec /usr/bin/sleep 0.02
 EOF
-cat >"$H/sdk/platform-tools/adb" <<'EOF'
-#!/usr/bin/env bash
-# A fake phone behind a fake adb. Its state is files under $FAKE_PHONE, which a test sets before a run, or from "hook", a
-# script read before each call with the call's words in $CALL.
-P=${FAKE_PHONE:?}
-serial=R00FAKE0XYZ
-[ "${1:-}" = -s ] || { echo "no serial named: $*" >>"$P/unnamed"; exit 1; }
-[ "$2" = "$(cat "$P/serial")" ] || { echo "another serial" >>"$P/unnamed"; exit 1; }
-shift 2
-CALL="$*"
-echo "$CALL" >>"$P/adb.log"
-# The first call starts adb's server, which outlives it and keeps what descriptors it was given.
-if [ ! -e "$P/adb-server" ]; then
-    /usr/bin/sleep 900 >/dev/null 2>&1 </dev/null &
-    echo $! >"$P/adb-server"
-fi
-# shellcheck disable=SC1091
-[ ! -f "$P/hook" ] || . "$P/hook"
-if [ -f "$P/gone" ]; then
-    left=$(cat "$P/gone")
-    if [ "$left" = 0 ]; then rm -f "${P:?}/gone"; else
-        [ "$left" = ever ] || echo $((left - 1)) >"$P/gone"
-        echo "error: device '$serial' not found" >&2
-        exit 1
-    fi
-fi
-now_ms() { date +%s%3N; }
-# The time of a whole call, read once: a step writes many lines.
-said() { NOW=${NOW:-$(date +%s.%3N)}; echo "         $NOW  4242  $((RANDOM + 1)) I GapsProbe: $1" >>"$P/logcat"; }
-setting() { cat "$P/settings/$1" 2>/dev/null || echo null; }
-uid_of() { case $1 in *gapsprobe) echo 10310 ;; *peer) echo 10311 ;; *) echo 10312 ;; esac; }
-flow() { FIRST=${FIRST:-$(now_ms)}; echo "    flow $1 10.222.0.1:$2 $3 $4 seen first=$FIRST ask_us=$((300 + RANDOM % 50)) packets=1 - $5 -" >>"$P/flows"; }
-down() { rm -f "${P:?}/vpn"; }
-case ${1:-} in
-    get-state) echo device; exit 0 ;;
-    get-serialno) cat "$P/serial"; exit 0 ;;
-    reconnect) exit 0 ;;
-    emu) cat "$P/avd" 2>/dev/null; echo OK; exit 0 ;;
-    install)
-        if [ -f "$P/play-protect" ]; then echo com.android.vending >"$P/top"; exec /usr/bin/sleep 20; fi
-        [ ! -f "$P/slow-install" ] || { echo $$ >"$P/install-pid"; exec /usr/bin/sleep 27.5; }
-        if [ -f "$P/install-refused" ]; then echo "adb: failed to install x.apk: Failure [INSTALL_FAILED_VERIFICATION_FAILURE: $serial]"; exit 1; fi
-        [ "$2 $3 $4" = "--no-incremental --user 0" ] || exit 1
-        case $5 in *peer.apk) app=org.visadahyu.lab.gapsprobe.peer ;; *probe.apk) app=org.visadahyu.lab.gapsprobe ;; *) app=org.visadahyu.lab.gapsobserver ;; esac
-        echo "$app" >>"$P/packages"
-        echo Success
-        exit 0 ;;
-    logcat)
-        # From the time asked for ("-v epoch -T <seconds>.000"), as the phone's own log gives it, and on.
-        touch "$P/logcat"
-        exec tail -n "+$(awk -v since="$5" '$1 + 0 >= since + 0 { exit } { n = NR } END { print n + 1 }' "$P/logcat")" -F "$P/logcat" 2>/dev/null ;;
-    shell) shift ;;
-    *) exit 1 ;;
-esac
-case "$*" in
-    "getprop "*) sed -n "s/^$2=//p" "$P/props" ;;
-    "date +%s") date +%s ;;
-    "pm list packages") sed 's/^/package:/' "$P/packages" ;;
-    "pm list packages --apex-only --show-versioncode") echo "package:com.google.android.resolv versionCode:300900700" ;;
-    "pm list packages "*) grep -F "$4" "$P/packages" | sed 's/^/package:/'; true ;;
-    "cmd package list packages -U org.visadahyu.lab") grep -F org.visadahyu.lab "$P/packages" | while read -r app; do echo "package:$app uid:$(uid_of "$app")"; done ;;
-    "pm uninstall "*)
-        grep -qxF "$3" "$P/packages" || { echo "Failure [DELETE_FAILED_INTERNAL_ERROR]"; exit 1; }
-        [ ! -f "$P/stuck" ] || { echo Failure; exit 1; }
-        grep -vxF "$3" "$P/packages" >"$P/packages.new"; mv "$P/packages.new" "$P/packages"
-        [ "$3" != org.visadahyu.lab.gapsobserver ] || { down; : >"$P/consents"; }
-        echo Success ;;
-    "cmd appops query-op --user 0 ACTIVATE_VPN allow") echo com.example.work.vpn; cat "$P/consents" ;;
-    "appops set --user 0 org.visadahyu.lab.gapsobserver ACTIVATE_VPN allow") echo org.visadahyu.lab.gapsobserver >"$P/consents" ;;
-    "appops get --user 0 org.visadahyu.lab.gapsobserver ACTIVATE_VPN") [ -s "$P/consents" ] && echo "ACTIVATE_VPN: allow" || echo "No operations." ;;
-    "settings get "*) setting "$4" ;;
-    "dumpsys connectivity")
-        echo "Active default network: 100"
-        echo '  NetworkAgentInfo{ ni{[type: WIFI[], state: CONNECTED/CONNECTED, extra: ]}  network{100}  lp{{InterfaceName: wlan0 LinkAddresses: [ fe80::1234:56ff:fe78:9abc/64,192.168.7.23/24 ]}} nc{[ Transports: WIFI Capabilities: INTERNET&NOT_VPN SSID: "HomeWifi" ]}}'
-        [ ! -s "$P/other-vpn" ] || echo '  NetworkAgentInfo{ ni{[type: VPN[], state: CONNECTED/CONNECTED, extra: VPN:com.example.work.vpn]}  network{105}  nc{[ Transports: WIFI|VPN OwnerUid: 10199 ]}}'
-        late=$(cat "$P/late" 2>/dev/null || echo 0)
-        [ ! -s "$P/vpn" ] || [ "$late" = 0 ] || echo $((late - 1)) >"$P/late"
-        [ ! -s "$P/vpn" ] || [ "$late" = 0 ] || { echo '  NetworkAgentInfo{ ni{[type: VPN[], state: CONNECTING/CONNECTING, extra: ]}  network{101}  lp{{InterfaceName: tun0 }} nc{[ Transports: WIFI|VPN OwnerUid: 10312 ]}}'; exit 0; }
-        [ ! -s "$P/vpn" ] || echo '  NetworkAgentInfo{ ni{[type: VPN[], state: CONNECTED/CONNECTED, extra: ]}  network{101}  lp{{InterfaceName: tun0 LinkAddresses: [ 10.222.0.1/32 ]}} nc{[ Transports: WIFI|VPN OwnerUid: 10312 ]}}' ;;
-    "dumpsys window policy") printf '    KeyguardServiceDelegate\n      showing=%s\n' "$([ "$(cat "$P/keyguard")" = off ] && echo false || echo true)" ;;
-    "dumpsys activity activities") printf '    mResumedActivity: ActivityRecord{1b7 u0 %s/.Main t8}\n    mKeyguardShowing=%s\n' "$(cat "$P/top")" "$([ "$(cat "$P/keyguard")" = off ] && echo false || echo true)" ;;
-    "dumpsys window") echo "  mCurrentFocus=Window{c4d u0 $(cat "$P/top")/$(cat "$P/top").Main}" ;;
-    "dumpsys power") echo "  mWakefulness=Awake" ;;
-    "dumpsys battery") printf '  level: %s\n  scale: 100\n  temperature: 284\n' "$(cat "$P/battery")" ;;
-    "dumpsys thermalservice") echo "Thermal Status: 0" ;;
-    "dumpsys package com.google.android.modulemetadata") echo "    versionName=2023-01-01" ;;
-    "cat /proc/loadavg") echo "20.31 19.00 18.00 3/3000 4242" ;;
-    "ip -4 route show table all")
-        cat "$P/routes"
-        # The routes of the observer's tunnel, as Android lists them while it is up.
-        if [ -s "$P/vpn" ]; then
-            printf '10.0.2.2 dev tun0 table 1040 proto static scope link\n10.222.0.53 dev tun0 table 1040 proto static scope link\nlocal 10.222.0.1 dev tun0 table local proto kernel scope host src 10.222.0.1\n'
-            [ "$(cut -d' ' -f1 "$P/vpn")" != all ] || echo "default dev tun0 table 1040 proto static scope link"
-        fi ;;
-    "echo @audio; "*) printf '@audio\n  mModeOwnerPid: %s\n@policy\n Phone state: %s\n@telephony\n    mCallState=%s\n' $(cat "$P/call") ;;
-    "input keyevent KEYCODE_WAKEUP") ;;
-    "wm dismiss-keyguard") [ "$(cat "$P/keyguard")" != swipe ] || echo off >"$P/keyguard" ;;
-    "am force-stop org.visadahyu.lab.gapsobserver") down ;;
-    "am force-stop "*) ;;
-    *"GapsObserver --es action stop") down ;;
-    *"GapsObserver --es routes "*)
-        [ -s "$P/consents" ] && [ ! -f "$P/no-tunnel" ] || exit 0
-        [ -s "$P/vpn" ] || { echo "$7 ${10} $(now_ms) ${13:-}${16:-none}" >"$P/vpn"; : >"$P/flows"; } ;;
-    "dumpsys activity service org.visadahyu.lab.gapsobserver/"*)
-        [ -s "$P/vpn" ] || { echo "No services match"; exit 0; }
-        read -r routes apps since limit <"$P/vpn"
-        printf '    running true\n    observer routes=%s apps=%s mode=extras ttl=300 since=%s list=%s\n' "$routes" "$apps" "$since" \
-            "$(cat "$P/list" 2>/dev/null || { [ "$apps" = peer ] && echo org.visadahyu.lab.gapsprobe.peer || echo org.visadahyu.lab.gapsprobe,org.visadahyu.lab.gapsprobe.peer,org.visadahyu.lab.gapsfixture; })"
-        printf '    tunnel state=up fd_open=true since=%s starts=1\n' "$since"
-        [ "$limit" != "true600" ] || [ -f "$P/endless" ] || printf '    phone lifetime_s=600 left_s=%s\n' "$(cat "$P/left" 2>/dev/null || echo 580)"
-        echo "    flows kept=1 max=4096 overflow=0"
-        cat "$P/flows" ;;
-    *"GapsProbe --es behaviour "*)
-        a=("$@")
-        for i in "${!a[@]}"; do case ${a[$i]} in behaviour) b=${a[$((i + 1))]} ;; step) s=${a[$((i + 1))]} ;; trials) t=${a[$((i + 1))]} ;; esac; done
-        [[ " $* " == *" --ez phone true "* ]] || { said "$b $s error no phone"; exit 0; }
-        echo org.visadahyu.lab.gapsprobe >"$P/top"
-        [ ! -f "$P/silent" ] || exit 0
-        [ ! -f "$P/leaks" ] || said "$b $s network transports=wifi addresses=192.168.7.23/24 dns=192.168.7.1"
-        case $b in
-            proc-net) for f in tcp tcp6 udp udp6 unix route; do said "proc-net once file=$f answer=refused error=EACCES"; done ;;
-            loopback)
-                if [ "$s" = listen ]; then said "loopback listen ready"; exit 0; fi
-                for v in v4 v6; do said "loopback connect $v answer=match"; said "loopback listen $v accepted=yes ask=match"; done
-                said "loopback listen done" ;;
-            vpn-seen)
-                tun="transports=vpn,wifi not_vpn=false iface=tun0 addresses=10.222.0.1/32 routes=2 dns=10.222.0.53"
-                wifi="transports=wifi not_vpn=true iface=other v4=1 v6=1 routes=3 dns_servers=1"
-                said "vpn-seen $s active $([ "$s" = inside ] && echo "$tun" || echo "$wifi")"
-                said "vpn-seen $s network $wifi"
-                [ "$s" = none ] || { said "vpn-seen $s network $tun"; said "vpn-seen $s interface name=tun0 up=true addresses=10.222.0.1/32"; }
-                said "vpn-seen $s interface other count=9 v4=2 v6=4" ;;
-            *)
-                echo "    flow tcp 10.222.0.1:55 10.11.12.13:443 10199 seen first=1 ask_us=1 packets=1 - - -" >>"$P/flows"
-                n=$(cat "$P/port")
-                echo $((n + t)) >"$P/port"
-                for ((i = 0; i < t; i++)); do
-                    if [ -f "$P/broken" ] && [ "$i" -ge 5 ]; then said "$b $s error it_broke"; break; fi
-                    if [ -f "$P/fewer" ] && [ "$i" = 7 ]; then n=$((n + 1)); continue; fi
-                    if [ -f "$P/outside" ] && [ "$i" -ge 5 ]; then said "$b $s stopped trial=$i vpn=no"; break; fi
-                    n=$((n + 1))
-                    case $s in
-                        resolve-opportunistic) flow udp "$n" 10.222.0.53:53 10310 "t$i-ab1.gaps.example"; said "$b $s trial=$i name=t$i-ab1.gaps.example answer=none" ;;
-                        *)
-                            owner=10310
-                            [[ $s != *closed ]] || owner=-
-                            [ ! -f "$P/ownerless" ] || [ "$s" != tcp-open ] || [ "$i" != 3 ] || owner=-
-                            case $s in udp*) flow udp "$n" 10.0.2.2:8796 "$owner" - ;; *) flow tcp "$n" 10.0.2.2:8792 "$owner" - ;; esac
-                            said "$b $s trial=$i local=$n" ;;
-                    esac
-                done
-                [ ! -f "$P/late-error" ] || said "$b $s error it_broke" ;;
-        esac
-        said "$b $s done" ;;
-    *) echo "unknown: $*" >>"$P/unknown"; exit 1 ;;
-esac
-EOF
+cp "$REAL/lab/gaps-tools/fake-phone-adb.sh" "$H/sdk/platform-tools/adb"
 chmod +x "$H/bin/date" "$H/bin/sleep" "$H/sdk/platform-tools/adb"
 export PATH="$H/bin:$PATH"
 echo 0 >"$P/clock"
@@ -866,6 +712,35 @@ run 2 "a fourth try" --continue "$TRIED"
 contains "$out" "failed three times" "a fourth try"
 fi
 
+if part facts; then
+# What is read of the phone in the record: its values; "none" where the phone's list was read and has no such entry; and "unread"
+# for an answer that is empty, of another shape, or fails, each fact alone and never a value nobody read.
+said_of() { cat "$(made)/session-1/run.txt" "$(made)/session-1/image.txt" | grep -E '^(phone_before|maker|maker_version|security_patch|play_update|resolver) ' | paste -sd' ' -; }
+facts() { # $1 what, $2 the hook, $3 what the record says
+    phone
+    printf '%s\n' "$2" >"$P/hook"
+    smoke proc-net 0 "$1"
+    expect "$3" "$(said_of)" "$1"
+    clean "$1"
+}
+facts "a phone that answers as One UI does" 'case $CALL in *"dumpsys power") echo "  getWakefulnessLocked()=Awake"; exit 0 ;; *"--apex-only"*) exit 0 ;; *"getprop ro.apex.updatable") echo false; exit 0 ;; esac' \
+    "phone_before load1=20.31 battery=84 temperature_c=28.4 screen=on thermal=0 maker samsung maker_version One UI 3.1 security_patch 2023-03-01 play_update 2023-01 resolver none"
+# The battery's level is asked first by the checks before a session, which refuse one that is not read: only its later readings change.
+UNREAD="phone_before load1=unread battery=unread temperature_c=unread screen=unread thermal=unread maker unread maker_version unread security_patch unread play_update unread resolver unread"
+READS='*"dumpsys power"|*"cat /proc/loadavg"|*"dumpsys thermalservice"|*"--apex-only"*|*modulemetadata|*"getprop ro.build.version.s"[ep]*|*"getprop ro.build.version.oneui"|*"getprop ro.product.manufacturer"'
+for how in 'empty|exit 0' 'of another shape|echo "Can not find service: x = ?"; exit 0' 'failed|exit 1'; do
+    facts "a phone whose answers are ${how%%|*}" "case \$CALL in *'dumpsys battery') [ ! -f \"\$P/started\" ] || { ${how#*|}; }; touch \"\$P/started\" ;; $READS) ${how#*|} ;; esac" "$UNREAD"
+done
+phone; echo 'case $CALL in *"getprop ro.build.fingerprint") exit 0 ;; esac' >"$P/hook"
+smoke proc-net 1 "a phone whose build is not read"
+contains "$out" "the phone's build was not read" "the reason"
+clean "a phone whose build is not read"
+# Two readings of nothing are not a phone read back as it was.
+phone; echo 'case $CALL in *"dumpsys connectivity") echo "Active default network: 100"; exit 0 ;; esac' >"$P/hook"
+smoke proc-net 2 "a phone whose default network is not read"
+contains "$out" "the phone could not be read whole before the session" "a snapshot of what was not read"
+fi
+
 if part readback; then
 # Something else changed on the phone while the session ran: named by its kind, never by its value, and the next session waits
 # for a person.
@@ -973,7 +848,7 @@ if part nowhere; then
 for word in R00FAKE0XYZ com.example. HomeWifi 192.168.7 10.11.12.13 fe80:: sales_code dns.example.net; do
     # The tools name some of them in their own rules; promote's test above plants a serial and an address in copies of a run.
     found=$(grep -rlF -- "$word" "$LOGS" "$R/build" "$R/docs/platform-gaps" "$HOME/.local" 2>/dev/null |
-        grep -vE '/(check-lab-privacy\.py|device\.py|run-phone\.sh|phone-checks\.py)$|/gaps-out/20261222T1000|/classes/|M[0-9]-PREREGISTRATION' || true)
+        grep -vE '/(check-lab-privacy\.py|device\.py|run-phone\.sh|run-phone-attended\.sh|phone-lib\.sh|phone-checks\.py)$|/gaps-out/20261222T1000|/classes/|M[0-9]-PREREGISTRATION' || true)
     [ -z "$found" ] || fail "$word is in $found"
     ok
 done

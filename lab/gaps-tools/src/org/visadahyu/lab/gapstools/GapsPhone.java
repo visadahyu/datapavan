@@ -74,7 +74,9 @@ final class GapsPhone {
 
     /** The behaviours M6 runs on a phone; of carried-by-system, the resolver's part alone. */
     static boolean serves(GapsRows.GapsRun run) {
+        if (run.attended()) return GapsAttended.serves(run);
         String behaviour = run.fact("behaviour");
+        if (behaviour.equals("loopback") && !run.fact("parts").equals("-")) return false;
         return List.of("proc-net", "vpn-seen", "loopback", "short-lived").contains(behaviour)
                 || behaviour.equals("carried-by-system") && run.fact("parts").equals("resolver");
     }
@@ -95,7 +97,8 @@ final class GapsPhone {
             if (!run.fact(fact).equals("yes")) throw new IllegalStateException("a session on a phone without \"" + fact + " yes\" in run.txt (" + run.fact(fact) + ")");
         }
         whole(run);
-        if (run.observer().equals("none") != run.fact("behaviour").equals("proc-net") || run.observer().equals("advanced")) {
+        if (run.facts.containsKey("attended") && !run.attended()) throw new IllegalStateException("run.txt says attended " + run.fact("attended") + ", not yes");
+        if (run.observer().equals("none") != List.of("proc-net", "appops-closed", "indicators").contains(run.fact("behaviour")) || run.observer().equals("advanced")) {
             throw new IllegalStateException("a session on a phone observed by " + run.observer() + ": its only VPN is the reference observer");
         }
         if (run.observer().equals("none")) return;
@@ -154,6 +157,16 @@ final class GapsPhone {
     /** Refuses a counted run with too few sessions or trials, or sessions too close together (M6's pre-registration, "Sessions"). */
     static void sessions(GapsRows.GapsRun top, List<GapsRows.GapsRun> sessions) {
         if (!top.counted()) return;
+        if (top.attended()) {
+            List<Long> begun = new ArrayList<>();
+            List<Long> over = new ArrayList<>();
+            for (int i = 0; i < sessions.size(); i++) {
+                begun.add(seconds(sessions.get(i), "started", i));
+                over.add(seconds(sessions.get(i), "finished", i));
+            }
+            GapsAttended.sessions(top, begun, over);
+            return;
+        }
         boolean timing = GapsRows.timing(top);
         int least = timing ? TIMING_SESSIONS : ONE_TRIAL_SESSIONS;
         if (sessions.size() < least) {

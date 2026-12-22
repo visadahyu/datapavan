@@ -1,0 +1,25 @@
+behaviour vpn-seen
+android 11
+api 30
+date 2026-12-22T04:43:04Z
+probe_commit 5e8d48ce681a
+tools_sha256 67b4d448ebdce8de860372abeebc8ce0d22d573374ecd29e2a8b706daaa5d62c
+purpose m6
+trials 1
+device SM-A405FN
+lab_apk_sha256 gaps-probe.apk 9084bea593ba8e96392703f8d6b91bd602ad5c0bc6675486dda28eaad99bc116
+lab_apk_sha256 gaps-probe-peer.apk 384330b15d1f48de88dc2b98dfdfd732959d742d89e39bb5816c60054d14631b
+lab_apk_sha256 gaps-observer.apk 4faa3aa788533b6017d2f45fa19899e3a6a304d149e2ce6be2b83250bfc522fb
+observer_apk_sha256 4faa3aa788533b6017d2f45fa19899e3a6a304d149e2ce6be2b83250bfc522fb
+session 2/2
+observer reference
+observer_routes lab
+observer_apps lab,peer
+capture none
+started 1797914584
+phone_before load1=17.44 battery=100 temperature_c=26.5 screen=off thermal=0
+run runs/20261222T031719Z-vpn-seen-api30-SM-A405FN/session-2
+phone_after load1=19.56 battery=100 temperature_c=26.6 screen=off thermal=0
+ended yes
+restored yes
+finished 1797914624

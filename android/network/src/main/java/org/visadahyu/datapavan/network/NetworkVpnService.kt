@@ -2996,7 +2996,8 @@ class NetworkVpnService : VpnService() {
     /**
      * Debug builds only, for the A40 real-apps lab (scripts/real-apps/FORMAT.md, section 2; one command a call):
      * `lab-trace start [CAPACITY]|stop|drain|status|poll N`, the engine's burst trace ([LabTrace]), whose drain writes
-     * `trace-N.bin` to the lab's folder; `log-json FROM_MS TO_MS` and `log-json-poll N`, the log's records of the window,
+     * `trace-N.bin` to the lab's folder; `lab-packets start UID[,UID...] [CAPACITY]|stop|drain|status|poll N`, its packet
+     * trace for the shapes lab, of those apps alone, whose drain writes `packets-N.bin` there; `log-json FROM_MS TO_MS` and `log-json-poll N`, the log's records of the window,
      * to `log-N.jsonl` there; and `lab-state`. The lab's folder is `noBackupFilesDir/lab`, which the runner reads with
      * `run-as` and empties; a file appears there whole or not at all. A lab command whose arguments are not its own
      * prints its `lab-usage` line. Tracker blocking's lab commands run among the blocking lines ([debugBlocking]).
@@ -3007,7 +3008,9 @@ class NetworkVpnService : VpnService() {
     private fun debugLab(command: LabCommand?, log: ConnectionLog, writer: PrintWriter) {
         when (command) {
             is LabCommand.Trace -> labTrace(command, writer)
-            is LabCommand.TracePoll -> labPoll(LAB_TRACE, command.n, "lab-trace drain-running", "lab-trace drain-lost", writer)
+            is LabCommand.TracePoll -> command.of.run {
+                labPoll(files, command.n, "$word drain-running", "$word drain-lost", writer)
+            }
             is LabCommand.LogJson -> labLogJson(command, log, writer)
             is LabCommand.LogJsonPoll -> labPoll(LAB_LOG, command.n, "log-json-running", "log-json-lost", writer)
             LabCommand.State -> labState(writer)
@@ -3032,39 +3035,44 @@ class NetworkVpnService : VpnService() {
      * is written, `lab-trace drain-failed N` if it could not be (its events are then lost),
      * `lab-trace drain-running N` before, and `lab-trace drain-lost N` where this process knows no drain N. A drain
      * whose events cannot be filed at all prints `lab-trace drain-failed`. `lab-trace absent` with a library built
-     * without the trace.
+     * without the trace. `lab-packets` answers with its own word and `packets-N.bin`; its status ends with one number more,
+     * the packets that were not of its apps; it prints `lab-packets refused` where the engine refuses a start, and
+     * `lab-packets drain-failed` also where the trace has no file to give, never started or its last one given.
      */
     private fun labTrace(command: LabCommand.Trace, writer: PrintWriter) {
-        val answer = LabTrace.call(command.action.code, command.capacity.toLong())
+        val word = command.of.word
+        val answer = LabTrace.call(command.code, command.capacity.toLong(), command.uids.toIntArray())
         if (answer == null) {
-            writer.println("lab-trace absent")
+            writer.println("$word absent")
             return
         }
         if (command.action == LabCommand.Trace.Action.DRAIN) {
-            val drained = LabCommands.drained(answer)
-            val n = drained?.let { labNumber("trace", ".bin") }
+            val files = command.of.files
+            val drained = LabCommands.drained(answer, command.of)
+            val n = drained?.let { labNumber(files, ".bin") }
             if (drained == null || n == null) {
-                writer.println("lab-trace drain-failed")
+                writer.println("$word drain-failed")
                 return
             }
-            val done = "lab-trace drained $n ${drained.first} ${drained.second}"
-            val job = labWorker(LAB_TRACE).submit(
+            val done = "$word drained $n ${drained.first} ${drained.second}"
+            val job = labWorker(files).submit(
                 java.util.concurrent.Callable {
-                    val written = labWrite("trace-$n.bin") { out -> out.write(answer) }
-                    listOf(if (written) done else "lab-trace drain-failed $n")
+                    val written = labWrite("$files-$n.bin") { out -> out.write(answer) }
+                    listOf(if (written) done else "$word drain-failed $n")
                 },
             )
-            labJobs.add(LAB_TRACE, n, job, listOf("lab-trace drain-failed $n"))
-            writer.println("lab-trace drain-started $n ${drained.first} ${drained.second}")
+            labJobs.add(files, n, job, listOf("$word drain-failed $n"))
+            writer.println("$word drain-started $n ${drained.first} ${drained.second}")
             return
         }
-        val status = LabCommands.status(answer)
+        val status = LabCommands.status(answer, command.of)
         writer.println(
             when {
-                status == null -> "lab-trace absent"
-                command.action == LabCommand.Trace.Action.START -> "lab-trace started ${status.capacity}"
-                command.action == LabCommand.Trace.Action.STOP -> "lab-trace stopped"
-                else -> "lab-trace ${if (status.on) "on" else "off"} ${status.fill} ${status.capacity} ${status.epoch}"
+                status == null -> "$word refused"
+                command.action == LabCommand.Trace.Action.START -> "$word started ${status.capacity}"
+                command.action == LabCommand.Trace.Action.STOP -> "$word stopped"
+                else -> "$word ${if (status.on) "on" else "off"} ${status.fill} ${status.capacity} ${status.epoch}" +
+                    status.others?.let { " $it" }.orEmpty()
             },
         )
     }
@@ -3677,6 +3685,7 @@ class NetworkVpnService : VpnService() {
         Engine.nativeFlowRoutes().lineSequence().filter { it.isNotBlank() }.forEach { writer.println("flow-route $it") }
         writer.println("known-apps $knownHanded")
         writer.println("freed-pages given ${FreedPages.given.get()} purge ${FreedPages.lastPurge.get()}")
+        writer.println("small-pages ${SmallPages.held()}")
         debugStore(args, writer)
     }
 
@@ -4061,9 +4070,11 @@ class NetworkVpnService : VpnService() {
         /** How long the debug commands `blocking-set` and `blocking-browsers` wait for the handover. */
         private const val BLOCKING_WAIT_MS = 10_000L
 
-        /** The kinds of the lab's jobs ([LabJobs]), each with its own worker: blocking changes, trace files, log exports. */
+        /**
+         * The kinds of the lab's jobs ([LabJobs]), each with its own worker: blocking changes and log exports, and each
+         * trace's files under their own name ([LabCommand.Trace.Of.files]).
+         */
         private const val LAB_BLOCKING = "blocking"
-        private const val LAB_TRACE = "trace"
         private const val LAB_LOG = "log"
 
         /** How long blocking waits after a change of the scan or the pack before it hands over again: writes come in bursts. */

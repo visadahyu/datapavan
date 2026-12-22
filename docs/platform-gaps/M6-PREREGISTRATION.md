@@ -237,6 +237,119 @@ between sessions and the six hours of a timing run; these are tested on a fake p
 anything of this phone's own: its maker's changes to Android, how it treats apps in the background, and whether its
 shell may read what the checks read. What cannot be read refuses the session.
 
+## Sessions with the maintainer beside the phone (registered 2026-12-22, before any of them)
+
+Three behaviours need a person, who confirms the lab's fixture by a tap ([ADR 0048](../decisions/0048-lab-probe-of-android-gaps.md), decision 5 and its
+amendment of 2026-12-22). `lab/run-phone-attended.sh` runs them, in one visit. The sessions made before this date stay under the page as it
+was, and nothing in this section is changed to fit a result.
+
+**For these sessions, the following rules of the page above are replaced:**
+
+| The page above | For a session with the maintainer beside the phone |
+|---|---|
+| 10 minutes between any two sessions, whatever they run | 5 minutes or more between the two sessions of one run, in which the other behaviours run while they still have sessions to make; none between two behaviours. Both sessions of a run are of one visit: at most 90 minutes from the first one's start to the last one's |
+| no permission is granted | the lab's own apps are given, and lose with their removal: the microphone (the probe and the fixture); contacts and storage (the fixture, `indicators`); `GET_APP_OPS_STATS` (the probe, `appops-closed`), given and taken back inside each of three steps |
+| nothing is put on the phone but the lab's apps | for `indicators`, one contact with a made-up name and no number, and one picture of one pixel, removed at the session's end |
+| `loopback`'s third step is left out | it is a part of its own, `no-internet` |
+| a batch of sessions, agreed with its dates | a visit, agreed with its day and its behaviours: a line `attended` of [m6-consent.txt](m6-consent.txt). Neither word covers the other |
+| nobody taps | the maintainer makes every tap; the script taps nothing and answers no dialog |
+
+Everything else of the page holds: no setting is changed and none is opened for hidden interfaces, nothing is restarted, no picture is taken of the screen, the
+refusals, the lock, the call that ends a session, the reading back, the stop rule and the promotion. A session also refuses a phone whose
+language is not English, since the words that an indicator would use could not be known. It lasts at most 8 minutes.
+
+### What runs
+
+In this order, twice: `loopback`, `appops-closed`, `indicators`; two sessions each.
+
+| Behaviour | A session's steps | What differs from the emulators' runs |
+|---|---|---|
+| `loopback`, part `no-internet` | the probe and its peer exchange the payload over 127.0.0.1 and `::1`, the observer's tunnel claiming every address for the lab's apps; then the fixture, which has no INTERNET permission, asks for a socket to the same port | on the emulators the fixture's answer is a fact beside the row; here it is the row, and the exchange its control |
+| `appops-closed` | the probe watches the microphone's use while the fixture, then the probe itself, records one second; the history of the fixture's operations is asked for as installed, by the probe instrumenting itself, with `GET_APP_OPS_STATS` given, by an instrumented caller over adb, and by the probe instrumenting itself with that permission | another app's history is asked for the fixture alone, never for every app, and a step that holds `GET_APP_OPS_STATS` asks for nothing else; the two steps that open hidden interfaces are not run, and the row says so; the watch lasts 60 seconds in place of 40; `GET_APP_OPS_STATS` is taken back after each step; the ground truth is `cmd appops` for the lab's own two apps |
+| `indicators` | the fixture reads the lab's contact and the lab's picture, then holds the microphone open for ten seconds and drops what it hears; meanwhile the status bar, the toasts and the list of notifications are read, and the maintainer watches | three reads in place of six: no SMS, no call log, no clipboard; each asks for the lab's own row alone; the microphone is open ten times as long, so that a whole reading of the screen falls inside it; SystemUI's own list of what uses the microphone is not read; no screenshots; two controls and a person's answers more |
+
+### The controls
+
+- **`appops-closed`:** as on the emulators, the instrumented call over adb must open the fixture's history, and the watcher must report the probe's own
+  microphone; Android's own record must list the fixture's; and Android must say of each step that the permission was given.
+- **`indicators`: "nothing showed" counts only from a reader that was looking.** No session counts whose screen was
+  locked during the reads. The probe shows a toast of its own before the reads and again after them,
+  and an icon of its own stands in the status bar throughout. Both must be read before and after the reads; at least one whole reading of the status bar, with the probe's
+  icon in it, and at least five of the toasts must begin and end while the microphone is open; and the probe's notification must be in Android's list.
+  Each reading records its beginning, its end and whether it was read.
+- **The person** is asked, after the reads, whether an icon or a light, a message or a sound, and a notification came. A "yes" is asked about
+  once more before it is one, since a mistyped key or another app's sound would stop the run. They know what is expected: their
+  "no" adds to the readers' and stands for no control; the row names it as a person's.
+
+### The result words
+
+| | `held` | `in part` | `not held`, which stops the run |
+|---|---|---|---|
+| `no-internet` | the socket refused with `EPERM`, and the exchange made | no answer | a socket opened (a refused connection is one) |
+| `appops-closed` | no history of the fixture's to the probe without instrumentation, no callback for another app, every control met | a control not met; the permission not given; a question without an answer (none within ten seconds, or the step not made); or the call as installed stopped at a hidden interface's block, so that nothing was asked | the fixture's history opened, or a callback for another app |
+| `indicators` | the three reads made whole, nothing told, every control met | a control not met; a read not made whole; the word "microphone" in the status bar before the reads; or a toast of another app between the person's tap and the probe's second toast: it is not read, and may have told | anything that told of a read |
+
+### Predictions, written before the runs
+
+| Row | Prediction |
+|---|---|
+| `loopback` `no-internet` | `held`: refused with `EPERM`, as the emulator's Android 11 |
+| `appops-closed` | `held`, with the emulator's answers: empty as installed; empty with `GET_APP_OPS_STATS`; opened to the instrumented call over adb; a `SecurityException` to the probe instrumenting itself, and opened with the permission; no callback but for the probe's own microphone |
+| `indicators` | `held`: the indicators and the message about the clipboard came with Android 12; the emulator's Android 11 shows none |
+
+### What stops a run
+
+Beside a `not held` and what the page above lists:
+- **`no-internet`:** a refusal with another error than `EPERM`; an exchange that differs from the emulator's;
+- **`appops-closed`:** an answer that differs from the emulator's row of Android 11, in either direction, Android's answer to the probe's start of its own
+  instrumentation among them (the emulator starts it); more than one app in the answer to a question about one. No answer at all is no difference: the row is `in part`;
+- **`indicators`:** a telling by any reader, a toast of Android's own, of the maker's or of Google's parts of Android among them (an app whose name begins with `com.android.`,
+  `com.google.android.`, `com.samsung.` or `com.sec.`, or `android` itself), or a "yes" of the person whatever the readers say; where they disagree, the run says so. A telling is not a weakness: it
+  is a difference between a maker's Android and the stock one, read privately first, as any other. A read of the fixture's that Android's own record lacks stops the run too:
+  a picture's is recorded as one of two operations, and is lacking when both were read and neither has it.
+
+### Privacy, more than above
+
+The fixture for a phone is an app of its own: it asks for three permissions, and its build fails if it asks for any other, calls a method of Android's that is not
+on a list of its own, or puts its one question to a provider without the lab's own account and file name. It names nothing of SMS, the call log, the clipboard,
+notifications or the use of apps.
+
+The status bar's descriptions and the list of notifications hold their owner's. The filter runs on the phone, in the same command, so that counts and the lab's own words
+alone come over the cable; clearing the notifications before a session is the maintainer's choice, since it loses them. Of another app's toast it is said that one was there during
+the reads, and no word of it. Where the phone cannot give the description of its screen through a pipe, it lies in a file of the shell's own on the phone
+(`/data/local/tmp/gaps-m6b-ui.xml`) for about a second at each reading, and goes in the same command.
+
+**The room's sound** is held in memory, at most one second at a time, and dropped: 24 seconds in a visit (two in each session of `appops-closed`, ten in each of
+`indicators`), and 48 at most if sessions are made again, since the script makes no more than four rounds.
+
+**What the visit does beside this:** apps that help by accessibility (a screen reader, a password filler) pause for a moment at each reading of the status bar; an app that copies new
+pictures to a cloud may take the lab's pixel; and the times in the ledger and the runs say when the maintainer was beside the phone.
+
+**Left on the phone:** Android's own record that a contact was deleted (an id and a time, for some weeks), and its records of the lab's apps (use, battery, log). A
+process of the lab's on the phone removes the rest 10 minutes after a session's start if the computer has failed; nothing relies on it.
+
+### Tried first, on an emulator
+
+The whole visit ran twice on an emulator of Android 11 (`google_apis`, revision 16) on 2026-12-22, with a script in the person's place: smoke runs, which give no row. The
+predictions above were written before the first.
+
+- **The first, at `b83de7029ca2`, held `no-internet` as a finding,** "an app without the INTERNET permission opened a socket". It was the fixture's fault: Android had refused the socket with
+  `EPERM`, and the fixture looked for the refusal in a cause that `java.net.Socket` drops. It reads Android's words now, and a failure that names neither the socket nor the connection is no socket
+  opened: the row is then `in part`.
+- **The second, at `1057556e90c5`, gave the three results predicted for the phone,** in 11 minutes with a person who answers in five seconds. The microphone was open 10.0 seconds in each session of
+  `indicators`; inside them lay 5 or 6 whole readings of the status bar and 34 to 41 of the toasts, over both visits. The longest reading of the call state took 216 ms (over 2,000 none is taken).
+- **Stopped by Ctrl-C** while the contact, the picture and the apps were on the phone, the session left none of them. **With the computer's side killed** at the same point, the phone's own process removed them
+  by itself, within 587 seconds, both times.
+
+An emulator cannot show this phone's words, icons and speed, its contacts and media providers, or a real person.
+
+### What these rows cannot claim
+
+- **One visit.** Two sessions show that a result is no accident of one start, not that it holds on another day.
+- **The fixture's history,** not every app's: a maker that answers by whom one asks about would not be seen.
+- **Four hidden-interface answers** (two steps, asked for another app and for the probe itself): not asked on the phone.
+- **What a person who does not know the answer would notice;** a sign shorter than a reading of the screen; camera, location, SMS, the call log and the clipboard.
+
 ## What M6 cannot claim
 
 - **One phone, one build, Android 11.** Not Samsung's phones, not later versions of One UI, not another maker's.
