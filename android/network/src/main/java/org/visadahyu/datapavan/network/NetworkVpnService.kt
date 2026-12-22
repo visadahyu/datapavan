@@ -2635,8 +2635,8 @@ class NetworkVpnService : VpnService() {
     /**
      * Debug builds only, for the A40 real-apps lab (scripts/real-apps/FORMAT.md, section 2; one command a call):
      * `lab-trace start [CAPACITY]|stop|drain|status|poll N`, the engine's burst trace ([LabTrace]), whose drain writes
-     * `trace-N.bin` to the lab's folder; `lab-packets` with the same words, its packet trace for the shapes lab, whose
-     * drain writes `packets-N.bin` there; `log-json FROM_MS TO_MS` and `log-json-poll N`, the log's records of the window,
+     * `trace-N.bin` to the lab's folder; `lab-packets start UID[,UID...] [CAPACITY]|stop|drain|status|poll N`, its packet
+     * trace for the shapes lab, of those apps alone, whose drain writes `packets-N.bin` there; `log-json FROM_MS TO_MS` and `log-json-poll N`, the log's records of the window,
      * to `log-N.jsonl` there; and `lab-state`. The lab's folder is `noBackupFilesDir/lab`, which the runner reads with
      * `run-as` and empties; a file appears there whole or not at all. A lab command whose arguments are not its own
      * prints its `lab-usage` line. Tracker blocking's lab commands run among the blocking lines ([debugBlocking]).
@@ -2674,12 +2674,13 @@ class NetworkVpnService : VpnService() {
      * is written, `lab-trace drain-failed N` if it could not be (its events are then lost),
      * `lab-trace drain-running N` before, and `lab-trace drain-lost N` where this process knows no drain N. A drain
      * whose events cannot be filed at all prints `lab-trace drain-failed`. `lab-trace absent` with a library built
-     * without the trace. `lab-packets` answers with its own word and `packets-N.bin`, and also prints
-     * `lab-packets drain-failed` where the packet trace has no file to give, never started or its last one given.
+     * without the trace. `lab-packets` answers with its own word and `packets-N.bin`; its status ends with one number more,
+     * the packets that were not of its apps; it prints `lab-packets refused` where the engine refuses a start, and
+     * `lab-packets drain-failed` also where the trace has no file to give, never started or its last one given.
      */
     private fun labTrace(command: LabCommand.Trace, writer: PrintWriter) {
         val word = command.of.word
-        val answer = LabTrace.call(command.code, command.capacity.toLong())
+        val answer = LabTrace.call(command.code, command.capacity.toLong(), command.uids.toIntArray())
         if (answer == null) {
             writer.println("$word absent")
             return
@@ -2703,13 +2704,14 @@ class NetworkVpnService : VpnService() {
             writer.println("$word drain-started $n ${drained.first} ${drained.second}")
             return
         }
-        val status = LabCommands.status(answer)
+        val status = LabCommands.status(answer, command.of)
         writer.println(
             when {
-                status == null -> "$word absent"
+                status == null -> "$word refused"
                 command.action == LabCommand.Trace.Action.START -> "$word started ${status.capacity}"
                 command.action == LabCommand.Trace.Action.STOP -> "$word stopped"
-                else -> "$word ${if (status.on) "on" else "off"} ${status.fill} ${status.capacity} ${status.epoch}"
+                else -> "$word ${if (status.on) "on" else "off"} ${status.fill} ${status.capacity} ${status.epoch}" +
+                    status.others?.let { " $it" }.orEmpty()
             },
         )
     }

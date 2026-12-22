@@ -1,0 +1,21 @@
+udp 10.222.0.1:10480 10.222.0.53:53 10453 seen first=1797929903284 ask_us=1343 packets=1 - t2-4k4ud.gaps.example -
+udp 10.222.0.1:13320 10.222.0.53:53 10453 seen first=1797929903905 ask_us=1690 packets=1 - t5-4k4ud.gaps.example -
+udp 10.222.0.1:14086 10.222.0.53:53 10453 seen first=1797929903076 ask_us=2736 packets=1 - t1-4k4ud.gaps.example -
+udp 10.222.0.1:17619 10.222.0.53:53 10453 seen first=1797929904741 ask_us=4599 packets=1 - t9-4k4ud.gaps.example -
+udp 10.222.0.1:22151 10.222.0.53:53 10453 seen first=1797929905827 ask_us=2149 packets=1 - t14-4k4ud.gaps.example -
+udp 10.222.0.1:22450 10.222.0.53:53 10453 seen first=1797929904526 ask_us=1203 packets=1 - t8-4k4ud.gaps.example -
+udp 10.222.0.1:27091 10.222.0.53:53 10453 seen first=1797929906911 ask_us=3225 packets=1 - t19-4k4ud.gaps.example -
+udp 10.222.0.1:27625 10.222.0.53:53 10453 seen first=1797929905181 ask_us=4896 packets=1 - t11-4k4ud.gaps.example -
+udp 10.222.0.1:28752 10.222.0.53:53 10453 seen first=1797929904320 ask_us=1238 packets=1 - t7-4k4ud.gaps.example -
+udp 10.222.0.1:29473 10.222.0.53:53 10453 seen first=1797929906042 ask_us=4616 packets=1 - t15-4k4ud.gaps.example -
+udp 10.222.0.1:32151 10.222.0.53:53 10453 seen first=1797929904113 ask_us=1394 packets=1 - t6-4k4ud.gaps.example -
+udp 10.222.0.1:43361 10.222.0.53:53 10453 seen first=1797929903491 ask_us=1316 packets=1 - t3-4k4ud.gaps.example -
+udp 10.222.0.1:44874 10.222.0.53:53 10453 seen first=1797929905401 ask_us=3897 packets=1 - t12-4k4ud.gaps.example -
+udp 10.222.0.1:46256 10.222.0.53:53 10453 seen first=1797929906699 ask_us=2070 packets=1 - t18-4k4ud.gaps.example -
+udp 10.222.0.1:47649 10.222.0.53:53 10453 seen first=1797929902854 ask_us=11645 packets=1 - t0-4k4ud.gaps.example -
+udp 10.222.0.1:5350 10.222.0.53:53 10453 seen first=1797929905615 ask_us=3654 packets=1 - t13-4k4ud.gaps.example -
+udp 10.222.0.1:56765 10.222.0.53:53 10453 seen first=1797929906485 ask_us=3974 packets=1 - t17-4k4ud.gaps.example -
+udp 10.222.0.1:58376 10.222.0.53:53 10453 seen first=1797929903699 ask_us=1337 packets=1 - t4-4k4ud.gaps.example -
+udp 10.222.0.1:61202 10.222.0.53:53 10453 seen first=1797929904962 ask_us=4276 packets=1 - t10-4k4ud.gaps.example -
+udp 10.222.0.1:63131 10.222.0.53:53 10453 seen first=1797929906264 ask_us=3946 packets=1 - t16-4k4ud.gaps.example -
+others 0

@@ -174,8 +174,16 @@ await test('shares of two splits, the same share twice, or one share alone are r
     await assert.rejects(combineParsed([a[0], a[0]]), /twice/);
     await assert.rejects(combineParsed([a[0]]), ShareError);
     // Two splits of the same bundle on the same day agree on their headers, but their shares do not mix.
+    // A share's last byte is its point, drawn at random: in about 1 of 255 runs share 1 of one split and share 2 of the other
+    // stand on the same one, which the library itself refuses with other words (CI run 51081156995). A split's own shares
+    // never share a point, so of its second and third at least one stands elsewhere than a[0].
     const c = (await splitBundle(bundle, { key: 'datapavan-rehearsal', date: '2026-11-30' })).texts.map((t) => parseShare(t));
-    await assert.rejects(combineParsed([a[0], c[1]]), /damaged or forged/);
+    const point = (parsed) => parsed.share[parsed.share.length - 1];
+    const elsewhere = c.slice(1).find((parsed) => point(parsed) !== point(a[0]));
+    await assert.rejects(combineParsed([a[0], elsewhere]), /damaged or forged/);
+    const samePoint = { ...c[1], share: new Uint8Array(c[1].share) };
+    samePoint.share[samePoint.share.length - 1] = point(a[0]);
+    await assert.rejects(combineParsed([a[0], samePoint]), /duplicate/);
 });
 
 await test('malformed headers, names and dates are refused', async () => {

@@ -1,6 +1,6 @@
 # 0048. A lab probe of where stock Android leaves privacy tools blind or exposed
 
-- Status: Accepted (by the maintainer on 2026-11-15); amended 2026-11-29, twice on 2026-12-11, on 2026-12-12, 2026-12-15 and 2026-12-19, each amendment accepted the same day ("Amendments")
+- Status: Accepted (by the maintainer on 2026-11-15); amended 2026-11-29, twice on 2026-12-11, on 2026-12-12, 2026-12-15, 2026-12-19, 2026-12-21 and 2026-12-22, each amendment accepted the same day ("Amendments")
 - Date: 2026-11-14
 - Fulfils: the probe app of [ADR 0041](0041-visibility-and-coexistence.md), decision 2. Its runs happen on the
   maintainer's machine, and CI only builds and unit-tests the probe (decision 7).
@@ -435,6 +435,28 @@ how such a row is made, since three rules above were written for emulators.
   maker first, on the same terms as Google. A rate that differs is reported, not held.
 - **Consent.** Each session, or a batch of them named with its dates, is at the maintainer's word, as decision 5 says. The
   fixture still waits for the maintainer's own confirmation on its screen.
+
+**Accepted 2026-12-22 by the maintainer** («می پذیرم»), for sessions on the lab's phone with the maintainer beside it. The amendment of 2026-12-21
+describes sessions with nobody there. Three behaviours need a person, who confirms the lab's fixture by a tap
+(decision 5): `appops-closed`, `indicators`, and `loopback`'s step by an app without the INTERNET permission.
+
+- **Who acts.** The maintainer makes every tap. The script taps nothing and answers no dialog.
+- **What the lab's own apps are given, and lose when they are removed:** the microphone (the probe and the fixture);
+  contacts and storage (the fixture, for `indicators`); and `GET_APP_OPS_STATS` (the probe, inside single steps of
+  `appops-closed`). Decision 2 records that permission on the emulator only; for these sessions that limit is lifted, for the
+  fixture's own history alone. No setting of the phone is changed, and no hidden interface is opened.
+- **What is put on the phone and removed:** one contact with a made-up name and no number, and one picture of one pixel.
+  Android keeps its own record that a contact was deleted, an id and a time, for some weeks.
+- **What is read:** of contacts and pictures, the lab's own only. The room's sound, in memory and then discarded: one second at
+  a time, but ten in `indicators`, where decision 5 says one, so that a reading of the screen falls inside it. The status bar,
+  the toasts and the list of notifications, filtered on the phone for the lab's own apps.
+- **Never on the phone:** SMS, the call log, the clipboard, a picture of the screen.
+- **A person's answer** (whether an icon, a message or a notification showed) is evidence in the row, and named as a
+  person's.
+- **Consent** is for each visit, with its day and its behaviours. A batch agreed for sessions with nobody there does not
+  cover it.
+- **If the computer fails** in the middle, a process of the lab's on the phone removes what the session left, 10 minutes after its
+  start. No rule here relies on it: what is left can be removed by hand.
 
 ## Sources
 

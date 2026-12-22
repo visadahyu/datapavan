@@ -42,16 +42,31 @@ class LabCommandsTest {
     @Test
     fun readsThePacketTracesCommands() {
         val packets = LabCommand.Trace.Of.PACKETS
-        assertEquals(LabCommand.Trace(Action.START, 262_144, packets), parse("lab-packets start"))
-        assertEquals(LabCommand.Trace(Action.START, 1_000, packets), parse("lab-packets start 1000"))
         assertEquals(LabCommand.TracePoll(3, packets), parse("lab-packets poll 3"))
-        val codes = { word: String -> listOf("status", "start", "stop", "drain").map { (parse("$word $it") as LabCommand.Trace).code } }
-        assertEquals(listOf(0, 1, 2, 3), codes("lab-trace"))
-        assertEquals(listOf(4, 5, 6, 7), codes("lab-packets"))
-        assertEquals(false, parse("lab-packets drain")?.blocking)
-        for (wrong in listOf("lab-packets", "lab-packets start 1048577", "lab-packets stop 5", "lab-packets poll 0")) {
-            assertEquals(wrong, "lab-usage lab-packets start [CAPACITY 1-1048576]|stop|drain|status|poll N", usage(wrong))
+        val codes = { word: String, start: String ->
+            listOf("status", start, "stop", "drain").map { (parse("$word $it") as LabCommand.Trace).code }
         }
+        assertEquals(listOf(0, 1, 2, 3), codes("lab-trace", "start"))
+        assertEquals(listOf(4, 5, 6, 7), codes("lab-packets", "start 10123"))
+        assertEquals(false, parse("lab-packets drain")?.blocking)
+        for (wrong in listOf("lab-packets", "lab-packets stop 5", "lab-packets poll 0")) assertEquals(wrong, PACKETS_USAGE, usage(wrong))
+    }
+
+    /** The packet trace starts of the apps named, and of none it does not start: a capacity alone is no app. */
+    @Test
+    fun startsThePacketTraceOfNamedAppsAlone() {
+        val start = { capacity: Int, uids: List<Int> -> LabCommand.Trace(Action.START, capacity, LabCommand.Trace.Of.PACKETS, uids) }
+        assertEquals(start(262_144, listOf(10_123)), parse("lab-packets start 10123"))
+        assertEquals(start(1_000, listOf(10_123, 1_010_124)), parse("lab-packets start 10123,1010124,10123 1000"))
+        assertEquals(start(1_048_576, listOf(10_000, 19_999)), parse("lab-packets start 10000,19999 1048576"))
+        val most = (1..16).joinToString(",") { "${10_000 + it}" }
+        assertEquals(16, (parse("lab-packets start $most") as LabCommand.Trace).uids.size)
+        val refused = listOf(
+            "", " 262144", " 1048576", " 1000", " 0", " -1", " 9999", " 20000", " 99123", " 10123,", " ,10123", " 10123,1000",
+            " 10123,x", " 10123 0", " 10123 1048577", " 10123 x", " 10123 1000 5", " 10123 10124 1000", " $most,10200",
+        )
+        for (wrong in refused) assertEquals(wrong, PACKETS_USAGE, usage("lab-packets start$wrong"))
+        assertEquals(emptyList<Int>(), (parse("lab-trace start 1000") as LabCommand.Trace).uids)
     }
 
     /** `log-json FROM_MS TO_MS`: two times in order, at most 31 days apart. */
@@ -148,6 +163,12 @@ class LabCommandsTest {
         val status = byteArrayOf(1, 0, 0, 0, 2, 0, 0, 0, 0, 0, 4, 0, -1, -1, -1, -1)
         assertEquals(LabCommands.TraceStatus(true, 2, 262_144, 0xffffffffL), LabCommands.status(status))
         assertNull(LabCommands.status(ByteArray(15)))
+        // The packet trace's has the packets of other apps after them; neither is read as the other's.
+        val packetStatus = status + byteArrayOf(7, 1, 0, 0)
+        val ofPackets = LabCommand.Trace.Of.PACKETS
+        assertEquals(LabCommands.TraceStatus(true, 2, 262_144, 0xffffffffL, 263), LabCommands.status(packetStatus, ofPackets))
+        assertNull(LabCommands.status(packetStatus))
+        assertNull(LabCommands.status(status, ofPackets))
         val header = ByteArray(32).also {
             "DPLT".toByteArray().copyInto(it)
             it[24] = 7
@@ -182,5 +203,9 @@ class LabCommandsTest {
     @Test
     fun withoutTheLibraryTheTraceIsAbsent() {
         assertNull(LabTrace.call(LabCommand.Trace.Action.STATUS.code))
+    }
+
+    private companion object {
+        const val PACKETS_USAGE = "lab-usage lab-packets start UID[,UID...] [CAPACITY 1-1048576]|stop|drain|status|poll N"
     }
 }

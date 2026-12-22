@@ -3349,13 +3349,14 @@ pub(super) mod tests {
     }
 
     /// The lab's packet trace holds each packet of a tunnelled flow once, both ways, with its own payload and IP bytes:
-    /// TCP's SYN, data, the same data sent again, a bare acknowledgement, FIN and RST, and UDP's datagrams, one without a
-    /// payload among them.
+    /// TCP's SYN, data, the same data sent again, a bare acknowledgement, FIN and RST, and UDP's datagrams, some without a
+    /// payload among them, one with an IP option too, which its size makes no ICMP error.
     #[cfg(feature = "lab-trace")]
     #[test]
     #[allow(clippy::too_many_lines)]
     fn each_tunnelled_packet_is_one_record_of_the_labs_trace() {
         use super::super::packettrace::{DOWN, tests};
+        const OPTION: u8 = 0xff;
         let shared = Arc::new(shared());
         shared.tunnels.set(&setting(
             vec![configured(1, "0.0.0.0/0", false)],
@@ -3371,7 +3372,7 @@ pub(super) mod tests {
                 9,
             ),
         );
-        tests::begin(&shared);
+        tests::begin(&shared, &[10_300]);
         let (syn, parsed) = syn_packet(&shared);
         let (app, server) = (parsed.source, parsed.destination);
         let inside = SocketAddr::from(([10, 77, 0, 2], app.port()));
@@ -3419,6 +3420,28 @@ pub(super) mod tests {
             let _ = built.write(&mut bytes, payload);
             bytes
         };
+        // An empty datagram whose IP header holds four bytes of options.
+        let with_option = |from: SocketAddr, to: SocketAddr| {
+            let (SocketAddr::V4(from), SocketAddr::V4(to)) = (from, to) else {
+                unreachable!("IPv4")
+            };
+            let mut header = etherparse::Ipv4Header {
+                source: from.ip().octets(),
+                destination: to.ip().octets(),
+                protocol: etherparse::IpNumber::UDP,
+                time_to_live: 64,
+                total_len: 32,
+                options: [1, 1, 1, 0].into(),
+                ..Default::default()
+            };
+            header.header_checksum = header.calc_header_checksum();
+            let mut bytes = Vec::new();
+            let _ = header.write(&mut bytes);
+            let udp =
+                etherparse::UdpHeader::with_ipv4_checksum(from.port(), to.port(), &header, &[]);
+            let _ = udp.map(|udp| udp.write(&mut bytes));
+            bytes
+        };
         let datagram =
             |from, to, payload: &[u8]| packet::udp(from, to, payload).unwrap_or_default();
         for (down, protocol, flags, length) in [
@@ -3431,6 +3454,7 @@ pub(super) mod tests {
             (true, UDP, 0, 161),
             (false, UDP, 0, 0),
             (true, UDP, 0, 0),
+            (true, UDP, OPTION, 0),
             (false, TCP, FIN, 0),
             (true, TCP, RST, 0),
         ] {
@@ -3442,6 +3466,8 @@ pub(super) mod tests {
             };
             let mut packet = if protocol == TCP {
                 segment(from, to, flags, &payload)
+            } else if flags == OPTION {
+                with_option(from, to)
             } else {
                 datagram(from, to, &payload)
             };
