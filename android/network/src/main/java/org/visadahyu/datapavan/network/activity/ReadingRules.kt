@@ -33,6 +33,14 @@ internal object ReadingRules {
         maxOf(UsageStates.MARGIN_MS + SCREEN_OFF_SLACK_MS, lastRead + SCREEN_ON_EVERY_MS - now)
 
     /**
+     * How long after `now` a reading that tells of [moment], by the wall clock, may be made: once that moment is past
+     * the margin, `wall` being the wall clock now, and no sooner than [wait] allows. The sensor log asks for one so (ADR
+     * 0060, decision 1).
+     */
+    fun waitFor(moment: Long, wall: Long, now: Long, lastRead: Long, screenOn: Boolean): Long =
+        maxOf(moment + UsageStates.MARGIN_MS + COVER_SLACK_MS - wall, wait(now, lastRead, screenOn))
+
+    /**
      * Whether the wall clock was set back between two readings: it reads `wall` at `elapsed`, where the last
      * read `lastWall` at `lastElapsed`, and is behind by [SET_BACK_MS] or more.
      */
@@ -56,6 +64,9 @@ internal object ReadingRules {
 
     /** A little past the margin, for the screen-off event to be in Android's record. */
     private const val SCREEN_OFF_SLACK_MS = 500L
+
+    /** A little past the moment asked for, so that a reading made early by a clock's rounding still tells of it. */
+    private const val COVER_SLACK_MS = 100L
 }
 
 /**

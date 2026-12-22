@@ -19,6 +19,7 @@ import org.visadahyu.datapavan.network.lock.AppLock
 import org.visadahyu.datapavan.network.log.ConnectionLog
 import org.visadahyu.datapavan.network.proxy.LoggedApps
 import org.visadahyu.datapavan.network.proxy.ThroughProxy
+import org.visadahyu.datapavan.network.sensors.SensorWatch
 import org.visadahyu.datapavan.network.tunnel.TunnelStore
 import org.visadahyu.datapavan.safety.PanicPin
 import org.visadahyu.datapavan.safety.Profile
@@ -117,9 +118,10 @@ object NetworkProcess {
     /**
      * At each screen-off and screen-on (ADR 0047, decision 6): the lock closes at screen-off, and under the profile the
      * engine forgets the live view's memory and the counters of the kinds of app behaviour (`Engine.nativeClearActivity`),
-     * so that a phone handed over after it was locked shows nothing earlier, and "Now" drops its copy; at screen-off the
-     * apps and tools chosen one by one go first, as the profile's screen says (`LoggedApps.clearSession`, review K3), and
-     * the running engine is handed the choice without them ([clearScreen]).
+     * and the sensor log its sessions ([SensorWatch.clear]), so that a phone handed over after it was locked shows
+     * nothing earlier, and "Now" drops its copy; at screen-off the apps and tools chosen one by one go first, as the
+     * profile's screen says (`LoggedApps.clearSession`, review K3), and the running engine is handed the choice without
+     * them ([clearScreen]).
      *
      * A screen-off can be missed (W9 parts 3 and 3b's review, E1): from Android 14 on, Android sends both broadcasts in
      * one delivery group, the most recent kept, and defers them to a cached process until it is active again, so that
@@ -172,6 +174,8 @@ object NetworkProcess {
                 handOver = { after -> NetworkVpnService.handChoice(after) },
                 clear = {
                     Engine.nativeClearActivity()
+                    // The sensor log with it (ADR 0060, decision 5): nothing of it is kept across the clear.
+                    SensorWatch.current?.clear()
                     // The chain section's line of a stranger on the tool's port (E9) is the session's, as the view is.
                     NetworkVpnService.forgetStranger()
                 },
@@ -234,6 +238,8 @@ object NetworkProcess {
         // Turned off, the tool found in this process stays in memory until it is found again and written: nothing is
         // written back, and the chosen apps are not held meanwhile (review N4).
         LoggedApps.of(context).setProfile(on)
+        // The sensor log likewise: what it held before the profile was turned on goes at once (ADR 0060, decision 5).
+        SensorWatch.current?.follow(on)
         try {
             TunnelStore.of(context).setProfile(on)
         } catch (e: java.security.GeneralSecurityException) {
@@ -324,6 +330,7 @@ object NetworkProcess {
             if (kind.deletesLock) AppLock.of(context).wipe()
             if (kind.deletesPin) PanicPin.write(context, null)
             Engine.nativeClearActivity()
+            SensorWatch.current?.clear()
             NetworkVpnService.forgetStranger()
             context.getSystemService(NotificationManager::class.java)?.cancelAll()
             SensitiveCopy.forget(context)

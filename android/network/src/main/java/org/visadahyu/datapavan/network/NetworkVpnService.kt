@@ -151,6 +151,9 @@ class NetworkVpnService : VpnService() {
     @Volatile
     private var tracker: org.visadahyu.datapavan.network.activity.StateTracker? = null
 
+    /** The sensor log's observer (ADR 0060, decision 1), beside [tracker], whose readings it follows. Main thread only. */
+    private var sensors: org.visadahyu.datapavan.network.sensors.SensorWatch? = null
+
     /** The token of the measure posted for when a rise held back may be taken; [close] drops it. */
     private val riseCheck = Any()
 
@@ -1741,7 +1744,12 @@ class NetworkVpnService : VpnService() {
         TunnelState.ran(this, isAlwaysOn, isLockdownEnabled)
         live = this
         summary.start()
-        tracker = org.visadahyu.datapavan.network.activity.StateTracker(this) { Engine.nativeStates(it) }.also { it.start() }
+        val watch = org.visadahyu.datapavan.network.sensors.SensorWatch(this)
+        val states = org.visadahyu.datapavan.network.activity.StateTracker(this, watch) { Engine.nativeStates(it) }
+        tracker = states
+        // The sensors first, so that they follow the tracker's first reading, which goes back to the phone's start.
+        sensors = watch.also { it.start(states) }
+        states.start()
         // Read again now that the tunnel is the process's default network: Android's own setting for "Now".
         publishProxyContext()
         refreshTools()
@@ -1991,6 +1999,8 @@ class NetworkVpnService : VpnService() {
                 }
             }
         }
+        sensors?.stop()
+        sensors = null
         // A last reading of the states, so that what the engine holds is placed before it stops.
         tracker?.stop()
         tracker = null

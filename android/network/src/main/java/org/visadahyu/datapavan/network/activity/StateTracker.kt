@@ -24,6 +24,18 @@ import java.util.concurrent.atomic.AtomicBoolean
 import org.visadahyu.datapavan.audit.hasUsageAccess
 import org.visadahyu.datapavan.safety.SystemBroadcasts
 
+/** Gets the usage events [StateTracker] reads, each reading whole, on its thread: the sensor log (ADR 0060, decision 1). */
+internal interface EventsFollower {
+    /** A reading's [events] up to [until]; [bootedAt], the phone's start by the wall clock; [screenOn], the screen now. */
+    fun read(events: List<UsageStates.Event>, until: Long, bootedAt: Long, screenOn: Boolean)
+
+    /** A reading that knew nothing, and [why]: [States.NO_ACCESS] or [States.LOCKED]. */
+    fun unknown(why: Int)
+
+    /** The wall clock was set back by [by] milliseconds, found at [at] on the new clock, before the reading that follows. */
+    fun clockSetBack(at: Long, by: Long)
+}
+
 /**
  * Reads the apps' states from Android's usage events for the engine (ADR 0046, decision 1), in the network part's
  * process beside the tunnel it serves; [UsageStates] places them. It lives in `:network`, which cannot
@@ -43,8 +55,15 @@ import org.visadahyu.datapavan.safety.SystemBroadcasts
  * nothing is known: those seconds have no state, and [known] says which. Android itself gives an app an
  * empty record in both cases, never none, so the tracker asks [UserManager.isUserUnlocked] first, and asks
  * for access again after a query that found nothing (review b1 of W5's second part, Kotlin, finding 3).
+ *
+ * [follower], the sensor log (ADR 0060, decision 1), gets each reading's events too, on this tracker's thread, and asks for
+ * its own readings by [wantedFor], within the same rates: Android's events are read once for both.
  */
-internal class StateTracker(private val context: Context, private val tell: (ByteArray) -> Boolean) {
+internal class StateTracker(
+    private val context: Context,
+    private val follower: EventsFollower? = null,
+    private val tell: (ByteArray) -> Boolean,
+) {
     private val usage = context.getSystemService(UsageStatsManager::class.java)
     /**
      * From Android 12, Android may wait up to 10 seconds before it shows a foreground service's notification
@@ -170,6 +189,10 @@ internal class StateTracker(private val context: Context, private val tell: (Byt
     /** The engine asks for a reading: one is made where the rules allow it. Any thread; returns at once. */
     fun wanted() = post(force = false)
 
+    /** The sensor log asks for a reading that tells of [moment], by the wall clock, when its turn comes. Any thread. */
+    fun wantedFor(moment: Long) =
+        readIn(ReadingRules.waitFor(moment, System.currentTimeMillis(), SystemClock.elapsedRealtime(), lastRead, screenOn))
+
     /** Reads now and waits for the engine to have it, at most `waitMs`: whether it did. */
     fun readNow(waitMs: Long): Boolean = try {
         worker.submit { read() }.get(waitMs, TimeUnit.MILLISECONDS)
@@ -232,7 +255,9 @@ internal class StateTracker(private val context: Context, private val tell: (Byt
         // A clock set back by a second or more, against the time since the last reading.
         val wall = lastWall
         if (ReadingRules.setBack(wall, lastRead, now, elapsed) && wall != null) {
-            core.clockSetBack(now, wall + (elapsed - lastRead) - now, uidOf, keyboard(uidOf))
+            val by = wall + (elapsed - lastRead) - now
+            core.clockSetBack(now, by, uidOf, keyboard(uidOf))
+            follower?.clockSetBack(now, by)
         }
         lastRead = elapsed
         lastWall = now
@@ -268,6 +293,7 @@ internal class StateTracker(private val context: Context, private val tell: (Byt
             // No engine took it: the next reading tells again from the end of the last one taken.
             core.untold(toldUntil.takeIf { readings > 0 })
         }
+        if (what == States.KNOWN) follower?.read(events, until, bootedAt, screenOn) else follower?.unknown(what)
     }
 
     private fun nothing(until: Long, why: Int): ByteArray {
