@@ -1299,6 +1299,14 @@ class Score(unittest.TestCase):
         tallies, _, _ = self.twice(self.NAME, any_of(of(made.SKIPPED, "tls-n"), self.NAME), acts=("tls-other-names",))
         self.assertEqual(dict(tallies["one"].acts["tls-other-names"]), {score.OPEN: 1})
 
+    def test_a_family_with_and_without_blocking(self):
+        """Each share is of the networks it can be true of."""
+        truths = [{"name": str(number), "family": "one", "acts": ["tls-name"] if number < 3 else []} for number in range(5)]
+        tallies, _, said = self.score(truths, {str(number): self.NAME if number < 2 else self.OPEN for number in range(5)})
+        self.assertEqual((tallies["one"].acting, tallies["one"].none), (3, 2))
+        self.assertIn("networks with a false open: 1 of 3", said)
+        self.assertIn("a false finding in networks without blocking: 0 of 2", said)
+
     def test_a_network_counts_with_both_its_runs(self):
         for second in ("{}\n", None):
             truths = [{"name": "it", "run": f"it.{number}", "family": "one", "acts": ["tls-name"]} for number in (1, 2)]
@@ -1378,6 +1386,7 @@ class Truth(unittest.TestCase):
         self.assertEqual(line, {"name": "it", "family": "published kinds", "acts": ["tls-name"], "either": [], "may": [
             "udp-address"], "no_question": [{"word": "pings", "covers": []}, {"word": "sctp", "covers": ["unknown-protocol"]}]})
         self.assertEqual(self.turned(acts=["list"])["either"], [["tls-name", "tls-other-names"]])
+        self.assertEqual(truth.entry("sni", ["tls-name"]), truth.entry("sni", "tls-name"))
         self.assertEqual(self.turned(acts=["sni and host"])["acts"], ["http-host", "tls-name"])
         self.assertEqual(self.turned(either=[["sni", "udp by range"]])["either"], [["tls-name", "udp-address"]])
         self.assertEqual(self.turned(either=[["pings", "sctp"]])["no_question"],
@@ -1399,6 +1408,9 @@ class Truth(unittest.TestCase):
                 self.turned(**more)
         with self.assertRaises(truth.Stop):
             truth.turned({"name": "it", "family": "Published"}, truth.table(self.TABLE))
+        for found in ([], {"words": {}}, {**self.TABLE, "more": 1}):
+            with self.assertRaises(truth.Stop, msg=found):
+                truth.table(found)
         for said in ("sni", [], ["tls-name", "x"], ["tls-name", "tls-name"], {"all": ["tls-name"]}, {"no act": ""}, {"x": 1}, None):
             with self.assertRaises(truth.Stop, msg=said):
                 truth.table({**self.TABLE, "words": {"w": said}})
@@ -1496,6 +1508,7 @@ class HeldOut(unittest.TestCase):
             file.write(" ")
         with self.assertRaises(heldout.Stop):
             heldout.opened(self.folder, good)
+        self.assertEqual(heldout.CONFOUNDERS, {"--down": 1, "--up": 1, "--mtu": 1, "--mute": 0, "--nat": 2, "--split": 0})
         for changed in ({"one-1.json": None}, {"networks.jsonl": None}, {"one-1.json": '{"mode": "x"}'}):
             with self.assertRaises(heldout.Stop, msg=changed):
                 heldout.opened(self.folder, self.seal(**changed))
@@ -1552,6 +1565,25 @@ class Predictions(unittest.TestCase):
         # A finding on something else is no word on transfers; and a false one beside an act is none on networks without.
         self.assertTrue(self.held(**{**good, "confounders": {"false": 4}})["5"])
         self.assertTrue(self.held(**{**good, "published": {"false": 20}})["1"])
+
+    def test_the_registered_bounds(self):
+        """As the registration has them: a bound and the networks it is for."""
+        self.assertEqual([(one.what.split(".")[0], one.bound) for one in predict.predictions(self.tallies())
+                          if one.bound.startswith("at most")],
+                         [("1", "at most 4 of 46"), ("2a", "at most 3 of 43"), ("2b", "at most 4 of 40"), ("3", "at most 9 of 43"),
+                          ("5", "at most 3 of 46")])
+        self.assertEqual((predict.OTHERWISE, predict.OF_EMULATOR, predict.ENOUGH), (6, 60, 0.9))
+        # Nine tenths are enough, and no fewer.
+        self.assertEqual([predict.at_most("", 0, of, 1, 50).held for of in (45, 44)], [True, None])
+
+    def test_one_family_without_the_other(self):
+        """Two families are compared only where both have networks."""
+        whole = self.tallies()
+        for family in (predict.PUBLISHED, predict.UNDER, predict.HARDEST):
+            found = {one.what.split(".")[0]: one.held for one in predict.predictions(
+                {name: tally for name, tally in whole.items() if name != family})}
+            self.assertEqual((found["4"] is None, found["6"] is None),
+                             (family != predict.HARDEST, family != predict.UNDER), family)
 
     def test_what_is_nothing_to_judge_by(self):
         self.assertEqual([self.held(confounders={"of": of})["1"] for of in (42, 41, 0)], [True, None, None])
