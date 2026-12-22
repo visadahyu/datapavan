@@ -1,24 +1,36 @@
 # SPDX-License-Identifier: Apache-2.0
 """The packet trace of the shapes lab (F2): its format, version 1, its writer and its reader.
 
-A trace holds one record for each IP packet of an app that crosses the tunnel, in the order the engine counted them:
-no address, port, name or payload. Two clocks are read at each count: the wall clock, which the engine's seconds go by,
-and the time since the trace started, which never jumps. A trace may be several files, the drains of one start.
+A trace holds one record for each packet the engine counted on a flow of the apps its start named, in the order it counted
+them: no address, port, name or payload. A packet of any other app, or of none Android named, leaves nothing in it. One packet is
+what the engine counts at once: a datagram that crossed the tunnel in fragments, or that a WireGuard peer sent so, is put
+together first and is one record, of its whole length, without the later fragments' own headers. Two clocks are read at each
+count: the wall clock, which the engine's seconds go by, and the time since the trace started, which never jumps. A trace may be
+several files, the drains of one start.
+
+Not in it: lookups to the tunnel's own DNS address; ICMP echoes; flows that never opened; a SYN sent again before its server
+answered; a datagram that did not leave on the direct path or through the user's tool; an ICMP error that came through a WireGuard
+tunnel; and what the engine answers an app itself, its resets, "unreachable" and "too big", with the packets they refuse. In it
+though lost: what an app sent into a WireGuard tunnel, counted as it was handed over, whether the tunnel then sent, kept or
+dropped it.
 
 All fields are little-endian.
 
 Header, 40 bytes: magic "DPSH"; u16 version, 1; u16 flags (bit 0: synthetic, made by a program for the tools' tests;
 bit 1: the trace went on after this file); u64 the wall clock at the trace's start, in ms since 1970; u64 the time
-since the phone started then, in microseconds; u32 packets dropped since the file before (the buffer was full);
-u32 the records in this file; u32 the file's number, from 0; u32 zero.
+since the phone started then, in microseconds; u32 packets dropped since the file before (the buffer was full, or another
+thread held it); u32 the records in this file; u32 the file's number, from 0; u32 zero.
 
 Record, 36 bytes: u64 microseconds since the trace's start; u64 the wall clock in ms, as the engine read it for this
-count; u64 the flow's id; u32 the UID, 0xFFFFFFFF for none; u16 the payload's bytes, after the TCP or UDP header;
-u16 the IP packet's bytes, headers included; u8 bits (bit 0: received by the app, else sent; bit 1: held by the
-engine and released later; bit 2: a marker); u8 the IP protocol; u16 zero.
+count; u64 the flow's id; u32 the UID, 0xFFFFFFFF for none (the engine's own traces hold no such record); u16 the payload's bytes,
+after the TCP or UDP header, 0 of an ICMP error; u16 the IP packet's bytes, headers included, 65,535 where an IPv6 packet has
+more; u8 bits (bit 0: received by the app, else sent; bit 1: held by tracker blocking and released later, which no other wait
+sets; bit 2: a marker); u8 the IP protocol; u16 zero.
 
 A marker's payload field is its kind (1: an engine started afresh, 2: the engine saw the wall clock set back), its
-UID 0xFFFFFFFF, its packet's bytes and protocol 0, its flow field 0.
+UID 0xFFFFFFFF, its packet's bytes and protocol 0, its flow field 0. The second is written where the clock went back by a second or
+more between two readings of one engine. One set back between an engine and the one it hands over to leaves no marker: the two
+clocks of the records show it.
 
 The sizes of packets that carry speech can tell what was said (Wright et al., IEEE S&P 2008), so a trace is never
 published; the per-second counts derived from it (counters.py) may be.
