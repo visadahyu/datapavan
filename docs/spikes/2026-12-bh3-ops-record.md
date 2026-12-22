@@ -6,14 +6,16 @@ version; does it name BH2's lab app for each of its sessions, and how soon; does
 record hold of the clipboard ([ADR 0060](../decisions/0060-sensor-log-and-the-usb-grant.md), decisions 4 and 7).
 
 **Status: run twice on Android 10 to 16 (emulators; runs 50950026321 at aefee1b4 and 50958187184 at 3060484e) and once
-more on 10 alone (run 50968353643 at 60f4888e, for its clean restart). Open: the A40, any phone of Android 12 or later,
+more on 10 alone (run 50968353643 at 60f4888e, for its clean restart), then on 11 and 16 with the rule's own four cases
+(run 50978526570 at e40e5787). Open: the A40, any phone of Android 12 or later,
 and Android 17 not run.** With the grant the record names every app on every version, and the grant outlasts an update, the
 reset of unused apps' permissions, hibernation and a restart. The record is not the sensor log's double:
 from Android 12 it holds a recording only while Android gives it sound, and beside a silenced recording ADR 0060's fit can
 name another app. The spike proposes another rule ("The rule", below). Over the three runs' sessions it never named another
 app alone; at the close it named the session's own app alone in 168 of 170 on 12 to 16 and in 72 of 74 on 10 and 11. It
-was made, and after the spike's review corrected, on those same runs, so its test is the next one, on Android 11 and 16,
-which carries four cases of its own. What each question's answer is, and its limits, are in the Verdict.
+was made, and after the spike's review corrected, on those same runs. Its test was the fourth, on Android 11 and 16 with
+the four cases the review asked for, which it had not seen: of 50 sessions at eight moments each it named no other app
+alone, and never several without the session's own. What each question's answer is, and its limits, are in the Verdict.
 
 ## The questions
 
@@ -367,8 +369,23 @@ itself it named every recording that had sound on 12 to 16 (99); a second later,
 silenced (139). The two "none" are the cameras Android cut before they streamed. On Android 10 the end alone names 42 of 42.
 
 **What these figures are, and are not.** They are the runs the rule was made and corrected on. The first form had passed
-the second run without having seen it; the corrected one has met no new data, and none of the four cases the review asked
-for has run on a device. Beside that:
+the second run without having seen it, and still had two holes. The corrected one met new data in the fourth run
+(50978526570, Android 11 and 16, e40e5787), with the four cases the review asked for:
+
+| Android, 1 s after the close | Sessions | Its app alone | Among several | Silent throughout | Another app alone |
+|---|---|---|---|---|---|
+| 11 | 24 | 20 | 4 | 0 | 0 |
+| 16 | 26 | 22 | 3 | 1 | 0 |
+
+- **One app's two recordings, the other app's short use beside them** (`own-two-mics-beside`): ADR 0060's rule as written
+  named the other app at the first recording's close, on both versions. So the review's hole is real on a device, and any
+  app can bring it about. The proposed rule named the session's own app among the several left.
+- **A use an app reports of itself while it records** (`mic-masked`): the accesses, read apart, kept the recording in
+  sight; both apps were given, the session's own among them, at every moment.
+- **Two cameras** (`two-cams`): the emulator opened both. No camera was named at its open, each alone a second later.
+- Android 16 stays red on expectation 3 (17 of 18 and 15 of 18), the silenced recordings of the two runs before.
+
+One run on each of two versions, by the lab's own apps. Beside that:
 
 - Google's emulator images alone. No phone of Android 12 or later has run it, and a maker may arbitrate two recordings, or
   tell of a silence, otherwise.
@@ -428,9 +445,7 @@ it; whether the ADR's words change is the maintainer's to decide.
 
 - Android 17, and phones: Google's emulator images only. The A40 is Android 11, so even its run leaves the rule's part by
   the sound to be tried on a maker's phone of Android 12 or later.
-- The rule's own four cases, and the accesses read apart, on a device: the next run's, on Android 11, whose record runs
-  through a silence as 10's does and whose list, unlike 10's, leaves no recording out, and on 16, the newest whose record
-  follows the sound, as 12 to 15's did in both runs.
+- The rule's own four cases on Android 10 and on 12 to 15: they ran on 11 and 16 alone.
 - Android 10's reset of unused apps' permissions, which Google Play services brings to it [doc: the page above]: the
   shell cannot force it, and the lab's images were not checked for it.
 - An app hibernated or reset after months: the run forces both, with a threshold of one second.
