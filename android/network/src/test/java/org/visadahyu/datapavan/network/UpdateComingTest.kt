@@ -83,6 +83,18 @@ class UpdateComingTest {
     }
 
     @Test
+    fun aSessionBesideAnotherBeginsNoOtherHour() {
+        for (id in 1..4) sessions[id] = ours
+        update.sign(1, opened = true)
+        for (id in 2..4) {
+            now += 10 * minute
+            update.sign(id, opened = true)
+            update.finished(id - 1)
+        }
+        assertEquals("counted from the first of them", TunnelRoutes.MOST_MS - 30 * minute, update.left)
+    }
+
+    @Test
     fun aSecondUpdateOfTheDayHasWhatTheFirstLeft() {
         sessions[1] = ours
         update.sign(1, opened = true)
