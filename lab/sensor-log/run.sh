@@ -362,6 +362,15 @@ install_apk() {
     return 1
 }
 
+# The VPN consent, given to the Advanced build as the user's tap gives it, at most ten tries a second apart.
+allow_vpn() {
+    for _ in $(seq 1 10); do
+        ad shell appops set "$ADVANCED" ACTIVATE_VPN allow >/dev/null 2>&1 || true
+        grep -q 'ACTIVATE_VPN: allow' <<<"$(ad shell appops get "$ADVANCED" ACTIVATE_VPN | tr -d '\r')" && break
+        sleep 1
+    done
+}
+
 # The network part's tunnel started through its screen's debug start, waited for at most 30 s; fails where it is not up.
 start_tunnel() {
     local uid
@@ -495,11 +504,7 @@ if [ "$KIND" != phone-fixture-only ]; then
     # On the maintainer's own phone, each of these is the lab build's own state (its VPN consent, its usage access, its
     # files), gone with the app: nothing of the released Advanced or of the phone's settings.
     idle
-    for _ in $(seq 1 10); do
-        ad shell appops set "$ADVANCED" ACTIVATE_VPN allow >/dev/null 2>&1 || true
-        grep -q 'ACTIVATE_VPN: allow' <<<"$(ad shell appops get "$ADVANCED" ACTIVATE_VPN | tr -d '\r')" && break
-        sleep 1
-    done
+    allow_vpn
     # The profile off and the first start's screens seen, as a user who answered them has it (adb-ui.sh's profile_off).
     ad shell am force-stop "$ADVANCED"
     ad shell run-as "$ADVANCED" sh -c "'mkdir -p /data/data/$ADVANCED/no_backup && printf off > /data/data/$ADVANCED/no_backup/profile'"
@@ -894,22 +899,29 @@ case_grant_hibernate() {
     grant_state hibernate
     read_again hibernate
 }
-# The restart, the run's last case. Android 10 writes a change of its packages' settings some ten seconds later, and a
-# restart sooner can lose it (docs/spikes, the opwatch probe, 2026-12-10): the grant itself is minutes old here.
+# The restart, the run's last case, as a user makes one: through Android's power service (`svc power reboot`), which has
+# every service write what it holds. `adb reboot`, which the first run took (50950026321), restarts the device under
+# Android, as a crash would: the record's accesses since its last write, half an hour apart, were gone, and on Android 14
+# the VPN consent with them. The new system is told by its boot's id, since the old one answers adb while it shuts down.
+boot_id() { timeout -k 5 20 "$ADB" -s "$SERIAL" shell cat /proc/sys/kernel/random/boot_id </dev/null 2>/dev/null | tr -d '\r' || true; }
 case_grant_reboot() {
     finish_observer
     ad logcat -d -v epoch >"$OUT/logcat.txt" 2>/dev/null || true
     ad logcat -d -v epoch -s SensorFixture:I >"$OUT/fixture-dump.log" 2>/dev/null || true
+    local before now="" up="" consent
+    before=$(boot_id)
+    [ -n "$before" ] || { say "the boot's id was not read: the restart could not be told from the system before it"; return 1; }
     RESTARTED=1
-    sleep 15
-    ad shell sync
-    timeout -k 5 60 "$ADB" -s "$SERIAL" reboot </dev/null || true
-    sleep 20
-    timeout 300 "$ADB" -s "$SERIAL" wait-for-device </dev/null || { say "the emulator did not come back"; return 1; }
-    for _ in $(seq 1 120); do
-        [ "$(timeout -k 5 20 "$ADB" -s "$SERIAL" shell getprop sys.boot_completed </dev/null 2>/dev/null | tr -d '\r')" != 1 ] || break
+    timeout -k 5 60 "$ADB" -s "$SERIAL" shell svc power reboot </dev/null >/dev/null 2>&1 || true
+    for _ in $(seq 1 180); do
+        now=$(boot_id)
+        if [ -n "$now" ] && [ "$now" != "$before" ]; then
+            up=$(timeout -k 5 20 "$ADB" -s "$SERIAL" shell getprop sys.boot_completed </dev/null 2>/dev/null | tr -d '\r' || true)
+            [ "$up" != 1 ] || break
+        fi
         sleep 2
     done
+    [ "$up" = 1 ] || { say "the emulator did not come back from its restart"; return 1; }
     sleep 5
     screen_on
     for _ in $(seq 1 30); do
@@ -917,6 +929,11 @@ case_grant_reboot() {
         sleep 2
     done
     grant_state reboot
+    # The VPN consent is the run's own, given over adb, and not what is asked here: whether it lasted is said, and it is
+    # given again, so that its loss does not hide what the app reads of the grant.
+    consent=$(ad shell appops get "$ADVANCED" ACTIVATE_VPN | tr -d '\r' | sed -n 's/^.*ACTIVATE_VPN: \([a-z]*\).*/\1/p' | sed -n 1p)
+    echo "restart reason=$(ad shell getprop sys.boot.reason | tr -d '\r' | tr ' ' _) consent=${consent:-none}" >>"$OUT/run.txt"
+    allow_vpn
     read_again reboot
 }
 
