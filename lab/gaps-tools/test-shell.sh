@@ -1029,7 +1029,10 @@ fi
 case "$*" in
     "getprop ro.build.id") echo AE3A.1 ;;
     "getprop ro.apex.updatable") echo true ;;
-    "getprop sys.boot_completed" | "getprop ro.boot.qemu") echo 1 ;;
+    # Booted once this run's own emulator is up, which writes its process last: on a busy computer it may be slower than adb's
+    # first question, and the name of the run before would answer.
+    "getprop sys.boot_completed") ! kill -0 "$(cat "$S/emu.pid" 2>/dev/null || echo none)" 2>/dev/null || echo 1 ;;
+    "getprop ro.boot.qemu") echo 1 ;;
     "getprop persist.sys.timezone") echo Etc/UTC ;;
     "getprop ro.build.version.sdk") echo 35 ;;
     "getprop ro.build.fingerprint") echo google/sdk_gphone64_x86_64/emu64xa:15/AE3A/1:userdebug/dev-keys ;;
@@ -1242,12 +1245,12 @@ while [ $# -gt 0 ]; do
     esac
 done
 echo "$avd" >"$S/avd"
-echo $$ >"$S/emu.pid"
 if [ "${FAKE_PCAP:-}" = corrupt ]; then printf 'xyz' >"$pcap"
 else printf '\xd4\xc3\xb2\xa1\x02\x00\x04\x00\x00\x00\x00\x00\x00\x00\x00\x00\xff\xff\x00\x00\x01\x00\x00\x00' >"$pcap"; fi
 echo "$pcap" >"$S/pcap"
 # FAKE_PCAP=frame: one frame more, stamped at the epoch's first second, outside any window of a run.
 [ "${FAKE_PCAP:-}" != frame ] || printf '\x01\x00\x00\x00\x00\x00\x00\x00\x0e\x00\x00\x00\x0e\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x08\x00' >>"$pcap"
+echo $$ >"$S/emu.pid"
 exec sleep 600
 EOF
 cat >"$SDK/cmdline-tools/latest/bin/avdmanager" <<'EOF'
