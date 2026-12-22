@@ -208,7 +208,7 @@ def api(text):
         elif words[0] == "vpn":
             vpn = words[1].rstrip('"')
         elif words[0] == "tun":
-            tun = [int(words[2]), int(words[3])]
+            tun = (words[1], int(words[2]), int(words[3]))
         elif words[0] == "tags":
             tags = words[1]
         elif words[0] == "error" and words[1].endswith("-tag"):
@@ -479,6 +479,19 @@ class Run:
                 named = [named[i] + max(0, theirs[i] - counted[i]) for i in (0, 1)]
         low = [0, 0] if self.own(uid) else [max(0, outside[i] - tunnel[i] - named[i]) for i in (0, 1)]
         return Said(low, named, outside, tunnel)
+
+    def dropped(self, a, b):
+        """What the kernel counted as sent on the VPN's interface between the readings and the tunnel never had, whoever sent it:
+        its queue holds so much, and drops the rest. An app may ask for the interface's count from Android 12 on (TrafficStats);
+        None before, and across a replacement, whose interface is another. What moved while the two readings were taken is in
+        it too. Told beside the rule, and no part of it: the rule was fixed before run 51009439922 showed what this is for."""
+        since = self.since(a)
+        window = self.order[self.order.index(since):self.order.index(b)]
+        one, two = self.load("api", since).tun, self.load("api", b).tun
+        if not one or not two or one[0] != two[0] or any(self.replaced[n] for n in window):
+            return None
+        was, now = self.engine(since, "after"), self.engine(b, "before")
+        return max(0, two[2] - one[2] - sum(sent for _, sent in now.values()) + sum(sent for _, sent in was.values()))
 
     # --- What the fixtures moved --------------------------------------------------------------------------------------
 
@@ -890,11 +903,11 @@ def look(run, skip=None):
                     without.append(at - begun)
                     begun = None
             said = rule(a, b, uid_in, case)
-            v.judge("gap", case, not stated(said) or sum(said.low) <= sum(direct) * 1.1 + LEAST, f"{kb(sum(direct))} of payload went around "
-                    f"while the tunnel was replaced: {told(said)}")
+            v.judge("gap", case, not stated(said) or sum(said.low) <= sum(direct) * 1.1 + LEAST, f"{kb(sum(direct))} of payload handed to sockets "
+                    f"outside while the tunnel was replaced: {told(said)}")
             v.fact(f"{case}: over {len(times)} replacements ({want}) the app was without the VPN {len(without)} times"
-                   + (f", for {min(without)} to {max(without)} ms" if without else "") + f"; it sent {kb(int(ops['tcp']['direct']))} by TCP and "
-                   f"{kb(int(ops['udp']['direct']))} by UDP outside the tunnel, of which {kb(came)} came to the server; it had no network "
+                   + (f", for {min(without)} to {max(without)} ms" if without else "") + f"; it handed {kb(int(ops['tcp']['direct']))} to TCP and "
+                   f"{kb(int(ops['udp']['direct']))} to UDP sockets outside the tunnel, of which {kb(came)} came to the server; it had no network "
                    f"{ops['udp']['none']} times, and its longest pause was {ops['udp']['longest']} ms")
         return work
 
@@ -908,10 +921,12 @@ def look(run, skip=None):
         nil("moving", "flood-other", "flood-a", "flood-b", run.uids["reader"])
         lost = {who: run.shell("flood-a", "flood-b", run.uids[who], "vpn")[1] - run.tunnel("flood-a", "flood-b", run.uids[who])[1] for who in ("in", "reader")}
         v.fact(f"flood: the kernel counted {kb(lost['in'])} that the app sent and the tunnel never had, and {kb(lost['reader'])} of the other app's")
-        one, two = run.load("api", "flood-a").tun, run.load("api", "flood-b").tun
-        if one and two:
-            v.fact(f"flood: over the same window TrafficStats counted {kb(two[1] - one[1])} sent on the VPN's interface, Advanced's own "
-                   f"{kb(run.shell('flood-a', 'flood-b', uid_own, 'vpn')[1])} among them, as an app may ask from Android 12 on")
+        one, two, lost = run.load("api", "flood-a").tun, run.load("api", "flood-b").tun, run.dropped("flood-a", "flood-b")
+        if lost is not None:
+            said = run.surplus("flood-a", "flood-b", uid_in)
+            v.fact(f"flood: over the same window TrafficStats counted {kb(two[2] - one[2])} sent on the VPN's interface, Advanced's own "
+                   f"{kb(run.shell('flood-a', 'flood-b', uid_own, 'vpn')[1])} among them, as an app may ask from Android 12 on: {kb(lost)} the "
+                   f"tunnel never had. Less that, the rule would find {kb(said.low[0] + max(0, said.low[1] - lost))}")
 
     attempt("flood", flood)
 
@@ -946,13 +961,20 @@ def look(run, skip=None):
 
     def others():
         """Every app inside, in every window between two snapshots of one tunnel: the rule against what Android's own split
-        leaves outside, which no app can see. How far it goes beyond that is what LEAST has to cover. And Android's own, named."""
+        leaves outside, which no app can see. How far it goes beyond that is what LEAST has to cover. And Android's own, named.
+        Where the kernel counted for an app what the tunnel never had (`flood`), the split leaves less than went around: a window
+        that holds a flood and bytes that did go around is further from it than the rule is wrong."""
         snaps = [n for n in run.order if run.tunnel_run[n] and n in run.snapshots]
         far, judged, unsaid, own = (-1, ""), 0, 0, collections.Counter()
+        apart, less = [0, 0], [0, 0]  # The windows and the furthest: those that hold no flood, and all, less what was dropped.
         for i, a in enumerate(snaps):
             for b in snaps[i + 1:]:
                 if run.tunnel_run[a] != run.tunnel_run[b]:
                     continue
+                try:
+                    lost = run.dropped(a, b)
+                except NotWhole:
+                    lost = None
                 for uid in sorted({u for w, u in run.load("api", b).counts if w == 0} - {uid_out, uid_own}):
                     outside, vpn = (run.shell(a, b, uid, w) for w in ("outside", "vpn"))
                     if run.own(uid):
@@ -967,12 +989,18 @@ def look(run, skip=None):
                         break
                     judged += 1
                     leaves = sum(max(0, outside[i] - vpn[i]) for i in (0, 1))
+                    if not ("flood-b" in snaps and snaps.index(a) < snaps.index("flood-b") <= snaps.index(b)):
+                        apart = [apart[0] + 1, max(apart[1], sum(said.low) - leaves)]
+                    if lost is not None:
+                        less = [less[0] + 1, max(less[1], said.low[0] + max(0, said.low[1] - lost) - leaves)]
                     if sum(said.low) - leaves > far[0]:
                         far = (sum(said.low) - leaves, f"{names.get(uid, f'UID {uid}')}, {a} to {b}: {told(said)}")
         if not judged:
             raise NotWhole("no window of any other app could be judged")
         v.judge("others", "inside", far[0] <= LEAST, f"in {judged:,} windows of the apps inside, the rule goes {kb(max(0, far[0]))} at most beyond "
                 f"what Android's own split leaves outside" + (f" ({far[1]})" if far[0] > 0 else ""))
+        v.fact(f"others: in the {apart[0]:,} windows that hold no flood, the rule goes {kb(apart[1])} at most beyond it"
+               + (f"; in the {less[0]:,} of one VPN interface, less what an app may read as dropped there, {kb(less[1])}" if less[0] else ""))
         if unsaid:
             v.fact(f"others: {unsaid} windows could state nothing: no start was known to be fresh, or the run holds no later count")
         v.fact("Android's own outside the tunnel, named and never a surplus: "
@@ -1038,6 +1066,7 @@ class Phone:
         self.pending, self.tunnel = collections.defaultdict(lambda: [0, 0]), collections.defaultdict(lambda: [0, 0])
         self.now, self.query, self.network, self.bucket = 1_797_500_000_000, 0, "wifi", 1_797_494_400
         self.up, self.gap, self.locked, self.on, self.case = False, False, False, {}, ""
+        self.on_tun, self.queued = 0, 0
         self.server, self.log = [], []
         # The fixture's log and run.txt, a line each.
         self.said = ["run btest", "kind emulator", f"sdk {sdk}", "release test", "kernel test", "format 2", "cases " + ",".join(EMULATOR)]
@@ -1049,6 +1078,7 @@ class Phone:
     def put(self, uid, count, inside, tag=0, carrier=None):
         """[count] bytes of [uid], through the tunnel, which sees them as [carrier]'s, or beside it."""
         if inside:
+            self.on_tun += count[1]
             for i in (0, 1):
                 self.pending[uid, tag][i] += count[i]
                 self.tunnel[carrier or uid][i] += count[i] * (1.2 if self.fault == "tunnel" and uid == self.UIDS["in"] and self.case == self.at_case else 1)
@@ -1066,6 +1096,13 @@ class Phone:
             self.add("vpn", uid, moved, tag)
             self.add(self.network, uid, [n * 0.995 for n in moved], tag)
         self.pending.clear()
+        if self.queued:
+            # What the tunnel's queue dropped of a flood: on the interface and the app's on the VPN's network; beneath, the app
+            # takes a share of the other app's for it (run 51009439922).
+            self.add("vpn", self.UIDS["in"], [0, self.queued])
+            self.add(self.network, self.UIDS["in"], [0, 5_000_000])
+            self.add(self.network, self.UIDS["reader"], [0, -5_000_000])
+            self.on_tun, self.queued = self.on_tun + self.queued, 0
         self.shown = {k: list(c) for k, c in self.kernel.items()}
 
     def tick(self, ms):
@@ -1183,7 +1220,7 @@ class Phone:
             lines.append(f"q 0 {network} {uid} 2 {received} {sent} 1 1")
         # Another app's tags are refused, as the first run's reader said it and as the reader says it since.
         lines += ["error wifi-tag SecurityException:from_a_different_uid"] if self.sdk == 31 else ["tags refused-SecurityException:from_a_different_uid"]
-        lines += ["vpn null", "tun tun0 5 6", "took 40"]
+        lines += ["vpn null", *([f"tun tun{len([x for x in self.said if x.startswith(('up', 'replaced'))])} 5 {int(self.on_tun)}"] if self.up and self.sdk >= 31 else []), "took 40"]
         (self.folder / f"api-{name}.txt").write_text('Broadcasting: Intent { x }\nBroadcast completed: result=0, data="' + "\n".join(lines) + '\n"\n')
         if forced:
             self.dump(name)
@@ -1319,6 +1356,7 @@ class Phone:
         self.move("flood")
         self.tick(3_000)
         self.leak("flood", "flood-other")
+        self.queued = 300_000_000 if self.fault == "queue" else 0
         self.halt("flood", "flood-other")
         self.snap("flood-b")
         self.network = "mobile"
@@ -1375,7 +1413,7 @@ def self_test():
         assert "fact: tag-own: an app put the tag of Android's downloads on its own socket: 100% of" in text, text
         assert "fact: edge: a session in 2 of Android's two-hour records" in text, text
         assert re.search(r"fact: gap-list: over 6 replacements \(list\) the app was without the VPN 6 times, for 60 to 60 ms", text), text
-        assert re.search(r"fact: gap-kept: over 6 replacements \(kept\) the app was without the VPN 0 times; it sent 0.0 kB by TCP", text), text
+        assert re.search(r"fact: gap-kept: over 6 replacements \(kept\) the app was without the VPN 0 times; it handed 0.0 kB to TCP", text), text
         # Read in the order of the spike's first runs, the same traffic gives a surplus that never was.
         assert float(re.search(r"the rule would state ([\d,]+)\.\d kB, all of it false", text)[1].replace(",", "")) > 1_000, text
         assert re.search(r"named and never a surplus: mDNS \(1020\)", text), text
@@ -1389,6 +1427,11 @@ def self_test():
             code, lines, _ = verdict(f"{fault}:{case}")
             assert code == 1 and any(line.startswith(f"FAIL {name}: {case}: ") for line in lines), (fault, case, code, lines)
             assert "no surplus may be stated" in lines[0], lines[0]
+    # A flood that the tunnel's queue drops: the rule states what never went around, and what an app may read of it is told.
+    code, lines, _ = verdict("queue")
+    assert code == 1 and failing(lines) == {"moving", "others"} and any(line.startswith("FAIL moving: flood: ") for line in lines), lines
+    assert any(re.search(r"^fact: flood: .*Less that, the rule would find 0\.0 kB$", line) for line in lines), lines
+    assert any(re.search(r"^fact: others: in the \d+ windows that hold no flood, the rule goes 0\.0 kB .* dropped there, 0\.0 kB$", line) for line in lines), lines
     # A count of the tunnel's on the wrong side of Android's; a service that charges other apps and is not known as one; a
     # reading that holds less than it should.
     for broken, names in (("order", {"moving"}), ("charges", {"others"}), ("stale:late-3", {"fresh"})):
