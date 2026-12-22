@@ -126,7 +126,9 @@ network_screen() {
 # Scrolls the network screen until the element whose resource-id is $1 shows, and taps it. One in the screen's lowest
 # eighth is moved up first, as tap_text does: CI's emulator has Android's gesture bar at the bottom edge, which takes a
 # tap there, where the local AVD has none (W7, part 3a: the check's first runs on CI failed at a way to choose and,
-# on an emulator like CI's, at the button that lets the apps go). The tap is kept in $LAST_TAP for the failure's account.
+# on an emulator like CI's, at the button that lets the apps go). One that lies wholly below the list's edge is in the
+# dump with empty bounds, "0 0 0 0" (CI run 50988501718, Android 10: the button under the one the screen ended on): it is
+# scrolled to, never taken for tapped. The tap is kept in $LAST_TAP for the failure's account.
 LAST_TAP=""
 tap_tag() {
     local bounds height
@@ -143,8 +145,10 @@ tap_tag() {
                 bounds=$(id_bounds "$1")
             fi
             LAST_TAP="$1 at $bounds on a screen $height high"
-            tap_dumped_id "$1"
-            return 0
+            # Nothing of it shows, so nothing was tapped: down by half a screen, which does not fling.
+            tap_dumped_id "$1" && return 0
+            drag_up
+            continue
         fi
         swipe_up
     done
