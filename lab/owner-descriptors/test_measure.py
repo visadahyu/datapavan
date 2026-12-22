@@ -38,15 +38,17 @@ class Phone:
         self.sdk, self.type, self.root, self.each = "29", "userdebug", True, 1
         self.speed, self.lose_count, self.lose_fds, self.sockets_too, self.answers = 1.0, False, None, True, True
         self.log_lines, self.dies_at, self.installs, self.always_on_works = True, None, True, True
-        # Of the limit: what no longer works there, what does again once the questions stopped, what never did, and whether
-        # system_server starts again by itself so many seconds behind it.
-        self.fails, self.recovers, self.never, self.ends = {"phone", "settings", "menu", "emergency"}, set(), set(), None
-        self.reboots, self.blind = True, False
+        # Of the limit: whether the first window that comes to the front ends system_server, and so many seconds behind the
+        # touch; what no longer works there; what never did; and whether it ends untouched.
+        self.focus_ends, self.fails, self.never, self.untouched = 1.0, set(), set(), None
+        self.reboots, self.blind, self.onboards, self.stale = True, False, True, False
+        # What Android lists in the launcher's first row moves the icons from one look to the next.
+        self.moves = False
         self.__dict__.update(how)
         self.now, self.pid, self.boot, self.base = 0.0, 1955, 3, 360
         self.engine, self.before, self.flood, self.lost, self.up, self.always_on = 0, 0, None, 0, False, False
         self.at_limit, self.log, self.screen_is, self.pin, self.opened = None, None, "launcher", False, set()
-        self.typed_into, self.server, self.pressed = [], None, None
+        self.on_dialer, self.typed_into, self.ending, self.listed, self.shift = 0, [], None, "", 0
 
     # The clock, and what happens as it moves.
     def clock(self):
@@ -74,7 +76,9 @@ class Phone:
                 run["done"] = True
                 self.before += due
                 self.say_flood(due, "true")
-        if self.at_limit is not None and self.ends is not None and self.now - self.at_limit > self.ends:
+        if self.at_limit is not None and self.untouched is not None and self.now - self.at_limit > self.untouched:
+            self.restart()
+        if self.ending is not None and self.now > self.ending:
             self.restart()
         if self.dies_at is not None and self.now > self.dies_at:
             self.dies_at = None
@@ -100,17 +104,23 @@ class Phone:
             self.say("InetDiagMessage: android.system.ErrnoException: socket failed: EMFILE (Too many open files)")
             self.say("am_proc_died: [0,2102,com.google.process.gapps,0,6]")
 
+    def comes_to_front(self):
+        """A window that comes to the front: at the limit, the end of system_server."""
+        if self.at_limit is not None and self.focus_ends is not None and self.ending is None:
+            self.say("DEBUG   : pid: 1, tid: 2, name: Binder:1_2  >>> system_server <<<")
+            self.ending = self.now + self.focus_ends
+
     def restart(self):
-        self.pid, self.boot, self.lost, self.at_limit = self.pid + 9000, self.boot + 1, 0, None
+        self.say("boot_progress_start: 1")
+        self.say("boot_progress_enable_screen: 2")
+        self.pid, self.boot, self.lost, self.at_limit, self.ending = self.pid + 9000, self.boot + 1, 0, None, None
         self.flood, self.engine, self.before, self.opened = None, 0, 0, set()
         self.screen_is, self.up = "lock" if self.pin else "launcher", False
 
     def works(self, what):
         if what in self.never:
             return False
-        if self.at_limit is None or what not in self.fails:
-            return True
-        return what in self.recovers and bool(self.flood) and self.flood["done"]
+        return self.at_limit is None or what not in self.fails
 
     # adb's side.
     def adb(self, *args, **_):
@@ -118,15 +128,11 @@ class Phone:
             return "restarting adbd as root" if self.root else "adbd cannot run as root in production builds\n"
         if args[0] == "reboot" and self.reboots:
             self.restart()
-        if args[:3] == ("emu", "event", "send"):
-            self.power(args[3].endswith(":1"))
         return "Success" if args[0] == "install" and self.installs else ""
 
-    def power(self, down):
-        if down:
-            self.pressed = self.now
-        elif self.pressed is not None and self.now - self.pressed > 1 and self.works("menu"):
-            self.screen_is = "menu"
+    def harness(self, _):
+        self.sleep(60)
+        return self.onboards
 
     def follow_log(self, path):
         self.log = path
@@ -164,7 +170,9 @@ class Phone:
             (r"wm size$", lambda _: "Physical size: 1080x2280"), (r"cat /proc/meminfo$", lambda _: "MemAvailable: 9 kB\nSUnreclaim: 5 kB"),
             (r"input keyevent KEYCODE_(\S+)$", self.key), (r"input tap (\d+) (\d+)$", self.tap),
             (r"input swipe \d+ (\d+) \d+ (\d+) ", self.swipe), (r"input text (\S+)$", self.text),
-            (r"cat /data/local/tmp/window.xml$", self.window), (r"am force-stop (\S+)$", self.stop),
+            (r"rm -f /data/local/tmp/window.xml; uiautomator dump", self.window),
+            (r"cat /data/local/tmp/window.xml$", lambda _: self.listed), (r"am force-stop (\S+)$", self.stop),
+            (r"CLASSPATH=/data/local/tmp/hold-power.jar app_process / HoldPower$", self.power),
             (r"echo (new-\S+) \|", lambda found: found.group(1) if self.works("new") else ""),
             (r"ping ", lambda _: "PING a.b (192.0.2.1) 56 bytes" if self.works("lookup") else "ping: unknown host a.b"),
         ):
@@ -173,9 +181,25 @@ class Phone:
                 return answer(found)
         return ""
 
+    def touched(self):
+        self.say("AndroidRuntime: Calling main entry com.android.commands.input.Input")
+
+    def power(self, _):
+        self.say("AndroidRuntime: Calling main entry HoldPower")
+        self.sleep(1.5)
+        if self.works("menu"):
+            self.screen_is = "menu"
+            self.comes_to_front()
+        return "down true\nup true"
+
     def key(self, found):
+        self.touched()
+        if self.ending is not None:
+            return ""
         name, locked = found.group(1), self.screen_is in ("lock", "bouncer", "emergency")
         if name == "HOME" and not locked and self.works("home"):
+            if self.screen_is != "launcher":
+                self.comes_to_front()
             self.screen_is = "launcher"
             self.say("am_on_resume_called: [0,%s.NexusLauncherActivity,RESUME_ACTIVITY]" % measure.LAUNCHER)
         elif name == "BACK" and self.screen_is in ("menu", "shade"):
@@ -184,34 +208,49 @@ class Phone:
             self.screen_is = "lock"
         elif name == "WAKEUP" and self.pin and self.screen_is == "off":
             self.screen_is = "lock"
+            self.comes_to_front()
         elif name == "SLEEP":
             self.screen_is = "off" if self.pin else "launcher"
         elif name == "ENTER":
             if self.screen_is == "bouncer" and self.works("unlock"):
                 self.screen_is = "launcher"
-                self.up = self.up or (self.always_on and self.always_on_works)
+                self.say("am_user_state_changed: [0,3]")
+                if self.always_on and self.always_on_works and not self.up:
+                    self.up = True
+                    self.say("Vpn     : Established by %s on tun0" % measure.PKG)
                 self.say("am_on_resume_called: [0,%s.NexusLauncherActivity,RESUME_ACTIVITY]" % measure.LAUNCHER)
         return ""
 
     def swipe(self, found):
+        self.touched()
+        if self.screen_is == "launcher" and int(found.group(1)) > int(found.group(2)) and self.moves:
+            self.shift += 7
         up = int(found.group(1)) > int(found.group(2))
-        if self.screen_is == "lock" and not self.works("pin-field"):
+        if self.screen_is == "lock" and (not self.works("pin-field") or self.boot > 5 and "pin-later" in self.never):
             return ""
         self.screen_is = {("launcher", True): "drawer", ("launcher", False): "shade", ("lock", True): "bouncer"}.get(
             (self.screen_is, up), self.screen_is)
         return ""
 
+    def at(self, place):
+        x, y = self.PLACES[place]
+        return (x, y + (self.shift if place in self.APPS else 0))
+
     def tap(self, found):
+        self.touched()
         at = (int(found.group(1)), int(found.group(2)))
+        self.on_dialer += self.screen_is == "emergency"
         for app, package in self.APPS.items():
-            if self.screen_is == "drawer" and at == self.PLACES[app] and self.works(app):
+            if self.screen_is == "drawer" and at == self.at(app) and self.works(app):
                 self.screen_is = app
+                self.comes_to_front()
                 self.say("am_on_resume_called: [0,%s.Main,RESUME_ACTIVITY]" % package)
                 if app not in self.opened:
                     self.say("ActivityTaskManager: Displayed %s/.Main: +1s" % package)
                 self.opened.add(app)
         if self.screen_is == "bouncer" and at == self.PLACES["emergency"] and self.works("emergency"):
             self.screen_is = "emergency"
+            self.comes_to_front()
             self.say("am_on_resume_called: [0,com.android.phone.EmergencyDialer,RESUME_ACTIVITY]")
         return ""
 
@@ -220,13 +259,18 @@ class Phone:
         return ""
 
     def window(self, _):
+        if self.at_limit is not None or self.ending is not None:
+            # Android can give no list: what was there before stays only where the tool did not take it away.
+            self.listed = self.listed if self.stale else ""
+            return ""
         shown = {"drawer": (("text", "Phone", "phone"), ("text", "Settings", "settings")),
                  "bouncer": (("resource-id", "com.android.systemui:id/pinEntry", "pin"),
                              ("resource-id", "com.android.systemui:id/emergency_call_button", "emergency")),
-                 "menu": (("text", "Power off", "power-off"),)}.get(self.screen_is, ())
-        return "".join('<node %s="%s" bounds="[%d,%d][%d,%d]" />' % (
+                 "menu": (("text", "Power off", "power-off"),) if self.works("menu-text") else ()}.get(self.screen_is, ())
+        self.listed = "".join('<node %s="%s" bounds="[%d,%d][%d,%d]" />' % (
             kind, said, x - 9, y - 9, x + 9, y + 9) for kind, said, (x, y) in (
-                (kind, said, self.PLACES[place]) for kind, said, place in shown))
+                (kind, said, self.at(place)) for kind, said, place in shown))
+        return ""
 
     def stop(self, found):
         self.opened -= {app for app, package in self.APPS.items() if package == found.group(1)}
@@ -264,7 +308,7 @@ class Phone:
             self.say_flood(0, "false")
         run = self.flood
         asked = self.before + self.engine + (run["asked"] if run and not run["done"] else 0)
-        lines = ["owner-leak leaks never-closes services.jar"]
+        lines = ["owner-leak leaks never-closes services.jar", "routes-held false"]
         if not self.lose_count:
             lines.append("owner-questions since-start %d here %d" % (asked, asked))
         if run:
@@ -286,7 +330,7 @@ class Measuring(unittest.TestCase):
                     if does == "count":
                         measure.count(self.phone, "x.apk", out, 2000)
                     else:
-                        measure.limit(self.phone, "x.apk", out)
+                        measure.limit(self.phone, "x.apk", out, "key.jar")
                     status = measure.judge(out)
                 except measure.Lost as error:
                     print("NOT JUDGED: %s" % error)
@@ -295,7 +339,8 @@ class Measuring(unittest.TestCase):
             if os.path.exists(os.path.join(out, "limit.json")):
                 with open(os.path.join(out, "limit.json"), encoding="utf-8") as file:
                     self.kept = json.load(file)
-            return status, printed.getvalue()
+            self.printed = printed.getvalue()
+            return status, self.printed
 
     def shows(self, does, *words, **how):
         status, said = self.run_it(does, **how)
@@ -358,62 +403,80 @@ class Measuring(unittest.TestCase):
         idle = dict(rows[0], fd1=rows[0]["fd0"] + 500, netlink1=rows[0]["netlink0"] + 500)
         self.assertRegex(" ".join(measure.judge_count({"sdk": "29"}, [idle, *rows[1:]])[1]), "by themselves")
 
-    def test_what_still_works_at_the_limit_and_what_does_not(self):
-        self.shows("limit", "no descriptor was left after 32[0-9]{3} to 33[0-9]{3} questions, about 32[34][0-9]{2}",
-                   "at the limit, the questions going on: home +yes", "at the limit, the questions going on: phone +NO",
-                   "at the limit, the questions going on: power-menu +NO", "a minute after they stopped: emergency +NO",
-                   "at the limit, the questions going on: new-connection +yes", "after +32[0-9]{3} questions: the phone app opens: yes",
-                   "the tunnel back untouched: yes; the phone app opens: yes", "since-start [0-9]{1,2} here [0-9]{1,2}")
+    def test_the_first_touch_ends_android_and_what_comes_behind_it(self):
+        self.shows("limit", "no descriptor was left after about 32[34][0-9]{2} questions; other refusals before that in Android's log: 0",
+                   "after +32[0-9]{3} questions: the phone app opens: yes",
+                   "nothing touched: a kept connection yes; a new one yes; a lookup yes; Android ended by itself: no",
+                   "first touch emergency: Android's system process ended [0-9.]+ s behind it, its start [0-9.]+ s",
+                   "the emergency dialer in front, tried until it is: [0-9.]+ s behind the first touch",
+                   "the phone app in front, tried until it is: [0-9.]+ s behind the first touch",
+                   "the tunnel back untouched: yes; routes-held false; a new connection yes; a lookup yes",
+                   "since-start [0-9]{1,2} here [0-9]{1,2}", "the phone after its last start: home yes; phone yes")
+        self.assertEqual(list(measure.FIRST), [one["first"] for one in self.kept["rounds"]])
 
-    def test_what_comes_back_once_the_questions_stop(self):
-        self.shows("limit", "at the limit, the questions going on: phone +NO", "a minute after they stopped: phone +yes",
-                   "a minute after they stopped: emergency +yes", recovers={"phone", "emergency"})
+    def test_a_limit_at_which_the_dialer_never_opens(self):
+        self.shows("limit", "first touch emergency: Android went on", "emergency dialer in front, tried until it is: NOT IN",
+                   "the phone app in front, tried until it is: NOT IN", "the power menu at the first try: NO",
+                   "the tunnel back untouched: yes", focus_ends=None, fails={"emergency", "phone", "menu"})
 
-    def test_connections_and_the_lock_at_the_limit(self):
-        self.shows("limit", "kept-connection +NO", "new-connection +NO", "lookup +NO", "questions going on: unlock +NO",
-                   fails={"kept", "new", "lookup", "unlock"})
+    def test_a_limit_at_which_all_goes_on(self):
+        self.shows("limit", "first touch emergency: Android went on", "the emergency dialer in front, tried until it is: [0-9]",
+                   "the power menu at the first try: yes", focus_ends=None)
 
-    def test_a_pin_field_that_does_not_come_is_said_so(self):
-        self.shows("limit", "questions going on: unlock +NO .the PIN.s field is not on the screen", fails={"pin-field"})
+    def test_an_android_that_ends_untouched_is_said_so(self):
+        self.judges_nothing("limit", "Android had ended before it", untouched=3)
+        self.assertIn("Android ended by itself: YES", self.printed)
+
+    def test_connections_at_the_limit(self):
+        self.shows("limit", "nothing touched: a kept connection NO; a new one NO; a lookup NO", fails={"kept", "new", "lookup"})
 
     def test_a_tunnel_that_does_not_come_back_is_said_so(self):
         self.shows("limit", "the tunnel back untouched: NO", always_on_works=False)
 
-    def test_an_android_that_starts_again_by_itself_is_said_so(self):
-        self.shows("limit", "system_server had started again by itself", "started again \\(itself\\)", ends=70)
+    def test_icons_that_move_are_found_again(self):
+        self.shows("limit", "after +20[0-9]{3} questions: the phone app opens: yes", moves=True)
 
     def test_the_pin_is_typed_into_its_own_field_alone(self):
-        # Also where the field does not come at the limit, and where the emergency dialer does not go away.
-        for how in ({}, {"recovers": {"emergency"}}, {"fails": {"unlock"}}, {"ends": 70}, {"fails": {"pin-field"}},
-                    {"never": {"leave-emergency"}}, {"never": {"leave-emergency"}, "fails": set()}):
+        for how in ({}, {"focus_ends": None}, {"focus_ends": 4}, {"untouched": 3}, {"never": {"leave-emergency"}},
+                    {"focus_ends": None, "fails": {"pin-field"}}, {"focus_ends": None, "fails": {"unlock"}},
+                    {"never": {"pin-later"}}):
             self.run_it("limit", **how)
             self.assertEqual({"bouncer"}, set(self.phone.typed_into), how)
+            self.assertEqual(0, self.phone.on_dialer, "the emergency dialer's own screen was touched")
 
     def test_a_step_that_never_worked_is_no_result(self):
         for never, step in (("menu", "power-menu"), ("phone", "phone"), ("emergency", "emergency"), ("new", "new-connection"),
                             ("kept", "kept-connection"), ("home", "home"), ("lookup", "lookup")):
             self.judges_nothing("limit", step + " did not work before the questions either", never={never})
+        # A held key that changes the screen, but to no menu.
+        self.judges_nothing("limit", "power-menu did not work before .*not on it", never={"menu-text"})
         self.judges_nothing("limit", "lock did not work before the questions either", blind=True)
+        self.judges_nothing("limit", "onboarding could not be answered", onboards=False)
 
     def test_a_limit_not_reached_or_a_phone_that_did_not_restart_is_no_result(self):
         self.judges_nothing("limit", "the limit was not reached", each=0)
         self.judges_nothing("limit", "the limit was not reached", log_lines=False)
         # One that comes on the way: nothing can be asked of the app from then on.
         self.judges_nothing("limit", "the app does not say how many questions|the app says nothing", each=2)
-        self.judges_nothing("limit", "did not start again", reboots=False)
+        self.judges_nothing("limit", ".", focus_ends=None, reboots=False)
 
     def test_each_part_of_the_limits_run_is_needed(self):
         self.assertEqual(0, self.run_it("limit")[0])
         good, about = self.kept, {"type": "user"}
         self.assertEqual([], measure.judge_limit(about, good)[1])
-        for part in ("before", "stages", "going-on", "stopped", "log", "restarted"):
+        for part in ("before", "stages", "log", "rounds", "after"):
             without = {name: value for name, value in good.items() if name != part}
             self.assertIn('the run has no part "%s"' % part, measure.judge_limit(about, without)[1])
-        for word, change in (("the stages are not all there", {"stages": good["stages"][:3]}),
-                             ("going-on: shade was not tried", {"going-on": {
-                                 name: value for name, value in good["going-on"].items() if name != "shade"}}),
-                             ("after 900 questions already", {"log": dict(good["log"], **{"asked-at-limit": [900, 1900]})}),
-                             ("was not unlocked after its start", {"restarted": dict(good["restarted"], unlocked=False)})):
+        first = good["rounds"][0]
+        kept = {"fresh": {"kept-connection": {"worked": False, "by": "", "picture": None}}}
+        silent = {"touched": dict(first["touched"], moments={})}
+        for word, change in (("the stages are not all there", {"stages": good["stages"][:2]}),
+                             ("after 900 questions already", {"log": dict(good["log"], **{"asked-at-limit": 900})}),
+                             ("was not reached", {"log": dict(good["log"], **{"asked-at-limit": None})}),
+                             ("no round whose first touch is phone", {"rounds": good["rounds"][:2]}),
+                             ("was not unlocked again", {"rounds": [dict(first, unlocked=False), *good["rounds"][1:]]}),
+                             ("did not open before the limit", {"rounds": [dict(first, **kept), *good["rounds"][1:]]}),
+                             ("when Android ended is not in the log", {"rounds": [dict(first, **silent), *good["rounds"][1:]]})):
             wrong = measure.judge_limit(about, dict(good, **change))[1]
             self.assertTrue(any(word in one for one in wrong), "%s: %s" % (word, wrong))
         self.assertIn("not a build as users have it", measure.judge_limit({"type": "userdebug"}, good)[1])
