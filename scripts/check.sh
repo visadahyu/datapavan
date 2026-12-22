@@ -309,6 +309,10 @@ lab_gates() {
     # check of a run, each of its expectations broken once, and its scripts' syntax.
     python3 -I "$ROOT/lab/sensor-log/check_ops.py" --self-test
     bash -n "$ROOT/lab/sensor-log/build-ops.sh"
+    # What a question to Android costs its system process (lab/owner-descriptors): the measurement on a made-up phone,
+    # each of its expectations broken once.
+    python3 -I "$ROOT/lab/owner-descriptors/test_measure.py"
+    bash -n "$ROOT/lab/owner-descriptors/build.sh"
 }
 
 # A lab app's manifest $1, and the APK $2 its build made, name no INTERNET permission: the fixture never uploads
