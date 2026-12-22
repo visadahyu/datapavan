@@ -21,6 +21,7 @@ python3 -I lab/shapes/shapes.py rules                  each constant, and where 
 lab/shapes/test.sh                                     the tools' tests, a minute
 lab/shapes/test.sh speech                              and every speech table made again, a minute
 lab/shapes/test.sh smoke                               and the smoke run's ways and ends, without an emulator, five minutes
+lab/shapes/test.sh record                              and the record run's, eight minutes
 lab/shapes/test.sh engine                              and the engine's own code on the shared vectors, a few minutes
 lab/shapes-app/test.sh                                 the sender's tests, and the chain from it to the table, two minutes
 ```
@@ -39,6 +40,9 @@ lab/shapes-app/test.sh                                 the sender's tests, and t
 | [applog.py](applog.py) | The sender's log, its match with the packets of a trace, and the labels made from it |
 | [external.py](external.py) | The registered rules on a public dataset of real apps' calls and chats, written with the dataset unopened |
 | [capture.py](capture.py) | An emulator's capture turned into a trace, for the first runs |
+| [beside.py](beside.py) | The engine's trace of a session beside the emulator's capture of it, second by second |
+| [link.py](link.py) | Proposed levels of a worse link, and what makes them on an emulator |
+| [emulator.sh](emulator.sh), [smoke.sh](smoke.sh), [record.sh](record.sh) | An emulator of a run's own; the sender alone on it; the sender inside Advanced's tunnel |
 | [../shapes-app/](../shapes-app) | The sender: one Android app for every class |
 | [speech/](speech) | The sizes and moments of Opus packets of conversations nobody had: a new one for each session, spoken by a program |
 
@@ -81,6 +85,26 @@ adb shell am start -n org.visadahyu.lab.shapesapp/.ShapesLabActivity --es peer 1
 python3 -I lab/shapes/shapes.py label SESSIONS/voice-20-1 --capture CAPTURE.pcap
 python3 -I lab/shapes/shapes.py score SESSIONS/voice-20-1
 ```
+
+**A session inside Datapavan Advanced's tunnel,** where the engine counts it ([record.sh](record.sh)):
+
+```
+lab/build-advanced.sh --lab-trace                      Advanced's debug build with the lab's traces, some minutes
+lab/shapes/record.sh 34 300 voice-20 telemetry         the sender's traffic goes straight on
+VIA=wireguard lab/shapes/record.sh 34 300 voice-20     through the project's own WireGuard tunnel, to a peer in Docker
+VIA=chain lab/shapes/record.sh 34 300 voice-20         through a tool on the phone, the lab's own
+LINK=uplink-500 lab/shapes/record.sh 34 300 voice-20   on an uplink half as fast as the class sends
+```
+
+The engine's packet trace is started for each session, of the sender's UID alone, and stopped and drained once after it, so that a packet lost to
+a full buffer voids one session and no more. The phone's state and the engine's are read before and after: another network, another
+tunnel, an engine that started afresh or flows that went another way, and the session is played again.
+
+**Is what the engine counted what was sent?** The emulator's capture is a second witness, on the other side of the engine.
+`beside.tsv` has a line for each session: how many packets each counted, in how many seconds the two differ and by how much, and how much longer than the
+soonest the slowest packet took to leave. Directly, each datagram is set beside its own, and connections by their bytes, since the
+engine sends those on in packets of its own. In the WireGuard tunnel each packet is a message there, and only its padded length shows. This is
+asked before any rule is fitted to the engine's counts. No emulator has run it yet: its ways and ends are tried with stand-ins.
 
 ## Speech with nobody's voice
 

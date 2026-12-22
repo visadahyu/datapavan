@@ -15,11 +15,11 @@ PORT is the peer's: its session ports are the three after it. With --wireguard i
 **These numbers are proposals, not registered.** They fill OPEN 14 of the pre-registration once they are accepted.
 
 **A slow uplink is made on the phone,** by a token bucket under the network's device, because what the study asks is what the engine counts when
-a datagram finds no room. The engine counts one sent directly once its socket took it. The queue under the device here is longer than any
-socket's room, so the socket fills first and the datagram is refused, uncounted, as on a phone whose modem takes no more. A short queue
-would drop datagrams the socket had taken: the kernel tells a socket that did not ask for errors nothing of it, and they would be counted. The
-emulator's own limit (its console's `network speed`) stands behind the phone's device and fills no socket. netem's rate would not do either:
-it frees the socket of a packet that it delays.
+a datagram finds no room. The engine counts one sent directly once its socket took it, and neither one that found the socket full nor one the queue
+below dropped, since its sockets ask for that error (core/net/src/engine/udp.rs, `count_sent`). The queue here is longer than a socket's room, so
+the socket is what fills; a phone whose queue is short refuses sooner. The emulator's own limit (its console's `network speed`) stands
+behind the phone's device and fills neither. netem's rate would not do either: it frees the socket of a packet that it delays, and tells
+nobody of one it loses.
 
 **A socket's room comes first.** It holds HELD_BYTES, the kernel's default, and each datagram takes more of it than its length: about 830 bytes for a
 small one, 2,300 for a full one, so some 90 to 260 datagrams. Until it is full nothing is refused, and nothing changes in the counts. `fills`
