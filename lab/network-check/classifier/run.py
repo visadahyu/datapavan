@@ -8,10 +8,14 @@ LIST is a file of JSON lines, a network each:  {"name", "policy", "seed", "lab":
 own folder) and the words for lab.sh that make the confounders ("--down", "loss 2%", "--split" ...). For each one:
 
   OUT/NAME/client.jsonl    the client's lines, part after part: all that rule.py is given
-  OUT/NAME/lab/            the policy, the words and the seed, the box's log and the witnesses' lines, and how it ended
+  OUT/NAME/TURN/           a folder for each time it was run: the policy, the words and the seed, the box's log and the
+                           witnesses' lines, what the client said, and how it ended (end.json)
 
-A run whose lab lost packets or died (lab.sh: 97, 98) leaves no client.jsonl; it is tried again, three times in all. What
-is there already is not run again; with --for no run is begun after so many minutes, and the same words go on with it.
+A run is void when the lab lost packets or died (lab.sh: 97, 98), when the client did not come to its end, when its lines are
+not a run of the plan (lines.py), and over an emulator when one IP family did not come. Then it is run again with the same
+seed, three times in all, however often this command is started; each time is kept. One that was cut off by the end of this
+command has no end.json: it is kept as well, and is not one of the three. What is there already is not run again; with
+--for no run is begun after so many minutes, and the same words go on with it.
 
 --route tap or nat puts an Android emulator in the client's place, as ../routes.py does and with its checks of the way
 (--avd: which one; "tap-wifi" as its Wi-Fi), stand-in its stand-in. One emulator is started for each network, one at a
@@ -30,11 +34,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LAB = os.path.dirname(HERE)
 sys.dont_write_bytecode = True
 sys.path[:0] = [HERE, LAB]
+import lines  # noqa: E402
 import plan  # noqa: E402
 
 TARGET = os.environ.get("CARGO_TARGET_DIR") or os.path.join(LAB, "client", "target")
 CLIENT = os.environ.get("LAB_CLIENT") or os.path.join(TARGET, "release", "network-check")
 AGAIN = 3
+# How the lab's command ends when an emulator has not both IP families: not half a run, but none.
+ONE_FAMILY = 96
 # N4's 900 s, and what raising and ending the lab takes; an emulator's boot besides.
 LONGEST, BOOT = 1200, 900
 
@@ -49,6 +56,9 @@ def inside(seed, route, avd):
     guest = routes.Guest(route.removesuffix("-wifi"))
     try:
         guest.begin(avd, route.endswith("-wifi"))
+        if set(guest.families) != set(plan.FAMILIES):
+            print(f"no run: only IPv{guest.families} came", file=sys.stderr)
+            sys.exit(ONE_FAMILY)
         for part in plan.PARTS:
             for line in guest.check(plan.written(part, seed, guest.families)):
                 print(json.dumps(line), flush=True)
@@ -56,40 +66,74 @@ def inside(seed, route, avd):
         guest.end()
 
 
+def ended(place):
+    """How each finished time ended, by its number; and the number of the next."""
+    turns = sorted(int(name) for name in os.listdir(place) if name.isdigit()) if os.path.isdir(place) else []
+    found = {}
+    for turn in turns:
+        try:
+            with open(os.path.join(place, str(turn), "end.json"), encoding="utf-8") as file:
+                found[turn] = json.load(file)["how"]
+        except (OSError, ValueError):
+            pass
+    return found, max(turns, default=0) + 1
+
+
+def once(network, policy, lab, route, avd):
+    """One time in the lab: how it ended, "done" or why it is void."""
+    os.makedirs(lab)
+    shutil.copy(policy, os.path.join(lab, "policy.json"))
+    with open(os.path.join(lab, "network.json"), "w") as file:
+        json.dump(network, file)
+    environment = {**os.environ, "PATH": os.environ["PATH"] + ":/usr/sbin:/sbin", "ROUTE_OUT": lab,
+                   "ANDROID_CLIENT": os.path.join(TARGET, "x86_64-linux-android/release/network-check")}
+    said = os.path.join(lab, "client.jsonl")
+    with open(said, "w") as out, open(os.path.join(lab, "errors.txt"), "w") as errors:
+        try:
+            # The lab ends with this command, however that ends.
+            code = subprocess.run(["setpriv", "--pdeathsig", "TERM", os.path.join(LAB, "lab.sh"), "--policy", policy, "--out",
+                                   lab, *network["lab"], "--", "python3", "-I", os.path.abspath(__file__), "--inside",
+                                   str(network["seed"]), route, avd], stdout=out, stderr=errors, stdin=subprocess.DEVNULL,
+                                  env=environment, timeout=LONGEST + (BOOT if route != "-" else 0)).returncode
+        except subprocess.TimeoutExpired:
+            code = "too long"
+    shutil.rmtree(os.path.join(lab, "tmp"), ignore_errors=True)
+    if code != 0:
+        return f"exit {code}"
+    try:
+        with open(said, encoding="utf-8") as file:
+            run = lines.read(file.read())
+    except (UnicodeError, lines.Refused) as error:
+        return f"no run of the plan: {error}"
+    if run.seed != network["seed"] or run.parts != plan.PARTS:
+        return "not the whole run, or another's"
+    return "done"
+
+
 def one(network, folder, out, until, route, avd):
     name = network["name"]
     place = os.path.join(out, name)
-    done = os.path.join(place, "client.jsonl")
-    if os.path.exists(done):
+    kept = os.path.join(place, "client.jsonl")
+    if os.path.exists(kept):
         return name, "there already"
-    if time.monotonic() > until:
-        return name, "LEFT"
-    policy = os.path.join(folder, network["policy"])
-    environment = {**os.environ, "PATH": os.environ["PATH"] + ":/usr/sbin:/sbin",
-                   "ROUTE_OUT": os.path.join(os.path.abspath(place), "lab"),
-                   "ANDROID_CLIENT": os.path.join(TARGET, "x86_64-linux-android/release/network-check")}
-    for turn in range(AGAIN):
-        shutil.rmtree(place, ignore_errors=True)
-        lab = os.path.join(place, "lab")
-        os.makedirs(lab)
-        shutil.copy(policy, os.path.join(lab, "policy.json"))
-        with open(os.path.join(lab, "network.json"), "w") as file:
-            json.dump(network, file)
-        with open(done + ".part", "w") as said, open(os.path.join(lab, "errors.txt"), "w") as errors:
-            try:
-                code = subprocess.run([os.path.join(LAB, "lab.sh"), "--policy", policy, "--out", lab, *network["lab"], "--",
-                                       "python3", "-I", os.path.abspath(__file__), "--inside", str(network["seed"]), route,
-                                       avd], stdout=said, stderr=errors, stdin=subprocess.DEVNULL, env=environment,
-                                      timeout=LONGEST + (BOOT if route != "-" else 0)).returncode
-            except subprocess.TimeoutExpired:
-                code = "too long"
-        shutil.rmtree(os.path.join(lab, "tmp"), ignore_errors=True)
-        with open(os.path.join(lab, "end.json"), "w") as file:
-            json.dump({"exit": code, "turn": turn}, file)
-        if code == 0:
-            os.rename(done + ".part", done)
-            return name, "done"
-    return name, f"VOID: {code}, {AGAIN} times"
+    while True:
+        before, turn = ended(place)
+        done = [number for number, how in before.items() if how == "done"]
+        if not done and len(before) >= AGAIN:
+            return name, "VOID: " + "; ".join(before.values())
+        if not done:
+            if time.monotonic() > until:
+                return name, "LEFT"
+            lab = os.path.join(place, str(turn))
+            how = once(network, os.path.join(folder, network["policy"]), lab, route, avd)
+            with open(os.path.join(lab, "end.json"), "w") as file:
+                json.dump({"how": how}, file)
+            if how != "done":
+                continue
+            done = [turn]
+        shutil.copy(os.path.join(place, str(done[0]), "client.jsonl"), kept + ".part")
+        os.rename(kept + ".part", kept)
+        return name, "done"
 
 
 def main():
@@ -115,8 +159,8 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(options["--at-once"]) as pool:
         waiting = [pool.submit(one, network, os.path.dirname(os.path.abspath(listed)), os.path.abspath(out), until, route, avd)
                    for network in networks]
-        for ended in concurrent.futures.as_completed(waiting):
-            name, how = ended.result()
+        for finished in concurrent.futures.as_completed(waiting):
+            name, how = finished.result()
             void += how.startswith("VOID")
             print(name, how, flush=True)
     return min(void, 100)

@@ -5,8 +5,8 @@
 A run's file holds the lines of the client (client/src/bin/network-check.rs), part after part, as they are. Whatever is
 not such a line, or not of this plan, is refused with its place: a key the client does not write (so nothing of the
 lab's own truth can come in beside it: no mode, no policy, no box's or witness's line), numbers other than the plan's, an
-arm the plan does not have, a try that is missing or there twice. A run that the caps or the user ended early is whole:
-what was not run is said so by the client, and the parts after it may be missing."""
+arm the plan does not have, a try that is missing or there twice, an arm's rounds in another order of time. A run that the
+caps or the user ended early is whole: what was not run is said so by the client, and the parts after it may be missing."""
 
 import json
 import os
@@ -19,6 +19,8 @@ import plan  # noqa: E402
 
 LONGEST_LINE = 1 << 20
 MOST_LINES = 5000
+# No time, count or size of a run comes near it.
+LARGEST = 1e15
 WORDS = {"stage": ("connect", "handshake", "answer"), "why": ("bytes", "time", "stopped", "socket", "no way")}
 TEXT, WHOLE, NUMBER = str, int, (int, float)
 TRY = {"try": TEXT, "round": WHOLE, "at_ms": NUMBER, "how": TEXT, "family": WHOLE}
@@ -61,7 +63,7 @@ def _fields(found, needs, maybe=None, what="line"):
     for key, value in found.items():
         kind = needs.get(key) or maybe[key]
         kinds = kind if isinstance(kind, tuple) else (kind,)
-        if type(value) not in kinds or type(value) in (int, float) and value < 0:
+        if type(value) not in kinds or type(value) in (int, float) and not 0 <= value <= LARGEST:
             raise Refused(f"{what}: {key} cannot be {value!r}"[:200])
 
 
@@ -93,9 +95,9 @@ def _try(line, part, unix):
     _fields(line, needs, {"why": TEXT, "after": TEXT} if "why" in line else MAYBE, what)
     label = line["try"]
     base = label.removesuffix(">c")
-    if base not in plan.ARMS[part] or label != base and not plan.followed(base):
+    if base not in plan.ARMS[part] or label != base and not plan.followed(base, part):
         raise Refused(f"{what}: the plan has no such arm")
-    arm = plan.Arm(label)
+    arm = plan.Arm(label, part)
     if line["family"] != arm.family or line.get("after") != (base if arm.after else None):
         raise Refused(f"{what}: not as the plan has it")
     if line["round"] >= (len(plan.AFTER) if arm.after else plan.ROUNDS[part]):
@@ -113,7 +115,8 @@ def _try(line, part, unix):
         _answer(line["late"], what)
     before = (0, 0)
     for point in line.get("curve", []):
-        if type(point) is not list or len(point) != 2 or any(type(n) not in (int, float) for n in point) or \
+        if type(point) is not list or len(point) != 2 or \
+                any(type(n) not in (int, float) or not n <= LARGEST for n in point) or \
                 point[0] < before[0] or point[1] < before[1]:
             raise Refused(f"{what}: a curve that goes back")
         before = point
@@ -178,9 +181,13 @@ def _whole(name, tries, summaries):
         if None in own:
             raise Refused(f"{name}: {label} has not all its tries")
         after = [number for number in range(len(plan.AFTER)) if (label + ">c", number) in seen]
-        failed = plan.followed(label) and any(went.ran and not went.done for went in own)
+        failed = plan.followed(label, name) and any(went.ran and not went.done for went in own)
         if len(after) != (len(plan.AFTER) if failed else 0):
             raise Refused(f"{name}: {label}: {len(after)} tries after its first failure")
+        for those in (own, [seen[label + ">c", number] for number in after]):
+            began = [went.at for went in those if went.ran]
+            if began != sorted(began) or those is not own and began and began[0] < min(went.at for went in own if went.ran):
+                raise Refused(f"{name}: {label}: its tries are not in the order of their rounds")
         found = summaries[label]["summary"]
         counts = sum(went.ran for went in own), sum(went.done for went in own), sum(not went.ran for went in own)
         if (found["tries"], found["done"], found["not_run"]) != counts:
@@ -203,7 +210,7 @@ def read(text):
             raise Refused("more than a run writes")
         try:
             found = json.loads(line, object_pairs_hook=_once, parse_constant=_no_constant)
-        except (json.JSONDecodeError, RecursionError) as error:
+        except (ValueError, RecursionError) as error:
             raise Refused(f"line {number}: {error}") from None
         if type(found) is not dict:
             raise Refused(f"line {number}: no object")

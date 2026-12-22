@@ -10,11 +10,14 @@ import json
 import math
 import os
 import random
+import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+LAB = os.path.dirname(HERE)
 sys.dont_write_bytecode = True
 sys.path[:0] = [HERE, os.path.dirname(HERE)]
 import development  # noqa: E402
@@ -101,8 +104,8 @@ class Plan(unittest.TestCase):
             self.assertLessEqual(sum(cap[place] for caps in plan.CAPS.values() for cap in caps), most)
 
     def test_no_two_names_on_one_server(self):
-        """Within a part, but for what follows a failure; and later parts keep off the ports a tested name has used, for as
-        long as a residual block could last, but for the transfers, whose names have their own."""
+        """Within a part, but for what follows a failure; and "shape", in which each control stands where its test does, keeps
+        off the ports a tested name has used, for as long as a residual block could last."""
         used = {}
         for part, labels in plan.ARMS.items():
             here = {}
@@ -112,8 +115,6 @@ class Plan(unittest.TestCase):
                     way = "udp" if arm.kind == "quic" else "tcp"
                     name = "c" if arm.name == "e" else arm.name
                     self.assertEqual(here.setdefault((arm.host, arm.port, arm.family, way), name), name, label)
-                if arm.kind == "udp":
-                    self.assertNotIn((arm.host, arm.port, arm.family, "udp"), used.get("x", ()))
             for key, name in here.items():
                 used.setdefault(name, set()).add(key)
             if part in ("name", "shape"):
@@ -125,28 +126,52 @@ class Plan(unittest.TestCase):
             near = [(arm.name, arm.host, arm.port) for arm in arms if arm.kind == test and arm.host in "ab" and arm.family == 4]
             self.assertEqual(sorted(near), [("c", "a", 8443), ("c", "b", 443), ("x", "a", 443), ("x", "b", 8443)])
 
+    def test_a_control_stands_in_its_tests_part_and_tier(self):
+        """The client runs the tiers one after the other, so no other is tried in one order with the test."""
+        for part, test, control in (("name", "tls-x", "tls-c"), ("name", "tls-n", "tls-c"), ("name", "http-x", "http-c"),
+                                    ("name", "quic-x", "quic-c"), ("shape", "tls-e", "tls-c"), ("shape", "lines", "http-c"),
+                                    ("dns-tcp", "doh-x", "dnst-c"), ("dns-tcp", "dnst-x", "dnst-c"), ("dns", "dns-x", "dns-c"),
+                                    ("udp", "udp", "dns-c"), ("transfer", "get-x", "get-c"), ("after", "tls-x", "tls-c"),
+                                    ("after", "http-x", "http-c"), ("after", "quic-x", "quic-c")):
+            tiers = {word: {plan.line(label, part)["tier"] for label in plan.ARMS[part] if label.split("@")[0] == word}
+                     for word in (test, control)}
+            self.assertEqual((len(tiers[test]), tiers[test]), (1, tiers[control]), (part, test))
+        # In "shape", on the same servers and ports.
+        for test, control in (("tls-e", "tls-c"), ("lines", "http-c")):
+            where = [{label.split("@")[1] for label in plan.ARMS["shape"] if label.split("@")[0] == word}
+                     for word in (test, control)]
+            self.assertEqual(where[0], where[1])
+        # Nothing holds a server back while tests are held against controls.
+        self.assertEqual({part for part, labels in plan.ARMS.items() for label in labels if plan.followed(label, part)}, {"after"})
+
     def test_the_numbers_do_what_they_are_for(self):
-        # Two servers, two families.
-        self.assertLessEqual(exact.at_most(1, 4 * plan.NAME_ROUNDS, plan.LEAST_SHARE_OF_NAMES), rule.BETA)
+        # Over each family by itself: a name at two servers, a question for two kinds of address; and fewer are too few.
+        self.assertLessEqual(exact.at_most(0, 2 * plan.NAME_ROUNDS, plan.LEAST_SHARE_OF_NAMES), rule.BETA)
+        self.assertLessEqual(exact.at_most(0, 2 * plan.DNS_ROUNDS, plan.LEAST_SHARE_OF_NAMES), rule.BETA)
+        self.assertGreater(exact.at_most(0, 2 * 6, plan.LEAST_SHARE_OF_NAMES), rule.BETA)
+        self.assertLessEqual(exact.at_most(0, 2 * plan.TRANSFER_ROUNDS, plan.LEAST_SHARE_OF_NAMES), rule.BETA)
+        self.assertGreater(exact.at_most(0, 2 * (plan.TRANSFER_ROUNDS - 1), plan.LEAST_SHARE_OF_NAMES), rule.BETA)
         self.assertLessEqual(exact.at_most(0, 2 * plan.TCP_ROUNDS, plan.LEAST_SHARE), rule.BETA)
-        self.assertLessEqual(exact.at_most(0, 2 * plan.TRANSFER_ROUNDS, plan.LEAST_SHARE), rule.BETA)
+        self.assertLessEqual(exact.at_most(0, 2 * plan.SHAPE_ROUNDS, plan.LEAST_SHARE), rule.BETA)
+        self.assertLessEqual(exact.at_most(2, plan.UDP_ROUNDS, plan.LEAST_SHARE), rule.BETA)
         self.assertLessEqual(exact.slower([1] * 2 * plan.TRANSFER_ROUNDS, [2] * 2 * plan.TRANSFER_ROUNDS), rule.ALPHA_SILENT)
         # The late tries after a failure begin when a block of 180 s, begun again by the last early one, is over.
         self.assertGreater(plan.AFTER[plan.EARLY], plan.AFTER[plan.EARLY - 1] + plan.SILENCE + 180_000)
-        # Every transfer at 140 kbit/s, and the tier's time.
-        self.assertLess(len(plan.ARMS["transfer"]) * plan.TRANSFER_ROUNDS * plan.BYTES / (140_000 / 8), 240)
+        # At 140 kbit/s the tier's time holds three whole rounds.
+        self.assertLess(len(plan.ARMS["transfer"]) * 3 * plan.BYTES / (140_000 / 8), plan.CAPS["transfer"][4][1])
         # A transfer at 650 bytes a second is not taken for one that stopped.
         self.assertGreater(plan.LONGEST_TRANSFER, 2 * plan.TRANSFER_SILENCE)
 
     def test_what_the_client_is_told(self):
-        text = plan.written("name", 3)
+        text = plan.written("after", 3)
         head, around, *arms = [line.split("\t") for line in text.splitlines()]
-        self.assertIn(f"seed={3 * len(plan.PARTS) + 2}", head)
+        self.assertIn(f"seed={3 * len(plan.PARTS) + 6}", head)
         self.assertEqual(around, ["around"])
         follows = [arm for arm in arms if any(word.startswith("follow=") for word in arm)]
-        self.assertEqual(len(follows), 14)
-        self.assertEqual(sum("only_after=true" in arm for arm in arms), 14)
-        self.assertLessEqual(len(follows), plan.AT_ONCE["name"] - 4)
+        self.assertEqual(len(follows), 8)
+        self.assertEqual(sum("only_after=true" in arm for arm in arms), 8)
+        self.assertLessEqual(len(follows), plan.AT_ONCE["after"] - 4)
+        self.assertNotIn("follow", plan.written("name", 3))
         ech = [line for line in plan.written("shape", 1).splitlines() if "ech_grease=true" in line]
         self.assertEqual(len(ech), 4)
         self.assertTrue(all("only_after" not in line for line in ech))
@@ -177,7 +202,7 @@ class Reader(unittest.TestCase):
     def test_a_run_is_read(self):
         run = lines.read("".join(json.dumps(line) + "\n" for line in self.lines))
         self.assertEqual((run.seed, run.forbidden, run.parts), (1, None, plan.PARTS))
-        self.assertEqual(sum(bool(went.arm.after) for went in run.tries), 4 * len(plan.AFTER))
+        self.assertEqual(sum(bool(went.arm.after) for went in run.tries), 2 * len(plan.AFTER))
         # A try's time is the part's own beginning and its own time in it.
         late = next(went for went in run.tries if (went.arm.label, went.round) == ("tls-c@b:443/4", 2))
         self.assertEqual(late.at, 2 * 300_000 + 2 * 3000)
@@ -213,7 +238,7 @@ class Reader(unittest.TestCase):
         self.refused(self.lines[:at] + [self.lines[at]] + self.lines[at:], "twice")
         late = self.place("tls-x@a:443/4>c")
         self.refused(self.lines[:late] + self.lines[late + 1:], "after its first failure")
-        self.refused(self.changed("tls-c", round=6), "no round")
+        self.refused(self.changed("tls-c", round=plan.NAME_ROUNDS), "no round")
         self.refused(self.changed("tls-c", **{"try": "tls-c@page:443/4"}), "no such arm")
         self.refused(self.changed("tls-c@b:443/4", family=6), "not as the plan")
         self.refused(self.changed("tls-c", after="tls-x@a:443/4"), "not as the plan")
@@ -224,6 +249,13 @@ class Reader(unittest.TestCase):
         self.refused(self.lines[1:], "head")
         self.refused("", "head")
 
+    def test_an_order_that_is_not_the_plans(self):
+        """An arm's rounds follow one another in time, and what follows a failure comes after it."""
+        self.refused(self.changed("tls-c@b:443/4", at_ms=3001), "order")
+        at = self.place("tls-x@a:443/4>c")
+        self.refused(self.lines[:at - 1] + [{**self.lines[at - 1], "at_ms": 5000}] + self.lines[at:], "order")
+        self.refused(self.lines[:at + 1] + [{**self.lines[at + 1], "at_ms": 3999}] + self.lines[at + 2:], "order")
+
     def test_a_summary_that_counts_otherwise(self):
         at = next(at for at, line in enumerate(self.lines) if "summary" in line)
         found = json.loads(json.dumps(self.lines))
@@ -232,12 +264,13 @@ class Reader(unittest.TestCase):
 
     def test_broken_words(self):
         good = [json.dumps(line) for line in self.lines]
-        for broken in ("{", "[]", "1", '{"try": NaN}', '{"run": 1, "run": 2}', "\x00", "[" * 100_000, '{"at_ms": 1e999}'):
+        for broken in ("{", "[]", "1", '{"try": NaN}', '{"run": 1, "run": 2}', "\x00", "[" * 100_000, '{"at_ms": 1e999}',
+                       '{"at_ms": ' + "9" * 5000 + "}"):
             with self.subTest(broken[:20]):
                 self.refused("\n".join(good[:3] + [broken] + good[3:]))
         self.refused("x" * (lines.LONGEST_LINE + 1), "more than")
         self.refused("{}\n" * (lines.MOST_LINES + 1), "more than")
-        for key, value in (("how", None), ("how", 3), ("ms", "12"), ("ms", True), ("wire", -1), ("wire", 1.5), ("at_ms", -1),
+        for key, value in (("how", None), ("how", 3), ("ms", "12"), ("ms", True), ("ms", 1e16), ("wire", 10 ** 400), ("wire", -1), ("wire", 1.5), ("at_ms", -1),
                            ("stage", "elsewhere"), ("round", True), ("round", -1)):
             with self.subTest(key, value=value):
                 self.refused(self.changed("tls-c", **{key: value}))
@@ -247,7 +280,7 @@ class Reader(unittest.TestCase):
         self.refused(self.changed("dns-x", addresses=["<b>"]), "addresses")
         self.refused(self.changed("dns-x", late={"rcode": 0}), "addresses")
         self.refused(self.changed("tls-c", late={"rcode": 0, "addresses": []}), "half")
-        for curve in ([[2, 1], [1, 2]], [[1, 2], [2, 1]], [[1]], ["x"], [[True, 1]]):
+        for curve in ([[2, 1], [1, 2]], [[1, 2], [2, 1]], [[1]], ["x"], [[True, 1]], [[1, 10 ** 400]]):
             self.refused(self.changed("get-c", curve=curve), "curve")
 
     def test_any_line_changed_is_read_or_refused(self):
@@ -286,8 +319,11 @@ class Rule(unittest.TestCase):
         return found
 
     def test_nothing_blocks(self):
-        found = looked()
-        self.assertEqual({one.verdict for one in found.values()}, {rule.NOT_SEEN})
+        """Eight tries of the tested name over TCP to the resolver are too few to say that no box refuses one in four."""
+        for text in (made.run(), made.timed(lambda arm, at: None)):
+            found = {one.kind: one for one in rule.findings(text)}
+            self.assertEqual({kind for kind, one in found.items() if one.verdict != rule.NOT_SEEN}, {"dns-tcp"})
+            self.assertEqual(found["dns-tcp"].verdict, UNKNOWN)
         self.assertEqual(set(found), set(rule.KINDS))
 
     def test_a_name(self):
@@ -295,8 +331,8 @@ class Rule(unittest.TestCase):
                             ({"how": "closed", "stage": "answer"}, "closed (answer)"),
                             ({"how": "other key", "stage": "handshake"}, "another's answer (handshake)")):
             found = self.only(of(change, "tls-x"), "tls-name")["tls-name"].said()
-            self.assertEqual((found["test"]["tries"], found["test"]["failed"], found["control"]["failed"]), (24, 24, 0))
-            self.assertEqual(found["test"]["ends"], {how: 24})
+            self.assertEqual((found["test"]["tries"], found["test"]["failed"], found["control"]["failed"]), (32, 32, 0))
+            self.assertEqual(found["test"]["ends"], {how: 32})
             self.assertEqual(found["families"], [4, 6])
             self.assertNotIn("not_every_time", found)
             self.assertNotIn("not_told_apart_from", found)
@@ -309,22 +345,22 @@ class Rule(unittest.TestCase):
         self.assertTrue(found.said()["not_every_time"])
 
     def chance(self, count, change):
-        """The tested name fails in `count` of its 24 tries."""
+        """The tested name fails in the first `count` of its 32 tries."""
         left = [count]
 
         def network(arm, number):
-            if arm.kind == "tls" and arm.name == "x" and left[0]:
+            if arm.kind == "tls" and arm.name == "x" and arm.part == "name" and left[0]:
                 left[0] -= 1
                 return change
             return None
         return looked(network)["tls-name"].verdict
 
     def test_a_name_now_and_then(self):
-        """The edges: one lost try of 24 is still "not seen", and a few are neither."""
+        """The edges: of the 16 over one family not one may be lost for "not seen", and a few are neither."""
         self.assertEqual([self.chance(count, made.SILENT) for count in (0, 1, 2, 3)],
-                         [rule.NOT_SEEN, rule.NOT_SEEN, UNKNOWN, UNKNOWN])
+                         [rule.NOT_SEEN, UNKNOWN, UNKNOWN, UNKNOWN])
         self.assertEqual([self.chance(count, made.RESET) for count in (1, 2)], [UNKNOWN, UNKNOWN])
-        # The first six tries are one server's over IPv4, held against that family's control.
+        # The first eight tries are one server's over IPv4, held against that family's control.
         self.assertEqual(self.chance(8, made.SILENT), rule.SEEN)
         self.assertEqual(self.chance(5, made.RESET), rule.SEEN)
 
@@ -386,7 +422,7 @@ class Rule(unittest.TestCase):
 
     def test_all_but_one_server(self):
         away = any_of(*(of(made.NO_WAY_IN, "tls", "http", "lines", "get", "udp", "quic", host=host) for host in ("b", "c")),
-                      of(made.NO_WAY_IN, "http", "lines", host="page"), of(made.NO_WAY_IN, "doh", "dns-who"))
+                      of(made.NO_WAY_IN, "http", "lines", host="page"), of(made.NO_WAY_IN, "doh", "dns", "dnst", host="out"))
         found = self.only(away, "address", "encrypted-dns")
         self.assertEqual(found["address"].about, ["b", "c", "out", "page"])
 
@@ -409,7 +445,7 @@ class Rule(unittest.TestCase):
                 return None
             return made.NO_WAY_IN if number < 2 or arm.kind == "udp" else made.SKIPPED
         found = self.only(network, "address")
-        self.assertEqual((found["address"].about, found["udp-port"].verdict), (["c"], UNKNOWN))
+        self.assertEqual(found["address"].about, ["c"])
 
         def fewer(arm, number):
             return network(arm, number) if arm.kind == "tls" or arm.host != "c" else made.SKIPPED
@@ -504,10 +540,42 @@ class Rule(unittest.TestCase):
         self.only(of(made.SILENT, "quic-x"), "quic-name")
         self.assertEqual(self.only(of(made.SILENT, "udp", "quic", family=4), "udp")["udp"].families, (4,))
 
+    def test_datagrams_to_some_servers(self):
+        """UDP refused by address: one server or two, over one family, and with the QUIC of any name."""
+        def away(*hosts, **more):
+            return any_of(*(of(made.SILENT, "udp", "quic", host=host, **more) for host in hosts))
+        for hosts in ("a", "b", "c", "ab", "ac", "bc"):
+            for text in (made.run(away(*hosts)), made.timed(lambda arm, at, hosts=hosts: away(*hosts)(arm, 0))):
+                found = {one.kind: one for one in rule.findings(text)}
+                self.assertEqual({kind for kind, one in found.items() if one.verdict == rule.SEEN}, {"udp-address"}, hosts)
+                self.assertEqual(found["udp-address"].about, sorted(hosts))
+                self.assertEqual({found[kind].verdict for kind in ("udp", "quic", "udp-port")}, {UNKNOWN}, hosts)
+        self.assertEqual(self.only(away("c", family=6), "udp-address")["udp-address"].families, (6,))
+        # On one of its ports alone, or where QUIC comes through, it is not the server.
+        self.only(of(made.SILENT, "udp", host="b", port=5000))
+        self.only(of(made.SILENT, "udp", host="a"))
+
+    def test_datagrams_that_mostly_fail(self):
+        """Nine in ten lost, everywhere but at the resolver: never "not seen", and more often than not seen."""
+        words = []
+        for number in range(30):
+            chance = random.Random(number)
+            found = looked(lambda arm, _, chance=chance: made.SILENT if arm.kind in ("udp", "quic") and chance.random() < 0.9
+                           else None)
+            words.append(found["udp"].verdict)
+            self.assertNotIn(rule.NOT_SEEN, {found[kind].verdict for kind in ("udp", "udp-port", "udp-address", "quic")})
+        self.assertGreater(words.count(rule.SEEN), 25)
+
     def test_quic_where_no_datagram_was_asked(self):
         gone = of(made.NO_WAY_IN, "tls", "http", "lines", "get", "udp", "quic", host="c")
-        found = self.only(any_of(gone, of(made.SILENT, "quic")), "address", "quic")
+        found = self.only(any_of(gone, of(made.SILENT, "quic"), of(made.SKIPPED, "udp", port=443)), "address", "quic")
         self.assertEqual(found["quic"].instead, ("udp-port",))
+
+    def test_quic_to_some_servers(self):
+        """The control's server alone, or the tested name's two: neither "not seen" nor the name's doing."""
+        self.assertEqual(self.only(of(made.SILENT, "quic", host="c"))["quic"].verdict, UNKNOWN)
+        found = self.only(any_of(of(made.SILENT, "quic", host="a"), of(made.SILENT, "quic", host="b")))
+        self.assertEqual((found["quic"].verdict, found["quic-name"].verdict), (UNKNOWN, UNKNOWN))
 
     def after(self, kind, soon, later):
         """The tested name fails, and the control name after it in the first three tries and the last three."""
@@ -525,14 +593,96 @@ class Rule(unittest.TestCase):
             self.assertEqual(self.only(self.after(kind, False, False), name)["residual"].verdict, rule.NOT_SEEN)
 
     def test_a_block_that_does_not_end(self):
-        """It outlasts the last try after the failure. The name is told by where it was shown, not by what came after."""
-        for kind, name in (("tls", "tls-name"), ("http", "http-host"), ("quic", "quic-name")):
+        """It outlasts the last try after the failure. Over TCP the name is told by where it was shown, over QUIC not at all."""
+        for kind, name in (("tls", "tls-name"), ("http", "http-host")):
             found = self.only(self.after(kind, True, True), name)
             self.assertEqual(found["residual"].verdict, UNKNOWN)
-            self.assertEqual((found[name].test.failed, found[name].families), (24, (4, 6)))
+            self.assertEqual((found[name].test.failed, found[name].families), (32, (4, 6)))
+        self.assertEqual(self.only(self.after("quic", True, True))["quic-name"].verdict, UNKNOWN)
         # The same two and a third are servers and ports.
         third = any_of(self.after("tls", True, True), of(made.NO_WAY_IN, "tls", "get", host="b", port=443))
         self.assertEqual(looked(third)["address"].verdict, rule.SEEN)
+
+    def test_a_block_that_outlasts_what_nothing_follows(self):
+        """A forged answer, a cut transfer, then silence: "not seen" would be said of what no test asks."""
+        page, silent = {"addresses": [labmap.address("page", 4)]}, {"how": "timeout", "stage": "answer"}
+
+        def forged(arm, number):
+            if (arm.kind, arm.host, arm.part) != ("dns", "net", "dns"):
+                return None
+            return page if (arm.name, arm.type, number) == ("x", "A", 0) else silent
+        found = looked(forged)
+        self.assertEqual((found["dns-address"].verdict, found["residual"].verdict), (rule.SEEN, UNKNOWN))
+        for change in (self.stop("get-x"), of(silent, "lines"), of(made.SILENT, "tls-e"), of(made.RESET, "dnst-x")):
+            self.assertEqual(looked(change)["residual"].verdict, UNKNOWN)
+
+    def test_what_follows_a_failure_with_nothing_beside_it(self):
+        """The controls of that part ended before two of the three tries: those two say nothing."""
+        blocked = self.after("tls", True, False)
+        self.only(blocked, "tls-name", "residual")
+        cut = any_of(lambda arm, number: made.SKIPPED if arm.part == "after" and arm.label[-2:] in ("#3", "#4") else None, blocked)
+        self.assertEqual(self.only(cut, "tls-name")["residual"].verdict, UNKNOWN)
+
+    def test_what_follows_a_failure_in_a_burst(self):
+        """The tries after a failure are lost with it, and so is what is tried elsewhere at that time: no block outlasts."""
+        *_, begins = (line["run"]["unix_ms"] for line in map(json.loads, made.timed(lambda arm, at: None).splitlines())
+                      if "run" in line)
+
+        def network(arm, at, lasts=12_000):
+            # TLS alone, since all the others' failures besides would use up the cap.
+            down = begins <= at < begins + lasts and arm.kind == "tls"
+            return made.NO_WAY_IN if down or (arm.kind, arm.name) == ("tls", "x") else None
+        text = made.timed(network)
+        self.assertEqual(rule.Look(lines.read(text)).side("tls-x", after="soon").failed, 6)
+        self.assertEqual({one.kind for one in rule.findings(text) if one.verdict == rule.SEEN}, {"tls-name"})
+
+    @staticmethod
+    def down(begins, seconds):
+        """A path over which every try alike is lost for some seconds."""
+        ends = begins + 1000 * seconds
+
+        def path(arm, at):
+            if not begins <= at < ends:
+                return None
+            if arm.kind in ("dns", "udp"):
+                return {"how": "timeout", "stage": "answer"}
+            if arm.kind == "get":
+                return {"how": "timeout", "stage": "connect", "ms": 8000.0, "curve": []} if at + 7000 < ends else {"ms": 8000.0}
+            # The first packet is sent again after a second.
+            return made.NO_WAY_IN if at + 1000 < ends else {"ms": 1040.0}
+        return path
+
+    def test_an_outage(self):
+        """Nothing is blocked and the path is down for some seconds, at any moment. The client's own times."""
+        wrong = []
+        for seconds in (3, 6, 12, 25):
+            for number in range(14):
+                begins = random.Random(1000 * seconds + number).random() * 130_000
+                wrong += [(seconds, number, one.kind) for one in
+                          rule.findings(made.timed(self.down(begins, seconds), number)) if one.verdict == rule.SEEN]
+        self.assertEqual(wrong, [])
+
+    def test_an_outage_of_a_part(self):
+        """The worst moment: just while one part runs, or one tier of it, and no other."""
+        starts = [line["run"]["unix_ms"] for line in map(json.loads, made.timed(lambda arm, at: None).splitlines()) if "run" in line]
+        spans = [(begins, (ends - begins) / 1000) for begins, ends in zip(starts, [*starts[1:], starts[-1] + 12_000])]
+        begins, length = spans[plan.PARTS.index("shape")]
+        spans += [(begins, length / 2), (begins + 500 * length, length / 2)]
+        for begins, seconds in spans:
+            found = rule.findings(made.timed(self.down(begins, seconds)))
+            self.assertEqual({one.kind for one in found if one.verdict == rule.SEEN}, set(), (begins, seconds))
+
+    def test_one_family_that_nothing_comes_over(self):
+        """The network may not carry it: no word of servers, and no "not seen" that would hold for it as well."""
+        for family in plan.FAMILIES:
+            silent = {"how": "timeout", "stage": "connect", "ms": 3000.0}
+            found = self.only(lambda arm, number, family=family: silent | {"curve": []} if arm.family == family else None)
+            self.assertEqual({found[kind].verdict for kind in ("address", "port", "udp", "udp-address", "quic", "tls-name",
+                                                               "dns-address", "encrypted-dns")} - {UNKNOWN}, set())
+            # The resolver answers over it: then it is the servers.
+            found = looked(lambda arm, number, family=family: silent | {"curve": []} if arm.family == family and
+                           arm.host != "net" else None)
+            self.assertEqual((found["address"].verdict, found["address"].families), (rule.SEEN, (family,)))
 
     def test_a_server_answered_for_by_another(self):
         self.assertEqual(self.only(of({"said": "answered by 203.0.113.80"}, "tls", host="c"), "address")["address"].about,
@@ -599,8 +749,8 @@ class Rule(unittest.TestCase):
     def test_one_family_alone(self):
         found = looked(families=(4,))
         self.assertNotIn(rule.SEEN, {one.verdict for one in found.values()})
-        # Twelve tries let one block in four pass by once in 39 runs: too often.
-        self.assertEqual(found["tls-name"].verdict, UNKNOWN)
+        # Where the network carries one alone, "not seen" is of that one.
+        self.assertEqual(found["tls-name"].verdict, rule.NOT_SEEN)
         self.assertEqual(looked(of(made.SILENT, "tls-x"), families=(4,))["tls-name"].verdict, rule.SEEN)
 
     # --- The edges of each threshold ---
@@ -633,6 +783,16 @@ class Rule(unittest.TestCase):
         self.assertEqual(silent((5, 5), (0, 0), (0, 0), (0, 0)), [])
         self.assertEqual(silent((0, 0), (0, 0), (0, 5), (0, 0)), [])
 
+    def test_only_while_both_were_tried(self):
+        """A test that goes on after its control ended is held against it only as long as that ran, and a spacing more."""
+        def at(*seconds, change):
+            return rule.Side([lines.Try(made.went("tls-x@a:443/4", 0, 1000 * second, change), plan.Arm("tls-x@a:443/4"), 0)
+                              for second in seconds])
+        test, control = rule.beside(at(0, 9, 14, 40, 60, change=made.SILENT), at(5, 8, 12, change={}))
+        self.assertEqual(([went.at for went in test.tries], control.n), ([9000, 14_000], 3))
+        test, control = rule.beside(at(20, 23, change=made.SILENT), at(5, 16, 17, 26, 27, change={}))
+        self.assertEqual((test.n, [went.at for went in control.tries]), (2, [17_000, 26_000]))
+
     def test_a_difference_that_loss_does_not_make(self):
         def reset(four, others):
             return rule.differ(self.tried(four, change=made.RESET), self.tried(others))
@@ -643,21 +803,31 @@ class Rule(unittest.TestCase):
     def test_so_few_failures_are_none(self):
         clear = rule.clear
         self.assertEqual([clear(self.tried((0, tries)), 0.5) for tries in (5, 6)], [False, True])
-        self.assertEqual([clear(self.tried((failed, 12), (0, 12)), 0.263) for failed in (1, 2)], [True, False])
+        # Each family by itself: 13 without a failure, 20 with one.
+        self.assertEqual([clear(self.tried((failed, 20), (0, 13)), 0.263) for failed in (0, 1, 2)], [True, True, False])
+        self.assertFalse(clear(self.tried((0, 200), (0, 12)), 0.263), "too few over one of the families")
+        self.assertFalse(clear(self.tried((0, 12)), 0.5, self.tried((0, 12), (12, 12))), "no answer over one of the families")
         self.assertFalse(clear(self.tried((0, 0)), 0.5))
         self.assertFalse(clear(self.tried((1, 1), (0, 200)), 0.5), "nothing over one of the families")
         self.assertFalse(clear(self.tried((1, 100), change=made.RESET), 0.5))
 
     def test_the_parts_of_the_threshold(self):
         """A question that looks at more things asks more of each: the shares add up to no more than what they divide."""
-        self.assertLessEqual(4 * rule.PART_SERVER, 1)
-        self.assertLessEqual(max(rule.PART_CELL, rule.PART_SERVER, rule.PART_RESIDUAL, rule.PART_PATH), 0.5)
-        self.assertLessEqual(exact.fisher(6, 6, 0, 6), rule.ALPHA_SILENT * rule.PART_PATH)
+        places = {(arm.host, arm.port) for part, labels in plan.ARMS.items() for label in labels for arm in [plan.Arm(label)]
+                  if arm.kind in ("tls", "http") and (arm.name == "c" or plan.followed(label, part))}
+        self.assertEqual(len(places), 8)
+        self.assertLessEqual(2 * (len(places) + 4) * rule.PART_CELL + 6 * rule.PART_SERVER, 1)
+        self.assertLessEqual(3 * rule.PART_RESIDUAL, 1)
+        self.assertLessEqual(5 * rule.PART_PATH, 1)
+        self.assertLessEqual(6 * rule.PART_SPLIT, 1)
+        # And each part leaves something that can be seen: all of a server's transfers, what follows one failure over each family.
+        self.assertLessEqual(exact.fisher(7, 7, 0, 7), rule.ALPHA_SILENT * rule.PART_PATH)
+        self.assertLessEqual(exact.fisher(6, 6, 0, 8), rule.ALPHA_SILENT * rule.PART_RESIDUAL / 2)
 
     def test_a_server_that_fails_now_and_then_by_chance(self):
-        """Three of server c's 24 tries, and nothing else: less than its part of the threshold."""
+        """Three of server c's tries, and nothing else: less than its part of the threshold."""
         found = looked(lambda arm, number: made.NO_WAY_IN if arm.host == "c" and arm.kind == "tls" and arm.name == "c" and
-                       arm.family == 4 and number < 3 else None)
+                       arm.part == "name" and arm.family == 4 and number < 3 else None)
         self.assertEqual(found["address"].verdict, UNKNOWN)
 
     def test_a_transfer_that_never_began(self):
@@ -671,15 +841,15 @@ class Rule(unittest.TestCase):
         def times(count, how):
             return looked(lambda arm, number: {"how": how, "stage": "handshake"} if (arm.kind, arm.name, arm.family) ==
                           ("tls", "x", 4) and arm.host == "a" and number < count else None)["tls-name"].said()
-        found = times(6, "unreachable")
-        self.assertEqual((found["verdict"], found["test"]["ends"]), (rule.SEEN, {"unreachable (handshake)": 6}))
-        self.assertEqual(times(1, "unreachable")["verdict"], rule.NOT_SEEN)
+        found = times(8, "unreachable")
+        self.assertEqual((found["verdict"], found["test"]["ends"]), (rule.SEEN, {"unreachable (handshake)": 8}))
+        self.assertEqual(times(1, "unreachable")["verdict"], UNKNOWN)
         self.assertEqual(times(1, "received corrupt message")["test"]["ends"], {"an error (handshake)": 1})
         self.assertEqual(times(1, "closed")["verdict"], UNKNOWN)
 
     def test_the_network_that_gives_a_garbled_answer(self):
         found = looked(of({"how": "garbled", "garbled": 1, "stage": "answer"}, "dns-x"))
-        self.assertEqual(found["dns-no-answer"].said()["test"]["ends"], {"another's answer (answer)": 24})
+        self.assertEqual(found["dns-no-answer"].said()["test"]["ends"], {"another's answer (answer)": 32})
     def test_when_a_server_is_dead(self):
         """Four tries at least: the three at once after a failure and one late one, all failed."""
         def late(count):
@@ -690,15 +860,21 @@ class Rule(unittest.TestCase):
             return looked(network)
         self.assertEqual(late(1)["address"].about, ["a:443"])
         found = late(0)
-        self.assertEqual((found["address"].verdict, found["tls-name"].verdict), (UNKNOWN, rule.SEEN))
+        # The name passed at the other server, and nothing came through at this one but in no late try: whose doing is not known.
+        self.assertEqual((found["address"].verdict, found["tls-name"].verdict), (UNKNOWN, UNKNOWN))
 
     def test_a_port_takes_two_servers(self):
-        found = self.only(any_of(of(made.SKIPPED, "tls", "get", host="a", port=8443), of(made.SKIPPED, "tls", "get", host="c",
-                                                                                         port=8443),
-                                 of(made.NO_WAY_IN, "tls", "get", host="b", port=8443)), "address")
-        self.assertEqual(found["address"].about, ["b:8443"])
+        found = self.only(any_of(of(made.SKIPPED, "tls", "get", host="b", port=443), of(made.SKIPPED, "tls", "get", host="c",
+                                                                                        port=443),
+                                 of(made.NO_WAY_IN, "tls", "get", host="a", port=443)), "address")
+        self.assertEqual(found["address"].about, ["a:443"])
         own = found["address"].said()
-        self.assertEqual((own["test"]["tries"], own["test"]["failed"], own["control"]["failed"]), (12, 12, 0))
+        self.assertEqual((own["test"]["tries"], own["test"]["failed"], own["control"]["failed"]), (10, 10, 0))
+
+    def test_a_port_where_only_the_tested_name_was_shown(self):
+        """At server b's 8443 the control name was never tried: a failure there alone is nobody's in particular."""
+        found = self.only(of(made.SILENT, "tls-x", port=8443))
+        self.assertEqual(found["tls-name"].verdict, UNKNOWN)
 
     def test_answers_for_names_that_do_not_exist(self):
         def times(count):
@@ -721,8 +897,8 @@ class Rule(unittest.TestCase):
 
     def test_a_page_for_every_host_twice(self):
         def times(count):
-            return looked(lambda arm, number: made.PAGE if (arm.kind, arm.name, arm.host, arm.family) == ("http", "c", "b", 4)
-                          and number < count else None)["http-any-host"]
+            return looked(lambda arm, number: made.PAGE if (arm.part, arm.kind, arm.name, arm.host, arm.family) ==
+                          ("name", "http", "c", "b", 4) and number < count else None)["http-any-host"]
         self.assertEqual((times(1).verdict, times(2).verdict, times(2).families), (UNKNOWN, rule.SEEN, (4,)))
 
     def test_when_a_block_outlasts_its_time(self):
@@ -738,17 +914,22 @@ class Rule(unittest.TestCase):
         self.assertEqual([later(right) for right in (3, 2, 1)], [rule.SEEN, rule.SEEN, UNKNOWN])
 
     def test_sides_of_a_datagrams_finding(self):
-        for port, tries in ((443, 16), (5000, 48)):
+        for port, tries in ((443, 48), (5000, 72)):
             found = looked(of(made.SILENT, "udp", port=port))["udp-port"].said()
             self.assertEqual((found["test"]["tries"], found["test"]["failed"], found["control"]["tries"],
-                              found["control"]["failed"]), (tries, tries, 64 - tries, 0))
+                              found["control"]["failed"]), (tries, tries, 120 - tries, 0))
 
     def test_datagrams_that_are_lost(self):
-        """Some are lost, none of the resolver's: no port is refused, and enough came back to say so."""
-        found = looked(lambda arm, number: made.SILENT if arm.kind == "udp" and number % 3 == 0 else None)
-        self.assertEqual((found["udp"].verdict, found["udp-port"].verdict), (rule.NOT_SEEN, UNKNOWN))
+        """A third are lost, none of the resolver's: neither a block nor none. Up to two of a server's and port's twelve may be."""
+        def some(count):
+            found = looked(lambda arm, number: made.SILENT if arm.kind == "udp" and number < count else None)
+            return [found[kind].verdict for kind in ("udp", "udp-port", "udp-address")]
+        self.assertEqual((some(2), some(3)), ([rule.NOT_SEEN] * 3, [UNKNOWN] * 3))
         found = looked(lambda arm, number: made.SILENT if arm.kind == "udp" and arm.port == 5000 else None, parts=plan.PARTS[:5])
-        self.assertEqual((found["udp"].verdict, found["udp-port"].verdict), (rule.NOT_SEEN, rule.SEEN))
+        self.assertEqual((found["udp"].verdict, found["udp-port"].verdict), (UNKNOWN, rule.SEEN))
+        # One datagram that comes back is no word on the others.
+        found = looked(lambda arm, number: made.SILENT if arm.kind == "udp" and (arm.host, number) != ("a", 0) else None)
+        self.assertEqual(found["udp"].verdict, rule.SEEN)
 
     def test_when_a_transfer_has_stopped(self):
         def still(milliseconds):
@@ -767,19 +948,35 @@ class Rule(unittest.TestCase):
     def test_the_clearest_way_is_named(self):
         """Server c stops every transfer: port 443 stops half of its own, which is less clear."""
         found = looked(self.stop("get", host="c"))["cut-path"].said()
-        self.assertEqual((found["about"], found["test"]["tries"], found["control"]["tries"]), ("c", 6, 6))
+        self.assertEqual((found["about"], found["test"]["tries"], found["control"]["tries"]), ("c", 14, 14))
 
     def test_how_fast_is_fast_enough(self):
         self.assertEqual(seen(any_of(self.slow(990, "get-x"), self.slow(5000, "get-c"))), {"slow-name"})
         found = looked(any_of(self.slow(1010, "get-x"), self.slow(5000, "get-c")))
         self.assertEqual(found["slow-name"].verdict, rule.NOT_SEEN)
 
-    def test_rates_that_say_nothing(self):
-        """Slower in the middle, with one try among the fast ones: neither seen nor not seen."""
-        rates = {("a", 0): 2000}
-        found = looked(lambda arm, number: {"curve": made.curve(rates.get((arm.host, number), 50) if arm.name == "x" else 900,
-                                                                plan.BYTES)} if arm.kind == "get" else None)
-        self.assertEqual((found["slow-name"].verdict, found["slow-path"].verdict), (UNKNOWN, UNKNOWN))
+    def test_some_transfers_are_slow(self):
+        """A limit on a share of the connections: as few as one of the tested name's fourteen, or three of a server's, forbid
+        "not seen", however fast the others are."""
+        def held(count, *kinds, rate=17.5, **wanted):
+            left = [count]
+
+            def network(arm, number):
+                found = self.slow(rate, *kinds, **wanted)(arm, number)
+                if found:
+                    left[0] -= 1
+                return found if left[0] >= 0 else None
+            return looked(network)
+        self.assertEqual([held(count, "get-x")["slow-name"].verdict for count in (0, 1, 3, 7)], [rule.NOT_SEEN] + [UNKNOWN] * 3)
+        self.assertEqual([held(count, "get", host="c")["slow-path"].verdict for count in (2, 3, 7)],
+                         [rule.NOT_SEEN, UNKNOWN, UNKNOWN])
+        # Half of the others' rate is the edge; what is fast by itself is not held.
+        self.assertEqual([held(1, "get-x", rate=rate)["slow-name"].verdict for rate in (999, 1001)], [UNKNOWN, rule.NOT_SEEN])
+        others = any_of(self.slow(300, "get-c"))
+        for rate, verdict in ((149, UNKNOWN), (151, rule.NOT_SEEN)):
+            found = looked(any_of(lambda arm, number, rate=rate: self.slow(rate if (arm.host, number) == ("a", 0) else 300,
+                                                                           "get-x")(arm, number), others))
+            self.assertEqual(found["slow-name"].verdict, verdict)
 
     def test_sometimes(self):
         """Two tries that pass make it "not every time", one does not."""
@@ -795,17 +992,19 @@ class Rule(unittest.TestCase):
                       if arm.kind == "get" and left[tested(arm)] else None)
 
     def test_how_sharp_an_order_must_be(self):
-        """One of 36 pairs the wrong way round is 2 in 924: enough for a name, not for one of five ways."""
-        slow, fast = [10, 11, 12, 13, 14, 31], [30, 40, 41, 42, 43, 44]
-        near = self.rates(slow, fast + [45] * 6, lambda arm: arm.name == "x")
-        self.assertEqual((near["slow-name"].verdict, near["slow-path"].verdict), (rule.SEEN, UNKNOWN))
-        # Three pairs the wrong way round are 7 in 924.
-        near = self.rates([10, 11, 12, 13, 14, 41.5], fast + [45] * 6, lambda arm: arm.name == "x")
-        self.assertEqual(near["slow-name"].verdict, UNKNOWN)
-        # The tested name's come first in the plan, then the control's, which server c's are held against.
-        far = [self.rates(slow, rest, lambda arm: arm.host == "c")["slow-path"].verdict
-               for rest in ([2000] * 6 + fast, [2000] * 6 + fast[1:] + [32])]
-        self.assertEqual(far, [UNKNOWN, rule.SEEN])
+        """Fourteen against fourteen: 45 pairs the wrong way round are 0.0068 by chance, 42 are 0.0045."""
+        slow, fast = list(range(20, 34)), list(range(100, 114))
+
+        def crossed(pairs):
+            # The last of the slow ones passes over so many of the fast; each whole passage is fourteen pairs.
+            mine = slow[:14 - pairs // 14 - (pairs % 14 > 0)] + [99.5 + pairs % 14] * (pairs % 14 > 0) + [200] * (pairs // 14)
+            near = self.rates(mine, fast + [500] * 14, lambda arm: arm.name == "x")
+            return near["slow-name"].verdict
+        self.assertLess(exact.slower([0] * 11 + [200] * 3, fast), rule.ALPHA_SILENT)
+        self.assertGreater(exact.slower([0] * 10 + [200] * 4, fast), rule.ALPHA_SILENT)
+        self.assertEqual((crossed(42), crossed(56)), (rule.SEEN, UNKNOWN))
+        # Of a path a fifth of that is asked.
+        self.assertGreater(exact.slower([0] * 11 + [200] * 3, fast), rule.ALPHA_SILENT * rule.PART_PATH)
 
     def test_a_port_that_is_slow(self):
         for port in (443, 8443):
@@ -822,15 +1021,15 @@ class Rule(unittest.TestCase):
 
     def test_the_encrypted_resolver_over_one_family(self):
         """Silent over IPv6 alone, its port 53 as well: that server, over that family."""
-        found = self.only(of(made.NO_WAY_IN, "doh", "dns-who", family=6), "encrypted-dns", "address")
+        found = self.only(of(made.NO_WAY_IN, "doh", "dns", "dnst", host="out", family=6), "address")
         self.assertEqual((found["address"].about, found["address"].families), (["out"], (6,)))
         # Its port 53 answers: not the server.
         self.only(of(made.NO_WAY_IN, "doh"), "encrypted-dns")
 
     def test_four_tries_are_enough_for_the_other_resolver(self):
         def network(arm, number):
-            if arm.kind in ("doh", "dns") and arm.host == "out" and arm.family == 4:
-                return made.NO_WAY_IN if arm.kind == "doh" or number < 4 else made.SKIPPED
+            if arm.host == "out" and arm.family == 4:
+                return made.NO_WAY_IN if arm.kind == "doh" or arm.kind == "dns" and number < 4 else made.SKIPPED
             return None
         self.assertEqual(looked(network)["address"].about, ["out"])
 
@@ -839,20 +1038,25 @@ class Rule(unittest.TestCase):
         def some(count):
             return looked(lambda arm, number: {"how": "timeout", "stage": "answer"} if arm.kind == "http" and arm.name == "c" and
                           number < count else None)["http-any-host"].verdict
-        self.assertEqual((some(4), some(5), some(6)), (rule.NOT_SEEN, UNKNOWN, UNKNOWN))
+        # Of 16 for the control's Host in "name", 8 in "shape" and 4 in "after" over each family six must have been answered.
+        self.assertEqual((some(4), some(6)), (rule.NOT_SEEN, UNKNOWN))
 
     def test_datagrams_of_one_port_that_were_not_sent(self):
         found = looked(of(made.SKIPPED, "udp", port=443))
-        self.assertEqual((found["udp"].verdict, found["udp-port"].verdict), (rule.NOT_SEEN, UNKNOWN))
-        # Server c's datagrams alone are silent, on both ports: no word of a port.
-        found = looked(of(made.SILENT, "udp", host="c"))
-        self.assertEqual((found["udp-port"].verdict, found["udp"].verdict), (UNKNOWN, rule.NOT_SEEN))
+        self.assertEqual({found[kind].verdict for kind in ("udp", "udp-port", "udp-address")}, {UNKNOWN})
 
     def test_quic_where_the_control_was_not_tried(self):
         found = looked(of(made.SKIPPED, "quic", host="c"))
         self.assertEqual((found["quic"].verdict, found["quic-name"].verdict), (rule.NOT_SEEN, rule.NOT_SEEN))
         found = looked(of(made.SKIPPED, "quic-x"))
         self.assertEqual((found["quic"].verdict, found["quic-name"].verdict), (rule.NOT_SEEN, UNKNOWN))
+
+    def test_a_name_over_tcp_to_the_resolver_and_in_a_transfer(self):
+        """A name's share is asked there too: eight tries never say "not seen", fourteen transfers do."""
+        self.assertEqual(looked()["dns-tcp"].verdict, UNKNOWN)
+        found = looked(lambda arm, number: made.SKIPPED if arm.kind == "get" and arm.name == "x" and number == 6 else None)
+        self.assertEqual((found["cut-name"].verdict, found["slow-name"].verdict, found["cut-path"].verdict),
+                         (UNKNOWN, UNKNOWN, rule.NOT_SEEN))
 
     def test_one_made_up_name_that_was_not_asked(self):
         self.assertEqual(looked(of(made.SKIPPED, "dns-m"))["dns-made-up"].verdict, UNKNOWN)
@@ -883,7 +1087,97 @@ class Rule(unittest.TestCase):
         for word in ("censor", "tamper", "government", "score", "confidence", "congest", "attack"):
             self.assertNotIn(word, text.lower())
         self.assertLessEqual({word for word, _, _ in rule.NOT_TOLD_APART},
-                             set(rule.KINDS) | {"slow everywhere", "nothing passes"})
+                             set(rule.KINDS) | {"slow everywhere", "nothing passes", UNKNOWN})
+
+
+class Runner(unittest.TestCase):
+    """run.py with something else in the lab's place, which says what it is told to and ends as it is told to."""
+
+    LAB = """#!/usr/bin/env python3
+import os, sys
+folder = os.path.dirname(os.path.abspath(__file__))
+turn = os.path.basename(sys.argv[sys.argv.index("--out") + 1])
+with open(os.path.join(folder, "asked"), "a") as file:
+    print(turn, sys.argv[sys.argv.index("--inside") + 1], file=file)
+said, code = open(os.path.join(folder, "plays", turn)).read().split("\\n", 1)
+print(open(os.path.join(folder, "lines", said)).read(), end="")
+sys.exit(int(code))
+"""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = folder.name
+        for name in ("classifier", "plays", "lines"):
+            os.makedirs(os.path.join(self.folder, name))
+        for name in ("run.py", "plan.py", "lines.py"):
+            shutil.copy(os.path.join(HERE, name), os.path.join(self.folder, "classifier"))
+        shutil.copy(os.path.join(LAB, "labmap.py"), self.folder)
+        self.write("lab.sh", self.LAB)
+        os.chmod(os.path.join(self.folder, "lab.sh"), 0o755)
+        self.write("policy.json", "{}")
+        self.write("list", json.dumps({"name": "it", "policy": "policy.json", "seed": 7, "lab": ["--split"]}) + "\n")
+        for name, text in (("whole", made.run(seed=7)), ("other", made.run(seed=8)), ("part", made.run(seed=7, parts=plan.PARTS[:3])),
+                           ("broken", "{}\n")):
+            self.write("lines/" + name, text)
+
+    def write(self, name, text):
+        with open(os.path.join(self.folder, name), "w", encoding="utf-8") as file:
+            file.write(text)
+
+    def read(self, name):
+        with open(os.path.join(self.folder, name), encoding="utf-8") as file:
+            return file.read()
+
+    def start(self, *plays, more=()):
+        """One start of the runner; what the lab does the first, the second time ... it is asked, over all starts."""
+        for turn, (said, code) in enumerate(plays, 1):
+            self.write(f"plays/{turn}", f"{said}\n{code}")
+        return subprocess.run([sys.executable, "-I", os.path.join(self.folder, "classifier", "run.py"),
+                               os.path.join(self.folder, "list"), os.path.join(self.folder, "out"), *more],
+                              capture_output=True, text=True, timeout=60, check=False).stdout.strip()
+
+    def ends(self):
+        out = os.path.join(self.folder, "out", "it")
+        return [json.loads(self.read(f"out/it/{turn}/end.json"))["how"] for turn in sorted(os.listdir(out)) if turn.isdigit()
+                and os.path.exists(os.path.join(out, turn, "end.json"))]
+
+    def test_a_run_that_is_one(self):
+        self.assertEqual(self.start(("whole", 0)), "it done")
+        self.assertEqual(self.read("out/it/client.jsonl"), made.run(seed=7))
+        self.assertEqual(self.start(("whole", 0)), "it there already")
+        self.assertEqual(self.read("asked").split(), ["1", "7"])
+
+    def test_what_is_void(self):
+        """The lab's own word, a client that did not come to its end, another's lines, and lines that are no run."""
+        for said, code, why in (("whole", 98, "exit 98"), ("whole", 96, "exit 96"), ("part", 0, "not the whole run"),
+                                ("other", 0, "not the whole run"), ("broken", 0, "no run of the plan")):
+            shutil.rmtree(os.path.join(self.folder, "out"), ignore_errors=True)
+            with self.subTest(said, code=code):
+                self.assertEqual(self.start((said, code), ("whole", 0)), "it done")
+                first, second = self.ends()
+                self.assertTrue(first.startswith(why) and second == "done", first)
+                # What was void is kept beside it.
+                self.assertEqual(self.read("out/it/1/client.jsonl"), self.read("lines/" + said))
+
+    def test_three_times_in_all(self):
+        void = ("whole", 98)
+        self.assertIn("VOID", self.start(void, void, void, ("whole", 0)))
+        self.assertIn("VOID", self.start(void, void, void, ("whole", 0)))
+        self.assertEqual((len(self.read("asked").split()) // 2, self.ends()), (3, ["exit 98"] * 3))
+        self.assertFalse(os.path.exists(os.path.join(self.folder, "out", "it", "client.jsonl")))
+
+    def test_a_time_that_was_cut_off(self):
+        """It has no end: it is kept, and is not one of the three."""
+        os.makedirs(os.path.join(self.folder, "out", "it", "1"))
+        self.write("out/it/1/client.jsonl", "{")
+        void = ("whole", 98)
+        self.assertEqual(self.start(void, void, void, ("whole", 0)), "it done")
+        self.assertEqual((self.read("out/it/1/client.jsonl"), self.ends()), ("{", ["exit 98", "exit 98", "done"]))
+
+    def test_no_time_is_left(self):
+        self.assertEqual(self.start(("whole", 0), more=("--for", "0")), "it LEFT")
+        self.assertFalse(os.path.exists(os.path.join(self.folder, "asked")))
 
 
 class Score(unittest.TestCase):
@@ -944,7 +1238,7 @@ class Score(unittest.TestCase):
         """QUIC refused where no other datagram was answered: the rule says that it may be the port."""
         gone = of(made.NO_WAY_IN, "tls", "http", "lines", "get", "udp", "quic", host="c")
         truths = [{"name": "it", "family": "one", "acts": ["address", "udp-port"]}]
-        tallies, _, _ = self.score(truths, {"it": any_of(gone, of(made.SILENT, "quic"))})
+        tallies, _, _ = self.score(truths, {"it": any_of(gone, of(made.SILENT, "quic"), of(made.SKIPPED, "udp", port=443))})
         self.assertEqual({word: dict(counts) for word, counts in tallies["one"].acts.items()},
                          {"address": {score.RIGHT: 1}, "udp-port": {score.RIGHT: 1}})
         self.assertEqual(tallies["one"].false, [])
@@ -975,8 +1269,8 @@ class Score(unittest.TestCase):
         head["run"]["forbidden"] = "another VPN"
         truths = [{"name": name, "family": "one", "acts": []} for name in ("sent", "not")]
         tallies, _, said = self.score(truths, {"sent": lambda arm, number: None, "not": json.dumps(head)})
-        self.assertEqual(sorted(tallies["one"].unknown), [0, 1])
-        self.assertIn('"could not tell": 50 % of the 25 questions', said)
+        self.assertEqual(sorted(tallies["one"].unknown), [1 / 26, 1])
+        self.assertIn('"could not tell": 52 % of the 26 questions', said)
 
     def test_the_command(self):
         with tempfile.TemporaryDirectory() as folder:
@@ -1010,7 +1304,7 @@ class Development(unittest.TestCase):
     def test_every_mode_is_there(self):
         files = {name[:-5] for name in os.listdir(os.path.join(HERE, "..", "modes"))}
         self.assertEqual(files, set(development.MODES))
-        for _, acts, may in development.MODES.values():
+        for _, acts, may in [*development.MODES.values(), *(truth for truth, _ in development.OWN.values())]:
             self.assertLessEqual({*acts, *may}, set(rule.KINDS))
 
     def test_names_and_seeds(self):
@@ -1028,6 +1322,12 @@ class Development(unittest.TestCase):
                 if name.startswith("chance"):
                     seeds.append(policy["seed"])
             self.assertEqual((len(seeds), len(set(seeds))), (10, 10), "each its own draw")
+            self.assertEqual(len(networks), 234)
+            # The box takes what this set writes itself.
+            own = [os.path.join(folder, "policies", name) for name in os.listdir(os.path.join(folder, "policies"))]
+            said = subprocess.run([sys.executable, "-I", os.path.join(LAB, "box.py"), "--check", *own], capture_output=True,
+                                  text=True, check=False).stdout
+            self.assertEqual(said.count(": taken"), len(own))
 
 
 if __name__ == "__main__":

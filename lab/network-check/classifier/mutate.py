@@ -51,7 +51,9 @@ def survives(name, tree):
     with tempfile.TemporaryDirectory(prefix="network-check-mutant-") as folder:
         for part in ("classifier", "modes"):
             shutil.copytree(os.path.join(LAB, part), os.path.join(folder, part), ignore=shutil.ignore_patterns("__pycache__"))
-        shutil.copy(os.path.join(LAB, "labmap.py"), folder)
+        for part in os.listdir(LAB):
+            if part.endswith(".py"):
+                shutil.copy(os.path.join(LAB, part), folder)
         with open(os.path.join(folder, "classifier", name), "w", encoding="utf-8") as file:
             file.write(ast.unparse(ast.fix_missing_locations(tree)))
         try:

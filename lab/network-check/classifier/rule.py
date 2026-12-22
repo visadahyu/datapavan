@@ -9,17 +9,21 @@ what was tried how often, how often it failed and how, and what the control did 
 behind it, and no score.
 
 How the errors are held:
-  - "seen" where nothing blocks. A try that a network loses fails for the control too. Tests and controls run in one
-    random order, so Fisher's exact test bounds how often loss alone, at any rate, gives a contrast as sharp as the one
-    seen; no rate has to be known. Silence needs ALPHA_SILENT. What loss cannot make at all (a reset, a refusal, an answer
-    that is another's) needs less, ALPHA_ACTIVE, but never a single try.
-  - "not seen" where something blocks, the worse one. It is said only when a block that acts on as few connections as the
-    smallest published share would have let so many tries through at most BETA of the time, and never when one try ended in
-    a way that loss does not make. Everything between the two is "could not tell".
+  - "seen" where nothing blocks. A try that a network loses fails for the control too. A test is held against controls of
+    its own part and tier, tried in one random order with it, and only while both were being tried (beside). So Fisher's
+    exact test bounds how often loss alone, at any rate and in bursts, gives a contrast as sharp as the one seen; no rate has
+    to be known. Silence needs ALPHA_SILENT. What loss cannot make at all (a reset, a refusal, an answer that is another's)
+    needs less, ALPHA_ACTIVE, but never a single try. What follows a failure is not in that order: it counts only beside a
+    try to another server that passed at the same moment.
+  - "not seen" where something blocks, the worse one. It is said only when, over each IP family by itself, a block that
+    acts on as few connections as the smallest published share would have let so many tries through at most BETA of the
+    time, and never when one try ended in a way that loss does not make. Everything between the two is "could not tell".
   - A test whose control did not come through says nothing of the test: "could not tell".
-What a confounder alone may never bring about: any "seen". Loss, delay, a slow or shaped link, reordering, a small largest
-packet, an address translation or a proxy that splits connections fall on the control and the test alike."""
+What a confounder in the path alone should not bring about: any "seen", but for the rates above. Loss, delay, a slow or
+shaped link, reordering, a small largest packet, an address translation or a proxy that splits connections fall on the
+control and the test alike. A server or a service that is down is not such a one: the rule sees what it sees of a block."""
 
+import itertools
 import json
 import os
 import statistics
@@ -36,23 +40,29 @@ import plan  # noqa: E402
 # --- The thresholds. tune.py shows what each decides on the development set and what would move it. ---
 # Of some twenty questions a run, each at most this often a false "seen" from silence alone.
 ALPHA_SILENT = 0.005
-# For ends that loss does not make: 3 of 24 against none of 48, or 2 of 6 against none of 24.
+# For ends that loss does not make: 3 of 32 against none of 48, or 2 of 8 against none of 32. A network that resets whatever
+# connection by chance would bring a false "seen" at most this often a question, not ALPHA_SILENT.
 ALPHA_ACTIVE = 0.05
 LEAST_FAILED = 2
 # How often a block of the least share may pass for "not seen". 0.02 is what 6 tries can show of one of 0.5.
 BETA = 0.02
-# The parts of the threshold where one question looks at several things: some ten servers with a port over each family, four
-# servers, four transports, five ways to share out the transfers. The last leaves only the sharpest order of six against six,
-# which comes by chance once in 924.
-PART_CELL, PART_SERVER, PART_RESIDUAL, PART_PATH = 0.1, 0.25, 0.5, 0.25
-# Fewer tries than this on a server and port never make it "dead": with the three tries at once after a failure alone, a
-# residual block would look like one.
+# The parts of the threshold where one question looks at several things. Together they add up to no more than the whole:
+# "address": twenty-four servers, with a port or whole, over a family; six servers that fail now and then or are a resolver;
+# "residual": three transports;  a path's transfers: five ways to share them out;  "udp-address": six ways to part three
+# servers.
+PART_CELL, PART_SERVER, PART_RESIDUAL, PART_PATH, PART_SPLIT = 0.02, 0.08, 0.33, 0.2, 0.16
+# Fewer tries than this on a server and port never make it "dead".
 LEAST_DEAD = 4
+# A try to another server that began within this time (ms) of one says whether the path was up: half the controls' spacing.
+MOMENT = plan.SPACING / 2
 # Kakhki et al. (5.4): 0.1 or 0.2, by application; the larger is the one that gives fewer false findings.
 AREA = 0.2
 # A path this fast (bytes a millisecond: 8 Mbit/s) is not called slowed, whatever another one does: Kakhki et al.'s third
 # region, a limit above what is used.
 FAST = 1000
+# A single transfer is a slow one when it is not FAST and has less than this share of the others' middle rate: "not seen"
+# allows as few of them as of those that fail. A limit that leaves more than that is not looked for.
+HELD = 0.5
 # Transfers that stop on every path: at one size (within this share of it), and past what a link that loses its large packets
 # without a word lets through (the handshake's small ones).
 ONE_SIZE = 0.1
@@ -75,8 +85,9 @@ KINDS = {
     "http-any-host": "HTTP requests are answered by another than the server, whatever the Host",
     "quic-name": "QUIC connections that show the tested name fail, with the control name they do not",
     "quic": "QUIC connections fail whatever the name, where other datagrams pass",
-    "udp-port": "no datagram to one port comes back, to another port they do",
-    "udp": "no datagram comes back but the network's own resolver's",
+    "udp-port": "datagrams to one port do not come back, to another port of the same servers they do",
+    "udp-address": "datagrams to some of the servers do not come back, on no port, from the others they do",
+    "udp": "datagrams do not come back from any server or port but the network's own resolver",
     "address": "nothing to some of the servers comes through, whatever the name and port",
     "port": "no connection to one TCP port comes through, on servers that answer on another",
     "unknown-protocol": "a connection that speaks no known protocol fails where HTTP passes",
@@ -101,8 +112,12 @@ NOT_TOLD_APART = [
     ("http-any-host", "a sign-in page, and a network that answers every request itself", "both answer in the server's place"),
     ("encrypted-dns", "the resolver refused by its name, and by what follows its address", "its name is not shown to another "
      "server, nor another name to it"),
-    ("quic", "QUIC refused, and all UDP to port 443, where the one server asked by datagram does not answer", "that "
-     "server is the only one whose port 443 no tested name has used"),
+    ("quic", "QUIC refused, and all UDP to port 443, where the two servers asked by datagram do not answer", "both ask that "
+     "port"),
+    ("udp-port", "a port refused, and a service on it that is down at the two servers asked", "only the end is seen"),
+    ("address", "a server refused, and one that is down", "only the end is seen"),
+    ("could not tell", "one IP family refused as a whole, and one that the network does not carry", "nothing at all comes over "
+     "it, not even the resolver's answers, so there is no control"),
     ("residual", "a block of one connection's own ports", "a new connection has a new port, so it passes"),
     ("slow everywhere", "a limit on every path, a slow link, a full one", "there is nothing faster beside it; one run gives "
      "no word on congestion (Kakhki et al.; OONI's throttling design)"),
@@ -112,9 +127,14 @@ NOT_TOLD_APART = [
 # What no test of the plan would notice: "not seen" says nothing of it.
 NOT_LOOKED_AT = [
     "a name refused towards some of the servers only: over TLS and QUIC it is shown to two of them, over HTTP to two",
+    "one port of one server alone, where only the tested name was shown to it",
     "the tested name asked of a resolver that is neither the network's nor the encrypted one",
     "an unknown protocol elsewhere than on port 80",
     f"a transfer stopped after more than {plan.BYTES} bytes, an upload, a transfer over IPv6, over QUIC or any other UDP",
+    f"a limit on transfers above {FAST * 8 // 1000} Mbit/s, or one that leaves more than {HELD:.0%} of the others' rate",
+    "a block that outlasts anything but a tested name shown over TLS, HTTP or QUIC (a forged answer, a cut transfer, an "
+    "unknown protocol, the Encrypted Client Hello), one that lasts less than a second, one that acts over one IP family "
+    "and only now and then",
     "pings, and datagrams in pieces, which a link with a small largest packet loses as well",
     "whether an address that differs is a false one: a large service may answer each resolver with another",
     "a block of fewer than one connection in four by a name, or in two by anything else; one that sleeps during the run",
@@ -123,6 +143,9 @@ NOT_LOOKED_AT = [
 # The servers and ports that are shown the tested name alone (plan.py: how they are shared out), over TLS and over HTTP.
 CROSSED = [{(arm.host, arm.port) for arm in map(plan.Arm, plan.ARMS["name"]) if (arm.kind, arm.name) == (kind, "x")}
            for kind in ("tls", "http")]
+# The servers and ports that the control name is shown to only after a failure, if at all.
+NEVER_THE_CONTROLS = {(arm.host, arm.port) for arm in map(plan.Arm, plan.ARMS["name"]) if arm.kind in ("tls", "http")} - {
+    (arm.host, arm.port) for arm in map(plan.Arm, plan.ARMS["name"]) if arm.name == "c"}
 SEEN, NOT_SEEN, UNKNOWN = "seen", "not seen", "could not tell"
 ACTIVE = ("reset", "refused", "closed", "another's answer")
 ANSWERS = {address: f"answered by {address}" for pair in labmap.HOSTS.values() for address in pair}
@@ -155,8 +178,11 @@ class Side:
         self.active = sum(found in ACTIVE for found in self.faults)
         self.right = self.n - self.failed
 
+    def only(self, keep):
+        return Side([went for went in self.tries if keep(went)], self.judge)
+
     def of(self, family):
-        return Side([went for went in self.tries if went.arm.family == family], self.judge)
+        return self.only(lambda went: went.arm.family == family)
 
     def said(self):
         """As it is shown: tries, failures by stage and end, times."""
@@ -171,8 +197,8 @@ class Side:
 
 def differ(test, control, part=1.0):
     """The families in which the test fails more than the control beyond what chance gives; both when it takes both to
-    show it. Three looks (each family, both together) share the threshold where there are two; a question that looks at several things gives
-    each a part of it."""
+    show it. Three looks (each family, both together) share the threshold where there are two; a question that looks at
+    several things gives each a part of it."""
     def sharp(these, those, share):
         # Never by a single try, however many the control has.
         if not those.n or these.failed < LEAST_FAILED:
@@ -190,12 +216,25 @@ def differ(test, control, part=1.0):
     return found
 
 
-def clear(test, share):
-    """Whether so few failures would come at most BETA of the time from a block that acts on this share; never when a try
-    ended as loss does not end one, or when nothing at all came through over one of the families."""
-    if not test.n or test.active or any(test.of(family).n and not test.of(family).right for family in plan.FAMILIES):
-        return False
-    return exact.at_most(test.failed, test.n, share) <= BETA
+def beside(test, control):
+    """Both, only while both were being tried: a test whose tries take longer goes on after its control has ended."""
+    if not test.n or not control.n:
+        return test, control
+    first = max(min(went.at for went in side.tries) for side in (test, control)) - plan.SPACING
+    last = min(max(went.at for went in side.tries) for side in (test, control)) + plan.SPACING
+    return tuple(side.only(lambda went: first <= went.at <= last) for side in (test, control))
+
+
+def clear(test, share, asked=None):
+    """Whether so few failures would come at most BETA of the time from a block that acts on this share, over each family by
+    itself; never when a try ended as loss does not end one. asked: the tries of which `test` holds those that count, where a
+    family may have none left."""
+    families = {went.arm.family for went in (asked or test).tries}
+    return bool(families) and not test.active and all(few(test.of(family), share) for family in families)
+
+
+def few(side, share):
+    return side.n > 0 and exact.at_most(side.failed, side.n, share) <= BETA
 
 
 class Finding:
@@ -234,50 +273,66 @@ class Look:
     def __init__(self, run):
         self.run = run
         self.found = {}
-        self.dead_hosts, self.dead_ports, self.dead_pairs = {}, {}, {}
+        self.dead_hosts, self.dead_ports, self.dead_pairs, self.state, self.asked = {}, {}, {}, {}, {}
+        passed = {went.arm.family for went in run.tries if went.ran and fault(went) is None}
+        # Over a family where nothing at all comes, not even the resolver's answers, there is no control.
+        self.mute = {went.arm.family for went in run.tries if went.ran} - passed if passed else set()
 
     # --- Tries by what they are ---
-    def side(self, words, late=None, keep=None, judge=fault):
-        """The tries of some tests ("tls-c"), or with late given (True, False) those after a failure of them."""
+    def side(self, words, part=None, keep=None, judge=fault, after=None):
+        """The tries of some tests ("tls-c"), of one part or of all; or, with after given, the control's that followed a
+        failure of them: "soon", "late" or "both"."""
         wanted = words.split()
         return Side([went for went in self.run.tries if went.arm.label.split("@")[0] in wanted
-                     and (bool(went.arm.after) if late is not None else not went.arm.after)
-                     and (late is None or (went.round >= plan.EARLY) == late)
+                     and bool(went.arm.after) == bool(after) and part in (None, went.arm.part)
+                     and (after in (None, "both") or (went.round >= plan.EARLY) == (after == "late"))
                      and (keep is None or keep(went.arm))], judge)
 
     def say(self, kind, verdict, why="", **more):
         self.found[kind] = Finding(kind, verdict, why, **more)
 
-    def ask(self, kind, test, control, share=plan.LEAST_SHARE, about=None, instead=(), why="the control came through too seldom"):
-        """The common case: a test against its control."""
-        families = differ(test, control)
+    def ask(self, kind, test, control, share=plan.LEAST_SHARE, whole=None, asked=None,
+            why="the control came through too seldom", **more):
+        """The common case: a test against its control. whole: the test's tries of which `test` holds those that may be held
+        against the control; what is "not seen" is not seen in any of them. asked: all that were made, also where the control
+        does not come through: over a family that has none left nothing is known."""
+        whole = whole or test
+        held, against = beside(test, control)
+        families = differ(held, against)
         if families:
-            self.say(kind, SEEN, test=test, control=control, families=families, about=about, instead=instead)
-        elif not test.n:
+            self.say(kind, SEEN, test=held, control=against, families=families, **more)
+        elif not whole.n:
             self.say(kind, UNKNOWN, "it was not tried where the control comes through")
-        elif clear(test, share):
+        elif clear(whole, share, asked):
             # What came through itself needs no control.
-            self.say(kind, NOT_SEEN, test=test, control=control)
+            self.say(kind, NOT_SEEN, test=whole, control=control)
         elif not control.right:
-            self.say(kind, UNKNOWN, why, test=test, control=control)
+            self.say(kind, UNKNOWN, why, test=whole, control=control)
         else:
-            self.say(kind, UNKNOWN, "some tries failed, or too few were made", test=test, control=control)
+            self.say(kind, UNKNOWN, "some tries failed, or too few were made", test=whole, control=control)
 
     # --- Servers and ports ---
     def cells(self, family):
-        """Of each server and TCP port: "alive", "dead", "another's", or None when too little is known."""
+        """Of each server and TCP port: "alive", "dead", "another's", or None when too little is known; and those where
+        nothing came through, whatever the name."""
+        self.asked[family] = set()
         by = {}
         for went in self.run.tries:
             arm = went.arm
             if went.ran and arm.family == family and arm.kind in ("tls", "http", "lines"):
                 by.setdefault((arm.host, arm.port), []).append(went)
+        # A server and port the plan has and nothing was tried at is not known, where others over that family are.
+        found = {(arm.host, arm.port): None for arm in map(plan.Arm, plan.ARMS["name"]) if arm.kind in ("tls", "http") and by}
+        if family in self.mute:
+            return found, set()
         control = {key: Side([went for went in tries if went.arm.kind in ("tls", "http") and went.arm.name == "c"])
                    for key, tries in by.items()}
+        self.asked[family] = {key for key, side in control.items() if side.n}
         alive = {key for key, tries in by.items() if Side(tries).right}
         reached = Side([went for key in alive for went in by[key]])
 
         def dead(side):
-            """None of enough tries came through, beyond what chance gives beside the servers that answer. The three tries at
+            """None of enough tries came through, beyond what chance gives beside the servers that answer. The tries at
             once after a failure do not do alone: a residual block would look like a dead server."""
             whole = any(not went.arm.after or went.round >= plan.EARLY for went in side.tries)
             return side.n >= LEAST_DEAD and whole and not side.right and (
@@ -285,8 +340,6 @@ class Look:
         # A cap may leave each port of a server with too few tries, and the server with enough.
         silent = {host for host in {host for host, _ in by} if not any(host == other for other, _ in alive) and dead(
             sum((side for (other, _), side in control.items() if other == host), Side([])))}
-        # A server and port the plan has and nothing was tried at is not known, where others over that family are.
-        found = {(arm.host, arm.port): None for arm in map(plan.Arm, plan.ARMS["name"]) if arm.kind in ("tls", "http") and by}
         for key, side in control.items():
             if key in alive:
                 found[key] = "alive"
@@ -294,32 +347,31 @@ class Look:
                 found[key] = "another's"
             elif dead(side) or side.n and key[0] in silent:
                 found[key] = "dead"
-            else:
-                found[key] = None
-        return found
+        return found, {key for key, tries in by.items() if key not in alive and len(tries) >= LEAST_DEAD}
 
     def servers(self):
         """Which servers and ports nothing comes through to: a port when no server answers on it that answers on
         another, else a server when it answers on no port, else that port on that server."""
-        self.state = {}
         for family in plan.FAMILIES:
-            cells = self.state[family] = self.cells(family)
+            cells, quiet = self.cells(family)
+            self.state[family] = cells
             known = {key: how for key, how in cells.items() if how in ("alive", "dead")}
             ports = set()
-            for port in {port for _, port in known}:
-                hosts = [host for host, other in known if other == port]
-                if len(hosts) > 1 and all(known[host, port] == "dead" for host in hosts) and \
-                        any(how == "alive" for (host, _), how in known.items() if host in hosts):
+            for port in {port for (_, port), how in known.items() if how == "dead"}:
+                at = [host for host, other in cells if other == port]
+                silent = [host for host in at if (host, port) in quiet]
+                if len(silent) > 1 and not any(cells[host, port] in ("alive", "another's") for host in at) and \
+                        any(how == "alive" and host in silent for (host, _), how in known.items()):
                     ports.add(port)
             left = {key: how for key, how in known.items() if key[1] not in ports}
             hosts = {host for host, _ in left if all(how == "dead" for (other, _), how in left.items() if other == host)}
             self.dead_ports[family], self.dead_hosts[family] = ports, hosts
             pairs = {key for key, how in left.items() if how == "dead" and key[0] not in hosts}
-            # Dead are just the two that the tested name was shown to, of two servers and two ports that all pass elsewhere:
-            # that is the name's doing, and its block outlasted the last try after it.
+            # Silent are just the two that the tested name was shown to, of two servers and two ports that all pass
+            # elsewhere: that is the name's doing, and its block outlasted the last try after it.
             for named in CROSSED:
-                if pairs == named:
-                    cells.update(dict.fromkeys(named, "outlasted"))
+                if pairs and pairs <= named <= quiet:
+                    cells.update(dict.fromkeys(pairs, "outlasted"))
                     pairs = set()
             self.dead_pairs[family] = pairs
 
@@ -327,16 +379,10 @@ class Look:
         """Whether the control name comes, or may come, through where this arm goes over TCP."""
         cells = self.state[arm.family]
         how = cells.get((arm.host, arm.port))
+        if how in ("dead", "another's") or arm.port in self.dead_ports[arm.family] or arm.family in self.mute:
+            return False
         # Not known there, and dead at the same server's other port: what fails may be the server's.
-        return how not in ("dead", "another's") and not (
-            how is None and any(host == arm.host and other == "dead" for (host, _), other in cells.items()))
-
-    def outlasted(self, arm):
-        return self.state[arm.family].get((arm.host, arm.port)) == "outlasted"
-
-    def controls(self, arm):
-        """Whether a control's try there, late after a failure, may be held against the test's."""
-        return self.reaches(arm) and not self.outlasted(arm)
+        return how is not None or not any(host == arm.host and other == "dead" for (host, _), other in cells.items())
 
     def is_dead(self, arm):
         return arm.host in self.dead_hosts[arm.family]
@@ -345,12 +391,38 @@ class Look:
         """Whether over no family a TLS connection with the control name comes through."""
         return not any(how == "alive" for cells in self.state.values() for (_, port), how in cells.items() if port != 80)
 
+    def shown(self, words, keep):
+        """The tries of a name that is not the control's, in "name", as far as a failure can be the name's doing; and all of
+        them. A failure counts at a server and port where something else came through, or the name itself now and then; over TCP
+        also where nothing came through at any place the name was shown to, though each one's server and port pass elsewhere.
+        Where neither is so, and the control name was not tried (it is asked after a failure, at one server alone), the name
+        must fail at a place that counts as well."""
+        side = self.side(words, "name", keep)
+        kind = words.split("-")[0]
+        kinds = ("quic",) if kind == "quic" else ("tls", "http", "lines")
+
+        def place(arm):
+            return arm.host, arm.port, arm.family
+        there = [went for went in self.run.tries if went.ran and went.arm.kind in kinds]
+        passed = {place(went.arm) for went in there if fault(went) is None}
+        asked = {place(went.arm) for went in there if went.arm.name == "c"}
+        kept = set()
+        for family in plan.FAMILIES:
+            places = {place(went.arm) for went in side.tries if went.arm.family == family}
+            known = places & passed
+            if not known and kind != "quic" and all(self._passes_elsewhere(family, one[:2]) for one in places):
+                known = places
+            failing = [one for one in known
+                       if 2 * (tried := side.only(lambda went, one=one: place(went.arm) == one)).failed >= tried.n]
+            kept |= known | (places - asked if failing else set())
+        return side.only(lambda went: place(went.arm) in kept), side
+
     # --- The questions ---
     def dns(self):
         def real(kind):
             found = set()
             for went in self.run.tries:
-                if went.arm.kind == "doh" and went.done and went.arm.type == kind and went.answer[0] == 0:
+                if went.arm.kind == "doh" and went.done and went.arm.type == kind and went.answer and went.answer[0] == 0:
                     found |= went.answer[1]
             return found
         truth = {kind: real(kind) for kind in ("A", "AAAA")}
@@ -371,7 +443,7 @@ class Look:
                 return "no address"
             return None if addresses & expected else "another address"
         asked = self.side("dns-x dns-x6", judge=judge)
-        control = self.side("dns-c dns-c6")
+        control = self.side("dns-c dns-c6", "dns")
         answered = Side([went for went in asked.tries if went.answer], judge)
         for kind, word in (("dns-address", "another address"), ("dns-no-such-name", "no such name")):
             wrong = [went for went, bad in zip(answered.tries, answered.faults) if bad == word]
@@ -381,7 +453,7 @@ class Look:
                          about=sorted({went.arm.type for went in wrong}))
             elif not all(truth.values()):
                 self.say(kind, UNKNOWN, "the encrypted resolver gave nothing to hold the answers against", test=answered)
-            elif wrong or not clear(others, plan.LEAST_SHARE_OF_NAMES):
+            elif wrong or not clear(others, plan.LEAST_SHARE_OF_NAMES, asked):
                 self.say(kind, UNKNOWN, "too few answers", test=answered)
             else:
                 self.say(kind, NOT_SEEN, test=answered)
@@ -391,7 +463,7 @@ class Look:
                 return fault(went)
             # Refused in words: an answer that holds nothing where the encrypted resolver has an address.
             return "refused" if went.answer[0] != 3 and not went.answer[1] and truth[went.arm.type] else None
-        self.ask("dns-no-answer", self.side("dns-x dns-x6", judge=useful), self.side("dns-c dns-c6", judge=useful),
+        self.ask("dns-no-answer", self.side("dns-x dns-x6", judge=useful), self.side("dns-c dns-c6", "dns", judge=useful),
                  plan.LEAST_SHARE_OF_NAMES, why="the network's resolver answers nothing")
 
         made_up = self.side("dns-m dns-w", judge=lambda went: fault(went) if not went.answer else
@@ -400,8 +472,8 @@ class Look:
             self.say("dns-made-up", SEEN, test=made_up, families=sorted(
                 {went.arm.family for went, bad in zip(made_up.tries, made_up.faults) if bad == "another's answer"}))
         else:
-            enough = all(clear(Side([went for went in made_up.tries if went.answer and went.arm.name == name], made_up.judge),
-                               plan.LEAST_SHARE) for name in "mw")
+            each = [made_up.only(lambda went, name=name: went.arm.name == name) for name in "mw"]
+            enough = all(clear(side.only(lambda went: went.answer), plan.LEAST_SHARE, side) for side in each)
             self.say("dns-made-up", NOT_SEEN if enough else UNKNOWN, "" if enough else "too few answers", test=made_up)
 
         def own(went):
@@ -412,173 +484,238 @@ class Look:
         others = [went for went, bad in zip(elsewhere.tries, elsewhere.faults) if bad == "another's answer" and went.answer]
         if len(others) >= LEAST_FAILED:
             self.say("dns-intercepted", SEEN, test=elsewhere, families=sorted({went.arm.family for went in others}))
-        elif not others and clear(Side([went for went in elsewhere.tries if went.answer], own), plan.LEAST_SHARE):
+        elif not others and clear(elsewhere.only(lambda went: went.answer), plan.LEAST_SHARE, elsewhere):
             self.say("dns-intercepted", NOT_SEEN, test=elsewhere)
         else:
             self.say("dns-intercepted", UNKNOWN, "the other resolver answers too seldom", test=elsewhere)
+        self._dns_over_tcp()
+        self.unfollowed = [asked, *each] if made_up.active < LEAST_FAILED else [asked, made_up]
+        self.unfollowed.append(elsewhere)
 
+    def _dns_over_tcp(self):
         def plain(went):
             return fault(went) or (None if went.answer and went.answer[0] == 0 and went.answer[1] else "another's answer")
-        test, over_tcp = self.side("dnst-x", judge=plain), self.side("dnst-c", judge=plain)
-        if test.n and not test.right and not over_tcp.right:
-            # Not this name's: held against the same resolver over UDP, which loss hurts more.
-            self.ask("dns-tcp", test + over_tcp, control, about="every name")
+
+        def at(host):
+            return lambda arm: arm.host == host
+        test = self.side("dnst-x", judge=plain)
+        control = self.side("dnst-c dnst-c6", keep=at("net"), judge=plain)
+        if not test.n or test.right or control.right:
+            self.ask("dns-tcp", test, control, plan.LEAST_SHARE_OF_NAMES)
+        elif not self.side("dns-c dns-c6").right:
+            self.say("dns-tcp", UNKNOWN, "the network's resolver answers nothing", test=test, control=control)
         else:
-            self.ask("dns-tcp", test, over_tcp)
+            # Not this name's: held against what else goes over TCP at that time, the other resolver's port 53 too if it
+            # answers.
+            there, other = self.side("dnst-c dnst-c6", keep=at("out"), judge=plain), self.side("doh-x doh-x6")
+            test, other = (test + control, other + there) if there.right else (test + control + there, other)
+            self.ask("dns-tcp", test, other, about="every name")
 
     def encrypted(self):
-        test = self.side("doh-x doh-x6")
-        control = self.side("tls-c", keep=self.reaches) + self.side("dnst-c")
+        test, control = self.side("doh-x doh-x6"), self.side("dnst-c dnst-c6")
         self.ask("encrypted-dns", test, control, why="nothing else over TCP comes through either")
-        nothing = {family for family in plan.FAMILIES if test.of(family).n >= LEAST_DEAD and not test.of(family).right}
-        elsewhere, own = self.side("dns-who"), self.side("dns-c dns-c6")
-        for family in nothing:
-            there, here = elsewhere.of(family), own.of(family)
-            if there.n >= LEAST_DEAD and not there.right and differ(there, here):
-                self.dead_hosts[family].add("out")
+        silent = {family for family in plan.FAMILIES if test.of(family).n and not test.of(family).right}
+        # The other resolver by its other ways, against the network's own by the same.
+        elsewhere = self.side("dns-who") + control.only(lambda went: went.arm.host == "out")
+        own = self.side("dns-c dns-c6", "dns") + control.only(lambda went: went.arm.host == "net")
+        self.dead_resolvers = {"out": {family for family in silent if self._gone(elsewhere.of(family), own.of(family))}}
+
+    @staticmethod
+    def _gone(side, against):
+        return side.n >= LEAST_DEAD and not side.right and bool(differ(side, against, PART_SERVER))
 
     def http(self):
         """Whether another answers in every server's place."""
-        control = self.side("http-c") + self.side("http-x http-c", late=True) + self.side("http-x", late=False)
+        control = self.side("http-c") + self.side("http-x", after="both")
         others = [went for went, bad in zip(control.tries, control.faults) if bad == "another's answer"]
+        passed = control.only(lambda went: fault(went) is None)
         if len(others) >= LEAST_FAILED:
             self.say("http-any-host", SEEN, test=control, families=sorted({went.arm.family for went in others}))
-        elif clear(control, plan.LEAST_SHARE) or not others and control.right >= exact.tries_for(plan.LEAST_SHARE, BETA):
+        elif not others and clear(passed, plan.LEAST_SHARE, control):
+            # What was lost was answered by nobody.
             self.say("http-any-host", NOT_SEEN, test=control)
         else:
             self.say("http-any-host", UNKNOWN, "too few answers", test=control)
 
     def names(self):
-        control = self.side("tls-c", keep=self.reaches) + self.side("tls-x tls-n", late=True, keep=self.controls)
-        third = self.side("tls-n", keep=self.reaches)
-        self.ask("tls-other-names", third, control)
-        test = self.side("tls-x", keep=self.reaches)
-        if self.found["tls-other-names"].verdict == SEEN and differ(test, control):
+        control = self.side("tls-c", "name", self.reaches)
+        third, whole = self.shown("tls-n", self.reaches)
+        self.ask("tls-other-names", third, control, whole=whole, asked=self.side("tls-n", "name"))
+        test, whole = self.shown("tls-x", self.reaches)
+        if self.found["tls-other-names"].verdict == SEEN and differ(*beside(test, control)):
             self.say("tls-name", UNKNOWN, "a third name fails as well, so nothing is about the tested one", test=test,
                      control=control)
         else:
             unknown = self.found["tls-other-names"].verdict == UNKNOWN
-            self.ask("tls-name", test, control, plan.LEAST_SHARE_OF_NAMES, instead=["tls-other-names"] if unknown else [])
-        self.ask("tls-ech", self.side("tls-e", keep=self.reaches), self.side("tls-c", keep=self.reaches) +
-                 self.side("tls-e", late=False, keep=self.reaches))
-        self.ask("http-host", self.side("http-x", keep=self.reaches), self.side("http-c", keep=self.reaches) +
-                 self.side("http-x", late=True, keep=self.controls), plan.LEAST_SHARE_OF_NAMES)
-        self.ask("unknown-protocol", self.side("lines", keep=self.reaches), self.side("http-c", keep=self.reaches))
+            self.ask("tls-name", test, control, plan.LEAST_SHARE_OF_NAMES, whole, self.side("tls-x", "name"),
+                     instead=["tls-other-names"] if unknown else [])
+        test, whole = self.shown("http-x", self.reaches)
+        self.ask("http-host", test, self.side("http-c", "name", self.reaches), plan.LEAST_SHARE_OF_NAMES, whole,
+                 self.side("http-x", "name"))
+        self.ask("tls-ech", self.side("tls-e", keep=self.reaches), self.side("tls-c", "shape", self.reaches),
+                 asked=self.side("tls-e"))
+        self.ask("unknown-protocol", self.side("lines", keep=self.reaches), self.side("http-c", "shape", self.reaches),
+                 asked=self.side("lines"))
 
     def datagrams(self):
         def there(arm):
             return not self.is_dead(arm)
-        resolver = self.side("dns-c dns-c6")
-        high = self.side("udp", keep=lambda arm: there(arm) and arm.port == 5000)
-        low = self.side("udp", keep=lambda arm: there(arm) and arm.port == 443)
-        named = self.side("quic-x", keep=there)
-        control = self.side("quic-c", keep=there) + self.side("quic-x", late=True, keep=there)
-        streams = self.side("tls-c", keep=self.reaches) + self.side("http-c", keep=self.reaches)
 
-        def dead(side, against):
-            """The families in which nothing at all comes back, beyond what chance gives."""
-            return {family for family in plan.FAMILIES if side.of(family).n >= LEAST_DEAD and not side.of(family).right
-                    and family in differ(side, against)}
-        # The one server whose port 443 is asked: where its other port is silent too, it is the server's silence.
-        beside = self.side("udp", keep=lambda arm: arm.host == "c" and arm.port == 5000)
-        # A datagram is held against one question to the resolver, which is lost as easily.
-        no_high, no_low = dead(high, resolver + low), dead(low, resolver + high)
-        no_quic = dead(named + control, streams)
-        both = no_high & (no_low | no_quic)
+        def less(test, control, part=0.5):
+            """The families, each by itself, in which the test comes back less often than the control."""
+            return {family for family in plan.FAMILIES if differ(*beside(test.of(family), control.of(family)), part)}
+        resolver, sent = self.side("dns-c", "udp"), self.side("udp", keep=there)
+        ports = {port: sent.only(lambda went, port=port: went.arm.port == port) for port in (5000, 443)}
+        places = {(host, port): side.only(lambda went, host=host: went.arm.host == host) for port, side in ports.items()
+                  for host in {went.arm.host for went in side.tries}}
+
+        def mostly_lost(family, keep):
+            """Whether at each of these servers and ports at least half were lost, over this family."""
+            sides = [side.of(family) for place, side in places.items() if keep(*place)]
+            return all(2 * side.failed >= side.n for side in sides if side.n)
+        away = self._servers_without_datagrams(sent, mostly_lost)
+        named, control = self.side("quic-x", "name", there), self.side("quic-c", "name", there)
+        streams = self.side("tls-c http-c", "name", self.reaches)
+        no_quic = {family for family in less(named + control, streams) if not (named + control).of(family).right}
+        lost = {port: less(side, resolver) for port, side in ports.items()}
+        both = {family for family in lost[5000] - away.keys() if mostly_lost(family, lambda host, port: True) and
+                (family in lost[443] or not ports[443].of(family).n and family in no_quic)}
+        every = bool(places) and all(clear(side, plan.LEAST_SHARE, self.side("udp", keep=lambda arm, place=place: (
+            arm.host, arm.port) == place)) for place, side in places.items()) and \
+            places.keys() == {(arm.host, arm.port) for arm in map(plan.Arm, plan.ARMS["udp"]) if arm.kind == "udp" and
+                              any(there(plan.Arm(f"udp@{arm.host}:{arm.port}/{family}")) for family in plan.FAMILIES)}
+        why = "some datagrams were lost, or too few were sent"
         if both:
-            self.say("udp", SEEN, test=high + low, control=resolver, families=sorted(both))
-        elif clear(high + low, plan.LEAST_SHARE) or (high.right and low.right and clear(low, plan.LEAST_SHARE)):
-            self.say("udp", NOT_SEEN, test=high + low, control=resolver)
-        elif high.right or low.right:
-            self.say("udp", NOT_SEEN, "some port's datagrams come back", test=high + low, control=resolver)
+            self.say("udp", SEEN, test=sent, control=resolver, families=sorted(both))
         else:
-            self.say("udp", UNKNOWN, "no datagram came back, nor enough of the control's", test=high + low, control=resolver)
-        one = (no_high ^ no_low) - both
-        one -= {family for family in one & no_low if not beside.of(family).right}
+            self.say("udp", NOT_SEEN if every else UNKNOWN, "" if every else why, test=sent, control=resolver)
+        if away:
+            hosts = sorted(set().union(*away.values()))
+            self.say("udp-address", SEEN, families=sorted(away), about=hosts,
+                     test=sent.only(lambda went: went.arm.host in hosts),
+                     control=sent.only(lambda went: went.arm.host not in hosts))
+        else:
+            enough = every and len({host for host, _ in places}) > 1
+            self.say("udp-address", NOT_SEEN if enough else UNKNOWN, "" if enough else why, test=sent)
+        one = {}
+        for port, other in ((5000, 443), (443, 5000)):
+            for family in less(ports[port], ports[other], 0.25) - both - away.keys():
+                if mostly_lost(family, lambda host, own, port=port: own == port) and \
+                        len({went.arm.host for went in ports[port].of(family).tries}) > 1:
+                    one.setdefault(port, []).append(family)
         if one:
-            port = 5000 if no_high & one else 443
-            self.say("udp-port", SEEN, test=high if port == 5000 else low, control=low if port == 5000 else high,
-                     families=sorted(one), about=port)
+            port = min(one, key=lambda port: (-len(one[port]), port))
+            self.say("udp-port", SEEN, test=ports[port], control=ports[5000 + 443 - port], families=one[port], about=port)
         elif both:
             self.say("udp-port", UNKNOWN, "no datagram comes back from any port")
-        elif clear(high, plan.LEAST_SHARE) and clear(low, plan.LEAST_SHARE):
-            self.say("udp-port", NOT_SEEN, test=high + low)
         else:
-            self.say("udp-port", UNKNOWN, "some datagrams were lost, or too few were sent", test=high + low)
-        alone = no_quic - no_low - both
+            self.say("udp-port", NOT_SEEN if every else UNKNOWN, "" if every else why, test=sent)
+        test, whole = self.shown("quic-x", there)
+        self.ask("quic-name", *(side.only(lambda went: went.arm.family not in no_quic) for side in (test, control)),
+                 plan.LEAST_SHARE_OF_NAMES, whole.only(lambda went: went.arm.family not in no_quic), self.side("quic-x", "name"))
+        alone = no_quic - lost[443] - both - away.keys()
+        own, asked = (self.side("quic-c", keep=keep) + self.side("quic-x", keep=keep, after="both") for keep in (there, None))
+        tried = named + own
+        # A server that no QUIC came through to is a word against "not seen", but where it is the tested name's doing.
+        silent = {place for place in {(went.arm.host, went.arm.family) for went in tried.tries}
+                  if not tried.only(lambda went, place=place: (went.arm.host, went.arm.family) == place).right}
         if alone:
-            self.say("quic", SEEN, test=named + control, control=low if low.right else streams, families=sorted(alone),
-                     instead=[] if all(low.of(family).right for family in alone) else ["udp-port"])
+            self.say("quic", SEEN, test=named + control, control=streams, families=sorted(alone),
+                     instead=[] if all(ports[443].of(family).right for family in alone) else ["udp-port"])
         elif no_quic:
             self.say("quic", UNKNOWN, "no other datagram to that port comes back either", test=named + control)
-        elif clear(control, plan.LEAST_SHARE) or clear(named, plan.LEAST_SHARE):
-            self.say("quic", NOT_SEEN, test=control if control.n else named)
+        elif (not silent or self.found["quic-name"].verdict == SEEN) and (
+                clear(own, plan.LEAST_SHARE, asked) or
+                not control.n and clear(named, plan.LEAST_SHARE, self.side("quic-x", "name"))):
+            self.say("quic", NOT_SEEN, test=own if own.n else named)
         else:
-            self.say("quic", UNKNOWN, "some tries failed, or too few were made", test=control)
-        named, control = (Side([went for went in side.tries if went.arm.family not in no_quic]) for side in (named, control))
-        self.ask("quic-name", named, control, plan.LEAST_SHARE_OF_NAMES)
+            self.say("quic", UNKNOWN, "some tries failed, or too few were made", test=own)
+
+    def _servers_without_datagrams(self, sent, mostly_lost):
+        """Over each family the servers that datagrams do not come back from, on no port, while from every other they do."""
+        found = {}
+        for family in plan.FAMILIES:
+            here = sent.of(family)
+            hosts = sorted({went.arm.host for went in here.tries})
+            for size in range(1, len(hosts)):
+                for some in itertools.combinations(hosts, size):
+                    test = here.only(lambda went, some=some: went.arm.host in some)
+                    rest = here.only(lambda went, some=some: went.arm.host not in some)
+                    quic = self.side("quic-x quic-c", keep=lambda arm, some=some, family=family:
+                                     arm.host in some and arm.family == family)
+                    if clear(rest, plan.LEAST_SHARE) and 2 * quic.right <= quic.n and \
+                            mostly_lost(family, lambda host, port, some=some: host in some) and \
+                            differ(*beside(test, rest), PART_SPLIT / 2):
+                        found[family] = set(some)
+        return found
 
     def places(self):
         """Servers and ports. Every server and port must have come through, over each family, for "not seen"."""
         cells = [(family, key, how) for family, found in self.state.items() for key, how in found.items()]
-        tries = self.side("tls-c http-c") + self.side("tls-x tls-n http-x", late=True)
+        main = self.side("tls-c http-c")
+        tries = main + self.side("tls-x tls-n http-x", after="both")
+        resolver = self.side("dns-c dns-c6")
         if cells and not any(how in ("alive", "another's") for _, _, how in cells):
             for kind in ("address", "port"):
                 self.say(kind, UNKNOWN, "nothing comes through to any server", test=tries)
-            if self.side("dns-c dns-c6").right:
-                self.say("address", SEEN, test=tries, control=self.side("dns-c dns-c6"), families=sorted(
-                    {family for family, _, _ in cells}), about=["every server but the network's resolver"], instead=["port"])
+            families = [family for family in plan.FAMILIES if resolver.of(family).right and tries.of(family).n]
+            if families:
+                self.say("address", SEEN, test=tries, control=resolver, families=families,
+                         about=["every server but the network's resolver"], instead=["port"])
             return
-        resolver = self.side("dns-c dns-c6") + self.side("dnst-c")
-        for family in plan.FAMILIES:
-            own = resolver.of(family)
-            if own.n >= LEAST_DEAD and not own.right and differ(own, tries.of(family)):
-                self.dead_hosts[family].add("net")
-        for kind, dead in (("address", self.dead_hosts), ("port", self.dead_ports)):
+        resolver += self.side("dnst-c dnst-c6", keep=lambda arm: arm.host == "net")
+        self.dead_resolvers["net"] = {family for family in plan.FAMILIES if self._gone(resolver.of(family), main.of(family))}
+        hosts = {family: self.dead_hosts[family] | {host for host, dead in self.dead_resolvers.items() if family in dead}
+                 for family in plan.FAMILIES}
+        for kind, dead in (("address", hosts), ("port", self.dead_ports)):
             pairs = {family: {f"{host}:{port}" for host, port in found} for family, found in self.dead_pairs.items()}
             hit = {family: {str(one) for one in dead[family]} | (pairs[family] if kind == "address" else set())
                    for family in plan.FAMILIES}
             families = [family for family in plan.FAMILIES if hit[family]]
-            of = {family: self._at(kind, dead[family], self.dead_pairs[family], family) for family in families}
             if families:
-                test = sum((side for side in of.values()), Side([]))
+                test = sum((self._at(kind, dead[family], self.dead_pairs[family], family) for family in families), Side([]))
                 stood = any(went.stage != "connect" for went in test.tries)
                 self.say(kind, SEEN, test=test, control=Side([went for went in tries.tries if went not in test.tries]),
                          families=families, about=sorted(set().union(*hit.values())),
                          instead=["tls-other-names"] if kind == "port" and stood else [])
                 continue
-            # A server or a port on which some tries fail and others pass.
-            part = kind == "address" and self._partly(tries)
-            if part:
+            # A server on which some tries fail and others pass.
+            if kind == "address" and self._partly(main):
                 continue
-            # What the other question has named is not held against this one.
+            # What the other question has named is not held against this one; nor a place that only another name was shown
+            # to, where its server and its port pass elsewhere.
             left = [(family, key, how) for family, key, how in cells
-                    if key[1 if kind == "address" else 0] not in (self.dead_ports if kind == "address" else self.dead_hosts)[family]]
-            rest = Side([went for went in tries.tries if self.reaches(went.arm)])
+                    if key[1 if kind == "address" else 0] not in (self.dead_ports if kind == "address" else hosts)[family]
+                    and not (how is None and key not in self.asked[family] and key in NEVER_THE_CONTROLS
+                             and self._passes_elsewhere(family, key))]
+            rest = tries.only(lambda went: self.reaches(went.arm))
             if not left or any(how != "alive" for *_, how in left):
                 self.say(kind, UNKNOWN, "not every server and port was reached with the control name", test=tries)
-            elif all(clear(Side([went for went in rest.tries if one in (went.arm.host, went.arm.port)]), plan.LEAST_SHARE)
+            elif all(clear(rest.only(lambda went, one=one: one in (went.arm.host, went.arm.port)), plan.LEAST_SHARE)
                      for one in {key[0 if kind == "address" else 1] for _, key, _ in left}):
                 # Each server, and each port, by itself: what a few fail at one of them would be lost among them all.
                 self.say(kind, NOT_SEEN, test=rest)
             else:
                 self.say(kind, UNKNOWN, "some tries failed", test=tries)
 
+    def _passes_elsewhere(self, family, key):
+        alive = {other for other, how in self.state[family].items() if how == "alive"}
+        return any(host == key[0] for host, _ in alive) and any(port == key[1] for _, port in alive)
+
     def _at(self, kind, dead, pairs, family):
         """The control name's tries at what is dead, all of those after a failure among them."""
-        every = self.side("tls-c http-c dns-c dns-c6 dnst-c dns-who doh-x doh-x6")
-        every += self.side("tls-x tls-n http-x", late=False) + self.side("tls-x tls-n http-x", late=True)
-        own = every.of(family)
-        return Side([went for went in own.tries if (went.arm.port if kind == "port" else went.arm.host) in dead
-                     and (kind == "address" or went.arm.kind in ("tls", "http"))
-                     or kind == "address" and (went.arm.host, went.arm.port) in pairs])
+        every = self.side("tls-c http-c dns-c dns-c6 dnst-c dnst-c6 dns-who doh-x doh-x6")
+        every += self.side("tls-x tls-n http-x", after="both")
+        return every.of(family).only(lambda went: (went.arm.port if kind == "port" else went.arm.host) in dead
+                                     and (kind == "address" or went.arm.kind in ("tls", "http"))
+                                     or kind == "address" and (went.arm.host, went.arm.port) in pairs)
 
     def _partly(self, tries):
         """A server where some tries fail and others pass, on the ports that are not dead themselves."""
-        tries = Side([went for went in tries.tries if self.reaches(went.arm)])
+        tries = tries.only(lambda went: self.reaches(went.arm))
         for host in ("a", "b", "c", "page"):
-            own = Side([went for went in tries.tries if went.arm.host == host])
-            rest = Side([went for went in tries.tries if went.arm.host != host])
+            own = tries.only(lambda went, host=host: went.arm.host == host)
+            rest = tries.only(lambda went, host=host: went.arm.host != host)
             families = differ(own, rest, PART_SERVER)
             if families and clear(rest, plan.LEAST_SHARE):
                 self.say("address", SEEN, test=own, control=rest, families=families, about=[host])
@@ -587,23 +724,29 @@ class Look:
 
     def residual(self):
         verdicts = []
-        for test, main in (("tls-x tls-n", "tls-c"), ("tls-e", "tls-c"), ("http-x", "http-c"), ("quic-x", "quic-c")):
-            soon, later = self.side(test, late=False), self.side(test, late=True)
-            control = later + self.side(main)
-            if soon.n and later.n and 2 * later.right >= later.n:
-                families = differ(soon, control, PART_RESIDUAL)
+        asked = (("tls-x tls-n", "tls-c", "tls-name"), ("http-x", "http-c", "http-host"), ("quic-x", "quic-c", "quic-name"))
+        for test, main, name in asked:
+            soon, later = self.side(test, after="soon"), self.side(test, after="late")
+            others = self.side(main, "after")
+            # What follows a failure stands in the same burst as the failure: only where the path was up is it of the server.
+            passed = [went for went in others.tries if fault(went) is None]
+            watched = soon.only(lambda went: any(went.arm.family == other.arm.family and went.arm.host != other.arm.host and
+                                                 abs(went.at - other.at) <= MOMENT for other in passed))
+            if watched.n and later.n and 2 * later.right >= later.n:
+                families = differ(watched, others, PART_RESIDUAL)
                 if families:
-                    self.say("residual", SEEN, test=soon, control=control, families=families, about=test.split()[0])
+                    self.say("residual", SEEN, test=watched, control=others, families=families, about=test.split()[0])
                     return
-            verdicts.append(soon.n == 0 or clear(soon, plan.LEAST_SHARE))
-        soon = self.side("tls-x tls-n tls-e http-x quic-x", late=False)
-        # Nothing failed, so nothing could be followed: that is no word on blocks unless the names passed.
-        names = [self.found[kind].verdict == NOT_SEEN for kind in ("tls-name", "http-host", "quic-name")]
-        if soon.n and all(verdicts) or not soon.n and all(names):
-            self.say("residual", NOT_SEEN, test=soon)
+            # Nothing failed here, so nothing could be followed: that is no word on blocks unless the name passed before.
+            verdicts.append(few(soon, plan.LEAST_SHARE) and not soon.active if soon.n else self.found[name].verdict == NOT_SEEN)
+        soon = self.side("tls-x tls-n http-x quic-x", after="soon")
+        rest = self.unfollowed + [self.side(words) for words in ("dnst-x", "doh-x doh-x6", "tls-e", "lines", "get-x", "get-c")]
+        if not all(verdicts):
+            self.say("residual", UNKNOWN, "after a failure the control name failed as well, or was tried too seldom", test=soon)
+        elif not all(few(side, plan.LEAST_SHARE) and not side.active for side in rest):
+            self.say("residual", UNKNOWN, "a test failed that nothing follows", test=soon)
         else:
-            self.say("residual", UNKNOWN, "after a failure the control name failed as well, and did not come back, or was "
-                     "tried too seldom", test=soon)
+            self.say("residual", NOT_SEEN, test=soon)
 
     def transfers(self):
         reached = [went for went in self.run.tries if went.arm.kind == "get" and went.ran and went.stage == "answer"
@@ -636,13 +779,12 @@ class Look:
                 continue
             # A transfer held to a trickle on a link that loses packets now and then stands still for the whole silence: where
             # those that stopped are no finding by themselves, they are slow ones.
-            on, beside = test.tries, rest.tries
-            if not on or not beside:
+            if not test.n or not rest.n:
                 continue
-            fast, other = list(map(rate, on)), list(map(rate, beside))
+            fast, other = list(map(rate, test.tries)), list(map(rate, rest.tries))
             p = exact.slower(fast, other)
             if p <= ALPHA_SILENT * part and exact.area(fast, other) >= AREA and statistics.median(fast) < FAST:
-                found.setdefault("slow-" + word, []).append((p, str(about), Side(on, stopped), Side(beside, stopped)))
+                found.setdefault("slow-" + word, []).append((p, str(about), test, rest))
         every = Side(reached, stopped)
         sizes = [went.curve[-1][1] for went in reached]
         if every.n >= LEAST_DEAD and not every.right and min(sizes) >= LEAST_SIZE and \
@@ -653,38 +795,35 @@ class Look:
         else:
             self.say("cut-everywhere", UNKNOWN, "transfers stop, at no one size" if every.failed else "too few transfers",
                      test=every)
-        pools = {"name": [went for went in near if went.arm.name == "x"], "path": control}
-        for what in ("cut", "slow"):
-            for word, tries in pools.items():
-                kind = f"{what}-{word}"
-                if kind in found:
-                    _, about, test, rest = min(found[kind], key=lambda one: one[0])
-                    self.say(kind, SEEN, test=test, control=rest, families=(4,), about=None if about == "None" else about)
-                    continue
-                side = Side(tries, stopped)
-                rest = [went for went in near if went.arm.name == "c"] if word == "name" else near
-                enough = clear(side, plan.LEAST_SHARE) and all(
-                    clear(Side([went for went in reached if went.arm.host == host], stopped), plan.LEAST_SHARE)
-                    for host in ("abc" if word == "path" else ""))
-                if what == "slow":
-                    # A limit shows in the slowest server's transfers; each is held against the others as above.
-                    enough = enough and self._even(tries if word == "name" else reached, rest, rate, word)
-                self.say(kind, NOT_SEEN if enough else UNKNOWN,
-                         "" if enough else "too few transfers came so far, or their rates differ too much", test=side)
+        # What each question's transfers are held against: the tested name's against the control's at the same two servers,
+        # and each server's against the others'.
+        ways = {"name": [([went for went in near if went.arm.name == "x"], [went for went in near if went.arm.name == "c"])],
+                "path": [([went for went in reached if went.arm.host == host],
+                          [went for went in reached if went.arm.host != host]) for host in "abc"]}
+        for kind in ("cut-name", "cut-path", "slow-name", "slow-path"):
+            what, word = kind.split("-")
+            if kind in found:
+                _, about, test, rest = min(found[kind], key=lambda one: one[0])
+                self.say(kind, SEEN, test=test, control=rest, families=(4,), about=None if about == "None" else about)
+                continue
+            share = plan.LEAST_SHARE_OF_NAMES if word == "name" else plan.LEAST_SHARE
+            enough = all(clear(Side(these, stopped), share) and (
+                what == "cut" or self._even(list(map(rate, these)), list(map(rate, others)), share))
+                         for these, others in ways[word])
+            self.say(kind, NOT_SEEN if enough else UNKNOWN,
+                     "" if enough else "too few transfers came so far, or their rates differ too much",
+                     test=Side(ways[word][0][0] if word == "name" else control, stopped))
 
     @staticmethod
-    def _even(tries, rest, rate, word):
-        """Whether nothing is slower by as much as counts: fast enough by itself, or no slower than the others."""
-        def even(these, others):
-            these, others = list(map(rate, these)), list(map(rate, others))
-            if not these or not others:
-                return False
-            return statistics.median(these) >= FAST or exact.area(these, others) < AREA or \
-                statistics.median(these) >= statistics.median(others)
-        if word == "name":
-            return even(tries, rest)
-        return all(even([went for went in tries if went.arm.host == host], [went for went in tries if went.arm.host != host])
-                   for host in "abc")
+    def _even(these, others, share):
+        """Whether nothing is slower by as much as counts: as a whole, and so few by themselves that a limit on this share of
+        the connections would leave no more only BETA of the time."""
+        if not these or not others:
+            return False
+        middle = statistics.median(others)
+        held = sum(rate < FAST and rate < HELD * middle for rate in these)
+        return exact.at_most(held, len(these), share) <= BETA and (
+            min(these) >= FAST or exact.area(these, others) < AREA or statistics.median(these) >= middle)
 
     def look(self):
         if self.run.forbidden:

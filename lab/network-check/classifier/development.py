@@ -67,6 +67,27 @@ MODES = {
     "udp-all": ("udp", ["udp"], []),
     "udp-port": ("udp", ["udp-port"], ["quic"]),
 }
+# Networks of this set alone: what the published modes leave out and the review of the rule found it blind to. Each is a mode
+# and what is true of it, as above.
+LISTED = ["listed.lab.test"]
+NEAR, FAR = ["198.51.100.0/24", "2001:db8:2::/64"], ["203.0.113.0/24", "2001:db8:3::/64"]
+FORGED = {"action": "answer", "addresses": ["203.0.113.80", "2001:db8:3::80"], "ttl": 60}
+LASTS = {"seconds": 180, "tuple": 3}
+OWN = {
+    "udp-far": (("udp", ["udp-address"], ["quic"]),
+                {"when": {"proto": "udp", "not_port": [53], "address": FAR}, "do": {"action": "silence"}}),
+    "udp-near": (("udp", ["udp-address"], ["quic"]),
+                 {"when": {"proto": "udp", "not_port": [53], "address": NEAR}, "do": {"action": "silence"}}),
+    "udp-chance": (("udp", ["udp"], ["quic", "udp-port"]),
+                   {"when": {"proto": "udp", "not_port": [53]}, "do": {"action": "silence"}, "probability": 0.9}),
+    "rate-chance": (("transfer", ["slow-name"], []),
+                    {"when": {"proto": "tcp", "name": LISTED}, "do": {"action": "rate", "bits_per_second": 140_000,
+                                                                      "burst_bytes": 10_000}, "probability": 0.5}),
+    "dns-residual": (("residual", ["dns-address", "residual"], ["dns-no-answer"]),
+                     {"when": {"dns": LISTED}, "do": FORGED, "residual": LASTS}),
+    "cut-residual": (("residual", ["cut-name", "residual"], []),
+                     {"when": {"proto": "tcp", "name": LISTED}, "do": {"action": "cut", "bytes": 16_384}, "residual": LASTS}),
+}
 
 
 def both(words):
@@ -94,6 +115,8 @@ CONFOUNDERS = {
     "translated": ["--nat", "20", "60"],
     "split": ["--split"],
     "split-loss": ["--split", *both("delay 30ms loss 5%")],
+    # Down for seconds at a time: few packets are sent then, and the path comes back after some of them.
+    "outages": both("loss gemodel 0.5% 3% 100% 0%"),
     "radio": ["--nat", "30", "120", "--down", "delay 45ms 20ms loss 3% rate 4mbit limit 80", "--up",
               "delay 45ms 20ms loss 3% rate 1mbit limit 80"],
 }
@@ -113,6 +136,10 @@ def networks():
         for step, seed in ((0, 4), (3, 5), (7, 6)):
             name = BESIDE[(place + step) % len(BESIDE)]
             yield f"{mode}+{name}", "beside confounders", mode, name, seed
+    for name in OWN:
+        yield name, "alone", name, None, 14
+    for name in ("loss-5", "radio", "slow-1000"):
+        yield f"udp-far+{name}", "beside confounders", "udp-far", name, 15
     # The published chance is where the number of tries is decided: once is too few to see it. The box draws by its policy's
     # own seed and the connection's number, so a second run of one policy is the same draw: each gets a seed of its own.
     for seed in range(7, 13):
@@ -127,9 +154,13 @@ def main():
     with open(os.path.join(out, "list.jsonl"), "w") as listed, open(os.path.join(out, "truth.jsonl"), "w") as truth:
         for name, group, mode, confounder, seed in networks():
             policy = os.path.join(HERE, "..", "modes", mode + ".json")
-            with open(policy, encoding="utf-8") as file:
-                said = json.load(file)
-            if "seed" in said and name != mode:
+            truth_of, rule = OWN.get(mode, (MODES.get(mode), None))
+            if rule:
+                said = {"mode": mode, "seed": seed, "rules": [{"name": mode, **rule}]}
+            else:
+                with open(policy, encoding="utf-8") as file:
+                    said = json.load(file)
+            if rule or "seed" in said and name != mode:
                 policy = os.path.join(out, "policies", name + ".json")
                 os.makedirs(os.path.dirname(policy), exist_ok=True)
                 with open(policy, "w", encoding="utf-8") as file:
@@ -137,7 +168,7 @@ def main():
             policy = os.path.relpath(os.path.realpath(policy), os.path.realpath(out))
             print(json.dumps({"name": name, "policy": policy, "seed": seed, "lab": CONFOUNDERS.get(confounder, [])}),
                   file=listed)
-            family, acts, may = MODES[mode]
+            family, acts, may = truth_of
             print(json.dumps({"name": name, "family": group, "mode_family": family, "acts": acts, "may": may}), file=truth)
 
 
