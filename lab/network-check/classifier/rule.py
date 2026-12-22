@@ -275,6 +275,16 @@ class Look:
                    for key, tries in by.items()}
         alive = {key for key, tries in by.items() if Side(tries).right}
         reached = Side([went for key in alive for went in by[key]])
+
+        def dead(side):
+            """None of enough tries came through, beyond what chance gives beside the servers that answer. The three tries at
+            once after a failure do not do alone: a residual block would look like a dead server."""
+            whole = any(not went.arm.after or went.round >= plan.EARLY for went in side.tries)
+            return side.n >= LEAST_DEAD and whole and not side.right and (
+                not reached.n or exact.fisher(side.failed, side.n, reached.failed, reached.n) <= ALPHA_SILENT * PART_CELL)
+        # A cap may leave each port of a server with too few tries, and the server with enough.
+        silent = {host for host in {host for host, _ in by} if not any(host == other for other, _ in alive) and dead(
+            sum((side for (other, _), side in control.items() if other == host), Side([])))}
         # A server and port the plan has and nothing was tried at is not known, where others over that family are.
         found = {(arm.host, arm.port): None for arm in map(plan.Arm, plan.ARMS["name"]) if arm.kind in ("tls", "http") and by}
         for key, side in control.items():
@@ -282,8 +292,7 @@ class Look:
                 found[key] = "alive"
             elif key[1] == 80 and side.faults.count("another's answer") * 2 > side.n:
                 found[key] = "another's"
-            elif side.n >= LEAST_DEAD and (not reached.n or exact.fisher(side.failed, side.n, reached.failed, reached.n)
-                                           <= ALPHA_SILENT * PART_CELL):
+            elif dead(side) or side.n and key[0] in silent:
                 found[key] = "dead"
             else:
                 found[key] = None
@@ -470,6 +479,8 @@ class Look:
             """The families in which nothing at all comes back, beyond what chance gives."""
             return {family for family in plan.FAMILIES if side.of(family).n >= LEAST_DEAD and not side.of(family).right
                     and family in differ(side, against)}
+        # The one server whose port 443 is asked: where its other port is silent too, it is the server's silence.
+        beside = self.side("udp", keep=lambda arm: arm.host == "c" and arm.port == 5000)
         # A datagram is held against one question to the resolver, which is lost as easily.
         no_high, no_low = dead(high, resolver + low), dead(low, resolver + high)
         no_quic = dead(named + control, streams)
@@ -482,7 +493,8 @@ class Look:
             self.say("udp", NOT_SEEN, "some port's datagrams come back", test=high + low, control=resolver)
         else:
             self.say("udp", UNKNOWN, "no datagram came back, nor enough of the control's", test=high + low, control=resolver)
-        one = (no_high ^ no_low) - both - (no_low & no_high)
+        one = (no_high ^ no_low) - both
+        one -= {family for family in one & no_low if not beside.of(family).right}
         if one:
             port = 5000 if no_high & one else 443
             self.say("udp-port", SEEN, test=high if port == 5000 else low, control=low if port == 5000 else high,

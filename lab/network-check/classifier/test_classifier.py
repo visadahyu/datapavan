@@ -398,6 +398,29 @@ class Rule(unittest.TestCase):
         self.assertEqual(after["port"].instead, ("tls-other-names",))
         self.assertEqual(self.only(of(made.NO_WAY_IN, "http", "lines"), "port")["port"].about, ["80"])
 
+    def test_a_server_whose_tries_a_cap_cut_short(self):
+        """Two tries at each port are too few for a port, and enough for the server."""
+        def network(arm, number):
+            if arm.host != "c":
+                return None
+            return made.NO_WAY_IN if number < 2 or arm.kind == "udp" else made.SKIPPED
+        found = self.only(network, "address")
+        self.assertEqual((found["address"].about, found["udp-port"].verdict), (["c"], UNKNOWN))
+
+        def fewer(arm, number):
+            return network(arm, number) if arm.kind == "tls" or arm.host != "c" else made.SKIPPED
+        self.assertEqual(looked(fewer)["address"].about, ["c"])
+
+    def test_the_three_tries_at_once_never_make_a_dead_server(self):
+        """At one server both ports are the tested name's here: only what follows its failures is the control's."""
+        def network(arm, number):
+            if arm.host != "c":
+                return None
+            if arm.after:
+                return made.NO_WAY_IN if number < plan.EARLY else made.SKIPPED
+            return made.SKIPPED if arm.name == "c" else made.SILENT
+        self.assertEqual(looked(network)["address"].verdict, UNKNOWN)
+
     def test_a_server_that_was_not_tried(self):
         found = self.only(of(made.SKIPPED, "tls", "http", "lines", "get", host="page"))
         self.assertEqual((found["address"].verdict, found["port"].verdict), (UNKNOWN, UNKNOWN))
