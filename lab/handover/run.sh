@@ -24,7 +24,8 @@
 # Android's always-on VPN; and with "Block connections without VPN" too, for which the emulator is started anew, as Android
 # reads both when its user starts. In the two phases before that one the network part's process is killed, as Android's
 # low-memory killer ends one, and Advanced is updated with the same build; the run waits to see whether the tunnel comes back
-# by itself. While connections without a VPN are blocked the tunnel is left alone: that switch with the tunnel gone, or away for
+# by itself. The last two of the second phase wipe Advanced while its tunnel runs, then kill the process, and set it up again after.
+# While connections without a VPN are blocked the tunnel is left alone: that switch with the tunnel gone, or away for
 # a moment, is lane 2's (ADR 0051), and the run refuses a case of it.
 #
 # Android 10 did not last through a run at the others' pace, some 850 new flows a second (run 51042026108). There the fixtures
@@ -468,26 +469,58 @@ do_forced() {
 # The lab's own VPN (lab/gaps-observer) takes the slot, as a circumvention tool does; then the network part's process dies, and
 # Advanced is updated. Neither may take the slot back.
 observer_up() { vpn_owned_by "$(uid_of "$OBSERVER")" "$(vpns)"; }
+observer_ready() {
+    install_apk "$ROOT/build/gaps-observer/gaps-observer.apk" || die "the lab's VPN did not install (lab/gaps-observer/build.sh)"
+    ad shell appops set "$OBSERVER" ACTIVATE_VPN allow
+}
+observer_takes() {
+    ad shell am start -n "$OBSERVER/.GapsObserver" --es routes lab --es apps every >/dev/null
+    within 20 observer_up || die "the lab's VPN did not come up"
+}
+# The slot must stay the lab's VPN's; then that one stops, and Advanced's tunnel must stay off, since $2.
+observer_keeps() {
+    if within "$OFF" tunnel_up || ! observer_up; then
+        note "event $1 back self $(($(now_ms) - $2))"
+    else
+        ad shell am force-stop "$OBSERVER"
+        within 20 not_observer || die "the lab's VPN did not stop"
+        stays_off "$1" "$2"
+    fi
+    ad uninstall "$OBSERVER" >/dev/null 2>&1 || true
+}
 do_other() {
     local at
     at=$(now_ms)
-    install_apk "$ROOT/build/gaps-observer/gaps-observer.apk" || die "the lab's VPN did not install (lab/gaps-observer/build.sh)"
-    ad shell appops set "$OBSERVER" ACTIVATE_VPN allow
-    ad shell am start -n "$OBSERVER/.GapsObserver" --es routes lab --es apps every >/dev/null
-    within 20 observer_up || die "the lab's VPN did not come up"
+    observer_ready
+    observer_takes
     within 10 tunnel_down || die "two VPNs are up"
     [ -z "$(network_pid)" ] || kill_network
     pause 5
     install_apk "$APK" || die "Advanced could not be updated"
     note "event $1 other"
-    if within "$OFF" tunnel_up || ! observer_up; then
-        note "event $1 back self $(($(now_ms) - at))"
-    else
-        ad shell am force-stop "$OBSERVER"
-        within 20 not_observer || die "the lab's VPN did not stop"
-        stays_off "$1" "$at"
-    fi
-    ad uninstall "$OBSERVER" >/dev/null 2>&1 || true
+    observer_keeps "$1" "$at"
+}
+# The lab's VPN takes the slot while the network part's process is dead, which Android then tells it nothing of: after a third
+# crash in a row Android waits 16 s before it makes the service again.
+do_dead() {
+    local at
+    observer_ready
+    at=$(now_ms)
+    for _ in 1 2; do
+        crash_network
+        within 45 tunnel_anew "$PID" || die "the tunnel did not come back after a crash"
+        pause 2
+    done
+    crash_network
+    observer_takes
+    note "event $1 dead"
+    observer_keeps "$1" "$at"
+}
+# A crash as a native part's is, by the signal its abort raises: Android counts it, and the process ends. A crash made with
+# "am crash" waits, tunnel and all, until the dialog it shows is closed (Android 14, run 51065722188).
+crash_network() {
+    find_network
+    ad shell run-as "$ADVANCED" kill -6 "$PID" 2>/dev/null || ad shell su 0 kill -6 "$PID" 2>/dev/null || die "the network part could not be made to crash"
 }
 not_observer() { ! observer_up; }
 # A crash each time the tunnel is up, as a fault that comes back does. Android waits longer before each start: 1 s, 4, 16, 64.
@@ -497,8 +530,7 @@ do_loop() {
     while [ "$returns" -le 4 ]; do
         wait=$((returns < 3 ? 45 : 90))
         [ -z "${HANDOVER_QUICK:-}" ] || wait=4
-        find_network
-        ad shell am crash "$PID" || die "the network part could not be made to crash"
+        crash_network
         within "$wait" tunnel_anew "$PID" || break
         returns=$((returns + 1))
         say "$1: back $returns, $(($(now_ms) - at)) ms after the first crash"
@@ -507,6 +539,57 @@ do_loop() {
     if notified; then note "event $1 loop $returns notice"; else note "event $1 loop $returns nothing"; fi
     if tunnel_up; then note "event $1 back self $(($(now_ms) - at))"; else stays_off "$1" "$at"; fi
 }
+# "Delete everything now" while the tunnel runs (ADR 0047, decision 7), by the markers it begins with, which a debug build's
+# files can be given; then the network part's process dies. What a wipe leaves in memory is to come back with the tunnel, from a
+# job that Android keeps in its own (Carried.kt), whose size a wipe must not change.
+wipe_now() {
+    local marker
+    for marker in wipe-network wipe-app wipe-sweep; do
+        ad shell run-as "$ADVANCED" sh -c "'printf full > /data/data/$ADVANCED/no_backup/$marker'"
+    done
+    takes 'profile-applied true$' profile-apply
+    within 30 no_marker || die "the wipe did not end"
+    [ "$(frozen)" = true ] || die "the running tunnel's chain was not frozen at the wipe"
+}
+no_marker() { ! grep -q '^wipe-' <<<"$(ad shell run-as "$ADVANCED" ls no_backup 2>/dev/null | tr -d '\r')"; }
+frozen() { net profile-state | sed -n 's/^profile-frozen //p'; }
+# The size Android's dump gives the job's transient extras: all that it says of them.
+job_size() {
+    ad shell dumpsys jobscheduler "$ADVANCED" | tr -d '\r' | grep -A60 "CarriedJob" | sed -n 's/.*Transient extras: mParcelledData.dataSize=\([0-9]*\).*/\1/p' | head -1 || true
+}
+# Whether the tunnel that came back has the wipe's copy, and whether it holds every app; then some seconds of traffic.
+came_back_as() {
+    note "state $1 $(frozen) $(net | sed -n 's/^routes-held //p')"
+    pause 8
+}
+do_wiped() {
+    local at before
+    before=$(job_size)
+    wipe_now
+    note "job ${before:--} $(job_size | grep . || echo -)"
+    at=$(now_ms)
+    kill_network
+    note "event $1 wiped"
+    back "$1" "$at" "$PID"
+    came_back_as "$1"
+}
+# The same with the job taken away, as where Android did not keep it.
+do_held() {
+    local at
+    wipe_now
+    ad shell cmd jobscheduler cancel "$ADVANCED" 7300 >>"$OUT/run.log" 2>&1 || die "Android did not cancel the job"
+    at=$(now_ms)
+    kill_network
+    note "event $1 held"
+    back "$1" "$at" "$PID"
+    came_back_as "$1"
+}
+# The user passes onboarding and starts the tunnel again after a wipe.
+after_wiped() {
+    prepare
+    chained
+}
+after_held() { after_wiped; }
 do_update() {
     local at
     at=$(now_ms)
@@ -562,6 +645,7 @@ one() {
     "do_${DOES[$1]}" "$1" "${TIMES[$1]}"
     end "$1"
     case $1 in still | update | update-on) ask "$1" ;; esac
+    ! declare -F "after_${DOES[$1]}" >/dev/null || "after_${DOES[$1]}"
 }
 phase() { local name; for name in "${ORDER[@]}"; do [ "${PHASE[$name]}" != "$1" ] || one "$name"; done; }
 wanted() { local name; for name in "${ORDER[@]}"; do [ "${PHASE[$name]}" != "$1" ] || ! asked "$name" || return 0; done; return 1; }
@@ -603,6 +687,19 @@ STARTED="by-hand 0"
 booted() { [ "$(ad shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
 says() { grep -q "^$1" <<<"$(net 2>/dev/null)"; }
 
+# Advanced as one has it who passed onboarding with ADR 0047's switch off, its tunnel started, and its lookups asked of a resolver
+# that does not answer; then the routed app sent through a tool that is not there.
+prepare() {
+    setup_done "$ADVANCED"
+    ad shell run-as "$ADVANCED" sh -c "'printf off > /data/data/$ADVANCED/no_backup/profile'"
+    start_tunnel
+    takes 'dns-applied' dns-choice doh "https://doh.handover.invalid:9/dns-query" 10.0.2.2
+}
+chained() {
+    takes 'chain-stored on$' chain-stored on "$ROUTED"
+    in_sight
+}
+
 # --- The run ----------------------------------------------------------------------------------------------------------
 
 ad logcat -c >/dev/null 2>&1 || true
@@ -622,19 +719,15 @@ UID_ADVANCED=$(uid_of "$ADVANCED")
 note "sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
 consent() { ad shell appops set "$ADVANCED" ACTIVATE_VPN allow >/dev/null 2>&1; grep -q 'ACTIVATE_VPN: allow' <<<"$(ad shell appops get "$ADVANCED" ACTIVATE_VPN 2>/dev/null)"; }
 within 10 consent || die "the VPN's consent was not given"
-setup_done "$ADVANCED"
 [ "$SDK_INT" -lt 33 ] || ad shell pm grant "$ADVANCED" android.permission.POST_NOTIFICATIONS
-ad shell run-as "$ADVANCED" sh -c "'printf off > /data/data/$ADVANCED/no_backup/profile'"
-start_tunnel
-takes 'dns-applied' dns-choice doh "https://doh.handover.invalid:9/dns-query" 10.0.2.2
+prepare
 ask first
 if grep -q '^filter first held$' "$OUT/run.txt"; then
     # Only a restart ends that, and every case after it would find no app answered.
     say "Android holds Advanced under its ingress filter after the first install: the emulator is started anew"
     restart by-hand 0
 fi
-takes 'chain-stored on$' chain-stored on "$ROUTED"
-in_sight
+chained
 pause 3
 
 phase plain

@@ -59,7 +59,9 @@ print(a.getsockname()[1], b.getsockname()[1], sep=",")')
     grep -qE "^fact: death-on-2: .*; the tunnel came back by itself, " "$out/run/summary.txt" || fail "a tunnel that came back by itself was not told"
     grep -qE "^fact: stopped: .*; the tunnel came back only once it was started by hand, " "$out/run/summary.txt" || fail "a tunnel started by hand was not told"
     for back in "update: the tunnel comes back by itself" "death-again: the tunnel comes back by itself" "stopped: the tunnel stays off" \
-        "forced: the tunnel stays off" "other-vpn: the tunnel stays off" "crash-loop: it came back 3 times"; do
+        "forced: the tunnel stays off" "other-vpn: the tunnel stays off" "crash-loop: it came back 3 times" "other-dead: the tunnel stays off" \
+        "wiped: back as it was: the copy there, held false; since then 0 left outside" "wiped-held: back holding every app: the copy not there" \
+        "wiped: the job in Android's memory is as large before the wipe as after it (65600, 65600)"; do
         grep -qF "ok   $back" "$out/run/summary.txt" || fail "'$back' was not judged"
     done
     grep -qF "ok   together: two changes of the list set the tunnel up again 1 times" "$out/run/summary.txt" || fail "two changes taken together were not judged"

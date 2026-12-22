@@ -56,6 +56,8 @@ class Device:
         self.link, self.narrowest, self.mtu = 1500, 1500, 1500
         self.meant, self.returns, self.observer, self.pid = False, 0, False, 4321
         self.stretches, self.taken, self.quiet = [], {}, None
+        # A wipe: whether it ran, whether the running tunnel has its copy, whether every app is held, and Android's job.
+        self.wiped, self.frozen, self.held, self.job = False, False, False, False
 
     def way(self):
         """The way Android gives a new socket now."""
@@ -84,7 +86,7 @@ class Device:
             elif way != last:
                 self.say(x, pkg, f"kind=opened at={int(time.time() * 1000)} of=tcp-open way={way}")
                 self.say(x, pkg, f"kind=opened at={int(time.time() * 1000)} of=udp-open way={way}")
-            if not routed and way != "none":
+            if not routed and way != "none" and not self.held:
                 self.wire.straight(name, number, way)
             last = way
             time.sleep(0.005)
@@ -121,11 +123,17 @@ class Device:
         self.tunnel, self.setups, self.mtu, self.address = False, {"kept": 0, "anew": 0}, self.narrowest, "common"
         if comes_back and self.meant and not self.observer and self.returns < 3:
             self.returns += 1
-            threading.Timer(1, lambda: setattr(self, "tunnel", True)).start()
+            threading.Timer(1, self.back).start()
+
+    def back(self):
+        if self.observer:
+            return
+        self.frozen, self.held = self.wiped and self.job, self.wiped and not self.job
+        self.tunnel = self.job = True
 
     def by_hand(self, start):
-        self.tunnel = self.meant = start
-        self.returns = 0
+        self.tunnel = self.meant = self.job = start
+        self.returns, self.wiped, self.frozen, self.held = 0, False, False, False
 
     def restart(self):
         self.running.clear()
@@ -174,6 +182,11 @@ class Device:
                 self.set_up("anew", 0.06, "addresses")
             said.append(f"  addresses-forced {asked}")
         said.append(f"  addresses {self.address} 10.1.10.1")
+        said.append(f"  routes-held {str(self.held).lower()}")
+        if "profile-state" in words:
+            return f"  profile-frozen {str(self.frozen).lower()}"
+        if "profile-apply" in words:
+            return "  profile-applied true"
         said += [f"  stretches {len(self.stretches)}"] + [f"  stretch {why} {ms}" for why, ms in self.stretches]
         if "first-hop-measure" in words:
             # The kernel's answer does not follow the link the first time.
@@ -199,6 +212,11 @@ class Device:
                 (r"shell getprop ", lambda: properties.get(words[-1], "test")),
                 (r"shell service check", lambda: "Service package: found"),
                 (r"shell cmd package list", lambda: "\n".join(f"package:{p} uid:{u}" for p, u in UIDS.items())),
+                (r"shell run-as \S+ sh -c 'printf full > \S+/wipe-network'", lambda: (setattr(self, "wiped", True), setattr(self, "frozen", self.tunnel))),
+                (r"shell run-as \S+ ls no_backup", lambda: "network-settings"),
+                (r"shell cmd jobscheduler cancel \S+ 7300$", lambda: setattr(self, "job", False)),
+                (r"shell dumpsys jobscheduler", lambda: "  JOB #u0a204/7300: 1a2b3c org/org.visadahyu.datapavan.network.CarriedJob\n"
+                    "      Transient extras: mParcelledData.dataSize=65600\n" if self.job else ""),
                 (r"shell dumpsys package", lambda: "    pkgFlags=[ DEBUGGABLE HAS_CODE ]"),
                 (r"shell appops get", lambda: "ACTIVATE_VPN: allow"),
                 (r"shell (dumpsys connectivity|su 0 dumpsys netd) trafficcontroller", lambda: "mUidOwnerMap:\n    10204 HAPPY_BOX_MATCH"),
@@ -211,7 +229,7 @@ class Device:
                 (r"shell su 0 ip link set dev eth0 mtu ", lambda: setattr(self, "link", int(words[-1]))),
                 (r"shell pidof", lambda: str(self.pid) if ADVANCED in self.installed else ""),
                 (rf"shell run-as \S+ kill -9 {self.pid}$", lambda: self.end_tunnel(True)),
-                (rf"shell am crash {self.pid}$", lambda: self.end_tunnel(True)),
+                (rf"shell run-as \S+ kill -6 {self.pid}$", lambda: self.end_tunnel(True)),
                 (rf"shell am force-stop {ADVANCED}$", lambda: self.end_tunnel(False)),
                 (r"shell am start .*gapsobserver", lambda: (setattr(self, "observer", True), setattr(self, "meant", False), self.end_tunnel(False))),
                 (r"shell am force-stop .*gapsobserver", lambda: setattr(self, "observer", False)),
