@@ -23,8 +23,8 @@ for may in root:forced-su shell:forced nobody:query; do
     # Every path once, as root; who else may force the poll, on two cases.
     cases=plain,inside judge=("kind: an inside" "left-out: plain" "inside: inside")
     [ "$may" != root:forced-su ] || {
-        cases+=,left-out,around,download-in
-        judge+=("left-out: left-out" "around: " "named: download-in")
+        cases+=,left-out,around,replaced,download-in
+        judge+=("left-out: left-out" "around: " "replaced: over the whole session" "named: download-in")
     }
     commas=${cases//[^,]/}
     snaps=$((2 * (${#commas} + 1)))

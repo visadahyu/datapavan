@@ -356,6 +356,26 @@ case_around() {
     finish around-2 90
     snap around-b
 }
+# The same with the product's readings: one before each replacement of the tunnel, 16 s after the last query, and one once
+# the new one is up.
+case_replaced() {
+    snap replaced-a
+    move in replaced-1 tcp-down:4000000 --es net vpn
+    finish replaced-1 90
+    before_replacing replaced-r1
+    left_out "$IN" on
+    after_replacing replaced-r2
+    move in replaced-gap tcp-down:1500000,tcp-up:500000 --es net direct
+    finish replaced-gap 90
+    before_replacing replaced-r3
+    left_out "$IN" off
+    after_replacing replaced-r4
+    move in replaced-2 tcp-down:4000000 --es net vpn
+    finish replaced-2 90
+    snap replaced-b
+}
+before_replacing() { wait_fresh; engine "$1"; read_counts "$1"; }
+after_replacing() { read_counts "$1"; engine "$1"; }
 # Less than the 2 MB at which Android counts by itself, then readings by the reader alone: at once, some seconds later, and
 # once its 15 seconds are over; the snapshot at the end is the truth.
 case_late() {

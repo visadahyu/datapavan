@@ -19,7 +19,9 @@ import time
 IN, OUT = "org.visadahyu.lab.bytefixture", "org.visadahyu.lab.bytefixture.out"
 UIDS = {IN: 10201, OUT: 10202, "org.visadahyu.lab.bytefixture.reader": 10203, "org.visadahyu.datapavan.advanced": 10204,
         "com.android.providers.downloads": 10050, "com.google.android.gms": 10060}
-LIMIT = float(os.environ.get("BYTE_COUNT_FRESH", "16")) - 0.5
+FRESH = float(os.environ.get("BYTE_COUNT_FRESH", "16"))
+LIMIT = FRESH - 0.5
+BOOT = time.time()
 
 
 class Device:
@@ -106,12 +108,17 @@ class Device:
                       f"      st=1797494400 rb={received} rp=1 tb={sent} tp=1 op=0"]
         return "\n".join(lines)
 
+    @staticmethod
+    def since_boot(now):
+        """The time since boot as the check reads it, in Android's own seconds: the test's shorter wait counts as the 16."""
+        return int((now - BOOT) * 1000 * 16 / FRESH)
+
     def read(self):
         now = time.time()
         if now - self.query > LIMIT:
             self.count()
         self.query = now
-        lines = ["me 10203 34", f"at {int(now * 1000)} {int(now * 1000) % 10**9}", "totals 1 2 3 4"]
+        lines = ["me 10203 34", f"at {int(now * 1000)} {self.since_boot(now)}", "totals 1 2 3 4"]
         lines += [f"q 0 wifi {uid} 2 {self.shown.get(('wifi', uid, 0, 0), 0)} {self.shown.get(('wifi', uid, 0, 1), 0)} 1 1"
                   for uid in sorted({k[1] for k in self.shown})]
         return 'Broadcast completed: result=0, data="' + "\n".join(lines + ["tags refused-SecurityException:x", "vpn null", "took 5"]) + '\n"'

@@ -4,10 +4,11 @@ DESIGN §13.3's BH4 asks, before Advanced states a surplus, for a spike: does An
 between two readings by [ADR 0025](../decisions/0025-guided-check-and-traffic-facts.md)'s method, let the product say that
 traffic went around its tunnel, on each Android version; and where it does not, that no surplus is stated there.
 
-**Status: Android 10, 11, 12, 13, 14 and 16 pass, each on one emulator, over two runs on 2026-12-22; 15 is to run.** All six
-repeat an inside app's bytes on the network beneath, so one rule serves them: a surplus is Android's count outside the VPN
-less the tunnel's own count. It never stated too much. It can state too little, and on Android 10 it showed only 24 % of what
-went around when the tunnel was replaced in the same window (below, "What does not show").
+**Status: Android 11, 12, 13, 14 and 16 pass all that ran on them, each on one emulator, over two runs on 2026-12-22; Android
+10 fails one expectation, `around`; 15 is to run, and 10 again with a new case.** All six repeat an inside app's bytes on the network
+beneath, so one rule serves them: a surplus is Android's count outside the VPN less the tunnel's own count. It never stated
+too much. It can state too little, and on Android 10 it showed only 24 % of what went around when the tunnel was replaced in
+the same window (below, "What does not show").
 
 ## The questions
 
@@ -77,6 +78,7 @@ Each direction is taken on its own, so that one cannot hide the other.
 | plain | the 10 MB session (TCP 4 MB down, 3 MB up; UDP 1 MB down, 2 MB up) with no tunnel |
 | inside, left-out, together | the same by the app inside, by the one left out, and by both at once |
 | around | the control: 8 MB inside, and between them 2 MB that do go around the running tunnel (the app left out for that moment) |
+| replaced | `around` again, with a reading before each replacement of the tunnel, 16 s after the last query, and one after it |
 | late | 300 kB each, below the 2 MB at which Android counts by itself; then readings at once, after some seconds, and 16 s after the last query |
 | restart-slow, restart-quick | a reading before the tunnel's end and one after its start, with 1 MB between with no tunnel; the start's reading 16 s after the last query, or at once |
 | download-in, download-out, dns-in, dns-out | a 2 MB file by DownloadManager, and 60 lookups, for each app: whose count grows |
@@ -86,11 +88,13 @@ Each direction is taken on its own, so that one cannot hide the other.
 
 ### The check (`lab/byte-count/check.py`)
 
-Judged, each with a test that breaks it in the self-test: `kind`, `left-out` (question 2), `inside` (question 3), `around` (the
-2 MB are shown, and as no more than they were), `call` (the product's call gives what the shell's dump holds), `tunnel` (where
-the bytes are repeated, the tunnel's own count is within 5 % of Android's), `fresh` (a reading 16 s after the last query holds
-the traffic), `restart` (the slow case has no surplus inside either window) and `named` (what Android fetched for an inside
-app leaves no surplus once it is named as its services').
+Judged, each with a test that breaks it in the self-test: `kind`, `left-out` (question 2), `inside` (question 3), `around` (of the
+2 MB at least 90 % show, and no more than they were), `replaced` (with the readings: the 2 MB within 5 % in the window between
+the replacements, no surplus in the windows inside, and at least the floor of `around` over the whole session), `call` (the
+product's call gives what the shell's dump holds), `tunnel` (where the bytes are repeated, the tunnel's own count is within
+5 % of Android's), `fresh` (a reading 16 s after the last query holds the traffic), `restart` (the slow case has no surplus
+inside either window) and `named` (what Android fetched for an inside app leaves no surplus once it is named as its
+services').
 
 A snapshot that did not make Android count, or in which an app's count was still growing with nothing moved since, is not
 judged; nor is any surplus where the case `inside` could not say which kind of version it is.
@@ -102,17 +106,24 @@ A tag names what Android fetched for an app, but `TrafficStats.setThreadStatsTag
 If `tag-own` shows that Android records it, the product may say of such bytes "tagged as Android's downloads", beside the
 app's count, and never leave them out.
 
+**The floor of `around`** follows from the design's two bars, not from the runs: a surplus is made of the count of bytes
+outside, which may be 5 % off, and of the count of an app inside, which may be off by 1 % of its session or 64 KB. Of 2,055 kB
+in a session of 10 MB that leaves 1,852 kB, 90 %. It was set after both runs, whose shares were known; before, `around` asked
+only for more than 100 kB, which let 24 % pass. In `replaced`, the window between the replacements holds the 2 MB alone, since
+the lab can send an app's bytes around only by leaving it out: bytes that go around beside the app's own in the tunnel are
+measured by the sum over the whole session alone.
+
 **The verdict** of a version: it passes, or it fails and the summary says why, or the run was not whole and it is not judged.
 A version that fails gets no surplus stated.
 
 ### Where
 
 `.github/workflows/bytes-spike.yml`: one build, then one job per version, Android 10, 12, 13, 14 and 16, 11 to show how its
-double count is told, and 15, since W4 records no repeat there while 14 and 16 have it, on a push to `bh4-spike` that changes what it runs, or by hand. Each image is pinned by
-`lab/byte-count/emulator-images.tsv`. Chosen versions run alone by hand (`-f android=11`) or by a line
-`Bytes-spike-versions: 10 11 12` in the pushed commit's message. A job is green only where its version passes; its verdict is
-in the job's summary, and its files are the artifact `byte-log-android-N`. Android 17 is not run: its image does not hold up
-on GitHub's runners ([BH2's record](2026-12-bh2-sensor-log.md), "Where").
+double count is told, and 15, since W4 records no repeat there while 14 and 16 have it, on a push to `bh4-spike` that changes
+what it runs, or by hand. Each image is pinned by `lab/byte-count/emulator-images.tsv`. Chosen versions run alone by hand
+(`-f android=11`) or by a line `Bytes-spike-versions: 10, 15` in the pushed commit's message. A job is green only where its
+version passes; its verdict is in the job's summary, and its files are the artifact `byte-log-android-N`. Android 17 is not
+run: its image does not hold up on GitHub's runners ([BH2's record](2026-12-bh2-sensor-log.md), "Where").
 
 ### The A40 (commands written, not run)
 
@@ -147,7 +158,7 @@ repeated. The figures of 10, 11 and 12 are the second run's, those of 13, 14 and
 
 | Android | Verdict | `inside`: repeated beneath, received and sent | An app left out, at most off the server's count | An app inside, 10 MB: surplus | 2 MB around: shown |
 |---|---|---|---|---|---|
-| 10 | **passes** | 100 %, 100 % | 1.7 % | 0 | **24 %** |
+| 10 | **fails `around`**, holds the rest | 100 %, 100 % | 1.7 % | 0 | **24 %** |
 | 11 | **passes** | 100 %, 99.9 % | 2.1 % | 0 | 97 % |
 | 12 | **passes** | 100 %, 99.4 % | 2.2 % | 0 | 99 % |
 | 13 | **passes** | 100 %, 96 % | 2.1 % | 0 | 94 % |
@@ -155,9 +166,10 @@ repeated. The figures of 10, 11 and 12 are the second run's, those of 13, 14 and
 | 15 | not run yet | | | | |
 | 16 | **passes** | 99 %, 99 % | 2.1 % | 0 | 97 % |
 
-`around` asks only that the 2 MB show as a surplus above the bound (100 kB) and not as more than they were, so Android 10
-passes it with 484 kB of 2,055. The rule `named` was made from the first run's files, and 10, 11 and 12 then passed it on
-files it was not made from; 13, 14 and 16 passed it only on those it was made from.
+The table reads both runs by the floor of `around` as it stands now; the second run's own summary, made before it, says that 10
+passes. No run has had the case `replaced` yet: the next one, on 10 and 15, does. The rule `named` was made from the first
+run's files, and 10, 11 and 12 then held it on files it was not made from; 13, 14 and 16 held it only on those it was made
+from.
 
 **Why the first run was red on all six.**
 
@@ -231,8 +243,8 @@ over every case of the run the table above names, beside what the app moved that
   2. the end's reading before the tunnel goes down, with no query of Advanced's own in the 15 seconds before it. Where the
      tunnel cannot wait, the window ends at the last good reading;
   3. a tunnel replaced (the apps left out, the addresses) is an end and a start: a window never spans it. On Android 10
-     what was moved since the last count is otherwise lost to the app. That a reading before the replacement saves it was
-     not run; the readings before a stop did (`restart`, 19 kB short at most);
+     what was moved since the last count is otherwise lost to the app. That a reading before the replacement saves it is what
+     `replaced` measures, not run yet; the readings before a stop did (`restart`, 19 kB short at most);
   4. two readings that span a restart state what moved with no tunnel as a surplus (0.99 to 1.03 MB of the 1 MB here).
 - **An edge of Android's two-hour records** loses nothing between two readings of the same long period (13: +0.45 % for the
   app left out, no surplus inside); one reading from the session's start would have held 59 % of it. On the other versions

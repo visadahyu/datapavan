@@ -28,7 +28,12 @@ Judged, each by its name; a version passes only if all hold:
     kind       an inside app's bytes are either kept apart or repeated whole, not in part
     left-out   an app left out of the tunnel: its outside count within 5 % of the server's, each way
     inside     an app inside: no surplus above 1 % of its session or 64 KB, whichever is larger
-    around     the control: 2 MB that did go around the tunnel are shown as a surplus, and as no more than they were
+    around     the control: of 2 MB that did go around, while the tunnel was replaced twice with no reading, at least the floor
+               shows, and no more than they were. The floor is what the two rules above allow together: the app left out may be
+               5 % off, and the app inside 1 % of its session or 64 KB (90 % of the 2 MB beside 8 MB inside)
+    replaced   the same with a reading before each replacement, 16 s after the last query, and one after it: by the product's
+               windows, which end and start at a replacement, the 2 MB show to within 5 %, no window inside has a surplus,
+               and over the whole session at least the floor of `around` shows
     call       the call an app may make gives what the shell's dump holds outside the VPN
     tunnel     where the bytes are repeated: the tunnel's own count of the app is within 5 % of Android's on the VPN's network
     fresh      a reading 16 s after the last query holds the traffic before it, to within 5 %
@@ -46,11 +51,11 @@ import re
 import sys
 import tempfile
 
-EMULATOR = ["plain", "inside", "left-out", "together", "around", "late", "restart-slow", "restart-quick", "download-in",
+EMULATOR = ["plain", "inside", "left-out", "together", "around", "replaced", "late", "restart-slow", "restart-quick", "download-in",
             "download-out", "dns-in", "dns-out", "tag-own", "mobile", "switch", "edge"]
 # On the lab's phone nothing changes a setting: no network is switched and no clock is set.
 PHONE = [c for c in EMULATOR if c not in ("mobile", "switch", "edge")]
-JUDGED = ["kind", "left-out", "inside", "around", "call", "tunnel", "fresh", "restart", "named"]
+JUDGED = ["kind", "left-out", "inside", "around", "replaced", "call", "tunnel", "fresh", "restart", "named"]
 # Cases whose facts are told and never judged: a run without one of them is still whole.
 TOLD_ONLY = {"restart-quick", "download-out", "dns-out", "tag-own", "switch", "edge"}
 
@@ -303,6 +308,12 @@ def surplus(outside, tunnel, kind):
     return sum(max(0, outside[i] - less[i]) for i in (0, 1))
 
 
+def least(truth, payload):
+    """The least of a known surplus of [truth] bytes that must show in a session of [payload]: the design lets the count of
+    an app outside be 5 % off, and that of an app inside 1 % of its session or 64 KB; a surplus is made of both."""
+    return truth * (1 - SHARE) - bound(payload)
+
+
 def off(count, truth):
     """How far [count] is from [truth], the worse of the two ways, as a signed share; a way with no payload is left out."""
     shares = [(count[i] - truth[i]) / truth[i] for i in (0, 1) if truth[i] > 0]
@@ -331,6 +342,7 @@ class Verdict:
     def __init__(self):
         self.judged = collections.defaultdict(list)
         self.facts, self.missing, self.rows = [], [], []
+        self.short = False  # Whether `around` fell short of its floor, and did not state too much.
 
     def judge(self, name, ok, detail):
         self.judged[name].append((ok, detail))
@@ -462,12 +474,41 @@ def look(run):
         table("around", "around-a", "around-b", uid_in)
         over = over_the_tunnel(run.call("around-a", "around-b", uid_in), run.tunnel("around-a", "around-b", uid_in))
         truth = sum(run.truth("around-gap"))
-        v.judge("around", bound(payload) < over <= truth * (1 + SHARE) + FLOOR,
-                f"{kb(truth)} went around the tunnel, by the server's count: a surplus of {kb(over)} ({over / truth:.0%})")
+        v.short = over < least(truth, payload)
+        v.judge("around", least(truth, payload) <= over <= truth * (1 + SHARE) + FLOOR,
+                f"{kb(truth)} went around while the tunnel was replaced with no reading: {over / truth:.0%} of it shows, {kb(over)} "
+                f"(at least {least(truth, payload) / truth:.0%})")
         v.fact(f"around: Android left {ways(run.call('around-a', 'around-b', uid_own))} on Advanced's own count, over a tunnel set up "
                "again twice")
 
     attempt("around", around)
+
+    def replaced():
+        payload = run.moved("replaced-1", "true") + run.moved("replaced-2", "true") + run.moved("replaced-gap", "false")
+        a, b, truth = "replaced-a", "replaced-b", sum(run.truth("replaced-gap"))
+        run.settled(b, uid_in, payload)
+        table("replaced", a, b, uid_in)
+        for before, reading in ((a, "replaced-r1"), ("replaced-r2", "replaced-r3")):
+            if run.load("api", reading).elapsed - run.load("api", before).elapsed <= WAIT_MS:
+                raise NotWhole(f"the reading {reading} did not wait for Android's 15 seconds")
+
+        def between(one, two):
+            return over_the_tunnel(run.call(one, two, uid_in), run.tunnel(one, two, uid_in))
+
+        shown = between("replaced-r2", "replaced-r3")
+        v.judge("replaced", abs(shown / truth - 1) <= SHARE, f"{kb(truth)} went around between two replacements, a reading before "
+                f"each: the window between shows {kb(shown)} ({shown / truth:.1%})")
+        for one, two, what in ((a, "replaced-r1", "replaced-1"), ("replaced-r4", b, "replaced-2")):
+            moved = run.moved(what, "true")
+            false = between(one, two)
+            v.judge("replaced", false <= bound(moved), f"the window inside, {one[9:]} to {two[9:]}: a surplus of {kb(false)} over "
+                    f"{kb(moved)} (at most {kb(bound(moved))})")
+        whole = between(a, b)
+        v.judge("replaced", least(truth, payload) <= whole <= truth * (1 + SHARE) + FLOOR, f"over the whole session {whole / truth:.0%} "
+                f"shows, {kb(whole)} (at least {least(truth, payload) / truth:.0%}), beside `around`, the same with no reading")
+        v.fact(f"replaced: Android left {ways(run.call(a, b, uid_own))} on Advanced's own count")
+
+    attempt("replaced", replaced)
 
     def late():
         for case, net in (("late-in", "true"), ("late-out", "false")):
@@ -639,7 +680,10 @@ def check(folder):
     code = 1 if failed else 2 if v.missing else 0
     rule = {"apart": "a surplus is the app's count outside the VPN", "repeated": "a surplus is the app's count outside the VPN less the "
             "tunnel's own count of it"}.get(kind, "no rule gives a surplus here")
-    lines = [f"{release}: " + {0: f"PASSES: {rule}", 1: "FAILS: " + ", ".join(failed) + ": no surplus may be stated on this version",
+    no = "no surplus may be stated on this version"
+    if failed == ["around"] and v.short and v.judged["replaced"]:
+        no = "a surplus may be stated only with a reading before each replacement of the tunnel (replaced), and never across one"
+    lines = [f"{release}: " + {0: f"PASSES: {rule}", 1: "FAILS: " + ", ".join(failed) + f": {no}",
                                2: "NOT JUDGED: the run is not whole"}[code], ""]
     for name in JUDGED:
         for ok, detail in v.judged[name]:
@@ -659,7 +703,7 @@ class Phone:
     def __init__(self, folder, sdk, kind, broken=""):
         self.folder, self.sdk, self.kind, self.broken = pathlib.Path(folder), sdk, kind, broken
         self.android, self.tunnel = collections.defaultdict(lambda: [0, 0]), collections.defaultdict(lambda: [0, 0])
-        self.shown = {}
+        self.shown, self.uncounted = {}, collections.defaultdict(lambda: [0, 0])
         self.now, self.query, self.network, self.bucket = 1_797_500_000_000, 0, "wifi", 1_797_494_400
         self.fixture, self.server, self.snaps = [], [], []
 
@@ -683,6 +727,9 @@ class Phone:
         share = {"apart": 0, "repeated": 0.995, "in part": 0.4}[self.kind]
         if share:
             self.add(self.network, uid, [n * share for n in count], tag)
+            for t in {0, tag}:
+                for i in (0, 1):
+                    self.uncounted[self.network, uid, t, self.bucket][i] += int(count[i] * share)
         own = self.tunnel[socket or uid]
         slip = 0.8 if self.broken == "tunnel" else 1
         own[0] += int(count[0] * slip)
@@ -721,6 +768,17 @@ class Phone:
 
     def poll(self):
         self.shown = {k: list(c) for k, c in self.android.items()}
+        self.uncounted.clear()
+
+    def replace(self):
+        """The tunnel replaced, at which Android counts; as Android 10 does it (`forgets`), what it had not counted of the old
+        tunnel's apps by then stays with the VPN's own app."""
+        if self.broken in ("forgets", "forgets-all"):
+            for (network, uid, tag, bucket), count in self.uncounted.items():
+                self.add(network, self.UIDS["advanced"], count, tag)
+                for i in (0, 1):
+                    self.android[network, uid, tag, bucket][i] -= count[i]
+        self.poll()
 
     def engine(self, name, up=True):
         lines = ["log"] if up else ["no-tunnel"]
@@ -794,14 +852,40 @@ class Phone:
         self.snap("together-b")
         self.snap("around-a")
         self.move("in", "around-1", [("tcp-down", 4_000_000)], True)
+        self.replace()
         kept = {k: list(c) for k, c in self.android.items()}
         self.move("in", "around-gap", [("tcp-down", 1_500_000), ("tcp-up", 500_000)], False)
         if self.broken == "around":
             self.android.update(kept)
         if self.broken == "around-more":
             self.add(self.network, self.UIDS["in"], [600_000, 0])
+        if self.broken == "around-less":
+            self.add(self.network, self.UIDS["in"], [-300_000, 0])
+        self.replace()
         self.move("in", "around-2", [("tcp-down", 4_000_000)], True)
         self.snap("around-b")
+        self.snap("replaced-a")
+        self.move("in", "replaced-1", [("tcp-down", 4_000_000)], True)
+        if self.broken == "replaced-false":
+            self.add(self.network, self.UIDS["in"], [200_000 if self.kind == "apart" else 300_000, 0])
+        self.engine("replaced-r1")
+        # A reading that made Android count nothing, or none that helps, leaves the bytes to be forgotten.
+        if self.broken == "forgets-all":
+            self.query = self.now + 17_000
+        self.read("replaced-r1", 5_000 if self.broken == "replaced-early" else 17_000)
+        self.replace()
+        self.read("replaced-r2", 3_000)
+        self.engine("replaced-r2")
+        self.move("in", "replaced-gap", [("tcp-down", 1_500_000), ("tcp-up", 500_000)], False)
+        if self.broken == "replaced-short":
+            self.add(self.network, self.UIDS["in"], [-150_000, 0])
+        self.engine("replaced-r3")
+        self.read("replaced-r3", 17_000)
+        self.replace()
+        self.read("replaced-r4", 3_000)
+        self.engine("replaced-r4")
+        self.move("in", "replaced-2", [("tcp-down", 4_000_000)], True)
+        self.snap("replaced-b")
         self.read("late-0", 17_000)
         self.move("in", "late-in", [("tcp-down", 300_000)], True)
         self.move("out", "late-out", [("tcp-down", 300_000)], False)
@@ -881,7 +965,7 @@ def self_test():
         assert code == 0 and "PASSES" in lines[0] and rule in lines[0], (sdk, kind, code, lines)
         judged = {line.split()[1].rstrip(":") for line in lines if line.startswith("ok ")}
         assert judged == set(JUDGED) - (set() if kind == "repeated" else {"tunnel"}), (sdk, kind, judged)
-        assert len(rows) == 1 + 15, rows  # The head, and one row per app of each case that is compared.
+        assert len(rows) == 1 + 16, rows  # The head, and one row per app of each case that is compared.
         # What two readings miss is told: a start's reading within the 15 seconds, and one that spans the restart.
         text = "\n".join(lines)
         assert re.search(r"fact: restart-quick: between readings 2 and 3, .* ABOVE THE BOUND", text), text
@@ -899,10 +983,27 @@ def self_test():
         got = failing(lines)
         # A call that gives less than Android holds takes the app left out below its 5 % with the headers too, or not.
         assert code == 1 and broken in got and got <= {broken, "left-out" if broken == "call" else broken}, (broken, kind, code, got, lines)
-        assert "no surplus may be stated" in lines[0], lines[0]
+        assert ("only with a reading" if broken == "around" else "no surplus may be stated") in lines[0], lines[0]
     for kind in ("apart", "repeated"):
         code, lines, _ = verdict(34, kind, "around-more")
-        assert code == 1 and failing(lines) == {"around"}, (kind, lines)
+        assert code == 1 and failing(lines) == {"around"} and "no surplus may be stated" in lines[0], (kind, lines)
+    # The floor of `around`: 15 % short fails, and Android 10's way with a tunnel replaced fails it, where the readings of
+    # `replaced` save the app's bytes; the first line then says on what condition a surplus may be stated.
+    assert round(least(2_054_800, 10_000_000)) == 1_852_060
+    for kind in ("apart", "repeated"):
+        code, lines, _ = verdict(34, kind, "around-less")
+        assert code == 1 and failing(lines) == {"around"} and "only with a reading before each replacement" in lines[0], (kind, lines)
+    code, lines, _ = verdict(29, "repeated", "forgets")
+    assert code == 1 and failing(lines) == {"around"} and "only with a reading before each replacement" in lines[0], lines
+    assert any(line.startswith("ok   replaced: over the whole session 9") for line in lines), lines
+    # `replaced`: each of its parts broken alone, and a reading that does not save the bytes.
+    for broken, said in (("replaced-short", "the window between shows"), ("replaced-false", "the window inside, a to r1"),
+                         ("forgets-all", "over the whole session")):
+        code, lines, _ = verdict(34, "repeated", broken)
+        assert code == 1 and "replaced" in failing(lines) and "no surplus may be stated" in lines[0], (broken, lines)
+        assert any(line.startswith("FAIL replaced: ") and said in line for line in lines), (broken, lines)
+    code, lines, _ = verdict(34, "repeated", "replaced-early")
+    assert code == 2 and any("the reading replaced-r1 did not wait for Android's 15 seconds" in line for line in lines), lines
     code, lines, _ = verdict(34, "in part")
     assert code == 1 and "kind" in failing(lines), lines
     code, lines, _ = verdict(34, "repeated", "tunnel")
