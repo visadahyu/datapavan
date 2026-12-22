@@ -360,30 +360,29 @@ readers_stop() {
     done
     READERS=()
 }
-# Waits up to $3 seconds for a reading of the kind $1 that holds the words $2.
-reading_of() {
-    local until=$((SECONDS + $3))
-    while [ "$SECONDS" -lt "$until" ]; do
-        ! grep -qE -- "$2" "$KEEP/readings-$1" 2>/dev/null || return 0
-        sleep 1
-    done
-    return 1
+# Waits until the readings of the kind $1 hold more than $2 lines with the words $3, at most $4 seconds.
+readings_past() {
+    local until=$((SECONDS + $4))
+    while [ "$(grep -c -- "$3" "$KEEP/readings-$1" || true)" -le "$2" ] && [ "$SECONDS" -lt "$until" ]; do sleep 1; done
 }
 # The control $1 (before or after): the probe's toast, which the running reader of the toasts must see, and its icon in the bar.
+# Before, the bar is read here, twice; after, by the reader that runs since the tap, since Android gives the screen to one reader at a time:
+# of its next two readings the second began after the control.
 control() {
-    local seen by
-    seen=$(grep -c 'control=[1-9]' "$KEEP/readings-toast" || true)
+    local toasts bars
+    toasts=$(grep -c 'control=[1-9]' "$KEEP/readings-toast" || true)
     probe "$PROBE" "control-$1" none
     wait_line "indicators control-$1 done" 20
-    for by in pipe file; do
-        [ "$1" = before ] || by=$BAR_BY
-        BAR_BY=$by
-        A_BOUND=60 a_once shell "$(bar_reader 2)" >>"$KEEP/readings-bar" || true
-        ! tail -n 2 "$KEEP/readings-bar" | grep -q 'read=[1-9]' || break
-        [ "$1" = before ] || break
-    done
-    local until=$((SECONDS + 6))
-    while [ "$(grep -c 'control=[1-9]' "$KEEP/readings-toast" || true)" -le "$seen" ] && [ "$SECONDS" -lt "$until" ]; do sleep 1; done
+    if [ "$1" = before ]; then
+        for BAR_BY in pipe file; do
+            A_BOUND=60 a_once shell "$(bar_reader 2)" >>"$KEEP/readings-bar" || true
+            ! tail -n 2 "$KEEP/readings-bar" | grep -q 'read=[1-9]' || break
+        done
+    else
+        bars=$(grep -c '^bar ' "$KEEP/readings-bar" || true)
+        readings_past bar $((bars + 1)) '^bar ' 25
+    fi
+    readings_past toast "$toasts" 'control=[1-9]' 6
 }
 
 indicators() {
@@ -401,7 +400,8 @@ indicators() {
     control before
     # The bar and SystemUI's list are read from the tap on, for as long as the microphone is open.
     fixture contacts,media,mic 10 "$HAND_S"
-    reader_start bar "$(bar_reader 30)"
+    # As many as three minutes hold: it is ended with the others.
+    reader_start bar "$(bar_reader 999)"
     reader_start items "$READ_ITEMS"
     fixture_whole 45
     control after
