@@ -33,7 +33,7 @@ import org.visadahyu.datapavan.setup.Setup
  *   process of its own, says that the tunnel is off, and has this one come back ([Untold]).
  *
  * Only where the tunnel was meant to run: it ran in this boot, neither the user nor another VPN ended it since, and after an
- * update the user had not seen it off either, as after a "Force stop" in Android's settings, which tells the app nothing
+ * update Android still held its job, which a "Force stop" in Android's settings takes away, telling the app nothing
  * ([TunnelState.meantToRun]). Never before onboarding is done, but after a wipe while the tunnel ran ([next]), and never over
  * another VPN: `VpnService.prepare`, which could
  * take another's slot, is not called, and where another app holds it `establish` gives no tunnel, which ends the return as
@@ -137,7 +137,7 @@ internal object Return {
             val carried = kept?.copy != null
             val countInJob = carried || !setupDone || !open
             val row = if (countInJob) kept?.returns ?: 0 else TunnelState.returns(context)
-            val meant = meant(open, sealed.lost) { TunnelState.meantToRun(context, after) }
+            val meant = meant(open, sealed.lost) { TunnelState.meantToRun(context, after, job = job != null) }
             val next = next(after, meant, setupDone, inARow = row, carried, ran = job != null)
             Log.i(TAG, "After ${after.words}: $next, $row in a row before")
             when {
@@ -192,6 +192,9 @@ internal object Return {
 
     /** The tunnel is back: how long the notice stays ([noticeStaysMs]). */
     fun back(): Long = noticeStaysMs(before)
+
+    /** Whether a start that failed is told by the notice: its return's, and Android's always-on VPN's; the user sees his own. */
+    fun tellsFailure(returning: Boolean, byUser: Boolean): Boolean = returning || !byUser
 
     /** The tunnel stays off until the user starts it, and the notice says so. */
     fun gaveUp(context: Context) {

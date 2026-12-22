@@ -130,16 +130,9 @@ class ReturnTest {
     }
 
     @Test
-    fun anUpdateStartsNoTunnelThatTheUserSawOff() {
-        assertFalse("never seen off", TunnelState.offBefore(null, 20))
-        assertTrue("seen off under the install before", TunnelState.offBefore(10, 20))
-        assertFalse("the screen opened since the update, before its return", TunnelState.offBefore(20, 20))
-    }
-
-    @Test
     fun meantToRunIsThisBootsTunnelThatNobodyEnded() {
-        fun meant(after: Return.After, ranIn: Int = 7, now: Int = 7, slotTaken: Boolean = false, seen: Long? = null) =
-            TunnelState.meantToRun(after, ranIn, now, slotTaken, seen) { 20 }
+        fun meant(after: Return.After, ranIn: Int = 7, now: Int = 7, slotTaken: Boolean = false, job: Boolean = true, held: Boolean = true) =
+            TunnelState.meantToRun(after, ranIn, now, slotTaken, job, held)
         for (after in Return.After.entries) {
             assertTrue("$after: it ran in this boot", meant(after))
             assertFalse("$after: another VPN took the slot", meant(after, slotTaken = true))
@@ -147,12 +140,44 @@ class ReturnTest {
         assertFalse("in the one before", meant(UPDATE, ranIn = 6))
         assertFalse("stopped by the user, who takes the boot away", meant(UPDATE, ranIn = -1))
         assertFalse("a phone that counts no boots", meant(UPDATE, ranIn = -1, now = -1))
-        assertFalse("seen off before the update", meant(UPDATE, seen = 10))
-        assertTrue("seen off since the update alone", meant(UPDATE, seen = 20))
+        // A "Force stop" takes the job and tells the app nothing; so does a stop while the settings cannot be opened, for the disk.
+        assertFalse("ended with its job taken away, whatever was opened since", meant(UPDATE, job = false))
+        assertTrue("Android took no job, or a build that made none was updated", meant(UPDATE, job = false, held = false))
         // Android makes the service again, and runs the job, only for a tunnel that nobody ended.
-        assertTrue("it died before the start was written down", meant(DEATH, ranIn = -1))
-        assertTrue("a screen opened since the death", meant(DEATH, seen = 20))
-        assertTrue(meant(UNTOLD, ranIn = -1))
-        assertFalse("the user saw it off meanwhile, and left it so", meant(UNTOLD, seen = 20))
+        for (after in listOf(DEATH, UNTOLD)) assertTrue("$after before the start was written down", meant(after, ranIn = -1, held = false))
+    }
+
+    /** A job left behind by an end in between would start the tunnel twenty minutes after the user's stop. */
+    @Test
+    fun aJobThatGoesOnIsTakenBackWhereTheTunnelEndedMeanwhile() {
+        fun done(vararg runs: Boolean): Pair<Boolean, List<String>> {
+            val calls = mutableListOf<String>()
+            val left = runs.toMutableList()
+            return Carried.goesOn({ left.removeAt(0) }, { calls += "again" }, { calls += "take away" }) to calls
+        }
+        assertEquals(true to listOf("again"), done(true, true))
+        assertEquals("ended in between", true to listOf("again", "take away"), done(true, false))
+        assertEquals("no tunnel: it says so", false to emptyList<String>(), done(false))
+    }
+
+    @Test
+    fun aStartThatFailedIsToldButTheUsersOwn() {
+        assertTrue("a return", Return.tellsFailure(returning = true, byUser = false))
+        assertTrue("Android's always-on VPN, as after an update", Return.tellsFailure(returning = false, byUser = HeldStart.byUser("android.net.VpnService")))
+        assertFalse(Return.tellsFailure(returning = false, byUser = HeldStart.byUser(NetworkVpnService.ACTION_START)))
+    }
+
+    /** `VpnService` calls `onRevoke` on a binder's thread, and what a stop changes is the main thread's. */
+    @Test
+    fun aSlotTakenIsReadOnTheMainThreadAndLeavesNoTraceAfterAWipe() {
+        val service = java.io.File("src/main/java/org/visadahyu/datapavan/network/NetworkVpnService.kt").readText()
+        val body = service.substringAfter("override fun onRevoke() {").substringBefore("\n    }\n")
+        assertEquals("nothing before the main thread", "main.post {", body.lines().map(String::trim).first { it.isNotEmpty() && !it.startsWith("//") })
+        assertFalse("after a wipe it is not written", TunnelState.taken(leavesNoTrace = true))
+        assertTrue("but known, so that no tile takes the slot back", TunnelState.takenUnwritten)
+        assertTrue("else it is written", TunnelState.taken(leavesNoTrace = false))
+        val prefs = MemoryPreferences(mapOf("boot" to 7))
+        TunnelState.revoked(prefs)
+        assertEquals(mapOf<String, Any>("slot_taken" to true), prefs.all)
     }
 }

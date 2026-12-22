@@ -18,7 +18,7 @@ import org.visadahyu.datapavan.safety.capabilitiesOrNull
  * its start and again at each decision that needs them ([read]), the boot it last ran in, for "Off until you turn it on"
  * after a restart without always-on (ADR 0034), whether the tiles are in Quick Settings, the narrowest first hop's MTU of
  * the tunnel's latest two runs ([narrowestMtu]), and for its return by itself ([Return]) how many came in a row
- * ([returns]) and whether the user had seen it off ([seenOff]). They hold no app and no destination, and since W9's threat
+ * ([returns]) and whether Android holds the running tunnel's job ([jobHeld]). They hold no app and no destination, and since W9's threat
  * model's fixes (m2; its audit's J10) they are the seventh section of the settings sealed under key A ([SealedSettings],
  * [Stores.NETWORK_STATE]): that another VPN or the user took Advanced's slot, always-on, lockdown and the tiles are not in
  * a plain file. While those settings cannot be opened, the slot reads as taken ([slotTaken]), so that the tile opens the
@@ -64,6 +64,7 @@ internal object TunnelState {
     fun ran(context: Context, alwaysOn: Boolean, lockdown: Boolean) {
         alwaysOnFlow.value = alwaysOn
         lockdownFlow.value = lockdown
+        takenUnwritten = false
         if (leavesNoTrace) return
         val boot = boot(context)
         write(context) { prefs ->
@@ -72,7 +73,6 @@ internal object TunnelState {
                 putBoolean(LOCKDOWN, lockdown)
                 putInt(BOOT, boot)
                 remove(SLOT_TAKEN)
-                remove(SEEN_OFF)
             }
         }
     }
@@ -82,12 +82,14 @@ internal object TunnelState {
      * restart: the next boot shows plain "Off". The readings stay, for the checklist's "when it last ran". The user's own
      * stop frees the slot: nothing took it from the network part.
      */
-    fun stopped(context: Context, byUser: Boolean = false) = write(context) { prefs ->
-        if (prefs.contains(BOOT) || (byUser && prefs.contains(SLOT_TAKEN))) {
-            prefs.edit {
-                remove(BOOT)
-                remove(SEEN_OFF)
-                if (byUser) remove(SLOT_TAKEN)
+    fun stopped(context: Context, byUser: Boolean = false) {
+        if (byUser) takenUnwritten = false
+        write(context) { prefs ->
+            if (prefs.contains(BOOT) || (byUser && prefs.contains(SLOT_TAKEN))) {
+                prefs.edit {
+                    remove(BOOT)
+                    if (byUser) remove(SLOT_TAKEN)
+                }
             }
         }
     }
@@ -100,24 +102,32 @@ internal object TunnelState {
      * until the user's own start or stop, the tile does not start the network part but opens its screen, which says so
      * and starts only on a second tap (W9 part 2's review T2).
      */
-    fun revoked(context: Context) = write(context) { prefs ->
-        prefs.edit {
-            remove(BOOT)
-            remove(SEEN_OFF)
-            putBoolean(SLOT_TAKEN, true)
-        }
+    fun revoked(context: Context) {
+        if (taken(leavesNoTrace)) write(context, ::revoked)
     }
 
+    /** Keeps in memory that the slot is taken, until the next run or the user's stop: whether it is written too ([leavesNoTrace]). */
+    internal fun taken(leavesNoTrace: Boolean): Boolean {
+        takenUnwritten = true
+        return !leavesNoTrace
+    }
+
+    internal fun revoked(prefs: android.content.SharedPreferences) = prefs.edit {
+        remove(BOOT)
+        putBoolean(SLOT_TAKEN, true)
+    }
+
+    @Volatile
+    internal var takenUnwritten = false
+        private set
+
     /**
-     * The user opened the network screen, which says that the tunnel is off, and it ran in this boot with nothing told of its
-     * end: a "Force stop" in Android's settings ends it so, and an update weeks later must not start it ([meantToRun]). Kept
-     * until it runs again, as Android's time of Advanced's last install, so that a screen opened just after an update, before
-     * the update's own return, is told from one opened before it.
+     * Whether Android took the running tunnel's job ([Carried]). It keeps it through a death and an update, and takes it away at a
+     * "Force stop" in its settings, which tells the app nothing; and every end of the tunnel that the app knows of takes it away
+     * too, also where these settings cannot be opened then. So an update that finds none ended no tunnel ([meantToRun]).
      */
-    fun seenOff(context: Context) {
-        if (NetworkVpnService.running.value) return
-        val installed = installed(context)
-        write(context) { prefs -> if (prefs.contains(BOOT) && !prefs.contains(SEEN_OFF)) prefs.edit { putLong(SEEN_OFF, installed) } }
+    fun jobHeld(context: Context, held: Boolean) {
+        if (!leavesNoTrace) write(context) { prefs -> if (prefs.getBoolean(JOB, false) != held) prefs.edit { putBoolean(JOB, held) } }
     }
 
     /** When Android last installed or updated Advanced. */
@@ -126,27 +136,19 @@ internal object TunnelState {
     /**
      * Whether the tunnel was meant to run when [after] ended it (ADR 0034, amended on 2026-12-22): no other VPN took its place
      * ([revoked]), and:
-     * - **after a death,** nothing more: Android makes [Return.Keeper] again only for a tunnel that nobody ended, which a process
-     *   that died as its tunnel came up had no time to write down;
-     * - **long after,** where only [Carried]'s job tells it, the user has not seen it off since ([seenOff]);
-     * - **after an update,** it ran in this boot ([ran]), the user did not end it since ([stopped]), nor saw it off before.
+     * - **after a death,** nothing more: Android makes [Return.Keeper] again, and runs the job, only for a tunnel that nobody ended,
+     *   which a process that died as its tunnel came up had no time to write down;
+     * - **after an update,** it ran in this boot ([ran]), nobody ended it since ([stopped]), and its [job] is still there, where
+     *   Android took one ([jobHeld]): a build before 2026-12-22 made none.
      */
-    fun meantToRun(context: Context, after: Return.After): Boolean {
+    fun meantToRun(context: Context, after: Return.After, job: Boolean): Boolean {
         val prefs = prefs(context)
-        val seen = if (prefs.contains(SEEN_OFF)) prefs.getLong(SEEN_OFF, 0) else null
-        return meantToRun(after, prefs.getInt(BOOT, -1), boot(context), prefs.getBoolean(SLOT_TAKEN, false), seen) { installed(context) }
+        return meantToRun(after, prefs.getInt(BOOT, -1), boot(context), prefs.getBoolean(SLOT_TAKEN, false), job, prefs.getBoolean(JOB, false))
     }
 
     /** The rule of [meantToRun], for the JVM tests. */
-    fun meantToRun(after: Return.After, ranIn: Int, now: Int, slotTaken: Boolean, seen: Long?, installed: () -> Long): Boolean =
-        !slotTaken && when (after) {
-            Return.After.DEATH -> true
-            Return.After.UNTOLD -> seen == null
-            Return.After.UPDATE -> ranIn >= 0 && ranIn == now && !offBefore(seen, installed())
-        }
-
-    /** Whether the user saw the tunnel off ([seenOff], null for never) before the update that Android [installed]. */
-    fun offBefore(seen: Long?, installed: Long): Boolean = seen != null && seen != installed
+    fun meantToRun(after: Return.After, ranIn: Int, now: Int, slotTaken: Boolean, job: Boolean, held: Boolean): Boolean =
+        !slotTaken && (after != Return.After.UPDATE || (ranIn >= 0 && ranIn == now && (job || !held)))
 
     /** How many times in a row the tunnel was started again by itself ([Return]); a number alone. */
     fun returns(context: Context): Int = prefs(context).getInt(RETURNS, 0)
@@ -166,7 +168,7 @@ internal object TunnelState {
     fun slotTaken(context: Context): Boolean {
         val sealed = SealedSettings.of(context)
         val stored = prefs(context).getBoolean(SLOT_TAKEN, false)
-        return slotTaken(sealed.state == SealedSettings.State.OPEN, stored)
+        return slotTaken(sealed.state == SealedSettings.State.OPEN, stored || takenUnwritten)
     }
 
     /** The rule of [slotTaken]: what is stored where the sealed settings are open, else taken. */
@@ -275,7 +277,7 @@ internal object TunnelState {
     private const val BOOT = "boot"
     private const val SLOT_TAKEN = "slot_taken"
     private const val RETURNS = "returns"
-    private const val SEEN_OFF = "seen_off"
+    private const val JOB = "job"
     private const val MTU = "mtu"
     private const val MTU_BEFORE = "mtu_before"
     private const val TILE = "tile_"

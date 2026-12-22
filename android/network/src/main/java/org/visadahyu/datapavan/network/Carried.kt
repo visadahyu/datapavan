@@ -102,14 +102,15 @@ internal object Carried {
         live = true
         if (!goesOn) returns = 0
         // Off the main thread: 64 KB to Android, and the copy put together.
-        NetworkProcess.later { again(context) }
+        NetworkProcess.later { again(context)?.let { TunnelState.jobHeld(context, it) } }
     }
 
-    /** The job made anew with the copy as it stands, while the tunnel runs: at its times, and at once at a wipe. */
+    /**
+     * The job made anew with the copy as it stands, while the tunnel runs: at its times, and at once at a wipe. Whether Android
+     * took it; null where no tunnel runs.
+     */
     @Synchronized
-    fun again(context: Context) {
-        if (live) make(context, Frozen.copy())
-    }
+    fun again(context: Context): Boolean? = if (live) make(context, Frozen.copy()) else null
 
     /** The tunnel ran long enough: a row of returns ended. */
     @Synchronized
@@ -129,6 +130,11 @@ internal object Carried {
     fun end(context: Context) {
         live = false
         returns = 0
+        takeAway(context)
+    }
+
+    /** Also from the job's own process ([CarriedJob]). */
+    fun takeAway(context: Context) {
         scheduler(context)?.cancel(JOB)
     }
 
@@ -140,9 +146,9 @@ internal object Carried {
         null
     }
 
-    private fun make(context: Context, copy: Map<String, Map<String, Any>>?) {
+    private fun make(context: Context, copy: Map<String, Map<String, Any>>?): Boolean {
         val bytes = packed(returns, copy)
-        try {
+        return try {
             schedule(context, Bundle().apply { putByteArray(KEY, bytes) })
         } finally {
             bytes.fill(0)
@@ -150,17 +156,30 @@ internal object Carried {
     }
 
     /** The job made anew with [held] as it is: by [make], and by the job itself, which has it from Android and opens nothing of it. */
-    fun schedule(context: Context, held: Bundle) {
+    fun schedule(context: Context, held: Bundle): Boolean {
         val job = JobInfo.Builder(JOB, ComponentName(context, CarriedJob::class.java))
             .setMinimumLatency(LATENCY_MS)
             .setTransientExtras(held)
             .build()
-        try {
-            if (scheduler(context)?.schedule(job) != JobScheduler.RESULT_SUCCESS) Log.w(TAG, "Android did not take the job")
+        return try {
+            (scheduler(context)?.schedule(job) == JobScheduler.RESULT_SUCCESS).also { if (!it) Log.w(TAG, "Android did not take the job") }
         } catch (e: RuntimeException) {
             // As a maker's Android may refuse it: a death after a wipe then holds every app, and nothing counts it.
             Log.w(TAG, "Android refused the job", e)
+            false
         }
+    }
+
+    /**
+     * What the job does where it is run while the tunnel's service [runs]: it makes itself anew, and takes that back where the
+     * service is gone by then. The tunnel's end takes the job away before the service goes and once more as it goes, so none is left
+     * behind by an end in between, to start the tunnel twenty minutes after the user's stop.
+     */
+    fun goesOn(runs: () -> Boolean, again: () -> Unit, takeAway: () -> Unit): Boolean {
+        if (!runs()) return false
+        again()
+        if (!runs()) takeAway()
+        return true
     }
 
     private fun scheduler(context: Context): JobScheduler? = context.applicationContext.getSystemService(JobScheduler::class.java)
@@ -187,10 +206,7 @@ class CarriedJob : JobService() {
     private var asked: ServiceConnection? = null
 
     override fun onStartJob(params: JobParameters): Boolean {
-        if (Return.tunnelRuns(this)) {
-            Carried.schedule(this, params.transientExtras)
-            return false
-        }
+        if (Carried.goesOn({ Return.tunnelRuns(this) }, { Carried.schedule(this, params.transientExtras) }, { Carried.takeAway(this) })) return false
         Log.i("DatapavanCarried", "The tunnel is off and nothing said so")
         Notices.show(this, Notices.Kind.STOPPED, true, quiet = true)
         SummaryNotice.cancel(this)

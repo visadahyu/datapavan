@@ -620,8 +620,10 @@ address into the tunnel, as one default route each does, and Android sets the fi
   0012](0012-packet-engine.md)).
 
 **Only where the tunnel was meant to run:**
-- it ran in this boot, and the user did not stop it, nor, before an update, open the network screen with the tunnel off, as
-  after a "Force stop" in Android's settings, which tells the app nothing;
+- it ran in this boot, and the user did not stop it; and before an update its job is still there (`TunnelState.meantToRun`). Every
+  end that the app knows of takes the job away, and so does a "Force stop" in Android's settings, of which the app is told
+  nothing; a death and an update keep it (`JobSchedulerService`, read in Android 10, 12, 14 and 16). As first built, an update after a
+  "Force stop" started the tunnel unless the network screen had been opened (the review of 2026-12-23);
 - no other VPN took the slot: `VpnService.prepare` is not called, and Android gives a tunnel only to the app that holds it;
 - onboarding is done, but after a wipe while the tunnel ran, where a death alone brings it back, with the wipe's copy or
   holding every app (ADR 0047, decision 7, amended the same day);

@@ -1887,7 +1887,7 @@ class NetworkVpnService : VpnService() {
         val established = establish(wantedSetup())
         // null: the user's consent is missing or was withdrawn.
         if (established == null || !startEngine(established)) {
-            if (returning) Return.failed(this, slotGone = established == null && slotGone)
+            if (Return.tellsFailure(returning, HeldStart.byUser(intent?.action))) Return.failed(this, slotGone = established == null && slotGone)
             stop()
             return
         }
@@ -2389,9 +2389,12 @@ class NetworkVpnService : VpnService() {
      * start or stop, the tile opens the screen rather than taking the slot back (W9 part 2's review T2).
      */
     override fun onRevoke() {
-        TunnelState.revoked(this)
-        stop(Stretches.Why.TAKEN)
-        Notices.show(this, Notices.Kind.STOPPED, false)
+        // Android calls it on a thread of its own, and what a stop changes is the main thread's.
+        main.post {
+            TunnelState.revoked(this)
+            stop(Stretches.Why.TAKEN)
+            Notices.show(this, Notices.Kind.STOPPED, false)
+        }
     }
 
     override fun onCreate() {
