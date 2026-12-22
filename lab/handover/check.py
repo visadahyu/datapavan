@@ -57,12 +57,10 @@ CASES = OrderedDict((
     ("death-on-2", ("always-on", "death", 1)),
     ("update-on", ("always-on", "update", 1)),
     ("still-locked", ("locked", "nothing", 0)),
-    ("list-locked", ("locked", "list", 6)),
-    ("kept-locked", ("locked", "kept", 6)),
 ))
-# What may be done while connections without a VPN are blocked: the tunnel left alone or set up again, never gone. That switch
-# with no tunnel is lane 2's (ADR 0051, the maintainer, 2026-12-15): no case of it is added here.
-LOCKED = ("nothing", "list", "kept")
+# What may be done while connections without a VPN are blocked: nothing, the tunnel left alone. That switch with the tunnel gone,
+# or away for a moment, is lane 2's (ADR 0051): no case of it is added here.
+LOCKED = ("nothing",)
 # The cases in which nothing may leave outside the tunnel. A setup again that is said to have no gap is added here.
 HOLDS = ("still", "same", "address-back", "mtu", "still-locked")
 # When the straight app asks whether it is answered: "first" is after the first install, its tunnel started at once.
@@ -535,11 +533,7 @@ class MadeUp:
                 events[-1] += " told" if i == 0 else " measured"
             if done in ("same", "free", "mtu"):
                 continue
-            if phase == "locked":
-                # Android blocks the apps' own packets, and its resolver asks all the same.
-                self.ask(name, "c", 100 + i)
-                self.turned(name, "none", 80)
-            elif done in ("list", "death", "update"):
+            if done in ("list", "death", "update"):
                 self.outside(name, range(100 + 2 * i, 102 + 2 * i))
                 self.turned(name, "direct", 150 if done == "list" else 9_000)
             else:
@@ -615,8 +609,6 @@ def self_test():
                  "started by hand, 9 s after; outside",
                  "fact: death-on-1: the network part's process killed: without the VPN 1 times, for 9000 to 9000 ms; the tunnel came back "
                  "by itself, 9 s after; outside",
-                 "fact: list-locked: another app left out or taken back, 6 times: without the VPN 6 times, for 80 to 80 ms, with no network "
-                 "at all; outside the tunnel: 6 lookups by getaddrinfo (6 packets to the network's resolver, 500 tried)",
                  "fact: 2 new connections left between the cases, which none of them counts\n",
                  "fact: first: 5 of 5 connections and 5 of 5 lookups answered (rcodes 3,3,3,3,3); Android's ingress filter does not hold"):
         assert fact in text, f"not told: {fact}\n{text}"
@@ -646,7 +638,7 @@ def self_test():
                        ("fewer:death-on-1", "death-on-1: 'death' was done 0 times, not 1"),
                        ("unsaid:kept", "kept: the fixture did not say what it did of name-api"),
                        ("idle:kept", "kept: the fixture did nothing of tcp-new"),
-                       ("unended:kept-locked", "kept-locked: it did not run to its end"),
+                       ("unended:still-locked", "still-locked: it did not run to its end"),
                        ("no-answers:first", "first: the fixture did not say whether it was answered"),
                        ("no-filter:update", "update: Android's ingress filter was not asked for")):
         code, text, _ = judged(fault)

@@ -56,8 +56,7 @@ print(a.getsockname()[1], b.getsockname()[1], sep=",")')
     grep -qF "ok   mtu: the next start has the narrowest first hop met, 1380 (it has 1380)" "$out/run/summary.txt" || fail "the next start's MTU was not judged"
     grep -qE "^fact: death-on-2: .*; the tunnel came back by itself, " "$out/run/summary.txt" || fail "a tunnel that came back by itself was not told"
     grep -qE "^fact: update-on: .*; the tunnel came back only once it was started by hand, " "$out/run/summary.txt" || fail "a tunnel started by hand was not told"
-    grep -qE "^fact: list-locked: .*, with no network at all; outside the tunnel: [0-9]+ lookups by getaddrinfo \([0-9]+ packets to the network's resolver, [0-9]+ tried\)$" \
-        "$out/run/summary.txt" || fail "lookups that left while connections were blocked were not told"
+    grep -qF "ok   still-locked: nothing leaves outside the tunnel" "$out/run/summary.txt" || fail "the case with connections blocked was not judged"
     [ -z "${HANDOVER_SHOW:-}" ] || cat "$out/run/summary.txt"
 )
 judged 0 "" &
