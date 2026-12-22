@@ -19,6 +19,8 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executor;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -28,7 +30,8 @@ import java.util.concurrent.atomic.AtomicLong;
  *
  * - {@code tcp-new}: a new TCP connection after another, each of which sends its mark once it is made;
  * - {@code udp-new}: a new UDP socket every 2 ms, which says the way out it is given and sends a datagram;
- * - {@code name-c}: names asked one after another through the C library's getaddrinfo, which Java's InetAddress calls;
+ * - {@code name-c}: names asked through the C library's getaddrinfo, which Java's InetAddress calls, each on a thread of its
+ *   own, so that one goes out all along also where answers take seconds;
  * - {@code name-api}: names asked through Android's own DnsResolver;
  * - {@code tcp-open}, {@code udp-open}: marks sent every 4 ms on one connection, and from one connected UDP socket, opened
  *   before and kept for as long as they work.
@@ -43,10 +46,9 @@ final class HandoverTraffic {
     private static final Map<String, HandoverTraffic> RUNNING = new ConcurrentHashMap<>();
     private static final Map<InetAddress, String> KNOWN = new ConcurrentHashMap<>();
     private static final Executor SAME_THREAD = Runnable::run;
-    private static final int NAME_THREADS = 4;
     private static final int TCP_THREADS = 3;
-    /** Lookups of Android's resolver that may wait for their answer at once: each kind goes on while some wait. */
-    private static final int API_WAITING = 48;
+    /** Lookups of a kind that may wait for their answer at once: Android's resolver takes 256 of an app's. */
+    private static final int WAITING = 96;
     /** How many connections and lookups {@link #ask} asks, and DNS's word for a name that does not exist (RFC 1035). */
     private static final int ASKED = 5;
     private static final int NO_SUCH_NAME = 3;
@@ -197,7 +199,7 @@ final class HandoverTraffic {
         switch (kind) {
             case "tcp-new": begin(kind, TCP_THREADS, this::tcpNew); break;
             case "udp-new": begin(kind, 1, this::udpNew); break;
-            case "name-c": begin(kind, NAME_THREADS, this::nameC); break;
+            case "name-c": begin(kind, 1, this::nameC); break;
             case "name-api": begin(kind, 1, this::nameApi); break;
             case "tcp-open": begin(kind, 1, this::tcpOpen); break;
             case "udp-open": begin(kind, 1, this::udpOpen); break;
@@ -318,18 +320,28 @@ final class HandoverTraffic {
     }
 
     private void nameC(Sum sum) {
+        Semaphore waiting = new Semaphore(WAITING);
+        ExecutorService threads = Executors.newCachedThreadPool();
         while (going()) {
-            try {
-                InetAddress.getAllByName(question('c', sum.number.incrementAndGet()));
-            } catch (IOException e) {
-                sum.none.incrementAndGet();
+            if (waiting.tryAcquire()) {
+                String question = question('c', sum.number.incrementAndGet());
+                threads.execute(() -> {
+                    try {
+                        InetAddress.getAllByName(question);
+                    } catch (IOException e) {
+                        sum.none.incrementAndGet();
+                    } finally {
+                        waiting.release();
+                    }
+                });
             }
             pause(8);
         }
+        threads.shutdown();
     }
 
     private void nameApi(Sum sum) throws Exception {
-        Semaphore waiting = new Semaphore(API_WAITING);
+        Semaphore waiting = new Semaphore(WAITING);
         DnsResolver.Callback<List<InetAddress>> answered = new DnsResolver.Callback<List<InetAddress>>() {
             @Override
             public void onAnswer(List<InetAddress> answer, int rcode) {

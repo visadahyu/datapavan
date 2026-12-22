@@ -56,7 +56,7 @@ print(a.getsockname()[1], b.getsockname()[1], sep=",")')
     grep -qF "ok   mtu: the next start has the narrowest first hop met, 1380 (it has 1380)" "$out/run/summary.txt" || fail "the next start's MTU was not judged"
     grep -qE "^fact: death-on-2: .*; the tunnel came back by itself, " "$out/run/summary.txt" || fail "a tunnel that came back by itself was not told"
     grep -qE "^fact: update-on: .*; the tunnel came back only once it was started by hand, " "$out/run/summary.txt" || fail "a tunnel started by hand was not told"
-    grep -qE "^fact: list-locked: .*, with no network at all; outside the tunnel: [0-9]+ lookups by getaddrinfo \([0-9]+ packets to the network's resolver\)$" \
+    grep -qE "^fact: list-locked: .*, with no network at all; outside the tunnel: [0-9]+ lookups by getaddrinfo \([0-9]+ packets to the network's resolver, [0-9]+ tried\)$" \
         "$out/run/summary.txt" || fail "lookups that left while connections were blocked were not told"
     [ -z "${HANDOVER_SHOW:-}" ] || cat "$out/run/summary.txt"
 )
@@ -64,5 +64,9 @@ judged 0 "" &
 one=$!
 judged 1 leaks &
 other=$!
-wait "$one" && wait "$other"
+# Each read by itself: in a list joined by "&&", set -e passes a failure of the first by.
+bad=0
+wait "$one" || bad=1
+wait "$other" || bad=1
+[ "$bad" = 0 ] || exit 1
 echo "== lab/handover/test-run.sh passed: every case on a made-up device, one with nothing leaving and one with a lookup"

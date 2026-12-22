@@ -122,6 +122,10 @@ class Device:
     def service(self, words):
         if not self.tunnel:
             return "No services match"
+        # As Android 10 answers at times, with nothing asked of the service.
+        if "setup-again" in words and not self.settings.get("refused"):
+            self.settings["refused"] = True
+            return "Error dumping service info: (Unknown error -2147483646) activity"
         said = [f"  setups kept {self.setups['kept']} anew {self.setups['anew']}",
                 f"  always-on {str(self.always_on).lower()} lockdown {str(self.locked).lower()} off-since-restart false"]
         if "left-out-set" in words:
@@ -138,7 +142,8 @@ class Device:
             asked = words[words.index("addresses-force") + 1]
             if asked not in ("auto", self.address):
                 self.address = asked
-                self.set_up("anew", 0.02)
+                # Long enough that a busy computer's threads see each one.
+                self.set_up("anew", 0.06)
             said.append(f"  addresses-forced {asked}")
         said.append(f"  addresses {self.address} 10.1.10.1")
         if "first-hop-measure" in words:
@@ -161,7 +166,7 @@ class Device:
         properties = {"sys.boot_completed": "1", "ro.kernel.qemu": "1", "ro.boot.qemu": "1", "ro.build.version.sdk": "35"}
         for pattern, reply in (
                 (r"install ", lambda: self.install(words[-1])),
-                (r"logcat -d .*-s ", lambda: "\n".join(self.log)),
+                (r"logcat .*-s ", lambda: "\n".join(self.log)),
                 (r"shell getprop ", lambda: properties.get(words[-1], "test")),
                 (r"shell service check", lambda: "Service package: found"),
                 (r"shell cmd package list", lambda: "\n".join(f"package:{p} uid:{u}" for p, u in UIDS.items())),

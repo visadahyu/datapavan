@@ -106,9 +106,10 @@ RUN=h$(date -u +%Y%m%d%H%M%S)
 } >"$OUT/run.txt"
 say "the handover check: run $RUN, API $SDK_INT"
 
-SERVER_PID="" ALWAYS_ON_SET=0
+SERVER_PID="" FOLLOW_PID="" ALWAYS_ON_SET=0
 cleanup() {
     [ -z "$SERVER_PID" ] || kill "$SERVER_PID" 2>/dev/null || true
+    [ -z "$FOLLOW_PID" ] || { pkill -P "$FOLLOW_PID" || true; kill "$FOLLOW_PID" 2>/dev/null || true; }
     keep_logs || true
     if [ "$ALWAYS_ON_SET" = 1 ]; then
         ad shell settings delete secure always_on_vpn_app >/dev/null 2>&1 || true
@@ -116,13 +117,20 @@ cleanup() {
     fi
 }
 trap cleanup EXIT
-# The fixtures' lines, read again at each case's end and before each restart, which empties Android's log; and the whole log,
-# for a reader of what Android did.
-keep_fixtures() { ad logcat -d -v epoch -s HandoverFixture:I 2>/dev/null | grep "run=$RUN " >>"$OUT/fixture.log" || true; }
-keep_logs() {
-    keep_fixtures
-    ad logcat -d -v epoch 2>/dev/null >>"$OUT/logcat.txt" || true
+# The fixtures' lines, followed as they come, from before the first case to the last, across the restarts: read only at a
+# case's end, its first lines were gone from Android's log on Android 12 (run 51034900940), whose log the emulator makes small
+# again at each boot. A line read twice is one to the check.
+: >"$OUT/fixture.log"
+follow_fixtures() {
+    while :; do
+        adb -s "$SERIAL" logcat -v epoch -s HandoverFixture:I </dev/null 2>/dev/null >>"$OUT/fixture.log" || true
+        sleep 1
+    done
 }
+follow_fixtures &
+FOLLOW_PID=$!
+# The whole log, for a reader of what Android did.
+keep_logs() { ad logcat -d -v epoch 2>/dev/null >>"$OUT/logcat.txt" || true; }
 
 python3 -I "$HERE/server.py" "${PORTS%,*}" "${PORTS#*,}" >>"$OUT/run.log" 2>&1 &
 SERVER_PID=$!
@@ -173,7 +181,18 @@ start_tunnel() {
     timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez start true </dev/null >/dev/null || true
     within 30 tunnel_up || die "the network part's tunnel did not come up"
 }
-net() { ad shell dumpsys activity service "$NETWORK_SERVICE" "$@" | tr -d '\r' | sed 's/^ *//'; }
+# Android 10 answered "Error dumping service info: (Unknown error -2147483646)" at times (run 51034900940), a transaction that
+# failed and so asked nothing of the service: it is asked again.
+net() {
+    local said
+    for _ in 1 2 3; do
+        said=$(ad shell dumpsys activity service "$NETWORK_SERVICE" "$@" 2>&1 | tr -d '\r' | sed 's/^ *//')
+        grep -q '^Error dumping service info' <<<"$said" || break
+        echo "== $(head -1 <<<"$said"): asked again ($*)" >>"$OUT/run.log"
+        sleep 1
+    done
+    printf '%s\n' "$said"
+}
 takes() { # the network part's debug command $2..., which answers with a line that begins with $1
     local answer=$1
     shift
@@ -189,7 +208,7 @@ fixture() { ad shell am start -n "$1/$ACT" "${@:2}" >/dev/null; }
 # Both fixtures in sight again, after Advanced's screen covered them: Android would freeze them there.
 in_sight() { fixture "$ROUTED"; fixture "$STRAIGHT"; }
 fixture_said() { # whether the fixtures' log holds $2 lines or more of the case $1 that match $3
-    [ "$(ad logcat -d -v epoch -s HandoverFixture:I 2>/dev/null | grep "run=$RUN case=$1 " | grep -cE -- "$3" || true)" -ge "$2" ]
+    [ "$(grep "run=$RUN case=$1 " "$OUT/fixture.log" | grep -E -- "$3" | sort -u | wc -l)" -ge "$2" ]
 }
 begin() {
     note "begin $1"
@@ -205,7 +224,6 @@ end() {
     for pkg in "$ROUTED" "$STRAIGHT"; do fixture "$pkg" --es halt "$1"; done
     # The last lookups end once Android gives them up.
     within 90 fixture_said "$1" 6 ' total ' || say "$1: the fixtures did not say all they did"
-    keep_fixtures
     note "end $1"
 }
 
@@ -341,16 +359,21 @@ ask() {
     fixture "$STRAIGHT" --es run "$RUN" --es ask "$1" --es server "10.0.2.2:${PORTS#*,}"
     within 40 fixture_said "$1" 1 'kind=answers' || say "$1: the fixture did not say whether it was answered"
     ad shell dumpsys activity service "$NETWORK_SERVICE" dns-strict on dns-only on >/dev/null
-    keep_fixtures
     note "filter $1 $(filter_of)"
 }
-# As scripts/adb-ui.sh's keep_filter reads it: the connectivity service prints the map by UID from Android 13, netd before.
+# As scripts/adb-ui.sh's keep_filter reads it: the connectivity service prints the map by UID from Android 13, netd before,
+# whom Android's policy lets root alone ask, not the shell. An image whose kernel gives Android no BPF has no such filter.
 filter_of() {
-    local map service=connectivity
-    [ "$SDK_INT" -ge 33 ] || service=netd
-    map=$(ad shell dumpsys "$service" trafficcontroller 2>/dev/null) || true
-    printf '%s\n' "$map" | grep -E "UidOwnerMap|^ *$UID_ADVANCED " >>"$OUT/run.log" || true
-    if ! grep 'UidOwnerMap' <<<"$map" >/dev/null; then
+    local map
+    if [ "$SDK_INT" -ge 33 ]; then
+        map=$(ad shell dumpsys connectivity trafficcontroller 2>&1) || true
+    else
+        map=$(ad shell su 0 dumpsys netd trafficcontroller 2>&1) || true
+    fi
+    { echo "== Android's firewall map, and Advanced's own entries ($UID_ADVANCED):"; grep -E "UidOwnerMap|BPF module|^ *$UID_ADVANCED " <<<"$map" || head -3 <<<"$map"; } >>"$OUT/run.log"
+    if grep 'BPF module status: NONE' <<<"$map" >/dev/null; then
+        echo none
+    elif ! grep 'UidOwnerMap' <<<"$map" >/dev/null; then
         echo unread
     elif ingress_filter_line "$UID_ADVANCED" <<<"$map" >/dev/null; then
         echo held

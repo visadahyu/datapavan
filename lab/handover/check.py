@@ -73,6 +73,7 @@ SAID = {"nothing": "nothing done", "same": "the same list of apps asked for agai
         "mtu": "a narrower first hop met", "update": "Advanced updated",
         "death": "the network part's process killed"}
 FILTER = {"clear": "Android's ingress filter does not hold Advanced", "held": "ANDROID'S INGRESS FILTER HOLDS ADVANCED",
+          "none": "this image has no ingress filter",
           "unread": "Android's ingress filter could not be read"}
 ROUTED = ("tcp-new", "udp-new", "name-c", "name-api")
 STRAIGHT = ("tcp-open", "udp-open")
@@ -307,9 +308,11 @@ def whole(run, name):
             raise NotWhole(f"the fixture did not say what it did of {kind}")
         if not total["tried"]:
             raise NotWhole(f"the fixture did nothing of {kind}")
-    first = run.turns[name][0][2] if run.turns[name] else None
+    if not run.turns[name] or run.turns[name][0][1] != "start":
+        raise NotWhole("the fixture's first lines are lost")
+    first = run.turns[name][0][2]
     if first != ("direct" if phase == "before" else "inside"):
-        raise NotWhole(f"the app was {first or 'nowhere'} at its start")
+        raise NotWhole(f"the app was {first} at its start")
     if phase == "before":
         # The control: every kind is seen where nothing keeps it, and the capture misses little.
         for kind in ("udp-new", "name-c", "name-api") + STRAIGHT:
@@ -336,7 +339,8 @@ def told(run, name):
         if count:
             way = "to" if kind in ROUTED else "from"
             where = ", ".join(f"{n} packets {way} {place}" for place, n in sorted(run.to[name, kind].items()))
-            parts.append(f"{count} {KINDS[kind]}" + (f" ({where})" if where else ""))
+            tried = f", {run.totals[name, kind]['tried']} tried" if kind.startswith("name") else ""
+            parts.append(f"{count} {KINDS[kind]}" + (f" ({where}{tried})" if where else ""))
     return left, "; ".join(parts) or "nothing"
 
 
@@ -515,7 +519,8 @@ class MadeUp:
             for n in range(1, 11):
                 self.straight(name, n, "inside")
         first = "direct" if not inside or fault == "not-inside" else "inside"
-        self.say(name, "routed", f"kind=turn at={at} from=start to={first}")
+        if fault != "log-cut":
+            self.say(name, "routed", f"kind=turn at={at} from=start to={first}")
         sent = 0
         if not inside:
             sent = 40 if fault == "missed" else 20
@@ -592,8 +597,8 @@ def self_test():
     assert code == 0, text
     assert {"ours.pcap", "summary.txt", "results.tsv"} <= files
     for fact in ("fact: none: nothing done: never without the VPN; outside the tunnel: 20 new connections; 20 datagrams of new UDP sockets; "
-                 "20 lookups by getaddrinfo (20 packets to the network's resolver); 20 lookups by Android's DnsResolver (20 packets to the "
-                 "network's resolver); 20 marks of an open connection (20 packets from the phone's own); 20 marks of an open UDP socket",
+                 "20 lookups by getaddrinfo (20 packets to the network's resolver, 500 tried); 20 lookups by Android's DnsResolver (20 packets "
+                 "to the network's resolver, 500 tried); 20 marks of an open connection (20 packets from the phone's own); 20 marks of an open UDP socket",
                  "fact: still: nothing done: never without the VPN; outside the tunnel: nothing\nok   still: nothing leaves",
                  "fact: same: the same list of apps asked for again, 3 times, the tunnel set up again 0 times: never without the VPN; "
                  "outside the tunnel: nothing\nok   same: nothing leaves",
@@ -604,14 +609,14 @@ def self_test():
                  "fact: list: another app left out or taken back, 6 times: without the VPN 6 times, for 150 to 150 ms; outside the tunnel: "
                  "12 new connections; 12 datagrams",
                  "fact: kept: set up again with the list kept, 6 times: without the VPN 6 times, for 12 to 12 ms; outside the tunnel: "
-                 "6 lookups by Android's DnsResolver (6 packets to the tunnel's DNS address); 6 marks of an open connection (6 packets "
+                 "6 lookups by Android's DnsResolver (6 packets to the tunnel's DNS address, 500 tried); 6 marks of an open connection (6 packets "
                  "from the tunnel's address); 6 marks of an open UDP socket",
                  "fact: update: Advanced updated: without the VPN 1 times, for 9000 to 9000 ms; the tunnel came back only once it was "
                  "started by hand, 9 s after; outside",
                  "fact: death-on-1: the network part's process killed: without the VPN 1 times, for 9000 to 9000 ms; the tunnel came back "
                  "by itself, 9 s after; outside",
                  "fact: list-locked: another app left out or taken back, 6 times: without the VPN 6 times, for 80 to 80 ms, with no network "
-                 "at all; outside the tunnel: 6 lookups by getaddrinfo (6 packets to the network's resolver)",
+                 "at all; outside the tunnel: 6 lookups by getaddrinfo (6 packets to the network's resolver, 500 tried)",
                  "fact: 2 new connections left between the cases, which none of them counts\n",
                  "fact: first: 5 of 5 connections and 5 of 5 lookups answered (rcodes 3,3,3,3,3); Android's ingress filter does not hold"):
         assert fact in text, f"not told: {fact}\n{text}"
@@ -634,6 +639,8 @@ def self_test():
                        ("no-next-start", "mtu: no start after it said its MTU"),
                        ("blind:still", "still: the capture holds nothing of tcp-open that Advanced carried"),
                        ("not-inside:list", "list: the app was direct at its start"),
+                       ("log-cut:list", "list: the fixture's first lines are lost"),
+                       ("log-cut:still", "still: the fixture's first lines are lost"),
                        ("missed:none", "none: the capture holds 20 of the 40 datagrams that the app sent"),
                        ("fewer:list", "list: 'list' was done 5 times, not 6"),
                        ("fewer:death-on-1", "death-on-1: 'death' was done 0 times, not 1"),
