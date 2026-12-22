@@ -72,14 +72,18 @@ def networks(lines):
 
 
 def table_routes(lines, interface):
-    """The destinations of the routes over the interface in Android's table for it (the main and local tables aside)."""
+    """The destinations of the routes over the interface in Android's table for it. Not the kernel's main and local tables, nor
+    the second one of Android 14's netd ("wlan0_local"), which holds what is on the link alone: a socket bound to its network,
+    as the network part's resolver's are, never uses it, and nothing beyond the link is reached by it."""
     found = []
     for line in lines:
         words = line.split()
         if "table" not in words or "dev" not in words:
             continue
         table = words[words.index("table") + 1]
-        if table in ("local", "main") or words[words.index("dev") + 1] != interface:
+        if table in ("local", "main") or table.endswith("_local") or (table.isdigit() and int(table) >= 10**9):
+            continue
+        if words[words.index("dev") + 1] != interface:
             continue
         if words[0] in ("local", "broadcast", "multicast", "anycast"):
             continue
@@ -140,7 +144,7 @@ def facts(text):
             fact["wifi_v4_default"] = "default" in table_routes(v4, of["interface"]) if v4 else None
     got = " ".join(line.strip() for line in parts.get("route get", []) if line.strip())
     if got:
-        # "RTNETLINK answers: Network is unreachable", or "10.0.2.2 dev wlan0 table wlan0 src 10.0.2.16 ...".
+        # "RTNETLINK answers: Network is unreachable", or "10.153.53.1 via 10.0.2.2 dev wlan0 table wlan0 src 10.0.2.16 ...".
         fact["route_get"] = "unreachable" not in got and " dev " in f" {got} "
     if interface:
         for line in parts.get("ip neigh", []):
@@ -362,7 +366,8 @@ def _observation(default="wifi", routes=True, rule=None, get=True, neighbour="RE
     lines = [
         "== time", "1797939734", "== ip rule",
         "0:\tfrom all lookup local",
-        "16000:\tfrom all fwmark 0x10064/0x1ffff iif lo lookup wlan0",
+        "16000:\tfrom all fwmark 0x10064/0x1ffff iif lo lookup wlan0 ",
+        "26000:\tfrom all fwmark 0x0/0x10000 iif lo lookup wlan0_local ",
         f"31000:\tfrom all fwmark 0x0/0xffff iif lo lookup {rule or interface}",
         "32000:\tfrom all unreachable",
         "== ip -4 route show table all",
@@ -370,20 +375,22 @@ def _observation(default="wifi", routes=True, rule=None, get=True, neighbour="RE
         "10.0.2.0/24 dev eth0 table eth0 proto static scope link",
         "10.0.2.0/24 dev wlan0 proto kernel scope link src 10.0.2.16",
         "local 10.0.2.16 dev wlan0 table local proto kernel scope host src 10.0.2.16",
+        "10.0.2.0/24 dev wlan0 table wlan0_local proto static scope link",
+        "10.0.2.0/24 dev wlan0 table 1000000016 proto static scope link",
     ]
     if routes:
         lines += ["default via 10.0.2.2 dev wlan0 table wlan0 proto static", "10.0.2.0/24 dev wlan0 table wlan0 proto static scope link"]
     lines += [
         "== ip -6 route show table all", "default via fe80::2 dev wlan0 table wlan0 proto ra metric 1024 expires 1700sec",
         "== ip neigh", f"10.0.2.2 dev {interface} lladdr 52:55:0a:00:02:02 {neighbour}",
-        "== route get", f"10.0.2.2 dev {interface} table {interface} src 10.0.2.16 mark 0x20064 uid 0" if get else "RTNETLINK answers: Network is unreachable",
+        "== route get", f"10.153.53.1 via 10.0.2.2 dev {interface} table {interface} src 10.0.2.16 mark 0x20064 uid 0" if get else "RTNETLINK answers: Network is unreachable",
         "== filter", held,
         "== connectivity", f"Active default network: {100 if default == 'wifi' else 101}",
         _agent(100, "WIFI", base + ("&VALIDATED" if "wifi" in validated else ""), "wlan0", wlan) if wifi else "",
         _agent(101, "CELLULAR", base + ("&VALIDATED" if "mobile" in validated else ""), "eth0", "0.0.0.0/0 -> 10.0.2.2 eth0 mtu 1500"),
         "== network part", f"    mtu 1500 first-hop {'1500' if routes else '-'} 1500",
     ]
-    lines += [f"    flow tcp 10.1.10.1:337{n:02} 10.0.2.2:8790 2000 {flow} - - - - - -" for n, flow in enumerate(flows)]
+    lines += [f"    flow tcp 10.1.10.1:337{n:02} 10.153.53.1:8790 2000 {flow} - - - - - -" for n, flow in enumerate(flows)]
     return "\n".join(lines) + "\n"
 
 
@@ -430,7 +437,8 @@ def self_test():
     assert cause(None) == "not-told"
     fact = facts(_observation(**DEAD))
     assert (fact["default"], fact["interface"], fact["validated"]) == (100, "wlan0", False)
-    # Android's account keeps the routes the kernel lost; the kernel's own IPv6 route stays; the main table's is not Android's.
+    # Android's account keeps the routes the kernel lost; the kernel's own IPv6 route stays; the main table's is not
+    # Android's, and what is left in the second table for the link itself does not make the network one that has its routes.
     assert fact["android_v4_default"] and not fact["kernel_v4_default"] and fact["kernel_v6_default"] and fact["kernel_v4"] == "none"
     assert fact["route_get"] is False and facts(_observation())["route_get"] is True
     assert (fact["first_hop"], fact["tcp_unreachable"], fact["tcp_opened"]) == ("- 1500", 1, 0)

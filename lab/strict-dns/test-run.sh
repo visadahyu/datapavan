@@ -37,7 +37,7 @@ rounds() (
     echo "{$FRESH${2:+, $2}}" >"$TEST_STATE"
     ROOT="$ROOT" bash -c '
         set -euo pipefail
-        PKG=org.visadahyu.datapavan.advanced
+        PKG=org.visadahyu.datapavan.advanced PROVIDER=10.153.53.1
         . "$ROOT/scripts/adb-ui.sh"
         cleanup() { echo cleaned >>"$STRICT_DNS_OUT.cleaned"; }
         fail() { echo "FAILED: $*" >&2; exit 1; }

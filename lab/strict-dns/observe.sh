@@ -18,10 +18,10 @@ observe() {
         echo "== time"
         seen 5 shell "date +%s; cut -d' ' -f1 /proc/uptime"
         seen 10 shell 'for of in "rule" "-4 route show table all" "-6 route show table all" "neigh" "addr"; do echo "== ip $of"; ip $of 2>&1; done; echo "== /proc/net/dev"; cat /proc/net/dev'
-        # How the kernel routes a socket an app protected from its own VPN, on Android's default network: netd marks it with
-        # the network's number and the bit 0x20000 (AOSP, Fwmark.h).
+        # How the kernel routes a socket an app protected from its own VPN, on Android's default network, to the lab's address
+        # beyond the emulator's link: netd marks it with the network's number and the bit 0x20000 (AOSP, Fwmark.h).
         echo "== route get"
-        [ -z "$default" ] || seen 5 shell "ip route get 10.0.2.2 mark $(printf '0x%x' $((0x20000 | default))) 2>&1"
+        [ -z "$default" ] || seen 5 shell "ip route get 10.153.53.1 mark $(printf '0x%x' $((0x20000 | default))) 2>&1"
         echo "== connectivity"
         echo "$account"
         if [ -n "${PART:-}" ]; then

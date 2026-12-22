@@ -47,11 +47,13 @@ mkdir -p "$ROUNDS_OUT"
 said() { printf '%s\n' "$(IFS=$'\t'; echo "$*")" >>"$ROUND/said.tsv"; }
 
 # A TCP connection of the shell's own UID (adb's shell is root here, whose flows are no app's), IPv4, to the server on this
-# computer: said by phase, with its time in ms. Inside the tunnel it is the network part's connection that must reach it.
+# computer: said by phase, with its time in ms. Inside the tunnel it is the network part's connection that must reach it. By
+# the address of the lab's provider, which only a default route reaches: 10.0.2.2 is on the emulator's own link, and Android
+# 14 keeps the link's routes in a second table too, by which an unbound socket could reach it on a network with no other.
 connects() {
     local began answer ms
     began=$(date +%s%3N)
-    answer=$(timeout -k 2 12 adb shell "su 2000 sh -c 'printf \"GET /ping HTTP/1.0\r\n\r\n\" | toybox nc -w 6 10.0.2.2 $PORT' 2>&1" </dev/null | tr -d '\r' || true)
+    answer=$(timeout -k 2 12 adb shell "su 2000 sh -c 'printf \"GET /ping HTTP/1.0\r\n\r\n\" | toybox nc -w 6 $PROVIDER $PORT' 2>&1" </dev/null | tr -d '\r' || true)
     ms=$(($(date +%s%3N) - began))
     if [[ $answer == *pong* ]]; then
         said tcp "$1" ok "$ms"
@@ -103,12 +105,13 @@ wifi_back() {
     within 40 wifi_whole
 }
 # From before the Wi-Fi connects until its first probes have failed, the device itself takes every IPv4 route netd adds to the
-# Wi-Fi's own table (1000 and the interface's number: AOSP, RouteController) within some 50 ms. Android's account keeps them.
+# Wi-Fi's own tables within some 50 ms: 1000 and the interface's number, and since Android 14 a thousand million and it (AOSP,
+# RouteController). Android's account keeps them.
 wifi_dead() {
     adb shell svc wifi disable </dev/null
     within 20 no_wifi || { said not-made "Wi-Fi did not go off"; return 1; }
     within 60 mobile_default || { said not-made "mobile data did not become the default network"; return 1; }
-    adb shell "rm -f /data/local/tmp/strict-dns-stop; nohup sh -c 'i=0; while [ \$i -lt 2400 ] && [ ! -e /data/local/tmp/strict-dns-stop ]; do ip -4 route flush table \$((1000 + \$(cat /sys/class/net/wlan0/ifindex))); i=\$((i + 1)); sleep 0.05; done' >/dev/null 2>&1 </dev/null &" </dev/null
+    adb shell "rm -f /data/local/tmp/strict-dns-stop; nohup sh -c 'i=0; while [ \$i -lt 2400 ] && [ ! -e /data/local/tmp/strict-dns-stop ]; do n=\$(cat /sys/class/net/wlan0/ifindex); ip -4 route flush table \$((1000 + n)); ip -4 route flush table \$((1000000000 + n)); i=\$((i + 1)); sleep 0.05; done' >/dev/null 2>&1 </dev/null &" </dev/null
     wifi_joins || { said not-made "Wi-Fi did not connect"; return 1; }
     sleep "${STRICT_DNS_SETTLE:-10}"
     adb shell touch /data/local/tmp/strict-dns-stop </dev/null
