@@ -306,6 +306,16 @@ lab_gates() {
     # check of a run, each of its expectations broken once, and its scripts' syntax.
     python3 -I "$ROOT/lab/sensor-log/check_ops.py" --self-test
     bash -n "$ROOT/lab/sensor-log/build-ops.sh"
+    # BH10's rows of what Android records of an install (docs/spikes/2026-12-bh10-install-sources.md): the fixtures, each
+    # with the permissions of its own list (their build refuses any other); the check of a run, each of its expectations
+    # broken once; the scripts' syntax, the emulator's own one under sh.
+    echo "== Lab: BH10's install-source fixtures build with the SDK's tools alone, and the check of a run passes its self-test"
+    "$ROOT/lab/install-sources/build.sh" >/dev/null
+    python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/install-sources/store.apk \
+        "$ROOT"/build/install-sources/system.apk "$ROOT"/build/install-sources/reader.apk
+    python3 -I "$ROOT/lab/install-sources/check.py" --self-test
+    bash -n "$ROOT/lab/install-sources/run.sh"
+    sh -n "$ROOT/lab/install-sources/device.sh"
 }
 
 # A lab app's manifest $1, and the APK $2 its build made, name no INTERNET permission: the fixture never uploads

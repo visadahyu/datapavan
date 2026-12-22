@@ -1,0 +1,459 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""BH10's lab rows of ADR 0050, decision 5, item 1: the cases of run.sh, and the check of a run.
+
+    lab/install-sources/check.py --cases emulator|phone   the cases run.sh runs, one a line: name, need, steps
+    lab/install-sources/check.py --button UI.XML          "x y text" of the button the package installer's screen offers
+                                                          to install or update; fails where there is none
+    lab/install-sources/check.py OUT                      checks the run in OUT, writes rows.tsv and summary.txt
+    lab/install-sources/check.py --markdown ROWS...       the rows.tsv files given as one table, the versions that
+                                                          recorded the same on one line
+    lab/install-sources/check.py --self-test
+
+What Android records is what the run measures, so no value of it is judged: the rule of ADR 0050, decision 1, is fixed
+against the rows afterwards. What is judged is whether each row is what it says it is:
+
+  1. every case of the run has its file, whole, with the steps the case has;
+  2. every step did its work in its own way: the version it installs is there after it; adb said "Success"; the store's
+     session was asked about, confirmed by a tap on the package installer's screen and answered as installed; the APK
+     handed over was opened and confirmed by a tap; the system fixture's session was answered as installed, and nobody
+     was asked; the rename was made; the store fixture is gone;
+  3. the reader answered with the version, the source (Android 11 and later) and the dates, and what it reads agrees
+     with the privileged reader's, the originating package aside, and with the package service's own dump;
+  4. the fixtures are what the rows call them: the store fixture an ordinary app without INSTALL_PACKAGES, the system
+     fixture a system app that holds it, the phone's package installer found;
+  5. each of the two dates falls within one step of the case, which the row names.
+
+Exit status: 0 when all of it holds, 3 when something does not, 2 when files are missing.
+"""
+import argparse
+import csv
+import os
+import re
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+P = "org.visadahyu.lab.installsource."
+APP, STORE, SYSTEM, READER = P + "app", P + "store", P + "system", P + "reader"
+
+# Name, "system" where the case needs the system fixture ("-" otherwise), steps (run.sh says what each does), what it
+# shows. In run.sh's order: the three ways every phone has first, then, once the system fixture is in place, the same
+# three again with the privileged reader, and the rest.
+CASES = [
+    ("adb", "-", "adb:1", "an install over adb"),
+    ("store", "-", "store:1", "a store that is an ordinary app: its session, confirmed by the person"),
+    ("opened", "-", "open:1", "an APK a browser or a file manager opens: the phone's package installer"),
+    ("store-renamed", "-", "store:1 rename", "the installer of record changed after the install"),
+    ("store-gone", "-", "store:1 gone", "the store uninstalled after the install"),
+    ("store-then-adb", "-", "store:1 adb:2", "installed by a store, updated over adb"),
+    ("adb-then-store", "-", "adb:1 store:2", "installed over adb, updated by a store"),
+    ("adb-again", "system", "adb:1", "an install over adb, read by the privileged reader too"),
+    ("store-again", "system", "store:1", "a store's install, read by the privileged reader too"),
+    ("opened-again", "system", "open:1", "an opened APK, read by the privileged reader too"),
+    ("adb-names-store", "system", "adb-named:store", "an install over adb that names an ordinary app as its installer"),
+    ("adb-names-system", "system", "adb-named:system", "an install over adb that names a system app as its installer"),
+    ("system", "system", "system:1", "a store that came with the phone: its session, which nobody is asked about"),
+    ("system-names-store", "system", "system-named:store", "the same, naming another app as the installer of record"),
+    ("store-then-system", "system", "store:1 system:2", "installed by a store, updated by a system app"),
+    ("system-then-store", "system", "system:1 store:2", "installed by a system app, updated by a store"),
+]
+COLUMNS = ["android", "sdk", "case", "steps", "installing", "installing_system", "installing_holds", "initiating",
+           "initiating_system", "initiating_holds", "initiating_key_platform", "originating", "package_source", "owner",
+           "reason", "first", "last", "package_installer", "run"]
+# The package installers' screens, AOSP's, Google's and Samsung's, and what their positive button says.
+INSTALLERS = re.compile(r"com\.(google\.|samsung\.|sec\.)?android\.packageinstaller$")
+WORDS = {"install", "update", "install anyway", "update anyway"}
+
+
+def cases_for(kind):
+    return [c for c in CASES if kind == "emulator" or c[1] != "system"]
+
+
+def button(text):
+    """Where the package installer's screen offers to install or update: "x y text", or None."""
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError:
+        return None
+    parent = {child: node for node in root.iter() for child in node}
+    for node in root.iter("node"):
+        if (node.get("text") or "").strip().casefold() not in WORDS or not INSTALLERS.match(node.get("package", "")):
+            continue
+        target = node
+        while target.get("clickable") != "true" and target in parent and parent[target].tag == "node":
+            target = parent[target]
+        bounds = re.match(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]$", target.get("bounds", ""))
+        if target.get("clickable") != "true" or target.get("enabled", "true") != "true" or not bounds:
+            continue
+        left, top, right, bottom = map(int, bounds.groups())
+        return f"{(left + right) // 2} {(top + bottom) // 2} {node.get('text').strip()}"
+    return None
+
+
+def words(line):
+    return dict(w.split("=", 1) for w in line.split() if "=" in w)
+
+
+def read_case(text):
+    """One case's file: its steps with their taps, adb's answers and the fixtures' lines, and what each reader said."""
+    case = {"steps": {}, "taps": {}, "said": {}, "log": {}, "reader": {}, "privileged": {}, "dump": {}, "stored": {}, "end": False}
+    for line in text.splitlines():
+        head, _, rest = line.partition(" ")
+        if head == "end":
+            case["end"] = True
+        elif head == "step":
+            number, _, facts = rest.partition(" ")
+            case["steps"][int(number)] = words(facts)
+        elif head in ("tap", "said", "log"):
+            number, _, facts = rest.partition(" ")
+            case[{"tap": "taps"}.get(head, head)].setdefault(int(number), []).append(facts)
+        elif head in ("reader", "privileged"):
+            kind, _, facts = rest.partition(" ")
+            facts = words(facts)
+            if kind == "named":
+                case[head].setdefault("named", {})[facts.get("package")] = facts
+            elif kind == "installer":
+                case[head].setdefault("installer", {})[facts.get("by")] = facts
+            else:
+                case[head][kind] = facts
+        elif head in ("dump", "stored"):
+            key, _, value = rest.split(" ")[-1].partition("=")
+            case[head].setdefault(key, value.strip('"'))
+    return case
+
+
+def judge_step(number, step, planned, case):
+    """What of one step is not as the case plans it."""
+    way, _, arg = planned.partition(":")
+    out = []
+    logs, taps, said = (case[k].get(number, []) for k in ("log", "taps", "said"))
+    want = arg if arg in ("1", "2") else {"rename": "1", "gone": "1"}.get(way, "1")
+    if step.get("way") != way:
+        return [f"step {number} is {step.get('way')}, not {way}"]
+    if step.get("version") != want:
+        out.append(f"step {number} ({planned}) left version {step.get('version') or 'none'}, not {want}")
+    asked = any("result answer=asks" in line for line in logs)
+    done = any("result answer=installed" in line for line in logs)
+    if way.startswith("adb") and said != ["Success"]:
+        out.append(f"step {number} ({planned}): adb said {said}")
+    if way == "store" and not (asked and done and taps):
+        out.append(f"step {number} ({planned}): asked={asked} tapped={len(taps)} installed={done}")
+    if way == "open" and not (any("open answer=opened" in line for line in logs) and taps):
+        out.append(f"step {number} ({planned}): not opened and confirmed (taps {len(taps)})")
+    if way.startswith("system") and (not done or asked or taps):
+        out.append(f"step {number} ({planned}): installed={done} asked={asked} tapped={len(taps)}")
+    if way == "rename" and not any("rename answer=done" in line for line in logs):
+        out.append(f"step {number} (rename) was not made: {logs}")
+    if way == "gone" and said != ["Success"]:
+        out.append(f"step {number} (gone): adb said {said}")
+    return out
+
+
+def date_of(case, value):
+    """The step whose time the date falls in, "step N", or None. The latest first: a step ends seconds after its install,
+    and the next may start within the same second."""
+    for number, step in sorted(case["steps"].items(), reverse=True):
+        if int(step.get("start", 0)) * 1000 <= value <= (int(step.get("end", 0)) + 1) * 1000 - 1:
+            return f"step {number}"
+    return None
+
+
+def judge(name, steps, case, sdk):
+    """What is wrong with a case, and its row."""
+    out = []
+    planned = steps.split()
+    if not case["end"]:
+        out.append("the file has no end")
+    if sorted(case["steps"]) != list(range(1, len(planned) + 1)):
+        return out + [f"its steps are {sorted(case['steps'])}, not 1 to {len(planned)}"], None
+    for number, plan in enumerate(planned, 1):
+        out += judge_step(number, case["steps"][number], plan, case)
+    reader = case["reader"]
+    app, source, record = reader.get("app", {}), reader.get("source", {}), reader.get("record", {}).get("installer")
+    if "done" not in reader or app.get("answer") != "read" or record is None or (sdk >= 30 and source.get("answer") != "read"):
+        return out + ["the reader did not answer"], None
+    last_version = [s.partition(":")[2] for s in planned if s.partition(":")[2] in ("1", "2")][-1:] or ["1"]
+    if app.get("version") != last_version[0]:
+        out.append(f"the reader read version {app.get('version')}, not {last_version[0]}")
+    installing = source.get("installing") if sdk >= 30 else record
+    initiating = source.get("initiating") if sdk >= 30 else "unavailable"
+    if installing != record:
+        out.append(f"getInstallSourceInfo names {installing}, getInstallerPackageName {record}")
+    if case["dump"].get("installerPackageName", "null") != record:
+        # The dump keeps the name of an installer that is gone; an app is told nothing of it.
+        if "gone" not in planned:
+            out.append(f"the reader read the installer {record}, the package service holds {case['dump'].get('installerPackageName')}")
+    privileged = case["privileged"]
+    originating = "-"
+    if privileged:
+        for key in ("installing", "initiating", "owner", "package_source"):
+            if sdk >= 30 and privileged.get("source", {}).get(key) != source.get(key):
+                out.append(f"the readers differ on {key}: {source.get(key)}, {privileged.get('source', {}).get(key)}")
+        for key in ("version", "first", "last"):
+            if privileged.get("app", {}).get(key) != app.get(key):
+                out.append(f"the readers differ on {key}: {app.get(key)}, {privileged.get('app', {}).get(key)}")
+        originating = privileged.get("source", {}).get("originating", "-") if sdk >= 30 else "-"
+    named = reader.get("named", {})
+    for package, system in ((STORE, "false"), (SYSTEM, "true")):
+        facts = named.get(package)
+        if facts and (facts.get("system"), facts.get("holds_install")) != (system, system):
+            out.append(f"{package} is system={facts.get('system')} holds_install={facts.get('holds_install')}, not {system}")
+    found = reader.get("installer", {}).get("view", {}).get("package", "null")
+    if found == "null":
+        out.append("no package installer was found on the phone")
+    dates = {}
+    for key in ("first", "last"):
+        dates[key] = date_of(case, int(app.get(key, "0")))
+        if dates[key] is None:
+            out.append(f"the {key} date, {app.get(key)}, falls in no step")
+    reason = case["dump"].get("installReason") or case["stored"].get("install-reason") or "-"
+    row = {
+        "case": name, "steps": steps, "installing": installing, "initiating": initiating, "originating": originating,
+        "initiating_key_platform": reader.get("initiating-key", {}).get("platform_key", "-"),
+        "package_source": source.get("package_source", "unavailable"), "owner": source.get("owner", "unavailable"),
+        "reason": reason, "first": dates["first"] or "-", "last": dates["last"] or "-", "package_installer": found,
+    }
+    for role, package in (("installing", installing), ("initiating", initiating)):
+        row[role + "_system"] = named.get(package, {}).get("system", "-")
+        row[role + "_holds"] = named.get(package, {}).get("holds_install", "-")
+    return out, row
+
+
+def check(folder):
+    def text(name):
+        with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
+            return f.read()
+
+    run = {}
+    listed = []
+    for line in text("run.txt").splitlines():
+        key, _, value = line.partition(" ")
+        if key == "case":
+            listed.append(value.split(" ", 2))
+        else:
+            run[key] = value
+    sdk = int(run["sdk"])
+    problems, rows = [], []
+    if not listed:
+        problems.append("the run lists no case")
+    if any(need == "system" for _, need, _ in listed) and run.get("system-fixture") != "yes":
+        problems.append(f"the system fixture was not in place ({run.get('system-fixture', 'never tried')})")
+    for name, _, steps in listed:
+        try:
+            case = read_case(text(f"case-{name}.txt"))
+        except FileNotFoundError:
+            problems.append(f"{name}: not run")
+            continue
+        wrong, row = judge(name, steps, case, sdk)
+        problems += [f"{name}: {w}" for w in wrong]
+        if row:
+            rows.append({"android": run["android"], "sdk": sdk, "run": run.get("github-run", "local"), **row})
+    with open(os.path.join(folder, "rows.tsv"), "w", encoding="utf-8", newline="") as f:
+        writer = csv.DictWriter(f, COLUMNS, delimiter="\t", lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(rows)
+    lines = [f"Android {run['android']} (API {sdk}), {run['fingerprint']}: {len(rows)} rows of {len(listed)} cases"]
+    lines += [f"NOT AS PLANNED {p}" for p in problems] or ["every case is what it says it is"]
+    summary = "\n".join(lines) + "\n"
+    with open(os.path.join(folder, "summary.txt"), "w", encoding="utf-8") as f:
+        f.write(summary)
+    print(summary + "\n" + markdown(rows))
+    return 3 if problems else 0
+
+
+def short(value):
+    value = str(value).replace(P, "lab:").replace("com.google.android.packageinstaller", "g:packageinstaller")
+    return value.replace("|", "/")
+
+
+def markdown(rows):
+    """One line a case and distinct record, with the Android versions that gave it."""
+    seen = {}
+    shown = ["installing", "initiating", "originating", "package_source", "reason", "first", "last"]
+    for row in rows:
+        key = (row["case"], *(short(row[c]) for c in shown))
+        seen.setdefault(key, []).append(str(row["android"]))
+    order = {c[0]: i for i, c in enumerate(CASES)}
+    lines = ["| Case | Android | " + " | ".join(c.replace("_", " ") for c in shown) + " |", "|" + "---|" * (len(shown) + 2)]
+    for key, versions in sorted(seen.items(), key=lambda item: (order.get(item[0][0], 99), int(item[1][0]))):
+        lines.append(f"| {key[0]} | {', '.join(versions)} | " + " | ".join(key[1:]) + " |")
+    return "\n".join(lines) + "\n"
+
+
+# --- The self-test: a made-up run that passes, and each expectation broken once.
+
+MADE = {"adb": 1_800_000_000, "store": 1_800_000_100, "opened": 1_800_000_200, "store-gone": 1_800_000_300,
+        "store-then-system": 1_800_000_400, "system": 1_800_000_500}
+
+
+def made_up():
+    """The files of a small run on a made-up Android 14, as run.sh writes them."""
+    installer = "com.google.android.packageinstaller"
+    listed = [c for c in CASES if c[0] in MADE]
+    files = {"run.txt": "kind emulator\nsdk 34\nandroid 14\nfingerprint made/up\ngithub-run 7\n"
+             + "".join(f"case {n} {need} {steps}\n" for n, need, steps, _ in listed) + "system-fixture yes\n"}
+    facts = {STORE: "system=false updated=false enabled=true holds_install=false platform_key=false",
+             SYSTEM: "system=true updated=false enabled=true holds_install=true platform_key=false",
+             installer: "system=true updated=false enabled=true holds_install=true platform_key=false",
+             "com.android.shell": "system=true updated=false enabled=true holds_install=true platform_key=true"}
+    sources = {"adb": (None, "com.android.shell", 1, 0), "store": (STORE, STORE, 2, 4), "opened": (installer, installer, 3, 4),
+               "store-gone": (None, None, 2, 4), "store-then-system": (SYSTEM, SYSTEM, 0, 3), "system": (SYSTEM, SYSTEM, 0, 3)}
+    for name, need, steps, _ in listed:
+        at, lines, version = MADE[name], [], "1"
+        for number, step in enumerate(steps.split(), 1):
+            way, _, arg = step.partition(":")
+            version = arg or version
+            if way in ("adb", "gone"):
+                lines.append(f"said {number} Success")
+            if way in ("store", "open"):
+                lines.append(f"tap {number} 700 1400 Install")
+            lines.append(f"step {number} way={way} arg={arg or '-'} version={version} start={at + 20 * (number - 1)} end={at + 20 * number}")
+            if way == "open":
+                lines.append(f"log {number} open answer=opened version=1")
+            if way in ("store", "system"):
+                lines.append(f"log {number} session answer=committed version={version}")
+                lines += [f"log {number} result answer=asks"] if way == "store" else []
+                lines.append(f"log {number} result answer=installed")
+        installing, initiating, source, reason = sources[name]
+        # An update's time within the second the step before it ended in.
+        last = at + (20 if len(steps.split()) > 1 and steps.split()[1] != "gone" else 3)
+        for who in ("reader", "privileged") if need == "system" else ("reader",):
+            lines += [f"{who} reader package={READER} sdk=34 holds_install=false",
+                      f"{who} app answer=read version={version} system=false first={(at + 3) * 1000 + 250} last={last * 1000 + 250}",
+                      f"{who} source answer=read installing={installing or 'null'} initiating={initiating or 'null'} "
+                      f"originating=null owner=null package_source={source}",
+                      f"{who} record installer={installing or 'null'}"]
+            lines += [f"{who} named package={p} answer=read {facts[p]}" for p in dict.fromkeys((installing, initiating)) if p]
+            lines += [f"{who} initiating-key answer=read platform_key={'true' if name == 'adb' else 'false'}",
+                      f"{who} installer by=view package={installer} answer=read {facts[installer]}", f"{who} done"]
+        lines += [f"dump installerPackageName={installing or ('null' if name != 'store-gone' else STORE)}", f"dump installReason={reason}", "end"]
+        files[f"case-{name}.txt"] = "\n".join(lines) + "\n"
+    return files
+
+
+def run_made_up(files):
+    with tempfile.TemporaryDirectory() as folder:
+        for name, content in files.items():
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                f.write(content)
+        stdout, sys.stdout = sys.stdout, open(os.devnull, "w", encoding="utf-8")
+        try:
+            code = check(folder)
+        finally:
+            sys.stdout.close()
+            sys.stdout = stdout
+        with open(os.path.join(folder, "summary.txt"), encoding="utf-8") as f:
+            summary = f.read()
+        with open(os.path.join(folder, "rows.tsv"), encoding="utf-8") as f:
+            return code, summary, {r["case"]: r for r in csv.DictReader(f, delimiter="\t")}
+
+
+def self_test():
+    code, summary, rows = run_made_up(made_up())
+    assert code == 0 and "every case is what it says it is" in summary, summary
+    assert list(rows) == [c[0] for c in CASES if c[0] in MADE], list(rows)
+    assert (rows["adb"]["installing"], rows["adb"]["initiating"], rows["adb"]["initiating_holds"]) == ("null", "com.android.shell", "true"), rows["adb"]
+    assert (rows["store-then-system"]["first"], rows["store-then-system"]["last"]) == ("step 1", "step 2"), rows["store-then-system"]
+    assert (rows["store"]["reason"], rows["store"]["package_source"], rows["store"]["installing_system"]) == ("4", "2", "false"), rows["store"]
+
+    def broken(name, old, new, expected, count=1):
+        files = made_up()
+        assert old in files[name], f"self-test: {old!r} is not in {name}"
+        files[name] = files[name].replace(old, new, count)
+        got, said, _ = run_made_up(files)
+        assert got == 3 and expected in said, f"self-test: {got}, {expected!r} not in:\n{said}"
+
+    # 1. Every case, whole, with its steps.
+    files = made_up()
+    del files["case-store.txt"]
+    code, summary, _ = run_made_up(files)
+    assert code == 3 and "store: not run" in summary, summary
+    broken("case-store.txt", "\nend\n", "\n", "store: the file has no end")
+    broken("case-store-then-system.txt", "step 2 way=system", "said 2 x way=system", "its steps are [1], not 1 to 2")
+    broken("run.txt", "system-fixture yes", "system-fixture failed", "the system fixture was not in place (failed)")
+    broken("run.txt", "".join(f"case {c[0]} {c[1]} {c[2]}\n" for c in CASES if c[0] in MADE), "", "the run lists no case")
+    # 2. Every step in its own way.
+    broken("case-adb.txt", "step 1 way=adb arg=1 version=1", "step 1 way=adb arg=1 version=", "left version none, not 1")
+    broken("case-adb.txt", "step 1 way=adb ", "step 1 way=store ", "step 1 is store, not adb")
+    broken("case-adb.txt", "said 1 Success", "said 1 Failure", "adb said ['Failure']")
+    broken("case-store.txt", "tap 1 700 1400 Install\n", "", "asked=True tapped=0 installed=True")
+    broken("case-store.txt", "log 1 result answer=asks\n", "", "asked=False tapped=1 installed=True")
+    broken("case-store.txt", "log 1 result answer=installed", "log 1 result answer=failed", "asked=True tapped=1 installed=False")
+    broken("case-opened.txt", "tap 1 700 1400 Install\n", "", "not opened and confirmed (taps 0)")
+    broken("case-opened.txt", "open answer=opened", "open answer=refused", "not opened and confirmed (taps 1)")
+    broken("case-system.txt", "log 1 result answer=installed", "log 1 result answer=asks\nlog 1 result answer=installed", "installed=True asked=True")
+    broken("case-store-gone.txt", "said 2 Success", "said 2 Failure", "step 2 (gone): adb said ['Failure']")
+    assert judge_step(1, {"way": "rename", "version": "1"}, "rename", {"log": {1: ["rename answer=refused"]}, "taps": {}, "said": {}})
+    assert not judge_step(1, {"way": "rename", "version": "1"}, "rename", {"log": {1: ["rename answer=done record=x"]}, "taps": {}, "said": {}})
+    # 3. The readers' answers.
+    broken("case-store.txt", "reader done\n", "", "store: the reader did not answer")
+    broken("case-store.txt", "reader source answer=read", "reader source answer=refused", "store: the reader did not answer")
+    broken("case-store.txt", "app answer=read version=1", "app answer=read version=2", "the reader read version 2, not 1")
+    broken("case-store.txt", f"reader record installer={STORE}", f"reader record installer={READER}", "getInstallerPackageName " + READER)
+    broken("case-store.txt", f"dump installerPackageName={STORE}", "dump installerPackageName=null", "the package service holds null")
+    broken("case-system.txt", f"privileged source answer=read installing={SYSTEM} initiating={SYSTEM}",
+           f"privileged source answer=read installing={SYSTEM} initiating=null", "the readers differ on initiating")
+    broken("case-system.txt", "privileged app answer=read version=1 system=false first=1", "privileged app answer=read version=1 system=false first=2",
+           "the readers differ on first")
+    # 4. The fixtures.
+    broken("case-store.txt", f"named package={STORE} answer=read system=false", f"named package={STORE} answer=read system=true", f"{STORE} is system=true")
+    broken("case-system.txt", f"named package={SYSTEM} answer=read system=true updated=false enabled=true holds_install=true",
+           f"named package={SYSTEM} answer=read system=true updated=false enabled=true holds_install=false", f"{SYSTEM} is system=true holds_install=false")
+    broken("case-adb.txt", "installer by=view package=com.google.android.packageinstaller", "installer by=view package=null", "no package installer was found")
+    # 5. The dates.
+    broken("case-adb.txt", f"first={MADE['adb'] + 3}250", "first=1000", "the first date, 1000, falls in no step")
+    # The installer's button, and what is not it.
+    node = '<node text="{}" package="{}" clickable="{}" enabled="{}" bounds="[100,200][300,400]"/>'
+    ours = "com.google.android.packageinstaller"
+    assert button(f"<hierarchy>{node.format('Install', ours, 'true', 'true')}</hierarchy>") == "200 300 Install"
+    assert button(f'<hierarchy><node package="{ours}" text="" clickable="true" bounds="[0,0][10,20]">{node.format("UPDATE", ours, "false", "true")}</node></hierarchy>') == "5 10 UPDATE"
+    for text, package, clickable, enabled in (("Cancel", ours, "true", "true"), ("Install", "com.example.app", "true", "true"),
+                                              ("Install", ours, "false", "true"), ("Install", ours, "true", "false")):
+        assert button(f"<hierarchy>{node.format(text, package, clickable, enabled)}</hierarchy>") is None, (text, package, clickable, enabled)
+    assert button("") is None
+    names = [c[0] for c in CASES]
+    assert len(names) == len(set(names))
+    # A case that needs the system fixture says so, and the phone gets none of them.
+    assert all(c[1] == "system" for c in CASES if "system" in c[2]) and not [c for c in cases_for("phone") if c[1] == "system"]
+    two = markdown([{**rows["store"], "android": v} for v in ("11", "12")] + [{**rows["store"], "android": "13", "reason": "0"}])
+    assert "| store | 11, 12 | lab:store | lab:store |" in two and "| store | 13 |" in two, two
+    print("== lab/install-sources/check.py's self-test passed")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("out", nargs="?")
+    parser.add_argument("--cases", choices=["emulator", "phone"])
+    parser.add_argument("--button")
+    parser.add_argument("--markdown", nargs="+")
+    parser.add_argument("--self-test", action="store_true")
+    args = parser.parse_args()
+    if args.self_test:
+        self_test()
+        return 0
+    if args.cases:
+        for name, need, steps, _ in cases_for(args.cases):
+            print(name, need, steps)
+        return 0
+    if args.button:
+        with open(args.button, encoding="utf-8", errors="replace") as f:
+            found = button(f.read())
+        if found:
+            print(found)
+        return 0 if found else 1
+    if args.markdown:
+        rows = []
+        for path in args.markdown:
+            with open(path, encoding="utf-8") as f:
+                rows += list(csv.DictReader(f, delimiter="\t"))
+        print(markdown(rows), end="")
+        return 0
+    if not args.out or not os.path.exists(os.path.join(args.out, "run.txt")):
+        print("no run.txt in the run's folder", file=sys.stderr)
+        return 2
+    return check(args.out)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

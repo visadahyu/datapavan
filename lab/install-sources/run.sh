@@ -1,0 +1,254 @@
+#!/usr/bin/env bash
+# BH10's lab rows of ADR 0050, decision 5, item 1: installs the project's own app in each way the rule of decision 1 must
+# tell apart, on one device, and reads after each what Android records of it. docs/spikes/2026-12-bh10-install-sources.md
+# says why, and holds the rows. The cases, their steps and the check of a run are check.py's.
+#
+#   lab/install-sources/run.sh --serial SERIAL --out DIR [--phone] [--cases LIST]
+#
+#   --serial  the device: an emulator (emulator-NNNN), or with --phone the lab's phone; every adb command names it
+#   --out     where the run's files go (made; an existing run there is refused)
+#   --phone   the device is the lab's phone, with the maintainer there: it is unlocked, no call is up (read before each
+#             case; the run stops otherwise), and the cases that need an emulator are left out. The run installs the
+#             lab's fixtures, presses only the package installer's own button for the lab's app, changes no setting but
+#             the store fixture's "Install unknown apps", lists only the apps that may install others, and uninstalls
+#             all it installed at its end
+#   --cases   some of the cases, comma-separated (check.py --cases lists them)
+#
+# What each step does (check.py's CASES; V is the version of the lab's app):
+#   adb:V            installed over adb
+#   adb-named:F      installed over adb, which names the fixture F as the installer of record (adb's option -i)
+#   store:V          the store fixture's session, confirmed on the package installer's screen as a person confirms it
+#   open:V           the store fixture hands the APK to the package installer, as a browser does; confirmed the same way
+#   system:V         the system fixture's session, which Android does not ask anyone about (emulators only)
+#   system-named:F   the same, which names the fixture F as the installer of record
+#   rename           after the install, the store fixture names the reader as the installer of record
+#   gone             after the install, the store fixture is uninstalled
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}"
+ADB=$(command -v adb || echo "$SDK/platform-tools/adb")
+APKS="$ROOT/build/install-sources"
+P=org.visadahyu.lab.installsource
+DEV=/data/local/tmp/install-sources
+IMAGES=${EMULATOR_IMAGES:-$ROOT/lab/sensor-log/emulator-images.tsv}
+
+SERIAL="" OUT="" PHONE=0 CASES=""
+usage() { sed -n '6,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+while [ $# -gt 0 ]; do
+    case $1 in
+        --serial) SERIAL=${2:-}; shift 2 ;;
+        --out) OUT=${2:-}; shift 2 ;;
+        --phone) PHONE=1; shift ;;
+        --cases) CASES=${2:-}; shift 2 ;;
+        *) usage ;;
+    esac
+done
+[ -n "$SERIAL" ] && [ -n "$OUT" ] || usage
+
+ad() { timeout -k 5 90 "$ADB" -s "$SERIAL" "$@" </dev/null; }
+say() { echo "== $*" | tee -a "$OUT/run.log"; }
+die() { echo "!! $*" | tee -a "$OUT/run.log" >&2; exit 1; }
+# A line of the case's file.
+note() { echo "$*" >>"$FILE"; }
+
+[ "$(ad get-state 2>/dev/null)" = device ] || { echo "no device $SERIAL" >&2; exit 1; }
+if [[ $(ad shell getprop ro.kernel.qemu | tr -d '\r')$(ad shell getprop ro.boot.qemu | tr -d '\r') == *1* ]]; then
+    [ "$PHONE" = 0 ] || { echo "$SERIAL is an emulator; --phone is for the lab's phone" >&2; exit 2; }
+    KIND=emulator
+else
+    [ "$PHONE" = 1 ] || { echo "$SERIAL is not an emulator: this runs on a phone only with --phone, the lab's phone" >&2; exit 2; }
+    KIND=phone
+fi
+for apk in app-1 app-2 store system reader; do
+    [ -f "$APKS/$apk.apk" ] || { echo "no $APKS/$apk.apk: lab/install-sources/build.sh" >&2; exit 2; }
+done
+[ ! -e "$OUT/run.txt" ] || { echo "$OUT already holds a run" >&2; exit 2; }
+mkdir -p "$OUT"
+: >"$OUT/run.log"
+SDK_INT=$(ad shell getprop ro.build.version.sdk | tr -d '\r')
+# One case a line: its name, "system" or "-" for whether it needs the system fixture, its steps.
+LIST=$(python3 -I "$HERE/check.py" --cases "$KIND")
+if [ -n "$CASES" ]; then
+    LIST=$(awk -v want=",$CASES," 'index(want, "," $1 ",")' <<<"$LIST")
+    [ "$(grep -c . <<<"$LIST")" = "$(tr ',' '\n' <<<"$CASES" | grep -c .)" ] || die "a case of '$CASES' is not one of the $KIND's"
+fi
+
+# On CI, the image is the one pinned for its version, as scripts/emulator-shard.sh requires of the shards.
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    mark=${PIN_MARK:-${RUNNER_TEMP:-/tmp}/emulator-image-pinned}
+    [ -s "$mark" ] || die "the AVD was not set on the pinned image (scripts/emulator-image.sh pin's lines above)"
+    expected=$(EMULATOR_IMAGES="$IMAGES" "$ROOT/scripts/emulator-image.sh" fingerprint "$SDK_INT")
+    got=$(ad shell getprop ro.build.fingerprint | tr -d '\r')
+    [ "$got" = "$expected" ] || die "the emulator booted $got, not the pinned $expected"
+fi
+{
+    echo "kind $KIND"
+    echo "sdk $SDK_INT"
+    echo "android $(ad shell getprop ro.build.version.release | tr -d '\r')"
+    echo "fingerprint $(ad shell getprop ro.build.fingerprint | tr -d '\r')"
+    echo "commit ${GITHUB_SHA:-$(git -C "$ROOT" rev-parse HEAD)}"
+    echo "date $(date -u +%Y-%m-%d)"
+    [ -z "${GITHUB_RUN_ID:-}" ] || echo "github-run $GITHUB_RUN_ID"
+    sed 's/^/case /' <<<"$LIST"
+    (cd "$APKS" && sha256sum ./*.apk | sed 's/^/apk /')
+} >"$OUT/run.txt"
+
+# No call on the phone, before each case that drives its screen.
+idle() {
+    [ "$KIND" = phone ] || return 0
+    local states
+    states=$(ad shell dumpsys telephony.registry | tr -d '\r' | sed -n 's/.*mCallState=\([0-9]*\).*/\1/p' | sort -u | paste -sd, -) || states=unread
+    [ "$states" = 0 ] || die "the phone's call state is '$states', not idle: the run stops and drives nothing"
+}
+now() { ad shell date +%s | tr -d '\r'; }
+# The installed version of the lab's app, or nothing.
+version() { ad shell dumpsys package "$P.app" | tr -d '\r' | sed -n 's/^ *versionCode=\([0-9]*\).*/\1/p' | sed -n 1p; }
+installed() { [[ "$(ad shell pm path "$1" 2>/dev/null)" == package:* ]]; }
+# The fixtures' own lines of the step under way.
+lines() { ad logcat -d -v raw -s InstallSource:I | tr -d '\r' | grep -F "act $NAME.$STEP " || true; }
+# One act of the fixture $1, under the step's name; the rest are its extras.
+act() {
+    local package=$1
+    shift
+    ad shell am start -f 0x10008000 -n "$P.$package/$P.InstallSourceAct" --es case "$NAME.$STEP" "$@" >>"$OUT/run.log" 2>&1 || true
+}
+# Waits for version $1, and with $2 = person presses the package installer's own button as a person does.
+arrive() {
+    local at x y _
+    for _ in $(seq 1 45); do
+        [ "$(version)" != "$1" ] || return 0
+        ! grep -qE 'answer=(refused|failed|not-asked)' <<<"$(lines)" || return 1
+        if [ "${2:-}" = person ]; then
+            ad shell "rm -f $DEV/ui.xml; uiautomator dump $DEV/ui.xml" >/dev/null 2>&1 || true
+            ad exec-out cat "$DEV/ui.xml" >"$OUT/ui.xml" 2>/dev/null || : >"$OUT/ui.xml"
+            if at=$(python3 -I "$HERE/check.py" --button "$OUT/ui.xml"); then
+                read -r x y _ <<<"$at"
+                note "tap $STEP $at"
+                ad shell input tap "$x" "$y"
+            fi
+        fi
+        sleep 2
+    done
+    return 1
+}
+# What the reader fixture $1 answers of what=$2, each line after the word $3; $4 = true lists every installed app.
+ask() {
+    ad shell am broadcast -f 0x20 -n "$P.$1/$P.InstallSourceReader" --es what "$2" --es packages "${4:-false}" |
+        tr -d '\r' | sed -n '/data="/,$p' | sed 's/^.*data="//; s/"$//' | grep . | sed "s/^/$3 /"
+}
+fixture() {
+    ad install -r "$APKS/$1.apk" >>"$OUT/run.log" 2>&1 || die "$1.apk did not install"
+    [ "$1" != store ] || ad shell appops set "$P.store" REQUEST_INSTALL_PACKAGES allow
+}
+remove_app() { ! installed "$P.app" || ad uninstall "$P.app" >>"$OUT/run.log" 2>&1 || die "the lab's app did not uninstall"; }
+
+SYSTEM=no
+# The system fixture as an app of the system's: laid over the image in memory, then the framework started again.
+system_fixture() {
+    local out _
+    ad push "$APKS/system.apk" "$HERE/privapp-permissions-installsource.xml" "$DEV/" >>"$OUT/run.log" 2>&1 || return 1
+    out=$(ad shell su 0 sh "$DEV/device.sh" system 2>&1 | tr -d '\r') || true
+    grep -qx laid <<<"$out" || { say "the system fixture was not laid over the image: $out"; return 1; }
+    ad shell su 0 setprop sys.boot_completed 0 || true
+    ad shell su 0 stop || true
+    sleep 3
+    ad shell su 0 start || true
+    for _ in $(seq 1 100); do
+        sleep 3
+        [ "$(ad shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" != 1 ] || ! installed "$P.system" || break
+    done
+    installed "$P.system" || { say "the framework came back without the system fixture"; return 1; }
+    sleep 15
+    ad shell wm dismiss-keyguard >/dev/null 2>&1 || true
+}
+
+one_step() {
+    local step=$1 way=${1%%:*} arg="" want=1 start end out=""
+    [ "$way" = "$step" ] || arg=${step#*:}
+    case $arg in 1 | 2) want=$arg ;; esac
+    start=$(now)
+    case $way in
+        adb) out=$(ad install -r "$APKS/app-$want.apk" 2>&1 | tr -d '\r' | tail -1) || true ;;
+        adb-named) out=$(ad install -i "$P.$arg" "$APKS/app-1.apk" 2>&1 | tr -d '\r' | tail -1) || true ;;
+        store) act store --es act session --ei version "$want" --ei reason 4 --ei source 2 ;;
+        open) act store --es act open --ei version "$want" ;;
+        system) act system --es act session --ei version "$want" --ei reason 3 --ei source 0 ;;
+        system-named) act system --es act session --ei version 1 --ei reason 3 --ei source 0 --es record "$P.$arg" ;;
+        rename) act store --es act rename --es record "$P.reader" ;;
+        gone) out=$(ad uninstall "$P.store" 2>&1 | tr -d '\r' | tail -1) || true ;;
+        *) die "no such step: $step" ;;
+    esac
+    [ -z "$out" ] || note "said $STEP $out"
+    case $way in
+        store | open) arrive "$want" person || say "$NAME: version $want did not arrive" ;;
+        rename | gone) ;;
+        *) arrive "$want" || say "$NAME: version $want did not arrive" ;;
+    esac
+    # Android's answer to a session, and what it stores, come a moment after the app is there.
+    sleep 3
+    end=$(now)
+    note "step $STEP way=$way arg=${arg:--} version=$(version) start=$start end=$end"
+    lines | sed "s/^act [^ ]* /log $STEP /" >>"$FILE"
+}
+
+one_case() {
+    local step
+    NAME=$1 STEP=0 FILE=$OUT/case-$1.txt
+    shift
+    : >"$FILE"
+    say "$NAME: $*"
+    idle
+    remove_app
+    for step in "$@"; do
+        STEP=$((STEP + 1))
+        one_step "$step"
+    done
+    ad shell input keyevent KEYCODE_HOME || true
+    ask reader app reader >>"$FILE" || true
+    if [ "$SYSTEM" = yes ]; then ask system app privileged >>"$FILE" || true; fi
+    ad shell dumpsys package "$P.app" | tr -d '\r' |
+        grep -oE '(installerPackageName|initiatingPackageName|installInitiatingPackageName|originatingPackageName|installOriginatingPackageName|packageSource|installReason|updateOwnerPackageName)=[^ ]*' |
+        sort -u | sed 's/^/dump /' >>"$FILE" || true
+    if [ "$KIND" = emulator ]; then
+        ad shell su 0 sh "$DEV/device.sh" stored | tr -d '\r' | sed 's/^/stored /' >>"$FILE" || true
+    fi
+    installed "$P.store" || fixture store
+    note "end"
+}
+
+ad shell mkdir -p "$DEV"
+[ "$KIND" = phone ] || ad push "$HERE/device.sh" "$DEV/" >>"$OUT/run.log" 2>&1
+[ "$KIND" = phone ] || ad shell settings put global hide_error_dialogs 1
+ad logcat -G 8M || true
+remove_app
+fixture store
+fixture reader
+ask reader phone phone "$([ "$KIND" = phone ] || echo true)" >"$OUT/phone.txt" || true
+while read -r name need steps; do
+    if [ "$need" = system ] && [ "$SYSTEM" = no ]; then
+        say "the system fixture"
+        if system_fixture; then
+            SYSTEM=yes
+            ask system phone phone >"$OUT/phone-system.txt" || true
+        else
+            SYSTEM=failed
+            ad logcat -d -v threadtime -t 4000 >"$OUT/logcat.txt" 2>/dev/null || true
+        fi
+        echo "system-fixture $SYSTEM" >>"$OUT/run.txt"
+    fi
+    if [ "$need" = system ] && [ "$SYSTEM" != yes ]; then
+        say "$name: not run, there is no system fixture"
+        continue
+    fi
+    # shellcheck disable=SC2086
+    one_case "$name" $steps
+done <<<"$LIST"
+remove_app
+if [ "$KIND" = phone ]; then
+    for package in store reader; do ad uninstall "$P.$package" >>"$OUT/run.log" 2>&1 || true; done
+    ad shell rm -rf "$DEV"
+fi
+rm -f "$OUT/ui.xml"
+python3 -I "$HERE/check.py" "$OUT"
