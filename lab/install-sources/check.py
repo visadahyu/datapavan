@@ -14,8 +14,8 @@ What Android records is what the run measures, so no value of it is judged: the 
 against the rows afterwards. What is judged is whether each row is what it says it is:
 
   1. every case of the run has its file, whole, with the steps the case has;
-  2. every step did its work in its own way: the version it installs is there after it; adb said "Success"; the store's
-     session was asked about, confirmed by a tap on the package installer's screen and answered as installed; the APK
+  2. every step did its work in its own way: the version it installs is there after it; adb said "Success"; the store
+     held "Install unknown apps", as Android read it back, and its session was asked about, confirmed by a tap on the package installer's screen and answered as installed; the APK
      handed over was opened and confirmed by a tap; the system fixture's session was answered as installed, and nobody
      was asked; the rename was made; the store fixture is gone;
   3. the reader answered with the version, the source (Android 11 and later) and the dates, and what it reads agrees
@@ -137,6 +137,8 @@ def judge_step(number, step, planned, case):
     done = any("result answer=installed" in line for line in logs)
     if way.startswith("adb") and said != ["Success"]:
         out.append(f"step {number} ({planned}): adb said {said}")
+    if way in ("store", "open") and step.get("op") != "allow":
+        out.append(f"step {number} ({planned}): the store's Install unknown apps was {step.get('op')}")
     if way == "store" and not (asked and done and taps):
         out.append(f"step {number} ({planned}): asked={asked} tapped={len(taps)} installed={done}")
     if way == "open" and not (any("open answer=opened" in line for line in logs) and taps):
@@ -207,7 +209,8 @@ def judge(name, steps, case, sdk):
         dates[key] = date_of(case, int(app.get(key, "0")))
         if dates[key] is None:
             out.append(f"the {key} date, {app.get(key)}, falls in no step")
-    reason = case["dump"].get("installReason") or case["stored"].get("install-reason") or "-"
+    # Stored for user 0; the dump of Android 13 and later prints the same, below that user's line.
+    reason = case["stored"].get("install-reason") or case["dump"].get("installReason") or "-"
     row = {
         "case": name, "steps": steps, "installing": installing, "initiating": initiating, "originating": originating,
         "initiating_key_platform": reader.get("initiating-key", {}).get("platform_key", "-"),
@@ -308,7 +311,7 @@ def made_up():
                 lines.append(f"said {number} Success")
             if way in ("store", "open"):
                 lines.append(f"tap {number} 700 1400 Install")
-            lines.append(f"step {number} way={way} arg={arg or '-'} version={version} start={at + 20 * (number - 1)} end={at + 20 * number}")
+            lines.append(f"step {number} way={way} arg={arg or '-'} op={'allow' if way in ('store', 'open') else '-'} version={version} start={at + 20 * (number - 1)} end={at + 20 * number}")
             if way == "open":
                 lines.append(f"log {number} open answer=opened version=1")
             if way in ("store", "system"):
@@ -374,17 +377,23 @@ def self_test():
     broken("run.txt", "system-fixture yes", "system-fixture failed", "the system fixture was not in place (failed)")
     broken("run.txt", "".join(f"case {c[0]} {c[1]} {c[2]}\n" for c in CASES if c[0] in MADE), "", "the run lists no case")
     # 2. Every step in its own way.
-    broken("case-adb.txt", "step 1 way=adb arg=1 version=1", "step 1 way=adb arg=1 version=", "left version none, not 1")
+    broken("case-adb.txt", "step 1 way=adb arg=1 op=- version=1", "step 1 way=adb arg=1 op=- version=", "left version none, not 1")
     broken("case-adb.txt", "step 1 way=adb ", "step 1 way=store ", "step 1 is store, not adb")
     broken("case-adb.txt", "said 1 Success", "said 1 Failure", "adb said ['Failure']")
     broken("case-store.txt", "tap 1 700 1400 Install\n", "", "asked=True tapped=0 installed=True")
     broken("case-store.txt", "log 1 result answer=asks\n", "", "asked=False tapped=1 installed=True")
     broken("case-store.txt", "log 1 result answer=installed", "log 1 result answer=failed", "asked=True tapped=1 installed=False")
+    broken("case-store.txt", "op=allow", "op=default", "the store's Install unknown apps was default")
+    broken("case-opened.txt", "op=allow", "op=ignore", "the store's Install unknown apps was ignore")
     broken("case-opened.txt", "tap 1 700 1400 Install\n", "", "not opened and confirmed (taps 0)")
     broken("case-opened.txt", "open answer=opened", "open answer=refused", "not opened and confirmed (taps 1)")
     broken("case-system.txt", "log 1 result answer=installed", "log 1 result answer=asks\nlog 1 result answer=installed", "installed=True asked=True")
     broken("case-store-gone.txt", "said 2 Success", "said 2 Failure", "step 2 (gone): adb said ['Failure']")
     assert judge_step(1, {"way": "rename", "version": "1"}, "rename", {"log": {1: ["rename answer=refused"]}, "taps": {}, "said": {}})
+    # The reason is user 0's, as stored; another user's line of the dump never stands for it.
+    files = made_up()
+    files["case-store.txt"] = files["case-store.txt"].replace("dump installReason=4", 'dump installReason=0\nstored package-restrictions.xml install-reason="4"')
+    assert run_made_up(files)[2]["store"]["reason"] == "4"
     assert not judge_step(1, {"way": "rename", "version": "1"}, "rename", {"log": {1: ["rename answer=done record=x"]}, "taps": {}, "said": {}})
     # 3. The readers' answers.
     broken("case-store.txt", "reader done\n", "", "store: the reader did not answer")

@@ -133,6 +133,39 @@ arrive() {
     done
     return 1
 }
+# Android's answer to the session of the step under way, which can come well after the app is there: on Android 10, seconds
+# after its boot, the first was not there 3 s later (run 51001807238).
+answered() {
+    local _
+    for _ in $(seq 1 30); do
+        ! grep -qE 'result answer=(installed|failed)' <<<"$(lines)" || return 0
+        sleep 1
+    done
+}
+# "Install unknown apps" for the store fixture, as the person who installs from it allows it; read back, since the first
+# one set seconds after Android 15's boot seems not to have held (run 51001807238: no Install button until it was set
+# again). Prints the mode Android then holds.
+allow_store() {
+    local mode="" held=0 _
+    for _ in $(seq 1 20); do
+        mode=$(ad shell appops get "$P.store" REQUEST_INSTALL_PACKAGES 2>/dev/null | tr -d '\r' | sed -n 's/^REQUEST_INSTALL_PACKAGES: \([a-z]*\).*/\1/p' | sed -n 1p)
+        if [ "$mode" = allow ]; then
+            held=$((held + 1))
+            [ "$held" -lt 2 ] || break
+        else
+            held=0
+            ad shell appops set "$P.store" REQUEST_INSTALL_PACKAGES allow >>"$OUT/run.log" 2>&1 || true
+        fi
+        sleep 1
+    done
+    echo "${mode:-unread}"
+}
+# What was on the screen where a step's app did not arrive: its texts, its picture (an emulator's only), its window.
+keep_screen() {
+    cp "$OUT/ui.xml" "$OUT/screen-$NAME.$STEP.xml" 2>/dev/null || true
+    [ "$KIND" = phone ] || ad exec-out screencap -p >"$OUT/screen-$NAME.$STEP.png" 2>/dev/null || true
+    ad shell dumpsys window | tr -d '\r' | grep -E 'mCurrentFocus|mFocusedApp' | sort -u >"$OUT/screen-$NAME.$STEP.txt" || true
+}
 # What the reader fixture $1 answers of what=$2, each line after the word $3; $4 = true lists every installed app.
 ask() {
     ad shell am broadcast -f 0x20 -n "$P.$1/$P.InstallSourceReader" --es what "$2" --es packages "${4:-false}" |
@@ -140,7 +173,7 @@ ask() {
 }
 fixture() {
     ad install -r "$APKS/$1.apk" >>"$OUT/run.log" 2>&1 || die "$1.apk did not install"
-    [ "$1" != store ] || ad shell appops set "$P.store" REQUEST_INSTALL_PACKAGES allow
+    [ "$1" != store ] || [ "$(allow_store)" = allow ] || say "Android does not hold Install unknown apps for the store fixture"
 }
 remove_app() { ! installed "$P.app" || ad uninstall "$P.app" >>"$OUT/run.log" 2>&1 || die "the lab's app did not uninstall"; }
 
@@ -165,9 +198,10 @@ system_fixture() {
 }
 
 one_step() {
-    local step=$1 way=${1%%:*} arg="" want=1 start end out=""
+    local step=$1 way=${1%%:*} arg="" want=1 start end out="" op=-
     [ "$way" = "$step" ] || arg=${step#*:}
     case $arg in 1 | 2) want=$arg ;; esac
+    case $way in store | open) op=$(allow_store) ;; esac
     start=$(now)
     case $way in
         adb) out=$(ad install -r "$APKS/app-$want.apk" 2>&1 | tr -d '\r' | tail -1) || true ;;
@@ -182,14 +216,15 @@ one_step() {
     esac
     [ -z "$out" ] || note "said $STEP $out"
     case $way in
-        store | open) arrive "$want" person || say "$NAME: version $want did not arrive" ;;
+        store | open) arrive "$want" person || { say "$NAME: version $want did not arrive"; keep_screen; } ;;
         rename | gone) ;;
-        *) arrive "$want" || say "$NAME: version $want did not arrive" ;;
+        *) arrive "$want" || { say "$NAME: version $want did not arrive"; keep_screen; } ;;
     esac
-    # Android's answer to a session, and what it stores, come a moment after the app is there.
+    case $way in store | system | system-named) answered ;; esac
+    # What Android stores of the install comes a moment after the app is there.
     sleep 3
     end=$(now)
-    note "step $STEP way=$way arg=${arg:--} version=$(version) start=$start end=$end"
+    note "step $STEP way=$way arg=${arg:--} op=$op version=$(version) start=$start end=$end"
     lines | sed "s/^act [^ ]* /log $STEP /" >>"$FILE"
 }
 
@@ -208,7 +243,8 @@ one_case() {
     ad shell input keyevent KEYCODE_HOME || true
     ask reader app reader >>"$FILE" || true
     if [ "$SYSTEM" = yes ]; then ask system app privileged >>"$FILE" || true; fi
-    ad shell dumpsys package "$P.app" | tr -d '\r' |
+    # Each user has lines of its own, from Android 13 on with the reason: user 0's alone.
+    ad shell dumpsys package "$P.app" | tr -d '\r' | awk '/^ *User [0-9]+:/ { other = ($2 != "0:") } !other' |
         grep -oE '(installerPackageName|initiatingPackageName|installInitiatingPackageName|originatingPackageName|installOriginatingPackageName|packageSource|installReason|updateOwnerPackageName)=[^ ]*' |
         sort -u | sed 's/^/dump /' >>"$FILE" || true
     if [ "$KIND" = emulator ]; then
@@ -222,6 +258,7 @@ ad shell mkdir -p "$DEV"
 [ "$KIND" = phone ] || ad push "$HERE/device.sh" "$DEV/" >>"$OUT/run.log" 2>&1
 [ "$KIND" = phone ] || ad shell settings put global hide_error_dialogs 1
 ad logcat -G 8M || true
+ad shell wm dismiss-keyguard >/dev/null 2>&1 || true
 remove_app
 fixture store
 fixture reader
@@ -251,4 +288,5 @@ if [ "$KIND" = phone ]; then
     ad shell rm -rf "$DEV"
 fi
 rm -f "$OUT/ui.xml"
+ad logcat -d -v threadtime -s InstallSource:I PackageInstaller:V PackageManager:W ActivityTaskManager:I AndroidRuntime:E >"$OUT/logcat-installs.txt" 2>/dev/null || true
 python3 -I "$HERE/check.py" "$OUT"
