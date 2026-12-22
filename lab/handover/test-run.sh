@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # lab/handover/run.sh's paths on a made-up device (test_device.py), with the real server and the real check, no emulator:
 # every case of every phase, the restarts between them, a tunnel that comes back by itself and one that is started by hand.
-# A run in which nothing leaves where nothing may passes; one in which a single lookup leaves while nothing is done fails; and
-# on Android 10 one passes at that version's own pace, its emulator started anew between the cases, and is judged by neither
-# without the other (check.py's MOST_FLOWS).
+# A run in which nothing leaves where nothing may passes; one in which a single lookup leaves while nothing is done fails; one in
+# which a case breaks off fails for that case alone, and goes on to its end with the others as ever; and on Android 10 one passes
+# at that version's own pace, its emulator started anew between the cases, and is judged by neither without the other (check.py's
+# MOST_FLOWS).
 #
 #   lab/handover/test-run.sh
 set -euo pipefail
@@ -19,7 +20,7 @@ export HANDOVER_QUICK=1 PATH="$WORK/bin:$PATH"
 
 # A run on a device of the API $3 with the fault $2, which the check must end with $1. In a subshell of its own, beside the others.
 judged() (
-    want=$1 fault=$2 sdk=$3 out="$WORK/run-$1-$3" DEVICE=""
+    want=$1 fault=$2 sdk=$3 out="$WORK/run-${2:-sound}-$3" DEVICE=""
     trap '[ -z "$DEVICE" ] || kill "$DEVICE" 2>/dev/null || true' EXIT
     mkdir "$out"
     export TEST_DEVICE="$out/device"
@@ -58,8 +59,14 @@ print(a.getsockname()[1], b.getsockname()[1], sep=",")')
     grep -qF "ok   mtu: the next start has the narrowest first hop met, 1380 (it has 1380)" "$out/run/summary.txt" || fail "the next start's MTU was not judged"
     grep -qE "^fact: death-on-2: .*; the tunnel came back by itself, " "$out/run/summary.txt" || fail "a tunnel that came back by itself was not told"
     grep -qE "^fact: stopped: .*; the tunnel came back only once it was started by hand, " "$out/run/summary.txt" || fail "a tunnel started by hand was not told"
+    dead="ok   other-dead: the tunnel stays off"
+    [ "$fault" != breaks ] || dead="FAIL other-dead: it broke off: the lab's VPN did not come up"
+    grep -qF "$dead" "$out/run/summary.txt" || fail "'$dead' was not judged"
+    grep -qF "fact: whole: set up again after an update, its routes made whole: without the VPN 1 times" "$out/run/summary.txt" || fail "the routes made whole were not told"
     for back in "update: the tunnel comes back by itself" "death-again: the tunnel comes back by itself" "stopped: the tunnel stays off" \
-        "forced: the tunnel stays off" "other-vpn: the tunnel stays off" "crash-loop: it came back 3 times" "other-dead: the tunnel stays off" \
+        "forced: the tunnel stays off" "other-vpn: the tunnel stays off" "crash-loop: it came back 3 times" "unkept: the tunnel comes back by itself" \
+        "first: Android lets the network part have its answers" "whole: Android lets the network part have its answers" \
+        "update-on: Android lets the network part have its answers" \
         "wiped: back as it was: the copy there, held false; since then 0 left outside" "wiped-held: back holding every app: the copy not there" \
         "wiped: the job in Android's memory is as large before the wipe as after it (65600, 65600)"; do
         grep -qF "ok   $back" "$out/run/summary.txt" || fail "'$back' was not judged"
@@ -67,10 +74,12 @@ print(a.getsockname()[1], b.getsockname()[1], sep=",")')
     grep -qF "ok   together: two changes of the list set the tunnel up again 1 times" "$out/run/summary.txt" || fail "two changes taken together were not judged"
     grep -qE "^fact: list: .*; the network part says list 80 ms, " "$out/run/summary.txt" || fail "what the network part says of a stretch was not told"
     grep -qF "ok   still-locked: nothing leaves outside the tunnel" "$out/run/summary.txt" || fail "the case with connections blocked was not judged"
-    # The two starts that the phases ask for, and on Android 10 those between the cases of the first.
+    # The two starts that the phases ask for, one after a case that broke off, and on Android 10 those between the cases of the first.
     starts=$(grep -c '^started$' "$out/run/run.txt")
     if [ "$sdk" -gt 29 ]; then
-        [ "$starts" = 2 ] || fail "the emulator was started anew $starts times, not 2"
+        due=2
+        [ "$fault" != breaks ] || due=3
+        [ "$starts" = "$due" ] || fail "the emulator was started anew $starts times, not $due"
     else
         # And not before each case, as where more than the routed app's flows are counted: a real start takes a minute and more.
         [ "$starts" -gt 2 ] && [ "$starts" -lt 9 ] || fail "the emulator was started anew $starts times, not 3 to 8"
@@ -82,10 +91,12 @@ judged 0 "" 35 &
 one=$!
 judged 1 leaks 35 &
 other=$!
+judged 1 breaks 35 &
+broken=$!
 judged 0 "" 29 &
 ten=$!
 # Each read by itself: in a list joined by "&&", set -e passes a failure of the first by.
 bad=0
-for run in "$one" "$other" "$ten"; do wait "$run" || bad=1; done
+for run in "$one" "$other" "$broken" "$ten"; do wait "$run" || bad=1; done
 [ "$bad" = 0 ] || exit 1
-echo "== lab/handover/test-run.sh passed: every case on a made-up device, one with nothing leaving, one with a lookup, one on Android 10"
+echo "== lab/handover/test-run.sh passed: every case on a made-up device, one with nothing leaving, one with a lookup, one with a case that breaks off, one on Android 10"

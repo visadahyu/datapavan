@@ -4,7 +4,8 @@
 emulator would, with the fixtures' packets in it while the tunnel is up, being replaced, or gone. Its Android is $TEST_SDK's, 35
 by default; the fixtures say that they began as many new flows as the real ones do in the time that the real run takes.
 
-    lab/handover/test_device.py serve SOCKET CAPTURE [FAULT]   the device; FAULT: leaks (a lookup leaves while nothing is done)
+    lab/handover/test_device.py serve SOCKET CAPTURE [FAULT]   the device; FAULT: leaks (a lookup leaves while nothing is done),
+                                                               breaks (the lab's VPN comes up the first time alone)
     lab/handover/test_device.py adb ARGS...                    one adb command, to the device at $TEST_DEVICE
 """
 import json
@@ -55,6 +56,11 @@ class Device:
         self.settings, self.always_on, self.locked, self.address = {}, False, False, "common"
         self.link, self.narrowest, self.mtu = 1500, 1500, 1500
         self.meant, self.returns, self.observer, self.pid = False, 0, False, 4321
+        # The service beside the tunnel's; a new process stopped before its tunnel is up, and whether that one was due; a tunnel
+        # that only the job can bring back; how often the lab's VPN was started.
+        self.keeper, self.stopped, self.due, self.untold, self.observed = False, False, False, False, 0
+        # An install that Android has not told of yet, as far as the network part knows, and the tunnel's routes.
+        self.fresh, self.routes = False, "whole"
         self.stretches, self.taken, self.quiet = [], {}, None
         # A wipe: whether it ran, whether the running tunnel has its copy, whether every app is held, and Android's job.
         self.wiped, self.frozen, self.held, self.job = False, False, False, False
@@ -121,18 +127,55 @@ class Device:
         self.pid += 1
         self.stretches, self.taken, self.quiet = [("itself", 1000)] if comes_back else [], {}, None
         self.tunnel, self.setups, self.mtu, self.address = False, {"kept": 0, "anew": 0}, self.narrowest, "common"
-        if comes_back and self.meant and not self.observer and self.returns < 3:
+        self.untold = comes_back and self.meant and self.job and not self.keeper
+        if comes_back and self.meant and not self.observer and self.returns < 3 and self.keeper:
             self.returns += 1
             threading.Timer(1, self.back).start()
 
     def back(self):
-        if self.observer:
+        self.due = self.stopped
+        if self.observer or self.stopped:
             return
         self.frozen, self.held = self.wiped and self.job, self.wiped and not self.job
-        self.tunnel = self.job = True
+        self.up()
+
+    def up(self):
+        self.routes = "halves" if self.fresh else "whole"
+        self.tunnel = self.job = self.keeper = True
+
+    def hold(self, old):
+        """The next process than old, stopped as soon as it is there."""
+        for _ in range(500):
+            if self.pid != old:
+                self.stopped = True
+                return f"held {self.pid}"
+            time.sleep(0.01)
+        return ""
+
+    def go_on(self):
+        self.stopped = False
+        if self.due:
+            self.back()
+
+    def run_job(self):
+        if self.untold:
+            self.untold = False
+            threading.Timer(0.3, self.back).start()
+        return "Running job [FORCED]"
+
+    def observe(self):
+        self.observed += 1
+        if self.fault == "breaks" and self.observed > 1:
+            return
+        # Android ends the tunnel that has the slot, not a process that has none.
+        up, self.observer, self.meant = self.tunnel, True, False
+        if up:
+            self.end_tunnel(False)
 
     def by_hand(self, start):
-        self.tunnel = self.meant = self.job = start
+        self.tunnel = self.meant = self.job = self.keeper = start
+        if start:
+            self.up()
         self.returns, self.wiped, self.frozen, self.held = 0, False, False, False
 
     def restart(self):
@@ -140,12 +183,14 @@ class Device:
         self.log.clear()
         self.always_on = self.settings.get("always_on_vpn_app") == ADVANCED
         self.locked = self.settings.get("always_on_vpn_lockdown") == "1"
-        # Android's own start of its always-on VPN begins no row of returns.
-        self.returns = -1 if self.always_on else 0
+        # Android's own start of its always-on VPN begins no row of returns, and asks no service of the network part's.
+        self.returns, self.keeper = -1 if self.always_on else 0, True
+        self.stopped, self.observer = False, False
         self.end_tunnel(self.always_on)
 
     def install(self, name):
         if "advanced" in name:
+            self.fresh = True
             if ADVANCED in self.installed:
                 self.end_tunnel(True)
             self.installed.add(ADVANCED)
@@ -174,6 +219,12 @@ class Device:
         if "setup-again" in words:
             self.set_up("kept", 0.01, "set_up")
             said.append("  setup-again")
+        if "routes-whole" in words:
+            if self.routes == "halves":
+                self.set_up("kept", 0.01, "set_up")
+            self.fresh, self.routes = False, "whole"
+            said.append("  routes-whole asked")
+        said.append(f"  routes {self.routes}")
         if "addresses-force" in words:
             asked = words[words.index("addresses-force") + 1]
             if asked not in ("auto", self.address):
@@ -231,7 +282,12 @@ class Device:
                 (rf"shell run-as \S+ kill -9 {self.pid}$", lambda: self.end_tunnel(True)),
                 (rf"shell run-as \S+ kill -6 {self.pid}$", lambda: self.end_tunnel(True)),
                 (rf"shell am force-stop {ADVANCED}$", lambda: self.end_tunnel(False)),
-                (r"shell am start .*gapsobserver", lambda: (setattr(self, "observer", True), setattr(self, "meant", False), self.end_tunnel(False))),
+                (r"shell su 0 sh -c '.*kill -STOP", lambda: self.hold(int(re.search(r"\$p = (\d+) ", said)[1]))),
+                (rf"shell su 0 kill -CONT {self.pid}$", self.go_on),
+                (r"shell su 0 am stopservice .*Return\$Keeper'$", lambda: setattr(self, "keeper", False)),
+                (r"shell dumpsys activity services ", lambda: f"  * ServiceRecord{{1a2b3c u0 {ADVANCED}/org.visadahyu.datapavan.network.Return$Keeper}}" if self.keeper else ""),
+                (rf"shell cmd jobscheduler run -f {ADVANCED} 7300$", self.run_job),
+                (r"shell am start .*gapsobserver", self.observe),
                 (r"shell am force-stop .*gapsobserver", lambda: setattr(self, "observer", False)),
                 # One that went stays in Android's list of the last ones, as another kind of record.
                 (r"shell dumpsys notification", lambda: f"    StatusBarNotification(pkg={ADVANCED} user=UserHandle{{0}} id=7205 tag=null)"

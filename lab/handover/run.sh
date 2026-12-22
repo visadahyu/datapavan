@@ -28,6 +28,9 @@
 # While connections without a VPN are blocked the tunnel is left alone: that switch with the tunnel gone, or away for
 # a moment, is lane 2's (ADR 0051), and the run refuses a case of it.
 #
+# A case that cannot go on ends itself alone: run.txt says why, check.py judges it a failure, and the next one begins on an
+# emulator started anew, with Advanced as before the first.
+#
 # Android 10 did not last through a run at the others' pace, some 850 new flows a second (run 51042026108). There the fixtures
 # leave a gap between two sends of a thread in the VPN, and send at once when it goes, and the emulator is started anew between
 # two cases once it has taken enough of their flows; check.py judges no run in which it took more than MOST_FLOWS.
@@ -40,6 +43,9 @@ command -v adb >/dev/null || PATH="$PATH:$SDK/platform-tools"
 ADVANCED=org.visadahyu.datapavan.advanced
 NETWORK_SCREEN=org.visadahyu.datapavan.network.MainActivity
 NETWORK_SERVICE=$ADVANCED/org.visadahyu.datapavan.network.NetworkVpnService
+# The service beside the tunnel's that has Android make their process again, and the job that Android holds while the tunnel runs
+# (Return.kt, Carried.kt).
+KEEPER="$ADVANCED/org.visadahyu.datapavan.network.Return\$Keeper" JOB=7300
 FIXTURE=org.visadahyu.lab.handoverfixture
 ACT=$FIXTURE.HandoverFixture
 ROUTED=$FIXTURE.routed STRAIGHT=$FIXTURE.straight OTHER=$FIXTURE.other
@@ -75,8 +81,14 @@ mkdir -p "$OUT"
 # adb with the device's serial, each command bounded at 90 s, its stdin closed.
 ad() { timeout -k 5 90 adb -s "$SERIAL" "$@" </dev/null; }
 say() { echo "== $*" | tee -a "$OUT/run.log"; }
-die() { echo "!! $*" | tee -a "$OUT/run.log" >&2; exit 1; }
 note() { echo "$*" >>"$OUT/run.txt"; }
+# Ends the case under way, where one is, or else the run.
+CASE=""
+die() {
+    echo "!! $*" | tee -a "$OUT/run.log" >&2
+    [ -z "$CASE" ] || note "broke $CASE $*"
+    exit 1
+}
 now_ms() { date +%s%3N; }
 # A pause of $1 seconds that gives a device time; a tenth of it and less on lab/handover/test-run.sh's made-up one.
 pause() { if [ -z "${HANDOVER_QUICK:-}" ]; then sleep "$1"; else sleep "0.$1"; fi; }
@@ -220,6 +232,15 @@ takes() { # the network part's debug command $2..., which answers with a line th
 setups() { net | awk '/^setups kept [0-9]+ anew [0-9]+$/ { print $3 + $5 }'; }
 set_up_since() { [ "$(setups)" -gt "$1" ]; }
 network_pid() { { ad shell pidof "$ADVANCED:network" || true; } | tr -d "\r"; }
+# "halves" for a tunnel set up just after an install, which Android's ingress filter then passes by; "whole" after a setup of its
+# own, some minutes later, or once the lab says that Android has told of the install (TunnelRoutes.kt).
+routes() { net | sed -n 's/^routes \([a-z]*\)$/\1/p'; }
+routes_are() { [ "$(routes)" = "$1" ]; }
+make_whole() {
+    install_told 60 2>>"$OUT/run.log"
+    takes 'routes-whole asked$' routes-whole
+    within 20 routes_are whole || die "the tunnel's routes were not made whole"
+}
 
 # --- The traffic ------------------------------------------------------------------------------------------------------
 
@@ -320,6 +341,17 @@ do_kept() {
         note "event $1 kept"
         pause 2
     done
+}
+# The setup that makes the routes whole, after an update: at a quiet moment some minutes after it on a phone, at once here, after
+# Android has told of the update.
+do_whole() {
+    local before
+    routes_are halves || die "a tunnel set up just after an update has not its routes in halves ($(routes))"
+    before=$(setups)
+    make_whole
+    set_up_since "$before" || die "the routes are said to be whole, and the tunnel was not set up again"
+    note "event $1 whole"
+    pause 2
 }
 do_address() {
     local i before to=spare
@@ -500,21 +532,45 @@ do_other() {
     note "event $1 other"
     observer_keeps "$1" "$at"
 }
-# The lab's VPN takes the slot while the network part's process is dead, which Android then tells it nothing of: after a third
-# crash in a row Android waits 16 s before it makes the service again.
+# The lab's VPN takes the slot after the network part's process died and before its tunnel is back, which Android then tells it
+# nothing of. Android makes the process again after a second: it is stopped from its first moments on, by a loop on the emulator
+# that looks for a process other than $PID, until the slot is taken.
+HOLD='SECONDS=0; while [ $SECONDS -lt 30 ]; do for p in $(pidof %s:network); do [ $p = %s ] || { kill -STOP $p && echo held $p; exit 0; }; done; done; exit 1'
 do_dead() {
-    local at
+    local at holds held
     observer_ready
+    find_network
+    # shellcheck disable=SC2059
+    holds=$(printf "$HOLD" "$ADVANCED" "$PID")
     at=$(now_ms)
-    for _ in 1 2; do
-        crash_network
-        within 45 tunnel_anew "$PID" || die "the tunnel did not come back after a crash"
-        pause 2
-    done
-    crash_network
+    ad shell "su 0 sh -c '$holds'" >"$OUT/.held" 2>>"$OUT/run.log" &
+    held=$!
+    pause 1
+    kill_app_process "$ADVANCED" "$PID" || die "the network part's process could not be killed"
+    wait "$held" || die "Android did not make the network part's process again, or it could not be stopped"
+    held=$(sed -n 's/^held \([0-9]*\).*/\1/p' "$OUT/.held" | head -1)
+    [ -n "$held" ] && tunnel_down || die "the tunnel was back before its new process was stopped"
     observer_takes
+    ad shell "su 0 kill -CONT $held" >>"$OUT/run.log" 2>&1 || die "the process $held is gone while it was stopped"
     note "event $1 dead"
     observer_keeps "$1" "$at"
+}
+# The service beside the tunnel's ended, as a maker's Android may, and the process killed before it is started again: nothing but
+# the job that Android holds knows of the tunnel. Android runs it within twenty minutes, here at once.
+keeper_gone() { ! grep -q 'ServiceRecord{.*Return\$Keeper' <<<"$(ad shell dumpsys activity services "$ADVANCED" | tr -d '\r')"; }
+do_unkept() {
+    local at
+    find_network
+    ! keeper_gone || die "the service beside the tunnel's does not run"
+    ad shell "su 0 am stopservice --user 0 -n '$KEEPER'" >>"$OUT/run.log" 2>&1 || die "the service beside the tunnel's could not be ended"
+    within 5 keeper_gone || die "the service beside the tunnel's did not end"
+    at=$(now_ms)
+    kill_app_process "$ADVANCED" "$PID" || die "the network part's process could not be killed"
+    pause 5
+    tunnel_down || die "the tunnel came back without the job"
+    note "event $1 unkept"
+    ad shell cmd jobscheduler run -f "$ADVANCED" "$JOB" >>"$OUT/run.log" 2>&1 || die "Android did not run the job"
+    back "$1" "$at" "$PID"
 }
 # A crash as a native part's is, by the signal its abort raises: Android counts it, and the process ends. A crash made with
 # "am crash" waits, tunnel and all, until the dialog it shows is closed (Android 14, run 51065722188).
@@ -523,13 +579,13 @@ crash_network() {
     ad shell run-as "$ADVANCED" kill -6 "$PID" 2>/dev/null || ad shell su 0 kill -6 "$PID" 2>/dev/null || die "the network part could not be made to crash"
 }
 not_observer() { ! observer_up; }
-# A crash each time the tunnel is up, as a fault that comes back does. Android waits longer before each start: 1 s, 4, 16, 64.
+# A crash each time the tunnel is up, as a fault that comes back does. Android makes the process again about a second after each,
+# later while memory is short.
 do_loop() {
-    local at returns=0 wait
+    local at returns=0 wait=45
+    [ -z "${HANDOVER_QUICK:-}" ] || wait=4
     at=$(now_ms)
     while [ "$returns" -le 4 ]; do
-        wait=$((returns < 3 ? 45 : 90))
-        [ -z "${HANDOVER_QUICK:-}" ] || wait=4
         crash_network
         within "$wait" tunnel_anew "$PID" || break
         returns=$((returns + 1))
@@ -561,6 +617,8 @@ job_size() {
 came_back_as() {
     note "state $1 $(frozen) $(net | sed -n 's/^routes-held //p')"
     pause 8
+    # The check looks from a second and a half after the return on, on a made-up device too.
+    [ -z "${HANDOVER_QUICK:-}" ] || sleep 2
 }
 do_wiped() {
     local at before
@@ -577,7 +635,7 @@ do_wiped() {
 do_held() {
     local at
     wipe_now
-    ad shell cmd jobscheduler cancel "$ADVANCED" 7300 >>"$OUT/run.log" 2>&1 || die "Android did not cancel the job"
+    ad shell cmd jobscheduler cancel "$ADVANCED" "$JOB" >>"$OUT/run.log" 2>&1 || die "Android did not cancel the job"
     at=$(now_ms)
     kill_network
     note "event $1 held"
@@ -630,22 +688,77 @@ filter_of() {
     fi
 }
 
+# What a case needs before it begins, with the tunnel as a user or Android starts it: the tunnel up, and its routes whole, which an
+# install of the case before left in halves; the case that makes them whole needs them so.
+ready() {
+    if ! tunnel_up; then
+        say "$1: the tunnel is off before it: it is started by hand"
+        start_tunnel
+        in_sight
+    fi
+    [ "${DOES[$1]}" = whole ] || routes_are whole || make_whole
+}
+the_case() {
+    case ${PHASE[$1]} in plain | always-on) ready "$1" ;; esac
+    if declare -F "before_${DOES[$1]}" >/dev/null; then "before_${DOES[$1]}"; pause 2; fi
+    begin "$1"
+    "do_${DOES[$1]}" "$1" "${TIMES[$1]}"
+    end "$1"
+    case $1 in still | update | whole | update-on) ask "$1" ;; esac
+    ! declare -F "after_${DOES[$1]}" >/dev/null || "after_${DOES[$1]}"
+}
+# What a case leaves to the next ones; a case runs in a shell of its own, and hands them back by a file.
+HANDED=(TOOK AFTER_SPARE NARROWEST)
+hand_back() { local name; for name in "${HANDED[@]}"; do printf '%s=%q\n' "$name" "${!name}"; done >"$OUT/.handed"; }
 one() {
+    local code
     asked "$1" || return 0
-    # The death after an update's return comes in the same run of Android: it asks whether that return holds.
-    if [ "$ROOM" != 0 ] && [ "$TOOK" -ge "$ROOM" ] && [ "$1" != death-again ]; then
+    # A setup that makes an update's routes whole, and the death after that update's return, come in the same run of Android.
+    if [ "$ROOM" != 0 ] && [ "$TOOK" -ge "$ROOM" ] && [ "$1" != whole ] && [ "$1" != death-again ]; then
         say "the emulator has taken $TOOK of the fixtures' flows since its start: it is started anew"
         # shellcheck disable=SC2086
         restart $STARTED
     fi
     [ "${PHASE[$1]}" != locked ] || [ "${DOES[$1]}" = nothing ] || die "$1: the tunnel gone, or away for a moment, while connections without a VPN are blocked is lane 2's"
     say "case $1"
-    if declare -F "before_${DOES[$1]}" >/dev/null; then "before_${DOES[$1]}"; pause 2; fi
-    begin "$1"
-    "do_${DOES[$1]}" "$1" "${TIMES[$1]}"
-    end "$1"
-    case $1 in still | update | update-on) ask "$1" ;; esac
-    ! declare -F "after_${DOES[$1]}" >/dev/null || "after_${DOES[$1]}"
+    rm -f "$OUT/.handed"
+    # Not as part of a list or a condition, in which bash would let a command inside fail and go on.
+    set +e
+    (
+        set -e
+        CASE=$1
+        trap hand_back EXIT
+        the_case "$1"
+    )
+    code=$?
+    set -e
+    # shellcheck disable=SC1091
+    . "$OUT/.handed"
+    if [ "$code" != 0 ]; then
+        grep -q "^broke $1 " "$OUT/run.txt" || note "broke $1 a command of the run failed (run.log)"
+        sound_again "$1"
+    elif [ "${PHASE[$1]}" = plain ] && grep -qx "filter $1 held" "$OUT/run.txt"; then
+        say "Android holds Advanced under its ingress filter after $1: the emulator is started anew"
+        # shellcheck disable=SC2086
+        restart $STARTED
+    fi
+}
+# After a case that broke off: its traffic halted, the lab's VPN gone, the emulator started anew and Advanced as before the first
+# case. Not while connections without a VPN are blocked, where the tunnel is left alone, and not after the last case.
+sound_again() {
+    local name after="" more="" pkg
+    for name in "${ORDER[@]}"; do
+        [ -z "$after" ] || ! asked "$name" || more=1
+        [ "$name" != "$1" ] || after=1
+    done
+    for pkg in "$ROUTED" "$STRAIGHT"; do fixture "$pkg" --es halt "$1" || true; done
+    [ -n "$more" ] && [ "${PHASE[$1]}" != locked ] && [ "${PHASE[$1]}" != before ] || return 0
+    say "$1 broke off: the emulator is started anew, so that the next case begins sound"
+    ad uninstall "$OBSERVER" >/dev/null 2>&1 || true
+    # shellcheck disable=SC2086
+    restart $STARTED
+    prepare
+    chained
 }
 phase() { local name; for name in "${ORDER[@]}"; do [ "${PHASE[$name]}" != "$1" ] || one "$name"; done; }
 wanted() { local name; for name in "${ORDER[@]}"; do [ "${PHASE[$name]}" != "$1" ] || ! asked "$name" || return 0; done; return 1; }
