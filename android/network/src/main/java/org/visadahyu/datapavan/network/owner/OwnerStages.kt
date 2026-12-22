@@ -59,6 +59,9 @@ internal object OwnerStages {
         val udp: Boolean = false,
     ) {
         val routed: Boolean get() = tool || tunnel
+
+        /** Whether any of them needs a flow's app, so that Android is asked to the stop, not to the first stage's end alone. */
+        val ask: Boolean get() = routed || blocking
     }
 
     enum class Answer {
@@ -80,7 +83,7 @@ internal object OwnerStages {
     fun answer(stage: Stage, lookup: Boolean, rules: Rules): Answer = when {
         lookup && !rules.routed -> Answer.RESOLVER
         stage == Stage.ALL -> Answer.ASK
-        stage == Stage.NEEDED && (rules.routed || rules.blocking) -> Answer.ASK
+        stage == Stage.NEEDED && rules.ask -> Answer.ASK
         else -> Answer.NONE
     }
 
@@ -170,12 +173,13 @@ internal object OwnerStages {
         count >= bounds.warn || (perDay != null && bounds.stop - count <= 2 * perDay)
 
     /**
-     * How long until the stop at the phone's own rate, or at the usual one while that is not known; 0 once it is there, and
-     * null where nothing is asked, so that it does not come.
+     * How long Android is still asked, at the phone's own rate, or at the usual one while that is not known: to the stop, or for
+     * a user without a rule that needs it ([rules]) to the first stage's end; 0 once that is there, and null at no rate.
      */
-    fun leftMs(count: Long, perDay: Long?, bounds: Bounds): Long? {
+    fun leftMs(count: Long, perDay: Long?, bounds: Bounds, rules: Rules?): Long? {
         val rate = perDay ?: bounds.usual
-        return if (count >= bounds.stop) 0 else if (rate <= 0) null else (bounds.stop - count) * DAY_MS / rate
+        val end = if (rules?.ask == false) bounds.warn else bounds.stop
+        return if (count >= end) 0 else if (rate <= 0) null else (end - count) * DAY_MS / rate
     }
 
     /** What the screens and the notification say, in this order. */
@@ -199,7 +203,7 @@ internal object OwnerStages {
         if (unseen) add(Line.UNSEEN)
         val stopped = stage == Stage.STOPPED
         if (!stopped && !warned) return@buildList
-        if (stage == Stage.NEEDED && rules != null && !rules.routed && !rules.blocking) {
+        if (stage == Stage.NEEDED && rules?.ask == false) {
             // Nothing is asked any more, so that the count stands and no day can be told.
             add(Line.SOON)
             add(Line.UNNAMED)

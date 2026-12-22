@@ -180,10 +180,15 @@ class OwnerStagesTest {
         assertTrue("4,000 a day: two days are 8,000", OwnerStages.warns(16_000, 4_000, bounds))
         assertFalse(OwnerStages.warns(3_999, 10_000, bounds))
         assertTrue(OwnerStages.warns(4_000, 10_000, bounds))
-        assertEquals(2 * DAY_MS, OwnerStages.leftMs(4_000, 10_000, bounds))
-        assertEquals(0L, OwnerStages.leftMs(24_000, null, bounds))
-        assertEquals("by the usual rate until its own is known", DAY_MS / 2, OwnerStages.leftMs(16_000, null, bounds))
-        assertNull(OwnerStages.leftMs(4_000, 0, bounds))
+        for (rules in listOf(tool, tunnel, blocking, null)) {
+            assertEquals("$rules", 2 * DAY_MS, OwnerStages.leftMs(4_000, 10_000, bounds, rules))
+            assertEquals(0L, OwnerStages.leftMs(24_000, null, bounds, rules))
+        }
+        assertEquals("by the usual rate until its own is known", DAY_MS / 2, OwnerStages.leftMs(16_000, null, bounds, tool))
+        assertNull(OwnerStages.leftMs(4_000, 0, bounds, tool))
+        // Without a rule that needs an app, the names end with the first stage: the day told is that one.
+        assertEquals(DAY_MS, OwnerStages.leftMs(6_000, 10_000, bounds, none))
+        assertEquals(0L, OwnerStages.leftMs(16_000, 10_000, bounds, none))
     }
 
     /** What nobody counted, at the usual rate until the phone's own is known, and then never enough to stop by a guess. */

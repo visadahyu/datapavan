@@ -1274,6 +1274,86 @@ class NetworkVpnService : VpnService() {
     }
 
     /**
+     * What the user chose that needs a flow's app, and what the questions about the tool's port and the network part's own
+     * address are told by, for [org.visadahyu.datapavan.network.owner.Owners] (ADR 0066): read as the engine is handed the
+     * chain or the routes, never apart from it. Main thread only.
+     */
+    private fun ownersRules() {
+        val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
+        val tool = chain.lastTool
+        org.visadahyu.datapavan.network.owner.Owners.setting = org.visadahyu.datapavan.network.owner.Owners.Setting(
+            rules = org.visadahyu.datapavan.network.owner.OwnerStages.Rules(
+                tool = chain.on && (chain.allApps || chain.apps.isNotEmpty()),
+                tunnel = routedByTunnel,
+                blocking = org.visadahyu.datapavan.network.blocking.BlockingSettings.of(this).on,
+                // Android answers it only while the tunnel is up: before, as it last was.
+                lockdown = vpnSettings()?.second ?: (TunnelState.known(this).second == true),
+                udp = tool != null && chain.carriesUdp(tool),
+            ),
+            dns = setOf(InetAddress.getByName(addresses.dns4), InetAddress.getByName(addresses.dns6)),
+            port = tool?.let { InetSocketAddress(InetAddress.getByName(it.host), it.port) },
+            tool = tool?.packageName?.let { name ->
+                try {
+                    packageManager.getApplicationInfo(name, 0).uid
+                } catch (e: PackageManager.NameNotFoundException) {
+                    null
+                }
+            } ?: NO_OWNER,
+            toolPackage = tool?.packageName,
+        )
+    }
+
+    /** Whether any app is sent through a WireGuard configuration, as last handed to the engine. */
+    private var routedByTunnel = false
+
+    /**
+     * The questions to Android came near another stage or to it, or the user is to be told
+     * ([org.visadahyu.datapavan.network.owner.Owners.changed]): the tunnel and the engine are taken to where they are to be, and
+     * the user is told once. Main thread only.
+     */
+    private fun ownersChanged() {
+        if (!active) return
+        val owners = org.visadahyu.datapavan.network.owner.Owners
+        ownersTurn()
+        if (owners.near != owners.covered) blocking.apply(full = false)
+        owners.news()?.let { Notices.show(this, Notices.Kind.OWNERS, true, org.visadahyu.datapavan.network.owner.OwnerWords.notice(this, it)) }
+    }
+
+    /**
+     * What Android 10's stop asks of the tunnel and of the engine, done where it is not so already
+     * ([org.visadahyu.datapavan.network.owner.OwnerStages.turn]; ADR 0066, decision 5): after every change of the rules, of the
+     * tool or its UID, and of the stage; and once a minute from the user's being told on, since Android tells no app that
+     * "Block connections without VPN" was turned on or off, under which the tool must be inside. Main thread only.
+     */
+    private fun ownersTurn() {
+        if (!active || held) return
+        ownersRules()
+        val owners = org.visadahyu.datapavan.network.owner.Owners
+        org.visadahyu.datapavan.network.owner.OwnerStages.turn(
+            leaves = { owners.leaves },
+            asked = { owners.asked },
+            unnamed = { owners.unnamed },
+            handed = { owners.handed },
+            hand = ::applyChain,
+            setUp = ::ownersSetUp,
+        )
+        main.removeCallbacksAndMessages(ownersLook)
+        if (owners.setting.rules.tool && (owners.near || owners.view.value?.warned == true)) {
+            main.postDelayed(::ownersTurn, ownersLook, OWNERS_LOOK_MS)
+        }
+    }
+
+    /** The token of [ownersTurn]'s look once a minute. */
+    private val ownersLook = Any()
+
+    /**
+     * The one set-up of the tunnel that leaves the tool out for the stop, or takes it in again. At once for now: once
+     * `tunnel-handover` is merged, the one that leaves it out waits for that branch's quiet moment (`QuietMoment`,
+     * `lookForQuiet`), as a changed list of the apps left out does, and is made at once where the questions stopped before it.
+     */
+    private fun ownersSetUp() = setUpAgain()
+
+    /**
      * The configurations set in the engine this run, each with what it was set from: its text's file as it stood
      * and its "Local network directly", so that a configuration that did not change is not opened again. Main
      * thread only; [close] forgets them, as stopping the engine forgets its tunnels.
@@ -1808,86 +1888,6 @@ class NetworkVpnService : VpnService() {
         }
         connectivity.registerDefaultNetworkCallback(ownNetwork, handler)
     }
-
-    /**
-     * What the user chose that needs a flow's app, and what the questions about the tool's port and the network part's own
-     * address are told by, for [org.visadahyu.datapavan.network.owner.Owners] (ADR 0066): read as the engine is handed the
-     * chain or the routes, never apart from it. Main thread only.
-     */
-    private fun ownersRules() {
-        val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
-        val tool = chain.lastTool
-        org.visadahyu.datapavan.network.owner.Owners.setting = org.visadahyu.datapavan.network.owner.Owners.Setting(
-            rules = org.visadahyu.datapavan.network.owner.OwnerStages.Rules(
-                tool = chain.on && (chain.allApps || chain.apps.isNotEmpty()),
-                tunnel = routedByTunnel,
-                blocking = org.visadahyu.datapavan.network.blocking.BlockingSettings.of(this).on,
-                // Android answers it only while the tunnel is up: before, as it last was.
-                lockdown = vpnSettings()?.second ?: (TunnelState.known(this).second == true),
-                udp = tool != null && chain.carriesUdp(tool),
-            ),
-            dns = setOf(InetAddress.getByName(addresses.dns4), InetAddress.getByName(addresses.dns6)),
-            port = tool?.let { InetSocketAddress(InetAddress.getByName(it.host), it.port) },
-            tool = tool?.packageName?.let { name ->
-                try {
-                    packageManager.getApplicationInfo(name, 0).uid
-                } catch (e: PackageManager.NameNotFoundException) {
-                    null
-                }
-            } ?: NO_OWNER,
-            toolPackage = tool?.packageName,
-        )
-    }
-
-    /** Whether any app is sent through a WireGuard configuration, as last handed to the engine. */
-    private var routedByTunnel = false
-
-    /**
-     * The questions to Android came near another stage or to it, or the user is to be told
-     * ([org.visadahyu.datapavan.network.owner.Owners.changed]): the tunnel and the engine are taken to where they are to be, and
-     * the user is told once. Main thread only.
-     */
-    private fun ownersChanged() {
-        if (!active) return
-        val owners = org.visadahyu.datapavan.network.owner.Owners
-        ownersTurn()
-        if (owners.near != owners.covered) blocking.apply(full = false)
-        owners.news()?.let { Notices.show(this, Notices.Kind.OWNERS, true, org.visadahyu.datapavan.network.owner.OwnerWords.notice(this, it)) }
-    }
-
-    /**
-     * What Android 10's stop asks of the tunnel and of the engine, done where it is not so already
-     * ([org.visadahyu.datapavan.network.owner.OwnerStages.turn]; ADR 0066, decision 5): after every change of the rules, of the
-     * tool or its UID, and of the stage; and once a minute from the user's being told on, since Android tells no app that
-     * "Block connections without VPN" was turned on or off, under which the tool must be inside. Main thread only.
-     */
-    private fun ownersTurn() {
-        if (!active || held) return
-        ownersRules()
-        val owners = org.visadahyu.datapavan.network.owner.Owners
-        org.visadahyu.datapavan.network.owner.OwnerStages.turn(
-            leaves = { owners.leaves },
-            asked = { owners.asked },
-            unnamed = { owners.unnamed },
-            handed = { owners.handed },
-            hand = ::applyChain,
-            setUp = ::ownersSetUp,
-        )
-        main.removeCallbacksAndMessages(ownersLook)
-        if (owners.setting.rules.tool && (owners.near || owners.view.value?.warned == true)) {
-            main.postDelayed(::ownersTurn, ownersLook, OWNERS_LOOK_MS)
-        }
-    }
-
-    /** The token of [ownersTurn]'s look once a minute. */
-    private val ownersLook = Any()
-
-    /**
-     * The one set-up of the tunnel that leaves the tool out for the stop, or takes it in again. At once for now: once
-     * `tunnel-handover` is merged, the one that leaves it out waits for that branch's quiet moment (`QuietMoment`,
-     * `lookForQuiet`), as a changed list of the apps left out does, and is made at once where the questions stopped before it.
-     */
-    private fun ownersSetUp() = setUpAgain()
 
     /**
      * Sets the tunnel up again for what changed, its MTU, its addresses or the apps left out,

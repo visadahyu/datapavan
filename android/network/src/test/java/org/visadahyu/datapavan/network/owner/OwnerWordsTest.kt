@@ -51,7 +51,7 @@ class OwnerWordsTest {
             assertTrue("$line: $word", word !in said(line).lowercase())
         }
         for (line in listOf(Line.THEN_TOOL, Line.STOPPED_TOOL, Line.THEN_TUNNEL, Line.STOPPED_TUNNEL, Line.THEN_NOWHERE, Line.STOPPED_NOWHERE)) {
-            assertTrue("$line", "you left out of Datapavan's VPN" in said(line))
+            assertTrue("$line", "Apps you left out of Datapavan's VPN still go directly." in said(line))
         }
         for (line in listOf(Line.THEN_NO_UDP, Line.STOPPED_NO_UDP)) assertTrue("$line", "UDP" in said(line) && "calls" in said(line))
     }

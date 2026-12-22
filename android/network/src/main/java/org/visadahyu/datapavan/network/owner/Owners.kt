@@ -295,10 +295,11 @@ internal object Owners {
         viewFlow.value = if (q == null || !losing || Frozen.on || q.forgotten) {
             null
         } else {
-            val left = OwnerStages.leftMs(count(), perDay(), bounds)
+            val rules = setting.rules.takeIf { runs }
+            val left = OwnerStages.leftMs(count(), perDay(), bounds, rules)
             val warned = warned()
             val sure = leak?.reading == OwnerLeak.Reading.LEAKS
-            View(OwnerStages.lines(sure, stage, warned, left, setting.rules.takeIf { runs }, unseen()), stage, left, warned, unseen())
+            View(OwnerStages.lines(sure, stage, warned, left, rules, unseen()), stage, left, warned, unseen())
         }
     }
 

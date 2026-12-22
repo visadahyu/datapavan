@@ -48,9 +48,10 @@ internal object Notices {
 
         /**
          * This phone's Android 10 loses a descriptor at each question whose a connection is, or may (ADR 0066): said once
-         * before the questions end and once when they have, with the lines the screens show ([show]'s words).
+         * before the questions end and once when they have, in words that name nothing the user chose
+         * ([org.visadahyu.datapavan.network.owner.OwnerStages.notice]), until the tunnel stops.
          */
-        OWNERS(7_205, R.string.owners_title, R.string.owners_cure),
+        OWNERS(7_206, R.string.owners_title, R.string.owners_cure),
     }
 
     private const val CHANNEL = "network-unlock"
