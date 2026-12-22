@@ -868,8 +868,11 @@ app's own kernel then meets that hop as without Advanced, fragmenting a datagram
 setting; Android gives a tunnel one MTU, so where IPv4's and IPv6's hops differ, the wider version meets the narrower
 MTU. The tunnel is set up again make-before-break, for a new MTU, an address clash or a change of the apps left out:
 the new tunnel is established while the old engine still runs, which Android's `Vpn.establish`, as AOSP's code for
-Android 10, 11 and today reads, hands over with no moment in which apps go out directly; and the old engine hands the
-new one its chain, resolver, stand-ins, names and counters before the new one reads a packet, so that a chained app's
+Android 10, 11 and today reads, hands over with no moment in which apps go out directly. **Not so where the list of apps
+left out changes:** Android's own log in BH4's runs of 2026-12-22 shows the old VPN's rules for apps removed 0.04 to 0.5 s
+before the new one's are set, on Android 10 and 12 to 16 (11's log does not show it), so an app inside may go out directly in
+that moment; what does is being measured, and "Block connections without VPN" is Android's own guard against it. And the old
+engine hands the new one its chain, resolver, stand-ins, names and counters before the new one reads a packet, so that a chained app's
 traffic does not leave outside the tunnel meanwhile. What routers beyond it answer, "fragmentation needed" or "packet
 too big", reaches the app with their MTU. The engine does not answer "too large" itself: an independent review found
 that it would cost a connected default socket a datagram, and an IPv6 socket set to ignore path MTU every one. On the
