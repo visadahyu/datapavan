@@ -1,0 +1,20 @@
+{
+  "mode": "name-reset-reassembled",
+  "about": "The same, by a box that joins the ClientHello's segments.",
+  "source": "Sheffey and Houmansadr, arXiv 2412.16349 and its project page: a testbed whose ClientHello parser joins segments.",
+  "hello": {
+    "reassemble": true
+  },
+  "rules": [
+    {
+      "name": "name-reset",
+      "when": {
+        "proto": "tcp",
+        "name": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "reset"
+      }
+    }
+  ]
+}

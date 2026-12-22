@@ -1,0 +1,16 @@
+{
+  "mode": "dns-nxdomain",
+  "about": "A question for a listed name is answered: no such name.",
+  "source": "The lab's own variant of dns-forged; [to read] a paper that measures forged NXDOMAIN.",
+  "rules": [
+    {
+      "name": "dns-nxdomain",
+      "when": {
+        "dns": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "nxdomain"
+      }
+    }
+  ]
+}

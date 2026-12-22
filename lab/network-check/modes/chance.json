@@ -1,0 +1,19 @@
+{
+  "mode": "chance",
+  "about": "A connection whose ClientHello names a listed server goes silent with probability 0.263, decided once per connection from the seed.",
+  "source": "Wu et al., USENIX Security 2023, 6.3: about 26.3 % of connections, each decided on its own. (There the trigger is the first packet's bytes, not a name.)",
+  "seed": 1,
+  "rules": [
+    {
+      "name": "chance",
+      "when": {
+        "proto": "tcp",
+        "name": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "silence"
+      },
+      "probability": 0.263
+    }
+  ]
+}
