@@ -28,7 +28,7 @@ import org.visadahyu.datapavan.network.owner.Owners
  */
 internal object OwnerFlood {
     private const val TAG = "OwnerFlood"
-    private const val WORKERS = 4
+    private const val WORKERS = 8
     private const val MOST = 60_000
     private const val MOST_PER_SECOND = 5_000
 

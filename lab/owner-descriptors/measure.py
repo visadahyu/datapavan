@@ -127,8 +127,13 @@ def start_tunnel(device):
 
 
 def prepare(device, apk):
+    device.adb("logcat", "-G", "16M")
+    device.shell("svc power stayon true")
+    # The users' image asks Google about each app adb installs, and may wait for an answer.
+    device.shell("settings put global verifier_verify_adb_installs 0")
     device.adb("uninstall", PKG)
-    if "Success" not in device.adb("install", apk, timeout=300):
+    # The package service refuses installs in the first moments after a boot.
+    if not within(device, 180, lambda: "Success" in device.adb("install", apk, timeout=120), 10):
         raise Lost("Android did not install " + apk)
     allowed = within(device, 20, lambda: device.shell("appops set %s ACTIVATE_VPN allow" % PKG) is not None
                      and "allow" in device.shell("appops get %s ACTIVATE_VPN" % PKG))

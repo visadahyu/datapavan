@@ -32,7 +32,7 @@ class Phone:
         # Of the limit: when system_server starts again, "itself" (after this many seconds at the limit), "used" or None.
         self.ends, self.boots_again = "itself", 12
         self.speed, self.lose_count, self.lose_fds, self.sockets_too, self.answers = 1.0, False, None, True, True
-        self.log_lines, self.always_on_works, self.dies_at = True, True, None
+        self.log_lines, self.always_on_works, self.dies_at, self.installs = True, True, None, True
         self.__dict__.update(how)
         self.now, self.pid, self.boot, self.base = 0.0, 1955, 3, 700
         self.asked_by_engine, self.flood, self.lost, self.up, self.always_on = 0, None, 0, False, False
@@ -92,7 +92,7 @@ class Phone:
     def adb(self, *args, **_):
         if args[0] == "root":
             return "restarting adbd as root" if self.root else "adbd cannot run as root in production builds\n"
-        return "Success" if args[0] == "install" else ""
+        return "Success" if args[0] == "install" and self.installs else ""
 
     def follow_log(self, path):
         self.log = path
@@ -221,6 +221,9 @@ class Measuring(unittest.TestCase):
         self.judges_nothing("count", "asked 5[0-9] a second", speed=0.5)
         self.judges_nothing("count", "answered as this kind is", answers=False)
         self.judges_nothing("count", "system_server ended meanwhile", dies_at=60)
+
+    def test_an_app_that_does_not_install_is_no_result(self):
+        self.judges_nothing("count", "did not install", installs=False)
 
     def test_an_image_without_root_is_refused(self):
         with self.assertRaises(SystemExit):
