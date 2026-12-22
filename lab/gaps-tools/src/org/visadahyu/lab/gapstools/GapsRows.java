@@ -64,7 +64,9 @@ public final class GapsRows {
      */
     static final String NO_STOP = "no-stop";
     static final String READ = "2026-11-14";
-    private static final String UNDATED = "-";
+    /** The sources read whole on that day: vpn-seen's and tab's for the first time, short-lived's again with its second one. */
+    private static final String READ_AGAIN = "2026-12-22";
+    private static final String TAB_SOURCE = "Custom Tabs overview (in part: the tab is the user's own browser; it says nothing of UIDs)";
     /** The keys of a part's map that are not columns: the facts two runs are compared by. */
     private static final String FACT = "fact:";
 
@@ -572,7 +574,7 @@ public final class GapsRows {
         String measured = "inside the tunnel: " + seen.get("inside") + "; left out: " + seen.get("left-out") + "; no VPN: " + seen.get("none")
                 + (run.phone() ? "; the VPN: the lab's reference observer, whose tunnel takes the probe and its peer, then its peer alone (left out)" : "");
         Map<String, String> row = row(held ? "held" : "not held", measured,
-                "Android's references for NetworkCapabilities, ConnectivityManager and VpnService.Builder; ADR 0041", UNDATED,
+                "Android's references for NetworkCapabilities, ConnectivityManager and VpnService.Builder; ADR 0041", READ_AGAIN,
                 "Common tunnel addresses (ADR 0041, decision 3); says that every app can tell a VPN is on, and that an app left out may still find the VPN interface");
         row.putAll(facts);
         return row;
@@ -989,13 +991,13 @@ public final class GapsRows {
         if (owners.isEmpty() && screen.contains("FirstRun")) {
             tab = row("not run", "the browser (" + handler + ") showed its first-run screen (" + screen
                     + (firstRun.isEmpty() ? "), whose terms the run does not accept for anyone" : ")" + firstRunText)
-                    + "; no request reached the lab's server", "Custom Tabs overview", UNDATED, notBuilt);
+                    + "; no request reached the lab's server", TAB_SOURCE, READ_AGAIN, notBuilt);
             tab.put(FACT + "owners", "first-run");
         } else {
             int browser = run.uid(handler);
             held = !owners.isEmpty() && owners.keySet().stream().allMatch(u -> u.equals(Integer.toString(browser)));
             tab = row(owners.isEmpty() ? "in part" : held ? "held" : "not held", "the Custom Tab's handler: " + handler + "; the network part's flows to the lab's server: "
-                    + describe(run, owners) + firstRunText, "Custom Tabs overview", UNDATED, notBuilt);
+                    + describe(run, owners) + firstRunText, TAB_SOURCE, READ_AGAIN, notBuilt);
             tab.put(FACT + "owners", ownerPackages(run, owners));
         }
         tab.put("part", "tab");
@@ -1175,7 +1177,7 @@ public final class GapsRows {
             if (open[0] > 0) boots.get(0).triggers.add("short-lived " + protocol + ": " + open[0] + " of " + open[2] + " sockets kept open with no owner");
         }
         Map<String, String> row = row(result, measured, "PCAPdroid FAQ, the \"unknown\" app; ConnectivityManager.getConnectionOwnerUid reference",
-                READ + ": PCAPdroid FAQ",
+                READ_AGAIN,
                 "The flow is kept with no app, and counted among the flows Android cannot name; shown as \"app not known\": not built (ADR 0044)");
         row.put("part", protocol);
         timing(row, closed[0], closed[2] + closed[1]);
