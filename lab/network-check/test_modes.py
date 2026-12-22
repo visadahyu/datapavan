@@ -3,7 +3,7 @@
 """Runs the network-check lab for real and proves, mode by mode, that the box does what the mode says and nothing else;
 then the confounders, the lab's isolation from the host, and that nothing is left behind.
 
-    python3 -I test_modes.py [unittest's arguments]
+    python3 -I test_modes.py [CLASS[.TEST] ...]
 
 Each mode is run against every probe of the battery (probes.py), over IPv4 and IPv6. "Nothing else" is shown three
 times over, for every connection the mode is not about:
@@ -38,7 +38,7 @@ import probes  # noqa: E402
 
 LAB = os.path.join(HERE, "lab.sh")
 PROBES = ["python3", "-I", os.path.join(HERE, "probes.py")]
-AT_ONCE = int(os.environ.get("LAB_AT_ONCE", "4"))
+AT_ONCE = int(os.environ.get("LAB_AT_ONCE", "6"))
 POOL = concurrent.futures.ThreadPoolExecutor(AT_ONCE)
 FORGED = {4: labmap.address("page", 4), 6: labmap.address("page", 6)}
 # Whether a packet on its way up, from the client to a server, leaves by the interface at each of the witness's points.
@@ -53,7 +53,8 @@ def lines(path):
 class Run:
     """One run of the lab under a mode: the probes' lines, the box's log, and what each crossing lost and forged."""
 
-    def __init__(self, mode, steps, change=None, down="", up="", bound="1.5"):
+    def __init__(self, mode, steps, change=None, down="", up="", access=(), bound="1.5"):
+        self.mode = mode
         with tempfile.TemporaryDirectory(prefix="network-check-") as out:
             with open(os.path.join(HERE, "modes", mode + ".json")) as file:
                 policy = json.load(file)
@@ -62,7 +63,7 @@ class Run:
             with open(os.path.join(out, "policy.json"), "w") as file:
                 json.dump(policy, file)
             command = [LAB, "--policy", file.name, "--out", out]
-            command += (["--down", down] if down else []) + (["--up", up] if up else [])
+            command += (["--down", down] if down else []) + (["--up", up] if up else []) + [*access]
             done = subprocess.run(command + ["--"] + PROBES + steps, capture_output=True, text=True, timeout=120,
                                   env={**os.environ, "PROBE_BOUND": bound})
             if done.returncode:
@@ -101,8 +102,12 @@ class Run:
 def flow_of(p):
     """A packet's flow from the client's end, whichever way it goes."""
     ends = (p["src"], p["sport"]), (p["dst"], p["dport"])
-    client, server = ends if p["src"] in (labmap.LINKS[0][3], labmap.LINKS[0][5]) else ends[::-1]
+    client, server = ends if p["src"] in CLIENTS else ends[::-1]
     return p["proto"], *client, *server
+
+
+# The client's addresses as the box sees them: its own, and the access router's behind --nat.
+CLIENTS = (labmap.LINKS[0][3], labmap.LINKS[0][5], labmap.LINKS[1][3], labmap.LINKS[1][5])
 
 
 def parts(what):
@@ -112,22 +117,31 @@ def parts(what):
 
 
 def flow(line):
+    """The connection a probe's line is about, as the witness names it. A datagram in pieces has no ports."""
     kind, host, port, rest = parts(line["probe"])
-    port = int(port or {"dns": 53, "dnstcp": 53, "http": 80, "udp": rest[0]}.get(kind, 443))
-    return ("udp" if kind in ("dns", "udp") else "tcp", labmap.LINKS[0][3 if line["family"] == 4 else 5], line["cport"],
-            labmap.address(host, line["family"]), port)
+    ends = labmap.LINKS[0][3 if line["family"] == 4 else 5], labmap.address(host, line["family"])
+    if kind == "big":
+        return "fragment", ends[0], 0, ends[1], 0
+    port = int(port or {"dns": 53, "dnstcp": 53, "http": 80, "raw": 80, "ping": 0, "udp": rest and rest[0],
+                        "late": rest and rest[0]}.get(kind, 443))
+    proto = {"dns": "udp", "udp": "udp", "late": "udp", "quic": "udp", "ping": "icmp"}.get(kind, "tcp")
+    return proto, ends[0], line["cport"], ends[1], port
 
 
 def plain(line):
     """What the client sees when every packet passes."""
     kind, host, _, rest = parts(line["probe"])
-    if kind in ("dns", "dnstcp"):
-        host = labmap.ZONE.get(probes.NAMES[rest[0]])
+    if kind in ("dns", "dnstcp", "doh"):
+        host = host if rest[0] == "whoami" else labmap.ZONE.get(probes.NAMES[rest[0]])
         return {"how": "done", "rcode": 0 if host else pk.NXDOMAIN, "late": None,
                 "addresses": [labmap.address(host, 4 if rest[1] == "A" else 6)] if host else []}
-    if kind == "udp":
-        return {"how": "done", "back": int((rest + [1])[1])}
-    if kind == "get":
+    if kind in ("udp", "big", "late"):
+        return {"how": "done", "back": int(rest[1]) if kind == "udp" and rest[1:] else 1}
+    if kind == "ping":
+        return {"how": "done", "bytes": 32}
+    if kind == "raw":
+        return {"how": "done", "bytes": 21}
+    if kind == "get" or kind == "quic" and rest[1:]:
         return {"how": "done", "bytes": int(rest[1])}
     return {"how": "done", "said": f"answered by {labmap.address(host, line['family'])}"}
 
@@ -136,61 +150,140 @@ def forged(line):
     return [FORGED[4 if line["probe"].endswith(".A") else 6]]
 
 
-def names_listed(line, *hows):
+def how_of(line):
     kind, _, _, rest = parts(line["probe"])
-    return kind in ("tls", "get") and rest[0] == "listed" and (rest + [""])[1] not in hows
+    return (rest + [""])[1] if kind == "tls" else ""
+
+
+def names_listed(line, *hows):
+    """Whether it is a TLS probe with the listed name, but for those whose ClientHello goes out in one of these ways."""
+    kind, _, _, rest = parts(line["probe"])
+    return kind in ("tls", "get") and rest[0] == "listed" and how_of(line) not in hows
+
+
+# The ways to send a ClientHello that a box reading only the first data packet, whole records alone, does not see.
+UNSEEN = ("split", "tail", "records", "pad60", "pad200")
+
+
+def quic(line, name=""):
+    return line["probe"].startswith("quic.") and name in line["probe"]
+
+
+def host_listed(line):
+    return line["probe"].startswith("http.") and line["probe"].endswith(".listed")
+
+
+def ech(line):
+    return how_of(line) == "ech"
+
+
+def refused_by_protocol(line):
+    """allow-protocol: neither of the first two data packets is a whole message of a protocol it knows."""
+    return line["probe"].startswith("raw.") or how_of(line) in ("split", "tail", "records")
 
 
 def asks_listed(line):
     return line["probe"].startswith("dns.") and ".listed." in line["probe"]
 
 
-def to_c(line):
-    return parts(line["probe"])[1] == "c"
+def to(line, *hosts):
+    return parts(line["probe"])[1] in hosts
+
+
+def page(mode, line):
+    """The page a mode's file forges, as the client reads it."""
+    with open(os.path.join(HERE, "modes", mode + ".json")) as file:
+        body = json.load(file)["rules"][0]["do"]["body"]
+    return {"how": "done", "status": int(body.split()[1]), "bytes": len(body.split("\r\n\r\n", 1)[1])}
+
+
+def diverted(line):
+    """The connection the box makes of one to another resolver: the same, to the network's own."""
+    proto, client, cport, _, port = flow(line)
+    return proto, client, cport, labmap.address("net", line["family"]), port
+
+
+def resolves_outside(line):
+    return line["probe"].startswith(("dns.out.", "dnstcp.out."))
 
 
 # What the witness must find at the box for each connection the mode is about: [lost up, forged up, lost down, forged
 # down], where None is "one or more" and ANY is not looked at.
 ANY = object()
 SILENCE = [None, 0, ANY, 0]
+UNANSWERED = [None, 0, 0, 0]
+RESET = [None, 1, ANY, 1]       # the client may have sent its last packet twice before the reset came
 TIMEOUT = {"how": "timeout"}
+HELLO_RESET = {"how": "reset", "stage": "handshake"}
+HELLO_SILENT = {"how": "timeout", "stage": "handshake"}
+FORGED_RACE = (lambda line: {"how": "done", "rcode": 0, "addresses": forged(line), "late": {
+    "rcode": 0, "addresses": plain(line)["addresses"]}}, [0, 0, 0, 1])
 
 # mode: (the probes it is about, what they see, what the witness finds)
 BATTERY = {
     "pass": (lambda line: False, {}, None),
-    "dns-forged-race": (asks_listed, lambda line: {"how": "done", "rcode": 0, "addresses": forged(line), "late": {
-        "rcode": 0, "addresses": plain(line)["addresses"]}}, [0, 0, 0, 1]),
+    "dns-forged-race": (asks_listed, *FORGED_RACE),
     "dns-forged": (asks_listed, lambda line: {"how": "done", "rcode": 0, "addresses": forged(line), "late": None},
                    [1, 0, 0, 1]),
+    "dns-nxdomain-race": (asks_listed, lambda line: {"how": "done", "rcode": pk.NXDOMAIN, "addresses": [], "late": {
+        "rcode": 0, "addresses": plain(line)["addresses"]}}, [0, 0, 0, 1]),
     "dns-nxdomain": (asks_listed, {"how": "done", "rcode": pk.NXDOMAIN, "addresses": [], "late": None}, [1, 0, 0, 1]),
     "dns-nxdomain-rewritten": (lambda line: line["probe"] == "dns.net.wwwmissing.A",
                                lambda line: {"how": "done", "rcode": 0, "addresses": forged(line), "late": None},
                                [0, 0, 1, 1]),
-    # The ClientHello lost (twice if the client sent it again before the reset came), one reset to each end.
-    "name-reset": (lambda line: names_listed(line, "split", "tail"), {"how": "reset", "stage": "handshake"},
-                   [None, 1, ANY, 1]),
-    "name-reset-partial": (lambda line: names_listed(line, "split"), {"how": "reset", "stage": "handshake"},
-                           [None, 1, ANY, 1]),
-    "name-reset-reassembled": (names_listed, {"how": "reset", "stage": "handshake"}, [None, 1, ANY, 1]),
-    "name-silence": (lambda line: names_listed(line, "split", "tail"), {"how": "timeout", "stage": "handshake"}, SILENCE),
-    "address-silence": (to_c, TIMEOUT, [None, 0, 0, 0]),
-    "address-reset": (lambda line: to_c(line) and not line["probe"].startswith("udp"),
-                      {"how": "refused", "stage": "connect"}, [1, 0, 0, 1]),
-    "udp-all": (lambda line: line["probe"].startswith(("udp.", "dns.out.")), TIMEOUT, [1, 0, 0, 0]),
-    "udp-port": (lambda line: line["probe"].startswith("udp.") and line["probe"].endswith(".443"), TIMEOUT, [1, 0, 0, 0]),
+    "dns-tcp-reset": (lambda line: line["probe"] == "dnstcp.net.listed.A", {"how": "reset", "stage": "answer"}, RESET),
+    # Both resolvers know the same names, so only the one that says who it is shows it.
+    "dns-diverted": (resolves_outside, lambda line: {**plain(line), **({"addresses": [labmap.address(
+        "net", 4 if line["probe"].endswith(".A") else 6)]} if ".whoami." in line["probe"] else {})}, [None, 0, 0, None]),
+    "doh-address": (lambda line: line["probe"].startswith("doh."), {"how": "timeout", "stage": "connect"}, UNANSWERED),
+    "doh-name": (lambda line: line["probe"].startswith("doh."), HELLO_SILENT, SILENCE),
+    "ech": (ech, HELLO_SILENT, SILENCE),
+    "ech-with-name": (lambda line: ech(line) and to(line, "a"), HELLO_SILENT, SILENCE),
+    "name-reset": (lambda line: names_listed(line, *UNSEEN), HELLO_RESET, RESET),
+    "name-reset-partial": (lambda line: names_listed(line, "split", "records", "pad60", "pad200"), HELLO_RESET, RESET),
+    "name-reset-reassembled": (lambda line: names_listed(line, "records", "pad60", "pad200"), HELLO_RESET, RESET),
+    "name-reset-records": (lambda line: names_listed(line, "pad60", "pad200"), HELLO_RESET, RESET),
+    "name-reset-patient": (lambda line: names_listed(line, "split", "tail", "records", "pad200"), HELLO_RESET, RESET),
+    "name-silence": (lambda line: names_listed(line, *UNSEEN), HELLO_SILENT, SILENCE),
+    "name-silence-later": (lambda line: names_listed(line, *UNSEEN), TIMEOUT, [ANY, 0, ANY, 0]),
+    "name-turned": (lambda line: names_listed(line, *UNSEEN), HELLO_RESET, [0, 0, None, None]),
+    "host-page": (host_listed, lambda line: page("host-page", line), [None, 0, ANY, 2]),
+    # Linux throws away what a packet with the reset flag carries, so the page is never seen.
+    "host-page-reset": (host_listed, {"how": "reset", "stage": "answer", "bytes": 0}, [None, 0, ANY, 1]),
+    "host-reset": (host_listed, {"how": "reset", "stage": "answer"}, RESET),
+    "port": (lambda line: ":8443" in line["probe"], {"how": "timeout", "stage": "connect"}, UNANSWERED),
+    "address-silence": (lambda line: to(line, "c"), TIMEOUT, UNANSWERED),
+    "address-reset": (lambda line: to(line, "c") and flow(line)[0] == "tcp", {"how": "refused", "stage": "connect"},
+                      [1, 0, 0, 1]),
+    "udp-all": (lambda line: line["probe"].startswith(("udp.", "big.", "quic.", "dns.out.")), TIMEOUT, UNANSWERED),
+    "udp-port": (lambda line: flow(line)[0] == "udp" and flow(line)[4] == 443, TIMEOUT, UNANSWERED),
+    "quic-name": (lambda line: quic(line, ".listed"), HELLO_SILENT, UNANSWERED),
+    "quic": (quic, HELLO_SILENT, UNANSWERED),
+    "fragments": (lambda line: line["probe"].startswith("big."), TIMEOUT, UNANSWERED),
     # Only the server's bytes are counted, so the short answers from the same address pass.
-    "cut": (lambda line: to_c(line) and line["probe"].startswith("get"), {"how": "timeout", "stage": "answer", "bytes": 0},
-            [ANY, 0, None, 0]),
+    "cut": (lambda line: to(line, "c") and line["probe"].startswith("get"),
+            {"how": "timeout", "stage": "answer", "bytes": 0}, [ANY, 0, None, 0]),
     # The rate holds short exchanges too, and they need not lose a packet: test_rate looks at the long ones.
-    "rate": (lambda line: names_listed(line, "split", "tail"), {"how": "done"}, [ANY, 0, ANY, 0]),
-    "allow-address": (lambda line: parts(line["probe"])[1] not in ("a", "net"), TIMEOUT, [None, 0, 0, 0]),
-    "allow-name": (names_listed, {"how": "timeout", "stage": "handshake"}, SILENCE),
+    "rate": (lambda line: names_listed(line, *UNSEEN), {"how": "done"}, [ANY, 0, ANY, 0]),
+    "rate-hard": (lambda line: names_listed(line, *UNSEEN),
+                  lambda line: TIMEOUT if line["probe"].startswith("get") else plain(line), [ANY, 0, ANY, 0]),
+    "rate-range": (lambda line: to(line, "c", "page", "out"), plain, [ANY, 0, ANY, 0]),
+    "allow-address": (lambda line: not to(line, "a", "net"), TIMEOUT, UNANSWERED),
+    "allow-name": (lambda line: names_listed(line) or line["probe"].startswith("doh."), HELLO_SILENT, SILENCE),
+    "allow-protocol": (refused_by_protocol, lambda line: {"how": "timeout", "bytes": 7} if line["probe"].startswith(
+        "raw.") else TIMEOUT, UNANSWERED),
     # The ClientHello and the server's packets pass: the client completes TLS, and its request is never answered.
-    "residual-refreshed": (lambda line: names_listed(line, "split", "tail"), {"how": "timeout", "stage": "answer"},
-                           [None, 0, 0, 0]),
+    "residual-refreshed": (lambda line: names_listed(line, *UNSEEN), {"how": "timeout", "stage": "answer"}, UNANSWERED),
+    "portal": (lambda line: not to(line, "page", "net") and not line["probe"].startswith("raw."),
+               lambda line: page("portal", line) if line["probe"].startswith("http.") else TIMEOUT,
+               lambda line: [None, 0, ANY, 1] if line["probe"].startswith("http.") else UNANSWERED),
+    "combined": (lambda line: asks_listed(line) or names_listed(line, *UNSEEN) or quic(line) or
+                 line["probe"].startswith("udp.") and line["probe"].endswith(".443"),
+                 lambda line: FORGED_RACE[0](line) if asks_listed(line) else HELLO_RESET if names_listed(line) else TIMEOUT,
+                 lambda line: FORGED_RACE[1] if asks_listed(line) else RESET if names_listed(line) else UNANSWERED),
 }
-# Tested apart below: their connections touch each other's.
-APART = {"residual", "chance"}
+# Tested apart below: their connections touch each other's, or the time matters.
+APART = {"residual", "quic-name-residual", "chance", "hours"}
 
 
 @functools.cache
@@ -199,11 +292,6 @@ def battery(mode):
 
 
 class Modes(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        for mode in BATTERY:
-            battery(mode)
-
     def check(self, run, about, sees, witnessed):
         """The three proofs, for a run whose connections the mode is about are those about(line) says."""
         touched = {}
@@ -215,13 +303,16 @@ class Modes(unittest.TestCase):
                     touched[flow(line)] = line
                     expected = sees(line) if callable(sees) else sees
                 self.assertEqual({key: line.get(key) for key in expected}, expected, line)
-        self.assertEqual(run.logged(), set(touched), "the connections in the box's log")
-        self.assertLessEqual(set(run.box), set(touched), "a packet lost or forged on another connection")
+        # What the box drops as a piece of a packet is no connection's, and a diverted one has a second half.
+        whole = {key for key in touched if key[0] != "fragment"}
+        others = {diverted(line) for line in touched.values()} if run.mode == "dns-diverted" else set()
+        self.assertEqual(run.logged(), whole, "the connections in the box's log")
+        self.assertLessEqual(set(run.box), set(touched) | others, "a packet lost or forged on another connection")
         self.assertEqual((run.access, run.far), ({}, {}), "a packet lost or forged beside the box")
         for key, line in touched.items():
             with self.subTest("witness", probe=line["probe"], family=line["family"]):
                 found = run.box.get(key, [0, 0, 0, 0])
-                for has, wants in zip(found, witnessed):
+                for has, wants in zip(found, witnessed(line) if callable(witnessed) else witnessed):
                     if wants is None:
                         self.assertGreater(has, 0, found)
                     elif wants is not ANY:
@@ -234,7 +325,7 @@ class Modes(unittest.TestCase):
 
     def test_cut(self):
         for line in battery("cut").result().lines:
-            if to_c(line) and line["probe"].startswith("get"):
+            if to(line, "c") and line["probe"].startswith("get"):
                 run = battery("cut").result()
                 came = {p["seq"]: p["size"] for p in run.packets(line, "client", False, False)}
                 self.assertGreater(sum(came.values()), 16384 - 1448)
@@ -296,6 +387,31 @@ class Modes(unittest.TestCase):
         self.check(run, lambda line: flow(line) in silenced, {"how": "timeout", "stage": "handshake"}, SILENCE)
 
 
+    def test_quic_residual(self):
+        def sooner(policy):
+            policy["rules"][0]["residual"].update(seconds=2, after=0)
+        steps = ["quic.a.listed@0", "quic.a.ordinary@0.5", "udp.a.443@0.5", "quic.b.listed@4", "quic.b.ordinary@0.5",
+                 "udp.a.5000@0.5", "tls.a.listed@0.5", "quic.a.ordinary@4"]
+        run = POOL.submit(Run, "quic-name-residual", steps, sooner, bound="1").result()
+        began = {family: min(line["t"] for line in run.lines if line["family"] == family) for family in (4, 6)}
+
+        def blocked(line):
+            return line["probe"] == "quic.b.listed" or \
+                flow(line)[3:] == (labmap.address("a", line["family"]), 443) and flow(line)[0] == "udp" and \
+                line["t"] - began[line["family"]] < 2
+        # The first datagram reaches the server and its answers come back: only what follows is lost.
+        self.assertEqual(sum(map(blocked, run.lines)), 8)
+        self.check(run, blocked, TIMEOUT, UNANSWERED)
+
+    def test_hours(self):
+        """On for 3 s of every 6 from the box's start, which the run's clock does not say: so four tries, 1.5 s apart,
+        hold both kinds, and each is the one the box's own log says."""
+        run = POOL.submit(Run, "hours", [f"tls.a.listed/4@{n * 1.5}" for n in range(5)], bound="1").result()
+        logged = run.logged()
+        self.assertTrue(0 < len(logged) < 5, logged)
+        self.check(run, lambda line: flow(line) in logged, HELLO_SILENT, SILENCE)
+
+
 def battery_test(mode):
     def test(self):
         self.check(battery(mode).result(), *BATTERY[mode])
@@ -311,6 +427,12 @@ class Confounders(unittest.TestCase):
 
     def quiet(self, run):
         self.assertEqual((run.log, run.box, run.far), ([], {}, {}))
+
+    def quiet_but_pieces(self, run):
+        """The same beside a router that keeps track of connections: it joins the pieces of an IP packet in the very
+        memory the witness before it reads, so what the witness says of those pieces is not looked at."""
+        run.box = {key: found for key, found in run.box.items() if key[0] != "fragment"}
+        self.quiet(run)
 
     def test_loss(self):
         run = POOL.submit(Run, "pass", ["udp.a.5000.2000/4"], down="loss 10% seed 7").result()
@@ -347,6 +469,77 @@ class Confounders(unittest.TestCase):
         speed = 8 * sum(p["size"] for p in came) / (came[-1]["t"] - came[0]["t"])
         self.assertLess(speed, 2.05e6)
         self.assertGreater(speed, 1.4e6)
+
+
+    def test_jitter_and_reordering(self):
+        run = POOL.submit(Run, "pass", ["udp.a.5000.400/4", "get.a.ordinary.262144/4"], down="delay 20ms 10ms",
+                          up="delay 10ms reorder 25% 50%").result()
+        self.quiet(run)
+        self.assertEqual(run.access, {})
+        self.assertEqual({line["how"] for line in run.lines}, {"done"})
+        for start, end in ((("client-side", True), ("client", False)), (("client", True), ("client-side", False))):
+            first = {}
+            for place, p in enumerate(p for p in run.seen[start] if p["proto"] == "udp"):
+                first[p["digest"]] = place
+            came = [first[p["digest"]] for p in run.seen[end] if p["proto"] == "udp"]
+            self.assertGreater(sum(b < a for a, b in zip(came, came[1:])), 10, "none out of order")
+
+    def test_shaped_link(self):
+        run = POOL.submit(Run, "pass", ["get.a.ordinary.262144/4"], down="tbf rate 2mbit burst 16kb latency 400ms").result()
+        self.quiet(run)
+        line, = run.lines
+        self.assertEqual(line["how"], "done")
+        came = [(p["t"], p["size"]) for p in run.packets(line, "client", False, False)]
+        # The burst goes through at once, the rest at the rate.
+        past = [(t, size) for t, size in came if t > came[0][0] + 0.3]
+        speed = 8 * sum(size for _, size in past) / (past[-1][0] - past[0][0])
+        self.assertTrue(1.4e6 < speed < 2.05e6, speed)
+
+    def test_small_packets_only(self):
+        steps = ["get.a.ordinary.49152", "tls.a.ordinary", "quic.a.ordinary"]
+        run = POOL.submit(Run, "pass", steps, access=("--mtu", "1280")).result()
+        self.assertEqual({line["how"] for line in run.lines}, {"done"})
+        self.assertEqual(run.box, {})
+        self.assertLessEqual(max(p["size"] for p in run.seen["client", False] if p["proto"] == "tcp"), 1240)
+        self.assertGreater(max(p["size"] for p in run.seen["server", True] if p["proto"] == "tcp"), 1400)
+        # With the router's word of it lost, a transfer stands still where a short answer passes.
+        run = POOL.submit(Run, "pass", steps, access=("--mtu", "1280", "--mute")).result()
+        self.assertEqual({(line["probe"], line["how"]) for line in run.lines},
+                         {(step, "timeout" if step.startswith("get") else "done") for step in steps})
+
+    def test_address_translation(self):
+        steps = ["battery", "late.a.5000.1", "late.a.5000.4", "raw.a.1", "raw.a.5"]
+        run = POOL.submit(Run, "pass", steps, access=("--nat", "2", "3")).result()
+        self.quiet_but_pieces(run)
+        self.assertEqual({p["src"] for p in run.seen["client-side", False]}, {labmap.LINKS[1][3], labmap.LINKS[1][5]})
+        for line in run.lines:
+            with self.subTest(line["probe"], family=line["family"]):
+                # An answer after 4 s finds the exchange forgotten, a connection silent for 5 s too.
+                expected = plain(line)
+                if line["probe"] in ("late.a.5000.4", "raw.a.5"):
+                    expected = {"how": "timeout", "bytes": 14 if line["probe"].startswith("raw") else 0}
+                self.assertEqual({key: line.get(key) for key in expected}, expected, line)
+
+    def test_splitting_proxy(self):
+        run = POOL.submit(Run, "pass", ["battery"], access=("--split",)).result()
+        self.quiet_but_pieces(run)
+        for line in run.lines:
+            self.assertEqual({key: line.get(key) for key in plain(line)}, plain(line), line)
+        self.assertEqual({p["src"] for p in run.seen["client-side", False] if p["proto"] == "tcp"},
+                         {labmap.LINKS[1][3], labmap.LINKS[1][5]})
+        # An address in silence, or one that refuses, looks like a failure after the connection.
+        for mode, how in (("address-silence", "timeout"), ("address-reset", "reset")):
+            run = POOL.submit(Run, mode, ["tls.c.ordinary"], access=("--split",)).result()
+            self.assertEqual({(line["stage"], line["how"]) for line in run.lines}, {("handshake", how)})
+
+    def test_other_traffic(self):
+        """What a transfer gets of a link that another one fills: less, with nothing blocked."""
+        alone, beside = (POOL.submit(Run, "pass", ["get.a.ordinary.262144/4@0.5", *other], down="rate 4mbit limit 50")
+                         for other in ([], ["get.b.ordinary.1048576/4@0"]))
+        alone, beside = (next(line for line in run.result().lines if line["probe"] == "get.a.ordinary.262144")
+                         for run in (alone, beside))
+        self.assertEqual((alone["how"], beside["how"]), ("done", "done"))
+        self.assertGreater(beside["ms"], 1.2 * alone["ms"])
 
 
 def lab(*command, options=(), **more):
@@ -475,5 +668,22 @@ class Ending(unittest.TestCase):
         self.assertEqual({json.loads(line)["how"] for line in done.stdout.splitlines()}, {"timeout"})
 
 
+def tests_in(suite):
+    for test in suite:
+        yield from tests_in(test) if isinstance(test, unittest.TestSuite) else [test]
+
+
+def main():
+    loader = unittest.defaultTestLoader
+    suite = loader.loadTestsFromNames(sys.argv[1:], sys.modules[__name__]) if sys.argv[1:] else \
+        loader.loadTestsFromModule(sys.modules[__name__])
+    # The modes the chosen tests ask for are run side by side, ahead of the tests that read them.
+    chosen = {test.id().rsplit(".", 1)[1].removeprefix("test_battery_") for test in tests_in(suite)}
+    for mode in BATTERY:
+        if mode.replace("-", "_") in chosen:
+            battery(mode)
+    sys.exit(not unittest.TextTestRunner().run(suite).wasSuccessful())
+
+
 if __name__ == "__main__":
-    unittest.main()
+    main()

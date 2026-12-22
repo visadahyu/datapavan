@@ -1,0 +1,36 @@
+[package]
+name = "datapavan-network-check"
+description = "The tests of the user's own network as the app would run them, and the lab's QUIC server (lab/network-check)."
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.99"
+license = "Apache-2.0"
+repository = "https://github.com/visadahyu/datapavan"
+publish = false
+
+# A workspace of its own: nothing here is part of the engine's, or of any build of the app.
+[workspace]
+
+[dependencies]
+# TLS and QUIC whose every byte passes through this crate's own hands, so that a test can say what crossed its socket,
+# cut a ClientHello where it wants and read a failure as the system gave it. Both without IO of their own; Apache-2.0,
+# MIT or ISC. The engine has neither: bringing them to the app is a decision for the check's own record.
+rustls = { version = "0.23.46", default-features = false, features = ["aws_lc_rs", "std", "tls12"] }
+quinn-proto = { version = "0.11.19", default-features = false, features = ["rustls-aws-lc-rs"] }
+bytes = "1.12"
+# Sockets prepared before they are connected (path.rs); the engine has it too.
+socket2 = { version = "0.6.5", features = ["all"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+
+[profile.release]
+debug = false
+strip = "symbols"

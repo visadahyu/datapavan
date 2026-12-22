@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """The network-check lab's witness: what crossed each interface of its network namespace, one JSON line a TCP, UDP or
-ICMP packet, headers and a digest only. It is apart from the box, so that the box's own log is never its only proof.
+ICMP packet, or a piece of an IP packet ("fragment"): headers and a digest only. It is apart from the box, so
+that the box's own log is never its only proof.
 
     python3 -I witness.py OUT NAME=INTERFACE ...      until SIGTERM; "ready" in OUT.ready
 
@@ -34,6 +35,13 @@ LINK_ICMP6 = {130, 131, 132, 133, 134, 135, 136, 143}
 def describe(raw):
     p = pk.parse(raw)
     if p is None:
+        if pk.is_fragment(raw):
+            four = raw[0] >> 4 == 4
+            src, dst = (raw[12:16], raw[16:20]) if four else (raw[8:24], raw[24:40])
+            data = raw[(raw[0] & 15) * 4:int.from_bytes(raw[2:4], "big")] if four else raw[40:]
+            return {"proto": "fragment", "src": str(ipaddress.ip_address(src)), "sport": 0,
+                    "dst": str(ipaddress.ip_address(dst)), "dport": 0, "flags": 0, "seq": 0, "size": len(data),
+                    "digest": hashlib.sha256(raw[4:8] + data if four else data).hexdigest()[:16]}
         if raw and raw[0] >> 4 == 4 and raw[9] == ICMP:
             at, src, dst = (raw[0] & 15) * 4, raw[12:16], raw[16:20]
         elif len(raw) > 40 and raw[0] >> 4 == 6 and raw[6] == ICMP6 and raw[40] not in LINK_ICMP6:
@@ -43,9 +51,9 @@ def describe(raw):
         return {"proto": "icmp", "src": str(ipaddress.ip_address(src)), "sport": 0,
                 "dst": str(ipaddress.ip_address(dst)), "dport": 0, "flags": raw[at], "seq": 0,
                 "size": len(raw) - at, "digest": hashlib.sha256(raw[at:]).hexdigest()[:16]}
-    zero = p.l4 + (16 if p.proto == pk.TCP else 6)
+    zero = p.l4 + {pk.TCP: 16, pk.UDP: 6}.get(p.proto, 2)
     digest = hashlib.sha256(p.raw[p.l4:zero] + p.raw[zero + 2:]).hexdigest()[:16]
-    return {"proto": "tcp" if p.proto == pk.TCP else "udp", "src": p.src, "sport": p.sport, "dst": p.dst,
+    return {"proto": pk.NAMES[p.proto], "src": p.src, "sport": p.sport, "dst": p.dst,
             "dport": p.dport, "flags": p.flags, "seq": p.seq, "size": p.size, "digest": digest}
 
 

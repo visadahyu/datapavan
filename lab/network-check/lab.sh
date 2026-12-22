@@ -4,14 +4,21 @@
 # with no way to the host's network or beyond. It raises them, runs one command in the client's place and removes
 # everything, however it ends. No root, no download: user namespaces, iproute2, nftables, Python and OpenSSL.
 #
-#   lab/network-check/lab.sh [--policy FILE] [--down NETEM] [--up NETEM] [--out DIR] -- COMMAND [ARGUMENT ...]
+#   lab/network-check/lab.sh [OPTION ...] -- COMMAND [ARGUMENT ...]
 #
 #   --policy FILE   what the box does (modes/*.json; default modes/pass.json)
 #   --down NETEM    a confounder at the access router towards the client, in tc netem's own words: loss, delay, a
-#   --up NETEM      capped link ("delay 40ms loss 2% rate 2mbit limit 50 seed 7"); --up towards the servers
+#   --up NETEM      capped link ("delay 40ms loss 2% rate 2mbit limit 50 seed 7"); --up towards the servers. "tbf ..."
+#                   makes it tc's shaper instead
+#   --mtu N         the access router passes no packet larger than N and says so to its sender (1280 or more)
+#   --mute          it does not say so: the messages are lost (with --mtu)
+#   --nat UDP TCP   it translates the client's addresses, and forgets a silent UDP exchange after UDP seconds and a
+#                   silent connection after TCP seconds
+#   --split         it answers every TCP connection itself and opens another to the server (relay.py)
 #   --out DIR       leaves there box.jsonl (what the box did) and witness-*.jsonl (what crossed the client's, the box's
 #                   and the server's interfaces)
 #
+# The QUIC server is built beforehand (cargo build --release in client/); LAB_PEER names it elsewhere.
 # The command finds LAB_CA (the lab's throwaway authority) in its environment and the lab's resolver in
 # /etc/resolv.conf. Exit: the command's own; 97 when the lab did not come up; 98 when a part of it ended early or the
 # box or a witness lost packets, so that the run says nothing.
@@ -23,15 +30,19 @@ set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PATH="$PATH:/usr/sbin:/sbin"
-usage() { sed -n '7,17s/^# \{0,1\}//p' "$HERE/lab.sh" >&2; exit 2; }
+usage() { sed -n '7,26s/^# \{0,1\}//p' "$HERE/lab.sh" >&2; exit 2; }
 
 if [ "${1:-}" != --inside ]; then
-    policy="$HERE/modes/pass.json" down="" up="" out=""
+    policy="$HERE/modes/pass.json" down="" up="" out="" access=""
     while [ $# -gt 0 ]; do
         case "$1" in
             --policy) policy="${2:?}"; shift 2 ;;
             --down) down="${2:?}"; shift 2 ;;
             --up) up="${2:?}"; shift 2 ;;
+            --mtu) access+=" mtu ${2:?}"; shift 2 ;;
+            --mute) access+=" mute"; shift ;;
+            --nat) access+=" nat ${2:?} ${3:?}"; shift 3 ;;
+            --split) access+=" split"; shift ;;
             --out) out="${2:?}"; shift 2 ;;
             --) shift; break ;;
             *) usage ;;
@@ -40,13 +51,16 @@ if [ "${1:-}" != --inside ]; then
     [ $# -gt 0 ] || usage
     policy="$(realpath -e "$policy")"
     if [ -n "$out" ]; then mkdir -p "$out"; out="$(realpath -e "$out")"; fi
+    peer="${LAB_PEER:-${CARGO_TARGET_DIR:-$HERE/client/target}/release/lab-peer}"
+    [ -x "$peer" ] || { echo "the QUIC server is not built: cargo build --release --locked, in $HERE/client" >&2; exit 97; }
+    export LAB_PEER="$peer"
     inside=""
     trap '[ -z "$inside" ] || kill -KILL "$inside" 2>/dev/null || true' EXIT
     trap 'exit 143' TERM
     trap 'exit 130' INT
     trap 'exit 129' HUP
     setpriv --pdeathsig KILL unshare --user --map-root-user --net --mount --pid --fork --kill-child --mount-proc \
-        --propagation private bash "$HERE/lab.sh" --inside "$policy" "$down" "$up" "$out" "$@" <&0 &
+        --propagation private bash "$HERE/lab.sh" --inside "$policy" "$down" "$up" "$out" "$access" "$@" <&0 &
     inside=$!
     status=0
     wait "$inside" || status=$?
@@ -55,8 +69,8 @@ if [ "${1:-}" != --inside ]; then
 fi
 
 shift
-policy=$1 down=$2 up=$3 out=$4
-shift 4
+policy=$1 down=$2 up=$3 out=$4 access=$5
+shift 5
 failed() { echo "the lab did not come up: $*" >&2; exit 97; }
 trap 'failed "line $LINENO"' ERR
 trap 'exit 143' TERM
@@ -123,8 +137,14 @@ while read -r left right prefix left4 right4 left6 right6; do
         done < <(python3 -I "$HERE/labmap.py" server-nets)
         ip -n "$right" route add "${client4%.*}.0/25" via "$left4"
         ip -n "$right" route add "${client6%::*}::/64" via "$left6"
+        # The access router's own address too: its messages, and what it sends in the client's name, are answered.
+        [ "$right" != server ] || ip -n server route add "$access4" via "$left4"
+        [ "$right" != server ] || ip -n server route add "$access6" via "$left6"
+        access4=$left4 access6=$left6
     fi
 done <"$work/links"
+# Ping sockets for the client, as every Android app has them.
+in_ns client sysctl -qw net.ipv4.ping_group_range="0 0"
 while read -r four six; do
     ip -n server addr add "$four/32" dev lo
     ip -n server addr add "$six/128" dev lo nodad
@@ -132,9 +152,47 @@ done < <(python3 -I "$HERE/labmap.py" addresses)
 
 # The words go to tc unquoted, one by one.
 set -f
-[ -z "$down" ] || ip netns exec access tc qdisc add dev to-client root netem $down
-[ -z "$up" ] || ip netns exec access tc qdisc add dev to-box root netem $up
+link_words() { case "$1" in tbf\ *) echo "$1" ;; *) echo "netem $1" ;; esac; }
+[ -z "$down" ] || ip netns exec access tc qdisc add dev to-client root $(link_words "$down")
+[ -z "$up" ] || ip netns exec access tc qdisc add dev to-box root $(link_words "$up")
 set +f
+
+# The access router's other ways of being a real one.
+client_nets=("${client4%.*}.0/25" "${client6%::*}::/64")
+split=""
+read -ra words <<<"$access"
+while [ ${#words[@]} -gt 0 ]; do
+    case "${words[0]}" in
+        mtu)
+            # On its routes, so that the box's link stays as it was. "lock": also what it forwards is held to it.
+            while read -r to via; do
+                in_ns access ip route del "$to" $via
+                in_ns access ip route add "$to" $via mtu lock "${words[1]}"
+            done < <(for net in "${client_nets[@]}"; do echo "$net dev to-client"; done
+                python3 -I "$HERE/labmap.py" server-nets | while read -r net; do
+                    echo "$net via $(ip -n access route get "${net%%/*}" | sed -n 's/.* via \([^ ]*\) .*/\1/p')"; done)
+            words=("${words[@]:2}") ;;
+        mute)
+            in_ns access nft 'table inet mute { chain output { type filter hook output priority 0;
+                icmp type destination-unreachable icmp code frag-needed drop; icmpv6 type packet-too-big drop; }; }'
+            words=("${words[@]:1}") ;;
+        nat)
+            in_ns access nft 'table inet nat { chain out { type nat hook postrouting priority 100;
+                oifname "to-box" masquerade; }; }'
+            in_ns access nft 'table inet filter { chain forward { type filter hook forward priority 0;
+                ct state invalid drop; iifname "to-box" ct state new drop; }; }'
+            in_ns access sysctl -qw net.netfilter.nf_conntrack_udp_timeout="${words[1]}" \
+                net.netfilter.nf_conntrack_udp_timeout_stream="${words[1]}" \
+                net.netfilter.nf_conntrack_tcp_timeout_established="${words[2]}" \
+                net.netfilter.nf_conntrack_tcp_loose=0
+            words=("${words[@]:3}") ;;
+        split)
+            in_ns access nft 'table inet split { chain in { type nat hook prerouting priority -100;
+                iifname "to-client" meta l4proto tcp redirect to :3128; }; }'
+            split=1
+            words=("${words[@]:1}") ;;
+    esac
+done
 
 openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 2 -subj "/CN=lab.test throwaway" \
     -addext "basicConstraints=critical,CA:TRUE" -addext "keyUsage=critical,keyCertSign" -keyout "$work/ca.key" -out "$work/ca.pem" 2>"$work/openssl"
@@ -156,6 +214,10 @@ start() { # start READY-FILE COMMAND...
     failed "$*"
 }
 start "$work/servers.ready" nsenter --net=/run/netns/server python3 -I "$HERE/servers.py" "$work" "$work/servers.ready"
+start "$work/quic.ready" nsenter --net=/run/netns/server "$LAB_PEER" serve "$work/server.pem" "$work/server.key" \
+    "$work/quic.ready" $(python3 -I "$HERE/labmap.py" quic-addresses)
+[ -z "$split" ] || start "$work/relay.ready" nsenter --net=/run/netns/access python3 -I "$HERE/relay.py" 3128 "$work/relay.ready"
+servers=${#parts[@]}
 start "$out/box.jsonl.ready" nsenter --net=/run/netns/box python3 -I "$HERE/box.py" "$policy" "$out/box.jsonl"
 if [ "$out" != "$work/log" ]; then
     for tap in client=to-access "box client-side=to-access server-side=to-server" server=to-box; do
@@ -188,8 +250,8 @@ done
 sleep 0.3
 void=""
 for part in "${parts[@]}"; do kill -0 "$part" 2>/dev/null || void="a part of the lab ended early"; done
-for part in "${parts[@]:1}"; do kill -TERM "$part" 2>/dev/null || true; done
-for part in "${parts[@]:1}"; do wait "$part" || void="a part of the lab ended with an error"; done
+for part in "${parts[@]:$servers}"; do kill -TERM "$part" 2>/dev/null || true; done
+for part in "${parts[@]:$servers}"; do wait "$part" || void="a part of the lab ended with an error"; done
 if tail -qn 1 "$out"/box.jsonl "$out"/witness-*.jsonl 2>/dev/null | grep -E '"(lost|missed)": [1-9]' >/dev/null; then
     void="packets were lost by the box or a witness"
 fi
