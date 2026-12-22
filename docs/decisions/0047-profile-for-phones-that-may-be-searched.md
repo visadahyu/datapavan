@@ -318,15 +318,16 @@ opens only once the screen-on's clear has run and the phone is interactive, as b
     never their content (AOSP, Android 10, 14 and 16 by the parts read). It outlives the app's process; a "Force stop", an
     uninstall and a restart of the phone take it.
   - **No sign of a wipe:** the job is there for every user whenever the tunnel runs, with nothing in it before a wipe, always 64
-    KB, and is made anew at times drawn at random, a quarter of an hour in the mean, since Android also prints how long ago a job
+    KB, and is made anew at times drawn at random, five minutes in the mean, since Android also prints how long ago a job
     was made. Nothing of a run after a wipe is written to the disk: not the tunnel's state, nor how often it came back, which is
     counted in the same job.
   - **What is in it:** the chain, its apps, its tool with host and port, and the user name and password of the tool's proxy; the
     apps left out; the choice of a network's proxy; blocking's settings and, where they fit, the audit's scans; the setting for
     names; and which app goes to which WireGuard configuration, by number. **Never a configuration:** no key, server or name, so
     that after a return its apps wait, and never go directly.
-  - **Its end:** it goes when the tunnel stops. Where Android gives the app up and starts it no more, it runs out within about an
-    hour. Its bytes then stay in the memory of Android's system process until that is used again, as those of the frozen copy do
+  - **Its end:** it goes when the tunnel stops. Where Android gives the app up and starts it no more, it runs out within twenty
+    minutes, and is then what brings the tunnel back ([ADR 0034](0034-network-permissions.md), amended the same day). Its bytes
+    then stay in the memory of Android's system process until that is used again, as those of the frozen copy do
     in the network part's: only who can read that process's memory finds either.
   - **With no copy** (a maker's Android that keeps none, or one larger than the job): the tunnel comes back and holds every app,
     as above. Android's own start of the service alone says that a tunnel ran. After an update of Advanced it stays off.

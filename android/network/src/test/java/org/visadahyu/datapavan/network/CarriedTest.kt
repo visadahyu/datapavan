@@ -154,10 +154,11 @@ class CarriedTest {
     fun theJobIsMadeAnewAtTimesThatSayNothing() {
         val random = Random(1)
         val times = List(4_000) { Carried.nextMs(random) }
-        assertTrue("always before it runs out", times.all { it in 60_000L..45 * 60_000L } && 45 * 60_000L < Carried.LATENCY_MS)
-        assertEquals("a quarter of an hour in the mean", 14.3, times.average() / 60_000, 0.7)
-        // Without memory: of those that lasted ten minutes, as many last ten more as of all last ten.
-        val ten = times.count { it > 600_000 }
-        assertEquals(ten / 4_000.0, times.count { it > 1_200_000 } / ten.toDouble(), 0.04)
+        assertTrue("always before it runs out", times.all { it in 10_000L..15 * 60_000L } && 15 * 60_000L < Carried.LATENCY_MS)
+        assertEquals("five minutes in the mean, less the longest", 4.75, times.average() / 60_000, 0.25)
+        // Without memory: of those that lasted three minutes, as many last three more as of all last three.
+        val three = times.count { it > 180_000 }
+        assertEquals(three / 4_000.0, times.count { it > 360_000 } / three.toDouble(), 0.04)
+        assertTrue("a tunnel that nothing brought back is off and unsaid for twenty minutes at the most", Carried.LATENCY_MS <= 20 * 60_000L)
     }
 }

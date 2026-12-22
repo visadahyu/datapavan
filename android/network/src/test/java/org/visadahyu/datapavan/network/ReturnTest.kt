@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.network.Return.After.DEATH
+import org.visadahyu.datapavan.network.Return.After.UNTOLD
 import org.visadahyu.datapavan.network.Return.After.UPDATE
 import org.visadahyu.datapavan.network.Return.Next.GIVE_UP
 import org.visadahyu.datapavan.network.Return.Next.START
@@ -13,25 +14,31 @@ import org.visadahyu.datapavan.network.Return.Next.STAY_OFF
 
 /** When the tunnel starts again by itself (ADR 0034, amended on 2026-12-22). */
 class ReturnTest {
-    private fun next(after: Return.After, meant: Boolean? = true, setupDone: Boolean = true, inARow: Int = 0, carried: Boolean = false) =
-        Return.next(after, meant, setupDone, inARow, carried)
+    private fun next(after: Return.After, meant: Boolean? = true, setupDone: Boolean = true, inARow: Int = 0, carried: Boolean = false, ran: Boolean = false) =
+        Return.next(after, meant, setupDone, inARow, carried, ran)
 
     @Test
     fun onlyATunnelMeantToRunComesBack() {
-        for (after in listOf(DEATH, UPDATE)) {
+        for (after in Return.After.entries) {
             assertEquals("$after", START, next(after))
             assertEquals("$after, stopped by the user or taken by another VPN", STAY_OFF, next(after, meant = false))
         }
         assertEquals("the settings closed: Android made a running tunnel's service again", START, next(DEATH, meant = null))
+        assertEquals("the settings closed: Android ran a running tunnel's job", START, next(UNTOLD, meant = null))
         assertEquals("the settings closed: nothing says that it ran", STAY_OFF, next(UPDATE, meant = null))
+        assertEquals("the settings closed, the job says that it ran until the update: off, and said", GIVE_UP, next(UPDATE, meant = null, ran = true))
+        assertEquals("after a wipe an update says nothing", STAY_OFF, next(UPDATE, meant = null, setupDone = false, ran = true))
+        assertEquals("the job tells nothing against the user's stop", STAY_OFF, next(UPDATE, meant = false, ran = true))
     }
 
     /** After a wipe while the tunnel ran (ADR 0047, decision 7, amended on 2026-12-22): the disk says nothing of it. */
     @Test
     fun afterAWipeADeathComesBackAndAnUpdateDoesNot() {
         for (meant in listOf(true, false, null)) {
-            assertEquals("a death, the frozen copy back: as it was", START, next(DEATH, meant, setupDone = false, carried = true))
-            assertEquals("a death with no copy: it comes back and holds every app", START, next(DEATH, meant, setupDone = false))
+            for (after in listOf(DEATH, UNTOLD)) {
+                assertEquals("$after, the frozen copy back: as it was", START, next(after, meant, setupDone = false, carried = true))
+                assertEquals("$after with no copy: it comes back and holds every app", START, next(after, meant, setupDone = false))
+            }
             assertEquals("an update", STAY_OFF, next(UPDATE, meant, setupDone = false))
         }
         assertTrue("no copy: held", HeldStart.holds(HeldStart.byUser(null), setupDone = false, frozen = false))
@@ -44,7 +51,7 @@ class ReturnTest {
 
     @Test
     fun threeStartsInARowAreTheMost() {
-        for (after in listOf(DEATH, UPDATE)) {
+        for (after in Return.After.entries) {
             assertEquals(listOf(START, START, START, GIVE_UP, GIVE_UP), (0..4).map { next(after, inARow = it) })
             assertEquals("not meant to run: nothing to give up", STAY_OFF, next(after, meant = false, inARow = 3))
         }
@@ -76,6 +83,30 @@ class ReturnTest {
         }
     }
 
+    /** A notice that stands without having sounded would keep a later one of the same kind from it. */
+    @Test
+    fun aNoticeThatSoundsIsHeardOnce() {
+        assertTrue("the first return's own, left as the process died before its tunnel was up", Return.goesFirst(sounds = true, inARow = 1, shownQuietly = false))
+        assertTrue("this process's own first word", Return.goesFirst(sounds = true, inARow = 3, shownQuietly = true))
+        assertFalse("the second return's has sounded", Return.goesFirst(sounds = true, inARow = 2, shownQuietly = false))
+        assertFalse("a quiet one takes nothing away", Return.goesFirst(sounds = false, inARow = 0, shownQuietly = true))
+    }
+
+    /** Android waits half an hour for a service that crashed twice within a minute, by its record: one made again gets a new one. */
+    @Test
+    fun theServiceMadeAgainIsStartedAnewAndNeverEndedForAStartThatIsRefused() {
+        fun done(madeAgain: Boolean, vararg allowed: Boolean): Pair<Boolean, List<String>> {
+            val calls = mutableListOf<String>()
+            val left = allowed.toMutableList()
+            val started = Return.started(madeAgain, { calls += "start"; left.removeAt(0) }, { calls += "stop" })
+            return started to calls
+        }
+        assertEquals(true to listOf("start"), done(false, true))
+        assertEquals(true to listOf("start", "stop", "start"), done(true, true, true))
+        assertEquals("refused: the one that runs stays", false to listOf("start"), done(true, false))
+        assertEquals("asked again later", false to listOf("start", "stop", "start"), done(true, true, false))
+    }
+
     @Test
     fun lostOrClosedSettingsSayNothingOfTheTunnel() {
         assertEquals(true, Return.meant(open = true, lost = false) { true })
@@ -95,10 +126,21 @@ class ReturnTest {
 
     @Test
     fun meantToRunIsThisBootsTunnelThatNobodyEnded() {
-        assertTrue("it ran in this boot", TunnelState.meantToRun(ranIn = 7, now = 7, slotTaken = false))
-        assertFalse("in the one before", TunnelState.meantToRun(6, 7, false))
-        assertFalse("stopped by the user, who takes the boot away", TunnelState.meantToRun(-1, 7, false))
-        assertFalse("a phone that counts no boots", TunnelState.meantToRun(-1, -1, false))
-        assertFalse("another VPN took the slot", TunnelState.meantToRun(7, 7, true))
+        fun meant(after: Return.After, ranIn: Int = 7, now: Int = 7, slotTaken: Boolean = false, seen: Long? = null) =
+            TunnelState.meantToRun(after, ranIn, now, slotTaken, seen) { 20 }
+        for (after in Return.After.entries) {
+            assertTrue("$after: it ran in this boot", meant(after))
+            assertFalse("$after: another VPN took the slot", meant(after, slotTaken = true))
+        }
+        assertFalse("in the one before", meant(UPDATE, ranIn = 6))
+        assertFalse("stopped by the user, who takes the boot away", meant(UPDATE, ranIn = -1))
+        assertFalse("a phone that counts no boots", meant(UPDATE, ranIn = -1, now = -1))
+        assertFalse("seen off before the update", meant(UPDATE, seen = 10))
+        assertTrue("seen off since the update alone", meant(UPDATE, seen = 20))
+        // Android makes the service again, and runs the job, only for a tunnel that nobody ended.
+        assertTrue("it died before the start was written down", meant(DEATH, ranIn = -1))
+        assertTrue("a screen opened since the death", meant(DEATH, seen = 20))
+        assertTrue(meant(UNTOLD, ranIn = -1))
+        assertFalse("the user saw it off meanwhile, and left it so", meant(UNTOLD, seen = 20))
     }
 }

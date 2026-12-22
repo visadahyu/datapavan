@@ -469,7 +469,7 @@ class NetworkVpnService : VpnService() {
                 startMeasured(intent)
             }
         }
-        // Android makes no service again that it bound as a VPN's: another beside it is, after their process died ([Return.Keeper]).
+        // Android makes no service again that it bound as a VPN's: another beside it is, after their process died ([Return]).
         return START_NOT_STICKY
     }
 
@@ -490,15 +490,6 @@ class NetworkVpnService : VpnService() {
         if (intent?.action != ACTION_RETURN) return super.onBind(intent)
         main.post { startReturned(intent) }
         return null
-    }
-
-    /**
-     * Once a returned tunnel is up: Android has bound the service as a VPN's, so that the return's own binding goes; the notice
-     * shown before it goes, and the row ends after a longer while.
-     */
-    private fun returned() {
-        Return.release(this)
-        main.postDelayed({ Notices.show(this, Notices.Kind.STOPPED, false) }, soundCheck, Return.back())
     }
 
     /**
@@ -1880,7 +1871,9 @@ class NetworkVpnService : VpnService() {
         active = true
         state.value = true
         Stretches.began(System.currentTimeMillis())
-        if (returning) returned() else Notices.show(this, Notices.Kind.STOPPED, false)
+        // Once the tunnel is up Android has bound the service as a VPN's, so that the return's own binding goes. The notice shown
+        // before a return goes with [keepProcess]; the row ends after a longer while.
+        if (returning) Return.release(this) else Notices.show(this, Notices.Kind.STOPPED, false)
         main.postDelayed({
             TunnelState.ranSound(this)
             Carried.ranSound()
@@ -1919,9 +1912,16 @@ class NetworkVpnService : VpnService() {
         connectivity.registerDefaultNetworkCallback(ownNetwork, handler)
     }
 
-    /** Has Android make the process again if it dies ([Return.keep]), asked again where it is refused, while the tunnel runs. */
+    /**
+     * Has Android make the process again if it dies ([Return.keep]), asked again where it is refused, while the tunnel runs. Only
+     * then does the notice go that a return left: until then nothing would say that the tunnel is off, should it die now.
+     */
     private fun keepProcess() {
-        if (!Return.keep(this)) main.postDelayed(::keepProcess, soundCheck, Return.UP_MS)
+        if (!Return.keep(this)) {
+            main.postDelayed(::keepProcess, soundCheck, Return.UP_MS)
+        } else if (returning) {
+            main.postDelayed({ Notices.show(this, Notices.Kind.STOPPED, false) }, soundCheck, Return.back())
+        }
     }
 
     /** Has the job of [Carried] made anew at a time drawn at random, again and again, while the tunnel runs. */
@@ -2198,7 +2198,11 @@ class NetworkVpnService : VpnService() {
 
     /** Ends the tunnel, where it is up, and says [why] to "Now". */
     private fun stop(why: Stretches.Why = Stretches.Why.ITSELF) {
-        if (active) Stretches.ended(why, System.currentTimeMillis())
+        if (active) {
+            Stretches.ended(why, System.currentTimeMillis())
+            // It ran and could not be set up again: nobody turned it off, and nothing else says so.
+            if (why == Stretches.Why.ITSELF) Return.failed(this, slotGone)
+        }
         // A start still waiting for its measure does not come after it.
         starts++
         meant = false
@@ -3968,6 +3972,14 @@ class NetworkVpnService : VpnService() {
 
         /** Whether the tunnel runs in this process or a start of it is under way. Main thread only. */
         internal val meantNow: Boolean get() = instance?.meant == true
+
+        /**
+         * [Return.Keeper] was ended while the tunnel runs, by Android or by a maker's battery saver: it is started again a little
+         * later. Main thread only.
+         */
+        internal fun keepAgain() {
+            instance?.takeIf { it.active }?.let { it.main.postDelayed(it::keepProcess, it.soundCheck, Return.UP_MS) }
+        }
 
         /** The user changed the list again ([leftOutChangedAgain]). Main thread only. */
         internal fun leftOutChanged() {

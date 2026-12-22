@@ -124,19 +124,26 @@ internal object TunnelState {
     private fun installed(context: Context): Long = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
 
     /**
-     * Whether the tunnel was meant to run when [after] ended it (ADR 0034, amended on 2026-12-22): it ran in this boot
-     * ([ran]), and neither the user ([stopped]) nor another VPN ([revoked]) ended it since; and before an update the user had
-     * not seen it off ([seenOff]). After a death Android itself says that it still ran.
+     * Whether the tunnel was meant to run when [after] ended it (ADR 0034, amended on 2026-12-22): no other VPN took its place
+     * ([revoked]), and:
+     * - **after a death,** nothing more: Android makes [Return.Keeper] again only for a tunnel that nobody ended, which a process
+     *   that died as its tunnel came up had no time to write down;
+     * - **long after,** where only [Carried]'s job tells it, the user has not seen it off since ([seenOff]);
+     * - **after an update,** it ran in this boot ([ran]), the user did not end it since ([stopped]), nor saw it off before.
      */
     fun meantToRun(context: Context, after: Return.After): Boolean {
         val prefs = prefs(context)
         val seen = if (prefs.contains(SEEN_OFF)) prefs.getLong(SEEN_OFF, 0) else null
-        return meantToRun(prefs.getInt(BOOT, -1), boot(context), prefs.getBoolean(SLOT_TAKEN, false)) &&
-            (after == Return.After.DEATH || !offBefore(seen, installed(context)))
+        return meantToRun(after, prefs.getInt(BOOT, -1), boot(context), prefs.getBoolean(SLOT_TAKEN, false), seen) { installed(context) }
     }
 
     /** The rule of [meantToRun], for the JVM tests. */
-    fun meantToRun(ranIn: Int, now: Int, slotTaken: Boolean): Boolean = ranIn >= 0 && ranIn == now && !slotTaken
+    fun meantToRun(after: Return.After, ranIn: Int, now: Int, slotTaken: Boolean, seen: Long?, installed: () -> Long): Boolean =
+        !slotTaken && when (after) {
+            Return.After.DEATH -> true
+            Return.After.UNTOLD -> seen == null
+            Return.After.UPDATE -> ranIn >= 0 && ranIn == now && !offBefore(seen, installed())
+        }
 
     /** Whether the user saw the tunnel off ([seenOff], null for never) before the update that Android [installed]. */
     fun offBefore(seen: Long?, installed: Long): Boolean = seen != null && seen != installed

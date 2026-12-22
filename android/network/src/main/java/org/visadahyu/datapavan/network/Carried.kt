@@ -28,8 +28,8 @@ import kotlin.random.Random
  * wipe. Android's dump also says how long ago a job was made, so it is made anew at times drawn at random ([nextMs]): one made at
  * a wipe looks like any other.
  *
- * **Its end.** It goes when the tunnel stops. Where Android gives the app up and starts it no more, it runs out by itself: after
- * [LATENCY_MS] without being made anew, Android runs the job, which does nothing and is over ([CarriedJob]).
+ * **Its end.** It goes when the tunnel stops. Where the process died and nothing brought the tunnel back, the job runs out: after
+ * [LATENCY_MS] without being made anew, Android runs it, and it is then the last to know that a tunnel ran ([CarriedJob]).
  *
  * **What is in it** is [Frozen.copy]'s to say: never a WireGuard configuration. A count of the tunnel's returns in a row goes with
  * it, for a run after a wipe, which writes nothing to the disk ([Return]).
@@ -42,11 +42,11 @@ internal object Carried {
     const val SIZE = 64 * 1024
 
     /** How long after it was last made the job runs out. */
-    const val LATENCY_MS = 60 * 60 * 1_000L
+    const val LATENCY_MS = 20 * 60 * 1_000L
 
-    private const val MEAN_MS = 15 * 60 * 1_000.0
-    private const val LEAST_MS = 60 * 1_000L
-    private const val MOST_MS = 45 * 60 * 1_000L
+    private const val MEAN_MS = 5 * 60 * 1_000.0
+    private const val LEAST_MS = 10 * 1_000L
+    private const val MOST_MS = 15 * 60 * 1_000L
 
     private const val JOB = 7_300
     private const val KEY = "kept"
@@ -85,8 +85,8 @@ internal object Carried {
         pack(returns, copy) ?: pack(returns, copy?.minus(Frozen.SCANS)) ?: checkNotNull(pack(returns, null))
 
     /**
-     * When the job is made anew, from [random], uniform in 0 until 1: after a time that says nothing of the one before, a
-     * quarter of an hour in the mean, and always before it runs out.
+     * When the job is made anew, from [random], uniform in 0 until 1: after a time that says nothing of the one before, five
+     * minutes in the mean, and always before it runs out.
      */
     fun nextMs(random: Random = Random.Default): Long = (-ln(1 - random.nextDouble()) * MEAN_MS).toLong().coerceIn(LEAST_MS, MOST_MS)
 
@@ -99,10 +99,11 @@ internal object Carried {
         NetworkProcess.later { again(context) }
     }
 
-    /** The job made anew with the copy as it stands, while the tunnel runs: at its times, and at once at a wipe. */
+    /** The job made anew with the copy as it stands, while the tunnel runs: at its times, and at once at a wipe. Whether it runs. */
     @Synchronized
-    fun again(context: Context) {
+    fun again(context: Context): Boolean {
         if (live) make(context, Frozen.copy())
+        return live
     }
 
     /** The tunnel ran long enough: a row of returns ended. */
@@ -111,7 +112,7 @@ internal object Carried {
         returns = 0
     }
 
-    /** Counts a return after a wipe before its start, in the job alone, with the [copy] the job had. */
+    /** Counts a return before its start, in the job alone, with the [copy] the job had: after a wipe, or with the settings closed. */
     @Synchronized
     fun count(context: Context, inARow: Int, copy: Map<String, Map<String, Any>>?) {
         returns = inARow
@@ -143,7 +144,7 @@ internal object Carried {
         try {
             if (scheduler(context)?.schedule(job) != JobScheduler.RESULT_SUCCESS) Log.w(TAG, "Android did not take the job")
         } catch (e: RuntimeException) {
-            // As a maker's Android may refuse it: a death after a wipe then holds every app.
+            // As a maker's Android may refuse it: a death after a wipe then holds every app, and nothing counts it.
             Log.w(TAG, "Android refused the job", e)
         } finally {
             bytes.fill(0)
@@ -154,14 +155,17 @@ internal object Carried {
 }
 
 /**
- * The job of [Carried]. It has nothing to do: Android runs it only where it was not made anew for an hour, as on a phone that
- * slept, and it is made anew then while the tunnel runs; with no tunnel it is over, and what it held is gone.
+ * The job of [Carried]. Android runs it only where it was not made anew for [Carried.LATENCY_MS]: on a phone that slept, where
+ * it is made anew while the tunnel runs; or because the process died and no service of it was made again, as a maker's Android
+ * may do. The tunnel's end takes the job away, so one that runs with no tunnel says that nothing told its end: the tunnel comes
+ * back, or the notice says that it is off ([Return.untold]). The job is over once that is decided, and what it held is gone.
  */
 class CarriedJob : JobService() {
     override fun onStartJob(params: JobParameters?): Boolean {
         NetworkProcess.ensure(this)
-        Carried.again(this)
-        return false
+        if (Carried.again(this)) return false
+        Return.untold(applicationContext) { jobFinished(params, false) }
+        return true
     }
 
     override fun onStopJob(params: JobParameters?): Boolean = false

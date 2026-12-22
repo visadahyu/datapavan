@@ -544,10 +544,28 @@ replaced, never after a death; and the network part asked Android for no start e
 **What it does** (`Return.kt`).
 - **After a death:** a second service of the network part's runs beside the tunnel's, in the same process and for as long
   (`Return.Keeper`). It is started, sticky and bound by nothing, so Android makes it again, about a second later, and it brings
-  the tunnel back. The tunnel's own service, sticky as first built, did not come back on Android 10, 12, 14 and 15 (run
-  51065722188). A foreground service would do no better, and shows a notification of its own.
+  the tunnel back.
+  - **Why the tunnel's own service cannot do it.** *Seen:* sticky as first built, it did not come back on Android 10, 12, 14 and
+    15, with always-on or without (run 51065722188). *Read:* Android binds a VPN's service
+    itself, and lets go of it as the tunnel's interface goes, before it knows that the process ended; it then no longer counts it
+    among the services that ran there, and makes none again. That was traced first, in AOSP 12 and 15, by onixus/Rust-trustvpn
+    ([pull request 12](https://github.com/onixus/Rust-trustvpn/pull/12), merged on 2026-10-04), and read by us in Android 10 and
+    14 (`Vpn.interfaceRemoved`, `ActiveServices.serviceProcessGoneLocked`). A foreground service would be forgotten the same way,
+    and shows a notification of its own. Reported to Google on 2026-12-22 ([issue
+    599500888](https://issuetracker.google.com/issues/599500888)).
+  - **On Android 10 to 13 it returns as it is made**, not at the start that Android tells it of after. *Seen:* on 10 and 12 the
+    second service was made again after a second and ended 20 ms later, "due to app idle", and nothing came back (run
+    51076539201; back in 1.3 to 1.5 s on 14 and 15). *Read:* where the app has no other process, these versions take it as idle the
+    moment the new one begins, and end its started services before their start is told; from 14 on, not one just started
+    (`OomAdjuster.updateUidsLocked`). The service is made all the same, and its process stays.
+  - **Each return starts it anew.** *Seen:* after a second crash within a minute Android 14 waited 30 minutes, not some seconds,
+    and after a third 14 and 15 an hour (the same run). *Read:* Android counts a service's crashes in its record
+    (`ActiveServices.scheduleServiceRestartLocked`, Android 10 to 16); a new record begins at one second.
 - **After an update:** a receiver that is not exported hears `MY_PACKAGE_REPLACED` and starts the service. Where Android lets
   no app start one from the background, as on Android 10 and 11, the app binds its own, which makes it too.
+- **Where neither came,** as a maker's Android may have it: the job that Android holds while the tunnel runs (ADR 0047, decision
+  7) goes with the tunnel's end, so one that runs with no tunnel says that nobody told its end. Android runs it within twenty
+  minutes, and the tunnel comes back, unless the user saw it off meanwhile.
 - Neither needs a permission, a foreground service or an exported component.
 - **Not taken:** an alarm or a job as a watch, which finds a death only at its next turn, minutes later; a binding held by the
   audit's process, which would have to live as long as the tunnel and is made again no sooner.
@@ -563,14 +581,16 @@ replaced, never after a death; and the network part asked Android for no start e
 
 A restart of the phone changes nothing: without always-on the tunnel stays off, as above.
 
-**At most three starts in a row.** Android itself waits longer before each: 1 s, then 4 and 16. A row ends when the user or
+**At most three starts in a row,** each about a second after the death. A row ends when the user or
 Android's always-on VPN starts the tunnel, or when it ran for ten minutes. After the third the tunnel stays off, and one
-notification says that Datapavan's VPN is off and that no app's traffic goes through it until the user turns it on. The same
-notification is shown before each start, while the tunnel is off: Android gives up an app that crashes again within a minute or
-two, before its tunnel is up, and nothing would then be left to say so. Before the first start in a row it makes no sound and
-goes as the tunnel is up; before the next ones it sounds, and goes once the tunnel ran for ten seconds. From Android 13 it needs
-the user's leave for notifications. While the sealed settings do not open, no count is kept, and Android's own waits alone
-bound a row.
+notification says that Datapavan's VPN is off and that no app's traffic goes through it until the user turns it on.
+
+**Whatever happens, a tunnel that was meant to run and is off is said.** The same notification is the first thing a process does
+that Android makes again after a death, before it opens anything that could end it once more. Before the first start in a row it
+makes no sound and goes as the tunnel is up; before the next ones it sounds, and goes once the tunnel ran for ten seconds; and never
+before the second service runs again beside the tunnel, which would tell the next death. It is shown too where a running tunnel
+could not be set up again, and where an update ended the tunnel and the sealed settings do not open. From Android 13 it needs the
+user's leave for notifications. The count is on the disk, or, while the sealed settings do not open and after a wipe, in the job.
 
 **What is kept:** the starts in a row, one number, beside the boot the tunnel last ran in, which was kept already
 (`network_state`, sealed; ADR 0047), with no time and no cause; and where the network screen was opened with the tunnel off

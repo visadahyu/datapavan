@@ -10,6 +10,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.util.Log
+import java.util.concurrent.atomic.AtomicInteger
 import org.visadahyu.datapavan.setup.Setup
 
 /**
@@ -19,11 +20,15 @@ import org.visadahyu.datapavan.setup.Setup
  * to 16), and a VPN that is not always-on is started by nobody. Until then every app goes out directly, the ones sent through
  * a tool or a WireGuard configuration among them.
  *
- * - **After a death** Android makes a started, sticky service again, about a second later, with no intent. The tunnel's own was
- *   not made again on the emulators of Android 10, 12, 14 and 15 (run 51065722188). So a second service is started beside it, in
- *   the same process and for as long, which nothing binds ([Keeper]): Android makes that one again, and it brings the tunnel back
- *   as after an update.
+ * - **After a death** Android makes a started, sticky service again, about a second later; but not one that it bound itself as a
+ *   VPN's. As the tunnel's interface goes with the process, `Vpn` lets go of its binding before Android knows of the death, and
+ *   Android then no longer counts the service as one that ran there (`ActiveServices.serviceProcessGoneLocked`; first traced in
+ *   AOSP 12 and 15 by onixus/Rust-trustvpn, pull request 12, and read by us in Android 10 and 14; the tunnel's own was not made
+ *   again on the emulators of 10, 12, 14 and 15, run 51065722188). So a second service is started beside it, in the same process
+ *   and for as long, which nothing binds ([Keeper]): Android makes that one again, and it brings the tunnel back.
  * - **After an update** Android tells the app that it was replaced ([Replaced]).
+ * - **Where neither came:** a job that Android holds while the tunnel runs is run within some twenty minutes ([Carried]), and
+ *   finds that nothing said the tunnel's end ([untold]).
  *
  * Only where the tunnel was meant to run: it ran in this boot, neither the user nor another VPN ended it since, and after an
  * update the user had not seen it off either, as after a "Force stop" in Android's settings, which tells the app nothing
@@ -32,19 +37,24 @@ import org.visadahyu.datapavan.setup.Setup
  * take another's slot, is not called, and where another app holds it `establish` gives no tunnel, which ends the return as
  * [NetworkVpnService.onRevoke] would have. At most [MOST] times in a row; then the tunnel stays off, and one notification says so.
  *
- * That notification is shown before each return, without a sound before the first in a row, and goes once the tunnel is back:
- * where the process crashes again before that, within a minute or two, Android gives the app up (AOSP's `AppErrors`, Android
- * 10 to 16), nothing of the network part's runs any more to say so, and the notification stands. A crash later on Android
- * tries again, since it holds the process of a VPN that is up; not while a screen of the network part is open, where Android's
- * own dialog says that the app stopped.
+ * **Whatever happens, a tunnel that was meant to run and is off is said.** That notification is shown as the first thing the new
+ * process does, before it opens anything that could end it again, without a sound before the first return in a row; and it goes
+ * only once the tunnel is back and [Keeper] runs beside it, so that something is there to say the next death.
  */
 internal object Return {
-    /** What ended the tunnel: its process died, or Advanced was replaced by an update. */
-    enum class After { DEATH, UPDATE }
+    /**
+     * What ended the tunnel: its process died, or Advanced was replaced by an update; or it is off and nothing said why, long
+     * after, as where a maker's Android made no service again ([untold]).
+     */
+    enum class After(val words: String) {
+        DEATH("its process died"),
+        UPDATE("an update"),
+        UNTOLD("nothing said that it is off"),
+    }
 
     enum class Next { START, STAY_OFF, GIVE_UP }
 
-    /** Starts in a row after which it stays off. Android waits longer before each one: 1 s, then 4, 16 and 64. */
+    /** Starts in a row after which it stays off. Android makes [Keeper] again about a second after each death ([keep]). */
     const val MOST = 3
 
     /** A tunnel that ran for this long ended a row: the next death begins a new one. */
@@ -59,19 +69,40 @@ internal object Return {
     /** Whether [start] holds a binding of the service. Main thread only. */
     private var bound = false
 
+    /** Whether this process asked for [Keeper] itself: one made while it did not is Android's, after a death. Main thread only, as the next one. */
+    private var asked = false
+
+    /** Whether Android made this process's [Keeper], whose record still counts the crashes before ([keep]). */
+    private var madeAgain = false
+
+    /** How many ends of a [Keeper] are this process's own doing and not yet told ([Keeper.onDestroy]); from any thread, as [over]. */
+    private val ending = AtomicInteger()
+
+    /** Whether the one return a process makes after a death was begun, by whichever of [Keeper] and [untold] came first. Main thread only. */
+    private var begun = false
+
+    /** Whether the tunnel's end was told in this process since it was last up ([letGo]): what waits to decide then does nothing. */
+    @Volatile
+    private var over = false
+
+    /** Whether this process showed the notice itself with none standing, so that it made no sound yet ([sayOff]). Main thread only. */
+    private var shownQuietly = false
+
     /**
      * What to do after [after]. [meant] is whether the tunnel was meant to run, null where the sealed settings cannot be
      * opened: after a death Android made the service again, which it does for a running tunnel alone, so it starts, and
-     * holds every app until they open; after an update nothing tells it, and it stays off.
+     * holds every app until they open; and so where Android ran the job, which the tunnel's end takes away. After an update the
+     * job alone tells that the tunnel [ran] until then: it stays off, and the notice says so.
      *
      * **After a wipe** the disk says nothing of the tunnel, and onboarding's start step is taken back ([setupDone] false; ADR
      * 0047, decision 7, amended on 2026-12-22). After a death Android's own start is then what says that it ran: it goes on as it
      * was where its frozen copy came back ([carried], [Carried]), and holds every app where not ([HeldStart]). After an update
      * it stays off.
      */
-    fun next(after: After, meant: Boolean?, setupDone: Boolean, inARow: Int, carried: Boolean = false): Next = when {
+    fun next(after: After, meant: Boolean?, setupDone: Boolean, inARow: Int, carried: Boolean = false, ran: Boolean = false): Next = when {
         !setupDone && after == After.UPDATE -> Next.STAY_OFF
-        setupDone && !carried && (meant == false || (meant == null && after == After.UPDATE)) -> Next.STAY_OFF
+        setupDone && !carried && meant == false -> Next.STAY_OFF
+        meant == null && after == After.UPDATE -> if (ran) Next.GIVE_UP else Next.STAY_OFF
         inARow >= MOST -> Next.GIVE_UP
         else -> Next.START
     }
@@ -90,30 +121,31 @@ internal object Return {
 
     /**
      * Reads the settings once they opened, on the process's worker, since keeping the count asks the Keystore; decides, and
-     * keeps the count on the disk before anything can die again; then [then] on the main thread, which shows the notice
-     * ([begins], [gaveUp]) where nothing else decided meanwhile. While the settings are not open no count is kept, and only
-     * Android's own growing waits bound a row.
+     * keeps the count before anything can die again; then [then] on the main thread, which shows the notice
+     * ([begins], [gaveUp]) where nothing else decided meanwhile. The count is on the disk, or, after a wipe, which leaves
+     * nothing there, and while the settings are not open, in the job of [Carried].
      */
     fun decide(context: Context, after: After, then: (Next) -> Unit) = NetworkProcess.later {
         val sealed = SealedSettings.of(context)
         sealed.afterOpen {
             val open = sealed.state == SealedSettings.State.OPEN
             val setupDone = Setup.done(context)
-            val kept = if (after == After.DEATH) Carried.read(context) else null
+            val job = Carried.read(context)
+            val kept = job.takeIf { after != After.UPDATE }
             val carried = kept?.copy != null
-            // After a wipe nothing is written to the disk: the count is the job's, or none, and Android's waits then bound a row.
-            val wiped = carried || !setupDone
-            val row = if (wiped) kept?.returns ?: 0 else if (open) TunnelState.returns(context) else 0
-            val next = next(after, meant(open, sealed.lost) { TunnelState.meantToRun(context, after) }, setupDone, inARow = row, carried)
-            Log.i(TAG, "After ${if (after == After.DEATH) "its process died" else "an update"}: $next, $row in a row before")
-            if (next == Next.START && wiped) {
-                Carried.count(context, row + 1, kept?.copy)
-            } else if (next == Next.START && open) {
-                TunnelState.returned(context, row + 1)
+            val countInJob = carried || !setupDone || !open
+            val row = if (countInJob) kept?.returns ?: 0 else TunnelState.returns(context)
+            val meant = meant(open, sealed.lost) { TunnelState.meantToRun(context, after) }
+            val next = next(after, meant, setupDone, inARow = row, carried, ran = job != null)
+            Log.i(TAG, "After ${after.words}: $next, $row in a row before")
+            when {
+                next != Next.START -> Unit
+                countInJob -> Carried.count(context, row + 1, kept?.copy)
+                else -> TunnelState.returned(context, row + 1)
             }
             // For "Now": Android makes the service again for a running tunnel alone; an update ended one where it was meant to run.
             if (after == After.DEATH || next != Next.STAY_OFF) {
-                Stretches.ended(if (after == After.DEATH) Stretches.Why.ITSELF else Stretches.Why.UPDATE, Stretches.endedAt(context))
+                Stretches.ended(if (after == After.UPDATE) Stretches.Why.UPDATE else Stretches.Why.ITSELF, Stretches.endedAt(context))
             }
             Handler(Looper.getMainLooper()).post {
                 before = row
@@ -129,13 +161,31 @@ internal object Return {
 
     /**
      * A return begins: a wipe's frozen copy is back, so that the tunnel goes on as it was; and the notice is shown while the
-     * tunnel is off, taken away by [back]. Main thread only, as the next three.
+     * tunnel is off, taken away by [back]. Main thread only, as the next four.
      */
     fun begins(context: Context) {
         copy?.let(Frozen::restore)
-        // One left standing by the return before would keep this one from sounding.
-        if (before == 1) Notices.show(context, Notices.Kind.STOPPED, false)
-        Notices.show(context, Notices.Kind.STOPPED, true, quiet = !sounds(before))
+        sayOff(context, sounds(before))
+    }
+
+    /** Shows the notice, with its sound where it [sounds]: one that stands without having sounded would keep this one from it. */
+    private fun sayOff(context: Context, sounds: Boolean) {
+        if (goesFirst(sounds, before, shownQuietly)) Notices.show(context, Notices.Kind.STOPPED, false)
+        Notices.show(context, Notices.Kind.STOPPED, true, quiet = !sounds)
+        shownQuietly = !sounds
+    }
+
+    /**
+     * Whether a standing notice is taken away before one that [sounds] is shown: the one the first return in a row left is quiet,
+     * and so is this process's own ([shownQuietly]); one after more than one return before ([inARow]) has sounded already.
+     */
+    fun goesFirst(sounds: Boolean, inARow: Int, shownQuietly: Boolean): Boolean = sounds && (inARow <= 1 || shownQuietly)
+
+    /** The first thing a process does that Android made again after a death: the tunnel is off, whatever comes now. */
+    private fun saysFirst(context: Context) {
+        if (Notices.shown(context, Notices.Kind.STOPPED)) return
+        Notices.show(context, Notices.Kind.STOPPED, true, quiet = true)
+        shownQuietly = true
     }
 
     /** The tunnel is back: how long the notice stays ([noticeStaysMs]). */
@@ -144,13 +194,13 @@ internal object Return {
     /** The tunnel stays off until the user starts it, and the notice says so. */
     fun gaveUp(context: Context) {
         TunnelState.stopped(context)
-        Notices.show(context, Notices.Kind.STOPPED, true)
+        sayOff(context, sounds = true)
     }
 
     /**
-     * A return whose tunnel could not be set up: another VPN took the slot while nothing of the network part ran, or the
-     * user took the consent back ([slotGone]), which Android then told nobody ([NetworkVpnService.onRevoke]); or Android or
-     * the engine failed, which the notice says.
+     * A return whose tunnel could not be set up, or a running tunnel that could not be set up again: another VPN took the slot
+     * while nothing of the network part ran, or the user took the consent back ([slotGone]), which Android then told nobody
+     * ([NetworkVpnService.onRevoke]); or Android or the engine failed, which the notice says.
      */
     fun failed(context: Context, slotGone: Boolean) {
         if (!slotGone) return gaveUp(context)
@@ -193,63 +243,100 @@ internal object Return {
     /**
      * Has Android make the network part's process again if it dies, from now until [letGo]: whether [Keeper] was started. Android
      * lets the app start it while its VPN is up, or while the user is in the app; where it does not, the service asks again.
+     *
+     * One that Android made again is ended and started anew: Android keeps count of a service's crashes with its record, and after
+     * the second in a row within a minute it waits half an hour before it makes the service again, an hour after the third
+     * (`ActiveServices.scheduleServiceRestartLocked`, Android 10 to 16; run 51076539201 on 14 and 15). A new record begins at one
+     * second again, and [MOST] is what bounds a row.
      */
-    fun keep(context: Context): Boolean = try {
-        context.startService(Intent(context, Keeper::class.java).setAction(KEEP)) != null
-    } catch (e: IllegalStateException) {
-        Log.w(TAG, "The service beside the tunnel's was not started", e)
-        false
+    fun keep(context: Context): Boolean {
+        val intent = Intent(context, Keeper::class.java).setAction(KEEP)
+        asked = true
+        over = false
+        return try {
+            started(madeAgain, { context.startService(intent) != null }, { if (context.stopService(intent)) ending.incrementAndGet() })
+                .also { if (it) madeAgain = false }
+        } catch (e: IllegalStateException) {
+            Log.w(TAG, "The service beside the tunnel's was not started", e)
+            false
+        }
+    }
+
+    /** [keep]'s order: [start]ed first, so that where Android allows no start, the one that runs is not ended ([stop]) for it. */
+    fun started(madeAgain: Boolean, start: () -> Boolean, stop: () -> Unit): Boolean {
+        if (!start()) return false
+        if (!madeAgain) return true
+        stop()
+        return start()
     }
 
     /** The tunnel ended while its process lives: a death of it from now on is none of the tunnel's. */
     fun letGo(context: Context) {
-        context.stopService(Intent(context, Keeper::class.java))
+        over = true
+        if (context.stopService(Intent(context, Keeper::class.java))) ending.incrementAndGet()
+    }
+
+    /**
+     * Android ran the job that it holds while the tunnel runs, and the tunnel is off: its process died, and no [Keeper] was made
+     * again. [then] once that is decided, on the main thread.
+     */
+    fun untold(context: Context, then: () -> Unit) = comeBack(context, After.UNTOLD, then)
+
+    /** After a death, once in a process: decides, and starts the tunnel's service as after an update ([start]), or ends. */
+    private fun comeBack(context: Context, after: After, then: () -> Unit = {}) {
+        // A start, by the user or Android's always-on VPN, or the user's stop that came meanwhile decides.
+        fun decided() = over || NetworkVpnService.meantNow
+        if (begun || decided()) return then()
+        begun = true
+        decide(context, after) { next ->
+            if (!decided()) {
+                when (next) {
+                    Next.START -> {
+                        begins(context)
+                        start(context)
+                    }
+                    Next.GIVE_UP -> gaveUp(context)
+                    Next.STAY_OFF -> Notices.show(context, Notices.Kind.STOPPED, false)
+                }
+                if (next != Next.START) {
+                    Carried.end(context)
+                    letGo(context)
+                }
+            }
+            then()
+        }
     }
 
     /**
      * The started service beside the tunnel's, which Android makes again after their process died. It holds nothing and does
-     * nothing while the tunnel runs; made again with no intent, it decides ([decide]) and starts the tunnel's service as after an
-     * update ([start]), or ends.
+     * nothing while the tunnel runs; made again, it brings the tunnel back ([comeBack]).
+     *
+     * **From [onCreate], not at a start with no intent:** where the process that died was the app's only one, as it is unless a
+     * screen of the audit's was open of late, Android 10 to 13 take the app as idle the moment the new process begins, and end its
+     * started services at once, before that start is told (`OomAdjuster.updateUidsLocked`, `ActiveServices.stopInBackgroundLocked`;
+     * from 14 on not one "just started"). The service is made all the same, and the process stays (run 51076539201: "Stopping
+     * service due to app idle" on 10 and 12, 20 ms after the process began).
      */
     class Keeper : Service() {
-        private var ended = false
-
         override fun onCreate() {
             super.onCreate()
+            val afterDeath = !asked
+            if (afterDeath) saysFirst(this)
             NetworkProcess.ensure(this)
+            if (afterDeath) {
+                madeAgain = true
+                comeBack(applicationContext, After.DEATH)
+            }
         }
 
         override fun onBind(intent: Intent?): IBinder? = null
 
-        override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-            if (intent == null) comeBack()
-            return START_STICKY
-        }
-
-        private fun comeBack() = decide(this, After.DEATH) { next ->
-            // A start, by the user or Android's always-on VPN, or a stop that came meanwhile decides.
-            if (ended || NetworkVpnService.meantNow) return@decide
-            when (next) {
-                Next.START -> {
-                    begins(this)
-                    start(this)
-                }
-                Next.GIVE_UP -> {
-                    gaveUp(this)
-                    staysOff()
-                }
-                Next.STAY_OFF -> staysOff()
-            }
-        }
-
-        private fun staysOff() {
-            Carried.end(this)
-            stopSelf()
-        }
+        override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int = START_STICKY
 
         override fun onDestroy() {
-            ended = true
             super.onDestroy()
+            // Ended by Android, or by a maker's battery saver, while the tunnel runs: nothing would bring the tunnel back.
+            if (ending.get() > 0) ending.decrementAndGet() else if (!over) NetworkVpnService.keepAgain()
         }
     }
 
