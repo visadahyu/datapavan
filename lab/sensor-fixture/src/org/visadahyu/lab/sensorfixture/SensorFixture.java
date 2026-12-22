@@ -4,13 +4,16 @@ import android.app.Activity;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.inputmethod.InputMethodManager;
+import android.widget.EditText;
 import android.widget.TextView;
 
 /**
  * The cases that start while the app is visible (lab/sensor-log/run.sh: {@code am start} with the case in the extras):
  * with {@code fgs} true it starts its foreground service for the case ({@code where=fgs-visible}), so that the run can
  * then move the app out of sight; otherwise it runs the case itself, on a thread, while it stays on screen
- * ({@code where=activity}). It refuses to run anywhere but an emulator, unless built with --lab-phone.
+ * ({@code where=activity}). With {@code field} true it shows a text field with the keyboard first (BH3's spike: the
+ * keyboard's own look at a copy). It refuses to run anywhere but an emulator, unless built with --lab-phone.
  */
 public final class SensorFixture extends Activity {
     @Override
@@ -43,6 +46,7 @@ public final class SensorFixture extends Activity {
         }
         // The extras are read once: an activity created again by Android must not run its case twice.
         intent.removeExtra("case");
+        if (extras.getBoolean("field", false)) showField();
         if (extras.getBoolean("fgs", false) || "true".equals(extras.getString("fgs"))) {
             Intent service = new Intent(this, SensorService.class).putExtras(extras).putExtra("where", "fgs-visible");
             try {
@@ -55,5 +59,14 @@ public final class SensorFixture extends Activity {
             return;
         }
         new Thread(() -> SensorWork.run(this, c, "activity"), "fixture-case").start();
+    }
+
+    private void showField() {
+        EditText field = new EditText(this);
+        field.setPadding(48, 160, 48, 48);
+        field.setHint("Sensor fixture (lab)");
+        setContentView(field);
+        field.requestFocus();
+        field.postDelayed(() -> getSystemService(InputMethodManager.class).showSoftInput(field, 0), 500);
     }
 }

@@ -10,7 +10,16 @@ import android.os.Bundle;
  * - {@code run} and {@code case}: the run's id and the case's name, which every line of it carries;
  * - {@code do}: what it uses, comma-separated: {@code mic}, {@code camera}, both, or neither; and {@code watch}, which
  *   uses nothing and logs what any app is told with no permission, for the lab's phone where the network part's
- *   observer does not run (SensorWork.watch);
+ *   observer does not run (SensorWork.watch); for BH3's spike, {@code clip}, one act on the clipboard (SensorClip), and
+ *   {@code ops}, Android's record of use asked without its permission (SensorOps);
+ * - for the rule that names an app from that record: {@code mic2}, a second recording by the same app, {@code second}
+ *   milliseconds after the first began and lasting {@code second_seconds}; {@code mask}, an access of the microphone's
+ *   operation that this app reports of itself, with no recording, a second into the case and for 200 ms; {@code hold}, the
+ *   same for the case's seconds (SensorOps);
+ * - {@code at}: the device's time in milliseconds at which the uses begin, so that two apps' can be set beside each other;
+ *   and {@code millis}, a use's length where a second is too long;
+ * - {@code clip}: the act, {@code copy}, {@code read}, {@code has} or {@code listen}; and {@code field}, true to show a
+ *   text field with the keyboard in the activity;
  * - {@code source}: the recording's audio source, {@code mic}, {@code voice} (VOICE_COMMUNICATION) or {@code camcorder};
  * - {@code seconds}: how long each use lasts, 1 to 900 (a watch may span a manual case);
  * - {@code delay}: milliseconds to wait before the case begins, so that the run can move the app out of sight or turn
@@ -28,6 +37,16 @@ final class SensorCase {
     final boolean mic;
     final boolean camera;
     final boolean watch;
+    final boolean clipboard;
+    final boolean ops;
+    final boolean mic2;
+    final boolean mask;
+    final boolean hold;
+    final long at;
+    final int millis;
+    final int second;
+    final int secondMillis;
+    final String clip;
     final String source;
     final int seconds;
     final int delay;
@@ -44,8 +63,18 @@ final class SensorCase {
         mic = uses.contains(",mic,");
         camera = uses.contains(",camera,");
         watch = uses.contains(",watch,");
+        clipboard = uses.contains(",clip,");
+        ops = uses.contains(",ops,");
+        clip = word(e.getString("clip"), "none");
         source = word(e.getString("source"), "mic");
         seconds = Math.max(1, Math.min(900, number(e.get("seconds"), 4)));
+        mic2 = uses.contains(",mic2,");
+        mask = uses.contains(",mask,");
+        hold = uses.contains(",hold,");
+        at = time(e.getString("at"));
+        millis = Math.max(100, Math.min(900_000, number(e.get("millis"), seconds * 1000)));
+        second = Math.max(0, Math.min(30_000, number(e.get("second"), 2000)));
+        secondMillis = 1000 * Math.max(1, Math.min(60, number(e.get("second_seconds"), 5)));
         delay = Math.max(0, Math.min(30_000, number(e.get("delay"), 0)));
         cameraId = e.getString("camera");
         mode = word(e.getString("mode"), "none");
@@ -55,6 +84,16 @@ final class SensorCase {
 
     static SensorCase of(Bundle extras) {
         return new SensorCase(extras);
+    }
+
+    /** A time of the device's clock at most a minute ahead, or 0 for none. */
+    private static long time(String value) {
+        try {
+            long at = value == null ? 0 : Long.parseLong(value);
+            return at - System.currentTimeMillis() > 60_000 ? 0 : at;
+        } catch (NumberFormatException e) {
+            return 0;
+        }
     }
 
     /** The audio source of {@link #source}. */

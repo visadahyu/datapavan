@@ -83,6 +83,11 @@ val networkPermissions = mapOf(
     "android.permission.ACCESS_LOCAL_NETWORK" to "",
 )
 val allowedPermissions = if (advanced) basicPermissions + networkPermissions else basicPermissions
+// What Advanced's debug build alone declares besides (network/src/debug/AndroidManifest.xml): the development permission
+// of BH3's spike, which reads Android's own record of use once adb has granted it (ADR 0060, decision 4). The release
+// build's list above does not hold it, so a release that declares it fails the build.
+val allowedPermissionsInDebug: Map<String, String> =
+    if (advanced) mapOf("android.permission.GET_APP_OPS_STATS" to "") else emptyMap()
 // What users are taught each edition never holds (ADR 0045, decisions 1, 3 and 4). The build refuses them by
 // name as well, so that a wider allowlist cannot quietly break the sentence.
 val neverRequested = if (advanced) {
@@ -635,8 +640,10 @@ abstract class BundledDataTask : DefaultTask() {
  * transform of MERGED_MANIFEST, so every consumer (APK, bundle, install) depends on it and cannot bypass
  * it. It checks <uses-permission> and <uses-permission-sdk-23> (with their maxSdkVersion), the permissions
  * the edition never requests, <permission> definitions (signature only), <queries> (the one launcher
- * intent, nothing else), every exported component with the permission that guards it, and that no
- * package shares this one's UID.
+ * intent, nothing else), every exported component with the permission that guards it, that no
+ * package shares this one's UID, and that no <instrumentation> is declared: on Android 11 to 16 an app that holds
+ * GET_APP_OPS_STATS and instruments itself reads every app's history of use, which Datapavan says it does not do
+ * (ADR 0060, amended 2026-12-22), and Android starts only a declared one.
  */
 abstract class ManifestAllowlistCheck : DefaultTask() {
     @get:InputFile
@@ -680,6 +687,9 @@ abstract class ManifestAllowlistCheck : DefaultTask() {
         // would give it to this one, whatever this manifest requests (ADR 0045, decision 9).
         if (document.documentElement.getAttributeNS(androidNs, "sharedUserId").isNotEmpty()) {
             problems += "shares a UID with other packages (android:sharedUserId)"
+        }
+        for (element in elements("instrumentation")) {
+            problems += "declares the instrumentation ${element.android("name")}, which opens Android's history of use to a holder of GET_APP_OPS_STATS (ADR 0060)"
         }
         for (element in elements("uses-permission") + elements("uses-permission-sdk-23")) {
             val name = element.android("name")
@@ -781,10 +791,19 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
     /**
      * Names neither the APK's native libraries nor its code may hold: for a release APK the A40 real-apps lab's trace
      * (`nativeLabTrace`), which only the lab's debug build has (android/network/build.gradle.kts, -Pdatapavan.labTrace),
-     * and the words of BH2's spike of the sensor log, whose observer only debug builds carry (network/src/debug).
+     * and the words of BH2's spike of the sensor log and of BH3's of Android's record of use, which only debug builds
+     * carry (network/src/debug), the record's permission and its call among them.
      */
     @get:Input
     abstract val absentNames: ListProperty<String>
+
+    /**
+     * Names the code of no APK may hold, debug or release: the calls that would read Android's history of use with
+     * GET_APP_OPS_STATS, which Datapavan says it does not do (ADR 0060, amended 2026-12-22). [ManifestAllowlistCheck]
+     * refuses the declaration they need.
+     */
+    @get:Input
+    abstract val neverNames: ListProperty<String>
 
     /**
      * Names the APK's code must hold: the positive control of [absentNames] for the words only a debug build has, so that
@@ -866,6 +885,10 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
                     }
                     if (code.contains(name)) throw GradleException("${element.outputFile}: its code names $name, which only the lab's debug build may")
                     lines += "OK $apk names no $name"
+                }
+                neverNames.get().forEach { name ->
+                    if (code.contains(name)) throw GradleException("${element.outputFile}: its code names $name, which no edition may: it reads Android's history of use (ADR 0060)")
+                    lines += "OK $apk never names $name"
                 }
                 presentNames.get().forEach { name ->
                     if (!code.contains(name)) {
@@ -1034,7 +1057,7 @@ androidComponents {
 
         val manifestCheck = tasks.register<ManifestAllowlistCheck>("checkManifest$suffix") {
             edition.set(editionName)
-            permissions.set(allowedPermissions)
+            permissions.set(if (variant.buildType == "debug") allowedPermissions + allowedPermissionsInDebug else allowedPermissions)
             never.set(neverRequested)
             definitions.set(allowedPermissionDefinitions)
             val shipped = allowedExported + if (advanced) allowedExportedAdvanced else emptyMap()
@@ -1056,12 +1079,13 @@ androidComponents {
             callbackClass.set(jniCallbackClass)
             labTag.set("DatapavanAttestationLab")
             labTagExpected.set(variant.buildType == "debug")
-            // The lab's trace, and BH2's spike of the sensor log (network/src/debug/.../SensorSpike.kt): its dump's words.
-            absentNames.set(
-                if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace", "sensor-session", "sensor-started"),
-            )
-            // Their positive control: Advanced's debug APK holds the spike's words (Basic carries no network part).
-            presentNames.set(if (variant.buildType == "debug" && advanced) listOf("sensor-session", "sensor-started") else emptyList())
+            // The lab's trace, and BH2's and BH3's spikes (network/src/debug/.../SensorSpike.kt and OpsSpike.kt): their
+            // dump's words, and the record of use's permission and call, which BH3's build takes off this list.
+            val spikes = listOf("sensor-session", "sensor-started", "sensor-ops-read", "GET_APP_OPS_STATS", "getPackagesForOps")
+            absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace") + spikes)
+            neverNames.set(listOf("getHistoricalOps", "startInstrumentation"))
+            // Their positive control: Advanced's debug APK holds the spikes' words (Basic carries no network part).
+            presentNames.set(if (variant.buildType == "debug" && advanced) spikes else emptyList())
             report.set(layout.buildDirectory.file("reports/apk-native/${variant.name}.txt"))
         }
     }

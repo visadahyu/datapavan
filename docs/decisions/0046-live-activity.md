@@ -10,7 +10,8 @@
   flag notice's second input, "What this view cannot see") and [ADR 0061](0061-traffic-shapes-and-the-destination-split.md)
   (bytes by kind of destination and the rhythm statement in "Now", the flags by kind, the baseline of at most eleven
   numbers), both accepted by the maintainer that day; and on 2026-12-19 by ADR 0060's amendment of that day, by the
-  maintainer (decision 5's bullet on use on the device: the clipboard's last read).
+  maintainer (decision 5's bullet on use on the device: the clipboard's last read); and on 2026-12-22 by its amendment of
+  that day (the same bullet, on Android's history, and the next one, on when an app is named).
 - See also: [ADR 0053](0053-tracker-blocking.md), decision 1 (e), Proposed, not accepted: it would change decision 4's
   "Trackers are named only from the εxodus network signatures" so that εxodus names the tracker, and its hosts come
   from εxodus's signature or from Datapavan's graded table with a primary source; decision 2 (d)'s same-company rule
@@ -404,10 +405,12 @@ A short section "What this view cannot see" sits at the end of "Now", in plain w
   background, which is ordinary.
 - **Content is not seen.** Encrypted traffic shows its size, destination and time, never what was sent.
 - **Use on the device is not seen.** Whether an app read contacts, files, photos or messages on the phone: Android's
-  history of such access is closed to apps. With the optional mode, a permission granted once over USB, Datapavan reads
-  only each app's last use of the microphone and cameras, and its last read of the clipboard, never what it holds (ADR
-  0060). Only the sending shows.
-- **Which app records is inferred,** unless the optional mode names it from Android's record; wake-word listening and
+  history of such access is closed to apps, but for one that holds the permission below and is built to instrument
+  itself, on Android 11 to 16, as Datapavan is not. With the optional mode, a permission granted once over USB, Datapavan
+  reads only each app's last use of the microphone and cameras, and its last read of the clipboard, never what it holds
+  (ADR 0060, amended 2026-12-22). Only the sending shows.
+- **Which app records is inferred,** unless the optional mode names it, where Android's record rules out every other;
+  a recording Android gave silence is not in that record from Android 12 (ADR 0060, amended 2026-12-22); wake-word listening and
   the system's own recordings are not seen; on some phones face unlock and the torch use a camera; a call is the phone's
   own call, told from Android's audio mode, which only the phone's call stack can set to a call, and a call through an
   app shows as any other use (ADR 0060, amended 2026-12-21).

@@ -5,7 +5,7 @@
 - Amended on 2026-12-15 by [ADR 0060](0060-sensor-log-and-the-usb-grant.md), accepted by the maintainer that day: item
   7, `GET_APP_OPS_STATS`, which Android grants only over USB; `DUMP` is never requested. Amended on 2026-12-19 by ADR
   0060's amendment of that day, by the maintainer: item 7's audit page also shows each app's last read of the
-  clipboard.
+  clipboard; and on 2026-12-22 by its amendment of that day: when item 7 names an app, and what the grant can open.
 - See also: [ADR 0045](0045-three-editions-of-one-app.md), decisions 9 and 10: the network part is a library that only
   Advanced includes, and each edition's merged manifest is checked against its own allowlist;
   [ADR 0040](0040-own-safety-in-an-untrusted-environment.md) for `HIDE_OVERLAY_WINDOWS` (item 6);
@@ -178,11 +178,13 @@ not checked.
    0060](0060-sensor-log-and-the-usb-grant.md), from 0.2.2). A development permission that Android grants only over
    adb, so it does nothing until the user grants it with a computer, through Advanced's guide. With it, the network part
    reads, at each start and end of a recording or a camera session in the sensor log, Android's own record of each
-   app's last use of the microphone and cameras, one operation at a time, and names the app where exactly one fits.
+   app's last use of the microphone and cameras, one operation at a time, and names the app where that record rules out
+   every other (ADR 0060, amended 2026-12-22).
    The audit's page of each app, in Advanced as in Basic, also shows when that app last read the clipboard, the time
    only, never what it holds, read by the audit and never by the network part, and none of it under ADR 0047's profile
-   (ADR 0060, amended 2026-12-19). Whoever holds it can read every app's last access to every operation; Datapavan asks
-   only for those. `DUMP`, also a development permission, is never requested.
+   (ADR 0060, amended 2026-12-19). Whoever holds it can read every app's last access to every operation, and on Android
+   11 to 16 an app that instruments itself can read the history of them; Datapavan asks only for those last uses, and
+   the build refuses an instrumentation and the history's calls in both editions (ADR 0060, amended 2026-12-22). `DUMP`, also a development permission, is never requested.
 
 ### Package visibility: one `<queries>` entry, not `QUERY_ALL_PACKAGES`
 
