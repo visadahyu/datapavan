@@ -4,7 +4,8 @@
 //! While a chain is on, a flow's route waits for Android to name its app: a chained app's connection
 //! must not start on the network beneath and then be moved. The tool's own traffic goes directly, so
 //! that it does not loop back into its proxy. A flow whose app Android cannot name goes nowhere while
-//! a chain is on: directly it could be a chained app's, and through the tool it could be the tool's own.
+//! a chain sends any app through the tool: directly it could be a chained app's, and through the tool it
+//! could be the tool's own. A chain of no app has none of them to protect, and sends it directly.
 
 use super::blocks::UNNAMED;
 use super::lookups::RESOLVERS;
@@ -20,6 +21,12 @@ use std::os::fd::AsFd;
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::net::{TcpSocket, TcpStream};
+
+/// The UID among a chain's apps by which flows of no named app go nowhere, whatever tunnel is set: Kotlin's -2
+/// (`OwnerStages.Unnamed.NOWHERE`), which no app has. The network part hands it once it no longer asks Android whose a
+/// flow is (ADR 0066, decision 5) where they cannot go through the tool: a tunnel carries apps too, or the tool is not
+/// out of the tunnel. Without it the default tunnel would take a chained app's flow ([`Shared::app_route`]).
+const NOWHERE: u32 = u32::MAX - 1;
 
 /// How long what the chain asked the tool for ties the chained tool's direct flows to it (R10, the proxy record's unit
 /// D): ten seconds on the boot clock, sleep included.
@@ -121,7 +128,7 @@ pub struct Chain {
     /// The tool's UID: its own traffic goes directly.
     pub tool: u32,
     /// The UIDs of the apps sent through the tool, or `None` for every app but the tool. With `u32::MAX` among them,
-    /// flows of no named app go through it too (ADR 0066, decision 5).
+    /// flows of no named app go through it too, and with `u32::MAX - 1` nowhere (ADR 0066, decision 5).
     pub apps: Option<HashSet<u32>>,
     /// Whether the tool carries UDP (`UDP ASSOCIATE`); without it, chained apps' UDP goes nowhere.
     pub udp: bool,
@@ -137,6 +144,11 @@ impl Chain {
         self.tool == other.tool
             && self.proxy == other.proxy
             && self.credentials == other.credentials
+    }
+
+    /// Whether `uid`, an app's or one that stands for flows of none ([`UNNAMED`], [`NOWHERE`]), is among the apps handed.
+    fn hands(&self, uid: u32) -> bool {
+        self.apps.as_ref().is_some_and(|apps| apps.contains(&uid))
     }
 }
 
@@ -206,19 +218,17 @@ impl Shared {
         // Once the network part no longer asks Android whose a flow is (ADR 0066, decision 5; the maintainer, 2026-12-22),
         // it leaves the tool out of the tunnel and hands the chain with [`UNNAMED`] among its apps: every flow in the
         // tunnel then has no name, a chained app's among them, and goes through the tool as a chained app's does, never
-        // directly. While a tunnel carries apps too, neither way holds for both, and it is refused.
+        // directly. While a tunnel carries apps too, neither way holds for both, and it is refused, as where the network
+        // part says so ([`NOWHERE`]): decided before the tunnels, whose default would take it.
         if uid.is_none()
             && let Some(chain) = chain.as_ref()
-            && chain
-                .apps
-                .as_ref()
-                .is_some_and(|apps| apps.contains(&UNNAMED))
         {
-            return if self.tunnels.any() {
-                Route::Refused
-            } else {
-                Route::Tool(Arc::clone(chain))
-            };
+            if chain.hands(NOWHERE) || chain.hands(UNNAMED) && self.tunnels.any() {
+                return Route::Refused;
+            }
+            if chain.hands(UNNAMED) {
+                return Route::Tool(Arc::clone(chain));
+            }
         }
         if let Some(t) = self.tunnels.route_of(uid) {
             return Route::Tunnel(t);
@@ -232,6 +242,8 @@ impl Shared {
                 Route::Tool(chain)
             }
             Some(_) => Route::Direct,
+            // A chain of no app sends no flow through the tool, so that one of none can be no chained app's.
+            None if chain.apps.as_ref().is_some_and(HashSet::is_empty) => Route::Direct,
             None => Route::Refused,
         }
     }
@@ -670,6 +682,72 @@ mod tests {
         assert!(is(&shared.route(Some(DIRECT), server), true), "every app");
         assert!(is(&shared.route(Some(TOOL), server), false), "but the tool");
         assert!(matches!(shared.route(None, server), Route::Refused));
+    }
+
+    /// The user's list of apps is empty while the chain is on: no flow of no named app can be a chained app's, and none is
+    /// refused for it, or the phone would be offline once Android is asked no more (ADR 0066, the review's major 2). A
+    /// stand-in, which only the tool reaches, stays refused, and one app in the list holds them all again.
+    #[test]
+    fn a_chain_of_no_app_holds_no_flow() {
+        let shared = shared();
+        let server = SocketAddr::from(([93, 184, 216, 34], 443));
+        let stand_in = SocketAddr::from(([198, 18, 0, 1], 443));
+        *lock(&shared.chain) = Some(Arc::new(chain(Some(&[]))));
+        for uid in [None, Some(DIRECT), Some(TOOL)] {
+            assert!(is(&shared.route(uid, server), false), "{uid:?}");
+        }
+        assert!(matches!(shared.route(None, stand_in), Route::Refused));
+        assert!(!shared.chains_any_app());
+        *lock(&shared.chain) = Some(Arc::new(chain(Some(&[CHAINED]))));
+        assert!(matches!(shared.route(None, server), Route::Refused));
+    }
+
+    /// A tool and a tunnel both in use once Android is asked no more (ADR 0066, decision 5; the review's critical 1): a flow
+    /// of no named app is a chained app's as well as a tunnelled one's, so that it goes nowhere, not by the default tunnel,
+    /// nor to the local network directly under its "Local network directly"; also while no tunnel is set, as in the moment
+    /// a tunnel's last app is taken from it, and by a lookup too. An app that has a name keeps its way.
+    #[test]
+    fn unnamed_flows_go_nowhere_where_the_network_part_says_so() {
+        use super::super::tunnels::tests::configured;
+        let shared = shared();
+        let server = SocketAddr::from(([93, 184, 216, 34], 443));
+        let printer = SocketAddr::from(([192, 168, 1, 9], 631));
+        let dns = SocketAddr::from((shared.addresses.dns4, 53));
+        shared.tunnels.set(&super::super::TunnelSetting {
+            tunnels: vec![configured(1, "0.0.0.0/0", true)],
+            routes: std::iter::once((10_700, 1)).collect(),
+            ..Default::default()
+        });
+        assert!(
+            is(&shared.route(Some(10_700), printer), false),
+            "its local network goes directly"
+        );
+        for both in [
+            &[CHAINED, NOWHERE][..],
+            &[CHAINED, UNNAMED][..],
+            &[NOWHERE][..],
+        ] {
+            *lock(&shared.chain) = Some(Arc::new(chain(Some(both))));
+            for to in [server, printer, dns] {
+                assert!(
+                    matches!(shared.route(None, to), Route::Refused),
+                    "{both:?} {to}"
+                );
+            }
+            assert!(matches!(
+                shared.route(Some(10_700), server),
+                Route::Tunnel(1)
+            ));
+            assert!(shared.chains_any_app(), "no echo leaves directly");
+        }
+        shared.tunnels.set(&super::super::TunnelSetting::default());
+        assert!(!shared.tunnels.any());
+        for to in [server, printer, dns] {
+            assert!(
+                matches!(shared.route(None, to), Route::Refused),
+                "never to a tool still inside the tunnel: {to}"
+            );
+        }
     }
 
     /// With unnamed flows handed to the tool (ADR 0066, decision 5), a flow of no named app goes through it, to a

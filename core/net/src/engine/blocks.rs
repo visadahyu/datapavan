@@ -813,6 +813,60 @@ mod tests {
         );
     }
 
+    /// Each path on which a block is decided takes a flow of no named app as the one covered app by itself (the review's
+    /// major 8): a connection's gate, a QUIC flow's, its hello's name, an address tied to blocked names alone, and an
+    /// answer whose names lead to a blocked host. Uncovered, none of them does.
+    #[test]
+    fn each_path_blocks_an_unnamed_flow_by_itself() {
+        let rows = &[
+            ("app-measurement.com", "block"),
+            ("graph.facebook.com", "block"),
+        ];
+        let named = table(rows).find("app-measurement.com");
+        let (mut shared, _) = blocking(rows);
+        shared.organisations = crate::organisations::Organisations::open(Box::new(
+            crate::organisations::tests::sample(),
+        ))
+        .ok();
+        shared.owners = crate::owners::Owners::bundled();
+        shared.learn(&dns_answer("graph.facebook.com", [157, 240, 1, 35]), None);
+        let tied = std::net::SocketAddr::from(([157, 240, 1, 35], 443));
+        let untied = std::net::SocketAddr::from(([192, 0, 2, 1], 443));
+        let answered = |shared: &Shared| {
+            let mut answer = dns_answer("app-measurement.com", [142, 250, 1, 1]);
+            shared.answer_blocked(None, &[], &mut answer);
+            crate::dns::response(&answer).is_some_and(|r| r.addresses.is_empty())
+        };
+        // Uncovered, as while Android is asked, and covered: the same five questions.
+        for covered in [false, true] {
+            if covered {
+                set(&shared, |s| s.covered.push(UNNAMED));
+            }
+            let gate = shared.gate(None);
+            assert_eq!(gate.is_some(), covered, "a connection's gate");
+            assert_eq!(gate.is_some_and(|gate| gate.uid == UNNAMED), covered);
+            let quic = shared.quic_gate(None, untied, None);
+            assert_eq!(quic.is_some(), covered, "a QUIC flow's gate");
+            assert!(
+                quic.is_none_or(|quic| !quic.refused),
+                "an address no answer tied is read for its name"
+            );
+            let refused = shared.quic_gate(None, tied, None);
+            assert_eq!(refused.is_some_and(|quic| quic.refused), covered);
+            assert_eq!(
+                shared.quic_verdict(None, "app-measurement.com"),
+                named.filter(|_| covered).map(|entry| (entry, true)),
+                "a QUIC hello's name"
+            );
+            assert_eq!(
+                shared.address_verdict(None, tied.ip()).is_some(),
+                covered,
+                "an address"
+            );
+            assert_eq!(answered(&shared), covered, "an answer");
+        }
+    }
+
     /// A `block` row is blocked in every app blocking covers, whoever made the app (decision 2: the engine never
     /// reads who owns an app, so an app of the tracker's own company is one more covered app); a `keep` row in
     /// none; a `code` row only where Kotlin graded it `block` for the app; nothing in an app it does not cover.
