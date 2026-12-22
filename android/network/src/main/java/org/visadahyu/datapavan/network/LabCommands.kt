@@ -12,14 +12,29 @@ import java.util.concurrent.Future
  * in its dump's debug branch only.
  */
 internal sealed interface LabCommand {
-    /** `lab-trace start [CAPACITY]|stop|drain|status`: the engine's burst trace ([LabTrace]); `poll N` is [TracePoll]. */
-    data class Trace(val action: Action, val capacity: Int = LabCommands.DEFAULT_CAPACITY) : LabCommand {
-        /** What is asked of the trace, with the code the library takes. */
+    /**
+     * `lab-trace start [CAPACITY]|stop|drain|status`: the engine's burst trace ([LabTrace]); `lab-packets` with the same
+     * words: its packet trace, for the shapes lab (F2); `poll N` is [TracePoll].
+     */
+    data class Trace(val action: Action, val capacity: Int = LabCommands.DEFAULT_CAPACITY, val of: Of = Of.BURSTS) : LabCommand {
+        /** The code the library takes. */
+        val code: Int get() = of.codes + action.code
+
+        /** What is asked of a trace, with its code for the burst trace. */
         enum class Action(val code: Int) { STATUS(0), START(1), STOP(2), DRAIN(3) }
+
+        /**
+         * Which trace: the dump's [word] for it, what the library adds to an action's code ([codes]), the start of its
+         * files' names ([files]), and its files' [magic] and bytes, of a [header] and of a [record].
+         */
+        enum class Of(val word: String, val codes: Int, val files: String, val magic: String, val header: Int, val record: Int) {
+            BURSTS("lab-trace", 0, "trace", "DPLT", 32, 20),
+            PACKETS("lab-packets", 4, "packets", "DPSH", 40, 36),
+        }
     }
 
-    /** `lab-trace poll N`: whether drain N's file is written ([LabJobs]). */
-    data class TracePoll(val n: Int) : LabCommand
+    /** `lab-trace poll N` or `lab-packets poll N`: whether drain N's file is written ([LabJobs]). */
+    data class TracePoll(val n: Int, val of: Trace.Of = Trace.Of.BURSTS) : LabCommand
 
     /** `log-json FROM_MS TO_MS`: the log's records whose span overlaps the window, to a file. */
     data class LogJson(val from: Long, val to: Long) : LabCommand
@@ -65,7 +80,7 @@ internal sealed interface LabCommand {
 
 /** The reading of the lab's commands and of what the engine's trace gives back, as pure functions for the JVM tests. */
 internal object LabCommands {
-    /** The trace's capacity in events when `lab-trace start` names none, and the most it takes (the engine's bounds). */
+    /** A trace's capacity in events or packets when its `start` names none, and the most it takes (the engine's bounds). */
     const val DEFAULT_CAPACITY = 262_144
     const val MAX_CAPACITY = 1_048_576
 
@@ -78,7 +93,6 @@ internal object LabCommands {
     /** The largest number of a lab file or job, as [next] gives them (nine digits). */
     const val MAX_NUMBER = 999_999_999
 
-    private const val TRACE = "lab-trace"
     private const val LOG_JSON = "log-json"
     private const val LOG_JSON_POLL = "log-json-poll"
     private const val SWITCH = "blocking-switch"
@@ -90,8 +104,9 @@ internal object LabCommands {
     private const val FORCE = "blocking-force"
     private const val FORCE_CLEAR = "blocking-force-clear"
     private const val STATE = "lab-state"
-    private val NAMES = setOf(
-        TRACE, LOG_JSON, LOG_JSON_POLL, SWITCH, BLOCKING_POLL, ALLOW_APP, BLOCK_APP, ALLOW_ENTRIES, BLOCK_ENTRIES, FORCE,
+    private val TRACES = LabCommand.Trace.Of.entries.associateBy { it.word }
+    private val NAMES = TRACES.keys + setOf(
+        LOG_JSON, LOG_JSON_POLL, SWITCH, BLOCKING_POLL, ALLOW_APP, BLOCK_APP, ALLOW_ENTRIES, BLOCK_ENTRIES, FORCE,
         FORCE_CLEAR, STATE,
     )
 
@@ -109,7 +124,7 @@ internal object LabCommands {
         val words = args.subList(at + 1, args.size)
         val usage = LabCommand.Usage("lab-usage $name ${usage(name)}")
         return when (name) {
-            TRACE -> trace(words)
+            in TRACES -> trace(words, TRACES.getValue(name))
             LOG_JSON -> logJson(words)
             LOG_JSON_POLL -> number(words)?.let { LabCommand.LogJsonPoll(it) }
             SWITCH -> words.singleOrNull()?.takeIf { it == "on" || it == "off" }?.let { LabCommand.Switch(it == "on") }
@@ -131,13 +146,13 @@ internal object LabCommands {
     private fun number(words: List<String>): Int? =
         words.singleOrNull()?.takeIf { it.length <= 9 && it.all(Char::isDigit) }?.toInt()?.takeIf { it in 1..MAX_NUMBER }
 
-    private fun trace(words: List<String>): LabCommand? {
-        if (words.firstOrNull() == "poll") return number(words.drop(1))?.let { LabCommand.TracePoll(it) }
+    private fun trace(words: List<String>, of: LabCommand.Trace.Of): LabCommand? {
+        if (words.firstOrNull() == "poll") return number(words.drop(1))?.let { LabCommand.TracePoll(it, of) }
         val action = LabCommand.Trace.Action.entries.firstOrNull { it.name.lowercase() == words.firstOrNull() } ?: return null
         return when {
-            words.size == 1 -> LabCommand.Trace(action)
+            words.size == 1 -> LabCommand.Trace(action, of = of)
             action == LabCommand.Trace.Action.START && words.size == 2 ->
-                words[1].toIntOrNull()?.takeIf { it in 1..MAX_CAPACITY }?.let { LabCommand.Trace(action, it) }
+                words[1].toIntOrNull()?.takeIf { it in 1..MAX_CAPACITY }?.let { LabCommand.Trace(action, it, of) }
             else -> null
         }
     }
@@ -150,7 +165,7 @@ internal object LabCommands {
     }
 
     private fun usage(name: String): String = when (name) {
-        TRACE -> "start [CAPACITY 1-$MAX_CAPACITY]|stop|drain|status|poll N"
+        in TRACES -> "start [CAPACITY 1-$MAX_CAPACITY]|stop|drain|status|poll N"
         LOG_JSON -> "FROM_MS TO_MS (at most 31 days)"
         LOG_JSON_POLL, BLOCKING_POLL -> "N"
         SWITCH -> "on|off"
@@ -171,12 +186,15 @@ internal object LabCommands {
         return TraceStatus(words[0] == 1L, words[1], words[2], words[3])
     }
 
-    /** The events and the events dropped that a drain's [file] says, or null where it is not the lab's file. */
-    fun drained(file: ByteArray): Pair<Long, Long>? {
-        if (file.size < HEADER || !file.copyOfRange(0, 4).contentEquals(MAGIC)) return null
+    /**
+     * The events, or packets, and those dropped that a drain's [file] of the trace [of] says, which both formats hold at
+     * the same places, or null where it is not that trace's file.
+     */
+    fun drained(file: ByteArray, of: LabCommand.Trace.Of = LabCommand.Trace.Of.BURSTS): Pair<Long, Long>? {
+        if (file.size < of.header || !file.copyOfRange(0, 4).contentEquals(of.magic.toByteArray(Charsets.US_ASCII))) return null
         val buffer = ByteBuffer.wrap(file).order(ByteOrder.LITTLE_ENDIAN)
         val events = buffer.getInt(28).toLong() and 0xffffffffL
-        if (file.size.toLong() != HEADER + RECORD * events) return null
+        if (file.size.toLong() != of.header + of.record * events) return null
         return events to (buffer.getInt(24).toLong() and 0xffffffffL)
     }
 
@@ -190,10 +208,6 @@ internal object LabCommands {
         val most = names.mapNotNull { pattern.matchEntire(it)?.groupValues?.get(1)?.toIntOrNull() }.maxOrNull() ?: 0
         return maxOf(most, last) + 1
     }
-
-    private const val HEADER = 32
-    private const val RECORD = 20
-    private val MAGIC = "DPLT".toByteArray(Charsets.US_ASCII)
 }
 
 /**
