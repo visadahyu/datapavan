@@ -181,6 +181,15 @@ class Plan(unittest.TestCase):
         self.assertTrue(all("only_after" not in line for line in ech))
         self.assertNotIn("/6\t", plan.written("dns", 1, (4,)))
 
+    def test_the_whole_plan(self):
+        """Every word the client is told, as registered. One that changes is another plan: its runs cannot be put to these."""
+        said = subprocess.run([sys.executable, "-I", os.path.join(HERE, "plan.py"), "1"], capture_output=True, check=False).stdout
+        self.assertEqual(hashlib.sha256(said).hexdigest(), "6addf112614c3539b20df8e19f172f1c23bf303a9471c0b81075334eace565c6")
+        self.assertEqual(plan.AT_ONCE["transfer"], 1)
+        for words in ([], ["x"], ["1", "2"]):
+            self.assertNotEqual(subprocess.run([sys.executable, "-I", os.path.join(HERE, "plan.py"), *words], capture_output=True,
+                                               check=False).returncode, 0)
+
     def test_seeds(self):
         seeds = [plan.settings(part, seed)["seed"] for seed in range(5) for part in plan.PARTS]
         self.assertEqual(len(set(seeds)), len(seeds))
@@ -1178,6 +1187,42 @@ sys.exit(int(code))
         void = ("whole", 98)
         self.assertEqual(self.start(void, void, void, ("whole", 0)), "it done")
         self.assertEqual((self.read("out/it/1/client.jsonl"), self.ends()), ("{", ["exit 98", "exit 98", "done"]))
+
+    def inside(self, *words, families=None):
+        """What stands in the client's place in the lab: the client itself, or a guest that has these IP families."""
+        self.write("client", "#!/bin/sh\nhead -n 1 | cut -f 1,2\n")
+        os.chmod(os.path.join(self.folder, "client"), 0o755)
+        self.write("routes.py", f"""
+class Guest:
+    def __init__(self, route):
+        self.route, self.families = route, {families}
+    def begin(self, avd, wifi):
+        print("begin", self.route, avd, wifi)
+    def check(self, text):
+        return [text.count("/6")]
+    def end(self):
+        print("end")
+""")
+        return subprocess.run([sys.executable, "-I", os.path.join(self.folder, "classifier", "run.py"), "--inside", *words],
+                              capture_output=True, text=True, check=False,
+                              env={**os.environ, "LAB_CLIENT": os.path.join(self.folder, "client")})
+
+    def test_in_the_clients_place(self):
+        """Every part in its turn, with the run's seed; a guest with one IP family is no run."""
+        self.assertEqual(self.inside("7", "-", "-").stdout.splitlines(),
+                         [f"settings\tseed={7 * len(plan.PARTS) + place}" for place in range(len(plan.PARTS))])
+        said = self.inside("7", "tap-wifi", "avd", families=(4, 6))
+        self.assertEqual((said.returncode, said.stdout.splitlines()[0], said.stdout.splitlines()[-1], len(said.stdout.splitlines())),
+                         (0, "begin tap avd True", "end", 2 + len(plan.PARTS)))
+        self.assertIn("begin tap avd False", self.inside("7", "tap", "avd", families=(4, 6)).stdout)
+        for families in ((4,), (6,)):
+            said = self.inside("7", "tap", "avd", families=families)
+            self.assertEqual((said.returncode, said.stdout), (96, "begin tap avd False\nend\n"))
+
+    def test_words_that_are_no_route(self):
+        for more in (("--route", "x"), ("--route", "tap"), ("--route", "nat", "--avd", "-x"), ("more",)):
+            self.assertEqual(self.start(("whole", 0), more=more), "", more)
+        self.assertEqual(self.start(("whole", 0), more=("--route", "tap", "--avd", "dp-api31")), "it done")
 
     def test_no_time_is_left(self):
         self.assertEqual(self.start(("whole", 0), more=("--for", "0")), "it LEFT")
