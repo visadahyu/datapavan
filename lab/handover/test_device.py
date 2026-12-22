@@ -127,7 +127,8 @@ class Device:
             app, on = words[words.index("left-out-set") + 1:][:2]
             was = self.settings.get(app, "off")
             self.settings[app] = on
-            self.set_up("kept" if was == on else "anew", 0.01 if was == on else 0.08)
+            if was != on:
+                self.set_up("anew", 0.08)
             said.append(f"  left-out-set {app} {on}")
         if "setup-again" in words:
             self.set_up("kept", 0.01)

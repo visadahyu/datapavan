@@ -132,9 +132,13 @@ class NetworkVpnService : VpnService() {
     /** When the tunnel was last set up, by [SystemClock.elapsedRealtime]. Main thread only. */
     private var setUpAt = 0L
 
-    /** How this run's tunnel was set up again: handed to the running engine, or to a new one; the dump says it. */
+    /**
+     * How this run's tunnel was set up again: handed to the running engine, or to a new one; and how often it was asked
+     * for and not made, since nothing would have changed. The dump says each.
+     */
     private var setupsKept = 0
     private var setupsAnew = 0
+    private var setupsSkipped = 0
 
     /**
      * When the engine's counters began, by [SystemClock.elapsedRealtime]: at the network part's start of its engine,
@@ -1725,7 +1729,7 @@ class NetworkVpnService : VpnService() {
         // apps and the audit's scan: the engine's first flows may come before them, and are then not blocked; the
         // library keeps the setting for the engine that starts.
         blocking.apply(full = true, fresh = true)
-        val established = establish()
+        val established = establish(wantedSetup())
         // null: the user's consent is missing or was withdrawn.
         if (established == null || !startEngine(established)) {
             stop()
@@ -1791,11 +1795,20 @@ class NetworkVpnService : VpnService() {
      * Either way nothing is set on the engine again after, so that no chain read from older settings
      * replaces a newer one. Android leaves the network callbacks as they are, so they are not registered
      * again.
+     *
+     * Where nothing of the setup would change, none is made ([TunnelSetup.changesNothing]); [evenUnchanged] is the
+     * debug builds' `setup-again`.
      */
-    private fun setUpAgain() {
+    private fun setUpAgain(evenUnchanged: Boolean = false) {
         if (!active) return
         val before = setup
-        val established = establish()
+        val wanted = wantedSetup()
+        if (!evenUnchanged && TunnelSetup.changesNothing(before, wanted)) {
+            setupsSkipped++
+            Log.i(TAG, "Not set up again: the tunnel has these addresses and these apps already")
+            return
+        }
+        val established = establish(wanted)
         if (established == null) {
             stop()
             return
@@ -1848,11 +1861,27 @@ class NetworkVpnService : VpnService() {
     }
 
     /**
-     * A tunnel for this run's addresses, MTU and apps, established: null when the user's consent is
-     * missing or was withdrawn, or Android refused it.
+     * What a tunnel set up now would have: the addresses for the networks beneath, and the apps. The apps the user
+     * left out go to the internet directly, and Android does not give them the VPN as their network (ADR 0041).
+     * Android allows either a list of apps inside or one of apps outside, so the end-to-end test's list of its own apps
+     * (debug builds only) replaces theirs. While every app is held (N5, ADR 0047 decision 7), none is left out, so that
+     * none goes directly; the hold's release sets the tunnel up again with them.
      */
-    private fun establish(): ParcelFileDescriptor? {
-        addresses = forced ?: TunnelAddresses.choose(networksBeneath())
+    private fun wantedSetup(): TunnelSetup {
+        val only = onlyApps.orEmpty()
+        return TunnelSetup(
+            addresses = forced ?: TunnelAddresses.choose(networksBeneath()),
+            allowedApps = if (only.isEmpty()) emptyList() else (only + packageName).distinct().sorted(),
+            disallowedApps = if (only.isNotEmpty() || held) emptyList() else LeftOut.of(this).apps.sorted(),
+        )
+    }
+
+    /**
+     * The tunnel [wanted], with this run's MTU, established: null when the user's consent is missing or was
+     * withdrawn, or Android refused it.
+     */
+    private fun establish(wanted: TunnelSetup): ParcelFileDescriptor? {
+        addresses = wanted.addresses
         val builder = Builder()
             .setSession(getString(R.string.app_name))
             .setMtu(mtu)
@@ -1874,33 +1903,22 @@ class NetworkVpnService : VpnService() {
         current?.let { builder.setUnderlyingNetworks(arrayOf(it)) }
         // The apps go to the Builder in sorted order, and the ones it took are kept with the setup: Android
         // compares them as ordered lists to decide whether it keeps the VPN network ([TunnelSetup]).
-        var allowed = emptyList<String>()
-        var disallowed = emptyList<String>()
-        // Debug builds only: the end-to-end test sends only its own apps through the tunnel.
-        val only = onlyApps
-        if (!only.isNullOrEmpty()) {
-            allowed = TunnelSetup.added(only + packageName) { app ->
-                try {
-                    builder.addAllowedApplication(app)
-                    true
-                } catch (e: PackageManager.NameNotFoundException) {
-                    Log.w(TAG, "Not installed: an app named for the test", e)
-                    false
-                }
+        val allowed = TunnelSetup.added(wanted.allowedApps) { app ->
+            try {
+                builder.addAllowedApplication(app)
+                true
+            } catch (e: PackageManager.NameNotFoundException) {
+                Log.w(TAG, "Not installed: an app named for the test", e)
+                false
             }
-        } else {
-            // The apps the user left out go to the internet directly, and Android does not give them the
-            // VPN as their network (ADR 0041). Android allows either a list of apps inside or one of apps
-            // outside, so the test's list above replaces this one. While every app is held (N5, ADR 0047 decision 7), none
-            // is left out, so that none goes directly; the hold's release sets the tunnel up again with them.
-            disallowed = TunnelSetup.added(if (held) emptySet() else LeftOut.of(this).apps) { app ->
-                try {
-                    builder.addDisallowedApplication(app)
-                    true
-                } catch (e: PackageManager.NameNotFoundException) {
-                    Log.i(TAG, "An app left out is no longer installed", e)
-                    false
-                }
+        }
+        val disallowed = TunnelSetup.added(wanted.disallowedApps) { app ->
+            try {
+                builder.addDisallowedApplication(app)
+                true
+            } catch (e: PackageManager.NameNotFoundException) {
+                Log.i(TAG, "An app left out is no longer installed", e)
+                false
             }
         }
         val tunnel = try {
@@ -1912,7 +1930,7 @@ class NetworkVpnService : VpnService() {
             Log.w(TAG, "The tunnel was not allowed", e)
             null
         }
-        if (tunnel != null) setup = TunnelSetup(addresses, allowed, disallowed)
+        if (tunnel != null) setup = wanted.copy(allowedApps = allowed, disallowedApps = disallowed)
         return tunnel
     }
 
@@ -2325,6 +2343,7 @@ class NetworkVpnService : VpnService() {
         writer.println("addresses ${addresses.name} ${addresses.tun4} ${addresses.dns4} ${addresses.tun6} ${addresses.dns6}")
         writer.println("mtu $mtu first-hop ${firstHops.first ?: "-"} ${firstHops.second ?: "-"}")
         writer.println("setups kept $setupsKept anew $setupsAnew")
+        writer.println("setups-skipped $setupsSkipped")
         writer.println("counters ${ProxyFacts.dumpedCounters(Engine.nativeCounters(), debuggable).joinToString(" ")}")
         writer.println("counters-since $countersSince")
         writer.println("organisations ${Engine.nativeOrganisations().ifEmpty { "none" }}")
@@ -2359,7 +2378,7 @@ class NetworkVpnService : VpnService() {
             // keeps its flows (ADR 0044, unit 12b), which scripts/verify-network.sh checks on a connection
             // kept open.
             if ("setup-again" in args.orEmpty()) {
-                main.post { setUpAgain() }
+                main.post { setUpAgain(evenUnchanged = true) }
                 writer.println("setup-again")
             }
             debugDns(args.orEmpty().toList(), writer)

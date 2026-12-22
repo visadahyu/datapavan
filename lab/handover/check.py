@@ -57,7 +57,7 @@ CASES = OrderedDict((
     ("update-locked", ("locked", "update", 1)),
 ))
 # The cases in which nothing may leave outside the tunnel. A setup again that is said to have no gap is added here.
-HOLDS = ("still", "still-locked")
+HOLDS = ("still", "same", "still-locked")
 # When the straight app asks whether it is answered: "first" is after the first install, its tunnel started at once.
 ASKS = ("first", "still", "update", "update-on", "update-locked")
 SAID = {"nothing": "nothing done", "same": "the same list of apps asked for again", "list": "another app left out or taken back",
@@ -488,7 +488,9 @@ class MadeUp:
                 self.straight(name, n, "direct")
         events = []
         for i in range(times - (fault == "fewer")):
-            events.append(f"event {name} {done}" + (" made" if done == "same" else ""))
+            events.append(f"event {name} {done}" + ((" made" if fault == "made" else " skipped") if done == "same" else ""))
+            if done == "same":
+                continue
             if phase == "locked":
                 # Android blocks the apps' own packets, and its resolver asks all the same.
                 self.ask(name, "c", 100 + i)
@@ -549,8 +551,8 @@ def self_test():
                  "20 lookups by getaddrinfo (20 packets to the network's resolver); 20 lookups by Android's DnsResolver (20 packets to the "
                  "network's resolver); 20 marks of an open connection (20 packets from the phone's own); 20 marks of an open UDP socket",
                  "fact: still: nothing done: never without the VPN; outside the tunnel: nothing\nok   still: nothing leaves",
-                 "fact: same: the same list of apps asked for again, 3 times, the tunnel set up again 3 times: without the VPN 3 times, "
-                 "for 12 to 12 ms",
+                 "fact: same: the same list of apps asked for again, 3 times, the tunnel set up again 0 times: never without the VPN; "
+                 "outside the tunnel: nothing\nok   same: nothing leaves",
                  "fact: list: another app left out or taken back, 6 times: without the VPN 6 times, for 150 to 150 ms; outside the tunnel: "
                  "12 new connections; 12 datagrams",
                  "fact: kept: set up again with the list kept, 6 times: without the VPN 6 times, for 12 to 12 ms; outside the tunnel: "
@@ -564,11 +566,12 @@ def self_test():
                  "at all; outside the tunnel: 6 lookups by getaddrinfo (6 packets to the network's resolver)",
                  "fact: first: 5 of 5 connections and 5 of 5 lookups answered (rcodes 3,3,3,3,3); Android's ingress filter does not hold"):
         assert fact in text, f"not told: {fact}\n{text}"
-    assert HOLDS == ("still", "still-locked"), "a case that holds needs its broken runs below"
+    assert HOLDS == ("still", "same", "still-locked"), "a case that holds needs its broken runs below"
+    assert "the tunnel set up again 3 times" in judged("made:same")[1]
     code, text, _ = judged("cut-off:update-on")
     assert code == 0 and "fact: update-on: 0 of 5 connections and 0 of 5 lookups answered (rcodes -1,-1,-1,-1,-1); ANDROID'S INGRESS" in text, text
     # Each thing that may leave, once, where nothing may.
-    for name in ("still", "still-locked"):
+    for name in ("still", "same", "still-locked"):
         for fault in ("syn", "lookup", "lookup6", "datagram", "open", "moved", "turn"):
             code, text, _ = judged(f"{fault}:{name}")
             assert code == 1 and f"FAIL {name}: nothing leaves" in text, (fault, name, text)

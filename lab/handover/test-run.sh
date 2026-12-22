@@ -44,7 +44,7 @@ print(a.getsockname()[1], b.getsockname()[1], sep=",")')
     python3 -I "$HERE/check.py" "$out/run" --capture "$out/capture.pcap" >/dev/null || code=$?
     [ "$code" = "$want" ] || fail "the check ended with $code, not $want"
     for fact in "list: another app left out or taken back, 6 times: without the VPN 6 times" \
-        "same: the same list of apps asked for again, 3 times, the tunnel set up again 3 times" \
+        "same: the same list of apps asked for again, 3 times, the tunnel set up again 0 times: never without the VPN" \
         "address: set up again with other addresses, 6 times: without the VPN 6 times" \
         "death-on-1: the network part's process killed: without the VPN 1 times" \
         "first: 5 of 5 connections and 5 of 5 lookups answered (rcodes 3,3,3,3,3); Android's ingress filter does not hold"; do

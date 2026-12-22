@@ -1,9 +1,10 @@
 package org.visadahyu.datapavan.network
 
 /**
- * What of a tunnel's setup decides whether the running engine may take the tunnel when the network part sets it up
- * again (ADR 0044, unit 12b): the tunnel's [addresses], to which the apps' connections and the engine's
- * listeners are bound, and the apps the network part handed Android's `Builder`, in the order it handed them.
+ * What of a tunnel's setup can change while it runs. It decides whether the tunnel is set up again at all
+ * ([changesNothing]), and whether the running engine may take it then ([canSwap], ADR 0044, unit 12b): the tunnel's
+ * [addresses], to which the apps' connections and the engine's listeners are bound, and the apps the network part handed
+ * Android's `Builder`, in the order it handed them.
  *
  * Android keeps the VPN network, and updates it in place, only when `allowBypass` and the allowed and
  * disallowed apps are as before, the apps compared as ordered lists (AOSP's
@@ -29,6 +30,15 @@ internal data class TunnelSetup(
          * addresses are the same. Otherwise, and with no setup before, a new engine starts.
          */
         fun canSwap(before: TunnelSetup?, after: TunnelSetup): Boolean = before == after
+
+        /**
+         * Whether a tunnel that stands as [before] would be the same set up again as [wanted], so that it is left as it is:
+         * each setup again is a moment in which Android lets the apps inside go out directly. [before] holds the apps the
+         * `Builder` took, so where it refused one the setup is made, in case it takes it now. An app installed anew, with
+         * the list as it was, would gain nothing by a setup: Android reads the listed apps' UIDs only where the list
+         * itself changed (AOSP's `Vpn.updateLinkPropertiesInPlaceIfPossible`).
+         */
+        fun changesNothing(before: TunnelSetup?, wanted: TunnelSetup): Boolean = before == wanted
 
         /**
          * Hands [packages] to [add] in sorted order, and gives the ones it took, in that order. The same
