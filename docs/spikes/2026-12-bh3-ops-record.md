@@ -423,7 +423,8 @@ One run on each of two versions, by the lab's own apps. Beside that:
 | A camera Android cut before it streamed | not seen (a camera's use begins at its open there) | the same | **not in the record** |
 | The record's last half hour after an abrupt restart | lost | lost | lost |
 
-What follows for BH3's build; a proposed amendment of ADR 0060 is with the maintainer, whose decision it is:
+What follows for BH3's build, accepted by the maintainer on 2026-12-22 and carried into ADR 0060 the same day (its section
+"Amended by the maintainer on 2026-12-22"):
 
 1. The log names a session's app by "The rule", not by the first entry that fits; a silenced session keeps its inferred
    candidates, and the screen says why.
@@ -438,8 +439,8 @@ What follows for BH3's build; a proposed amendment of ADR 0060 is with the maint
 
 The platform gaps' lab found that on Android 11 to 16 an app holding this same grant, instrumenting itself, reads every
 app's operation history (the register's `appops-closed` rows, [docs/platform-gaps/README.md](../platform-gaps/README.md)).
-ADR 0060 says that Android's history stays closed to an installed app, grant or not. This spike neither uses nor tests
-it; whether the ADR's words change is the maintainer's to decide.
+ADR 0060 said that Android's history stays closed to an installed app, grant or not; since its amendment of 2026-12-22 it
+says what the grant can open, and the build refuses the means. This spike neither uses nor tests it.
 
 ## Not checked
 

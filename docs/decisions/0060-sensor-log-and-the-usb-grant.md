@@ -9,6 +9,11 @@
   the phone's call mode to the next normal mode; a session under an app's own communication mode keeps its times and
   candidates; no traffic test (decisions 1, 3, 6 and 8; «راه یک (پیشنهاد)», "option one (the recommended)", to the
   coordinator's three choices; the section "Amended by the maintainer on 2026-12-21").
+- Amended by the maintainer on 2026-12-22, after BH3's spike: a session's app is named only where Android's record rules
+  out every other, from Android 12 by the session's stretches with sound; what the page may say of a use's time, its
+  duration and the background; and what the grant can open beyond what Datapavan reads, which the build holds Datapavan to
+  (the Context, decisions 4, 7 and 8; «بله، هر سه», "yes, all three", to the coordinator's three proposals; the section
+  "Amended by the maintainer on 2026-12-22").
 - Date: 2026-12-15
 - Decided by: the maintainer, 2026-12-13, on 0.2.2's plan (DESIGN §13.3): every recommendation taken, among them the
   two surfaces outside the app with ADR 0025's list amended by name (the plan's decision 1); under the profile, nothing
@@ -27,7 +32,8 @@
   unchanged); DESIGN §8 and §13.3's BH3 (a quoted switch); [PRIVACY.md](../../PRIVACY.md). And on 2026-12-19, by the
   amendment of that day (its section says each change): ADRs 0014, 0034 (item 7), 0046 (decision 5) and 0047
   (decisions 3 and 8); DESIGN §8 and §13.3's BH3; PRIVACY.md; ROADMAP.md. And on 2026-12-21, by the amendment of that
-  day: ADR 0046 (decision 5), DESIGN §13.3's BH2, PRIVACY.md.
+  day: ADR 0046 (decision 5), DESIGN §13.3's BH2, PRIVACY.md. And on 2026-12-22, by the amendment of that day: ADRs 0034
+  (item 7) and 0046 (decision 5); DESIGN (the optional mode, §8.2 and §13.3); PRIVACY.md; ROADMAP.md.
 
 ## Context
 
@@ -66,7 +72,8 @@ with its record; **[unverified]** not checked against a primary source.
   android10-release and android17-release]. The microphone's operation is started at each recording from Android 10
   [code: frameworks/av `media/utils/ServiceUtilities.cpp`]; the camera's at each opening on 10, and when streaming starts
   on 17 [code: `CameraService.cpp` android10-release and android17-release], so "camera in use" in that record means
-  streaming. `getPackagesForOps` reads it. It needs `GET_APP_OPS_STATS`, whose protection level is signature,
+  streaming; from Android 12 it holds a recording only while Android gives that recording sound [lab: BH3's spike, 45 of
+  45 silenced recordings on 12 to 16; amended 2026-12-22]. `getPackagesForOps` reads it. It needs `GET_APP_OPS_STATS`, whose protection level is signature,
   privileged and development on every branch from 10 to 17 [code: the manifest], so `adb shell pm grant` gives it to
   an app that declares it [code: `PermissionManagerServiceImpl.grantRuntimePermission` on 14 to 16, android17's
   `PermissionService.kt`; lab: the opwatch experiments of 2026-12-10, on Android 10]. Its `String[]` form is
@@ -83,7 +90,10 @@ with its record; **[unverified]** not checked against a primary source.
 - **What stays closed, grant or not.** Android's history of permission use, and Android's watchers of other apps' use
   (`startWatchingActive`), stay closed to an installed app on 12 to 17, and in part on 10 and 11, even with
   `GET_APP_OPS_STATS` granted over adb [lab: the platform gaps register, `appops-closed`,
-  [docs/platform-gaps/README.md](../platform-gaps/README.md)]. Android 10 keeps no history at all.
+  [docs/platform-gaps/README.md](../platform-gaps/README.md)]. Android 10 keeps no history at all. That is the answer to
+  a plain call (amended 2026-12-22). On Android 11 to 16 an app that holds the grant and declares and starts an
+  instrumentation of itself did read every app's history; on 17 it was refused [lab: the same rows]. Datapavan does not
+  do this, and its build refuses both the declaration and the call.
 - **What Android itself shows.** On Android 12 and later the status bar's indicator names the app that records, and the
   privacy dashboard shows each permission's use for the "Past 24 hours" [lab: the register's `indicators` rows for 12, 14,
   15, 16 and 17, on Google's emulator images; 13 has no row]. On 10 and 11 there is neither. Makers' windows are not measured.
@@ -224,21 +234,46 @@ microphone" would be a false fact on screen. It asks **one operation per call**,
 cameras', and from Android 12 the call ones (`OP_PHONE_CALL_MICROPHONE`, `OP_PHONE_CALL_CAMERA`) and the wake-word one
 (`OP_RECORD_AUDIO_HOTWORD`) [code: `AppOpsManager.java`, android12-release]; and, for each app's page in the audit
 only, the clipboard's (`OP_READ_CLIPBOARD`, `"android:read_clipboard"`; amended 2026-12-19). A unit test and a lint
-rule hold both. The
+rule hold both. It reads the accesses apart, by who made them and by their tag, since Android's one answer for an app
+shows the use that began last and hides a longer one behind it (amended 2026-12-22). The
 `String[]` form is the one used; BH3's spike checks each version's image and falls back to the other form, or to
 Basic's page only, where one is refused.
 
 **What it reads, and when.**
-- **In Advanced,** at each start and end of a session in the log, the network part reads the record once. Where exactly
-  one app's entry fits the session (running now, or its last access and duration matching), the session names that
-  app, "as Android recorded it"; where several fit, it says so and names them; the inferred candidates stay beside
-  either. The screen gives, on the user's own phone, how often the inferred first candidate was the app Android named:
-  the cross-check of the sensor log against Android's record, counted over the sessions Advanced holds, never kept
-  apart.
+- **In Advanced,** at each start and end of a session in the log, the network part reads the record once, and once more
+  about a second after a camera opens. **It names an app only where the record rules out every other** (amended
+  2026-12-22; the text of 2026-12-15 named an app "where exactly one app's entry fits the session", which beside a
+  silenced recording named the wrong one). The session names an app, "as Android recorded it", only where Android's
+  record leaves one possible; where it leaves several, it says so and names them; where none, it names none; the inferred
+  candidates stay beside each.
+  - **At a recording's open** an app is named where its access began with it and no other app's runs.
+  - **At a session's close** an app is ruled out where its last access ended more than a second before the session, and,
+    of a recording, where it was not using the microphone at the open; one whose entry still runs is not ruled out, since
+    it may have ended one recording of two. On Android 10 the access's end alone is used.
+  - **From Android 12 the record holds a recording only while Android gives it sound** [lab: BH3's spike]: while Android
+    silences it no app is asked for, and at its close the session's last stretch with sound stands for it. A session
+    silenced throughout names no app and says so: "Android gave this recording silence, so its record cannot tell whose
+    it was."
+  - **No camera is named from the reading at its open,** since from Android 12 its use begins with its stream: hence the
+    second reading.
+
+  The screen gives, on the user's own phone, how often the inferred first candidate was the app Android named: the
+  cross-check of the sensor log against Android's record, counted over the sessions Advanced holds, never kept apart.
 - **In Basic,** with no service running (Basic runs no long-running service: DESIGN §13.3, "Not in 0.2.2"), the audit's page of each
-  app shows its last use of the microphone and the cameras from Android's record, with its duration and whether it was
-  in the background, "kept by Android, not by Datapavan". While Basic is open it also shows whether a recording or a
+  app shows its last use of the microphone and the cameras from Android's record, "kept by Android, not by Datapavan", in
+  the words below; Advanced's audit shows the same page. While Basic is open it also shows whether a recording or a
   camera is in use now (decision 1's callbacks answer at once), unnamed.
+- **What that page may say** (amended 2026-12-22), since Android's record means less than it seems to [lab: BH3's spike]:
+  - **The time** is the use's start from Android 11, and its end on Android 10. So: "Last use began 22 December, 14:05,
+    and lasted at least 4 min, as Android recorded it" on Android 11 and later, and "Last use ended 22 December, 14:09,
+    after at least 4 min, as Android recorded it" on Android 10.
+  - **The duration** is that of the last stretch, since an app that leaves the screen while it records begins a new access,
+    and from Android 12 so does one whose sound comes back: hence "at least". A negative one, and on Android 10 also 0, is
+    not shown: "for a time Android did not record".
+  - **The background** is said only where Android recorded it: "in the background, as Android recorded it". Otherwise the
+    page says nothing of it, never "in the foreground", with one line on what it cannot see: "Android can count an app as
+    on the screen for a while after you leave it."
+  - **On Android 10, on the assistant's page alone:** "Android 10 also counts listening for its wake word here."
 - **The clipboard, on each app's page** (amended 2026-12-19). The audit's page of each app, in both editions that hold
   the grant, also shows when Android last recorded that app reading the clipboard (on Android 10, asking for it) or
   being told that it changed: the time only, the newest of the entry's times, with no duration and no foreground or
@@ -250,12 +285,15 @@ Basic's page only, where one is refused.
   clipboard, or notice that it changed, as Android recorded it", with the line that Android 10 notes asks it refused
   too. (Amended again on 2026-12-19, at the privacy policy's review: "Last read the clipboard" alone promised more than
   the record holds, which also notes a change told to an allowed listener, mostly a keyboard's.) Where Android holds
-  no entry, the page says that Android recorded none, never that the app never read it.
+  no entry, the page says that Android recorded none, never that the app never read it. From Android 11, on the page of
+  the keyboard in use: "A keyboard is told of every copy, so this time changes each time you copy something." (amended
+  2026-12-22).
 - **The same grant serves ADR 0059's later step,** the watcher of the operations on Android 10 (DESIGN's BH8): one grant,
   one guide, one check that debugging is off again.
 
-**What it does not open,** and the screens say: Android's history (the register's `appops-closed`); Android's watchers of other apps; who opened a
-camera at the moment of opening; what the clipboard holds. "Datapavan reads only each app's last use of the microphone
+**What Datapavan does not read with it,** and the screens say: Android's history, which the grant can open on Android 11
+to 16 only to an app built to instrument itself, as neither edition is (the register's `appops-closed`; amended
+2026-12-22); Android's watchers of other apps; who opened a camera at the moment of opening; what the clipboard holds. "Datapavan reads only each app's last use of the microphone
 and cameras, and its last read of the clipboard, never what the clipboard holds." (The clipboard's part amended
 2026-12-19.)
 
@@ -323,6 +361,12 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
   audit's page, never from the network part; Datapavan's own code calls none of `ClipboardManager`'s read methods (a
   lint rule; its text fields read the clipboard only when the user pastes into them); and under the profile the page
   holds no clipboard line and makes no read of the operation, in ADR 0047 decision 11's scripted session.
+- **Added on 2026-12-22, after BH3's spike.** The rule that names a session's app has these among its test cases, each part
+  of it with a test that fails without it: a silenced session beside another app's; a silence that begins and one that
+  ends within a session; an app's two recordings at once, alone and beside another app's short use; a camera opened while
+  another app streams; a camera cut before its stream; and a use an app reports of itself. **The build refuses** an
+  `<instrumentation>` in either edition's manifest, and in either edition's code the names of the calls that read the
+  history or start an instrumentation (`getHistoricalOps`, `startInstrumentation`), in debug and release builds alike.
 
 ### 8. Accepted limits
 
@@ -346,13 +390,33 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
   untested beyond it.
 - **Nothing while the tunnel is down,** while another VPN holds the slot, or before the first unlock, when usage events
   are empty and the candidates with them (ADR 0046, decision 1).
-- **The grant's reach.** It reads every operation of every app, whichever edition holds it. Datapavan asking for one
+- **The grant's reach** (amended 2026-12-22). It reads every operation's last use for every app, whichever edition holds
+  it, and on Android 11 to 16 it can open the history of them to an app that instruments itself; neither edition declares
+  an instrumentation, and the build refuses one. Android starts only a declared one, signed as the app it targets [code:
+  `ActivityManagerService.startInstrumentation`, android11-, android14- and android16-release, read on 2026-12-22], so a
+  process that runs as Datapavan cannot take this path either. Datapavan asking for one
   operation per call narrows what Datapavan reads, not what a process that runs as Datapavan could read (DESIGN §8,
   A4 (b) and A14 below).
 - **A future Android may close the grant,** or a maker may refuse it; the app then says that the mode is not available
   on this phone.
-- **The rarely opened Basic:** whether Android's reset of unused apps' permissions or hibernation takes the grant is not
-  verified until BH3's spike.
+- **The record is silent where the recording is** (amended 2026-12-22). From Android 12 a silenced recording is not in
+  Android's record but for its first moment, so the optional mode cannot name its app; the inferred candidates can. The
+  rule was measured on Google's images alone: no maker's phone of Android 12 or later has run it.
+- **An app can add names, not take its own away** (amended 2026-12-22). Android's audio server writes the access, not the
+  app, and an app is ruled out only by an access that ended before the session's last sound. It can delay its name to
+  the session's close, by reporting a use of its own when its recording opens. It can turn "this app" into "one of
+  these": by making another app use the microphone or a camera at the same second, or with a second app of its own that
+  reports a use all day; its own name stays in the list. It can record through another app (the assistant, a recorder it
+  opens), and the record then names the app that recorded. It can choose cases with no name: a camera Android cuts before
+  its stream, a recording given silence, and on Android 10 a recording that Android's own list leaves out while the
+  assistant listens. On the audit's page a later use covers an earlier one. Whether an app on 16 and 17 can push its
+  microphone use past the 2,000 accesses at which Android's answer stops (the Context) is to be tried or read before BH3
+  is built.
+- **A crash can take the record's last half hour,** since Android writes it at most every 30 minutes; a clean restart keeps
+  it [lab: BH3's spike; amended 2026-12-22].
+- **The rarely opened Basic:** neither Android's reset of unused apps' permissions (11 to 16) nor hibernation (12 to 16)
+  took the grant [lab: BH3's spike, Google's images, each forced by the shell; amended 2026-12-22]. Android 10's reset,
+  which Google Play services brings, was not tried.
 - **What a clipboard entry can mean** (amended 2026-12-19). Android keeps one time per app, replaced at each read, so
   the page shows the last read, never how often or what was read. On Android 11 to 17 an entry is also left when an
   app allowed to read was told that the clip changed, without reading it (the keyboard's clipboard features listen for
@@ -624,6 +688,50 @@ apps' sensor access for seven days ([Apple](https://support.apple.com/en-us/1021
 treatment of calls not read). Datapavan now keeps a call through an app as they keep any use, and keeps the phone's own
 calls as counts only, which neither does. S-tier for an installed app. **No frontier research is needed:** what stays
 open is a measurement (a carrier call with Wi-Fi Calling off, other makers, and the call's end before Android 12).
+
+## Amended by the maintainer on 2026-12-22: naming a session's app, the page's words, and Android's history
+
+«بله، هر سه» ("yes, all three"), to the coordinator's three proposals after BH3's spike
+([docs/spikes/2026-12-bh3-ops-record.md](../spikes/2026-12-bh3-ops-record.md)), each as recommended. This amendment was
+drafted with AI help.
+
+**1. A session's app is named only where the record rules out every other.** From Android 12 Android's record holds a
+recording only while Android gives it sound. Where two apps record at once and one is silenced, only the other's entry
+runs, and the rule of 2026-12-15 ("where exactly one app's entry fits the session") would have named it for the silenced
+app's session. It did so on 12 to 16, in both of the spike's first runs: in 10 of 183 sessions at the open and in 20 a
+second later. The rule also missed an app that ended one recording of two, and named another app's short use in its place.
+The rule of decision 4 named no other app alone at any of eight moments, over the runs it was corrected on and then on 50
+sessions of a run it had not seen (Android 11 and 16). The choices not taken: to name only at the close and never while two
+sessions overlap, which leaves unnamed the case the log is for, a recorder beside the app in use; and to keep the rule as
+it was. If a maker's phone shows a hole, the first of these is the floor.
+
+**2. The page's words** say no more than the record holds: "began" or "ended" by the version, "at least" before the
+duration, no impossible duration, and the background only where Android recorded it (decision 4).
+
+**3. "Android's history stays closed" is true of what Datapavan does, not of what the grant allows.** The platform gaps
+register's `appops-closed` rows, measured on 2026-11-29 and public in the repository, show that an app holding the grant that instruments itself reads
+every app's history on Android 11 to 16. So the texts say it, Datapavan does not use it, and the build holds Datapavan to
+it. The choices not taken: to use the history, which rests on an exception made for tests that Android 17 has closed, puts a
+full history of every app one code fault away, and is the gap the register itself reports; and to leave the words as they
+were until the register's own page is written.
+
+**What changes in this record,** made in its text above and marked "amended 2026-12-22": the Context (what the record
+holds of a silenced recording; what a holder of the grant can open), decision 4 (the accesses read apart; the rule; the
+page's words; what Datapavan does not read), decision 7 (the rule's test cases; the build's refusal) and decision 8 (the
+grant's reach; the record's silence; what an app can do against the rule; a crash; the reset and hibernation). Decision 7's
+spike stands as it was run. Everything else stands.
+
+**What it changes elsewhere,** made the same day: **ADR 0034** item 7 and **ADR 0046** decision 5 (what the grant can open,
+and which app is named); **DESIGN** (the optional mode's bullet; §8.2's A4 (b) and A14; §13.3's BH3 row, "The platform's own
+limits" and "Not in 0.2.2"); **PRIVACY.md** (when the record's time is a use's end; what an app built for it could read),
+the site's seven translations to follow by ADR 0030's process; **ROADMAP.md**'s line on the optional mode; and the build's
+checks in `android/app/build.gradle.kts`.
+
+**What stays open.** The rule on a maker's phone of Android 12 or later, and the 2,000 accesses of decision 8.
+
+**Against the field.** Naming a session from Android's record, and refusing to name it where that record is silent, with
+the inferred candidates beside it, has no equal known to the project among installed apps; it was not searched for again
+for this amendment. **No frontier research is needed:** what stays open is a measurement.
 
 ## Consequences
 
