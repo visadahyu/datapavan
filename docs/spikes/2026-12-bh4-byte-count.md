@@ -4,9 +4,10 @@ DESIGN §13.3's BH4 asks, before Advanced states a surplus, for a spike: does An
 between two readings by [ADR 0025](../decisions/0025-guided-check-and-traffic-facts.md)'s method, let the product say that
 traffic went around its tunnel, on each Android version; and where it does not, that no surplus is stated there.
 
-**Status: built, not run yet.** The lab apps, the cases, the check with its self-test and the workflow
-(`.github/workflows/bytes-spike.yml`) are here. Nothing below says yet what Android does on 10, 12, 13, 14 or 16; the
-results are to be filled from the workflow's runs.
+**Status: run once, on 2026-12-22 (run 50966200597).** Android 13, 14 and 16 pass; 10, 11 and 12 are not judged yet, for
+faults of the lab's that are fixed since, and need a second run. Every version read so far repeats an inside app's bytes on
+the network beneath, so a surplus can only be told with the tunnel's own count beside Android's; what is stated that way is
+never too much in these runs, and can be too little (below, "What it means").
 
 ## The questions
 
@@ -39,8 +40,9 @@ results are to be filled from the workflow's runs.
 
 ### Three counts of the same traffic (`lab/byte-count/run.sh`)
 
-Around each case, a snapshot of: Android's count by the shell (`dumpsys netstats`, polled first), split into the VPN's
-network and those beneath; Android's count by the call the product makes (`querySummary` for Wi-Fi and mobile data, ADR 0022,
+Around each case, a snapshot of: Android's count by the shell (`dumpsys netstats`, once Android was made to count, which each
+snapshot says how: by the shell, by the image's root where it refuses the shell, or by the reader's own query), split into the
+VPN's network and those beneath; Android's count by the call the product makes (`querySummary` for Wi-Fi and mobile data, ADR 0022,
 with a period that starts at a two-hour boundary a day before and ends in the future, ADR 0025); and the tunnel's own, the
 IP bytes of each app in Advanced's connection log. The truth is the lab server's own count of the payload.
 
@@ -60,7 +62,11 @@ The case `inside` says which kind of version it is; the rule follows from it:
 
 - **kept apart** (at most 5 % of an inside app's bytes show outside the VPN): the surplus is the app's count outside;
 - **repeated beneath** (at least 90 %): the surplus is the app's count outside, less the tunnel's own count of the app;
-- anything between fails: no rule holds.
+- anything between fails. The 90 % is this spike's own bar, not the design's.
+
+What Android's own services fetch for an app is counted under the app by Android and under the service by the tunnel. So a
+surplus is named as theirs as far as the tunnel carried bytes for the download provider or the resolver that Android does not
+count as theirs.
 
 Each direction is taken on its own, so that one cannot hide the other.
 
@@ -84,7 +90,10 @@ Judged, each with a test that breaks it in the self-test: `kind`, `left-out` (qu
 2 MB are shown, and as no more than they were), `call` (the product's call gives what the shell's dump holds), `tunnel` (where
 the bytes are repeated, the tunnel's own count is within 5 % of Android's), `fresh` (a reading 16 s after the last query holds
 the traffic), `restart` (the slow case has no surplus inside either window) and `named` (what Android fetched for an inside
-app leaves no surplus once its own tags are named).
+app leaves no surplus once it is named as its services').
+
+A snapshot that did not make Android count, or in which an app's count was still growing with nothing moved since, is not
+judged; nor is any surplus where the case `inside` could not say which kind of version it is.
 
 Told as facts and not judged: the quick restart, a pair of readings that spans a restart, the network's change, the edge, who
 holds Android's own traffic, and whether an app can wear Android's tag. A fact above the bound says so in capitals.
@@ -100,14 +109,16 @@ A version that fails gets no surplus stated.
 
 `.github/workflows/bytes-spike.yml`: one build, then one job per version, Android 10, 12, 13, 14 and 16, and 11 to show how its
 double count is told, on a push to `bh4-spike` that changes what it runs, or by hand. Each image is pinned by
-`lab/byte-count/emulator-images.tsv`. A job is green only where its version passes; its verdict is in the job's summary, and
+`lab/byte-count/emulator-images.tsv`. Chosen versions run alone by hand (`-f android=11`) or by a line
+`Bytes-spike-versions: 10 11 12` in the pushed commit's message. A job is green only where its version passes; its verdict is in the job's summary, and
 its files are the artifact `byte-log-android-N`. Android 15 and 17 are W4's record, and are not run.
 
 ### The A40 (commands written, not run)
 
 It needs the maintainer's word, Advanced 0.2.1's tunnel off for its length, and this computer's firewall open to the phone on
 port 8798, TCP and UDP. The run changes no setting, so `mobile`, `switch` and `edge` are left out; it keeps the counts of the
-project's own apps alone, and stops if a call is up or a VPN is on.
+project's own apps and of Android's download provider alone, and stops if a call is up or a VPN is on. The shell may not make
+Android 11 count, so there each snapshot waits for the reader's own query.
 
 ```sh
 # The lab's build beside 0.2.1, and the lab-phone fixtures.
@@ -129,12 +140,111 @@ The A40's kernel counts with `xt_qtaguid`, which counted sent bytes 10 to 29 % a
 
 ## Results
 
-None yet.
+Run 50966200597 (2026-12-22, at 2b1a1919), one emulator per version, from its artifacts, read again with the check as it now
+stands (copies; the artifacts are as they came). Its six jobs were red.
+
+| Android | Verdict | An inside app's bytes repeated beneath (`inside`) | Left out, against the server | Inside, 10 MB: surplus | 2 MB around: shown |
+|---|---|---|---|---|---|
+| 10 | **not judged**: the control case stalled (ours) | 100 % received, 100 % sent | +1.7 % | 0 | not measured |
+| 11 | **not judged**: Android not made to count (ours) | read by hand: 99 %, 67 % | not measured | not measured | not measured |
+| 12 | **not judged**: Android not made to count (ours) | not measured | not measured | not measured | not measured |
+| 13 | **passes** | 100 %, 96 % | +1.7 % | 0 | 94 % |
+| 14 | **passes** | 100 %, 99 % | +1.7 % | 0 | 97 % |
+| 16 | **passes** | 99 %, 99 % | +1.7 % | 0 | 97 % |
+
+"Left out" is the case `left-out`, with headers; every case of an app left out lay within 2.1 % (10, 13, 14, 16).
+
+**Why each job was red, and whose it is.**
+
+- **All six: the check's.** The reader also asked for the fixtures' traffic by Android's tags. Android refuses that to an app
+  that asks about another ("cannot access tag information from a different uid"), on all six versions, and the check threw
+  the whole reading away with it. The refusal is a finding (question 5); the counts beside it were whole. With it came a rule
+  that could not work: `named` had counted on those tags. It now goes by the tunnel's count of Android's own services. That
+  rule was made from this run's files, so 13, 14 and 16 pass `named` on the data it was made from; the second run tests it.
+- **Android 12's `tunnel` line: the runner's.** `run.sh` asked Android to count as the shell and threw the answer
+  away. The gaps lab saw Android 11's and 12's images refuse that on 2026-12-17 (`NETWORK_STACK`), and the files fit it: the
+  snapshot held what Android had last counted by itself, and 902.6 kB of the session's last datagrams came only in a later
+  one. The run now asks as the image's root where the shell may not, writes down how each snapshot was made, and the check
+  refuses one that was not.
+- **Android 11's `kind` line: Android's.** The same refusal voids 11's snapshots, but this one can be read by hand: the VPN's
+  network held all the tunnel had counted (5,202.8 kB sent), while beneath only 3,509.2 kB were the app's and 1,723.2 kB
+  stayed on Advanced's own count, which together are the whole. This is Android moving a VPN's traffic to the apps in part
+  (next section). Whether 11 fails `kind` is for the second run.
+- **Android 10's control case: the case's timing.** The tunnel is set up again when an app is left out or taken back. The
+  download that followed began 15 ms before the engine had taken the new tunnel, and stood still after 341 kB. The run now
+  waits for the engine. Why that one connection never went on was not looked into.
+- **Android 10's shell dump: the check's.** It also lists Android's own notes of what it moved to the apps (`DBG_VPN_IN`,
+  `DBG_VPN_OUT`), which the check had added to the traffic.
+
+### 1. Inside and outside the VPN
+
+- **The VPN's network** holds an inside app's bytes under the app's UID, equal to the tunnel's own count to within 0.01 % on
+  13, 14 and 16. On 10 the received bytes are equal and the sent ones 1.8 % below.
+- **The network beneath holds them again,** under the app's UID, on 10, 13, 14 and 16 as W4 saw on 11. Adding up every network
+  counts an inside app twice on each of them, and the Wi-Fi and mobile totals the audit shows (ADR 0022) hold its traffic.
+- **Not always whole.** Sent bytes fall short most: by 1.8 % (10), 3.9 and 8.7 % (13), 0.8 and 5.8 % (14), 1.0 and 21.1 %
+  (16) in the cases `inside` and `together`, and by a third in 11's `inside`; received ones by 1 % at most there. The large
+  shortfalls, 0.2 MB and more, stood on Advanced's own count instead, to within 6 %; the small ones, up to 60 kB, mostly did
+  not. The code cited above explains the large ones: at each count Android moves to an app no more than Advanced had by then
+  sent on for it, so what the app has just handed to the tunnel, and Advanced sends a moment later, stays with Advanced.
+- **The tunnel's own.** Advanced's UID on the VPN's network holds the engine's own loop through the tunnel, which grows with
+  every app's traffic; outside, it holds its own requests and what was not moved to the apps.
+- **The product's call** gives exactly what the shell's dump holds outside the VPN. Asked for the VPN's network it returns
+  nothing (`null`), on every version.
+
+### 2 and 3. An app left out, an app inside, and the control
+
+An app left out is counted outside to within 2.1 % of the server's count, over Wi-Fi and mobile data, alone and beside the
+app inside. The app inside had no surplus in any case, by the rule for bytes repeated beneath. Of the 2 MB that did go around
+the running tunnel, that rule showed 94 to 97 % on 13, 14 and 16.
+
+When the list of apps left out changes, Android replaces the VPN. On Android 10 the log shows the old one's rules for the apps
+removed 0.2 s before the new one's were set, both times. No case measured what an inside app sends in that moment; if it goes
+around, a surplus that says so is true.
+
+### 4. How late, and what two readings miss
+
+- **A poll's delay.** A reading within Android's 15 seconds of the last query mostly holds nothing of the traffic just made
+  (0 % after 6 s on 10, 14 and 16; on 13 Android had counted by itself). A reading 16 s after the last query held all of it.
+- **A restart of the network part.** With a reading before the tunnel's end and one after its start, neither window had a
+  surplus, even where the start's reading came 2 to 4 s after the last query: Android counts by itself when a VPN comes or
+  goes. Two readings that span the restart would state the 1 MB moved with no tunnel, nearly whole, as a surplus. So the
+  product reads at each start and end, and never across one.
+- **An edge of Android's two-hour records** loses nothing between two readings of the same long period (13: +0.45 % for the
+  app left out, no surplus inside); one reading from the session's start would have held 59 % of it. On 10, 14 and 16 the
+  statistics kept the network's time, not the clock set for the case, so no edge was crossed.
+- **The network beneath changing** from mobile data to Wi-Fi in the middle of a session left no surplus.
+
+### 5. What Android sends for an app
+
+| | Android counts it under | The tunnel sees it as |
+|---|---|---|
+| A file by DownloadManager | the app that asked, tagged as a download | the download provider's |
+| Lookups, Android 13, 14 and 16 | the app, tagged as DNS | the app's |
+| Lookups, Android 10 | the resolver (UID 1051) | the resolver's |
+
+- For an inside app, a 2 MB download by DownloadManager is therefore a surplus of 2.1 MB by the plain rule, though all of it
+  went through the tunnel. The tunnel's count of the download provider names it.
+- **Tags cannot name it.** An app may not read another app's tags. They would prove nothing either: an app that put the tag
+  of Android's downloads on its own socket had all of it recorded under that tag, on 10, 13, 14 and 16.
+- On Android 11, DownloadManager could not fetch for the app left out: the provider is inside the tunnel and may not use the
+  network beneath ("Binding socket to network 100 failed: EPERM"), and it kept retrying. On 10, 13, 14 and 16 it could.
+
+### What it means for the product
+
+- A surplus is the app's count outside, less the tunnel's own count of it, less what the tunnel carried for Android's own
+  services and Android does not count as theirs.
+- **It is a lower bound.** Bytes that did go around are hidden as far as Android left the app's own bytes out beneath: up to
+  1.7 MB beside a 10 MB session in this run (11, read by hand; 1.1 MB on 16). Where that is much, Advanced's own count
+  outside shows most of it, and Advanced can read that in the same window. So "at least this much went around" can be said,
+  and "nothing went around" cannot.
 
 ## Not covered
 
 - **Other users and profiles.** An app with usage access reads its own user's apps only (ADR 0022). The spike runs in the main
   user alone: a work profile, a private space or a second user is not measured, and the product must name them as not seen.
+- **What naming can hide.** The download provider works for every app, so while it fetches, a true surplus of the same size in
+  the same window would be named as its work.
 - **Push.** A message pushed through Google's service comes over a connection that Google Play services keeps, not the app.
   Showing whose count it enters needs an app registered with Firebase and is not run; the runs list Google Play services'
   UID, and an app's own traffic once woken is its own.

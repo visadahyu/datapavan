@@ -4,7 +4,9 @@
 # own server on the runner, and keeps each run's files (Android's counts by the shell and by the call an app may make, the
 # tunnel's own, the server's, the check's summary) as an artifact. A job is green only where its version passes; its summary
 # says which rule passes, what fails, or why the run could not be judged. It changes nothing CI runs, and runs only on
-# pushes to the spike's branch that change what it runs, or by hand.
+# pushes to the spike's branch that change what it runs, or by hand. Chosen versions alone: one by hand, `gh workflow run
+# bytes-spike.yml --ref bh4-spike -f android=11`; on a push, those of a line "Bytes-spike-versions: 11 12" in its last
+# commit's message (lab/byte-count/check.py --matrix).
 #
 # Each version's system image is pinned by lab/byte-count/emulator-images.tsv. Android 15 and 17 are not run: W4 measured
 # them (DESIGN, W4, 2026-11-09 and 2026-11-10). Android 11, which W4 measured too, is run to show how its double count is
@@ -24,6 +26,12 @@ on:
       - "scripts/emulator-networks.sh"
       - "scripts/emulator-stop.sh"
   workflow_dispatch:
+    inputs:
+      android:
+        description: The Android version to run alone, or all
+        type: choice
+        default: all
+        options: [all, "10", "11", "12", "13", "14", "16"]
 
 permissions:
   contents: read
@@ -34,6 +42,8 @@ concurrency:
 
 jobs:
   build:
+    outputs:
+      versions: ${{ steps.versions.outputs.versions }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -44,6 +54,16 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
+
+      # Before the build, so that a version it does not know stops the run at once.
+      - name: The versions to run
+        id: versions
+        env:
+          ASKED: ${{ inputs.android }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          versions=$(printf '%s\n' "$MESSAGE" | python3 -I lab/byte-count/check.py --matrix "$ASKED")
+          echo "versions=$versions" | tee -a "$GITHUB_OUTPUT"
 
       - name: Validate the Gradle wrapper jar against the official checksum
         run: |
@@ -131,13 +151,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { android: "10", api: "29" }
-          - { android: "11", api: "30" }
-          - { android: "12", api: "31" }
-          - { android: "13", api: "33" }
-          - { android: "14", api: "34" }
-          - { android: "16", api: "36" }
+        include: ${{ fromJSON(needs.build.outputs.versions) }}
     env:
       EMULATOR_IMAGES: ${{ github.workspace }}/lab/byte-count/emulator-images.tsv
     steps:
