@@ -3,6 +3,7 @@ package org.visadahyu.lab.sensorfixture;
 import android.app.AppOpsManager;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.os.Process;
 import java.lang.reflect.InvocationTargetException;
 import java.util.List;
 
@@ -16,6 +17,27 @@ final class SensorOps {
     private static final String[] ASKED = {"android:record_audio", "android:camera", "android:read_clipboard"};
 
     private SensorOps() {}
+
+    /**
+     * Reports of this app itself, through the public API, that it uses the microphone's operation, with no recording:
+     * what any app may write into its own entry of the record, to see what the rule that names an app makes of it.
+     */
+    @SuppressWarnings("deprecation")
+    static void report(Context context, SensorCase c, String where, String act, int after, int millis) {
+        AppOpsManager ops = context.getSystemService(AppOpsManager.class);
+        String head = SensorWork.head(context, c, where) + " kind=report act=" + act;
+        SensorWork.sleep(after);
+        long at = SensorWork.now();
+        try {
+            int mode = ops.startOpNoThrow(AppOpsManager.OPSTR_RECORD_AUDIO, Process.myUid(), context.getPackageName());
+            SensorWork.sleep(millis);
+            if (mode == AppOpsManager.MODE_ALLOWED) ops.finishOp(AppOpsManager.OPSTR_RECORD_AUDIO, Process.myUid(), context.getPackageName());
+            SensorWork.out(head + " at=" + at + " end=" + SensorWork.now() + " mode=" + mode
+                    + (mode == AppOpsManager.MODE_ALLOWED ? " result=ok" : " result=refused"));
+        } catch (RuntimeException e) {
+            SensorWork.out(head + " at=" + at + " end=" + SensorWork.now() + " result=failed error=" + SensorWork.error(e));
+        }
+    }
 
     static void own(Context context, SensorCase c, String where) {
         AppOpsManager ops = context.getSystemService(AppOpsManager.class);

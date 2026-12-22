@@ -92,6 +92,7 @@ final class SensorWork {
     static void run(Context context, SensorCase c, String where) {
         try {
             sleep(c.delay);
+            sleep(c.at - now());
             AudioManager audio = context.getSystemService(AudioManager.class);
             int mode = c.audioMode();
             if (mode >= 0) setMode(context, c, where, audio, mode);
@@ -102,11 +103,14 @@ final class SensorWork {
                 sleep(1000);
             }
             List<Thread> uses = new ArrayList<>();
-            if (c.mic) uses.add(new Thread(() -> record(context, c, where), "fixture-mic"));
+            if (c.mic) uses.add(new Thread(() -> record(context, c, where, 0, c.millis), "fixture-mic"));
+            if (c.mic2) uses.add(new Thread(() -> record(context, c, where, c.second, c.secondMillis), "fixture-mic-2"));
             if (c.camera) uses.add(new Thread(() -> camera(context, c, where), "fixture-camera"));
             if (c.watch) uses.add(new Thread(() -> watch(context, c, where), "fixture-watch"));
             if (c.clipboard) uses.add(new Thread(() -> SensorClip.use(context, c, where), "fixture-clip"));
             if (c.ops) uses.add(new Thread(() -> SensorOps.own(context, c, where), "fixture-ops"));
+            if (c.mask) uses.add(new Thread(() -> SensorOps.report(context, c, where, "mask", 1000, 200), "fixture-mask"));
+            if (c.hold) uses.add(new Thread(() -> SensorOps.report(context, c, where, "hold", 0, c.millis), "fixture-hold"));
             for (Thread use : uses) use.start();
             for (Thread use : uses) join(use);
             if (traffic != null) {
@@ -133,8 +137,9 @@ final class SensorWork {
                 + SensorCase.modeName(audio.getMode()) + " at=" + at + error);
     }
 
-    /** Records for the case's seconds from its source, reading and dropping each chunk. */
-    static void record(Context context, SensorCase c, String where) {
+    /** Records from the case's source, {@code after} ms into its uses and for {@code millis}, dropping each chunk. */
+    static void record(Context context, SensorCase c, String where, int after, int millis) {
+        sleep(after);
         int rate = 16_000;
         byte[] chunk = new byte[rate / 10 * 2];
         int source = c.audioSource();
@@ -159,7 +164,7 @@ final class SensorWork {
                 if (recorder.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
                     error = "not-recording";
                 } else {
-                    long until = started + c.seconds * 1000L;
+                    long until = started + millis;
                     while (now() < until) {
                         int n = recorder.read(chunk, 0, chunk.length);
                         if (n < 0) {
@@ -302,7 +307,7 @@ final class SensorWork {
                 create.run();
                 configured.await(10, TimeUnit.SECONDS);
                 streaming = now();
-                sleep(Math.max(0, open + c.seconds * 1000L - now()));
+                sleep(Math.max(0, open + c.millis - now()));
                 close = now();
                 camera.close();
                 closed.await(5, TimeUnit.SECONDS);
