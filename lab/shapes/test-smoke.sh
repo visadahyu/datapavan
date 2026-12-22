@@ -84,6 +84,8 @@ run() {
     CODE=$?
     # A sender or an emulator left by a run would hold nothing else: the namespace goes with its last process.
     [ ! -f "$ST/pid" ] || ! kill -0 "$(cat "$ST/pid")" 2>/dev/null || { [ -n "${KEPT:-}" ] || bad "its emulator still runs"; kill -9 "$(cat "$ST/pid")"; }
+    # Nor the peer: it is the run's own to end.
+    ! pgrep -f "^python3 -I $T/root/lab/shapes/peer.py" >/dev/null || { bad "its peer still runs"; pkill -f "^python3 -I $T/root/lab/shapes/peer.py"; }
     RUN=$(echo "$T"/root/build/shapes-smoke/api34-*)
 }
 put() { while [ $# -gt 0 ]; do echo "${1#*=}" >"$ST/${1%%=*}"; shift; done; }
