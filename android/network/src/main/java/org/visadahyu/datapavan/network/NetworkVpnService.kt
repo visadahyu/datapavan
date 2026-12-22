@@ -1883,6 +1883,7 @@ class NetworkVpnService : VpnService() {
         // apps and the audit's scan: the engine's first flows may come before them, and are then not blocked; the
         // library keeps the setting for the engine that starts.
         blocking.apply(full = true, fresh = true)
+        followInstalls()
         val established = establish(wantedSetup())
         // null: the user's consent is missing or was withdrawn.
         if (established == null || !startEngine(established)) {
@@ -1902,6 +1903,7 @@ class NetworkVpnService : VpnService() {
             TunnelState.ranSound(this)
             Carried.ranSound()
         }, soundCheck, Return.SOUND_MS)
+        boundHalves()
         Carried.begin(this, goesOn = returning)
         carryAgain()
         keepProcess()
@@ -2034,6 +2036,7 @@ class NetworkVpnService : VpnService() {
             stop()
             return
         }
+        boundHalves()
         if (kept) setupsKept++ else setupsAnew++
         // Which way a setup went is what a stalled connection after it first asks (ADR 0044, unit 12b).
         Log.i(
@@ -2121,8 +2124,60 @@ class NetworkVpnService : VpnService() {
                 had = setup?.wholeRoutes == true || installTold,
                 sinceInstall = System.currentTimeMillis() - TunnelState.installed(this),
                 up = if (active) SystemClock.elapsedRealtime() - upSince else 0,
+                coming = update.coming,
             ),
         )
+    }
+
+    /** The routes in halves are made whole at the latest [TunnelRoutes.MOST_MS] after the setup that gave them. */
+    private fun boundHalves() {
+        main.removeCallbacksAndMessages(halvesLast)
+        if (setup?.wholeRoutes != false) return
+        main.postDelayed({
+            setUpAgain(forRoutes = true)
+            boundHalves()
+        }, halvesLast, TunnelRoutes.MOST_MS)
+    }
+
+    private val halvesLast = Any()
+
+    /** An update of Advanced, told by Android while the tunnel runs, has the routes halved before it ends this process ([TunnelRoutes]). */
+    private val update by lazy {
+        UpdateComing(packageName, { id ->
+            try {
+                packageManager.packageInstaller.getSessionInfo(id)?.appPackageName
+            } catch (e: RuntimeException) {
+                null
+            }
+        }, SystemClock::elapsedRealtime)
+    }
+
+    private val installs = object : android.content.pm.PackageInstaller.SessionCallback() {
+        private fun sign(id: Int) {
+            if (!update.sign(id) || !active || setup?.wholeRoutes != true) return
+            Log.i(TAG, "An update of Advanced is being installed: the routes are halved")
+            setUpAgain(forRoutes = true)
+        }
+
+        override fun onCreated(sessionId: Int) = sign(sessionId)
+        override fun onBadgingChanged(sessionId: Int) = sign(sessionId)
+        override fun onActiveChanged(sessionId: Int, active: Boolean) = sign(sessionId)
+        override fun onProgressChanged(sessionId: Int, progress: Float) {
+            if (progress >= UpdateComing.INSTALLING || update.coming) sign(sessionId)
+        }
+        override fun onFinished(sessionId: Int, success: Boolean) = update.finished(sessionId)
+    }
+
+    /** From before the tunnel is set up until [close], where Android does not keep the VPN's own app out itself. */
+    private fun followInstalls() {
+        if (Build.VERSION.SDK_INT >= TunnelRoutes.KEPT_OUT_SINCE) return
+        try {
+            packageManager.packageInstaller.registerSessionCallback(installs, main)
+            // One that was begun before; a session that nothing works on may lie there for days.
+            for (session in packageManager.packageInstaller.allSessions) if (session.isActive) update.sign(session.sessionId)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Android tells of no installs here", e)
+        }
     }
 
     /** When this run's tunnel came up, by the time since boot. */
@@ -2263,6 +2318,8 @@ class NetworkVpnService : VpnService() {
         settingsReleasing = false
         main.removeCallbacksAndMessages(settingsRetry)
         main.removeCallbacksAndMessages(soundCheck)
+        main.removeCallbacksAndMessages(halvesLast)
+        packageManager.packageInstaller.unregisterSessionCallback(installs)
         gaps.cancel()
         main.removeCallbacksAndMessages(quietLook)
         quiet = null
@@ -2671,6 +2728,13 @@ class NetworkVpnService : VpnService() {
             }
             // Halves of the routes made whole now, once the lab saw Android tell of the install, by the same setup as at a
             // quiet moment some minutes after it.
+            // The tunnel turned off and on again at once, as by two taps of the tile: both wait before the first is read.
+            if ("off-on" in args.orEmpty()) {
+                for (action in listOf(ACTION_STOP, ACTION_START)) startService(Intent(this, NetworkVpnService::class.java).setAction(action))
+                writer.println("off-on asked")
+            }
+            // The service beside this one ended and not started again, as a maker's Android may do.
+            if ("keeper-end" in args.orEmpty()) writer.println("keeper-end ${Return.endKeeper(this)}")
             if ("routes-whole" in args.orEmpty()) {
                 main.post {
                     installTold = true
@@ -2728,13 +2792,6 @@ class NetworkVpnService : VpnService() {
         }
     }
 
-            // The tunnel turned off and on again at once, as by two taps of the tile: both wait before the first is read.
-            if ("off-on" in args.orEmpty()) {
-                for (action in listOf(ACTION_STOP, ACTION_START)) startService(Intent(this, NetworkVpnService::class.java).setAction(action))
-                writer.println("off-on asked")
-            }
-            // The service beside this one ended and not started again, as a maker's Android may do.
-            if ("keeper-end" in args.orEmpty()) writer.println("keeper-end ${Return.endKeeper(this)}")
     /**
      * Debug builds only, for part 3a's emulator check (W8; ADR 0053): `blocking-set on|off` turns "Block trackers" on or
      * off and `blocking-browsers on|off` "Also block in browsers", as the screen's switches do, and each waits until the

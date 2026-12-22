@@ -1,24 +1,27 @@
 package org.visadahyu.datapavan.network
 
 /**
- * The tunnel's routes: always all of IPv4 and IPv6, but below Android 17 in halves for a tunnel set up just after Advanced was
- * installed or updated, and as one default route each from a quiet moment later on (ADR 0034, amended on 2026-12-22).
+ * The tunnel's routes: always all of IPv4 and IPv6, as one default route each; but below Android 17 in halves of each around an
+ * install or update of Advanced itself (ADR 0034, amended on 2026-12-22).
  *
  * **Why.** Android lets the apps inside a VPN receive nothing but what comes from its tunnel, and leaves the VPN's own app out of
- * that filter as the VPN comes up. Where it is told of that app's own install ("package added") only once its VPN is up, it puts
- * the app under the filter too: every connection and lookup of the network part then goes out and none is answered, for every
- * app, until the phone restarts or another VPN was up in between, whatever the app does (docs/ci-flakes.md, "Known failures of
- * Android"; AOSP's `PermissionMonitor.onPackageAdded`, Android 10 to 16; Mullvad's report of it after updates on 16, for
- * several VPN apps, is Google's issue 441315112, and Android 17 keeps the VPN's own app out). A return after an update is that
- * soon: back 1 s after it on Android 12, in run 51076539201, no connection was answered any more.
+ * that filter as the VPN comes up. Told of that app's own install ("package added") while its VPN is up, it puts the app under the
+ * filter too: every connection of the network part then goes out and none is answered, for every app, until the phone restarts or
+ * another VPN was up in between, whatever the app does (docs/ci-flakes.md, "Known failures of Android"; AOSP's
+ * `PermissionMonitor.onPackageAdded`, Android 10 to 16; Mullvad's report for several VPN apps, Google's issue 441315112; Android 17
+ * keeps the VPN's own app out). There are two ways into it:
+ * - **the tunnel of before the update:** Android ends the process, and may tell of the install before it knows that the tunnel went
+ *   with it: 1 ms before on Android 12 and 165 ms on 10, in run 51109419413. Nothing that comes after the update can avoid that, so the
+ *   routes are halved while the update is being installed ([UpdateComing]);
+ * - **the tunnel of after it,** where Android tells of the install late, as in the minutes after a boot ([TOLD_MS]).
  *
  * Android sets that filter only for a VPN with a default route (`ConnectivityService.requiresVpnIsolation`,
  * `getVpnIsolationInterface` from 14 on: on 10 one of either version, from 11 on both). Two halves send the same addresses into
- * the tunnel, let no app past it that a default route would not, and leave no filter to be put under, however late Android tells.
+ * the tunnel, let no app past it that a default route would not, and leave no filter to be put under.
  *
- * **What it costs.** Until the routes are [WHOLE], an app inside can be sent packets by the network beneath as well, as with no
- * VPN; and the setup that makes them whole is one more moment in which apps go out directly, as each setup is, with the list
- * of apps and the addresses kept: 2 to 38 ms in run 51076539201.
+ * **What it costs.** While the routes are in halves, an app inside can be sent packets by the network beneath as well, as with no
+ * VPN, and one that listens answers them past the tunnel (ADR 0034 says who can send what); and each change of them is one more moment in which apps go out directly, as each setup is, with the list of apps and the
+ * addresses kept: 2 to 38 ms in run 51076539201.
  */
 internal object TunnelRoutes {
     /** An address and its prefix's length, as `VpnService.Builder.addRoute` takes them. */
@@ -40,11 +43,18 @@ internal object TunnelRoutes {
     const val TOLD_MS = 5 * 60_000L
 
     /**
-     * Whether a tunnel is set up with whole routes on the Android [sdk]: one that has them keeps them ([had]); else once
+     * How long the routes stay in halves at the most, by the time the phone is awake, where no quiet moment came with the screen
+     * off; and how long the last word of an update that is never finished counts ([UpdateComing.coming]).
+     */
+    const val MOST_MS = 60 * 60_000L
+
+    /**
+     * Whether a tunnel is set up with whole routes on the Android [sdk]: not while an update is [coming]; one that has them keeps
+     * them ([had]); else once
      * [TOLD_MS] passed since the install, [sinceInstall] by the phone's clock, or since the tunnel came up, [up] by the time since
      * boot, which began after the install, since an update ends the app. A clock set back since the install, [sinceInstall] below
      * 0, says nothing.
      */
-    fun whole(sdk: Int, had: Boolean, sinceInstall: Long, up: Long): Boolean =
-        sdk >= KEPT_OUT_SINCE || had || sinceInstall >= TOLD_MS || up >= TOLD_MS
+    fun whole(sdk: Int, had: Boolean, sinceInstall: Long, up: Long, coming: Boolean = false): Boolean =
+        sdk >= KEPT_OUT_SINCE || (!coming && (had || sinceInstall >= TOLD_MS || up >= TOLD_MS))
 }

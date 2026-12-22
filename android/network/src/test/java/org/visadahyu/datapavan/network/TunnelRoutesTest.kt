@@ -45,6 +45,11 @@ class TunnelRoutesTest {
             assertTrue("whole routes stay so", whole(had = true, sinceInstall = 0))
         }
         assertTrue("Android 17 keeps the VPN's own app out itself", TunnelRoutes.whole(37, had = false, sinceInstall = 0, up = 0))
+        for (sdk in 29..36) {
+            assertFalse("an update is being installed: halves, however long they were whole", TunnelRoutes.whole(sdk, had = true, sinceInstall = told * 100, up = told * 100, coming = true))
+        }
+        assertTrue(TunnelRoutes.whole(37, had = true, sinceInstall = 0, up = 0, coming = true))
+        assertTrue("halves have an end", TunnelRoutes.MOST_MS in told + 1..60 * 60_000L)
         // Android told of an install 23 s after it at the latest seen, in the minutes after a boot (docs/ci-flakes.md).
         assertTrue(told >= 10 * 23_000)
     }

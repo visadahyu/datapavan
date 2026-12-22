@@ -2461,8 +2461,8 @@ when an app is left out and taken back before the first was done, or a list chan
 
 **What still sets the tunnel up again:** another list of apps left out, all its changes at once and at a quiet moment (ADR
 0041, amended the same day), a network that uses the tunnel's addresses (ADR 0041), the end of a hold with apps left out
-(ADR 0047), and below Android 17, once after each install or update of Advanced, the routes made whole, with the list and the
-addresses kept and at a quiet moment with the screen off (ADR 0034, amended the same day).
+(ADR 0047), and below Android 17, around each update of Advanced, its routes put in halves and made whole again, with the list
+and the addresses kept (ADR 0034, amended the same day).
 
 **"Now" says each stretch without the tunnel, with its length** (`Stretches`): a setup again, a death of the process, an update,
 the user's stop, and another VPN in its place.
