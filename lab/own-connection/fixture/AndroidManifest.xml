@@ -2,7 +2,7 @@
 <!--
     BH7's spike of apps that keep a connection of their own (DESIGN §13.3, BH7; docs/spikes/2026-12-bh7-own-connection.md):
     an app of the project's own that keeps, or makes, connections to the lab's own server (lab/own-connection/server.py) in
-    the way its role says (Role.java). lab/own-connection/run.sh drives it over adb; nothing in it is shipped.
+    the way its role says (ConnRole.java). lab/own-connection/run.sh drives it over adb; nothing in it is shipped.
 
     The same APK is built under one package for each role (fixture/build.sh, by aapt2's renaming of the manifest's package),
     so that Android, the engine and the check each tell the roles apart as apps. Three more manifests with the same code:

@@ -14,8 +14,8 @@ import java.util.Map;
  * periods: what each says of itself in its log. The server's own log is read by the script. On a computer TCP's keep-alive is
  * set by the JDK's own options, on Android by the socket's (ConnWork).
  */
-public final class LinkTest {
-    private static final class Said implements Role.Phone {
+public final class ConnRolesTest {
+    private static final class Said implements ConnRole.Phone {
         final List<String> lines = Collections.synchronizedList(new ArrayList<>());
 
         @Override
@@ -50,14 +50,14 @@ public final class LinkTest {
     private static void check(boolean ok, String what, Said said) {
         if (ok) return;
         failed++;
-        System.err.println("LinkTest: " + what + ": " + said.lines);
+        System.err.println("ConnRolesTest: " + what + ": " + said.lines);
     }
 
     public static void main(String[] args) throws Exception {
         String server = args[0];
         byte[] certificate = Files.readAllBytes(Path.of(args[1]));
         byte[] stranger = Files.readAllBytes(Path.of(args[2]));
-        List<Role> roles = new ArrayList<>();
+        List<ConnRole> roles = new ArrayList<>();
         Map<String, Said> said = new java.util.LinkedHashMap<>();
         for (Map<String, String> asked : List.of(
                 Map.of("role", "ping", "do", "ws", "beat", "ping", "every", "1", "quiet", "5"),
@@ -74,14 +74,14 @@ public final class LinkTest {
             whole.put("server", server);
             Said log = new Said();
             said.put(asked.get("role"), log);
-            Role role = new Role(whole, asked.get("role").equals("stranger") ? stranger : certificate, () -> System.nanoTime() / 1_000_000, log);
+            ConnRole role = new ConnRole(whole, asked.get("role").equals("stranger") ? stranger : certificate, () -> System.nanoTime() / 1_000_000, log);
             roles.add(role);
             Thread thread = new Thread(role, asked.get("role"));
             thread.setDaemon(true);
             thread.start();
         }
         Thread.sleep(9000);
-        roles.forEach(Role::stop);
+        roles.forEach(ConnRole::stop);
         Thread.sleep(500);
         check(said.get("ping").count("kind=beat") >= 7 && said.get("ping").count("kind=open") == 1, "a ping each second on one connection", said.get("ping"));
         check(said.get("message").count("kind=open") >= 2 && said.get("message").count("why=EOFException:server-closed") >= 1,

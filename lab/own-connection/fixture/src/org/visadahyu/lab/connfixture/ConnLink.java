@@ -26,7 +26,7 @@ import javax.net.ssl.TrustManagerFactory;
  * any app's does, the lab's own certificate alone trusted; then plain requests, or a WebSocket (RFC 6455). Nothing of
  * Android's, so that lab/own-connection/fixture/test tries it on a computer against the real server.
  */
-final class Link implements AutoCloseable {
+final class ConnLink implements AutoCloseable {
     static final int TEXT = 1;
     static final int CLOSE = 8;
     static final int PING = 9;
@@ -60,7 +60,7 @@ final class Link implements AutoCloseable {
     private byte[] held = new byte[0];
 
     /** Connects to {@code server} (HOST:PORT) under the name {@code name}; {@code clock} is in milliseconds. */
-    Link(String server, String name, byte[] certificate, LongSupplier clock) throws IOException {
+    ConnLink(String server, String name, byte[] certificate, LongSupplier clock) throws IOException {
         this.clock = clock;
         int colon = server.lastIndexOf(':');
         beneath = new Socket();

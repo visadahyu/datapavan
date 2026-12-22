@@ -10,8 +10,8 @@ import android.os.IBinder;
  * What the push fixtures' manifests name as the components of a push service (fixture/push, fixture/pushes): they do
  * nothing, since no app of the lab's is registered with any push service, so none ever sends them anything.
  */
-public final class PushStub {
-    private PushStub() {}
+public final class ConnPushStub {
+    private ConnPushStub() {}
 
     /** Stands for an app's messaging service. */
     public static final class Messages extends Service {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# The connection fixture's roles (Link.java, Role.java) on this computer against the lab's real server, for some seconds: each
+# The connection fixture's roles (ConnLink.java, ConnRole.java) on this computer against the real server, for some seconds: each
 # keeps, drops, polls or leaves idle its connection as its role says, by its own log and by the server's
-# (fixture/test/LinkTest.java). What needs Android (ConnWork.java) is not in it.
+# (fixture/test/ConnRolesTest.java). What needs Android (ConnWork.java) is not in it.
 #
 #   lab/own-connection/fixture/test.sh
 set -euo pipefail
@@ -19,7 +19,7 @@ done
 cat "$WORK/server.key" "$WORK/server.crt" >"$WORK/server.pem"
 src=$HERE/src/org/visadahyu/lab/connfixture
 # -XDsuppressNotes: the JDK's own socket options are named by the test alone.
-javac -XDsuppressNotes -nowarn -d "$WORK/classes" "$src/Link.java" "$src/Role.java" "$HERE/test/LinkTest.java"
+javac -XDsuppressNotes -nowarn -d "$WORK/classes" "$src/ConnLink.java" "$src/ConnRole.java" "$HERE/test/ConnRolesTest.java"
 python3 -I "$HERE/../server.py" --port 0 --pem "$WORK/server.pem" --log "$WORK/server.jsonl" >"$WORK/said.txt" 2>&1 &
 SERVER=$!
 port=""
@@ -29,7 +29,7 @@ for _ in $(seq 1 50); do
     sleep 0.1
 done
 [ -n "$port" ] || fail "the server did not start"
-timeout 60 java -cp "$WORK/classes" org.visadahyu.lab.connfixture.LinkTest "127.0.0.1:$port" "$WORK/server.crt" "$WORK/stranger.crt" \
+timeout 60 java -cp "$WORK/classes" org.visadahyu.lab.connfixture.ConnRolesTest "127.0.0.1:$port" "$WORK/server.crt" "$WORK/stranger.crt" \
     >>"$WORK/said.txt" 2>&1 || fail "a role did not do what it says"
 kill "$SERVER"
 wait "$SERVER" 2>/dev/null || true

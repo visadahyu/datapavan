@@ -18,7 +18,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * This app's role ({@link Role}), one for the process, as the run's extras ask for it. One line for each thing it does goes to
+ * This app's role ({@link ConnRole}), one for the process, as the run's extras ask for it. One line for each thing it does goes to
  * the device's log under the tag ConnFixture:
  *
  *   run=R role=N uid=U at=MS up=MS awake=MS kind=open|beat|message|closed|fetched|refused ...
@@ -26,13 +26,13 @@ import java.util.Map;
  * {@code at} is the wall clock, {@code up} the time since the device started and {@code awake} the part of it the device was
  * awake: their difference grows only while it sleeps.
  */
-final class ConnWork implements Role.Phone {
+final class ConnWork implements ConnRole.Phone {
     static final String TAG = "ConnFixture";
     // Linux's own numbers (tcp(7), linux/tcp.h), which Android's SDK does not name.
     private static final int TCP_KEEPIDLE = 4;
     private static final int TCP_KEEPINTVL = 5;
 
-    private static Role running;
+    private static ConnRole running;
     private final String head;
 
     private ConnWork(Map<String, String> asked) {
@@ -59,7 +59,7 @@ final class ConnWork implements Role.Phone {
         if (running != null) return;
         // As an app that keeps a connection holds the device awake for it; Doze ignores it for an app it restricts.
         context.getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "connfixture:role").acquire();
-        running = new Role(asked, certificate(context), SystemClock::elapsedRealtime, work);
+        running = new ConnRole(asked, certificate(context), SystemClock::elapsedRealtime, work);
         new Thread(running, "fixture-role").start();
     }
 
@@ -71,9 +71,9 @@ final class ConnWork implements Role.Phone {
             return;
         }
         try {
-            work.out("kind=fetched size=" + new Role(asked, certificate(context), SystemClock::elapsedRealtime, work).fetch());
+            work.out("kind=fetched size=" + new ConnRole(asked, certificate(context), SystemClock::elapsedRealtime, work).fetch());
         } catch (IOException e) {
-            work.out("kind=fetched size=0 error=" + Role.error(e));
+            work.out("kind=fetched size=0 error=" + ConnRole.error(e));
         }
     }
 

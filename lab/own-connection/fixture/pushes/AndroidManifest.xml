@@ -13,7 +13,7 @@
 
     <application android:label="Connection fixture, other push services (lab)" android:hasCode="true">
         <service
-            android:name="org.visadahyu.lab.connfixture.PushStub$Messages"
+            android:name="org.visadahyu.lab.connfixture.ConnPushStub$Messages"
             android:exported="false">
             <intent-filter>
                 <action android:name="com.huawei.push.action.MESSAGING_EVENT" />
@@ -30,7 +30,7 @@
             </intent-filter>
         </service>
         <receiver
-            android:name="org.visadahyu.lab.connfixture.PushStub$Receiver"
+            android:name="org.visadahyu.lab.connfixture.ConnPushStub$Receiver"
             android:exported="true"
             android:permission="com.amazon.device.messaging.permission.SEND">
             <intent-filter>

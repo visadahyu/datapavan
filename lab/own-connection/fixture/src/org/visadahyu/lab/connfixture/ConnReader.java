@@ -72,7 +72,7 @@ public final class ConnReader extends BroadcastReceiver {
             packages(context, out);
             foreground(context, intent.getLongExtra("from", 0), out);
         } catch (RuntimeException e) {
-            out.append("error ").append(Role.error(e)).append('\n');
+            out.append("error ").append(ConnRole.error(e)).append('\n');
         }
         setResultData(out + "done\n");
     }

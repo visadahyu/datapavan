@@ -20,7 +20,7 @@ import java.util.function.LongSupplier;
  * Nothing of Android's here: {@link Phone} gives the log and TCP's keep-alive, so that the fixture's test runs it on a
  * computer.
  */
-final class Role implements Runnable {
+final class ConnRole implements Runnable {
     private static final long ANSWER_MS = 20_000;
     private static final long FOREVER = Long.MAX_VALUE / 4;
 
@@ -38,13 +38,13 @@ final class Role implements Runnable {
     private final LongSupplier clock;
     private final Phone phone;
     private volatile boolean stopped;
-    private volatile Link now;
+    private volatile ConnLink now;
     private int conn;
     private long beats;
     /** When the role opens its next connection, where its last one says so; 0 for as soon as an app would try again. */
     private long resumes;
 
-    Role(Map<String, String> asked, byte[] certificate, LongSupplier clock, Phone phone) {
+    ConnRole(Map<String, String> asked, byte[] certificate, LongSupplier clock, Phone phone) {
         this.asked = asked;
         this.certificate = certificate;
         this.clock = clock;
@@ -54,7 +54,7 @@ final class Role implements Runnable {
     /** Ends the role: its connection is closed under it. */
     void stop() {
         stopped = true;
-        Link link = now;
+        ConnLink link = now;
         if (link != null) link.close();
     }
 
@@ -77,7 +77,7 @@ final class Role implements Runnable {
             conn++;
             resumes = 0;
             // Closed as soon as its part ends: an app that held an ended connection open would hold it open in the log too.
-            try (Link link = new Link(word("server", ""), word("role", "-") + ".bh7.invalid", certificate, clock)) {
+            try (ConnLink link = new ConnLink(word("server", ""), word("role", "-") + ".bh7.invalid", certificate, clock)) {
                 now = link;
                 why = act(link);
             } catch (IOException e) {
@@ -99,7 +99,7 @@ final class Role implements Runnable {
         }
     }
 
-    private String act(Link link) throws IOException {
+    private String act(ConnLink link) throws IOException {
         long every = number("every", 60) * 1000;
         switch (word("do", "")) {
             case "ws":
@@ -143,7 +143,7 @@ final class Role implements Runnable {
     /** One small request on a connection of its own, as an app woken by a push asks for its message. */
     long fetch() throws IOException {
         conn++;
-        try (Link link = new Link(word("server", ""), word("role", "-") + ".bh7.invalid", certificate, clock)) {
+        try (ConnLink link = new ConnLink(word("server", ""), word("role", "-") + ".bh7.invalid", certificate, clock)) {
             return link.get(path("/get") + "&size=" + number("size", 2000));
         }
     }
@@ -158,29 +158,29 @@ final class Role implements Runnable {
         return path.toString();
     }
 
-    private String live(Link link, long every) throws IOException {
+    private String live(ConnLink link, long every) throws IOException {
         long next = clock.getAsLong() + every;
         long answerBy = FOREVER;
         while (!stopped) {
-            Link.Frame frame = link.read(Math.min(next, answerBy));
+            ConnLink.Frame frame = link.read(Math.min(next, answerBy));
             long at = clock.getAsLong();
             if (frame == null) {
                 if (at >= answerBy) return "no-answer";
                 if (at < next) continue;
                 switch (word("beat", "ping")) {
-                    case "message": link.send(Link.TEXT, String.format(java.util.Locale.ROOT, "{\"beat\":\"%06d\"}", beats + 1)); break;
-                    case "empty": link.send(Link.TEXT, ""); break;
-                    default: link.send(Link.PING, "");
+                    case "message": link.send(ConnLink.TEXT, String.format(java.util.Locale.ROOT, "{\"beat\":\"%06d\"}", beats + 1)); break;
+                    case "empty": link.send(ConnLink.TEXT, ""); break;
+                    default: link.send(ConnLink.PING, "");
                 }
                 beat(0);
                 answerBy = at + ANSWER_MS;
                 // On its own schedule, whatever else came; one missed while the app did not run is not made up for.
                 next += every;
                 if (next <= at) next = at + every;
-            } else if (frame.opcode == Link.CLOSE) {
+            } else if (frame.opcode == ConnLink.CLOSE) {
                 return "server-closed";
-            } else if (frame.opcode == Link.TEXT && frame.text().startsWith("{\"msg\"")) {
-                link.send(Link.TEXT, "{\"got\":\"" + frame.text().substring(8, 14) + "\"}");
+            } else if (frame.opcode == ConnLink.TEXT && frame.text().startsWith("{\"msg\"")) {
+                link.send(ConnLink.TEXT, "{\"got\":\"" + frame.text().substring(8, 14) + "\"}");
                 phone.out("kind=message conn=" + conn);
             } else {
                 answerBy = FOREVER;
@@ -189,7 +189,7 @@ final class Role implements Runnable {
         return "stopped";
     }
 
-    private void opened(Link link) {
+    private void opened(ConnLink link) {
         phone.out("kind=open conn=" + conn + " port=" + link.localPort());
     }
 
