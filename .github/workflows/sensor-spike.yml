@@ -4,7 +4,7 @@
 # on GitHub's runners, 10, 11, 12, 14, 15 and 16 (17's below), a job each, and keeps each run's files (the fixture's
 # lines, the network part's observer's dump, the engine's trace, the emulator's log, the check's tables) as an artifact.
 # It changes nothing CI runs: ci.yml and its scope rule are not touched, and this workflow runs only on pushes to the
-# spike's branch that change what it runs, or by hand.
+# branches below that change what it runs, or by hand.
 #
 # Each version's system image is pinned by lab/sensor-log/emulator-images.tsv (CI's rows, and Android 11's and 16's) and
 # fetched before the emulator runner with tries of its own (scripts/emulator-image.sh install), as ci.yml's "The system
@@ -17,7 +17,8 @@ name: Sensor log spike (BH2)
 
 on:
   push:
-    branches: [bh2-spike]
+    # The spike's branch, and the build of the product's log, which run.sh holds to the same criteria (product/).
+    branches: [bh2-spike, bh2-sensor-log]
     paths:
       - ".github/workflows/sensor-spike.yml"
       - "lab/sensor-fixture/**"

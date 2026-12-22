@@ -172,16 +172,21 @@ object NetworkProcess {
                 off,
                 clearSession = { LoggedApps.of(context).clearSession(handOver = false) },
                 handOver = { after -> NetworkVpnService.handChoice(after) },
-                clear = {
-                    Engine.nativeClearActivity()
-                    // The sensor log with it (ADR 0060, decision 5): nothing of it is kept across the clear.
-                    SensorWatch.current?.clear()
-                    // The chain section's line of a stranger on the tool's port (E9) is the session's, as the view is.
-                    NetworkVpnService.forgetStranger()
-                },
+                clear = ::forgetLive,
                 raise = { raiseCleared(ons) },
             )
         }
+    }
+
+    /**
+     * Forgets what this process's memory holds for "Now", all of it here, so that no clear leaves a part: the engine's live
+     * view; the sensor log, of which nothing is kept across a clear (ADR 0060, decision 5); and the chain section's line of
+     * a stranger on the tool's port (E9), which is the session's as the view is. Done when it returns.
+     */
+    internal fun forgetLive() {
+        Engine.nativeClearActivity()
+        SensorWatch.current?.clear()
+        NetworkVpnService.forgetStranger()
     }
 
     /**
@@ -329,9 +334,7 @@ object NetworkProcess {
             NowActivity.wipe(context)
             if (kind.deletesLock) AppLock.of(context).wipe()
             if (kind.deletesPin) PanicPin.write(context, null)
-            Engine.nativeClearActivity()
-            SensorWatch.current?.clear()
-            NetworkVpnService.forgetStranger()
+            forgetLive()
             context.getSystemService(NotificationManager::class.java)?.cancelAll()
             SensitiveCopy.forget(context)
             AppLock.lock(context)

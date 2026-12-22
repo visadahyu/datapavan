@@ -2888,7 +2888,7 @@ class NetworkVpnService : VpnService() {
             writer.println("activity-read ${tracker?.readNow(ACTIVITY_READ_WAIT_MS) ?: false}")
         }
         if ("activity-clear" in args) {
-            Engine.nativeClearActivity()
+            NetworkProcess.forgetLive()
             writer.println("activity-cleared")
         }
         // The table of trackers from the data pack the audit verifies, as "Now" reads it, and what it finds for

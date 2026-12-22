@@ -39,7 +39,8 @@
 # On an emulator it installs Advanced's debug build and the two fixtures, grants the VPN, usage access and the
 # fixtures' permissions with adb, starts the tunnel, starts the network part's observer (`sensor-start`) and the
 # engine's trace, runs each case (one per line of `check.py --cases`), then keeps the observer's dump, the trace, the
-# fixture's lines and the log of the emulator. On the lab's phone it keeps only the fixture's lines, the observer's
+# fixture's lines and the log of the emulator. The product's own sensor log runs with the tunnel: its dump (`sensor-log`)
+# is kept in product/ beside the run's other files and held to the same criteria. On the lab's phone it keeps only the fixture's lines, the observer's
 # sessions within the fixture's own uses (check.py --phone-filter), never the phone's log, and every package that is not
 # the project's shows as "other" in the observer's dump (SensorSpike.kt); it checks the call state before each step
 # that drives the screen and stops if a call is up; it changes no setting of the phone.
@@ -1051,6 +1052,22 @@ drain_trace() {
     say "the engine's trace: $drain"
 }
 
+# The product's own sensor log of the same run (`sensor-log`), in product/ with the files check.py reads beside it: the
+# last session's apps are told by a reading of the usage events a few seconds after its start (ADR 0046's rates).
+PRODUCT="$OUT/product"
+product_files() { cp "$OUT/run.txt" "$OUT"/fixture*.log "$PRODUCT/"; }
+product_log() {
+    sleep 6
+    mkdir -p "$PRODUCT"
+    product_files
+    if [ "$KIND" = emulator ]; then
+        net sensor-log >"$PRODUCT/observer.txt"
+    else
+        net sensor-log | python3 -I "$HERE/check.py" --phone-filter "$PRODUCT"
+    fi
+    say "the product's log holds $(grep -c '^sensor-session ' "$PRODUCT/observer.txt" || true) sessions"
+}
+
 # The observer's sessions and timeline kept, the trace drained and both stopped: at the run's end, or before the first of
 # BH3's cases that stop the network part.
 FINISHED=0
@@ -1063,6 +1080,7 @@ finish_observer() {
         net sensor-dump | python3 -I "$HERE/check.py" --phone-filter "$OUT"
     fi
     say "the observer logged $(grep -c '^sensor-session ' "$OUT/observer.txt" || true) sessions"
+    [ "$KIND" = phone-calls ] || [ "$OPS" = 1 ] || product_log
     [ "$KIND" = phone-calls ] || [ "$OPS" = 1 ] || drain_trace end
     net sensor-stop >/dev/null
     net lab-trace stop >/dev/null
@@ -1112,6 +1130,13 @@ if [ "$OPS" = 1 ]; then
     python3 -I "$HERE/check_ops.py" "$OUT" || code=$?
 else
     python3 -I "$HERE/check.py" "$OUT" || code=$?
+    if [ -d "$PRODUCT" ]; then
+        product_files
+        say "the product's own log, by the same criteria:"
+        product=0
+        python3 -I "$HERE/check.py" "$PRODUCT" || product=$?
+        [ "$product" = 0 ] || code=$product
+    fi
 fi
 [ "$code" != 0 ] || [ "$failed" = 0 ] || code=1
 exit "$code"

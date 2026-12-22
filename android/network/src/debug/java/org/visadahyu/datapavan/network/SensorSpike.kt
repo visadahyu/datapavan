@@ -21,7 +21,9 @@ import android.os.PowerManager
 import android.provider.Settings
 import java.io.PrintWriter
 import java.util.concurrent.Executor
+import org.visadahyu.datapavan.network.sensors.SensorWatch
 import org.visadahyu.datapavan.network.sensorspike.Candidates
+import org.visadahyu.datapavan.network.sensorspike.ProductDump
 import org.visadahyu.datapavan.network.sensorspike.SensorFormat
 import org.visadahyu.datapavan.network.sensorspike.SensorLog
 import org.visadahyu.datapavan.network.sensorspike.UsageView
@@ -41,6 +43,8 @@ import org.visadahyu.datapavan.safety.SystemBroadcasts
  * - `sensor-dump`: every session (`sensor-session`, [SensorFormat.session]) and the timeline (`sensor-mode`,
  *   `sensor-screen`, `sensor-torch`, `sensor-camera`, `sensor-recordings`);
  * - `sensor-clear`: forgets them; `sensor-stop`: unregisters everything; the service's end stops it too;
+ * - `sensor-log`: the product's own log, which runs with the tunnel and needs no start ([SensorWatch]), in the same words
+ *   ([ProductDump]), so that the lab's check holds it to the spike's criteria (lab/sensor-log/run.sh, `product/`);
  * - `sensor-ops-read`, and `sensor-start ops`: BH3's spike of Android's own record of use beside the log ([OpsSpike]).
  *
  * At each session's open and close it reads, once, the usage events since its last reading (usage access, which
@@ -57,6 +61,12 @@ internal object SensorSpike {
     private var running: Running? = null
 
     fun dump(context: Context, args: List<String>, writer: PrintWriter): Unit = synchronized(this) {
+        if ("sensor-log" in args) {
+            val named = SensorFormat.named(args)
+            val name = { app: String -> if (emulator()) app else SensorFormat.redacted(app, named) }
+            val now = SensorWatch.current?.snapshot()
+            if (now == null) writer.println("sensor-not-running") else ProductDump.lines(now, name).forEach(writer::println)
+        }
         if ("sensor-ops-read" in args) OpsSpike.read(context.applicationContext, args, !emulator(), SensorFormat.named(args), writer)
         if ("sensor-start" in args) {
             if (running == null) {

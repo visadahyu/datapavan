@@ -430,6 +430,25 @@ class SensorLogTest {
         assertEquals(Said.NOT_YET, phone.sessions().single().inferred.said)
     }
 
+    /** Two at once told while a reading is being answered: the order waits for the next reading, and is not lost. */
+    @Test
+    fun aSecondRecordingToldWhileTheFirstIsAnsweredStillCounts() {
+        val phone = SensorBench()
+        phone.service(SECOND, microphone)
+        phone.front(FIXTURE)
+        phone.pass(1_000)
+        phone.recordings(sound(17))
+        phone.pass(1_000)
+        phone.log.answer(phone.wall + 1_000) { question ->
+            assertNull(question.contest)
+            phone.recordings(sound(17), silence(18))
+            Inferred(Basis.EVENTS, listOf(SECOND, FIXTURE).map { Candidate(it, setOf(Reason.SERVICE), true) })
+        }
+        assertEquals(listOf(SECOND, FIXTURE), phone.names(phone.sessions().first()))
+        phone.pass(10_000)
+        assertEquals("the app in front, which Android gave sound", listOf(FIXTURE, SECOND), phone.names(phone.sessions().first()))
+    }
+
     /** What Android did not tell the log of is said, never read as nothing used. */
     @Test
     fun whatIsNotSeenIsSaid() {

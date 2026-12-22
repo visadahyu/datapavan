@@ -13,7 +13,9 @@ A run (lab/sensor-log/run.sh) leaves in OUT: `run.txt` (key value lines: run, ki
 build observed (`advanced`, run.sh --package; by default org.visadahyu.datapavan.advanced), the fixtures' and Advanced's
 UIDs, the named call apps' UIDs (`uid_named PKG UID`, run.sh --calls), the device's build), `fixture.log` (the fixture's logcat lines, lab/sensor-fixture), `observer.txt` (the network
 part's dump, `sensor-session` and the timeline: android/network/src/debug/.../SensorSpike.kt), and `trace.bin` (the
-engine's lab trace, scripts/real-apps/FORMAT.md section 1), where the build has it.
+engine's lab trace, scripts/real-apps/FORMAT.md section 1), where the build has it. Beside them, `product/` holds the
+same run with the product's own log (`sensor-log`, android/network/src/main/.../sensors/) in place of the spike's
+observer, held to the same criteria; its sessions say themselves whether they ran during the phone's own call.
 
 The criteria (DESIGN §13.3, BH2; ADR 0060, decision 7), each over every use the fixture logged:
   1. every recording and camera session the fixture made is logged, its start and end within 1 s of the fixture's own
@@ -329,6 +331,9 @@ def episodes(timeline):
 def call_verdict(session, timeline):
     """The judged verdict: call where the session lies within the phone's own call (within 1 s), split where it does in
     part, else no-call, a session under an app's own communication mode included."""
+    if "during_call" in session:
+        # The product's log splits a session where the call begins and ends, and each part says which it is.
+        return "call" if session["during_call"] == "true" else "no-call"
     start = session["start"]
     end = session["end"] if session["end"] is not None else start
     inside = 0
@@ -945,6 +950,22 @@ def self_test():
         check(out, quiet=True)
         mutated = open(os.path.join(out, "summary.txt")).read()
         assert "FAIL 1 start and end within 1 s: 6 of 7" in mutated, mutated
+        with open(os.path.join(out, "observer.txt"), "w") as f:
+            f.write(obs_text)
+        # The product's log (run.sh, product/), whose sessions say themselves whether a call was up: the same criteria, with
+        # no timeline of the modes; one that says so wrongly fails, each way.
+        product = [line + (" during_call=true" if "key=15 " in line else " during_call=false") for line in obs if line.startswith("sensor-session")]
+        for wrong, right, expected in ((None, None, ("PASS 4 no call logged as screen off without a call: 1 of 1",
+                                                     "PASS 5 no session without a call logged as a call: 6 of 6")),
+                                       ("key=15 ", "during_call=false", ("FAIL 4 no call logged as screen off without a call: 0 of 1",)),
+                                       ("key=14 ", "during_call=true", ("FAIL 5 no session without a call logged as a call: 5 of 6",))):
+            told = [re.sub(r"during_call=\w+", right, line) if wrong and wrong in line else line for line in product]
+            with open(os.path.join(out, "observer.txt"), "w") as f:
+                f.write("\n".join(told + ["sensor-off from=1 until=2 microphone_ms=3"]) + "\n")
+            check(out, quiet=True)
+            mutated = open(os.path.join(out, "summary.txt")).read()
+            for e in expected + ("PASS 1 every session logged: 7 of 7", "PASS 2 silenced state right: 5 of 5"):
+                assert e in mutated, f"self-test: '{e}' not in the product's:\n{mutated}"
         with open(os.path.join(out, "observer.txt"), "w") as f:
             f.write(obs_text)
         # The equal tier: an app just left and an accessibility service, either first.
