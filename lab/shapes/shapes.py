@@ -13,6 +13,12 @@ a score table. Python alone, no device.
                                                                  sets a played session's log beside its packets, and writes its
                                                                  session.json and trace-0.bin beside the log, and its line in the
                                                                  ledger beside its folder
+    python3 -I lab/shapes/shapes.py beside SESSION... --capture FILE --uid UID [--port N | --wireguard N]
+                                                                 the engine's trace of each session (engine-0.bin in its folder)
+                                                                 beside the run's capture, a row a session, and by second in the
+                                                                 session's seconds.tsv
+    python3 -I lab/shapes/shapes.py head FILE...                 of one trace's files: records and packets dropped
+    python3 -I lab/shapes/shapes.py room PLAN                    the capacity a trace of the plan's session needs
     python3 -I lab/shapes/shapes.py synthetic OUT [--seed N] [--sessions N] [--seconds N]
                                                                  made-up sessions of every class, to try the tools
 
@@ -32,6 +38,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import applog  # noqa: E402
+import beside  # noqa: E402
 import capture  # noqa: E402
 import classes  # noqa: E402
 import counters  # noqa: E402
@@ -195,6 +202,52 @@ def label(args):
     print(f"{plan.session}: {what}")
 
 
+def print_beside(args):
+    with open(args.capture, "rb") as f:
+        blob = f.read()
+    captured = capture.tunnelled(blob, args.wireguard, args.uid) if args.wireguard else capture.trace(blob, args.port, args.uid)
+    tsv(*beside.COLUMNS)
+    for folder in args.session:
+        with open(os.path.join(folder, "session.plan"), encoding="ascii") as f:
+            plan = plans.parse(f.read())
+        try:
+            with open(os.path.join(folder, "app.log"), encoding="ascii") as f:
+                log = applog.parse(f.read())
+            applog.check(log, plan)
+            b = beside.compare(opened([os.path.join(folder, "engine-0.bin")], None), log, plan, args.uid, captured, bool(args.wireguard))
+        except (OSError, ValueError) as e:
+            tsv(plan.session, plan.name, *["-"] * (len(beside.COLUMNS) - 3), f"cannot be compared: {e}")
+            continue
+        tsv(*beside.cells(plan, b))
+        with open(os.path.join(folder, "seconds.tsv"), "w", encoding="ascii") as f:
+            f.writelines("\t".join(map(str, line)) + "\n" for line in beside.by_second(b))
+
+
+def head(args):
+    trace = tracefile.read(args.trace)
+    tsv(len(trace.events), trace.dropped)
+
+
+MOST_ROOM, LEAST_ROOM = 1_048_576, 262_144
+
+
+def room(plan, text):
+    """How many records a trace of the plan's session may take, more rather than less: a packet a datagram; on a connection each
+    1,000 bytes, acknowledged; the plan itself and the log, which is as long again; a quarter more, and what opens and closes."""
+    due = sum(1 if s.channel == "u" else 2 * (s.size // 1000 + 1) for s in plan.sends)
+    due += sum(1 for s in plan.sends if s.side == plans.PEER and s.channel == "u") // min((every for _, every, _ in plan.replies), default=1 << 60)
+    return max(LEAST_ROOM, (due + 4 * len(text) // 1000) * 5 // 4 + 2000)
+
+
+def print_room(args):
+    with open(args.plan, encoding="ascii") as f:
+        text = f.read()
+    n = room(plans.parse(text), text)
+    if n > MOST_ROOM:
+        raise plans.PlanError(f"its trace may need {n} records, and the engine's most is {MOST_ROOM}: a shorter session")
+    print(n)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="shapes.py", description="The shapes lab's offline tools (lab/shapes/README.md).")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -231,6 +284,19 @@ def main(argv=None):
     p.add_argument("--uid", type=int, default=synthetic.APP)
     p.add_argument("--condition", action="append", default=[])
     p.set_defaults(run=label)
+    p = commands.add_parser("beside")
+    p.add_argument("session", nargs="+")
+    p.add_argument("--capture", required=True)
+    p.add_argument("--uid", type=int, required=True)
+    p.add_argument("--port", type=int, default=peer.PORT)
+    p.add_argument("--wireguard", type=int)
+    p.set_defaults(run=print_beside)
+    p = commands.add_parser("head")
+    p.add_argument("trace", nargs="+")
+    p.set_defaults(run=head)
+    p = commands.add_parser("room")
+    p.add_argument("plan")
+    p.set_defaults(run=print_room)
     args = parser.parse_args(argv)
     try:
         args.run(args)
