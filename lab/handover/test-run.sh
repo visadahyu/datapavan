@@ -18,17 +18,27 @@ chmod +x "$WORK/bin/adb"
 : >"$WORK/advanced.apk"
 export HANDOVER_QUICK=1 PATH="$WORK/bin:$PATH"
 
-# A run on a device of the API $3 with the fault $2, which the check must end with $1. In a subshell of its own, beside the others.
+# A run on a device of the API $3 with the fault $2, which the check must end with $1. In a subshell of its own, beside the others;
+# its number $4 gives each run ports of its own.
 judged() (
-    want=$1 fault=$2 sdk=$3 out="$WORK/run-${2:-sound}-$3" DEVICE=""
+    want=$1 fault=$2 sdk=$3 number=$4 out="$WORK/run-${2:-sound}-$3" DEVICE=""
     trap '[ -z "$DEVICE" ] || kill "$DEVICE" 2>/dev/null || true' EXIT
     mkdir "$out"
     export TEST_DEVICE="$out/device"
+    # Two that are free by TCP and UDP, below those that the kernel gives any program for its own connections: a port asked of it
+    # was another's by the time the server took it (the lab's gate, 2026-12-22).
     TEST_PORTS=$(python3 -I -c '
-import socket
-a, b = socket.socket(), socket.socket()
-a.bind(("127.0.0.1", 0)); b.bind(("127.0.0.1", 0))
-print(a.getsockname()[1], b.getsockname()[1], sep=",")')
+import random, socket, sys
+def free(port):
+    for kind in (socket.SOCK_STREAM, socket.SOCK_DGRAM):
+        with socket.socket(socket.AF_INET, kind) as one:
+            try:
+                one.bind(("127.0.0.1", port))
+            except OSError:
+                return False
+    return True
+first = 20_000 + 2_000 * int(sys.argv[1])
+print(*[port for port in random.sample(range(first, first + 2_000), 200) if free(port)][:2], sep=",")' "$number")
     export TEST_PORTS TEST_SDK="$sdk"
     python3 -I "$HERE/test_device.py" serve "$TEST_DEVICE" "$out/capture.pcap" $fault &
     DEVICE=$!
@@ -87,13 +97,13 @@ print(a.getsockname()[1], b.getsockname()[1], sep=",")')
     fi
     [ -z "${HANDOVER_SHOW:-}" ] || cat "$out/run/summary.txt"
 )
-judged 0 "" 35 &
+judged 0 "" 35 0 &
 one=$!
-judged 1 leaks 35 &
+judged 1 leaks 35 1 &
 other=$!
-judged 1 breaks 35 &
+judged 1 breaks 35 2 &
 broken=$!
-judged 0 "" 29 &
+judged 0 "" 29 3 &
 ten=$!
 # Each read by itself: in a list joined by "&&", set -e passes a failure of the first by.
 bad=0
