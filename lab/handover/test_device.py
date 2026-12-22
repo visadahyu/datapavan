@@ -55,6 +55,7 @@ class Device:
         self.settings, self.always_on, self.locked, self.address = {}, False, False, "common"
         self.link, self.narrowest, self.mtu = 1500, 1500, 1500
         self.meant, self.returns, self.observer, self.pid = False, 0, False, 4321
+        self.stretches, self.taken, self.quiet = [], {}, None
 
     def way(self):
         """The way Android gives a new socket now."""
@@ -101,12 +102,22 @@ class Device:
             self.running[pkg, x["case"]] = True
             threading.Thread(target=self.work, args=(pkg, x), daemon=True).start()
 
-    def set_up(self, how, seconds):
+    def set_up(self, how, seconds, why):
         self.gone_until = time.time() + seconds
         self.setups[how] += 1
+        self.stretches.insert(0, (why, int(seconds * 1000)))
+
+    def take(self):
+        """The list of apps left out as the user has it, taken by the tunnel in one setup."""
+        wanted = {app: on for app, on in self.settings.items() if "." in app and on == "on"}
+        self.quiet = None
+        if wanted != self.taken:
+            self.taken = wanted
+            self.set_up("anew", 0.08, "list")
 
     def end_tunnel(self, comes_back):
         self.pid += 1
+        self.stretches, self.taken, self.quiet = [("itself", 1000)] if comes_back else [], {}, None
         self.tunnel, self.setups, self.mtu, self.address = False, {"kept": 0, "anew": 0}, self.narrowest, "common"
         if comes_back and self.meant and not self.observer and self.returns < 3:
             self.returns += 1
@@ -142,23 +153,28 @@ class Device:
         said = [f"  setups kept {self.setups['kept']} anew {self.setups['anew']}",
                 f"  always-on {str(self.always_on).lower()} lockdown {str(self.locked).lower()} off-since-restart false"]
         if "left-out-set" in words:
-            app, on = words[words.index("left-out-set") + 1:][:2]
-            was = self.settings.get(app, "off")
+            app, on, turn = (words[words.index("left-out-set") + 1:] + ["now"])[:3]
             self.settings[app] = on
-            if was != on:
-                self.set_up("anew", 0.08)
+            if self.quiet:
+                self.quiet.cancel()
+            if turn == "now":
+                self.take()
+            elif turn == "quiet":
+                self.quiet = threading.Timer(1, self.take)
+                self.quiet.start()
             said.append(f"  left-out-set {app} {on}")
         if "setup-again" in words:
-            self.set_up("kept", 0.01)
+            self.set_up("kept", 0.01, "set_up")
             said.append("  setup-again")
         if "addresses-force" in words:
             asked = words[words.index("addresses-force") + 1]
             if asked not in ("auto", self.address):
                 self.address = asked
                 # Long enough that a busy computer's threads see each one.
-                self.set_up("anew", 0.06)
+                self.set_up("anew", 0.06, "addresses")
             said.append(f"  addresses-forced {asked}")
         said.append(f"  addresses {self.address} 10.1.10.1")
+        said += [f"  stretches {len(self.stretches)}"] + [f"  stretch {why} {ms}" for why, ms in self.stretches]
         if "first-hop-measure" in words:
             # The kernel's answer does not follow the link the first time.
             told = words[-1] if words[-1].isdigit() else ""
@@ -193,7 +209,7 @@ class Device:
                 (r"shell settings put secure ", lambda: self.settings.update({words[-2]: words[-1]})),
                 (r"shell su 0 ip route show", lambda: "default dev tun0 table 1016 proto static\ndefault via 10.0.2.2 dev eth0 table 1002 proto static"),
                 (r"shell su 0 ip link set dev eth0 mtu ", lambda: setattr(self, "link", int(words[-1]))),
-                (r"shell pidof", lambda: str(self.pid)),
+                (r"shell pidof", lambda: str(self.pid) if ADVANCED in self.installed else ""),
                 (rf"shell run-as \S+ kill -9 {self.pid}$", lambda: self.end_tunnel(True)),
                 (rf"shell am crash {self.pid}$", lambda: self.end_tunnel(True)),
                 (rf"shell am force-stop {ADVANCED}$", lambda: self.end_tunnel(False)),
@@ -231,5 +247,9 @@ if __name__ == "__main__":
     with socket.socket(socket.AF_UNIX) as client:
         client.connect(os.environ["TEST_DEVICE"])
         client.sendall((json.dumps(sys.argv[2:]) + "\n").encode())
+        said = b""
         while data := client.recv(65536):
             sys.stdout.buffer.write(data)
+            said += data
+        # adb gives the command's own status: pidof's is 1 where no such process runs.
+        sys.exit(1 if "pidof" in sys.argv and not said.strip() else 0)

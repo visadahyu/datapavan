@@ -218,6 +218,7 @@ takes() { # the network part's debug command $2..., which answers with a line th
 # How often the network part has set its tunnel up again.
 setups() { net | awk '/^setups kept [0-9]+ anew [0-9]+$/ { print $3 + $5 }'; }
 set_up_since() { [ "$(setups)" -gt "$1" ]; }
+network_pid() { { ad shell pidof "$ADVANCED:network" || true; } | tr -d "\r"; }
 
 # --- The traffic ------------------------------------------------------------------------------------------------------
 
@@ -230,6 +231,7 @@ fixture_said() { # whether the fixtures' log holds $2 lines or more of the case 
 }
 begin() {
     note "begin $1"
+    SAID=$(stretches_said) SAID_BY=$(network_pid)
     # The straight app begins first and ends last: its open socket's datagrams tell the check the case's time.
     fixture "$STRAIGHT" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS#*,}" --es do tcp-open,udp-open
     fixture "$ROUTED" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS%,*}" --es do tcp-new,udp-new,name-c,name-api --ei gap "$GAP"
@@ -242,8 +244,19 @@ end() {
     for pkg in "$ROUTED" "$STRAIGHT"; do fixture "$pkg" --es halt "$1"; done
     # The last lookups end once Android gives them up.
     within 90 fixture_said "$1" 6 ' total ' || say "$1: the fixtures did not say all they did"
+    note "said $1$(said_since)"
     note "end $1"
     TOOK=$((TOOK + $(flows "$1")))
+}
+# What the network part itself says of the stretches without the tunnel in the case, for "Now": each one's cause and length, the
+# newest first; all it holds where its process is another since the case began. Nothing where it was not there to ask.
+SAID=0 SAID_BY=""
+stretches_said() { net 2>/dev/null | sed -n 's/^stretches \([0-9]*\)$/\1/p' | grep . || echo 0; }
+said_since() {
+    local since=$SAID
+    [ -n "$SAID_BY" ] || return 0
+    [ "$(network_pid)" = "$SAID_BY" ] || since=0
+    net | awk -v since="$since" '$1 == "stretches" { left = $2 - since } $1 == "stretch" && left-- > 0 { printf " %s:%s", $2, $3 }'
 }
 # How many new flows the fixtures began in the VPN in the case $1: the routed app's, since the other's marks go in two.
 flows() {
@@ -276,6 +289,26 @@ do_same() {
         pause 3
         if set_up_since "$before"; then note "event $1 same made"; else note "event $1 same skipped"; fi
     done
+}
+# The list as the network screen changes it: two apps left out, taken together at a quiet moment, in one setup; then both taken
+# back "at the next start", which waits; then at once. Noted: how many setups the first two made, and how many the wait.
+do_together() {
+    local before one waited also=com.android.settings
+    before=$(setups)
+    takes "left-out-set $OTHER on$" left-out-set "$OTHER" on quiet
+    takes "left-out-set $also on$" left-out-set "$also" on quiet
+    within 25 set_up_since "$before" || say "$1: no quiet moment came: $(net | grep '^left-out-turn' || true)"
+    pause 3
+    one=$(($(setups) - before))
+    takes "left-out-set $OTHER off$" left-out-set "$OTHER" off next
+    takes "left-out-set $also off$" left-out-set "$also" off next
+    pause 8
+    waited=$(($(setups) - before - one))
+    before=$(setups)
+    takes "left-out-set $also off$" left-out-set "$also" off now
+    replaced "$before" "asked for at once"
+    note "event $1 together $one $waited"
+    pause 2
 }
 do_kept() {
     local i before
@@ -364,7 +397,6 @@ next_start() {
         NARROWEST=""
     fi
 }
-network_pid() { ad shell pidof "$ADVANCED:network" | tr -d '\r'; }
 # Whether the tunnel is up in another process than $1, in which it was: a return may be over before it is looked for.
 tunnel_anew() { local now; now=$(network_pid); [ -n "$now" ] && [ "$now" != "$1" ] && tunnel_up; }
 # The tunnel gone since $2 (now_ms) with the process $3: waited for, then started by hand; how it came back, and how long after,

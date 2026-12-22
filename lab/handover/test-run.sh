@@ -62,6 +62,8 @@ print(a.getsockname()[1], b.getsockname()[1], sep=",")')
         "forced: the tunnel stays off" "other-vpn: the tunnel stays off" "crash-loop: it came back 3 times"; do
         grep -qF "ok   $back" "$out/run/summary.txt" || fail "'$back' was not judged"
     done
+    grep -qF "ok   together: two changes of the list set the tunnel up again 1 times" "$out/run/summary.txt" || fail "two changes taken together were not judged"
+    grep -qE "^fact: list: .*; the network part says list 80 ms, " "$out/run/summary.txt" || fail "what the network part says of a stretch was not told"
     grep -qF "ok   still-locked: nothing leaves outside the tunnel" "$out/run/summary.txt" || fail "the case with connections blocked was not judged"
     # The two starts that the phases ask for, and on Android 10 those between the cases of the first.
     starts=$(grep -c '^started$' "$out/run/run.txt")
