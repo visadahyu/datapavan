@@ -1,0 +1,248 @@
+# Under strict Private DNS every TCP connection of the network part's is at times unreachable (docs/ci-flakes.md, the rows of
+# verify-private-dns.sh): the runs that find the cause (lab/strict-dns). Advanced's debug build is made once; then, on an
+# emulator of each Android version it was seen on, a job each:
+#
+#   rounds   strict mode set and unset, round after round, with the emulator as it is, with its Wi-Fi made what the failures'
+#            evidence shows, and both again without the network part (lab/strict-dns/run.sh);
+#   boots    how the emulator's own Wi-Fi comes up, boot after boot on fresh data, and what the check says on the first of
+#            each kind (lab/strict-dns/boots.sh).
+#
+# A job is red where its run is not whole, or where a round or a boot went against the reading (read.py): a failure with the
+# IPv4 routes of Android's default network in place is one, and so is a pass without them. Each job's summary says why every
+# round went as it did. It changes nothing CI runs, and runs only on pushes to its branch that change what it runs, or by
+# hand. Its tools' self-tests are part of `scripts/check.sh lab`.
+name: Strict Private DNS spike
+
+on:
+  push:
+    branches: [strict-dns]
+    paths:
+      - ".github/workflows/strict-dns.yml"
+      - "lab/strict-dns/**"
+      - "android/network/**"
+      - "core/**"
+      - "scripts/verify-private-dns.sh"
+      - "scripts/adb-ui.sh"
+      - "scripts/dnslab.sh"
+      - "scripts/emulator-image.sh"
+      - "scripts/emulator-images.tsv"
+      - "scripts/emulator-networks.sh"
+      - "scripts/emulator-stop.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: strict-dns-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_NDK_VERSION: "4.1.2"
+      CARGO_DENY_VERSION: "0.20.2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Validate the Gradle wrapper jar against the official checksum
+        run: |
+          version=$(sed -n 's/.*gradle-\([0-9.]*\)-bin\.zip.*/\1/p' android/gradle/wrapper/gradle-wrapper.properties)
+          expected=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 "https://services.gradle.org/distributions/gradle-${version}-wrapper.jar.sha256")
+          echo "${expected}  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Android SDK packages
+        run: |
+          ndk=$(sed -n 's/^ *ndkVersion = "\(.*\)"/\1/p' android/app/build.gradle.kts)
+          test -n "$ndk"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-37.0" "build-tools;37.0.0" "ndk;$ndk"
+
+      # The same cache as ci.yml's build job, so that a branch run restores main's tools.
+      - name: Cache cargo tools and registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-ndk
+            ~/.cargo/bin/cargo-deny
+            ~/.cargo/registry
+          key: cargo-${{ runner.os }}-ndk${{ env.CARGO_NDK_VERSION }}-deny${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('core/Cargo.lock', 'rust-toolchain.toml') }}
+
+      - name: Rust toolchain and cargo-ndk
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          command -v cargo-ndk || cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
+
+      - name: Cache Gradle's distribution and Hugo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            build/tools
+          key: downloads-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'scripts/build-site.sh') }}
+
+      - name: Fetch Gradle's distribution with the workflow's token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-fetch.sh
+
+      - name: Restore Gradle's dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/*.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: gradle-modules-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle/verification-metadata.xml', 'android/gradle/libs.versions.toml', 'android/*.gradle.kts', 'android/*/build.gradle.kts', 'scripts/prepush-resolve.init.gradle.kts') }}
+          restore-keys: |
+            gradle-modules-${{ runner.os }}-
+
+      - name: Gradle's plugins and dependencies
+        timeout-minutes: 15
+        run: scripts/check.sh resolve
+
+      # With the engine as it ships, as the lab's runs take it.
+      - name: Advanced's debug build
+        run: |
+          (cd android && ./gradlew --no-daemon -Pdatapavan.edition=advanced -Pdatapavan.rustRelease=true \
+            --project-cache-dir .gradle-advanced :app:assembleDebug)
+          sha256sum android/app/build-advanced/outputs/apk/debug/app-debug.apk
+
+      - name: Keep the APK for the emulators
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: strict-dns-apk
+          path: android/app/build-advanced/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  emulator:
+    name: ${{ matrix.part }} on Android ${{ matrix.android }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [rounds, boots]
+        # The versions of the failures, each on the image that scripts/emulator-images.tsv pins.
+        android: ["12", "14", "15"]
+        include:
+          - { android: "12", api: "31" }
+          - { android: "14", api: "34" }
+          - { android: "15", api: "35" }
+    env:
+      OUT: build/strict-dns/${{ matrix.part }}-android-${{ matrix.android }}
+      # The rounds and the boots begin nothing after so many seconds, so that a job stays under 40 minutes.
+      STRICT_DNS_UNTIL: "1500"
+      BOOTS_UNTIL: "1320"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # The check builds its workload app and its test tool with the SDK's tools alone.
+      - name: Android SDK packages
+        run: |
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0"
+
+      - name: Fetch the APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: strict-dns-apk
+          path: build/strict-dns-apk
+
+      - name: Free disk space for the emulator
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h / | tail -1
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # As ci.yml's step: the image the runner will ask for, installed first with tries of its own; the pin decides which
+      # revision boots.
+      - name: The system image
+        timeout-minutes: 15
+        run: scripts/emulator-image.sh install ${{ matrix.api }}
+
+      # As ci.yml's dns shard: the lab's images are built and every way answers before the emulator starts.
+      - name: The DNS lab
+        timeout-minutes: 20
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y --no-install-recommends dnsutils python3-cryptography
+          scripts/dnslab.sh up
+
+      - name: The emulator's time zone
+        id: zone
+        run: echo "zone=$(scripts/emulator-shard.sh zone)" >>"$GITHUB_OUTPUT"
+
+      # The emulator as ci.yml starts it for its shards; boots.sh starts its own with the same options.
+      - name: The ${{ matrix.part }}
+        timeout-minutes: 45
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          EMULATOR_OPTIONS: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -timezone ${{ steps.zone.outputs.zone }}
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          emulator-build: "16970787"
+          pre-emulator-launch-script: scripts/emulator-image.sh pin ${{ matrix.api }}
+          profile: pixel_7
+          disable-animations: true
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -timezone ${{ steps.zone.outputs.zone }}
+          # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's stop is
+          # on the run's line, and the step ends with the run's status.
+          script: |
+            if [ "${{ matrix.part }}" = rounds ]; then ANDROID_SERIAL=emulator-5554 timeout -k 30 38m lab/strict-dns/run.sh --out "$OUT" --apk build/strict-dns-apk/app-debug.apk; else timeout -k 30 38m lab/strict-dns/boots.sh --out "$OUT" --until "$BOOTS_UNTIL" --apk "$PWD/build/strict-dns-apk/app-debug.apk" -- $EMULATOR_OPTIONS; fi; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+
+      - name: What the ${{ matrix.part }} came to
+        if: always()
+        run: |
+          # A run cut short is read as far as it went.
+          [ -e "$OUT/summary.txt" ] || python3 -I lab/strict-dns/read.py ${{ matrix.part }} "$OUT" || true
+          { echo '```'; cat "$OUT/summary.txt" || echo "no summary: the run did not begin"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: The DNS lab's logs
+        if: always()
+        run: |
+          mkdir -p "$OUT/dnslab"
+          for service in relay target-a target-b doh dot resolver censor; do
+            scripts/dnslab.sh log "$service" >"$OUT/dnslab/$service.log" 2>&1 || true
+          done
+          gzip -9 "$OUT"/dnslab/*.log
+          scripts/dnslab.sh stop || true
+
+      - name: Keep the run's files
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: strict-dns-${{ matrix.part }}-android-${{ matrix.android }}
+          path: build/strict-dns/
+          if-no-files-found: warn
+          retention-days: 30

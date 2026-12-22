@@ -26,6 +26,7 @@
 #                                internet, and the lab, its CA and root are not needed. It passes where names resolve and
 #                                no flow of Android's resolver to the provider was refused, and says which ports it used
 #                                (ADR 0058, decision 2, as the coordinator extended it on 2026-12-09)
+#   PRIVATE_DNS_ROUNDS=FILE      sources FILE in place of the strict step (lab/strict-dns/rounds.sh, run by its run.sh)
 #   PRIVATE_DNS_EXPECT=nothing   expects the phone to resolve nothing, for the run before ADR 0058's change that
 #                                confirms the audit's reading; it then passes where no name resolves and the engine
 #                                refused Android's flows to port 853
@@ -303,6 +304,13 @@ ways_answer() {
 within 60 ways_answer ||
     fail "the network part's encrypted ways did not answer through the lab within 60 s of its start, before strict mode: $(dump | grep -E '^ *dns-(way|answers|validated|held) ' | sed 's/^ *//' | tr '\n' ';')"
 echo "ok: the network part's encrypted ways answer through the lab before strict mode ($(encrypted_answers) answers)"
+
+# The rounds of lab/strict-dns, on this same footing, in place of the strict step: strict mode set and unset many times.
+if [ -n "${PRIVATE_DNS_ROUNDS:-}" ]; then
+    # shellcheck source=lab/strict-dns/rounds.sh
+    . "$PRIVATE_DNS_ROUNDS"
+    exit 0
+fi
 
 # Strict Private DNS, to the lab's DoT resolver by its name.
 adb shell settings put global private_dns_specifier resolver.dnslab.test

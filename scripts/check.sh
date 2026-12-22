@@ -309,6 +309,11 @@ lab_gates() {
     # check of a run, each of its expectations broken once, and its scripts' syntax.
     python3 -I "$ROOT/lab/sensor-log/check_ops.py" --self-test
     bash -n "$ROOT/lab/sensor-log/build-ops.sh"
+    # The strict Private DNS spike (docs/ci-flakes.md, verify-private-dns.sh's rows): its reader, each expectation broken
+    # once, and its rounds and boots on a made-up device.
+    echo "== Lab: the strict Private DNS spike's reader, rounds and boots pass their self-tests"
+    python3 -I "$ROOT/lab/strict-dns/read.py" --self-test
+    "$ROOT/lab/strict-dns/test-run.sh"
 }
 
 # A lab app's manifest $1, and the APK $2 its build made, name no INTERNET permission: the fixture never uploads
