@@ -4,7 +4,8 @@
 # the app in each way on an emulator of each Android version, 10 to 16, a job each, and keeps each run's files as an
 # artifact. The record is read by the lab's own reader; Datapavan Basic's debug build is installed beside it, so that its
 # page is read too: which finding it gives of each install (run.sh --basic, check.py's PAGES). It changes nothing CI runs,
-# and runs only on pushes to BH10's branch that change what it runs, or by hand.
+# and runs on pushes to BH10's branch that change what it runs, by hand, and once a week on main: the cards of what the
+# phone's own software installed need a system app that installs, which no check of CI's has.
 #
 # Each version's system image is pinned by lab/sensor-log/emulator-images.tsv, as BH2's and BH3's spikes pin theirs.
 # Android 17 is not run: its image aborted SurfaceFlinger on GitHub's runners in each of BH2's spike's ways of running it
@@ -21,6 +22,8 @@ on:
       - "lab/sensor-log/emulator-images.tsv"
       - "scripts/emulator-image.sh"
       - "scripts/emulator-stop.sh"
+  schedule:
+    - cron: "43 4 * * 2"
   workflow_dispatch:
 
 permissions:

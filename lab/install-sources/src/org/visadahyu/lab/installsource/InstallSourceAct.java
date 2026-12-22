@@ -22,7 +22,8 @@ import java.lang.ref.WeakReference;
  *       installer says of the install (setInstallReason; setPackageSource, Android 13 and later), "record" another
  *       package it names as the installer of record;</li>
  *   <li>act=open: the APK handed to the phone's package installer with ACTION_VIEW, as a browser or a file manager
- *       does;</li>
+ *       does; with "record", also the package it asks the package installer to put on record
+ *       (Intent.EXTRA_INSTALLER_PACKAGE_NAME);</li>
  *   <li>act=rename: setInstallerPackageName for the installed app, to "record".</li>
  * </ul>
  * "version" is 1 or 2. Every step is one line of logcat under the tag InstallSource, "act &lt;case&gt; ...".
@@ -71,10 +72,12 @@ public final class InstallSourceAct extends Activity {
                     break;
                 case "open":
                     Uri apk = Uri.parse("content://" + getPackageName() + ".apks/" + asset(version));
-                    startActivity(new Intent(Intent.ACTION_VIEW)
+                    Intent view = new Intent(Intent.ACTION_VIEW)
                             .setDataAndType(apk, "application/vnd.android.package-archive")
-                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
-                    line(name, "open answer=opened version=" + version);
+                            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    if (record != null) view.putExtra(Intent.EXTRA_INSTALLER_PACKAGE_NAME, record);
+                    startActivity(view);
+                    line(name, "open answer=opened version=" + version + " record=" + (record == null ? "-" : record));
                     break;
                 case "rename":
                     getPackageManager().setInstallerPackageName(APP, record);

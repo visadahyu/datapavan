@@ -7,6 +7,8 @@
 #   build/install-sources/app-1.apk, app-2.apk   org.visadahyu.lab.installsource.app, versions 1 and 2: what is installed
 #   build/install-sources/store.apk              org.visadahyu.lab.installsource.store: an ordinary app that installs it
 #   build/install-sources/system.apk             org.visadahyu.lab.installsource.system: the same code, for system-app.sh
+#   build/install-sources/preinstalled.apk       org.visadahyu.lab.installsource.preinstalled: the same code, a system app
+#                                                without INSTALL_PACKAGES, for device.sh too
 #   build/install-sources/reader.apk             org.visadahyu.lab.installsource.reader: reads as Datapavan's audit can
 #
 # The build fails if an APK asks for a permission beyond its own list below.
@@ -48,6 +50,7 @@ apk app-2 app 2 ""
 cp "$OUT/app-1.apk" "$OUT/app-2.apk" "$OUT/assets/"
 apk store store 1 "android.permission.REQUEST_INSTALL_PACKAGES" -A "$OUT/assets"
 apk system system 1 "android.permission.INSTALL_PACKAGES android.permission.QUERY_ALL_PACKAGES" -A "$OUT/assets"
+apk preinstalled preinstalled 1 "android.permission.REQUEST_INSTALL_PACKAGES" -A "$OUT/assets"
 apk reader reader 1 "android.permission.QUERY_ALL_PACKAGES"
 rm -f "$OUT/lab.keystore"
 rm -rf "$OUT/classes" "$OUT/dex" "$OUT/assets"

@@ -12,10 +12,13 @@ import android.content.pm.Signature;
 import android.content.pm.SigningInfo;
 import android.net.Uri;
 import android.os.Build;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.TreeMap;
 
 /**
  * BH10's install sources: what Android tells an app of another app's install, by the calls Datapavan's audit can make.
@@ -27,8 +30,10 @@ import java.util.Set;
  *       two name (whether it is a system app, holds INSTALL_PACKAGES, and carries the key that signs the package
  *       "android"), "initiating-key" (the initiating package's certificates, as the install recorded them), and
  *       "installer" for the phone's package installer as the audit's safety floor finds it;</li>
- *   <li>what=phone: "holder" for every app that holds INSTALL_PACKAGES, and with packages=true "package" for every
- *       installed app with its source and dates.</li>
+ *   <li>what=phone: "holder" for every app that holds INSTALL_PACKAGES; "pair" for each installer of record and app that
+ *       ran the install that go together, with how many apps have them; "count" for what the audit's rules on the dates
+ *       and on the phone's setup would find; and with packages=true "package" for every installed app with its source and
+ *       dates. Without it no line names an app that was installed: an installer that is no system app is "other".</li>
  * </ul>
  */
 public final class InstallSourceReader extends BroadcastReceiver {
@@ -84,16 +89,73 @@ public final class InstallSourceReader extends BroadcastReceiver {
         }
     }
 
-    private static void phone(PackageManager packages, StringBuilder out, boolean all) {
+    private static void phone(PackageManager packages, StringBuilder out, boolean all) throws PackageManager.NameNotFoundException {
         List<PackageInfo> installed = packages.getInstalledPackages(0);
         for (PackageInfo info : installed) {
             if (holds(packages, info.packageName)) out.append("holder ").append(facts(packages, info.packageName)).append('\n');
         }
+        records(packages, installed, out);
         if (!all) return;
         for (PackageInfo info : installed) {
             out.append("package name=").append(info.packageName).append(" system=").append(system(info.applicationInfo))
                     .append(" first=").append(info.firstInstallTime).append(" last=").append(info.lastUpdateTime)
                     .append(' ').append(source(packages, info.packageName, new LinkedHashSet<>())).append('\n');
+        }
+    }
+
+    /** 2020-09-08, and the count and the hour of the audit's rules (InstallRecords.kt), so that a phone's numbers speak of them. */
+    private static final long ANDROID_11_RELEASED = 1_599_523_200_000L;
+    private static final int NAMED_BEFORE = 3;
+    private static final long SETUP_MS = 60 * 60 * 1000L;
+
+    /** Who installed the user's apps and the updates of the phone's own, in numbers. */
+    private static void records(PackageManager packages, List<PackageInfo> installed, StringBuilder out) throws PackageManager.NameNotFoundException {
+        TreeMap<String, int[]> pairs = new TreeMap<>();
+        List<Long> named = new ArrayList<>();
+        List<Long> unnamed = new ArrayList<>();
+        List<PackageInfo> nothing = new ArrayList<>();
+        for (PackageInfo info : installed) {
+            boolean user = !system(info.applicationInfo);
+            if (!user && (info.applicationInfo.flags & ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) == 0) continue;
+            String installer = packages.getInstallerPackageName(info.packageName);
+            String initiating = null;
+            if (Build.VERSION.SDK_INT >= 30) {
+                InstallSourceInfo source = packages.getInstallSourceInfo(info.packageName);
+                installer = source.getInstallingPackageName();
+                initiating = source.getInitiatingPackageName();
+            }
+            boolean platform = platform(packages,
+                    packages.getPackageInfo(info.packageName, PackageManager.GET_SIGNING_CERTIFICATES).signingInfo.getApkContentsSigners());
+            String key = "record=" + shown(packages, installer) + " initiating=" + shown(packages, initiating) + " system=" + !user;
+            int[] count = pairs.computeIfAbsent(key, k -> new int[2]);
+            count[0]++;
+            if (platform) count[1]++;
+            if (initiating != null && info.lastUpdateTime >= ANDROID_11_RELEASED) named.add(info.lastUpdateTime);
+            if (initiating == null && installer != null) unnamed.add(info.lastUpdateTime);
+            if (user && initiating == null && installer == null && platform) nothing.add(info);
+        }
+        pairs.forEach((key, count) -> out.append("pair ").append(key).append(" apps=").append(count[0])
+                .append(" platform_key=").append(count[1]).append('\n'));
+        Collections.sort(named);
+        Long since = named.size() < NAMED_BEFORE ? null : named.get(NAMED_BEFORE - 1);
+        long after = since == null ? 0 : unnamed.stream().filter(last -> last > since).count();
+        out.append("count named=").append(named.size()).append(" unnamed=").append(unnamed.size()).append(" unnamed_after_named=").append(after).append('\n');
+        int like = 0;
+        for (PackageInfo info : nothing) {
+            long first = installed.stream().filter(other -> !system(other.applicationInfo) && !other.packageName.equals(info.packageName))
+                    .mapToLong(other -> other.firstInstallTime).min().orElse(Long.MIN_VALUE / 2);
+            if (info.firstInstallTime == info.lastUpdateTime && Math.abs(info.firstInstallTime - first) <= SETUP_MS) like++;
+        }
+        out.append("count platform_key_nothing_on_record=").append(nothing.size()).append(" like_setup=").append(like).append('\n');
+    }
+
+    /** An installer by its package where it is a system app, or this lab's; any other as "other". */
+    private static String shown(PackageManager packages, String name) {
+        if (name == null) return "null";
+        try {
+            return name.startsWith("org.visadahyu.lab.") || system(packages.getApplicationInfo(name, 0)) ? name : "other";
+        } catch (PackageManager.NameNotFoundException e) {
+            return "gone";
         }
     }
 

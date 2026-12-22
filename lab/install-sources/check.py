@@ -4,7 +4,8 @@
 
     lab/install-sources/check.py --cases emulator|phone   the cases run.sh runs, one a line: name, need, steps
     lab/install-sources/check.py --button UI.XML          "x y text" of the button the package installer's screen offers
-                                                          to install or update; fails where there is none
+                                                          to install or update the lab's app; fails where there is none,
+                                                          or where the screen does not name that app
     lab/install-sources/check.py --pages                  the cases after which run.sh --basic opens Basic's page
     lab/install-sources/check.py --page UI.XML            which finding that page gives of the install (FINDINGS); fails
                                                           where its card is not on the screen
@@ -26,7 +27,8 @@ against the rows afterwards. What is judged is whether each row is what it says 
   3. the reader answered with the version, the source (Android 11 and later) and the dates, and what it reads agrees
      with the privileged reader's, the originating package aside, and with the package service's own dump;
   4. the fixtures are what the rows call them: the store fixture an ordinary app without INSTALL_PACKAGES, the system
-     fixture a system app that holds it, the phone's package installer found;
+     fixture a system app that holds it, the preinstalled one a system app that does not, the phone's package installer
+     found;
   5. each of the two dates falls within one step of the case, which the row names;
   6. in a run with Basic (run.sh --basic), its page gives the finding the rule means for each case of PAGES, its line
      names as the installer only the app that ran the install (PAGE_LINES), and the card of an app the phone's software
@@ -44,7 +46,9 @@ import tempfile
 import xml.etree.ElementTree as ET
 
 P = "org.visadahyu.lab.installsource."
-APP, STORE, SYSTEM, READER = P + "app", P + "store", P + "system", P + "reader"
+APP, STORE, SYSTEM, READER, PREINSTALLED = P + "app", P + "store", P + "system", P + "reader", P + "preinstalled"
+# The lab's app as the package installer's screens name it (app/AndroidManifest.xml).
+APP_LABEL = "Install source app (lab)"
 
 # Name, "system" where the case needs the system fixture ("-" otherwise), steps (run.sh says what each does), what it
 # shows. In run.sh's order: the three ways every phone has first, then, once the system fixture is in place, the same
@@ -57,30 +61,39 @@ CASES = [
     ("store-gone", "-", "store:1 gone", "the store uninstalled after the install"),
     ("store-then-adb", "-", "store:1 adb:2", "installed by a store, updated over adb"),
     ("adb-then-store", "-", "adb:1 store:2", "installed over adb, updated by a store"),
+    ("adb-names-store", "-", "adb-named:store", "an install over adb that names an ordinary app as its installer"),
+    ("opened-names-reader", "-", "open-named:reader", "an opened APK, for which the app that opens it names another as the installer"),
     ("adb-again", "system", "adb:1", "an install over adb, read by the privileged reader too"),
     ("store-again", "system", "store:1", "a store's install, read by the privileged reader too"),
     ("opened-again", "system", "open:1", "an opened APK, read by the privileged reader too"),
-    ("adb-names-store", "system", "adb-named:store", "an install over adb that names an ordinary app as its installer"),
     ("adb-names-system", "system", "adb-named:system", "an install over adb that names a system app as its installer"),
     ("system", "system", "system:1", "a store that came with the phone: its session, which nobody is asked about"),
     ("system-names-store", "system", "system-named:store", "the same, naming another app as the installer of record"),
     ("store-then-system", "system", "store:1 system:2", "installed by a store, updated by a system app"),
     ("system-then-store", "system", "system:1 store:2", "installed by a system app, updated by a store"),
+    ("preinstalled", "system", "preinstalled:1", "a system app without INSTALL_PACKAGES, as a preinstalled browser: confirmed by the person"),
+    # Last: the shell's own package is gone for the user in between.
+    ("shell-hidden", "system", "adb-named:store hide-shell", "an install over adb whose shell is uninstalled for the user afterwards"),
 ]
 # What Basic's card says of an install, by words only that card has (android/app's strings; an apostrophe either way): the
 # first that the screen holds.
 FINDINGS = [
     ("updated-by-phone", "installed the version you have now on"),
     ("installed-by-phone", "part of the phone's own software, installed this app on"),
-    ("on-record", "as this app's installer. It does not say which app ran the install."),
+    ("record-over-adb", "but the install was run through Android's debugging (adb)."),
+    ("record-refuted", "as the installer, but also shows that"),
+    ("over-adb", "This app was installed through Android's debugging (adb)."),
+    ("on-record", "as this app's installer, but does not say which app ran the install."),
     ("unknown-source", "This app was not installed from a known app store."),
 ]
 # The cases whose page is opened, with the finding the rule means: from Android 11 on, and on Android 10, which names no
 # app that ran an install. An install over adb never gives the first two.
 PAGES = {
-    "adb-again": lambda sdk: "unknown-source",
+    "adb-again": lambda sdk: "over-adb" if sdk >= 34 else "unknown-source",
     "opened-again": lambda sdk: "unknown-source",
-    "adb-names-system": lambda sdk: "unknown-source" if sdk >= 34 else "on-record",
+    # From Android 14 on the shell is named; on 13 the package source shows that the app on record did not run it.
+    "adb-names-system": lambda sdk: "record-over-adb" if sdk >= 34 else "record-refuted" if sdk == 33 else "on-record",
+    "preinstalled": lambda sdk: "unknown-source",
     "system": lambda sdk: "installed-by-phone" if sdk >= 30 else "on-record",
     "system-names-store": lambda sdk: "installed-by-phone" if sdk >= 30 else "on-record",
     "store-then-system": lambda sdk: "updated-by-phone" if sdk >= 30 else "on-record",
@@ -88,15 +101,17 @@ PAGES = {
 # The page's line on who installed the app, in the same way.
 LINES = [
     ("by-debugging", "Installed through Android's debugging (adb)"),
-    ("on-record", "Android does not say which app ran the install."),
+    ("on-record", "Android does not say which app ran the install, as for apps installed before Android 11."),
     ("by-system", "Installed by Install source system app (lab)"),
     ("by-installer", "packageinstaller)"),
+    ("by-preinstalled", "Installed by Install source preinstalled app (lab)"),
     ("unknown", "Install source unknown"),
 ]
 PAGE_LINES = {
     "adb-again": lambda sdk: "by-debugging" if sdk >= 34 else "unknown",
     "opened-again": lambda sdk: "by-installer" if sdk >= 30 else "on-record",
     "adb-names-system": lambda sdk: "by-debugging" if sdk >= 34 else "on-record",
+    "preinstalled": lambda sdk: "by-preinstalled" if sdk >= 30 else "on-record",
     "system": lambda sdk: "by-system" if sdk >= 30 else "on-record",
     "system-names-store": lambda sdk: "by-system" if sdk >= 30 else "on-record",
     "store-then-system": lambda sdk: "by-system" if sdk >= 30 else "on-record",
@@ -114,10 +129,13 @@ def cases_for(kind):
 
 
 def button(text):
-    """Where the package installer's screen offers to install or update: "x y text", or None."""
+    """Where the package installer's screen offers to install or update the lab's app: "x y text", or None. A screen that
+    does not name the app may be about another one, and is left alone."""
     try:
         root = ET.fromstring(text)
     except ET.ParseError:
+        return None
+    if not any(APP_LABEL in (n.get("text") or "") and INSTALLERS.match(n.get("package", "")) for n in root.iter("node")):
         return None
     parent = {child: node for node in root.iter() for child in node}
     for node in root.iter("node"):
@@ -183,7 +201,7 @@ def judge_step(number, step, planned, case):
     way, _, arg = planned.partition(":")
     out = []
     logs, taps, said = (case[k].get(number, []) for k in ("log", "taps", "said"))
-    want = arg if arg in ("1", "2") else {"rename": "1", "gone": "1"}.get(way, "1")
+    want = arg if arg in ("1", "2") else "1"
     if step.get("way") != way:
         return [f"step {number} is {step.get('way')}, not {way}"]
     if step.get("version") != want:
@@ -192,18 +210,18 @@ def judge_step(number, step, planned, case):
     done = any("result answer=installed" in line for line in logs)
     if way.startswith("adb") and said != ["Success"]:
         out.append(f"step {number} ({planned}): adb said {said}")
-    if way in ("store", "open") and step.get("op") != "allow":
-        out.append(f"step {number} ({planned}): the store's Install unknown apps was {step.get('op')}")
-    if way == "store" and not (asked and done and taps):
+    if way in ("store", "open", "open-named", "preinstalled") and step.get("op") != "allow":
+        out.append(f"step {number} ({planned}): the installer's Install unknown apps was {step.get('op')}")
+    if way in ("store", "preinstalled") and not (asked and done and taps):
         out.append(f"step {number} ({planned}): asked={asked} tapped={len(taps)} installed={done}")
-    if way == "open" and not (any("open answer=opened" in line for line in logs) and taps):
+    if way in ("open", "open-named") and not (any("open answer=opened" in line for line in logs) and taps):
         out.append(f"step {number} ({planned}): not opened and confirmed (taps {len(taps)})")
-    if way.startswith("system") and (not done or asked or taps):
+    if way in ("system", "system-named") and (not done or asked or taps):
         out.append(f"step {number} ({planned}): installed={done} asked={asked} tapped={len(taps)}")
     if way == "rename" and not any("rename answer=done" in line for line in logs):
         out.append(f"step {number} (rename) was not made: {logs}")
-    if way == "gone" and said != ["Success"]:
-        out.append(f"step {number} (gone): adb said {said}")
+    if way in ("gone", "hide-shell") and said != ["Success"]:
+        out.append(f"step {number} ({way}): adb said {said}")
     return out
 
 
@@ -258,10 +276,10 @@ def judge(name, steps, case, sdk, basic=False):
                 out.append(f"the readers differ on {key}: {app.get(key)}, {privileged.get('app', {}).get(key)}")
         originating = privileged.get("source", {}).get("originating", "-") if sdk >= 30 else "-"
     named = reader.get("named", {})
-    for package, system in ((STORE, "false"), (SYSTEM, "true")):
+    for package, *planned_facts in ((STORE, "false", "false"), (SYSTEM, "true", "true"), (PREINSTALLED, "true", "false")):
         facts = named.get(package)
-        if facts and (facts.get("system"), facts.get("holds_install")) != (system, system):
-            out.append(f"{package} is system={facts.get('system')} holds_install={facts.get('holds_install')}, not {system}")
+        if facts and [facts.get("system"), facts.get("holds_install")] != planned_facts:
+            out.append(f"{package} is system={facts.get('system')} holds_install={facts.get('holds_install')}, not {' and '.join(planned_facts)}")
     found = reader.get("installer", {}).get("view", {}).get("package", "null")
     if found == "null":
         out.append("no package installer was found on the phone")
@@ -348,7 +366,7 @@ def markdown(rows):
 # --- The self-test: a made-up run that passes, and each expectation broken once.
 
 MADE = {"adb": 1_800_000_000, "store": 1_800_000_100, "opened": 1_800_000_200, "store-gone": 1_800_000_300,
-        "store-then-system": 1_800_000_400, "system": 1_800_000_500}
+        "store-then-system": 1_800_000_400, "system": 1_800_000_500, "preinstalled": 1_800_000_600}
 
 
 def made_up():
@@ -359,10 +377,12 @@ def made_up():
              + "".join(f"case {n} {need} {steps}\n" for n, need, steps, _ in listed) + "system-fixture yes\n"}
     facts = {STORE: "system=false updated=false enabled=true holds_install=false platform_key=false",
              SYSTEM: "system=true updated=false enabled=true holds_install=true platform_key=false",
+             PREINSTALLED: "system=true updated=false enabled=true holds_install=false platform_key=false",
              installer: "system=true updated=false enabled=true holds_install=true platform_key=false",
              "com.android.shell": "system=true updated=false enabled=true holds_install=true platform_key=true"}
     sources = {"adb": (None, "com.android.shell", 1, 0), "store": (STORE, STORE, 2, 4), "opened": (installer, installer, 3, 4),
-               "store-gone": (None, None, 2, 4), "store-then-system": (SYSTEM, SYSTEM, 0, 3), "system": (SYSTEM, SYSTEM, 0, 3)}
+               "store-gone": (None, None, 2, 4), "store-then-system": (SYSTEM, SYSTEM, 0, 3), "system": (SYSTEM, SYSTEM, 0, 3),
+               "preinstalled": (PREINSTALLED, PREINSTALLED, 0, 4)}
     for name, need, steps, _ in listed:
         at, lines, version = MADE[name], [], "1"
         for number, step in enumerate(steps.split(), 1):
@@ -370,14 +390,14 @@ def made_up():
             version = arg or version
             if way in ("adb", "gone"):
                 lines.append(f"said {number} Success")
-            if way in ("store", "open"):
+            if way in ("store", "open", "preinstalled"):
                 lines.append(f"tap {number} 700 1400 Install")
-            lines.append(f"step {number} way={way} arg={arg or '-'} op={'allow' if way in ('store', 'open') else '-'} version={version} start={at + 20 * (number - 1)} end={at + 20 * number}")
+            lines.append(f"step {number} way={way} arg={arg or '-'} op={'allow' if way in ('store', 'open', 'preinstalled') else '-'} version={version} start={at + 20 * (number - 1)} end={at + 20 * number}")
             if way == "open":
                 lines.append(f"log {number} open answer=opened version=1")
-            if way in ("store", "system"):
+            if way in ("store", "system", "preinstalled"):
                 lines.append(f"log {number} session answer=committed version={version}")
-                lines += [f"log {number} result answer=asks"] if way == "store" else []
+                lines += [f"log {number} result answer=asks"] if way != "system" else []
                 lines.append(f"log {number} result answer=installed")
         installing, initiating, source, reason = sources[name]
         # An update's time within the second the step before it ended in.
@@ -445,8 +465,15 @@ def self_test():
     broken("case-store.txt", "tap 1 700 1400 Install\n", "", "asked=True tapped=0 installed=True")
     broken("case-store.txt", "log 1 result answer=asks\n", "", "asked=False tapped=1 installed=True")
     broken("case-store.txt", "log 1 result answer=installed", "log 1 result answer=failed", "asked=True tapped=1 installed=False")
-    broken("case-store.txt", "op=allow", "op=default", "the store's Install unknown apps was default")
-    broken("case-opened.txt", "op=allow", "op=ignore", "the store's Install unknown apps was ignore")
+    broken("case-store.txt", "op=allow", "op=default", "the installer's Install unknown apps was default")
+    broken("case-opened.txt", "op=allow", "op=ignore", "the installer's Install unknown apps was ignore")
+    broken("case-preinstalled.txt", "log 1 result answer=asks\n", "", "step 1 (preinstalled:1): asked=False tapped=1")
+    hidden = {"log": {}, "taps": {}, "said": {2: ["Success"]}}
+    assert not judge_step(2, {"way": "hide-shell", "version": "1"}, "hide-shell", hidden)
+    assert judge_step(2, {"way": "hide-shell", "version": "1"}, "hide-shell", {**hidden, "said": {2: ["Failure"]}})
+    opened = {"log": {1: ["open answer=opened version=1 record=x"]}, "taps": {1: ["1 1 Install"]}, "said": {}}
+    assert not judge_step(1, {"way": "open-named", "version": "1", "op": "allow"}, "open-named:reader", opened)
+    assert judge_step(1, {"way": "open-named", "version": "1", "op": "allow"}, "open-named:reader", {**opened, "taps": {}})
     broken("case-opened.txt", "tap 1 700 1400 Install\n", "", "not opened and confirmed (taps 0)")
     broken("case-opened.txt", "open answer=opened", "open answer=refused", "not opened and confirmed (taps 1)")
     broken("case-system.txt", "log 1 result answer=installed", "log 1 result answer=asks\nlog 1 result answer=installed", "installed=True asked=True")
@@ -471,6 +498,8 @@ def self_test():
     broken("case-store.txt", f"named package={STORE} answer=read system=false", f"named package={STORE} answer=read system=true", f"{STORE} is system=true")
     broken("case-system.txt", f"named package={SYSTEM} answer=read system=true updated=false enabled=true holds_install=true",
            f"named package={SYSTEM} answer=read system=true updated=false enabled=true holds_install=false", f"{SYSTEM} is system=true holds_install=false")
+    broken("case-preinstalled.txt", f"named package={PREINSTALLED} answer=read system=true updated=false enabled=true holds_install=false",
+           f"named package={PREINSTALLED} answer=read system=true updated=false enabled=true holds_install=true", "holds_install=true, not true and false")
     broken("case-adb.txt", "installer by=view package=com.google.android.packageinstaller", "installer by=view package=null", "no package installer was found")
     # 5. The dates.
     broken("case-adb.txt", f"first={MADE['adb'] + 3}250", "first=1000", "the first date, 1000, falls in no step")
@@ -485,18 +514,22 @@ def self_test():
     files["run.txt"] = files["run.txt"].replace("basic 0\n", "")
     files["case-system.txt"] = files["case-system.txt"].replace("page installed-by-phone\nline by-system\nbutton 1\n", "")
     assert run_made_up(files)[0] == 0
-    assert (PAGES["adb-names-system"](34), PAGES["adb-names-system"](33), PAGES["system"](29)) == ("unknown-source", "on-record", "on-record")
+    assert [PAGES["adb-names-system"](sdk) for sdk in (34, 33, 31, 29)] == ["record-over-adb", "record-refuted", "on-record", "on-record"]
+    assert (PAGES["adb-again"](34), PAGES["adb-again"](33), PAGES["system"](29)) == ("over-adb", "unknown-source", "on-record")
     assert set(PAGES) <= {c[0] for c in CASES} and set(PAGES) == set(PAGE_LINES)
     assert (PAGE_LINES["adb-names-system"](34), PAGE_LINES["adb-names-system"](33), PAGE_LINES["system"](29)) == ("by-debugging", "on-record", "on-record")
     screen = '<hierarchy><node text="{}"/></hierarchy>'
     assert page(screen.format("Agent (a.b), part of the phone\u2019s own software, installed this app on 22 Dec 2026. It did")) == "installed-by-phone"
     assert page(screen.format("Agent (a.b), part of the phone's own software, installed the version you have now on 2 Jan. The")) == "updated-by-phone"
-    assert page(screen.format("Android gives Agent as this app's installer. It does not say which app ran the install. Phone")) == "on-record"
+    assert page(screen.format("Android gives Agent as this app's installer, but does not say which app ran the install. Phone")) == "on-record"
+    assert page(screen.format("Android's record names X as the installer, but the install was run through Android's debugging (adb). A")) == "record-over-adb"
+    assert page(screen.format("Android's record names X as the installer, but also shows that X did not run the install.")) == "record-refuted"
+    assert page(screen.format("This app was installed through Android's debugging (adb). A computer")) == "over-adb"
     assert page(screen.format("Contains trackers")) is None and page("") is None
     isolated = "Installed by \u2068Install source system app (lab)\u2069 (\u2066a.b\u2069)"
     assert page(screen.format(isolated), LINES) == "by-system" and page(screen.format("Installed by X (lab)"), LINES) is None
     assert page(screen.format("Installed by \u2068Package installer\u2069 (\u2066com.google.android.packageinstaller\u2069)"), LINES) == "by-installer"
-    recorded = "Installer on Android's record: \u2068Install source system app (lab)\u2069. Android does not say which app ran the install."
+    recorded = "Installer on Android's record: \u2068Install source system app (lab)\u2069. Android does not say which app ran the install, as for apps installed before Android 11. A"
     assert page(screen.format(recorded), LINES) == "on-record"
     # The words are the app's own: a change of its strings that this does not follow fails here, not on an emulator.
     root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "android/app/src/main/res/values")
@@ -505,21 +538,26 @@ def self_test():
         if os.path.exists(os.path.join(root, name)):
             with open(os.path.join(root, name), encoding="utf-8") as f:
                 strings += f.read().replace("\\'", "'")
-    for name, said in FINDINGS + [w for w in LINES if w[0] not in ("by-system", "by-installer")]:
+    for name, said in FINDINGS + [w for w in LINES if not w[0].startswith("by-") or w[0] == "by-debugging"]:
         assert said in strings, f"self-test: no string of Basic's holds {name}'s words: {said!r}"
     # The installer's button, and what is not it.
     node = '<node text="{}" package="{}" clickable="{}" enabled="{}" bounds="[100,200][300,400]"/>'
     ours = "com.google.android.packageinstaller"
-    assert button(f"<hierarchy>{node.format('Install', ours, 'true', 'true')}</hierarchy>") == "200 300 Install"
-    assert button(f'<hierarchy><node package="{ours}" text="" clickable="true" bounds="[0,0][10,20]">{node.format("UPDATE", ours, "false", "true")}</node></hierarchy>') == "5 10 UPDATE"
+    name = f'<node text="{APP_LABEL}" package="{ours}" bounds="[0,0][9,9]"/>'
+    assert button(f"<hierarchy>{name}{node.format('Install', ours, 'true', 'true')}</hierarchy>") == "200 300 Install"
+    # A screen about another app, or that names the lab's app outside the package installer, is left alone.
+    assert button(f"<hierarchy>{node.format('Install', ours, 'true', 'true')}</hierarchy>") is None
+    assert button(f"<hierarchy>{name.replace(ours, 'com.example.app')}{node.format('Install', ours, 'true', 'true')}</hierarchy>") is None
+    assert button(f'<hierarchy>{name}<node package="{ours}" text="" clickable="true" bounds="[0,0][10,20]">{node.format("UPDATE", ours, "false", "true")}</node></hierarchy>') == "5 10 UPDATE"
     for text, package, clickable, enabled in (("Cancel", ours, "true", "true"), ("Install", "com.example.app", "true", "true"),
                                               ("Install", ours, "false", "true"), ("Install", ours, "true", "false")):
-        assert button(f"<hierarchy>{node.format(text, package, clickable, enabled)}</hierarchy>") is None, (text, package, clickable, enabled)
+        assert button(f"<hierarchy>{name}{node.format(text, package, clickable, enabled)}</hierarchy>") is None, (text, package, clickable, enabled)
     assert button("") is None
     names = [c[0] for c in CASES]
     assert len(names) == len(set(names))
     # A case that needs the system fixture says so, and the phone gets none of them.
-    assert all(c[1] == "system" for c in CASES if "system" in c[2]) and not [c for c in cases_for("phone") if c[1] == "system"]
+    assert all(c[1] == "system" for c in CASES if re.search("system|preinstalled|hide-shell", c[2])) and CASES[-1][0] == "shell-hidden"
+    assert "adb-names-store" in [c[0] for c in cases_for("phone")] and not [c for c in cases_for("phone") if c[1] == "system"]
     two = markdown([{**rows["store"], "android": v} for v in ("11", "12")] + [{**rows["store"], "android": "13", "reason": "0"}])
     assert "| store | 11, 12 | lab:store | lab:store |" in two and "| store | 13 |" in two, two
     print("== lab/install-sources/check.py's self-test passed")

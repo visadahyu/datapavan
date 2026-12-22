@@ -9,7 +9,9 @@ the phone's package installer and adb first, on the emulators and the A40, and f
 ([51016969388](https://github.com/visadahyu/datapavan/actions/runs/51016969388), at 4aa772cb) is whole on all seven
 versions, 16 cases each, and its 112 rows are the ones the rules are fixed against.** The first
 ([51001807238](https://github.com/visadahyu/datapavan/actions/runs/51001807238), at cad5a04b) was whole on 11, 12, 13, 14
-and 16 and gave the same values there. The rows of the package installer and of adb were in the platform gaps' register
+and 16 and gave the same values there; a third ([51033127331](https://github.com/visadahyu/datapavan/actions/runs/51033127331),
+at 2559ac1d) was whole on all seven, with the same 112 rows, and read the page's line and button too. Three cases added after
+the unit's review (below) wait for the next run. The rows of the package installer and of adb were in the platform gaps' register
 already, for every version but 13. The rows for a maker's or an operator's agent, with a lab SIM, and after a factory
 reset, wait for both. The A40 is not run.
 
@@ -79,17 +81,7 @@ expectation once.
 - **GitHub Actions,** `.github/workflows/install-sources.yml`: Android 10, 11, 12, 13, 14, 15 and 16, one job each, on the
   images `lab/sensor-log/emulator-images.tsv` pins. Android 17's image does not hold up on GitHub's runners
   ([ci-flakes.md](../ci-flakes.md)); the register's rows above are its only ones.
-- **The A40,** not yet run. Its cases are the ordinary ones, without the system's store. With the phone unlocked, no
-  call up, and its serial in `A40`:
-
-  ```sh
-  lab/install-sources/build.sh
-  lab/install-sources/run.sh --serial "$A40" --phone --out build/install-sources-run/a40
-  ```
-
-  The run stops when a call is up, presses only the package installer's own button for the lab's app, and uninstalls
-  what it installed. Its `phone.txt` lists the phone's own apps that may install others, which names a maker's software:
-  it stays out of the repository until ADR 0048's decision 6 is met.
+- **The A40,** not yet run: "The A40, and a Samsung of Android 14 or later", below.
 
 ## Results
 
@@ -121,7 +113,7 @@ it leave the same record there.
   the same millisecond in every case. So the installer goes with the last update's date, and with the first install's
   only where the two are the same.
 - **An app that holds `INSTALL_PACKAGES` can name another installer of record** from Android 14 on; the call that does it is
-  not public before, and the images of 10 to 13 did not have it.
+  hidden before, and the fixture, which calls only what is public, got nowhere with it on 10 to 13.
 - **The originating package** was given to the system's fixture alone, and only for the opened APK, whose origin was the
   store fixture that opened it.
 - **The reason** is what the first installer said (4, the user's request, by the store and the package installer; 3, the
@@ -158,8 +150,8 @@ rule means:**
 On 14 to 16 it said "Installed by Install source system app" of an install Android names the shell for, and "Installed by
 Install source store" of one the system's store ran, against the card below it. The line now names as the installer only the
 app that ran the install; where Android names none it gives the record as a record, and for the shell it says "Installed
-through Android's debugging (adb)". The check reads the line from the next run on. **Not seen:** the card's button, which
-lay below the screens kept; the next run looks for it, and keeps a picture of each page.
+through Android's debugging (adb)". The third run's check read the line and the card's button, which lay below the screens
+kept before, on every page: each was as it should be.
 
 ## The rule
 
@@ -183,6 +175,10 @@ It differs from ADR 0050's words of 2026-11-14 in two points, both from the rows
    fallback says what is recorded and claims no more; the cost is that on Android 10 no app is said to be installed by the
    phone's software.
 
+**Android's own work set-up** (`com.android.managedprovisioning`, on every image a system app that holds `INSTALL_PACKAGES`)
+counts by the rule and has a finding of its own: a person chose the app it installs, and that app can control the phone.
+The other card says that someone who set the phone up, or copied apps to it, can have installed the app this way too.
+
 What the rule cannot tell, said in the app: who installed an app before its last update; whether the person agreed to an
 install; whether an unlisted store of a maker's is one. What it misses without a word on the app's page, and says under the
 list of such apps: an app the phone's software installed and a store has updated since reads as the store's.
@@ -198,28 +194,74 @@ ordinary store as the one store known:
 | Android's record | Which rows | What the app says |
 |---|---|---|
 | a store ran the install | the store's, renamed afterwards or not, 11 to 16 | from that store, as before |
-| a store of record, another app ran it | over adb with the store's name, 14 to 16; the system app that named the store, 14 to 16 | a finding: the installer on record did not install the app; for the phone's own software, its own finding |
-| a store of record, no app that ran it | over adb with the store's name, 11 to 13; every store's install on 10 | no finding; the page's line gives the installer on record and says that Android does not name the app that ran the install |
+| an app with the store's package name ran it, and nothing shows that it is the store | the same rows, with another key | "Not from a known app store", which says why |
+| an installer of record, the shell ran it | over adb with a name, 14 to 16 | a finding, low: the installer on record did not install the app |
+| an installer of record, no app named, and a package source | over adb with a name, 13 | the same finding, which does not name the shell |
+| a store of record, another app ran it | the system app that named the store, 14 to 16; the package installer, by its source | the same finding, information; for the phone's own software, its own |
+| a store of record, no app named and nothing more | over adb with the store's name, 11 and 12; every store's install on 10 | no finding, unless the dates tell it (below); the page's line gives the installer on record, and says that Android does not name the app that ran the install and that a computer or another app can write that name |
 
+- **A store is itself only as a system app or by its key.** The initiating package cannot be set, but its name is free to
+  take where the store is not on the phone. The certificates are in `data/app-signers/stores.tsv` with their sources: Google
+  Play's, F-Droid's for its client and for F-Droid Basic, and F-Droid's copy of Aurora Store. **No published certificate was
+  found** for Aurora Store's own builds, nor for AppGallery on another maker's phone: what those install reads "Not from a
+  known app store" on Android 11 and later. The Galaxy Store, GetApps, AppGallery and F-Droid's Privileged Extension are
+  believed as system apps.
 - **What the shell's name means.** Android 14 records `com.android.shell` for every install by the shell's or root's user
   (`PackageInstallerService.createSessionInternal`, android14-release **[code]**). That is adb from a computer, and also an
-  app on the phone that was given adb's rights. The finding says both.
-- **An ordinary app cannot write a store's name:** Android asks for `INSTALL_PACKAGES`, or a package of the caller's own
-  (the same method **[code]**). A system app can, from Android 14 on (the row above).
+  app on the phone that was given adb's rights. The findings say both, and so does "Not from a known app store" for an
+  install over adb with no name given.
+- **Who can write a name on record.** In a session of its own, an app needs `INSTALL_PACKAGES`, or a package of its own (the
+  same method **[code]**). But any app that opens an APK can: the phone's package installer passes on the name it is given
+  (`Intent.EXTRA_INSTALLER_PACKAGE_NAME`; read by the review in android10-, 11- and 14-release **[code]**). From Android 11 on
+  the package installer is then the app that ran the install. The case `opened-names-reader` measures it.
+- **The package source, on Android 13.** An installer on record with nobody named and a source other than 0 is there in two
+  rows only, adb with a name on 13. An app an older Android installed has no source, which Android 13 reads as 0 (read by the
+  review **[code]**). It also catches adb from 14 on if the shell's package was uninstalled for the user afterwards, which
+  the case `shell-hidden` tries.
+- **The dates, on Android 11 and later. Reasoned, not run.** Once a phone has named the app that ran three installs, a later
+  install that names none was not Android 10's. Installs dated before Android 11's release do not count, and three are asked
+  for, since a clock that was wrong would otherwise make old apps look new. The finding is information, says "most likely" and
+  names the clock, and it does not raise the key's warning. The A40's command below checks it.
 - **Phones updated from Android 10.** Android 10 stores no initiating package, and Android 11 reads none for what 10 stored
   (`Settings.java`, android11-release **[code]**, not run). So an app installed under Android 10 and not updated since has a
   store on record that nothing confirms, as every store's app on Android 10 has. A finding there would light up the whole
   list, so there is none.
-- **The key's warning** is not silenced by a store that nothing confirms. For an app installed after the phone was made it is
-  of medium weight, for an update of an app that came with the phone low, both with words that claim neither the store nor
-  another source, and neither makes a card in the plan. On a Samsung phone of Android 10 these are the maker's apps that
-  the Galaxy Store updated: the A40 had six store apps signed with the leaked key, and 254 of its 473 system packages carry
-  it (ADR 0023). How many of those have been updated is not known.
-- **An install over adb no longer passes for the phone's own setup** where Android names the shell: a leaked key with no
-  installer on record is a warning from Android 14 on.
-- **Not measured:** a real store on a phone, and what Samsung's own agents write. If one of them names the Galaxy Store as
-  the installer from Android 14 on and is not in `SystemKeys`, its apps with the leaked key get the full warning. A
-  reading of a Samsung phone of Android 14 or later, before the release, settles it.
+- **A leaked or public system key** (ADR 0023, decision 6, amended 2026-12-22) is not settled by a store that is only on
+  record, nor by an empty record: an install over adb leaves none on 10 to 13, and `store-gone` leaves none on any version.
+  With nothing on record it counts as the phone's setup only where the app was never updated, came within an hour of the first
+  of the phone's other user apps, and has no package source.
+
+## What still passes
+
+- On Android 10, any install over adb: with a store's name the page's line alone tells it, and with the phone's own leaked key
+  it is low.
+- On 11 and 12, an install over adb with a store's name, until the phone has named three installs before it.
+- With nothing on record, an app signed with the phone's own leaked key that came within an hour of the phone's first apps.
+- An app given adb's rights reads as adb does.
+
+## The A40, and a Samsung of Android 14 or later
+
+Not run. With no call up and the serial in `A40`; the fixtures are built first, and installed and uninstalled by the run:
+
+```sh
+lab/install-sources/build.sh
+# Who is on record there, in numbers: no case, no screen, no app of the user's named.
+lab/install-sources/run.sh --serial "$A40" --phone --read --out build/install-sources-run/a40-read
+# The cases, with the phone unlocked.
+lab/install-sources/run.sh --serial "$A40" --phone --out build/install-sources-run/a40
+```
+
+What `phone.txt` answers, on a phone updated from Android 9 or 10:
+- `count named= unnamed= unnamed_after_named=`: **the dates' rule is right if the last is 0** on a phone where nothing was
+  installed over adb with a name. Any other number means apps it would tell wrongly.
+- `count platform_key_nothing_on_record= like_setup=`: whether Samsung's setup leaves what the rule asks for; ADR 0023 found
+  three such apps.
+- `pair record= initiating= system= apps= platform_key=`: who ran the installs. **A condition of the release:** the same on a
+  Samsung of Android 14 or later. An initiating app there that is one of Samsung's own installers, not in `SystemKeys`, with
+  `platform_key` above 0, would get the high finding, which says to uninstall the app, beside "Installed by the phone's own
+  software".
+
+The files name a maker's software: they stay out of the repository until ADR 0048's decision 6 is met.
 
 ## Not measured
 
