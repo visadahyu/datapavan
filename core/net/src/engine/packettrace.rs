@@ -337,8 +337,8 @@ impl Trace {
         (app, wire): (usize, usize),
     ) {
         let payload = SEGMENT.get().unwrap_or(app);
-        // The direct path's ICMP errors are counted down on their UDP flow, with no bytes of the app's: a datagram with
-        // none is a header alone (`packet::udp`), and an error quotes at least one after its own.
+        // The direct path's ICMP errors are counted down on their UDP flow, with no bytes of the app's: a datagram
+        // without any is its headers alone (`packet::udp`), and an error quotes such headers after its own.
         let error = down && of.kind.protocol == UDP && payload == 0 && !EMPTY.contains(&wire);
         self.add(
             at,
@@ -875,7 +875,8 @@ pub(super) mod tests {
             let _held = Held::now();
             udp.up(&shared, 161, 189);
         }
-        udp.up(&shared, 0, 28);
+        // An app's own empty datagram, its IP header with an option; then empty ones the engine made.
+        udp.up(&shared, 0, 32);
         udp.down(&shared, 0, 28);
         udp.down(&shared, 0, 56);
         udp6.down(&shared, 0, 48);
@@ -891,7 +892,7 @@ pub(super) mod tests {
                 (DOWN, TCP, 0, 52),
                 (0, UDP, 160, 188),
                 (HELD, UDP, 161, 189),
-                (0, UDP, 0, 28),
+                (0, UDP, 0, 32),
                 (DOWN, UDP, 0, 28),
                 (DOWN, ICMP, 0, 56),
                 (DOWN, UDP, 0, 48),
@@ -1043,8 +1044,9 @@ pub(super) mod tests {
         let mut expected = Vec::new();
         let short = |n: usize| u16::try_from(n).unwrap_or(0);
 
-        let syn = segment((app, to), packet::SYN, &[])?;
-        expected.push((UP, TCP, 0, short(syn.len())));
+        // One that carries data, as TCP Fast Open's does.
+        let syn = segment((app, to), packet::SYN, b"early")?;
+        expected.push((UP, TCP, 5, short(syn.len())));
         through(syn.clone()).await?;
         through(syn).await?;
         let (fake, listener) = written().await?;
