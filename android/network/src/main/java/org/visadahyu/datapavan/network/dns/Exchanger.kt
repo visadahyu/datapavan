@@ -28,7 +28,9 @@ import javax.net.ssl.X509TrustManager
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
 import okhttp3.Dns
+import okhttp3.EventListener
 import okhttp3.Interceptor
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -61,6 +63,8 @@ class Exchanger(
     private val replies: (Long, Int, ByteArray?) -> Unit = { ticket, outcome, body -> Engine.nativeExchanged(ticket, outcome, body) },
     /** The certificates accepted: Android's own roots and [Host.extraRoots] ([SystemTrust]), or a test's. */
     private val given: X509TrustManager? = null,
+    /** How long after a server's last answer its connection is taken to stand ([Lane]); a test's is shorter. */
+    private val liveMs: Long = LIVE_MS,
 ) {
     /** What the exchanger needs of the network part's VPN service. */
     interface Host {
@@ -318,10 +322,19 @@ class Exchanger(
         val left = (deadline - began) / 1_000_000
         val client = client(through, via, server, known, generation, epoch)
         val call = client.newCall(request)
-        call.timeout().timeout(if (last) left.coerceAtLeast(1) else left.coerceIn(1, FIRST_WAY_MS), TimeUnit.MILLISECONDS)
+        // The try's time from here, its wait for a turn ([Lane]) included, which OkHttp's own call timeout leaves out: a
+        // lookup the engine gave up is not asked, nor holds up one it still waits for.
+        val late = AtomicBoolean(false)
+        val timer = timers.schedule({
+            late.set(true)
+            call.cancel()
+        }, if (last) left.coerceAtLeast(1) else left.coerceIn(1, FIRST_WAY_MS), TimeUnit.MILLISECONDS)
         call.enqueue(
             object : Callback {
+                private fun outcome(e: IOException) = if (late.get()) TIMEOUT else outcomeOf(e)
+
                 override fun onFailure(call: Call, e: IOException) {
+                    timer.cancel(false)
                     leftBehind(client, generation, epoch)
                     if (via != null && refusal(e)?.status == 0) route?.unreachable(via)
                     // A direct try that found no connection counts the server toward the network's closing.
@@ -345,7 +358,7 @@ class Exchanger(
                             return reply(ticket, REFUSED, null)
                         }
                     }
-                    reply(ticket, outcomeOf(e), null)
+                    reply(ticket, outcome(e), null)
                 }
 
                 override fun onResponse(call: Call, response: Response) {
@@ -355,6 +368,7 @@ class Exchanger(
                         if (i > 0) route?.answeredBy(via, closure = reach.closure(generation))
                         answer(response)
                     } finally {
+                        timer.cancel(false)
                         leftBehind(client, generation, epoch)
                     }
                 }
@@ -367,7 +381,7 @@ class Exchanger(
                             if (source.request(MAX_BODY + 1)) return reply(ticket, REFUSED, null)
                             source.buffer.readByteArray()
                         } catch (e: IOException) {
-                            return reply(ticket, outcomeOf(e), null)
+                            return reply(ticket, outcome(e), null)
                         }
                         reply(ticket, it.code, if (it.code == OK) bytes else null)
                     }
@@ -404,8 +418,11 @@ class Exchanger(
     private fun client(through: Through?, via: InetSocketAddress?, server: String, known: List<InetAddress>, generation: Int, epoch: Int): OkHttpClient {
         val key = "$generation $epoch ${through?.proxy} ${via ?: "direct"} $server $known"
         clients[key]?.let { return it }
+        val dispatcher = Dispatcher(work).apply { maxRequestsPerHost = FEW }
         // Sockets of their own, so that a direct one says which server it failed to reach ([DirectReach]).
         val built = client(through, via, generation, epoch).newBuilder()
+            .dispatcher(dispatcher)
+            .eventListener(Lane(dispatcher))
             .dns(KnownOnly(server, known))
             .socketFactory(Sockets(through, via.takeIf { through == null }, generation, server))
             .build()
@@ -530,6 +547,33 @@ class Exchanger(
         if (route.global && route.generation == generation) host.proxyWayOpened()
     }
 
+    /**
+     * How many exchanges one server has at once, the others waiting their turn in [dispatcher]: [FEW] until it answers
+     * over HTTP/2, since each opens a connection of its own while none stands, then [MANY] on that connection, until it
+     * gave no answer for [liveMs]. OkHttp's own five for each host were for HTTP/1's one request a connection: a phone
+     * just booted, or back from a day offline, asks for hundreds of names at once, and with a resolver that answered each
+     * in 200 ms the last of 300 had its answer after 12.8 s, 239 of them past the engine's wait, which then held the way
+     * as one that does not answer (measured 2026-12-22; docs/ci-flakes.md, run 50905375817).
+     */
+    private inner class Lane(private val dispatcher: Dispatcher) : EventListener() {
+        @Volatile
+        private var answered: Long? = null
+
+        override fun callStart(call: Call) {
+            val last = answered ?: return
+            if (System.nanoTime() - last > liveMs * 1_000_000) {
+                answered = null
+                dispatcher.maxRequestsPerHost = FEW
+            }
+        }
+
+        override fun responseHeadersEnd(call: Call, response: Response) {
+            if (response.protocol != Protocol.HTTP_2) return
+            answered = System.nanoTime()
+            if (dispatcher.maxRequestsPerHost != MANY) dispatcher.maxRequestsPerHost = MANY
+        }
+    }
+
     /** OkHttp's resolver: [known], the addresses the exchange gave for [server], never a lookup. */
     private class KnownOnly(private val server: String, private val known: List<InetAddress>) : Dns {
         override fun lookup(hostname: String): List<InetAddress> =
@@ -647,6 +691,13 @@ class Exchanger(
             }
             return null
         }
+
+        /** The exchanges one server has at once before it answers over HTTP/2, and after ([Lane]). */
+        const val FEW = 5
+        const val MANY = 64
+
+        /** [liveMs], but in tests. */
+        const val LIVE_MS = 10_000L
 
         const val IDLE_SECONDS = 60L
         const val IDLE_CONNECTIONS = 4
