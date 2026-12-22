@@ -52,8 +52,8 @@ hundred apps by published counts; about two for a phone in ordinary use, an esti
 5. **After the stop, with a tool, they go through the tool** (the maintainer, 2026-12-22), as a chained app's do: held or
    refused while it does not answer or carries no UDP, never directly, their lookups with them.
    - The tool's own app is left out of the tunnel from 23,000 on, by one set-up of it, so that its connections do not come
-     back into it. It is known by its UID: another tool on the same port, or the same installed anew, is left out in its
-     turn, and until then flows without a name go nowhere.
+     back into it. It is known by its UID: another tool on the same port, which the next question about the port names, or
+     the same installed anew, is left out in its turn, and from when it is found until then flows without a name go nowhere.
    - With a tool and a configuration both in use, they are refused: through the tool would break the configuration's apps'
      way, and through the configuration the tool's apps'.
    - With "Block connections without VPN" on, they are refused too: Android gives an app left out of the tunnel no
@@ -95,7 +95,7 @@ hundred apps by published counts; about two for a phone in ordinary use, an esti
     inside the tunnel out directly;
   - the tool's own lookups go to the network's resolver as Android sends them, also under "strict";
   - for up to a minute an app that took the tool's port could receive what goes there, where each session was checked
-    before; and an app the user left out, or one of another user of the phone, that took the port is not told from the tool;
+    before, and another tool there would get its own connections back until it is found; and an app the user left out, or one of another user of the phone, that took the port is not told from the tool;
   - a tool that moves to another port is not found again until the phone's restart, since Android names it nowhere.
 - **With no tool possible after the stop** (5: a configuration beside it, or Android's block), all apps in the tunnel have no
   connection until the phone's restart, or until the user turns one of the two off.
