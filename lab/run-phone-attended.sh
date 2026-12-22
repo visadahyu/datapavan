@@ -164,6 +164,8 @@ UNDO_PICTURE="content delete --uri $IMAGES --where \"_display_name='$PICTURE'\";
 undo_rest() {
     local A_BOUND=15 contact picture
     readers_stop
+    [ "$CALL_MAX" -eq 0 ] || echo "== the longest reading of the call state took $CALL_MAX ms (one over 2000 is not taken)"
+    CALL_MAX=0
     # The other two behaviours put neither there.
     [ "$RECOVER" = yes ] || [ "$BEHAVIOUR" = indicators ] || return 0
     device_wait || return 1
@@ -203,6 +205,10 @@ undone() {
     a shell "for p in \$(pgrep -f 'gaps-m6b-[g]uard'); do kill -- -\$p 2>/dev/null || kill \$p 2>/dev/null; done; rm -f $SCREEN_FILE" >/dev/null || true
     [ "$(guard_state)" = none ]
 }
+
+# The longest reading of the call state in this session, in ms: device.py takes none over 2 seconds, and three such in a row end a session.
+CALL_MAX=0
+call_took() { [ "$1" -le "$CALL_MAX" ] || CALL_MAX=$1; }
 
 SESSION_BEGAN=0
 preflight_rest() {

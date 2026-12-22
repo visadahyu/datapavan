@@ -16,6 +16,7 @@
 #   the phone; each leaves nothing, or an open session that --recover closes and that lab/run-phone.sh leaves alone;
 # - what tells of a read, to a reader or to the person: held, with nothing in the public ledger; a blind reader: in part;
 # - the guard on the phone: what it would remove, by its own script;
+# - the dry run of a visit on an emulator, dry-visit.sh, all four steps of it;
 # - lab/promote.sh's rules for these runs;
 # - what is never printed or written: the owner's notifications, contacts, apps, network and serial.
 # Everything is under build/gaps-attended-test/, made anew. With PARTS (an extended regular expression) only the parts whose
@@ -529,6 +530,28 @@ java -cp "$CLASSES" org.visadahyu.lab.gapstools.GapsRows add "$R/docs/platform-g
 contains "$(tail -1 "$R/docs/platform-gaps/results.csv")" "loopback,no-internet,11,30," "its row"
 python3 -I "$R/scripts/check-lab-privacy.py" "$R/docs/platform-gaps" || fail "the published run failed the privacy check"
 ok
+fi
+
+# --- the dry run of a visit, on an emulator ------------------------------------------------------------------------------------------
+if part dry; then
+phone; echo emulator-5690 >"$P/serial"; echo gaps-m6-dry >"$P/avd"; echo ro.boot.qemu=1 >>"$P/props"
+printf 'default via 10.0.2.2 dev eth0 table 1014\n10.0.2.0/24 dev eth0 table 1014 scope link\nlocal 10.0.2.15 dev eth0 table local\n' >"$P/routes"
+later 700
+lines=$(wc -l <"$LEDGER")
+# The guard's ten minutes are over once the dry run waits for them.
+(for _ in $(seq 1 6000); do ! grep -qs "waiting for the guard's 10 minutes" "$H/dry.out" || { touch "$P/ten-minutes"; break; }; /usr/bin/sleep 0.1; done) &
+code=0
+GAPS_DRY_PAUSE_S=0.1 "$R/lab/gaps-tools/dry-visit.sh" emulator-5690=gaps-m6-dry >"$H/dry.out" 2>&1 </dev/null || code=$?
+out=$(cat "$H/dry.out")
+expect 0 "$code" "the dry run ($(tail -4 <<<"$out"))"
+contains "$(tail -1 <<<"$out")" "; the bar through a pipe; Ctrl-C: clean; a computer that dies: the guard did its work; the bar by a file: exit 0; " "the dry run's last line"
+contains "$out" "on the phone after it: apps=2 contact=1 picture=1 guard=2" "what the dead computer left"
+contains "$out" "whole readings inside it: bar " "the readings inside the microphone's time"
+[[ $out =~ the\ longest\ reading\ of\ the\ call\ state:\ [0-9]+\ ms ]] || fail "the dry run does not say how long the call state took"
+expect "$lines" "$(wc -l <"$LEDGER")" "a dry run writes nothing into the public ledger"
+clean "the dry run"
+[ ! -e "$P/unnamed" ] && [ ! -e "$P/unknown" ] || fail "the dry run: $(cat "$P/unnamed" "$P/unknown" 2>/dev/null | sort | uniq | sed -n 1,3p)"
+tests=$((tests + 1))
 fi
 
 # --- what is nowhere ------------------------------------------------------------------------------------------------------

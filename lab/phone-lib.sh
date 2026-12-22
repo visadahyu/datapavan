@@ -63,6 +63,8 @@ preflight_rest() { :; }
 session_opened() { :; }
 # Read at every look at the call state, which every wait makes: whether the session still has time.
 in_time() { :; }
+# How long one reading of the call state took, in ms.
+call_took() { :; }
 # In loopback, after the two apps' exchange and before the flows are read.
 after_exchange() { :; }
 # Which script made the run whose run.txt is $1, or left the phone's open session.
@@ -520,12 +522,14 @@ CALL_COMMAND=""
 # The call state and the audio mode, read in one adb call and judged by the real-apps lab's rule (device.py): anything but a
 # phone at rest stops the session at once. A reading that was slow or empty is made again, twice, and then stops it too.
 call_guard() {
-    local began text verdict try
+    local began took text verdict try
     in_time
     for try in 1 2 3; do
         began=$(date +%s%3N)
         text=$(A_BOUND=10 a_once shell "$CALL_COMMAND") || text=""
-        verdict=$(printf '%s\n' "$text" | checks call $(($(date +%s%3N) - began)))
+        took=$(($(date +%s%3N) - began))
+        call_took "$took"
+        verdict=$(printf '%s\n' "$text" | checks call "$took")
         case $verdict in
             idle) return 0 ;;
             *"is in a call"*) not_free "$verdict" ;;
