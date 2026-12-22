@@ -42,9 +42,9 @@ LEAST_ACTIVE = 2
 # How often a block of the least share may pass for "not seen". 0.02 is what 6 tries can show of one of 0.5.
 BETA = 0.02
 # The parts of the threshold where one question looks at several things: some ten servers with a port over each family, four
-# servers, four transports, five ways to share out the transfers. The last could not be less than half: the slowest six of
-# twelve are those six by chance once in 924.
-PART_CELL, PART_SERVER, PART_RESIDUAL, PART_PATH = 0.1, 0.25, 0.5, 0.5
+# servers, four transports, five ways to share out the transfers. The last leaves only the sharpest order of six against six,
+# which comes by chance once in 924.
+PART_CELL, PART_SERVER, PART_RESIDUAL, PART_PATH = 0.1, 0.25, 0.5, 0.25
 # Fewer tries than this on a server and port never make it "dead": with the three tries at once after a failure alone, a
 # residual block would look like one.
 LEAST_DEAD = 4
@@ -157,7 +157,7 @@ class Side:
 
 def differ(test, control, part=1.0):
     """The families in which the test fails more than the control beyond what chance gives; both when it takes both to
-    show it. Three looks (each family, both together) share the threshold; a question that looks at several things gives
+    show it. Three looks (each family, both together) share the threshold where there are two; a question that looks at several things gives
     each a part of it."""
     def sharp(these, those, share):
         if not these.n or not those.n:
@@ -166,7 +166,10 @@ def differ(test, control, part=1.0):
             return True
         return these.active >= LEAST_ACTIVE and \
             exact.fisher(these.active, these.n, those.active, those.n) <= ALPHA_ACTIVE * share
-    found = [family for family in plan.FAMILIES if sharp(test.of(family), control.of(family), 0.25 * part)]
+    there = sorted({went.arm.family for went in test.tries})
+    if len(there) == 1:
+        return there if sharp(test, control.of(there[0]), part) else []
+    found = [family for family in there if sharp(test.of(family), control.of(family), 0.25 * part)]
     if not found and sharp(test, control, 0.5 * part):
         found = sorted({went.arm.family for went, bad in zip(test.tries, test.faults) if bad})
     return found
@@ -256,7 +259,8 @@ class Look:
                    for key, tries in by.items()}
         alive = {key for key, tries in by.items() if Side(tries).right}
         reached = Side([went for key in alive for went in by[key]])
-        found = {}
+        # A server and port the plan has and nothing was tried at is not known, where others over that family are.
+        found = {(arm.host, arm.port): None for arm in map(plan.Arm, plan.ARMS["name"]) if arm.kind in ("tls", "http") and by}
         for key, side in control.items():
             if key in alive:
                 found[key] = "alive"
@@ -494,16 +498,21 @@ class Look:
             part = kind == "address" and self._partly(tries)
             if part:
                 continue
-            if len(self.run.parts) < 3 or any(how != "alive" for _, _, how in cells):
+            # What the other question has named is not held against this one.
+            left = [(family, key, how) for family, key, how in cells
+                    if key[1 if kind == "address" else 0] not in (self.dead_ports if kind == "address" else self.dead_hosts)[family]]
+            rest = Side([went for went in tries.tries if self.reaches(went.arm)])
+            if not left or any(how != "alive" for *_, how in left):
                 self.say(kind, UNKNOWN, "not every server and port was reached with the control name", test=tries)
-            elif clear(tries, plan.LEAST_SHARE):
-                self.say(kind, NOT_SEEN, test=tries)
+            elif clear(rest, plan.LEAST_SHARE):
+                self.say(kind, NOT_SEEN, test=rest)
             else:
                 self.say(kind, UNKNOWN, "some tries failed", test=tries)
 
     def _at(self, kind, dead, pairs, family):
-        every = self.side("tls-c http-c") + self.side("tls-x tls-n http-x", late=True) + self.side("dns-c dns-c6 dnst-c "
-                                                                                                    "dns-who doh-x doh-x6")
+        """The control name's tries at what is dead, all of those after a failure among them."""
+        every = self.side("tls-c http-c dns-c dns-c6 dnst-c dns-who doh-x doh-x6")
+        every += self.side("tls-x tls-n http-x", late=False) + self.side("tls-x tls-n http-x", late=True)
         own = every.of(family)
         return Side([went for went in own.tries if (went.arm.port if kind == "port" else went.arm.host) in dead
                      and (kind == "address" or went.arm.kind in ("tls", "http"))

@@ -52,12 +52,6 @@ def any_of(*networks):
     return lambda arm, number: next((found for found in (network(arm, number) for network in networks) if found), None)
 
 
-def first(count, change, *kinds, **wanted):
-    """Only an arm's first `count` tries over IPv4 at one server."""
-    network = of(change, *kinds, **wanted)
-    return lambda arm, number: network(arm, number) if number < count else None
-
-
 class Exact(unittest.TestCase):
     def test_fisher(self):
         # Fisher's own tea: all four right of four, and three of four.
@@ -372,7 +366,7 @@ class Rule(unittest.TestCase):
         gone = of(made.NO_WAY_IN, "tls", "http", "lines", "get", "udp", "quic", host="c")
         found = self.only(gone, "address")
         self.assertEqual(found["address"].about, ["c"])
-        self.assertEqual(found["port"].verdict, UNKNOWN)
+        self.assertEqual(found["port"].verdict, rule.NOT_SEEN)
         # Refused over TCP alone; two servers; over one family.
         self.only(of(made.REFUSED, "tls", "http", "lines", "get", host="c"), "address")
         both = any_of(gone, of(made.NO_WAY_IN, "http", "lines", host="page"))
@@ -403,6 +397,13 @@ class Rule(unittest.TestCase):
         after = self.only(of(made.SILENT, "tls", "get", port=8443), "port")
         self.assertEqual(after["port"].instead, ("tls-other-names",))
         self.assertEqual(self.only(of(made.NO_WAY_IN, "http", "lines"), "port")["port"].about, ["80"])
+
+    def test_a_server_that_was_not_tried(self):
+        found = self.only(of(made.SKIPPED, "tls", "http", "lines", "get", host="page"))
+        self.assertEqual((found["address"].verdict, found["port"].verdict), (UNKNOWN, UNKNOWN))
+
+    def test_other_names_on_one_port(self):
+        self.only(of(made.SILENT, "tls-x", "tls-n", port=443), "tls-other-names")
 
     def test_a_port_of_one_server(self):
         self.assertEqual(self.only(of(made.NO_WAY_IN, "tls", "get", host="b", port=443), "address")["address"].about, ["b:443"])
@@ -552,6 +553,115 @@ class Rule(unittest.TestCase):
         # Twelve tries let one block in four pass by once in 39 runs: too often.
         self.assertEqual(found["tls-name"].verdict, UNKNOWN)
         self.assertEqual(looked(of(made.SILENT, "tls-x"), families=(4,))["tls-name"].verdict, rule.SEEN)
+
+    # --- The edges of each threshold ---
+    def test_when_a_server_is_dead(self):
+        """Four tries at least: the three at once after a failure and one late one, all failed."""
+        def late(count):
+            def network(arm, number):
+                if (arm.kind, arm.host) not in (("tls", "a"), ("get", "a")) or arm.port != 443:
+                    return None
+                return made.SKIPPED if arm.after and number >= plan.EARLY + count else made.SILENT
+            return looked(network)
+        self.assertEqual(late(1)["address"].about, ["a:443"])
+        found = late(0)
+        self.assertEqual((found["address"].verdict, found["tls-name"].verdict), (UNKNOWN, rule.SEEN))
+
+    def test_a_port_takes_two_servers(self):
+        found = self.only(any_of(of(made.SKIPPED, "tls", "get", host="a", port=8443), of(made.SKIPPED, "tls", "get", host="c",
+                                                                                         port=8443),
+                                 of(made.NO_WAY_IN, "tls", "get", host="b", port=8443)), "address")
+        self.assertEqual(found["address"].about, ["b:8443"])
+        own = found["address"].said()
+        self.assertEqual((own["test"]["tries"], own["test"]["failed"], own["control"]["failed"]), (12, 12, 0))
+
+    def test_answers_for_names_that_do_not_exist(self):
+        def times(count):
+            return looked(lambda arm, number: {"rcode": 0, "addresses": [labmap.address("page", 4)]} if
+                          (arm.kind, arm.name, arm.family) == ("dns", "w", 6) and number < count else None)["dns-made-up"]
+        self.assertEqual((times(1).verdict, times(2).verdict, times(2).families), (UNKNOWN, rule.SEEN, (6,)))
+        # An answer of no use is not one that was made up.
+        self.assertNotIn("dns-made-up", seen(of({"rcode": 0, "addresses": []}, "dns-m")))
+
+    def test_answers_in_anothers_place(self):
+        def times(count):
+            return looked(lambda arm, number: {"addresses": [labmap.address("net", 4)]} if
+                          (arm.kind, arm.name, arm.family) == ("dns", "who", 4) and number < count else None)["dns-intercepted"]
+        self.assertEqual((times(1).verdict, times(2).verdict, times(2).families), (UNKNOWN, rule.SEEN, (4,)))
+
+    def test_answers_without_an_address(self):
+        found = self.only(of({"rcode": 2, "addresses": []}, "dns-x"))
+        self.assertEqual((found["dns-address"].verdict, found["dns-no-such-name"].verdict), (UNKNOWN, UNKNOWN))
+        self.assertEqual(self.only(of({"rcode": 0, "addresses": []}, "dns-x"))["dns-address"].verdict, UNKNOWN)
+
+    def test_a_page_for_every_host_twice(self):
+        def times(count):
+            return looked(lambda arm, number: made.PAGE if (arm.kind, arm.name, arm.host, arm.family) == ("http", "c", "b", 4)
+                          and number < count else None)["http-any-host"]
+        self.assertEqual((times(1).verdict, times(2).verdict, times(2).families), (UNKNOWN, rule.SEEN, (4,)))
+
+    def test_when_a_block_outlasts_its_time(self):
+        """At least half of the late tries must come through."""
+        def later(right):
+            def network(arm, number):
+                if arm.kind != "tls" or arm.port != 443 or arm.host != "a":
+                    return None
+                if arm.after:
+                    return None if number >= plan.EARLY + 3 - right else made.NO_WAY_IN
+                return made.SILENT
+            return looked(network)["residual"].verdict
+        self.assertEqual([later(right) for right in (3, 2, 1)], [rule.SEEN, rule.SEEN, UNKNOWN])
+
+    def test_sides_of_a_datagrams_finding(self):
+        for port, tries in ((443, 16), (5000, 48)):
+            found = looked(of(made.SILENT, "udp", port=port))["udp-port"].said()
+            self.assertEqual((found["test"]["tries"], found["test"]["failed"], found["control"]["tries"],
+                              found["control"]["failed"]), (tries, tries, 64 - tries, 0))
+
+    def test_datagrams_that_are_lost(self):
+        """Some are lost, none of the resolver's: no port is refused, and enough came back to say so."""
+        found = looked(lambda arm, number: made.SILENT if arm.kind == "udp" and number % 3 == 0 else None)
+        self.assertEqual((found["udp"].verdict, found["udp-port"].verdict), (rule.NOT_SEEN, UNKNOWN))
+        found = looked(lambda arm, number: made.SILENT if arm.kind == "udp" and arm.port == 5000 else None, parts=plan.PARTS[:5])
+        self.assertEqual((found["udp"].verdict, found["udp-port"].verdict), (rule.NOT_SEEN, rule.SEEN))
+
+    def test_when_a_transfer_has_stopped(self):
+        def still(milliseconds):
+            curve = made.curve(100, 16_000, 90)
+            return seen(of({"how": "timeout", "ms": 90 + milliseconds, "curve": curve}, "get-x"))
+        self.assertEqual((still(0.9 * plan.TRANSFER_SILENCE), still(0.9 * plan.TRANSFER_SILENCE - 100)), ({"cut-name"}, {"slow-name"}))
+        self.assertEqual(seen(of({"how": "reset", "ms": 100.0, "curve": made.curve(100, 16_000, 90)}, "get-x")), {"cut-name"})
+
+    def test_when_transfers_stop_at_one_size(self):
+        def sizes(low, high):
+            return looked(lambda arm, number: self.stop("get", size=high if number == 2 else low)(arm, number))["cut-everywhere"]
+        self.assertEqual(sizes(9000, 10_000).verdict, rule.SEEN)
+        self.assertEqual(sizes(8900, 10_000).verdict, UNKNOWN)
+        self.assertEqual((sizes(6000, 6000).verdict, sizes(5999, 5999).verdict), (rule.SEEN, UNKNOWN))
+
+    def test_the_clearest_way_is_named(self):
+        """Server c stops every transfer: port 443 stops half of its own, which is less clear."""
+        found = looked(self.stop("get", host="c"))["cut-path"].said()
+        self.assertEqual((found["about"], found["test"]["tries"], found["control"]["tries"]), ("c", 6, 6))
+
+    def test_how_fast_is_fast_enough(self):
+        self.assertEqual(seen(any_of(self.slow(990, "get-x"), self.slow(5000, "get-c"))), {"slow-name"})
+        found = looked(any_of(self.slow(1010, "get-x"), self.slow(5000, "get-c")))
+        self.assertEqual(found["slow-name"].verdict, rule.NOT_SEEN)
+
+    def test_rates_that_say_nothing(self):
+        """Slower in the middle, with one try among the fast ones: neither seen nor not seen."""
+        rates = {("a", 0): 2000}
+        found = looked(lambda arm, number: {"curve": made.curve(rates.get((arm.host, number), 50) if arm.name == "x" else 900,
+                                                                plan.BYTES)} if arm.kind == "get" else None)
+        self.assertEqual((found["slow-name"].verdict, found["slow-path"].verdict), (UNKNOWN, UNKNOWN))
+
+    def test_sometimes(self):
+        """Two tries that pass make it "not every time", one does not."""
+        def passes(count):
+            return looked(lambda arm, number: made.SILENT if (arm.kind, arm.name) == ("tls", "x") and
+                          not (arm.host == "a" and arm.family == 4 and number < count) else None)["tls-name"].sometimes()
+        self.assertEqual((passes(1), passes(2)), (False, True))
 
     def test_loss_alone(self):
         """Tries that fail by chance, at any rate, whatever the test: not more false findings than the threshold allows."""

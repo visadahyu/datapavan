@@ -129,7 +129,7 @@ ARMS = {
     "dns": _over("dns-x@net:53 dns-x6@net:53 dns-c@net:53 dns-c6@net:53 dns-m@net:53 dns-w@net:53 dns-who@out:53"),
     "dns-tcp": _over("dnst-x@net:53 dnst-c@net:53") + ["doh-x@out:443/4", "doh-x6@out:443/4", "doh-x@out:443/6",
                                                       "doh-x6@out:443/6"],
-    "name": _over("tls-x@a:443 tls-x@b:8443 tls-c@b:443 tls-c@a:8443 tls-c@c:443 tls-n@c:8443 "
+    "name": _over("tls-x@a:443 tls-x@b:8443 tls-c@b:443 tls-c@a:8443 tls-n@c:443 tls-c@c:8443 "
                   "http-x@a:80 http-x@c:80 http-c@b:80 http-c@page:80 quic-x@a:443 quic-x@b:443 quic-c@c:443"),
     "shape": _over("tls-e@a:8443 tls-e@b:443 lines@b:80 lines@page:80"),
     "udp": _over("udp@a:5000 udp@b:5000 udp@c:5000 udp@c:443"),
