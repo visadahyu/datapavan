@@ -11,6 +11,7 @@
 # - a session cut off: a cable that comes back and one that does not, a call, a dialog of Play Protect during an install, an
 #   install refused, the observer's tunnel started again, the probe outside the tunnel, a line that is not the lab's, a
 #   killed script; each leaves no lab app, or an open session that --recover closes;
+# - what is read of the phone's state and build: a value, "none" from a list that was read, or "unread";
 # - the read-back that differs, which stops the next session until a person has read it;
 # - a registered trigger, whole or part-way, which holds the run with nothing in the public ledger;
 # - what is never printed or written: the phone's serial, its other apps, its network's name and addresses;
@@ -864,6 +865,35 @@ for i in 2 3; do later 700; run 1 "try $i" --continue "$TRIED"; done
 later 700
 run 2 "a fourth try" --continue "$TRIED"
 contains "$out" "failed three times" "a fourth try"
+fi
+
+if part facts; then
+# What is read of the phone in the record: its values; "none" where the phone's list was read and has no such entry; and "unread"
+# for an answer that is empty, of another shape, or fails, each fact alone and never a value nobody read.
+said_of() { cat "$(made)/session-1/run.txt" "$(made)/session-1/image.txt" | grep -E '^(phone_before|maker|maker_version|security_patch|play_update|resolver) ' | paste -sd' ' -; }
+facts() { # $1 what, $2 the hook, $3 what the record says
+    phone
+    printf '%s\n' "$2" >"$P/hook"
+    smoke proc-net 0 "$1"
+    expect "$3" "$(said_of)" "$1"
+    clean "$1"
+}
+facts "a phone that answers as One UI does" 'case $CALL in *"dumpsys power") echo "  getWakefulnessLocked()=Awake"; exit 0 ;; *"--apex-only"*) exit 0 ;; *"getprop ro.apex.updatable") echo false; exit 0 ;; esac' \
+    "phone_before load1=20.31 battery=84 temperature_c=28.4 screen=on thermal=0 maker samsung maker_version One UI 3.1 security_patch 2023-03-01 play_update 2023-01 resolver none"
+# The battery's level is asked first by the checks before a session, which refuse one that is not read: only its later readings change.
+UNREAD="phone_before load1=unread battery=unread temperature_c=unread screen=unread thermal=unread maker unread maker_version unread security_patch unread play_update unread resolver unread"
+READS='*"dumpsys power"|*"cat /proc/loadavg"|*"dumpsys thermalservice"|*"--apex-only"*|*modulemetadata|*"getprop ro.build.version.s"[ep]*|*"getprop ro.build.version.oneui"|*"getprop ro.product.manufacturer"'
+for how in 'empty|exit 0' 'of another shape|echo "Can not find service: x = ?"; exit 0' 'failed|exit 1'; do
+    facts "a phone whose answers are ${how%%|*}" "case \$CALL in *'dumpsys battery') [ ! -f \"\$P/started\" ] || { ${how#*|}; }; touch \"\$P/started\" ;; $READS) ${how#*|} ;; esac" "$UNREAD"
+done
+phone; echo 'case $CALL in *"getprop ro.build.fingerprint") exit 0 ;; esac' >"$P/hook"
+smoke proc-net 1 "a phone whose build is not read"
+contains "$out" "the phone's build was not read" "the reason"
+clean "a phone whose build is not read"
+# Two readings of nothing are not a phone read back as it was.
+phone; echo 'case $CALL in *"dumpsys connectivity") echo "Active default network: 100"; exit 0 ;; esac' >"$P/hook"
+smoke proc-net 2 "a phone whose default network is not read"
+contains "$out" "the phone could not be read whole before the session" "a snapshot of what was not read"
 fi
 
 if part readback; then

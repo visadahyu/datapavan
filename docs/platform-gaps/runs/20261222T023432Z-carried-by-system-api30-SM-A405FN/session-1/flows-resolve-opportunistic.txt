@@ -1,0 +1,21 @@
+udp 10.222.0.1:13939 10.222.0.53:53 10423 seen first=1797907499498 ask_us=3002 packets=1 - t12-2tiq2.gaps.example -
+udp 10.222.0.1:17416 10.222.0.53:53 10423 seen first=1797907501015 ask_us=2189 packets=1 - t19-2tiq2.gaps.example -
+udp 10.222.0.1:19220 10.222.0.53:53 10423 seen first=1797907500370 ask_us=5430 packets=1 - t16-2tiq2.gaps.example -
+udp 10.222.0.1:20496 10.222.0.53:53 10423 seen first=1797907500144 ask_us=4173 packets=1 - t15-2tiq2.gaps.example -
+udp 10.222.0.1:22736 10.222.0.53:53 10423 seen first=1797907496956 ask_us=3534 packets=1 - t0-2tiq2.gaps.example -
+udp 10.222.0.1:23959 10.222.0.53:53 10423 seen first=1797907498426 ask_us=2538 packets=1 - t7-2tiq2.gaps.example -
+udp 10.222.0.1:27109 10.222.0.53:53 10423 seen first=1797907498848 ask_us=2851 packets=1 - t9-2tiq2.gaps.example -
+udp 10.222.0.1:35385 10.222.0.53:53 10423 seen first=1797907497803 ask_us=1343 packets=1 - t4-2tiq2.gaps.example -
+udp 10.222.0.1:38392 10.222.0.53:53 10423 seen first=1797907500804 ask_us=3166 packets=1 - t18-2tiq2.gaps.example -
+udp 10.222.0.1:4370 10.222.0.53:53 10423 seen first=1797907498635 ask_us=1325 packets=1 - t8-2tiq2.gaps.example -
+udp 10.222.0.1:45074 10.222.0.53:53 10423 seen first=1797907497389 ask_us=1377 packets=1 - t2-2tiq2.gaps.example -
+udp 10.222.0.1:49456 10.222.0.53:53 10423 seen first=1797907500590 ask_us=3932 packets=1 - t17-2tiq2.gaps.example -
+udp 10.222.0.1:56330 10.222.0.53:53 10423 seen first=1797907498217 ask_us=2722 packets=1 - t6-2tiq2.gaps.example -
+udp 10.222.0.1:5745 10.222.0.53:53 10423 seen first=1797907497595 ask_us=1310 packets=1 - t3-2tiq2.gaps.example -
+udp 10.222.0.1:57833 10.222.0.53:53 10423 seen first=1797907499709 ask_us=2381 packets=1 - t13-2tiq2.gaps.example -
+udp 10.222.0.1:61316 10.222.0.53:53 10423 seen first=1797907497181 ask_us=1286 packets=1 - t1-2tiq2.gaps.example -
+udp 10.222.0.1:61488 10.222.0.53:53 10423 seen first=1797907499064 ask_us=4007 packets=1 - t10-2tiq2.gaps.example -
+udp 10.222.0.1:64655 10.222.0.53:53 10423 seen first=1797907498010 ask_us=1227 packets=1 - t5-2tiq2.gaps.example -
+udp 10.222.0.1:65520 10.222.0.53:53 10423 seen first=1797907499284 ask_us=4011 packets=1 - t11-2tiq2.gaps.example -
+udp 10.222.0.1:6739 10.222.0.53:53 10423 seen first=1797907499923 ask_us=4433 packets=1 - t14-2tiq2.gaps.example -
+others 0

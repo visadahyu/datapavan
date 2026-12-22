@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    BH7's reader: what an installed app can tell of the others without the network (ConnReader.java), with the two
+    permissions Datapavan holds for its audit, and no other: seeing the installed apps, and usage access, which the run
+    gives it over adb. It has no network and makes no connection.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.connfixture.reader">
+
+    <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+
+    <application android:label="Connection fixture, reader (lab)" android:hasCode="true">
+        <receiver
+            android:name="org.visadahyu.lab.connfixture.ConnReader"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

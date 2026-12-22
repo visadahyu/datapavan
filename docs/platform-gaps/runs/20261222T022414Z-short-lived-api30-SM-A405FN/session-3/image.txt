@@ -1,0 +1,6 @@
+maker samsung
+maker_version One UI 3.1
+fingerprint samsung/a40eea/a40:11/RP1A.200720.012/A405FNXXU4CWC3:user/release-keys
+security_patch 2023-03-01
+play_update 2022-11
+resolver none

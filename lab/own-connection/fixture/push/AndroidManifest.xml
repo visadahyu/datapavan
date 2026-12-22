@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    BH7's app that relies on the system's push service: it declares what an app built with Google's messaging library
+    declares (firebase-messaging's own manifest, read 2026-12-22: a service for com.google.firebase.MESSAGING_EVENT, not
+    exported; a receiver for com.google.android.c2dm.intent.RECEIVE that only a holder of c2dm's SEND may send to; the
+    permission to receive), and keeps no connection. It is registered with no push service, which needs an account: the
+    lab's broadcast stands for the push, and the app then makes one small request, as an app that a push woke does.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.connfixture.push">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="com.google.android.c2dm.permission.RECEIVE" />
+
+    <application android:label="Connection fixture, push (lab)" android:hasCode="true">
+        <activity
+            android:name="org.visadahyu.lab.connfixture.ConnFixture"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:permission="android.permission.DUMP" />
+        <receiver
+            android:name="org.visadahyu.lab.connfixture.ConnCommand"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+        <service
+            android:name="org.visadahyu.lab.connfixture.ConnPushStub$Messages"
+            android:exported="false">
+            <intent-filter android:priority="-500">
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <receiver
+            android:name="org.visadahyu.lab.connfixture.ConnPushStub$Receiver"
+            android:exported="true"
+            android:permission="com.google.android.c2dm.permission.SEND">
+            <intent-filter>
+                <action android:name="com.google.android.c2dm.intent.RECEIVE" />
+            </intent-filter>
+        </receiver>
+    </application>
+</manifest>

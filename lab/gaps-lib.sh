@@ -1,4 +1,4 @@
-# The pure helpers of lab/run.sh (ADR 0048; M1's pre-registration), which lab/gaps-tools/test-shell.sh tests apart
+# The pure helpers of lab/run.sh and lab/run-phone.sh (ADR 0048; M1's pre-registration), which lab/gaps-tools/test-shell.sh tests apart
 # from any emulator. Sourced, not executed; lab/run.sh copies it with itself into the run's tools.
 
 # The boots' observers, comma-separated, for the plan $1 (advanced, reference, both or none) and $2 boots. "both"
@@ -15,6 +15,99 @@ observer_plan() {
     done
     echo "$out"
 }
+
+# --- facts read of a device ------------------------------------------------------------------------------------------------
+# Each reads one answer of the device on stdin and prints one fact of it: its value; "unread" when what the fact stands in is
+# missing or of another shape; and "none" only when the list was read and holds no such entry. A caller whose read failed
+# passes nothing on, which reads as unread. Since 2026-12-22: before, a line that was not found gave none, off or 0.
+
+# A property ($1: the extended regular expression of its whole value).
+fact_word() {
+    local value
+    IFS= read -r value || true
+    value=${value%$'\r'}
+    if [[ $value =~ ^($1)$ ]]; then echo "$value"; else echo unread; fi
+}
+# The packages whose name is $1 (an extended regular expression, its dots in brackets) and their version codes, "name@code" a line in the list's
+# order, from "pm list packages --show-versioncode". Of a list of the APEX packages alone, $2 is ro.apex.updatable: a device
+# that says "false" has none, and its list is empty; any other empty list was not read.
+fact_packages() {
+    awk -v want="^($1)\$" -v updatable="${2:--}" '
+        { sub(/\r$/, "") }
+        /^[ \t]*$/ { next }
+        !/^package:[A-Za-z0-9_.]+ versionCode:[0-9]+$/ { strange = 1; next }
+        {
+            listed = 1
+            name = substr($1, 9)
+            if (name ~ want) { found = 1; print name "@" substr($2, 13) }
+        }
+        END { if (!found) print (strange || !listed && updatable != "false" ? "unread" : "none") }'
+}
+# The Google Play system update's month, from "dumpsys package com.google.android.modulemetadata": none on a device without that
+# package, which Android says in words.
+fact_play_update() {
+    awk '
+        { sub(/\r$/, "") }
+        month == "" && /^ *versionName=[0-9][0-9][0-9][0-9]-[0-9][0-9]([^0-9]|$)/ { month = substr($0, index($0, "=") + 1, 7) }
+        /^ *Unable to find package: com\.google\.android\.modulemetadata *$/ { absent = 1 }
+        END { print (month != "" ? month : absent ? "none" : "unread") }'
+}
+# The one-minute load, from /proc/loadavg.
+fact_load() {
+    awk 'NR == 1 && $1 ~ /^[0-9]+\.[0-9]+$/ && $2 ~ /^[0-9]+\.[0-9]+$/ { load = $1 } END { print (load == "" ? "unread" : load) }'
+}
+# The battery's level in percent and its temperature in degrees, "<level> <temperature>", from "dumpsys battery".
+fact_battery() {
+    awk '
+        { sub(/\r$/, "") }
+        level == "" && /^ *level: *[0-9]+ *$/ && $2 <= 100 { level = $2 }
+        warmth == "" && /^ *temperature: *-?[0-9]+ *$/ { warmth = $2 / 10 }
+        END { print (level == "" ? "unread" : level), (warmth == "" ? "unread" : warmth) }'
+}
+# Whether the screen is on, from "dumpsys power": Android writes "mWakefulness=Awake", One UI "getWakefulnessLocked()=Awake". Unread
+# where neither stands, holds a word that is not Android's, or the two disagree.
+fact_screen() {
+    awk '
+        { sub(/\r$/, "") }
+        /^ *(mWakefulness|getWakefulnessLocked\(\))=/ {
+            word = $0
+            sub(/^[^=]*=/, "", word)
+            sub(/ .*/, "", word)
+            state = word == "Awake" ? "on" : word ~ /^(Asleep|Dozing|Dreaming)$/ ? "off" : "unread"
+            if (screen == "") screen = state; else if (screen != state) screen = "unread"
+        }
+        END { print (screen == "" ? "unread" : screen) }'
+}
+# The thermal status, 0 to 6, from "dumpsys thermalservice".
+fact_thermal() {
+    awk '{ sub(/\r$/, "") } status == "" && /^ *Thermal Status: *[0-6] *$/ { status = $NF } END { print (status == "" ? "unread" : status) }'
+}
+# One UI's version, from ro.build.version.oneui ($1) or, where the phone does not name it, ro.build.version.sep ($2), its platform's,
+# which is 90000 above. A property that is not set answers nothing, as a read that failed does: so none is said only where the
+# phone's maker, a property that every phone has ($3, as fact_word gave it), was read by the same way, and neither names a
+# version (a platform of 90000 is older than One UI). A caller whose read of a property failed gives "unread" in its place.
+fact_one_ui() {
+    local v patch
+    if [[ $1 =~ ^[0-9]{5,6}$ ]]; then
+        v=$((10#$1))
+    elif [ -n "$1" ]; then
+        echo unread
+        return 0
+    elif [[ $2 =~ ^[0-9]{5,6}$ ]]; then
+        v=$((10#$2 - 90000))
+    elif [ -z "$2" ] && [ "$3" != unread ]; then
+        v=0
+    else
+        echo unread
+        return 0
+    fi
+    if [ "$v" -le 0 ]; then echo none; return 0; fi
+    if [ "$v" -lt 10000 ]; then echo unread; return 0; fi
+    patch=$((v % 100))
+    echo "One UI $((v / 10000)).$((v / 100 % 100))$([ "$patch" -eq 0 ] || echo ".$patch")"
+}
+FINGERPRINT_SHAPE='[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+:[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+:[a-z]+/[a-z,-]+'
+DATE_SHAPE='[0-9]{4}-[0-9]{2}-[0-9]{2}'
 
 # The network of the connected VPN, its netId, from `dumpsys connectivity` on stdin: the number in "network{N}" on the
 # line of a NetworkAgentInfo whose ni is a VPN's. Android 12 and later print "NetworkAgentInfo{network{N}  handle{..}
