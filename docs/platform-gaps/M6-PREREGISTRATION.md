@@ -224,6 +224,19 @@ run judges as a phone's run does. The review's other findings changed the tools 
 way out when its words cannot be written, the end of a closed tunnel's process, the count of a step's trials, and the shapes of
 address that the privacy check knows.
 
+**The second, 2026-12-22** (the tools of commit 15623f80eba5; one emulator of the same image): one session of each behaviour, each
+through the observer's tunnel with the routes judged, and each read back as it was found. Without the capture and with it the rows
+are the same: `proc-net`, `vpn-seen` and `loopback` `held`; `short-lived` `held`, 19 of 20 for UDP and 17 of 20 for TCP;
+`resolver-opportunistic` `measured`, 20 of 20. The whole capture holds no payload and no name of the lab's. A script killed in the
+middle of a step was again refused its next session until `--recover`, and the session was then made again. With another VPN up,
+the lab's second observer in the owner's place, the observer started as on a phone refused to start, and that VPN kept its
+place; and the observer's process ended when it was asked to stop and when Android gave its place to the other.
+
+**What neither showed.** On an emulator: a real call, a dialog of Play Protect, a cable pulled, a closed terminal, the ten minutes
+between sessions and the six hours of a timing run; these are tested on a fake phone alone (`lab/gaps-tools/test-phone.sh`). And
+anything of this phone's own: its maker's changes to Android, how it treats apps in the background, and whether its
+shell may read what the checks read. What cannot be read refuses the session.
+
 ## What M6 cannot claim
 
 - **One phone, one build, Android 11.** Not Samsung's phones, not later versions of One UI, not another maker's.
