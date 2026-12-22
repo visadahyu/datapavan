@@ -43,18 +43,44 @@ internal object TunnelRoutes {
     const val TOLD_MS = 5 * 60_000L
 
     /**
-     * How long the routes stay in halves at the most, by the time the phone is awake, where no quiet moment came with the screen
-     * off; and how long the last word of an update that is never finished counts ([UpdateComing.coming]).
+     * How long a tunnel's routes stay in halves at the most, by the time since boot, sleep counted, where no quiet moment came; and
+     * how long in a day an update that is being installed counts ([UpdateComing.left]).
      */
     const val MOST_MS = 60 * 60_000L
 
+    /** How soon the end of the halves is asked for again where a setup at [MOST_MS] did not bring it. */
+    private const val AGAIN_MS = 60_000L
+
+    /** What to do about routes in halves at a look, five minutes after the start, at a screen-off, and at [MOST_MS]. */
+    enum class Look { WAIT, QUIET, NOW }
+
     /**
-     * Whether a tunnel is set up with whole routes on the Android [sdk]: not while an update is [coming]; one that has them keeps
-     * them ([had]); else once
+     * Routes that [mayBeWhole] are made so at a quiet moment, whatever the screen does; at once where no app goes through a tool
+     * or a tunnel ([routed]), which alone has something to lose by a setup, and once they were halved for [MOST_MS].
+     */
+    fun look(mayBeWhole: Boolean, routed: Boolean, halvedFor: Long): Look = when {
+        !mayBeWhole -> Look.WAIT
+        !routed || halvedFor >= MOST_MS -> Look.NOW
+        else -> Look.QUIET
+    }
+
+    /** In how many ms to look again: as the routes may be whole ([wholeIn]), then at [MOST_MS], and after that again and again. */
+    fun nextLook(wholeIn: Long, halvedFor: Long): Long = if (wholeIn > 0) wholeIn else (MOST_MS - halvedFor).coerceAtLeast(AGAIN_MS)
+
+    /**
+     * In how many ms a tunnel in halves may have whole routes, 0 for now: once an update that is [coming] no longer counts, and
+     * once [told] passed, [TOLD_MS] but for the lab, as [whole] says.
+     */
+    fun wholeIn(sinceInstall: Long, up: Long, coming: Long, told: Long = TOLD_MS): Long =
+        maxOf(coming, minOf(told - sinceInstall.coerceAtLeast(0), told - up), 0)
+
+    /**
+     * Whether a tunnel is set up with whole routes on the Android [sdk]: not while an update is [coming], for as many ms yet; one
+     * that has them keeps them ([had]); else once
      * [TOLD_MS] passed since the install, [sinceInstall] by the phone's clock, or since the tunnel came up, [up] by the time since
      * boot, which began after the install, since an update ends the app. A clock set back since the install, [sinceInstall] below
      * 0, says nothing.
      */
-    fun whole(sdk: Int, had: Boolean, sinceInstall: Long, up: Long, coming: Boolean = false): Boolean =
-        sdk >= KEPT_OUT_SINCE || (!coming && (had || sinceInstall >= TOLD_MS || up >= TOLD_MS))
+    fun whole(sdk: Int, had: Boolean, sinceInstall: Long, up: Long, coming: Long = 0, told: Long = TOLD_MS): Boolean =
+        sdk >= KEPT_OUT_SINCE || (coming <= 0 && had) || wholeIn(sinceInstall, up, coming, told) == 0L
 }

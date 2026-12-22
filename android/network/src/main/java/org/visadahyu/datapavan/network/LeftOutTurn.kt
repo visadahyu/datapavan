@@ -23,6 +23,12 @@ internal enum class LeftOutTurn(val word: String) {
     NEXT_START("next");
 
     companion object {
+        /**
+         * Whether a setup takes the user's list where it [differs] from the tunnel's: one that is made for a network or for the list,
+         * one moment for both; not one [forRoutes] alone ([TunnelRoutes]), of which "at the next start" was told nothing.
+         */
+        fun takes(differs: Boolean, forRoutes: Boolean): Boolean = differs && !forRoutes
+
         fun of(word: String?): LeftOutTurn = entries.firstOrNull { it.word == word } ?: NOW
     }
 }

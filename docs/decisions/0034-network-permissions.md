@@ -594,14 +594,24 @@ longer in 17; nothing an app may call lifts it. *Seen by others:* Mullvad report
 
 **So below Android 17 the routes are in halves around an update:** 0.0.0.0/1 and 128.0.0.0/1, ::/1 and 8000::/1. They send every
 address into the tunnel, as one default route each does, and Android sets the filter only for a VPN that has a default route.
-- **Before it:** Android tells any app of the sessions in which packages are installed (`PackageInstaller.registerSessionCallback`,
-  no permission). One that names Advanced has the running tunnel set up again with halves, at once: a store makes it before it
-  downloads. Android's own installer, for a file, names the package too. `adb install` does not, and such an update keeps the chance
-  above. Of other apps' sessions a number is kept in memory, so that each is asked once.
+- **Before it:** Android tells every app of the sessions in which packages are installed (`PackageInstaller.registerSessionCallback`,
+  no permission). One in which Advanced would be installed has the running tunnel set up again with halves (`UpdateComing`):
+  - *only of an installer that could update Advanced anyway:* the one that installed it, or one that holds the permission to install
+    packages, as Google Play and Android's own installer do. Any other app may make such a session too, with no permission and
+    nothing shown, and would else choose when every app in the VPN can be reached (the review of 2026-12-23);
+  - *from when it is opened to be written,* not from when it is made, so that an update that waits for Wi-Fi costs nothing. Not
+    only from its commit: Android tells of that without waiting for anyone, so nothing says that the setup would be over before
+    the package is replaced;
+  - *for an hour a day at the most,* all such sessions together, by the time since boot.
+
+  Other sessions are kept in memory by their number alone. An update whose session names no package, as `adb install` makes one, or
+  that comes from an installer of neither kind, keeps the chance above.
 - **After it:** every tunnel set up within five minutes of an install or update, always-on's and the user's own among them.
-- **Whole again:** by one setup, five minutes after the start at the earliest, as the screen goes off, once no app that goes through a
-  tool or a tunnel moved anything for five seconds; and at the latest after an hour of the phone being awake. An update that is
-  announced and never finished counts for an hour after Android last said something of it.
+- **Whole again:** by one setup, for the routes alone, as soon as five minutes have passed or the update is given up, whatever the
+  screen does: at once where no app goes through a tool or a WireGuard configuration, else once none of those moved anything for five
+  seconds. An alarm of Android's asks for it, one or two after an update, so that it comes while the phone sleeps too.
+- **How long at the worst:** an hour after the update by the time since boot, where no quiet moment came, and before it the hour of
+  the update itself; later only while Android holds an alarm back, which it may do for some minutes on a phone that idles.
 - **What it costs.** Each of the two setups lets apps out for a moment, as every one does (2 to 38 ms by run 51076539201). While the
   routes are in halves, Android's filter is off for the apps too, and the network beneath can send them packets, as with no VPN:
   - *an app that listens on a port,* as one that shares files on the home network does, can be reached there, and **its answers leave
@@ -644,14 +654,21 @@ could not be set up again, and where an update ended the tunnel and the sealed s
 user's leave for notifications. The count is on the disk, or, while the sealed settings do not open and after a wipe, in the job.
 
 **What is kept:** the starts in a row, one number, beside the boot the tunnel last ran in, which was kept already
-(`network_state`, sealed; ADR 0047), with no time and no cause; and where the network screen was opened with the tunnel off
-though nothing ended it, Android's own time of Advanced's last install, until the tunnel runs again. A wipe takes all three.
+(`network_state`, sealed; ADR 0047), with no time and no cause; and whether Android took the
+running tunnel's job. A wipe takes all three.
 
 **What stays.** Apps go out directly until the tunnel is back: some seconds, which `lab/handover` measures on each version. Android
 spaces the restarts of all apps' services by ten seconds, and waits longer while memory is short, so this one may wait its turn. A
 "Force stop" in Android's settings is the user's own stop, and nothing starts after it. A process that dies twice before its first
 line runs says nothing until the job does, some twenty minutes later, and later still where Android holds back the jobs of an app
 it gave up. Phones whose makers end background apps in ways of their own are not measured.
+
+**Not said to the user yet:** that an update which kept the chance above left Android's filter on Advanced, which cuts every app off
+until the phone restarts. From the outside it looks like any network without an answer, and Android's own "validated" may be old. What
+could tell it surely is a test on the phone itself: a datagram to the all-hosts group with a time to live of 0, which leaves no
+phone, comes back to its own socket by the network's interface, where the filter drops it and the socket's own count of drops says
+so. That is read in the kernel's and Android's code, not tried; it needs a call in the native library, a notice, and a run on each
+version with the filter on.
 
 **A connection that an app opened while the tunnel was off** goes on after it is back (run 51109419413, Android 10, 12, 14 and 15): an
 open UDP socket's datagrams go through Advanced like the app's others. A TCP connection opened in the last moments stalls, since
@@ -664,5 +681,7 @@ once an update is announced; it stays off after the user's stop and a death, aft
 lab's own VPN holds the slot through a death and an update, and where that VPN takes the slot before the tunnel is back; in a crash
 loop it comes back three times, and then the notification stands; no notification says that the VPN is off once it is on again;
 and after the first install, each update and the setup that makes the routes whole, the app that Advanced passes on is answered
-and Android's filter does not hold Advanced. *Not run yet as built after run 51109419413:* the halves before an update, the job in
-its own process and the return by it, and Off and On at once.
+and Android's filter does not hold Advanced. In every case nothing leaves outside the tunnel from 1.5 s after it is back to the case's
+end: so it was on Android 10, 12, 14 and 15 in runs 51109419413 and 51171190050, judged again by this rule. An app with no permission
+that keeps a session open in which Advanced would be installed halves nothing; and the routes come to be whole by the network part's
+own alarm. *Not run yet as built after the review:* those two, and an update after a "Force stop" and Advanced's launcher alone.

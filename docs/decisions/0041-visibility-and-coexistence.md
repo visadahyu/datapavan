@@ -90,7 +90,9 @@ tunnel up again with the other set, and the tunnel keeps that set until its next
 built, the common set came back as soon as no network clashed).
 
 **What still differs.** The tunnel's DNS server (10.1.10.3) and its MTU (1500, or the narrowest met of late, ADR 0044 as
-amended on 2026-12-22, where NetGuard uses 10000) are Datapavan's own. An app that can list installed packages can still see that Advanced is installed. Hiding that a VPN
+amended on 2026-12-22, where NetGuard uses 10000) are Datapavan's own. Around an update of Advanced its routes are in halves for some
+minutes, below Android 17 (ADR 0034, amended on 2026-12-22), which any app in the VPN can read, and which tells it from other
+firewalls and that it was just updated. An app that can list installed packages can still see that Advanced is installed. Hiding that a VPN
 runs is not possible on stock Android. The probe app of decision 2 is to measure what an app outside the tunnel still
 sees. This decision narrows what the address alone says; it does not make Advanced invisible.
 

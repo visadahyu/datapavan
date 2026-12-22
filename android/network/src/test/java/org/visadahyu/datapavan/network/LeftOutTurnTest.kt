@@ -9,6 +9,14 @@ import org.visadahyu.datapavan.network.log.AppState
 
 /** When a changed list of the apps left out is taken (ADR 0041, amended on 2026-12-22). */
 class LeftOutTurnTest {
+    /** "At the next start" was told of a new network as the one exception, not of an update of Advanced. */
+    @Test
+    fun aSetupForTheRoutesAloneLeavesTheListAsItWaits() {
+        assertTrue(LeftOutTurn.takes(differs = true, forRoutes = false))
+        assertFalse(LeftOutTurn.takes(differs = true, forRoutes = true))
+        assertFalse("the same list", LeftOutTurn.takes(differs = false, forRoutes = false))
+    }
+
     /** The seconds, from the first look on, after which the moment is there, for the totals [looks]; null for never. */
     private fun quietAfter(vararg looks: Map<String, Long>, seconds: Int = 3): Int? {
         val moment = QuietMoment(seconds)

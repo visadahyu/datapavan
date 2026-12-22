@@ -462,6 +462,8 @@ class NetworkVpnService : VpnService() {
             // quiet moment says so (ADR 0041, amended on 2026-12-22).
             ACTION_APPLY_LEFT_OUT -> if (active) changeLeftOut(LeftOutTurn.of(intent.getStringExtra(EXTRA_TURN)))
             ACTION_RETURN -> startReturned(intent)
+            // An alarm of a tunnel that is gone starts nothing.
+            ACTION_LOOK_AT_HALVES -> if (meant) wholeRoutesLater() else stopSelf(startId)
             else -> {
                 // The user's own start, or Android's always-on VPN's: a row of returns ends with it, and one under way.
                 if (!active) {
@@ -557,17 +559,21 @@ class NetworkVpnService : VpnService() {
     }
 
     /**
-     * The routes of a tunnel set up just after an install, made whole ([TunnelRoutes]): asked at each screen-off, once Android has
-     * told of the install, and done at a quiet moment after it, when a setup again is least felt. Not while the user's list of
-     * apps left out waits for its own turn, since any setup takes it. Main thread only.
+     * Routes in halves are made whole ([TunnelRoutes.look]): asked by an alarm of Android's as they may be, whatever the screen
+     * does, at each screen-off, as an announced update is given up, and by a last alarm. Main thread only.
      */
     private fun wholeRoutesLater() {
-        if (!active || setup?.wholeRoutes != false || !wantedSetup().wholeRoutes) return
-        if (quiet != null || LeftOut.of(this).apps != leftOutTaken) return
-        QuietMoment().let {
-            quiet = it
-            lookForQuiet(it, forRoutes = true)
+        if (!active || setup?.wholeRoutes != false) return
+        when (TunnelRoutes.look(wantedSetup().wholeRoutes, routed = goesThroughAnother() != null, halvedFor())) {
+            TunnelRoutes.Look.WAIT -> Unit
+            TunnelRoutes.Look.NOW -> setUpAgain(forRoutes = true)
+            // One that is looked for already, for the user's list too, takes the routes with it.
+            TunnelRoutes.Look.QUIET -> if (quiet == null) QuietMoment().let {
+                quiet = it
+                lookForQuiet(it, forRoutes = true)
+            }
         }
+        lookAtHalves()
     }
 
     /**
@@ -1903,7 +1909,7 @@ class NetworkVpnService : VpnService() {
             TunnelState.ranSound(this)
             Carried.ranSound()
         }, soundCheck, Return.SOUND_MS)
-        boundHalves()
+        lookAtHalves()
         Carried.begin(this, goesOn = returning)
         carryAgain()
         keepProcess()
@@ -1990,8 +1996,8 @@ class NetworkVpnService : VpnService() {
      */
     private fun setUpAgain(evenUnchanged: Boolean = false, forRoutes: Boolean = false) {
         if (!active) return
-        // Whatever asks for it, a setup takes the user's list as it stands: one moment for both.
-        val another = LeftOut.of(this).apps != leftOutTaken
+        // A setup takes the user's list as it stands, one moment for both, but where it is made for the routes alone.
+        val another = LeftOutTurn.takes(LeftOut.of(this).apps != leftOutTaken, forRoutes)
         if (another) {
             takeLeftOut()
             applyRoutes()
@@ -2036,7 +2042,7 @@ class NetworkVpnService : VpnService() {
             stop()
             return
         }
-        boundHalves()
+        lookAtHalves()
         if (kept) setupsKept++ else setupsAnew++
         // Which way a setup went is what a stalled connection after it first asks (ADR 0044, unit 12b).
         Log.i(
@@ -2122,50 +2128,90 @@ class NetworkVpnService : VpnService() {
             wholeRoutes = TunnelRoutes.whole(
                 sdk = Build.VERSION.SDK_INT,
                 had = setup?.wholeRoutes == true || installTold,
-                sinceInstall = System.currentTimeMillis() - TunnelState.installed(this),
+                sinceInstall = sinceInstall(),
                 up = if (active) SystemClock.elapsedRealtime() - upSince else 0,
-                coming = update.coming,
+                coming = update.left,
+                told = tellingMs,
             ),
         )
     }
 
-    /** The routes in halves are made whole at the latest [TunnelRoutes.MOST_MS] after the setup that gave them. */
-    private fun boundHalves() {
-        main.removeCallbacksAndMessages(halvesLast)
-        if (setup?.wholeRoutes != false) return
-        main.postDelayed({
-            setUpAgain(forRoutes = true)
-            boundHalves()
-        }, halvesLast, TunnelRoutes.MOST_MS)
+    /** Since when the tunnel's routes are in halves, by the time since boot; null while they are whole. */
+    private var halvedAt: Long? = null
+
+    private fun halvedFor(): Long = halvedAt?.let { SystemClock.elapsedRealtime() - it } ?: 0
+
+    /** Android's own alarm for the next look, which also comes while the phone sleeps: one or two after an update, none else. */
+    private val lookAsk by lazy {
+        android.app.PendingIntent.getService(
+            this, 0, Intent(this, NetworkVpnService::class.java).setAction(ACTION_LOOK_AT_HALVES), android.app.PendingIntent.FLAG_IMMUTABLE,
+        )
     }
 
-    private val halvesLast = Any()
+    /** After each setup, and each look: sets the alarm for the next one, or takes it away ([TunnelRoutes.nextLook]). */
+    private fun lookAtHalves() {
+        val alarms = getSystemService(android.app.AlarmManager::class.java) ?: return
+        if (setup?.wholeRoutes != false) {
+            halvedAt = null
+            alarms.cancel(lookAsk)
+            return
+        }
+        val now = SystemClock.elapsedRealtime()
+        if (halvedAt == null) halvedAt = now
+        val wholeIn = TunnelRoutes.wholeIn(sinceInstall(), if (active) now - upSince else 0, update.left, tellingMs)
+        alarms.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, now + TunnelRoutes.nextLook(wholeIn, halvedFor()), lookAsk)
+    }
+
+    private fun sinceInstall(): Long = System.currentTimeMillis() - TunnelState.installed(this)
+
+    /** [TunnelRoutes.TOLD_MS], but for the lab, which does not wait as long. */
+    private var tellingMs = TunnelRoutes.TOLD_MS
 
     /** An update of Advanced, told by Android while the tunnel runs, has the routes halved before it ends this process ([TunnelRoutes]). */
-    private val update by lazy {
-        UpdateComing(packageName, { id ->
-            try {
-                packageManager.packageInstaller.getSessionInfo(id)?.appPackageName
-            } catch (e: RuntimeException) {
-                null
-            }
-        }, SystemClock::elapsedRealtime)
+    private val update by lazy { UpdateComing(::sessionOf, SystemClock::elapsedRealtime) }
+
+    private fun sessionOf(id: Int): UpdateComing.Session? = try {
+        packageManager.packageInstaller.getSessionInfo(id)?.let { session ->
+            val own = (session.appPackageName ?: return null) == packageName
+            UpdateComing.Session(own, trusted = own && UpdateComing.trusted(session.installerPackageName, installedBy()) {
+                packageManager.checkPermission(android.Manifest.permission.INSTALL_PACKAGES, it) == PackageManager.PERMISSION_GRANTED
+            })
+        }
+    } catch (e: RuntimeException) {
+        null
+    }
+
+    private fun installedBy(): String? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        try {
+            packageManager.getInstallSourceInfo(packageName).installingPackageName
+        } catch (e: PackageManager.NameNotFoundException) {
+            null
+        }
+    } else {
+        @Suppress("DEPRECATION")
+        packageManager.getInstallerPackageName(packageName)
     }
 
     private val installs = object : android.content.pm.PackageInstaller.SessionCallback() {
-        private fun sign(id: Int) {
-            if (!update.sign(id) || !active || setup?.wholeRoutes != true) return
+        private fun sign(id: Int, opened: Boolean) {
+            if (!update.sign(id, opened) || !active || setup?.wholeRoutes != true) return
             Log.i(TAG, "An update of Advanced is being installed: the routes are halved")
             setUpAgain(forRoutes = true)
         }
 
-        override fun onCreated(sessionId: Int) = sign(sessionId)
-        override fun onBadgingChanged(sessionId: Int) = sign(sessionId)
-        override fun onActiveChanged(sessionId: Int, active: Boolean) = sign(sessionId)
+        override fun onCreated(sessionId: Int) = sign(sessionId, opened = false)
+        override fun onBadgingChanged(sessionId: Int) = sign(sessionId, opened = false)
+        override fun onActiveChanged(sessionId: Int, active: Boolean) = sign(sessionId, opened = active)
+
+        /** Asked of a session at its end alone, where one that had no name may have one: of another app's there are a hundred words. */
         override fun onProgressChanged(sessionId: Int, progress: Float) {
-            if (progress >= UpdateComing.INSTALLING || update.coming) sign(sessionId)
+            if (progress >= INSTALLING) sign(sessionId, opened = true)
         }
-        override fun onFinished(sessionId: Int, success: Boolean) = update.finished(sessionId)
+
+        override fun onFinished(sessionId: Int, success: Boolean) {
+            update.finished(sessionId)
+            wholeRoutesLater()
+        }
     }
 
     /** From before the tunnel is set up until [close], where Android does not keep the VPN's own app out itself. */
@@ -2173,8 +2219,8 @@ class NetworkVpnService : VpnService() {
         if (Build.VERSION.SDK_INT >= TunnelRoutes.KEPT_OUT_SINCE) return
         try {
             packageManager.packageInstaller.registerSessionCallback(installs, main)
-            // One that was begun before; a session that nothing works on may lie there for days.
-            for (session in packageManager.packageInstaller.allSessions) if (session.isActive) update.sign(session.sessionId)
+            // One that is being written already; one that nothing works on may lie there for days.
+            for (session in packageManager.packageInstaller.allSessions) if (session.isActive) update.sign(session.sessionId, opened = true)
         } catch (e: RuntimeException) {
             Log.w(TAG, "Android tells of no installs here", e)
         }
@@ -2318,7 +2364,8 @@ class NetworkVpnService : VpnService() {
         settingsReleasing = false
         main.removeCallbacksAndMessages(settingsRetry)
         main.removeCallbacksAndMessages(soundCheck)
-        main.removeCallbacksAndMessages(halvesLast)
+        halvedAt = null
+        getSystemService(android.app.AlarmManager::class.java)?.cancel(lookAsk)
         packageManager.packageInstaller.unregisterSessionCallback(installs)
         gaps.cancel()
         main.removeCallbacksAndMessages(quietLook)
@@ -2738,6 +2785,15 @@ class NetworkVpnService : VpnService() {
             }
             // The service beside this one ended and not started again, as a maker's Android may do.
             if ("keeper-end" in args.orEmpty()) writer.println("keeper-end ${Return.endKeeper(this)}")
+            // Android taken to have told of the install in as many ms from now: what follows is the network part's own.
+            args.orEmpty().indexOf("routes-told").takeIf { it >= 0 }?.let { at ->
+                val ms = args?.getOrNull(at + 1)?.toLongOrNull() ?: 0
+                main.post {
+                    tellingMs = maxOf(sinceInstall(), SystemClock.elapsedRealtime() - upSince) + ms
+                    lookAtHalves()
+                }
+                writer.println("routes-told $ms")
+            }
             if ("routes-whole" in args.orEmpty()) {
                 main.post {
                     installTold = true
@@ -3960,6 +4016,12 @@ class NetworkVpnService : VpnService() {
 
         /** The tunnel's return by itself ([Return]). */
         const val ACTION_RETURN = "org.visadahyu.datapavan.network.RETURN"
+
+        /** Android's alarm for the routes in halves ([wholeRoutesLater]). */
+        private const val ACTION_LOOK_AT_HALVES = "org.visadahyu.datapavan.network.LOOK_AT_HALVES"
+
+        /** From this share of a session's progress on Android itself installs it (`PackageInstallerSession`, Android 10 to 16). */
+        private const val INSTALLING = 0.8f
 
         /**
          * From the network screens and the store itself: the user's choice for one app changed (the proxy record's unit
