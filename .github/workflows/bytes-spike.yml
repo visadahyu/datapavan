@@ -1,0 +1,215 @@
+# BH4's spike of Android's count against the tunnel (DESIGN §13.3, BH4; docs/spikes/2026-12-bh4-byte-count.md): Advanced's
+# debug build and the lab's byte fixtures are built once (lab/byte-count/build.sh), then lab/byte-count/run.sh moves known
+# bytes inside the tunnel and beside it on an emulator of each Android version the spike names, a job each, with the lab's
+# own server on the runner, and keeps each run's files (Android's counts by the shell and by the call an app may make, the
+# tunnel's own, the server's, the check's summary) as an artifact. A job is green only where its version passes; its summary
+# says which rule passes, what fails, or why the run could not be judged. It changes nothing CI runs, and runs only on
+# pushes to the spike's branch that change what it runs, or by hand.
+#
+# Each version's system image is pinned by lab/byte-count/emulator-images.tsv. Android 15 and 17 are not run: W4 measured
+# them (DESIGN, W4, 2026-11-09 and 2026-11-10). Android 11, which W4 measured too, is run to show how its double count is
+# told and handled.
+name: Byte count spike (BH4)
+
+on:
+  push:
+    branches: [bh4-spike]
+    paths:
+      - ".github/workflows/bytes-spike.yml"
+      - "lab/byte-count/**"
+      - "android/**"
+      - "core/**"
+      - "scripts/adb-ui.sh"
+      - "scripts/emulator-image.sh"
+      - "scripts/emulator-networks.sh"
+      - "scripts/emulator-stop.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: bytes-spike-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      CARGO_NDK_VERSION: "4.1.2"
+      CARGO_DENY_VERSION: "0.20.2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      - name: Validate the Gradle wrapper jar against the official checksum
+        run: |
+          version=$(sed -n 's/.*gradle-\([0-9.]*\)-bin\.zip.*/\1/p' android/gradle/wrapper/gradle-wrapper.properties)
+          expected=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 "https://services.gradle.org/distributions/gradle-${version}-wrapper.jar.sha256")
+          echo "${expected}  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Android SDK packages
+        run: |
+          ndk=$(sed -n 's/^ *ndkVersion = "\(.*\)"/\1/p' android/app/build.gradle.kts)
+          test -n "$ndk"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-37.0" "build-tools;37.0.0" "ndk;$ndk"
+
+      # The same cache as ci.yml's build job, so that a branch run restores main's tools.
+      - name: Cache cargo tools and registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-ndk
+            ~/.cargo/bin/cargo-deny
+            ~/.cargo/registry
+          key: cargo-${{ runner.os }}-ndk${{ env.CARGO_NDK_VERSION }}-deny${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('core/Cargo.lock', 'rust-toolchain.toml') }}
+
+      - name: Rust toolchain and cargo-ndk
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          command -v cargo-ndk || cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
+
+      - name: Cache Gradle's distribution and Hugo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            build/tools
+          key: downloads-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'scripts/build-site.sh') }}
+
+      - name: Fetch Gradle's distribution with the workflow's token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-fetch.sh
+
+      - name: Restore Gradle's dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/*.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: gradle-modules-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle/verification-metadata.xml', 'android/gradle/libs.versions.toml', 'android/*.gradle.kts', 'android/*/build.gradle.kts', 'scripts/prepush-resolve.init.gradle.kts') }}
+          restore-keys: |
+            gradle-modules-${{ runner.os }}-
+
+      - name: Gradle's plugins and dependencies
+        timeout-minutes: 15
+        run: scripts/check.sh resolve
+
+      # Advanced's debug build, with the engine as it ships, and the three fixtures.
+      - name: Advanced's debug build and the byte fixtures
+        run: lab/byte-count/build.sh
+
+      - name: Keep the APKs for the emulators
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: bytes-spike-apks
+          path: |
+            build/byte-count/advanced.apk
+            build/byte-fixture/byte-fixture-in.apk
+            build/byte-fixture/byte-fixture-out.apk
+            build/byte-fixture/byte-fixture-reader.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  emulator:
+    name: Android ${{ matrix.android }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: "10", api: "29" }
+          - { android: "11", api: "30" }
+          - { android: "12", api: "31" }
+          - { android: "13", api: "33" }
+          - { android: "14", api: "34" }
+          - { android: "16", api: "36" }
+    env:
+      EMULATOR_IMAGES: ${{ github.workspace }}/lab/byte-count/emulator-images.tsv
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Fetch the APKs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bytes-spike-apks
+          path: build
+
+      - name: Free disk space for the emulator
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h / | tail -1
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # As ci.yml's step: the image the runner will ask for, installed first with tries of its own; which revision
+      # boots is the pin's (lab/byte-count/emulator-images.tsv, by EMULATOR_IMAGES).
+      - name: The system image
+        timeout-minutes: 15
+        run: scripts/emulator-image.sh install ${{ matrix.api }}
+
+      # The emulator's local time near midday at its boot, as ci.yml's: the tunnel's own count is read from the connection
+      # log's records of the device's day, which must not end during the run.
+      - name: The emulator's time zone
+        id: zone
+        run: echo "zone=$(scripts/emulator-shard.sh zone)" >>"$GITHUB_OUTPUT"
+
+      - name: The scripted cases
+        timeout-minutes: 42
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          emulator-build: "16970787"
+          pre-emulator-launch-script: scripts/emulator-image.sh pin ${{ matrix.api }}
+          profile: pixel_7
+          disable-animations: true
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -timezone ${{ steps.zone.outputs.zone }}
+          # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's
+          # stop is on the run's line, and the step ends with the run's status.
+          script: |
+            timeout -k 30 34m lab/byte-count/run.sh --serial emulator-5554 --out "build/byte-log/android-${{ matrix.android }}"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+
+      - name: The version's verdict
+        if: always()
+        run: |
+          summary="build/byte-log/android-${{ matrix.android }}/summary.txt"
+          { echo '```'; if [ -f "$summary" ]; then cat "$summary"; else echo "Android ${{ matrix.android }}: no summary: the run ended before its check"; fi; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the run's files
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: byte-log-android-${{ matrix.android }}
+          path: build/byte-log/
+          if-no-files-found: warn
+          retention-days: 30
