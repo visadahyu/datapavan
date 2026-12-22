@@ -617,7 +617,8 @@ class Look:
             return "silence" if went.how == "timeout" and still else went.how if went.how in ACTIVE else None
 
         def rate(went):
-            return went.curve[-1][1] / went.curve[-1][0]
+            """Over the time to its last bytes; for one that stopped, over all the time it was given."""
+            return went.curve[-1][1] / (went.took if stopped(went) else went.curve[-1][0])
         near = [went for went in reached if went.arm.host in "ab"]
         control = [went for went in reached if went.arm.name == "c"]
         looks = [("name", None, lambda went: went.arm.name == "x", near)]
@@ -632,7 +633,10 @@ class Look:
             if differ(test, rest, part):
                 p = exact.fisher(test.failed, test.n, rest.failed, rest.n)
                 found.setdefault("cut-" + word, []).append((p, str(about), test, rest))
-            on, beside = ([went for went in side.tries if not stopped(went)] for side in (test, rest))
+                continue
+            # A transfer held to a trickle on a link that loses packets now and then stands still for the whole silence: where
+            # those that stopped are no finding by themselves, they are slow ones.
+            on, beside = test.tries, rest.tries
             if not on or not beside:
                 continue
             fast, other = list(map(rate, on)), list(map(rate, beside))

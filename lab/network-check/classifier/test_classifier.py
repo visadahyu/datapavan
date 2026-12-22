@@ -572,6 +572,12 @@ class Rule(unittest.TestCase):
         trickle = {"how": "timeout", "ms": 20_000.0, "curve": made.curve(1, 21_000, 19_400)}
         self.only(of(trickle, "get-x"), "slow-name")
 
+    def test_some_stop_and_some_trickle(self):
+        """What a hard throttle does on a link that loses packets: half of each is one thing, slower."""
+        def network(arm, number):
+            return (self.stop("get-x") if number % 2 else self.slow(1, "get-x"))(arm, number)
+        self.only(network, "slow-name")
+
     def test_a_try_that_was_not_run_counts_nowhere(self):
         found = looked(of(made.SKIPPED, "tls-x"))
         self.assertEqual((found["tls-name"].verdict, found["tls-name"].test), (UNKNOWN, None))
