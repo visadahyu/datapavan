@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
-# lab/own-connection/run.sh's paths on a made-up device (test_device.py), its night 300 times faster than the clock, with the
-# real server and the real check, no emulator:
+# lab/own-connection/run.sh's paths on a made-up device (test_device.py), with the real server and the real check, no
+# emulator. The night is whole, by a clock of its own: each `sleep` of the script moves it on by what it asks and returns at
+# once, and nothing else moves it, so that what the test asserts does not depend on how fast this computer is.
 #
 # - the phases force Doze's steps in their order, with the screen off and the device off its charger, try again where
 #   Android refuses a step, and give the device back at the end;
+# - each phase lasts what check.py's table says, to the second, with a sample every 30 s;
 # - the apps the table exempts are exempted and no other, and the app built for push is woken once a phase that says so,
 #   each time with the network opened to it first;
 # - nothing is asked of Advanced in the night, which would lift Android's freezer;
-# - the files are what the check reads: it finds each app at the server, in the log and in the trace, and stops only at a
-#   night of some seconds;
+# - the files are what the check reads: every phase is what it is called, each app's connections are at the server, in the log
+#   and in the trace, and it misses only what the device never made: a connection kept with signs of life;
 # - where the device refuses deep Doze, the check says so and judges nothing.
 #
 #   lab/own-connection/test-run.sh
@@ -23,25 +25,38 @@ PEM="$ROOT/build/connection-fixture/server.pem"
 [ -s "$PEM" ] || { echo "no $PEM: run lab/own-connection/fixture/build.sh first" >&2; exit 2; }
 mkdir "$WORK/bin"
 printf '#!/usr/bin/env bash\nexec python3 -I %q adb "$@"\n' "$HERE/test_device.py" >"$WORK/bin/adb"
-chmod +x "$WORK/bin/adb"
+# The clock's one hand, whole seconds alone. Written aside and renamed: the device and the server read it at any moment.
+cat >"$WORK/bin/sleep" <<'SLEEP'
+#!/usr/bin/env bash
+[[ ${1:-} =~ ^[0-9]+$ ]] || { echo "the made-up clock moves by whole seconds, not '${1:-}'" >&2; exit 2; }
+now=$(<"$OWN_CONNECTION_CLOCK")
+echo $((now + $1 * 1000)) >"$OWN_CONNECTION_CLOCK.new"
+mv "$OWN_CONNECTION_CLOCK.new" "$OWN_CONNECTION_CLOCK"
+SLEEP
+chmod +x "$WORK/bin/adb" "$WORK/bin/sleep"
 : >"$WORK/advanced.apk"
-export OWN_CONNECTION_SPEED=300 PATH="$WORK/bin:$PATH"
 
 for mode in plain no-deep; do
     out="$WORK/$mode"
     mkdir "$out"
-    export TEST_DEVICE="$out/device"
+    export TEST_DEVICE="$out/device" OWN_CONNECTION_CLOCK="$out/clock"
+    echo 1797900000000 >"$OWN_CONNECTION_CLOCK"
+    fail() {
+        echo "lab/own-connection/test-run.sh: $mode: $1" >&2
+        for file in "$out/said.txt" "$out/device.txt" "$TEST_DEVICE.history"; do tail -n 40 "$file" >&2; done
+        exit 1
+    }
     python3 -I "$HERE/test_device.py" serve "$TEST_DEVICE" "$PEM" "$mode" 2>"$out/device.txt" &
     DEVICE=$!
-    for _ in $(seq 1 50); do [ ! -S "$TEST_DEVICE" ] || break; sleep 0.1; done
+    for _ in $(seq 1 600); do [ ! -S "$TEST_DEVICE" ] || break; sleep 0.1; done
     port=$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
     code=0
-    GITHUB_ACTIONS="" timeout 300 "$HERE/run.sh" --serial emulator-5554 --out "$out/run" --port "$port" --advanced "$WORK/advanced.apk" \
-        >"$out/said.txt" 2>&1 || code=$?
+    # The bound is for a run that hangs, never for a slow one.
+    PATH="$WORK/bin:$PATH" GITHUB_ACTIONS="" timeout 1200 "$HERE/run.sh" --serial emulator-5554 --out "$out/run" --port "$port" \
+        --advanced "$WORK/advanced.apk" >"$out/said.txt" 2>&1 || code=$?
     kill "$DEVICE"
     wait "$DEVICE" 2>/dev/null || true
     DEVICE=""
-    fail() { echo "lab/own-connection/test-run.sh: $mode: $1" >&2; for file in "$out/said.txt" "$out/device.txt" "$TEST_DEVICE.history"; do tail -n 40 "$file" >&2; done; exit 1; }
     [ "$code" = 2 ] || fail "run.sh ended with $code, not 2"
     summary=$(cat "$out/run/summary.txt")
     missing=$(grep '^missing: ' <<<"$summary" || true)
@@ -49,12 +64,22 @@ for mode in plain no-deep; do
         grep -q "^missing: the phase deep was not Doze's" <<<"$missing" || fail "the check did not say that there was no deep Doze"
         continue
     fi
-    [ "$(wc -l <<<"$missing")" = 1 ] && grep -q "^missing: the night was -\{0,1\}0\.[0-9]* min alone$" <<<"$missing" || fail "the check misses more than the night's length: $missing"
+    [ "$missing" = "missing: the server saw no app keep a connection, so that there was nothing to state" ] ||
+        fail "the check misses more than what the device never made: $missing"
+    [ "$(python3 -I "$HERE/check.py" --night | cut -d' ' -f1,2)" = "$(awk '{ print $1, $3 - $2 }' "$out/run/phases.tsv")" ] ||
+        fail "the phases did not last what the table says: $(paste -sd';' "$out/run/phases.tsv")"
+    samples=$(python3 -I "$HERE/check.py" --night | awk '{ n += int(($2 + 29) / 30) } END { print n }')
+    [ "$(wc -l <"$out/run/states.tsv")" = "$samples" ] || fail "$(wc -l <"$out/run/states.tsv") samples, not $samples"
+    apps=$(python3 -I "$HERE/check.py" --roles | wc -l)
+    [ "$(grep -c '^ok   log: .*: 1 connection(s) at the server, 1 of them in the log$' <<<"$summary")" = $((apps - 1)) ] &&
+        grep -q '^ok   log: push: 5 connection(s) at the server, 5 of them in the log$' <<<"$summary" ||
+        fail "an app's connection is not at the server and in the log: $(grep ' log: ' <<<"$summary")"
     [ "$(grep -c '^drain ' "$out/run/run.txt")" = 1 ] && [ "$(find "$out/run" -name 'trace-*.bin' | wc -l)" = 1 ] || fail "the trace was not drained once"
     ! sed -n '/^battery unplug$/,/^battery reset$/p' "$TEST_DEVICE.history" | grep -q "^asked Advanced$" || fail "Advanced was asked in the night"
     grep -q "^asked Advanced$" "$TEST_DEVICE.history" || fail "the made-up device does not say when Advanced is asked"
     steps=$(grep -vE '^(exempt|opened|tempwhitelist|woken|asked Advanced|key KEYCODE_HOME)' "$TEST_DEVICE.history" | paste -sd, -)
-    wanted="key KEYCODE_WAKEUP,battery unplug,disable all,key KEYCODE_SLEEP,enable all,force-idle light,step light,force-idle deep,force-idle deep,step deep,force-idle deep,unforce,enable all,battery reset,key KEYCODE_WAKEUP"
+    wanted="key KEYCODE_WAKEUP,battery unplug,disable all,key KEYCODE_SLEEP,enable all,force-idle light,step light,force-idle deep,force-idle deep"
+    wanted+=",step deep,force-idle deep,unforce,enable all,battery reset,key KEYCODE_WAKEUP"
     [ "$steps" = "$wanted" ] || fail "the night's steps were $steps"
     [ "$(sed -n 's/^exempt //p' "$TEST_DEVICE.history" | sed 's/.*\.//' | paste -sd, -)" = fgsx,nonex,svcx ] || fail "other apps were exempted"
     [ "$(grep -A1 '^tempwhitelist .*\.push$' "$TEST_DEVICE.history" | grep -c '^woken$')" = 5 ] || fail "the app built for push was not woken five times"

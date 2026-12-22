@@ -38,11 +38,6 @@ LAB=org.visadahyu.lab.connfixture
 ACT=$LAB.ConnFixture
 CMD=$LAB.ConnCommand
 READER=$LAB.ConnReader
-# How many times faster than the clock the night goes: 1, but for lab/own-connection/test-run.sh and its made-up device.
-SPEED=${OWN_CONNECTION_SPEED:-1}
-# How often the night reads the device, in the night's seconds; seldom in that test, where each reading costs the same.
-EVERY=30
-[ "$SPEED" = 1 ] || EVERY=150
 
 SERIAL="" OUT="" PORT=8805 CHECK=1 PHONE=0 BIND=127.0.0.1 INSTALLED=0
 ADVANCED_APK="$ROOT/build/own-connection/advanced.apk"
@@ -73,8 +68,6 @@ export ANDROID_SERIAL=$SERIAL
 ad() { timeout -k 5 90 adb -s "$SERIAL" "$@" </dev/null; }
 say() { echo "== $*" | tee -a "$OUT/run.log"; }
 die() { echo "!! $*" | tee -a "$OUT/run.log" >&2; exit 1; }
-# Waits $1 seconds of the night.
-night_sleep() { sleep "$(awk -v s="$1" -v speed="$SPEED" 'BEGIN { printf "%.3f", s / speed }')"; }
 
 [ "$(ad get-state 2>/dev/null)" = device ] || { echo "no device $SERIAL" >&2; exit 1; }
 qemu=$(ad shell getprop ro.kernel.qemu | tr -d '\r')$(ad shell getprop ro.boot.qemu | tr -d '\r')
@@ -337,7 +330,7 @@ force() {
         answer=$(ad shell dumpsys deviceidle force-idle "$1" | tr -d '\r' | paste -sd' ' -)
         ! doze_is "$1" IDLE || return 0
         echo "== forcing $1 Doze, try $try: $answer" >>"$OUT/run.log"
-        night_sleep 5
+        sleep 5
     done
     say "$1 Doze could not be forced: $answer"
 }
@@ -347,7 +340,7 @@ step() {
     for try in 1 2 3; do
         say "stepped: $(ad shell dumpsys deviceidle step "$1" | tr -d '\r' | paste -sd' ' -)"
         ! doze_is "$1" IDLE_MAINTENANCE || return 0
-        night_sleep 2
+        sleep 2
     done
     say "no window of $1 Doze opened"
 }
@@ -395,16 +388,12 @@ for line in "${NIGHT[@]}"; do
         sample
         samples=$((samples + 1))
         [ $((samples % 5)) != 0 ] || keep_lines
-        part=$((seconds - spent < EVERY ? seconds - spent : EVERY))
+        part=$((seconds - spent < 30 ? seconds - spent : 30))
         if [ "$wake" -gt "$spent" ] && [ "$wake" -le $((spent + part)) ]; then wake_push; fi
         # By the device's clock, so that what the samples take does not stretch the phase.
         spent=$((spent + part))
-        if [ "$SPEED" = 1 ]; then
-            left=$((begun + spent - $(device_s)))
-            [ "$left" -le 0 ] || sleep "$left"
-        else
-            night_sleep "$part"
-        fi
+        left=$((begun + spent - $(device_s)))
+        [ "$left" -le 0 ] || sleep "$left"
     done
     printf '%s\t%s\t%s\n' "$phase" "$begun" "$(device_s)" >>"$OUT/phases.tsv"
 done
@@ -415,14 +404,14 @@ keep_lines
 # The whole night's trace: some thousands of counts, far below its room of a million.
 drain night
 # The seconds not told yet get their app's state (ADR 0046: a reading at most every 5 s, with the screen on), then the log.
-night_sleep 12
+sleep 12
 export_log "$FROM" log-night.jsonl
 # The records cut every few seconds: what the engine counts of a keep-alive that carries no byte, by its time.
 kinds=$(device_s)000
 echo "kinds $kinds" >>"$OUT/run.txt"
 for _ in $(seq 1 24); do
     net log-flush >/dev/null
-    night_sleep 4
+    sleep 4
 done
 export_log "$kinds" log-kinds.jsonl
 facts end

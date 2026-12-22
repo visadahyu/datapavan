@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """A made-up Android for lab/own-connection/test-run.sh: it answers what run.sh asks of adb, keeps Doze's state as
 `dumpsys deviceidle` moves it, opens each app's connection to the real server.py, and gives the engine's trace and the
-connection log in the lab's own formats, one small record for each app. It knows nothing of the night's traffic: that is
-check.py's self-test's.
+connection log in the lab's own formats, one small record for each connection. It knows nothing of the night's traffic: that is
+check.py's self-test's. Its clock is the file $OWN_CONNECTION_CLOCK, which the script's own sleeps move and nothing else.
 
     lab/own-connection/test_device.py serve SOCKET PEM MODE   the device; MODE is "plain", or "no-deep": it refuses deep Doze
     lab/own-connection/test_device.py adb ARGS...             one adb command, to the device at $TEST_DEVICE
@@ -32,6 +32,22 @@ def check():
     return module
 
 
+def clock():
+    return int(pathlib.Path(os.environ["OWN_CONNECTION_CLOCK"]).read_text(encoding="ascii"))
+
+
+def reach(address, seconds=60):
+    """A connection to the lab's server, which the run starts a moment before, however long this computer takes."""
+    until = time.monotonic() + seconds
+    while True:
+        try:
+            return socket.create_connection(address)
+        except ConnectionRefusedError:
+            if time.monotonic() > until:
+                raise
+            time.sleep(0.05)
+
+
 class Device:
     def __init__(self, pem, mode, path):
         self.check, self.mode, self.history_file = check(), mode, path + ".history"
@@ -40,7 +56,7 @@ class Device:
         self.light, self.deep, self.enabled, self.forced = "ACTIVE", "ACTIVE", True, False
         self.screen, self.charging, self.tunnel = True, True, False
         self.exempt, self.log, self.files, self.number, self.refusals = set(), [], {}, 0, 1
-        self.begun, self.flows, self.context = int(time.time() * 1000), {}, ssl.create_default_context(cafile=pem)
+        self.begun, self.flows, self.context = clock(), [], ssl.create_default_context(cafile=pem)
         self.context.check_hostname = False
 
     def did(self, what):
@@ -50,13 +66,13 @@ class Device:
 
     def app(self, package, x):
         """An app opened: its one connection to the lab's server, held open."""
-        name, now = package.rpartition(".")[2], int(time.time() * 1000)
+        name, now = package.rpartition(".")[2], clock()
         host, port = x["server"].split(":")
         assert host == "10.0.2.2", "an emulator reaches the computer at 10.0.2.2"
-        conn = self.context.wrap_socket(socket.create_connection(("127.0.0.1", int(port))), server_hostname=f"{name}.bh7.invalid")
+        conn = self.context.wrap_socket(reach(("127.0.0.1", int(port))), server_hostname=f"{name}.bh7.invalid")
         conn.sendall(f"GET /get?role={name}&conn=1&at={now}&size=10 HTTP/1.1\r\n\r\n".encode())
         conn.recv(4096)
-        self.flows.setdefault(name, []).append((now, conn))
+        self.flows.append((len(self.flows) + 1, name, now, conn))
         head = f"{now / 1000:.3f}  1  2 I ConnFixture: run={x['run']} role={name} uid={self.uids[package]} at={now} up={now - self.begun} awake={now - self.begun}"
         self.log += [f"{head} {said}" for said in (["kind=fetched size=2000"] if x.get("cmd") == "fetch" else ["kind=open conn=1 port=1", "kind=left"])]
 
@@ -104,7 +120,7 @@ class Device:
             return "  lab-trace started 1048576"
         if "lab-trace drain" in line:
             self.number += 1
-            events = [(int(at - self.begun) + 1, self.uids[f"{LAB}.{n}"], self.uids[f"{LAB}.{n}"], False, False, 10) for n, conns in self.flows.items() for at, _ in conns[:1]]
+            events = [(at - self.begun + 1, ident, self.uids[f"{LAB}.{n}"], False, False, 10) for ident, n, at, _ in self.flows]
             self.files[f"trace-{self.number}.bin"] = trace.encode(sorted(events), wall_start=self.begun, boot_start=1, still_on=True)
             return f"  lab-trace drain-started {self.number} {len(events)} 0"
         if "lab-trace poll" in line:
@@ -113,9 +129,9 @@ class Device:
             return f"  log-json {words[-1]} 12"
         if "log-json" in line:
             self.number += 1
-            records = [{"kind": "segment", "flow": self.uids[f"{LAB}.{n}"], "uid": self.uids[f"{LAB}.{n}"], "start": conns[0][0], "end": conns[0][0] + 9, "up": 1, "down": 1,
+            records = [{"kind": "segment", "flow": ident, "uid": self.uids[f"{LAB}.{n}"], "start": at, "end": at + 9, "up": 1, "down": 1,
                         "wireUp": 1, "wireDown": 1, "protocol": 6, "continues": True, "address": "10.0.2.2", "port": 1, "name": f"{n}.bh7.invalid", "state": 3}
-                       for n, conns in self.flows.items()]
+                       for ident, n, at, _ in self.flows]
             self.files[f"log-{self.number}.jsonl"] = "".join(json.dumps(r) + "\n" for r in records).encode()
             return f"  log-json-started {self.number}"
         return "  log-retention 30 set" if "log-retention" in line else "  log-flushed"
@@ -127,7 +143,7 @@ class Device:
 
     def sampled(self):
         processes = "".join(f"  *APP* UID {self.uids[f'{LAB}.{n}']} ProcessRecord{{1 2:{LAB}.{n}/u0a1}}\n    curProcState=4\n" for n in self.roles)
-        return "\n".join([str(int(time.time())), self.light, self.deep, str(self.screen).lower(), str(self.charging).lower(), processes])
+        return "\n".join([str(clock() // 1000), self.light, self.deep, str(self.screen).lower(), str(self.charging).lower(), processes])
 
     def answer(self, words):
         words = words[2:] if words[:1] == ["-s"] else words
@@ -153,7 +169,7 @@ class Device:
                 (r"shell run-as \S+ rm -f no_backup/lab/", lambda: self.files.pop(words[-1].rpartition("/")[2], None) and ""),
                 (r"shell getprop ", lambda: properties.get(words[-1], "test")),
                 (r"shell date \+%s; dumpsys deviceidle get light;", self.sampled),
-                (r"shell date \+%s$", lambda: str(int(time.time()))),
+                (r"shell date \+%s$", lambda: str(clock() // 1000)),
                 (r"shell input keyevent ", lambda: key(words[-1])),
                 (r"shell service check", lambda: "Service package: found"),
                 (r"shell cmd package list", lambda: "\n".join(f"package:{p} uid:{u}" for p, u in self.uids.items())),

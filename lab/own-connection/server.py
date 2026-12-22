@@ -66,12 +66,18 @@ async def read_frame(reader):
     return first & 0x0F, bytes(b ^ mask[i % 4] for i, b in enumerate(payload))
 
 
+def clock():
+    """This computer's clock, in milliseconds; in lab/own-connection/test-run.sh the made-up device's, from the file it names."""
+    made_up = os.environ.get("OWN_CONNECTION_CLOCK")
+    return int(pathlib.Path(made_up).read_text(encoding="ascii")) if made_up else int(time.time() * 1000)
+
+
 class Server:
     def __init__(self, log, seed=7):
         self.log, self.random, self.serving = log, random.Random(seed), set()
 
     def note(self, ask, what, **more):
-        line = {"t": int(time.time() * 1000), "role": ask.get("role", "-"), "conn": int(ask.get("conn", 0)), "what": what}
+        line = {"t": clock(), "role": ask.get("role", "-"), "conn": int(ask.get("conn", 0)), "what": what}
         self.log.write(json.dumps(line | more) + "\n")
         self.log.flush()
 
