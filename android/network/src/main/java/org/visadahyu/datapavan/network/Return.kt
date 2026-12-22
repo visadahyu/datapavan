@@ -98,6 +98,10 @@ internal object Return {
             )
             Log.i(TAG, "After ${if (after == After.DEATH) "its process died" else "an update"}: $next, $row in a row before")
             if (next == Next.START && open) TunnelState.returned(context, row + 1)
+            // For "Now": Android makes the service again for a running tunnel alone; an update ended one where it was meant to run.
+            if (after == After.DEATH || next != Next.STAY_OFF) {
+                Stretches.ended(if (after == After.DEATH) Stretches.Why.ITSELF else Stretches.Why.UPDATE, Stretches.endedAt(context))
+            }
             Handler(Looper.getMainLooper()).post {
                 before = row
                 then(next)

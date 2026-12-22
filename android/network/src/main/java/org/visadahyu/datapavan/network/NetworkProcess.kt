@@ -171,6 +171,8 @@ object NetworkProcess {
                 clearSession = { LoggedApps.of(context).clearSession(handOver = false) },
                 handOver = { after -> NetworkVpnService.handChoice(after) },
                 clear = {
+                    // What the user did before the screen went off; a stretch while it was off is the phone's own, and stays.
+                    if (off) Stretches.forget()
                     Engine.nativeClearActivity()
                     // The chain section's line of a stranger on the tool's port (E9) is the session's, as the view is.
                     NetworkVpnService.forgetStranger()
@@ -324,6 +326,7 @@ object NetworkProcess {
             if (kind.deletesLock) AppLock.of(context).wipe()
             if (kind.deletesPin) PanicPin.write(context, null)
             Engine.nativeClearActivity()
+            Stretches.forget()
             NetworkVpnService.forgetStranger()
             context.getSystemService(NotificationManager::class.java)?.cancelAll()
             SensitiveCopy.forget(context)

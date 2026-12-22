@@ -120,8 +120,16 @@ class ChecklistTest {
         val strings = File("src/main/res/values/strings.xml").readText()
         val leftOut = Regex("""<plurals name="setup_always_on_left_out">(.*?)</plurals>""", RegexOption.DOT_MATCHES_ALL).find(strings)!!.groupValues[1]
         assertTrue(leftOut.contains("cannot reach the internet"))
-        val how = Regex("""<string name="setup_always_on_how_quoted">(.*?)</string>""").find(strings)!!.groupValues[1]
-        assertTrue(how.contains("left out of it cannot reach the internet"))
+        // The block is advised only where no app is left out, and its price said there (the maintainer, 2026-12-22): in
+        // English until ADR 0030's next round.
+        val all = strings + File("src/main/res/values/strings_untranslated.xml").takeIf { it.isFile }?.readText().orEmpty()
+        fun text(name: String) = Regex("""<string name="$name">(.*?)</string>""").find(all)!!.groupValues[1]
+        val price = text("setup_block_price")
+        assertTrue(price.contains("leave out of the VPN later cannot reach the internet"))
+        assertTrue(price.contains("no internet for a moment"))
+        assertTrue("it may not stop every lookup", price.contains("Some lookups of names may still go out"))
+        assertTrue("never that nothing goes out", !text("setup_block_how_quoted").contains("No app then goes out"))
+        assertTrue("with an app left out the block is not advised", !text("setup_always_on_how_alone_quoted").contains("%3\$s"))
     }
 
     /** The battery item: a restriction, the restricted bucket or "Pause app activity if unused" left on need a look. */

@@ -443,7 +443,7 @@ class NetworkVpnService : VpnService() {
             // The user's own stop: the next boot shows plain "Off", not "Off until you turn it on" (W9, part 2).
             ACTION_STOP -> {
                 TunnelState.stopped(this, byUser = true)
-                stop()
+                stop(Stretches.Why.USER)
                 Notices.show(this, Notices.Kind.STOPPED, false)
             }
             // The tunnels' routes before the chain, from the store as it stands: an app the screen moved from the tool
@@ -459,14 +459,9 @@ class NetworkVpnService : VpnService() {
                 applyProxies()
                 recomputeResolverProxy()
             }
-            // The apps left out are part of the tunnel's own setup: it is set up again. The routes first: an app taken
-            // back has its tunnel's or the chain's route in the engine before its packets come into the tunnel again,
-            // never going directly; an app left out leaves them, as it leaves the network part (fix round, security
-            // review M1).
-            ACTION_APPLY_LEFT_OUT -> {
-                if (active) applyRoutes()
-                setUpAgain()
-            }
+            // The apps left out are part of the tunnel's own setup: it is set up again for them, when the user's word or a
+            // quiet moment says so (ADR 0041, amended on 2026-12-22).
+            ACTION_APPLY_LEFT_OUT -> if (active) changeLeftOut(LeftOutTurn.of(intent.getStringExtra(EXTRA_TURN)))
             ACTION_RETURN -> startReturned(intent)
             else -> {
                 // The user's own start, or Android's always-on VPN's: a row of returns ends with it, and one under way.
@@ -535,6 +530,101 @@ class NetworkVpnService : VpnService() {
         }
         Return.release(this)
         main.postDelayed({ Notices.show(this, Notices.Kind.STOPPED, false) }, soundCheck, Return.back())
+    }
+
+    /**
+     * The apps left out as the routes and the running tunnel have them: the user's list as it was last taken
+     * ([takeLeftOut]), which the store may be ahead of. Written on the main thread, read by the engine's in [routeOfApp].
+     */
+    @Volatile
+    private var leftOutTaken: Set<String> = emptySet()
+
+    /** When the running tunnel takes the user's list, and the token of the looks for a quiet moment. Main thread only. */
+    private var leftOutTurn = LeftOutTurn.NONE
+    private var quiet: QuietMoment? = null
+    private val quietLook = Any()
+
+    /**
+     * Takes the user's list of apps left out as it stands: for the routes, handed before the tunnel is set up with it, so
+     * that an app taken back has its tunnel's or the chain's route in the engine before its packets come into the tunnel
+     * again, never going directly, and an app left out leaves them, as it leaves the network part (fix round, security
+     * review M1). An app newly left out leaves the chain's own list with it, not before, so that until then it goes as it
+     * went.
+     */
+    private fun takeLeftOut() {
+        val now = LeftOut.of(this).apps
+        val out = now - leftOutTaken
+        val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
+        if (out.any { it in chain.apps }) chain.apps = chain.apps - out
+        leftOutTaken = now
+        leftOutTurn = LeftOutTurn.NONE
+        quiet = null
+        publishLeftOut()
+    }
+
+    private fun publishLeftOut() {
+        leftOutState.value = LeftOutNow(leftOutTaken, leftOutTurn)
+    }
+
+    /**
+     * The user left the list of apps left out, or said when its changes are made ([LeftOutTurn]): one setup for all of
+     * them. Main thread only.
+     */
+    private fun changeLeftOut(asked: LeftOutTurn) {
+        quiet = null
+        val differs = LeftOut.of(this).apps != leftOutTaken
+        // At once also where no app goes through a tool or a tunnel: nothing is to be waited for.
+        val now = asked == LeftOutTurn.NOW || (asked == LeftOutTurn.QUIET && differs && goesThroughAnother() == null)
+        leftOutTurn = if (differs && !now) asked else LeftOutTurn.NONE
+        if (now) setUpAgain()
+        if (leftOutTurn == LeftOutTurn.QUIET) QuietMoment().let {
+            quiet = it
+            lookForQuiet(it)
+        }
+        publishLeftOut()
+    }
+
+    /** The user changed the list while a quiet moment was looked for, or back to what the tunnel has: asked anew at the list's end. */
+    private fun leftOutChangedAgain() {
+        if (leftOutTurn != LeftOutTurn.QUIET && LeftOut.of(this).apps != leftOutTaken) return
+        quiet = null
+        leftOutTurn = LeftOutTurn.NONE
+        publishLeftOut()
+    }
+
+    /** Looks once a second whether an app that goes through a tool or a tunnel moved anything, for as long as [quiet] is [moment]. */
+    private fun lookForQuiet(moment: QuietMoment) {
+        main.postDelayed({
+            if (quiet !== moment) return@postDelayed
+            measuring.execute {
+                // The engine's counts cost about a millisecond, off the main thread as "Now" reads them.
+                val snapshot = org.visadahyu.datapavan.network.activity.Snapshot.parse(Engine.nativeActivity())
+                main.post {
+                    if (quiet !== moment) return@post
+                    val routed = goesThroughAnother()
+                    // No answer of the engine is no quiet moment.
+                    val now = routed == null || (snapshot != null && moment.next(QuietMoment.moved(snapshot, routed)))
+                    if (now) setUpAgain() else lookForQuiet(moment)
+                }
+            }
+        }, quietLook, QuietMoment.EVERY_MS)
+    }
+
+    /** Which apps go through a tool or a WireGuard configuration now, by UID; null where none does. */
+    private fun goesThroughAnother(): ((Int) -> Boolean)? {
+        fun uidOf(app: String): Int? = try {
+            @Suppress("DEPRECATION")
+            packageManager.getApplicationInfo(app, 0).uid
+        } catch (e: PackageManager.NameNotFoundException) {
+            null
+        }
+        val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
+        if (chain.on && chain.allApps) {
+            val direct = setOf(chain.lastTool?.packageName?.let(::uidOf), android.os.Process.myUid())
+            return { it !in direct }
+        }
+        val through = routesSet.map { it.first }.toSet() + if (chain.on) chain.apps.mapNotNull(::uidOf) else emptyList()
+        return if (through.isEmpty()) null else { uid -> uid in through }
     }
 
     /**
@@ -1273,7 +1363,7 @@ class NetworkVpnService : VpnService() {
         // C1 (W9, the threat model's fixes; its audit's J2 and J3): the remembered tool is handed only once a search in
         // this run confirmed that Android names it as its port's owner, and never while it is left out of the VPN, where
         // Android names no owner and the network screen says to take it back in ([ChainStart.handed]).
-        val leftOut = remembered?.packageName?.let { it in LeftOut.of(this).apps } == true
+        val leftOut = remembered?.packageName?.let { it in leftOutTaken } == true
         val handed = org.visadahyu.datapavan.network.chain.ChainStart.handed(settings.on, remembered != null, toolConfirmed, leftOut)
         if (handed == org.visadahyu.datapavan.network.chain.ChainStart.Handed.HELD) {
             // Under ADR 0047's profile the tool is not kept, and is found again at each start (W9, part 1, the audit's
@@ -1405,7 +1495,7 @@ class NetworkVpnService : VpnService() {
         }
         // The user's default first, set or not: while it is not set, flows of no app and pings wait for it (m4).
         Engine.nativeTunnelOrder(state.order.toIntArray())
-        val routes = org.visadahyu.datapavan.network.tunnel.Routes.forEngine(state.routes, LeftOut.of(this).apps) { app ->
+        val routes = org.visadahyu.datapavan.network.tunnel.Routes.forEngine(state.routes, leftOutTaken) { app ->
             try {
                 @Suppress("DEPRECATION")
                 packageManager.getApplicationInfo(app, 0).uid
@@ -1475,7 +1565,7 @@ class NetworkVpnService : VpnService() {
             return ""
         }
         val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
-        return Frozen.routeOf(packages, state.routes, LeftOut.of(this).apps, chain.on, chain.allApps, chain.apps, chain.lastTool?.packageName)
+        return Frozen.routeOf(packages, state.routes, leftOutTaken, chain.on, chain.allApps, chain.apps, chain.lastTool?.packageName)
     }
 
     /** Whether this run handed the engine the routes from the store at least once. Main thread only. */
@@ -1529,8 +1619,9 @@ class NetworkVpnService : VpnService() {
         if (!active || !HeldStart.releases(holding, org.visadahyu.datapavan.setup.Setup.done(this))) return
         holding = false
         heldState.value = false
+        takeLeftOut()
         applyRoutes()
-        if (LeftOut.of(this).apps.isNotEmpty()) setUpAgain()
+        if (leftOutTaken.isNotEmpty()) setUpAgain()
     }
 
     /**
@@ -1550,8 +1641,9 @@ class NetworkVpnService : VpnService() {
             settingsHeld = true
             retrySettingsLater()
             if (holding) return
+            takeLeftOut()
             applyRoutes()
-            if (LeftOut.of(this).apps.isNotEmpty()) setUpAgain()
+            if (leftOutTaken.isNotEmpty()) setUpAgain()
             return
         }
         main.removeCallbacksAndMessages(settingsRetry)
@@ -1579,8 +1671,9 @@ class NetworkVpnService : VpnService() {
             handProxy = ::recomputeResolverProxy,
             n5Holding = { holding },
             handRoutes = {
+                takeLeftOut()
                 applyRoutes()
-                if (LeftOut.of(this).apps.isNotEmpty()) setUpAgain()
+                if (leftOutTaken.isNotEmpty()) setUpAgain()
             },
         )
     }
@@ -1772,6 +1865,7 @@ class NetworkVpnService : VpnService() {
         settingsHeld = !Frozen.on && SealedSettings.of(this).holds
         settingsTries = 0
         if (settingsHeld) retrySettingsLater()
+        takeLeftOut()
         // The chain before the engine, so that a chained app's first packet goes through the tool (W6,
         // ADR 0044, unit 12b), and before the tunnel too: from establish() on the apps' packets wait in
         // it until the engine reads them, and setting the chain reads the network part's settings and the tool table
@@ -1801,6 +1895,7 @@ class NetworkVpnService : VpnService() {
         countersSince = SystemClock.elapsedRealtime()
         active = true
         state.value = true
+        Stretches.began(System.currentTimeMillis())
         if (returning) returned() else Notices.show(this, Notices.Kind.STOPPED, false)
         main.postDelayed({ TunnelState.ranSound(this) }, soundCheck, Return.SOUND_MS)
         heldState.value = holding
@@ -1864,6 +1959,12 @@ class NetworkVpnService : VpnService() {
      */
     private fun setUpAgain(evenUnchanged: Boolean = false) {
         if (!active) return
+        // Whatever asks for it, a setup takes the user's list as it stands: one moment for both.
+        val another = LeftOut.of(this).apps != leftOutTaken
+        if (another) {
+            takeLeftOut()
+            applyRoutes()
+        }
         val before = setup
         val wanted = wantedSetup()
         if (!evenUnchanged && TunnelSetup.changesNothing(before, wanted)) {
@@ -1873,6 +1974,22 @@ class NetworkVpnService : VpnService() {
         }
         // Made for another reason, a setup takes the narrowest MTU met since the last one too.
         mtu = TunnelMtu.atSetup(mtu, TunnelState.narrowestMtu(this))
+        gaps.begin(
+            when {
+                before?.addresses != wanted.addresses -> Stretches.Why.ADDRESSES
+                another -> Stretches.Why.LIST
+                else -> Stretches.Why.SET_UP
+            },
+        )
+        try {
+            setUpAs(before, wanted)
+        } finally {
+            gaps.made()
+        }
+    }
+
+    /** [setUpAgain]'s own work: the tunnel established as [wanted], in place of the one set up as [before]. */
+    private fun setUpAs(before: TunnelSetup?, wanted: TunnelSetup) {
         val established = establish(wanted)
         if (established == null) {
             stop()
@@ -1898,6 +2015,39 @@ class NetworkVpnService : VpnService() {
                 else -> "Set up again: another VPN network or other addresses, a new engine took it"
             },
         )
+    }
+
+    /** Watches each setup again for "Now" ([Stretches]): how long the apps inside were without the tunnel. */
+    private val gaps = GapThread(::insideTunnel, SystemClock::elapsedRealtime) { why, since, lasted ->
+        Stretches.gap(why, System.currentTimeMillis() - SystemClock.elapsedRealtime() + since, lasted)
+    }
+
+    /**
+     * Whether a new socket of an app inside gets the tunnel's address now, as any of them could see it: one of the network
+     * part's own goes in the tunnel as theirs do. False where it gets another address, or no way out. It is connected where
+     * nothing is ([TunnelMtu.towardV4]), which sends nothing.
+     */
+    private fun insideTunnel(): Boolean {
+        val socket = try {
+            Os.socket(OsConstants.AF_INET, OsConstants.SOCK_DGRAM, OsConstants.IPPROTO_UDP)
+        } catch (e: ErrnoException) {
+            // No socket says nothing of the tunnel.
+            return true
+        }
+        return try {
+            Os.connect(socket, TunnelMtu.towardV4(Random.Default), TunnelMtu.PORT)
+            (Os.getsockname(socket) as? InetSocketAddress)?.address?.hostAddress in TUNNEL_ADDRESSES
+        } catch (e: ErrnoException) {
+            false
+        } catch (e: IOException) {
+            false
+        } finally {
+            try {
+                Os.close(socket)
+            } catch (e: ErrnoException) {
+                Log.w(TAG, "The gap's socket did not close", e)
+            }
+        }
     }
 
     /**
@@ -1936,7 +2086,7 @@ class NetworkVpnService : VpnService() {
         return TunnelSetup(
             addresses = addressesNow(),
             allowedApps = if (only.isEmpty()) emptyList() else (only + packageName).distinct().sorted(),
-            disallowedApps = if (only.isNotEmpty() || held) emptyList() else LeftOut.of(this).apps.sorted(),
+            disallowedApps = if (only.isNotEmpty() || held) emptyList() else leftOutTaken.sorted(),
         )
     }
 
@@ -2041,7 +2191,9 @@ class NetworkVpnService : VpnService() {
         return started
     }
 
-    private fun stop() {
+    /** Ends the tunnel, where it is up, and says [why] to "Now". */
+    private fun stop(why: Stretches.Why = Stretches.Why.ITSELF) {
+        if (active) Stretches.ended(why, System.currentTimeMillis())
         // A start still waiting for its measure does not come after it.
         starts++
         meant = false
@@ -2059,6 +2211,11 @@ class NetworkVpnService : VpnService() {
         settingsReleasing = false
         main.removeCallbacksAndMessages(settingsRetry)
         main.removeCallbacksAndMessages(soundCheck)
+        gaps.cancel()
+        main.removeCallbacksAndMessages(quietLook)
+        quiet = null
+        leftOutTurn = LeftOutTurn.NONE
+        leftOutState.value = null
         heldState.value = false
         org.visadahyu.datapavan.network.proxy.ProxyContext.clear()
         // The next run reads the tools again before it hands any app or tool the user chose (the proxy record's units C
@@ -2124,7 +2281,7 @@ class NetworkVpnService : VpnService() {
      */
     override fun onRevoke() {
         TunnelState.revoked(this)
-        stop()
+        stop(Stretches.Why.TAKEN)
         Notices.show(this, Notices.Kind.STOPPED, false)
     }
 
@@ -2427,6 +2584,12 @@ class NetworkVpnService : VpnService() {
                 "skipped ${log.skippedRecords}",
         )
         if (debuggable) {
+            // What "Now" says of the stretches without the tunnel, and the list of apps left out (lab/handover); before what is
+            // asked below changes them.
+            writer.println("left-out-turn ${leftOutTurn.word} waits ${LeftOut.of(this).apps != leftOutTaken}")
+            val stretches = Stretches.told.value
+            writer.println("stretches ${stretches.stretches.size + stretches.dropped}")
+            for (one in stretches.stretches) writer.println("stretch ${one.why.name.lowercase()} ${one.lasted ?: "-"}")
             // W6's DNS spike (docs/spikes/2026-11-shared-dns-cache.md): answers with a time to live of 0.
             val uncached = args.orEmpty().indexOf("dns-uncached").takeIf { it >= 0 }?.let { args?.getOrNull(it + 1) }
             when (uncached) {
@@ -2466,16 +2629,18 @@ class NetworkVpnService : VpnService() {
             // C1's step 1 (W9, the threat model's fixes): who Android names behind a port of the phone (OwnerProbe).
             OwnerProbe.dump(connectivity, args.orEmpty().toList(), writer)
             // An app left out of the tunnel, or taken back, past the screen's rule that keeps the chain's tool in (C1,
-            // audit J2): `left-out-set PACKAGE on|off`, for the checks of a tool left out before that rule.
+            // audit J2): `left-out-set PACKAGE on|off`, for the checks of a tool left out before that rule; at once, or with
+            // a third word when [LeftOutTurn] says, as the screen asks for it.
             val leaving = args.orEmpty().indexOf("left-out-set").takeIf { it >= 0 }
             val leavingApp = leaving?.let { args?.getOrNull(it + 1) }
             val leavingOut = leaving?.let { args?.getOrNull(it + 2) }
             if (leavingApp != null && (leavingOut == "on" || leavingOut == "off")) {
                 val store = LeftOut.of(this)
                 store.apps = if (leavingOut == "on") store.apps + leavingApp else store.apps - leavingApp
+                val turn = LeftOutTurn.of(args?.getOrNull(leaving + 3))
                 main.post {
-                    if (active) applyRoutes()
-                    setUpAgain()
+                    leftOutChangedAgain()
+                    if (active) changeLeftOut(turn)
                 }
                 writer.println("left-out-set $leavingApp $leavingOut")
             }
@@ -3685,8 +3850,14 @@ class NetworkVpnService : VpnService() {
         /** From the network screen: the WireGuard configurations or their apps changed (W7, part 2). */
         const val ACTION_APPLY_TUNNELS = "org.visadahyu.datapavan.network.APPLY_TUNNELS"
 
-        /** From the network screen: the apps left out changed, so the tunnel is set up again if it is up. */
+        /** From the network screen: the apps left out changed, so the tunnel is set up again if it is up, at its [EXTRA_TURN]. */
         const val ACTION_APPLY_LEFT_OUT = "org.visadahyu.datapavan.network.APPLY_LEFT_OUT"
+
+        /** When, one of [LeftOutTurn]'s words. */
+        const val EXTRA_TURN = "turn"
+
+        /** The addresses a socket inside the tunnel may have, whichever set the tunnel has now. */
+        private val TUNNEL_ADDRESSES = setOf(TunnelAddresses.COMMON.tun4, TunnelAddresses.SPARE.tun4)
 
         /**
          * From the network screens: tracker blocking changed (W8, part 3a), handed to the engine again; [EXTRA_FULL]
@@ -3779,6 +3950,16 @@ class NetworkVpnService : VpnService() {
          * for the first line of the network screen and of onboarding, behind the code; never in a notification.
          */
         val held: StateFlow<Boolean> = heldState.asStateFlow()
+
+        private val leftOutState = MutableStateFlow<LeftOutNow?>(null)
+
+        /** The apps left out as the running tunnel has them, and when it takes the user's list; null while it is off. */
+        internal val leftOutNow: StateFlow<LeftOutNow?> = leftOutState.asStateFlow()
+
+        /** The user changed the list again ([leftOutChangedAgain]). Main thread only. */
+        internal fun leftOutChanged() {
+            instance?.takeIf { it.active }?.leftOutChangedAgain()
+        }
 
         private val strangerState = MutableStateFlow(false)
 

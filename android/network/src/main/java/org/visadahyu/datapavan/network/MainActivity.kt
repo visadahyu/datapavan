@@ -15,6 +15,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -328,6 +329,9 @@ class MainActivity : ComponentActivity() {
             val profile by org.visadahyu.datapavan.safety.Profile.state.collectAsState()
             val held by NetworkVpnService.held.collectAsState()
             val portStranger by NetworkVpnService.portStranger.collectAsState()
+            val leftOutNow by NetworkVpnService.leftOutNow.collectAsState()
+            // The tunnel took a list: an app newly left out left the chain with it.
+            LaunchedEffect(leftOutNow?.apps) { if (leftOutNow != null) showSettings() }
             NetworkTheme {
                 ProtectedContent {
                 Guarded {
@@ -353,6 +357,9 @@ class MainActivity : ComponentActivity() {
                     },
                     onDelete = { log.wipe { gone -> runOnUiThread { deleted.value = gone } } },
                     leftOut = leftOut.value,
+                    leftOutNow = leftOutNow,
+                    onLeftOutTurn = ::takeLeftOut,
+                    onLeftOutListLeft = ::leaveLeftOutList,
                     choices = chain.value.choices,
                     onLoadApps = { if (chain.value.choices.isEmpty()) loadChoices() },
                     onLeaveOut = ::leaveOut,
@@ -577,8 +584,9 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
-     * Leaves an app out of the tunnel, or takes it back (ADR 0041). An app left out leaves the chain too,
-     * since it no longer passes through the network part. A tunnel that is up is set up again for the change.
+     * Leaves an app out of the tunnel, or takes it back (ADR 0041). An app left out leaves the chain too, since it no longer
+     * passes through the network part. A tunnel that is up takes the change later, with every other of this visit to the list
+     * ([leaveLeftOutList]), and the app leaves the chain then.
      */
     private fun leaveOut(packageName: String, out: Boolean) {
         // The chain's tool stays in: Android names its port's owner only inside the VPN (C1, the audit's J2); and every
@@ -589,10 +597,31 @@ class MainActivity : ComponentActivity() {
         val store = LeftOut.of(this)
         store.apps = if (out) store.apps + packageName else store.apps - packageName
         leftOut.value = store.apps
-        if (out && packageName in ChainSettings.of(this).apps) changeChain { it.apps = it.apps - packageName }
         if (NetworkVpnService.running.value) {
-            startService(Intent(this, NetworkVpnService::class.java).setAction(NetworkVpnService.ACTION_APPLY_LEFT_OUT))
+            NetworkVpnService.leftOutChanged()
+        } else if (out && packageName in ChainSettings.of(this).apps) {
+            changeChain { it.apps = it.apps - packageName }
         }
+    }
+
+    /** Has the running tunnel take the changed list at [turn] ([LeftOutTurn]). */
+    private fun takeLeftOut(turn: LeftOutTurn) {
+        if (!NetworkVpnService.running.value) return
+        startService(
+            Intent(this, NetworkVpnService::class.java).setAction(NetworkVpnService.ACTION_APPLY_LEFT_OUT)
+                .putExtra(NetworkVpnService.EXTRA_TURN, turn.word),
+        )
+    }
+
+    /** The list is left, by its button or with the screen: what was changed in it is taken together, where nothing else was asked. */
+    private fun leaveLeftOutList() {
+        val now = NetworkVpnService.leftOutNow.value ?: return
+        if (now.apps != leftOut.value && now.turn == LeftOutTurn.NONE) takeLeftOut(LeftOutTurn.QUIET)
+    }
+
+    override fun onStop() {
+        if (!isChangingConfigurations) leaveLeftOutList()
+        super.onStop()
     }
 
     private fun changeChain(change: (ChainSettings) -> Unit) {

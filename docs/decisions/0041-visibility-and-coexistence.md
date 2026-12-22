@@ -2,8 +2,9 @@
 
 - Status: Accepted (by the maintainer on 2026-11-12)
 - Amended by the maintainer on 2026-12-22: once a network that used the tunnel's common addresses is gone, they come back at
-  the tunnel's next start, not at once (how decision 3 is built; «بله، با تکمیل ها», "yes, with the additions", to the
-  coordinator's proposal; the section "Amended by the maintainer on 2026-12-22").
+  the tunnel's next start, not at once (how decision 3 is built); and the changes of the list of apps left out are taken
+  together, at a quiet moment, at once or at the next start (decision 2) («بله، با تکمیل ها», "yes, with the additions", to
+  the coordinator's proposal; the section "Amended by the maintainer on 2026-12-22").
 - Date: 2026-11-12
 - See also: [ADR 0048](0048-lab-probe-of-android-gaps.md), which builds decision 2's probe app and runs it;
   [ADR 0054](0054-android-labels-read-from-the-phone.md), which reads Android's own labels the way point 6 of "How the
@@ -225,7 +226,7 @@ the four the run tried waits for the maintainer's word for a device check.
   much, is research at the frontier. The probe app gives it numbers.
 - **Some fixes depend on others.** The relay's password and the tools' defaults are their makers' to change.
 
-## Amended by the maintainer on 2026-12-22: when the common addresses come back
+## Amended by the maintainer on 2026-12-22: when the common addresses come back, and when the list of apps is changed
 
 «بله، با تکمیل ها» ("yes, with the additions"), to the coordinator's proposal. This amendment was drafted with AI help.
 
@@ -239,3 +240,19 @@ two such moments: one as the phone came to it, and one as it left. The second is
   always-on VPN may be the phone's next restart. An app that reads it then can tell Datapavan Advanced, or PCAPdroid by
   the IPv4 address, from other firewalls. An app that can list the installed packages can tell that anyway.
 - **Not measured:** how often phones meet such a network. The set-up with other addresses is measured by `lab/handover`.
+
+**The list of apps left out** (decision 2) asked for such a moment at every tap, one for each app: the longest there is, 57 to
+309 ms in BH4's run and measured again by `lab/handover`. As built now (`LeftOutTurn`):
+- **Whether to leave an app out at all.** The screen says first that Datapavan already lets an app go straight to the internet
+  unless the user sends it through a tool or a tunnel, so that leaving it out is for an app that refuses to work beside a VPN.
+- **One moment for all changes.** Nothing is done while the user is at the list. When it is left, by its button or with the
+  screen, all that was changed is taken in one setup, and the screen says before what happens in it.
+- **A quiet moment.** That setup waits until no app that goes through a tool or a WireGuard configuration moved a byte for five
+  seconds, as the engine counts it for "Now"; with no such app it is made at once. An app that never rests keeps it waiting,
+  and the screen says so.
+- **The user's own word:** "Change it now", at once; and, where an app goes through a tool or a tunnel, "At the next start". A
+  setup made for something else, such as a network that uses the tunnel's addresses, takes the list too.
+- **Until the tunnel has the list, each app goes as it went:** the routes, the chain and what the screen says of them follow
+  the list the tunnel has, not the one it takes later. An app taken back is never said to go through a tool while it is still
+  outside.
+- **Not kept:** when the change is made. A process that dies before takes the list at its return, which is a start.

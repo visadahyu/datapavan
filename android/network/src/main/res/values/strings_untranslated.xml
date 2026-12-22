@@ -1,12 +1,62 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    ADR 0034, amended on 2026-12-22: the one notification while the tunnel is off after its process died or Advanced was
-    updated (Return.kt). In English only until ADR 0030's next round translates it into the seven other languages; the words
-    then move into strings.xml. Until then the plain-language gate holds this file (scripts/check.sh), and lint's check for
-    missing translations is lifted for it alone. A release needs it gone (docs/RELEASE.md, "Strings").
+    The words of the tunnel's handover (2026-12-22): the notification while the tunnel is off after its process died or
+    Advanced was updated (Return.kt, ADR 0034), the list of apps left out and when it is changed (ADR 0041), each stretch
+    without the VPN in "Now" (ADR 0044), and Android's own block in the setup checklist. In English only until ADR 0030's next
+    round translates them into the seven other languages; the words then move into strings.xml. Until then the plain-language
+    gate holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone. A release needs
+    it gone (docs/RELEASE.md, "Strings").
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
     <!-- The notification's title, all that a locked screen shows of it. -->
     <string name="stopped_title">Datapavan\'s VPN is off</string>
     <string name="stopped_text">It stopped without you turning it off. Until you turn it on again, no app\'s traffic goes through Datapavan.</string>
+
+    <!-- Apps and the VPN (ADR 0041, amended on 2026-12-22), on the network screen: whether to leave an app out at all, and
+         what it does. In place of left_out_body. PAC file, PAC proxy: Android's automatic proxy setting. -->
+    <string name="left_out_why">You rarely need this. Datapavan already lets an app go straight to the internet, unless you send it through your tool or a WireGuard tunnel: it passes the app on, and can show you where it connects. Leave an app out only if it refuses to work while a VPN is on.</string>
+    <string name="left_out_does">An app left out goes to the internet without Datapavan: Datapavan does not see or record its connections, and it does not go through your tool or a tunnel. One exception: where Android\'s settings give a PAC file, what the app sends through Android\'s PAC proxy can come back into the VPN, and Datapavan then sees and records it as that proxy\'s. Android no longer tells that app its network is a VPN, but the app may still find that the phone has a VPN interface.</string>
+    <!-- Shown once the list was changed while the VPN is on. The first where no app goes through a tool or a tunnel. -->
+    <string name="left_out_moment">To change the list, Datapavan sets up its VPN again. For a moment, every app then goes to the internet without Datapavan.</string>
+    <string name="left_out_moment_routed">To change the list, Datapavan sets up its VPN again. For a moment, every app then goes to the internet directly, also the ones you send through your tool or a WireGuard tunnel.</string>
+    <!-- While the list is open: "Done" is left_out_done. -->
+    <string name="left_out_done_now">Tap \"Done\", and Datapavan makes all your changes at once.</string>
+    <string name="left_out_done_quiet">Tap \"Done\", and Datapavan makes all your changes at once, when the apps that go through your tool or a tunnel have sent nothing for some seconds.</string>
+    <string name="left_out_waits_quiet">Not changed yet. Datapavan waits until the apps that go through your tool or a tunnel have sent nothing for some seconds.</string>
+    <string name="left_out_waits_next">Not changed yet. Your changes begin when Datapavan\'s VPN next starts, or before that if a new network makes Datapavan set it up again. Until then each app goes as it did.</string>
+    <string name="left_out_now">Change it now</string>
+    <string name="left_out_next">At the next start</string>
+
+    <!-- "Now": each time apps were without the VPN. %1$s: when it began, a time, or a day and a time. %2$s: how long, one of
+         now_seconds_least, now_seconds_tenths, now_seconds, or now_duration_minutes and now_duration_hours. -->
+    <string name="now_stretches_title">Without the VPN</string>
+    <string name="now_stretch_list">%1$s: apps were without Datapavan\'s VPN for %2$s, while the list of apps left out changed.</string>
+    <string name="now_stretch_addresses">%1$s: apps were without Datapavan\'s VPN for %2$s, since a network used the same addresses.</string>
+    <string name="now_stretch_set_up">%1$s: apps were without Datapavan\'s VPN for %2$s, while it was set up again.</string>
+    <string name="now_stretch_itself">%1$s: Datapavan\'s VPN stopped by itself. It was off for %2$s.</string>
+    <string name="now_stretch_update">%1$s: Datapavan was updated. Its VPN was off for %2$s.</string>
+    <string name="now_stretch_you">%1$s: you turned Datapavan\'s VPN off. It was off for %2$s.</string>
+    <string name="now_stretch_taken">%1$s: another VPN took its place, or you turned it off in Android\'s settings. It was off for %2$s.</string>
+    <string name="now_stretch_itself_unknown">Datapavan\'s VPN stopped by itself and started again. This phone does not say for how long it was off.</string>
+    <string name="now_stretch_update_unknown">Datapavan was updated, and its VPN started again. This phone does not say for how long it was off.</string>
+    <plurals name="now_stretches_before">
+        <item quantity="one">%d more time before that.</item>
+        <item quantity="other">%d more times before that.</item>
+    </plurals>
+    <string name="now_stretches_meaning">In that time every app went to the internet directly, also the ones you send through your tool or a WireGuard tunnel, unless Android blocks connections without a VPN. Datapavan saw nothing of it.</string>
+    <string name="now_seconds_least">less than 0.1 seconds</string>
+    <!-- %1$s: a number with one digit after the point, such as 0.3. -->
+    <string name="now_seconds_tenths">%1$s seconds</string>
+    <plurals name="now_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+
+    <!-- The setup checklist's item on Android's always-on VPN. Labels as Android gives them: %1$s its VPN page, %2$s
+         "Always-on VPN", %3$s "Block connections without VPN". In place of setup_always_on_how_quoted. The block is advised
+         only where no app is left out; the third is for the user who left one out. -->
+    <string name="setup_block_how_quoted">When Datapavan is the phone\'s one VPN, open \"%1$s\" and tap the settings of Datapavan Advanced. Turn on \"%2$s\", and \"%3$s\" below it. Android then blocks apps\' connections while Datapavan\'s VPN is not running, and while it is set up again.</string>
+    <!-- What it costs, and what it may not stop: lookups of names (Mullvad, 2024; ADR 0044). -->
+    <string name="setup_block_price">While it is set up again, the phone has no internet for a moment. Some lookups of names may still go out then. An app that you leave out of the VPN later cannot reach the internet at all.</string>
+    <string name="setup_always_on_how_alone_quoted">When Datapavan is the phone\'s one VPN, open \"%1$s\", tap the settings of Datapavan Advanced, and turn on \"%2$s\". Android then starts Datapavan\'s VPN again when the phone restarts.</string>
 </resources>

@@ -2459,8 +2459,25 @@ So the tunnel is set up again as seldom as can be.
 **A setup that would change nothing is not made** (`TunnelSetup.changesNothing`): the same addresses and the same apps, as
 when an app is left out and taken back before the first was done, or a list changes while every app is held.
 
-**What still sets the tunnel up again:** another list of apps left out, a network that uses the tunnel's addresses (ADR
-0041), and the end of a hold with apps left out (ADR 0047).
+**What still sets the tunnel up again:** another list of apps left out, all its changes at once and at a quiet moment (ADR
+0041, amended the same day), a network that uses the tunnel's addresses (ADR 0041), and the end of a hold with apps left out
+(ADR 0047).
+
+**"Now" says each stretch without the tunnel, with its length** (`Stretches`): a setup again, a death of the process, an update,
+the user's stop, and another VPN in its place.
+- **How long a setup again leaves apps outside** is seen as an app sees it: from before it until the tunnel held for 1.5 s, a
+  new socket every 2 ms, by whether it gets the tunnel's address. It is connected toward 192.0.2.0/24, which sends nothing.
+- **After a death or an update** the new process asks Android when the old one ended. Android 10 keeps no such record, and the
+  view says that the length is not known.
+- **Kept in the process's memory alone,** the latest twenty, with no app and no destination. A process that dies twice, or after
+  the user's stop, leaves some unsaid. A wipe takes them; under ADR 0047's profile the ones before a screen-off go with it, and
+  one while the screen was off stays, since the user did nothing then.
+- **Not measured yet:** how near these lengths are to what an app saw. `lab/handover` sets both side by side and fails where the
+  app saw a stretch of 20 ms or more that "Now" does not say; its runs before this change have no such line.
+
+**Android's own block.** The setup checklist advises "Block connections without VPN" only where no app is left out, and says its
+price beside it: no internet while the tunnel is set up again, some lookups of names that may still go out then, and none at
+all for an app left out later.
 
 **The check.** `lab/handover` (`.github/workflows/handover.yml`) runs on CI's versions of Android and reads from the
 emulator's own capture what left the virtual phone. Nothing may leave while the tunnel is left alone, while the same list
