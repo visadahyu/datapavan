@@ -46,10 +46,12 @@ print(a.getsockname()[1], b.getsockname()[1], sep=",")')
     for fact in "list: another app left out or taken back, 6 times: without the VPN 6 times" \
         "same: the same list of apps asked for again, 3 times, the tunnel set up again 0 times: never without the VPN" \
         "address: set up again with other addresses, 6 times: without the VPN 6 times" \
+        "mtu: a narrower first hop met, 6 times, 5 of them as the phone's kernel said: never without the VPN; outside the tunnel: nothing" \
         "death-on-1: the network part's process killed: without the VPN 1 times" \
         "first: 5 of 5 connections and 5 of 5 lookups answered (rcodes 3,3,3,3,3); Android's ingress filter does not hold"; do
         grep -qF "fact: $fact" "$out/run/summary.txt" || fail "'$fact' was not told"
     done
+    grep -qF "ok   mtu: the next start has the narrowest first hop met, 1380 (it has 1380)" "$out/run/summary.txt" || fail "the next start's MTU was not judged"
     grep -qE "^fact: death-on-2: .*; the tunnel came back by itself, " "$out/run/summary.txt" || fail "a tunnel that came back by itself was not told"
     grep -qE "^fact: update-on: .*; the tunnel came back only once it was started by hand, " "$out/run/summary.txt" || fail "a tunnel started by hand was not told"
     grep -qE "^fact: list-locked: .*, with no network at all; outside the tunnel: [0-9]+ lookups by getaddrinfo \([0-9]+ packets to the network's resolver\)$" \

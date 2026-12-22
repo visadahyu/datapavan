@@ -4,8 +4,9 @@ import java.net.InetAddress
 import kotlin.random.Random
 
 /**
- * The tunnel's MTU (ADR 0044, the proposal for decision 5): the first hop's of the network beneath, as the
- * phone's kernel reports it, so that each app's own kernel meets that hop as it would without the network part.
+ * The tunnel's MTU (ADR 0044, the proposal for decision 5, amended on 2026-12-22): the narrowest first hop this phone
+ * met of late, as its kernel reports it, so that each app's own kernel meets such a hop as it would without the network
+ * part.
  * A datagram larger than the hop is then fragmented by the app's kernel, which the engine puts
  * together again, or refused by it at once, by the app socket's own setting. An MTU the engine had to
  * answer for itself, as a router does, would lose datagrams of connected sockets and of sockets that
@@ -62,28 +63,10 @@ object TunnelMtu {
     fun choose(v4: Int?, v6: Int?): Int =
         (listOfNotNull(v4, v6).filter { it > 0 }.minOrNull() ?: MOST).coerceIn(LEAST, MOST)
 
-    /** How long after the tunnel was last set up its MTU may rise within one network: ten minutes. */
-    const val RISE_AFTER_MS = 10 * 60 * 1_000L
-
     /**
-     * The tunnel's MTU once a measure gave [measured], where it was [current]: a new network takes its
-     * own; within the same network ([sameNetwork]) a lower value is taken at once, and a higher one only
-     * once [RISE_AFTER_MS] have passed since the tunnel was last set up ([sinceSetUpMs]). So a reading
-     * low for a moment, as while a network's IPv6 or its CLAT comes up, does not keep the tunnel narrow
-     * for the network's whole life, and a route that flaps sets the tunnel up again at most once in ten
-     * minutes for each rise, and once for each fall that follows it.
+     * The MTU a tunnel is set up with: [measured], the first hop's now or the tunnel's own until now, or the narrowest met
+     * in the latest two runs ([TunnelState.narrowestMtu]) where that is less. So a phone that goes between the same networks
+     * has one MTU for them all, and the tunnel is never set up again for another (ADR 0044, amended on 2026-12-22).
      */
-    fun next(current: Int, measured: Int, sameNetwork: Boolean, sinceSetUpMs: Long): Int = when {
-        !sameNetwork || measured <= current -> measured
-        sinceSetUpMs >= RISE_AFTER_MS -> measured
-        else -> current
-    }
-
-    /**
-     * How long until a rise that [next] held back may be taken, so that the first hop is measured again
-     * then, with no change of the network's properties needed to ask (fourth check of unit 12, minor 2);
-     * null when none is held back.
-     */
-    fun riseWait(current: Int, measured: Int, sameNetwork: Boolean, sinceSetUpMs: Long): Long? =
-        if (sameNetwork && measured > current && sinceSetUpMs < RISE_AFTER_MS) RISE_AFTER_MS - sinceSetUpMs else null
+    fun atSetup(measured: Int, narrowest: Int?): Int = minOf(measured, narrowest ?: MOST).coerceIn(LEAST, MOST)
 }

@@ -52,6 +52,7 @@ class Device:
         self.wire, self.fault, self.log, self.running = Wire(capture), fault, [], {}
         self.installed, self.tunnel, self.gone_until, self.setups = set(), False, 0.0, {"kept": 0, "anew": 0}
         self.settings, self.always_on, self.locked, self.address = {}, False, False, "common"
+        self.link, self.narrowest, self.mtu = 1500, 1500, 1500
 
     def way(self):
         """The way Android gives a new socket now."""
@@ -100,7 +101,7 @@ class Device:
         self.setups[how] += 1
 
     def end_tunnel(self, comes_back):
-        self.tunnel, self.setups = False, {"kept": 0, "anew": 0}
+        self.tunnel, self.setups, self.mtu = False, {"kept": 0, "anew": 0}, self.narrowest
         if comes_back:
             threading.Timer(1, lambda: setattr(self, "tunnel", True)).start()
 
@@ -137,6 +138,12 @@ class Device:
             self.address = words[words.index("addresses-force") + 1]
             self.set_up("anew", 0.02)
             said.append(f"  addresses-forced {self.address}")
+        if "first-hop-measure" in words:
+            # The kernel's answer does not follow the link the first time.
+            told = words[-1] if words[-1].isdigit() else ""
+            self.narrowest = min(self.narrowest, int(told or (1500 if self.link == 1480 else self.link)))
+            said.append(f"  first-hop-measure {told}".rstrip())
+        said += [f"  mtu {self.mtu} first-hop {self.link} -", f"  mtu-narrowest {self.narrowest if self.narrowest < 1500 else '-'}"]
         if "chain-stored" in words:
             said.append("  chain-stored on")
         if any(w.startswith("dns-") for w in words):
@@ -162,6 +169,8 @@ class Device:
                     ["Active default network: 100", "  NetworkAgentInfo{network{100} ni{MOBILE CONNECTED extra: }"]
                     + (["  NetworkAgentInfo{network{102} ni{VPN CONNECTED extra: } nc{[ OwnerUid: 10204 ]}"] if self.tunnel else []))),
                 (r"shell settings put secure ", lambda: self.settings.update({words[-2]: words[-1]})),
+                (r"shell su 0 ip route show", lambda: "default dev tun0 table 1016 proto static\ndefault via 10.0.2.2 dev eth0 table 1002 proto static"),
+                (r"shell su 0 ip link set dev eth0 mtu ", lambda: setattr(self, "link", int(words[-1]))),
                 (r"shell pidof", lambda: "4321"),
                 (r"shell run-as \S+ kill -9 4321", lambda: self.end_tunnel(self.always_on)),
                 (r"reboot", self.restart),

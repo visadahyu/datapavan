@@ -254,6 +254,30 @@ do_address() {
         pause 2
     done
 }
+# The emulator's own link made narrower step by step, as a phone meets networks, and the first hop measured each time; where
+# the kernel's answer does not follow the link, the network part is told the number instead, and the event says so.
+narrowest_is() { grep -q "^mtu-narrowest $1$" <<<"$(net)"; }
+NARROWEST=""
+do_mtu() {
+    local i link mtu=1500
+    link=$(ad shell su 0 ip route show table all 2>/dev/null | tr -d '\r' | sed -n 's/^default .*dev \([a-z0-9_]*\) .*/\1/p' | grep -v '^tun' | head -1) || true
+    [ -n "$link" ] || say "$1: the emulator's link was not found"
+    for i in $(seq 1 "$2"); do
+        mtu=$((mtu - 20))
+        [ -z "$link" ] || ad shell su 0 ip link set dev "$link" mtu "$mtu" >>"$OUT/run.log" 2>&1 || true
+        takes 'first-hop-measure$' first-hop-measure
+        if within 4 narrowest_is "$mtu"; then
+            note "event $1 mtu measured"
+        else
+            takes "first-hop-measure $mtu$" first-hop-measure "$mtu"
+            within 10 narrowest_is "$mtu" || die "the network part does not keep a first hop of $mtu: $(net | grep '^mtu' | paste -sd';' || true)"
+            note "event $1 mtu told"
+        fi
+        pause 1
+    done
+    [ -z "$link" ] || ad shell su 0 ip link set dev "$link" mtu 1500 >>"$OUT/run.log" 2>&1 || true
+    NARROWEST=$mtu
+}
 # The tunnel gone since $2 (now_ms): waited for, then started by hand; how it came back, and how long after, are noted.
 back() {
     local wait=$BACK_ALWAYS_ON how=self
@@ -261,6 +285,10 @@ back() {
     within 10 tunnel_down || true
     within "$wait" tunnel_up || { how=hand; start_tunnel; in_sight; }
     note "event $1 back $how $(($(now_ms) - $2))"
+    if [ -n "$NARROWEST" ]; then
+        note "next-start $NARROWEST $(net | sed -n 's/^mtu \([0-9]*\) first-hop .*/\1/p')"
+        NARROWEST=""
+    fi
     pause 3
 }
 do_death() {

@@ -860,20 +860,21 @@ ping passed through the network part's own socket and its replies came back. How
 Fragments and the MTU, 2026-11-15 (finding 21b, ADR 0044, the proposal for decision 5), built by a fresh agent from a written brief.
 The engine puts the apps' IPv4 and IPv6 fragments together again, within bounds of 64 datagrams, 1 MiB and five
 seconds that every app shares, where the datagram heard from longest ago gives way; it drops a datagram whose
-fragments overlap, and its later ones, or whose first fragment lacks its header. The tunnel's MTU follows the network
-beneath: the network part reads the first hop's MTU from the phone's kernel, through a socket bound to that network,
-gives the tunnel the smaller of IPv4's and IPv6's within 1,280 and 1,500, and sets the tunnel up again when a new
-network brings another value, or the same network a lower one, or a higher one ten minutes after the last setup. Each
-app's own kernel then meets that hop as without Advanced, fragmenting a datagram or refusing it by its socket's
-setting; Android gives a tunnel one MTU, so where IPv4's and IPv6's hops differ, the wider version meets the narrower
-MTU. The tunnel is set up again make-before-break, for a new MTU, an address clash or a change of the apps left out:
-the new tunnel is established while the old engine still runs, which Android's `Vpn.establish`, as AOSP's code for
-Android 10, 11 and today reads, hands over with no moment in which apps go out directly. **Not so where the list of apps
-left out changes:** Android's own log in BH4's runs of 2026-12-22 shows the old VPN's rules for apps removed 0.04 to 0.5 s
-before the new one's are set, on Android 10 and 12 to 16 (11's log does not show it), so an app inside may go out directly in
-that moment; what does is being measured, and "Block connections without VPN" is Android's own guard against it. And the old
-engine hands the new one its chain, resolver, stand-ins, names and counters before the new one reads a packet, so that a chained app's
-traffic does not leave outside the tunnel meanwhile. What routers beyond it answer, "fragmentation needed" or "packet
+fragments overlap, and its later ones, or whose first fragment lacks its header. The network part reads the first hop's
+MTU from the phone's kernel, through a socket bound to the network beneath, and takes the smaller of IPv4's and IPv6's
+within 1,280 and 1,500. Each app's own kernel then meets that hop as without Advanced, fragmenting a datagram or refusing
+it by its socket's setting; Android gives a tunnel one MTU, so where IPv4's and IPv6's hops differ, the wider version
+meets the narrower MTU. Since 2026-12-22 (ADR 0044's amendment of that day) the tunnel starts with that value or the
+narrowest met in its latest two runs, and is never set up again for another. **A tunnel set up again has a moment in which
+apps inside go out directly,** which this document denied: it is established while the old engine still runs, and Android
+hands over with a gap all the same, 57 to 309 ms where the list of apps left out changes and up to 94 ms where it stays
+(BH4's run 51009439922, on Android 10 to 13, 15 and 16). An app sent through a tool or a WireGuard configuration then
+connects from the phone's own address. "Block connections without VPN" stops the apps' TCP and UDP in it, at the price of
+no network for that moment and none at all for the apps left out; lookups pass it, as AOSP's code reads, which
+`lab/handover` measures. So the tunnel is set up again only for another list of apps left out, for a network that uses its
+addresses, and at the end of a hold; and the old engine hands the new one its chain, resolver, stand-ins, names and
+counters before the new one reads a packet, so that a chained app's traffic goes its way again from the new tunnel's first
+packet. What routers beyond it answer, "fragmentation needed" or "packet
 too big", reaches the app with their MTU. The engine does not answer "too large" itself: an independent review found
 that it would cost a connected default socket a datagram, and an IPv6 socket set to ignore path MTU every one. On the
 Android 15 emulator the tunnel's MTU and a ping larger than it passed, before two later rounds of review brought the
@@ -881,6 +882,7 @@ make-before-break setup with the chain carried over among it; phones in unit 11b
 0044](decisions/0044-udp-mapping-and-budgets.md), "How it is built".
 
 The tunnel set up again keeps the flows, 2026-11-16 (unit 12b, ADR 0044), built by a fresh agent from a written brief.
+Since 2026-12-22 only the debug builds' check takes this way, since no MTU sets the tunnel up again.
 When the network part sets its tunnel up again for a new MTU, Android keeps the VPN network, and the network part
 hands the new tunnel to the running engine, which goes on with it and keeps everything: every app's TCP connections
 and UDP mappings, the ping sockets, the chain, names, stand-ins and counters. The engine first handles what was still

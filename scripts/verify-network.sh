@@ -637,9 +637,9 @@ else
     fi
 fi
 
-# The tunnel's MTU follows the network beneath (ADR 0044, the proposal for decision 5): the network part reads the first hop's
-# MTU of each IP version from the kernel and gives the tunnel the smaller, within 1,280 and 1,500; its dump says what it
-# chose and what it read. The interface that holds the tunnel's address must carry that MTU. On the emulator both
+# The tunnel's MTU (ADR 0044, the proposal for decision 5, amended on 2026-12-22): at the tunnel's start the network part reads
+# the first hop's MTU of each IP version from the kernel and gives the tunnel the smaller, or the narrowest met in its latest
+# two runs, within 1,280 and 1,500; its dump says what it chose and what it read last. The interface that holds the tunnel's address must carry that MTU. On the emulator both
 # networks are 1,500. Each output is read whole before it is parsed: under pipefail, a reader that stops early would
 # fail the pipe.
 mtu_line=$(adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" </dev/null | tr -d '\r' | sed -n 's/^ *mtu //p')
@@ -673,8 +673,8 @@ else
     echo "ok: the tunnel's MTU is $chosen, the first hop's (IPv4 $first4, IPv6 $first6)"
 fi
 
-# A tunnel set up again with the same addresses and apps, as for a new MTU, keeps its VPN network on Android and is
-# handed to the running engine, which keeps its flows (ADR 0044, unit 12b). A connection to the test server is opened
+# A tunnel set up again with the same addresses and apps, which only the debug command below asks for, keeps its VPN network
+# on Android and is handed to the running engine, which keeps its flows (ADR 0044, unit 12b). A connection to the test server is opened
 # through the network part and kept open: one nc sends an HTTP request, waits until a marker file is there (at most 60
 # s), then, only if it is there, sends a second on the same connection, kept alive, and writes the answers to a file.
 # Android 15's shell may not make a FIFO in /data/local/tmp, so the requests come from one shell's output. A debug

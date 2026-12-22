@@ -123,16 +123,6 @@ class NetworkVpnService : VpnService() {
     private var onlyApps: List<String>? = null
 
     /**
-     * The network beneath the tunnel's MTU was last measured on, while the tunnel follows it: within it,
-     * the MTU goes down at once and up only ten minutes after the last setup ([TunnelMtu.next]). Main
-     * thread only.
-     */
-    private var measuredOn: Network? = null
-
-    /** When the tunnel was last set up, by [SystemClock.elapsedRealtime]. Main thread only. */
-    private var setUpAt = 0L
-
-    /**
      * How this run's tunnel was set up again: handed to the running engine, or to a new one; and how often it was asked
      * for and not made, since nothing would have changed. The dump says each.
      */
@@ -155,12 +145,10 @@ class NetworkVpnService : VpnService() {
     @Volatile
     private var tracker: org.visadahyu.datapavan.network.activity.StateTracker? = null
 
-    /** The token of the measure posted for when a rise held back may be taken; [close] drops it. */
-    private val riseCheck = Any()
-
     /**
-     * The tunnel's MTU for this run (ADR 0044, the proposal for decision 5): the first hop's of the network
-     * beneath, as [TunnelMtu] chooses it from what the kernel said. Set on the main thread.
+     * The tunnel's MTU (ADR 0044, amended on 2026-12-22): the first hop's of the network beneath at the start, or the
+     * narrowest met in the latest two runs where that is less ([TunnelMtu.atSetup]). No network changes it while the
+     * tunnel runs. Set on the main thread.
      */
     @Volatile
     private var mtu = TunnelMtu.MOST
@@ -353,7 +341,7 @@ class NetworkVpnService : VpnService() {
                 main.post { setUpAgain() }
             }
             if (network != current) return
-            remeasure(network)
+            meetFirstHop(network)
             // The network's search domains, but for public suffixes (W8's fix round, review S-C1): a name under one
             // goes to the network's resolver only when the encrypted way says it does not exist.
             tellDnsNetwork(null, null, org.visadahyu.datapavan.network.dns.SearchDomains.accepted(properties.domains.orEmpty(), suffixes))
@@ -472,40 +460,25 @@ class NetworkVpnService : VpnService() {
             val chosen = measure(null)
             main.post {
                 if (ticket == starts && !active) {
-                    mtu = chosen
+                    mtu = TunnelMtu.atSetup(chosen, TunnelState.narrowestMtu(this))
                     start(intent)
+                    if (active) TunnelState.mtuRunBegan(this, chosen)
                 }
             }
         }
     }
 
     /**
-     * The tunnel's MTU follows the network beneath: [network]'s first hop is measured again, off the
-     * main thread, and when it brings another value, by [TunnelMtu.next], the tunnel is set up again with
-     * it, as for an address clash (ADR 0041). The apps' own kernels then meet that hop as they would
-     * without the network part. Within one network the MTU rises only ten minutes after the last setup, so that a
-     * route that flaps cannot set the tunnel up again and again.
+     * Measures [network]'s first hop, off the main thread, and has the run's narrowest kept for the next start
+     * ([TunnelState.metMtu]). The tunnel is never set up again for it (ADR 0044, amended on 2026-12-22): each setup again
+     * is a moment in which Android lets the apps inside go out directly, and a phone may change networks many times a
+     * day. Until the next start a datagram larger than the hop is fragmented by the engine's kernel, not refused by the
+     * app's own, which only an app that forbids fragments can tell; TCP ends at the engine and is not concerned.
      */
-    private fun remeasure(network: Network) {
+    private fun meetFirstHop(network: Network, told: Int? = null) {
         measuring.execute {
-            val measured = measure(network)
-            main.post {
-                if (!active || network != current) return@post
-                val since = SystemClock.elapsedRealtime() - setUpAt
-                val same = network == measuredOn
-                val next = TunnelMtu.next(mtu, measured, sameNetwork = same, sinceSetUpMs = since)
-                measuredOn = network
-                if (next != mtu) {
-                    mtu = next
-                    setUpAgain()
-                    return@post
-                }
-                // A rise held back is measured again once it may be taken: nothing else would ask, on a
-                // network whose properties do not change.
-                val wait = TunnelMtu.riseWait(mtu, measured, sameNetwork = same, sinceSetUpMs = since) ?: return@post
-                main.removeCallbacksAndMessages(riseCheck)
-                main.postDelayed({ if (active && network == current) remeasure(network) }, riseCheck, wait)
-            }
+            val measured = told ?: measure(network)
+            main.post { if (active && network == current) TunnelState.metMtu(this, measured) }
         }
     }
 
@@ -1735,8 +1708,7 @@ class NetworkVpnService : VpnService() {
             stop()
             return
         }
-        setUpAt = SystemClock.elapsedRealtime()
-        countersSince = setUpAt
+        countersSince = SystemClock.elapsedRealtime()
         active = true
         state.value = true
         heldState.value = holding
@@ -1771,27 +1743,26 @@ class NetworkVpnService : VpnService() {
     }
 
     /**
-     * Sets the tunnel up again for what changed, its MTU, its addresses or the apps left out,
-     * make-before-break, so that nothing an app sends, a chained app's included, leaves outside the
-     * tunnel meanwhile (re-review of unit 12, major 1). The new tunnel is established while the old
-     * engine still runs on the old one: Android's `Vpn.establish` then keeps the VPN network and
-     * updates it in place when only addresses or the MTU change, and connects a new network before it
-     * disconnects the old one when the apps left out change (AOSP, `updateLinkPropertiesInPlaceIfPossible`
-     * and `startNewNetworkAgent`); the old interface is reset only after that.
+     * Sets the tunnel up again for what changed, its addresses or the apps left out, and only for that: **each time there
+     * is a moment in which Android lets the apps inside go out directly**, a chained app's connections, datagrams and
+     * lookups included, and no call or order of calls closes it (ADR 0044, amended on 2026-12-22; 57 to 309 ms for another
+     * list of apps, up to 94 ms with the list kept, on the emulators of Android 10 to 16). It is made as short as it can be:
+     * the new tunnel is established while the old engine still runs on the old one. For another list of apps,
+     * `Vpn.establish` registers a new VPN network, whose rules wait for the network stack's answer, while the old one's go
+     * at once (AOSP, `startNewNetworkAgent`); with the list kept, it keeps the VPN network and updates it in place
+     * (`updateLinkPropertiesInPlaceIfPossible`), and takes the old interface down before the new one has its routes.
      *
-     * Then, when Android kept the VPN network and the tunnel's addresses are the same ([TunnelSetup]), as
-     * for a new MTU, the new tunnel is handed to the running engine, which goes on with it and keeps
-     * everything, its connections, mappings, ping sockets, chain and counters among them, and closes the
+     * Then the old engine stops, closing the old tunnel, and one starts on the new tunnel. When the apps left out change,
+     * the connections the engine accepted keep the old VPN network's mark, so they would route nowhere once it goes; reset
+     * at once by the new engine, the apps open new ones. When the addresses differ, for an address clash (ADR 0041) or the
+     * debug `addresses-force`, the apps' connections are bound to the old addresses and cannot go on, nor the engine's
+     * listeners and rewriting. The old engine hands the new one, before its first packet, its chain as the network part
+     * last set it, the network's resolver, its stand-ins, names and counters (`Engine::hand_over`, re-review of unit 12,
+     * major 1), so that a chained app's packets go its way from the new tunnel's first on; its flows begin anew. Where
+     * neither differs, which only the debug `setup-again` asks for ([TunnelSetup.canSwap]), the running engine takes the new
+     * tunnel and keeps everything, its connections, mappings, ping sockets, chain and counters among them, and closes the
      * old tunnel once it has read what was still queued there ([swapTunnel], ADR 0044, unit 12b).
-     * Otherwise the old engine stops, closing the old tunnel, and one starts on the new tunnel, as when a
-     * swap fails. When the apps handed to the Builder differ, as when the apps left out change, Android
-     * brings up a new network, and the connections the engine accepted keep the old one's mark, so they
-     * would route nowhere once it goes; reset at once by the new engine, the apps open new ones. When the
-     * addresses differ, for an address clash (ADR 0041) or the debug `addresses-force`, the apps'
-     * connections are bound to the old addresses and cannot go on, nor the engine's listeners and
-     * rewriting. The old engine hands the new one, before its first packet, its chain as the network part last set
-     * it, the network's resolver, its stand-ins, names and counters (`Engine::hand_over`, re-review of
-     * unit 12, major 1), so that no chained app's packet goes directly meanwhile; its flows begin anew.
+     *
      * Either way nothing is set on the engine again after, so that no chain read from older settings
      * replaces a newer one. Android leaves the network callbacks as they are, so they are not registered
      * again.
@@ -1808,6 +1779,8 @@ class NetworkVpnService : VpnService() {
             Log.i(TAG, "Not set up again: the tunnel has these addresses and these apps already")
             return
         }
+        // Made for another reason, a setup takes the narrowest MTU met since the last one too.
+        mtu = TunnelMtu.atSetup(mtu, TunnelState.narrowestMtu(this))
         val established = establish(wanted)
         if (established == null) {
             stop()
@@ -1833,7 +1806,6 @@ class NetworkVpnService : VpnService() {
                 else -> "Set up again: another VPN network or other addresses, a new engine took it"
             },
         )
-        setUpAt = SystemClock.elapsedRealtime()
     }
 
     /**
@@ -2033,14 +2005,12 @@ class NetworkVpnService : VpnService() {
         main.removeCallbacksAndMessages(blockingFilesChanged)
         main.removeCallbacksAndMessages(reopen)
         reopenTries = 0
-        main.removeCallbacksAndMessages(riseCheck)
         main.removeCallbacksAndMessages(chainSearch)
         chainTries = 0
         setup = null
         current = null
         told = null
         toldDns = null
-        measuredOn = null
         active = false
         state.value = false
         strangerState.value = false
@@ -2342,6 +2312,7 @@ class NetworkVpnService : VpnService() {
         writer.println("dns-notify ${if (org.visadahyu.datapavan.network.dns.DnsSettings.of(this).notify) "on" else "off"}")
         writer.println("addresses ${addresses.name} ${addresses.tun4} ${addresses.dns4} ${addresses.tun6} ${addresses.dns6}")
         writer.println("mtu $mtu first-hop ${firstHops.first ?: "-"} ${firstHops.second ?: "-"}")
+        writer.println("mtu-narrowest ${TunnelState.narrowestMtu(this) ?: "-"}")
         writer.println("setups kept $setupsKept anew $setupsAnew")
         writer.println("setups-skipped $setupsSkipped")
         writer.println("counters ${ProxyFacts.dumpedCounters(Engine.nativeCounters(), debuggable).joinToString(" ")}")
@@ -2373,13 +2344,20 @@ class NetworkVpnService : VpnService() {
                 main.post { setUpAgain() }
                 writer.println("addresses-forced $force")
             }
-            // The tunnel set up again with nothing changed, by the path a new MTU takes: the same addresses
+            // The tunnel set up again with nothing changed, which nothing else asks for: the same addresses
             // and apps, so Android keeps its VPN network and the running engine takes the new tunnel and
             // keeps its flows (ADR 0044, unit 12b), which scripts/verify-network.sh checks on a connection
             // kept open.
             if ("setup-again" in args.orEmpty()) {
                 main.post { setUpAgain(evenUnchanged = true) }
                 writer.println("setup-again")
+            }
+            // The first hop measured now, as when the network beneath changes its properties, for lab/handover/run.sh, which
+            // makes the emulator's own link narrower; a number after it stands for what the kernel says.
+            args.orEmpty().indexOf("first-hop-measure").takeIf { it >= 0 }?.let { at ->
+                val told = args?.getOrNull(at + 1)?.toIntOrNull()?.let { TunnelMtu.choose(it, null) }
+                main.post { current?.let { meetFirstHop(it, told) } }
+                writer.println("first-hop-measure" + (told?.let { " $it" } ?: ""))
             }
             debugDns(args.orEmpty().toList(), writer)
             debugChain(args.orEmpty().toList(), writer)

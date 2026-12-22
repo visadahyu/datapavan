@@ -16,9 +16,9 @@ import org.visadahyu.datapavan.safety.capabilitiesOrNull
  * VPN" as the running tunnel reads them (`VpnService.isAlwaysOn`, `isLockdownEnabled`, Android 10 and later, which
  * Android answers only to the VPN's own app while its tunnel is established, read in AOSP's `VpnManagerService`), at
  * its start and again at each decision that needs them ([read]), the
- * boot it last ran in, for "Off until you turn it on" after a restart without always-on (ADR 0034), and whether the
- * tiles are in Quick Settings. They hold no app and no destination, and since W9's threat model's fixes (m2; its audit's
- * J10) they are the seventh section of the settings sealed under key A ([SealedSettings], [Stores.NETWORK_STATE]): that
+ * boot it last ran in, for "Off until you turn it on" after a restart without always-on (ADR 0034), whether the
+ * tiles are in Quick Settings, and the narrowest first hop's MTU of the tunnel's latest two runs ([narrowestMtu]). They
+ * hold no app and no destination, and since W9's threat model's fixes (m2; its audit's J10) they are the seventh section of the settings sealed under key A ([SealedSettings], [Stores.NETWORK_STATE]): that
  * another VPN or the user took Advanced's slot, always-on, lockdown and the tiles are not in a plain file. While those
  * settings cannot be opened, the slot reads as taken ([slotTaken]), so that the tile opens the screen rather than take a
  * slot another VPN may hold.
@@ -146,6 +146,37 @@ internal object TunnelState {
     /** The rule of [offSinceRestart], for the JVM tests: another boot than the one it ran in, and always-on was off. */
     fun offSinceRestart(ranIn: Int, now: Int, alwaysOn: Boolean): Boolean = ranIn >= 0 && now >= 0 && ranIn != now && !alwaysOn
 
+    /**
+     * The narrowest first hop's MTU met below [TunnelMtu.MOST] in the tunnel's latest two runs, which the next tunnel is
+     * set up with (ADR 0044, amended on 2026-12-22); null for none, and while the sealed settings are not open: the
+     * start's own measure then decides. Two numbers are kept, this run's ([metMtu]) and the one's before, with no network
+     * and no time beside them, so a network not met for two runs is forgotten. A wipe (ADR 0047) takes them with the
+     * section; ADR 0047's switch does not, as they say nothing of what apps did.
+     */
+    fun narrowestMtu(context: Context): Int? = narrowest(prefs(context))
+
+    internal fun narrowest(prefs: android.content.SharedPreferences): Int? =
+        listOf(MTU, MTU_BEFORE).map { prefs.getInt(it, 0) }.filter { it in TunnelMtu.LEAST until TunnelMtu.MOST }.minOrNull()
+
+    /** A run of the tunnel began on a first hop of [measured]: the run before it becomes the one before, whose own goes. */
+    fun mtuRunBegan(context: Context, measured: Int) = write(context) { prefs -> mtuRunBegan(prefs, measured) }
+
+    internal fun mtuRunBegan(prefs: android.content.SharedPreferences, measured: Int) = prefs.edit {
+        val before = prefs.getInt(MTU, 0)
+        if (before != 0) putInt(MTU_BEFORE, before) else remove(MTU_BEFORE)
+        if (measured < TunnelMtu.MOST) putInt(MTU, measured) else remove(MTU)
+    }
+
+    /** A first hop of [measured] was met in this run ([TunnelMtu.choose]): kept where it is the run's narrowest. */
+    fun metMtu(context: Context, measured: Int) {
+        // Nothing is written for a network as wide as the widest: most measures end here.
+        if (measured < TunnelMtu.MOST) write(context) { prefs -> metMtu(prefs, measured) }
+    }
+
+    internal fun metMtu(prefs: android.content.SharedPreferences, measured: Int) {
+        if (measured < prefs.getInt(MTU, TunnelMtu.MOST)) prefs.edit { putInt(MTU, measured) }
+    }
+
     /** A tile was added to Quick Settings or removed (`TileService.onTileAdded`, `onTileRemoved`). */
     fun tile(context: Context, name: String, added: Boolean) = write(context) { prefs -> prefs.edit { putBoolean(TILE + name, added) } }
 
@@ -175,5 +206,7 @@ internal object TunnelState {
     private const val LOCKDOWN = "lockdown"
     private const val BOOT = "boot"
     private const val SLOT_TAKEN = "slot_taken"
+    private const val MTU = "mtu"
+    private const val MTU_BEFORE = "mtu_before"
     private const val TILE = "tile_"
 }
