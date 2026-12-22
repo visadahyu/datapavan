@@ -7,8 +7,12 @@
 
 #![cfg(feature = "lab-trace")]
 
+#[path = "common/packets.rs"]
+mod packets;
+
 use datapavan_net::blocking::Table;
 use datapavan_net::engine::labtrace::{self, MARKER, NO_UID};
+use datapavan_net::engine::packettrace;
 use datapavan_net::engine::{Addresses, BlockSetting, Limits};
 use datapavan_net::{Config, Engine, Platform, packet, quic};
 use std::io;
@@ -273,6 +277,8 @@ async fn fresh_starts_mark_their_epochs_and_a_datagram_is_one_event_each_way() -
         ..BlockSetting::default()
     });
     let parts = quic_hello("quic.lab.example")?;
+    // The packet trace beside it tells the held datagram too, by a bit of its own (F2).
+    assert!(packettrace::start(&[APP], 64).is_some());
     send(&fresh_app, 41_004, server, &parts[0]).await?;
     let held = got_back(&fresh_app, &parts[0], Duration::from_millis(300)).await;
     assert!(held.is_err(), "held while the hello is unfinished");
@@ -300,6 +306,22 @@ async fn fresh_starts_mark_their_epochs_and_a_datagram_is_one_event_each_way() -
     );
     let echoes: u32 = down.iter().map(|r| r.3 & BYTES).sum();
     assert_eq!(echoes, sizes[0] + sizes[1]);
+    packettrace::stop();
+    let (_, packets) = packets::read(&packettrace::drain());
+    let at_the_tunnel: Vec<_> = packets.iter().map(|r| (r.what(), r.bits)).collect();
+    let [held, released] = [&parts[0], &parts[1]].map(|p| (p.len(), p.len() + 28));
+    for expected in [
+        ((false, 17, held.0, held.1), packettrace::HELD),
+        ((false, 17, released.0, released.1), 0),
+        ((true, 17, held.0, held.1), packettrace::DOWN),
+        ((true, 17, released.0, released.1), packettrace::DOWN),
+    ] {
+        assert!(at_the_tunnel.contains(&expected), "{at_the_tunnel:?}");
+    }
+    assert_eq!(
+        (at_the_tunnel.len(), at_the_tunnel[0].1),
+        (4, packettrace::HELD)
+    );
 
     assert_eq!(labtrace::stop().epoch, 2);
     fresh.stop();

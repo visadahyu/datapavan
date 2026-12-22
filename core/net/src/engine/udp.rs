@@ -4783,7 +4783,7 @@ fn read_mapped(
         match told_to((app, destination), &error, &sent) {
             Some(packet) => {
                 if let Some(bytes) = &bytes {
-                    bytes.down(shared, 0, packet.len());
+                    bytes.down_error(shared, packet.len());
                 }
                 read.told.passed(error.told);
                 read.packets.push(packet);

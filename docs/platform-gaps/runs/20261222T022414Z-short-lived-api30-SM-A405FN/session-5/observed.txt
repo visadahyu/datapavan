@@ -1,0 +1,8 @@
+observer step=udp-closed at=before running=true since=1797929164 same=yes starts=1 routes=lab apps=lab lifetime_s=600 overflow=0
+observer step=udp-closed at=after running=true since=1797929164 same=yes starts=1 routes=lab apps=lab lifetime_s=600 overflow=0
+observer step=udp-open at=before running=true since=1797929164 same=yes starts=1 routes=lab apps=lab lifetime_s=600 overflow=0
+observer step=udp-open at=after running=true since=1797929164 same=yes starts=1 routes=lab apps=lab lifetime_s=600 overflow=0
+observer step=tcp-closed at=before running=true since=1797929164 same=yes starts=1 routes=lab apps=lab lifetime_s=600 overflow=0
+observer step=tcp-closed at=after running=true since=1797929164 same=yes starts=1 routes=lab apps=lab lifetime_s=600 overflow=0
+observer step=tcp-open at=before running=true since=1797929164 same=yes starts=1 routes=lab apps=lab lifetime_s=600 overflow=0
+observer step=tcp-open at=after running=true since=1797929164 same=yes starts=1 routes=lab apps=lab lifetime_s=600 overflow=0
