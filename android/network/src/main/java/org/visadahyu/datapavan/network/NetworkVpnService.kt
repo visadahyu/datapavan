@@ -3229,6 +3229,7 @@ class NetworkVpnService : VpnService() {
         Engine.nativeFlowRoutes().lineSequence().filter { it.isNotBlank() }.forEach { writer.println("flow-route $it") }
         writer.println("known-apps $knownHanded")
         writer.println("freed-pages given ${FreedPages.given.get()} purge ${FreedPages.lastPurge.get()}")
+        writer.println("small-pages ${SmallPages.held()}")
         debugStore(args, writer)
     }
 
