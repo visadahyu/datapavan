@@ -11,7 +11,7 @@
 # ports, for two at once; CORES, as "0-5", keeps the emulator to those CPUs.
 set -euo pipefail
 
-[[ ${1:-} =~ ^[0-9]+$ ]] || { sed -n '3,12p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+[[ ${1:-} =~ ^[0-9]+$ ]] || { sed -n '3,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 R="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}"
 API=$1 SECONDS_EACH=${2:-300}; shift; [ $# -eq 0 ] || shift
