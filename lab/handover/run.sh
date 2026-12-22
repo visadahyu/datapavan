@@ -254,6 +254,25 @@ do_address() {
         pause 2
     done
 }
+# The tunnel on its spare addresses, as after a network that used the common ones; then the choice left to the networks again,
+# of which none uses them. The setup with the spare ones comes before the case, in which none may be made.
+before_free() {
+    local before
+    before=$(setups)
+    takes 'addresses-forced spare$' addresses-force spare
+    replaced "$before" "with the spare addresses"
+}
+AFTER_SPARE=""
+do_free() {
+    local i before
+    for i in $(seq 1 "$2"); do
+        before=$(setups)
+        takes 'addresses-forced auto$' addresses-force auto
+        pause 3
+        if set_up_since "$before"; then note "event $1 free made"; else note "event $1 free kept"; fi
+    done
+    AFTER_SPARE=1
+}
 # The emulator's own link made narrower step by step, as a phone meets networks, and the first hop measured each time; where
 # the kernel's answer does not follow the link, the network part is told the number instead, and the event says so.
 narrowest_is() { grep -q "^mtu-narrowest $1$" <<<"$(net)"; }
@@ -285,6 +304,10 @@ back() {
     within 10 tunnel_down || true
     within "$wait" tunnel_up || { how=hand; start_tunnel; in_sight; }
     note "event $1 back $how $(($(now_ms) - $2))"
+    if [ -n "$AFTER_SPARE" ]; then
+        note "next-addresses $(net | sed -n 's/^addresses \([a-z]*\) .*/\1/p')"
+        AFTER_SPARE=""
+    fi
     if [ -n "$NARROWEST" ]; then
         note "next-start $NARROWEST $(net | sed -n 's/^mtu \([0-9]*\) first-hop .*/\1/p')"
         NARROWEST=""
@@ -337,6 +360,7 @@ filter_of() {
 one() {
     asked "$1" || return 0
     say "case $1"
+    if declare -F "before_${DOES[$1]}" >/dev/null; then "before_${DOES[$1]}"; pause 2; fi
     begin "$1"
     "do_${DOES[$1]}" "$1" "${TIMES[$1]}"
     end "$1"

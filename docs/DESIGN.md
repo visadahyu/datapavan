@@ -872,7 +872,8 @@ hands over with a gap all the same, 57 to 309 ms where the list of apps left out
 connects from the phone's own address. "Block connections without VPN" stops the apps' TCP and UDP in it, at the price of
 no network for that moment and none at all for the apps left out; lookups pass it, as AOSP's code reads, which
 `lab/handover` measures. So the tunnel is set up again only for another list of apps left out, for a network that uses its
-addresses, and at the end of a hold; and the old engine hands the new one its chain, resolver, stand-ins, names and
+addresses, whose common set then comes back at the next start alone (ADR 0041's amendment of that day), and at the end of
+a hold; and the old engine hands the new one its chain, resolver, stand-ins, names and
 counters before the new one reads a packet, so that a chained app's traffic goes its way again from the new tunnel's first
 packet. What routers beyond it answer, "fragmentation needed" or "packet
 too big", reaches the app with their MTU. The engine does not answer "too large" itself: an independent review found

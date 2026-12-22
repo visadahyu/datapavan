@@ -556,8 +556,9 @@ case "$(addresses_line)" in
     *) fail "the tunnel's addresses are not the common ones: $(addresses_line)" ;;
 esac
 # A network that uses the common addresses gets the spare ones (ADR 0041). The emulator's network cannot
-# be made to clash, so a debug command takes the same path: the tunnel is set up again, traffic passes
-# with the spare addresses, and it comes back to the common ones.
+# be made to clash, so a debug command takes the same path: the tunnel is set up again and traffic passes
+# with the spare addresses. Left to the networks again, it keeps them until its next start, although none clashes (ADR
+# 0041, amended on 2026-12-22): it is not set up again for it. The debug command then takes the common ones back.
 adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" addresses-force spare </dev/null | grep -q '^ *addresses-forced spare' ||
     fail "the debug command to force the spare addresses failed"
 within 20 tunnel_on spare || fail "the tunnel did not run with the spare addresses within 20 s: $(addresses_line)"
@@ -568,10 +569,15 @@ esac
 tunnel_records 30 || fail "with the spare addresses, the tunnel recorded no flow of the shell within 30 s"
 answer=$(timeout 15 adb shell "printf 'GET /ping HTTP/1.0\r\n\r\n' | nc -w 5 $HOST $PORT" | tr -d '\r' || true)
 grep -q '^pong$' <<<"$answer" || fail "no answer over TCP with the spare addresses"
-adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" addresses-force auto </dev/null >/dev/null
+adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" addresses-force auto </dev/null | grep -q '^ *addresses-forced auto' ||
+    fail "the debug command that leaves the addresses to the networks failed"
+sleep 3
+tunnel_on spare || fail "the tunnel gave the spare addresses back while it ran: $(addresses_line)"
+adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" addresses-force common </dev/null | grep -q '^ *addresses-forced common' ||
+    fail "the debug command to force the common addresses failed"
 within 20 tunnel_on common || fail "the tunnel did not run with the common addresses again within 20 s: $(addresses_line)"
 tunnel_records 30 || fail "back on the common addresses, the tunnel recorded no flow of the shell within 30 s"
-echo "ok: with a clashing network the tunnel takes the spare addresses, traffic passes, and it comes back"
+echo "ok: with a clashing network the tunnel takes the spare addresses, traffic passes, and it keeps them until it starts anew"
 
 traffic first
 

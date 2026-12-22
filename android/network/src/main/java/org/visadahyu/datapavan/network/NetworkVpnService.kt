@@ -88,7 +88,7 @@ class NetworkVpnService : VpnService() {
     /** ADR 0046 (a)'s summary notification, while the tunnel runs (W9, part 2). */
     private val summary by lazy { org.visadahyu.datapavan.network.summary.SummaryNotice(this) }
 
-    /** The tunnel's addresses for this run (ADR 0041): the common ones, unless a network beneath uses them. */
+    /** The tunnel's addresses (ADR 0041): the common ones at a start, unless a network beneath uses them ([addressesNow]). */
     @Volatile
     private var addresses = TunnelAddresses.COMMON
 
@@ -337,9 +337,7 @@ class NetworkVpnService : VpnService() {
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
             // A network that now uses the tunnel's addresses itself would lose its router and resolver
             // to the tunnel: the tunnel is set up again with the other set (ADR 0041).
-            if ((forced ?: TunnelAddresses.choose(networksBeneath())) !== addresses) {
-                main.post { setUpAgain() }
-            }
+            if (addressesNow() !== addresses) main.post { setUpAgain() }
             if (network != current) return
             meetFirstHop(network)
             // The network's search domains, but for public suffixes (W8's fix round, review S-C1): a name under one
@@ -414,6 +412,13 @@ class NetworkVpnService : VpnService() {
                 if (network == current) beneathFound else emptyList(),
         )
     }
+
+    /**
+     * The addresses the tunnel has now, or should have, for the networks beneath: chosen anew at a start, and kept while
+     * it runs unless a network uses them (ADR 0041, amended on 2026-12-22).
+     */
+    private fun addressesNow(): TunnelAddresses.Set = forced
+        ?: if (active) TunnelAddresses.goOn(addresses, networksBeneath()) else TunnelAddresses.choose(networksBeneath())
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
@@ -997,7 +1002,7 @@ class NetworkVpnService : VpnService() {
             if (ours != beneathFound) {
                 beneathFound = ours
                 // A proxy at one of the tunnel's own addresses moves the tunnel to its other set, as a gateway there does.
-                main.post { if ((forced ?: TunnelAddresses.choose(networksBeneath())) !== addresses) setUpAgain() }
+                main.post { if (addressesNow() !== addresses) setUpAgain() }
             }
             // With no network beneath, the switch's hold stays until a network's own settle (S2's review, m2).
             if (facts == null) beneathHand.none() else beneathHand.settle(settled.engine)
@@ -1842,7 +1847,7 @@ class NetworkVpnService : VpnService() {
     private fun wantedSetup(): TunnelSetup {
         val only = onlyApps.orEmpty()
         return TunnelSetup(
-            addresses = forced ?: TunnelAddresses.choose(networksBeneath()),
+            addresses = addressesNow(),
             allowedApps = if (only.isEmpty()) emptyList() else (only + packageName).distinct().sorted(),
             disallowedApps = if (only.isNotEmpty() || held) emptyList() else LeftOut.of(this).apps.sorted(),
         )
@@ -2332,8 +2337,8 @@ class NetworkVpnService : VpnService() {
                 "on" -> Engine.nativeUncacheAnswers(true).also { writer.println("dns-uncached on") }
                 "off" -> Engine.nativeUncacheAnswers(false).also { writer.println("dns-uncached off") }
             }
-            // The tunnel set up again with the spare or the common addresses, or as the networks choose,
-            // by the same path as a network that comes to clash (ADR 0041).
+            // The tunnel set up again with the spare or the common addresses, by the same path as a network that comes to
+            // clash (ADR 0041); "auto" leaves the choice to the networks again, which keep what it has unless one clashes.
             val force = args.orEmpty().indexOf("addresses-force").takeIf { it >= 0 }?.let { args?.getOrNull(it + 1) }
             if (force != null) {
                 forced = when (force) {

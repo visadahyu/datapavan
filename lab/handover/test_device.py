@@ -101,7 +101,7 @@ class Device:
         self.setups[how] += 1
 
     def end_tunnel(self, comes_back):
-        self.tunnel, self.setups, self.mtu = False, {"kept": 0, "anew": 0}, self.narrowest
+        self.tunnel, self.setups, self.mtu, self.address = False, {"kept": 0, "anew": 0}, self.narrowest, "common"
         if comes_back:
             threading.Timer(1, lambda: setattr(self, "tunnel", True)).start()
 
@@ -135,9 +135,12 @@ class Device:
             self.set_up("kept", 0.01)
             said.append("  setup-again")
         if "addresses-force" in words:
-            self.address = words[words.index("addresses-force") + 1]
-            self.set_up("anew", 0.02)
-            said.append(f"  addresses-forced {self.address}")
+            asked = words[words.index("addresses-force") + 1]
+            if asked not in ("auto", self.address):
+                self.address = asked
+                self.set_up("anew", 0.02)
+            said.append(f"  addresses-forced {asked}")
+        said.append(f"  addresses {self.address} 10.1.10.1")
         if "first-hop-measure" in words:
             # The kernel's answer does not follow the link the first time.
             told = words[-1] if words[-1].isdigit() else ""

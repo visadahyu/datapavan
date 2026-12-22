@@ -24,7 +24,8 @@ After an install of Advanced whose tunnel is started at once, after each update 
 whether it is answered: Android may put the VPN's own app under its ingress filter when it is told of an install late
 (docs/ci-flakes.md, "Known failures of Android"), and its filter's entry is read then too.
 
-In the case mtu the emulator's own link is made narrower, step by step: the tunnel is not set up again for it, and the next
+In the case address-back the tunnel has its spare addresses, as after a network that used the common ones, and none uses them
+now: it keeps them, and has the common ones at its next start (ADR 0041, amended on 2026-12-22). In the case mtu the emulator's own link is made narrower, step by step: the tunnel is not set up again for it, and the next
 start, after the process's death, has the narrowest met (ADR 0044, amended on 2026-12-22).
 
 Each case is told. Of those in HOLDS nothing may have left at all. The others are measured, and what they may do is the
@@ -48,6 +49,7 @@ CASES = OrderedDict((
     ("list", ("plain", "list", 6)),
     ("kept", ("plain", "kept", 6)),
     ("address", ("plain", "address", 6)),
+    ("address-back", ("plain", "free", 3)),
     ("mtu", ("plain", "mtu", 6)),
     ("death", ("plain", "death", 1)),
     ("update", ("plain", "update", 1)),
@@ -61,11 +63,12 @@ CASES = OrderedDict((
     ("update-locked", ("locked", "update", 1)),
 ))
 # The cases in which nothing may leave outside the tunnel. A setup again that is said to have no gap is added here.
-HOLDS = ("still", "same", "mtu", "still-locked")
+HOLDS = ("still", "same", "address-back", "mtu", "still-locked")
 # When the straight app asks whether it is answered: "first" is after the first install, its tunnel started at once.
 ASKS = ("first", "still", "update", "update-on", "update-locked")
 SAID = {"nothing": "nothing done", "same": "the same list of apps asked for again", "list": "another app left out or taken back",
         "kept": "set up again with the list kept", "address": "set up again with other addresses",
+        "free": "on the spare addresses, no network using the common ones",
         "mtu": "a narrower first hop met", "update": "Advanced updated",
         "death": "the network part's process killed"}
 FILTER = {"clear": "Android's ingress filter does not hold Advanced", "held": "ANDROID'S INGRESS FILTER HOLDS ADVANCED",
@@ -385,6 +388,13 @@ def check(run):
             bad = any(left.values()) or bool(stretches(run.turns[name]))
             failed |= bad
             lines.append(f"{'FAIL' if bad else 'ok  '} {name}: nothing leaves outside the tunnel")
+        if done == "free":
+            had = run.info.get("next-addresses")
+            if had is None:
+                missing.append(f"missing: {name}: no start after it said its addresses")
+            else:
+                failed |= had != "common"
+                lines.append(f"{'ok  ' if had == 'common' else 'FAIL'} {name}: the next start has the common addresses (it has the {had} ones)")
         if done == "mtu":
             wanted, _, had = run.info.get("next-start", "").partition(" ")
             if not wanted:
@@ -401,7 +411,7 @@ def check(run):
             missing.append(f"missing: {name}: {why}")
     lines += missing
     code = 2 if missing else 1 if failed else 0
-    lines.append({0: "PASS", 1: "FAIL: something left outside the tunnel where nothing may, or the MTU is not the one kept",
+    lines.append({0: "PASS", 1: "FAIL: something left outside the tunnel where nothing may, or a start did not have what it should",
                   2: "NOT JUDGED: the run is not whole"}[code])
     return lines, rows, code
 
@@ -436,6 +446,8 @@ class MadeUp:
         lines = ["run h1", "format 1", "sdk 35", "release 15", "server 8801 8802", "cases " + ",".join(CASES)]
         for name, (phase, done, times) in CASES.items():
             lines += self.case(name, phase, done, times)
+        if fault != "no-next-addresses":
+            lines.append("next-addresses " + ("spare" if fault == "rare" else "common"))
         if fault != "no-next-start":
             lines.append("next-start 1380 " + ("1500" if fault == "wide" else "1380"))
         for name in ASKS:
@@ -515,7 +527,7 @@ class MadeUp:
             events.append(f"event {name} {done}" + ((" made" if fault == "made" else " skipped") if done == "same" else ""))
             if done == "mtu":
                 events[-1] += " told" if i == 0 else " measured"
-            if done in ("same", "mtu"):
+            if done in ("same", "free", "mtu"):
                 continue
             if phase == "locked":
                 # Android blocks the apps' own packets, and its resolver asks all the same.
@@ -584,6 +596,8 @@ def self_test():
                  "fact: still: nothing done: never without the VPN; outside the tunnel: nothing\nok   still: nothing leaves",
                  "fact: same: the same list of apps asked for again, 3 times, the tunnel set up again 0 times: never without the VPN; "
                  "outside the tunnel: nothing\nok   same: nothing leaves",
+                 "fact: address-back: on the spare addresses, no network using the common ones, 3 times: never without the VPN; outside "
+                 "the tunnel: nothing\nok   address-back: nothing leaves outside the tunnel\nok   address-back: the next start has the common",
                  "fact: mtu: a narrower first hop met, 6 times, 5 of them as the phone's kernel said: never without the VPN; outside the "
                  "tunnel: nothing\nok   mtu: nothing leaves outside the tunnel\nok   mtu: the next start has the narrowest first hop met, 1380",
                  "fact: list: another app left out or taken back, 6 times: without the VPN 6 times, for 150 to 150 ms; outside the tunnel: "
@@ -600,19 +614,22 @@ def self_test():
                  "fact: 2 new connections left between the cases, which none of them counts\n",
                  "fact: first: 5 of 5 connections and 5 of 5 lookups answered (rcodes 3,3,3,3,3); Android's ingress filter does not hold"):
         assert fact in text, f"not told: {fact}\n{text}"
-    assert HOLDS == ("still", "same", "mtu", "still-locked"), "a case that holds needs its broken runs below"
+    assert HOLDS == ("still", "same", "address-back", "mtu", "still-locked"), "a case that holds needs its broken runs below"
     assert "the tunnel set up again 3 times" in judged("made:same")[1]
     code, text, _ = judged("cut-off:update-on")
     assert code == 0 and "fact: update-on: 0 of 5 connections and 0 of 5 lookups answered (rcodes -1,-1,-1,-1,-1); ANDROID'S INGRESS" in text, text
     # Each thing that may leave, once, where nothing may.
-    for name in ("still", "same", "mtu", "still-locked"):
+    for name in ("still", "same", "address-back", "mtu", "still-locked"):
         for fault in ("syn", "lookup", "lookup6", "datagram", "open", "moved", "turn"):
             code, text, _ = judged(f"{fault}:{name}")
             assert code == 1 and f"FAIL {name}: nothing leaves" in text, (fault, name, text)
+    code, text, _ = judged("rare")
+    assert code == 1 and "FAIL address-back: the next start has the common addresses (it has the spare ones)" in text, text
     code, text, _ = judged("wide")
     assert code == 1 and "FAIL mtu: the next start has the narrowest first hop met, 1380 (it has 1500)" in text, text
     # Each way in which a run is not whole.
-    for fault, why in (("no-next-start", "mtu: no start after it said its MTU"),
+    for fault, why in (("no-next-addresses", "address-back: no start after it said its addresses"),
+                       ("no-next-start", "mtu: no start after it said its MTU"),
                        ("blind:still", "still: the capture holds nothing of tcp-open that Advanced carried"),
                        ("not-inside:list", "list: the app was direct at its start"),
                        ("missed:none", "none: the capture holds 20 of the 40 datagrams that the app sent"),
