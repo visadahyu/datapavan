@@ -21,7 +21,7 @@ import java.util.Map;
  * This app's role ({@link ConnRole}), one for the process, as the run's extras ask for it. One line for each thing it does goes to
  * the device's log under the tag ConnFixture:
  *
- *   run=R role=N uid=U at=MS up=MS awake=MS kind=open|beat|message|closed|fetched|refused ...
+ *   run=R role=N uid=U at=MS up=MS awake=MS kind=open|beat|message|closed|fetched|left|refused ...
  *
  * {@code at} is the wall clock, {@code up} the time since the device started and {@code awake} the part of it the device was
  * awake: their difference grows only while it sleeps.
@@ -75,6 +75,11 @@ final class ConnWork implements ConnRole.Phone {
         } catch (IOException e) {
             work.out("kind=fetched size=0 error=" + ConnRole.error(e));
         }
+    }
+
+    /** The app's screen was left. */
+    static void left(Map<String, String> asked) {
+        new ConnWork(asked).out("kind=left");
     }
 
     static synchronized void stop() {

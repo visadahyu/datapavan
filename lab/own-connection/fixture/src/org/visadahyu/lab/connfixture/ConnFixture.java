@@ -11,6 +11,8 @@ import android.widget.TextView;
  * foreground service; {@code service}, a service without a notification; {@code none}, nothing.
  */
 public final class ConnFixture extends Activity {
+    private Bundle asked;
+
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
@@ -29,9 +31,17 @@ public final class ConnFixture extends Activity {
         handle(intent);
     }
 
+    /** When the app left the screen: from then on, with ADR 0046's grace, it is not in use. */
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (asked != null) ConnWork.left(ConnWork.asked(asked));
+    }
+
     private void handle(Intent intent) {
         Bundle extras = intent == null ? null : intent.getExtras();
         if (extras == null || extras.getString("role") == null) return;
+        asked = extras;
         String hold = extras.getString("hold", "none");
         if (hold.equals("none")) {
             ConnWork.start(getApplicationContext(), ConnWork.asked(extras));

@@ -138,7 +138,8 @@ in the self-test:
 | `push`, `exempt`, `service` | the reader's calls name exactly the apps that declare each push service's component, that the run exempted, and that ran a foreground service |
 
 Whether `none` and `nonex` keep their connection is for the runs to tell, so the server's log decides at each reading whether they
-are to be stated. Within a minute of the ten on either side, nothing is judged. Where the server gave an app up as silent, the
+are to be stated. An app's time out of use begins when its own screen was left, by its own log, with ADR 0046's 30 seconds.
+Within a minute of the ten on either side, nothing is judged. Where the server gave an app up as silent, the
 log may hold the connection open longer: told, and not judged.
 
 A run is not judged where Doze did not hold (light in half of its phase's samples, deep in four fifths), the engine started anew,

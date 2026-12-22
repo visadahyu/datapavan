@@ -57,8 +57,8 @@ class Device:
         conn.sendall(f"GET /get?role={name}&conn=1&at={now}&size=10 HTTP/1.1\r\n\r\n".encode())
         conn.recv(4096)
         self.flows.setdefault(name, []).append((now, conn))
-        said = "kind=fetched size=2000" if x.get("cmd") == "fetch" else "kind=open conn=1 port=1"
-        self.log.append(f"{now / 1000:.3f}  1  2 I ConnFixture: run={x['run']} role={name} uid={self.uids[package]} at={now} up={now - self.begun} awake={now - self.begun} {said}")
+        head = f"{now / 1000:.3f}  1  2 I ConnFixture: run={x['run']} role={name} uid={self.uids[package]} at={now} up={now - self.begun} awake={now - self.begun}"
+        self.log += [f"{head} {said}" for said in (["kind=fetched size=2000"] if x.get("cmd") == "fetch" else ["kind=open conn=1 port=1", "kind=left"])]
 
     def idle(self, words):
         what, which = words[0], words[1] if len(words) > 1 else "deep"

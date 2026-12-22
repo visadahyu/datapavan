@@ -254,7 +254,7 @@ class Run:
         self.phases = [(w[0], int(w[1]) * 1000, int(w[2]) * 1000) for w in (line.split() for line in self.read("phases.tsv").splitlines()) if len(w) == 3]
         if [p[0] for p in self.phases] != [p[0] for p in NIGHT]:
             raise NotWhole(f"the night's phases are not whole: {', '.join(p[0] for p in self.phases) or 'none'}")
-        # When the last app was sent from the screen, with ADR 0046's grace.
+        # When the last app was sent from the screen, with ADR 0046's grace; each app's own time is its fixture's to say.
         self.background = int(self.info["background"]) + GRACE
         self.night = (self.phases[0][1], self.phases[-1][2])
         self.samples = [w for w in (line.split("\t") for line in self.read("states.tsv").splitlines()) if len(w) >= 4]
@@ -334,6 +334,10 @@ class Run:
     def of(self, name):
         return self.flows.get(self.uids[name], [])
 
+    def left(self, name):
+        """When the app was no longer in use: when its screen was left, by its own word, with ADR 0046's grace."""
+        return max([int(x["at"]) for x in self.lines[name] if x.get("kind") == "left"]) + GRACE
+
     def phase(self, at):
         return next((p[0] for p in self.phases if p[1] <= at < p[2]), "-")
 
@@ -372,11 +376,11 @@ def facts(text, name):
 def truth(run, name, at):
     """How long the server saw the app's connections kept by the moment `at`, by the rule's own measure and the server's own
     record of each sign of life: milliseconds."""
-    ms = 0
+    ms, left = 0, run.left(name)
     for conn in run.conns[name]:
-        inner = [b for b in conn.beats if max(run.background, conn.opened + OPENING) <= b <= at]
+        inner = [b for b in conn.beats if max(left, conn.opened + OPENING) <= b <= at]
         if len(inner) >= EXCHANGES:
-            ms += inner[-1] - max(run.background, conn.opened)
+            ms += inner[-1] - max(left, conn.opened)
     return ms
 
 
@@ -412,6 +416,8 @@ def look(run):
         v.missing.append(f"refused to run: {', '.join(refused)}")
     if absent := [r.name for r in ROLES if not run.conns[r.name]]:
         v.missing.append(f"never reached the lab's server: {', '.join(absent)}")
+    if inside := [r.name for r in ROLES if r.kind in ("own", "stack") and not any(x.get("kind") == "left" for x in run.lines[r.name])]:
+        v.missing.append(f"never said that they left the screen: {', '.join(inside)}")
     if run.night[1] - run.background < 2 * KEPT:
         v.missing.append(f"the night was {minutes(run.night[1] - run.background)} alone")
     if v.missing:
@@ -505,7 +511,7 @@ def look_at_stack(run, v):
     end = run.night[1]
     for r in (r for r in ROLES if r.kind == "stack"):
         flows = run.of(r.name)
-        true = sum(min(c.closed[0] or end, end) - max(c.opened, run.background) for c in run.conns[r.name])
+        true = sum(min(c.closed[0] or end, end) - max(c.opened, run.left(r.name)) for c in run.conns[r.name])
         ms, packets = by_stack(flows, end)
         gap = ms / packets if packets else 0
         every = r.asked["every"] * 1000
@@ -698,6 +704,9 @@ class Night:
             at += seconds * 1000 + 2_000
         self.end = self.phases[-1][2]
         self.uids = {r.name: 10_200 + i for i, r in enumerate(ROLES)} | {"pushes": 10_230, "reader": 10_231, "advanced": 10_232, "gms": 10_100}
+        # Each app leaves the screen as the next one opens, the last one at BASE.
+        self.left = {r.name: -115_000 + 10_000 * i if i < len(ROLES) - 1 else 0 for i, r in enumerate(ROLES)}
+        self.misled = {}  # By how much an app's own word of when it left is off.
         self.known = dict(self.uids)  # What run.txt says of them, which a test may cut.
         self.conns = {r.name: [] for r in ROLES}
         self.clock = 0  # By how much the device's clock is set in mid-night.
@@ -718,7 +727,7 @@ class Night:
         return made
 
     def make(self, r, cut):
-        end, start, every = self.end + 30_000, -120_000 + 5_000 * ROLES.index(r), int(r.asked.get("every", 0)) * 1000
+        end, start, every = self.end + 30_000, self.left[r.name] - 5_000, int(r.asked.get("every", 0)) * 1000
         if r.kind == "own":
             at = start
             # An app that nothing holds loses the network as Doze begins, and comes back when it ends.
@@ -788,6 +797,10 @@ class Night:
                 server.append({"t": c["closed"] or self.end + 200_000, "what": "closed", "why": c["why"] if c["closed"] else "server-stopped"} | on)
                 fixture.append(f"{(BASE + c['opened']) / 1000:.3f}  1  2 I ConnFixture: run=k1 role={name} uid={self.uids[name]} at={BASE + c['opened']} "
                                f"up={5_000_000 + c['opened'] - (self.clock if c['opened'] > 0 else 0)} awake={5_000_000 + c['opened']} kind=open conn={number} port=1")
+                if number == 1 and name in self.left:
+                    left = self.left[name] + self.misled.get(name, 0)
+                    fixture.append(f"{(BASE + left) / 1000:.3f}  1  2 I ConnFixture: run=k1 role={name} uid={self.uids[name]} "
+                                   f"at={BASE + left} up={5_000_000 + left} awake={5_000_000 + left} kind=left")
                 if not c.get("unlogged"):
                     log += self.records(name, ident, c)
                 for t, up, down in c["moved"]:
@@ -812,8 +825,9 @@ class Night:
     def records(self, name, ident, c):
         """The connection's records: cut where the app leaves use and each quarter hour, as the engine cuts them."""
         stop = c["closed"] + LINGER if c["closed"] else self.end + 5_000
+        used = {**dict.fromkeys(self.uids, 0), **self.left}[name] + GRACE
         quarter = [t for t in range(-(BASE % 900_000), stop, 900_000) if c["opened"] < t < stop]
-        cuts = sorted({c["opened"], stop, *quarter, *([GRACE] if c["opened"] < GRACE < stop else [])})
+        cuts = sorted({c["opened"], stop, *quarter, *([used] if c["opened"] < used < stop else [])})
         out = []
         for a, b in zip(cuts, cuts[1:]):
             inside = [(up, down) for t, up, down in c["moved"] if a <= t < b or t >= b == stop]
@@ -822,7 +836,7 @@ class Night:
             out.append({"kind": "segment", "flow": ident, "uid": self.uids[name], "start": BASE + a, "end": BASE + b, "up": up, "down": down,
                         "wireUp": up + probes + 52 * len(inside), "wireDown": down + probes + 52 * len(inside), "protocol": 6,
                         "continues": b != stop or not c["closed"], "address": "10.0.2.2", "port": 8805, "name": c.get("name", f"{name}.bh7.invalid"),
-                        "state": 1 if a < GRACE else self.states[name]})
+                        "state": 1 if a < used else self.states[name]})
         return out
 
 
@@ -842,7 +856,7 @@ def self_test():
         text, code = run(seed=seed)
         assert code == 0, text
     # What a passing night says, by the numbers it was made with.
-    assert re.search(r"^ok   rhythm: fgsx: fgsx\.bh7\.invalid port 8805: open for 4\d\.\d min in 1 connection\(s\), \d+ exchanges, one about every 60 s", text, re.M), text
+    assert re.search(r"^ok   rhythm: fgsx: fgsx\.bh7\.invalid port 8805: open for 5\d\.\d min in 1 connection\(s\), \d+ exchanges, one about every 60 s", text, re.M), text
     assert re.search(r"^ok   rhythm: fgs: .* in 8 connection\(s\).* 30 s .* 28 bytes sent and 24 received each time$", text, re.M), text
     assert "fact the rule's edge, pollk, a poller whose server keeps its connection: pollk.bh7.invalid port 8805: open for" in text, text
 
@@ -879,7 +893,7 @@ def self_test():
     every = {
         "log": [unlog, misname, late_end],
         "stated": [moved("svcx", lambda c: c["moved"][:1]), misname, cut_off("nonex")],
-        "length": [moved("fgsx", lambda c: [m for m in c["moved"] if m[0] < 1_800_000])],
+        "length": [moved("fgsx", lambda c: [m for m in c["moved"] if m[0] < 1_800_000]), lambda night: night.misled.update(fgsx=200_000)],
         "rhythm": [moved("svcx", lambda c: c["moved"] + [(t + 120_000, up, down) for t, up, down in c["moved"][1:]]),
                    moved("nonex", lambda c: [(t + (i * 7919 % 25_000) - 12_000, up, down) for i, (t, up, down) in enumerate(c["moved"])])],
         "size": [moved("nonex", lambda c: [(t, up + 9, down) for t, up, down in c["moved"]])],
@@ -920,7 +934,7 @@ def self_test():
                         (lambda n: setattr(n, "ended", False), "stopped before its end"), (lambda n: n.phases.pop(), "phases are not whole"),
                         (lambda n: n.conns.__setitem__("poll", []), "never reached the lab's server: poll"),
                         (lambda n: [n.conns.__setitem__(r.name, n.conns["none"][:1]) for r in ROLES if r.kind == "own"], "nothing to state"),
-                        (lambda n: n.known.pop("idle"), "no UID of idle"), (lambda n: setattr(n, "clock", 9_000), "the device's clock was set")):
+                        (lambda n: n.known.pop("idle"), "no UID of idle"), (lambda n: n.left.pop("svcx"), "never said that they left the screen: svcx"), (lambda n: setattr(n, "clock", 9_000), "the device's clock was set")):
         text, code = run(change)
         assert code == 2 and why in text and "PASSES" not in text, (why, text)
     with tempfile.TemporaryDirectory() as folder:
