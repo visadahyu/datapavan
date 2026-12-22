@@ -626,6 +626,17 @@ class Isolation(unittest.TestCase):
         self.assertEqual(sorted(names), sorted(["lo"] * 5 + [
             "to-access", "to-client", "to-box", "to-access", "to-server", "to-box"]))
 
+    def test_no_usb_device_is_there(self):
+        """A phone on the host's USB cannot be opened from the lab: not one node of the bus (major 189) is in its /dev."""
+        look = "import os, sys\nfor at, _, files in os.walk('/dev'):\n    for name in files:\n        try: node = " \
+               "os.lstat(os.path.join(at, name))\n        except OSError: continue\n" \
+               "        if os.major(node.st_rdev) == 189: print(os.path.join(at, name))"
+        here = subprocess.run(["python3", "-I", "-c", look], capture_output=True, text=True, check=True).stdout.split()
+        done = lab("python3", "-I", "-c", look)
+        self.assertEqual((done.returncode, done.stdout), (0, ""), done.stderr)
+        if not here:
+            self.skipTest("this machine shows no USB device either, so nothing was proved")
+
     def test_names_come_from_the_lab(self):
         ask = "import socket, sys\nfor n in sys.argv[1:]:\n    try: print(socket.getaddrinfo(n, 1)[0][4][0])\n" \
               "    except socket.gaierror as e: print(e.errno == socket.EAI_NONAME or e.errno)"
@@ -677,6 +688,14 @@ class Ending(unittest.TestCase):
             done = lab("echo", "ran", options=("--policy", policy.name))
         self.assertEqual((done.returncode, done.stdout), (97, ""), done.stderr)
         self.assertEqual(lab("true", options=("--down", "no such words")).returncode, 97)
+
+    def test_a_box_that_lost_packets_makes_the_run_void(self):
+        """Also with no --out, where no witness writes. The box is stopped until its queue is full."""
+        script = 'kill -STOP "$LAB_BOX"; python3 -I -c "$1"; kill -CONT "$LAB_BOX"; sleep 1'
+        flood = "import socket; s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); " \
+                f"[s.sendto(b'x', ('{labmap.address('a', 4)}', 5000)) for _ in range(20000)]"
+        done = lab("sh", "-c", script, "sh", flood)
+        self.assertEqual(done.returncode, 98, done.stderr)
 
     def test_a_dead_box_passes_nothing(self):
         script = 'for p in /proc/[0-9]*; do case "$(tr "\\0" " " <$p/cmdline)" in ' \

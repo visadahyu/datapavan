@@ -26,7 +26,9 @@
 #
 # Nothing is made on the host: the namespaces, the interfaces, the rules and the files are inside one user, mount and
 # process namespace, which ends with its first process, and that ends with this script (even by SIGKILL). /run is
-# hidden from the command, so the host's service sockets (a resolver's, Docker's) are out of its reach too.
+# hidden from the command, so the host's service sockets (a resolver's, Docker's) are out of its reach too, and so are
+# the devices on its USB. Three things are the host's all the same: the user's own files, /tmp and /dev/shm are there
+# to read and write; the rest of /dev and /sys are seen; and a kernel module the lab was the first to use stays loaded.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -79,7 +81,10 @@ trap 'exit 143' TERM
 mount -t tmpfs lab /run
 mkdir -p /run/netns /run/lab/etc /run/lab/log
 work=/run/lab
+# No phone on this computer's USB can be opened from the lab, whatever runs in it (an adb server of the lab's own would).
+[ ! -d /dev/bus/usb ] || mount -t tmpfs -o ro none /dev/bus/usb
 [ -n "$out" ] || out=$work/log
+rm -f "$out"/box.jsonl* "$out"/witness-*.jsonl*
 in_ns() { local ns=$1; shift; nsenter --net="/run/netns/$ns" -- "$@"; }
 
 for ns in client access box server; do
@@ -256,9 +261,12 @@ void=""
 for part in "${parts[@]}"; do kill -0 "$part" 2>/dev/null || void="a part of the lab ended early"; done
 for part in "${parts[@]:$servers}"; do kill -TERM "$part" 2>/dev/null || true; done
 for part in "${parts[@]:$servers}"; do wait "$part" || void="a part of the lab ended with an error"; done
-if tail -qn 1 "$out"/box.jsonl "$out"/witness-*.jsonl 2>/dev/null | grep -E '"(lost|missed)": [1-9]' >/dev/null; then
-    void="packets were lost by the box or a witness"
-fi
+for log in "$out"/box.jsonl "$out"/witness-*.jsonl; do
+    [ -e "$log" ] || continue
+    if tail -n 1 "$log" | grep -E '"(lost|missed)": [1-9]' >/dev/null; then
+        void="packets were lost by the box or a witness"
+    fi
+done
 if [ -n "$void" ]; then
     echo "the run says nothing: $void" >&2
     exit 98
