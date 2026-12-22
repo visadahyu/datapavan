@@ -69,8 +69,20 @@ class ReturnTest {
         val keeper = ".${Return.Keeper::class.java.name.substringAfterLast('.')}"
         assertEquals(process(".NetworkVpnService"), process(keeper))
         assertEquals(":network", process(keeper))
-        for (name in listOf(keeper, ".CarriedJob")) assertTrue(name, service(name).contains("android:exported=\"false\""))
+        for (name in listOf(keeper, ".CarriedJob", ".Return\$Untold")) assertTrue(name, service(name).contains("android:exported=\"false\""))
+        // Android gives up a process that crashes twice at its start, and runs no job there: the last word is another's.
+        assertEquals("what comes back is the network part's", ":network", process(".Return\$Untold"))
+        assertEquals("the job is in a process that no crash of the network part's ends", ":returns", process(".CarriedJob"))
+        assertEquals("which nothing else shares", 1, Regex("android:process=\":returns\"").findAll(manifest).count())
         assertFalse("a service that Android could bind as a VPN's is forgotten with the tunnel", service(keeper).contains("BIND_VPN_SERVICE"))
+    }
+
+    /** Android's `stopSelf()` ends the service with a newer start waiting: Off and On at once would leave the tunnel off. */
+    @Test
+    fun aStopNeverTakesANewerStartWithIt() {
+        val service = java.io.File("src/main/java/org/visadahyu/datapavan/network/NetworkVpnService.kt").readText()
+        assertFalse("a stop names the start it ends with", Regex("""stopSelf\(\s*\)""").containsMatchIn(service))
+        assertTrue(service.contains("stopSelf(lastStart)"))
     }
 
     @Test

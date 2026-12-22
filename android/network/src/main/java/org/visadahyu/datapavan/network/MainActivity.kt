@@ -251,7 +251,8 @@ class MainActivity : ComponentActivity() {
             onlyApps = intent.getStringExtra(NetworkVpnService.EXTRA_ONLY_APPS)
             requestStart(anyway = true)
         }
-        if (debuggable && intent.getBooleanExtra(EXTRA_STOP, false)) stopTunnel()
+        // Not a screen made again after its process died, whose old ask Android keeps with it.
+        if (debuggable && savedInstanceState == null && intent.getBooleanExtra(EXTRA_STOP, false)) stopTunnel()
         // Onboarding first, until it has run to its end (W9, part 2): before the lock, since its question comes before
         // any code.
         if (savedInstanceState == null && !org.visadahyu.datapavan.setup.Setup.done(this)) {

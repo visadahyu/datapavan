@@ -312,8 +312,9 @@ opens only once the screen-on's clear has run and the phone is interactive, as b
   same tool, the same apps through it, the same apps left out, the same resolver. Holding every app instead, as after a restart
   of the phone, would cut the phone's internet at the worst moment and is itself a sign; leaving the tunnel off would send the
   chained apps out directly.
-  - **Where the copy is:** while the tunnel runs, a job of the network part's own is scheduled with Android that has nothing to
-    do, and its transient extras hold the copy (`Carried`). Android keeps such a job in its own memory, writes only persisted
+  - **Where the copy is:** while the tunnel runs, a job of the network part's own is scheduled with Android, and its transient extras
+    hold the copy (`Carried`). It runs only where nothing made it anew, in a process of its own (ADR 0034, amended the same day),
+    which hands the copy back to Android unopened. Android keeps such a job in its own memory, writes only persisted
     jobs to a file, gives a job back to its own app alone, and prints the size of its extras in `dumpsys` and a bug report,
     never their content (AOSP, Android 10, 14 and 16 by the parts read). It outlives the app's process; a "Force stop", an
     uninstall and a restart of the phone take it.

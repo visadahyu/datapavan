@@ -555,7 +555,7 @@ replaced, never after a death; and the network part asked Android for no start e
     599500888](https://issuetracker.google.com/issues/599500888)).
   - **On Android 10 to 13 it returns as it is made**, not at the start that Android tells it of after. *Seen:* on 10 and 12 the
     second service was made again after a second and ended 20 ms later, "due to app idle", and nothing came back (run
-    51076539201; back in 1.3 to 1.5 s on 14 and 15). *Read:* where the app has no other process, these versions take it as idle the
+    51076539201); from its creation it brings the tunnel back on 10 and 12 too, after 1.5 to 2.4 s (run 51109419413). *Read:* where the app has no other process, these versions take it as idle the
     moment the new one begins, and end its started services before their start is told; from 14 on, not one just started
     (`OomAdjuster.updateUidsLocked`). The service is made all the same, and its process stays.
   - **Each return starts it anew.** *Seen:* after a second crash within a minute Android 14 waited 30 minutes, not some seconds,
@@ -563,9 +563,17 @@ replaced, never after a death; and the network part asked Android for no start e
     (`ActiveServices.scheduleServiceRestartLocked`, Android 10 to 16); a new record begins at one second.
 - **After an update:** a receiver that is not exported hears `MY_PACKAGE_REPLACED` and starts the service. Where Android lets
   no app start one from the background, as on Android 10 and 11, the app binds its own, which makes it too.
-- **Where neither came,** as a maker's Android may have it: the job that Android holds while the tunnel runs (ADR 0047, decision
-  7) goes with the tunnel's end, so one that runs with no tunnel says that nobody told its end. Android runs it within twenty
-  minutes, and the tunnel comes back, unless the user saw it off meanwhile.
+- **Where neither came:** the job that Android holds while the tunnel runs (ADR 0047, decision 7) goes with the tunnel's end, so
+  one that runs with no tunnel says that nobody told its end. It is due twenty minutes after it was last made anew. It shows the
+  notice first, and has the tunnel come back, unless the user saw it off meanwhile.
+  - *Seen* on Android 15 in run 51109419413: the process crashed, and the new one crashed 0.9 s after it began, before its first
+    line. Android made no third, and for 68 s, until the lab started the tunnel, nothing said that it was off. *Read:* Android gives
+    up a process that crashes twice within a minute before its VPN is up, and from 14 on runs no job in one, so the job, then the
+    network part's own, would not have come.
+  - So the job runs in a process of its own, `:returns`, which holds nothing else and lives for the job alone; a binding by the app
+    itself makes the other good again.
+- **After the user's Off and On at once:** the stop ended the service with the start that waited, and the tunnel stayed off (seen on
+  Android 10 in the same run). A stop now ends only the starts it has seen.
 - Neither needs a permission, a foreground service or an exported component.
 - **Not taken:** an alarm or a job as the first watch, which finds a death only at its next turn, minutes later; a binding held
   by the audit's process, which would have to live as long as the tunnel and is made again no sooner.

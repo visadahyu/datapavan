@@ -171,14 +171,22 @@
             android:process=":network" />
 
         <!--
-            A job that does nothing: while the tunnel runs, Android keeps in its own memory what a wipe's frozen copy needs to
-            outlive this process (Carried.kt; ADR 0047, decision 7, amended on 2026-12-22). Not exported; only Android's job
-            scheduler binds it. No permission is asked.
+            A job that Android keeps in its own memory while the tunnel runs, with what a wipe's frozen copy needs to outlive the
+            network part's process (Carried.kt; ADR 0047, decision 7, amended on 2026-12-22). It is run where nothing made it
+            anew: with no tunnel it says so and has the network part come back (ADR 0034, amended that day), in a process of its
+            own, since Android may have given up the network part's. Not exported; only Android's job scheduler binds it. No
+            permission is asked.
         -->
         <service
             android:name=".CarriedJob"
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE"
+            android:process=":returns" />
+
+        <!-- What that job binds to have the tunnel come back (Return.kt). Not exported. -->
+        <service
+            android:name=".Return$Untold"
+            android:exported="false"
             android:process=":network" />
 
         <!--

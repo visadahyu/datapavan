@@ -6,11 +6,17 @@ import android.app.job.JobScheduler
 import android.app.job.JobService
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
+import android.content.ServiceConnection
 import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
 import android.util.Log
 import java.nio.ByteBuffer
 import kotlin.math.ln
 import kotlin.random.Random
+import org.visadahyu.datapavan.network.summary.SummaryNotice
 
 /**
  * What a wipe's frozen copy ([Frozen]) needs to outlive the network part's process, so that the tunnel goes on as it was (the
@@ -99,11 +105,10 @@ internal object Carried {
         NetworkProcess.later { again(context) }
     }
 
-    /** The job made anew with the copy as it stands, while the tunnel runs: at its times, and at once at a wipe. Whether it runs. */
+    /** The job made anew with the copy as it stands, while the tunnel runs: at its times, and at once at a wipe. */
     @Synchronized
-    fun again(context: Context): Boolean {
+    fun again(context: Context) {
         if (live) make(context, Frozen.copy())
-        return live
     }
 
     /** The tunnel ran long enough: a row of returns ended. */
@@ -137,17 +142,24 @@ internal object Carried {
 
     private fun make(context: Context, copy: Map<String, Map<String, Any>>?) {
         val bytes = packed(returns, copy)
+        try {
+            schedule(context, Bundle().apply { putByteArray(KEY, bytes) })
+        } finally {
+            bytes.fill(0)
+        }
+    }
+
+    /** The job made anew with [held] as it is: by [make], and by the job itself, which has it from Android and opens nothing of it. */
+    fun schedule(context: Context, held: Bundle) {
         val job = JobInfo.Builder(JOB, ComponentName(context, CarriedJob::class.java))
             .setMinimumLatency(LATENCY_MS)
-            .setTransientExtras(Bundle().apply { putByteArray(KEY, bytes) })
+            .setTransientExtras(held)
             .build()
         try {
             if (scheduler(context)?.schedule(job) != JobScheduler.RESULT_SUCCESS) Log.w(TAG, "Android did not take the job")
         } catch (e: RuntimeException) {
             // As a maker's Android may refuse it: a death after a wipe then holds every app, and nothing counts it.
             Log.w(TAG, "Android refused the job", e)
-        } finally {
-            bytes.fill(0)
         }
     }
 
@@ -155,18 +167,69 @@ internal object Carried {
 }
 
 /**
- * The job of [Carried]. Android runs it only where it was not made anew for [Carried.LATENCY_MS]: on a phone that slept, where
- * it is made anew while the tunnel runs; or because the process died and no service of it was made again, as a maker's Android
- * may do. The tunnel's end takes the job away, so one that runs with no tunnel says that nothing told its end: the tunnel comes
- * back, or the notice says that it is off ([Return.untold]). The job is over once that is decided, and what it held is gone.
+ * The job of [Carried]. Android runs it only where it was not made anew for [Carried.LATENCY_MS]: on a phone that slept, where it
+ * makes itself anew; or because the tunnel's process died and no service of it was made again. The tunnel's end takes the job
+ * away, so one that runs with no tunnel says that nothing told its end: it shows the notice first, whatever comes, and then has
+ * the network part come back ([Return.Untold]).
+ *
+ * **In a process of its own, `:returns`,** which holds nothing else and lives for the job alone. Android gives up a process that
+ * crashed twice within a minute before its VPN was up, and from Android 14 on runs no job in one
+ * (`JobServiceContext`, `ProcessList.startProcessLocked` with `FLAG_FROM_BACKGROUND`; read in 10, 12, 14 and 16), so that a job in
+ * the network part's would never come where nothing else is left: in run 51109419413 on Android 15 the new process ended 0.9 s
+ * after it began, before its first line, and nothing said that the tunnel was off. A binding by the app itself makes such a
+ * process good again.
+ *
+ * The network part answers by what it does with the job: it takes it away or makes it anew, which ends this one ([onStopJob]).
+ * Where no answer comes within [ANSWER_MS] the notice is shown again, with its sound.
  */
 class CarriedJob : JobService() {
-    override fun onStartJob(params: JobParameters?): Boolean {
-        NetworkProcess.ensure(this)
-        if (Carried.again(this)) return false
-        Return.untold(applicationContext) { jobFinished(params, false) }
+    private val main = Handler(Looper.getMainLooper())
+    private var asked: ServiceConnection? = null
+
+    override fun onStartJob(params: JobParameters): Boolean {
+        if (Return.tunnelRuns(this)) {
+            Carried.schedule(this, params.transientExtras)
+            return false
+        }
+        Log.i("DatapavanCarried", "The tunnel is off and nothing said so")
+        Notices.show(this, Notices.Kind.STOPPED, true, quiet = true)
+        SummaryNotice.cancel(this)
+        val binding = object : ServiceConnection {
+            override fun onServiceConnected(name: ComponentName?, service: IBinder?) = Unit
+            override fun onServiceDisconnected(name: ComponentName?) = Unit
+        }
+        asked = binding
+        bindService(Intent(this, Return.Untold::class.java), binding, Context.BIND_AUTO_CREATE)
+        main.postDelayed({
+            letGo()
+            if (!Return.tunnelRuns(this)) {
+                // One that stands without having sounded would keep this one from it.
+                Notices.show(this, Notices.Kind.STOPPED, false)
+                Notices.show(this, Notices.Kind.STOPPED, true)
+            }
+            jobFinished(params, false)
+        }, ANSWER_MS)
         return true
     }
 
-    override fun onStopJob(params: JobParameters?): Boolean = false
+    override fun onStopJob(params: JobParameters?): Boolean {
+        main.removeCallbacksAndMessages(null)
+        letGo()
+        return false
+    }
+
+    private fun letGo() {
+        asked?.let(::unbindService)
+        asked = null
+    }
+
+    override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
+        letGo()
+        super.onDestroy()
+    }
+
+    private companion object {
+        const val ANSWER_MS = 30_000L
+    }
 }

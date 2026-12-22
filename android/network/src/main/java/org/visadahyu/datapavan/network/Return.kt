@@ -1,11 +1,13 @@
 package org.visadahyu.datapavan.network
 
+import android.app.ActivityManager
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.os.Binder
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -27,8 +29,8 @@ import org.visadahyu.datapavan.setup.Setup
  *   again on the emulators of 10, 12, 14 and 15, run 51065722188). So a second service is started beside it, in the same process
  *   and for as long, which nothing binds ([Keeper]): Android makes that one again, and it brings the tunnel back.
  * - **After an update** Android tells the app that it was replaced ([Replaced]).
- * - **Where neither came:** a job that Android holds while the tunnel runs is run within some twenty minutes ([Carried]), and
- *   finds that nothing said the tunnel's end ([untold]).
+ * - **Where neither came:** a job that Android holds while the tunnel runs is run some twenty minutes later ([CarriedJob]), in a
+ *   process of its own, says that the tunnel is off, and has this one come back ([Untold]).
  *
  * Only where the tunnel was meant to run: it ran in this boot, neither the user nor another VPN ended it since, and after an
  * update the user had not seen it off either, as after a "Force stop" in Android's settings, which tells the app nothing
@@ -276,17 +278,25 @@ internal object Return {
         if (context.stopService(Intent(context, Keeper::class.java))) ending.incrementAndGet()
     }
 
+    /** Debug builds, for lab/handover: [Keeper] ended, and not started again, as this process counts the end as its own. */
+    fun endKeeper(context: Context): Boolean =
+        context.stopService(Intent(context, Keeper::class.java)).also { if (it) ending.incrementAndGet() }
+
     /**
-     * Android ran the job that it holds while the tunnel runs, and the tunnel is off: its process died, and no [Keeper] was made
-     * again. [then] once that is decided, on the main thread.
+     * Whether the tunnel's service runs, from any process of Advanced's: Android gives an app its own services alone
+     * (`getRunningServices`, for this kept since Android 8). One that waits to be made again has no process.
      */
-    fun untold(context: Context, then: () -> Unit) = comeBack(context, After.UNTOLD, then)
+    fun tunnelRuns(context: Context): Boolean {
+        @Suppress("DEPRECATION")
+        val services = context.getSystemService(ActivityManager::class.java)?.getRunningServices(Int.MAX_VALUE).orEmpty()
+        return services.any { it.service.className == NetworkVpnService::class.java.name && it.pid != 0 }
+    }
 
     /** After a death, once in a process: decides, and starts the tunnel's service as after an update ([start]), or ends. */
-    private fun comeBack(context: Context, after: After, then: () -> Unit = {}) {
+    private fun comeBack(context: Context, after: After) {
         // A start, by the user or Android's always-on VPN, or the user's stop that came meanwhile decides.
         fun decided() = over || NetworkVpnService.meantNow
-        if (begun || decided()) return then()
+        if (begun || decided()) return
         begun = true
         decide(context, after) { next ->
             if (!decided()) {
@@ -303,8 +313,23 @@ internal object Return {
                     letGo(context)
                 }
             }
-            then()
         }
+    }
+
+    /**
+     * Bound by [CarriedJob] from its own process, where the tunnel is off and nothing said so: this process died, and no [Keeper]
+     * was made again. It decides as after a death; what it decides takes the job away or makes it anew, which tells the job.
+     */
+    class Untold : Service() {
+        override fun onCreate() {
+            super.onCreate()
+            NetworkProcess.ensure(this)
+            // The job's notice stands, without a sound.
+            shownQuietly = true
+            comeBack(applicationContext, After.UNTOLD)
+        }
+
+        override fun onBind(intent: Intent?): IBinder = Binder()
     }
 
     /**

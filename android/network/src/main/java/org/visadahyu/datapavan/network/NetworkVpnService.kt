@@ -431,9 +431,13 @@ class NetworkVpnService : VpnService() {
     /** Whether the last [establish] gave no tunnel because the VPN slot is not Advanced's, rather than by a failure. */
     private var slotGone = false
 
+    /** The last start Android gave this service, for [stop]: -1 for none, which ends it whatever came. */
+    private var lastStart = -1
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        lastStart = startId
         // Android gives none to a service that is not sticky; and no start is read into its absence.
-        if (intent == null) return START_NOT_STICKY.also { if (!meant) stopSelf() }
+        if (intent == null) return START_NOT_STICKY.also { if (!meant) stopSelf(startId) }
         when (intent.action) {
             // The user's own stop: the next boot shows plain "Off", not "Off until you turn it on" (W9, part 2).
             ACTION_STOP -> {
@@ -2241,7 +2245,9 @@ class NetworkVpnService : VpnService() {
         close()
         Return.release(this)
         returning = false
-        stopSelf()
+        // By its number: a start that came right after the stop, as by Off and On at once, waits already, and would go with it
+        // (run 51109419413, on Android 10: the tunnel stayed off for the minute it was watched).
+        stopSelf(lastStart)
     }
 
     private fun close() {
@@ -2722,6 +2728,13 @@ class NetworkVpnService : VpnService() {
         }
     }
 
+            // The tunnel turned off and on again at once, as by two taps of the tile: both wait before the first is read.
+            if ("off-on" in args.orEmpty()) {
+                for (action in listOf(ACTION_STOP, ACTION_START)) startService(Intent(this, NetworkVpnService::class.java).setAction(action))
+                writer.println("off-on asked")
+            }
+            // The service beside this one ended and not started again, as a maker's Android may do.
+            if ("keeper-end" in args.orEmpty()) writer.println("keeper-end ${Return.endKeeper(this)}")
     /**
      * Debug builds only, for part 3a's emulator check (W8; ADR 0053): `blocking-set on|off` turns "Block trackers" on or
      * off and `blocking-browsers on|off` "Also block in browsers", as the screen's switches do, and each waits until the
