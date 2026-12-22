@@ -69,6 +69,7 @@ public final class ConnRolesTest {
                 Map.of("role", "stream", "do", "stream", "every", "2", "size", "160000"),
                 Map.of("role", "download", "do", "download", "pace", "20000"),
                 Map.of("role", "idle", "do", "idle", "idle", "2", "again", "1", "size", "2000"),
+                Map.of("role", "pool", "do", "pool", "asks", "0.1_0.2.3", "leaves", "1", "again", "1", "size", "400"),
                 Map.of("role", "stranger", "do", "ws", "every", "1"))) {
             Map<String, String> whole = new java.util.HashMap<>(asked);
             whole.put("server", server);
@@ -94,6 +95,8 @@ public final class ConnRolesTest {
         check(said.get("stream").count("size=160000") >= 4, "large answers on one connection", said.get("stream"));
         check(said.get("download").count("kind=open") == 1, "one download", said.get("download"));
         check(said.get("idle").count("why=again") >= 2, "left idle, closed by the server, and again", said.get("idle"));
+        check(said.get("pool").count("why=left-idle") >= 2 && said.get("pool").count("kind=beat conn=1 ") == 2
+                && said.get("pool").count("kind=beat conn=2 ") == 3, "asked at its own times, then let go", said.get("pool"));
         check(said.get("stranger").count("kind=open") == 0 && said.get("stranger").count("SSLHandshakeException") >= 1,
                 "a server with another certificate is refused", said.get("stranger"));
         System.exit(failed == 0 ? 0 : 1);

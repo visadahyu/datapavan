@@ -15,7 +15,9 @@ import java.util.function.LongSupplier;
  * - {@code poll}: a small request each {@code every} seconds, on the connection of the last one while the server keeps it;
  * - {@code stream}: a large answer asked for each {@code every} seconds on one connection, as a player fills its buffer;
  * - {@code download}: one body with no end, {@code pace} bytes a second;
- * - {@code idle}: one request, then nothing until the server ends the connection; again a minute later.
+ * - {@code idle}: one request, then nothing until the server ends the connection; again a minute later;
+ * - {@code pool}: requests at the uneven seconds of {@code asks} (one list a connection, in turn), as an app's HTTP client
+ *   keeps its connection for the next one; the client ends it once nothing was asked for {@code leaves} seconds.
  *
  * Nothing of Android's here: {@link Phone} gives the log and TCP's keep-alive, so that the fixture's test runs it on a
  * computer.
@@ -134,6 +136,17 @@ final class ConnRole implements Runnable {
                 if (!link.ended(FOREVER)) return "-";
                 resumes = clock.getAsLong() + number("again", 60) * 1000;
                 return "again";
+            case "pool":
+                opened(link);
+                String[] lists = word("asks", "0").split("_");
+                long first = clock.getAsLong();
+                for (String ask : lists[(conn - 1) % lists.length].split("\\.")) {
+                    if (link.ended(first + Long.parseLong(ask) * 1000)) return "server-closed";
+                    beat(link.get(path("/get") + "&size=" + number("size", 2000)));
+                }
+                if (link.ended(clock.getAsLong() + number("leaves", 300) * 1000)) return "server-closed";
+                resumes = clock.getAsLong() + number("again", 60) * 1000;
+                return "left-idle";
             default:
                 stopped = true;
                 return "not-a-role";
