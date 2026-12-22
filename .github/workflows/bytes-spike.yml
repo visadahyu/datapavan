@@ -8,9 +8,10 @@
 # bytes-spike.yml --ref bh4-spike -f android=11`; on a push, those of a line "Bytes-spike-versions: 11 12" in its last
 # commit's message (lab/byte-count/check.py --matrix).
 #
-# Each version's system image is pinned by lab/byte-count/emulator-images.tsv. Android 15 and 17 are not run: W4 measured
-# them (DESIGN, W4, 2026-11-09 and 2026-11-10). Android 11, which W4 measured too, is run to show how its double count is
-# told and handled.
+# Each version's system image is pinned by lab/byte-count/emulator-images.tsv. Android 11 and 15, which W4 measured
+# (DESIGN, W4, 2026-11-09 and 2026-11-10), are run too: 11 to show how its double count is told and handled, 15 because W4
+# records none there while 14 and 16 have it. Android 17 is not run: its image does not hold up on GitHub's runners
+# (sensor-spike.yml).
 name: Byte count spike (BH4)
 
 on:
@@ -31,7 +32,7 @@ on:
         description: The Android version to run alone, or all
         type: choice
         default: all
-        options: [all, "10", "11", "12", "13", "14", "16"]
+        options: [all, "10", "11", "12", "13", "14", "15", "16"]
 
 permissions:
   contents: read

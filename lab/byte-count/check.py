@@ -464,6 +464,8 @@ def look(run):
         truth = sum(run.truth("around-gap"))
         v.judge("around", bound(payload) < over <= truth * (1 + SHARE) + FLOOR,
                 f"{kb(truth)} went around the tunnel, by the server's count: a surplus of {kb(over)} ({over / truth:.0%})")
+        v.fact(f"around: Android left {ways(run.call('around-a', 'around-b', uid_own))} on Advanced's own count, over a tunnel set up "
+               "again twice")
 
     attempt("around", around)
 
@@ -885,6 +887,7 @@ def self_test():
         assert re.search(r"fact: restart-quick: between readings 2 and 3, .* ABOVE THE BOUND", text), text
         assert "two readings that span the restart would state 1," in text, text
         assert re.search(r"fact: late: the app left out's traffic .*: 0% at .*; 0% at .*; 100% at ", text), text
+        assert "fact: around: Android left 0.0 kB received" in text, text
         assert "fact: tag-own: an app put the tag of Android's downloads on its own socket: 100% of" in text, text
         assert "fact: edge: a session in 2 of Android's two-hour records" in text, text
 
@@ -926,7 +929,7 @@ def self_test():
     table = (root / "lab/byte-count/emulator-images.tsv").read_text(encoding="utf-8")
     every = [r["android"] for r in json.loads(matrix("", "A fix\n", table))]
     said = "A fix\n\nBytes-spike-versions: 12, 10\n"
-    assert every == ["10", "11", "12", "13", "14", "16"] == [r["android"] for r in json.loads(matrix("all", said, table))], every
+    assert every == ["10", "11", "12", "13", "14", "15", "16"] == [r["android"] for r in json.loads(matrix("all", said, table))], every
     assert json.loads(matrix("", said, table)) == [{"android": "10", "api": "29"}, {"android": "12", "api": "31"}]
     assert json.loads(matrix("14", said, table)) == [{"android": "14", "api": "34"}]
     for asked, message in (("17", ""), ("", said.replace("12", "12; x"))):
