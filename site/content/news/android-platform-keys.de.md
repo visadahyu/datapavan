@@ -30,7 +30,7 @@ Der Bericht betrifft Android-Geräte, deren Hersteller-Plattformzertifikate unte
 
 ## Was man tun kann
 
-Google riet Nutzern, sicherzustellen, dass sie die neueste Android-Version verwenden. Das Unternehmen erklärte, die Telefonhersteller hätten Schutzmaßnahmen für ihre Nutzer getroffen, seine Build Test Suite, die Systemabbilder prüft, erkenne die kompromittierten Schlüssel und Google Play Protect erkenne die Schadsoftware. Mishaal Rahman warnte, wie The Register zitierte, dass man einer App nicht trauen könne, wirklich vom Hersteller zu stammen, wenn dessen Plattformzertifikat abgeflossen ist, und riet davon ab, solche Apps von Websites Dritter zu installieren, außerhalb von Google Play oder dem vertrauenswürdigen Store des Herstellers selbst.
+Google riet Nutzern, sicherzustellen, dass sie die neueste Android-Version verwenden. Das Unternehmen erklärte, die Telefonhersteller hätten Schutzmaßnahmen für ihre Nutzer getroffen, seine Build Test Suite, die Systemabbilder prüft, erkenne die kompromittierten Schlüssel und Google Play Protect erkenne die Schadsoftware. Der von The Register zitierte Mishaal Rahman warnte, dass man einer App nicht trauen könne, wirklich vom Hersteller zu stammen, wenn dessen Plattformzertifikat abgeflossen ist, und riet davon ab, solche Apps von Websites Dritter zu installieren, außerhalb von Google Play oder dem vertrauenswürdigen Store des Herstellers selbst.
 
 ## Was umstritten oder unbekannt ist
 

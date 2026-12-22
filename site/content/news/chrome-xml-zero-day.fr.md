@@ -22,7 +22,7 @@ Le lundi 9 novembre 2026, Google a mis à jour le canal stable de Chrome vers la
 
 Le même jour, Google a publié Chrome 157.0.8103.50 pour Android, déployé sur Google Play dans les jours suivants ; Google indique que les versions Android contiennent les mêmes correctifs de sécurité que les versions de bureau correspondantes, sauf mention contraire.
 
-SOCRadar, une entreprise de renseignement sur les menaces, a rapporté le 11 novembre que l’Agence américaine de cybersécurité et de sécurité des infrastructures (CISA) avait ajouté la faille à son catalogue des vulnérabilités exploitées connues le 10 novembre, avec le 24 novembre comme date limite pour que les agences civiles fédérales américaines la corrigent. Il l’a qualifiée de huitième zero-day de Chrome exploitée en 2026. En lisant le correctif public de Chromium, SOCRadar attribue le bug à la copie de libxslt intégrée à Chrome, la bibliothèque qui applique les feuilles de style XSLT ; Google n’a pas confirmé cette lecture.
+SOCRadar, une entreprise de renseignement sur les menaces, a rapporté le 11 novembre que l’Agence américaine de cybersécurité et de sécurité des infrastructures (CISA) avait ajouté la faille à son catalogue des vulnérabilités exploitées connues le 10 novembre, avec le 24 novembre comme date limite pour que les agences civiles fédérales américaines la corrigent. Il l’a qualifiée de huitième zero-day de Chrome exploité en 2026. En lisant le correctif public de Chromium, SOCRadar attribue le bug à la copie de libxslt intégrée à Chrome, la bibliothèque qui applique les feuilles de style XSLT ; Google n’a pas confirmé cette lecture.
 
 ## Qui est concerné
 

@@ -20,7 +20,7 @@ Google Play 上的应用会显示一个“数据安全”部分，告诉用户�
 
 2023 年 2 月 23 日，Mozilla 基金会的 *Privacy Not Included 团队发布了“See No Evil”研究，考察这些标签是否提供了准确的信息。研究把 Google Play 上最热门的 20 款付费应用和 20 款免费应用的数据安全标签与每款应用的隐私政策进行比较，并为每款应用评级。
 
-十六款应用（40%），包括 Minecraft、Twitter 和 Facebook，被评为“差”，意味着其隐私政策与数据安全表格之间存在重大差异。十五款（37.5%），包括 TikTok、YouTube、Google 地图和 Gmail，被评为“需改进”。有些应用，包括 UC Browser、League of Stickman Acti 和 Terraria，根本没有填写表格。在所举的例子中，Mozilla 说 TikTok 和 Twitter 的标签暗示它们不与第三方分享任何个人数据，而这两款应用的隐私政策都说会与广告商和其他公司分享用户信息。
+十六款应用（40%），包括 Minecraft、Twitter 和 Facebook，被评为“差”，意味着其隐私政策与数据安全表格之间存在重大差异。十五款（37.5%），包括 TikTok、YouTube、Google 地图和 Gmail，被评为“需要改进”。有些应用，包括 UC Browser、League of Stickman Acti 和 Terraria，根本没有填写表格。在所举的例子中，Mozilla 说 TikTok 和 Twitter 的标签暗示它们不与第三方分享任何个人数据，而这两款应用的隐私政策都说会与广告商和其他公司分享用户信息。
 
 Mozilla 还指出了表格本身的漏洞：例如，Google 允许应用不列出与“服务提供商”分享的数据，而它对“服务提供商”的定义很窄。Mozilla 建议 Google 和苹果采用统一的标准隐私标签，说明它们如何处理不合规的应用，并对应用所填报内容的准确性承担部分责任。
 

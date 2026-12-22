@@ -14,7 +14,7 @@ params:
 
 ## 背景
 
-VPN 应用承载手机的全部网络流量，因此用户必须信任运营它的人。此前 VPN Pro 和随后的科技透明项目（Tech Transparency Project，TTP）发布的报告，已把几家看似彼此独立的 VPN 提供商，包括 Innovative Connecting、Autumn Breeze 和 Lemon Clove，与同一个所有者以及美国于 2020 年 6 月制裁的中国安全公司奇虎 360 联系起来。研究人员指出，许多此类应用使用的 Shadowsocks 协议是为绕过审查而设计的，而不是为了保持流量私密。
+VPN 应用承载手机的全部网络流量，因此用户必须信任运营它的人。此前 VPN Pro 和随后的科技透明度项目（Tech Transparency Project，TTP）发布的报告，已把几家看似彼此独立的 VPN 提供商，包括 Innovative Connecting、Autumn Breeze 和 Lemon Clove，与同一个所有者以及美国于 2020 年 6 月制裁的中国安全公司奇虎 360 联系起来。研究人员指出，许多此类应用使用的 Shadowsocks 协议是为绕过审查而设计的，而不是为了保持流量私密。
 
 ## 事件经过
 

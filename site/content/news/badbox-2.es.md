@@ -14,7 +14,7 @@ params:
 
 ## Contexto
 
-BADBOX se dio a conocer por primera vez en 2023: dispositivos Android vendidos con malware de puerta trasera ya instalado. Los investigadores de Satori de HUMAN Security y sus socios lo desarticularon, y el gobierno alemán desmanteló parte de su infraestructura en diciembre de 2024. El 5 de marzo de 2025, HUMAN informó de un sucesor, BADBOX 2.0, al que llamó la mayor botnet de dispositivos de televisión conectada infectados jamás descubierta.
+BADBOX se dio a conocer por primera vez en 2023: dispositivos Android vendidos con malware de puerta trasera ya instalado. Los investigadores de Satori de HUMAN Security y sus socios entorpecieron su funcionamiento, y el gobierno alemán desmanteló parte de su infraestructura en diciembre de 2024. El 5 de marzo de 2025, HUMAN informó de un sucesor, BADBOX 2.0, al que llamó la mayor botnet de dispositivos de televisión conectada infectados jamás descubierta.
 
 ## Qué pasó
 
