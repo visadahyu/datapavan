@@ -208,12 +208,13 @@ in_time() {
 # --- the steps' parts -------------------------------------------------------------------------------------------------------------
 # Whether the permission $2 of the lab's app $1 is granted: "true"; "false", said so or by a record of the app that names the
 # permission among those it asks for and no grant of it (Android 11 lists a development permission only once it is granted); or
-# "unread".
+# "unread". Android 11 names a restricted permission (storage) among those asked for as "...: restricted=true", which is no word on its
+# grant. The rest of Android's answer, which names other apps, stays on the phone.
 granted() {
-    a shell dumpsys package "$1" | tr -d '\r' | awk -v app="$1" -v permission="android.permission.$2" '
+    a shell "dumpsys package $1 | grep -F -e 'Package [' -e android.permission." | tr -d '\r' | awk -v app="$1" -v permission="android.permission.$2" '
         index($0, "Package [" app "]") { record = 1 }
         $1 == permission { asked = 1 }
-        index($1, permission ":") == 1 { asked = 1; if ($2 ~ /^granted=true/) yes = 1; else if ($2 !~ /^granted=false/) strange = 1 }
+        index($1, permission ":") == 1 { asked = 1; if ($2 ~ /^restricted=/) next; if ($2 ~ /^granted=true/) yes = 1; else if ($2 !~ /^granted=false/) strange = 1 }
         END { print (strange || !record || !asked ? "unread" : yes ? "true" : "false") }' || true
 }
 give() {
@@ -286,7 +287,7 @@ adb_step() {
 # Whether Android's own record of the lab's app $1 holds a use of the operation $2: "yes", "no" or "unread".
 op_used() {
     a shell cmd appops get --user 0 "$1" "$2" | tr -d '\r' | awk -v op="$2" '
-        index($0, op ": ") { listed = 1; if ($0 ~ /[; ]time=[+-]/) used = 1 }
+        index($0, op ": ") { listed = 1; if ($0 ~ /[; ]time=[0-9+-]/) used = 1 }
         /^No operations\./ { none = 1 }
         END { print (used ? "yes" : listed || none ? "no" : "unread") }' || true
 }
@@ -318,22 +319,26 @@ appops_closed() {
 
 # --- the readers of indicators -------------------------------------------------------------------------------------------------------
 # Each is a loop on the phone, at most three minutes long, which filters what it reads there: a line holds when a reading began
-# and ended, on the phone's clock, whether it was read at all, and counts. What is not the lab's is a count or nothing.
+# and ended, on the phone's clock, whether it was read at all, and counts. What is not the lab's is a count or nothing. A loop ends when
+# nobody takes its line: the end of adb does not end what it started. ("echo -E", since the phone's shell reads backslashes in what it says.)
 READERS=()
 NOW_ON_PHONE='date +%s.%N'
+# The apps that speak for Android or for the phone's maker, by a toast's own words "<pid>:<app>/<uid>", before its token and its text.
+MAKERS='"[ :](android|com[.](android|google[.]android|samsung|sec)[.][A-Za-z0-9_.]*)/"'
 READ_TOASTS='e=$((SECONDS + 180)); while [ $SECONDS -lt $e ]; do
 a=$('$NOW_ON_PHONE'); d=$(dumpsys notification 2>/dev/null | grep -F -e "ToastRecord{" -e "Notification Manager state"); b=$('$NOW_ON_PHONE')
-t=$(echo "$d" | grep -F "ToastRecord{"); o=$(echo "$t" | grep -vF -e gaps-lab-control -e gapsfixture -e "Gaps fixture")
-echo "toast $a $b read=$(echo "$d" | grep -cF "Notification Manager state") control=$(echo "$t" | grep -cF gaps-lab-control) fixture=$(echo "$t" | grep -vF gaps-lab-control | grep -c -e gapsfixture -e "Gaps fixture") system=$(echo "$o" | grep -cE "[ :](android|com\.android\.[a-z.]*|com\.samsung\.[a-z.]*|com\.sec\.[a-z.]*)/") other=$(echo "$o" | grep -F "ToastRecord{" | grep -cvE "[ :](android|com\.android\.[a-z.]*|com\.samsung\.[a-z.]*|com\.sec\.[a-z.]*)/")"
+t=$(echo -E "$d" | grep -F "ToastRecord{"); o=$(echo -E "$t" | grep -vF -e gaps-lab-control -e gapsfixture -e "Gaps fixture" | sed "s/ token=.*//")
+echo "toast $a $b read=$(echo -E "$d" | grep -cF "Notification Manager state") control=$(echo -E "$t" | grep -cF gaps-lab-control) fixture=$(echo -E "$t" | grep -vF gaps-lab-control | grep -c -e gapsfixture -e "Gaps fixture") system=$(echo -E "$o" | grep -cE '$MAKERS') other=$(echo -E "$o" | grep -F "ToastRecord{" | grep -cvE '$MAKERS')" || exit 0
 sleep 0.2; done'
 # The status bar as accessibility describes it: the lab's own icon in it, a description that names the microphone, one that names the fixture.
 READ_BAR='e=$((SECONDS + 180)); n=0; while [ $SECONDS -lt $e ] && [ $n -lt COUNT ]; do n=$((n + 1))
 a=$('$NOW_ON_PHONE'); d=$(DUMP | grep -o -e "<hierarchy" -e "<displays" -e "content-desc=\"[^\"]*\""); b=$('$NOW_ON_PHONE')
-echo "bar $a $b read=$(echo "$d" | grep -c "^<") lab=$(echo "$d" | grep -cF "Gaps probe (lab)") mic=$(echo "$d" | grep -vF "Gaps probe (lab)" | grep -ci microphone) fixture=$(echo "$d" | grep -cF "Gaps fixture (lab)")"
+echo "bar $a $b read=$(echo -E "$d" | grep -c "^<") lab=$(echo -E "$d" | grep -cF "Gaps probe (lab)") mic=$(echo -E "$d" | grep -vF "Gaps probe (lab)" | grep -ci microphone) fixture=$(echo -E "$d" | grep -cF "Gaps fixture (lab)")" || exit 0
 done'
 READ_NOTIFICATIONS='a=$('$NOW_ON_PHONE'); d=$(dumpsys notification --noredact 2>/dev/null | grep -F -e "Notification Manager state" -e org.visadahyu.lab.gaps -e "Gaps fixture (lab)"); b=$('$NOW_ON_PHONE')
-echo "notifications $a $b read=$(echo "$d" | grep -cF "Notification Manager state") probe=$(echo "$d" | grep -F "NotificationRecord(" | grep -cF "pkg=org.visadahyu.lab.gapsprobe ") fixture=$(echo "$d" | grep -F "NotificationRecord(" | grep -cF "pkg=org.visadahyu.lab.gapsfixture ") named=$(echo "$d" | grep -vF "NotificationRecord(" | grep -cF "Gaps fixture (lab)")"'
-# How the screen's dump leaves uiautomator: through a pipe, or, where it cannot, by a file of the shell's own that goes in the same command.
+echo "notifications $a $b read=$(echo -E "$d" | grep -cF "Notification Manager state") probe=$(echo -E "$d" | grep -F "NotificationRecord(" | grep -cF "pkg=org.visadahyu.lab.gapsprobe ") fixture=$(echo -E "$d" | grep -F "NotificationRecord(" | grep -cF "pkg=org.visadahyu.lab.gapsfixture ") named=$(echo -E "$d" | grep -vF "NotificationRecord(" | grep -cF "Gaps fixture (lab)")"'
+# How the screen's dump leaves uiautomator: through a pipe, or, where it cannot, by a file of the shell's own that goes in the same command
+# (the dry run asks for the file once, to have seen both).
 BAR_BY=pipe
 bar_reader() {
     local dump="uiautomator dump --windows /proc/self/fd/1 2>/dev/null"

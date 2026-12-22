@@ -1,23 +1,33 @@
 #!/usr/bin/env bash
-# The fake phone's content: the lab's one contact and one picture. A question without the lab's own condition, which would name
-# the owner's, is an unknown command.
+# The fake phone's content: the lab's one contact and one picture, each with an id of its own provider's. A question without the lab's own
+# condition, which would name the owner's, is an unknown command, and so is a row that does not say what the fixture will ask for. As
+# Android's, it ends with 0 whatever its provider said; a contact deleted by anything but a sync adapter is only marked, and stays listed.
 P=${FAKE_PHONE:?}
-verb=$1 uri="" where=""
+verb=$1 uri="" where="" binds="|"
 while [ $# -gt 0 ]; do
-    case $1 in --uri) uri=$2; shift ;; --where) where=$2; shift ;; esac
+    case $1 in --uri) uri=$2; shift ;; --where) where=$2; shift ;; --bind) binds+="$2|"; shift ;; esac
     shift
 done
-unknown() { echo "unknown: content $verb $uri where <$where>" >>"$P/unknown"; exit 1; }
+unknown() { echo "unknown: content $verb $uri where <$where> of $binds" >>"$P/unknown"; exit 1; }
+bound() { local bind; for bind in "$@"; do [[ $binds == *"|$bind|"* ]] || unknown; done; }
+[[ $uri != content://com.android.contacts/* ]] || [ ! -f "$P/provider-gone" ] || { echo "Error while accessing provider:com.android.contacts" >&2; exit 0; }
 case "$uri" in
-    content://com.android.contacts/raw_contacts*) what=contact; mine="account_type='org.visadahyu.lab'" ;;
-    content://com.android.contacts/data) [ "$verb" = insert ] || unknown; exit 0 ;;
-    content://media/external/images/media | content://media/external/images/media/9) what=picture; mine="_display_name='gaps-lab-m6b.png'" ;;
+    'content://com.android.contacts/raw_contacts?caller_is_syncadapter=true' | content://com.android.contacts/raw_contacts) what=contact id=3 mine="account_type='org.visadahyu.lab'" ;;
+    content://com.android.contacts/data) [ "$verb" = insert ] || unknown; bound raw_contact_id:i:3 mimetype:s:vnd.android.cursor.item/name data1:s:GapsLabContact; exit 0 ;;
+    content://media/external/images/media | content://media/external/images/media/27) what=picture id=27 mine="_display_name='gaps-lab-m6b.png'" ;;
     *) unknown ;;
 esac
 case $verb in
-    insert) echo 1 >"$P/$what" ;;
-    query) [ "$where" = "$mine" ] || unknown; if [ -f "$P/$what" ]; then echo "Row: 0 _id=9"; else echo "No result found."; fi ;;
-    delete) [ "$where" = "$mine" ] || unknown; [ -f "$P/sticky" ] || rm -f "${P:?}/${what:?}" ;;
-    write) cat >"$P/picture-bytes" ;;
+    insert)
+        if [ "$what" = contact ]; then bound account_type:s:org.visadahyu.lab account_name:s:lab; else bound _display_name:s:gaps-lab-m6b.png mime_type:s:image/png relative_path:s:Pictures/; fi
+        echo 1 >"$P/$what" ;;
+    query) [ "$where" = "$mine" ] || unknown; if [ -f "$P/$what" ]; then echo "Row: 0 _id=$id"; else echo "No result found."; fi ;;
+    delete)
+        [ "$where" = "$mine" ] || unknown
+        if [ "$what" = contact ]; then
+            [[ $uri == *'?caller_is_syncadapter=true' ]] && [ ! -f "$P/sticky" ] || exit 0
+        else rm -f "$P/sdcard/Pictures/gaps-lab-m6b.png"; fi
+        rm -f "${P:?}/${what:?}" ;;
+    write) [[ $uri == */27 ]] && [ -f "$P/picture" ] || unknown; tee "$P/picture-bytes" >"$P/sdcard/Pictures/gaps-lab-m6b.png" ;;
     *) unknown ;;
 esac

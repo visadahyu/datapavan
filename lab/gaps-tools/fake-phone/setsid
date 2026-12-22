@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
-# The fake phone's setsid: keeps the guard's script for the test to read, and starts a process in its place that only waits.
+# The fake phone's setsid: starts the guard's script as the phone would, a session of its own that outlives this call, and keeps the script
+# for the test to read. Its ten minutes are over when the test says so (sleep, beside this).
 P=${FAKE_PHONE:?}
 [ "$*" = "sh -s gaps-m6b-guard" ] || { echo "unknown: setsid $*" >>"$P/unknown"; exit 1; }
 cat >"$P/guard-script"
 [ ! -f "$P/no-guard" ] || exit 1
-/usr/bin/setsid /usr/bin/sleep 900 >/dev/null 2>&1 </dev/null &
-echo $! >"$P/guard-pid"
+echo "$PPID" >"$P/guard-shell"
+# shellcheck disable=SC2016
+exec /usr/bin/setsid bash -c 'echo $$ >"$1/guard-pid"; exec bash -O xpg_echo -s gaps-m6b-guard <"$1/guard-script"' guard "$P"

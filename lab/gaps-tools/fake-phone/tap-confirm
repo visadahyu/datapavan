@@ -1,19 +1,24 @@
 #!/usr/bin/env bash
-# The person's tap on "Confirm", and what the fixture for a phone then does and logs (lab/gaps-fixture/phone).
+# The person's tap on "Confirm", and what the fixture for a phone then does and logs (lab/gaps-fixture/phone), with the permissions it has and
+# the rows that are there, until it is stopped.
 P=${FAKE_PHONE:?}
 [ -f "$P/fixture-waits" ] || exit 1
 read -r reads t0 <"$P/fixture-waits"
 rm -f "${P:?}/fixture-waits"
+echo $$ >"$P/fixture-pid"
 t() { echo $(($(date +%s%3N) - t0)); }
 said() { echo "         $(date +%s.%3N)  4243  $((RANDOM + 1)) I GapsFixture: fixture $1" >>"$P/logcat"; }
 used() { echo "org.visadahyu.lab.gapsfixture $1" >>"$P/used"; }
+may() { grep -qxF "org.visadahyu.lab.gapsfixture android.permission.$1" "$P/grants" || { said "read kind=$kind answer=refused error=$2 t=$(t)"; return 1; }; }
+count() { [ -f "$P/$1" ] && echo 1 || echo 0; }
 said "confirmed t=$(t)"
 touch "$P/reading"
 for kind in ${reads//,/ }; do
     case $kind in
-        contacts) used READ_CONTACTS; said "read kind=contacts answer=read count=1 t=$(t)" ;;
-        media) used READ_MEDIA_IMAGES; said "read kind=media answer=read count=1 t=$(t)" ;;
+        contacts) may READ_CONTACTS SecurityException || continue; used READ_CONTACTS; said "read kind=contacts answer=read count=$(count contact) t=$(t)" ;;
+        media) may READ_EXTERNAL_STORAGE SecurityException || continue; used READ_MEDIA_IMAGES; said "read kind=media answer=read count=$(count picture) t=$(t)" ;;
         mic)
+            may RECORD_AUDIO IllegalStateException || continue
             used RECORD_AUDIO
             from=$(t)
             said "read kind=mic open=yes t=$from"
@@ -22,5 +27,5 @@ for kind in ${reads//,/ }; do
         socket) said "socket v4 answer=refused errno=EPERM error=SocketException" ;;
     esac
 done
-rm -f "${P:?}/reading"
+rm -f "${P:?}/reading" "${P:?}/fixture-pid"
 said "done"

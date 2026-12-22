@@ -3,6 +3,9 @@
 # under $FAKE_PHONE, which a test sets before a run, or from "hook", a script read before each call with the call's words in
 # $CALL. A command it does not know is written into "unknown", which fails the test. What lab/run-phone-attended.sh runs on the phone as a
 # script of its own is run here by a shell, with the phone's commands from $FAKE_PHONE/bin in its path.
+#
+# It is no kinder than Android 11: its words are those of dumps kept from the lab's emulator of Android 11 where there is one (dumpsys
+# package, dumpsys notification, cmd appops, a screen's descriptions, the probe's own log), and else the text of Android 11's source.
 P=${FAKE_PHONE:?}
 serial=R00FAKE0XYZ
 [ "${1:-}" = -s ] || { echo "no serial named: $*" >>"$P/unnamed"; exit 1; }
@@ -32,6 +35,39 @@ setting() { cat "$P/settings/$1" 2>/dev/null || echo null; }
 uid_of() { case $1 in *gapsprobe) echo 10310 ;; *peer) echo 10311 ;; *gapsfixture) echo 10313 ;; *) echo 10312 ;; esac; }
 flow() { FIRST=${FIRST:-$(now_ms)}; echo "    flow $1 10.222.0.1:$2 $3 $4 seen first=$FIRST ask_us=$((300 + RANDOM % 50)) packets=1 - $5 -" >>"$P/flows"; }
 down() { rm -f "${P:?}/vpn"; }
+# The end of an app's process, by "am force-stop" or its removal: the fixture's screen, or its reads and its microphone, are gone.
+app_ends() {
+    [ "$1" = org.visadahyu.lab.gapsfixture ] || return 0
+    rm -f "${P:?}/fixture-waits" "${P:?}/reading"
+    [ ! -f "$P/fixture-pid" ] || { kill "$(cat "$P/fixture-pid")" 2>/dev/null; rm -f "${P:?}/fixture-pid"; }
+}
+# What each app asks for, as "requested permissions" lists it: a restricted permission has more on its line.
+asked_by() {
+    case $1 in
+        *gapsfixture) printf 'READ_CONTACTS\nREAD_EXTERNAL_STORAGE: restricted=true\nRECORD_AUDIO\n' ;;
+        *gapsprobe) printf 'INTERNET\nACCESS_NETWORK_STATE\nFOREGROUND_SERVICE\nRECORD_AUDIO\nGET_APP_OPS_STATS\n' ;;
+        *) printf 'INTERNET\n' ;;
+    esac
+}
+asks_for() { grep -qxF "$1" "$P/packages" && asked_by "$1" | grep -qE "^${2#android.permission.}(:|$)"; }
+holds() { grep -qxF "$1 android.permission.$2" "$P/grants" 2>/dev/null; }
+# "dumpsys package" of an app of the lab's, in the shape of the dump kept from Android 11 (M3's run 20261217T112123Z, boot 1).
+package_dump() {
+    local name flags="USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED"
+    printf 'Key Set Manager:\n  [%s]\n      Signing KeySets: 38\n\nPackages:\n  Package [%s] (da2fd67):\n    userId=%s\n    pkg=Package{c457714 %s}\n    versionCode=1 minSdk=29 targetSdk=37\n' "$1" "$1" "$(uid_of "$1")" "$1"
+    printf '    requested permissions:\n'
+    asked_by "$1" | sed 's/^/      android.permission./'
+    # A permission given at the install, or for development, is here once it is granted, and never as "granted=false".
+    printf '    install permissions:\n'
+    ! asks_for "$1" INTERNET || printf '      android.permission.INTERNET: granted=true\n'
+    ! holds "$1" GET_APP_OPS_STATS || printf '      android.permission.GET_APP_OPS_STATS: granted=true\n'
+    printf '    User 0: ceDataInode=132438 installed=true hidden=false suspended=false distractionFlags=0 stopped=false notLaunched=false enabled=0 instant=false virtual=false\n      runtime permissions:\n'
+    for name in READ_EXTERNAL_STORAGE RECORD_AUDIO READ_CONTACTS; do
+        asks_for "$1" "$name" || continue
+        printf '        android.permission.%s: granted=%s, flags=[ %s%s]\n' "$name" "$(holds "$1" "$name" && echo true || echo false)" "$flags" "$([ "$name" != READ_EXTERNAL_STORAGE ] || echo "|RESTRICTION_INSTALLER_EXEMPT")"
+    done
+    printf '\nQueries:\n  system apps queryable: false\n  queries via package name:\n    org.visadahyu.lab.gapsprobe:\n      org.visadahyu.lab.gapsfixture\n\nPackage Changes:\n  Sequence number=373\n    seq=0, package=com.example.chat\n'
+}
 case ${1:-} in
     get-state) echo device; exit 0 ;;
     get-serialno) cat "$P/serial"; exit 0 ;;
@@ -66,6 +102,8 @@ case "$*" in
         grep -vxF "$3" "$P/packages" >"$P/packages.new"; mv "$P/packages.new" "$P/packages"
         [ ! -f "$P/grants" ] || { grep -vF "$3 " "$P/grants" >"$P/grants.new"; mv "$P/grants.new" "$P/grants"; }
         [ "$3" != org.visadahyu.lab.gapsobserver ] || { down; : >"$P/consents"; }
+        [ "$3" != org.visadahyu.lab.gapsprobe ] || rm -f "${P:?}/icon" "${P:?}/toast-until"
+        app_ends "$3"
         echo Success ;;
     "cmd appops query-op --user 0 ACTIVATE_VPN allow") echo com.example.work.vpn; cat "$P/consents" ;;
     "appops set --user 0 org.visadahyu.lab.gapsobserver ACTIVATE_VPN allow") echo org.visadahyu.lab.gapsobserver >"$P/consents" ;;
@@ -96,9 +134,11 @@ case "$*" in
         fi ;;
     "echo @audio; "*) printf '@audio\n  mModeOwnerPid: %s\n@policy\n Phone state: %s\n@telephony\n    mCallState=%s\n' $(cat "$P/call") ;;
     "input keyevent KEYCODE_WAKEUP") ;;
+    # A tap of the dry run's own, on an emulator: the fixture's button, where its screen has it.
+    "input tap 540 772") [ "$(cat "$P/serial")" != "$serial" ] || exit 1; "$P/bin/tap-confirm" >/dev/null 2>&1 7>&- & ;;
     "wm dismiss-keyguard") [ "$(cat "$P/keyguard")" != swipe ] || echo off >"$P/keyguard" ;;
     "am force-stop org.visadahyu.lab.gapsobserver") down ;;
-    "am force-stop "*) ;;
+    "am force-stop "*) app_ends "$3" ;;
     *"GapsObserver --es action stop") down ;;
     *"GapsObserver --es routes "*)
         [ -s "$P/consents" ] && [ ! -f "$P/no-tunnel" ] || exit 0
@@ -113,18 +153,21 @@ case "$*" in
         echo "    flows kept=1 max=4096 overflow=0"
         cat "$P/flows" ;;
     # --- what the sessions with a person beside the phone ask (lab/run-phone-attended.sh) ---
-    "pm grant --user 0 "*) [ -f "$P/no-grant" ] && [[ $6 == *GET_APP_OPS_STATS ]] || echo "$5 $6" >>"$P/grants" ;;
+    "pm grant --user 0 "*)
+        asks_for "$5" "$6" || { echo "Exception occurred while executing 'grant':"; echo "java.lang.SecurityException: Package $5 has not requested permission $6"; exit 255; }
+        { [ -f "$P/no-grant" ] && [[ $6 == *GET_APP_OPS_STATS ]]; } || echo "$5 $6" >>"$P/grants" ;;
     "pm revoke --user 0 "*) [ -f "$P/no-revoke" ] || { grep -vxF "$5 $6" "$P/grants" >"$P/grants.new"; mv "$P/grants.new" "$P/grants"; } ;;
     "dumpsys package org.visadahyu.lab."*)
-        printf '  Package [%s] (1a2b3c):\n    requested permissions:\n      android.permission.GET_APP_OPS_STATS\n      android.permission.RECORD_AUDIO\n' "$3"
-        for permission in READ_CONTACTS READ_EXTERNAL_STORAGE RECORD_AUDIO GET_APP_OPS_STATS; do
-            if grep -qxF "$3 android.permission.$permission" "$P/grants" 2>/dev/null; then echo "      android.permission.$permission: granted=true, flags=[ USER_SENSITIVE ]"
-            # As Android 11 does: a development permission that is not granted has no line of its own.
-            elif [ "$permission" != GET_APP_OPS_STATS ]; then echo "      android.permission.$permission: granted=false"; fi
-        done ;;
+        if [ $# -eq 1 ]; then PATH="$P/bin:$PATH" exec bash -O xpg_echo -c "$1"
+        elif grep -qxF "$3" "$P/packages"; then package_dump "$3"; else echo "Unable to find package: $3"; fi ;;
     "cmd appops get --user 0 "*)
-        if grep -qxF "$6 $7" "$P/used" 2>/dev/null; then echo "$7: allow; time=+21s377ms ago"; else echo "$7: allow"; fi ;;
+        # One operation: its mode for the UID where that is not the default, then the app's own; and both words where Android has neither.
+        if grep -qxF "$6 $7" "$P/used" 2>/dev/null; then
+            case $7 in RECORD_AUDIO) echo "$7: allow; time=+21s339ms ago; duration=+1s25ms" ;; *) echo "$7: allow; time=+21s377ms ago" ;; esac
+        elif asks_for "$6" "$7" && ! holds "$6" "$7"; then echo "Uid mode: $7: ignore"
+        else printf 'No operations.\nDefault mode: allow\n'; fi ;;
     *"PhoneFixture --es reads "*)
+        grep -qxF org.visadahyu.lab.gapsfixture "$P/packages" || { echo "Error type 3"; echo "Error: Activity class {$5} does not exist."; exit 1; }
         a=("$@"); reads="" t0=0
         for i in "${!a[@]}"; do case ${a[$i]} in reads) reads=${a[$((i + 1))]} ;; t0) t0=${a[$((i + 1))]} ;; esac; done
         echo org.visadahyu.lab.gapsfixture >"$P/top"
@@ -136,8 +179,19 @@ case "$*" in
             said "appops-closed history-instrumented scope=fixture answer=opened uids=$(cat "$P/uids-named" 2>/dev/null || echo 1) sought=present"
         else said "appops-closed history-instrumented scope=fixture answer=refused stage=call error=SecurityException"; fi
         said "appops-closed history-instrumented done" ;;
-    "content "* | "(echo "* | "pgrep "* | "for p in "* | "e="* | "a="* | "echo "*"| content write "*)
-        PATH="$P/bin:$PATH" exec bash -c "$*" ;;
+    "uiautomator dump /data/local/tmp/dry-tap.xml "* | "content "* | "(echo "* | "pgrep "* | "for p in "* | "e="* | "a="* | "echo "*"| content write "*)
+        # A script of the runner's on the phone: its folders are this test's, and its echo reads backslashes, as Android's shell's does.
+        mkdir -p "$P/tmp" "$P/sdcard/Pictures"
+        text=${*//\/data\/local\/tmp\//$P/tmp/}
+        text=${text//\/sdcard\//$P/sdcard/}
+        export PATH="$P/bin:$PATH"
+        # A cable cut, or this adb ended, does not end what runs on the phone: a loop there goes on until it sees that nobody takes its words
+        # (whether a broken pipe ends it there is adbd's to say, and is not relied on: it does not here).
+        # shellcheck disable=SC2016
+        case $text in "e="*) exec cat < <(exec /usr/bin/setsid bash -c 'trap "" PIPE; echo $$ >>"$1/loops"; exec bash -O xpg_echo -c "$2"' loop "$P" "$text") ;;
+            # Nor does the end of the computer's terminal reach it.
+            "(echo "*) exec /usr/bin/setsid -w bash -O xpg_echo -c "$text" ;;
+            *) exec bash -O xpg_echo -c "$text" ;; esac ;;
     *"--ez phone true --ez attended true"*)
         a=("$@") b="" s="" as=""
         for i in "${!a[@]}"; do case ${a[$i]} in behaviour) b=${a[$((i + 1))]} ;; step) s=${a[$((i + 1))]} ;; as) as=${a[$((i + 1))]} ;; esac; done
@@ -149,17 +203,21 @@ case "$*" in
                 said "loopback listen done"; said "loopback connect done" ;;
             "appops-closed watch") said "appops-closed watch done"; said "appops-closed watch ready" ;;
             "appops-closed self-mic")
+                holds org.visadahyu.lab.gapsprobe RECORD_AUDIO || { said "appops-closed self-mic error SecurityException"; said "appops-closed self-mic done"; exit 0; }
                 said "appops-closed watch callback op=android:record_audio who=own active=true"
+                said "appops-closed watch callback op=android:record_audio who=own active=false"
                 said "appops-closed self-mic recorded bytes=32000"; said "appops-closed self-mic done"
                 echo "org.visadahyu.lab.gapsprobe RECORD_AUDIO" >>"$P/used"
                 # The watcher's minute ends a moment later.
-                (/usr/bin/sleep 1.5; unset NOW; said "appops-closed watch end own=2 fixture=$(cat "$P/told-fixture" 2>/dev/null || echo 0) other=0") >/dev/null 2>&1 7>&- & ;;
+                (/usr/bin/sleep 1.5; unset NOW; said "appops-closed watch end own=2 fixture=$(cat "$P/told-fixture" 2>/dev/null || echo 0) other=0"; said "appops-closed watch done") >/dev/null 2>&1 7>&- & ;;
             "appops-closed history-"*)
                 said "appops-closed $s scope=fixture answer=empty stage=result"
                 [ "$s" != history-default ] || for scope in own own-later; do said "appops-closed $s scope=$scope answer=empty stage=result"; done
                 said "appops-closed $s done" ;;
             "appops-closed self-instrument")
-                said "appops-closed self-instrument as=$as answer=started"
+                # The probe's own word of its start is in no log of the emulator's: Android ends its process to start the instrumented one.
+                if [ -f "$P/self-refused" ]; then said "appops-closed self-instrument as=$as answer=refused error=SecurityException"; exit 0; fi
+                said "appops-closed $as instrumented uid=10310"
                 if grep -q GET_APP_OPS_STATS "$P/grants"; then said "appops-closed $as scope=fixture answer=opened uids=1 sought=present"
                 else said "appops-closed $as scope=fixture answer=refused stage=call error=SecurityException"; fi
                 said "appops-closed $as done" ;;

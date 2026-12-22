@@ -1,20 +1,42 @@
 #!/usr/bin/env bash
-# The fake phone's dumpsys, for the scripts that lab/run-phone-attended.sh runs on the phone. $OWNERS is what a real one would hold of its owner.
+# The fake phone's dumpsys, for the scripts that lab/run-phone-attended.sh runs on the phone: the notifications, in the shape of the dump kept
+# from Android 11 (M3's run 20261217T112123Z, boot 1), and its queue of toasts, in that of Android 11's own source (TextToastRecord.toString).
+# $OWNERS is what a real one would hold of its owner.
 P=${FAKE_PHONE:?}
 OWNERS=${FAKE_OWNERS:?}
 case "$*" in
-    notification*)
-        echo "Current Notification Manager state:"
-        echo "  Toast Queue:"
-        if [ -f "$P/toast-until" ] && [ "$(date +%s%3N)" -lt "$(cat "$P/toast-until")" ]; then
-            echo "    TextToastRecord{1a2b3c 4242:org.visadahyu.lab.gapsprobe/u0a310 isSystemToast=false token=android.os.Binder@1 text=gaps-lab-control duration=1}"
-        fi
-        [ ! -f "$P/chat-toast" ] || echo "    TextToastRecord{1a2b3d 5252:com.example.chat/u0a199 isSystemToast=false token=android.os.Binder@2 text=$OWNERS duration=0}"
-        [ ! -f "$P/maker-toast" ] || [ ! -f "$P/reading" ] || echo "    TextToastRecord{1a2b3e 1000:com.samsung.android.privacy/1000 isSystemToast=true token=android.os.Binder@3 text=An app reads $OWNERS duration=0}"
-        echo "  Notification List:"
-        echo "    NotificationRecord(0x01a2: pkg=com.example.chat user=UserHandle{0} id=7 tag=null importance=3 key=0|com.example.chat|7|null|10199: Notification(channel=messages))"
-        echo "          android.title=String ($OWNERS)"
-        [ ! -f "$P/icon" ] || echo "    NotificationRecord(0x01a3: pkg=org.visadahyu.lab.gapsprobe user=UserHandle{0} id=2 tag=null importance=2: Notification(channel=gaps))"
-        [ ! -f "$P/named" ] || echo "          android.text=String (Gaps fixture (lab) used the microphone)" ;;
-    *) echo "unknown: dumpsys $*" >>"$P/unknown" ;;
+    notification | "notification --noredact") ;;
+    "package org.visadahyu.lab."*) exec "${ANDROID_HOME:?}/platform-tools/adb" -s "$(cat "$P/serial")" shell dumpsys "$@" ;;
+    *) echo "unknown: dumpsys $*" >>"$P/unknown"; exit 1 ;;
 esac
+# What a notification says is shown only when it is asked for.
+said() { if [ "$redact" = no ]; then echo "$1=String ($2)"; else echo "$1=String"; fi; }
+redact=yes
+[ "$*" = notification ] || redact=no
+record() { # $1 the notification's hash, $2 its app, $3 its id, $4 its importance, $5 its channel, $6 its title, $7 its text
+    echo "    NotificationRecord(0x$1: pkg=$2 user=UserHandle{0} id=$3 tag=null importance=$4 key=0|$2|$3|null|10199: Notification(channel=$5 shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x0 color=0x00000000 vis=PRIVATE))"
+    printf '      uid=10199 userId=0\n      opPkg=%s\n      seen=true\n      extras={\n          %s\n          android.reduced.images=Boolean (true)\n          %s\n      }\n' "$2" "$(said android.title "$6")" "$(said android.text "$7")"
+    printf "      effectiveNotificationChannel=NotificationChannel{mId='%s', mName=%s, mDescription=, mImportance=%s}\n" "$5" "$([ "$5" = gaps ] && echo "Gaps probe (lab)" || echo Messages)" "$4"
+}
+toast() { toasts+="    TextToastRecord{$1 $2 token=android.os.BinderProxy@$1 text=$3 duration=$4}"$'\n'; }
+echo "Current Notification Manager state:"
+toasts=""
+if [ -f "$P/toast-until" ] && [ "$(date +%s%3N)" -lt "$(cat "$P/toast-until")" ]; then toast 1a2b3c 4242:org.visadahyu.lab.gapsprobe/u0a310 gaps-lab-control 1; fi
+if [ -f "$P/chat-toast" ]; then
+    case $(cat "$P/chat-toast") in
+        before) grep -q gapsfixture "$P/used" 2>/dev/null || toast 1a2b3d 5252:com.example.chat/u0a199 "$OWNERS" 0 ;;
+        reading) [ ! -f "$P/reading" ] || toast 1a2b3d 5252:com.example.chat/u0a199 "$OWNERS com.android.systemui/ \\c" 0 ;;
+        *) toast 1a2b3d 5252:com.example.chat/u0a199 "$OWNERS" 0 ;;
+    esac
+fi
+[ ! -s "$P/maker-toast" ] || [ ! -f "$P/reading" ] || toast 1a2b3e "1000:$(cat "$P/maker-toast")/1000" "An app reads $OWNERS" 0
+# The queue is named only when something is in it.
+[ -z "$toasts" ] || printf '  Toast Queue:\n%s  \n' "$toasts"
+echo "  Notification List:"
+record 041912b6 android 55 2 DEVELOPER "Serial console enabled" "Performance is impacted"
+record 01a2 com.example.chat 7 3 messages "$OWNERS" "$OWNERS"
+[ ! -f "$P/icon" ] || record 01a3 org.visadahyu.lab.gapsprobe 2 2 gaps "Gaps probe (lab)" gaps-lab-control
+[ ! -f "$P/named" ] || record 01a4 com.example.privacy 9 3 privacy "Privacy" "Gaps fixture (lab) used the microphone"
+printf '  \n  mUseAttentionLight=false\n  mCallState=CALL_STATE_IDLE\n  mArchive=Archive (0 notifications)\n\n  Ranking Config:\n    per-package preferences:\n'
+grep '^org\.visadahyu\.lab\.gaps' "$P/packages" | sed 's/.*/      AppSettings: & (10313)/'
+exit 0

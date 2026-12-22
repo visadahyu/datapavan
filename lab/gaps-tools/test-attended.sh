@@ -26,17 +26,19 @@ CLASSES="$REAL/build/gaps-tools/classes"
 ONLY=${1:-.}
 H="$REAL/build/gaps-attended-test"
 P="$H/phone"
-# The fake adb's streams, by their own file, its fake server and the guard's stand-in, by their PIDs: never another checkout's.
-end_sleep() {
+# The fake adb's streams, by their own file, its fake server and the guard, by their PIDs and names: never another checkout's.
+end_fake() {
     local pid
     pid=$(cat "$1" 2>/dev/null || echo 0)
-    [ "$pid" = 0 ] || [ "$(cat "/proc/$pid/comm" 2>/dev/null)" != sleep ] || kill "$pid" 2>/dev/null || true
+    [ "$pid" = 0 ] || ! tr '\0' ' ' 2>/dev/null <"/proc/$pid/cmdline" | grep -qE -- "$2" || kill -- "-$pid" 2>/dev/null || kill "$pid" 2>/dev/null || true
 }
 stop_fakes() {
     local pid
     for pid in $(ps -eo pid=,args= | awk -v f="$P/logcat" '$2 == "tail" && $NF == f { print $1 }'); do kill "$pid" 2>/dev/null || true; done
-    end_sleep "$P/adb-server"
-    end_sleep "$P/guard-pid"
+    end_fake "$P/adb-server" 'sleep 900'
+    end_fake "$P/guard-pid" gaps-m6b-guard
+    end_fake "$P/guard-shell" gaps-m6b-guard
+    for pid in $(cat "$P/loops" 2>/dev/null); do ! grep -qs 'SECONDS + 180' "/proc/$pid/cmdline" || kill "$pid" 2>/dev/null || true; done
 }
 trap stop_fakes EXIT
 stop_fakes
@@ -87,11 +89,12 @@ echo 0 >"$P/clock"
 echo 20000 >"$P/port"
 # The phone at rest, as every test finds it.
 STATES="contact picture picture-bytes icon toast-until chat-toast maker-toast maker-chip named reading blind no-toast no-guard guard-script guard-pid
+    guard-shell ten-minutes tmp sdcard ui.lock no-pipe provider-gone self-refused fixture-pid slowed loops
     fixture-waits grants used told-fixture uids-named sticky no-revoke no-grant hook cut other-vpn vpn list late flows started adb-server"
 phone() {
     local file
     stop_fakes
-    for file in $STATES; do rm -f "${P:?}/${file:?}"; done
+    for file in $STATES; do rm -rf "${P:?}/${file:?}"; done
     echo R00FAKE0XYZ >"$P/serial"
     printf 'ro.product.model=SM-A405FN\nro.serialno=R00FAKE0XYZ\nro.boot.serialno=R00FAKE0XYZ\nro.build.version.sdk=30\nro.product.manufacturer=samsung\nro.build.version.sep=120100\nro.build.fingerprint=samsung/labxx/lab:11/RP1A.200720.012/L405FNXXU4CWC1:user/release-keys\nro.build.version.security_patch=2023-03-01\nro.csc.sales_code=XXX\npersist.sys.locale=en-GB\n' >"$P/props"
     printf 'com.android.settings\ncom.example.bank\ncom.example.chat\n' >"$P/packages"
@@ -168,7 +171,13 @@ last_line() { tail -1 "$LEDGER"; }
 clean() {
     ! grep -q '^org\.visadahyu\.lab' "$P/packages" || fail "$1: an app of the lab was left on the phone"
     [ ! -e "$P/vpn" ] && [ ! -e "$P/contact" ] && [ ! -e "$P/picture" ] || fail "$1: the observer's tunnel, the contact or the picture was left"
-    ! kill -0 "$(cat "$P/guard-pid" 2>/dev/null || echo none)" 2>/dev/null || fail "$1: the guard was left"
+    for left in guard-pid guard-shell; do ! kill -0 "$(cat "$P/$left" 2>/dev/null || echo none)" 2>/dev/null || fail "$1: the guard was left"; done
+    # A reader on the phone ends by itself once nobody takes its words.
+    for left in $(cat "$P/loops" 2>/dev/null); do
+        for _ in $(seq 1 50); do kill -0 "$left" 2>/dev/null || break; /usr/bin/sleep 0.1; done
+        ! kill -0 "$left" 2>/dev/null || fail "$1: a reader goes on on the phone"
+    done
+    [ -z "$(find "$P/tmp" "$P/sdcard" -type f 2>/dev/null)" ] || fail "$1: a file was left on the phone"
     ok
 }
 later() { echo $(($(cat "$P/clock") + $1)) >"$P/clock"; }
@@ -195,6 +204,24 @@ for line in 'bar 1797900002.1 x read=1 lab=1 mic=0 fixture=0' 'toast 1797900001.
     'chat 1797900001 1797900002 read=1' 'bar 1797900005 1797900002 read=1 lab=1 mic=0 fixture=0' 'bar 1797800001 1797900002 read=1 lab=1 mic=0 fixture=0'; do
     expect "reading kind=unread" "$(printf '%s\n' "$line" | python3 -I "$C" readings 1797900000)" "a line of another shape <$line>"
 done
+# What Android 11 says of a permission, a restricted one listed twice among them, and of an app that is not there (granted, of the runner).
+sed -n '/^granted() {$/,/^}$/p' "$REAL/lab/run-phone-attended.sh" >"$H/granted.sh"
+a() { shift; "$ANDROID_HOME/platform-tools/adb" -s R00FAKE0XYZ shell "$@"; }
+# shellcheck disable=SC1091
+. "$H/granted.sh"
+phone
+expect unread "$(granted org.visadahyu.lab.gapsfixture READ_EXTERNAL_STORAGE)" "an app that is not there"
+printf 'org.visadahyu.lab.gapsfixture\norg.visadahyu.lab.gapsprobe\n' >>"$P/packages"
+for permission in READ_CONTACTS READ_EXTERNAL_STORAGE RECORD_AUDIO; do
+    expect false "$(granted org.visadahyu.lab.gapsfixture $permission)" "$permission before it is given"
+    echo "org.visadahyu.lab.gapsfixture android.permission.$permission" >>"$P/grants"
+    expect true "$(granted org.visadahyu.lab.gapsfixture $permission)" "$permission once it is given"
+done
+expect false "$(granted org.visadahyu.lab.gapsprobe GET_APP_OPS_STATS)" "GET_APP_OPS_STATS before it is given, which has no line of a grant"
+echo "org.visadahyu.lab.gapsprobe android.permission.GET_APP_OPS_STATS" >>"$P/grants"
+expect true "$(granted org.visadahyu.lab.gapsprobe GET_APP_OPS_STATS)" "GET_APP_OPS_STATS once it is given"
+expect unread "$(granted org.visadahyu.lab.gapsfixture GET_APP_OPS_STATS)" "a permission that the app does not ask for"
+unset -f a
 # Whatever a reading is given, its words and its errors hold nothing of it.
 for how in "call x" "call 5" keyguard "route 10.0.2.2 - phone" "route $FAKE_OWNERS - phone" "networks 10312" observer rows "readings 1797900000" "readings $FAKE_OWNERS" "serial" "log"; do
     # shellcheck disable=SC2086
@@ -314,28 +341,34 @@ ok
 run 0 "--recover" --recover --phone SM-A405FN
 clean "--recover"
 # A script killed at each point where something is on the phone.
-for at in "install --no-incremental" "pm grant --user 0 org.visadahyu.lab.gapsfixture" "content write" "PhoneFixture --es" "control-after" "control-end"; do
-    phone
-    printf 'case $CALL in *"%s"*) [ -f "$P/cut" ] || { touch "$P/cut"; pkill -KILL -f "^bash [^ ]*/gaps-attended-test/repo/build/gaps-runs/[^ ]*/run-phone-attended.sh " || true; } ;; esac\n' "$at" >"$P/hook"
+kill_at() { # the script of indicators killed at the call that holds the words $1
+    printf 'case $CALL in *"%s"*) [ -f "$P/cut" ] || { touch "$P/cut"; pkill -KILL -f "^bash [^ ]*/gaps-attended-test/repo/build/gaps-runs/[^ ]*/run-phone-attended.sh " || true; } ;; esac\n' "$1" >"$P/hook"
     later 700
     code=0
     played indicators --phone SM-A405FN --purpose smoke || code=$?
-    [ "$code" -ge 128 ] || fail "the script was not killed at $at ($code)"
+    [ "$code" -ge 128 ] || fail "the script was not killed at $1 ($code)"
     rm -f "${P:?}/hook"
-    grep -qxF "attended yes" "$STATE/open" || fail "no open session after a kill at $at"
+    grep -qxF "attended yes" "$STATE/open" || fail "no open session after a kill at $1"
+}
+for at in "install --no-incremental" "pm grant --user 0 org.visadahyu.lab.gapsfixture" "content write" "PhoneFixture --es" "control-after" "control-end"; do
+    phone
+    kill_at "$at"
     run 0 "--recover after a kill at $at" --recover --phone SM-A405FN
     contains "$out" "the phone is as the session found it" "--recover after a kill at $at"
     clean "a kill at $at"
 done
-# What the guard would do with nobody there, by the script that a session gave it.
+# With nobody there: the script killed with everything on the phone, then the guard's ten minutes, then --recover, which finds it as it was.
 phone
-smoke loopback 0 "a session with its guard"
-expect "sleep 600" "$(head -1 "$P/guard-script")" "the guard waits 10 minutes"
-echo 1 >"$P/contact"; echo 1 >"$P/picture"
-printf 'org.visadahyu.lab.gapsprobe\norg.visadahyu.lab.gapsprobe.peer\norg.visadahyu.lab.gapsfixture\norg.visadahyu.lab.gapsobserver\n' >>"$P/packages"
-PATH="$P/bin:$PATH" bash "$P/guard-script" >/dev/null 2>&1 || true
+kill_at "PhoneFixture --es"
+contains "$(cat "$P/guard-script")" "sleep 600" "the guard waits 10 minutes"
+[ -e "$P/contact" ] && [ -e "$P/picture" ] && grep -q '^org\.visadahyu\.lab' "$P/packages" || fail "nothing was left for the guard"
+kill -0 "$(cat "$P/guard-pid")" 2>/dev/null || fail "the guard went with the script"
+touch "$P/ten-minutes"
+for _ in $(seq 1 100); do kill -0 "$(cat "$P/guard-pid")" 2>/dev/null || break; /usr/bin/sleep 0.1; done
 clean "the guard's work"
 expect 2 "$(grep -c '^com\.example\.' "$P/packages")" "the guard takes no other app"
+run 0 "--recover after the guard" --recover --phone SM-A405FN
+contains "$out" "the phone is as the session found it" "--recover after the guard"
 phone; touch "$P/no-guard"
 smoke loopback 0 "a guard that did not start"
 contains "$out" "the guard on the phone did not start" "a guard that did not start"
