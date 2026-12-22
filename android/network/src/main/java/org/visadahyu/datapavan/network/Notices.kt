@@ -58,6 +58,9 @@ internal object Notices {
     /** The fallback's own channel, so that the user can silence it apart from the others. */
     private const val DNS_CHANNEL = "network-dns"
 
+    /** Android 10's lost descriptors (ADR 0065), apart from the others too. */
+    private const val OWNERS_CHANNEL = "network-android-10"
+
     /** Shows the notification [kind] while [on], and takes it away otherwise. */
     fun show(context: Context, kind: Kind, on: Boolean, words: String? = null) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
@@ -70,14 +73,12 @@ internal object Notices {
         ) {
             return
         }
-        val channel = if (kind == Kind.DNS_FALLBACK) DNS_CHANNEL else CHANNEL
-        manager.createNotificationChannel(
-            if (kind == Kind.DNS_FALLBACK) {
-                NotificationChannel(DNS_CHANNEL, context.getString(R.string.dns_fallback_channel), NotificationManager.IMPORTANCE_LOW)
-            } else {
-                NotificationChannel(CHANNEL, context.getString(R.string.unlock_channel), NotificationManager.IMPORTANCE_DEFAULT)
-            },
-        )
+        val (channel, name, importance) = when (kind) {
+            Kind.DNS_FALLBACK -> Triple(DNS_CHANNEL, R.string.dns_fallback_channel, NotificationManager.IMPORTANCE_LOW)
+            Kind.OWNERS -> Triple(OWNERS_CHANNEL, R.string.owners_channel, NotificationManager.IMPORTANCE_DEFAULT)
+            else -> Triple(CHANNEL, R.string.unlock_channel, NotificationManager.IMPORTANCE_DEFAULT)
+        }
+        manager.createNotificationChannel(NotificationChannel(channel, context.getString(name), importance))
         val title = context.getString(kind.title)
         val text = words ?: context.getString(kind.text)
         val open = PendingIntent.getActivity(

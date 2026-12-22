@@ -71,6 +71,8 @@ hundred apps by published counts; about two for a phone in ordinary use, an esti
   tracker's connection is blocked wherever it comes from; and each app's own configuration, where there are several.
 - **After the stop, with a tool:**
   - apps that went directly go through the tool;
+  - at the one set-up that leaves the tool out, the moment every set-up for another list has, in which Android lets apps
+    inside the tunnel out directly;
   - the tool's own lookups go to the network's resolver as Android sends them, also under "strict";
   - for up to a minute an app that took the tool's port could receive what goes there, where each session was checked
     before; and an app the user left out, or one of another user of the phone, that took the port is not told from the tool.

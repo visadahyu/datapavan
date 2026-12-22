@@ -4,6 +4,7 @@
     words. They move to strings.xml with their translations.
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <string name="owners_channel">A restart Android 10 needs</string>
     <string name="owners_title">This phone needs a system update, or a restart</string>
     <string name="owners_cure">Google repaired an error in Android 10 in March 2020. A system update for this phone may hold the repair: look for one in Android\'s settings.</string>
     <string name="owners_why">Each time Datapavan asks which app a connection belongs to, this phone\'s Android loses a little of the room it works in, and gets it back when the phone restarts. With none left, Android restarts by itself.</string>
