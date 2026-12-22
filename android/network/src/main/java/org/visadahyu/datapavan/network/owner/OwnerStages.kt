@@ -15,19 +15,30 @@ internal object OwnerStages {
         /** Only while a rule of the user's needs the app: a tool, a configuration or tracker blocking. */
         NEEDED,
 
-        /** None, but the tool's port's ([PortWatch]), until the phone starts again. */
+        /** None, but the tool's port's ([PortWatch]) and a search's for the tool, until the phone starts again. */
         STOPPED,
     }
 
     /**
      * How many questions since Android's system process started: [warn], from which only what a rule needs is asked and the
      * user is told at the latest; [stop], from which none is; [reserve], up to which the tool's port may still be asked
-     * for; and [unseen], what another VPN app is taken to have asked where it may have. Debug builds may lower them.
+     * for. [usual] is what a phone is taken to ask in a day until its own rate is known: a little above the estimate for
+     * one in ordinary use. Debug builds may lower them.
      */
-    data class Bounds(val warn: Long = 16_000, val stop: Long = 24_000, val reserve: Long = 30_000, val unseen: Long = 8_000) {
-        /** From here on the tool is left out of the tunnel, so that it is out when the questions stop. */
+    data class Bounds(val warn: Long = 16_000, val stop: Long = 24_000, val reserve: Long = 30_000, val usual: Long = 16_000) {
+        /**
+         * From here on what comes with the stop is made ready: the tool left out of the tunnel, and the engine told what
+         * flows without a name do, so that all of it stands when the questions stop.
+         */
         val turn: Long get() = stop - (stop - warn) / 8
     }
+
+    /**
+     * Whether what follows holds on this phone: on Android 10 alone ([sdk]), where its code loses the descriptor or cannot be
+     * told not to. While it is not [reading] yet, for some milliseconds of a first start, it is asked as any phone: a sound
+     * one whose count is high would else read as stopped until then.
+     */
+    fun loses(sdk: Int, reading: OwnerLeak.Reading?): Boolean = sdk == ANDROID_10 && reading != null && reading != OwnerLeak.Reading.CLOSES
 
     fun stage(count: Long, bounds: Bounds): Stage = when {
         count >= bounds.stop -> Stage.STOPPED
@@ -35,8 +46,18 @@ internal object OwnerStages {
         else -> Stage.ALL
     }
 
-    /** What the user chose that depends on a flow's app: apps through the [tool], through a [tunnel], [blocking]. */
-    data class Rules(val tool: Boolean = false, val tunnel: Boolean = false, val blocking: Boolean = false) {
+    /**
+     * What the user chose that depends on a flow's app: apps through the [tool], through a [tunnel], [blocking]. And what
+     * decides how it goes on after the stop: whether Android blocks connections without a VPN ([lockdown]), and whether
+     * the tool carries UDP ([udp]), which is off unless the user turned it on.
+     */
+    data class Rules(
+        val tool: Boolean = false,
+        val tunnel: Boolean = false,
+        val blocking: Boolean = false,
+        val lockdown: Boolean = false,
+        val udp: Boolean = false,
+    ) {
         val routed: Boolean get() = tool || tunnel
     }
 
@@ -66,90 +87,162 @@ internal object OwnerStages {
     /**
      * Where new flows without a name go once the questions stopped. Through the tool, itself left out of the tunnel, where
      * apps are sent through it (the maintainer, 2026-12-22); by the default configuration where apps are sent through one,
-     * as before (ADR 0035, question 7); nowhere where both are, since neither way holds for the other's apps.
+     * as before (ADR 0035, question 7); nowhere where both are, since neither way holds for the other's apps; and nowhere
+     * where Android blocks connections without a VPN, since an app left out of the tunnel has none then: the tool stays
+     * inside, where its own connections cannot be told from the apps'.
      */
-    enum class Way { DIRECT, TOOL, TUNNEL, NOWHERE }
+    enum class Way { DIRECT, TOOL, TUNNEL, NOWHERE, LOCKED }
 
     fun way(rules: Rules): Way = when {
         rules.tool && rules.tunnel -> Way.NOWHERE
+        rules.tool && rules.lockdown -> Way.LOCKED
         rules.tool -> Way.TOOL
         rules.tunnel -> Way.TUNNEL
         else -> Way.DIRECT
     }
 
-    /** Whether the tool is left out of the tunnel now: from [Bounds.turn] on, where [way] is the tool. */
-    fun toolOut(count: Long, bounds: Bounds, rules: Rules): Boolean = count >= bounds.turn && way(rules) == Way.TOOL
+    /** The app's UID to leave out of the tunnel now: [tool]'s from [Bounds.turn] on, where [way] is the tool; else [NOBODY]. */
+    fun leaves(count: Long, bounds: Bounds, rules: Rules, tool: Int): Int =
+        if (count >= bounds.turn && way(rules) == Way.TOOL) tool else NOBODY
+
+    /** What the engine does with a flow of no named app while a chain is on: its [mark] goes among the chain's apps. */
+    enum class Unnamed(val mark: Int?) {
+        /** As ever: refused, or by the default configuration. */
+        AS_BEFORE(null),
+
+        /** Through the tool, as a chained app's (the engine's `blocks::UNNAMED`). */
+        TOOL(-1),
+
+        /** Nowhere, before any configuration is looked at (the engine's `chain::NOWHERE`). */
+        NOWHERE(-2),
+    }
+
+    /**
+     * What the engine is told of flows without a name: from [Bounds.turn] on ([near]), so that nothing is left to do when the
+     * questions stop. Through the tool only where the tunnel that runs has this very tool left out ([toolIsOut]): one inside
+     * it would have its own connections sent back to itself. With the tool in use and that not so, nowhere: with a
+     * configuration beside it they would leave by the default one, a chained app's among them.
+     */
+    fun unnamed(near: Boolean, rules: Rules, toolIsOut: Boolean): Unnamed = when {
+        !near || !rules.tool -> Unnamed.AS_BEFORE
+        way(rules) == Way.TOOL && toolIsOut -> Unnamed.TOOL
+        else -> Unnamed.NOWHERE
+    }
+
+    /** The chain's apps as the engine takes them: the [chosen] ones, or null for every app, with [unnamed]'s mark. */
+    fun chained(chosen: IntArray?, unnamed: Unnamed, installed: () -> IntArray): IntArray? {
+        val mark = unnamed.mark ?: return chosen
+        return (chosen ?: installed()) + mark
+    }
+
+    /** The apps left out of the tunnel: the user's own list, and the [tool] while it is to be out; none while every app is held. */
+    fun leftOut(held: Boolean, chosen: Set<String>, tool: String?): Set<String> = if (held) emptySet() else chosen + setOfNotNull(tool)
+
+    /**
+     * Takes the tunnel and the engine to where they are to be, in an order that lets no flow go a wrong way: the engine is told
+     * first ([hand]), so that it sends nothing to the tool any more before that is inside the tunnel again; then the tunnel
+     * is set up ([setUp]) where another app is to be out of it than the last set-up was for ([asked]), told apart by UID,
+     * since a tool taken in another's place, or installed anew, is another; then the engine again, where that changed what
+     * it is to do.
+     */
+    fun turn(leaves: () -> Int, asked: () -> Int, unnamed: () -> Unnamed, handed: () -> Unnamed, hand: () -> Unit, setUp: () -> Unit) {
+        if (unnamed() != handed()) hand()
+        if (leaves() == asked()) return
+        setUp()
+        if (unnamed() != handed()) hand()
+    }
 
     /** The phone's own rate, in questions a day, from [asked] in [forMs]; null before a quarter of a day was seen. */
     fun perDay(asked: Long, forMs: Long): Long? = if (forMs < DAY_MS / 4) null else asked * DAY_MS / forMs
+
+    /**
+     * The questions taken for a time in which nobody counted ([OwnerQuestions.missedMs]), at the phone's own rate; while
+     * that is not known, at the usual one, but then at most as many as end the first stage: nothing is stopped by a guess.
+     */
+    fun missed(ms: Long, perDay: Long?, bounds: Bounds): Long =
+        if (perDay != null) ms * perDay / DAY_MS else minOf(ms * bounds.usual / DAY_MS, bounds.warn)
+
+    /** Whether so many were [missed] that the user is told of it: an eighth of the first stage, not a short pause's. */
+    fun unseen(missed: Long, bounds: Bounds): Boolean = missed > bounds.warn / 8
 
     /** Whether the user is told now: at [Bounds.warn], or two days before the stop at the phone's own rate. */
     fun warns(count: Long, perDay: Long?, bounds: Bounds): Boolean =
         count >= bounds.warn || (perDay != null && bounds.stop - count <= 2 * perDay)
 
-    /** How long until the stop at the phone's own rate, or null where that is not known; 0 once it is there. */
-    fun leftMs(count: Long, perDay: Long?, bounds: Bounds): Long? = when {
-        count >= bounds.stop -> 0
-        perDay == null || perDay <= 0 -> null
-        else -> (bounds.stop - count) * DAY_MS / perDay
-    }
-
     /**
-     * Whether another VPN app may have asked since Android's system process started, which nothing tells: only with one on
-     * the phone ([others]), and where the network part did not hold Android's one VPN slot all along: it starts now for the
-     * first time since ([counted] false) later than [SOON_MS] after the phone, or the slot was taken from it ([taken]).
+     * How long until the stop at the phone's own rate, or at the usual one while that is not known; 0 once it is there, and
+     * null where nothing is asked, so that it does not come.
      */
-    fun unseen(others: Boolean, counted: Boolean, sinceBootMs: Long, taken: Boolean): Boolean =
-        others && (taken || !counted && sinceBootMs > SOON_MS)
+    fun leftMs(count: Long, perDay: Long?, bounds: Bounds): Long? {
+        val rate = perDay ?: bounds.usual
+        return if (count >= bounds.stop) 0 else if (rate <= 0) null else (bounds.stop - count) * DAY_MS / rate
+    }
 
     /** What the screens and the notification say, in this order. */
     enum class Line {
-        CURE, WHY, WHY_MAYBE, BY, TODAY, SOON, UNSEEN, UNNAMED, THEN, THEN_TOOL, THEN_TUNNEL, THEN_NOWHERE, THEN_BLOCKING,
-        STOPPED, STOPPED_TOOL, STOPPED_TUNNEL, STOPPED_NOWHERE, STOPPED_BLOCKING,
+        CURE, WHY, WHY_MAYBE, UNSEEN, BY, TODAY, SOON, UNNAMED,
+        THEN, THEN_TOOL, THEN_TUNNEL, THEN_NOWHERE, THEN_LOCKED, THEN_NO_UDP, THEN_BLOCKING,
+        STOPPED, STOPPED_TOOL, STOPPED_TUNNEL, STOPPED_NOWHERE, STOPPED_LOCKED, STOPPED_NO_UDP, STOPPED_BLOCKING,
+
+        /** In the notification alone: where to read what it changes ([notice]). */
+        MORE,
     }
 
     /**
      * The lines for a phone that loses descriptors, or may ([sure] false), [warned] or not yet: the repair first, then why,
      * then the restart, by when, and what the stop changes for this user's own choices, before it comes and once it has.
+     * [rules] is null while the tunnel is off, when nothing changes for any of them.
      */
-    fun lines(sure: Boolean, stage: Stage, warned: Boolean, leftMs: Long?, rules: Rules, unseen: Boolean): List<Line> = buildList {
+    fun lines(sure: Boolean, stage: Stage, warned: Boolean, leftMs: Long?, rules: Rules?, unseen: Boolean): List<Line> = buildList {
         add(Line.CURE)
         add(if (sure) Line.WHY else Line.WHY_MAYBE)
         if (unseen) add(Line.UNSEEN)
-        val way = way(rules)
-        if (stage == Stage.STOPPED) {
-            add(
-                when (way) {
-                    Way.DIRECT -> Line.STOPPED
-                    Way.TOOL -> Line.STOPPED_TOOL
-                    Way.TUNNEL -> Line.STOPPED_TUNNEL
-                    Way.NOWHERE -> Line.STOPPED_NOWHERE
-                },
-            )
-            if (rules.blocking && way != Way.NOWHERE) add(Line.STOPPED_BLOCKING)
-            return@buildList
-        }
-        if (!warned) return@buildList
-        add(if (leftMs == null) Line.SOON else if (leftMs < DAY_MS) Line.TODAY else Line.BY)
-        if (stage == Stage.NEEDED && !rules.routed && !rules.blocking) {
+        val stopped = stage == Stage.STOPPED
+        if (!stopped && !warned) return@buildList
+        if (stage == Stage.NEEDED && rules != null && !rules.routed && !rules.blocking) {
+            // Nothing is asked any more, so that the count stands and no day can be told.
+            add(Line.SOON)
             add(Line.UNNAMED)
             return@buildList
         }
+        if (!stopped) add(if (leftMs == null) Line.SOON else if (leftMs < DAY_MS) Line.TODAY else Line.BY)
+        if (rules == null) {
+            if (stopped) add(Line.STOPPED)
+            return@buildList
+        }
+        val way = way(rules)
         add(
             when (way) {
-                Way.DIRECT -> Line.THEN
-                Way.TOOL -> Line.THEN_TOOL
-                Way.TUNNEL -> Line.THEN_TUNNEL
-                Way.NOWHERE -> Line.THEN_NOWHERE
+                Way.DIRECT -> if (stopped) Line.STOPPED else Line.THEN
+                Way.TOOL -> if (stopped) Line.STOPPED_TOOL else Line.THEN_TOOL
+                Way.TUNNEL -> if (stopped) Line.STOPPED_TUNNEL else Line.THEN_TUNNEL
+                Way.NOWHERE -> if (stopped) Line.STOPPED_NOWHERE else Line.THEN_NOWHERE
+                Way.LOCKED -> if (stopped) Line.STOPPED_LOCKED else Line.THEN_LOCKED
             },
         )
-        if (rules.blocking && way != Way.NOWHERE) add(Line.THEN_BLOCKING)
+        if (way == Way.NOWHERE || way == Way.LOCKED) return@buildList
+        if (way == Way.TOOL && !rules.udp) add(if (stopped) Line.STOPPED_NO_UDP else Line.THEN_NO_UDP)
+        if (rules.blocking) add(if (stopped) Line.STOPPED_BLOCKING else Line.THEN_BLOCKING)
     }
 
+    /**
+     * The notification's lines, from the screens' [lines]: those that say nothing of what the user chose, since anyone who
+     * holds the phone may read it, ADR 0047's profile on or off; what the stop changes is on the network screen.
+     */
+    fun notice(lines: List<Line>): List<Line> = buildList {
+        addAll(lines.filter { it in NEUTRAL })
+        if (Line.STOPPED !in lines && lines.any { it in STOPPED }) add(Line.STOPPED)
+        add(Line.MORE)
+    }
+
+    private val NEUTRAL = setOf(Line.CURE, Line.WHY, Line.WHY_MAYBE, Line.UNSEEN, Line.BY, Line.TODAY, Line.SOON, Line.STOPPED)
+    private val STOPPED = setOf(Line.STOPPED_TOOL, Line.STOPPED_TUNNEL, Line.STOPPED_NOWHERE, Line.STOPPED_LOCKED)
+
+    private const val ANDROID_10 = 29
     const val DAY_MS = 86_400_000L
 
-    /** A start this soon after the phone's is its start's own, as Android's always-on VPN is. */
-    const val SOON_MS = 15 * 60_000L
+    /** No app's UID. */
+    const val NOBODY = -1
 }
 
 /**
@@ -172,7 +265,7 @@ internal class PortWatch(private val clock: () -> Long) {
     fun owner(tool: Int, mayAsk: Boolean, ask: () -> Int): Int {
         val now = clock()
         if (good != Long.MIN_VALUE && now - good < HOLDS_MS) return tool
-        if (!mayAsk) return NONE
+        if (!mayAsk) return OwnerStages.NOBODY
         val said = ask()
         if (said >= 0 && said != tool) return said.also { good = Long.MIN_VALUE }
         good = now
@@ -181,6 +274,5 @@ internal class PortWatch(private val clock: () -> Long) {
 
     companion object {
         const val HOLDS_MS = 60_000L
-        const val NONE = -1
     }
 }

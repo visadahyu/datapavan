@@ -36,6 +36,8 @@ internal fun OwnerLines(always: Boolean, titled: Boolean = true) {
                 modifier = Modifier.semantics { heading() },
             )
         }
-        OwnerWords.lines(context, shown).forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
+        // The label is read from the phone only where a line quotes it.
+        val lockdown = if (shown.lines.any { it in OwnerWords.QUOTING }) quotedLabel("lockdown_vpn") else ""
+        OwnerWords.lines(context, shown, lockdown).forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
 }
