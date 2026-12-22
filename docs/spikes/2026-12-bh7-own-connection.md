@@ -5,7 +5,10 @@ background, for a spike: through a forced Doze night, is a lab app that keeps a 
 is one that relies on the system's push service never stated?
 
 **Status: done on the emulators. Three runs on 2026-12-22, each on Android 10, 12, 15 and 16, one emulator a version; the rule
-was corrected on the first two, and the third, which it had not seen, passes on all four.** In every one of the twelve
+was corrected on the first two, and the third, which it had not seen, passed on all four.** A review then found four faults
+that no night held, by made-up data; they are corrected, and what the rule says of the twelve nights changed in one statement of
+62 ("What the review found"). **The corrected parts have met no night yet:** they are conditions
+of the product's unit, below. In every one of the twelve
 nights the two apps that kept a WebSocket in a foreground service were stated at each reading once ten minutes had passed, and
 in the third so was a messenger whose server speaks first at uneven times. In the third night nothing that only looks like
 it was stated. Open: the A40, Android 17, and what is under "Not covered".
@@ -54,6 +57,9 @@ it was stated. Open: the A40, Android 17, and what is under "Not covered".
 ## Method
 
 ### The apps (`lab/own-connection/fixture`, one source, one package for each role)
+
+Every app but `push` also takes a partial wake lock as it starts and keeps it, as an app that keeps a connection does: it holds the
+processor awake, not the process, and Doze ignores it for an app it restricts. "Nothing" below means nothing but that.
 
 | App | What holds it in the background | Exempt | What it does |
 |---|---|---|---|
@@ -109,28 +115,36 @@ count in the product; a release build has none. No product code is the spike's o
 Set before the first run and corrected after it and after the second (`check.py`; "What the rule got wrong"). Of one app and
 one destination, at one moment:
 
-- an **exchange** is the bytes of one connection less than 5 s apart; the one that ends the connection is none;
-- a connection is **kept** when, while the app was not in use (ADR 0046: with its notification, or in the background), it
-  carried at least three exchanges in which the app sent something, each begun 10 s or more after the connection opened; half of
-  them at most 2 kB, both ways together; and it was quiet for nine tenths of the time from the first to the last;
-- its **rhythm** is the gap between exchanges, to within a tenth, that fills the most time, where it came at least twice and fills
-  half of the time or more; else it has none;
-- the app **kept a connection of its own open** when its kept connections to that destination lasted ten minutes together, each
-  from its opening, or from when the app was no longer in use, to its last such exchange. They are taken together only where one
-  rhythm runs through them. Without one, a connection must last the ten minutes alone, and the server must have begun at least
-  two of its exchanges.
+- an **exchange** is the bytes of one connection less than 5 s apart; the one that ends the connection is none. The server **began** it
+  where its bytes came first and nothing the app had sent was still without an answer;
+- a **sign of life** is an exchange in which the app sent something, 10 s or more after the connection opened, while the app was
+  not in use (ADR 0046: with its notification, or in the background);
+- a connection is **kept,** over one unbroken time out of use, with at least three signs of life, half of them at most 2 kB, both ways
+  together, and quiet for nine tenths of the time from the first to the last;
+- its **rhythm** is the gap between signs of life, to within a tenth, that fills the most time, where it came at least twice and
+  fills half of the time or more; else it has none;
+- a **stretch** runs from sign to sign, over one connection or, where they share a rhythm, several to the same destination. It ends where
+  the app comes into use, and at a silence of more than 2.5 of the rhythm's gaps. Its time is that in which a connection was open, from its
+  opening or from when the app left use, to its last sign of life; two at once count once;
+- the app **kept a connection of its own open** in each stretch of ten minutes or more, and in no shorter one;
+- **without a rhythm** a stretch is one connection's alone, ends at a silence of ten minutes, and counts only where the server began at
+  least two of its exchanges;
+- **where the app's own signs of life give nothing,** those in which the server alone spoke count too, if the app's network stack
+  acknowledged them and they have a rhythm.
 
 Why so:
 
-- **The app must have sent something.** An app that Android cut off from the network sends nothing, while its connection may
-  still be open in the engine and the server may still send. So the time ends at the app's last exchange, never at the moment
-  of the reading.
-- **Three exchanges, each after the opening.** A request on a new connection, and the bytes of its end, are two at most.
+- **The app must have sent something, or its stack must have answered.** An app that Android cut off from the network does
+  neither, while its connection may still be open in the engine and the server may still send. So the time ends at the last sign
+  of life, never at the moment of the reading.
+- **Three signs of life, each after the opening.** A request on a new connection, and the bytes of its end, are two at most.
 - **Small, and mostly quiet.** A download is one long exchange; a player's buffer is quiet between its parts, and large.
-- **Together, where they share a rhythm.** A server or a network that drops connections every few minutes must not hide an app
-  that opens each one again. Short connections with no rhythm between them are ordinary requests.
-- **Who speaks first.** A client's requests are begun by the app, each one. On a connection kept for messages the server begins some,
-  unasked, and the app answers. Two, since the end of an idle connection can look like one.
+- **A stretch, not a sum.** An app that syncs for a minute each hour keeps nothing, in however many hours. One whose server drops
+  it every few minutes does: `fgs`'s signs of life were 62.0 to 62.5 s apart at each drop, in all twelve nights, 2.1 of its 30 s. A sign,
+  the drop, the reconnect and the next sign are two gaps and a little; the bound of 2.5 is that.
+- **Who speaks first.** A client's requests are begun by the app. On a connection kept for messages the server begins some,
+  unasked, and the app answers. An answer that comes late is no beginning. Two, since the end of an idle connection can look
+  like one.
 - **The gap that fills the time,** not the most frequent one: a message between two signs of life makes two short gaps of one.
 
 A connection on which the app sends nothing and its TCP stack does is told apart by the log's own counts, packets with no
@@ -142,7 +156,10 @@ connection and its rhythm, never why it is kept.
 
 ### The check (`lab/own-connection/check.py`)
 
-It reads the rule every five minutes of the night, as "Now" could be opened at any time. Judged, each with a test that breaks it
+The truth is not summed as the rule sums: it walks through the signs of life the server heard, in order, on whatever connection,
+and adds the time one was open between each two, unless more passed than a reconnect needs. A rule that adds up connections
+far apart fails on it. The check reads the rule every five minutes of the night, as "Now" could be opened at any
+time. Judged, each with a test that breaks it
 in the self-test:
 
 | Expectation | Holds when |
@@ -244,8 +261,10 @@ the bytes; the destination is left out unless "Log where these apps connect" is 
 
 ### The third run: the rule as it stands, on nights it had not seen
 
-Every expectation held on all four versions. Read again with the same check, the eight nights of the first two runs pass too,
-which proves nothing, since the corrections were made on them.
+Every expectation held on all four versions. The twelve nights read again by the check as it now stands (`check.py --again`, which
+leaves out the apps an earlier run did not have yet): ten pass. The first run's nights on 15 and 16 are not judged, since the run
+lifted Android's freezer twelve times in each; the guard against that now reads the device's whole log, where the first run's
+own list lacks the lifts. That the earlier eight pass proves nothing, since the rule was corrected on them.
 
 | | Android 10 | Android 12 | Android 15 | Android 16 |
 |---|---|---|---|---|
@@ -300,6 +319,24 @@ neither run held one. That is the fourth correction below.
 4. **A connection with no rhythm was stated by its length alone** (second run). *Was:* ten minutes on one connection. *Now:* that, and at
    least two exchanges begun by the server.
 
+### What the review found
+
+Four faults, each shown by made-up data and in none of the twelve nights. Each is corrected, with a test in the check's self-test that
+fails without the correction.
+
+| | Was | Now |
+|---|---|---|
+| Time in use counted as background | two minutes in the background, two hours on the screen and one minute more: "open for 123.0 min" | the app coming into use ends the stretch, and its time is taken out |
+| Short connections far apart were added up | twelve hourly syncs of a minute: "open for 12.0 min in 12 connections"; and a silence inside a connection counted | only within a stretch, each of ten minutes or more |
+| A stream on which only the server speaks was never stated, and this record did not say so | nothing, however long | stated with a steady rhythm, where the app's stack acknowledges it |
+| An answer more than 5 s late, with the next request behind it, counted as begun by the server | an uneven pool with two of them: stated at 11.7 min | an answer to what the app had asked is no beginning |
+
+**What changed on the twelve nights, app by app:** `fgs` in the second run on 16, from 9 readings and 45.5 minutes to 8 and 45.0. Its first
+record there began with 0.2 s out of use, and the old rule counted the 32 s on the screen after it; the server's log gives 45.0. The other 61
+statements are the same to the reading, the tenth of a minute and the count: `fgs` in the other eleven nights, `fgsx` and `pollk` in twelve,
+`nonex` and `svcx` in the six on 10 and 12, `irregular` in four, and Google's push connection in ten. No app came to be stated, and none was
+lost.
+
 **What parts messages from requests.** The engine sees which side's bytes come first in each exchange. In the twelve nights:
 
 | Connections with a server-begun exchange that the app answered | |
@@ -319,14 +356,18 @@ rule's answer to that one, not stated, rests on this count and on made-up data.
 
 - **A messenger that sends seldom and unevenly:** no steady rhythm, and fewer than two exchanges begun by the server on a connection
   that lasts ten minutes. Google's push connection in the first run on Android 12 is one.
-- **Uneven connections that each end within ten minutes.** Only a shared rhythm adds short ones up.
+- **Uneven connections that each end within ten minutes,** and a stream on which the server alone speaks at uneven times.
+- **Messages after something the app sent and got no answer to.** What cannot be told from the bytes: whether the server's next message is
+  that answer, and whether what the app then sends is a receipt or a new request. The rule takes the first for an answer and the
+  second for a request, so messages behind one count too few. The other way, an answer that comes in parts more than 5 s apart can
+  count as one beginning.
 - **Anything over UDP,** and a connection whose messages are mostly above 2 kB.
 - **An app that means to stay out of it.** It can send unevenly, change its connection or its destination often, use UDP, or fill up
   its messages. The statement is a fact about what was seen, and its absence says nothing.
 
-**The words for "What this view cannot see":** "An app that keeps its own connection is shown once it has lasted ten minutes in the
-background, with small messages at a steady rhythm or begun by the server. Apps that send seldom and unevenly, or over QUIC, can be
-missed."
+**The words for "What this view cannot see":** "An app that keeps its own connection is shown once it has kept one open for ten
+minutes at a stretch in the background, with small messages at a steady rhythm, or at uneven times where the server began some of
+them. Apps that send seldom and unevenly, or over QUIC, can be missed."
 
 ### 1. What the connection log sees
 
@@ -380,7 +421,7 @@ missed."
 
 ### 4. Kinds of keep-alive
 
-- **TCP's own** is in the log by its packets alone: 49.4 to 49.6 minutes of 49.6 to 49.8, 96 to 99 packets of 52 bytes, one
+- **TCP's own** is in the log by its packets alone: 49.4 to 49.8 minutes of 49.6 to 49.8, 96 to 99 packets of 52 bytes, one
   every 30 to 31 s, and not a byte of the app's, in all three runs. With the records cut every five seconds the
   packets fall 28 to 33 s apart.
 - **A ping and an empty text of the app's own** are the same to the byte, 28 sent and 24 received, on 10 and 12, where both ran.
@@ -388,8 +429,8 @@ missed."
 ## What it means for the product
 
 - **The engine must count it as it passes.** The log's records hold no rhythm. For each TCP connection of an app not in use, in memory:
-  when it was opened, its last exchange, how many there were and how many the server began, their usual size, and how often each
-  length of gap came. The cost was not measured; ADR 0061's budgets hold for it.
+  when it was opened and when its stretch began, its last sign of life, how many there were and how many the server began, whether
+  a request still waits, their usual size, and how often each length of gap came. The cost was not measured; ADR 0061's budgets hold for it.
 - **The app's state from the tracker, not from the connection's record,** which can lag (above). And the relay's own end, which the
   engine knows at once, instead of the check's guess at it.
 - **The time ends at the last exchange,** never at "now": the engine can hold a connection open that Android cut off.
@@ -399,6 +440,20 @@ missed."
 - **Built for a push service** is read from the service's action and from the receiver that only the push service may reach, together.
 - **From Android 14 on** an app stated here will mostly have a foreground service: its freezer ends the others' connections (the
   page cited above), and on 15 and 16 the exemption alone kept nothing.
+
+### Conditions of the product's unit
+
+No night held these, and the rule's answer to each rests on made-up data alone. The unit builds each as a lab app and passes its
+emulator run before the statement ships:
+
+| Lab app | The unit's run must show |
+|---|---|
+| One that keeps a connection and comes back to the screen, for some minutes and for a moment between two signs of life | the time in use is in no stretch, and two stretches are two |
+| One that syncs for a minute, again and again, each time on a new connection | stated at no reading |
+| A stream on which the server alone speaks, every 45 s; and the same with the app cut off by Doze | the first stated, with its rhythm; the second only up to when it was cut off |
+| A client at uneven times for more than ten minutes on one connection, whose server answers late, twice and more | stated at no reading |
+
+The log's record can miss a short visit to the screen between two bytes, so the first needs the tracker's state, as above.
 
 ## Not covered
 
