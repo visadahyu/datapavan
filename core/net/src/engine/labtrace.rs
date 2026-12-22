@@ -368,6 +368,12 @@ thread_local! {
     static HELD_NOW: Cell<bool> = const { Cell::new(false) };
 }
 
+/// Whether the counts made now on this thread are of bytes the blocking gate held: the packet trace's too
+/// ([`super::packettrace`]).
+pub(super) fn held() -> bool {
+    HELD_NOW.get()
+}
+
 /// The hook of `FlowBytes::up` (`down` false) and `FlowBytes::down` (`down` true): `bytes` of the app's on the flow
 /// `flow` of the app `uid`. Nothing unless the trace runs, and nothing for no bytes, as a count of the tunnel's
 /// packets alone.

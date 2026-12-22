@@ -38,6 +38,22 @@ class LabCommandsTest {
         }
     }
 
+    /** `lab-packets`: the packet trace's commands, the burst trace's words with codes of their own after its. */
+    @Test
+    fun readsThePacketTracesCommands() {
+        val packets = LabCommand.Trace.Of.PACKETS
+        assertEquals(LabCommand.Trace(Action.START, 262_144, packets), parse("lab-packets start"))
+        assertEquals(LabCommand.Trace(Action.START, 1_000, packets), parse("lab-packets start 1000"))
+        assertEquals(LabCommand.TracePoll(3, packets), parse("lab-packets poll 3"))
+        val codes = { word: String -> listOf("status", "start", "stop", "drain").map { (parse("$word $it") as LabCommand.Trace).code } }
+        assertEquals(listOf(0, 1, 2, 3), codes("lab-trace"))
+        assertEquals(listOf(4, 5, 6, 7), codes("lab-packets"))
+        assertEquals(false, parse("lab-packets drain")?.blocking)
+        for (wrong in listOf("lab-packets", "lab-packets start 1048577", "lab-packets stop 5", "lab-packets poll 0")) {
+            assertEquals(wrong, "lab-usage lab-packets start [CAPACITY 1-1048576]|stop|drain|status|poll N", usage(wrong))
+        }
+    }
+
     /** `log-json FROM_MS TO_MS`: two times in order, at most 31 days apart. */
     @Test
     fun readsTheLogsWindow() {
@@ -141,6 +157,15 @@ class LabCommandsTest {
         assertNull(LabCommands.drained(header + ByteArray(39)))
         assertNull(LabCommands.drained(ByteArray(72)))
         assertNull(LabCommands.drained(ByteArray(0)))
+        // The packet trace's: a header of 40 bytes and records of 36; neither trace's file is read as the other's.
+        val packets = LabCommand.Trace.Of.PACKETS
+        val other = "DPSH".toByteArray() + header.copyOfRange(4, 32) + ByteArray(8)
+        assertEquals(2L to 7L, LabCommands.drained(other + ByteArray(72), packets))
+        assertNull(LabCommands.drained(other + ByteArray(71), packets))
+        assertNull(LabCommands.drained(other.copyOf(39), packets))
+        assertNull(LabCommands.drained(ByteArray(0), packets))
+        assertNull(LabCommands.drained(other + ByteArray(72)))
+        assertNull(LabCommands.drained(header + ByteArray(40), packets))
     }
 
     /** A lab file's number is one more than any in the folder, its unfinished one included, and than the last given. */

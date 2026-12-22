@@ -1232,6 +1232,112 @@ fn lab_chain(proxy: SocketAddr) -> Chain {
     }
 }
 
+/// The shapes lab's packet trace (F2) holds each packet of an app's TCP connections that crossed the tunnel once, with
+/// its own payload and IP bytes, as the kernel's own tap on the tunnel saw them: directly and through the user's tool,
+/// from the SYN to the last acknowledgement of a close, or to a reset. What the engine's listener and the fake peer say
+/// to each other on the same tunnel is not the app's, and not in it.
+#[cfg(feature = "lab-trace")]
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn the_packet_trace_holds_what_the_tunnel_carried() -> Outcome {
+    use common::packets::{Row, read, what};
+    use datapavan_net::engine::packettrace;
+    /// Below what the tap's buffer holds, were its thread to stand still.
+    const SAID: usize = 60_000;
+    lab(
+        "the_packet_trace_holds_what_the_tunnel_carried",
+        &Limits::default(),
+        |engine| async move {
+            // Every packet of every protocol (ETH_P_ALL), from its IP header on.
+            let all = Protocol::from(i32::from(3_u16.to_be()));
+            let tap = Socket::new(Domain::PACKET, Type::DGRAM, Some(all))?;
+            tap.set_read_timeout(Some(Duration::from_millis(500)))?;
+            let _ = tap.set_recv_buffer_size(4 << 20);
+            let over = Arc::new(std::sync::atomic::AtomicBool::new(false));
+            let tapping = {
+                let over = Arc::clone(&over);
+                std::thread::spawn(move || {
+                    let (mut seen, mut buffer) = (Vec::new(), vec![0u8; 65_535]);
+                    loop {
+                        match io::Read::read(&mut &tap, &mut buffer) {
+                            Ok(n) => seen.push(buffer[..n].to_vec()),
+                            Err(_) if over.load(Ordering::Relaxed) => return seen,
+                            Err(_) => {}
+                        }
+                    }
+                })
+            };
+            let listener = TcpListener::bind((SERVER, 0)).await?;
+            let server = listener.local_addr()?;
+            tokio::spawn(async move {
+                while let Ok((mut connection, _)) = listener.accept().await {
+                    tokio::spawn(async move {
+                        let (mut from, mut to) = connection.split();
+                        let _ = tokio::io::copy(&mut from, &mut to).await;
+                    });
+                }
+            });
+            assert!(packettrace::start(16_384).on);
+            let tool = proxy(Settings::default()).await?;
+            let mut ports = Vec::new();
+            for (chained, resets) in [(false, false), (false, true), (true, false), (true, true)] {
+                engine.chain(chained.then(|| lab_chain(tool.address)));
+                let mut app = app_connect(server).await?;
+                ports.push(app.local_addr()?.port());
+                let (mut heard, said) = (vec![0u8; SAID], vec![0x5a; SAID]);
+                let (mut from, mut to) = app.split();
+                let both =
+                    async { tokio::try_join!(to.write_all(&said), from.read_exact(&mut heard)) };
+                within("the server's echo", both).await?;
+                if resets {
+                    let _ = app.set_zero_linger();
+                } else {
+                    app.shutdown().await?;
+                    let end = within("the server's close", app.read(&mut heard)).await?;
+                    assert_eq!(end, 0);
+                }
+                drop(app);
+                // The last of its packets.
+                tokio::time::sleep(Duration::from_millis(500)).await;
+            }
+            assert_eq!(tool.commands(), [1, 1], "two connections through the tool");
+            packettrace::stop();
+            over.store(true, Ordering::Relaxed);
+            let tapped = tapping.join().map_err(|_| "the tap")?;
+            let ((_, dropped, _), rows) = read(&packettrace::drain());
+            assert_eq!(dropped, 0);
+            let mut flows: Vec<_> = rows.iter().map(|r| r.flow).collect();
+            flows.dedup();
+            assert_eq!(flows.len(), 4, "one flow after another: {flows:?}");
+            for (port, flow) in ports.into_iter().zip(flows) {
+                let app = SocketAddr::from((Addresses::COMMON.tun4, port));
+                for down in [false, true] {
+                    let ends = if down { (server, app) } else { (app, server) };
+                    let carried: Vec<_> = tapped
+                        .iter()
+                        .filter(|p| {
+                            packet::parse(p).is_ok_and(|p| (p.source, p.destination) == ends)
+                        })
+                        .filter_map(|p| what(p, down))
+                        .collect();
+                    let held: Vec<_> = rows
+                        .iter()
+                        .filter(|r| r.flow == flow)
+                        .map(Row::what)
+                        .filter(|r| r.0 == down)
+                        .collect();
+                    assert_eq!(held, carried, "of port {port}, down {down}");
+                    // The tap saw the whole exchange, what a stack sent twice too, and packets without payload.
+                    assert!(carried.iter().map(|p| p.2).sum::<usize>() >= SAID);
+                    assert!(carried.iter().any(|p| p.2 == 0));
+                }
+            }
+            assert!(rows.iter().all(|r| r.uid == APP));
+            Ok(())
+        },
+    )
+}
+
 /// ADR 0044, decision 2: a chained app's socket reaches two servers over one `UDP ASSOCIATE`, so both
 /// see the port of the tool's one relay, and each answer comes back from its own server.
 #[test]

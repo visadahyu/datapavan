@@ -126,6 +126,9 @@ pub(crate) struct FlowBytes {
     /// The flow's id, for the lab's burst trace ([`super::labtrace`]).
     #[cfg(feature = "lab-trace")]
     id: u64,
+    /// What the flow's packets are, for the lab's packet trace ([`super::packettrace`]).
+    #[cfg(feature = "lab-trace")]
+    kind: super::packettrace::Kind,
 }
 
 impl Default for FlowBytes {
@@ -142,6 +145,8 @@ impl Default for FlowBytes {
             uid: None,
             #[cfg(feature = "lab-trace")]
             id: 0,
+            #[cfg(feature = "lab-trace")]
+            kind: super::packettrace::Kind::default(),
         }
     }
 }
@@ -155,6 +160,8 @@ impl FlowBytes {
         #[cfg(feature = "lab-trace")]
         super::labtrace::count(&*log.clock, self.id, self.uid, false, app);
         let now = log.log_now();
+        #[cfg(feature = "lab-trace")]
+        self.packet(log, (now, false), (app, wire));
         self.mark(log, now, app + wire);
         Self::add(&self.up, app);
         self.wire(&self.wire_up, wire, now);
@@ -165,9 +172,28 @@ impl FlowBytes {
         #[cfg(feature = "lab-trace")]
         super::labtrace::count(&*log.clock, self.id, self.uid, true, app);
         let now = log.log_now();
+        #[cfg(feature = "lab-trace")]
+        self.packet(log, (now, true), (app, wire));
         self.mark(log, now, app + wire);
         Self::add(&self.down, app);
         self.wire(&self.wire_down, wire, now);
+    }
+
+    /// One IP packet of the flow, of `wire` bytes with `app` of the app's in them, counted at the wall clock's reading and
+    /// sent by the app or received, as `read` says: the one place each packet is counted, whatever its path, UDP's, a
+    /// tunnel's or TCP's. A count without IP bytes, as of a relay's read, is no packet. Only the lab's packet trace reads
+    /// it now ([`super::packettrace`]); ADR 0061's packets per second (decision 1) are to be counted here, the payload of
+    /// TCP's packets then given to [`FlowBytes::up`] and [`FlowBytes::down`], not by the lab's guard.
+    #[cfg(feature = "lab-trace")]
+    fn packet(&self, log: &Shared, read: (u64, bool), (app, wire): (usize, usize)) {
+        if wire > 0 {
+            let of = super::packettrace::Of {
+                flow: self.id,
+                uid: self.uid,
+                kind: self.kind,
+            };
+            super::packettrace::count(&*log.clock, read, of, (app, wire));
+        }
     }
 
     /// Notes the first count of a second of the wall clock, `now` in milliseconds, before `bytes` are
@@ -364,6 +390,8 @@ impl Shared {
             self.cut_all(now, last);
         }
         if now.saturating_add(1000) <= last && self.tracks {
+            #[cfg(feature = "lab-trace")]
+            super::packettrace::set_back(&*self.clock, now);
             self.clock_set_back(now);
         }
         now
@@ -501,6 +529,8 @@ impl Shared {
             uid: flow.uid,
             #[cfg(feature = "lab-trace")]
             id: flow.id,
+            #[cfg(feature = "lab-trace")]
+            kind: super::packettrace::Kind::of(flow),
             ..FlowBytes::default()
         });
         lock(&self.live).insert(
