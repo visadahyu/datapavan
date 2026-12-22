@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The smallest app that shows Android not bringing a VPN back after the VPN app's process died
+    (https://issuetracker.google.com/issues/599500888), made for Google's tracker. Three processes:
+    :vpn holds a VpnService that is started and sticky, and is also the always-on VPN; :control holds an ordinary started,
+    sticky service, for comparison; the screen has the main process, so that it goes on counting when the others are killed.
+    It is no part of Datapavan and is never shipped.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.vpndeath">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application android:label="VPN death sample" android:hasCode="true">
+        <activity
+            android:name="org.visadahyu.lab.vpndeath.MainActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Material.NoActionBar">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <service
+            android:name="org.visadahyu.lab.vpndeath.SampleVpnService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VPN_SERVICE"
+            android:process=":vpn">
+            <intent-filter>
+                <action android:name="android.net.VpnService" />
+            </intent-filter>
+        </service>
+        <service
+            android:name="org.visadahyu.lab.vpndeath.ControlService"
+            android:exported="false"
+            android:process=":control" />
+    </application>
+</manifest>
