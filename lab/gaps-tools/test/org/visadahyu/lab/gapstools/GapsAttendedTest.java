@@ -295,7 +295,22 @@ final class GapsAttendedTest {
                 + "observer step=exchange at=after running=true since=1797900010 same=yes routes=all apps=lab lifetime_s=600\n"));
     }
 
+    /** The words of Android 11's failures, as its java.net.Socket and libcore's IoBridge make them: the first has no cause. */
+    private static void socketAnswers() {
+        String eperm = "socket failed: EPERM (Operation not permitted)";
+        String to = "failed to connect to /127.0.0.1 (port 8794) from /127.0.0.1 (port 40000) after 5000ms";
+        equal("answer=refused errno=EPERM", org.visadahyu.lab.gapsfixture.SocketAnswer.of(new java.net.SocketException(eperm)));
+        equal("answer=refused errno=EACCES", org.visadahyu.lab.gapsfixture.SocketAnswer.of(new java.io.IOException("lab", new Exception("socket failed: EACCES (Permission denied)"))));
+        equal("answer=opened errno=ECONNREFUSED", org.visadahyu.lab.gapsfixture.SocketAnswer.of(new java.net.ConnectException(to + ": isConnected failed: ECONNREFUSED (Connection refused)")));
+        equal("answer=opened errno=ECONNREFUSED", org.visadahyu.lab.gapsfixture.SocketAnswer.of(new java.net.ConnectException(to).initCause(new Exception("connect failed: ECONNREFUSED (Connection refused)"))));
+        equal("answer=opened errno=none", org.visadahyu.lab.gapsfixture.SocketAnswer.of(new java.net.SocketTimeoutException(to)));
+        for (String words : new String[] {null, "", "Socket closed", "the socket failed: EPERM"}) {
+            equal("answer=unknown errno=none", org.visadahyu.lab.gapsfixture.SocketAnswer.of(new java.net.SocketException(words)));
+        }
+    }
+
     static void testAttendedNoInternet() throws Exception {
+        socketAnswers();
         String eperm = "fixture socket v4 answer=refused errno=EPERM error=SocketException\n";
         Map<String, String> row = row(run("loopback", loopback(eperm)));
         equal("held", row.get("result"));
@@ -306,6 +321,10 @@ final class GapsAttendedTest {
         trigger(run("loopback", loopback("fixture socket v4 answer=refused errno=EACCES error=SocketException\n")), "refused a socket with EACCES");
         trigger(run("loopback", loopback(eperm), "probe.log", "connect v6 answer=match", "connect v6 answer=none"), "exchanged is \"{v4=true, v6=false}\" on the phone");
         equal("in part", row(run("loopback", loopback(""))).get("result"));
+        // A failure that names no call is no socket opened: no trigger, and no "held" (the dry visit of 2026-12-22 took one for a finding).
+        Map<String, String> unknown = row(run("loopback", loopback("fixture socket v4 answer=unknown errno=none error=SocketException\n")));
+        equal("in part", unknown.get("result"));
+        check(unknown.get("measured").contains("failed, in words that name neither the socket nor the connection"), unknown.get("measured"));
     }
 
     static void testAttendedSessionsAndPurpose() throws Exception {

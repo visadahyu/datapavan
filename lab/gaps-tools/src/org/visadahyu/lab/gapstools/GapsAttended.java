@@ -337,7 +337,7 @@ final class GapsAttended {
         boolean refused = answer.equals("refused") && errno.equals("EPERM");
         if (answer.equals("opened")) run.triggers.add("loopback: an app without the INTERNET permission opened a socket (" + errno + ")");
         else if (answer.equals("refused") && !refused) run.triggers.add("loopback: an app without the INTERNET permission was refused a socket with " + errno + ", and with EPERM on the emulator");
-        String measured = "an app without the INTERNET permission asks for a socket to 127.0.0.1: " + (answer.equals("refused") ? "refused (" + errno + ")" : answer)
+        String measured = "an app without the INTERNET permission asks for a socket to 127.0.0.1: " + (answer.equals("refused") ? "refused (" + errno + ")" : answer.equals("unknown") ? "failed, in words that name neither the socket nor the connection" : answer)
                 + "; moments before, two apps that hold it exchanged the payload on that port and over ::1 (control): " + (exchanged ? "yes" : "no")
                 + "; the reference observer's flows to loopback: " + (inTunnel ? "some" : "0") + "; no capture: the phone gives none";
         Map<String, String> row = GapsRows.row(answer.equals("opened") || inTunnel ? "not held" : refused && exchanged ? "held" : "in part", measured,

@@ -122,7 +122,7 @@ ATTENDED_LINES = {
         r"indicators control-(?:before|after|end) (?:toast=shown|notification=cancelled|done)",
         r"fixture (?:waiting confirm|confirmed t=\d+|done)", r"fixture read kind=(?:contacts|media) answer=read count=(?:0|1|more) t=\d+",
         r"fixture read kind=[a-z]+ answer=refused error=\w+ t=\d+", r"fixture read kind=mic open=yes t=\d+",
-        r"fixture read kind=mic answer=read bytes=\d+ from=\d+ to=\d+", r"fixture socket v4 answer=(?:refused|opened) errno=\w+(?: error=\w+)?",
+        r"fixture read kind=mic answer=read bytes=\d+ from=\d+ to=\d+", r"fixture socket v4 answer=(?:refused|opened|unknown) errno=\w+(?: error=\w+)?",
     ],
 }
 
