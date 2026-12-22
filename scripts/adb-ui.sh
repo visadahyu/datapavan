@@ -534,12 +534,14 @@ keep_evidence() {
 # filter (ingress_filter_line), and on stderr where it does: that failure is then Android's and has a name, whatever the
 # check asserted.
 keep_filter() {
-    local uid sdk map line service=connectivity
-    # Android's firewall map by UID: the connectivity service prints it from Android 13, netd before.
+    local uid sdk map line
+    # Android's firewall map by UID: the connectivity service prints it from Android 13, netd before, whom Android's policy
+    # seems to let root alone ask, not the shell ("su 0", which the userdebug images have; lab/handover, run 51034900940).
+    local ask=(dumpsys connectivity trafficcontroller)
     sdk=$(evidence_adb 3 shell getprop ro.build.version.sdk | tr -d '\r')
-    if [[ $sdk =~ ^[0-9]+$ ]] && [ "$sdk" -lt 33 ]; then service=netd; fi
+    if [[ $sdk =~ ^[0-9]+$ ]] && [ "$sdk" -lt 33 ]; then ask=(su 0 dumpsys netd trafficcontroller); fi
     uid=$(evidence_adb 3 shell cmd package list packages -U "$1" | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\).*/\1/p")
-    map=$(evidence_adb 6 shell dumpsys "$service" trafficcontroller)
+    map=$(evidence_adb 6 shell "${ask[@]}")
     if [ -z "$uid" ] || ! grep 'UidOwnerMap' <<<"$map" >/dev/null; then
         echo "Android's ingress filter: its map by UID could not be read" >>"$2/what.txt"
     elif line=$(ingress_filter_line "$uid" <<<"$map"); then
