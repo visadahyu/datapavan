@@ -30,6 +30,9 @@ The criteria (DESIGN §13.3, BH2; ADR 0060, decision 7), each over every use the
      is no call, whatever its traffic;
   5. no session of a case without the phone's own call is logged as a call, not even in part (the stalkerware case,
      ADR 0060 decision 8; added after the spike's review), an app's communication mode with two-way traffic included.
+Android 10's own list of recordings, the only word any app has of them, leaves some out while the Google app listens for
+its wake word (the spike's record, "Android 10 fails criterion 1"). Such a one is named and counted apart, never judged,
+only where the run itself shows that it is Android's own (`androids_own`); any other the log lacks is a failure.
 The traffic rule the spike first proposed (RULE) is reported beside the verdict, never judged: `rule_verdict`, rule.tsv
 and sweep.tsv. A manual case is a call where the phone's own call mode was seen within its window (run.txt's marks),
 whatever the case planned, since the maintainer's calls need not follow the plan.
@@ -52,6 +55,7 @@ FIX2 = "org.visadahyu.lab.sensorfixture.second"
 PHONE_MODES = {"IN_CALL", "CALL_SCREENING", "CALL_REDIRECT"}
 COMM_MODES = {"IN_COMMUNICATION", "COMMUNICATION_REDIRECT"}
 TOLERANCE_MS = 1000
+ANDROID_10 = "29"
 WINDOW_MS = 5000
 # ADR 0060 decision 1's rule as BH2's spike sets it: in each 5 s window, one app other than Advanced sent and received at
 # least 10 packets and 1 KB each way, and did both in at least 80 % of the window's seconds (a call's media flows every
@@ -421,6 +425,23 @@ def silence_matches(own, observed, near=TOLERANCE_MS, glimpse=300):
     return True
 
 
+def first_listed(use):
+    """When the fixture first found its own recording in Android's list (its silenced states' first time), or None."""
+    first = use.get("silenced", "-").split(":", 1)[0]
+    return int(first) if first.isdigit() else None
+
+
+def androids_own(run, uses, sessions):
+    """Whether this run shows that a recording Android listed nowhere, or late, is Android's own omission and not the
+    log's: on Android 10 alone, with the control run in it: the Google app disabled, at least one recording made then
+    (`nohw-*`), and every one of those listed by Android at once and logged."""
+    control = [u for u in uses if u.get("case", "").startswith("nohw-") and u.get("kind") == "mic" and u.get("result") == "ok"]
+    logged = {s["key"] for s in sessions if s["kind"] == "mic"}
+    return run.get("sdk") == ANDROID_10 and "disabled" in run.get("hotword-off", "") and bool(control) and all(
+        first_listed(u) is not None and first_listed(u) - int(u.get("started") or 0) <= TOLERANCE_MS and u.get("session") in logged
+        for u in control)
+
+
 def silenced_summary(pairs):
     states = [s for _, s in pairs if s is not None]
     if not states:
@@ -454,6 +475,9 @@ def check(out, quiet=False):
     # nowhere where the fixture's reading of its own recording's configuration found none (Android 10's emulator image,
     # while the Google app listened for its wake word); one the fixture did read is the log's to answer for.
     unlisted, unanswered = [], []
+    # Of the first, and of those listed late, the ones this run shows to be Android's own: named, not judged.
+    own_list = observed and androids_own(run, uses, sessions)
+    apart, late = [], []
     # Reported, not judged: the candidates read at the close (the record judges the open's).
     at_close = {"among": [0, 0], "first": [0, 0]}
 
@@ -506,9 +530,16 @@ def check(out, quiet=False):
                 row["note"] = "refused by Android, no session logged"
             rows.append(row)
             continue
+        # Never one of the control's: left out or late with the Google app disabled, it makes `own_list` false.
+        excusable = own_list and u["kind"] == "mic" and int(u.get("bytes") or 0) > 0
+        if excusable and not candidates and first_listed(u) is None:
+            apart.append(case)
+            row["note"] = "not logged: Android listed it nowhere, its own omission"
+            rows.append(row)
+            continue
         counts["logged"][1] += 1
         if not candidates:
-            listed = u["kind"] != "mic" or u.get("silenced", "-") not in ("", "-")
+            listed = u["kind"] != "mic" or first_listed(u) is not None
             (unanswered if listed else unlisted).append(case)
             row["note"] = "not logged" if listed else "not logged: Android listed it nowhere"
             fail("1 logged", f"{case} {u['pkg']} {u['kind']} {u.get('session', u.get('camera'))}: no session")
@@ -518,6 +549,11 @@ def check(out, quiet=False):
         matched.add(s["n"])
         counts["logged"][0] += 1
         row["observer"] = s["n"]
+        if excusable and first_listed(u) is not None and first_listed(u) - hi > TOLERANCE_MS:
+            # Android listed it only then, for the fixture that made it too.
+            late.append(f"{case}:{first_listed(u) - lo}ms")
+            lo = hi = first_listed(u)
+            row["note"] = "listed late by Android, its own omission: the start is measured from there"
         start_d = s["start"] - lo
         end_d = (s["end"] - end_lo) if s["end"] is not None else None
         row["start_delta_ms"] = start_d
@@ -720,6 +756,9 @@ def check(out, quiet=False):
         for key, label in names.items():
             got, of = counts[key]
             lines.append(f"{'PASS' if got == of else 'FAIL'} {label}: {got} of {of}")
+        if apart or late:
+            lines.append(f"Android 10's own list, not judged: held nowhere {len(apart)}{' ' + ','.join(apart) if apart else ''}; "
+                         f"held late {len(late)}{' ' + ','.join(late) if late else ''}")
         if unlisted or unanswered:
             lines.append(f"not logged, Android's own list having held it nowhere: {len(unlisted)}{' ' + ','.join(unlisted) if unlisted else ''}; "
                          f"though Android listed it: {len(unanswered)}{' ' + ','.join(unanswered) if unanswered else ''}")
@@ -988,6 +1027,45 @@ def self_test():
             assert check(out, quiet=True) == 3
             mutated = open(os.path.join(out, "summary.txt")).read()
             assert expected in mutated and "FAIL 1 every session logged: 6 of 7" in mutated, mutated
+        # Android 10's own list: a recording it held nowhere, and one it held late, are named and not judged where the run
+        # shows them to be Android's; each part of what shows it, broken, makes the first a failure again.
+        run_text = open(os.path.join(out, "run.txt")).read()
+        ten = run_text.replace("sdk 35", "sdk 29") + "hotword-off Package_x_new_state:_disabled-user\n"
+        control = fx(t0, f"case=nohw-act-voice pkg={FIX} where=activity kind=mic source=MIC session=30 start={t0 + 200000} "
+                         f"started={t0 + 200010} end={t0 + 204000} stopped={t0 + 204010} silenced={t0 + 200110}:false bytes=1 nonzero=1 result=ok")
+        listed = f"sensor-session n=30 kind=mic key=30 source=MIC start={t0 + 200010} end={t0 + 204000} silenced={t0 + 200010}:false candidates={good}\n"
+        nowhere = fixture_text.replace(f"silenced={t0 + 40100}:false", "silenced=-") + control
+        apart = "Android 10's own list, not judged: held nowhere 1 comm-none-off; held late 0"
+        for what, run_now, fixture_now, observer_now, excused in (
+                ("Android's own", ten, nowhere, lacking + listed, True),
+                ("another version", ten.replace("sdk 29", "sdk 30"), nowhere, lacking + listed, False),
+                ("the control not run", ten, nowhere.replace(control, ""), lacking + listed, False),
+                ("the Google app not disabled", run_text.replace("sdk 35", "sdk 29"), nowhere, lacking + listed, False),
+                ("the control not logged", ten, nowhere, lacking, False),
+                ("the control listed nowhere", ten, nowhere.replace(f"silenced={t0 + 200110}:false", "silenced=-"), lacking, False),
+                ("the control listed late", ten, nowhere.replace(f"silenced={t0 + 200110}", f"silenced={t0 + 202000}"), lacking + listed, False),
+                ("the fixture found it listed", ten, fixture_text + control, lacking + listed, False),
+                ("nothing was recorded", ten, re.sub(r"(case=comm-none-off .*)bytes=1", r"\1bytes=0", nowhere), lacking + listed, False)):
+            for name, text in (("run.txt", run_now), ("fixture.log", fixture_now), ("observer.txt", observer_now)):
+                with open(os.path.join(out, name), "w") as f:
+                    f.write(text)
+            check(out, quiet=True)
+            mutated = open(os.path.join(out, "summary.txt")).read()
+            assert (apart in mutated) == excused and ("problem 1 logged: comm-none-off" in mutated) != excused, f"{what}:\n{mutated}"
+            assert ("PASS 1 every session logged: 7 of 7" in mutated) == excused, f"{what}:\n{mutated}"
+        # Held late, by 3 s: the start is measured from when Android listed it, for a log that is within 1 s of that alone.
+        held_late = fixture_text.replace(f"silenced={t0 + 40100}:false", f"silenced={t0 + 43000}:false") + control
+        for start, sdk, right in ((43020, "29", True), (44100, "29", False), (40020, "29", False), (43020, "30", False)):
+            for name, text in (("run.txt", ten.replace("sdk 29", f"sdk {sdk}")), ("fixture.log", held_late),
+                               ("observer.txt", obs_text.replace(f"start={t0 + 40020} ", f"start={t0 + start} ") + listed)):
+                with open(os.path.join(out, name), "w") as f:
+                    f.write(text)
+            check(out, quiet=True)
+            mutated = open(os.path.join(out, "summary.txt")).read()
+            assert ("problem 1 times: comm-none-off" in mutated) != right, f"held late, logged at {start}, sdk {sdk}:\n{mutated}"
+            assert ("held late 1 comm-none-off:3000ms" in mutated) == (sdk == "29"), mutated
+        with open(os.path.join(out, "run.txt"), "w") as f:
+            f.write(run_text)
         with open(os.path.join(out, "fixture.log"), "w") as f:
             f.write(fixture_text)
         with open(os.path.join(out, "observer.txt"), "w") as f:

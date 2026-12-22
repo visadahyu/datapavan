@@ -558,6 +558,14 @@ version (2 of 2 each) and criterion 5 for every other session, the fixture's syn
 upload among them (Android 10, 31 of 31; 11, 37 of 37; 12, 40 of 40; 14, 15 and 16, 41 of 41 each; the A40, 10 of 10 and
 12 of 12); Android 10 still fails criterion 1, through its own list.
 
+**Android 10's own list, named and not judged** (2026-12-22, with BH2's second unit). `check.py` counts apart a recording
+that Android 10 listed nowhere, or late, only where the run itself shows that the omission is Android's: the fixture, which
+made the recording and read audio from it, did not find it in Android's list either (or found it only then); and the run's
+control holds, with the Google app disabled, at least one recording made, and every one of them listed at once and
+logged. Without any one of these, and on every other version, it is a failure as before. On copies of the two CI runs' Android 10 files
+(50792586634 and 50808846792) it names 9 and 12 recordings listed nowhere and one listed 3 s late in each, and every
+other recording is logged within 1 s.
+
 ## What this means
 
 - **The log is feasible as ADR 0060 decision 1 places it.** In the network part's process, with no permission, the
