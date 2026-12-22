@@ -463,6 +463,10 @@ class Rule(unittest.TestCase):
         self.only(of({"addresses": real, "late": {"rcode": 0, "addresses": page}}, "dns-x", type="A"), "dns-address")
         self.only(of({"rcode": 3, "addresses": [], "late": {"rcode": 0, "addresses": real}}, "dns-x", type="A"),
                   "dns-no-such-name")
+        self.only(of({"addresses": real, "late": {"rcode": 3, "addresses": []}}, "dns-x", type="A"), "dns-no-such-name")
+        # Two such answers are enough.
+        self.only(lambda arm, number: {"addresses": page} if (arm.kind, arm.name, arm.type, arm.family) == ("dns", "x", "A", 6)
+                  and number < 2 else None, "dns-address")
         # The same answer twice is a datagram that came twice.
         self.only(of({"addresses": real, "late": {"rcode": 0, "addresses": real}}, "dns-x", type="A"))
         self.only(of({"how": "timeout", "stage": "answer"}, "dns-x"), "dns-no-answer")
@@ -620,6 +624,8 @@ class Rule(unittest.TestCase):
         self.assertEqual(silent((5, 5), (0, 30), (0, 7), (0, 30)), [])
         # Both together: 3 of 6 and 3 of 6 against none of 24 is 0.0005.
         self.assertEqual(silent((3, 6), (3, 6), (0, 12), (0, 12)), [4, 6])
+        # 2 of 6 and 2 of 6 against none of 32 is 0.0036, more than the half of the threshold.
+        self.assertEqual(silent((2, 6), (2, 6), (0, 16), (0, 16)), [])
         # A part of the threshold: 1/252 against 0.005 * 0.5.
         self.assertEqual(silent((5, 5), (0, 0), (0, 5), (0, 0), 0.5), [])
         self.assertEqual(silent((6, 6), (0, 0), (0, 6), (0, 0), 0.25), [4])
@@ -793,6 +799,9 @@ class Rule(unittest.TestCase):
         slow, fast = [10, 11, 12, 13, 14, 31], [30, 40, 41, 42, 43, 44]
         near = self.rates(slow, fast + [45] * 6, lambda arm: arm.name == "x")
         self.assertEqual((near["slow-name"].verdict, near["slow-path"].verdict), (rule.SEEN, UNKNOWN))
+        # Three pairs the wrong way round are 7 in 924.
+        near = self.rates([10, 11, 12, 13, 14, 41.5], fast + [45] * 6, lambda arm: arm.name == "x")
+        self.assertEqual(near["slow-name"].verdict, UNKNOWN)
         # The tested name's come first in the plan, then the control's, which server c's are held against.
         far = [self.rates(slow, rest, lambda arm: arm.host == "c")["slow-path"].verdict
                for rest in ([2000] * 6 + fast, [2000] * 6 + fast[1:] + [32])]
