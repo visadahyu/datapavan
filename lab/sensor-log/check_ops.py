@@ -4,6 +4,10 @@
 
     lab/sensor-log/check_ops.py --cases emulator|phone    the cases run.sh --ops runs, one per line
     lab/sensor-log/check_ops.py OUT                       checks the run in OUT, writes its tables
+    lab/sensor-log/check_ops.py --matrix [VERSION|all]    the versions .github/workflows/ops-spike.yml runs, as its
+                                                          matrix: the one asked for by hand; else those the pushed
+                                                          commit's message, on stdin, names in a line "Ops-spike-versions:
+                                                          10, 12"; else every one
     lab/sensor-log/check_ops.py --self-test
 
 The sessions are BH2's, run by BH2's fixture and logged by BH2's observer, whose check (check.py) runs first and joins
@@ -42,6 +46,7 @@ when every expectation of the run's cases is met, 3 when one is not or was not m
 import argparse
 import csv
 import importlib.util
+import json
 import os
 import re
 import sys
@@ -106,6 +111,21 @@ CLIP = {
     "clip-change-back": ("listen", FIX, True, False, False),
     "clip-keyboard": ("copy", None, None, None, False),
 }
+
+
+# Android 17's image is pinned with the others and not run: its emulator does not hold up on GitHub's runners (BH2).
+NOT_RUN = {"17"}
+
+
+def matrix(asked, message, table):
+    """The workflow's matrix: each version to run with its API level, from the pinned images' table."""
+    known = {f[0]: f[1] for f in (line.split("\t") for line in table.splitlines() if line and not line.startswith("#")) if f[0] not in NOT_RUN}
+    named = re.search(r"^Ops-spike-versions: *(.+?) *$", message, re.M)
+    wanted = [asked] if asked not in ("", "all") else re.split(r"[ ,]+", named.group(1)) if named and asked != "all" else list(known)
+    unknown = [v for v in wanted if v not in known]
+    if unknown:
+        raise ValueError(f"no such version to run: {', '.join(unknown)} (of {', '.join(known)})")
+    return json.dumps([{"android": v, "api": known[v]} for v in known if v in wanted])
 
 
 def cases_for(kind):
@@ -443,6 +463,8 @@ def check(out, quiet=False):
             row["last_end_ms"] = "-" if b is None else b - end_hi
             if newest(after) and newest(after)[1] < 0 and not after["running"]:
                 row["note"] = f"impossible duration {newest(after)[1]} ms"
+        if u["kind"] == "camera" and int(u.get("cut_at") or 0) > 0:
+            row["note"] = f"cut by Android {int(u['cut_at']) - int(u['open'])} ms after its open"
         expect("3 the entry matches each session within 1 s after its end", ok,
                f"{what}: {'still running' if after and after['running'] else 'last access'} {row.get('last_access_ms', '-')} ms from its start, "
                f"ended {row.get('last_end_ms', '-')} ms from its end" + (f", {row['note']}" if row.get("note") else ""))
@@ -630,9 +652,11 @@ def check(out, quiet=False):
                      f"silence too {follows.count('session')}, neither {follows.count('neither')}")
     unmatched = [r for r in rows if r.get("matched") is False]
     if unmatched:
-        facts.append(f"sessions the entry did not match: {len(unmatched)}, of which recordings Android silenced "
-                     f"{sum(r['silence'] in ('some', 'all') for r in unmatched)}, with an impossible duration "
-                     f"{sum(r.get('note', '').startswith('impossible') for r in unmatched)}")
+        why = {"recordings Android silenced": lambda r: r["silence"] in ("some", "all"),
+               "cameras Android cut": lambda r: r.get("note", "").startswith("cut by Android"),
+               "with an impossible duration": lambda r: r.get("note", "").startswith("impossible")}
+        facts.append(f"sessions the entry did not match: {len(unmatched)}, of which " + ", ".join(f"{k} {sum(map(f, unmatched))}" for k, f in why.items())
+                     + f", none of these {sum(not any(f(r) for f in why.values()) for r in unmatched)}")
     if refused:
         facts.append(f"uses Android refused: {len(refused)}, of which the record holds an access for {sum(r['note'].endswith(', an access left') for r in refused)}")
     lines = [f"run {run.get('run', '')} kind {run.get('kind', '?')} sdk {run.get('sdk', '?')} release {run.get('release', '?')} model {run.get('model', '?')}",
@@ -839,7 +863,15 @@ def self_test():
     follows = lambda t: t.replace(f"at={s2 + 6022} prev={s2 + 5922}", f"at={s2 + 150} prev={s2 + 50}").replace(f"400:{s2 + 5}:6005", f"400:{s2 + 5}:100")
     broken(35, "observer.txt", follows, "FAIL 3 the entry matches each session within 1 s after its end: 3 of 4")
     broken(35, "observer.txt", follows, "fact recordings Android silenced, in part or whole: 1; the record ran with the sound 1, through the silence too 0, neither 0")
-    broken(35, "observer.txt", follows, "fact sessions the entry did not match: 1, of which recordings Android silenced 1, with an impossible duration 0")
+    broken(35, "observer.txt", follows, "fact sessions the entry did not match: 1, of which recordings Android silenced 1, cameras Android cut 0, with an impossible duration 0, none of these 0")
+    # A camera Android cut before it streamed (Android 12, the second run): no entry, and the run says why; one it did not
+    # cut is a miss nothing explains.
+    files = made_up(35)
+    files["fixture.log"] = [l.replace("cut=- cut_at=0 result=ok", f"cut=error-4 cut_at={s4 + 30} result=ok") for l in files["fixture.log"]]
+    files["observer.txt"] = [l for l in files["observer.txt"] if " op=camera " not in l]
+    code, summary, _ = run_made_up(files)
+    assert code == 3 and "did not match: 1, of which recordings Android silenced 0, cameras Android cut 1, with an impossible duration 0, none of these 0" in summary, summary
+    broken(35, "observer.txt", without(r"^sensor-ops-change .* op=camera "), "cameras Android cut 0, with an impossible duration 0, none of these 1")
     # The record late by more than the second allowed.
     broken(35, "observer.txt", swap(f"at={s4 + 4120} prev={s4 + 4020}", f"at={s4 + 5200} prev={s4 + 5100}"), "FAIL 3 the entry matches each session within 1 s after its end: 3 of 4")
     clip = {name: T0 + 100_000 + 10_000 * i for i, name in enumerate(CLIP)}
@@ -909,6 +941,19 @@ def self_test():
     code, summary, tables = run_made_up(files)
     assert code == 0 and "fits, one app at a time, open +0 ms: none 1, one-wrong 1, of 2" in summary, summary
     assert tables["fits.tsv"][0]["open_250_apps"] == f"{FIX},unseen1", tables["fits.tsv"][0]
+    # The workflow's matrix: every version but 17, one by hand, those a pushed commit names; an unknown one is refused.
+    table = "# a comment\n10\t29\tandroid-29\n13\t33\tandroid-33\n17\t37.0\tandroid-37.0\n"
+    every, ten = [{"android": "10", "api": "29"}, {"android": "13", "api": "33"}], [{"android": "10", "api": "29"}]
+    said = "A fix\n\nOps-spike-versions: 10\nAssisted-by: x\n"
+    assert json.loads(matrix("", "A fix\n", table)) == every == json.loads(matrix("all", said, table))
+    assert json.loads(matrix("10", "", table)) == ten == json.loads(matrix("", said, table))
+    assert json.loads(matrix("", said.replace(" 10", " 13, 10"), table)) == every
+    for asked, message in (("17", ""), ("", said.replace("10", "10; x")), ("9", said)):
+        try:
+            matrix(asked, message, table)
+        except ValueError:
+            continue
+        raise AssertionError(f"self-test: the matrix took {asked!r} {message!r}")
     names = [c[0] for c in CASES]
     assert len(names) == len(set(names)) and cases_for("emulator")[:2] == ["ops-ungranted", "ops-grant"] and cases_for("emulator")[-1] == "grant-reboot"
     assert not [c for c in cases_for("phone") if c.startswith("grant-") or c.startswith("gsm-")]
@@ -920,6 +965,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("out", nargs="?")
     parser.add_argument("--cases", choices=["emulator", "phone"])
+    parser.add_argument("--matrix", nargs="?", const="")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
@@ -927,6 +973,10 @@ def main():
         return 0
     if args.cases:
         print("\n".join(cases_for(args.cases)))
+        return 0
+    if args.matrix is not None:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "emulator-images.tsv"), encoding="utf-8") as f:
+            print(matrix(args.matrix, sys.stdin.read(), f.read()))
         return 0
     if not args.out or not os.path.exists(os.path.join(args.out, "run.txt")):
         print("no run.txt in the run's folder", file=sys.stderr)

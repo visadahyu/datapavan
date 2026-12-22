@@ -4,6 +4,8 @@
 # BH2's sessions, the clipboard's cases and the grant's on an emulator of each Android version, 10 to 16, a job each, and
 # keeps each run's files as an artifact. The jobs are sensor-spike.yml's, without its trace and its peer: this spike makes
 # no traffic. It changes nothing CI runs, and runs only on pushes to the spike's branch that change what it runs, or by hand.
+# One version alone: by hand, `gh workflow run ops-spike.yml --ref bh3-spike -f android=10`; on a push, a line
+# "Ops-spike-versions: 10" in its last commit's message (lab/sensor-log/check_ops.py --matrix).
 #
 # Each version's system image is pinned by lab/sensor-log/emulator-images.tsv.
 # Android 17 is not run: its image aborted SurfaceFlinger on GitHub's runners in each of BH2's spike's ways of running it
@@ -22,6 +24,12 @@ on:
       - "scripts/emulator-image.sh"
       - "scripts/emulator-stop.sh"
   workflow_dispatch:
+    inputs:
+      android:
+        description: The Android version to run alone, or all
+        type: choice
+        default: all
+        options: [all, "10", "11", "12", "13", "14", "15", "16"]
 
 permissions:
   contents: read
@@ -32,6 +40,8 @@ concurrency:
 
 jobs:
   build:
+    outputs:
+      versions: ${{ steps.versions.outputs.versions }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -42,6 +52,16 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
+
+      # Before the build, so that a version it does not know stops the run at once.
+      - name: The versions to run
+        id: versions
+        env:
+          ASKED: ${{ inputs.android }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          versions=$(printf '%s\n' "$MESSAGE" | python3 -I lab/sensor-log/check_ops.py --matrix "$ASKED")
+          echo "versions=$versions" | tee -a "$GITHUB_OUTPUT"
 
       - name: Validate the Gradle wrapper jar against the official checksum
         run: |
@@ -129,14 +149,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { android: "10", api: "29" }
-          - { android: "11", api: "30" }
-          - { android: "12", api: "31" }
-          - { android: "13", api: "33" }
-          - { android: "14", api: "34" }
-          - { android: "15", api: "35" }
-          - { android: "16", api: "36" }
+        include: ${{ fromJSON(needs.build.outputs.versions) }}
     env:
       EMULATOR_IMAGES: ${{ github.workspace }}/lab/sensor-log/emulator-images.tsv
     steps:
