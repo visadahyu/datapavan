@@ -86,7 +86,7 @@ export PATH="$H/bin:$PATH"
 echo 0 >"$P/clock"
 echo 20000 >"$P/port"
 # The phone at rest, as every test finds it.
-STATES="contact picture picture-bytes icon toast-until chat-toast maker-toast maker-chip named items reading blind no-toast no-guard guard-script guard-pid
+STATES="contact picture picture-bytes icon toast-until chat-toast maker-toast maker-chip named reading blind no-toast no-guard guard-script guard-pid
     fixture-waits grants used told-fixture uids-named sticky no-revoke no-grant hook cut other-vpn vpn list late flows started adb-server"
 phone() {
     local file
@@ -369,8 +369,8 @@ blind() { # $1 what, $2 the words of the row
 }
 phone; touch "$P/blind"; blind "a status bar that is not read" "no whole reading of the status bar while the microphone was open"
 phone; touch "$P/no-toast"; blind "toasts that are not read" "the probe's own toast was not read before or after the reads"
-phone; touch "$P/chat-toast" "$P/items"
-smoke indicators 0 "another app's toast, and another app in the list of privacy items"
+phone; touch "$P/chat-toast"
+smoke indicators 0 "another app's toast"
 contains "$(cat "$(made)/rows.csv")" ",held," "another app's toast"
 contains "$(cat "$(made)/rows.csv")" "another app's toast in" "another app's toast is counted"
 fi

@@ -186,7 +186,7 @@ final class GapsAttendedTest {
         seen.append(toast(14, 43_000, "control=1 fixture=0 system=0 other=0"));
         seen.append(bar(1, 11_000, 13_500, "lab=1 mic=0 fixture=0")).append(bar(2, 31_000, 34_000, "lab=1 mic=0 fixture=0")).append(bar(3, 34_100, 37_000, "lab=1 mic=0 fixture=0"))
                 .append(bar(4, 39_000, 42_500, "lab=1 mic=0 fixture=0")).append(bar(5, 44_000, 46_000, "lab=1 mic=0 fixture=0"));
-        seen.append("reading kind=items n=1 from=31000 to=31900 read=no fixture=0\nreading kind=notifications n=1 from=47000 to=47500 read=yes probe=1 fixture=0 named=0\n");
+        seen.append("reading kind=notifications n=1 from=47000 to=47500 read=yes probe=1 fixture=0 named=0\n");
         seen.append("appops-state fixture READ_CONTACTS yes\nappops-state fixture READ_EXTERNAL_STORAGE no\nappops-state fixture READ_MEDIA_IMAGES yes\nappops-state fixture RECORD_AUDIO yes\n");
         seen.append("person icon=no message=no notification=no\n");
         return new TreeMap<>(Map.of("probe.log", READS, "observed.txt", seen.toString()));
@@ -198,7 +198,7 @@ final class GapsAttendedTest {
         String m = row.get("measured");
         check(m.contains("{contacts=1, media=1, mic=320000}; SMS, the call log and the clipboard: not read on the phone"), m);
         check(m.contains("while the microphone was open: 2 whole readings of the status bar with the probe's own icon in it, 12 of the toasts"), m);
-        check(m.contains("told: nothing; SystemUI's list of privacy items: not found, so it says nothing; the person beside the phone (who knew what is expected) saw an icon or a light: no"), m);
+        check(m.contains("told: nothing; the person beside the phone (who knew what is expected) saw an icon or a light: no"), m);
         check(m.contains("the controls before and after the reads: met"), m);
     }
 
@@ -213,7 +213,6 @@ final class GapsAttendedTest {
         trigger(run("indicators", indicators(), seen, "from=31000 to=31300 read=yes control=0 fixture=0", "from=31000 to=31300 read=yes control=0 fixture=1"), "a toast that names the fixture");
         trigger(run("indicators", indicators(), seen, "from=31000 to=31300 read=yes control=0 fixture=0 system=0", "from=31000 to=31300 read=yes control=0 fixture=0 system=1"), "a toast of Android's or the maker's own");
         trigger(run("indicators", indicators(), seen, "probe=1 fixture=0 named=0", "probe=1 fixture=0 named=1"), "a notification that names the fixture");
-        trigger(run("indicators", indicators(), seen, "from=31000 to=31900 read=no fixture=0", "from=31000 to=31900 read=yes fixture=1"), "privacy items holds the fixture");
         trigger(run("indicators", indicators(), seen, "fixture READ_CONTACTS yes", "fixture READ_CONTACTS no"), "read of contacts is not in Android's own record");
     }
 

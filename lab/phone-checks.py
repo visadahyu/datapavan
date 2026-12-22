@@ -225,7 +225,7 @@ def rows(text):
     return "one" if len(lines) == 1 else "more"
 
 
-READINGS = {"toast": ("control", "fixture", "system", "other"), "bar": ("lab", "mic", "fixture"), "items": ("fixture",),
+READINGS = {"toast": ("control", "fixture", "system", "other"), "bar": ("lab", "mic", "fixture"),
             "notifications": ("probe", "fixture", "named")}
 
 

@@ -16,9 +16,5 @@ case "$*" in
         echo "          android.title=String ($OWNERS)"
         [ ! -f "$P/icon" ] || echo "    NotificationRecord(0x01a3: pkg=org.visadahyu.lab.gapsprobe user=UserHandle{0} id=2 tag=null importance=2: Notification(channel=gaps))"
         [ ! -f "$P/named" ] || echo "          android.text=String (Gaps fixture (lab) used the microphone)" ;;
-    "activity service com.android.systemui")
-        echo "SERVICE com.android.systemui/.SystemUIService"
-        echo "  NotificationEntry $OWNERS"
-        [ ! -f "$P/items" ] || printf 'PrivacyItemController state:\n  Privacy Items:\n    PrivacyItem(privacyType=TYPE_MICROPHONE, application=PrivacyApplication(packageName=com.example.chat, uid=10199))\n' ;;
     *) echo "unknown: dumpsys $*" >>"$P/unknown" ;;
 esac

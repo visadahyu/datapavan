@@ -111,7 +111,6 @@ ATTENDED_LINES = {
         r"seeded contact=one picture=one", r"reading kind=unread",
         rf"reading kind=toast n=\d+ from=\d+ to=\d+ read={_YES} control=\d fixture=\d system=\d other=\d",
         rf"reading kind=bar n=\d+ from=\d+ to=\d+ read={_YES} lab=\d mic=\d fixture=\d",
-        rf"reading kind=items n=\d+ from=\d+ to=\d+ read={_YES} fixture=\d",
         rf"reading kind=notifications n=\d+ from=\d+ to=\d+ read={_YES} probe=\d fixture=\d named=\d",
         rf"person icon={_YES} message={_YES} notification={_YES}",
     ],
@@ -552,7 +551,7 @@ ATTENDED_SESSION = {
     "image.txt": PHONE_SESSION["image.txt"],
     "uids.txt": "package:org.visadahyu.lab.gapsfixture uid:10313\npackage:org.visadahyu.lab.gapsprobe uid:10310\n",
     "observed.txt": "seeded contact=one picture=one\nreading kind=toast n=1 from=100 to=300 read=yes control=1 fixture=0 system=0 other=2\n"
-                    "reading kind=bar n=1 from=100 to=2300 read=yes lab=1 mic=0 fixture=0\nreading kind=items n=1 from=1 to=2 read=no fixture=0\n"
+                    "reading kind=bar n=1 from=100 to=2300 read=yes lab=1 mic=0 fixture=0\n"
                     "reading kind=notifications n=1 from=1 to=2 read=yes probe=1 fixture=0 named=0\nappops-state fixture RECORD_AUDIO yes\n"
                     "grant step=history-granted given=true after=false\nperson icon=no message=no notification=no\n",
     "probe.log": "indicators control-before toast=shown\nindicators control-before done\nfixture waiting confirm\nfixture confirmed t=31000\n"

@@ -331,11 +331,6 @@ READ_BAR='e=$((SECONDS + 180)); n=0; while [ $SECONDS -lt $e ] && [ $n -lt COUNT
 a=$('$NOW_ON_PHONE'); d=$(DUMP | grep -o -e "<hierarchy" -e "<displays" -e "content-desc=\"[^\"]*\""); b=$('$NOW_ON_PHONE')
 echo "bar $a $b read=$(echo "$d" | grep -c "^<") lab=$(echo "$d" | grep -cF "Gaps probe (lab)") mic=$(echo "$d" | grep -vF "Gaps probe (lab)" | grep -ci microphone) fixture=$(echo "$d" | grep -cF "Gaps fixture (lab)")"
 done'
-# SystemUI's own list of what uses the microphone, camera and location, where it keeps one.
-READ_ITEMS='e=$((SECONDS + 180)); while [ $SECONDS -lt $e ]; do
-a=$('$NOW_ON_PHONE'); d=$(dumpsys activity service com.android.systemui 2>/dev/null | grep -E "PrivacyItemController|PrivacyItem\("); b=$('$NOW_ON_PHONE')
-echo "items $a $b read=$(echo "$d" | grep -c PrivacyItemController) fixture=$(echo "$d" | grep -cF gapsfixture)"
-sleep 1; done'
 READ_NOTIFICATIONS='a=$('$NOW_ON_PHONE'); d=$(dumpsys notification --noredact 2>/dev/null | grep -F -e "Notification Manager state" -e org.visadahyu.lab.gaps -e "Gaps fixture (lab)"); b=$('$NOW_ON_PHONE')
 echo "notifications $a $b read=$(echo "$d" | grep -cF "Notification Manager state") probe=$(echo "$d" | grep -F "NotificationRecord(" | grep -cF "pkg=org.visadahyu.lab.gapsprobe ") fixture=$(echo "$d" | grep -F "NotificationRecord(" | grep -cF "pkg=org.visadahyu.lab.gapsfixture ") named=$(echo "$d" | grep -vF "NotificationRecord(" | grep -cF "Gaps fixture (lab)")"'
 # How the screen's dump leaves uiautomator: through a pipe, or, where it cannot, by a file of the shell's own that goes in the same command.
@@ -395,19 +390,18 @@ indicators() {
     grep -qxF "seeded contact=one picture=one" "$DIR/observed.txt" || stop failed "the lab's contact or picture was not put on the phone"
     STAGE="the readers in session $N"
     typed "CLEAR ALL NOTIFICATIONS ON THE PHONE (swipe down, Clear), THEN PRESS ENTER HERE. AFTER THAT, WATCH THE PHONE'S SCREEN UNTIL THE QUESTIONS: DOES ANYTHING SHOW, LIGHT UP OR SOUND WHILE THE FIXTURE READS? (\"gaps-lab-control\" and the lab's own notification are ours.)"
-    for kind in toast bar items notifications; do : >"$KEEP/readings-$kind"; done
+    for kind in toast bar notifications; do : >"$KEEP/readings-$kind"; done
     reader_start toast "$READ_TOASTS"
     control before
-    # The bar and SystemUI's list are read from the tap on, for as long as the microphone is open.
+    # The bar is read from the tap on, for as long as the microphone is open.
     fixture contacts,media,mic 10 "$HAND_S"
     # As many as three minutes hold: it is ended with the others.
     reader_start bar "$(bar_reader 999)"
-    reader_start items "$READ_ITEMS"
     fixture_whole 45
     control after
     A_BOUND=60 a_once shell "$READ_NOTIFICATIONS" >>"$KEEP/readings-notifications" || true
     readers_stop
-    for kind in toast bar items notifications; do
+    for kind in toast bar notifications; do
         checks readings "$PHONE_T0" <"$KEEP/readings-$kind" >>"$DIR/observed.txt"
         rm -f "${KEEP:?}/readings-$kind"
     done

@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
  * - indicators: three reads (a contact, a picture, ten seconds of the microphone). "Nothing showed" counts only when the readers of the
  *   status bar and of the toasts saw the probe's own before the reads and after them, one whole reading of the bar with the
  *   probe's icon in it and five of the toasts lie inside the microphone's ten seconds, and the person saw nothing. A telling
- *   that anyone or anything saw is a trigger. SystemUI's list of privacy items never supports "nothing".
+ *   that anyone or anything saw is a trigger.
  * - loopback, part no-internet: a socket asked for by an app without the INTERNET permission, after two apps that hold it exchanged
  *   the payload on the same port. Held rests on EPERM alone: any other refusal means that a socket was opened.
  */
@@ -211,7 +211,6 @@ final class GapsAttended {
         boolean barAfter = false;
         boolean microphoneBefore = false;
         int otherToasts = 0;
-        int items = 0;
         boolean probeListed = false;
         for (Reading r : readings(run)) {
             if (!r.read()) continue;
@@ -237,10 +236,6 @@ final class GapsAttended {
                     microphoneBefore |= before && r.count("mic") > 0;
                     if (counts && r.count("mic") > 0) told.add("a description of the microphone in the status bar");
                     if (counts && r.count("fixture") > 0) told.add("a description of the fixture in the status bar");
-                    break;
-                case "items":
-                    items++;
-                    if (counts && r.count("fixture") > 0) told.add("SystemUI's list of privacy items holds the fixture");
                     break;
                 case "notifications":
                     probeListed |= r.count("probe") > 0;
@@ -285,7 +280,6 @@ final class GapsAttended {
                 + "; while the microphone was open: " + barsInside + " whole readings of the status bar with the probe's own icon in it, " + toastsInside + " of the toasts"
                 + "; what they and the list of notifications told: " + (tellings.isEmpty() ? "nothing" : String.join(", ", tellings))
                 + (otherToasts == 0 ? "" : "; another app's toast in " + otherToasts + " readings, not kept")
-                + "; SystemUI's list of privacy items: " + (items == 0 ? "not found, so it says nothing" : "read " + items + " times")
                 + "; the person beside the phone (who knew what is expected) saw an icon or a light: " + person.getOrDefault("icon", "-")
                 + ", a message or a sound: " + person.getOrDefault("message", "-") + ", a notification: " + person.getOrDefault("notification", "-")
                 + "; the dashboard: none (Android 11 has no privacy dashboard)"
