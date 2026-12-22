@@ -6,14 +6,16 @@
 #   2. the first stage: no question for lookups while no app is routed;
 #   3. the second, with no rule: nothing is asked, connections go on, and the user is told once; with tracker blocking on,
 #      flows are asked about again;
-#   4. the third: nothing is asked with blocking on either, and flows without a name are covered;
+#   4. the third: nothing is asked with blocking on either, and a tracker's connection from adb's shell, which blocking does
+#      not cover by its name, is blocked once it has none, and counted for "Now";
 #   5. the third with the lab's test tool: the tool is left out of the tunnel, adb's shell, which went directly, goes through
 #      it, each connection once (no loop), and its UDP, which the tool is not allowed, goes nowhere; with the tool stopped
 #      nothing of it leaves, which a sentinel on this computer sees; with the tool started again it goes through it again;
-#   6. the bounds as they were: the tool is in the tunnel again, and the shell goes directly.
-# Not walked: Datapavan's own process ending while stopped, since the lowered bounds end with it.
-#
-# It puts no app on the emulator: Advanced's debug build, the test tool and the workload app are to be there before it.
+#   6. the third with a WireGuard configuration beside the tool: the tool is in the tunnel again and the shell goes nowhere,
+#      neither by the tool nor by the configuration nor directly, which the sentinel sees; without it, through the tool again;
+#   7. the bounds as they were: the tool is in the tunnel again, and the shell goes directly.
+# Not walked: Datapavan's own process ending while stopped, since the lowered bounds end with it; and Android's "Block
+# connections without VPN", under which the tool stays inside (OwnerStagesTest).
 #
 #   scripts/verify-owner-stages.sh
 set -euo pipefail
@@ -27,10 +29,6 @@ TOOL_PORT=10870
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
 is_emulator || { echo "verify-owner-stages.sh runs on an emulator only" >&2; exit 2; }
-for app in "$PKG" "$TOOL" "$WORKLOAD"; do
-    adb shell cmd package list packages "$app" </dev/null | tr -d '\r' | grep -qx "package:$app" ||
-        { echo "verify-owner-stages.sh needs $app on the emulator before it starts" >&2; exit 2; }
-done
 HOST=10.0.2.2
 # shellcheck source=scripts/host-ports.sh
 . "$ROOT/scripts/host-ports.sh"
@@ -44,8 +42,11 @@ cleanup() {
     dump blocking-set off >/dev/null 2>&1 || true
     adb shell am force-stop "$PKG" >/dev/null 2>&1 || true
     adb shell am force-stop "$TOOL" >/dev/null 2>&1 || true
+    adb uninstall "$TOOL" >/dev/null 2>&1 || true
+    adb uninstall "$WORKLOAD" >/dev/null 2>&1 || true
     [ -z "$SERVER" ] || kill "$SERVER" 2>/dev/null || true
     rm -rf "$WORK"
+    adb shell pm clear "$PKG" >/dev/null 2>&1 || true
 }
 check_evidence_on cleanup
 host_server --sentinel "$WORK/sentinel.log" || exit 1
@@ -60,10 +61,13 @@ ping_from_shell() { device 10 "printf 'GET /ping HTTP/1.1\r\nHost: x\r\nConnecti
 pongs() { grep -q pong <<<"$(ping_from_shell)"; }
 # This process's questions so far, and the word behind $1 in the stage's line.
 asked() { dump | sed -n 's/^owner-questions .* here \([0-9]*\)$/\1/p'; }
-stage() { dump | sed -n "s/^owner-stage \(.* \)\{0,1\}$1 \([a-z]*\).*/\2/p"; }
+stage() { dump | sed -n "s/^owner-stage \(.* \)\{0,1\}$1 \([a-z-]*\).*/\2/p"; }
 stage_is() { [ "$(stage "$1")" = "$2" ]; }
 says() { grep -qE "$1" <<<"$(dump)"; }
-covered() { dump | sed -n 's/^blocking on .* covered \([0-9]*\).*/\1/p'; }
+# A request to the test server whose host is a tracker's, from the shell: blocking reads the host, and covers no shell.
+tracker_pongs() {
+    grep -q pong <<<"$(device 10 "printf 'GET /ping HTTP/1.1\r\nHost: app-measurement.com\r\nConnection: close\r\n\r\n' | toybox nc -w 6 $HOST $PORT")"
+}
 tool_connects() { tag_log DatapavanTestTool | grep -c "^connect $HOST $PORT$" || true; }
 sentinel_lines() { wc -l <"$WORK/sentinel.log"; }
 vpn_up() {
@@ -75,7 +79,15 @@ start_tool() {
     adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" </dev/null >/dev/null
 }
 
+"$ROOT/scripts/test-tool/build.sh" >/dev/null
+"$ROOT/scripts/workload-app/build.sh" >/dev/null
+# The device's time before the install: a crash of the app from here on fails the check.
+run_mark=$(log_mark)
+adb install -r "$ROOT/android/app/build-advanced/outputs/apk/debug/app-debug.apk" >/dev/null
 clear_data "$PKG" || fail "the data of $PKG was not cleared"
+for app in "$TOOL" "$WORKLOAD"; do adb uninstall "$app" >/dev/null 2>&1 || true; done
+adb install "$ROOT/build/test-tool/test-tool.apk" >/dev/null
+adb install "$ROOT/build/workload-app/workload-app.apk" >/dev/null
 clear_log
 start_tool
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
@@ -115,22 +127,23 @@ for _ in $(seq 5); do pongs || fail "no answer in the second stage"; done
 [ "$(asked)" = "$before" ] || fail "with no rule, $(($(asked) - before)) questions were asked in the second stage"
 dump blocking-set on >/dev/null
 within 10 says '^blocking on ' || fail "blocking did not turn on"
-named=$(covered)
 before=$(asked)
 for _ in $(seq 5); do pongs || fail "no answer with blocking on"; done
 [ $(($(asked) - before)) -ge 5 ] || fail "with blocking on, flows were not asked about in the second stage"
+tracker_pongs || fail "a tracker's host was blocked in the shell, which has a name and is not covered: step 4 proves nothing"
 echo "ok: told once, the repair first; nothing asked without a rule, flows asked about with blocking on"
 
 echo "== 4. the third stage"
 dump owner-bounds 1 2 3 0 >/dev/null
 within 10 stage_is stage stopped || fail "not the third stage: $(dump | grep '^owner-stage')"
-covers_unnamed() { [ "$(covered)" = $((named + 1)) ]; }
-within 15 covers_unnamed || fail "blocking does not cover flows without a name: $(dump | grep '^blocking ')"
+within 15 stage_is covered true || fail "blocking does not cover flows without a name: $(dump | grep '^owner-stage')"
 before=$(asked)
 for _ in $(seq 5); do pongs || fail "no answer in the third stage"; done
 [ "$(asked)" = "$before" ] || fail "$(($(asked) - before)) questions were asked in the third stage"
+! tracker_pongs || fail "a tracker's connection without a name was not blocked"
+says '^blocked -1 app-measurement.com ' || fail "what was blocked in flows without a name is not counted: $(dump blocking | grep '^blocked')"
 dump blocking-set off >/dev/null
-echo "ok: nothing asked, connections go on, and blocking covers flows without a name"
+echo "ok: nothing asked, connections go on, and a tracker's without a name is blocked and counted"
 
 echo "== 5. the third stage with a tool"
 dump owner-bounds off >/dev/null
@@ -141,7 +154,7 @@ connects=$(tool_connects)
 within 10 pongs || fail "the shell has no answer while another app is chained"
 [ "$(tool_connects)" = "$connects" ] || fail "the shell, not chained, went through the tool before the stop"
 dump owner-bounds 1 2 1000000 0 >/dev/null
-unnamed_to_tool() { stage_is tool-out true && stage_is unnamed-to-tool true; }
+unnamed_to_tool() { stage_is tool-out true && stage_is unnamed tool; }
 within 30 unnamed_to_tool || fail "the tool was not left out, or unnamed flows do not go to it: $(dump | grep '^owner-stage')"
 within 20 pongs || fail "the shell has no answer through the tool"
 sleep 2
@@ -159,13 +172,44 @@ start_tool
 within 120 pongs || fail "the shell has no answer after the tool started again"
 echo "ok: through the tool, each connection once; no UDP; nothing past a stopped tool; again once it is back"
 
-echo "== 6. as before"
+echo "== 6. a WireGuard configuration beside the tool"
+# A configuration of this run alone, whose server is nowhere: nothing is to reach it.
+key() { head -c 32 /dev/urandom | base64; }
+adb shell run-as "$PKG" sh -c "'mkdir -p files && cat > files/beside.conf'" <<<"[Interface]
+PrivateKey = $(key)
+Address = 10.77.0.2/32
+[Peer]
+PublicKey = $(key)
+AllowedIPs = 0.0.0.0/0, ::/0
+Endpoint = 192.0.2.1:51820"
+kept=$(dump tunnel-store-add beside.conf local - | grep -E '^tunnel-store-(added|refused)' || true)
+adb shell run-as "$PKG" rm -f files/beside.conf </dev/null
+[ "$kept" = "tunnel-store-added 1" ] || fail "the configuration was not kept: ${kept:-no answer}"
+dump tunnel-store-route "$WORKLOAD" 1 >/dev/null
+nowhere() { stage_is tool-out false && stage_is unnamed nowhere; }
+within 30 nowhere || fail "the tool stayed out, or flows without a name have a way: $(dump | grep '^owner-stage')"
+seen=$(sentinel_lines)
+connects=$(tool_connects)
+for _ in $(seq 3); do
+    ! pongs || fail "with a tool and a configuration both in use, the shell got through"
+    device 6 "echo leak | toybox nc -w 3 $HOST $SENTINEL_PORT" >/dev/null
+done
+[ "$(sentinel_lines)" = "$seen" ] || fail "with both in use, the shell reached the sentinel: $(tail -3 "$WORK/sentinel.log")"
+[ "$(tool_connects)" = "$connects" ] || fail "with both in use, the shell went through the tool"
+dump tunnel-store-route "$WORKLOAD" 0 >/dev/null
+dump tunnel-store-remove 1 >/dev/null
+within 30 unnamed_to_tool || fail "without the configuration, the tool was not left out again: $(dump | grep '^owner-stage')"
+within 20 pongs || fail "without the configuration, the shell has no answer through the tool"
+echo "ok: with both in use, nothing by either nor directly; through the tool again without the configuration"
+
+echo "== 7. as before"
 dump owner-bounds off >/dev/null
-as_before() { stage_is tool-out false && stage_is unnamed-to-tool false; }
+as_before() { stage_is tool-out false && stage_is unnamed as-before; }
 within 30 as_before || fail "the tool stayed out: $(dump | grep '^owner-stage')"
 connects=$(tool_connects)
 within 20 pongs || fail "the shell has no answer once all is as before"
 [ "$(tool_connects)" = "$connects" ] || fail "the shell still goes through the tool"
 device 6 "echo control | toybox nc -w 3 $HOST $SENTINEL_PORT" >/dev/null
-[ "$(sentinel_lines)" -gt "$seen" ] || fail "the sentinel sees no direct connection either: step 5 proves nothing"
+[ "$(sentinel_lines)" -gt "$seen" ] || fail "the sentinel sees no direct connection either: steps 5 and 6 prove nothing"
+no_crash_since "$run_mark" || fail "$(crash_said $? verify-owner-stages.sh "$PKG")"
 echo "Android asked by stages: every stage walked"
