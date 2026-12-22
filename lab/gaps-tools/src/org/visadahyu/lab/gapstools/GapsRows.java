@@ -545,7 +545,7 @@ public final class GapsRows {
                 Map<String, String> k = keys(rest);
                 if (rest.startsWith("active ")) active.add(k);
                 if (rest.startsWith("network ") && k.getOrDefault("transports", "").contains("vpn")) listed = true;
-                if (rest.startsWith("interface ") && k.getOrDefault("name", "").startsWith("tun")) {
+                if (rest.startsWith("interface ") && k.getOrDefault("name", "").matches("tun[0-9]+")) {
                     tun = k.get("name") + " " + k.getOrDefault("addresses", "-").replaceAll("fe80::[^,]*,?", "");
                 }
             }

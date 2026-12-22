@@ -26,8 +26,10 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 OUT="$ROOT/build/gaps-tools"
 
 rm -rf "$OUT" && mkdir -p "$OUT/classes"
-# With the reference observer's packet code, which has nothing of Android's, so that its tests run here too.
+# With the reference observer's packet code and the probe's rule for a VPN's interface name, which have nothing of Android's, so
+# that their tests run here too.
 javac --release 17 -XDsuppressNotes -d "$OUT/classes" $(find "$HERE/src" "$HERE/test" -name '*.java') \
-    "$ROOT/lab/gaps-observer/src/org/visadahyu/lab/gapsobserver/ObserverPackets.java"
+    "$ROOT/lab/gaps-observer/src/org/visadahyu/lab/gapsobserver/ObserverPackets.java" \
+    "$ROOT/lab/gaps-probe/src/org/visadahyu/lab/gapsprobe/TunnelName.java"
 # The tests read the published results.csv too, from the repository's root.
 java -Dgaps.root="$ROOT" -cp "$OUT/classes" org.visadahyu.lab.gapstools.GapsToolsTest

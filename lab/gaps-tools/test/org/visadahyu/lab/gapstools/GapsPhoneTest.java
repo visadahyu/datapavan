@@ -245,6 +245,9 @@ final class GapsPhoneTest {
                 + "getAllNetworks, interface tun0 10.222.0.1/32; no VPN: own network not a VPN (wifi), no VPN in getAllNetworks, no tun interface; the VPN: the lab's "
                 + "reference observer, whose tunnel takes the probe and its peer, then its peer alone (left out); 2 sessions of one phone, not restarted between them; no capture: the phone gives none", row.get("measured"));
         equal(GapsPhone.REFERENCE_ONLY, row.get("observers"));
+        // The kernel's own "tunl0" is no VPN's interface: with no VPN, it changes no fact.
+        edit(top, "session-1/probe.log", "vpn-seen none done", "vpn-seen none interface name=tunl0 up=false addresses=-\nvpn-seen none done");
+        equal("held", column(GapsRows.rows(top).get(0)).get("result"));
         // Left out, and the phone hides the tunnel's interface: held by the source, and yet a fact that differs.
         edit(top, "session-2/probe.log", "vpn-seen left-out interface name=tun0 up=true addresses=10.222.0.1/32\n", "");
         trigger(top, "left-out is \"own-vpn=false listed=true tun=false\" on the phone");
@@ -329,6 +332,28 @@ final class GapsPhoneTest {
         refused(() -> GapsRows.rows(edit(run("proc-net", times(2, procNet("refused error=EACCES"))), "session-2/run.txt", "SM-A405FN", "SM-A505FN")), "one run, one phone");
         refused(() -> GapsRows.rows(edit(run("proc-net", times(2, procNet("refused error=EACCES"))), "session-1/run.txt", "device SM-A405FN", "device SM-A405FN\ntest_emulator yes")),
                 "a dry run on an emulator is never counted");
+    }
+
+    static void testAVpnsInterfaceNameExactly() {
+        for (String name : List.of("tun0", "tun1", "tun12")) check(org.visadahyu.lab.gapsprobe.TunnelName.vpn(name), name);
+        for (String name : List.of("tunl0", "tun", "tun0a", "atun0", "ip6tnl0", "wlan0", "")) check(!org.visadahyu.lab.gapsprobe.TunnelName.vpn(name), name);
+        check(!org.visadahyu.lab.gapsprobe.TunnelName.vpn(null), "no name");
+    }
+
+    // A step of the probe that threw says "done" all the same: its session counts only with each of its trials, once.
+    static void testPhoneStepsAreWhole() throws Exception {
+        String last = "short-lived udp-closed trial=19 local=40019\n";
+        for (String[] e : new String[][] {{last, "", "trial 19 has 0"}, {last, last + last, "trial 19 has 2"},
+                {last, last + "short-lived udp-closed trial=20 local=40020\n", "has 21 trials, not 20"},
+                {last, last + "short-lived udp-closed error x\n", "ended in an error"}, {last, last + "short-lived udp-closed error\n", "ended in an error"},
+                {last, last + "withheld: a line the privacy check does not allow\n", "a line of it was withheld"}}) {
+            Path top = edit(run("short-lived", times(5, shortLived(20, 18, 0))), "session-3/probe.log", e[0], e[1]);
+            refused(() -> GapsRows.rows(top), e[2]);
+        }
+        refused(() -> GapsRows.rows(edit(run("proc-net", times(2, procNet("refused error=EACCES"))), "session-2/probe.log", "proc-net once done", "proc-net once error x\nproc-net once done")),
+                "ended in an error");
+        Path lookups = edit(run("carried-by-system", times(5, resolver(0, ""))), "session-1/probe.log", " trial=7 ", " trial=6 ");
+        refused(() -> GapsRows.rows(lookups), "trial 6 has 2");
     }
 
     static void testPhoneSessionsApart() throws Exception {

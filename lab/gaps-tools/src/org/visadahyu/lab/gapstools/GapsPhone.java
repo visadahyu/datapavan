@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -93,6 +94,7 @@ final class GapsPhone {
         for (String fact : List.of("ended", "restored")) {
             if (!run.fact(fact).equals("yes")) throw new IllegalStateException("a session on a phone without \"" + fact + " yes\" in run.txt (" + run.fact(fact) + ")");
         }
+        whole(run);
         if (run.observer().equals("none") != run.fact("behaviour").equals("proc-net") || run.observer().equals("advanced")) {
             throw new IllegalStateException("a session on a phone observed by " + run.observer() + ": its only VPN is the reference observer");
         }
@@ -113,6 +115,28 @@ final class GapsPhone {
             }
         }
         if (!before.isEmpty()) throw new IllegalStateException("no reading of the observer's tunnel after the step " + String.join(", ", before.keySet()));
+    }
+
+    /**
+     * Refuses a session whose probe did not run its steps whole: a step that threw ends with "done" all the same, after an
+     * "error", and one of a timing part then lacks trials, which would count as if it had been asked for fewer.
+     */
+    static void whole(GapsRows.GapsRun run) {
+        String behaviour = run.fact("behaviour");
+        for (String line : run.probe) {
+            if (line.matches("\\S+ \\S+ error( .*)?") || line.startsWith("withheld:")) throw new IllegalStateException("a step of the probe ended in an error, or a line of it was withheld: " + line);
+        }
+        if (!GapsRows.timing(run)) return;
+        int trials = Integer.parseInt(run.fact("trials"));
+        for (String step : behaviour.equals("short-lived") ? List.of("udp-closed", "udp-open", "tcp-closed", "tcp-open") : List.of("resolve-opportunistic")) {
+            List<String> said = run.probeLines(behaviour + " " + step).stream().filter(k -> k.containsKey("trial")).map(k -> k.get("trial")).toList();
+            for (int i = 0; i < trials; i++) {
+                if (Collections.frequency(said, Integer.toString(i)) != 1) {
+                    throw new IllegalStateException("the step " + step + " has not each of its " + trials + " trials once: trial " + i + " has " + Collections.frequency(said, Integer.toString(i)));
+                }
+            }
+            if (said.size() != trials) throw new IllegalStateException("the step " + step + " has " + said.size() + " trials, not " + trials);
+        }
     }
 
     /** The registered facts a session's part differs in, each a trigger. */
