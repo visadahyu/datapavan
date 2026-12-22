@@ -549,27 +549,33 @@ replaced, never after a death; and the network part asked Android for no start e
 - Neither needs a permission, a foreground service or an exported component.
 
 **Only where the tunnel was meant to run:**
-- it ran in this boot, and the user did not stop it;
+- it ran in this boot, and the user did not stop it, nor, before an update, open the network screen with the tunnel off, as
+  after a "Force stop" in Android's settings, which tells the app nothing;
 - no other VPN took the slot: `VpnService.prepare` is not called, and Android gives a tunnel only to the app that holds it;
 - onboarding is done;
-- with sealed settings that do not open, after a death alone, and every app is then held until they do (ADR 0047).
+- with sealed settings that do not open, or were lost, after a death alone, and every app is then held as at any start (ADR
+  0047).
 
 A restart of the phone changes nothing: without always-on the tunnel stays off, as above.
 
 **At most three starts in a row.** Android itself waits longer before each: 1 s, then 4 and 16. A row ends when the user or
 Android's always-on VPN starts the tunnel, or when it ran for ten minutes. After the third the tunnel stays off, and one
-notification says that Datapavan's VPN is off and that no app's traffic goes through it until the user turns it on. It is made
-ready before the second start in a row and goes once that tunnel ran for ten seconds, since Android may give up an app that
-crashes twice within a minute, and nothing would then be left to say so. From Android 13 it needs the user's leave for
-notifications.
+notification says that Datapavan's VPN is off and that no app's traffic goes through it until the user turns it on. The same
+notification is shown before each start, while the tunnel is off: Android gives up an app that crashes again within a minute or
+two, before its tunnel is up, and nothing would then be left to say so. Before the first start in a row it makes no sound and
+goes as the tunnel is up; before the next ones it sounds, and goes once the tunnel ran for ten seconds. From Android 13 it needs
+the user's leave for notifications. While the sealed settings do not open, no count is kept, and Android's own waits alone
+bound a row.
 
-**What is kept:** one number, the starts in a row, beside the boot the tunnel last ran in, which was kept already
-(`network_state`, sealed; ADR 0047), with no time and no cause. A wipe takes both.
+**What is kept:** the starts in a row, one number, beside the boot the tunnel last ran in, which was kept already
+(`network_state`, sealed; ADR 0047), with no time and no cause; and where the network screen was opened with the tunnel off
+though nothing ended it, Android's own time of Advanced's last install, until the tunnel runs again. A wipe takes all three.
 
 **What stays.** Apps go out directly until the tunnel is back: some seconds, which `lab/handover` measures on each version. A
 "Force stop" in Android's settings is the user's own stop, and nothing starts after it. Phones whose makers end background
 apps in ways of their own are not measured.
 
 **The check** (`lab/handover`, always-on off and on): the tunnel comes back by itself after a death and after an update; it stays
-off after the user's stop and a death, and while the lab's own VPN holds the slot through a death and an update; and in a
-crash loop it comes back three times at the most, and then the notification stands.
+off after the user's stop and a death, after a "Force stop" and an update, and while the lab's own VPN holds the slot through a
+death and an update; in a crash loop it comes back three times at the most, and then the notification stands; and no
+notification says that the VPN is off once it is on again.

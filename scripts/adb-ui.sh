@@ -80,6 +80,18 @@ kill_app_process() {
     adb shell su 0 kill -9 "$2" </dev/null 2>/dev/null
 }
 
+# Ends the network process of Datapavan Advanced ($1) the same way and waits until it is gone, its tunnel with it. A tunnel that
+# was meant to run is back in a new process a second or two later (ADR 0034, amended on 2026-12-22), so the moment without the
+# VPN may pass between two looks, and is not waited for.
+end_network_process() {
+    local pid
+    pid=$(adb shell pidof "$1:network" </dev/null | tr -d '\r')
+    [ -n "$pid" ] || { echo "end_network_process: no process of the network part's" >&2; return 1; }
+    kill_app_process "$1" "$pid" || { echo "end_network_process: the process $pid could not be killed" >&2; return 1; }
+    within 20 network_process_other "$1" "$pid" || { echo "end_network_process: the process $pid is still there" >&2; return 1; }
+}
+network_process_other() { [ "$(adb shell pidof "$1:network" </dev/null | tr -d '\r')" != "$2" ]; }
+
 # `adb shell am start -W` with the arguments given, bounded at 60 s: on Android 11 a start that drew no window, and so
 # wrote no "Displayed" line, waited for ever (2026-12-09, seen on dp-api30). After 60 s it says so on stderr and returns 0:
 # each caller then waits for what the start was for (a fixture's "done", a screen's id, the tunnel). Otherwise its

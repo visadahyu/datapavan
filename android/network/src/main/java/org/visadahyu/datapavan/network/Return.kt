@@ -22,10 +22,17 @@ import org.visadahyu.datapavan.setup.Setup
  *   tunnel is meant to run ([NetworkVpnService.onStartCommand]).
  * - **After an update** Android tells the app that it was replaced ([Replaced]).
  *
- * Only where the tunnel was meant to run: it ran in this boot, and neither the user nor another VPN ended it since
+ * Only where the tunnel was meant to run: it ran in this boot, neither the user nor another VPN ended it since, and after an
+ * update the user had not seen it off either, as after a "Force stop" in Android's settings, which tells the app nothing
  * ([TunnelState.meantToRun]). Never before onboarding is done, and never over another VPN: `VpnService.prepare`, which could
  * take another's slot, is not called, and where another app holds it `establish` gives no tunnel, which ends the return as
  * [NetworkVpnService.onRevoke] would have. At most [MOST] times in a row; then the tunnel stays off, and one notification says so.
+ *
+ * That notification is shown before each return, without a sound before the first in a row, and goes once the tunnel is back:
+ * where the process crashes again before that, within a minute or two, Android gives the app up (AOSP's `AppErrors`, Android
+ * 10 to 16), nothing of the network part's runs any more to say so, and the notification stands. A crash later on Android
+ * tries again, since it holds the process of a VPN that is up; not while a screen of the network part is open, where Android's
+ * own dialog says that the app stopped.
  */
 internal object Return {
     /** What ended the tunnel: its process died, or Advanced was replaced by an update. */
@@ -39,8 +46,14 @@ internal object Return {
     /** A tunnel that ran for this long ended a row: the next death begins a new one. */
     const val SOUND_MS = 10 * 60 * 1_000L
 
-    /** The notice made ready before a second start in a row goes once the tunnel ran for this long. */
+    /** From the second return in a row on, the notice goes once the tunnel ran for this long; the first's goes as it is up. */
     const val UP_MS = 10_000L
+
+    /** How many returns in a row came before the one under way, as [decide] read it. Main thread only. */
+    private var before = 0
+
+    /** Whether [start] holds a binding of the service. Main thread only. */
+    private var bound = false
 
     /**
      * What to do after [after]. [meant] is whether the tunnel was meant to run, null where the sealed settings cannot be
@@ -54,42 +67,69 @@ internal object Return {
         else -> Next.START
     }
 
-    /**
-     * Whether the notice that the tunnel is off is shown before this start, the [inARow]th after another: from the second on.
-     * Where the process dies again before the tunnel is up, Android itself may give the app up (a second crash within a
-     * minute), and nothing of the network part's runs any more to say so: the notice then stands.
-     */
-    fun noticeFirst(inARow: Int): Boolean = inARow >= 1
+    /** Whether the notice before a return sounds, after [inARow] others: not for one death alone, a second or two before it goes. */
+    fun sounds(inARow: Int): Boolean = inARow >= 1
+
+    /** How long the notice stays once the tunnel is back, after [inARow] others ([UP_MS]). */
+    fun noticeStaysMs(inARow: Int): Long = if (inARow == 0) 0 else UP_MS
 
     /**
-     * Reads the settings once they opened, off the main thread, decides, and keeps the count on the disk before anything can
-     * die again; then [then] on the main thread.
+     * Whether the tunnel was meant to run, for [next]: what [stored] says, or null where the settings are not [open], or
+     * were [lost], which leaves nothing that says it.
      */
-    fun decide(context: Context, after: After, then: (Next) -> Unit) {
+    fun meant(open: Boolean, lost: Boolean, stored: () -> Boolean): Boolean? = if (open && !lost) stored() else null
+
+    /**
+     * Reads the settings once they opened, on the process's worker, since keeping the count asks the Keystore; decides, and
+     * keeps the count on the disk before anything can die again; then [then] on the main thread, which shows the notice
+     * ([begins], [gaveUp]) where nothing else decided meanwhile. While the settings are not open no count is kept, and only
+     * Android's own growing waits bound a row.
+     */
+    fun decide(context: Context, after: After, then: (Next) -> Unit) = NetworkProcess.later {
         val sealed = SealedSettings.of(context)
         sealed.afterOpen {
             val open = sealed.state == SealedSettings.State.OPEN
             val row = if (open) TunnelState.returns(context) else 0
             val next = next(
                 after,
-                meant = if (open) TunnelState.meantToRun(context) else null,
+                meant = meant(open, sealed.lost) { TunnelState.meantToRun(context, after) },
                 setupDone = Setup.done(context),
                 inARow = row,
             )
             Log.i(TAG, "After ${if (after == After.DEATH) "its process died" else "an update"}: $next, $row in a row before")
-            when (next) {
-                Next.START -> {
-                    if (open) TunnelState.returned(context, row + 1)
-                    if (noticeFirst(row)) Notices.show(context, Notices.Kind.STOPPED, true)
-                }
-                Next.GIVE_UP -> {
-                    TunnelState.stopped(context)
-                    Notices.show(context, Notices.Kind.STOPPED, true)
-                }
-                Next.STAY_OFF -> Unit
+            if (next == Next.START && open) TunnelState.returned(context, row + 1)
+            Handler(Looper.getMainLooper()).post {
+                before = row
+                then(next)
             }
-            Handler(Looper.getMainLooper()).post { then(next) }
         }
+    }
+
+    /** The notice before a return: shown while the tunnel is off, and taken away by [back]. Main thread only, as the next three. */
+    fun begins(context: Context) {
+        // One left standing by the return before would keep this one from sounding.
+        if (before == 1) Notices.show(context, Notices.Kind.STOPPED, false)
+        Notices.show(context, Notices.Kind.STOPPED, true, quiet = !sounds(before))
+    }
+
+    /** The tunnel is back: how long the notice stays ([noticeStaysMs]). */
+    fun back(): Long = noticeStaysMs(before)
+
+    /** The tunnel stays off until the user starts it, and the notice says so. */
+    fun gaveUp(context: Context) {
+        TunnelState.stopped(context)
+        Notices.show(context, Notices.Kind.STOPPED, true)
+    }
+
+    /**
+     * A return whose tunnel could not be set up: another VPN took the slot while nothing of the network part ran, or the
+     * user took the consent back ([slotGone]), which Android then told nobody ([NetworkVpnService.onRevoke]); or Android or
+     * the engine failed, which the notice says.
+     */
+    fun failed(context: Context, slotGone: Boolean) {
+        if (!slotGone) return gaveUp(context)
+        TunnelState.revoked(context)
+        Notices.show(context, Notices.Kind.STOPPED, false)
     }
 
     /**
@@ -104,17 +144,19 @@ internal object Return {
             app.startService(intent)
         } catch (e: IllegalStateException) {
             Log.i(TAG, "Android starts no service from the background here: it is bound first", e)
+            bound = true
             if (!app.bindService(intent, Holding, Context.BIND_AUTO_CREATE)) release(app)
         }
     }
 
-    /** Lets go of the binding of [start], once the service was started itself, or could not set the tunnel up. */
-    fun release(context: Context) = try {
+    /**
+     * Lets go of the binding of [start], if any: once the service was started itself, by the return, the user or Android, or
+     * could not set the tunnel up. Held any longer, it would keep the service after the user's stop.
+     */
+    fun release(context: Context) {
+        if (!bound) return
+        bound = false
         context.applicationContext.unbindService(Holding)
-    } catch (e: IllegalArgumentException) {
-        // Never bound: Android let the service start.
-        Log.d(TAG, "No binding to let go of", e)
-        Unit
     }
 
     private object Holding : ServiceConnection {
@@ -131,7 +173,16 @@ internal object Return {
             // With Android's always-on VPN set for it, Android starts the network part itself: whichever comes second finds the
             // tunnel up, or its start under way.
             decide(context, After.UPDATE) { next ->
-                if (next == Next.START && !NetworkVpnService.running.value) start(context)
+                if (!NetworkVpnService.running.value) {
+                    when (next) {
+                        Next.START -> {
+                            begins(context)
+                            start(context)
+                        }
+                        Next.GIVE_UP -> gaveUp(context)
+                        Next.STAY_OFF -> Unit
+                    }
+                }
                 pending.finish()
             }
         }

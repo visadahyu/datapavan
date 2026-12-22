@@ -2,6 +2,7 @@ package org.visadahyu.datapavan.network
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.network.Return.After.DEATH
@@ -33,9 +34,33 @@ class ReturnTest {
             assertEquals(listOf(START, START, START, GIVE_UP, GIVE_UP), (0..4).map { next(after, inARow = it) })
             assertEquals("not meant to run: nothing to give up", STAY_OFF, next(after, meant = false, inARow = 3))
         }
-        assertFalse("one death alone says nothing", Return.noticeFirst(0))
-        assertTrue("a second in a row may be the last Android allows", Return.noticeFirst(1))
-        assertTrue(Return.noticeFirst(2))
+    }
+
+    @Test
+    fun oneDeathAloneMakesNoSoundAndItsNoticeGoesWithTheReturn() {
+        assertFalse("one death alone does not sound", Return.sounds(0))
+        assertEquals("and its notice goes as soon as the tunnel is back", 0L, Return.noticeStaysMs(0))
+        for (row in 1..2) {
+            assertTrue("$row in a row before sound", Return.sounds(row))
+            assertEquals("and stay a while, in which the next may come", Return.UP_MS, Return.noticeStaysMs(row))
+        }
+    }
+
+    @Test
+    fun lostOrClosedSettingsSayNothingOfTheTunnel() {
+        assertEquals(true, Return.meant(open = true, lost = false) { true })
+        assertEquals(false, Return.meant(open = true, lost = false) { false })
+        // Lost settings are open and empty: read as an answer, they would leave the tunnel off after a death.
+        assertNull("lost", Return.meant(open = true, lost = true) { false })
+        assertNull("not open", Return.meant(open = false, lost = false) { false })
+        assertEquals("the tunnel comes back, and holds every app", START, next(DEATH, meant = Return.meant(open = true, lost = true) { false }))
+    }
+
+    @Test
+    fun anUpdateStartsNoTunnelThatTheUserSawOff() {
+        assertFalse("never seen off", TunnelState.offBefore(null, 20))
+        assertTrue("seen off under the install before", TunnelState.offBefore(10, 20))
+        assertFalse("the screen opened since the update, before its return", TunnelState.offBefore(20, 20))
     }
 
     @Test

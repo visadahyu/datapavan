@@ -15,13 +15,14 @@ import org.visadahyu.datapavan.safety.capabilitiesOrNull
  * What the network part knows of Android's VPN settings for it (W9, part 2): always-on and "Block connections without
  * VPN" as the running tunnel reads them (`VpnService.isAlwaysOn`, `isLockdownEnabled`, Android 10 and later, which
  * Android answers only to the VPN's own app while its tunnel is established, read in AOSP's `VpnManagerService`), at
- * its start and again at each decision that needs them ([read]), the
- * boot it last ran in, for "Off until you turn it on" after a restart without always-on (ADR 0034), whether the
- * tiles are in Quick Settings, and the narrowest first hop's MTU of the tunnel's latest two runs ([narrowestMtu]). They
- * hold no app and no destination, and since W9's threat model's fixes (m2; its audit's J10) they are the seventh section of the settings sealed under key A ([SealedSettings], [Stores.NETWORK_STATE]): that
- * another VPN or the user took Advanced's slot, always-on, lockdown and the tiles are not in a plain file. While those
- * settings cannot be opened, the slot reads as taken ([slotTaken]), so that the tile opens the screen rather than take a
- * slot another VPN may hold.
+ * its start and again at each decision that needs them ([read]), the boot it last ran in, for "Off until you turn it on"
+ * after a restart without always-on (ADR 0034), whether the tiles are in Quick Settings, the narrowest first hop's MTU of
+ * the tunnel's latest two runs ([narrowestMtu]), and for its return by itself ([Return]) how many came in a row
+ * ([returns]) and whether the user had seen it off ([seenOff]). They hold no app and no destination, and since W9's threat
+ * model's fixes (m2; its audit's J10) they are the seventh section of the settings sealed under key A ([SealedSettings],
+ * [Stores.NETWORK_STATE]): that another VPN or the user took Advanced's slot, always-on, lockdown and the tiles are not in
+ * a plain file. While those settings cannot be opened, the slot reads as taken ([slotTaken]), so that the tile opens the
+ * screen rather than take a slot another VPN may hold.
  */
 internal object TunnelState {
     private val alwaysOnFlow = MutableStateFlow<Boolean?>(null)
@@ -60,6 +61,7 @@ internal object TunnelState {
                 putBoolean(LOCKDOWN, lockdown)
                 putInt(BOOT, boot)
                 remove(SLOT_TAKEN)
+                remove(SEEN_OFF)
             }
         }
     }
@@ -73,6 +75,7 @@ internal object TunnelState {
         if (prefs.contains(BOOT) || (byUser && prefs.contains(SLOT_TAKEN))) {
             prefs.edit {
                 remove(BOOT)
+                remove(SEEN_OFF)
                 if (byUser) remove(SLOT_TAKEN)
             }
         }
@@ -89,21 +92,43 @@ internal object TunnelState {
     fun revoked(context: Context) = write(context) { prefs ->
         prefs.edit {
             remove(BOOT)
+            remove(SEEN_OFF)
             putBoolean(SLOT_TAKEN, true)
         }
     }
 
     /**
-     * Whether the tunnel was meant to run when its process ended (ADR 0034, amended on 2026-12-22): it ran in this boot
-     * ([ran]), and neither the user ([stopped]) nor another VPN ([revoked]) ended it since.
+     * The user opened the network screen, which says that the tunnel is off, and it ran in this boot with nothing told of its
+     * end: a "Force stop" in Android's settings ends it so, and an update weeks later must not start it ([meantToRun]). Kept
+     * until it runs again, as Android's time of Advanced's last install, so that a screen opened just after an update, before
+     * the update's own return, is told from one opened before it.
      */
-    fun meantToRun(context: Context): Boolean {
+    fun seenOff(context: Context) {
+        if (NetworkVpnService.running.value) return
+        val installed = installed(context)
+        write(context) { prefs -> if (prefs.contains(BOOT) && !prefs.contains(SEEN_OFF)) prefs.edit { putLong(SEEN_OFF, installed) } }
+    }
+
+    /** When Android last installed or updated Advanced. */
+    private fun installed(context: Context): Long = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+
+    /**
+     * Whether the tunnel was meant to run when [after] ended it (ADR 0034, amended on 2026-12-22): it ran in this boot
+     * ([ran]), and neither the user ([stopped]) nor another VPN ([revoked]) ended it since; and before an update the user had
+     * not seen it off ([seenOff]). After a death Android itself says that it still ran.
+     */
+    fun meantToRun(context: Context, after: Return.After): Boolean {
         val prefs = prefs(context)
-        return meantToRun(prefs.getInt(BOOT, -1), boot(context), prefs.getBoolean(SLOT_TAKEN, false))
+        val seen = if (prefs.contains(SEEN_OFF)) prefs.getLong(SEEN_OFF, 0) else null
+        return meantToRun(prefs.getInt(BOOT, -1), boot(context), prefs.getBoolean(SLOT_TAKEN, false)) &&
+            (after == Return.After.DEATH || !offBefore(seen, installed(context)))
     }
 
     /** The rule of [meantToRun], for the JVM tests. */
     fun meantToRun(ranIn: Int, now: Int, slotTaken: Boolean): Boolean = ranIn >= 0 && ranIn == now && !slotTaken
+
+    /** Whether the user saw the tunnel off ([seenOff], null for never) before the update that Android [installed]. */
+    fun offBefore(seen: Long?, installed: Long): Boolean = seen != null && seen != installed
 
     /** How many times in a row the tunnel was started again by itself ([Return]); a number alone. */
     fun returns(context: Context): Int = prefs(context).getInt(RETURNS, 0)
@@ -230,6 +255,7 @@ internal object TunnelState {
     private const val BOOT = "boot"
     private const val SLOT_TAKEN = "slot_taken"
     private const val RETURNS = "returns"
+    private const val SEEN_OFF = "seen_off"
     private const val MTU = "mtu"
     private const val MTU_BEFORE = "mtu_before"
     private const val TILE = "tile_"

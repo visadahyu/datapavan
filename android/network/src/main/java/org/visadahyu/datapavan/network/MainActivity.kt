@@ -262,6 +262,11 @@ class MainActivity : ComponentActivity() {
         LockGate.guard(this) { opened(savedInstanceState) }
     }
 
+    override fun onStart() {
+        super.onStart()
+        TunnelState.seenOff(this)
+    }
+
     /** The screen's set-up, once Advanced's own lock is open: its reads, its loop and its content. */
     private fun opened(savedInstanceState: Bundle?) {
         readAtEachStart()

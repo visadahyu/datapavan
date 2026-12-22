@@ -44,7 +44,8 @@ import org.visadahyu.datapavan.network.log.LogRecord
  * and with [VpnService.SERVICE_INTERFACE] when the user made the network part the always-on VPN. Both start the
  * tunnel. Android binds to the service while the tunnel is up, which keeps it running (ADR 0034). The second, before
  * onboarding has run to its end, as after a wipe, holds every app until onboarding's start step is passed ([holding];
- * N5, the maintainer's decision of 2026-11-30, ADR 0047 decision 7).
+ * N5, the maintainer's decision of 2026-11-30, ADR 0047 decision 7). After its process died, and after an update, the tunnel
+ * starts again by itself where it was meant to run ([Return]).
  */
 class NetworkVpnService : VpnService() {
     private var active = false
@@ -430,6 +431,9 @@ class NetworkVpnService : VpnService() {
     private var returning = false
     private val soundCheck = Any()
 
+    /** Whether the last [establish] gave no tunnel because the VPN slot is not Advanced's, rather than by a failure. */
+    private var slotGone = false
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent == null) {
             comeBack()
@@ -440,6 +444,7 @@ class NetworkVpnService : VpnService() {
             ACTION_STOP -> {
                 TunnelState.stopped(this, byUser = true)
                 stop()
+                Notices.show(this, Notices.Kind.STOPPED, false)
             }
             // The tunnels' routes before the chain, from the store as it stands: an app the screen moved from the tool
             // to a configuration has its tunnel's route in the engine before it leaves the chain's list, so that it
@@ -464,9 +469,10 @@ class NetworkVpnService : VpnService() {
             }
             ACTION_RETURN -> startReturned(intent)
             else -> {
-                // The user's own start, or Android's always-on VPN's: a row of returns ends with it.
+                // The user's own start, or Android's always-on VPN's: a row of returns ends with it, and one under way.
                 if (!active) {
                     returning = false
+                    Return.release(this)
                     TunnelState.ranSound(this)
                 }
                 meant = true
@@ -484,13 +490,24 @@ class NetworkVpnService : VpnService() {
         Return.decide(this, Return.After.DEATH) { next ->
             // A start or a stop that came meanwhile decides.
             if (ticket != starts || active) return@decide
-            if (next == Return.Next.START) startReturned(null) else stop()
+            when (next) {
+                Return.Next.START -> {
+                    Return.begins(this)
+                    startReturned(null)
+                }
+                Return.Next.GIVE_UP -> {
+                    Return.gaveUp(this)
+                    stop()
+                }
+                Return.Next.STAY_OFF -> stop()
+            }
         }
     }
 
     /** The tunnel's start by itself, once [Return.decide] said so. */
     private fun startReturned(intent: Intent?) {
-        if (active) return
+        // The tunnel is up already: the start that [returned] asks for, or another's that came first.
+        if (active) return Return.release(this)
         meant = true
         returning = true
         startMeasured(intent)
@@ -508,7 +525,7 @@ class NetworkVpnService : VpnService() {
 
     /**
      * Once a returned tunnel is up: the service is started, where it was only bound for the return, which Android allows now
-     * that it has bound it as a VPN's; the notice made ready for it goes after a while, and the row ends after a longer one.
+     * that it has bound it as a VPN's; the notice shown before it goes, and the row ends after a longer while.
      */
     private fun returned() {
         try {
@@ -517,7 +534,7 @@ class NetworkVpnService : VpnService() {
             Log.w(TAG, "The service was not started after its tunnel's return", e)
         }
         Return.release(this)
-        main.postDelayed({ Notices.show(this, Notices.Kind.STOPPED, false) }, soundCheck, Return.UP_MS)
+        main.postDelayed({ Notices.show(this, Notices.Kind.STOPPED, false) }, soundCheck, Return.back())
     }
 
     /**
@@ -1777,8 +1794,7 @@ class NetworkVpnService : VpnService() {
         val established = establish(wantedSetup())
         // null: the user's consent is missing or was withdrawn.
         if (established == null || !startEngine(established)) {
-            // Another VPN took the slot while nothing of the network part ran, which Android then told nobody ([onRevoke]).
-            if (established == null && returning) TunnelState.revoked(this)
+            if (returning) Return.failed(this, slotGone = established == null && slotGone)
             stop()
             return
         }
@@ -1970,12 +1986,15 @@ class NetworkVpnService : VpnService() {
             }
         }
         val tunnel = try {
-            builder.establish()
+            // null: the VPN slot is another app's, or the user's consent is missing.
+            builder.establish().also { slotGone = it == null }
         } catch (e: IllegalStateException) {
             Log.w(TAG, "The tunnel could not be set up", e)
+            slotGone = false
             null
         } catch (e: SecurityException) {
             Log.w(TAG, "The tunnel was not allowed", e)
+            slotGone = false
             null
         }
         if (tunnel != null) setup = wanted.copy(allowedApps = allowed, disallowedApps = disallowed)
@@ -2027,7 +2046,7 @@ class NetworkVpnService : VpnService() {
         starts++
         meant = false
         close()
-        if (returning) Return.release(this)
+        Return.release(this)
         returning = false
         stopSelf()
     }
@@ -2106,6 +2125,7 @@ class NetworkVpnService : VpnService() {
     override fun onRevoke() {
         TunnelState.revoked(this)
         stop()
+        Notices.show(this, Notices.Kind.STOPPED, false)
     }
 
     override fun onCreate() {
