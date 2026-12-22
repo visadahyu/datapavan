@@ -5,13 +5,17 @@ software installed, in place of "Not from a known app store". Its rule reads wha
 ships only once the lab has measured what that is: decision 5's item 1. DESIGN §13.3's BH10 takes the rows for a store,
 the phone's package installer and adb first, on the emulators and the A40, and fixes the rule against them only.
 
-**Status: run twice on Android 10 to 16 on 2026-12-22. The second run
-([51016969388](https://github.com/visadahyu/datapavan/actions/runs/51016969388), at 4aa772cb) is whole on all seven
-versions, 16 cases each, and its 112 rows are the ones the rules are fixed against.** The first
+**Status: run five times on Android 10 to 16 on 2026-12-22. The fifth run
+([51160301040](https://github.com/visadahyu/datapavan/actions/runs/51160301040), at 89aad2a7) is whole on all seven
+versions, 19 cases each, and its 133 rows are the ones the rules are held against.** The first
 ([51001807238](https://github.com/visadahyu/datapavan/actions/runs/51001807238), at cad5a04b) was whole on 11, 12, 13, 14
-and 16 and gave the same values there; a third ([51033127331](https://github.com/visadahyu/datapavan/actions/runs/51033127331),
-at 2559ac1d) was whole on all seven, with the same 112 rows, and read the page's line and button too. Three cases added after
-the unit's review (below) wait for the next run. The rows of the package installer and of adb were in the platform gaps' register
+and 16 and gave the same values there; the second
+([51016969388](https://github.com/visadahyu/datapavan/actions/runs/51016969388), at 4aa772cb) was whole on all seven with 16
+cases each, and the rules were fixed against its 112 rows; a third ([51033127331](https://github.com/visadahyu/datapavan/actions/runs/51033127331),
+at 2559ac1d) was whole on all seven, with the same 112 rows, and read the page's line and button too. The fourth
+([51052355263](https://github.com/visadahyu/datapavan/actions/runs/51052355263), at b84bd8ee) had the three cases added after
+the unit's review; one of them, `shell-hidden`, was judged wrongly by the check, which the fifth has right. The 112 rows were
+the same in both. The rows of the package installer and of adb were in the platform gaps' register
 already, for every version but 13. The rows for a maker's or an operator's agent, with a lab SIM, and after a factory
 reset, wait for both. The A40 is not run.
 
@@ -85,7 +89,7 @@ expectation once.
 
 ## Results
 
-Run 51016969388. Every row is in `android/app/src/test/resources/install-sources.tsv`, where the rule's test reads it. The
+Run 51160301040. Every row is in `android/app/src/test/resources/install-sources.tsv`, where the rule's test reads it. The
 lab's fixtures by their last word (store, system, reader); "installer" is `com.google.android.packageinstaller`, "shell"
 `com.android.shell`. The three first ways ran twice a version, with the same answers.
 
@@ -102,9 +106,21 @@ lab's fixtures by their last word (store, system, reader); "installer" is `com.g
 | by the store, renamed afterwards | 11 to 16 | reader | store | the store's |
 | by the store, which was then uninstalled | 11 to 16 | none | none | the store's |
 | updated by another way | 11 to 16 | the update's | the update's | the update's |
+| an opened APK, for which the app that opened it named the reader | 11, 12 | reader | installer | not in this version |
+| the same | 13 to 16 | installer | installer | 3 |
+| by a system app without `INSTALL_PACKAGES`, confirmed by the person | 11, 12 / 13 to 16 | that app | that app | not in this version / 0 |
+| over adb, naming the ordinary store | 11, 12 / 13 | store | none | not in this version / 1 |
+| the same | 14, 15, 16 | store | shell | 1 |
+| the same, the shell's package hidden afterwards | 14 | store | none | 1 |
 
 Android 10 has the installer of record alone, with the same values as the first column: the system's store and adb naming
-it leave the same record there.
+it leave the same record there, and an app that opens an APK can have any name written.
+
+- **The name an app gives the package installer** (`opened-names-reader`) stands as the installer of record on Android 10 to 12
+  and is ignored from 13 on. The package installer is named as the app that ran the install from 11 on all the same.
+- **The shell can be hidden, on Android 10 to 14.** With `com.android.shell` uninstalled for the user after an install over adb
+  that named a store, Android 14 names nobody as the app that ran it, and the package source, 1, alone tells it. Android 15 and 16
+  refuse to uninstall it (`DELETE_FAILED_INTERNAL_ERROR`), and the record stands.
 
 - **The initiating package holds against a new installer of record,** and is gone with the package it names. An update
   replaces the whole record: after an update by the system's store, the store that installed the app is nowhere in it, and
@@ -155,7 +171,7 @@ kept before, on every page: each was as it should be.
 
 ## The rule
 
-`PhoneInstalls` (android/app, `audit/PhoneInstalls.kt`), a pure function, tested over all 112 rows:
+`PhoneInstalls` (android/app, `audit/PhoneInstalls.kt`), a pure function, tested over all 133 rows:
 
 - A user app was installed by the phone's own software when the app that ran the install, **the initiating package**, is a
   system app that holds `INSTALL_PACKAGES` and is not a store (`audit/Stores.kt`, or this maker's own), not the phone's
@@ -188,7 +204,7 @@ list of such apps: an app the phone's software installed and a store has updated
 Until these rows, the audit took the installer of record for the source: a store on record gave no finding, and Google Play
 or the maker's store on record turned the warning about a leaked or public system key into a note. Whoever installs over
 adb writes that name (`adb-names-store`), so an app put on a phone over USB could silence both. `StoreRecord`
-(`audit/Stores.kt`) now believes a store only as the initiating package. Its test runs over all 112 rows, with the lab's
+(`audit/Stores.kt`) now believes a store only as the initiating package. Its test runs over all 133 rows, with the lab's
 ordinary store as the one store known:
 
 | Android's record | Which rows | What the app says |
@@ -196,7 +212,7 @@ ordinary store as the one store known:
 | a store ran the install | the store's, renamed afterwards or not, 11 to 16 | from that store, as before |
 | an app with the store's package name ran it, and nothing shows that it is the store | the same rows, with another key | "Not from a known app store", which says why |
 | an installer of record, the shell ran it | over adb with a name, 14 to 16 | a finding, low: the installer on record did not install the app |
-| an installer of record, no app named, and a package source | over adb with a name, 13 | the same finding, which does not name the shell |
+| an installer of record, no app named, and a package source | over adb with a name, 13, and 14 with the shell's package hidden | the same finding, which does not name the shell |
 | a store of record, another app ran it | the system app that named the store, 14 to 16; the package installer, by its source | the same finding, information; for the phone's own software, its own |
 | a store of record, no app named and nothing more | over adb with the store's name, 11 and 12; every store's install on 10 | no finding, unless the dates tell it (below); the page's line gives the installer on record, and says that Android does not name the app that ran the install and that a computer or another app can write that name |
 
@@ -213,11 +229,11 @@ ordinary store as the one store known:
 - **Who can write a name on record.** In a session of its own, an app needs `INSTALL_PACKAGES`, or a package of its own (the
   same method **[code]**). But any app that opens an APK can: the phone's package installer passes on the name it is given
   (`Intent.EXTRA_INSTALLER_PACKAGE_NAME`; read by the review in android10-, 11- and 14-release **[code]**). From Android 11 on
-  the package installer is then the app that ran the install. The case `opened-names-reader` measures it.
-- **The package source, on Android 13.** An installer on record with nobody named and a source other than 0 is there in two
-  rows only, adb with a name on 13. An app an older Android installed has no source, which Android 13 reads as 0 (read by the
-  review **[code]**). It also catches adb from 14 on if the shell's package was uninstalled for the user afterwards, which
-  the case `shell-hidden` tries.
+  the package installer is then the app that ran the install, and from 13 on the name is not taken (`opened-names-reader`).
+- **The package source, on Android 13.** An installer on record with nobody named and a source other than 0 is there only
+  where adb gave a name on 13, and on 14 with the shell's package hidden. An app an older Android installed has no source, which Android 13 reads as 0 (read by the
+  review **[code]**). So it catches adb on 14 too where the shell's package was uninstalled for the user afterwards
+  (`shell-hidden`); 15 and 16 refuse that.
 - **The dates, on Android 11 and later. Reasoned, not run.** Once a phone has named the app that ran three installs, a later
   install that names none was not Android 10's. Installs dated before Android 11's release do not count, and three are asked
   for, since a clock that was wrong would otherwise make old apps look new. The finding is information, says "most likely" and

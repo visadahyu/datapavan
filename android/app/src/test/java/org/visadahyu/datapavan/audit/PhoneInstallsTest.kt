@@ -60,8 +60,8 @@ class PhoneInstallsTest {
     fun `the rows are whole runs, each version with every case`() {
         val byVersion = rows.groupBy { it.getValue("android") }
         assertEquals(setOf("10", "11", "12", "13", "14", "15", "16"), byVersion.keys)
-        byVersion.forEach { (version, cases) -> assertEquals(version, 16, cases.map { it.getValue("case") }.toSet().size) }
-        assertEquals(112, rows.size)
+        byVersion.forEach { (version, cases) -> assertEquals(version, 19, cases.map { it.getValue("case") }.toSet().size) }
+        assertEquals(133, rows.size)
     }
 
     @Test
@@ -77,7 +77,9 @@ class PhoneInstallsTest {
                 // before, Android names none, and nothing is claimed.
                 "adb-names-system" -> if (row.getValue("sdk").toInt() >= 34) null else PhoneInstall.OnRecord(system)
                 "adb", "adb-again", "adb-names-store", "store", "store-again", "opened", "opened-again", "store-renamed", "store-gone",
-                "store-then-adb", "adb-then-store", "system-then-store" -> null
+                "store-then-adb", "adb-then-store", "system-then-store", "opened-names-reader", "shell-hidden" -> null
+                // A system app without INSTALL_PACKAGES, as a preinstalled browser: the person confirmed the install.
+                "preinstalled" -> null
                 else -> error("no expectation for the case $case")
             }
             assertEquals("Android ${row["android"]}, ${row["case"]}", expected, judge(row))
@@ -86,8 +88,8 @@ class PhoneInstallsTest {
 
     @Test
     fun `an install over adb is never said to be the phone's software's`() {
-        val overAdb = rows.filter { it.getValue("steps").substringAfterLast(' ').startsWith("adb") }
-        assertEquals(5 * 7, overAdb.size)
+        val overAdb = rows.filter { it.getValue("steps").removeSuffix(" hide-shell").substringAfterLast(' ').startsWith("adb") }
+        assertEquals(6 * 7, overAdb.size)
         for (row in overAdb) {
             assertFalse("Android ${row["android"]}, ${row["case"]}", judge(row) is PhoneInstall.Ran)
             val findings = Rules.forApp(app(judge(row), row.name("installing")).copy(initiating = row.name("initiating")))

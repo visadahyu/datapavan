@@ -199,7 +199,7 @@ class StoresTest {
     /** Every row the lab measured (install-sources.tsv), with the lab's ordinary store as the one store known. */
     @Test
     fun everyMeasuredInstallSaysOfTheStoreWhatHappened() {
-        assertEquals(112, rows.size)
+        assertEquals(133, rows.size)
         val stores = setOf("org.visadahyu.lab.installsource.store")
         for (row in rows) {
             val sdk = row.getValue("sdk").toInt()
@@ -208,11 +208,13 @@ class StoresTest {
                 "store", "store-again", "adb-then-store", "system-then-store" -> if (sdk >= 30) StoreRecord.RAN else StoreRecord.UNCONFIRMED
                 "store-renamed" -> if (sdk >= 30) StoreRecord.RAN else StoreRecord.NONE
                 // Over adb with the store's name: known from Android 13 on by the package source, from 14 on by the shell's
-                // name too, and before told only as not confirmed.
-                "adb-names-store" -> if (sdk >= 33) StoreRecord.ANOTHER_RAN else StoreRecord.UNCONFIRMED
+                // name too, and before told only as not confirmed. With the shell's package hidden afterwards the source
+                // alone tells it on 14; 15 and 16 let nobody hide it.
+                "adb-names-store", "shell-hidden" -> if (sdk >= 33) StoreRecord.ANOTHER_RAN else StoreRecord.UNCONFIRMED
                 // An app that holds INSTALL_PACKAGES could write the store's name from Android 14 on; before, its own stood.
                 "system-names-store" -> if (sdk >= 34) StoreRecord.ANOTHER_RAN else StoreRecord.NONE
-                "adb", "adb-again", "opened", "opened-again", "store-gone", "store-then-adb", "adb-names-system", "system", "store-then-system" ->
+                "adb", "adb-again", "opened", "opened-again", "store-gone", "store-then-adb", "adb-names-system", "system", "store-then-system",
+                "opened-names-reader", "preinstalled" ->
                     StoreRecord.NONE
                 else -> error("no expectation for the case $case")
             }
@@ -223,11 +225,15 @@ class StoresTest {
         }
     }
 
-    /** The package source alone refutes an installer on record, and in the rows only where adb wrote the name on Android 13. */
+    /**
+     * The package source alone refutes an installer on record, and in the rows only where adb wrote the name: on Android 13,
+     * and on 14 where the shell's package was hidden afterwards.
+     */
     @Test
     fun theSourceRefutesOnlyWhatAdbWrote() {
         val refuted = rows.filter { measured(it).refuted != null }.map { it.getValue("android") to it.getValue("case") }
-        assertEquals(listOf("13" to "adb-names-store", "13" to "adb-names-system"), refuted)
+        val expected = setOf("13" to "adb-names-store", "13" to "adb-names-system", "13" to "shell-hidden", "14" to "shell-hidden")
+        assertEquals(expected, refuted.toSet())
     }
 
     /** The page's line names an app as the one that installed only where it did the last install of the row. */
@@ -236,12 +242,13 @@ class StoresTest {
         val lab = "org.visadahyu.lab.installsource."
         for (row in rows) {
             val sdk = row.getValue("sdk").toInt()
-            val step = row.getValue("steps").split(' ').last { it != "rename" && it != "gone" }
+            val step = row.getValue("steps").split(' ').last { it !in setOf("rename", "gone", "hide-shell") }
             val gone = row.getValue("steps").endsWith("gone")
             val by = when {
                 step.startsWith("store") -> InstallSource.ByApp(null, lab + "store")
                 step.startsWith("system") -> InstallSource.ByApp(null, lab + "system")
                 step.startsWith("open") -> InstallSource.ByApp(null, row.getValue("package_installer"))
+                step.startsWith("preinstalled") -> InstallSource.ByApp(null, lab + "preinstalled")
                 else -> InstallSource.ByDebugging
             }
             val said = line(measured(row))
@@ -249,8 +256,9 @@ class StoresTest {
             when {
                 // Nothing of a store that is gone is told, on any version.
                 gone -> assertEquals(name, InstallSource.Unknown, said)
-                // Android 14 on names the shell; before, an install over adb has nothing, or the name adb gave.
-                sdk >= 34 || sdk >= 30 && by != InstallSource.ByDebugging -> assertEquals(name, by, said)
+                // Android 14 on names the shell; before, and on 14 with the shell's package hidden, an install over adb has
+                // nothing, or the name adb gave.
+                sdk >= 34 && !(sdk == 34 && row["case"] == "shell-hidden") || sdk >= 30 && by != InstallSource.ByDebugging -> assertEquals(name, by, said)
                 row.name("installing") == null -> assertEquals(name, InstallSource.Unknown, said)
                 else -> assertEquals(name, InstallSource.OnRecord(null, null, row.name("installing")!!), said)
             }
