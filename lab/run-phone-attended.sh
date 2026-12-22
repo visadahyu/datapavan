@@ -111,19 +111,20 @@ rest_before() {
 # --- the person ----------------------------------------------------------------------------------------------------------------
 say() { printf '\a\n   >>> %s\n\n' "$1" >&2 || true; }
 # One line typed at the terminal, into $TYPED, for up to HAND_S seconds, the call state read meanwhile; what was typed before the
-# question is not its answer.
+# question is not its answer. No read here has a time of its own: bash leaves the alarm of a "read -t 2" set when Ctrl-C ends the read,
+# and dies of it seconds later, in the middle of the way out (bash 5.3). "read -t 0" only asks whether a line is there.
 TYPED=""
 typed() {
-    local until=$((SECONDS + HAND_S)) code
-    while read -r -t 0.05 TYPED; do :; done
+    local until=$((SECONDS + HAND_S))
+    while read -t 0; do read -r TYPED || break; done
     TYPED=""
     say "$1"
     while [ "$SECONDS" -lt "$until" ]; do
-        code=0
-        read -r -t 2 TYPED || code=$?
-        [ "$code" -ne 0 ] || return 0
-        # Not a wait that ended but a terminal that is gone.
-        [ "$code" -gt 128 ] || sleep 1
+        if read -t 0; then
+            # A read that fails is a terminal that is gone, and is waited out.
+            read -r TYPED && return 0
+        fi
+        sleep 1
         [ "$SESSION_OPEN" = no ] || call_guard
     done
     [ "$SESSION_OPEN" = no ] || stop failed "no answer from the person beside the phone"
@@ -161,23 +162,40 @@ snapshot_rest() {
 UNDO_CONTACT="content delete --uri '$CONTACTS/raw_contacts?caller_is_syncadapter=true' --where \"account_type='$ACCOUNT'\""
 UNDO_PICTURE="content delete --uri $IMAGES --where \"_display_name='$PICTURE'\"; rm -f /sdcard/Pictures/$PICTURE $SCREEN_FILE"
 undo_rest() {
-    device_wait || return 1
+    local A_BOUND=15 contact picture
     readers_stop
     # The other two behaviours put neither there.
     [ "$RECOVER" = yes ] || [ "$BEHAVIOUR" = indicators ] || return 0
+    device_wait || return 1
+    # A provider that does not answer is given 15 seconds at each of three tries, not a minute: the way out is not long.
     a shell "$UNDO_CONTACT" >/dev/null || true
     a shell "$UNDO_PICTURE" >/dev/null || true
-    [ "$(contact_state)" = none ] && [ "$(picture_state)" = none ]
+    contact=$(contact_state) || contact=unread
+    picture=$(picture_state) || picture=unread
+    [ "$contact$picture" != nonenone ] || return 0
+    echo "!! on the phone still, or not read: the lab's contact ($contact), the lab's picture ($picture)" >&2
+    return 1
 }
-# The guard: one detached process on the phone that waits 10 minutes and removes the same things. It is ended once they are gone.
+# A phone that is not as it was found is said before a run that is held.
+held_status() {
+    if [ "$RESTORED" = yes ]; then echo 3; else
+        echo "!! the phone was not read back as it was found: run lab/$RUNNER --recover before anything else" >&2
+        echo 4
+    fi
+}
+# The guard: one detached process on the phone that waits 10 minutes and removes the same things. It is ended once they are gone. The shell
+# reads it whole before it runs any of it, and none of its commands reads from what the shell reads.
 guard_start() {
     local text app
-    text="sleep $GUARD_S
+    text="{
+sleep $GUARD_S
 $UNDO_CONTACT
 $UNDO_PICTURE
 "
     for app in "${LAB_APPS[@]}"; do text+="am force-stop $app; pm uninstall $app
 "; done
+    text+="} </dev/null
+"
     a_once shell "(echo $(base64 -w 0 <<<"$text") | base64 -d | setsid sh -s gaps-m6b-guard) >/dev/null 2>&1 </dev/null & sleep 1" >/dev/null || true
     [ "$(guard_state)" = one ] || echo "== the guard on the phone did not start: if this computer fails, what is left is removed by hand (this script's head)" >&2
 }
@@ -445,9 +463,19 @@ put_picture() {
 
 # --- a visit ------------------------------------------------------------------------------------------------------------------------
 # All three behaviours, two sessions of each, by this script itself: a session that failed is made again after the others, at most twice
-# (the runs keep count); one that is held or refused for good ends its behaviour alone; a phone that is not as it was found ends the visit.
+# (the runs keep count); one that is held or refused for good ends its behaviour alone. Ctrl-C, or a phone that is not as it was found, ends
+# the visit.
+# The end of a visit with the status $1, and what it says of the phone: as it was found only where no session is left open.
+visit_ends() {
+    if [ -e "$STATE/open" ]; then
+        echo "!! The visit is over, and the phone is NOT as it was found, or was not read back. Run lab/$(open_runner) --recover $DEVICE_WORDS" >&2
+        exit 4
+    fi
+    echo "== The visit is over, and the phone is as it was found but for Android's own records of it (the contact's deletion among them)."
+    exit "$1"
+}
 visit() {
-    local device=() purpose=() behaviour began=$SECONDS round status answer new i left before
+    local device=() purpose=() behaviour began=$SECONDS round status answer new i left before stopped=no
     local -A run=() state=()
     while [ $# -gt 0 ]; do
         case $1 in
@@ -462,11 +490,15 @@ visit() {
 == A visit: about 35 minutes beside the phone. Leave the cable in, and use the phone for nothing else.
    Every tap is yours. A line that begins with ">>>" says what to do; the script waits until it sees it done.
    Never confirm a dialog about installs or Play Protect: leave it, and the session ends by itself.
-   You may stop at any time with Ctrl-C: the phone is put back first.
+   You may stop at any time with Ctrl-C, once: the phone is put back first, and nothing else starts.
 EOF
     say "TYPE here, THEN ENTER, WHEN YOU ARE BESIDE THE UNLOCKED PHONE."
     read -r answer || answer=""
     [ "$answer" = here ] || { echo "nothing was started" >&2; exit 2; }
+    DEVICE_WORDS="${device[*]}"
+    STATE=$(state_of "$([ "${device[0]}" = --phone ] && echo "${device[1]}" || echo test-emulator)")
+    # A session ends itself on Ctrl-C and puts the phone back; here it is noted, and nothing is started after it.
+    trap 'stopped=yes' INT TERM HUP
     for round in 1 2 3 4; do
         left=0
         for behaviour in "${VISIT[@]}"; do
@@ -482,11 +514,16 @@ EOF
             else
                 "$ROOT/lab/$RUNNER" --continue "${run[$behaviour]}" $([ "${device[0]}" = --phone ] || echo "${device[@]}") || status=$?
             fi
+            # A status above 128 is a session that a signal ended, whichever; what it left, if anything, is said at the end.
+            if [ "$stopped" = yes ] || [ "$status" -gt 128 ]; then
+                echo "== stopped: no other session starts" >&2
+                visit_ends 130
+            fi
+            [ ! -e "$STATE/open" ] || visit_ends 4
             case $status in
                 0) i=${run[$behaviour]}; if [ -s "$i/rows.csv" ]; then state[$behaviour]=done; else left=1; fi ;;
                 1) left=1 ;;
-                2) left=1; say "THE SESSION WAS REFUSED, FOR THE REASON ABOVE. PUT IT RIGHT IF YOU CAN, THEN PRESS ENTER."; read -r answer || true ;;
-                4) echo "== the visit ends: the phone is not as it was found. Run lab/$RUNNER --recover ${device[*]}" >&2; exit 4 ;;
+                2) left=1; say "THE SESSION WAS REFUSED, FOR THE REASON ABOVE. PUT IT RIGHT IF YOU CAN, THEN PRESS ENTER."; read -r answer || true; [ "$stopped" = no ] || visit_ends 130 ;;
                 *) state[$behaviour]=ended ;;
             esac
         done
@@ -497,13 +534,11 @@ EOF
         [ "${state[$behaviour]:-}" = done ] || status=1
         echo "== $behaviour: ${state[$behaviour]:-not finished}${run[$behaviour]:+ (${run[$behaviour]})}"
     done
-    echo "== The visit is over, and the phone is as it was found but for Android's own records of it (the contact's deletion among them)."
-    return "$status"
+    visit_ends "$status"
 }
 if [ "${1:-}" = visit ]; then
     shift
     visit "$@"
-    exit $?
 fi
 
 phone_main "$@"

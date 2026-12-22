@@ -48,6 +48,16 @@ snapshot_rest() { :; }
 # ends what watched over them.
 undo_rest() { :; }
 undone() { :; }
+# All of it: the lab's apps first, whatever they still do stopped with them, then the rest, each whatever the other came to. What
+# watched over them ends only when both are gone. False when anything is left.
+put_back() {
+    local left=0
+    remove_apps || left=1
+    undo_rest || left=1
+    [ "$left" -eq 0 ] && undone
+}
+# How a script ends whose session ended part-way and holds the run.
+held_status() { echo 3; }
 # Its own checks before a session, and what it does once the phone may be changed.
 preflight_rest() { :; }
 session_opened() { :; }
@@ -165,8 +175,9 @@ identify() {
 
 # --- the phone's lock and its open session, outside every repository, so that every lane's checkout sees the same --------
 STATE=""
+state_of() { echo "${XDG_STATE_HOME:-$HOME/.local/state}/datapavan/lab-phones/$1"; }
 lock_phone() {
-    STATE="${XDG_STATE_HOME:-$HOME/.local/state}/datapavan/lab-phones/$DEVICE"
+    STATE=$(state_of "$DEVICE")
     mkdir -p "$STATE"
     # Opened for appending, so that a run that does not get the lock leaves the holder's line as it is.
     exec 7>>"$STATE/lock"
@@ -273,7 +284,7 @@ phone_recover() {
     [ ! -s "$STATE/open" ] || [ "$(open_runner)" = "$RUNNER" ] ||
         { echo "the session left open is lab/$(open_runner)'s: run that script with --recover" >&2; exit 4; }
     identify || exit 2
-    { undo_rest && remove_apps && undone; } || { echo "the lab's apps could not all be removed; look at the phone, and run --recover again" >&2; exit 4; }
+    put_back || { echo "the lab's apps could not all be removed; look at the phone, and run --recover again" >&2; exit 4; }
     echo "the lab's $([ "${#LAB_APPS[@]}" -eq 3 ] && echo three || echo four) apps are not on the phone"
     if [ ! -s "$STATE/open" ]; then
         echo "no session was left open: nothing to compare the phone with"
@@ -431,7 +442,7 @@ leave_phone() {
     done
     INSTALL_PID=""
     LOG_PID=""
-    if ! { undo_rest && remove_apps && undone; }; then
+    if ! put_back; then
         RESTORED=no
         echo "!! the lab's apps could not all be removed, or the phone is not there: run lab/$RUNNER --recover ${MODEL:+--phone $MODEL}${TEST:+--test-emulator $TEST} once it is" >&2
     elif left=$(read_back); then
@@ -479,7 +490,7 @@ on_exit() {
         set_apart
         if [ $? -eq 3 ]; then
             rm -f "$STATE/holder" "$STATE/now"
-            exit 3
+            exit "$(held_status)"
         fi
         if [ "$RESTORED" != yes ]; then
             [ "$EVENT" = not-restored ] || DETAIL="${DETAIL:-ended at $STAGE}; the phone was not read back as it was found"

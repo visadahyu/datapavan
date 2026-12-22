@@ -10,6 +10,8 @@
 #   GET_APP_OPS_STATS taken back before the next step;
 # - the refusals before a session: no terminal, no word for the visit (a batch agreed for sessions with nobody there is none),
 #   another behaviour, another language, a trace of an earlier session;
+# - Ctrl-C at every question of a session, and a terminal that is closed, on a phone that answers slowly: the phone is put back, and a visit
+#   ends there;
 # - a session cut off: no tap, a permission not taken back, a contact that stays, a script killed at each point where something is on
 #   the phone; each leaves nothing, or an open session that --recover closes and that lab/run-phone.sh leaves alone;
 # - what tells of a read, to a reader or to the person: held, with nothing in the public ledger; a blind reader: in part;
@@ -304,6 +306,58 @@ for behaviour in proc-net vpn-seen short-lived carried-by-system adb-trace; do
 done
 fi
 
+# --- Ctrl-C, and a terminal that is closed ----------------------------------------------------------------------------------------
+if part interrupted; then
+# From the question that holds the words $1 on, twelve calls of the phone take 0.3 s each: a way out takes longer than any read's own time.
+slow_from() {
+    printf 'if grep -qsF -- %q "%s"; then [ "$(cat "$P/slowed" 2>/dev/null | wc -l)" -ge 12 ] || { echo >>"$P/slowed"; /usr/bin/sleep 0.3; }; fi\n' "$1" "$LOGS/$((tests + 1)).log" >"$P/hook"
+}
+for how in --interrupt --hang-up; do
+    for words in "CLEAR ALL NOTIFICATIONS" 'TAP "Confirm"' "DID AN ICON" "DID A MESSAGE" "DID A NEW NOTIFICATION"; do
+        [ "$how" = --interrupt ] || [ "$words" = "CLEAR ALL NOTIFICATIONS" ] || continue
+        phone
+        slow_from "$words"
+        PERSON=("$how" "$words")
+        later 700
+        code=0
+        played indicators --phone SM-A405FN --purpose smoke || code=$?
+        out=$(tr -d '\r' <"$LOGS/$tests.log")
+        [ "$code" = 130 ] || [ "$code" = 143 ] || fail "$how at <$words>: ended with $code: $(tail -3 <<<"$out")"
+        contains "$out" "$words" "$how at <$words>"
+        clean "$how at <$words>"
+        [ ! -e "$STATE/open" ] || fail "$how at <$words>: a session was left open"
+        contains "$(last_line)" ",failed,session 1 of 1: ended at " "$how at <$words>, in the ledger"
+    done
+done
+# A visit ends with it: nothing is asked and nothing installed after it.
+phone
+PERSON=(--interrupt "TAP ")
+run 130 "Ctrl-C in a visit" visit --phone SM-A405FN --purpose smoke
+expect 2 "$(grep -c '^   >>> ' <<<"$out")" "what a visit asks before and after Ctrl-C at its first tap"
+contains "$out" "the phone is as it was found" "Ctrl-C in a visit"
+! grep -q ': appops-closed on' <<<"$out" || fail "another behaviour started after Ctrl-C"
+clean "Ctrl-C in a visit"
+PERSON=()
+# A call that comes while the microphone is open: the fixture is stopped before anything is asked of a provider.
+phone
+echo '[ ! -f "$P/reading" ] || ! grep -q "kind=mic open" "$P/logcat" || echo "2 AUDIO_MODE_IN_CALL 2" >"$P/call"' >"$P/hook"
+smoke indicators 1 "a call while the microphone is open"
+contains "$(last_line)" "the phone was not free" "a call while the microphone is open, in the ledger"
+! grep -q 'kind=mic answer=' "$P/logcat" || fail "a call while the microphone is open: the microphone went on"
+expect "stop content" "$(awk '/am force-stop org.visadahyu.lab.gapsfixture$/ { if (!done) at = "stop" } /content delete/ && !done { print (at == "" ? "content" : at " content"); done = 1 }' "$P/adb.log")" "what is ended first"
+clean "a call while the microphone is open"
+# A visit whose session leaves something says so, and never that the phone is as it was found.
+phone; touch "$P/sticky"
+printf 'attended SM-A405FN %s 2099-12-31 given %s indicators\n' "$TODAY" "$TODAY" >"$CONSENT"
+run 4 "a visit that leaves a contact" visit --phone SM-A405FN --purpose smoke
+contains "$out" "the phone is NOT as it was found, or was not read back. Run lab/run-phone-attended.sh --recover --phone SM-A405FN" "a visit that leaves a contact"
+! grep -q "is as it was found" <<<"$out" || fail "a visit that left a contact said that the phone is as it was found"
+rm -f "${P:?}/sticky"
+run 0 "--recover after that visit" --recover --phone SM-A405FN
+clean "--recover after that visit"
+printf 'attended SM-A405FN %s 2099-12-31 given %s loopback,appops-closed,indicators\n' "$TODAY" "$TODAY" >"$CONSENT"
+fi
+
 # --- a session cut off ---------------------------------------------------------------------------------------------------------
 if part cut; then
 export GAPS_ATTENDED_HAND_S=3
@@ -328,8 +382,23 @@ clean "a permission that Android does not give"
 phone; touch "$P/sticky"
 smoke indicators 4 "a contact that stays"
 contains "$(last_line)" ",not-restored," "a contact that stays, in the ledger"
-rm -f "${P:?}/sticky"
+contains "$out" "the lab's contact (one), the lab's picture (none)" "what stays, said"
 STUCK=$(made)
+# All that could go is gone, the permissions with it; and the guard on the phone, whose work is not done, is left to do it.
+gone_but_contact() {
+    ! grep -q '^org\.visadahyu\.lab' "$P/packages" && [ ! -s "$P/grants" ] && [ ! -e "$P/picture" ] && [ -e "$P/contact" ] || fail "$1: an app, a permission or the picture was left with it"
+    ok
+}
+gone_but_contact "a contact that stays"
+kill -0 "$(cat "$P/guard-pid")" 2>/dev/null || fail "a contact that stays: the guard was ended before its work was done"
+ok
+# While the provider does not answer, --recover still takes the apps away, and says that it is not done.
+printf 'org.visadahyu.lab.gapsfixture\n' >>"$P/packages"
+touch "$P/provider-gone"
+run 4 "--recover while the provider does not answer" --recover --phone SM-A405FN
+contains "$out" "the lab's contact (unread)" "--recover while the provider does not answer"
+gone_but_contact "--recover while the provider does not answer"
+rm -f "${P:?}/sticky" "${P:?}/provider-gone"
 later 700
 run 2 "the next session after it" --continue "$STUCK"
 contains "$out" "run lab/run-phone-attended.sh --recover first" "which script closes it"
