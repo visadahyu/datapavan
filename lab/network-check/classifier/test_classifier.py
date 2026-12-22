@@ -1011,8 +1011,14 @@ class Development(unittest.TestCase):
             sys.argv = ["development.py", folder]
             development.main()
             with open(os.path.join(folder, "list.jsonl"), encoding="utf-8") as file:
-                for line in file:
-                    self.assertTrue(os.path.exists(os.path.join(os.path.realpath(folder), json.loads(line)["policy"])))
+                networks = {line["name"]: line for line in map(json.loads, file)}
+            seeds = []
+            for name, network in networks.items():
+                with open(os.path.join(os.path.realpath(folder), network["policy"]), encoding="utf-8") as file:
+                    policy = json.load(file)
+                if name.startswith("chance"):
+                    seeds.append(policy["seed"])
+            self.assertEqual((len(seeds), len(set(seeds))), (10, 10), "each its own draw")
 
 
 if __name__ == "__main__":

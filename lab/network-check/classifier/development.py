@@ -113,7 +113,8 @@ def networks():
         for step, seed in ((0, 4), (3, 5), (7, 6)):
             name = BESIDE[(place + step) % len(BESIDE)]
             yield f"{mode}+{name}", "beside confounders", mode, name, seed
-    # The published chance is where the number of tries is decided: once is too few to see it.
+    # The published chance is where the number of tries is decided: once is too few to see it. The box draws by its policy's
+    # own seed and the connection's number, so a second run of one policy is the same draw: each gets a seed of its own.
     for seed in range(7, 13):
         yield f"chance+{seed}", "alone", "chance", None, seed
 
@@ -125,7 +126,15 @@ def main():
     os.makedirs(out, exist_ok=True)
     with open(os.path.join(out, "list.jsonl"), "w") as listed, open(os.path.join(out, "truth.jsonl"), "w") as truth:
         for name, group, mode, confounder, seed in networks():
-            policy = os.path.relpath(os.path.join(HERE, "..", "modes", mode + ".json"), os.path.realpath(out))
+            policy = os.path.join(HERE, "..", "modes", mode + ".json")
+            with open(policy, encoding="utf-8") as file:
+                said = json.load(file)
+            if "seed" in said and name != mode:
+                policy = os.path.join(out, "policies", name + ".json")
+                os.makedirs(os.path.dirname(policy), exist_ok=True)
+                with open(policy, "w", encoding="utf-8") as file:
+                    json.dump({**said, "seed": seed}, file)
+            policy = os.path.relpath(os.path.realpath(policy), os.path.realpath(out))
             print(json.dumps({"name": name, "policy": policy, "seed": seed, "lab": CONFOUNDERS.get(confounder, [])}),
                   file=listed)
             family, acts, may = MODES[mode]
