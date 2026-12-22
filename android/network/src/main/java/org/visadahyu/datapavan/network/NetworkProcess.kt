@@ -141,6 +141,7 @@ object NetworkProcess {
                 if (profile && AppLock.of(context).hasCode) ScreenProtection.finishTasksAtScreenOff(context, "network")
             }
             val ons = screenFlow.value.ons + if (on) 1 else 0
+            if (!on) NetworkVpnService.screenWentOff()
             // This screen-on's clear is raised only once it has run: "Now" waits meanwhile (review N6).
             screenFlow.value = screenFlow.value.copy(on = on, ons = ons)
             if (profile) clearScreen(context, off, ons) else raiseCleared(ons)

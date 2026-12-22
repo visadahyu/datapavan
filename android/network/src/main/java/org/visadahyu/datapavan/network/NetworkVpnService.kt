@@ -552,8 +552,25 @@ class NetworkVpnService : VpnService() {
         publishLeftOut()
     }
 
-    /** Looks once a second whether an app that goes through a tool or a tunnel moved anything, for as long as [quiet] is [moment]. */
-    private fun lookForQuiet(moment: QuietMoment) {
+    /**
+     * The routes of a tunnel set up just after an install, made whole ([TunnelRoutes]): asked at each screen-off, once Android has
+     * told of the install, and done at a quiet moment after it, when a setup again is least felt. Not while the user's list of
+     * apps left out waits for its own turn, since any setup takes it. Main thread only.
+     */
+    private fun wholeRoutesLater() {
+        if (!active || setup?.wholeRoutes != false || !wantedSetup().wholeRoutes) return
+        if (quiet != null || LeftOut.of(this).apps != leftOutTaken) return
+        QuietMoment().let {
+            quiet = it
+            lookForQuiet(it, forRoutes = true)
+        }
+    }
+
+    /**
+     * Looks once a second whether an app that goes through a tool or a tunnel moved anything, for as long as [quiet] is [moment],
+     * and sets the tunnel up again once none did, for the list of apps left out or [forRoutes].
+     */
+    private fun lookForQuiet(moment: QuietMoment, forRoutes: Boolean = false) {
         main.postDelayed({
             if (quiet !== moment) return@postDelayed
             measuring.execute {
@@ -564,7 +581,9 @@ class NetworkVpnService : VpnService() {
                     val routed = goesThroughAnother()
                     // No answer of the engine is no quiet moment.
                     val now = routed == null || (snapshot != null && moment.next(QuietMoment.moved(snapshot, routed)))
-                    if (now) setUpAgain() else lookForQuiet(moment)
+                    if (!now) return@post lookForQuiet(moment, forRoutes)
+                    quiet = null
+                    setUpAgain(forRoutes = forRoutes)
                 }
             }
         }, quietLook, QuietMoment.EVERY_MS)
@@ -1868,6 +1887,7 @@ class NetworkVpnService : VpnService() {
             return
         }
         countersSince = SystemClock.elapsedRealtime()
+        upSince = countersSince
         active = true
         state.value = true
         Stretches.began(System.currentTimeMillis())
@@ -1960,9 +1980,9 @@ class NetworkVpnService : VpnService() {
      * again.
      *
      * Where nothing of the setup would change, none is made ([TunnelSetup.changesNothing]); [evenUnchanged] is the
-     * debug builds' `setup-again`.
+     * debug builds' `setup-again`, and [forRoutes] says that it is asked for the routes alone ([wholeRoutesLater]).
      */
-    private fun setUpAgain(evenUnchanged: Boolean = false) {
+    private fun setUpAgain(evenUnchanged: Boolean = false, forRoutes: Boolean = false) {
         if (!active) return
         // Whatever asks for it, a setup takes the user's list as it stands: one moment for both.
         val another = LeftOut.of(this).apps != leftOutTaken
@@ -1972,7 +1992,7 @@ class NetworkVpnService : VpnService() {
         }
         val before = setup
         val wanted = wantedSetup()
-        if (!evenUnchanged && TunnelSetup.changesNothing(before, wanted)) {
+        if (!evenUnchanged && TunnelSetup.changesNothing(before, wanted, forRoutes)) {
             setupsSkipped++
             Log.i(TAG, "Not set up again: the tunnel has these addresses and these apps already")
             return
@@ -2092,8 +2112,20 @@ class NetworkVpnService : VpnService() {
             addresses = addressesNow(),
             allowedApps = if (only.isEmpty()) emptyList() else (only + packageName).distinct().sorted(),
             disallowedApps = if (only.isNotEmpty() || held) emptyList() else leftOutTaken.sorted(),
+            wholeRoutes = TunnelRoutes.whole(
+                sdk = Build.VERSION.SDK_INT,
+                had = setup?.wholeRoutes == true || installTold,
+                sinceInstall = System.currentTimeMillis() - TunnelState.installed(this),
+                up = if (active) SystemClock.elapsedRealtime() - upSince else 0,
+            ),
         )
     }
+
+    /** When this run's tunnel came up, by the time since boot. */
+    private var upSince = 0L
+
+    /** The lab's word that Android has told of the install (debug builds' `routes-whole`). */
+    private var installTold = false
 
     /**
      * The tunnel [wanted], with this run's MTU, established: null when the user's consent is missing or was
@@ -2107,8 +2139,8 @@ class NetworkVpnService : VpnService() {
             // A /32 and a /128: a wider prefix would count as local network on Android 17 (ADR 0034).
             .addAddress(addresses.tun4, 32)
             .addAddress(addresses.tun6, 128)
-            .addRoute("0.0.0.0", 0)
-            .addRoute("::", 0)
+            // All of IPv4 and IPv6, just after an install in halves of each ([TunnelRoutes]).
+            .apply { for ((address, length) in TunnelRoutes.of(wanted.wholeRoutes)) addRoute(address, length) }
             // The engine passes queries to this address on to the DNS server of the network beneath.
             .addDnsServer(addresses.dns4)
             .addDnsServer(addresses.dns6)
@@ -2601,6 +2633,7 @@ class NetworkVpnService : VpnService() {
             // What "Now" says of the stretches without the tunnel, and the list of apps left out (lab/handover); before what is
             // asked below changes them.
             writer.println("left-out-turn ${leftOutTurn.word} waits ${LeftOut.of(this).apps != leftOutTaken}")
+            writer.println("routes ${if (setup?.wholeRoutes == false) "halves" else "whole"}")
             val stretches = Stretches.told.value
             writer.println("stretches ${stretches.stretches.size + stretches.dropped}")
             for (one in stretches.stretches) writer.println("stretch ${one.why.name.lowercase()} ${one.lasted ?: "-"}")
@@ -2629,6 +2662,15 @@ class NetworkVpnService : VpnService() {
             if ("setup-again" in args.orEmpty()) {
                 main.post { setUpAgain(evenUnchanged = true) }
                 writer.println("setup-again")
+            }
+            // Halves of the routes made whole now, once the lab saw Android tell of the install, by the same setup as at a
+            // quiet moment some minutes after it.
+            if ("routes-whole" in args.orEmpty()) {
+                main.post {
+                    installTold = true
+                    setUpAgain(forRoutes = true)
+                }
+                writer.println("routes-whole asked")
             }
             // The first hop measured now, as when the network beneath changes its properties, for lab/handover/run.sh, which
             // makes the emulator's own link narrower; a number after it stands for what the kernel says.
@@ -3979,6 +4021,11 @@ class NetworkVpnService : VpnService() {
          */
         internal fun keepAgain() {
             instance?.takeIf { it.active }?.let { it.main.postDelayed(it::keepProcess, it.soundCheck, Return.UP_MS) }
+        }
+
+        /** The screen went off: what waits for the least felt moment ([wholeRoutesLater]). Main thread only. */
+        internal fun screenWentOff() {
+            instance?.wholeRoutesLater()
         }
 
         /** The user changed the list again ([leftOutChangedAgain]). Main thread only. */

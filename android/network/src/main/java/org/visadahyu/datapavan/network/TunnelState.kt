@@ -121,7 +121,7 @@ internal object TunnelState {
     }
 
     /** When Android last installed or updated Advanced. */
-    private fun installed(context: Context): Long = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
+    fun installed(context: Context): Long = context.packageManager.getPackageInfo(context.packageName, 0).lastUpdateTime
 
     /**
      * Whether the tunnel was meant to run when [after] ended it (ADR 0034, amended on 2026-12-22): no other VPN took its place
