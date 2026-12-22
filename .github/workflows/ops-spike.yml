@@ -5,8 +5,7 @@
 # keeps each run's files as an artifact. The jobs are sensor-spike.yml's, without its trace and its peer: this spike makes
 # no traffic. It changes nothing CI runs, and runs only on pushes to the spike's branch that change what it runs, or by hand.
 #
-# Each version's system image is pinned by lab/sensor-log/emulator-images.tsv; Android 13's, which no run of the project's had
-# booted before, takes its build from the image sdkmanager installs at the pinned revision (lab/sensor-log/image-build.sh).
+# Each version's system image is pinned by lab/sensor-log/emulator-images.tsv.
 # Android 17 is not run: its image aborted SurfaceFlinger on GitHub's runners in each of BH2's spike's ways of running it
 # (sensor-spike.yml says which; docs/ci-flakes.md, runs 50034443557 and 50055542414).
 name: Android's record of use spike (BH3)
@@ -173,10 +172,6 @@ jobs:
       - name: The system image
         timeout-minutes: 15
         run: scripts/emulator-image.sh install ${{ matrix.api }}
-
-      # Android 13's build, which the table does not hold yet; nothing for the others.
-      - name: The build of an image not yet pinned by it
-        run: lab/sensor-log/image-build.sh ${{ matrix.api }}
 
       - name: The scripted cases
         timeout-minutes: 40
