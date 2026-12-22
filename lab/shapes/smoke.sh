@@ -4,7 +4,7 @@
 # each is labelled from its log and the emulator's own capture, and scored. No VPN and nothing of Datapavan's runs: it tries
 # the chain from the app to the table on Android, and measures no rule and no engine.
 #
-#   lab/shapes/smoke.sh API [SECONDS [CLASS...]]        by default 300 seconds of every class, about three hours
+#   lab/shapes/smoke.sh API [SECONDS [CLASS...]]        by default 300 seconds of every class, about four hours
 #
 # API: of an installed google_apis x86_64 image. Each run makes its own folder, build/shapes-smoke/apiAPI-TIME, which its first
 # line names, and its own emulator there, with 4 GB, stopped at the end. ADB_PORT (5580, and the one after it) and PEER_PORT (18850,
@@ -49,18 +49,14 @@ mkdir -p "$R/build/shapes-smoke" && mkdir "$W" && mkdir "$W/avd" "$W/sessions" |
 export ANDROID_AVD_HOME=$W/avd
 echo "== this run's folder: $W"
 
-# The sender, always built anew, and the speech tables: one run at a time makes them, and each keeps its own APK.
+# The sender, always built anew: one run at a time builds it, and each keeps its own APK.
 (
     flock 9
-    { [ -n "$FAKE" ] || "$R/lab/shapes-app/build.sh" >/dev/null; } && { [ -n "$FAKE" ] || cp "$R/build/shapes-app/shapes-app.apk" "$W/"; } || exit 1
-    [ -f "$R/build/shapes-speech/whole" ] || {
-        rm -rf "$R/build/shapes-speech"
-        python3 -I "$TOOL/speech/speech.py" make "$R/build/shapes-speech" >/dev/null && touch "$R/build/shapes-speech/whole"
-    }
-) 9>"$R/build/shapes-smoke/lock" || refuse "the sender or the speech tables were not made"
+    { [ -n "$FAKE" ] || "$R/lab/shapes-app/build.sh" >/dev/null; } && { [ -n "$FAKE" ] || cp "$R/build/shapes-app/shapes-app.apk" "$W/"; } 
+) 9>"$R/build/shapes-smoke/lock" || refuse "the sender was not built"
 [ -n "$FAKE" ] || (cd "$W" && sha256sum shapes-app.apk | tee sender.sha256)
 git -C "$R" rev-parse HEAD >"$W/commit.txt" 2>/dev/null
-python3 -I "$TOOL/shapes.py" plans "$W/plans" "${CLASSES[@]}" --seconds "$SECONDS_EACH" --speech "$R/build/shapes-speech" >"$W/sessions.txt" || refuse "no plans"
+python3 -I "$TOOL/shapes.py" plans "$W/plans" "${CLASSES[@]}" --pool trial --seconds "$SECONDS_EACH" ${FAKE:+--kept} >"$W/sessions.txt" || refuse "no plans"
 PLANNED=$(wc -l <"$W/sessions.txt")
 
 EMU='' PP='' FINISHED=''

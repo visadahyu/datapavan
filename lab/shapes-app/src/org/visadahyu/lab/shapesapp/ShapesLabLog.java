@@ -21,9 +21,15 @@ final class ShapesLabLog {
         line("clock\t" + clock.wallMs() + "\t" + clock.nanos() / 1000);
     }
 
-    /** Whether the app held a wake lock at this moment. */
-    synchronized void awake(long us, boolean held) {
-        line("w\t" + us + "\t" + (held ? 1 : 0));
+    /** The phone's state at this moment, as the phone says it ({@link ShapesLabSession.Phone}). */
+    synchronized void phone(long us, String state) {
+        line("w\t" + us + "\t" + state);
+    }
+
+    /** An answer the plan asked for that the socket refused. */
+    synchronized void refused(long us, char channel, Exception why) {
+        failed++;
+        line("q\t" + us + "\t" + channel + "\t" + why.getClass().getSimpleName());
     }
 
     /** A mark sent before or after the session's own time. */

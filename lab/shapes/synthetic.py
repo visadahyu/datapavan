@@ -42,6 +42,10 @@ def play(plan):
     """The trace of `plan` played to the microsecond, and the app's log of it."""
     packets = [p for s in plan.sends for p in _packets(s)] + list(_received(plan))
     log = applog.Log(plan.session, plan.sha256(), "synthetic", sent=[(s.us, i) for i, s in enumerate(plan.sends) if s.side == plans.APP])
+    for s in plan.sends:
+        if s.side == plans.PEER:
+            count, size = log.received.get(s.channel, (0, 0))
+            log.received[s.channel] = (count + 1, size + s.size)
     return Trace(WALL, 60_000_000, sorted(packets, key=lambda p: p.us), 0, True), log
 
 
@@ -49,4 +53,4 @@ def make(name, seed, seconds):
     """A session of the class `name`: its trace, its plan, and its label but for its files."""
     plan = plans.make(name, seed, seconds)
     trace, log = play(plan)
-    return trace, plan, applog.label(log, plan, applog.Match(0, 0, 0, []), "test", APP, [])
+    return trace, plan, applog.label(log, plan, applog.Match(0, 0, 0, []), APP, [], split="test")

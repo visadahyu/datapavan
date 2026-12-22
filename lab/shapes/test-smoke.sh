@@ -14,9 +14,7 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/sdk/platform-tools" "$T/sdk/emulator" "$T/sdk/cmdline-tools/latest/bin" "$T/classes" "$T/root/build"
 # A root of its own, so that nothing is written in the repository's build folder.
-mkdir "$T/root/lab" && cp -r "$HERE" "$T/root/lab/shapes" && mkdir "$T/root/build/shapes-speech" && cp "$HERE"/speech/tables/* "$T/root/build/shapes-speech/"
-for table in "$T"/root/build/shapes-speech/opus-*; do cp "$table" "${table%-?.txt}-fec-${table: -5}"; done
-touch "$T/root/build/shapes-speech/whole"
+mkdir "$T/root/lab" && cp -r "$HERE" "$T/root/lab/shapes"
 javac --release 17 -XDsuppressNotes -d "$T/classes" $(find "$ROOT/lab/shapes-app/src" "$ROOT/lab/shapes-app/test" -name '*.java' \
     ! -name ShapesLabActivity.java ! -name ShapesLabService.java) || exit 1
 
@@ -82,7 +80,7 @@ bad() { echo "FAILED: $NAME: $*"; tail -15 "$T/out" | sed 's/^/    /'; failed=1;
 run() {
     ST=$T/state-$NAME; mkdir "$ST"; rm -rf "$T/root/build/shapes-smoke"
     "$@"
-    unshare --user --map-root-user --net bash -c "ip link set lo up; ${BEFORE:-:}; ANDROID_HOME=$T/sdk SHAPES_FAKE_SDK=$ST timeout -k 5 ${LIMIT:-100} bash $T/root/lab/shapes/smoke.sh 34 3 game-sync telemetry" >"$T/out" 2>&1
+    unshare --user --map-root-user --net bash -c "ip link set lo up; ${BEFORE:-:}; ANDROID_HOME=$T/sdk SHAPES_FAKE_SDK=$ST timeout -k 5 ${LIMIT:-100} bash $T/root/lab/shapes/smoke.sh 34 3 game-sync-30 telemetry" >"$T/out" 2>&1
     CODE=$?
     # A sender or an emulator left by a run would hold nothing else: the namespace goes with its last process.
     [ ! -f "$ST/pid" ] || ! kill -0 "$(cat "$ST/pid")" 2>/dev/null || { [ -n "${KEPT:-}" ] || bad "its emulator still runs"; kill -9 "$(cat "$ST/pid")"; }
@@ -92,21 +90,21 @@ put() { while [ $# -gt 0 ]; do echo "${1#*=}" >"$ST/${1%%=*}"; shift; done; }
 code() { [ "$CODE" = "$1" ] || bad "exit $CODE, not $1"; }
 says() { grep -qF -- "$1" "$T/out" || bad "does not say: $1"; }
 labelled() { local got; got=$(cd "$RUN/sessions" 2>/dev/null && ls -d */session.json 2>/dev/null | tr '\n' ' '); [ "$got" = "$1" ] || bad "labelled: $got, not $1"; }
-BOTH="game-sync-1/session.json telemetry-1/session.json "
+BOTH="game-sync-30-1/session.json telemetry-1/session.json "
 
-case_well() { run put; code 0; says "== 2 of 2 sessions fit their capture, 2 of them whole"; says "== PASS"; labelled "$BOTH"; [ "$(grep -c game-sync "$RUN/table.tsv")" = 1 ] || bad "no table"; }
+case_well() { run put; code 0; says "== 2 of 2 sessions fit their capture, 2 of them whole"; says "== PASS"; labelled "$BOTH"; [ "$(grep -c "game-sync-30" "$RUN/table.tsv")" = 1 ] || bad "no table"; }
 # One command that fails, once each: Wi-Fi's, the install, the first start.
-case_one_failure() { run put svc-fails wifi-on install-fails start-fails; code 0; says "game-sync-1: did not come whole; once more"; says "== PASS"; labelled "$BOTH"; }
-case_never_begins() { run put never-begins=game-sync-1; code 1; says "game-sync-1: not whole"; says "== NOT A PASS"; labelled "telemetry-1/session.json "; }
+case_one_failure() { run put svc-fails wifi-on install-fails start-fails; code 0; says "game-sync-30-1: did not come whole; once more"; says "== PASS"; labelled "$BOTH"; }
+case_never_begins() { run put never-begins=game-sync-30-1; code 1; says "game-sync-30-1: not whole"; says "== NOT A PASS"; labelled "telemetry-1/session.json "; }
 case_emulator_never_ends() { run put never-ends; code 0; says "killed"; labelled "$BOTH"; }
 case_emulator_dies() {
-    LIMIT=100 run eval '(for _ in $(seq 600); do ! grep -q "session whole: game-sync-1" "$T"/root/build/shapes-smoke/api34-*/peer.log 2>/dev/null || { sleep 1; touch "$ST/dies"; break; }; sleep 0.1; done) &'
-    code 1; says "the emulator ended"; says "== NOT A PASS"; labelled "game-sync-1/session.json "
+    LIMIT=100 run eval '(for _ in $(seq 600); do ! grep -q "session whole: game-sync-30-1" "$T"/root/build/shapes-smoke/api34-*/peer.log 2>/dev/null || { sleep 1; touch "$ST/dies"; break; }; sleep 0.1; done) &'
+    code 1; says "the emulator ended"; says "== NOT A PASS"; labelled "game-sync-30-1/session.json "
 }
-case_wifi_returns() { run put wifi-returns-in=game-sync-1; code 1; says "game-sync-1: not labelled: its network"; labelled "telemetry-1/session.json "; }
+case_wifi_returns() { run put wifi-returns-in=game-sync-30-1; code 1; says "game-sync-30-1: not labelled: its network"; labelled "telemetry-1/session.json "; }
 case_a_signal() {
-    run eval '(for _ in $(seq 600); do ! grep -q "session whole: game-sync-1" "$T"/root/build/shapes-smoke/api34-*/peer.log 2>/dev/null || { sleep 2; pkill -TERM -f "^bash $T/root/lab/shapes/smoke.sh"; break; }; sleep 0.1; done) &'
-    code 1; says "stopped by a signal"; labelled "game-sync-1/session.json "
+    run eval '(for _ in $(seq 600); do ! grep -q "session whole: game-sync-30-1" "$T"/root/build/shapes-smoke/api34-*/peer.log 2>/dev/null || { sleep 2; pkill -TERM -f "^bash $T/root/lab/shapes/smoke.sh"; break; }; sleep 0.1; done) &'
+    code 1; says "stopped by a signal"; labelled "game-sync-30-1/session.json "
 }
 # Another lane's emulator answers at the port: it is asked its name and nothing else, whether this run's own ended or lives.
 nothing_but_its_name() { [ -z "$(grep -vx 'emu avd name' "$ST/adb.log" 2>/dev/null)" ] || bad "sent to another's: $(grep -vx 'emu avd name' "$ST/adb.log" | sort -u | tr '\n' ';')"; }

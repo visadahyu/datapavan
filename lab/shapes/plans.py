@@ -8,7 +8,8 @@ A plan is text, tab-separated, each line's first word saying what it is:
     shapes-plan 1
     session NAME            letters, digits, dot, dash and underscore
     class CLASS             classes.py's; the app only copies it nowhere: it is for the label
-    detail KEY VALUE        what the class leaves open and this plan chose, as a game's rate
+    detail KEY VALUE        a condition the plan makes: over, the transport its datagrams were moved to
+    made KEY VALUE          how it was made, which is no condition: pool, seed, and what a class leaves to chance, as a step
     seconds N
     reply CHANNEL EVERY SIZE    the app answers every EVERY-th packet it receives on CHANNEL with SIZE bytes
     p US SIDE CHANNEL SIZE TAGS one send: microseconds since the start, a (the app) or p (its peer), the channel, the bytes
@@ -16,6 +17,10 @@ A plan is text, tab-separated, each line's first word saying what it is:
     end COUNT               the number of p lines
 
 Channels: u, datagrams; t, a TCP connection; s, a TLS connection. Sends are in the order of their times.
+
+**The pool** says what a plan is for, and its label's split follows from it: training, heldout, or trial, to try the chain. Chance is
+drawn by pool and seed together, and held-out conversations have other texts and voices (speech/talk.py), so no held-out plan is
+a training one again.
 """
 import hashlib
 import math
@@ -38,6 +43,7 @@ NAME = re.compile(r"[A-Za-z0-9._-]{1,80}")
 # tag are RFC 3550's and RFC 3711's; one extension is an assumption, to be set beside libwebrtc's packets.
 RTP = 30
 LARGEST = 1200  # a datagram that passes any tunnel whole
+POOLS = ("training", "heldout", "trial")
 
 
 class PlanError(ValueError):
@@ -61,10 +67,12 @@ class Plan:
     sends: list
     replies: list = field(default_factory=list)  # (channel, every, size)
     detail: dict = field(default_factory=dict)
+    made: dict = field(default_factory=dict)
 
     def text(self):
         lines = ["shapes-plan\t1", f"session\t{self.session}", f"class\t{self.name}"]
         lines += [f"detail\t{k}\t{v}" for k, v in sorted(self.detail.items())]
+        lines += [f"made\t{k}\t{v}" for k, v in sorted(self.made.items())]
         lines += [f"seconds\t{self.seconds}"]
         lines += [f"reply\t{c}\t{n}\t{size}" for c, n, size in self.replies]
         lines += [f"p\t{s.us}\t{s.side}\t{s.channel}\t{s.size}\t{s.tags}" for s in self.sends]
@@ -96,9 +104,9 @@ def parse(text):
                 plan.session, = v
             elif kind == "class" and len(v) == 1:
                 plan.name, = v
-            elif kind == "detail":
+            elif kind in ("detail", "made"):
                 key, value = v
-                plan.detail[key] = value
+                getattr(plan, kind)[key] = value
             elif kind == "seconds":
                 plan.seconds = int(*v)
             elif kind == "reply":
@@ -112,20 +120,34 @@ def parse(text):
                 raise PlanError(line)
         except (TypeError, ValueError, IndexError) as e:
             raise PlanError(f"not a line of a plan: {line}") from e
+    if plan.made.get("pool") not in POOLS:
+        raise PlanError("a plan of no pool")
     if ended != len(plan.sends) or not NAME.fullmatch(plan.session) or plan.name not in classes.CLASSES or plan.seconds < 1 or last >= plan.seconds * 1_000_000:
         raise PlanError("cut short, or without its session, class or time")
     return plan
 
 
+class Kept:
+    """The kept first minute of script.tsv's conversation, over and over from a moment of its own: for the tools' tests."""
+
+    def __init__(self, seed):
+        self.seed = seed
+
+    def sizes(self, frame_ms, dtx, fec, side):
+        _, sizes = speech.read_table(os.path.join(speech.TABLES, speech.name(frame_ms, dtx, fec, side)))
+        begin = int(random.Random(f"begin {self.seed}").random() * len(sizes))
+        return (sizes[begin:] + sizes[:begin]) * 60
+
+
 class Maker:
     """Collects one plan's sends. Times in ms."""
 
-    def __init__(self, name, seed, seconds, tables):
-        self.random = random.Random(f"{name} {seed}")
+    def __init__(self, name, pool, seed, seconds, voice):
+        self.random = random.Random(f"{name} {pool} {seed}")
         self.steady, self.audio = classes.CLASSES[name]
         self.ms = seconds * 1000
-        self.tables = tables
-        self.sends, self.replies, self.detail = [], [], {}
+        self.speech = voice
+        self.sends, self.replies, self.made = [], [], {}
 
     def add(self, at, side, channel, size, tags=0):
         if 0 <= at < self.ms:
@@ -141,15 +163,13 @@ class Maker:
         return lambda: self.random.randint(low, high)
 
     def voice(self, frame_ms, dtx, channel="u", sides=("a", "p"), fec=0):
-        """The conversation from a moment of its own, side A the app's and side B the peer's. A frame is steady where the frame
-        before or after it was sent too: in a silence only a lone frame goes out now and then."""
-        begin = None
-        for side, who in zip(sides, "AB" if len(sides) == 2 else "A"):
-            _, sizes = speech.read_table(os.path.join(self.tables, speech.name(frame_ms, dtx, fec, who)))
-            begin = self.random.randrange(len(sizes)) if begin is None else begin
-            n = len(sizes)
-            for i in range(math.ceil(self.ms / frame_ms)):
-                size, before, after = (sizes[(begin + i + k) % n] for k in (0, -1, 1))
+        """The session's conversation, side A the app's and side B the peer's. A frame is steady where the frame before or after it
+        was sent too: in a silence only a lone frame goes out now and then."""
+        for side, who in zip(sides, "AB"):
+            n = math.ceil(self.ms / frame_ms)
+            sizes = [0, *self.speech.sizes(frame_ms, dtx, fec, who)[: n + 1], 0]
+            for i in range(n):
+                before, size, after = sizes[i : i + 3]
                 if size:
                     steady = STEADY if self.steady and (before or after) else 0
                     self.add(i * frame_ms, side, channel, size + RTP, (steady | AUDIO) if side == APP else 0)
@@ -212,35 +232,110 @@ def _videocall(m):
     _control(m, APP, PEER)
 
 
-def _screen_share(m):
-    m.detail["fps"] = m.random.choice((5, 15))
-    _video(m, APP, m.detail["fps"], 1, 20)
-    _control(m, APP, PEER)
+def _screen_share(fps):
+    def make(m):
+        _video(m, APP, fps, 1, 20)
+        _control(m, APP, PEER)
+
+    return make
 
 
-def _game_sync(m):
-    hz = m.detail["hz"] = m.random.choice((20, 30, 60))
-    m.every(1000 / hz, APP, "u", m.between(40, 120), STEADY)
+def _even(hz, low, high, back=20):
+    """Packets of `low` to `high` bytes `hz` times a second, and `back` a second from the peer."""
+
+    def make(m):
+        m.every(1000 / hz, APP, "u", m.between(low, high), STEADY if m.steady else 0)
+        m.every(1000 / back, PEER, "u", m.between(100, 400), begin=9)
+
+    return make
+
+
+def _game_input(hz):
+    def make(m):
+        m.every(1000 / hz, APP, "u", m.between(24, 80), STEADY)
+        _video(m, PEER, 60, 2, 6)
+
+    return make
+
+
+def _game_snapshot(m):
+    # Thirty small updates a second, every eighth the whole state instead.
+    for i in range(math.ceil(m.ms * 30 / 1000)):
+        m.add(i * 1000 / 30, APP, "u", m.random.randint(600, 900) if i % 8 == 7 else m.random.randint(40, 120), STEADY)
     m.every(50, PEER, "u", m.between(100, 400), begin=9)
 
 
-def _game_input(m):
-    hz = m.detail["hz"] = m.random.choice((60, 125))
-    m.every(1000 / hz, APP, "u", m.between(24, 80), STEADY)
-    _video(m, PEER, 60, 2, 6)
+def _data_mixed(m):
+    # Forty a second, evenly; 60 of each 100 small, in an order of their own.
+    for at in range(0, math.ceil(m.ms * 40 / 1000), 100):
+        small = set(m.random.sample(range(100), 60))
+        for i in range(100):
+            m.add((at + i) * 25, APP, "u", m.random.randint(40, 200) if i in small else m.random.randint(500, LARGEST))
+    m.every(100, PEER, "u", 40, begin=5)
 
 
-def _datachannel(m):
-    hz = m.detail["hz"] = m.random.choice((15, 40))
-    m.every(1000 / hz, APP, "u", m.between(60, 280), STEADY)
-    m.every(1000 / hz, PEER, "u", m.between(60, 280), begin=5)
+def _typing(m):
+    at = 0.0
+    while at < m.ms:
+        at += m.random.uniform(90, 300)
+        m.add(at, APP, "s", m.random.randint(40, 90))
+        m.add(at + 30, PEER, "s", 40)
+
+
+def _keepalive_burst(m):
+    for at in range(m.random.randrange(5000), m.ms, 5000):
+        for k in range(60):
+            m.add(at + 8 * k, APP, "u", m.random.randint(40, 110))
+            m.add(at + 8 * k + 40, PEER, "u", m.random.randint(40, 110))
+
+
+def _remote_input(m):
+    at = m.random.uniform(0, 2000)
+    while at < m.ms:
+        moves = m.random.uniform(300, 3000)
+        m.every(1000 / 60, APP, "s", m.between(30, 70), begin=at, end=at + moves)
+        at += moves + m.random.uniform(200, 3000)
+    _screen(m)
+
+
+def _screen(m):
+    m.every(100, PEER, "s", m.between(300, LARGEST), begin=3)
+
+
+def _game_play(m):
+    # A rate from 8 to 45 a second that changes every 2 to 5 s to one at least half as large again, or as much smaller.
+    at, rate = 0.0, 20.0
+    while at < m.ms:
+        lasts = m.random.uniform(2000, 5000)
+        m.every(1000 / rate, APP, "u", m.between(40, 160), begin=at, end=at + lasts)
+        at += lasts
+        choices = [new for new in (8, 12, 18, 27, 45) if max(new / rate, rate / new) >= 1.5]
+        rate = float(m.random.choice(choices))
+    m.every(50, PEER, "u", m.between(100, 400), begin=9)
+
+
+def _stream_paused(m):
+    for at in range(-m.random.randrange(20000), m.ms, 20000):
+        m.every(50, APP, "u", m.between(60, 200), begin=max(0, at), end=at + 18000)
+    m.every(1000, PEER, "u", 40, begin=500)
+
+
+def _push_to_talk(m):
+    """Frames of the conversation without silence suppression, while the key is held."""
+    sizes, at = m.speech.sizes(20, 0, 0, "A"), m.random.uniform(0, 5000)
+    while at < m.ms:
+        held = m.random.uniform(10000, 25000)
+        for i in range(int(held / 20)):
+            m.add(at + 20 * i, APP, "u", sizes[int(at / 20) + i] + RTP if at + 20 * i < m.ms else 1, AUDIO)
+        at += held + m.random.uniform(3000, 15000)
+    _control(m, APP, PEER)
 
 
 def _sparse(low_ms, high_ms, channel, low, high, burst=1):
     """`burst` small sends each so often, each answered."""
 
     def make(m):
-        step = m.random.randint(low_ms, high_ms)
+        step = m.made["step_ms"] = m.random.randint(low_ms, high_ms)
         begin = m.random.randrange(1000)
         for k in range(burst):
             m.every(step, APP, channel, m.between(low, high), begin=begin + 60 * k)
@@ -250,10 +345,8 @@ def _sparse(low_ms, high_ms, channel, low, high, burst=1):
 
 
 def _listener(m):
-    _, sizes = speech.read_table(os.path.join(m.tables, speech.name(20, 0, 0, "A")))
-    begin = m.random.randrange(len(sizes))
-    for i in range(math.ceil(m.ms / 20)):
-        m.add(i * 20, PEER, "u", sizes[(begin + i) % len(sizes)] + RTP)
+    for i, size in enumerate(m.speech.sizes(20, 0, 0, "A")[: math.ceil(m.ms / 20)]):
+        m.add(i * 20, PEER, "u", size + RTP)
     _control(m, APP, PEER)
 
 
@@ -279,27 +372,36 @@ def _download(channel):
 MAKERS = {
     "voice-20": _voice(20, 0), "voice-40": _voice(40, 0), "voice-60": _voice(60, 0),
     "voice-20-dtx": _voice(20, 1), "voice-40-dtx": _voice(40, 1), "voice-60-dtx": _voice(60, 1),
-    "voice-tls": _voice_tls, "videocall-camera-off": _voice(20, 0), "liveroom-speaker": _speaker,
-    "dictation-opus": _dictation_opus, "videocall": _videocall, "dictation-pcm": _dictation_pcm, "voice-message": _voice_message,
-    "game-sync": _game_sync, "game-input": _game_input, "datachannel": _datachannel,
+    "voice-tls": _voice_tls, "liveroom-speaker": _speaker, "dictation-opus": _dictation_opus,
+    "videocall": _videocall, "dictation-pcm": _dictation_pcm, "voice-message": _voice_message, "push-to-talk": _push_to_talk,
+    "game-sync-20": _even(20, 40, 120), "game-sync-30": _even(30, 40, 120), "game-sync-60": _even(60, 40, 120),
+    "game-input-60": _game_input(60), "game-input-125": _game_input(125),
+    "datachannel-15": _even(15, 60, 280, 15), "datachannel-40": _even(40, 60, 280, 40),
+    "sensor-12": _even(12, 60, 200, 1), "game-snapshot": _game_snapshot,
+    "sensor-5": _even(5, 60, 200, 1), "sensor-8": _even(8, 60, 200, 1), "typing": _typing,
+    "remote-input": _remote_input, "game-play": _game_play, "stream-paused": _stream_paused, "data-mixed": _data_mixed,
     "telemetry": _sparse(1000, 1000, "s", 80, 250), "location": _sparse(1000, 5000, "s", 100, 250),
     "mqtt": _sparse(60000, 60000, "s", 2, 2), "messenger-idle": _sparse(30000, 60000, "s", 60, 200),
-    "wearable": _sparse(15000, 15000, "s", 80, 600, burst=3), "tunnel-keepalive": _sparse(25000, 25000, "u", 32, 32),
-    "liveroom-listener": _listener, "screen-share": _screen_share, "upload": _upload, "backup": _backup,
-    "acks-tcp": _download("t"), "acks-quic": _download("u"),
+    "wearable": _sparse(15000, 15000, "s", 80, 600, burst=3), "keepalive-burst": _keepalive_burst, "medium-even": _even(25, 280, 400, 25),
+    "tunnel-keepalive": _sparse(25000, 25000, "u", 32, 32),
+    "liveroom-listener": _listener, "screen-share-5": _screen_share(5), "screen-share-15": _screen_share(15),
+    "upload": _upload, "backup": _backup, "acks-tcp": _download("t"), "acks-quic": _download("u"),
 }
 
 
-def make(name, seed, seconds, session=None, transport=None, tables=speech.TABLES):
+def make(name, seed, seconds, session=None, transport=None, pool="trial", voice=None):
     """The plan of one session of the class `name`. `transport` moves its datagrams to another channel, so that no class is
-    told by its transport alone; the acknowledgements' two classes keep theirs. `tables`: the speech tables' folder,
-    by default the first minute that is kept here, enough to try the tools; a recorded session takes the whole ones."""
-    m = Maker(name, seed, seconds, tables)
+    told by its transport alone; the acknowledgements' two classes keep theirs. `voice`: what its speech is, speech.py's
+    Conversation for a session that is recorded; by default the kept minute, enough to try the tools."""
+    if pool not in POOLS:
+        raise PlanError(f"no pool {pool}")
+    m = Maker(name, pool, seed, seconds, voice or Kept(f"{name} {seed}"))
     MAKERS[name](m)
-    sends = sorted(m.sends, key=lambda s: s.us)
+    sends, detail = sorted(m.sends, key=lambda s: s.us), {}
     if transport:
         if transport not in ("t", "s") or name.startswith("acks-"):
             raise PlanError(f"{name} over {transport}")
         sends = [Send(s.us, s.side, transport if s.channel == "u" else s.channel, s.size, s.tags) for s in sends]
-        m.detail["over"] = {"t": "tcp", "s": "tls"}[transport]
-    return Plan(session or f"{name}-{seed}", name, seconds, sends, m.replies, {k: str(v) for k, v in m.detail.items()})
+        detail["over"] = {"t": "tcp", "s": "tls"}[transport]
+    made = {**m.made, "pool": pool, "seed": seed, "speech": type(m.speech).__name__.lower()}
+    return Plan(session or f"{name}-{seed}", name, seconds, sends, m.replies, detail, {k: str(v) for k, v in made.items()})

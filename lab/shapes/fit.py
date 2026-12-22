@@ -16,18 +16,23 @@ It is done for both statistics of the spread and both readings of a packet. The 
 taken unless it has no admissible point or misses more episodes than the median's: that choice is made here, on training
 sessions alone. The reading of a packet is no free constant: --counting says which is registered, and the other is told beside it.
 
-Then the choice is made again without each family of senders, and scored on that family: how far it moves, and what it would
-have got wrong, says how much it rests on who made the traffic.
+**What the choice rests on.** The whole choice, statistic included, is made again without each class, and scored on that class: a class that
+is stated falsely when it was not there to forbid it is one the constants hold for only because it was tried, and stands for others
+that were not. It is made again without each family of senders of steady classes too, always with every class that is not
+steady: without those nothing forbids any point, and a choice that does not move would say nothing. For each constant the classes are
+named that bound it: those stated falsely one step looser, and those missed one step tighter.
 
 --out writes the constants, with the sessions they came from, in the form `shapes.py --rules` reads. It is a registration only once its
-date is added and it is committed. Refused with --out: made-up sessions, a set that lacks a class
-the first condition is about, and one with no steady stretch to miss.
+date is added and it is committed. Refused with --out: made-up and trial sessions, a set that lacks a class the first condition is about,
+one with no steady stretch to miss, and one in which no class rules out any point.
 """
 import argparse
 import itertools
 import json
+import math
 import os
 import sys
+from collections import Counter
 from dataclasses import dataclass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -101,15 +106,19 @@ def prepare(session, window_s, small_max, counting, grids=GRIDS):
     return Prepared(label["session"], label["class"], label["family"], whole, steady, cells)
 
 
+def points(grid):
+    """Every point of the grid, in the order all scores are kept in: a point is the places of its values along the constants."""
+    return list(itertools.product(*(range(len(v)) for _, v, _ in grid)))
+
+
 def outcomes(session, statistic, window_s, grid):
-    """(false statements, missed episodes, episodes) of the session at every point of the grid, by point: a point is the places of its
-    values along the grid's constants."""
+    """(false statements, missed episodes, episodes) of the session: the first two as lists over the grid's points."""
     names = [name for name, _, _ in grid]
     values = {name: v for name, v, _ in grid}
     runs = session.cells[statistic]
     kinds = sorted({cell for _, _, cell in runs})
     episodes = [s for s in session.steady if len(s) >= window_s]
-    known, out = {}, {}
+    known, false, missed = {}, [], []
 
     def holds(cell, place):
         share, rate, spread = cell
@@ -119,7 +128,7 @@ def outcomes(session, statistic, window_s, grid):
             return place["spread_pm"] >= spread
         return spread[place["spread_pm"]] <= values["off_s"][place["off_s"]]
 
-    for point in itertools.product(*(range(len(v)) for _, v, _ in grid)):
+    for point in points(grid):
         place = dict(zip(names, point))
         key = (tuple(holds(cell, place) for cell in kinds), place["hold_s"])
         if key not in known:
@@ -132,11 +141,11 @@ def outcomes(session, statistic, window_s, grid):
                     else:
                         held.append([first, last])
             said = [s for s in rules.spans(held, window_s, values["hold_s"][place["hold_s"]]) if scoring.raised_within(s[1], session.whole)]
-            false = sum(1 for first, stated, _ in said if scoring.is_false(first, stated, session.steady, window_s))
-            missed = sum(1 for e in episodes if not any(scoring.finds(first, end, e, window_s) for first, _, end in said))
-            known[key] = (false, missed, len(episodes))
-        out[point] = known[key]
-    return out
+            known[key] = (sum(1 for first, stated, _ in said if scoring.is_false(first, stated, session.steady, window_s)),
+                          sum(1 for e in episodes if not any(scoring.finds(first, end, e, window_s) for first, _, end in said)))
+        false.append(known[key][0])
+        missed.append(known[key][1])
+    return false, missed, len(episodes)
 
 
 @dataclass(frozen=True)
@@ -151,18 +160,19 @@ class Choice:
 
 
 def choose(false, missed, episodes, grid):
-    """The choice among points with these false statements and misses, or None where no point is admissible."""
-    admissible = [p for p in false if not false[p]]
+    """The choice among the grid's points with these false statements and misses, or None where no point is admissible."""
+    admissible = [m for f, m in zip(false, missed) if not f]
     if not admissible:
         return None
-    fewest = min(missed[p] for p in admissible)
-    kept = {p for p in admissible if missed[p] == fewest}
+    fewest = min(admissible)
+    kept = [not f and m == fewest for f, m in zip(false, missed)]
     far = margins(kept, grid)
-    margin = max(far.values())
-    furthest = [p for p in kept if far[p] == margin]
+    margin = max(far)
+    furthest = [p for p, d in zip(points(grid), far) if d == margin]
     # Still tied: the one in their middle, by the steps to all the others; then the strictest, which is a fixed order.
-    middle = lambda p: sum(abs(a - b) for q in furthest for a, b in zip(p, q))
-    return Choice(min(furthest, key=lambda p: (middle(p), _strict(p, grid))), fewest, episodes, margin, len(kept))
+    along = [sorted(p[k] for p in furthest) for k in range(len(grid))]
+    middle = lambda p: sum(sum(abs(p[k] - v) * n for v, n in Counter(along[k]).items()) for k in range(len(grid)))
+    return Choice(min(furthest, key=lambda p: (middle(p), _strict(p, grid))), fewest, episodes, margin, sum(kept))
 
 
 def _strict(point, grid):
@@ -171,63 +181,94 @@ def _strict(point, grid):
 
 
 def margins(kept, grid):
-    """Each kept point's distance to the nearest point not kept, the grid's open edges among those."""
-    out, layer, left = {}, 1, set(kept)
-    steps = [s for s in itertools.product((-1, 0, 1), repeat=len(grid)) if any(s)]
-
-    def bare(point):
-        for step in steps:
-            other = tuple(a + b for a, b in zip(point, step))
-            # The ends of the grid this step goes past, each closed or not.
-            past = [ends[i >= 0] for i, (_, values, ends) in zip(other, grid) if not 0 <= i < len(values)]
-            if past and all(past):
-                continue  # the constant can go no further: nothing lies there
-            if past or other not in left:
-                return True
-        return False
-
-    while left:
-        edge = {p for p in left if bare(p)}
-        if not edge:  # every point of a grid closed on all sides
-            edge = set(left)
-        out.update(dict.fromkeys(edge, layer))
-        left -= edge
-        layer += 1
-    return out
+    """For each point, in order, its distance to the nearest one not kept, 0 where it is not kept itself. Layer by layer: what has every
+    neighbour kept, along each constant in turn, stays. Past an open end of a constant nothing is kept; a closed end has
+    nothing past it."""
+    sizes = [len(values) for _, values, _ in grid]
+    strides = [math.prod(sizes[k + 1 :]) for k in range(len(sizes))]
+    far, left = [int(k) for k in kept], list(kept)
+    while any(left):
+        inner = left
+        for size, stride, (_, _, (first, last)) in zip(sizes, strides, grid):
+            now = []
+            for i, here in enumerate(inner):
+                at = i // stride % size
+                now.append(here and (inner[i - stride] if at else first) and (inner[i + stride] if at < size - 1 else last))
+            inner = now
+        if inner == left:  # a grid closed on every side, all of it kept
+            break
+        for i, stays in enumerate(inner):
+            far[i] += stays
+        left = inner
+    return far
 
 
 class Fit:
-    """The grid's scores of a set of sessions for one statistic, kept by family so that each can be left out."""
+    """The grid's scores of a set of sessions for one statistic, kept by class and family so that each can be left out."""
 
     def __init__(self, sessions, statistic, window_s, grids=GRIDS):
         self.grid, self.window_s, self.statistic = grids[statistic], window_s, statistic
-        self.sums = {}  # family: [false by point, missed by point, episodes]
-        self.wrong = {}  # class: false by point
+        self.points = points(self.grid)
+        self.scores = {}  # (class, family): [false, missed, episodes], the first two over the points
         for s in sessions:
-            got = outcomes(s, statistic, window_s, self.grid)
-            false, missed, total = self.sums.setdefault(s.family, [dict.fromkeys(got, 0), dict.fromkeys(got, 0), [0]])
-            by_class = self.wrong.setdefault(s.kind, dict.fromkeys(got, 0))
-            counts = counted(s.kind)
-            for point, (f, m, _) in got.items():
-                by_class[point] += f
-                missed[point] += m
-                if counts:
-                    false[point] += f
-            total[0] += next(iter(got.values()))[2]
+            false, missed, episodes = outcomes(s, statistic, window_s, self.grid)
+            kept = self.scores.setdefault((s.kind, s.family), [[0] * len(self.points), [0] * len(self.points), 0])
+            kept[0] = [a + b for a, b in zip(kept[0], false)]
+            kept[1] = [a + b for a, b in zip(kept[1], missed)]
+            kept[2] += episodes
 
-    def choose(self, without=None):
-        used = [v for family, v in self.sums.items() if family != without]
-        add = lambda k: {p: sum(v[k][p] for v in used) for p in used[0][k]}
-        return choose(add(0), add(1), sum(v[2][0] for v in used), self.grid)
+    def total(self, used, which):
+        """The sum over the (class, family) pairs that `used` passes: 0, false statements; 1, misses."""
+        out = [0] * len(self.points)
+        for key, scores in self.scores.items():
+            if used(*key):
+                out = [a + b for a, b in zip(out, scores[which])]
+        return out
+
+    def choose(self, used=lambda kind, family: True):
+        return choose(self.total(lambda k, f: used(k, f) and counted(k), 0), self.total(used, 1),
+                      sum(s[2] for key, s in self.scores.items() if used(*key)), self.grid)
+
+    def at(self, point, used):
+        """(false statements, misses, episodes) at a point, of the pairs that `used` passes."""
+        i = self.points.index(point)
+        kept = [s for key, s in self.scores.items() if used(*key)]
+        return sum(s[0][i] for s in kept), sum(s[1][i] for s in kept), sum(s[2] for s in kept)
 
     def constants(self, point):
         return {name: values[i] for (name, values, _), i in zip(self.grid, point)}
 
     def nearest(self):
         """Where no point is admissible: a point with the fewest false statements, and the classes that have them there."""
-        total = {p: sum(v[0][p] for v in self.sums.values()) for p in next(iter(self.sums.values()))[0]}
-        point = min(total, key=lambda p: (total[p], _strict(p, self.grid)))
-        return point, {kind: by[point] for kind, by in self.wrong.items() if counted(kind) and by[point]}
+        total = self.total(lambda kind, _: counted(kind), 0)
+        i = min(range(len(total)), key=lambda i: (total[i], _strict(self.points[i], self.grid)))
+        return self.points[i], self.stated(self.points[i], counted)
+
+    def stated(self, point, which):
+        """The classes that `which` passes with false statements at a point, and how many."""
+        kinds = sorted({kind for kind, _ in self.scores if which(kind)})
+        out = {kind: self.at(point, lambda k, _, kind=kind: k == kind)[0] for kind in kinds}
+        return {kind: n for kind, n in out.items() if n}
+
+    def bounds(self, choice):
+        """What holds each constant where it is: along it from the choice, both ways, the first value at which a class is stated falsely or
+        more is missed, and which classes those are; None where the grid's end comes first."""
+        out = {}
+        for k, (name, values, _) in enumerate(self.grid):
+            ways = []
+            for step in (-1, 1):
+                found, i = None, choice.point[k] + step
+                while found is None and 0 <= i < len(values):
+                    point = (*choice.point[:k], i, *choice.point[k + 1 :])
+                    false = self.stated(point, counted)
+                    missed = [kind for kind in sorted({kind for kind, _ in self.scores})
+                              if self.at(point, lambda q, _, kind=kind: q == kind)[1] > self.at(choice.point, lambda q, _, kind=kind: q == kind)[1]]
+                    if false or missed:
+                        found = (values[i], sorted(false), missed)
+                    i += step
+                ways.append(found)
+            out[name] = ways
+        return out
 
 
 def counted(kind):
@@ -242,28 +283,61 @@ def better(deviation, median):
     return DEVIATION if deviation else None
 
 
+def taken(fits, used=lambda kind, family: True):
+    """(the statistic, its choice) made on the pairs that `used` passes; (None, None) where neither has an admissible point."""
+    choices = {statistic: fit.choose(used) for statistic, fit in fits.items()}
+    statistic = better(choices[DEVIATION], choices[MEDIAN])
+    return statistic, choices.get(statistic)
+
+
 def tell(fit, say):
-    """Prints one statistic's fit, its choice made again without each family; the choice."""
+    """Prints one statistic's fit; its choice."""
     choice = fit.choose()
     if not choice:
         point, wrong = fit.nearest()
         say(f"  {fit.statistic}: no point without a false statement; the fewest, at {fit.constants(point)}: "
-            + ", ".join(f"{kind} {n}" for kind, n in sorted(wrong.items())))
+            + ", ".join(f"{kind} {n}" for kind, n in wrong.items()))
         return None
     say(f"  {fit.statistic}: {fit.constants(choice.point)}: {choice.missed} of {choice.episodes} episodes missed; "
         f"{choice.kept} points as good, this one {choice.margin} steps from any other")
-    also = {kind: by[choice.point] for kind, by in sorted(fit.wrong.items()) if by[choice.point]}
+    also = fit.stated(choice.point, lambda kind: not counted(kind))
     if also:
         say("    false statements that ruled nothing out: " + ", ".join(f"{kind} {n}" for kind, n in also.items()))
-    if len(fit.sums) < 2:
-        say("    one family of senders: nothing to leave out")
-    for family in sorted(fit.sums) if len(fit.sums) > 1 else ():
-        again = fit.choose(without=family)  # fewer sessions rule out fewer points: there is one where there was one
-        false, missed, total = fit.sums[family]
-        moved = {name: b - a for (name, _, _), a, b in zip(fit.grid, choice.point, again.point) if a != b}
-        say(f"    without {family}: " + (f"moves by {moved} steps" if moved else "does not move")
-            + f"; on {family} it then has {false[again.point]} false, {missed[again.point]} of {total[0]} episodes missed")
+    for name, ways in fit.bounds(choice).items():
+        for way, found in zip(("down", "up"), ways):
+            if found:
+                value, false, missed = found
+                say(f"    {name} {way} to {value}: " + "; ".join([f"false: {', '.join(false)}"] * bool(false) + [f"missed: {', '.join(missed)}"] * bool(missed)))
+            else:
+                say(f"    {name} {way}: nothing within the grid holds it")
     return choice
+
+
+def tell_without(fits, statistic, choice, say):
+    """Prints the whole choice made again without each class, and without each family's steady senders, scored on what was left out."""
+    pairs = sorted({key for fit in fits.values() for key in fit.scores})
+    steady = lambda kind: classes.CLASSES[kind][0]
+    families = sorted({family for kind, family in pairs if steady(kind)})
+    ways = [(f"the class {name}", lambda k, f, name=name: k == name) for name in sorted({kind for kind, _ in pairs})]
+    if len(families) > 1:
+        ways += [(f"{name}'s steady senders", lambda k, f, name=name: f == name and steady(k)) for name in families]
+    else:
+        say("  one family of steady senders: none to leave out")
+    here = {**fits[statistic].constants(choice.point), "spread": statistic}
+    still = 0
+    for words, out in ways:
+        used = lambda k, f: not out(k, f)
+        if not any(steady(k) and used(k, f) for k, f in pairs):
+            continue
+        other, again = taken(fits, used)
+        there = {**fits[other].constants(again.point), "spread": other}  # fewer sessions rule out fewer points: there is one
+        false, missed, episodes = fits[other].at(again.point, out)
+        moved = {k: v for k, v in there.items() if here.get(k) != v}
+        still += not (moved or false or missed)
+        if moved or false or missed:
+            say(f"  without {words}: " + (f"moves to {moved}" if moved else "does not move")
+                + f"; it then has {false} false statements, {missed} of {episodes} episodes missed")
+    say(f"  without each of {still} others nothing moves, and nothing is wrong on what was left out")
 
 
 def main(argv=None):
@@ -284,14 +358,11 @@ def main(argv=None):
 
 def run(args):
     labels = [scoring.load_label(folder) for folder in args.session]
-    split = scoring.may_score(labels, None)
+    split = scoring.may_read(labels, None) if not any(label["split"] == "heldout" for label in labels) else "heldout"
     if split != ("test" if args.trying else "training"):
         raise scoring.SessionError(f"sessions of the split {split}: " + ("--try takes made-up ones" if args.trying else "constants are fitted on training sessions alone"))
     if args.trying and args.out:
         raise scoring.SessionError("made-up sessions fix no constant: --try writes nothing")
-    names = [label["session"] for label in labels]
-    if len(set(names)) != len(names):
-        raise scoring.SessionError("a session given twice")
     if args.out:
         lacking = sorted({kind for kind in classes.CLASSES if counted(kind)} - {label["class"] for label in labels})
         if lacking:
@@ -301,7 +372,7 @@ def run(args):
     prepared, voids, files = {counters.PAYLOAD: [], counters.ALL: []}, [], []
     for folder in args.session:
         session = scoring.load(folder)
-        why = scoring.void(session.trace)
+        why = scoring.void(session)
         if why:
             voids.append((session.label["session"], why))
             continue
@@ -312,23 +383,28 @@ def run(args):
         print(f"# void: {name}: {why}")
     if not files:
         raise scoring.SessionError("no session that can be scored")
-    taken = {}
+    if args.out and not any(len(stretch) >= args.window for p in prepared[args.counting] for stretch in p.steady):
+        raise scoring.SessionError("no steady stretch of a window's length: nothing to miss, so nothing to fit")
+    fixed = {}
     for counting, sessions in prepared.items():
         print(f"packets with payload alone ({counting}):" if counting == counters.PAYLOAD else f"every packet ({counting}):")
         fits = {statistic: Fit(sessions, statistic, args.window) for statistic in GRIDS}
-        choices = {statistic: tell(fit, print) for statistic, fit in fits.items()}
-        statistic = better(choices[DEVIATION], choices[MEDIAN])
+        for fit in fits.values():
+            tell(fit, print)
+        statistic, choice = taken(fits)
         print(f"  taken: {statistic or 'none'}")
         if statistic:
-            taken[counting] = rules.R1(window_s=args.window, small_max=args.small, counting=counting, spread=statistic,
-                                       **fits[statistic].constants(choices[statistic].point))
-    if args.counting not in taken:
+            tell_without(fits, statistic, choice, print)
+            fixed[counting] = rules.R1(window_s=args.window, small_max=args.small, counting=counting, spread=statistic,
+                                       **fits[statistic].constants(choice.point))
+            forbids = any(fits[statistic].total(lambda kind, _: counted(kind), 0))
+            if args.out and counting == args.counting and not forbids:
+                raise scoring.SessionError("no class rules out any point: the constants would be the grid's middle, not the traffic's")
+    if args.counting not in fixed:
         print("no constant is fixed: no point is admissible")
         return 1
     if args.out:
-        if not any(any(len(s) >= args.window for s in p.steady) for p in prepared[args.counting]):
-            raise scoring.SessionError("no steady stretch of a window's length: nothing to miss, so nothing to fit")
-        data = {"r1": rules.as_json(taken[args.counting]), "r0": rules.as_json(rules.R0()), "fitted_on": sorted(files), "void": sorted(v[0] for v in voids)}
+        data = {"r1": rules.as_json(fixed[args.counting]), "r0": rules.as_json(rules.R0()), "limits": rules.as_json(scoring.Limits()), "fitted_on": sorted(files), "void": sorted(v[0] for v in voids)}
         with open(args.out, "x", encoding="utf-8") as f:
             json.dump(data, f, indent=1)
             f.write("\n")

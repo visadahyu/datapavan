@@ -57,6 +57,9 @@ class Steady(unittest.TestCase):
         # Of an odd number it is the one in the middle, whatever stands beside it.
         self.assertEqual(rules.far_from_median([10, 18, 20, 22, 30], 100), 2)
         self.assertEqual(rules.far_from_median([20], 1), 0)
+        # A burst each five seconds: most seconds are quiet and so alike, and that is no steady rhythm.
+        self.assertEqual(rules.far_from_median([0, 0, 0, 0, 60], 100), 5)
+        self.assertFalse(R1(window_s=5, spread=rules.MEDIAN, spread_pm=400, off_s=4).holds(seconds([0, 0, 60, 0, 0])))
         # One quiet second in five: the deviation is half the mean, and the median does not move.
         self.assertFalse(R1(window_s=5, spread_pm=499).holds(seconds([20, 0, 20, 20, 20])))
         self.assertTrue(rule().holds(seconds([20, 0, 20, 20, 20])))

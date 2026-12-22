@@ -52,7 +52,7 @@ final class ShapesLabPlan {
                 }
                 case "session": want(f, 2, lines[n]); plan.session = f[1]; break;
                 case "seconds": want(f, 2, lines[n]); plan.seconds = number(f[1], 86_400); break;
-                case "class": case "detail": break;
+                case "class": case "detail": case "made": break;
                 case "reply":
                     want(f, 4, lines[n]);
                     plan.replyEvery = (int) number(f[2], 1_000_000);

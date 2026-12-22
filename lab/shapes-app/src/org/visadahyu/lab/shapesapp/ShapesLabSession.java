@@ -19,7 +19,6 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicLong;
-import java.util.function.BooleanSupplier;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.X509TrustManager;
@@ -30,28 +29,36 @@ import javax.net.ssl.X509TrustManager;
  * Android's is named here, so that the same code runs on the host, in the tests.
  */
 final class ShapesLabSession {
+    /** What the phone says of itself: whether the app holds a wake lock, the screen is on, and Doze has begun. */
+    interface Phone {
+        /** Three words, each 1 or 0, or - where there is no phone: the wake lock, the screen, Doze. */
+        String state();
+
+        Phone NONE = () -> "-\t-\t-";
+    }
+
     private static final long START_AFTER = 500_000_000;
     private static final int LARGEST_PLAN = 64 * 1024 * 1024;
 
     private final InetSocketAddress peer;
     private final ShapesLabClock clock;
-    private final BooleanSupplier awake;
+    private final Phone phone;
     private final ShapesLabLog log = new ShapesLabLog();
     private final AtomicLong[] counts = new AtomicLong[2 * ShapesLabPlan.CHANNELS.length()];
     private volatile boolean over;
 
-    private ShapesLabSession(InetSocketAddress peer, ShapesLabClock clock, BooleanSupplier awake) {
+    private ShapesLabSession(InetSocketAddress peer, ShapesLabClock clock, Phone phone) {
         this.peer = peer;
         this.clock = clock;
-        this.awake = awake;
+        this.phone = phone;
         Arrays.setAll(counts, i -> new AtomicLong());
     }
 
-    /** Plays the session `name`; `awake` says whether a wake lock is held when asked. One line on how it went. */
-    static String play(InetSocketAddress peer, String name, String family, ShapesLabClock clock, BooleanSupplier awake)
+    /** Plays the session `name`; `phone` says its state when asked. One line on how it went. */
+    static String play(InetSocketAddress peer, String name, String family, ShapesLabClock clock, Phone phone)
             throws IOException, GeneralSecurityException, InterruptedException {
         if (name == null || !name.matches("[A-Za-z0-9_-][A-Za-z0-9._-]{0,79}")) throw new IllegalArgumentException("not a session's name");
-        return new ShapesLabSession(peer, clock, awake).play(name, family);
+        return new ShapesLabSession(peer, clock, phone).play(name, family);
     }
 
     private String play(String name, String family) throws IOException, GeneralSecurityException, InterruptedException {
@@ -89,7 +96,7 @@ final class ShapesLabSession {
             mark(datagrams, start, start - START_AFTER / 2, markSize(answer[2], 0));
             ShapesLabPacer.waitUntil(clock, start);
             log.clock(clock);
-            log.awake((clock.nanos() - start) / 1000, awake.getAsBoolean());
+            log.phone((clock.nanos() - start) / 1000, phone.state());
             List<Thread> players = new ArrayList<>();
             for (char channel : plan.used.toCharArray()) {
                 Socket stream = streams[ShapesLabPlan.CHANNELS.indexOf(channel)];
@@ -100,7 +107,7 @@ final class ShapesLabSession {
             for (Thread player : players) player.join();
             ShapesLabPacer.waitUntil(clock, start + plan.seconds * 1_000_000_000L);
             log.clock(clock);
-            log.awake((clock.nanos() - start) / 1000, awake.getAsBoolean());
+            log.phone((clock.nanos() - start) / 1000, phone.state());
             // The peer's last sends may come a little after their time: they count until the mark.
             mark(datagrams, start, start + plan.seconds * 1_000_000_000L + START_AFTER / 2, markSize(answer[2], 4));
             over = true;
@@ -213,8 +220,12 @@ final class ShapesLabSession {
                 count('u', packet.getLength());
                 if (plan.replyEvery > 0 && ++n % plan.replyEvery == 0) {
                     long now = (clock.nanos() - start) / 1000;
-                    send(socket, null, plan.replySize);
-                    log.reply(now, 'u', plan.replySize);
+                    try {
+                        send(socket, null, plan.replySize);
+                        log.reply(now, 'u', plan.replySize);
+                    } catch (IOException e) {
+                        if (!over) log.refused(now, 'u', e);
+                    }
                 }
             } catch (SocketTimeoutException e) {
                 // Nothing in this quarter second.

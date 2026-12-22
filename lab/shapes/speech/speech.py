@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""The sizes and moments of real speech packets, made with no person's voice: script.tsv, a made-up conversation, is spoken by
-a program (Flite, two of its voices), and each side is encoded with Opus as a voice app would, frame by frame.
+"""The sizes and moments of real speech packets, made with no person's voice: a made-up conversation is spoken by a program
+(Flite, two of its voices), and each side is encoded with Opus as a voice app would, frame by frame.
+
+A session that is recorded has a conversation of its own, from its seed (`Conversation`; talk.py). The tables below, all of the one
+conversation of script.tsv, are what the tests read, and what shows that this computer still makes the same.
 
     python3 -I lab/shapes/speech/speech.py make OUT       every table of `CONFIGS` into OUT
     python3 -I lab/shapes/speech/speech.py check          makes them again and compares them with tables.sha256 and with
@@ -28,11 +31,16 @@ import tempfile
 from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import talk  # noqa: E402
+
 SCRIPT = os.path.join(HERE, "script.tsv")
 TABLES = os.path.join(HERE, "tables")
 SUMS = os.path.join(HERE, "tables.sha256")
 RATE = 16000
 VOICES = {"A": "slt", "B": "rms"}
+# Held-out conversations are other texts in other voices.
+POOL_VOICES = {"training": VOICES, "trial": VOICES, "heldout": {"A": "awb", "B": "kal16"}}
 BITRATE = 32000  # what WebRTC asks of Opus for one channel of wide-band speech
 LOSS = 10  # the loss in per cent the encoder is told of where it adds error correction
 CONFIGS = [(ms, dtx, fec) for ms in (20, 40, 60) for dtx in (0, 1) for fec in (0, 1)]
@@ -79,20 +87,28 @@ def opus():
     return lib, lib.opus_get_version_string().decode("ascii")
 
 
-def speak(turns):
-    """Each side's sound as 16-bit samples at RATE, both as long as the conversation."""
+def speak(turns, voices_of=None, pace=None, until=None):
+    """Each side's sound as 16-bit samples at RATE, both as long as the conversation, which ends with `turns` or, where they go on,
+    past `until` seconds. `pace`: how far each side's words are stretched."""
+    names = voices_of or VOICES
     flite = _library("libflite.so.1")
     flite.flite_init()
     flite.flite_text_to_wave.restype = C.POINTER(Wave)
     flite.flite_text_to_wave.argtypes = [C.c_char_p, C.c_void_p]
     flite.delete_wave.argtypes = [C.POINTER(Wave)]
     voices = {}
-    for side, name in VOICES.items():
+    flite.feat_set_float.argtypes = [C.c_void_p, C.c_char_p, C.c_float]
+    for side, name in names.items():
         register = getattr(_library(f"libflite_cmu_us_{name}.so.1"), f"register_cmu_us_{name}")
         register.restype = C.c_void_p
         voices[side] = register(None)
+        # cst_voice: its name, then its features. A voice is one object however often it is asked for, so the pace is always set.
+        features = C.cast(voices[side], C.POINTER(C.c_void_p))[1]
+        flite.feat_set_float(features, b"duration_stretch", (pace or {}).get(side, 1.0))
     said, end = [], 0
     for side, pause, text in turns:
+        if until and end > until * RATE:
+            break
         wave = flite.flite_text_to_wave(text.encode("ascii"), voices[side])
         if wave.contents.rate != RATE or wave.contents.channels != 1:
             raise ValueError("a voice of another rate")
@@ -100,9 +116,9 @@ def speak(turns):
         flite.delete_wave(wave)
         begin = max(0, end + pause * RATE // 1000)
         said.append((side, begin, samples))
-        end = begin + len(samples)
+        end = max(end, begin + len(samples))
     sound = {}
-    for side in VOICES:
+    for side in names:
         # Even noise of up to 8 either way, under the voice: about 75 dB below the loudest sample there is.
         noise = random.Random(f"noise {side}").randbytes(end)
         track = array.array("h", [(b & 15) - 8 for b in noise])
@@ -136,6 +152,23 @@ def encode(lib, samples, frame_ms, dtx, fec):
         return sizes
     finally:
         lib.opus_encoder_destroy(encoder)
+
+
+class Conversation:
+    """One session's own conversation, at least `seconds` long: the frames' sizes of each side, as the tables hold them."""
+
+    def __init__(self, pool, seed, seconds):
+        talked = talk.turns(pool, seed)
+        pace = next(talked)
+        self.lib, _ = opus()
+        self.sound = speak(talked, POOL_VOICES[pool], pace, seconds + 1)
+        self.known = {}
+
+    def sizes(self, frame_ms, dtx, fec, side):
+        key = (frame_ms, dtx, fec, side)
+        if key not in self.known:
+            self.known[key] = encode(self.lib, self.sound[side], *key[:3])
+        return self.known[key]
 
 
 def name(frame_ms, dtx, fec, side):

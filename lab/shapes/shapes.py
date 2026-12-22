@@ -7,18 +7,20 @@ a score table. Python alone, no device.
     python3 -I lab/shapes/shapes.py statements TRACE...          R1's statements
     python3 -I lab/shapes/shapes.py score SESSION...             the score table of labelled sessions (folders)
     python3 -I lab/shapes/shapes.py rules                        the rules' constants and where each comes from, as JSON
-    python3 -I lab/shapes/shapes.py plans OUT CLASS... [--seconds N] [--seed N] [--sessions N] [--over tcp|tls] [--speech DIR]
-                                                                 plans for the shell app and its peer, one file a session
-    python3 -I lab/shapes/shapes.py label SESSION [--capture FILE [--port N] | --trace FILE...] [--split training]
-                                    [--condition KEY=VALUE]...   sets a played session's log beside its packets, and writes its
-                                                                 session.json and trace-0.bin beside the log
+    python3 -I lab/shapes/shapes.py plans OUT CLASS... --pool training|heldout|trial [--seconds N] [--seed N] [--sessions N]
+                                    [--over tcp|tls] [--kept]    plans for the shell app and its peer, one file a session
+    python3 -I lab/shapes/shapes.py label SESSION [--capture FILE [--port N] | --trace FILE...] [--condition KEY=VALUE]...
+                                                                 sets a played session's log beside its packets, and writes its
+                                                                 session.json and trace-0.bin beside the log, and its line in the
+                                                                 ledger beside its folder
     python3 -I lab/shapes/shapes.py synthetic OUT [--seed N] [--sessions N] [--seconds N]
                                                                  made-up sessions of every class, to try the tools
 
 TRACE...: one trace's files, in order. `counts` and `statements` print seconds since the trace's first, never a time of day.
---rules FILE: other constants for R1 and R0, as `rules` prints them. --registration FILE: a registration's, the only way
-held-out and external sessions are read; not with --rules.
-plans: CLASS is one of classes.py's, or `all`. --speech: the folder speech/speech.py made; by default the first minute kept here.
+--rules FILE: other constants for R1 and R0, as `rules` prints them. --registration FILE: a registration's, the only way a held-out
+session is read by any of these commands; not with --rules.
+plans: CLASS is one of classes.py's, or `all`. The pool is the split its sessions will have. Each session has a conversation of its own,
+from its seed; --kept takes the first minute of one kept here, for every session, to try the tools where the encoder is missing.
 label: SESSION is the folder peer.py made. --capture is an emulator's -tcpdump file, --trace the files of the engine's.
 """
 import argparse
@@ -46,19 +48,35 @@ def tsv(*cells):
 
 
 def chosen(args):
-    """(registered_ms or None, R1, R0) of the arguments."""
+    """(the registration or None, R1, R0, the limits) of the arguments."""
     if args.registration:
-        return scoring.registration(args.registration)
+        r = scoring.registration(args.registration)
+        return r, r.r1, r.r0, r.limits
     if args.rules:
         with open(args.rules, encoding="utf-8") as f:
             data = json.load(f)
-        return None, rules.from_json(rules.R1, data["r1"]), rules.from_json(rules.R0, data["r0"])
-    return None, rules.R1(), rules.R0()
+        return None, rules.from_json(rules.R1, data["r1"]), rules.from_json(rules.R0, data["r0"]), rules.from_json(scoring.Limits, data["limits"])
+    return None, rules.R1(), rules.R0(), scoring.Limits()
+
+
+def opened(paths, registered):
+    """The trace in `paths`; refused where a session's folder holds it and the session is held out, but for registered rules."""
+    pools = set()
+    for folder in {os.path.dirname(os.path.abspath(path)) for path in paths}:
+        if os.path.exists(os.path.join(folder, "session.json")):
+            pools.add(scoring.load_label(folder)["split"])
+        if os.path.exists(os.path.join(folder, "session.plan")):
+            with open(os.path.join(folder, "session.plan"), encoding="ascii") as f:
+                pools.add(plans.parse(f.read()).made["pool"])
+    trace = tracefile.read(paths)
+    if "heldout" in pools and (registered is None or trace.wall_start <= registered.registered_ms):
+        raise scoring.SessionError("a held-out trace is read only by rules registered before it (--registration)")
+    return trace
 
 
 def counts(args):
-    _, r1, _ = chosen(args)
-    trace = tracefile.read(args.trace)
+    registered, r1, _, _ = chosen(args)
+    trace = opened(args.trace, registered)
     tsv("run", "second", "uid", "up", "small", "down", "up_bytes", "down_bytes", "up_wire", "down_wire")
     for i, run in enumerate(counters.derive(trace.events, r1.small_max, r1.counting)):
         for uid in sorted(run.apps, key=lambda u: -1 if u is None else u):
@@ -67,8 +85,8 @@ def counts(args):
 
 
 def statements(args):
-    _, r1, _ = chosen(args)
-    trace = tracefile.read(args.trace)
+    registered, r1, _, _ = chosen(args)
+    trace = opened(args.trace, registered)
     tsv("run", "uid", "first", "stated", "end", "packets_per_s", "kbit_per_s")
     for i, run in enumerate(counters.derive(trace.events, r1.small_max, r1.counting)):
         for s in rules.statements(run, r1):
@@ -77,25 +95,31 @@ def statements(args):
 
 
 def score(args):
-    registered, r1, r0 = chosen(args)
-    split = scoring.may_score([scoring.load_label(folder) for folder in args.session], registered)
+    registered, r1, r0, limits = chosen(args)
+    split = scoring.may_read([scoring.load_label(folder) for folder in args.session], registered)
     # One trace at a time in memory: a night's are gigabytes.
-    rows, voids = scoring.table((scoring.recorded_after(scoring.load(folder), registered) for folder in args.session), r1, r0)
-    if split == "test":
-        print("# Made-up sessions: this table tests the tools. It measures no rule.")
-    elif split == "training":
-        print("# Training sessions: the rules' constants may have been fitted to them. Not an error to cite.")
-    print(f"# split={split} r1={json.dumps(rules.asdict(r1))} r0={json.dumps(rules.asdict(r0))}")
+    rows, voids = scoring.table((scoring.after(scoring.load(folder), registered) for folder in args.session), r1, r0, limits)
+    print({
+        "test": "# Made-up sessions: this table tests the tools. It measures no rule.",
+        "trial": "# Trial sessions: played to try the chain. No figure of them is an error.",
+        "training": "# Training sessions: the rules' constants may have been fitted to them. Not an error to cite.",
+        "heldout": "# Held-out sessions, by rules registered before them.",
+    }[split])
+    print(f"# split={split} r1={json.dumps(rules.asdict(r1))} r0={json.dumps(rules.asdict(r0))} limits={json.dumps(rules.asdict(limits))}")
     tsv("split", *scoring.COLUMNS)
     for row in rows:
         tsv(split, *scoring.cells(row))
     for name, why in voids:
         print(f"# void: {name}: {why}")
+    given = {scoring.load_label(folder)["session"] for folder in args.session}
+    for name, rest in sorted(scoring.ledger(args.session).items()):
+        if name not in given:
+            print(f"# played and not in this table: {name}: {' '.join(rest)}")
 
 
 def print_rules(args):
-    _, r1, r0 = chosen(args)
-    print(json.dumps({"r1": rules.as_json(r1), "r0": rules.as_json(r0)}, indent=2))
+    _, r1, r0, limits = chosen(args)
+    print(json.dumps({"r1": rules.as_json(r1), "r0": rules.as_json(r0), "limits": rules.as_json(limits)}, indent=2))
 
 
 def keep(folder, trace, label):
@@ -119,6 +143,9 @@ def make(args):
             keep(folder, trace, label)
 
 
+SPOKEN = {name for name in classes.CLASSES if name.startswith(("voice-", "liveroom-")) or name in ("dictation-opus", "videocall", "push-to-talk")} - {"voice-message"}
+
+
 def make_plans(args):
     os.makedirs(args.out, exist_ok=True)
     over = {None: None, "tcp": "t", "tls": "s"}[args.over]
@@ -130,7 +157,8 @@ def make_plans(args):
             continue
         for seed in range(args.seed, args.seed + args.sessions):
             session = f"{name}{'-' + args.over if over else ''}-{seed}"
-            plan = plans.make(name, seed, args.seconds, session, over, args.speech or plans.speech.TABLES)
+            voice = None if args.kept or name not in SPOKEN else plans.speech.Conversation(args.pool, f"{name} {seed}", args.seconds)
+            plan = plans.make(name, seed, args.seconds, session, over, args.pool, voice)
             with open(os.path.join(args.out, session + ".plan"), "x", encoding="ascii") as f:
                 f.write(plan.text())
             print(session)
@@ -141,22 +169,30 @@ def label(args):
         with open(os.path.join(args.session, name), encoding="ascii") as f:
             return f.read()
 
-    plan, log = plans.parse(text("session.plan")), applog.parse(text("app.log"))
-    applog.check(log, plan)
-    if args.capture:
-        with open(args.capture, "rb") as f:
-            trace = capture.trace(f.read(), args.port, args.uid)
-    else:
-        trace = tracefile.read(args.trace)
-    fit = applog.match(log, plan, trace, args.uid)
-    print(f"{plan.session}: sends: {len(log.sent)} made, {len(log.late)} left out for lateness, {len(log.failed)} failed; {fit.datagrams} datagrams matched, "
-          f"{fit.uncounted} not counted, counted within {fit.lag_us / 1000:.1f} ms")
-    if fit.problems:
-        raise applog.LogError(f"{plan.session}: {'; '.join(fit.problems)}")
-    short = applog.shortfalls(log, plan, fit)
-    trace, fit = applog.within(trace, fit, plan)
-    keep(args.session, trace, applog.label(log, plan, fit, args.split, args.uid, [], dict(c.split("=", 1) for c in args.condition)))
-    print(f"{plan.session}: {'fits, but ' + ', '.join(short) if short else 'whole'}")
+    plan = plans.parse(text("session.plan"))
+    told = lambda what: scoring.write_ledger(args.session, plan.session, plan.name, plan.made["pool"], what)
+    try:
+        log = applog.parse(text("app.log"))
+        applog.check(log, plan)
+        if args.capture:
+            with open(args.capture, "rb") as f:
+                trace = capture.trace(f.read(), args.port, args.uid)
+        else:
+            trace = tracefile.read(args.trace)
+        fit = applog.match(log, plan, trace, args.uid)
+        print(f"{plan.session}: sends: {len(log.sent)} made, {len(log.late)} left out for lateness, {len(log.failed)} failed; {fit.datagrams} datagrams matched, "
+              f"{fit.uncounted} not counted, counted within {fit.lag_us / 1000:.1f} ms")
+        if fit.problems:
+            raise applog.LogError(f"{plan.session}: {'; '.join(fit.problems)}")
+        short = applog.shortfalls(log, plan, fit)
+        trace, fit = applog.within(trace, fit, plan)
+        keep(args.session, trace, applog.label(log, plan, fit, args.uid, [], dict(c.split("=", 1) for c in args.condition)))
+    except (OSError, ValueError) as e:
+        told(f"no label: {e}")
+        raise
+    what = "fits, but " + ", ".join(short) if short else "whole"
+    told(what)
+    print(f"{plan.session}: {what}")
 
 
 def main(argv=None):
@@ -183,7 +219,8 @@ def main(argv=None):
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--sessions", type=int, default=1)
     p.add_argument("--over", choices=("tcp", "tls"))
-    p.add_argument("--speech")
+    p.add_argument("--pool", choices=plans.POOLS, required=True)
+    p.add_argument("--kept", action="store_true")
     p.set_defaults(run=make_plans)
     p = commands.add_parser("label")
     p.add_argument("session")
@@ -192,7 +229,6 @@ def main(argv=None):
     given.add_argument("--trace", nargs="+")
     p.add_argument("--port", type=int, default=peer.PORT)
     p.add_argument("--uid", type=int, default=synthetic.APP)
-    p.add_argument("--split", choices=scoring.SPLITS[:3], default="training")
     p.add_argument("--condition", action="append", default=[])
     p.set_defaults(run=label)
     args = parser.parse_args(argv)

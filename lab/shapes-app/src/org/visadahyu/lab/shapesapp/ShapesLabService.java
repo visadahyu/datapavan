@@ -14,7 +14,7 @@ import java.util.concurrent.locks.LockSupport;
 /**
  * Plays one session at a time in the foreground, and says on logcat, under ShapesLab, when it begins and how it ends. Only
  * where the start asked for it does it hold a wake lock, for the session alone; else a phone that sleeps pauses it. The log
- * says which it was, as Android says it at the session's start and end.
+ * says whether it was held, the screen on and Doze begun, as Android says at the session's start and end.
  */
 public final class ShapesLabService extends Service {
     private static final String TAG = "ShapesLab";
@@ -54,14 +54,16 @@ public final class ShapesLabService extends Service {
             Log.i(TAG, "session=" + session + " result=refused error=another-is-playing");
             return START_NOT_STICKY;
         }
-        PowerManager.WakeLock lock = getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "shapeslab:session");
+        PowerManager power = getSystemService(PowerManager.class);
+        PowerManager.WakeLock lock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "shapeslab:session");
         lock.setReferenceCounted(false);
         playing = new Thread(() -> {
             try {
                 // The bound is for a session that never ends: the longest a plan may ask for, and an hour.
                 if (awake) lock.acquire(25 * 3_600_000L);
                 Log.i(TAG, "session=" + session + " result=begun");
-                Log.i(TAG, "session=" + session + " result=ok " + ShapesLabSession.play(ShapesLabAddress.parse(peer), session, "shell", CLOCK, lock::isHeld));
+                Log.i(TAG, "session=" + session + " result=ok " + ShapesLabSession.play(ShapesLabAddress.parse(peer), session, "shell", CLOCK,
+                        () -> word(lock.isHeld()) + "\t" + word(power.isInteractive()) + "\t" + word(power.isDeviceIdleMode())));
             } catch (Exception e) {
                 Log.i(TAG, "session=" + session + " result=failed error=" + e.getClass().getSimpleName() + " " + e.getMessage());
             }
@@ -72,7 +74,14 @@ public final class ShapesLabService extends Service {
         return START_NOT_STICKY;
     }
 
-    /** Android ends a dataSync service after six hours a day in the background; a session is far shorter. */
+    private static String word(boolean yes) {
+        return yes ? "1" : "0";
+    }
+
+    /**
+     * Android 15 and later end an app's dataSync services after six hours a day in the background, all of a day's sessions
+     * together: sessions with the screen off are spread over days or emulators.
+     */
     @Override public void onTimeout(int id, int type) {
         Log.i(TAG, "result=failed error=timeout");
         stopSelf();

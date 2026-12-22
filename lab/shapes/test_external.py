@@ -12,6 +12,7 @@ import unittest
 import external
 import intervals
 import rules
+import scoring
 from external import LayoutError, capture
 from rules import R0, R1
 from tracefile import TCP, UDP
@@ -168,6 +169,8 @@ class Table(unittest.TestCase):
 
 
 class CommandLine(unittest.TestCase):
+    REGISTERED = {"registered_ms": scoring.FIRST_MS, "r1": rules.as_json(R1()), "r0": rules.as_json(R0()), "limits": rules.as_json(scoring.Limits()), "fitted_on": [["s", ["0" * 64]]]}
+
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
@@ -176,7 +179,7 @@ class CommandLine(unittest.TestCase):
         os.makedirs(self.data)
         self.registration = os.path.join(self.folder, "registration.json")
         with open(self.registration, "w", encoding="utf-8") as f:
-            json.dump({"registered_ms": 1, "r1": rules.as_json(R1()), "r0": rules.as_json(R0())}, f)
+            json.dump(self.REGISTERED, f)
 
     def run_(self, *args):
         out, err = io.StringIO(), io.StringIO()
@@ -207,10 +210,11 @@ class CommandLine(unittest.TestCase):
     def test_refused(self):
         with self.assertRaises(SystemExit), contextlib.redirect_stderr(io.StringIO()):
             external.main([self.data])  # no registration
-        with open(self.registration, "w", encoding="utf-8") as f:
-            json.dump({"r1": rules.as_json(R1()), "r0": rules.as_json(R0())}, f)
         self.keep(NAME, text(flow([(0, True, 5)])))
-        self.assertIn("KeyError: 'registered_ms'", self.run_("--registration", self.registration, self.data)[2])
+        for change, words in (({"registered_ms": None}, "no date"), ({"registered_ms": 0}, "no date"), ({"registered_ms": 4 * 10**12}, "no date"), ({"fitted_on": []}, "names no session")):
+            with open(self.registration, "w", encoding="utf-8") as f:
+                json.dump({**self.REGISTERED, **change}, f)
+            self.assertIn(words, self.run_("--registration", self.registration, self.data)[2])
 
     def test_an_empty_folder_and_a_question(self):
         self.assertIn("unpacked first", self.run_("--registration", self.registration, self.data)[2])

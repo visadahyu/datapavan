@@ -83,8 +83,11 @@ def below_deviation(n, total, squares, bound_pm):
 
 def far_from_median(ordered, bound_pm):
     """How many of the `ordered` counts lie further from their median than `bound_pm` of it. Twice the median is the sum of the
-    two in the middle, so that an even number of seconds stays whole."""
+    two in the middle, so that an even number of seconds stays whole. Where most seconds are quiet the median is nought, and all are
+    far: a burst now and then is no rhythm, though its quiet seconds agree."""
     twice = ordered[(len(ordered) - 1) // 2] + ordered[len(ordered) // 2]
+    if not twice:
+        return len(ordered)
     return sum(1 for x in ordered if abs(2 * x - twice) * 1000 > bound_pm * twice)
 
 
@@ -191,7 +194,7 @@ def as_json(rule):
 
 
 def from_json(kind, values):
-    """The rule `kind` with the constants in `values`, all of them, none unknown."""
+    """The rule, or the like, `kind` with the constants in `values`, all of them, none unknown."""
     names = {f.name for f in fields(kind)}
     if set(values) != names:
         raise ValueError(f"{kind.__name__}: constants {sorted(set(values) ^ names)} missing or unknown")

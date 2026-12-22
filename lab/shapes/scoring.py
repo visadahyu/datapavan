@@ -1,16 +1,19 @@
 # SPDX-License-Identifier: Apache-2.0
 """Scores R1 and R0 on labelled sessions, at the unit a user would see: the statement.
 
-A session is a folder with its trace's files and `session.json`:
+A session is a folder with its trace's files and `session.json`, which `shapes.py label` makes (applog.py, `label`):
 
-    {"format": 1, "session": "NAME", "class": "voice-20", "split": "training", "family": "WHO MADE THE SENDER",
-     "condition": {"network": "wifi", "screen": "off"}, "uid": 10001, "from_ms": 0, "to_ms": 600000,
-     "steady_ms": [[0, 600000]], "audio_ms": [[0, 600000]], "sends": {"made": 30000, "late": 0, "failed": 0, "uncounted": 0},
+    {"format": 2, "session": "NAME", "class": "voice-20", "split": "training", "family": "WHO MADE THE SENDER",
+     "condition": {"network": "wifi", "screen": "off"}, "made": {"pool": "training", ...}, "plan": "SHA256", "uid": 10001,
+     "from_ms": 0, "to_ms": 600000, "steady_ms": [[0, 600000]], "audio_ms": [[0, 600000]],
+     "sends": {"made": 30000, "late": 0, "failed": 0, "uncounted": 0, "received_pm": 1000, "resent_pm": 0, "lag_ms": 1.2, "behind_ms": 0.4},
      "files": [{"name": "trace-0.bin", "sha256": "..."}]}
 
-`sends`: how many the app made, left out for lateness and saw fail, and how many of its datagrams the trace lacks; a row gives
-their shares, since a miss may be theirs and not the rule's. Times are ms since the trace's start. `steady_ms` and `audio_ms` say where the lab app's own log has the class's two
-labels hold (classes.py). The split is training, heldout, external or test (made up, for the tools' tests).
+`sends`: how many the app made, left out for lateness and saw fail, and how many of its datagrams the trace lacks; how much of the peer's
+bytes came and of its own were sent again, per mille; how much later than its soonest a datagram was counted, and how late the app
+came to all but one in twenty of its sends. A row gives them, since a miss may be theirs and not the rule's. Times are ms since the
+trace's start. `steady_ms` and `audio_ms` say where the lab app's own log has the class's two labels hold (classes.py). The split is
+training, heldout, trial (real senders, to try the chain), or test (made up, for the tools' tests).
 
 What is scored, for each class, condition and family apart and never over them together:
 - **False statements an hour.** A statement is right when at least half of the window that raised it lies in steady
@@ -21,12 +24,19 @@ What is scored, for each class, condition and family apart and never over them t
 - **The time to the first statement** of a session's first episode, from the episode's start.
 - **The share of episodes' time shown**, from each statement's first showing to the check that ends it.
 - **Sessions with a statement**, whatever the label: beside the audio label, the secondary target's co-occurrence.
-A session is void, and listed, when its trace dropped packets, its engine started afresh or its wall clock moved.
+- **Sessions with a false statement.** With no event the rate's bound holds only if statements fall independently of each other; a
+  fault that takes some sessions whole and not others is likelier, and this share is what bounds it.
+A class that no constants could state (classes.ARITHMETIC) and that none was stated of has no bound: its zero was never at risk.
+
+A session is void, and listed, when its trace dropped packets, its engine started afresh, its wall clock moved, or too many of its sends
+failed; and, for a class that is not steady, when too little of it was sent or received (`Limits`): a pause cuts a steady
+stretch's label, but nothing cuts the quiet hours of a class that did not happen.
 """
 import hashlib
 import json
 import os
-from dataclasses import dataclass, field
+import time
+from dataclasses import asdict, dataclass, field
 
 import classes
 import counters
@@ -34,13 +44,28 @@ import intervals
 import rules
 import tracefile
 
-SPLITS = ("training", "heldout", "external", "test")
-KEYS = {"format", "session", "class", "split", "family", "condition", "uid", "from_ms", "to_ms", "steady_ms", "audio_ms", "sends", "files"}
-SENDS = ("made", "late", "failed", "uncounted")
+SPLITS = ("training", "heldout", "trial", "test")
+KEYS = {"format", "session", "class", "split", "family", "condition", "made", "plan", "uid", "from_ms", "to_ms", "steady_ms", "audio_ms", "sends", "files"}
+SENDS = ("made", "late", "failed", "uncounted", "received_pm", "resent_pm", "lag_ms", "behind_ms")
 
 
 class SessionError(ValueError):
     """A session whose label or files cannot be used."""
+
+
+@dataclass(frozen=True)
+class Limits:
+    """What a session must have had to be scored, per mille; registered with the rules."""
+
+    least_made_pm: int = 950
+    least_received_pm: int = 950
+    most_failed_pm: int = 10
+
+    SOURCE = {"least_made_pm": "open", "least_received_pm": "open", "most_failed_pm": "open"}
+
+    def __post_init__(self):
+        if not all(0 <= v <= 1000 for v in asdict(self).values()):
+            raise ValueError("limits are per mille")
 
 
 @dataclass
@@ -66,7 +91,7 @@ class Scored:
     shown_seconds: int = 0
     windows: int = 0
     held: int = 0
-    sends: dict = field(default_factory=lambda: dict.fromkeys(SENDS, 0))
+    sends: dict = field(default_factory=lambda: {**dict.fromkeys(SENDS, 0), "received_pm": None})
 
 
 @dataclass
@@ -79,7 +104,7 @@ class Row:
 
 def check_label(label):
     """Refuses a label that is not whole, or that its class contradicts."""
-    if set(label) != KEYS or label["format"] != 1:
+    if set(label) != KEYS or label["format"] != 2:
         raise SessionError(f"keys {sorted(set(label) ^ KEYS)} missing or unknown, or another format")
     name = f"{label['session']}: "
     if label["class"] not in classes.CLASSES:
@@ -88,8 +113,10 @@ def check_label(label):
         raise SessionError(name + f"unknown split {label['split']}")
     if not 0 <= label["from_ms"] < label["to_ms"]:
         raise SessionError(name + "no time")
-    if set(label["sends"]) != set(SENDS) or any(not isinstance(n, int) or n < 0 for n in label["sends"].values()):
-        raise SessionError(name + "sends without their four counts")
+    if set(label["sends"]) != set(SENDS) or any(not isinstance(n, (int, float)) or n < 0 for k, n in label["sends"].items() if (k, n) != ("received_pm", None)):
+        raise SessionError(name + "sends without their counts")
+    if label["split"] != "test" and label["made"].get("pool") != label["split"]:
+        raise SessionError(name + f"a plan of the pool {label['made'].get('pool')} in the split {label['split']}")
     steady, audio = classes.CLASSES[label["class"]]
     for key, may in (("steady_ms", steady), ("audio_ms", audio)):
         last = label["from_ms"]
@@ -130,12 +157,21 @@ def load(folder):
     return Session(label, trace)
 
 
-def void(trace):
-    """Why the trace cannot be scored, or None."""
+def void(session, limits=Limits()):
+    """Why the session cannot be scored, or None."""
+    trace, sends = session.trace, session.label["sends"]
     if trace.dropped:
         return f"{trace.dropped} packets dropped"
     if counters.clock_moved(trace):
         return "the wall clock moved, or an engine started afresh"
+    due = sends["made"] + sends["late"] + sends["failed"]
+    if sends["failed"] * 1000 > limits.most_failed_pm * due:
+        return f"{sends['failed']} of {due} sends failed"
+    if not classes.CLASSES[session.label["class"]][0]:
+        if sends["made"] * 1000 < limits.least_made_pm * due:
+            return f"{sends['made']} of {due} sends made: the class did not happen"
+        if sends["received_pm"] is not None and sends["received_pm"] < limits.least_received_pm:
+            return f"{sends['received_pm']} in a thousand of the peer's bytes received: the class did not happen"
     return None
 
 
@@ -202,11 +238,11 @@ def score(session, r1, r0):
     return out
 
 
-def table(sessions, r1, r0):
+def table(sessions, r1, r0, limits=Limits()):
     """(rows, voids): the sessions, one at a time as they come, scored by class, condition and family; and (name, why) of each that is void."""
     rows, voids = {}, []
     for s in sessions:
-        why = void(s.trace)
+        why = void(s, limits)
         if why:
             voids.append((s.label["session"], why))
             continue
@@ -219,9 +255,11 @@ def table(sessions, r1, r0):
 
 COLUMNS = (
     "class", "steady", "audio", "condition", "family", "sessions", "statements", "outside_hours", "false", "false_per_hour",
-    "poisson_low", "poisson_high", "nb_low", "nb_high", "outside_shown_share", "episodes", "missed", "miss_share", "miss_low", "miss_high",
+    "basis", "poisson_low", "poisson_high", "nb_low", "nb_high", "cited_low", "cited_high", "false_sessions", "false_sessions_low", "false_sessions_high",
+    "outside_shown_share", "episodes", "missed", "miss_share", "miss_low", "miss_high",
     "first_median_s", "first_max_s", "shown_share", "sessions_stated", "stated_low", "stated_high",
     "r0_windows", "r0_held", "r0_share", "r0_low", "r0_high", "late_share", "failed_share", "uncounted_share",
+    "received_least", "resent_most", "lag_most_ms", "behind_most_ms",
 )
 NO_BOUND = 3600  # a statement each second: a rate above it bounds nothing
 
@@ -236,14 +274,20 @@ def cells(row):
               "sessions": n, "statements": sum(x.statements for x in s)})
     hours = sum(x.outside for x in s) / 3600
     c["outside_hours"], c["false"] = f"{hours:.2f}", sum(x.false for x in s)
-    if hours:
+    if hours and name in classes.ARITHMETIC and not c["false"]:
+        c.update(false_per_hour=rate(0), basis="arithmetic", outside_shown_share="0.000")
+    elif hours:
         low, high = intervals.poisson(c["false"], hours)
-        c.update(false_per_hour=rate(c["false"] / hours), poisson_low=rate(low), poisson_high=rate(high))
+        c.update(basis="tried", false_per_hour=rate(c["false"] / hours), poisson_low=rate(low), poisson_high=rate(high))
         c["outside_shown_share"] = f"{sum(x.outside_shown for x in s) / sum(x.outside for x in s):.3f}"
         exposed = [x for x in s if x.outside]
         fit = intervals.negative_binomial([x.false for x in exposed], [x.outside / 3600 for x in exposed])
         if fit:
             c.update(nb_low=rate(fit[2]), nb_high=rate(fit[3]))
+            low, high = min(low, fit[2]), max(high, fit[3])
+        # The one to cite: at each end the worse of the two.
+        c.update(cited_low=rate(low), cited_high=rate(high), false_sessions=sum(1 for x in exposed if x.false))
+        bounds(c, "false_sessions", intervals.wilson(c["false_sessions"], len(exposed)))
     with_episodes = [x for x in s if x.episodes]
     c["episodes"], c["missed"] = sum(x.episodes for x in s), sum(x.missed for x in s)
     if with_episodes:
@@ -262,10 +306,15 @@ def cells(row):
         c["r0_windows"], c["r0_held"] = sum(x.windows for x in judged), sum(x.held for x in judged)
         c["r0_share"] = f"{c['r0_held'] / c['r0_windows']:.3f}"
         bounds(c, "r0", intervals.cluster_wilson([x.held for x in judged], [x.windows for x in judged]))
-    sends = {k: sum(x.sends[k] for x in s) for k in SENDS}
+    sends = {k: sum(x.sends[k] for x in s) for k in ("made", "late", "failed", "uncounted")}
     due = sends["made"] + sends["late"] + sends["failed"]
     if due:
-        c.update({f"{k}_share": f"{sends[k] / due:.4f}" for k in SENDS[1:]})
+        c.update({f"{k}_share": f"{sends[k] / due:.4f}" for k in ("late", "failed", "uncounted")})
+    came = [x.sends["received_pm"] for x in s if x.sends["received_pm"] is not None]
+    if came:
+        c["received_least"] = f"{min(came) / 1000:.3f}"
+    c.update(resent_most=f"{max(x.sends['resent_pm'] for x in s) / 1000:.3f}", lag_most_ms=max(x.sends["lag_ms"] for x in s),
+             behind_most_ms=max(x.sends["behind_ms"] for x in s))
     return [str(c[k]) for k in COLUMNS]
 
 
@@ -284,27 +333,79 @@ def bounds(c, name, interval, form="{:.3f}".format):
         c[f"{name}_low"], c[f"{name}_high"] = map(form, interval)
 
 
-def registration(path):
-    """(registered_ms, R1, R0) of a registration's JSON: {"registered_ms": N, "r1": {...}, "r0": {...}}."""
+FIRST_MS = 1_797_897_600_000  # 2026-12-22 UTC: no registration is older than the tools it names
+
+
+@dataclass(frozen=True)
+class Registration:
+    """The rules as registered, when, and the hashes of the traces their constants were fitted on."""
+
+    registered_ms: int
+    r1: rules.R1
+    r0: rules.R0
+    limits: Limits
+    fitted_on: frozenset
+
+
+def registration(path, now_ms=None):
+    """A registration's JSON: {"registered_ms": N, "r1": {...}, "r0": {...}, "limits": {...}, "fitted_on": [[SESSION, [SHA256, ...]], ...]}, the
+    fit's output with its date added. Refused: a date that is no whole number of ms, before these tools or in the future, and
+    one without the sessions its constants came from."""
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
-    return data["registered_ms"], rules.from_json(rules.R1, data["r1"]), rules.from_json(rules.R0, data["r0"])
+    at, now = data["registered_ms"], time.time_ns() // 1_000_000 if now_ms is None else now_ms
+    if type(at) is not int or not FIRST_MS <= at <= now:
+        raise SessionError(f"registered_ms: {at} is no date a registration can have")
+    fitted = frozenset(sha for _, files in data["fitted_on"] for sha in files)
+    if not fitted:
+        raise SessionError("a registration that names no session its constants were fitted on")
+    return Registration(at, rules.from_json(rules.R1, data["r1"]), rules.from_json(rules.R0, data["r0"]), rules.from_json(Limits, data["limits"]), fitted)
 
 
-def may_score(labels, registered_ms):
-    """The one split of the sessions with these labels. Refused: none; two splits together; a held-out or external session
-    with no registration."""
+def may_read(labels, registered):
+    """The one split of the sessions with these labels. Refused: none; two splits together; one session twice, by its name or its
+    plan; a held-out one with no registration."""
     splits = {label["split"] for label in labels}
     if len(splits) != 1:
         raise SessionError(f"one split at a time, not {sorted(splits) or 'none'}")
     split, = splits
-    if split in ("heldout", "external") and registered_ms is None:
-        raise SessionError(f"{split} sessions are read only by registered rules (--registration)")
+    for key in ("session", "plan"):
+        if len({label[key] for label in labels}) != len(labels):
+            raise SessionError(f"a session given twice, by its {key}")
+    if split == "heldout" and registered is None:
+        raise SessionError("heldout sessions are read only by registered rules (--registration)")
     return split
 
 
-def recorded_after(session, registered_ms):
-    """The session; refused where it is held out and was recorded before the registration."""
-    if session.label["split"] == "heldout" and session.trace.wall_start <= registered_ms:
-        raise SessionError(f"recorded before the registration: {session.label['session']}")
+def after(session, registered):
+    """The session; refused where it is held out and was recorded before the registration, or is one the constants came from."""
+    if session.label["split"] == "heldout":
+        if session.trace.wall_start <= registered.registered_ms:
+            raise SessionError(f"recorded before the registration: {session.label['session']}")
+        if registered.fitted_on.intersection(f["sha256"] for f in session.label["files"]):
+            raise SessionError(f"the constants were fitted on it: {session.label['session']}")
     return session
+
+
+LEDGER = "ledger.tsv"
+
+
+def write_ledger(folder, *cells):
+    """One line on a played session, in the ledger beside its folder: every one played gets one, whether it fits its trace or not."""
+    at = os.path.dirname(os.path.abspath(folder))
+    os.makedirs(at, exist_ok=True)
+    with open(os.path.join(at, LEDGER), "a", encoding="utf-8") as f:
+        f.write("\t".join(" ".join(str(c).split()) for c in cells) + "\n")
+
+
+def ledger(folders):
+    """The last line on each session in the ledgers beside these folders, by name: (class, split, what became of it)."""
+    out = {}
+    for at in sorted({os.path.dirname(os.path.abspath(folder)) for folder in folders}):
+        path = os.path.join(at, LEDGER)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as f:
+                for line in f:
+                    name, *rest = line.rstrip("\n").split("\t")
+                    out[name] = rest
+    return out

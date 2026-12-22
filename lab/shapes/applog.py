@@ -9,11 +9,13 @@ The log is text, tab-separated; its times are microseconds since the plan's star
     m US SIZE               a datagram a quarter second before the plan's start, and one after its end: where the log and a
                             trace meet, in a session without datagrams too. Their sizes come from the plan's hash
     clock WALL_MS BOOT_US   both clocks, read together: once at the plan's start, once at its end
-    w US HELD               whether the app held a wake lock, 1 or 0: once at the plan's start, once at its end
+    w US HELD SCREEN DOZE   the phone's state, each 1, 0 or - where there is no phone: whether the app held a wake lock, the screen
+                            was on, Doze had begun; once at the plan's start, once at its end
     s US INDEX              the plan's INDEX-th p line (from 0) handed to its socket, the time read just before
     k US INDEX              left out: the app came to it more than LATE_MS late, as after a sleep of the phone
     f US INDEX WORD         the socket refused it
     r US CHANNEL SIZE       an answer the plan's reply line asked for
+    q US CHANNEL WORD       such an answer that the socket refused
     d CHANNEL COUNT BYTES   what the app received on a channel, up to the second mark
     end LINES               the lines before it
 
@@ -45,7 +47,8 @@ class Log:
     plan: str = ""
     family: str = ""
     marks: list = field(default_factory=list)  # (us, size)
-    awake: list = field(default_factory=list)  # (us, held)
+    phone: list = field(default_factory=list)  # (wake lock, screen, Doze), each True, False or None
+    refused: int = 0  # answers the socket refused
     clocks: list = field(default_factory=list)  # (wall ms, boot us)
     sent: list = field(default_factory=list)  # (us, index)
     late: list = field(default_factory=list)
@@ -72,8 +75,12 @@ def parse(text):
                 us, size = v
                 log.marks.append((int(us), int(size)))
             elif kind == "w":
-                us, held = v
-                log.awake.append((int(us), {"0": False, "1": True}[held]))
+                _, *state = v
+                held, screen, doze = ({"0": False, "1": True, "-": None}[word] for word in state)
+                log.phone.append((held, screen, doze))
+            elif kind == "q":
+                _, _, _ = v
+                log.refused += 1
             elif kind in ("s", "k"):
                 us, index = v
                 (log.sent if kind == "s" else log.late).append((int(us), int(index)))
@@ -90,8 +97,8 @@ def parse(text):
                 raise LogError(f"not a line of a log: {line}")
     except (ValueError, TypeError, KeyError) as e:
         raise LogError(f"not a line of a log: {line}") from e
-    if not (log.session and log.plan and log.family) or len(log.clocks) != 2 or [m[0] > 0 for m in log.marks] != [False, True] or len(log.awake) != 2:
-        raise LogError("without its session, plan, family, both clocks, both marks or both words on the wake lock")
+    if not (log.session and log.plan and log.family) or len(log.clocks) != 2 or [m[0] > 0 for m in log.marks] != [False, True] or len(log.phone) != 2:
+        raise LogError("without its session, plan, family, both clocks, both marks or both states of the phone")
     return log
 
 
@@ -99,8 +106,8 @@ def check(log, plan):
     """Refuses a log that is not this plan's, or that does not account for each of the app's sends once."""
     if log.session != plan.session or log.plan != plan.sha256():
         raise LogError("the log is of another plan")
-    if len({held for _, held in log.awake}) > 1:
-        raise LogError("a wake lock held for a part of the session")
+    if len(set(log.phone)) > 1:
+        raise LogError("the phone's state changed within the session: the wake lock, the screen or Doze")
     if [size for _, size in log.marks] != mark_sizes(log.plan):
         raise LogError("marks of another size")
     told = sorted([i for _, i in log.sent] + [i for _, i in log.late] + [i for _, i, _ in log.failed])
@@ -129,13 +136,14 @@ class Match:
     """How the log and the trace fit. `offset_us`: a datagram's time in the trace less its send's in the log, the median.
     `lag_us`: how much later than the soonest of them the latest datagram was counted; with some not counted it cannot be told
     which, and both are the two marks' alone. `datagrams`: how many were matched, the marks among them. `uncounted`: how many
-    the app sent that the trace lacks. `problems`: words, empty where they fit."""
+    the app sent that the trace lacks. `resent`: the share of the bytes on connections that came more than once. `problems`: words, empty where they fit."""
 
     offset_us: int
     lag_us: int
     datagrams: int
     problems: list
     uncounted: int = 0
+    resent: float = 0.0
 
 
 def match(log, plan, trace, uid):
@@ -156,9 +164,11 @@ def match(log, plan, trace, uid):
         pairs = [(wanted[0], found[0]), (wanted[-1], found[-1])]
     lags = [p.us - us for (us, _), p in pairs]
     offset = int(statistics.median(lags))
+    resent = 0.0
     if streams:
-        problems += _streams(streams, [p for p in up if p.protocol == TCP], offset, plan.seconds)
-    return Match(offset, max(lags) - min(lags), len(found), problems, uncounted)
+        misfit, resent = _streams(streams, [p for p in up if p.protocol == TCP], offset, plan.seconds)
+        problems += misfit
+    return Match(offset, max(lags) - min(lags), len(found), problems, uncounted, resent)
 
 
 def _between_marks(wanted, datagrams):
@@ -185,18 +195,19 @@ def _between_marks(wanted, datagrams):
 
 
 def _streams(writes, packets, offset, seconds):
-    """What does not fit of the bytes written on connections, in words. TLS makes a record of each write, or
-    of each 16 KB of it."""
+    """What does not fit of the bytes written on connections, in words, and the share of them sent again: TCP sends again what was
+    lost, which a condition with loss is there to make, so up to a quarter more fits and is told. TLS makes a record of each write,
+    or of each 16 KB of it."""
     packets = [p for p in packets if -400_000 <= p.us - offset <= seconds * 1_000_000 + 900_000]
     records = sum(-(-size // 16384) for _, size, channel in writes if channel == "s")
     written = sum(size for _, size, _ in writes) + TLS_RECORD * records
     most = written + TLS_PADDING * records
     carried = sum(p.payload for p in packets)
     if carried < written:
-        return [f"at least {written} bytes written on connections, {carried} in the trace"]
-    if carried > most * 1.01 + 200:
-        return [f"at most {most} bytes written on connections, {carried} in the trace: sent again, or another connection's"]
-    return []
+        return [f"at least {written} bytes written on connections, {carried} in the trace"], 0.0
+    if carried > most * 1.25 + 200:
+        return [f"at most {most} bytes written on connections, {carried} in the trace: another connection's, or most sent again"], 0.0
+    return [], max(0.0, (carried - most) / most)
 
 
 def within(trace, fit, plan, before_ms=2000):
@@ -224,19 +235,35 @@ def shortfalls(log, plan, fit):
     """Why a session that fits is not a whole one, in words; empty where it is: what was not sent, counted or received is what
     a phone or a computer too busy for its class leaves out, and then the class did not happen."""
     due = len(log.sent) + len(log.late) + len(log.failed)
+    failed = len(log.failed) + log.refused
     received = received_share(log, plan)
-    shares = [("left out for lateness", len(log.late) / due if due else 0, 0.01), ("failed", len(log.failed) / due if due else 0, 0),
+    shares = [("left out for lateness", len(log.late) / due if due else 0, 0.01), ("failed", failed / due if due else failed, 0),
               ("not counted", fit.uncounted / due if due else fit.uncounted, 0), ("not received", 0 if received is None else 1 - received, 0.01)]
     return [f"{share:.1%} {words}" for words, share, most in shares if share > most]
 
 
-def label(log, plan, fit, split, uid, files, condition=None):
-    """The session's label for scoring.py, its times moved to the trace's clock by the match. A wake lock is a condition."""
+def behind_ms(log, plan, share=0.95):
+    """How late the app came to its sends, in ms: all but one in twenty no later than this. A send up to LATE_MS late goes out at
+    once, in a small burst after a pause, and is no line of its own in the log."""
+    late = sorted(us - plan.sends[i].us for us, i in log.sent)
+    return round(late[min(len(late) - 1, int(share * len(late)))] / 1000, 1) if late else 0.0
+
+
+def label(log, plan, fit, uid, files, condition=None, split=None):
+    """The session's label for scoring.py, its times moved to the trace's clock by the match. The split is the plan's pool. What the phone
+    said of itself is a condition: nobody types it."""
     ms = lambda us: max(0, (us + fit.offset_us) // 1000)
+    held, screen, doze = log.phone[0] if log.phone else (None, None, None)
+    phone = {**({"awake": "yes"} if held else {}), **({} if screen is None else {"screen": "on" if screen else "off"}), **({"doze": "yes"} if doze else {})}
+    received = received_share(log, plan)
     return {
-        "format": 1, "session": plan.session, "class": plan.name, "split": split, "family": log.family,
-        "condition": {**plan.detail, **({"awake": "yes"} if log.awake and log.awake[0][1] else {}), **(condition or {})}, "uid": uid, "from_ms": ms(0), "to_ms": ms(plan.seconds * 1_000_000),
+        "format": 2, "session": plan.session, "class": plan.name, "split": split or plan.made["pool"], "family": log.family,
+        "condition": {**plan.detail, **phone, **(condition or {})}, "made": plan.made, "plan": plan.sha256(), "uid": uid,
+        "from_ms": ms(0), "to_ms": ms(plan.seconds * 1_000_000),
         "steady_ms": [[ms(a), ms(b)] for a, b in intervals(log, plan, plans.STEADY)],
         "audio_ms": [[ms(a), ms(b)] for a, b in intervals(log, plan, plans.AUDIO)],
-        "sends": {"made": len(log.sent), "late": len(log.late), "failed": len(log.failed), "uncounted": fit.uncounted}, "files": files,
+        "sends": {"made": len(log.sent), "late": len(log.late), "failed": len(log.failed) + log.refused, "uncounted": fit.uncounted,
+                  "received_pm": None if received is None else int(received * 1000), "resent_pm": round(fit.resent * 1000),
+                  "lag_ms": round(fit.lag_us / 1000, 1), "behind_ms": behind_ms(log, plan)},
+        "files": files,
     }

@@ -42,7 +42,7 @@ class Log(unittest.TestCase):
         self.assertEqual(log.clocks, [(1_800_000_005_000, 5_000_000), (1_800_000_008_000, 8_000_000)])
         self.assertEqual(([i for _, i in log.sent], [i for _, i in log.late], log.failed), ([0, 2, 4, 5, 6, 7, 8, 9], [10, 11, 12], [(40_000, 3, "IOException")]))
         self.assertEqual((log.replies, log.received), ([(1_990_000, "u", 35)], {"u": (12, 3456)}))
-        self.assertEqual(log.awake, [(3, True), (3_000_001, True)])
+        self.assertEqual((log.phone, log.refused), ([(True, False, False)] * 2, 1))
         self.assertEqual([size for _, size in log.marks], applog.mark_sizes(self.plan.sha256()))
         applog.check(log, self.plan)
 
@@ -51,13 +51,24 @@ class Log(unittest.TestCase):
         # 460 and 860 ms join the audio, not the steady. (testdata/app.plan)
         self.assertEqual(applog.intervals(self.log, self.plan, STEADY), [(0, 60_000), (1_000_000, 1_040_000)])
         self.assertEqual(applog.intervals(self.log, self.plan, AUDIO), [(0, 1_040_000)])
-        label = applog.label(self.log, self.plan, applog.Match(7_250_400, 0, 0, []), "training", 5, [], {"screen": "off"})
+        label = applog.label(self.log, self.plan, applog.Match(7_250_400, 0, 0, [], 2, 0.0104), 5, [], {"network": "wifi"})
         self.assertEqual((label["from_ms"], label["to_ms"]), (7250, 10250))
-        self.assertEqual(label["sends"], {"made": 8, "late": 3, "failed": 1, "uncounted": 0})
+        self.assertEqual(label["sends"], {"made": 8, "late": 3, "failed": 2, "uncounted": 2, "received_pm": 43200, "resent_pm": 10, "lag_ms": 0.0, "behind_ms": 0.0})
         self.assertEqual((label["steady_ms"], label["audio_ms"]), ([[7250, 7310], [8250, 8290]], [[7250, 8290]]))
-        self.assertEqual((label["class"], label["family"], label["condition"]), ("voice-20-dtx", "jvm", {"awake": "yes", "screen": "off"}))
-        self.log.awake = [(3, False), (4, False)]
-        self.assertEqual(applog.label(self.log, self.plan, applog.Match(0, 0, 0, []), "training", 5, [])["condition"], {})
+        self.assertEqual((label["class"], label["family"], label["condition"]), ("voice-20-dtx", "jvm", {"awake": "yes", "network": "wifi", "screen": "off"}))
+        self.assertEqual((label["split"], label["made"], label["plan"]), ("training", {"pool": "training"}, self.plan.sha256()))
+        for phone, condition in (((None, None, None), {}), ((False, True, False), {"screen": "on"}), ((False, False, True), {"screen": "off", "doze": "yes"})):
+            self.log.phone = [phone] * 2
+            self.assertEqual(applog.label(self.log, self.plan, applog.Match(0, 0, 0, []), 5, [])["condition"], condition)
+
+    def test_how_late_the_app_came(self):
+        # Of twenty sends one is 150 ms late, and does not count; the next latest is 40.
+        plan = plans.Plan("x", "mqtt", 9, [plans.Send(i * 100_000, "a", "u", 9) for i in range(20)], made={"pool": "trial"})
+        late = [150_000, 40_000] + [1_000] * 18
+        log = applog.Log(sent=[(i * 100_000 + ms, i) for i, ms in enumerate(late)])
+        self.assertEqual((applog.behind_ms(log, plan), applog.behind_ms(applog.Log(), plan)), (150.0, 0.0))
+        log.sent.append((2_000_000, 19))
+        self.assertEqual(applog.behind_ms(log, plan, 0.9), 40.0)
 
     def test_the_apps_constants_are_these(self):
         with open(os.path.join(HERE, "..", "shapes-app", "src", "org", "visadahyu", "lab", "shapesapp", "ShapesLabPacer.java"), encoding="utf-8") as f:
@@ -65,20 +76,21 @@ class Log(unittest.TestCase):
 
     def test_intervals_join_up_to_their_gap(self):
         for tag, gap in ((STEADY, 250_000), (AUDIO, 1_000_000)):
-            plan = plans.Plan("x", "voice-20", 9, [plans.Send(0, "a", "u", 9, tag)] * 4)
+            plan = plans.Plan("x", "voice-20", 9, [plans.Send(0, "a", "u", 9, tag)] * 4, made={"pool": "trial"})
             log = applog.Log(sent=[(0, 0), (gap, 1), (2 * gap + 1, 2), (3 * gap, 3)])
             self.assertEqual(applog.intervals(log, plan, tag), [(0, gap), (2 * gap + 1, 3 * gap)])
         self.assertEqual(applog.intervals(applog.Log(sent=[(5, 0)]), plan, AUDIO), [])  # one send is no interval
 
     def test_refused(self):
         for old, new in (("shapes-log\t1", "shapes-log\t2"), ("end\t", "end\t1"), ("s\t0\t0\n", ""), ("family\tjvm", "s\t0\t0"), ("s\t20000\t2", "s\t20000"),
-                         ("s\t20000\t2", "sk\t20000\t2"), ("s\t20000\t2", "s\tx\t2"), ("s\t20000\t2", "clock\t1\t1"), ("s\t20000\t2", "session\tother"), ("m\t-250001", "m\t250001"), ("w\t3\t1\n", "r\t3\tu\t1\n"),
-                         ("w\t3\t1", "w\t3\tyes")):
+                         ("s\t20000\t2", "sk\t20000\t2"), ("s\t20000\t2", "s\tx\t2"), ("s\t20000\t2", "clock\t1\t1"), ("s\t20000\t2", "session\tother"), ("m\t-250001", "m\t250001"), ("w\t3\t1\t0\t0\n", "r\t3\tu\t1\n"),
+                         ("w\t3\t1\t0\t0", "w\t3\tyes\t0\t0"), ("w\t3\t1\t0\t0", "w\t3\t1"), ("q\t2990000\tu", "q\t2990000")):
             self.assertIn(old, self.text)
             with self.assertRaises(LogError, msg=f"{old!r} {new!r}"):
                 applog.parse(self.text.replace(old, new, 1))
         for change in (lambda log: log.sent.pop(), lambda log: log.sent.append((9, 0)), lambda log: log.late.append((9, 1)), lambda log: setattr(log, "plan", "0" * 64),
-                       lambda log: setattr(log, "session", "other"), lambda log: log.marks.reverse(), lambda log: log.awake.__setitem__(1, (9, False))):
+                       lambda log: setattr(log, "session", "other"), lambda log: log.marks.reverse(), lambda log: log.phone.__setitem__(1, (True, True, False)),
+                       lambda log: log.phone.__setitem__(1, (False, False, False))):
             log = applog.parse(self.text)
             change(log)
             with self.assertRaises(LogError):
@@ -120,17 +132,17 @@ class Match(unittest.TestCase):
         self.assertEqual(cut.wall_start, later[0].wall)
 
     def test_a_clock_moved_in_another_sessions_time(self):
-        plan, log, trace = played("game-sync")
+        plan, log, trace = played("game-sync-30")
         before = [Packet(1, trace.wall_start - 7_000_000, 1, APP, False, 1, 29), Marker(2, trace.wall_start, SET_BACK)]
         cut, moved = applog.within(Trace(trace.wall_start - 7_000_000, 0, before + trace.events), applog.match(log, plan, trace, APP), plan)
         self.assertFalse(counters.clock_moved(cut))
-        label = applog.label(log, plan, moved, "training", APP, [])
+        label = applog.label(log, plan, moved, APP, [])
         self.assertEqual((label["from_ms"], label["to_ms"]), (250, 12_250))
         inside = Trace(trace.wall_start, 0, trace.events[:9] + [Marker(trace.events[9].us, trace.events[9].wall, SET_BACK)] + trace.events[9:])
         self.assertTrue(counters.clock_moved(applog.within(inside, applog.match(log, plan, trace, APP), plan)[0]))
 
     def test_a_datagram_not_counted_is_told(self):
-        plan, log, trace = played("game-sync")
+        plan, log, trace = played("game-sync-30")
         ups = [i for i, p in enumerate(trace.events) if not p.down][1:-1]
         for lost in (ups[3:4], ups[:1], ups[-1:], ups[5:40:3], ups):
             events = [p for i, p in enumerate(trace.events) if i not in lost]
@@ -143,7 +155,7 @@ class Match(unittest.TestCase):
 
     def test_a_datagram_of_a_marks_size(self):
         # One of the session's own is as long as its last mark; the rest after it is not taken for left out.
-        plan = plans.Plan("x", "mqtt", 9, [])
+        plan = plans.Plan("x", "mqtt", 9, [], made={"pool": "trial"})
         first, last = applog.mark_sizes(plan.sha256())
         sends = [(-250_000, first), (1_000_000, 50), (2_000_000, last), (3_000_000, 60), (9_250_000, last)]
         log = applog.Log(marks=[sends[0], sends[-1]], replies=[(us, "u", size) for us, size in sends[1:-1]])
@@ -156,7 +168,7 @@ class Match(unittest.TestCase):
             self.assertEqual(not applog.match(log, plan, at(sends[:-1] + [(9_250_000 + late, last)]), APP).problems, fits)
 
     def test_a_packet_added_does_not_fit(self):
-        plan, log, trace = played("game-sync")
+        plan, log, trace = played("game-sync-30")
         at = next(i for i, p in enumerate(trace.events) if i > 50 and not p.down)
         for events in (trace.events[:at] + [trace.events[at]] + trace.events[at:],
                        trace.events[:at] + [dataclasses.replace(trace.events[at], payload=trace.events[at].payload + 1)] + trace.events[at + 1 :]):
@@ -193,6 +205,12 @@ class Match(unittest.TestCase):
             self.assertIn("at least", applog.match(log, plan, lost, APP).problems[0])
             again = Trace(0, 0, [p for i, p in enumerate(trace.events) for _ in range(2 if i in writes else 1)])
             self.assertIn("sent again", applog.match(log, plan, again, APP).problems[0])
+            # One in ten lost and sent again, as a network with loss makes it: that fits, and is told.
+            tenth = set(writes[::10])
+            some = applog.match(log, plan, Trace(0, 0, [p for i, p in enumerate(trace.events) for _ in range(2 if i in tenth else 1)]), APP)
+            self.assertEqual(some.problems, [])
+            self.assertTrue(0.07 < some.resent < 0.11, some.resent)
+            self.assertEqual(applog.match(log, plan, trace, APP).resent, 0)
 
     def test_the_bytes_of_the_sessions_own_time(self):
         # The plan before it and the log after it cross on another connection, and are not the session's.
@@ -200,14 +218,14 @@ class Match(unittest.TestCase):
         around = [Packet(5_000_000 + us, 0, 9, APP, False, 5000, 5052, TCP) for us in (-400_001, 3_900_001)]
         self.assertEqual(applog.match(log, plan, Trace(0, 0, trace.events + around), APP).problems, [])
         for us in (-400_000, 3_900_000):
-            within = Packet(5_000_000 + us, 0, 9, APP, False, 5000 + sum(s.size for s in plan.sends) // 50, 65000, TCP)
+            within = Packet(5_000_000 + us, 0, 9, APP, False, 5000 + sum(s.size for s in plan.sends) // 3, 65535, TCP)
             self.assertIn("another connection's", applog.match(log, plan, Trace(0, 0, trace.events + [within]), APP).problems[0])
         # Each write is one record of TLS at the least: 22 bytes, and 16 more where the sender pads.
         self.assertEqual((applog.TLS_RECORD, applog.TLS_PADDING), (22, 16))
 
     def test_a_pause_fits_and_cuts_the_label(self):
         # The phone slept from 4 to 7 s: what was due then was not sent, and is not in the trace.
-        plan, log, trace = played("game-sync")
+        plan, log, trace = played("game-sync-30")
         asleep = lambda us: 4_000_000 <= us < 7_000_000
         log.late = [(7_000_000, i) for us, i in log.sent if asleep(us)]
         log.sent = [(us, i) for us, i in log.sent if not asleep(us)]
@@ -298,7 +316,7 @@ class Peer(unittest.TestCase):
         return s, s.makefile("rb")
 
     def test_a_session(self):
-        plan = plans.Plan("t-1", "datachannel", 1, [plans.Send(us, "p", c, 100 + us // 1000) for us in range(0, 1_000_000, 100_000) for c in "ust"])
+        plan = plans.Plan("t-1", "datachannel-40", 1, [plans.Send(us, "p", c, 100 + us // 1000) for us in range(0, 1_000_000, 100_000) for c in "ust"], made={"pool": "trial"})
         self.keep(plan)
         control, lines = self.greet(b"shapes 1 t-1\n")
         _, length, sha256, certificate = lines.readline().split()
@@ -329,7 +347,7 @@ class Peer(unittest.TestCase):
             while got < 5500:
                 got += len(s.recv(5500 - got))
         log = applog.Log()
-        words = ["shapes-log\t1", "session\tt-1", f"plan\t{plan.sha256()}", "family\ttest", "clock\t1\t1", "clock\t2\t2", "w\t0\t0", "w\t1\t0"]
+        words = ["shapes-log\t1", "session\tt-1", f"plan\t{plan.sha256()}", "family\ttest", "clock\t1\t1", "clock\t2\t2", "w\t0\t-\t-\t-", "w\t1\t-\t-\t-"]
         words += [f"m\t{us}\t{size}" for us, size in zip((-1, 1), applog.mark_sizes(plan.sha256()))]
         log = ("\n".join(words) + f"\nend\t{len(words)}\n").encode()
         control.sendall(f"log {len(log)}\n".encode() + log)
@@ -349,7 +367,7 @@ class Peer(unittest.TestCase):
                               (b"shapes 1 ../plans/misnamed\n", b"no not a greeting\n"), (b"shapes 1 ..\n", b"no not a greeting\n"), (b"shapes 1 misnamed\n", b"no a plan of another name\n")):
             self.assertEqual(self.greet(words)[1].readline(), answer)
         # A log that is not the plan's is not kept.
-        self.keep(plans.Plan("t-2", "mqtt", 1, []))
+        self.keep(plans.Plan("t-2", "mqtt", 1, [], made={"pool": "trial"}))
         control, lines = self.greet(b"shapes 1 t-2\n")
         lines.read(int(lines.readline().split()[1]))
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as datagrams:
@@ -361,9 +379,12 @@ class Peer(unittest.TestCase):
         self.assertFalse(os.path.exists(os.path.join(self.folder, "out", "t-2")))
         self.assertTrue(self.said[-1].startswith("session failed: LogError"), self.said)
         self.assertEqual(self.said[-2], "session begun: t-2")
+        # Played and not kept: the ledger has it all the same.
+        with open(os.path.join(self.folder, "out", "ledger.tsv"), encoding="utf-8") as f:
+            self.assertTrue(f.read().startswith("t-2\tmqtt\ttrial\tnot whole: LogError"))
 
     def test_a_connection_left_waiting_is_not_the_next_sessions(self):
-        self.keep(plans.Plan("t-3", "mqtt", 1, [plans.Send(0, "p", "t", 5)]))
+        self.keep(plans.Plan("t-3", "mqtt", 1, [plans.Send(0, "p", "t", 5)], made={"pool": "trial"}))
         stale = socket.create_connection(("127.0.0.1", self.peer.port + 2), timeout=10)
         self.addCleanup(stale.close)
         control, lines = self.greet(b"shapes 1 t-3\n")

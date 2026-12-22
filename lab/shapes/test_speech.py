@@ -1,13 +1,16 @@
 # SPDX-License-Identifier: Apache-2.0
 """The speech tables (speech/speech.py). Making them all again takes a minute and is `test.sh speech`."""
 import hashlib
+import itertools
 import math
 import os
+import re
 import sys
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "speech"))
 import speech  # noqa: E402
+import talk  # noqa: E402
 
 
 class Script(unittest.TestCase):
@@ -16,6 +19,34 @@ class Script(unittest.TestCase):
         self.assertEqual({side for side, _, _ in turns}, set(speech.VOICES))
         self.assertTrue(all(text.isascii() and text.strip() == text and text for _, _, text in turns))
         self.assertTrue(all(-1000 < pause < 1000 for _, pause, _ in turns))
+
+
+class Talk(unittest.TestCase):
+    """The made-up conversations (speech/talk.py)."""
+
+    def some(self, pool, seed, n=400):
+        turns = talk.turns(pool, seed)
+        return next(turns), [next(turns) for _ in range(n)]
+
+    def test_each_seed_and_pool_has_its_own(self):
+        self.assertEqual(self.some("training", 1), self.some("training", 1))
+        told = [self.some(pool, seed)[1] for pool, seed in (("training", 1), ("training", 2), ("trial", 1), ("heldout", 1))]
+        for a, b in itertools.combinations(told, 2):
+            self.assertNotEqual(a[:20], b[:20])
+
+    def test_no_held_out_sentence_is_a_training_one(self):
+        sentences = {pool: {t for seed in range(20) for _, _, text in self.some(pool, seed)[1] for t in re.split(r"(?<=[.?!]) ", text)} for pool in talk.SETS}
+        self.assertFalse(sentences["training"] & sentences["heldout"])
+        self.assertTrue(all(t.isascii() and "{" not in t for pool in sentences.values() for t in pool))
+        self.assertFalse(set(speech.POOL_VOICES["training"].values()) & set(speech.POOL_VOICES["heldout"].values()))
+
+    def test_turns_are_short_middling_and_long(self):
+        _, turns = self.some("training", 3, 3000)
+        lengths = [len(re.findall(r"[.?!](?: |$)", text)) for _, pause, text in turns if pause > 0]
+        self.assertTrue(0.55 < sum(n == 1 for n in lengths) / len(lengths) < 0.7)
+        self.assertTrue(0.1 < sum(n >= 5 for n in lengths) / len(lengths) < 0.22)
+        self.assertEqual({side for side, _, _ in turns}, {"A", "B"})
+        self.assertTrue(any(pause < 0 for _, pause, _ in turns))
 
 
 class Tables(unittest.TestCase):
@@ -38,11 +69,12 @@ class Tables(unittest.TestCase):
 
 
 class Encoder(unittest.TestCase):
-    """On a second of a tone and three of quiet, where libopus is on the computer."""
+    """On a second of a tone and three of quiet, and on conversations, where the two libraries are on the computer."""
 
     def setUp(self):
         try:
             self.lib, _ = speech.opus()
+            speech._library("libflite.so.1")
         except speech.Unavailable as e:
             self.skipTest(f"{e} is not on this computer")
 
@@ -58,6 +90,16 @@ class Encoder(unittest.TestCase):
             # Silence is suppressed but for a frame now and then.
             self.assertTrue(0 < sum(1 for x in quiet[-1000 // ms:] if x) < 500 // ms)
         self.assertEqual(speech.encode(self.lib, samples, 20, 1, 1), speech.encode(self.lib, samples, 20, 1, 1))
+
+    def test_no_two_sessions_have_the_same_steady_stretches(self):
+        # The review's own measure: over seeds, the stretches in which side A sends every frame. One script gave 42.7 s each time.
+        stretches = []
+        for seed in range(1, 5):
+            talked = speech.Conversation("training", f"test {seed}", 120)
+            self.assertTrue(all(len(talked.sizes(60, 1, 0, side)) * 60 >= 120_000 for side in "AB"))
+            sizes = talked.sizes(60, 1, 0, "A")[:2000]
+            stretches.append(max(len(list(group)) for sent, group in itertools.groupby(sizes, bool) if sent))
+        self.assertGreaterEqual(len(set(stretches)), 4, stretches)
 
 
 if __name__ == "__main__":

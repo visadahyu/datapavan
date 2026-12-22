@@ -88,7 +88,7 @@ def play(folder, classes, plan):
 
 def main(classes):
     sessions = []
-    cases = [("voice-20", None), ("voice-60-dtx", None), ("voice-20", "s"), ("voice-40", "t"), ("game-sync", None), ("telemetry", None),
+    cases = [("voice-20", None), ("voice-60-dtx", None), ("voice-20", "s"), ("voice-40", "t"), ("game-sync-30", None), ("telemetry", None),
              ("videocall", None), ("acks-quic", None), ("acks-tcp", None)]
     with tempfile.TemporaryDirectory() as folder:
         os.makedirs(os.path.join(folder, "plans"))
@@ -99,13 +99,14 @@ def main(classes):
             fit = applog.match(log, plan, trace, UID)
             print(f"{plan.session}{' over ' + plan.detail['over'] if over else ''}: {line}; {fit.datagrams} datagrams matched, counted within {fit.lag_us / 1000:.1f} ms")
             assert not (fit.problems or fit.uncounted or log.late or log.failed), (fit.problems, fit.uncounted, len(log.late), len(log.failed))
+            assert applog.shortfalls(log, plan, fit) == [], applog.shortfalls(log, plan, fit)
             # The peer's side came whole: what the app received is what the plan has the peer send.
             for channel, (count, size) in log.received.items():
                 wanted = [s.size for s in plan.sends if s.side == plans.PEER and s.channel == channel]
                 assert size == sum(wanted) and (channel != "u" or count == len(wanted)), (channel, count, size, len(wanted), sum(wanted))
             # Through the trace's own file, as a recorded session goes.
             trace = tracefile.decode([tracefile.encode(trace)])
-            label = applog.label(log, plan, fit, "training", UID, [])
+            label = applog.label(log, plan, fit, UID, [])
             scoring.check_label(label)
             sessions.append(scoring.Session(label, trace))
     rows, voids = scoring.table(sessions, RULE, rules.R0())

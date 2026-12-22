@@ -40,7 +40,7 @@ lab/shapes-app/test.sh                                 the sender's tests, and t
 | [external.py](external.py) | The registered rules on a public dataset of real apps' calls and chats, written with the dataset unopened |
 | [capture.py](capture.py) | An emulator's capture turned into a trace, for the first runs |
 | [../shapes-app/](../shapes-app) | The sender: one Android app for every class |
-| [speech/](speech) | The sizes and moments of Opus packets of a conversation nobody had: a made-up script, spoken by a program |
+| [speech/](speech) | The sizes and moments of Opus packets of conversations nobody had: a new one for each session, spoken by a program |
 
 Python with its own library alone, as the repository's other lab tools: the engine does not count packets per second
 yet, so there is no code of its to call, only accounting to follow.
@@ -51,6 +51,14 @@ A rule tried on sessions of several apps could learn the apps. So one app, the [
 every class: it takes a plan from its peer and sends made-up bytes at the plan's moments, over the same four ports, with
 one TLS. It is not told what the plan stands for, and nothing in it depends on the class. `plans --over tls` moves a
 class to another transport, so that none is told by that either.
+
+**Some classes are there to be mistaken.** ADR 0061's words for the statement are also the lab's definition of the class it should
+be made of, so classes far from its edges would be told apart by any constants. [classes.py](classes.py) has ten that miss it by one word:
+too slow, too uneven, too short or too many large packets. The fit names, for each constant, the classes that hold it where it is. For
+the classes that no constants could state, the table gives no bound: their zero was never at risk.
+
+**A session's plan says what it is for:** training, held out, or trial, to try the chain. Its label has the same, and held-out plans are
+drawn apart from training ones, with other texts and voices.
 
 It talks only to the address it is started with, a literal private or loopback one, and asks for INTERNET, for what a
 foreground service needs, and for a wake lock. The lock is a condition of its own: only a start with `--ez awake true` takes it,
@@ -67,8 +75,7 @@ its socket took it.
 every class):
 
 ```
-python3 -I lab/shapes/speech/speech.py make SPEECH
-python3 -I lab/shapes/shapes.py plans PLANS voice-20 telemetry --seconds 300 --speech SPEECH
+python3 -I lab/shapes/shapes.py plans PLANS voice-20 telemetry --pool trial --seconds 300
 python3 -I lab/shapes/peer.py --plans PLANS --out SESSIONS
 adb shell am start -n org.visadahyu.lab.shapesapp/.ShapesLabActivity --es peer 10.0.2.2:18850 --es session voice-20-1
 python3 -I lab/shapes/shapes.py label SESSIONS/voice-20-1 --capture CAPTURE.pcap
@@ -78,10 +85,11 @@ python3 -I lab/shapes/shapes.py score SESSIONS/voice-20-1
 ## Speech with nobody's voice
 
 A sender of voice frames needs the sizes a real encoder gives, frame by frame, with its silences. [speech.py](speech/speech.py)
-makes them on the host: [script.tsv](speech/script.tsv), a conversation written for this lab, is spoken by Flite and
-encoded by Opus with frames of 20, 40 and 60 ms, with and without silence suppression and error correction. The script,
-the generator, each table's hash and the first minute of six tables, which the tests read, are kept here; the rest is made
-when needed.
+makes them on the host, with Flite to speak and Opus to encode, in frames of 20, 40 and 60 ms, with and without silence
+suppression. Each session has a conversation of its own ([talk.py](speech/talk.py)): sentences filled from lists written for this lab, with
+turns, pauses and paces drawn from the session's seed. How long people talk and pause is the lab's choice, not measured. One script,
+[script.tsv](speech/script.tsv), is kept with the hashes of its tables and their first minute, which the tests read and which shows
+that a computer still makes the same.
 
 These tables may be public because a program spoke a public text. **Tables of a person's speech would never be:** Opus
 gives each sound its own size, and the sizes of a call's packets have been shown to tell which phrases were said, through
@@ -102,10 +110,12 @@ person, and no packet trace is published.
   marked "training" by `shapes.py rules`: the values here only let the tools run. `fit.py` fixes them, on training sessions
   alone, before the registration; it refuses made-up sessions for that.
 - **R0 does not ship.** ADR 0060's amendment of 2026-12-21 took the traffic test out of what counts as a call.
+- **A session whose class did not happen is void:** one that sent or received too little, where no steady stretch is there to be cut
+  short. Every session played has a line in the ledger beside its folder, and a table lists those it leaves out.
 - **A row is one class, one condition and one family of senders.** The table has no total: a rate over several classes would
   be that of the mix the lab chose.
-- **Held-out and external sessions** are read only with a registration's constants (`--registration`), and a held-out session
-  recorded before the registration is refused.
+- **Held-out sessions,** and the external dataset, are read only with a registration's constants (`--registration`), by every command here. One
+  recorded before the registration, or one the constants were fitted on, is refused.
 - **The external check is no error.** Nobody of the lab made that traffic, so where it is steady and small is not known: its table says how
   often the rule states anything. `external.py` reads nothing without a registration, writes no file, since the dataset's
   licence lets nobody share what is adapted from it, and stops where a file is not as the public descriptions say.

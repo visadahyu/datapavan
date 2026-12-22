@@ -249,7 +249,8 @@ def main(argv=None):
     parser.add_argument("folder")
     args = parser.parse_args(argv)
     try:
-        _, r1, r0 = scoring.registration(args.registration)
+        registered = scoring.registration(args.registration)
+        r1, r0 = registered.r1, registered.r0
         other = rules.R1(**{**rules.asdict(r1), "counting": counters.ALL if r1.counting == counters.PAYLOAD else counters.PAYLOAD})
         tables, voids, none = [(r1, {}), (other, {})], [], 0
         for path in files(args.folder):

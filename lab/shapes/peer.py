@@ -5,7 +5,8 @@
     python3 -I lab/shapes/peer.py --plans DIR --out DIR [--bind 127.0.0.1] [--port 18850] [--count N]
 
 --plans: a folder of NAME.plan files (plans.py). --out: a folder that gets one folder a session, NAME/, with the plan as it was
-given, the app's log and a line on what the peer sent and received; a session it holds already is refused. --count: stop
+given, the app's log and a line on what the peer sent and received; a session it holds already is refused. One that
+broke off leaves its line in ledger.tsv there. --count: stop
 after so many sessions whole; by default on SIGTERM or SIGINT.
 
 Ports, all on --bind, which must be a private or loopback IPv4 address (an emulator reaches the host's 127.0.0.1 as
@@ -33,6 +34,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import applog  # noqa: E402
 import plans  # noqa: E402
+import scoring  # noqa: E402
 
 PORT = 18850
 START_AFTER = 0.5
@@ -59,6 +61,7 @@ class Peer:
         self.bind = private(bind)
         self.stopping = threading.Event()
         self.done = 0
+        self.playing = None  # the plan of the session being played
         self.app = None  # the address the session's datagrams come from
         self.received = {}
         self.lock = threading.Lock()
@@ -106,6 +109,9 @@ class Peer:
                         self.done += 1
                     except (Refused, OSError, ValueError) as e:
                         self.say(f"session failed: {type(e).__name__}: {e}")
+                        if self.playing:
+                            scoring.write_ledger(os.path.join(self.out, self.playing.session), self.playing.session, self.playing.name,
+                                                 self.playing.made["pool"], f"not whole: {type(e).__name__}: {e}")
         finally:
             self.stopping.set()
             reader.join()
@@ -131,6 +137,7 @@ class Peer:
             self.received[channel] = (n + 1, total + size)
 
     def _session(self, conn):
+        self.playing = None
         conn.settimeout(15)
         words = conn.makefile("rb")
         hello = words.readline(200).decode("ascii", "replace").split()
@@ -139,6 +146,7 @@ class Peer:
         except Refused as e:
             conn.sendall(f"no {e}\n".encode("ascii"))
             raise
+        self.playing = plan
         self.say(f"session begun: {plan.session}")
         self._leave_none_waiting()
         folder = os.path.join(self.out, plan.session)

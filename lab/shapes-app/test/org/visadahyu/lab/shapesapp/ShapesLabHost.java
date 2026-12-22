@@ -22,7 +22,7 @@ final class ShapesLabHost {
                 if (Thread.interrupted()) throw new InterruptedException();
             }
         };
-        System.out.println(ShapesLabSession.play(ShapesLabAddress.parse(args[0]), args[1], "jvm", clock, () -> false));
+        System.out.println(ShapesLabSession.play(ShapesLabAddress.parse(args[0]), args[1], "jvm", clock, ShapesLabSession.Phone.NONE));
         System.exit(0);
     }
 }

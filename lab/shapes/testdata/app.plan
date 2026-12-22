@@ -1,6 +1,7 @@
 shapes-plan	1
 session	fixture-1
 class	voice-20-dtx
+made	pool	training
 seconds	3
 reply	u	2	35
 p	0	a	u	90	3

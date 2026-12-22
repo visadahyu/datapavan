@@ -6,7 +6,8 @@ import java.net.UnknownHostException;
 
 /**
  * The one address the app talks to, given at its start as "A.B.C.D:PORT": a literal IPv4 address of a private range (RFC 1918)
- * or loopback, so that nothing can be sent outside the lab. No name is looked up, and a number written with a leading
+ * or loopback, so that nothing can be sent outside a private network: such an address may still be any machine of the network
+ * the phone is on. No name is looked up, and a number written with a leading
  * nought is refused, since some readers take it as octal. The three ports after PORT are the session's (lab/shapes/peer.py).
  */
 final class ShapesLabAddress {
