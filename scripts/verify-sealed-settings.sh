@@ -223,10 +223,11 @@ within 20 running || fail "the network part's service does not answer with key A
 state=$(settings)
 grep -qx "settings-store open lost true" <<<"$state" || fail "with key A gone the store is not lost: $(grep '^settings-store' <<<"$state")"
 # The start after the loss writes the network part's state anew (m2): a new file with that alone, never the old one's,
-# told apart by its bytes (the review's E10: "sealed" alone said it of either).
+# told apart by its bytes (the review's E10: "sealed" alone said it of either). A debug build keeps there too how many
+# questions it put to Android and what it read of the phone's own code (network.owner), which are no settings.
 grep -qxE "settings-file (absent|sealed)" <<<"$state" || fail "the file that cannot be opened stayed: $(grep '^settings-file' <<<"$state")"
 [ "$(sealed_sum)" != "$old_sum" ] || fail "the file that cannot be opened stayed: its bytes are the same"
-! grep -E '^settings-(memory|disk) ' <<<"$state" | grep -qvE '^settings-(memory|disk) network_state (always_on|lockdown|boot) ' ||
+! grep -E '^settings-(memory|disk) ' <<<"$state" | grep -qvE '^settings-(memory|disk) network_state (always_on|lockdown|boot|owner_(questions|questions_boot|leak|leak_why|leak_of)) ' ||
     fail "a setting outlived its key: $(grep -E '^settings-(memory|disk) ' <<<"$state" | tr '\n' ' ')"
 has_file no_backup/network-settings.lost || fail "the loss was not marked"
 within 10 settings_held true || fail "the tunnel does not hold the apps after the loss"

@@ -10,6 +10,7 @@ import android.util.Log
 import java.net.InetSocketAddress
 import org.visadahyu.datapavan.audit.SignatureVerdict
 import org.visadahyu.datapavan.network.guides.Guides
+import org.visadahyu.datapavan.network.owner.Owners
 
 /** Finding the user's tool from any part of the network part (W6). Blocking: call it off the main thread. */
 object Tools {
@@ -213,7 +214,7 @@ object Tools {
      * otherwise, and when Android does not know, null.
      */
     private fun ownerOf(connectivity: ConnectivityManager, local: InetSocketAddress, remote: InetSocketAddress): Int? = try {
-        connectivity.getConnectionOwnerUid(OsConstants.IPPROTO_TCP, local, remote).takeIf { it >= 0 }
+        Owners.uid(connectivity, OsConstants.IPPROTO_TCP, local, remote).takeIf { it >= 0 }
     } catch (e: SecurityException) {
         null
     } catch (e: IllegalArgumentException) {

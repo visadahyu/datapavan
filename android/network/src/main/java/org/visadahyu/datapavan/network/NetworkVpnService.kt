@@ -191,7 +191,8 @@ class NetworkVpnService : VpnService() {
             override fun protect(socket: java.net.DatagramSocket): Boolean = this@NetworkVpnService.protect(socket)
 
             override fun ownerOf(local: InetSocketAddress, remote: InetSocketAddress): Int? = try {
-                connectivity.getConnectionOwnerUid(android.system.OsConstants.IPPROTO_TCP, local, remote).takeIf { it >= 0 }
+                org.visadahyu.datapavan.network.owner.Owners.uid(connectivity, android.system.OsConstants.IPPROTO_TCP, local, remote)
+                    .takeIf { it >= 0 }
             } catch (e: SecurityException) {
                 null
             } catch (e: IllegalArgumentException) {
@@ -1692,6 +1693,8 @@ class NetworkVpnService : VpnService() {
 
     private fun start(intent: Intent?) {
         if (active) return
+        // Before the first question to Android, which the engine's first flow asks.
+        org.visadahyu.datapavan.network.owner.Owners.begin(this)
         // C1: no tool is handed at a start before a search of this run confirmed its port's owner.
         toolConfirmed = false
         refusedSearchAt = 0L
@@ -2092,7 +2095,8 @@ class NetworkVpnService : VpnService() {
     /** Called by the engine for each new flow: the app's UID, or -1 when Android does not know. */
     @Suppress("unused")
     fun ownerUid(protocol: Int, local: ByteArray, localPort: Int, remote: ByteArray, remotePort: Int): Int = try {
-        connectivity.getConnectionOwnerUid(
+        org.visadahyu.datapavan.network.owner.Owners.uid(
+            connectivity,
             protocol,
             InetSocketAddress(InetAddress.getByAddress(local), localPort),
             InetSocketAddress(InetAddress.getByAddress(remote), remotePort),
@@ -3236,7 +3240,25 @@ class NetworkVpnService : VpnService() {
         writer.println("known-apps $knownHanded")
         writer.println("freed-pages given ${FreedPages.given.get()} purge ${FreedPages.lastPurge.get()}")
         writer.println("small-pages ${SmallPages.held()}")
+        debugOwners(args, writer)
         debugStore(args, writer)
+    }
+
+    /**
+     * Debug builds only: how many questions whose a connection is Android has taken from Datapavan since its system
+     * process started, and whether this phone's Android loses a descriptor at each (network.owner). `owner-leak-files`
+     * reads the phone's own code now, whatever its version, and says in how many microseconds.
+     */
+    private fun debugOwners(args: List<String>, writer: PrintWriter) {
+        val leak = org.visadahyu.datapavan.network.owner.Owners.leak
+        writer.println("owner-questions ${org.visadahyu.datapavan.network.owner.Owners.said()}")
+        writer.println("owner-leak ${leak?.reading?.name?.lowercase()?.replace('_', '-') ?: "unread"} ${leak?.why ?: "-"}")
+        if ("owner-leak-files" in args) {
+            val began = System.nanoTime()
+            val files = org.visadahyu.datapavan.network.owner.OwnerLeak.ofFiles()
+            val us = (System.nanoTime() - began) / 1_000
+            writer.println("owner-leak-files ${files.reading.name.lowercase().replace('_', '-')} ${files.why} us $us")
+        }
     }
 
     /**
