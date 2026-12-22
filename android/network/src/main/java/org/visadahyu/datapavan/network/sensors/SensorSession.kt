@@ -75,8 +75,9 @@ data class SensorSession(
  * (ADR 0060, decision 3, amended 2026-12-22), and nothing it may not. One that began before a call and ended after it is
  * one, with its own two times, and nothing here says that a call was up: so it has no minutes, which would leave out the
  * call's, and no time of a silence, since Android silences a recording as a call begins. One with an edge inside a call, or
- * within [SensorLog.NEAR_CALL_MS] of one, has no time, since that edge would be the call's: only its days, its candidates
- * and its minutes, to be written with the day's record.
+ * within [SensorLog.NEAR_CALL_MS] of one or of the ring before it, or begun within [Candidates.RECENT_MS] after one, has no
+ * time, since that edge would be the call's: only its days, its candidates and its minutes, to be written with the day's
+ * record.
  */
 data class SensorUse(
     val kind: SensorKind,

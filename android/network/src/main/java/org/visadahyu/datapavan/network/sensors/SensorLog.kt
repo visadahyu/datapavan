@@ -698,7 +698,7 @@ internal class SensorLog(
         /** The most stretches held of one session. */
         const val MAX_STRETCHES = 32
 
-        /** The most uses that wait to be handed over. */
+        /** The most uses that wait to be handed over; of more the shortest are left out. */
         const val MAX_WAITING = 512
 
         /**
@@ -708,7 +708,10 @@ internal class SensorLog(
          */
         const val NEAR_CALL_MS = 10_000L
 
-        /** How long a ring may be a call's: past it, no operator known to the project still rings, nor an app that holds the mode. */
+        /**
+         * How long a ring may be of the call that follows it: any app can set its mode, so one that holds it on puts no more than
+         * this off. Not measured: longer than a phone rings before its voice mail answers, as far as the project knows.
+         */
         const val RING_MS = 120_000L
 
         /** Whether [edge] is within [ms] before [of], or after it. */
