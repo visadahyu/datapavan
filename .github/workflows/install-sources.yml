@@ -2,8 +2,9 @@
 # install by a store, by the phone's package installer and over adb, before the rule of decision 1 is fixed against it. The
 # lab's fixtures (lab/install-sources: an installer, the app it installs, a reader) are built once, then run.sh installs
 # the app in each way on an emulator of each Android version, 10 to 16, a job each, and keeps each run's files as an
-# artifact. No build of Datapavan takes part. It changes nothing CI runs, and runs only on pushes to BH10's branch that
-# change what it runs, or by hand.
+# artifact. The record is read by the lab's own reader; Datapavan Basic's debug build is installed beside it, so that its
+# page is read too: which finding it gives of each install (run.sh --basic, check.py's PAGES). It changes nothing CI runs,
+# and runs only on pushes to BH10's branch that change what it runs, or by hand.
 #
 # Each version's system image is pinned by lab/sensor-log/emulator-images.tsv, as BH2's and BH3's spikes pin theirs.
 # Android 17 is not run: its image aborted SurfaceFlinger on GitHub's runners in each of BH2's spike's ways of running it
@@ -16,6 +17,7 @@ on:
     paths:
       - ".github/workflows/install-sources.yml"
       - "lab/install-sources/**"
+      - "android/app/src/main/**"
       - "lab/sensor-log/emulator-images.tsv"
       - "scripts/emulator-image.sh"
       - "scripts/emulator-stop.sh"
@@ -31,11 +33,21 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 60
+    env:
+      CARGO_NDK_VERSION: "4.1.2"
+      CARGO_DENY_VERSION: "0.20.2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          submodules: true
+
+      - name: Validate the Gradle wrapper jar against the official checksum
+        run: |
+          version=$(sed -n 's/.*gradle-\([0-9.]*\)-bin\.zip.*/\1/p' android/gradle/wrapper/gradle-wrapper.properties)
+          expected=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 "https://services.gradle.org/distributions/gradle-${version}-wrapper.jar.sha256")
+          echo "${expected}  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
 
       - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
         with:
@@ -44,12 +56,64 @@ jobs:
 
       - name: Android SDK packages
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0"
+          ndk=$(sed -n 's/^ *ndkVersion = "\(.*\)"/\1/p' android/app/build.gradle.kts)
+          test -n "$ndk"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-37.0" "build-tools;37.0.0" "ndk;$ndk"
+
+      # The same cache as ci.yml's build job, so that a branch run restores main's tools.
+      - name: Cache cargo tools and registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-ndk
+            ~/.cargo/bin/cargo-deny
+            ~/.cargo/registry
+          key: cargo-${{ runner.os }}-ndk${{ env.CARGO_NDK_VERSION }}-deny${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('core/Cargo.lock', 'rust-toolchain.toml') }}
+
+      - name: Rust toolchain and cargo-ndk
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          command -v cargo-ndk || cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
+
+      - name: Cache Gradle's distribution and Hugo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            build/tools
+          key: downloads-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'scripts/build-site.sh') }}
+
+      - name: Fetch Gradle's distribution with the workflow's token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-fetch.sh
+
+      - name: Restore Gradle's dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/*.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: gradle-modules-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle/verification-metadata.xml', 'android/gradle/libs.versions.toml', 'android/*.gradle.kts', 'android/*/build.gradle.kts', 'scripts/prepush-resolve.init.gradle.kts') }}
+          restore-keys: |
+            gradle-modules-${{ runner.os }}-
+
+      - name: Gradle's plugins and dependencies
+        timeout-minutes: 15
+        run: scripts/check.sh resolve
 
       - name: The fixtures, and the self-test of the check
         run: |
           python3 -I lab/install-sources/check.py --self-test
           lab/install-sources/build.sh
+
+      - name: Datapavan Basic's debug build
+        run: |
+          (cd android && ./gradlew --no-daemon :app:assembleDebug)
+          cp android/app/build/outputs/apk/debug/app-debug.apk build/install-sources/basic-debug.apk
           sha256sum build/install-sources/*.apk
 
       - name: Keep the APKs for the emulators
@@ -129,7 +193,7 @@ jobs:
           # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's
           # stop is on the run's line, and the step ends with the run's status.
           script: |
-            timeout -k 30 32m lab/install-sources/run.sh --serial emulator-5554 --out "build/install-sources-run/android-${{ matrix.android }}"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+            timeout -k 30 32m lab/install-sources/run.sh --serial emulator-5554 --basic build/install-sources/basic-debug.apk --out "build/install-sources-run/android-${{ matrix.android }}"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
 
       - name: Keep the run's files
         if: always()

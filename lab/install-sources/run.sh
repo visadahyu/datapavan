@@ -3,7 +3,7 @@
 # tell apart, on one device, and reads after each what Android records of it. docs/spikes/2026-12-bh10-install-sources.md
 # says why, and holds the rows. The cases, their steps and the check of a run are check.py's.
 #
-#   lab/install-sources/run.sh --serial SERIAL --out DIR [--phone] [--cases LIST]
+#   lab/install-sources/run.sh --serial SERIAL --out DIR [--phone] [--cases LIST] [--basic APK]
 #
 #   --serial  the device: an emulator (emulator-NNNN), or with --phone the lab's phone; every adb command names it
 #   --out     where the run's files go (made; an existing run there is refused)
@@ -13,6 +13,8 @@
 #             the store fixture's "Install unknown apps", lists only the apps that may install others, and uninstalls
 #             all it installed at its end
 #   --cases   some of the cases, comma-separated (check.py --cases lists them)
+#   --basic   Datapavan Basic's debug APK, on an emulator: after the cases check.py's PAGES names, its page of the lab's
+#             app is opened, and which finding its card gives is kept beside the record
 #
 # What each step does (check.py's CASES; V is the version of the lab's app):
 #   adb:V            installed over adb
@@ -34,14 +36,16 @@ P=org.visadahyu.lab.installsource
 DEV=/data/local/tmp/install-sources
 IMAGES=${EMULATOR_IMAGES:-$ROOT/lab/sensor-log/emulator-images.tsv}
 
-SERIAL="" OUT="" PHONE=0 CASES=""
-usage() { sed -n '6,16p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+SERIAL="" OUT="" PHONE=0 CASES="" BASIC=""
+BASIC_PACKAGE=org.visadahyu.datapavan
+usage() { sed -n '6,18p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case $1 in
         --serial) SERIAL=${2:-}; shift 2 ;;
         --out) OUT=${2:-}; shift 2 ;;
         --phone) PHONE=1; shift ;;
         --cases) CASES=${2:-}; shift 2 ;;
+        --basic) BASIC=${2:-}; shift 2 ;;
         *) usage ;;
     esac
 done
@@ -61,6 +65,7 @@ else
     [ "$PHONE" = 1 ] || { echo "$SERIAL is not an emulator: this runs on a phone only with --phone, the lab's phone" >&2; exit 2; }
     KIND=phone
 fi
+[ -z "$BASIC" ] || { [ "$KIND" = emulator ] && [ -f "$BASIC" ]; } || { echo "--basic is for an emulator, with an APK that exists" >&2; exit 2; }
 for apk in app-1 app-2 store system reader; do
     [ -f "$APKS/$apk.apk" ] || { echo "no $APKS/$apk.apk: lab/install-sources/build.sh" >&2; exit 2; }
 done
@@ -91,6 +96,7 @@ fi
     echo "commit ${GITHUB_SHA:-$(git -C "$ROOT" rev-parse HEAD)}"
     echo "date $(date -u +%Y-%m-%d)"
     [ -z "${GITHUB_RUN_ID:-}" ] || echo "github-run $GITHUB_RUN_ID"
+    [ -z "$BASIC" ] || echo "basic $(sha256sum "$BASIC" | cut -c1-64)"
     sed 's/^/case /' <<<"$LIST"
     (cd "$APKS" && sha256sum ./*.apk | sed 's/^/apk /')
 } >"$OUT/run.txt"
@@ -197,6 +203,24 @@ system_fixture() {
     ad shell wm dismiss-keyguard >/dev/null 2>&1 || true
 }
 
+# Which finding Basic's page of the lab's app gives of its install, by its card's words (check.py --page): its page is
+# opened as the debug builds open a screen for the checks, and read down to the card.
+page() {
+    local seen="" _
+    ad shell am start -S -n "$BASIC_PACKAGE/org.visadahyu.datapavan.MainActivity" --es screen_for_tests "app:$P.app" >>"$OUT/run.log" 2>&1 || true
+    for _ in $(seq 1 25); do
+        sleep 3
+        ad shell "rm -f $DEV/ui.xml; uiautomator dump $DEV/ui.xml" >/dev/null 2>&1 || true
+        ad exec-out cat "$DEV/ui.xml" >"$OUT/ui.xml" 2>/dev/null || : >"$OUT/ui.xml"
+        if seen=$(python3 -I "$HERE/check.py" --page "$OUT/ui.xml"); then break; fi
+        # The page is open once its app's package shows; its findings lie below the plain card.
+        ! grep -qF "$P.app" "$OUT/ui.xml" || ad shell input swipe 540 1700 540 1000 600 || true
+    done
+    note "page ${seen:-none}"
+    cp "$OUT/ui.xml" "$OUT/page-$NAME.xml" 2>/dev/null || true
+    ad shell am force-stop "$BASIC_PACKAGE" || true
+}
+
 one_step() {
     local step=$1 way=${1%%:*} arg="" want=1 start end out="" op=-
     [ "$way" = "$step" ] || arg=${step#*:}
@@ -250,6 +274,7 @@ one_case() {
     if [ "$KIND" = emulator ]; then
         ad shell su 0 sh "$DEV/device.sh" stored | tr -d '\r' | sed 's/^/stored /' >>"$FILE" || true
     fi
+    if [ -n "$BASIC" ] && python3 -I "$HERE/check.py" --pages | grep -qx "$NAME"; then page; fi
     installed "$P.store" || fixture store
     note "end"
 }
@@ -262,6 +287,11 @@ ad shell wm dismiss-keyguard >/dev/null 2>&1 || true
 remove_app
 fixture store
 fixture reader
+if [ -n "$BASIC" ]; then
+    ad install -r "$BASIC" >>"$OUT/run.log" 2>&1 || die "Basic did not install"
+    # The first run's question answered as "keep things", by its file, as scripts/adb-ui.sh's profile_off does.
+    ad shell run-as "$BASIC_PACKAGE" sh -c "'mkdir -p /data/data/$BASIC_PACKAGE/no_backup && printf off > /data/data/$BASIC_PACKAGE/no_backup/profile'"
+fi
 ask reader phone phone "$([ "$KIND" = phone ] || echo true)" >"$OUT/phone.txt" || true
 while read -r name need steps; do
     if [ "$need" = system ] && [ "$SYSTEM" = no ]; then

@@ -5,10 +5,12 @@ software installed, in place of "Not from a known app store". Its rule reads wha
 ships only once the lab has measured what that is: decision 5's item 1. DESIGN §13.3's BH10 takes the rows for a store,
 the phone's package installer and adb first, on the emulators and the A40, and fixes the rule against them only.
 
-**Status: the run is written and not yet run.** The rows of the package installer and of adb were in the platform gaps'
-register already (below). The rows for a store, for Android 13, for an update and for the dates come from
-`.github/workflows/install-sources.yml`. The rows for a maker's or an operator's agent, with a lab SIM, and after a
-factory reset, wait for both.
+**Status: run once on Android 10 to 16
+([51001807238](https://github.com/visadahyu/datapavan/actions/runs/51001807238), at cad5a04b, 2026-12-22). Android 11, 12,
+13, 14 and 16 are whole, 16 cases each, and the rule is fixed against them alone. Android 10 and 15 were not whole, for
+the run's own faults (below), and have no row in the results until a run that is.** The rows of the package installer and of
+adb were in the platform gaps' register already, for every version but 13. The rows for a maker's or an operator's agent,
+with a lab SIM, and after a factory reset, wait for both. The A40 is not run.
 
 ## The questions
 
@@ -41,7 +43,9 @@ They hold no store, no Android 13, no update and no dates, and Android's own dum
 the app that is installed, in two versions, with no code and no permission; a store that is an ordinary app and holds
 "Install unknown apps" alone; the same store as an app of the system's, which holds `INSTALL_PACKAGES`; and a reader,
 which holds the one permission Datapavan's audit has for this (`QUERY_ALL_PACKAGES`) and asks what the audit can ask.
-None holds the INTERNET permission, and only the shell may start them. No build of Datapavan takes part.
+None holds the INTERNET permission, and only the shell may start them. No build of Datapavan took part in the first run;
+since then Datapavan Basic's debug build is installed beside them (`run.sh --basic`), and after six of the cases its page of
+the lab's app is read: which finding its card gives.
 
 `run.sh` runs the cases of `check.py` on one device, each from the app uninstalled:
 
@@ -61,7 +65,7 @@ records when a system app installs, not what any maker's software does.** Once i
 holder of `INSTALL_PACKAGES` is told the originating package.
 
 After each case the run keeps what both readers were told, the package service's own dump, and what it has stored. The
-reason is read from the last two: Android tells it to no ordinary app (`PackageManager.getInstallReason` is hidden), so
+reason is read from what is stored for the phone's first user: Android tells it to no ordinary app (`PackageManager.getInstallReason` is hidden), so
 Datapavan cannot show it.
 
 `check.py` judges only that each row is what it says: every step did its work in its own way (asked and tapped, or asked
@@ -88,14 +92,77 @@ expectation once.
 
 ## Results
 
-Not yet run.
+Run 51001807238. Every row is in `android/app/src/test/resources/install-sources.tsv`, where the rule's test reads it. The
+lab's fixtures by their last word (store, system, reader); "installer" is `com.google.android.packageinstaller`, "shell"
+`com.android.shell`. The three first ways ran twice a version, with the same answers.
 
-## What the rule makes of them
+| Install | Android | Of record | Initiating | Source |
+|---|---|---|---|---|
+| over adb | 11, 12 / 13 | none | none | not in this version / 0 |
+| over adb | 14, 16 | none | shell | 1 |
+| by the store | 11, 12 / 13, 14, 16 | store | store | not in this version / 2 |
+| an opened APK | 11, 12 / 13, 14, 16 | installer | installer | not in this version / 3 |
+| by the system's store | 11, 12 / 13, 14, 16 | system | system | not in this version / 0 |
+| the same, naming the ordinary store | 14, 16 | store | system | 0 |
+| over adb, naming the system's store | 11, 12 / 13 | system | none | not in this version / 1 |
+| over adb, naming the system's store | 14, 16 | system | shell | 1 |
+| by the store, renamed afterwards | all five | reader | store | the store's |
+| by the store, which was then uninstalled | all five | none | none | the store's |
+| updated by another way | all five | the update's | the update's | the update's |
 
-To be written against the results. Known from the register's rows: from Android 14 an install over adb names
-`com.android.shell` as the initiating package, a system app that holds `INSTALL_PACKAGES` and is neither a store nor the
-package installer. By the words of ADR 0050's rule, every app installed over adb would count as installed by the phone's
-own software there. The rule must take the shell for what it is.
+- **The initiating package holds against a new installer of record,** and is gone with the package it names. An update
+  replaces the whole record: after an update by the system's store, the store that installed the app is nowhere in it, and
+  the other way round.
+- **The dates.** The first install's stays through an update, the last update's moves. For an app never updated the two were
+  the same millisecond in every case. So the installer goes with the last update's date, and with the first install's
+  only where the two are the same.
+- **An app that holds `INSTALL_PACKAGES` can name another installer of record** from Android 14 on; the call that does it is
+  not public before, and the images of 11 to 13 did not have it.
+- **The originating package** was given to the system's fixture alone, and only for the opened APK, whose origin was the
+  store fixture that opened it.
+- **The reason** is what the first installer said (4, the user's request, by the store and the package installer; 3, the
+  phone's setup, by the system's store, as the fixture asked), and no update changed it. No ordinary app is told it.
+- **Which apps of the images hold `INSTALL_PACKAGES`,** all of them system apps: the package installer, the shell and
+  `com.android.managedprovisioning` on every one, and `com.google.android.devicelockcontroller` on 14.
+
+### Android 10 and 15, not whole
+
+- **Android 10:** 15 of 16 cases were whole. In the first store case the app was there, but Android's answer to its
+  session was not in the log some 5 s later; the later sessions were answered in that time. The run gave the answer a
+  fixed 3 s. It waits for it now, up to 30 s.
+- **Android 15:** the first four cases that need the store met no Install button, for three minutes each. From the point
+  where the store fixture was uninstalled, installed and allowed again (the end of `store-gone`), every case was whole.
+  The likely cause is that "Install unknown apps", set for the store seconds after the emulator's boot, did not hold. **It
+  is not proven:** the run kept no screen. It now reads the setting back before each such step, the check requires it,
+  and a step that does not arrive keeps its screen.
+
+What the two gave besides agrees with the other versions (15 with 14 and 16; 10 names the installer of record alone), but
+the rule does not rest on it.
+
+## The rule
+
+`PhoneInstalls` (android/app, `audit/PhoneInstalls.kt`), a pure function, tested over all 80 rows:
+
+- A user app was installed by the phone's own software when the app that ran the install, **the initiating package**, is a
+  system app that holds `INSTALL_PACKAGES` and is not a store (`audit/Stores.kt`, or this maker's own), not the phone's
+  package installer, and **not the shell**.
+- Where Android names no initiating package, **nothing is claimed.** If the installer of record is such an app, the finding
+  keeps the title "Not from a known app store" and says what Android records and what it does not.
+- Where the phone's package installer is not found, nothing is said, since every opened APK would count.
+
+It differs from ADR 0050's words in two points, both from the rows:
+
+1. **The shell.** From Android 14 an install over adb names `com.android.shell` as the initiating package, a system app that
+   holds `INSTALL_PACKAGES`. By the ADR's words every app installed over adb would count as the phone's own software's.
+2. **The installer of record alone.** The ADR falls back to it where Android gives no initiating package. On Android 11 to 13
+   an install over adb that names a system app leaves exactly that, so the fallback would call it the phone's own
+   software's. It cannot be told from an install Android 10 recorded, which never names an initiating package. So the
+   fallback says what is recorded and claims no more; the cost is that on Android 10 no app is said to be installed by the
+   phone's software.
+
+What the rule cannot tell, said in the app: who installed an app before its last update; whether the person agreed to an
+install; whether an unlisted store of a maker's is one. What it misses without a word on the app's page, and says under the
+list of such apps: an app the phone's software installed and a store has updated since reads as the store's.
 
 ## Not measured
 
@@ -103,4 +170,6 @@ own software there. The rule must take the shell for what it is.
   and without Wi-Fi (ADR 0050, decision 5, item 1's other rows): they wait for a lab SIM and for the maintainer's word on a
   reset.
 - Google Play's own installs, and a maker's store: no image here carries one.
-- Android 17 beyond the register's rows.
+- Android 17 beyond the register's rows, and Android 10 and 15 until their next run.
+- An app the phone's setup installed with no installer at all, as Samsung's does on the A40 (ADR 0023): the record holds
+  nothing of it, so it stays "Not from a known app store".
