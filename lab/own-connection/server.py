@@ -67,7 +67,7 @@ async def read_frame(reader):
 
 class Server:
     def __init__(self, log, seed=7):
-        self.log, self.random = log, random.Random(seed)
+        self.log, self.random, self.serving = log, random.Random(seed), set()
 
     def note(self, ask, what, **more):
         line = {"t": int(time.time() * 1000), "role": ask.get("role", "-"), "conn": int(ask.get("conn", 0)), "what": what}
@@ -76,6 +76,7 @@ class Server:
 
     async def serve(self, reader, writer):
         ask, why, first = {}, "asked-nothing", True
+        self.serving.add(asyncio.current_task())
         try:
             while True:
                 limit = float(ask.get("idle", 0)) or None
@@ -118,6 +119,7 @@ class Server:
         finally:
             if not first:
                 self.note(ask, "closed", why=why.split("|")[0], **({"sent": int(why.split("|")[1])} if "|" in why else {}))
+            self.serving.discard(asyncio.current_task())
             writer.close()
             with contextlib.suppress(OSError, ssl.SSLError, asyncio.TimeoutError):
                 await asyncio.wait_for(writer.wait_closed(), 5)
@@ -195,8 +197,12 @@ async def listen(port, bind, pem, log, ready=None, stop=None):
         ready(listening.sockets[0].getsockname()[1])
     await stop.wait()
     # Not waited for: Python 3.12 and later wait there for every open connection to end, and the lab's do not end by
-    # themselves. The loop's end cancels them, and each says so.
+    # themselves. Each is cancelled and says so while the log is still open.
     listening.close()
+    serving = list(server.serving)
+    for task in serving:
+        task.cancel()
+    await asyncio.gather(*serving, return_exceptions=True)
 
 
 # --- The self-test ----------------------------------------------------------------------------------------------------
@@ -251,7 +257,7 @@ async def tests(folder):
     lines = [json.loads(line) for line in (folder / "log").read_text(encoding="utf-8").splitlines()]
     found = [(r["role"], r["what"], r.get("kind", r.get("why"))) for r in lines]
     for want in (("a", "open", None), ("a", "beat", "ping"), ("a", "beat", "text"), ("a", "closed", "quiet"), ("b", "closed", "dropped"),
-                 ("c", "closed", "app-closed"), ("d", "closed", "idle"), ("e", "closed", "app-closed")):
+                 ("c", "closed", "app-closed"), ("d", "closed", "idle"), ("e", "closed", "app-closed"), ("f", "closed", "server-stopped")):
         assert want in found, (want, found)
     assert [r["size"] for r in lines if r["what"] == "get"] == [100000, 3] and all(r["at"] == 5 for r in lines if r["what"] == "open"), lines
 
