@@ -127,7 +127,7 @@ class ChecklistTest {
         val price = text("setup_block_price")
         assertTrue(price.contains("leave out of the VPN later cannot reach the internet"))
         assertTrue(price.contains("no internet for a moment"))
-        assertTrue("it may not stop every lookup", price.contains("Some lookups of names may still go out"))
+        assertTrue("it does not stop every lookup, and not for a moment alone", price.contains("Some lookups of names can still go out while the VPN is off or is set up again."))
         assertTrue("never that nothing goes out", !text("setup_block_how_quoted").contains("No app then goes out"))
         assertTrue("with an app left out the block is not advised", !text("setup_always_on_how_alone_quoted").contains("%3\$s"))
     }

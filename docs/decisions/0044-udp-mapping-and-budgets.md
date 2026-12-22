@@ -2431,7 +2431,9 @@ Read in AOSP's code of Android 10 to 16 (`Vpn.java`, `ConnectivityService.java`,
 - **"Block connections without VPN"** stops the apps' TCP and UDP in it. It is no complete guard: Mullvad reported in 2024
   that lookups can leave outside a VPN that is set up again with that switch on ([its
   post](https://mullvad.net/en/blog/dns-traffic-can-leak-outside-the-vpn-tunnel-on-android)), and netd marks its resolver's
-  sockets as ones a VPN's rules do not hold (`getNetworkForDnsLocked`, Android 10 to 16).
+  sockets as ones a VPN's rules do not hold (`getNetworkForDnsLocked`, Android 10 to 16). Its report names an app that is
+  force-stopped or crashes as well, and the code asks nothing of how long the VPN is off: so lookups can go out for all of that
+  time, and the setup checklist says so (the review of 2026-12-23).
 
 So the tunnel is set up again as seldom as can be.
 

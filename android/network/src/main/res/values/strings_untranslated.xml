@@ -57,6 +57,6 @@
          only where no app is left out; the third is for the user who left one out. -->
     <string name="setup_block_how_quoted">When Datapavan is the phone\'s one VPN, open \"%1$s\" and tap the settings of Datapavan Advanced. Turn on \"%2$s\", and \"%3$s\" below it. Android then blocks apps\' connections while Datapavan\'s VPN is not running, and while it is set up again.</string>
     <!-- What it costs, and what it may not stop: lookups of names (Mullvad, 2024; ADR 0044). -->
-    <string name="setup_block_price">While it is set up again, the phone has no internet for a moment. Some lookups of names may still go out then. An app that you leave out of the VPN later cannot reach the internet at all.</string>
+    <string name="setup_block_price">Some lookups of names can still go out while the VPN is off or is set up again. While it is set up again, the phone has no internet for a moment. An app that you leave out of the VPN later cannot reach the internet at all.</string>
     <string name="setup_always_on_how_alone_quoted">When Datapavan is the phone\'s one VPN, open \"%1$s\", tap the settings of Datapavan Advanced, and turn on \"%2$s\". Android then starts Datapavan\'s VPN again when the phone restarts.</string>
 </resources>
