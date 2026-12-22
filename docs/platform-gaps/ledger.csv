@@ -438,3 +438,13 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-12-21T12:40:39Z,20261221T123822Z-carried-by-system-api31-tab,carried-by-system,31,tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,done,rows in build
 2026-12-21T12:40:42Z,20261221T123822Z-carried-by-system-api31-tab,carried-by-system,31,tab,m1,1e02acc4bac8f9566f96b2c0239182dee0b13b10e7a6b06303cce586f701857a,promoted,runs/20261221T123822Z-carried-by-system-api31-tab
 2026-12-21T21:40:35Z,20261215T185917Z-lockdown-api34,lockdown,34,-,smoke,-,failed,corrects this attempt's line done of 2026-12-15T19:12:14Z: the computer's shutdown ended it in the window p0
+2026-12-22T01:39:52Z,20261222T013916Z-proc-net-api30-SM-A405FN,proc-net,30,-,smoke,-,session,session 1 of 1 done
+2026-12-22T01:39:52Z,20261222T013916Z-proc-net-api30-SM-A405FN,proc-net,30,-,smoke,-,done,rows in build
+2026-12-22T01:50:41Z,20261222T014001Z-vpn-seen-api30-SM-A405FN,vpn-seen,30,-,smoke,-,session,session 1 of 1 done
+2026-12-22T01:50:41Z,20261222T014001Z-vpn-seen-api30-SM-A405FN,vpn-seen,30,-,smoke,-,done,rows in build
+2026-12-22T02:01:25Z,20261222T015046Z-loopback-api30-SM-A405FN,loopback,30,-,smoke,-,session,session 1 of 1 done
+2026-12-22T02:01:25Z,20261222T015046Z-loopback-api30-SM-A405FN,loopback,30,-,smoke,-,done,rows in build
+2026-12-22T02:12:32Z,20261222T020130Z-short-lived-api30-SM-A405FN,short-lived,30,-,smoke,-,session,session 1 of 1 done
+2026-12-22T02:12:32Z,20261222T020130Z-short-lived-api30-SM-A405FN,short-lived,30,-,smoke,-,done,rows in build
+2026-12-22T02:23:21Z,20261222T021237Z-carried-by-system-api30-SM-A405FN,carried-by-system,30,resolver,smoke,-,session,session 1 of 1 done
+2026-12-22T02:23:21Z,20261222T021237Z-carried-by-system-api30-SM-A405FN,carried-by-system,30,resolver,smoke,-,done,rows in build
