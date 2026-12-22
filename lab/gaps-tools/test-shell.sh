@@ -3,7 +3,8 @@
 #
 #   lab/gaps-tools/test-shell.sh
 #
-# - lab/gaps-lib.sh's helpers: the VPN's netId as Android 10 and 11 and as Android 12 and later print it, flows new by
+# - lab/gaps-lib.sh's helpers: the facts read of a device, each "unread" for an empty answer and for one of another shape,
+#   in a whole run too; the VPN's netId as Android 10 and 11 and as Android 12 and later print it, flows new by
 #   identity, the observers' order A, R, R, A, the quiet gate (its threshold, threads, sample), the screen on top, "am
 #   start -W" bounded; M2's one-vpn: the VPN networks of dumpsys connectivity, the taps on Android's VPN screens (a
 #   dialog's title under any package, and one without a title), the content descriptions of a screen, what Advanced's
@@ -74,6 +75,47 @@ contains() {
 # --- lab/gaps-lib.sh ---------------------------------------------------------------------------------------------
 # shellcheck source=lab/gaps-lib.sh
 . "$REAL/lab/gaps-lib.sh"
+# --- facts read of a device: its value, "none" where a list that was read has no such entry, and "unread" for an empty answer
+# and one of another shape, never a value nobody read.
+says() { printf "$1" | "${@:2}"; }
+FOREIGN='Can not find service: x\n  no such line = 12\nmWakefulnessChanging=true\nversionCode=7\n'
+for fact in "fact_word $DATE_SHAPE" "fact_word $FINGERPRINT_SHAPE" "fact_word [A-Za-z0-9_.-]+" fact_play_update fact_load fact_screen fact_thermal \
+    "fact_packages com[.][a-z.]*resolv" "fact_packages com[.][a-z.]*resolv true"; do
+    # shellcheck disable=SC2086
+    expect unread "$(says '' $fact)" "$fact, of an empty answer"
+    # shellcheck disable=SC2086
+    expect unread "$(says "$FOREIGN" $fact)" "$fact, of an answer of another shape"
+done
+expect "unread unread" "$(says '' fact_battery)" "a battery's empty dump"
+expect "unread unread" "$(says "$FOREIGN" fact_battery)" "a battery's dump of another shape"
+expect "84 28.4" "$(says 'Current Battery Service state:\r\n  level: 84\r\n  scale: 100\r\n  temperature: 284\r\n' fact_battery)" "a battery's level and temperature"
+expect "0 0" "$(says '  level: 0\n  temperature: 0\n' fact_battery)" "a battery that says 0"
+expect "84 unread" "$(says '  level: 84\n  temperature: warm\n' fact_battery)" "a temperature in words"
+expect "unread -5.1" "$(says '  level: 840\n  temperature: -51\n' fact_battery)" "a level that is no percentage"
+expect 17.59 "$(says '17.59 18.01 18.20 3/3000 4242\n' fact_load)" "the load"
+expect on "$(says 'POWER MANAGER (dumpsys power)\n  mWakefulness=Awake\n  mWakefulnessChanging=false\n' fact_screen)" "Android's word for a screen that is on"
+expect on "$(says 'Power Manager State:\n  getWakefulnessLocked()=Awake\r\n' fact_screen)" "One UI's word for it"
+for word in Asleep Dozing Dreaming; do expect off "$(says "  mWakefulness=$word\n" fact_screen)" "a screen that is $word"; done
+expect unread "$(says '  mWakefulness=Awake\n  getWakefulnessLocked()=Asleep\n' fact_screen)" "two words that disagree"
+expect unread "$(says '  mWakefulness=1\n' fact_screen)" "a state that is no word of Android's"
+expect 0 "$(says 'IsStatusOverride: false\nThermal Status: 0\n' fact_thermal)" "the thermal status"
+expect unread "$(says 'Thermal Status: none\n' fact_thermal)" "a thermal status that is no number"
+expect 2023-03-01 "$(says '2023-03-01\r\n' fact_word "$DATE_SHAPE")" "a security patch"
+expect 2022-11 "$(says '  Package [com.google.android.modulemetadata] (1a):\n    versionCode=1 minSdk=29\n    versionName=2022-11-01\n' fact_play_update)" "a Google Play system update"
+expect none "$(says 'Database versions:\n\nUnable to find package: com.google.android.modulemetadata\r\n' fact_play_update)" "a device without Google's modules"
+expect unread "$(says '    versionName=S-1\n' fact_play_update)" "a version that is no month"
+APEX='package:com.google.android.media versionCode:300900704\npackage:com.google.android.resolv versionCode:300900700\r\n'
+expect com.google.android.resolv@300900700 "$(says "$APEX" fact_packages 'com[.][a-z.]*resolv' true)" "a module"
+expect none "$(says "$APEX" fact_packages 'com[.][a-z.]*tethering' true)" "a module that a list read does not hold"
+expect none "$(says '' fact_packages 'com[.][a-z.]*resolv' false)" "a device that has no APEX packages, and says so"
+expect unread "$(says 'Error: Unknown option: --apex-only\n' fact_packages 'com[.][a-z.]*resolv' false)" "a list refused, on such a device"
+expect unread "$(says 'package:com.google.android.media\npackage:com.google.android.resolv\n' fact_packages 'com[.][a-z.]*resolv' true)" "a list without version codes"
+expect "One UI 3.1" "$(fact_one_ui "" 120100 samsung)" "One UI by its platform's version"
+expect "One UI 6.1.1" "$(fact_one_ui 60101 150100 samsung)" "One UI by its own version"
+expect none "$(fact_one_ui "" "" samsung)" "a phone that names neither"
+expect unread "$(fact_one_ui "" "" unread)" "a phone that answered no property"
+expect none "$(fact_one_ui "" 90000 samsung)" "a platform older than One UI"
+for pair in "unread " "x 120100" " unread" " 12" " 95000"; do expect unread "$(fact_one_ui "${pair%% *}" "${pair#* }" samsung)" "One UI of <$pair>"; done
 # Android 12 and later, and Android 10 and 11 (as scripts/real-apps/test_device.py records Android 11's lines).
 expect 102 "$(vpn_netid <<'EOF'
   NetworkAgentInfo{network{100}  handle{1}  ni{MOBILE[HSPA] CONNECTED extra: x} nc{[ Transports: CELLULAR Capabilities: INTERNET&NOT_VPN OwnerUid: 1001 ]}}
@@ -980,7 +1022,13 @@ case $cmd in
     shell) ;;
     *) exit 0 ;;
 esac
+# FAKE_FACTS=foreign: what the image's identity and the covariates are read from answers in another shape.
+if [ "${FAKE_FACTS:-}" = foreign ]; then
+    case "$*" in "getprop ro.build."[fiv]*[dty] | "getprop ro.build.version.security_patch" | "dumpsys package com.google.android.modulemetadata" | "pm list packages --"*) echo "no answer: $*"; exit 0 ;; esac
+fi
 case "$*" in
+    "getprop ro.build.id") echo AE3A.1 ;;
+    "getprop ro.apex.updatable") echo true ;;
     "getprop sys.boot_completed" | "getprop ro.boot.qemu") echo 1 ;;
     "getprop persist.sys.timezone") echo Etc/UTC ;;
     "getprop ro.build.version.sdk") echo 35 ;;
@@ -1244,6 +1292,9 @@ expect 2 "$(grep -c 'free_mb=\|free_mb -' "$REAL/lab/run.sh")" "nothing else set
 run 2 done FAKE_PROC=refused
 expect 0 "$status" "a run that is done ($(tail -3 "$H/done.log"))"
 contains "$(cat "$R/build/gaps-out/done/rows.csv")" "1 none held; 2 none held" "the rows of both boots"
+expect "fingerprint google/sdk_gphone64_x86_64/emu64xa:15/AE3A/1:userdebug/dev-keys security_patch 2024-09-05 play_update 2024-07 resolver com.google.android.resolv@350820300" \
+    "$(grep -E '^(fingerprint|security_patch|play_update|resolver) ' "$R/build/gaps-out/done/boot-1/image.txt" | paste -sd' ' -)" "the image's identity"
+expect "connectivity_module none build_id AE3A.1" "$(grep -E '^(connectivity_module|build_id) ' "$R/build/gaps-out/done/boot-1/run.txt" | paste -sd' ' -)" "the covariates"
 contains "$(tail -1 "$LEDGER")" ",done,rows in build" "the done run's ledger line"
 contains "$(cat "$R/build/gaps-out/done/run.txt")" "tools_sha256 " "the run's tools' digest"
 contains "$(grep '^probe_commit ' "$R/build/gaps-out/done/boot-1/run.txt")" "probe_commit $(git -C "$R" rev-parse --short=12 HEAD)" "a clean commit"
@@ -1254,6 +1305,12 @@ expect "$(sed -n 's/^tools_sha256 //p' "$R/build/gaps-out/done/run.txt")" "$(sed
 # The run promotes: the registered code, no Advanced, its rows made again from its raw output.
 out=$("$R/lab/promote.sh" "$R/build/gaps-out/done" 2>&1) || fail "the done run did not promote: $out"
 contains "$(tail -1 "$LEDGER")" ",promoted,runs/done" "the promoted run's ledger line"
+
+# A boot whose identity answers in another shape: unread, each of it, and never none.
+run 1 foreign FAKE_PROC=refused FAKE_FACTS=foreign
+expect 0 "$status" "a run whose image's facts are not read ($(tail -3 "$H/foreign.log"))"
+expect "fingerprint unread security_patch unread play_update unread resolver unread connectivity_module unread build_id unread" \
+    "$(cat "$R/build/gaps-out/foreign/"{image,run}.txt "$R/build/gaps-out/foreign/boot-1/"{image,run}.txt 2>/dev/null | grep -E '^(fingerprint|security_patch|play_update|resolver|connectivity_module|build_id) ' | paste -sd' ' -)" "facts nobody read"
 
 # A trigger in the first boot's rows: the boot's status says "held", the run is held with no row, and its line is in
 # build/gaps-hold's ledger only.

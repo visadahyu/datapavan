@@ -63,7 +63,8 @@ answers no dialog, and it refuses to start when the phone is not at rest. It dif
   beside the emulators' reference boots, never beside Advanced's numbers.
 - **Sessions, not boots:** the phone is not restarted between them, so `boots` lists sessions and `ci95_boots` is an interval
   over the sessions of one phone. The quiet gate does not apply: the trials run on the phone, whose load, battery,
-  temperature, screen and thermal state each session records.
+  temperature, screen and thermal state each session records. A fact that could not be read says `unread`, never a value: `none`
+  only where the list was read and holds no such entry, and the screen `on` or `off` only as Android named its state.
 - **Less is kept:** no address but the lab's own, no package or UID of another app (a count of their flows alone), no serial and
   no time of day from the phone (`lab/redact-phone.awk`, `scripts/check-lab-privacy.py`).
 
@@ -348,8 +349,8 @@ to be read and dated.
 | `image_files_sha256` | The SHA-256 of the list of SHA-256 sums of the installed image's files, sorted by path | 64 hex digits |
 | `fingerprint` | `ro.build.fingerprint` | text |
 | `security_patch` | `ro.build.version.security_patch` | a date |
-| `play_update` | The Google Play system update month that Settings shows | `YYYY-MM`, or `none` on an image without Google's modules |
-| `resolver` | The resolver module and its version | `package@versionCode`, or `none` where the image lists no resolver module (Android 10's) |
+| `play_update` | The Google Play system update month that Settings shows | `YYYY-MM`, or `none` on an image without Google's modules; `unread` where it could not be read |
+| `resolver` | The resolver module and its version | `package@versionCode`, or `none` where the image or the phone lists no resolver module (Android 10's); `unread` where the list could not be read |
 | `emulator` | The emulator's version | a version |
 | `result` | What was measured, against the public source | `held`; `not held`; `in part` (some of it held, or a control did not); `not run` (with the reason in `measured`); `measured` (no source makes a claim to hold: the resolver without strict Private DNS, whose UIDs ADR 0048 measures rather than assumes) |
 | `measured` | The values measured | text |
@@ -371,7 +372,7 @@ to be read and dated.
 | `replicated` | Who outside the project ran the same command and sent raw output that matches | `not yet`, or the person or organisation, the date and the SHA-256 of their output |
 | `device` | Since M6, what the row was measured on | `emulator`, or the phone's model |
 | `maker` | Since M6, the phone's maker (`ro.product.manufacturer`) | a name, or `-` in an emulator's row |
-| `maker_version` | Since M6, the maker's own version of Android | for example `One UI 3.1`; `none` when the phone names none; `-` in an emulator's row |
+| `maker_version` | Since M6, the maker's own version of Android | for example `One UI 3.1`; `none` when the phone names none; `unread` where it could not be read; `-` in an emulator's row |
 
 In a phone's row the columns of the emulator's image (`image`, `image_revision`, `archive_sha1`, `image_files_sha256`,
 `emulator`) are `-`; `fingerprint`, `security_patch`, `play_update` and `resolver` are the phone's.
