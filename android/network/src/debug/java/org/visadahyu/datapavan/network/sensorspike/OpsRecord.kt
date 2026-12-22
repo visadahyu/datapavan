@@ -49,6 +49,11 @@ data class RecordEntry(
     val background: Access?,
     val states: List<Pair<Int, Access>>,
 ) {
+    /**
+     * One access. [time] is its start while it runs, and after on Android 11 and later; on Android 10 an access that ended
+     * is stamped with its end. [duration] is -1 where Android keeps none, and on Android 10 an impossible negative number
+     * once the app's state changed while the operation ran (docs/spikes/2026-12-bh3-ops-record.md, Results).
+     */
     data class Access(val time: Long, val duration: Long)
 
     /** The newest access of any state, or null where Android holds none (a mode set or a refusal only). */
@@ -100,6 +105,8 @@ class OpsReader(
             val result = when (cause) {
                 is SecurityException -> "refused"
                 is IllegalArgumentException -> "unknown-op"
+                // Android 10 and 11 look the name up in a map and unbox what is not there (run 50950026321).
+                is NullPointerException -> "unknown-op"
                 else -> "failed"
             }
             Answer(op, holds, result, form, emptyList(), words(cause))

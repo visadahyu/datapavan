@@ -76,6 +76,8 @@ class OpsRecordTest {
         assertEquals("SecurityException:uid_10123_does_not_have_GET_APP_OPS_STATS", refused.ask(RecordOp.CAMERA).error)
         val unknown = reader { throw InvocationTargetException(IllegalArgumentException("Unknown operation string")) }
         assertEquals("unknown-op", unknown.ask(RecordOp.WAKE_WORD).result)
+        val unboxed = reader { throw InvocationTargetException(NullPointerException("java.lang.Integer.intValue() on a null object reference")) }
+        assertEquals("Android 10 and 11 of a name they do not know", "unknown-op", unboxed.ask(RecordOp.WAKE_WORD).result)
         val older = reader(byCode = { name -> listOf(FakeApp("a", 1, FakeEntry(name))) }) { throw NoSuchMethodException("closed") }
         val answer = older.ask(RecordOp.CAMERA)
         assertEquals("ok int[]", "${answer.result} ${answer.form}")
