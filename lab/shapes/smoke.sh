@@ -75,5 +75,10 @@ cleanup; EMU='' PP=''
 for folder in "$W"/sessions/*/; do
     python3 -I "$R/lab/shapes/shapes.py" label "${folder%/}" --capture "$W/capture.pcap" --port "$PEER" --condition "android=$API" || echo "not labelled: $folder"
 done | tee "$W/labels.txt"
-python3 -I "$R/lab/shapes/shapes.py" score $(dirname "$W"/sessions/*/session.json) >"$W/table.tsv"
-echo "== $(grep -c 'datagrams matched' "$W/labels.txt") of $(wc -l <"$W/sessions.txt") sessions fit their capture; $W/table.tsv"
+# A session is labelled only where its log fits its capture; a datagram the app sent and the capture lacks is told apart.
+shopt -s nullglob
+labelled=("$W"/sessions/*/session.json)
+echo "== ${#labelled[@]} of $(wc -l <"$W/sessions.txt") sessions fit their capture, $(grep -c ' 0 not counted' "$W/labels.txt" || true) of them whole"
+[ "${#labelled[@]}" -gt 0 ] || exit 1
+python3 -I "$R/lab/shapes/shapes.py" score "${labelled[@]%/session.json}" >"$W/table.tsv"
+echo "== $W/table.tsv"

@@ -4,9 +4,11 @@
 The engine does not count packets per second yet (ADR 0061 is accepted, not built). This is a copy of what it would
 count, made to follow the accounting the engine has today for bytes (core/net/src/engine/logbook.rs, activity.rs):
 - a count falls in the second of the wall clock read for it, wall_ms // 1000, never in the time since the start;
-- a clock set back by 1,000 ms or more from the reading before it, whatever app that was of, ends what was counted
-  (`Shared::log_now`, `clock_set_back`): a new run of seconds begins, and no window may cross it;
-- a clock set back by less puts its counts in the earlier second again;
+- a clock the engine saw set back ends what was counted (`Shared::log_now`, `clock_set_back`): a new run of seconds
+  begins, and no window may cross it. The engine sets each reading of the clock beside the one before it, 1,000 ms or more
+  back, and it reads the clock for more than packets: a flow opened, a lookup. So the packets alone cannot tell, either
+  way, and only the trace's marker does (`derive`);
+- a clock set back that it did not take for one puts its counts in the earlier second again;
 - an engine that starts afresh begins a new run.
 engine-tie/ holds the test that the engine's own code gives the same seconds and bytes for testdata/engine-seconds.tsv.
 
@@ -15,7 +17,7 @@ a packet with no payload, as TCP's bare acknowledgements, counts; `counting` nam
 """
 from dataclasses import dataclass, field
 
-from tracefile import Marker
+from tracefile import SET_BACK, Marker
 
 PAYLOAD = "payload"  # only packets that carry payload: BH2's spike's unit
 ALL = "all"  # every IP packet, bare acknowledgements included
@@ -54,11 +56,11 @@ NOTHING = Second()
 
 
 def derive(events, small_max, counting=PAYLOAD):
-    """The runs of seconds in `events`, taken in the order they were counted. `small_max`: the largest payload of a
-    small packet."""
+    """The runs of seconds in `events`, taken in the order they were counted; a marker alone ends one. `small_max`: the
+    largest payload of a small packet."""
     if counting not in (PAYLOAD, ALL):
         raise ValueError(f"counting: {counting}")
-    runs, run, last_wall = [], Run(), None
+    runs, run = [], Run()
 
     def close():
         nonlocal run
@@ -67,9 +69,6 @@ def derive(events, small_max, counting=PAYLOAD):
         run = Run()
 
     for e in events:
-        if last_wall is not None and e.wall + STEP_MS <= last_wall:
-            close()
-        last_wall = e.wall
         if isinstance(e, Marker):
             close()
             continue
@@ -89,6 +88,18 @@ def derive(events, small_max, counting=PAYLOAD):
             c.up_wire += e.wire
     close()
     return runs
+
+
+def marked(events):
+    """`events` with the markers an engine would write if it read the clock for these packets and nothing else: for the vectors
+    it is held to, which have none. Never for a trace of its own."""
+    out, last = [], None
+    for e in events:
+        if last is not None and e.wall + STEP_MS <= last:
+            out.append(Marker(e.us, e.wall, SET_BACK))
+        last = e.wall
+        out.append(e)
+    return out
 
 
 def clock_moved(trace, tolerance_ms=500):

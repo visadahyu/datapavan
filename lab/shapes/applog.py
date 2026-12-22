@@ -20,7 +20,7 @@ The log is text, tab-separated; its times are microseconds since the plan's star
 A label comes from what was sent, not from what the plan wanted: a session whose phone slept has its label cut there.
 """
 import statistics
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import plans
 from tracefile import TCP, UDP, Packet, Trace
@@ -31,6 +31,8 @@ LATE_MS = 200
 JOIN_MS = {plans.STEADY: 250, plans.AUDIO: 1000}
 # What TLS 1.3 adds to a record: its header (5), content type (1) and tag (16), and what the host's Java pads it with (16).
 TLS_RECORD, TLS_PADDING = 22, 16
+# How much longer after its send one mark may be counted than the other: Android may be asked first whose the socket is.
+SLACK_US = 2_000_000
 
 
 class LogError(ValueError):
@@ -125,40 +127,60 @@ def intervals(log, plan, tag):
 @dataclass
 class Match:
     """How the log and the trace fit. `offset_us`: a datagram's time in the trace less its send's in the log, the median.
-    `lag_us`: how much later than the soonest of them the latest datagram was counted. `datagrams`: how many were matched, the
-    two marks among them. `problems`: words, empty where they fit."""
+    `lag_us`: how much later than the soonest of them the latest datagram was counted; with some not counted it cannot be told
+    which, and both are the two marks' alone. `datagrams`: how many were matched, the marks among them. `uncounted`: how many
+    the app sent that the trace lacks. `problems`: words, empty where they fit."""
 
     offset_us: int
     lag_us: int
     datagrams: int
     problems: list
+    uncounted: int = 0
 
 
 def match(log, plan, trace, uid):
-    """Sets the log beside the packets of `uid` in `trace`, which may hold other sessions. Every datagram the app sent is one packet with its size, in order;
-    what it wrote on a connection is there by its bytes, since TCP cuts and joins writes and may send again. Sends left out or
+    """Sets the log beside the packets of `uid` in `trace`, which may hold other sessions. Every datagram in the trace between the
+    marks is one the app sent, with its size, in order. One the app sent may be missing: on its direct path the engine
+    counts a datagram once its socket took it, and one that found the socket full it drops uncounted. What it wrote on a connection is there by its bytes, since TCP cuts and joins writes and may send again. Sends left out or
     refused are no misfit: the log says they were not made, and the label is cut there."""
     problems = []
     wanted = sorted(log.marks + [(us, plan.sends[i].size) for us, i in log.sent if plan.sends[i].channel == "u"] + [(us, size) for us, _, size in log.replies])
     up = [p for p in trace.events if isinstance(p, Packet) and p.uid == uid and not p.down and p.payload]
     datagrams = [p for p in up if p.protocol == UDP]
-    first = _first(wanted, datagrams)
     streams = sorted((us, plan.sends[i].size, plan.sends[i].channel) for us, i in log.sent if plan.sends[i].channel != "u")
-    if first is None:
+    found = _between_marks(wanted, datagrams)
+    if found is None:
         return Match(0, 0, 0, problems + ["the datagrams of the log are not in the trace"])
-    lags = [p.us - us for (us, _), p in zip(wanted, datagrams[first:])]
+    uncounted, pairs = len(wanted) - len(found), list(zip(wanted, found))
+    if uncounted:
+        pairs = [(wanted[0], found[0]), (wanted[-1], found[-1])]
+    lags = [p.us - us for (us, _), p in pairs]
     offset = int(statistics.median(lags))
     if streams:
         problems += _streams(streams, [p for p in up if p.protocol == TCP], offset, plan.seconds)
-    return Match(offset, max(lags) - min(lags), len(lags), problems)
+    return Match(offset, max(lags) - min(lags), len(found), problems, uncounted)
 
 
-def _first(wanted, datagrams):
-    """Where in the trace's datagrams the log's stand, one after another with none between, or None."""
-    sizes, have = [size for _, size in wanted], [p.payload for p in datagrams]
-    for at in range(len(have) - len(sizes) + 1):
-        if have[at] == sizes[0] and have[at : at + len(sizes)] == sizes:
-            return at
+def _between_marks(wanted, datagrams):
+    """The trace's datagrams from the session's first mark to its last, each one of `wanted`, in order, some of them left out; or
+    None. The marks stand as far apart in both, within SLACK_US: another datagram may have a mark's size."""
+    sizes, apart = [size for _, size in wanted], wanted[-1][0] - wanted[0][0]
+    for at, first in enumerate(datagrams):
+        if first.payload != sizes[0]:
+            continue
+        place, found = 0, []
+        for q in datagrams[at : at + len(sizes)]:
+            # Each takes the next of its size: that finds an order where there is one.
+            while place < len(sizes) and sizes[place] != q.payload:
+                place += 1
+            if place == len(sizes):
+                break
+            found.append(q)
+            place += 1
+            if place == len(sizes):
+                if abs(q.us - first.us - apart) <= SLACK_US:
+                    return found
+                break
     return None
 
 
@@ -178,10 +200,15 @@ def _streams(writes, packets, offset, seconds):
 
 
 def within(trace, fit, plan, before_ms=2000):
-    """The part of `trace` that holds the session: from a little before its start to its end. A run's one capture holds many
-    sessions, and the next one's packets are not this one's."""
+    """The part of `trace` that holds the session, from a little before its start to its end, as a trace of its own, and the match
+    moved to it. A run's one trace holds many sessions; what the clock or the engine did in another one's time is not this one's."""
     first, last = fit.offset_us - before_ms * 1000, fit.offset_us + plan.seconds * 1_000_000
-    return Trace(trace.wall_start, trace.boot_us, [e for e in trace.events if first <= e.us < last], trace.dropped, trace.synthetic)
+    events = [e for e in trace.events if first <= e.us < last]
+    if not events:
+        return trace, fit
+    base, wall = events[0].us, events[0].wall
+    return (Trace(wall, trace.boot_us + base, [replace(e, us=e.us - base) for e in events], trace.dropped, trace.synthetic),
+            replace(fit, offset_us=fit.offset_us - base))
 
 
 def label(log, plan, fit, split, uid, files, condition=None):

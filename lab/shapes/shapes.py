@@ -149,10 +149,11 @@ def label(args):
     else:
         trace = tracefile.read(args.trace)
     fit = applog.match(log, plan, trace, args.uid)
-    print(f"{plan.session}: sends: {len(log.sent)} made, {len(log.late)} left out for lateness, {len(log.failed)} failed; {fit.datagrams} datagrams matched, counted within {fit.lag_us / 1000:.1f} ms")
+    print(f"{plan.session}: sends: {len(log.sent)} made, {len(log.late)} left out for lateness, {len(log.failed)} failed; {fit.datagrams} datagrams matched, "
+          f"{fit.uncounted} not counted, counted within {fit.lag_us / 1000:.1f} ms")
     if fit.problems:
         raise applog.LogError(f"{plan.session}: {'; '.join(fit.problems)}")
-    trace = applog.within(trace, fit, plan)
+    trace, fit = applog.within(trace, fit, plan)
     keep(args.session, trace, applog.label(log, plan, fit, args.split, args.uid, [], dict(c.split("=", 1) for c in args.condition)))
 
 

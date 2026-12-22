@@ -13,12 +13,13 @@ import unittest
 
 import applog
 import capture
+import counters
 import peer
 import plans
 import synthetic
 from applog import LogError
 from plans import AUDIO, STEADY
-from tracefile import TCP, UDP, Packet, Trace, TraceError
+from tracefile import SET_BACK, TCP, UDP, Marker, Packet, Trace, TraceError
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 APP = synthetic.APP
@@ -112,13 +113,51 @@ class Match(unittest.TestCase):
         self.assertEqual(applog.match(one[1], one[0], both, APP).offset_us, 5_000_000)
         fit = applog.match(two[1], two[0], both, APP)
         self.assertEqual((fit.offset_us, fit.problems), (65_000_000, []))
-        cut = applog.within(both, fit, two[0])
-        self.assertEqual((len(cut.events), min(p.us for p in cut.events)), (len(later) - 1, 64_750_000))
+        # Its own part begins with its first mark, a quarter second before its start, and has clocks of its own.
+        cut, moved = applog.within(both, fit, two[0])
+        self.assertEqual((len(cut.events), cut.events[0].us, moved.offset_us, cut.boot_us), (len(later) - 1, 0, 250_000, 64_750_000))
+        self.assertEqual(cut.wall_start, later[0].wall)
 
-    def test_a_packet_lost_or_added_does_not_fit(self):
+    def test_a_clock_moved_in_another_sessions_time(self):
+        plan, log, trace = played("game-sync")
+        before = [Packet(1, trace.wall_start - 7_000_000, 1, APP, False, 1, 29), Marker(2, trace.wall_start, SET_BACK)]
+        cut, moved = applog.within(Trace(trace.wall_start - 7_000_000, 0, before + trace.events), applog.match(log, plan, trace, APP), plan)
+        self.assertFalse(counters.clock_moved(cut))
+        label = applog.label(log, plan, moved, "training", APP, [])
+        self.assertEqual((label["from_ms"], label["to_ms"]), (250, 12_250))
+        inside = Trace(trace.wall_start, 0, trace.events[:9] + [Marker(trace.events[9].us, trace.events[9].wall, SET_BACK)] + trace.events[9:])
+        self.assertTrue(counters.clock_moved(applog.within(inside, applog.match(log, plan, trace, APP), plan)[0]))
+
+    def test_a_datagram_not_counted_is_told(self):
+        plan, log, trace = played("game-sync")
+        ups = [i for i, p in enumerate(trace.events) if not p.down][1:-1]
+        for lost in (ups[3:4], ups[:1], ups[-1:], ups[5:40:3], ups):
+            events = [p for i, p in enumerate(trace.events) if i not in lost]
+            fit = applog.match(log, plan, Trace(0, 0, events), APP)
+            self.assertEqual((fit.uncounted, fit.datagrams, fit.offset_us, fit.lag_us, fit.problems), (len(lost), len(ups) + 2 - len(lost), 5_000_000, 0, []))
+        # Without a mark nothing says where the session stands.
+        for mark in (0, -1):
+            events = [p for p in trace.events if p is not [q for q in trace.events if not q.down][mark]]
+            self.assertIn("not in the trace", applog.match(log, plan, Trace(0, 0, events), APP).problems[0])
+
+    def test_a_datagram_of_a_marks_size(self):
+        # One of the session's own is as long as its last mark; the rest after it is not taken for left out.
+        plan = plans.Plan("x", "mqtt", 9, [])
+        first, last = applog.mark_sizes(plan.sha256())
+        sends = [(-250_000, first), (1_000_000, 50), (2_000_000, last), (3_000_000, 60), (9_250_000, last)]
+        log = applog.Log(marks=[sends[0], sends[-1]], replies=[(us, "u", size) for us, size in sends[1:-1]])
+        at = lambda chosen: Trace(0, 0, [Packet(us + 1_000_000, 0, 1, APP, False, size, size + 28) for us, size in chosen])
+        self.assertEqual(applog.match(log, plan, at(sends), APP).uncounted, 0)
+        self.assertEqual(applog.match(log, plan, at(sends[:2] + sends[3:]), APP).uncounted, 1)
+        self.assertIn("not in the trace", applog.match(log, plan, at(sends[:4]), APP).problems[0])
+        # A mark counted up to two seconds late, as after a pause, is the mark still.
+        for late, fits in ((2_000_000, True), (2_000_001, False)):
+            self.assertEqual(not applog.match(log, plan, at(sends[:-1] + [(9_250_000 + late, last)]), APP).problems, fits)
+
+    def test_a_packet_added_does_not_fit(self):
         plan, log, trace = played("game-sync")
         at = next(i for i, p in enumerate(trace.events) if i > 50 and not p.down)
-        for events in (trace.events[:at] + trace.events[at + 1 :], trace.events[:at] + [trace.events[at]] + trace.events[at:],
+        for events in (trace.events[:at] + [trace.events[at]] + trace.events[at:],
                        trace.events[:at] + [dataclasses.replace(trace.events[at], payload=trace.events[at].payload + 1)] + trace.events[at + 1 :]):
             self.assertIn("not in the trace", applog.match(log, plan, Trace(0, 0, events), APP).problems[0])
         self.assertIn("not in the trace", applog.match(log, plan, trace, APP + 1).problems[0])

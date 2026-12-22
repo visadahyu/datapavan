@@ -58,7 +58,9 @@ as an app in a call would, and the label then says so. Without it a phone that s
 **The label comes from the log,** from what was sent and when, not from the plan. Sends are timed from the session's start,
 so a late one moves none after it. One that is more than 200 ms late, as after a sleep of the phone, is left out and logged so,
 and the label is cut there. The session's two marks, datagrams whose sizes come from the plan's hash, find
-the session in a trace that holds many; then each datagram must be there, in order and whole, and on a connection every byte.
+the session in a trace that holds many; then each datagram in the trace must be one the log says was sent, in order and whole, and
+on a connection every byte must be there. How many datagrams the trace lacks is told: the engine counts one sent directly only once
+its socket took it.
 
 **A session on an emulator,** from its capture, before the engine writes a trace of its own ([smoke.sh](smoke.sh) does this for
 every class):
@@ -90,7 +92,9 @@ person, and no packet trace is published.
 - **The counts are a copy, tied to the engine.** The engine keeps bytes per second today
   ([ADR 0046](../../docs/decisions/0046-live-activity.md)), not packets. `test.sh engine` runs its own code on
   [testdata/engine-seconds.tsv](testdata/engine-seconds.tsv), and the Python tests read the same file: which second a count
-  falls in, and what a clock set back does, are the engine's. What counts as a packet has no engine code to be tied to.
+  falls in, and what a clock set back does, are the engine's. When it was set back only the engine can say, which reads the clock for
+  more than packets, so the counts go by the trace's markers. [test_engine_packets.py](test_engine_packets.py) reads a trace
+  file that the engine's own writer makes byte for byte. What counts as a packet has no engine code to be tied to.
   Once ADR 0061 is built, its code replaces this copy, or a test of its own reads the same vectors with packets added.
 - **R1's constants are not the product's.** ADR 0061 gives a first window (30 seconds) and a first size (300 bytes). How
   much of it must be small, how much the rate may vary, the least rate and how long a statement outlives a break are

@@ -6,6 +6,7 @@ import random
 import unittest
 
 import counters
+import rules
 from counters import ALL, PAYLOAD, Second, derive
 from tracefile import FRESH_ENGINE, SET_BACK, Marker, Packet, Trace
 
@@ -42,7 +43,7 @@ class Engine(unittest.TestCase):
         self.assertEqual(len(cases), 11)
         for name, events, expected in cases:
             with self.subTest(name):
-                runs = derive(events, 300)
+                runs = derive(counters.marked(events), 300)
                 got = {
                     i: {s: (c.up_bytes, c.down_bytes, c.up_wire, c.down_wire) for s, c in run.apps[APP].items()}
                     for i, run in enumerate(runs)
@@ -91,14 +92,34 @@ class Packets(unittest.TestCase):
         self.assertEqual(derive(late, 300)[0].apps[APP], {1: Second(2, 0, 2, 10, 0, 66, 0)})
 
     def test_a_clock_set_back(self):
+        marks = lambda *events: sum(isinstance(e, Marker) for e in counters.marked(events))
         # By 999 ms: the same run, the earlier second again. By 1,000: a new one.
-        self.assertEqual(len(derive([packet(5000), packet(4001)], 300)), 1)
-        self.assertEqual(len(derive([packet(5000), packet(4000)], 300)), 2)
+        self.assertEqual((marks(packet(5000), packet(4001)), marks(packet(5000), packet(4000))), (0, 1))
         # Against the reading before, not the latest there was.
-        self.assertEqual(len(derive([packet(5000), packet(4100), packet(3200)], 300)), 1)
+        self.assertEqual(marks(packet(5000), packet(4100), packet(3200)), 0)
         # Whatever app the reading before was of.
-        runs = derive([packet(5000), packet(4000, uid=APP + 1)], 300)
+        runs = derive(counters.marked([packet(5000), packet(4000, uid=APP + 1)]), 300)
         self.assertEqual([sorted(r.apps) for r in runs], [[APP], [APP + 1]])
+
+    def test_the_engines_markers_decide_and_not_the_packets(self):
+        # The clock went back by two seconds between two packets, in three steps under a second each, with the engine reading it
+        # for a lookup after each. It saw no step of a second and wrote no marker: one run.
+        run, = derive([packet(5900), packet(3900)], 300)
+        self.assertEqual({s: c.up for s, c in run.apps[APP].items()}, {5: 1, 3: 1})
+        self.assertEqual((run.first, run.last), (3, 5))
+        # It read the clock far ahead for a lookup, then a second back for the next packet, which stands after the one before it: the
+        # packets show no step, the marker does, and the same second is counted anew.
+        events = [packet(5100), Marker(0, 5200, SET_BACK), packet(5300)]
+        self.assertEqual([{s: c.up for s, c in r.apps[APP].items()} for r in derive(events, 300)], [{5: 1}, {5: 1}])
+        self.assertEqual(len(derive(events[:1] + events[2:], 300)), 1)
+
+    def test_no_window_crosses_a_marker(self):
+        # 20 a second for 40 seconds: stated; with the clock set back at the 20th second as the engine saw it, two runs of 20
+        # seconds, neither as long as a window.
+        steady = [packet(1_000_000 + ms) for ms in range(0, 40_000, 50)]
+        cut = steady[:400] + [Marker(0, 1_019_999, SET_BACK)] + steady[400:]
+        said = [len(rules.statements(run, rules.R1())) for run in derive(steady, 300)], [len(rules.statements(run, rules.R1())) for run in derive(cut, 300)]
+        self.assertEqual(said, ([1], [0, 0]))
 
     def test_a_clock_set_forward_goes_on(self):
         run, = derive([packet(1000), packet(10**12)], 300)
