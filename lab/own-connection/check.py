@@ -21,16 +21,18 @@ its rhythm and its bytes, and whether what is not such a connection is never sta
 What is judged is the engine's view alone: the connection log's records (log-json) and the engine's burst trace, which holds
 the time and size of each count of an app's bytes. The truth is the lab server's own log.
 
-THE RULE, made before the first run. Of one app and one destination (its name and port), at one moment:
+THE RULE, made before the first run and corrected in two places after it (run 51005703202; the record says what it was). Of
+one app and one destination (its name and port), at one moment:
 
-  - an *exchange* is the bytes of one connection less than 5 s apart;
+  - an *exchange* is the bytes of one connection less than 5 s apart; the one that ends the connection is none (corrected);
   - a connection is *kept* when, while the app was not in use (ADR 0046: with its notification, or in the background), it
     carried at least 3 exchanges in which the app sent something, each begun 10 s or more after the connection opened; half
     of them at most 2 kB, both ways together; and it was quiet for nine tenths of the time from the first to the last;
-  - the app *kept a connection of its own open* when its kept connections there lasted 10 minutes together, each from its
-    opening, or from when the app was no longer in use, to its last such exchange, never to the moment of the reading;
   - its *rhythm* is the gap between exchanges, to within a tenth, that fills the most time, where it fills half of it or more;
-    else it has none.
+    else it has none;
+  - the app *kept a connection of its own open* when its kept connections there lasted 10 minutes together, each from its
+    opening, or from when the app was no longer in use, to its last such exchange, never to the moment of the reading. They
+    are taken together only where one rhythm runs through them; without one, each must last the 10 minutes alone (corrected).
 
 A connection on which the app sent nothing, and only its TCP stack did, is told apart by the log's own counts: the tunnel's
 packets without a byte of the app's.
@@ -44,7 +46,8 @@ Judged, each by its name; a version passes only if all hold:
     length    how long it is stated to have been open is what the server saw, to within a minute or 5 %
     rhythm    the rhythm stated is the one the app was set to, to within 2 s or 5 %
     size      the bytes stated for one exchange are those the app's own frames make in TLS
-    never     the app built for push, the poller, the download, the stream and the connection left idle: stated at no reading
+    never     the app built for push, the poller, the download, the stream, the connection left idle and the client that asks
+              now and then and lets its connection go: stated at no reading
     stack     the connection kept by TCP's keep-alive alone is not stated by the app's bytes, and the log's packets give its
               time and its rhythm, to within a fifth
     push      an app's call finds the app that declares Google's components, and each other push service's, and no other
@@ -92,6 +95,9 @@ ROLES = [
     role("download", "never", "fgs", do="download", pace=8000),
     role("stream", "never", "fgs", do="stream", every=10, size=160000),
     role("idle", "never", "fgs", do="idle", idle=660, again=60, size=2000),
+    # An HTTP client's connection in ordinary use, by the seconds of its requests: Google Play services' own of the first run on
+    # Android 10, which the rule then stated. The client ends it after five minutes with nothing to ask.
+    role("pool", "never", "fgs", do="pool", asks="0.11.16.24.44.71.96.137.254_0.18.61.130.264.458", leaves=300, again=60, size=400),
 ]
 BY_NAME = {r.name: r for r in ROLES}
 # What one sign of life makes in TLS 1.3, as (sent, received): a frame's 2 bytes and its text, 4 more for the app's mask, and
@@ -127,6 +133,7 @@ FILLS = 0.5
 GRACE = 30_000  # ADR 0046's "in use" grace after an app left the screen.
 EVERY = 300_000  # A reading of the rule each five minutes.
 LINGER = 30_000  # The engine writes a TCP flow's last record 30 s after its relay ended (Limits::close_linger).
+WALKS_BACK = 120_000  # How far the engine puts a quiet stretch in its app's new state (ADR 0046, "How it is built"; WINDOW).
 NOT_IN_USE = (2, 3)  # LogRecord's states: with its notification, in the background.
 PROBE = 52  # A TCP keep-alive in the tunnel: 20 bytes of IP, 20 of TCP, 12 of its timestamps.
 
@@ -154,6 +161,10 @@ class Flow:
         self.start, self.end = self.segments[0][0], max(s[1] for s in self.segments)
         self.starts = [s[0] for s in self.segments]
         self.exchanges = exchanges(self.events)
+        # The connection's end takes bytes of its own (TLS's closing alert): no sign that the app keeps it. The engine knows a
+        # relay's end; here it is the last exchange of a connection that ended with it.
+        if self.ended and self.exchanges and self.end - self.exchanges[-1].end <= GAP:
+            self.exchanges.pop()
 
     def state(self, at):
         """The app's state at a moment, by the record that holds it: 0 for none."""
@@ -204,11 +215,13 @@ def stated(flows, at):
             by_place[flow.name, flow.port].append((flow, *found))
     out = []
     for (name, port), those in by_place.items():
+        gap, fills = rhythm([chain for *_, chain in those])
+        if fills < FILLS:
+            those = [t for t in those if t[2] - t[1] >= KEPT]
         ms = sum(to - begun for _, begun, to, _ in those)
         if ms < KEPT:
             continue
         inner = [e for *_, chain in those for e in chain]
-        gap, fills = rhythm([chain for *_, chain in those])
         size = collections.Counter((e.up, e.down) for e in inner).most_common(1)[0][0]
         out.append(Statement(name, port, ms, len(those), len(inner), gap if fills >= FILLS else None, fills, size,
                              collections.Counter(flow.state(e.start) for flow, _, _, chain in those for e in chain)))
@@ -329,6 +342,12 @@ class Run:
         moved = [int(x["at"]) - int(x["up"]) for lines in self.lines.values() for x in lines if "up" in x]
         if moved and max(moved) - min(moved) > 3_000:
             raise NotWhole(f"the device's clock was set during the run, by {max(moved) - min(moved)} ms: the trace's times do not join the log's")
+        # What Android's log says of its freezer: (when, freeze, unfreeze or lifted, the app).
+        self.freezer = []
+        for line in (self.read("processes.txt") if self.info.get("kind") == "emulator" else "").splitlines():
+            m = re.match(r"\s*(\d+\.\d+) .*?(?:I am_(freeze|unfreeze): \[\d+," + re.escape(PACKAGE) + r"\.(\w+)|freezer override set to (true))", line)
+            if m:
+                self.freezer.append((float(m[1]) * 1000, m[2] or "lifted", m[3] or "-"))
         self.facts = {name: facts(self.read(f"facts-{name}.txt"), name) for name in ("before", "after", "end")}
 
     def of(self, name):
@@ -375,12 +394,13 @@ def facts(text, name):
 
 def truth(run, name, at):
     """How long the server saw the app's connections kept by the moment `at`, by the rule's own measure and the server's own
-    record of each sign of life: milliseconds."""
+    record of each sign of life: milliseconds. Where a connection was open as the app left use and quiet for more than two
+    minutes after, the log can put it out of use from two minutes before its next byte alone, and so must the rule."""
     ms, left = 0, run.left(name)
     for conn in run.conns[name]:
         inner = [b for b in conn.beats if max(left, conn.opened + OPENING) <= b <= at]
         if len(inner) >= EXCHANGES:
-            ms += inner[-1] - max(left, conn.opened)
+            ms += inner[-1] - (conn.opened if conn.opened > left else max(left, inner[0] - WALKS_BACK))
     return ms
 
 
@@ -414,6 +434,9 @@ def look(run):
             v.missing.append(f"the phase {name} was not Doze's: {collections.Counter(inside).most_common(3)}")
     if refused := [n for n, lines in run.lines.items() if any(x.get("kind") == "refused" for x in lines)]:
         v.missing.append(f"refused to run: {', '.join(refused)}")
+    if lifted := [at for at, what, _ in run.freezer if what == "lifted" and run.night[0] <= at <= run.night[1]]:
+        v.missing.append(f"the freezer was lifted {len(lifted)} times in the night, as each `dumpsys activity service` lifts it: every "
+                         "frozen app ran again for some seconds")
     if absent := [r.name for r in ROLES if not run.conns[r.name]]:
         v.missing.append(f"never reached the lab's server: {', '.join(absent)}")
     if inside := [r.name for r in ROLES if r.kind in ("own", "stack") and not any(x.get("kind") == "left" for x in run.lines[r.name])]:
@@ -508,9 +531,10 @@ def look_at_role(run, v, r, readings):
 
 
 def look_at_stack(run, v):
-    end = run.night[1]
     for r in (r for r in ROLES if r.kind == "stack"):
         flows = run.of(r.name)
+        # To the log's own end: its last record is cut when it is exported, some seconds after the night.
+        end = max((f.end for f in flows), default=run.night[1])
         true = sum(min(c.closed[0] or end, end) - max(c.opened, run.left(r.name)) for c in run.conns[r.name])
         ms, packets = by_stack(flows, end)
         gap = ms / packets if packets else 0
@@ -560,7 +584,7 @@ def told(run, v, readings):
         failed = collections.Counter(x["why"] for x in run.lines[r.name] if x.get("kind") == "closed")
         v.facts.append(f"{r.name}, why its connections ended, in its own words: "
                        + (", ".join(f"{why} {n}" for why, n in failed.most_common(4)) or "none did"))
-        extra = len(run.of(r.name)) - len(run.conns[r.name])
+        extra = len([f for f in run.of(r.name) if f.start <= end]) - len([c for c in run.conns[r.name] if c.opened <= end])
         if extra:
             v.facts.append(f"{r.name}: {extra:+d} flows in the log than connections at the server")
         behind = [(f.end - f.exchanges[-1].end) for f in run.of(r.name) if f.exchanges and f.end - f.exchanges[-1].end > 2 * r.asked["every"] * 1000 + LINGER]
@@ -588,6 +612,21 @@ def told(run, v, readings):
     v.facts.append("each process as Android had it: " + ("; ".join(
         f"{name} " + ", ".join(f"{what} in {'/'.join(p for p, _, _ in run.phases if p in phases)}" for what, phases in sorted(whats.items()))
         for name, whats in sorted(frozen.items())) or "not read"))
+    quiet = [(name, (f.starts[1] - run.left(name)) / 1000) for name in ("fgs", "fgsx", "nonex", "svcx") for f in run.of(name)
+             if f.start < run.left(name) and len(f.segments) > 1 and f.segments[0][2] == 1]
+    v.facts.append("how long after an app left use the log's record of its open connection says so: "
+                   + (", ".join(f"{name} {late:.0f} s" for name, late in quiet) or "no such record"))
+    thawed = collections.Counter(name for at, what, name in run.freezer if what == "unfreeze" and run.night[0] <= at <= run.night[1])
+    ices = collections.Counter(name for at, what, name in run.freezer if what == "freeze" and at <= run.night[1])
+    v.facts.append("frozen by Android: " + (", ".join(f"{name} {n} times, {thawed[name]} of them undone in the night" for name, n in sorted(ices.items())) or "none"))
+    if (run.folder / "exempt.txt").is_file():
+        shell = {line.split(",")[1] for line in run.read("exempt.txt").splitlines() if line.startswith(("system,", "user,"))}
+        call = {p for p, yes in run.facts["end"].exempt.items() if yes}
+        v.facts.append(f"exempt from battery optimisation, every app of the device: {len(call & shell)} by the call and by the shell's list, "
+                       f"{len(call - shell)} by the call alone, {len(shell - call)} by the list alone")
+    google = [run.facts["after"].found.get(k, set()) for k in sorted(GOOGLE, reverse=True)]
+    v.facts.append(f"apps of the device built for Google's push service: {len(google[0])} by the service's action, {len(google[1])} by the "
+                   f"receiver's, {len(run.facts['after'].guarded.get('com.google.android.c2dm.permission.SEND', set()))} by a receiver that only Google's sender may reach")
     known = {uid: name for name, uid in run.uids.items()}
     others = []
     for uid, flows in run.flows.items():
@@ -706,6 +745,7 @@ class Night:
         self.uids = {r.name: 10_200 + i for i, r in enumerate(ROLES)} | {"pushes": 10_230, "reader": 10_231, "advanced": 10_232, "gms": 10_100}
         # Each app leaves the screen as the next one opens, the last one at BASE.
         self.left = {r.name: -115_000 + 10_000 * i if i < len(ROLES) - 1 else 0 for i, r in enumerate(ROLES)}
+        self.lifts = []  # When a command of the run lifted the freezer.
         self.misled = {}  # By how much an app's own word of when it left is off.
         self.known = dict(self.uids)  # What run.txt says of them, which a test may cut.
         self.conns = {r.name: [] for r in ROLES}
@@ -769,6 +809,14 @@ class Night:
         elif r.name == "idle":
             for at in range(start, end, 722_000):
                 self.conn(r.name, at, at + 660_300, "idle")["gets"].append(at + 100)
+        elif r.name == "pool":
+            at, asks = start, [[int(s) * 1000 for s in one.split(".")] for one in r.asked["asks"].split("_")]
+            for n in range(20):
+                if at < end:
+                    c = self.conn(r.name, at, at + asks[n % 2][-1] + 300_000)
+                    c["gets"] += [at + t for t in asks[n % 2]]
+                    c["moved"] += [(at + t, 216, 520) for t in asks[n % 2][1:]]
+                    at = c["closed"] + 60_000
         elif r.name == "download":
             self.conn(r.name, start)["moved"] += [(at, 0, 8_022) for at in range(start + 1_000, end, 1_000)]
         else:
@@ -791,6 +839,10 @@ class Night:
         for name, conns in self.conns.items():
             for number, c in enumerate(conns, 1):
                 ident += 1
+                if c["closed"]:
+                    # TLS's closing alerts, as the first run had them: the server's alone where the app was cut off, both, or,
+                    # where a client lets its connection go, the app's alone.
+                    c["moved"] = c["moved"] + [(c["closed"], 0 if c["why"] == "quiet" else 24, 0 if name == "pool" else 24)]
                 on = {"role": name, "conn": number}
                 server.append({"t": c["opened"] + 200, "what": "open", "path": "/x", "at": BASE + c["opened"] + 195} | on)
                 server += [{"t": t, "what": "beat", "kind": "x", "size": 0} | on for t in c["beats"]] + [{"t": t, "what": "get", "size": 1} | on for t in c["gets"]]
@@ -809,8 +861,12 @@ class Night:
             r["t"] += BASE + self.apart
         (folder / "server.jsonl").write_text("".join(json.dumps(r) + "\n" for r in sorted(server, key=lambda r: r["t"])))
         (folder / "log-night.jsonl").write_text("".join(json.dumps(r) + "\n" for r in log))
+        (folder / "exempt.txt").write_text("system-excidle,a.b,1\n" + "".join(f"user,{PACKAGE}.{n},2\n" for n in ("fgsx", "nonex", "svcx")))
         (folder / "log-kinds.jsonl").write_text("".join(json.dumps(r) + "\n" for r in log))
         (folder / "fixture.log").write_text("\n".join(fixture) + "\n")
+        frozen = [(t, f"I am_{what}: [77,{PACKAGE}.none{more}]") for t, what, more in ((-100_000, "freeze", ""), (900_000, "unfreeze", ",19"))]
+        frozen += [(t, "D ActivityManager: freezer override set to true") for t in (-90_000, *self.lifts)]
+        (folder / "processes.txt").write_text("".join(f"         {(BASE + t) / 1000:.3f}   577   620 {said}\n" for t, said in frozen))
         begun = -600_000
         events = [(t - begun, *rest) for t, *rest in sorted(events)] + [("epoch", 1, n) for n in range(1, self.markers + 1)]
         half = len(events) // 2
@@ -824,8 +880,10 @@ class Night:
 
     def records(self, name, ident, c):
         """The connection's records: cut where the app leaves use and each quarter hour, as the engine cuts them."""
-        stop = c["closed"] + LINGER if c["closed"] else self.end + 5_000
+        stop = c["closed"] or self.end + 13_000
         used = {**dict.fromkeys(self.uids, 0), **self.left}[name] + GRACE
+        signs = range(c["opened"], stop, c["packets"]) if c["packets"] else [t for t, *_ in c["moved"]]
+        used = max(used, min((t for t in signs if t > used), default=used) - WALKS_BACK)
         quarter = [t for t in range(-(BASE % 900_000), stop, 900_000) if c["opened"] < t < stop]
         cuts = sorted({c["opened"], stop, *quarter, *([used] if c["opened"] < used < stop else [])})
         out = []
@@ -927,16 +985,21 @@ def self_test():
         night.records = lambda name, ident, c: records(name, ident, {**c, "closed": c["closed"] + 700_000} if c["why"] == "quiet" else c)
 
     text, code = run(lingers)
-    assert code == 0 and "fact none: 3 connection(s) the server ended because the app was silent; the log held them open up to 12.2 min longer" in text, text
+    assert code == 0 and "fact none: 3 connection(s) the server ended because the app was silent; the log held them open up to 11.7 min longer" in text, text
     # A run that is not whole is never judged, and says why.
     for change, why in ((lambda n: setattr(n, "deep", "ACTIVE"), "the phase deep was not Doze's"), (lambda n: setattr(n, "light", "INACTIVE"), "the phase light"),
                         (lambda n: setattr(n, "dropped", 3), "dropped 6 counts"), (lambda n: setattr(n, "markers", 1), "started anew"),
                         (lambda n: setattr(n, "ended", False), "stopped before its end"), (lambda n: n.phases.pop(), "phases are not whole"),
                         (lambda n: n.conns.__setitem__("poll", []), "never reached the lab's server: poll"),
                         (lambda n: [n.conns.__setitem__(r.name, n.conns["none"][:1]) for r in ROLES if r.kind == "own"], "nothing to state"),
-                        (lambda n: n.known.pop("idle"), "no UID of idle"), (lambda n: n.left.pop("svcx"), "never said that they left the screen: svcx"), (lambda n: setattr(n, "clock", 9_000), "the device's clock was set")):
+                        (lambda n: n.known.pop("idle"), "no UID of idle"), (lambda n: n.left.pop("svcx"), "never said that they left the screen: svcx"), (lambda n: setattr(n, "clock", 9_000), "the device's clock was set"),
+                        (lambda n: n.lifts.append(700_000), "the freezer was lifted 1 times in the night")):
         text, code = run(change)
         assert code == 2 and why in text and "PASSES" not in text, (why, text)
+    text, _ = run()
+    assert "every app of the device: 3 by the call and by the shell's list, 0 by the call alone, 0 by the list alone" in text, text
+    assert "fact frozen by Android: none 1 times, 1 of them undone in the night" in text, text
+    assert re.search(r"^fact how long after an app left use the log's record of its open connection says so: .*svcx 85 s$", text, re.M), text
     with tempfile.TemporaryDirectory() as folder:
         Night().write(folder)
         lines = pathlib.Path(folder, "facts-end.txt")
@@ -970,7 +1033,18 @@ def self_test():
     half = [m for m in minute if m[0] <= 360_000]
     two = [flow(half), flow([(t + 2_000_000, up, down) for t, up, down in half], opened=2_000_000)]
     assert [(s.ms, s.connections, s.rhythm) for s in stated(two, 10 ** 7)] == [(720_100, 2, 60_000)] and not stated(two[:1], 10 ** 7)
-    # Exchanges at no steady rhythm are stated with none.
+    # Two that share no rhythm are not taken together (Google Play services' requests on Android 10, the first run); one that
+    # lasted alone is stated with none.
+    asks = [[int(s) * 1000 for s in one.split(".")] for one in BY_NAME["pool"].asked["asks"].split("_")]
+    two = [flow([(t + at, 640, 700) for t in part], opened=at) for part, at in ((asks[0], 0), (asks[1], 1_900_000))]
+    assert sum(to - begun for begun, to, _ in (kept(f, 10 ** 7) for f in two)) >= KEPT and not stated(two, 10 ** 7)
+    # The bytes that end a connection are no sign that it is kept: five requests, then five idle minutes until the client lets go.
+    asked = [(t, 640, 700) for t in (0, 60_000, 200_000, 290_000, 400_000)]
+    gone = flow([*asked, (700_000, 24, 0)])
+    assert stated([gone], 10 ** 7), "an open connection's last exchange is a sign of life"
+    gone.segments, gone.ended = [(0, 700_010, 3, 0, 0, 0, 0)], True
+    gone.close()
+    assert kept(gone, 10 ** 7)[1] == 400_050 and not stated([gone], 10 ** 7)
     s, = says([(60_000 + 1_000 * n * n * n, 28, 24) for n in range(3, 13)])
     assert s.rhythm is None, s
 
