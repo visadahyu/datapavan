@@ -105,6 +105,8 @@ final class SensorWork {
             if (c.mic) uses.add(new Thread(() -> record(context, c, where), "fixture-mic"));
             if (c.camera) uses.add(new Thread(() -> camera(context, c, where), "fixture-camera"));
             if (c.watch) uses.add(new Thread(() -> watch(context, c, where), "fixture-watch"));
+            if (c.clipboard) uses.add(new Thread(() -> SensorClip.use(context, c, where), "fixture-clip"));
+            if (c.ops) uses.add(new Thread(() -> SensorOps.own(context, c, where), "fixture-ops"));
             for (Thread use : uses) use.start();
             for (Thread use : uses) join(use);
             if (traffic != null) {

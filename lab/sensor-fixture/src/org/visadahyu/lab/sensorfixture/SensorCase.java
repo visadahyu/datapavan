@@ -10,7 +10,10 @@ import android.os.Bundle;
  * - {@code run} and {@code case}: the run's id and the case's name, which every line of it carries;
  * - {@code do}: what it uses, comma-separated: {@code mic}, {@code camera}, both, or neither; and {@code watch}, which
  *   uses nothing and logs what any app is told with no permission, for the lab's phone where the network part's
- *   observer does not run (SensorWork.watch);
+ *   observer does not run (SensorWork.watch); for BH3's spike, {@code clip}, one act on the clipboard (SensorClip), and
+ *   {@code ops}, Android's record of use asked without its permission (SensorOps);
+ * - {@code clip}: the act, {@code copy}, {@code read}, {@code has} or {@code listen}; and {@code field}, true to show a
+ *   text field with the keyboard in the activity;
  * - {@code source}: the recording's audio source, {@code mic}, {@code voice} (VOICE_COMMUNICATION) or {@code camcorder};
  * - {@code seconds}: how long each use lasts, 1 to 900 (a watch may span a manual case);
  * - {@code delay}: milliseconds to wait before the case begins, so that the run can move the app out of sight or turn
@@ -28,6 +31,9 @@ final class SensorCase {
     final boolean mic;
     final boolean camera;
     final boolean watch;
+    final boolean clipboard;
+    final boolean ops;
+    final String clip;
     final String source;
     final int seconds;
     final int delay;
@@ -44,6 +50,9 @@ final class SensorCase {
         mic = uses.contains(",mic,");
         camera = uses.contains(",camera,");
         watch = uses.contains(",watch,");
+        clipboard = uses.contains(",clip,");
+        ops = uses.contains(",ops,");
+        clip = word(e.getString("clip"), "none");
         source = word(e.getString("source"), "mic");
         seconds = Math.max(1, Math.min(900, number(e.get("seconds"), 4)));
         delay = Math.max(0, Math.min(30_000, number(e.get("delay"), 0)));
