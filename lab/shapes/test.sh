@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# The tests of the shapes lab's offline tools (lab/shapes/README.md): no device, no network, no traces of real apps.
+#
+#   lab/shapes/test.sh            the Python tools' tests
+#   lab/shapes/test.sh engine     the same, and the test that the engine's own code keeps the seconds of
+#                                 testdata/engine-seconds.tsv, built in a copy of core/ under a temporary folder with the
+#                                 crates already on this computer (a few minutes, some 2 GB, removed at the end)
+#
+# scripts/check.sh does not run it yet.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+case "${1:-}" in "" | engine) ;; *) echo "usage: $0 [engine]" >&2; exit 2 ;; esac
+
+python3 -I -B -m unittest discover -s "$HERE" -p 'test_*.py'
+
+if [ "${1:-}" = engine ]; then
+    copy="$(mktemp -d)"
+    trap 'rm -rf "$copy"' EXIT
+    # core/ without a build of its own, and the repository's other folders, which the engine's build and tests read from.
+    tar -C "$ROOT" --exclude=target -cf - core | tar -C "$copy" -xf -
+    for other in "$ROOT"/*; do
+        [ "${other##*/}" = core ] || ln -s "$other" "$copy/"
+    done
+    cp "$HERE/engine-tie/shapes_tie.rs" "$copy/core/net/src/engine/"
+    cp "$HERE/testdata/engine-seconds.tsv" "$copy/core/net/testdata/"
+    printf '\n#[cfg(test)]\nmod shapes_tie;\n' >>"$copy/core/net/src/engine.rs"
+    out="$(cd "$copy/core" && CARGO_TARGET_DIR="$copy/target" cargo test --offline --locked -j "${JOBS:-4}" -p datapavan-net --lib shapes_tie 2>"$copy/build.log")" ||
+        { tail -40 "$copy/build.log" >&2; echo "$out" >&2; exit 1; }
+    # A filter that matched nothing passes too: the one test must have run.
+    grep -q '^test result: ok. 1 passed' <<<"$out" || { echo "$out" >&2; exit 1; }
+    echo "the engine keeps the seconds of testdata/engine-seconds.tsv"
+fi
