@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
 """A made-up Android for lab/byte-count/test-run.sh: it answers what run.sh asks of adb, moves the fixture's bytes to and
-from the real server.py, and counts them as run 50966200597 showed that Android does: nothing shows until Android is made to
-count, an inside app's bytes are repeated beneath, and a new tunnel is the apps' network a moment before its engine runs.
+from the real server.py, and counts them as run 50966200597 showed that Android does: nothing shows until Android counts, which
+it does when it is made to and when a tunnel changes; an inside app's bytes are repeated beneath; a new list of the apps left
+out takes the VPN away from every app for a moment; and a new tunnel is the apps' network before its engine runs.
 
     lab/byte-count/test_device.py serve SOCKET POLL    the device; POLL says who may force a poll: shell, root or nobody
     lab/byte-count/test_device.py adb ARGS...          one adb command, to the device at $TEST_DEVICE
@@ -21,6 +22,7 @@ UIDS = {IN: 10201, OUT: 10202, "org.visadahyu.lab.bytefixture.reader": 10203, "o
         "com.android.providers.downloads": 10050, "com.google.android.gms": 10060}
 FRESH = float(os.environ.get("BYTE_COUNT_FRESH", "16"))
 LIMIT = FRESH - 0.5
+GAP = 0.08
 BOOT = time.time()
 
 
@@ -29,17 +31,22 @@ class Device:
         self.may_poll, self.lock = may_poll, threading.RLock()
         self.android, self.engine = collections.Counter(), collections.Counter()
         self.shown, self.log = {}, []
-        self.tunnel, self.left_out, self.setups, self.engine_from, self.query = False, set(), 0, 0.0, -100.0
+        self.tunnel, self.left_out, self.setups, self.engine_from, self.query = False, set(), {"kept": 0, "anew": 0}, 0.0, -100.0
+        self.gap_until, self.halted, self.settings, self.locked = 0.0, set(), {}, False
 
     def inside(self, package):
-        return self.tunnel and package not in self.left_out
+        return self.tunnel and package not in self.left_out and time.time() >= self.gap_until
 
-    def carry(self, package, received, sent, tag=0, socket_of=None):
+    def way(self, package):
+        return "inside" if self.inside(package) else "none" if self.locked else "direct"
+
+    def carry(self, package, received, sent, tag=0, socket_of=None, inside=None):
+        inside = self.inside(package) if inside is None else inside
         with self.lock:
-            places = [("vpn", 1), ("wifi", 0.996)] if self.inside(package) else [("wifi", 1)]
+            places = [("vpn", 1), ("wifi", 0.996)] if inside else [("wifi", 1)]
             for (network, share), t, (way, n) in ((p, t, w) for p in places for t in {0, tag} for w in ((0, received), (1, sent))):
                 self.android[network, UIDS[package], t, way] += int(n * share)
-            if self.inside(package):
+            if inside:
                 self.engine[UIDS[socket_of or package], 0] += int(received)
                 self.engine[UIDS[socket_of or package], 1] += int(sent)
 
@@ -47,10 +54,67 @@ class Device:
         with self.lock:
             self.shown = dict(self.android)
 
-    def set_up(self):
-        """The apps have the new VPN network now, and the engine has it a second later."""
-        self.engine_from = time.time() + 1
-        threading.Timer(1, lambda: setattr(self, "setups", self.setups + 1)).start()
+    def set_up(self, how):
+        """For a new list, the apps have no VPN for a moment, then the new network, and the engine has it a second later; with the
+        list kept, the engine takes the new tunnel and nothing else changes."""
+        def done():
+            self.setups[how] += 1
+
+        self.count()
+        if how == "anew":
+            self.gap_until, self.engine_from = time.time() + GAP, time.time() + 1
+            threading.Timer(GAP, self.count).start()
+        threading.Timer(1, done).start()
+
+    def set_tunnel(self, up):
+        if up != self.tunnel:
+            self.count()
+        self.tunnel = up
+
+    def restart(self):
+        self.tunnel = False
+        self.locked = self.settings.get("always_on_vpn_lockdown") == "1"
+        threading.Timer(1, lambda: self.set_tunnel(True)).start()
+
+    def goes_on(self, package, x, op, at, head):
+        """An operation that goes on until its case is halted: what it handed to each way, how often its way changed."""
+        moved, turns, pace = {"inside": 0, "direct": 0, "none": 0}, 0, int(x.get("pace", 0)) or 1_000_000
+        way, stream, until = None, None, time.time() + (int(x["do"].split(":")[1]) / 1000)
+        udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        udp.connect(at)
+        udp.settimeout(3)
+        while x["case"] not in self.halted and time.time() < until:
+            now = self.way(package)
+            if now != way:
+                if way is not None:
+                    turns += 1
+                    self.log.append(f"{time.time():.3f}  1  2 I ByteFixture: {head} kind=turn at={int(time.time() * 1000)} from={way} to={now}")
+                if stream:
+                    stream.close()
+                way, stream = now, None
+            if way == "none":
+                moved["none"] += 1
+            elif op.startswith("stream"):
+                if stream is None:
+                    stream = socket.create_connection(at)
+                    stream.sendall(f"{op} {x['case']} {way} {pace}\n".encode())
+                if op == "stream-up":
+                    stream.sendall(b"x" * (pace // 200))
+                n = pace // 200 if op == "stream-up" else len(stream.recv(65536))
+                self.carry(package, *((n * 0.015, n * 1.03) if op == "stream-up" else (n * 1.03, n * 0.015)), inside=way == "inside")
+                moved[way] += n
+            else:
+                udp.send(f"stream {x['case']} {way} ".encode().ljust(1200, b"."))
+                self.carry(package, 0, 1228, inside=way == "inside")
+                moved[way] += 1200
+            time.sleep(0.005)
+        if stream:
+            stream.close()
+        if not op.startswith("stream"):
+            time.sleep(0.2)
+            udp.send(f"over {x['case']}".encode())
+            udp.recv(64)
+        return moved, f" beneath-end=wifi inside={moved['inside']} direct={moved['direct']} none={moved['none']} turns={turns} longest=5"
 
     def work(self, package, x):
         host, port = x["server"].split(":")
@@ -60,8 +124,11 @@ class Device:
             asked, start, moved, datagrams, error = int(asked), int(time.time() * 1000), 0, 0, None
             while x["net"] != "any" and x["net"] != ("vpn" if self.inside(package) else "direct"):
                 time.sleep(0.05)
-            vpn = self.inside(package)
-            if vpn and time.time() < self.engine_from:
+            vpn, more = self.inside(package), ""
+            if op in ("stream-down", "stream-up", "datagrams", "flood"):
+                sums, more = self.goes_on(package, x, op, at, head)
+                moved = sums["inside"] + sums["direct"]
+            elif vpn and time.time() < self.engine_from:
                 error = "SocketTimeoutException:Read_timed_out"
             elif op.startswith("tcp"):
                 with socket.create_connection(at) as s:
@@ -96,7 +163,7 @@ class Device:
                     moved = len(b"".join(iter(lambda: s.recv(65536), b"")).partition(b"\r\n\r\n")[2])
                 self.carry(package, moved * 1.03, moved * 0.015, 0xFFFFFF01, "com.android.providers.downloads")
             self.log.append(f"{time.time():.3f}  1  2 I ByteFixture: {head} kind=op op={op} asked={asked} moved={moved} datagrams={datagrams} "
-                            f"vpn={str(vpn).lower()} beneath=wifi start={start} end={int(time.time() * 1000)} "
+                            f"vpn={str(vpn).lower()} beneath=wifi{more} start={start} end={int(time.time() * 1000)} "
                             + (f"result=failed error={error}" if error else "result=ok"))
         self.log.append(f"{time.time():.3f}  1  2 I ByteFixture: {head} kind=done at={int(time.time() * 1000)}")
 
@@ -113,7 +180,7 @@ class Device:
         """The time since boot as the check reads it, in Android's own seconds: the test's shorter wait counts as the 16."""
         return int((now - BOOT) * 1000 * 16 / FRESH)
 
-    def read(self):
+    def read(self, asked):
         now = time.time()
         if now - self.query > LIMIT:
             self.count()
@@ -121,7 +188,8 @@ class Device:
         lines = ["me 10203 34", f"at {int(now * 1000)} {self.since_boot(now)}", "totals 1 2 3 4"]
         lines += [f"q 0 wifi {uid} 2 {self.shown.get(('wifi', uid, 0, 0), 0)} {self.shown.get(('wifi', uid, 0, 1), 0)} 1 1"
                   for uid in sorted({k[1] for k in self.shown})]
-        return 'Broadcast completed: result=0, data="' + "\n".join(lines + ["tags refused-SecurityException:x", "vpn null", "took 5"]) + '\n"'
+        lines += ["tags refused-SecurityException:x", "vpn null", *(["service 10050", "service 10060"] if asked.get("services") == "true" else []), "took 5"]
+        return 'Broadcast completed: result=0, data="' + "\n".join(lines) + '\n"'
 
     def service(self, words):
         if not self.tunnel:
@@ -129,9 +197,12 @@ class Device:
         if "left-out-set" in words:
             package, on = words[words.index("left-out-set") + 1:][:2]
             (self.left_out.add if on == "on" else self.left_out.discard)(package)
-            self.set_up()
+            self.set_up("anew")
             return f"  left-out-set {package} {on}"
-        said = [f"  setups kept 0 anew {self.setups}"]
+        said = [f"  setups kept {self.setups['kept']} anew {self.setups['anew']}", f"  always-on {str(self.locked).lower()} lockdown {str(self.locked).lower()} -"]
+        if "setup-again" in words:
+            self.set_up("kept")
+            said.append("  setup-again")
         said += ["  log-retention 30 set"] if "log-retention" in words else ["  log-flushed"] if "log-flush" in words else []
         if "log-today" in words:
             said += [f"  log-record tcp {uid} 10.0.2.2:1 up=1 down=1 ended wire={self.engine[uid, 1]}/{self.engine[uid, 0]} - flow=1"
@@ -143,7 +214,7 @@ class Device:
         said = " ".join(words)
         x = {words[i + 1]: words[i + 2] for i, w in enumerate(words) if w in ("--es", "--el", "--ez")}
         name = words[words.index("-n") + 1] if "-n" in words else ""
-        properties = {"ro.kernel.qemu": "1", "ro.boot.qemu": "1", "ro.build.version.sdk": "31"}
+        properties = {"sys.boot_completed": "1", "ro.kernel.qemu": "1", "ro.boot.qemu": "1", "ro.build.version.sdk": "31"}
         root = said.startswith("shell su 0 ")
         said = said.replace("shell su 0 ", "shell ", 1)
         for pattern, reply in (
@@ -162,10 +233,14 @@ class Device:
                     + (["  NetworkAgentInfo{network{102} ni{VPN CONNECTED extra: } nc{[ OwnerUid: 10204 ]}"] if self.tunnel else []))),
                 (r"shell dumpsys netstats --poll", lambda: (self.count(), "Forced poll")[1] if self.may_poll == "shell" or (root and self.may_poll == "root")
                     else "Security exception: Requires one of the following permissions: android.permission.NETWORK_STACK"),
-                (r"shell dumpsys netstats", self.netstats),
+                (r"shell dumpsys netstats", lambda: self.netstats() + "\nend-of-dump" * ("&& echo end-of-dump" in said)),
+                (r"shell settings put secure ", lambda: self.settings.update({words[-2]: words[-1]})),
+                (r"reboot", self.restart),
                 (r"shell dumpsys activity service", lambda: self.service(words)),
-                (r"shell am broadcast", self.read),
-                (r"shell am start .*network\.MainActivity", lambda: setattr(self, "tunnel", x.get("start") == "true")),
+                (r"shell am broadcast", lambda: self.read(x)),
+                (r"shell am start .*network\.MainActivity", lambda: self.set_tunnel(x.get("start") == "true")),
+                (r"shell am start .* halt ", lambda: self.halted.add(x["halt"])),
+                (r"shell am start -n \S+$", lambda: None),
                 (r"shell am start ", lambda: threading.Thread(target=self.work, args=(name.split("/")[0], x), daemon=True).start())):
             if re.match(pattern, said):
                 return reply() or ""

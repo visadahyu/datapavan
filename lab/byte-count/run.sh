@@ -21,9 +21,12 @@
 # reader alone, with adb; it leaves the fixture `out` out of the tunnel (ADR 0041) and keeps the connection log, whose
 # records hold the tunnel's own count of each app. Around each case it takes a snapshot of three counts: Android's by the
 # shell (dumpsys netstats, polled first), Android's by the call an app may make (the reader), and the tunnel's own (the
-# log's `wire=`). The cases of lateness and of a restart read by the reader alone, never polled by the shell, as an app
-# must. On the lab's phone it changes no setting, keeps only the counts of the project's own apps and of Android's download
-# provider, checks the call state before each step that drives the screen, and stops if a call is up or another VPN is on.
+# log's `wire=`), which is read before Android's and again after it, since apps go on moving bytes meanwhile. The cases of
+# lateness, of a tunnel's start and of a restart read by the reader alone, never polled by the shell, as an app must. The
+# last cases run with "Block connections without VPN" on, for which it starts the emulator anew. What it did, in its order,
+# is run.txt's lines. On the lab's phone it changes no setting, keeps only the counts of the project's own apps and of
+# Android's own services, checks the call state before each step that drives the screen, and stops if a call is up or
+# another VPN is on.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -40,6 +43,8 @@ RCV=org.visadahyu.lab.bytefixture.ByteReader
 # Android's 15 seconds between two polls that an app's query may start (NetworkStatsService's POLL_RATE_LIMIT_MS; ADR
 # 0025), and a second more. lab/byte-count/test-run.sh shortens it for its made-up device.
 FRESH=${BYTE_COUNT_FRESH:-16}
+# A pause of $1 seconds that gives a device time; a tenth of it and less on the made-up one.
+pause() { if [ -z "${BYTE_COUNT_QUICK:-}" ]; then sleep "$1"; else sleep "0.$1"; fi; }
 # The session of question 3: 10 MB of payload, TCP and UDP, both ways.
 SESSION=tcp-down:4000000,tcp-up:3000000,udp-down:1000000,udp-up:2000000
 
@@ -113,12 +118,14 @@ idle() {
     [ "$states" = 0 ] || die "the phone's call state is '$states', not idle: the run stops and drives nothing"
 }
 
-SERVER_PID="" TUNNEL=0 WIFI_OFF=0 CLOCK_MOVED=0 failed=0
+SERVER_PID="" TUNNEL=0 WIFI_OFF=0 CLOCK_MOVED=0 LOCKED=0 failed=0
 cleanup() {
     [ -z "$SERVER_PID" ] || kill "$SERVER_PID" 2>/dev/null || true
     if [ "$KIND" = emulator ]; then
         [ "$WIFI_OFF" = 0 ] || ad shell svc wifi enable >/dev/null 2>&1 || true
         [ "$CLOCK_MOVED" = 0 ] || ad shell settings put global auto_time 1 >/dev/null 2>&1 || true
+        [ "$LOCKED" = 0 ] || ad shell settings delete secure always_on_vpn_app >/dev/null 2>&1 || true
+        [ "$LOCKED" = 0 ] || ad shell settings put secure always_on_vpn_lockdown 0 >/dev/null 2>&1 || true
         [ -s "$OUT/logcat.txt" ] || ad logcat -d -v epoch >"$OUT/logcat.txt" 2>/dev/null || true
     elif [ "$TUNNEL" = 1 ]; then
         # Never during a call: the maintainer then stops it in the lab build's screen.
@@ -129,6 +136,7 @@ trap cleanup EXIT
 
 {
     echo "run $RUN"
+    echo "format 2"
     echo "kind $KIND"
     echo "sdk $SDK_INT"
     echo "release $(ad shell getprop ro.build.version.release | tr -d '\r')"
@@ -201,15 +209,21 @@ UID_DOWNLOADS=$(uid_of com.android.providers.downloads)
     [ -z "$UID_DOWNLOADS" ] || echo "uid downloads $UID_DOWNLOADS"
     [ "$KIND" = phone ] || echo "uid gms $(uid_of com.google.android.gms)"
 } >>"$OUT/run.txt"
-OWN_UIDS=$UID_IN/$UID_OUT/$UID_ADVANCED
-# What a phone's run keeps: the project's own apps, and Android's download provider, under whose UID the tunnel sees the
-# downloads Android makes for an app.
-KEPT_UIDS=$OWN_UIDS${UID_DOWNLOADS:+/$UID_DOWNLOADS}
+OWN_UIDS=$UID_IN/$UID_OUT/$UID_READER/$UID_ADVANCED
 ad shell appops set "$READER" GET_USAGE_STATS allow
 # One period for every reading of the run (ADR 0025): a two-hour boundary at least a day before, to two days after.
 NOW=$(device_s)
 START=$(((NOW - 86400) / 7200 * 7200))000 END=$((NOW + 172800))000
 echo "period $START $END" >>"$OUT/run.txt"
+# The apps that may have Android count their traffic under another app's UID (UPDATE_DEVICE_STATS), as the reader finds them:
+# Android's download provider and Google Play services among them.
+SERVICES=$(ad shell am broadcast --include-stopped-packages --receiver-foreground -n "$READER/$RCV" --ez services true \
+    --el start "$START" --el end "$END" --es uids "$OWN_UIDS" | tr -d '\r' | sed -n 's/^service \([0-9]*\)$/\1/p')
+[ -n "$SERVICES" ] || die "the reader found no app that may charge its traffic to another"
+sed 's/^/service /' <<<"$SERVICES" >>"$OUT/run.txt"
+# What a phone's run keeps: the project's own apps, and the bytes alone of those services and of Android's resolver, under
+# whose UIDs the tunnel sees what Android fetches for an app.
+KEPT_UIDS=$OWN_UIDS/1051/$(paste -sd/ - <<<"$SERVICES")
 
 vpns() { ad shell dumpsys connectivity | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' || true; }
 tunnel_up() { vpn_owned_by "$UID_ADVANCED" "$(vpns)"; }
@@ -220,6 +234,7 @@ start_tunnel() {
     timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez start true </dev/null >/dev/null || true
     TUNNEL=1
     within 30 tunnel_up || die "the network part's tunnel did not come up"
+    echo up >>"$OUT/run.txt"
 }
 stop_tunnel() {
     [ "$TUNNEL" = 1 ] || return 0
@@ -227,11 +242,13 @@ stop_tunnel() {
     timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez stop true </dev/null >/dev/null || true
     within 30 tunnel_down || die "the network part's tunnel did not go down"
     TUNNEL=0
+    echo down >>"$OUT/run.txt"
 }
 net() { ad shell dumpsys activity service "$NETWORK_SERVICE" "$@" | tr -d '\r' | sed 's/^ *//'; }
-# How often the network part has set its tunnel up again.
-setups() { net | awk '/^setups kept [0-9]+ anew [0-9]+$/ { print $3 + $5 }'; }
-set_up_since() { [ "$(setups)" -gt "$1" ]; }
+# How often the network part has set its tunnel up again; $1 "kept" for those the running engine took, on the VPN network
+# that Android kept, or "all".
+setups() { net | awk -v kept="${1:-all}" '/^setups kept [0-9]+ anew [0-9]+$/ { print kept == "kept" ? $3 : $3 + $5 }'; }
+set_up_since() { [ "$(setups "${2:-all}")" -gt "$1" ]; }
 # The app $1 left out of the tunnel, or taken back ($2, on or off): the tunnel is set up again for it, and nothing moves
 # until the engine has taken the new one. Android gives the apps the new VPN network a moment before that, and a download
 # begun 15 ms before the engine had it stood still after 341 kB (Android 10, run 50966200597).
@@ -241,25 +258,40 @@ left_out() {
     [[ $before =~ ^[0-9]+$ ]] || die "the network part did not say how often it set its tunnel up"
     grep -q "^left-out-set $1 $2$" <<<"$(net left-out-set "$1" "$2")" || die "the network part did not take: $1 left out, $2"
     within 20 set_up_since "$before" || die "the tunnel was not set up again after $1 was left out, $2"
-    sleep 2
+    echo "replaced list" >>"$OUT/run.txt"
+    pause 2
+}
+# The tunnel set up again with the same apps and addresses, as for a new MTU: Android keeps its network (DESIGN, unit 12b).
+set_up_again() {
+    local before
+    before=$(setups kept)
+    [[ $before =~ ^[0-9]+$ ]] || die "the network part did not say how often it kept its tunnel's network"
+    grep -q '^setup-again$' <<<"$(net setup-again)" || die "the network part did not take: set up again"
+    within 20 set_up_since "$before" kept || die "the tunnel was not set up again on the network it had"
+    echo "replaced kept" >>"$OUT/run.txt"
+    pause 2
 }
 
 # --- The three counts -------------------------------------------------------------------------------------------------
 
-# The tunnel's own count: the connection log's records of today; on a phone those of the project's own apps alone, and
-# the bytes alone, with no destination, of Android's download provider.
+# The tunnel's own count, as the file $1: the connection log's records of today; on a phone those of the project's own apps
+# alone, and the bytes alone, with no destination, of the services kept. Its last line says how many lines are before it.
 engine() {
-    local file="$OUT/engine-$1.txt"
-    if [ "$TUNNEL" = 0 ]; then echo "no-tunnel" >"$file"; return 0; fi
+    local file="$OUT/engine-$1.txt" said
+    if [ "$TUNNEL" = 0 ]; then printf 'no-tunnel\nend 1\n' >"$file"; return 0; fi
     grep -q '^log-flushed$' <<<"$(net log-flush)" || die "the connection log did not take the engine's records ($1)"
+    said=$(net log-today) || die "the connection log was not read ($1)"
+    # Android gives a service's dump 10 seconds, and then cuts it with a line that says so.
+    ! grep -qE 'Failure while dumping|DUMP TIMEOUT' <<<"$said" || die "Android cut the connection log's dump ($1)"
     echo "log" >"$file"
     if [ "$KIND" = emulator ]; then
-        net log-today | sed -n 's/^log-record //p' >>"$file"
+        sed -n 's/^log-record //p' <<<"$said" >>"$file"
     else
-        net log-today | sed -n 's/^log-record //p' | awk -v uids="/$OWN_UIDS/" -v provider="${UID_DOWNLOADS:-none}" '
+        sed -n 's/^log-record //p' <<<"$said" | awk -v uids="/$OWN_UIDS/" -v kept="/$KEPT_UIDS/" '
             index(uids, "/" $2 "/") { print; next }
-            $2 == provider && match($0, / wire=[0-9]+\/[0-9]+/) { print "sum", $2 substr($0, RSTART, RLENGTH) }' >>"$file"
+            index(kept, "/" $2 "/") && match($0, / wire=[0-9]+\/[0-9]+/) { print "sum", $2 substr($0, RSTART, RLENGTH) }' >>"$file"
     fi
+    echo "end $(wc -l <"$file")" >>"$file"
 }
 # Android's count by the call an app may make: the reader's answer, and when it was asked, for the 15 seconds' rule.
 LAST_QUERY=-100
@@ -286,35 +318,62 @@ poll() {
     fi
     echo query
 }
-# All three, a moment after the traffic, Android made to count first, so that what is compared is what each count holds
-# and not how late it is.
-snap() {
-    local how
-    sleep 3
-    engine "$1"
-    how=$(poll)
-    [ "$how" != query ] || wait_fresh
-    read_counts "$1"
-    echo "poll $1 $how" >>"$OUT/run.txt"
+# One reading: the tunnel's own count, Android's, and the tunnel's own again, so that a window can hold Android's at either
+# end (check.py's rule). Of a snapshot (forced, forced-su: poll's word) the shell's dump is kept too. Its line in run.txt
+# comes once all of it is there.
+reading() {
+    local name=$1 how=${2:-query} kind=read
+    engine "$name-before"
+    if [ "$how" = snapshot ]; then
+        kind=snapshot
+        how=$(poll)
+        [ "$how" != query ] || wait_fresh
+    fi
+    read_counts "$name"
+    [ "$kind" = read ] || dump_netstats "$name"
+    engine "$name-after"
+    echo "reading $name $how $kind" >>"$OUT/run.txt"
+}
+# The shell's dump, and a line once it has come to its end on the device.
+dump_netstats() {
     if [ "$KIND" = emulator ]; then
-        ad shell dumpsys netstats --uid --tag | tr -d '\r' >"$OUT/netstats-$1.txt"
+        ad shell 'dumpsys netstats --uid --tag && echo end-of-dump' | tr -d '\r' >"$OUT/netstats-$1.txt"
     else
-        ad shell dumpsys netstats --uid --tag | tr -d '\r' | python3 -I "$HERE/check.py" --own-netstats "$KEPT_UIDS" >"$OUT/netstats-$1.txt"
+        ad shell 'dumpsys netstats --uid --tag && echo end-of-dump' | tr -d '\r' |
+            python3 -I "$HERE/check.py" --own-netstats "$KEPT_UIDS" >"$OUT/netstats-$1.txt"
     fi
 }
+# A reading a moment after the traffic, Android made to count first, so that what is compared is what each count holds and
+# not how late it is.
+snap() { pause 3; reading "$1" snapshot; }
 
 # --- The traffic ------------------------------------------------------------------------------------------------------
 
-# The fixture $1 (in or out) moves $3 as the case $2, with the rest as extras.
+# Starts the part $1 of a case, as check.py's table has it (--moves): which fixture, on which network, what; the rest are
+# extras. An operation that goes on ends once it is told to (halt).
+declare -A MOVES=()
+while read -r name asked; do MOVES[$name]=$asked; done < <(python3 -I "$HERE/check.py" --moves)
+[ "${#MOVES[@]}" -gt 0 ] || die "check.py names nothing to move"
+fixture_of() { case $1 in in) echo "$IN" ;; out) echo "$APP_OUT" ;; reader) echo "$READER" ;; esac; }
 move() {
-    local pkg=$IN name=$2 what=$3
-    [ "$1" = in ] || pkg=$APP_OUT
-    shift 3
+    local name=$1 who net what
+    [ -n "${MOVES[$name]:-}" ] || die "check.py has no part $name"
+    read -r who net what <<<"${MOVES[$name]}"
+    shift
     idle
-    ad shell am start -n "$pkg/$ACT" --es run "$RUN" --es case "$name" --es server "$SERVER" --es do "$what" "$@" >/dev/null
+    ad shell am start -n "$(fixture_of "$who")/$ACT" --es run "$RUN" --es case "$name" --es server "$SERVER" --es do "$what" --es net "$net" "$@" >/dev/null
 }
-# Waits up to $2 s until the fixture says the case $1 is done; its lines are kept as they are read. A case that does not
-# end marks the run (`failed`), since bash does not stop inside a case that is called with a fallback.
+halt() {
+    local name who
+    for name in "$@"; do
+        read -r who _ <<<"${MOVES[$name]}"
+        idle
+        ad shell am start -n "$(fixture_of "$who")/$ACT" --es run "$RUN" --es halt "$name" >/dev/null
+    done
+    for name in "$@"; do finish "$name" 40; done
+}
+# Waits up to $2 s until the fixture says the part $1 is done; its lines are kept as they are read. One that does not end is
+# told, and the check finds it not ended, since bash does not stop inside a case that is called with a fallback.
 finish() {
     local deadline=$((SECONDS + $2)) log
     while :; do
@@ -325,20 +384,29 @@ finish() {
         sleep 1
     done
     cat "$OUT/fixture-now.log" >>"$OUT/fixture.log"
-    say "the case $1 did not end within $2 s"
-    failed=1
+    say "$1 did not end within $2 s"
     return 1
 }
 
 # --- The cases --------------------------------------------------------------------------------------------------------
 
-case_plain() { stop_tunnel; snap plain-a; move in plain "$SESSION" --es net direct; finish plain 90; snap plain-b; }
-case_inside() { snap inside-a; move in inside "$SESSION" --es net vpn; finish inside 90; snap inside-b; }
-case_left_out() { snap left-out-a; move out left-out "$SESSION" --es net direct; finish left-out 90; snap left-out-b; }
+case_plain() { stop_tunnel; snap plain-a; move plain; finish plain 90; snap plain-b; }
+# The first of the tunnel's cases: a reading, and another app that moves a little after it, as something always does on a phone.
+# The next reading then differs, which shows an app that Android has counted since the tunnel came up (check.py's Run.since).
+case_inside() {
+    reading inside-0
+    move inside-mark
+    finish inside-mark 60
+    snap inside-a
+    move inside
+    finish inside 90
+    snap inside-b
+}
+case_left_out() { snap left-out-a; move left-out; finish left-out 90; snap left-out-b; }
 case_together() {
     snap together-a
-    move in together-in "$SESSION" --es net vpn
-    move out together-out "$SESSION" --es net direct
+    move together-in
+    move together-out
     finish together-in 120
     finish together-out 120
     snap together-b
@@ -346,95 +414,175 @@ case_together() {
 # The control: 2 MB of the inside app's that do go around the tunnel while it runs, between 8 MB inside.
 case_around() {
     snap around-a
-    move in around-1 tcp-down:4000000 --es net vpn
+    move around-1
     finish around-1 90
     left_out "$IN" on
-    move in around-gap tcp-down:1500000,tcp-up:500000 --es net direct
+    move around-gap
     finish around-gap 90
     left_out "$IN" off
-    move in around-2 tcp-down:4000000 --es net vpn
+    move around-2
     finish around-2 90
     snap around-b
 }
 # The same with the product's readings: one before each replacement of the tunnel, 16 s after the last query, and one once
-# the new one is up.
+# the new one is up, with the other app's few bytes in between.
 case_replaced() {
     snap replaced-a
-    move in replaced-1 tcp-down:4000000 --es net vpn
+    move replaced-1
     finish replaced-1 90
-    before_replacing replaced-r1
+    fresh_reading replaced-r1
+    move replaced-mark
+    finish replaced-mark 60
     left_out "$IN" on
-    after_replacing replaced-r2
-    move in replaced-gap tcp-down:1500000,tcp-up:500000 --es net direct
+    reading replaced-r2
+    move replaced-gap
     finish replaced-gap 90
-    before_replacing replaced-r3
+    fresh_reading replaced-r3
     left_out "$IN" off
-    after_replacing replaced-r4
-    move in replaced-2 tcp-down:4000000 --es net vpn
+    reading replaced-r4
+    move replaced-2
     finish replaced-2 90
     snap replaced-b
 }
-before_replacing() { wait_fresh; engine "$1"; read_counts "$1"; }
-after_replacing() { read_counts "$1"; engine "$1"; }
+fresh_reading() { wait_fresh; reading "$1"; }
 # Less than the 2 MB at which Android counts by itself, then readings by the reader alone: at once, some seconds later, and
 # once its 15 seconds are over; the snapshot at the end is the truth.
 case_late() {
-    wait_fresh
-    read_counts late-0
-    move in late-in tcp-down:300000 --es net vpn
-    move out late-out tcp-down:300000 --es net direct
+    fresh_reading late-0
+    move late-in
+    move late-out
     finish late-in 60
     finish late-out 60
-    read_counts late-1
-    sleep 6
-    read_counts late-2
-    wait_fresh
-    read_counts late-3
+    reading late-1
+    pause 4
+    reading late-2
+    fresh_reading late-3
     snap late-end
+}
+# The inside app goes on moving bytes, both ways, over TCP and UDP, through every reading: two snapshots, and between them
+# readings as the product takes them.
+case_moving() {
+    move moving-tcp --es pace 2000000
+    move moving-udp --es every 5000
+    pause 4
+    snap moving-a
+    fresh_reading moving-1
+    fresh_reading moving-2
+    fresh_reading moving-3
+    snap moving-b
+    halt moving-tcp moving-udp
+}
+# The tunnel comes up over an app that is moving bytes: a reading at once, within Android's 15 seconds of another, and then
+# as the product goes on reading.
+case_start() {
+    stop_tunnel
+    move start-tcp --es pace 2000000
+    move start-udp --es every 5000
+    pause 3
+    reading start-0
+    start_tunnel
+    # Advanced's screen covers the app, which Android would freeze there: the app is in front again.
+    ad shell am start -n "$IN/$ACT" >/dev/null
+    reading start-1
+    fresh_reading start-2
+    fresh_reading start-3
+    snap start-b
+    halt start-tcp start-udp
 }
 # The tunnel's end and start as the product would read them: a reading before the end (1) and one after the start (2),
 # with 1 MB between that no tunnel carried. Slow, the start's reading comes 16 s after the last one; quick, at once.
 restart_case() {
     local name=$1
-    wait_fresh
-    engine "$name-0"
-    read_counts "$name-0"
-    move in "$name-1" tcp-down:2000000 --es net vpn
+    fresh_reading "$name-0"
+    move "$name-1"
     finish "$name-1" 60
-    wait_fresh
-    engine "$name-1"
-    read_counts "$name-1"
+    fresh_reading "$name-1"
     stop_tunnel
-    move in "$name-gap" tcp-down:1000000 --es net direct
+    move "$name-gap"
     finish "$name-gap" 60
     [ "$2" = quick ] || wait_fresh
     start_tunnel
-    read_counts "$name-2"
-    engine "$name-2"
-    move in "$name-2" tcp-down:2000000 --es net vpn
+    reading "$name-2"
+    move "$name-2"
     finish "$name-2" 60
-    wait_fresh
-    engine "$name-3"
-    read_counts "$name-3"
+    fresh_reading "$name-3"
+    move "$name-3"
+    finish "$name-3" 60
+    fresh_reading "$name-4"
     snap "$name-end"
 }
 case_restart_slow() { restart_case restart-slow slow; }
 case_restart_quick() { restart_case restart-quick quick; }
-android_case() { # $1 case, $2 in or out, $3 what, the rest extras
-    local name=$1 who=$2 what=$3 network=vpn
-    shift 3
-    [ "$who" = in ] || network=direct
+android_case() { local name=$1; shift; snap "$name-a"; move "$name" "$@"; finish "$name" 150; snap "$name-b"; }
+case_download_in() { android_case download-in; }
+case_download_out() { android_case download-out; }
+case_dns_in() { android_case dns-in; }
+case_dns_out() { android_case dns-out; }
+# An app that puts the tag of Android's downloads on its own socket: whether a tag alone says that Android did it.
+case_tag_own() { android_case tag-own --es tag ffffff01; }
+# The inside app sends without pause, over TCP and UDP, while the tunnel is replaced six times: for a new list of the apps
+# left out ($2 list: another app's place in it changes, never this one's), or with the list kept, as for a new MTU.
+gap_case() {
+    local name=$1 i
     snap "$name-a"
-    move "$who" "$name" "$what" --es net "$network" "$@"
-    finish "$name" 150
+    move "$name-tcp" --es pace 4000000
+    move "$name-udp"
+    pause 2
+    for i in 1 2 3; do
+        if [ "$2" = list ]; then left_out "$APP_OUT" off; left_out "$APP_OUT" on; else set_up_again; set_up_again; fi
+    done
+    halt "$name-tcp" "$name-udp"
     snap "$name-b"
 }
-case_download_in() { android_case download-in in download:2000000; }
-case_download_out() { android_case download-out out download:2000000; }
-case_dns_in() { android_case dns-in in dns:60; }
-case_dns_out() { android_case dns-out out dns:60; }
-# An app that puts the tag of Android's downloads on its own socket: whether a tag alone says that Android did it.
-case_tag_own() { android_case tag-own out tcp-down:500000 --es tag ffffff01; }
+# "Block connections without VPN" on, as Android reads it when a user starts: Advanced's always-on VPN is set, the emulator
+# started anew, and Android itself brings the tunnel up.
+lock_down() {
+    [ "$LOCKED" != 1 ] || return 0
+    # Asked for once: an emulator that did not come back so is not started anew for each case.
+    [ "$LOCKED" = 0 ] || return 1
+    ad logcat -d -v epoch >>"$OUT/logcat.txt" 2>/dev/null || true
+    LOCKED=asked
+    ad shell settings put secure always_on_vpn_app "$ADVANCED"
+    ad shell settings put secure always_on_vpn_lockdown 1
+    # Android keeps its app-ops, the VPN's consent among them, in memory (scripts/verify-onboarding.sh, reboot_and_unlock).
+    ad shell cmd appops write-settings >/dev/null 2>&1 || ad shell appops write-settings >/dev/null 2>&1 || true
+    pause 3
+    ad shell sync
+    TUNNEL=0
+    echo down >>"$OUT/run.txt"
+    ad reboot >/dev/null 2>&1 || true
+    pause 20
+    timeout -k 5 240 adb -s "$SERIAL" wait-for-device </dev/null || { say "the emulator did not come back"; return 1; }
+    within 180 booted || { say "the emulator did not boot again"; return 1; }
+    ad logcat -G 16M >/dev/null 2>&1 || true
+    ad shell svc power stayon true
+    ad shell input keyevent KEYCODE_WAKEUP
+    ad shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    ad shell appops set "$READER" GET_USAGE_STATS allow
+    within 90 tunnel_up || { say "Android did not start the always-on tunnel"; return 1; }
+    within 20 says_locked || { say "the network part does not read always-on and lockdown"; return 1; }
+    wait_up 60 wifi || wifi_again 60
+    pause 5
+    TUNNEL=1 LOCKED=1
+    printf 'up\nlockdown on\n' >>"$OUT/run.txt"
+}
+booted() { [ "$(ad shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
+says_locked() { grep -q '^always-on true lockdown true' <<<"$(net)"; }
+case_gap_list() { gap_case gap-list list; }
+case_gap_kept() { gap_case gap-kept kept; }
+case_gap_list_locked() { lock_down || return 1; gap_case gap-list-locked list; }
+case_gap_kept_locked() { lock_down || return 1; gap_case gap-kept-locked kept; }
+# Datagrams as fast as an app can send them, for four seconds, beside another inside app's stream: more than the tunnel's
+# queue holds, so that the kernel has counted bytes the tunnel never sees.
+case_flood() {
+    snap flood-a
+    move flood-other --es pace 4000000
+    sleep 1
+    move flood
+    finish flood 60
+    halt flood-other
+    snap flood-b
+}
 default_is() { # whether the default network is of the type $1
     local id
     id=$(default_network)
@@ -444,25 +592,25 @@ case_mobile() {
     WIFI_OFF=1
     ad shell svc wifi disable
     within 60 default_is MOBILE || { say "mobile data did not become the default network ($(networks))"; return 1; }
-    sleep 3
+    pause 3
     snap mobile-a
-    move in mobile-in tcp-down:2000000,tcp-up:1000000,udp-up:500000 --es net vpn
+    move mobile-in
     finish mobile-in 90
-    move out mobile-out tcp-down:2000000,tcp-up:1000000,udp-up:500000 --es net direct
+    move mobile-out
     finish mobile-out 90
     snap mobile-b
 }
-# The network beneath changes under a running session: from mobile data to Wi-Fi, where the case before left it off.
+# The network beneath changes under a session that goes on: from mobile data to Wi-Fi, where the case before left it off.
 case_switch() {
     if [ "$WIFI_OFF" = 0 ]; then WIFI_OFF=1; ad shell svc wifi disable; within 60 default_is MOBILE || return 1; fi
     snap switch-a
-    move in switch tcp-down:500000,tcp-down:500000,tcp-down:500000,tcp-down:500000,tcp-down:500000,tcp-down:500000,tcp-down:500000,tcp-down:500000 \
-        --es net vpn --es pause 1500 --es tries 8 --es pace 400000
-    sleep 4
+    move switch --es pace 500000
+    pause 4
     ad shell svc wifi enable
     WIFI_OFF=0
-    finish switch 150
     within 40 default_is WIFI || { wifi_again 40; within 40 default_is WIFI; } || say "Wi-Fi did not come back as the default ($(networks))"
+    pause 6
+    halt switch
     snap switch-b
 }
 # A session across a two-hour edge of Android's records, the emulator's clock set 20 s before one that is not its midnight.
@@ -483,13 +631,15 @@ case_edge() {
     FROM=$((edge - 20))000
     echo "edge ${edge}000 from $FROM" >>"$OUT/run.txt"
     snap edge-a
-    move in edge-in tcp-down:3000000 --es net vpn --es pace 75000
-    move out edge-out tcp-down:3000000 --es net direct --es pace 75000
+    move edge-in --es pace 75000
+    move edge-out --es pace 75000
     finish edge-in 120
     finish edge-out 120
     snap edge-b
     FROM=""
     ad shell settings delete global ntp_server >/dev/null
+    ad shell settings put global auto_time 1
+    CLOCK_MOVED=0
 }
 
 if [ "$KIND" = phone ]; then
@@ -516,10 +666,10 @@ for name in ${CASES//,/ }; do
         fi
     fi
     say "case $name"
-    "$fn" || { failed=1; say "the case $name failed"; }
+    "$fn" || { failed=1; say "the case $name failed"; echo "failed $name" >>"$OUT/run.txt"; }
 done
 
-[ "$KIND" != emulator ] || ad logcat -d -v epoch >"$OUT/logcat.txt" 2>/dev/null || true
+[ "$KIND" != emulator ] || ad logcat -d -v epoch >>"$OUT/logcat.txt" 2>/dev/null || true
 [ "$KIND" = emulator ] || stop_tunnel
 kill "$SERVER_PID" 2>/dev/null || true
 SERVER_PID=""
