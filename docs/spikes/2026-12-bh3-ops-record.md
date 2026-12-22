@@ -5,10 +5,10 @@ DESIGN §13.3's BH3 asks, before the optional mode is built, for a spike after B
 version; does it name BH2's lab app for each of its sessions, and how soon; does the grant last; and what does the
 record hold of the clipboard ([ADR 0060](../decisions/0060-sensor-log-and-the-usb-grant.md), decisions 4 and 7).
 
-**Status: run twice on Android 10 to 16 (emulators; runs 50950026321 at aefee1b4 and 50958187184 at 3060484e). Open:
-Android 10's clean restart, which a run of that version alone is to give; the A40, any phone of Android 12 or later, and
-Android 17 not run.** With the grant the record names every app on every version, and the grant outlasts an update, the
-reset of unused apps' permissions, hibernation and, on 11 to 16, a restart. The record is not the sensor log's double:
+**Status: run twice on Android 10 to 16 (emulators; runs 50950026321 at aefee1b4 and 50958187184 at 3060484e) and once
+more on 10 alone (run 50968353643 at 60f4888e, for its clean restart). Open: the A40, any phone of Android 12 or later,
+and Android 17 not run.** With the grant the record names every app on every version, and the grant outlasts an update, the
+reset of unused apps' permissions, hibernation and a restart. The record is not the sensor log's double:
 from Android 12 it holds a recording only while Android gives it sound, and beside a silenced recording ADR 0060's fit can
 name another app. A rule that fits by the sound, made from the first run, named 84 of 86 sessions right in the second and
 none wrong; the two it could not name are cameras Android cut before they streamed. What each question's answer is, and
@@ -167,7 +167,7 @@ expectation the table leaves out held on every version in both.
 
 | Android | Runs during each session, first and second run | Matches it within 1 s after | Clipboard as stated | Grant after the update | Grant after a restart |
 |---|---|---|---|---|---|
-| 10 | 20 of 20, 20 of 20 | **19 of 20, 19 of 20** | 4 of 4, twice | held, twice | held after `adb reboot`; a clean one not measured |
+| 10 | 20 of 20, three times | **19 of 20, three times** | 4 of 4, three times | held, three times | held after `adb reboot`, and after a clean one (the third run) |
 | 11 | 16 of 16, 16 of 16 | 16 of 16, 16 of 16 | 4 of 4, twice | held, twice | held, twice |
 | 12 | **15 of 17, 16 of 20** | **14 of 17, 15 of 20** | 4 of 4, twice | held, twice | held, twice |
 | 13 | **18 of 20, 17 of 18** | **16 of 20, 15 of 18** | 4 of 4, twice | held, twice | held, twice |
@@ -199,7 +199,7 @@ nothing is left over.
 - **Android 10's restart in the second run: the runner's.** The device never went down: Android 10's shell does not hold
   `REBOOT`, and the power service refused it [lab: the log's `SecurityException`]. The run waited six minutes for a system
   that had not left. On 10 the emulator's root now asks for the restart, and a restart that does not begin is said after
-  two minutes.
+  two minutes. The third run (50968353643) restarted so: the grant held, and both fixtures' last access was kept.
 - **BH2's own rows** (reported, not judged): on Android 10 its list left out 6 and 7 of 22 recordings, as in BH2, and gave
   one 3 s late; on 13 and 14 the run's first recordings, one or two, came before Android had written the activity's resume,
   as BH2 saw on 11; on 16, in the first run, the first recording after the boot was logged 1.08 s after its start, most
@@ -250,7 +250,8 @@ A use Android refused left no access (10 in the two runs).
 It held on every version where the case exists: across the update (version code 2 to 3), the reset of unused apps'
 permissions (11 to 16; the control, both fixtures, lost the microphone in the same run of the job) and hibernation (12 to
 16; Android said the app was hibernated), and Advanced, once started again, read every app's entries each time. It held
-across both kinds of restart too, but for what is not measured on 10 and was not read on 14 in the first run.
+across both kinds of restart too, but for what was not read on 14 in the first run; on 10 the clean one is the third
+run's, where the record too was kept.
 
 **The record itself outlasts a clean restart, not an abrupt one.** After the restart through Android's power service (11 to
 16) both fixtures' accesses were there as before, to the millisecond; two of 0 ms came back with no duration (-1). After
@@ -334,7 +335,7 @@ and 11, and are to be told as several.
 | 1. Every app's entries with the grant; none of others without it | yes; refused without | yes; refused without | yes; own entries alone without, so only `checkSelfPermission` tells |
 | 2. The lab app named for each session | yes; the duration impossible after a change of state | yes | **not for a recording's silent part, nor a camera cut before its stream** |
 | 3. The grant after an update, a reset, hibernation | yes (an update; Android 10 has no such reset of its own) | yes (no hibernation) | yes |
-| 3. The grant and the record after a clean restart | **not measured** | yes, both | yes, both |
+| 3. The grant and the record after a clean restart | yes, both | yes, both | yes, both |
 | 4. The clipboard as ADR 0060 states | yes | yes | yes |
 | 5. ADR 0060's fit, as written | usable: one or several, never wrong | the same | **not usable: it names a wrong app beside a silenced recording** |
 | 5. The fit by the sound | not needed | not needed | usable, tested on new data, on emulators |
@@ -375,7 +376,6 @@ it; whether the ADR's words change is the maintainer's to decide.
 
 - Android 17, and phones: Google's emulator images only. The A40 is Android 11, so even its run leaves the rule by the
   sound to be tried on a maker's phone of Android 12 or later.
-- A clean restart on Android 10: the grant, and whether the record outlasts it. The next run's, of that version alone.
 - Android 10's reset of unused apps' permissions, which Google Play services brings to it [doc: the page above]: the
   shell cannot force it, and the lab's images were not checked for it.
 - An app hibernated or reset after months: the run forces both, with a threshold of one second.
