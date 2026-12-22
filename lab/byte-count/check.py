@@ -587,7 +587,7 @@ def check(folder):
     for name in JUDGED:
         for ok, detail in v.judged[name]:
             lines.append(f"{'ok  ' if ok else 'FAIL'} {name}: {detail}")
-    lines += [""] + [f"missing: {m}" for m in v.missing] + [f"fact: {f}" for f in v.facts]
+    lines += [""] + [f"missing: {m}" for m in dict.fromkeys(v.missing)] + [f"fact: {f}" for f in v.facts]
     rows = ["case\tapp\tvpn_received\tvpn_sent\toutside_received\toutside_sent\tcall_received\tcall_sent\ttunnel_received\ttunnel_sent"]
     rows += ["\t".join([case, name, *(str(n) for count in counts for n in count)]) for case, name, *counts in v.rows]
     return code, lines, rows
