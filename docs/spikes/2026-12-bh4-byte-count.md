@@ -4,8 +4,8 @@ DESIGN §13.3's BH4 asks, before Advanced states a surplus, for a spike: does An
 between two readings by [ADR 0025](../decisions/0025-guided-check-and-traffic-facts.md)'s method, let the product say that
 traffic went around its tunnel, on each Android version; and where it does not, that no surplus is stated there.
 
-**Status: the spike fails on every version, so no surplus may be stated on any** (run 51009439922, 2026-12-22, Google's
-emulator images, no phone). Six versions were judged and fail; Android 14 has no verdict, since its runner stopped answering.
+**Status: the spike fails on the six versions it judged, and no surplus may be stated on any** (run 51009439922, 2026-12-22,
+Google's emulator images, no phone). Android 14 has no verdict, since its runner stopped answering, and so does not pass.
 
 - **Why:** an app that sends faster than the tunnel takes in has packets dropped that Android has already counted. Android
   then gives the app a share of another app's bytes, and the rule states 14 to 20 MB that never went around.
