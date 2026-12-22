@@ -21,6 +21,7 @@ import json
 import os
 import signal
 import socket
+import statistics
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,7 @@ import time
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True
 sys.path.insert(0, HERE)
 import box as boxes  # noqa: E402
 import labmap  # noqa: E402
@@ -164,12 +166,12 @@ BATTERY = {
     "dns-nxdomain-rewritten": (lambda line: line["probe"] == "dns.net.wwwmissing.A",
                                lambda line: {"how": "done", "rcode": 0, "addresses": forged(line), "late": None},
                                [0, 0, 1, 1]),
-    # The ClientHello lost, one reset to each end; nothing follows it.
+    # The ClientHello lost (twice if the client sent it again before the reset came), one reset to each end.
     "name-reset": (lambda line: names_listed(line, "split", "tail"), {"how": "reset", "stage": "handshake"},
-                   [1, 1, ANY, 1]),
+                   [None, 1, ANY, 1]),
     "name-reset-partial": (lambda line: names_listed(line, "split"), {"how": "reset", "stage": "handshake"},
-                           [1, 1, ANY, 1]),
-    "name-reset-reassembled": (names_listed, {"how": "reset", "stage": "handshake"}, [1, 1, ANY, 1]),
+                           [None, 1, ANY, 1]),
+    "name-reset-reassembled": (names_listed, {"how": "reset", "stage": "handshake"}, [None, 1, ANY, 1]),
     "name-silence": (lambda line: names_listed(line, "split", "tail"), {"how": "timeout", "stage": "handshake"}, SILENCE),
     "address-silence": (to_c, TIMEOUT, [None, 0, 0, 0]),
     "address-reset": (lambda line: to_c(line) and not line["probe"].startswith("udp"),
@@ -250,7 +252,7 @@ class Modes(unittest.TestCase):
             took = came[-1][0] - came[0][0]
             with self.subTest(line["probe"], family=line["family"]):
                 if ".listed." not in line["probe"]:
-                    self.assertGreater(total / took, 10 * rate)
+                    self.assertNotIn(flow(line), run.box, "another name's transfer loses nothing")
                     continue
                 self.assertGreater(run.box[flow(line)][2], 0, "a policer drops")
                 self.assertLess(total / took, 1.35 * rate)
@@ -282,7 +284,8 @@ class Modes(unittest.TestCase):
 
     def test_chance(self):
         run = POOL.submit(Run, "chance", [f"tls.b.listed/4@{n * 0.06:.2f}" for n in range(50)]).result()
-        policy = boxes.json.load(open(os.path.join(HERE, "modes", "chance.json")))
+        with open(os.path.join(HERE, "modes", "chance.json")) as file:
+            policy = json.load(file)
         order = {}
         for p in run.seen["client-side", False]:
             if p["size"]:
@@ -325,7 +328,15 @@ class Confounders(unittest.TestCase):
             trips = 1 if line["probe"].startswith("udp") else 3      # the connection, TLS 1.3, the request
             self.assertEqual(line["how"], "done")
             self.assertGreaterEqual(line["ms"], 100 * trips)
-            self.assertLess(line["ms"], 100 * trips + 90)
+        # What each packet waited between the box and the client, by the kernel's clock: a busy machine makes the
+        # probes slow, not this.
+        for wanted, start, end in ((40, ("client-side", True), ("client", False)),
+                                   (60, ("client", True), ("client-side", False))):
+            sent = {(flow_of(p), p["digest"]): p["t"] for p in run.seen[start]}
+            waited = [1000 * (p["t"] - sent[flow_of(p), p["digest"]]) for p in run.seen[end]]
+            self.assertGreaterEqual(len(waited), 10)
+            self.assertGreaterEqual(min(waited), wanted - 0.1)
+            self.assertLess(statistics.median(waited), wanted + 5)
 
     def test_capped_link(self):
         run = POOL.submit(Run, "pass", ["get.a.ordinary.262144/4"], down="rate 2mbit limit 50").result()
@@ -363,11 +374,14 @@ class Isolation(unittest.TestCase):
     def test_no_way_out(self):
         """No packet of the lab's client reaches an address outside the lab, the host's own among them."""
         tcp, udp = socket.create_server(("127.0.0.1", 0)), socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.addCleanup(tcp.close)
+        self.addCleanup(udp.close)
         udp.bind(("127.0.0.1", 0))
         # From the host itself both listeners are reached, so that silence below means something.
         socket.create_connection(tcp.getsockname(), 1).close()
         tcp.accept()[0].close()
-        socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", udp.getsockname())
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as own:
+            own.sendto(b"x", udp.getsockname())
         self.assertEqual(udp.recv(10), b"x")
         outside = ["198.18.0.1", "192.0.2.200", "2001:db8:ffff::1"]      # set aside for tests, no one's
         for link in json.loads(subprocess.run(["ip", "-j", "addr"], capture_output=True, check=True).stdout):
@@ -428,8 +442,10 @@ class Ending(unittest.TestCase):
             with self.subTest(how.name), tempfile.TemporaryDirectory(prefix="network-check-") as out:
                 # The marker is in every process's arguments: the policy's path, the logs' and the command's.
                 marker = os.path.basename(out)
+                # A run started in a shell's background inherits SIGINT ignored, and bash then cannot trap it.
                 running = subprocess.Popen([LAB, "--out", out, "--", "sh", "-c", f"echo up; sleep 60 # {marker}"],
-                                           stdout=subprocess.PIPE, start_new_session=True)
+                                           stdout=subprocess.PIPE, start_new_session=True,
+                                           preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL))
                 self.assertEqual(running.stdout.readline(), b"up\n")
                 self.assertGreater(len(self.left(marker)), 5)
                 # Not even while it runs does the host see the lab's interfaces.
