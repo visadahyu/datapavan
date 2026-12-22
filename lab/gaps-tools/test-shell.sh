@@ -26,8 +26,13 @@
 #   rows, which holds the run (its status says "held"), with its ledger line in build/gaps-hold only; a boot that
 #   fails part-way with no trigger in what it wrote, a public "failed" line; and one that fails after its steps with a
 #   trigger in what it wrote, held; and a one-vpn run of the part advanced with no Advanced build, refused. These
-#   need the machine's rule (ADR 0048, decision 7: threads, and 14 GB free beside the emulator's 4 GB); where it
-#   does not hold, as on CI's runners, they are said NOT RUN.
+#   need a computer of 12 threads or more, for the emulator's CPUs; where it has fewer, as CI's runners, they are said
+#   NOT RUN. How busy it is does not matter: its free memory and the emulators on it, which lab/run.sh judges by the
+#   machine's rule (ADR 0048, decision 7), are this file's own to say, by an awk and a pgrep that stand before the computer's in the path,
+#   as the fake SDK does for adb. lab/run.sh knows nothing of them, and has no switch that passes over its rule. The floor
+#   itself is tested: one megabyte under it is refused, and every other run has just enough. What stays the computer's
+#   own: its threads, its time (a boot's windows and bounds), and its ports (the lab's server's, one run at a time:
+#   ~/.local/state/datapavan/check-lab.lock).
 # Everything is written under build/gaps-shell-test/, which each run makes anew.
 set -euo pipefail
 
@@ -920,11 +925,28 @@ refused "$m4older" "are older than the pre-registration's last commit"
 contains "$(tail -1 "$LEDGER")" "M4-PREREGISTRATION.md" "the refusal names M4's page"
 
 # --- lab/run.sh on a fake SDK ----------------------------------------------------------------------------------------
-free_mb=$(awk '/MemAvailable/ {print int($2 / 1024)}' /proc/meminfo)
-if [ "$(getconf _NPROCESSORS_ONLN)" -lt 12 ] || [ "$free_mb" -lt $((14336 + 4096 + 1024)) ] || [ -n "$(pgrep -f '^[^ ]*qemu-system' || true)" ]; then
-    echo "!! lab/run.sh's ends were NOT RUN here: they need the machine's rule (12 threads or more, 19.5 GB free, no emulator running); $passed checks passed"
+if [ "$(getconf _NPROCESSORS_ONLN)" -lt 12 ]; then
+    echo "!! lab/run.sh's ends were NOT RUN here: they need a computer of 12 threads or more; $passed checks passed"
     exit 0
 fi
+# The computer as lab/run.sh reads it, in $H/machine-bin: the free memory is what $H/meminfo says, at first just enough for
+# one emulator (14 GB beside its 4 GB), and no other emulator runs. All else is the computer's own awk's and pgrep's.
+mkdir -p "$H/machine-bin"
+cat >"$H/machine-bin/awk" <<EOF
+#!/usr/bin/env bash
+[ "\${!#}" != /proc/meminfo ] || set -- "\${@:1:\$#-1}" "$H/meminfo"
+exec $(type -P awk) "\$@"
+EOF
+cat >"$H/machine-bin/pgrep" <<EOF
+#!/usr/bin/env bash
+case "\$*" in *qemu-system*) [ "\${1:-}" != -c ] || echo 0; exit 1 ;; esac
+exec $(type -P pgrep) "\$@"
+EOF
+chmod +x "$H/machine-bin/awk" "$H/machine-bin/pgrep"
+export PATH="$H/machine-bin:$PATH"
+memory() { printf 'MemTotal:       64000000 kB\nMemFree:          100000 kB\nMemAvailable:   %s kB\n' $(($1 * 1024)) >"$H/meminfo"; }
+ENOUGH=$((14336 + 4096))
+memory "$ENOUGH"
 SDK="$H/sdk"
 mkdir -p "$SDK/platform-tools" "$SDK/emulator" "$SDK/cmdline-tools/latest/bin" "$SDK/system-images/android-35/google_apis/x86_64" "$H/state"
 echo "Pkg.Revision=9" >"$SDK/system-images/android-35/google_apis/x86_64/source.properties"
@@ -1204,6 +1226,19 @@ run() {
     env "$@" "$R/lab/run.sh" proc-net 35 --boots "$boots" --out "$R/build/gaps-out/$name" >"$H/$name.log" 2>&1 || status=$?
 }
 lines() { [ -f "$1" ] && grep -c "$2" "$1" || echo 0; }
+
+# The floor of free memory: one megabyte under it, the run is refused before anything starts, and its ledger line says why; with
+# just enough, the runs below go on. A real run reads the computer's own figure, by a line that takes nothing from outside.
+memory $((ENOUGH - 1))
+run 1 short FAKE_PROC=refused
+expect 2 "$status" "a run without the memory ($(tail -3 "$H/short.log"))"
+contains "$(cat "$H/short.log")" "only 18431 MB of memory available; 14 GB must stay free beside the emulator's 4096 MB" "the reason, on the terminal"
+contains "$(tail -1 "$LEDGER")" ",refused,boot 1 of 1 (none): only 18431 MB of memory available" "the refused run's ledger line"
+[ ! -e "$H/state/emu.pid" ] || fail "an emulator was started without the memory"
+ok
+memory "$ENOUGH"
+expect 1 "$(grep -cxF "free_mb=\$(awk '/MemAvailable/ {print int(\$2 / 1024)}' /proc/meminfo)" "$REAL/lab/run.sh")" "the line that reads the memory"
+expect 2 "$(grep -c 'free_mb=\|free_mb -' "$REAL/lab/run.sh")" "nothing else sets or judges it"
 
 # A run of two boots, done: its rows from both boots, its ledger line, and its tools copied, which it ran.
 run 2 done FAKE_PROC=refused
