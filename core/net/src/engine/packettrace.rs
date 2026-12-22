@@ -14,8 +14,12 @@
 //! `FlowBytes::down` call it, and a count that holds no IP bytes, as of a relay's read, is no packet. So a trace holds
 //! what the engine counted IP bytes of, each count once, and its IP bytes add up to the engine's own. TCP's payload is
 //! counted by the relay, read by read, so the length of each packet's own comes from its header, as [`Segment`] gives it
-//! for the count made while it lives; an ICMP error is known by [`IcmpError`]. A stopped trace costs one
-//! relaxed atomic load there.
+//! for the count made while it lives; an ICMP error is known by [`IcmpError`]. A stopped trace costs an atomic load at each
+//! count, and at a direct TCP packet's the reading of its header besides.
+//!
+//! **What one packet is.** What the engine counts at once, which is not always one IP packet of the tunnel. A datagram
+//! that crossed it in fragments, or that a tunnel's peer sent so, is put together before it is counted: it is one record,
+//! of its whole length, without the later fragments' own headers.
 //!
 //! **What it holds of time.** The wall clock is the reading the count itself was made by (`Shared::log_now`), which the
 //! engine's seconds go by; beside it the time since the phone started ([`Clock::since_boot`], sleep included), less the
@@ -26,21 +30,28 @@
 //!
 //! **Not in it,** since no `FlowBytes` counts them: lookups to the tunnel's own DNS address, which the log counts by app,
 //! and the flows of lookups that carry Android's resolver; ICMP echoes; flows that never opened; a SYN sent again while
-//! its server has not answered, which goes no further; the resets the engine makes itself; datagrams that did not
-//! leave, as for a full socket. An ICMP error the direct path gives a UDP flow's app is in it, with no payload.
+//! its server has not answered, which goes no further; a datagram that did not leave on the direct path or through the
+//! tool, as for a full socket; and what the engine answers an app itself: its resets, its "unreachable" and "too big",
+//! and the packets they refuse. An ICMP error about a UDP flow's datagram is in it, with no payload, where it came on the
+//! direct path; one that came through a `WireGuard` tunnel is not. **In it though lost:** what an app sends into a
+//! `WireGuard` tunnel, counted as it is handed over, whether the tunnel then sent, kept or dropped it.
 //!
 //! **Bounds.** The buffer is the file: its header's room, then a record of [`RECORD`] bytes a packet, allocated when the
-//! trace starts, 9 MiB at [`DEFAULT_CAPACITY`]. Once full, packets are dropped and counted. A count never waits for
-//! another thread: it tries the buffer's lock [`TRIES`] times, which a start, a stop, a status and a drain hold for a few
-//! instructions, and else its packet is dropped and counted too. A session whose trace dropped any packet is void for
-//! the lab, so the count is what matters, not which.
+//! trace starts, 9 MiB at [`DEFAULT_CAPACITY`] and 36 at [`MAX_CAPACITY`]. A drain makes the next buffer and hands the
+//! last one on, of which Java makes a copy, so for a moment three times that may be held. Once full, packets are dropped
+//! and counted. A count never waits for another thread: it tries the buffer's lock [`TRIES`] times, which a start, a stop,
+//! a status and a drain hold for a few instructions, and else its packet is dropped and counted too. That can happen
+//! while a drain's thread is off the processor. A session whose trace dropped any packet is void for the lab, so a session
+//! is best drained once, after its stop.
 //!
 //! **Markers.** An engine that starts afresh, whose flow ids start again, and a wall clock set back by a second or more
-//! as the engine saw it, which begins its seconds anew (`Shared::clock_set_back`), each write one.
+//! as the engine saw it, which begins its seconds anew (`Shared::clock_set_back`), each write one. An engine handed over
+//! to has no reading of the one before it, so a clock set back between the two leaves none: a reader finds it by the two
+//! clocks of the records.
 //!
-//! The format is version 1 of the shapes lab's (`lab/shapes/tracefile.py`): a header of [`HEADER`] bytes, then records of
-//! [`RECORD`], little-endian. `testdata/packet-trace.bin` is one such file, which this writer makes byte for byte and
-//! that reader reads.
+//! The format is version 1 of the shapes lab's offline tools, `lab/shapes/tracefile.py`: a header of [`HEADER`] bytes, then
+//! records of [`RECORD`], little-endian. `testdata/packet-trace.bin` is one such file, which this writer makes byte for byte
+//! and that reader reads (`lab/shapes/test_engine_packets.py`). `lab/shapes/` comes to this tree by a branch of its own.
 
 use super::labtrace::{self, NO_UID};
 use super::{Clock, Flow, SystemClock};
@@ -472,7 +483,7 @@ fn micros(at: Duration) -> u64 {
 }
 
 /// `bytes` in a record's 16 bits. Only an IPv6 packet of more than 65,495 bytes after its header has more than they
-/// hold, as a datagram put together from its fragments may be: it is written as 65,535.
+/// hold, as a datagram in fragments may be once put together: it is written as 65,535.
 fn short(bytes: usize) -> u16 {
     u16::try_from(bytes).unwrap_or(u16::MAX)
 }
@@ -616,7 +627,7 @@ pub(super) mod tests {
     use std::sync::{Arc, mpsc};
     use tokio::net::TcpListener;
 
-    /// The file both sides hold: this writer makes it byte for byte, and `lab/shapes/test_tracefile.py` reads it,
+    /// The file both sides hold: this writer makes it byte for byte, and `lab/shapes/test_engine_packets.py` reads it,
     /// each naming its hash.
     const KNOWN: &[u8] = include_bytes!("../../testdata/packet-trace.bin");
     const KNOWN_SHA256: &str = "d7b7c0dfbb24f125efab637571926ac38c5672c52f8332fca28236880953fa70";
@@ -1023,6 +1034,27 @@ pub(super) mod tests {
         assert_eq!(trace.status().others, u32::MAX, "no wrap");
     }
 
+    /// Stopping turns the trace off before it waits for the buffer: a count that finds the buffer held meanwhile sees it
+    /// over, and drops none.
+    #[test]
+    fn a_stop_is_seen_before_it_has_the_buffer() {
+        let trace = Arc::new(started(8));
+        let held = trace.lock();
+        let stopping = {
+            let trace = Arc::clone(&trace);
+            std::thread::spawn(move || trace.stop())
+        };
+        let until = std::time::Instant::now() + Duration::from_secs(20);
+        while trace.on.load(Ordering::Relaxed) && std::time::Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(!trace.on.load(Ordering::Relaxed), "it waits, still on");
+        one(&trace, 1, 1);
+        drop(held);
+        assert!(stopping.join().is_ok_and(|status| !status.on));
+        assert_eq!(header(&trace.drain()), (0, 0, 0, 0));
+    }
+
     /// Sizes that 16 bits do not hold saturate, the payload never above its packet; a time before the start is the
     /// start's, and one the clock could not give is the longest there is.
     #[test]
@@ -1176,6 +1208,44 @@ pub(super) mod tests {
         clock.set(T);
         bytes.up(&untold, 1, 41);
         assert_eq!(end().len(), 2, "no seconds to begin anew");
+    }
+
+    /// A clock that moves on by a second at each reading.
+    struct Ticking(std::sync::atomic::AtomicU64);
+
+    impl Clock for Ticking {
+        fn wall_ms(&self) -> u64 {
+            self.0.fetch_add(1_000, Ordering::Relaxed)
+        }
+
+        fn since_boot(&self) -> Duration {
+            BOOT
+        }
+    }
+
+    /// A packet's wall clock is the one reading its count was made by, not another made for the trace: with a clock that
+    /// moves at each reading, the record falls in the second the engine counted its bytes in.
+    #[test]
+    fn a_packet_has_the_reading_its_count_was_made_by() {
+        let (mut shared, _, _platform) = telling_at(T);
+        shared.clock = Arc::new(Ticking(T.into()));
+        let bytes = open(&shared, 1);
+        begin(&shared, &[UID]);
+        let mut counted = Vec::new();
+        for down in [false, true, false, true] {
+            if down {
+                bytes.down(&shared, 10, 50);
+            } else {
+                bytes.up(&shared, 10, 50);
+            }
+            counted.push(shared.last_reading.load(Ordering::Relaxed));
+        }
+        let held: Vec<_> = end().iter().map(|r| r.wall_ms).collect();
+        assert_eq!(held, counted);
+        let seconds: Vec<_> = lock(&bytes.marks).iter().map(|m| m.second).collect();
+        let theirs: Vec<_> = held.iter().map(|wall| wall / 1_000).collect();
+        assert_eq!(seconds, theirs);
+        assert!(theirs.is_sorted_by(|a, b| a < b));
     }
 
     /// The guards cannot be held across a wait in a spawned task, as the burst trace's (`labtrace::tests`).
