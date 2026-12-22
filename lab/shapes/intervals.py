@@ -7,7 +7,9 @@
 - A proportion: Wilson's score interval, and over clusters the platform gaps lab's own interval over boots
   (docs/platform-gaps/M1-PREREGISTRATION.md, "The interval over boots"; GapsWilson.cluster) with sessions in the boots'
   place. One thing is stricter here: at 0 or all of n, where a design effect cannot be estimated, the number of clusters
-  stands for n, since the episodes of one session may well fail together.
+  stands for n, since the episodes of one session may well fail together. And one event more never makes a bound better: an
+  upper bound is never below the one the same clusters give with no event, nor a lower one above that with all. A single
+  event shows no clustering, so its design effect alone would say that every trial stands for itself.
 """
 import math
 from collections import Counter
@@ -152,8 +154,12 @@ def cluster_wilson(events, trials):
     if len(events) == len(trials) == 1:
         return None
     k, n, y = _clusters(events, trials)
-    effective = min(n, k) if y in (0, n) else n / design_effect(events, trials)
-    return _score(y / n, effective, t975(k - 1))
+    t = t975(k - 1)
+    none, every = _score(0.0, min(n, k), t)[1], _score(1.0, min(n, k), t)[0]
+    if y in (0, n):
+        return (0.0, none) if y == 0 else (every, 1.0)
+    low, high = _score(y / n, n / design_effect(events, trials), t)
+    return min(low, every), max(high, none)
 
 
 def _clusters(events, trials):

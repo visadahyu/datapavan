@@ -115,11 +115,23 @@ class Proportions(unittest.TestCase):
             ([3, 9], [10, 30], 1.0, 0.01984, 0.900735),
         ):
             self.assertAlmostEqual(intervals.design_effect(events, trials), effect, 6)
+            # But where one event more would make a bound better than none makes it, which the gaps lab's does not see to.
+            k, t = len(events), intervals.t975(len(events) - 1)
+            none = t * t / (k + t * t)
             got = intervals.cluster_wilson(events, trials)
-            self.assertAlmostEqual(got[0], low, 6)
-            self.assertAlmostEqual(got[1], high, 6)
+            self.assertAlmostEqual(got[0], min(low, 1 - none), 6)
+            self.assertAlmostEqual(got[1], max(high, none), 6)
         self.assertAlmostEqual(intervals.design_effect([5, 9], [20, 20]), 1.758242, 6)
         self.assertAlmostEqual(intervals.design_effect([1, 12, 2], twenty[:3]), 9.866667, 6)
+
+    def test_one_event_more_never_makes_a_bound_better(self):
+        # Ten episodes in each of thirty sessions: one missed was once bounded at 0.020, and none at 0.122.
+        for sessions, episodes in ((30, 10), (75, 2), (5, 20), (12, 1)):
+            highs, lows = zip(*[(high, low) for low, high in (intervals.cluster_wilson([1] * n + [0] * (sessions - n), [episodes] * sessions) for n in range(sessions + 1))])
+            self.assertEqual(min(highs), highs[0])
+            most = intervals.cluster_wilson([episodes] * sessions, [episodes] * sessions)[0]
+            self.assertLessEqual(max(intervals.cluster_wilson([episodes] * (sessions - n) + [episodes - 1] * n, [episodes] * sessions)[0] for n in range(1, sessions)), most)
+        self.assertAlmostEqual(intervals.cluster_wilson([1] + [0] * 29, [10] * 30)[1], intervals.cluster_wilson([0] * 30, [10] * 30)[1], 12)
 
     def test_clusters_of_one_trial_are_trials(self):
         # 1 of 2, each its own cluster: V = 2 (1/4 + 1/4) / 4 = 1/4 against 1/8 for a binomial, so n is 1; t is 12.706.
