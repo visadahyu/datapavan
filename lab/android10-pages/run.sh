@@ -4,7 +4,7 @@
 # (scripts/emulator-shard.sh activity:verify-network-release.sh, its five cycles and its own reads), with the network
 # process's map read beside it (lab/android10-pages/pages.py), under one setting of the kernel's transparent huge pages:
 #
-#   as-is         the image as CI boots it: its kernel gives every process huge pages unasked ("always")
+#   as-is         the image as CI boots it: Android 10's kernel gives every process huge pages unasked ("always")
 #   never         none from now on, written before the app's first start; what Android's zygote holds in them already
 #                 stays, and each app's process begins as a copy of the zygote
 #   never-zygote  none, and Android's zygote started again under that, so that no process has any
@@ -29,7 +29,7 @@ out="$(cd "$out" && pwd)"
 echo "$name" >"$out/arm"
 on_device() { adb shell "$1" </dev/null | tr -d '\r'; }
 # The kernel's settings as they stand: enabled, defrag and khugepaged's.
-settings() { on_device "su 0 sh -c 'cd $THP && for f in enabled defrag use_zero_page khugepaged/*; do echo \$f: \$(cat \$f); done'"; }
+settings() { on_device "su 0 sh -c 'cd $THP && for f in enabled defrag use_zero_page khugepaged/*; do echo \$f: \$(cat \$f); done'" || true; }
 booted() {
     local _
     for _ in $(seq 90); do
@@ -41,7 +41,10 @@ booted() {
 }
 
 settings | tee "$out/thp-before.txt"
-want=always
+# What the kernel's setting must read all through the run: as it was, or "never". A kernel built without huge pages, as
+# Android 11's, has no such file and reads as nothing.
+of() { sed -n 's/^enabled: .*\[\([a-z]*\)\].*/\1/p' <<<"$1"; }
+want=$(of "$(cat "$out/thp-before.txt")")
 case $setting in
     as-is) ;;
     never | never-zygote)
@@ -60,7 +63,8 @@ case $setting in
         ;;
     *) echo "no setting $setting" >&2; exit 2 ;;
 esac
-grep -q "^enabled: .*\[$want\]" <<<"$(settings)" || { echo "the kernel's huge pages are not \"$want\": $(settings | head -1)" >&2; exit 1; }
+[ "$(of "$(settings)")" = "$want" ] || { echo "the kernel's huge pages are not \"$want\": $(settings | head -1)" >&2; exit 1; }
+echo "== the kernel's huge pages: ${want:-none in this kernel}"
 
 export NETWORK_MEMORY_OUT="$out/memory"
 python3 -I "$HERE/pages.py" sample "$out/pages" --memory "$out/memory" --package "$PKG" 2>"$out/pages/sampler.log" &
@@ -71,7 +75,7 @@ echo "$status" >"$out/check-status"
 kill -TERM "$sampler" 2>/dev/null || true
 wait "$sampler" || { echo "the sampler ended with an error:" >&2; tail -5 "$out/pages/sampler.log" >&2; exit 1; }
 settings >"$out/thp-after.txt"
-grep -q "^enabled: .*\[$want\]" "$out/thp-after.txt" || { echo "the kernel's setting changed during the run" >&2; exit 1; }
+[ "$(of "$(cat "$out/thp-after.txt")")" = "$want" ] || { echo "the kernel's setting changed during the run" >&2; exit 1; }
 
 read_at=$(awk -F'\t' '$2 == "alone" && $3 == "footprint"' "$out/memory/cycles.tsv" 2>/dev/null | wc -l)
 beside=$(awk -F'\t' '$3 ~ /-alone$/' "$out/pages/series.tsv" | wc -l)

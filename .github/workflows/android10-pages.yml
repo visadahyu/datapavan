@@ -26,7 +26,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # Advanced's release build twice: gate2 as it was when the branch was made (694a12ad), and this branch.
+  # Advanced's release build three times: gate2 as it was when the branch was made (694a12ad), this branch, and this
+  # branch with the call made with the first object Android makes of the app's own (lab/android10-pages/earliest.patch).
   build:
     name: build ${{ matrix.build }}
     runs-on: ubuntu-24.04
@@ -34,8 +35,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - { build: now, ref: 694a12ad1f8f588abbf321e9c260e4ce7a799429 }
-          - { build: small-pages, ref: "" }
+          - { build: now, ref: 694a12ad1f8f588abbf321e9c260e4ce7a799429, patch: "" }
+          - { build: small-pages, ref: "", patch: "" }
+          - { build: earliest, ref: "", patch: lab/android10-pages/earliest.patch }
     env:
       CARGO_NDK_VERSION: "4.1.2"
       CARGO_DENY_VERSION: "0.20.2"
@@ -45,6 +47,10 @@ jobs:
           persist-credentials: false
           submodules: true
           ref: ${{ matrix.ref || github.sha }}
+
+      - name: The build's patch
+        if: matrix.patch != ''
+        run: git apply --index "${{ matrix.patch }}" && git diff --cached --stat
 
       - name: Validate the Gradle wrapper jar against the official checksum
         run: |
@@ -123,13 +129,16 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # Five cycles a job, about 20 minutes of the check. The arms:
-  # - now, as-is: today's release on the image as CI boots it, three emulators, since the runs differ as much as the cycles;
-  # - now, never: the same APK with the kernel's huge pages turned off before the app's first start;
-  # - now, never-zygote: the same, and Android's zygote started again under it, so that no process holds any;
-  # - small-pages, as-is: this branch's build, which asks the kernel for none itself, on the image as CI boots it.
+  # The first run (51007325908) told the cause: at `alone` 33.2 MB as the image is, 26.5 with the kernel's huge pages off,
+  # 32.9 with this branch's call, which leaves 6 MB of huge pages taken before it. This one asks:
+  # - earliest, on Android 10: what an earlier call saves of the 6 MB, the process's first seconds read some 25 times a
+  #   second beside Android's own events of its start; small-pages and now beside it, with what their pages hold;
+  # - who: which code holds the large native allocations, whose pages differ by 6.5 MB between starts with no huge page;
+  # - cpu: what the call costs the network process under the release check's load, two emulators;
+  # - small-pages on Android 11, 12, 14 and 15, whose kernels give no huge page unasked: no worse than CI's own runs, and
+  #   than gate2's build on 11, which CI does not run.
   emulator:
-    name: ${{ matrix.build }}, ${{ matrix.setting }}, ${{ matrix.run }}
+    name: ${{ matrix.what }} ${{ matrix.build }}, ${{ matrix.setting }}, ${{ matrix.run }}, Android ${{ matrix.android }}
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 55
@@ -137,15 +146,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { build: now, setting: as-is, run: 1 }
-          - { build: now, setting: as-is, run: 2 }
-          - { build: now, setting: as-is, run: 3 }
-          - { build: now, setting: never, run: 1 }
-          - { build: now, setting: never, run: 2 }
-          - { build: now, setting: never-zygote, run: 1 }
-          - { build: small-pages, setting: as-is, run: 1 }
-          - { build: small-pages, setting: as-is, run: 2 }
-          - { build: small-pages, setting: as-is, run: 3 }
+          - { what: check, build: earliest, setting: as-is, run: 1, android: "10", api: "29" }
+          - { what: check, build: earliest, setting: as-is, run: 2, android: "10", api: "29" }
+          - { what: check, build: earliest, setting: as-is, run: 3, android: "10", api: "29" }
+          - { what: check, build: small-pages, setting: as-is, run: 1, android: "10", api: "29" }
+          - { what: check, build: now, setting: as-is, run: 1, android: "10", api: "29" }
+          - { what: check, build: now, setting: never, run: 1, android: "10", api: "29" }
+          - { what: who, build: now, setting: as-is, run: 1, android: "10", api: "29" }
+          - { what: cpu, build: small-pages, setting: as-is, run: 1, android: "10", api: "29" }
+          - { what: cpu, build: small-pages, setting: as-is, run: 2, android: "10", api: "29" }
+          - { what: check, build: now, setting: as-is, run: 1, android: "11", api: "30" }
+          - { what: check, build: small-pages, setting: as-is, run: 1, android: "11", api: "30" }
+          - { what: check, build: small-pages, setting: as-is, run: 1, android: "12", api: "31" }
+          - { what: check, build: small-pages, setting: as-is, run: 1, android: "14", api: "34" }
+          - { what: check, build: small-pages, setting: as-is, run: 1, android: "15", api: "35" }
+    env:
+      # Android 11's image is pinned beside CI's own (the sensor spike's table, whose other rows are CI's).
+      EMULATOR_IMAGES: ${{ github.workspace }}/lab/sensor-log/emulator-images.tsv
+      RUN: ${{ matrix.what != 'check' && format('{0}-', matrix.what) || '' }}${{ matrix.build }}-${{ matrix.setting }}-${{ matrix.run }}-android-${{ matrix.android }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -161,11 +179,11 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" "build-tools;37.0.0"
 
-      - name: Fetch the build's APK
+      - name: Fetch the builds
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: apk-${{ matrix.build }}
-          path: android/app/build-advanced/outputs/apk/release
+          pattern: apk-*
+          path: apks
 
       - name: Free disk space for the emulator
         run: |
@@ -181,21 +199,21 @@ jobs:
 
       - name: The system image
         timeout-minutes: 15
-        run: scripts/emulator-image.sh install 29
+        run: scripts/emulator-image.sh install ${{ matrix.api }}
 
       - name: The emulator's time zone
         id: zone
         run: echo "zone=$(scripts/emulator-shard.sh zone)" >>"$GITHUB_OUTPUT"
 
-      - name: The release check, the process's map beside it
+      - name: The job's run
         timeout-minutes: 50
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
-          api-level: 29
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           emulator-build: 16970787
-          pre-emulator-launch-script: scripts/emulator-image.sh pin 29
+          pre-emulator-launch-script: scripts/emulator-image.sh pin ${{ matrix.api }}
           profile: pixel_7
           disable-animations: true
           cores: 4
@@ -203,13 +221,13 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -timezone ${{ steps.zone.outputs.zone }}
           # One line, as ci.yml's: the emulator is stopped whatever the run came to, and the step ends with its status.
           script: |
-            ANDROID_SERIAL=emulator-5554 timeout -k 30 44m lab/android10-pages/run.sh ${{ matrix.setting }} "${{ matrix.build }}, ${{ matrix.setting }}" build/android10-pages/${{ matrix.build }}-${{ matrix.setting }}-${{ matrix.run }}; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+            ANDROID_SERIAL=emulator-5554 timeout -k 30 44m lab/android10-pages/job.sh ${{ matrix.what }} ${{ matrix.what == 'cpu' && 'now ' || '' }}${{ matrix.build }} ${{ matrix.what == 'check' && format('{0} "{1}, {0}, Android {2}" ', matrix.setting, matrix.build, matrix.android) || '' }}"build/android10-pages/$RUN"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
 
       - name: Keep the run
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pages-${{ matrix.build }}-${{ matrix.setting }}-${{ matrix.run }}
+          name: pages-${{ env.RUN }}
           path: |
             build/android10-pages/
             build/emulator-shards/evidence/

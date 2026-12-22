@@ -6,15 +6,16 @@ import android.util.Log
 
 /**
  * The network process's memory in the kernel's small pages (4 KB, or the device's 16), never in transparent huge ones of
- * 2 MB. Where a kernel gives every process huge pages unasked (`transparent_hugepage/enabled` at "always", as Android
- * 10's emulator image has it, and none of the later images the project checks on), one byte written can hold 2 MB, and
- * pages the allocator gave back can come again when the kernel gathers their neighbours into a huge page: the process
- * then holds memory it never used, or no longer does, and [FreedPages] cannot give it back for good
- * (docs/network-memory.md, "Freed pages given back").
+ * 2 MB. Some kernels give every process huge pages unasked (`transparent_hugepage/enabled` at "always"): Android 10's
+ * emulator image, and phones such as the Galaxy S20 FE 5G by its published source. There the first byte written in an
+ * aligned 2 MB range holds all of it, so that the process holds memory it never used, and as much as its heap's layout
+ * happens to leave: at `alone` on Android 10's emulator 2 to 14 MB of the native heap were in huge pages, and the
+ * footprint read 25.5 to 38.3 MB for the same allocations (docs/network-memory.md, "Freed pages given back").
  *
  * Asked once, at the process's first component, before the engine and the screens take their memory: `prctl`'s
- * PR_SET_THP_DISABLE, which any process may ask for itself since Linux 3.15. It is one system call, starts nothing and
- * changes nothing where the kernel gives no huge page unasked. A kernel that refuses it leaves the process as it was.
+ * PR_SET_THP_DISABLE, which any process may ask for itself. It is one system call, starts nothing and changes nothing
+ * where the kernel gives no huge page unasked. What the process took in huge pages before it stays. A kernel that
+ * refuses it leaves the process as it was.
  */
 internal object SmallPages {
     /** `<linux/prctl.h>`'s numbers, which android.system.OsConstants does not carry. */
