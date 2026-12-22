@@ -85,6 +85,10 @@ CASES = [
     ("two-mic-off", "emulator phone", "two apps' services record at once, screen off"),
     ("two-cam-mic", "emulator phone", "one app's camera in front, another's recording"),
     ("gsm-call-mic", "emulator", "a recording during the phone's own call"),
+    ("own-two-mics", "emulator phone", "one app's two recordings, the first ending while the second runs"),
+    ("own-two-mics-beside", "emulator phone", "the same beside the other app's use of 0.4 s, ending with the first"),
+    ("two-cams", "emulator phone", "a camera opened while the other app already streams from the other one"),
+    ("mic-masked", "emulator phone", "a recording whose app reports a short use of its own, beside an app that reports one and records nothing"),
     ("clip-read-front", "emulator phone", "a read of the clipboard in front"),
     ("clip-read-back", "emulator phone", "a read of the clipboard in the background"),
     ("clip-has-front", "emulator phone", "asking whether there is a clip, in front"),
@@ -113,6 +117,22 @@ CLIP = {
 }
 
 
+# The uses each case makes, by the fixture and what it uses: a case whose line is not there was not measured, unless Android
+# refused its service. ops-ungranted's two recordings are made before the grant, for the fixture's own entry.
+USES = {
+    "ops-ungranted": [(FIX, "mic"), (FIX2, "mic")],
+    "act-mic": [(FIX, "mic")], "act-camera": [(FIX, "camera")], "act-mic-camera": [(FIX, "mic"), (FIX, "camera")],
+    "act-mic-screenoff": [(FIX, "mic")], "fgs-mic-on": [(FIX, "mic")], "fgs-camera-on": [(FIX, "camera")],
+    "fgs-mic-off": [(FIX, "mic")], "fgs-camera-off": [(FIX, "camera")], "bg-fgs-mic": [(FIX, "mic")], "bg-fgs-camera": [(FIX, "camera")],
+    "bg-mic": [(FIX, "mic")], "bg-camera": [(FIX, "camera")], "two-mic-on": [(FIX, "mic"), (FIX2, "mic")],
+    "two-mic-off": [(FIX, "mic"), (FIX2, "mic")], "two-cam-mic": [(FIX, "camera"), (FIX2, "mic")], "gsm-call-mic": [(FIX, "mic")],
+    "own-two-mics": [(FIX, "mic"), (FIX, "mic")], "own-two-mics-beside": [(FIX, "mic"), (FIX, "mic"), (FIX2, "mic")],
+    "two-cams": [(FIX, "camera"), (FIX2, "camera")], "mic-masked": [(FIX, "mic"), (FIX, "report"), (FIX2, "report")],
+}
+# The cases of the proposed rule (docs/spikes/2026-12-bh3-ops-record.md, "The rule"): their sessions are facts, not judged by
+# expectation 3, which speaks of BH2's: an app's entry cannot end with one recording while another of its own runs.
+RULE_CASES = ("own-two-mics", "own-two-mics-beside", "two-cams", "mic-masked")
+
 # Android 17's image is pinned with the others and not run: its emulator does not hold up on GitHub's runners (BH2).
 NOT_RUN = {"17"}
 
@@ -133,13 +153,19 @@ def cases_for(kind):
 
 
 def entry_of(d):
-    """An entry's fields as the check uses them: whether it runs, and each state's last access (state, time, duration)."""
-    states = []
+    """An entry's fields as the check uses them: whether it runs, each state's last access (state, time, duration), and
+    where the reader gave them (since 2026-12-22) the accesses apart, by state, flag and attribution tag (time, duration):
+    Android answers "the last access of a state" with the one that began last, whatever it hides."""
+    states, parts = [], []
     for part in d.get("states", "-").split(","):
         p = part.split(":")
         if len(p) == 3:
             states.append((int(p[0]), int(p[1]), int(p[2])))
-    return {"running": d.get("running") == "true", "states": states, "raw": d.get("states", "-")}
+    for part in d.get("parts", "-").split(","):
+        p = part.split(":")
+        if len(p) == 3:
+            parts.append((int(p[1]), int(p[2])))
+    return {"running": d.get("running") == "true", "states": states, "parts": parts or [(t, n) for _, t, n in states], "raw": d.get("states", "-")}
 
 
 def newest(entry):
@@ -196,7 +222,8 @@ def stretch(entry, sdk):
         return None
     time, duration = last
     if sdk < 30:
-        return (time - duration if duration >= 0 else None), time
+        # 0 is as unknown as a negative one there: the third run's -1797912771543 came back from a restart as 0.
+        return (time - duration if duration > 0 else None), time
     return time, (time + duration if duration >= 0 else None)
 
 
@@ -226,18 +253,60 @@ def audible(s):
     return [(a, b) for a, b in out if b > a]
 
 
-def fit_by_sound(record, op, s, t_open, t_close, sdk):
-    """The apps that fit a session at its open and at its close by the sound (Android 12 and later, whose record holds a
-    recording only while Android gives it sound): None, no app to be named, while the session is silenced; at the close,
-    the entry whose access ended with the session's last stretch of sound."""
-    if sdk < 31:
-        return fit(record.at(op, t_open), lambda e: e["running"]), fit(record.at(op, t_close), lambda e: matches(e, s["start"], s["end"], s["end"], sdk))
-    sounds = audible(s)
-    at_open = fit(record.at(op, t_open), lambda e: e["running"]) if any(a <= t_open and (t_open < b or b == s["end"]) for a, b in sounds) else None
+def accesses(entry, sdk):
+    """An entry's accesses, apart where the reader gave them so, as (start, end): the start None where Android 10 gives no
+    duration it can be worked out from. An access with no duration is a moment: a note, or one of 0 ms."""
+    if sdk < 30:
+        return [(t - d if d > 0 else None, t) for t, d in entry["parts"]]
+    return [(t, t + max(d, 0)) for t, d in entry["parts"]]
+
+
+def reaches(entry, last, sdk):
+    """Whether an app's entry leaves open that the app was still using the operation at `last`: it runs (its app may have
+    closed one recording of two), or an access of it ended no more than a second before."""
+    return entry["running"] or any(end >= last - TOLERANCE_MS for _, end in accesses(entry, sdk))
+
+
+def ran_at(entry, moment, sdk):
+    """Whether an entry read later leaves open that the app was using the operation at `moment`: Android keeps the last
+    access of each of an app's states, so a use split by a change of state still shows its first part."""
+    # The access that runs is the one that began last; those before it have ended.
+    if entry["running"] and max((t for t, _ in entry["parts"]), default=0) <= moment:
+        return True
+    return any((begin is None or begin <= moment) and end >= moment for begin, end in accesses(entry, sdk))
+
+
+def rule_open(held, s, at, first, sdk):
+    """The proposed rule at a session's open, or later while it runs: the apps whose entry runs, where the access of one of
+    them began with the session; none where none did, since the session's app may not be in the record yet. "silent" while
+    Android silences the recording (Android 12 and later); "later" for a camera at its open itself, whose use begins with its
+    stream; "over" where the session had ended by then."""
+    if at > s["end"]:
+        return "over"
+    if s["kind"] == "camera" and first:
+        return "later"
+    if sdk >= 31 and not any(a <= at and (at < b or b == s["end"]) for a, b in audible(s)):
+        return "silent"
+    running = fit(held, lambda e: e["running"])
+    begun = [app for app in running if any(t >= s["start"] - TOLERANCE_MS for t, _ in held[app]["parts"])]
+    return running if begun else []
+
+
+def rule_close(held, s, opened, sdk):
+    """The proposed rule once a session has ended: every app the record does not rule out. One is ruled out where its last
+    access ended more than a second before the session's last sound (Android 12 and later; before, before its end), and,
+    of a recording that had sound at its open and kept it, where it did not run then, by that reading or by this one.
+    `opened` is the reading made at the open: its time and the apps that ran. "silent" where Android gave no sound at all."""
+    sounds = audible(s) if sdk >= 31 else [(s["start"], s["end"])]
     if not sounds:
-        return at_open, None
+        return "silent"
     a, b = sounds[-1]
-    return at_open, fit(record.at(op, t_close), lambda e: matches(e, a, b, b, sdk))
+    known = s["kind"] == "mic" and opened is not None and a <= opened[0] <= b
+    out = []
+    for app, entry in held.items():
+        if reaches(entry, b, sdk) and not (known and app not in opened[1] and not ran_at(entry, opened[0], sdk)):
+            out.append(app)
+    return sorted(out)
 
 
 def span(u):
@@ -263,9 +332,9 @@ def fit(held, rule):
 
 
 def judge(apps, truth):
-    """How a session's fitting entries read against the app that made it."""
-    if apps is None:
-        return "silent"
+    """How a session's fitting entries read against the app that made it; a word for why no app was asked for stays."""
+    if isinstance(apps, str):
+        return apps
     if not apps:
         return "none"
     if truth is None:
@@ -334,6 +403,9 @@ def check(out, quiet=False):
     answers, entries = read_ops(os.path.join(out, "ops.txt"))
     found, keyboard = run_lines(out)
     judged, facts, problems = {}, [], []
+    with open(os.path.join(out, "run.txt"), encoding="utf-8") as f:
+        # A phone's run without the maintainer skips the cases that lock it (run.sh).
+        cases -= {line.split()[1] for line in f if line.startswith("skipped ")}
 
     def expect(key, ok, text):
         """One instance of an expectation: counted, and named where it is not met."""
@@ -344,12 +416,25 @@ def check(out, quiet=False):
         else:
             problems.append(f"{key}: {text}")
 
+    def absent(case):
+        """The uses of a case that no line of the fixture's tells of, neither made nor refused."""
+        lines = [u for u in uses if u.get("case") == case]
+        if any(u.get("kind") in ("fgs", "refused") and u.get("result", "refused") == "refused" for u in lines):
+            return []
+        missing = []
+        for pkg, kind in sorted(set(USES[case])):
+            wanted, logged = USES[case].count((pkg, kind)), sum(u.get("kind") == kind and u.get("pkg") == pkg for u in lines)
+            missing += [f"{pkg} {kind}"] * (wanted - logged)
+        return missing
+
     # 1 and 2: the answers with and without the grant.
     asked = ["record_audio", "camera", "read_clipboard"]
     if "ops-ungranted" in cases:
         for op in asked:
             a = answers.get(("ungranted", op))
             if a is None:
+                for key in ("2 the app sees that it does not hold the grant", "2 refused without the grant, or own entries alone"):
+                    expect(key, False, f"Advanced, {op}: not measured, no answer")
                 continue
             expect("2 the app sees that it does not hold the grant", a.get("grant") == "false", f"{op}: grant={a.get('grant')}")
             others = sorted(set(entries.get(("ungranted", op), {})) - {advanced})
@@ -359,6 +444,10 @@ def check(out, quiet=False):
             else:
                 expect("2 refused without the grant, or own entries alone", a.get("result") == "ok" and not others,
                        f"Advanced, {op}: {a.get('result')}, entries of {len(others)} other apps")
+            if not any(u.get("kind") == "ops" and u.get("op") == op for u in uses):
+                expect("2 refused without the grant, or own entries alone", False, f"the fixture, {op}: not measured, no answer")
+        for use in absent("ops-ungranted"):
+            expect("2 refused without the grant, or own entries alone", False, f"{use}: not measured, so no entry of its own was there to be given")
         for u in uses:
             if u.get("kind") != "ops":
                 continue
@@ -374,7 +463,9 @@ def check(out, quiet=False):
                        f"the fixture, {u.get('op')}: {u.get('result')}, {own} own and {others} of other apps")
     if "ops-grant" in cases:
         a, before = answers.get(("granted", "record_audio")), answers.get(("ungranted", "record_audio"))
-        if a is not None:
+        if a is None:
+            expect("1 the app sees the grant once adb gave it", False, "not measured, no answer")
+        else:
             expect("1 the app sees the grant once adb gave it", a.get("grant") == "true" and a.get("result") == "ok",
                    f"grant={a.get('grant')} result={a.get('result')}")
             if before is not None:
@@ -384,6 +475,11 @@ def check(out, quiet=False):
         for op in asked + ["phone_call_microphone", "phone_call_camera", "record_audio_hotword"]:
             a, held = answers.get(("all", op)), entries.get(("all", op), {})
             if a is None:
+                if op in asked:
+                    expect("1 with the grant each operation answers", False, f"{op}: not measured, no answer")
+                    expect("1 every app's entry is there", False, f"{op}: not measured, no answer")
+                elif sdk >= 31:
+                    expect("1 the calls' and the wake word's operations answer (Android 12 and later)", False, f"{op}: not measured, no answer")
                 continue
             with_access = {app: e for app, e in held.items() if newest(e)}
             facts.append(f"record of {op}: {a.get('result')} by {a.get('form')}, {a.get('entries')} entries, {len(with_access)} with an access, "
@@ -425,6 +521,15 @@ def check(out, quiet=False):
     grants = sorted((t["at"], t.get("granted") == "true") for t in timeline if t["what"] == "sensor-ops-grant" and "at" in t)
     granted_from = next((at for at, held in grants if held), None)
     late = {"start": [], "end": []}
+    for case in sorted((cases & set(USES)) - {"ops-ungranted"}):
+        for use in absent(case):
+            if case in RULE_CASES:
+                expect("6 the rule's cases were measured", False, f"{case} {use}: not measured, no line of the fixture's")
+                continue
+            for key in ("3 the entry runs during each session", "3 the entry matches each session within 1 s after its end"):
+                expect(key, False, f"{case} {use}: not measured, no line of the fixture's")
+        if case in RULE_CASES and not absent(case):
+            expect("6 the rule's cases were measured", True, "")
     for u in uses:
         if u.get("kind") not in OP or granted_from is None:
             continue
@@ -445,7 +550,9 @@ def check(out, quiet=False):
         ran = record.running(op, pkg, start, end_hi)
         seen = bool(ran)
         what = f"{row['case']} {pkg} {u['kind']} (silence: {row['silence']})"
-        expect("3 the entry runs during each session", seen, f"{what}: never running in its {end_hi - start} ms")
+        is_judged = row["case"] not in RULE_CASES
+        if is_judged:
+            expect("3 the entry runs during each session", seen, f"{what}: never running in its {end_hi - start} ms")
         if seen:
             row["running_seen_ms"] = ran[0][0] - start
             row["running_not_yet_ms"] = "-" if ran[0][1] is None else ran[0][1] - start
@@ -465,7 +572,8 @@ def check(out, quiet=False):
                 row["note"] = f"impossible duration {newest(after)[1]} ms"
         if u["kind"] == "camera" and int(u.get("cut_at") or 0) > 0:
             row["note"] = f"cut by Android {int(u['cut_at']) - int(u['open'])} ms after its open"
-        expect("3 the entry matches each session within 1 s after its end", ok,
+        if is_judged:
+            expect("3 the entry matches each session within 1 s after its end", ok,
                f"{what}: {'still running' if after and after['running'] else 'last access'} {row.get('last_access_ms', '-')} ms from its start, "
                f"ended {row.get('last_end_ms', '-')} ms from its end" + (f", {row['note']}" if row.get("note") else ""))
         if row["silence"] in ("some", "all"):
@@ -502,23 +610,28 @@ def check(out, quiet=False):
         # app that ran since before is known from the reading's number alone: it counts, unnamed.
         shown = len(fit(record.at(op, int(opened["read"])), lambda e: e["running"])) if opened.get("read", "-").isdigit() else 0
         unseen = [f"unseen{i + 1}" for i in range(int(opened["running"]) - shown)] if opened.get("running", "-").isdigit() else []
+        first = int(opened["read"]) if opened.get("read", "-").isdigit() else None
+        ran = (first, fit(record.at(op, first), lambda e: e["running"])) if first is not None else None
         for delay in DELAYS:
             t_open = int(opened["read"]) if delay == 0 and opened.get("read", "-").isdigit() else s["start"] + delay
             t_close = int(closed["read"]) if delay == 0 and closed.get("read", "-").isdigit() else s["end"] + delay
             at_open = fit(record.at(op, t_open), lambda e: e["running"]) + unseen
             at_close = fit(record.at(op, t_close), lambda e: matches(e, s["start"], s["end"], s["end"], sdk))
-            sound_open, sound_close = fit_by_sound(record, op, s, t_open, t_close, sdk)
-            row[f"sound_open_{delay}"] = judge(sound_open if sound_open is None else sound_open + unseen, truth)
-            row[f"sound_close_{delay}"] = judge(sound_close, truth)
+            by_rule = {"open": rule_open(record.at(op, t_open), s, t_open, delay == 0, sdk), "close": rule_close(record.at(op, t_close), s, ran, sdk)}
+            for edge, apps in by_rule.items():
+                # An app that ran unseen since before cannot be ruled out: it counts wherever one is named.
+                apps = apps + unseen if isinstance(apps, list) and apps else apps
+                row[f"rule_{edge}_{delay}"], row[f"rule_{edge}_{delay}_apps"] = judge(apps, truth), "-" if isinstance(apps, str) else ",".join(apps) or "-"
             row[f"open_{delay}"], row[f"open_{delay}_apps"] = judge(at_open, truth), ",".join(at_open) or "-"
             row[f"close_{delay}"], row[f"close_{delay}_apps"] = judge(at_close, truth), ",".join(at_close) or "-"
         fits.append(row)
     for group, chosen in (("one app at a time", [r for r in fits if r["case"] in alone]),
-                          ("two apps at once or a call", [r for r in fits if r["case"] not in alone and r["case"] != "-"]),
+                          ("two apps at once or a call", [r for r in fits if r["case"] not in alone and r["case"] not in RULE_CASES and r["case"] != "-"]),
+                          ("the rule's own cases", [r for r in fits if r["case"] in RULE_CASES]),
                           ("sessions the fixture did not make", [r for r in fits if r["case"] == "-"])):
         if not chosen:
             continue
-        for prefix, rule in (("", ""), ("sound_", " by the sound")):
+        for prefix, rule in (("", ""), ("rule_", " by the proposed rule")):
             for edge in ("open", "close"):
                 for delay in DELAYS:
                     n = {}
@@ -529,9 +642,29 @@ def check(out, quiet=False):
                         if a != "-" and a != r["app"]})
         if wrong:
             facts.append(f"fits, {group}: other apps whose entry fitted a session: {', '.join(wrong)}")
-    named = [r for r in fits if r["sound_close_1000"] == "one-right"]
+    known = [r for r in fits if r["app"] != "-"]
+    if known:
+        told = [r[f"rule_{e}_{d}"] for r in known for e in ("open", "close") for d in DELAYS]
+        facts.append(f"the proposed rule, over {len(known)} sessions at 8 moments each: another app named alone {told.count('one-wrong')}, "
+                     f"apps named without the session's own {told.count('several-without')}")
+        silent = sum(r["rule_close_1000"] == "silent" for r in known)
+        facts.append(f"the proposed rule at the close (+1000 ms): the session's app alone {sum(r['rule_close_1000'] == 'one-right' for r in known)}, among several "
+                     f"{sum(r['rule_close_1000'] == 'several-with' for r in known)}, none {sum(r['rule_close_1000'] == 'none' for r in known)}, silent throughout {silent}")
+    for r in fits:
+        if r["case"] in RULE_CASES:
+            facts.append(f"  {r['case']}, {r['kind']} of {r['app']}: as written, open {r['open_0_apps']}, 1 s after {r['open_1000_apps']}, close {r['close_0_apps']}, "
+                         f"1 s after {r['close_1000_apps']}; by the proposed rule, open {r['rule_open_0']} {r['rule_open_0_apps']}, 1 s after {r['rule_open_1000']} "
+                         f"{r['rule_open_1000_apps']}, close {r['rule_close_0_apps']}, 1 s after {r['rule_close_1000']} {r['rule_close_1000_apps']}")
+    for u in uses:
+        if u.get("kind") == "report":
+            facts.append(f"  {u.get('case')}: {u.get('pkg')} reports a use of its own ({u.get('act')}): {u.get('result')} mode={u.get('mode', '-')}")
+    unread = sum(s["end"] is not None and granted_from is not None and s["start"] >= granted_from
+                 and ((s["kind"], s["start"]) not in edges or (s["kind"], s["end"]) not in edges) for s in sessions)
+    if unread:
+        facts.append(f"sessions with no reading at their open or close, so not among the fits: {unread}")
+    named = [r for r in fits if r["rule_close_1000"] == "one-right"]
     if named:
-        facts.append(f"the inferred first candidate was the app the record named (by the sound, the close, +1000 ms): "
+        facts.append(f"the inferred first candidate was the app the record named (by the proposed rule, the close, +1000 ms): "
                      f"{sum(r['first_candidate'] == r['app'] for r in named)} of {len(named)}")
 
     # 4: the clipboard.
@@ -580,11 +713,15 @@ def check(out, quiet=False):
             continue
         state, a = found["grant"].get(label), answers.get((label, "record_audio"))
         if state is None:
-            if state is None and label in ("update", "reboot"):
+            if label in ("update", "reboot"):
                 expect(f"5 the grant holds across {'an update' if label == 'update' else 'a restart'}", False, "not measured")
+            elif sdk >= (30 if label == "reset" else 31):
+                expect("5 the reset and hibernation were measured", False, f"{label}: not measured")
             else:
                 facts.append(f"grant, {label}: not on this version")
             continue
+        if label in ("reset", "hibernate"):
+            expect("5 the reset and hibernation were measured", a is not None, f"{label}: not measured, the app gave no reading")
         read = f"{a.get('result')} with {a.get('entries')} entries, grant={a.get('grant')}" if a else "not read"
         control, asleep = found["control"].get(label, {}), found["hibernation"].get(label, {})
         facts.append(f"grant, {label}: {state.get('shell')} by Android's package service, version {state.get('version')}, "
@@ -636,9 +773,9 @@ def check(out, quiet=False):
           "stretches", "ended_seen_ms", "ended_not_yet_ms", "last_access_ms", "last_end_ms", "matched", "matched_whole", "follows", "states", "note"])
     write(os.path.join(out, "fits.tsv"), fits, ["session", "kind", "case", "app", "first_candidate"] +
           [f"{e}_{d}{x}" for e in ("open", "close") for d in DELAYS for x in ("", "_apps")] +
-          [f"sound_{e}_{d}" for e in ("open", "close") for d in DELAYS])
+          [f"rule_{e}_{d}{x}" for e in ("open", "close") for d in DELAYS for x in ("", "_apps")])
     write(os.path.join(out, "clip.tsv"), clip_rows, ["case", "app", "act", "expected", "judged", "seen", "after_ms", "got", "changes", "others"])
-    whole = [r for r in rows if "matched_whole" in r]
+    whole = [r for r in rows if "matched_whole" in r and r["case"] not in RULE_CASES]
     if whole:
         facts.append(f"the last access is the whole session, not its last part: {sum(r['matched_whole'] is True for r in whole)} of {len(whole)}")
     silent = [r for r in whole if r["silence"] == "all"]
@@ -646,11 +783,11 @@ def check(out, quiet=False):
         facts.append(f"of the {len(silent)} recordings Android gave silence throughout, {sum('running_seen_ms' in r for r in silent)} ran in the record "
                      f"and {sum(r['matched'] is True for r in silent)} matched after")
     refused = [r for r in rows if r.get("note", "").startswith("refused")]
-    follows = [r["follows"] for r in rows if r.get("follows")]
+    follows = [r["follows"] for r in rows if r.get("follows") and r["case"] not in RULE_CASES]
     if follows:
         facts.append(f"recordings Android silenced, in part or whole: {len(follows)}; the record ran with the sound {follows.count('sound')}, through the "
                      f"silence too {follows.count('session')}, neither {follows.count('neither')}")
-    unmatched = [r for r in rows if r.get("matched") is False]
+    unmatched = [r for r in rows if r.get("matched") is False and r["case"] not in RULE_CASES]
     if unmatched:
         why = {"recordings Android silenced": lambda r: r["silence"] in ("some", "all"),
                "cameras Android cut": lambda r: r.get("note", "").startswith("cut by Android"),
@@ -678,12 +815,16 @@ T0 = 1_766_000_000_000
 ADVANCED = "org.visadahyu.datapavan.advanced"
 
 
+# The cases of the made-up run: those whose lines it holds.
+MADE = [c for c in cases_for("emulator") if c not in USES or c in ("ops-ungranted", "act-mic", "act-camera", "bg-camera", "two-mic-on")]
+
+
 def made_up(sdk):
     """The files of a made-up run, by name, each a list of lines."""
     old = sdk < 30
     refuses = sdk < 31
     run = [f"run r1", "kind emulator", f"sdk {sdk}", f"release {10 if old else 15}", f"advanced {ADVANCED}", "uid_fixture 10100", "uid_second 10101",
-           "uid_advanced 10050", "cases " + ",".join(cases_for("emulator")), "keyboard com.example.keys",
+           "uid_advanced 10050", "cases " + ",".join(MADE), "keyboard com.example.keys",
            "grant granted shell=granted version=2 stopped=false", "grant update shell=granted version=3 stopped=false",
            "control update first=granted second=granted", "grant reboot shell=granted version=3 stopped=false",
            "restart reason=reboot consent=allow"]
@@ -805,7 +946,8 @@ def self_test():
                      "fact fits, one app at a time, open +0 ms: none 2, of 2", "fact fits, one app at a time, open +250 ms: one-right 2, of 2",
                      "fact fits, one app at a time, close +1000 ms: one-right 2, of 2",
                      "fact fits, two apps at once or a call, open +0 ms: one-right 1, several-with 1, of 2",
-                     "fact fits by the sound, two apps at once or a call, close +1000 ms: one-right " + ("2, of 2" if sdk < 31 else "1, silent 1, of 2"),
+                     "fact fits by the proposed rule, two apps at once or a call, close +1000 ms: " + ("one-right 1, several-with 1, of 2" if sdk < 31 else "several-with 1, silent 1, of 2"),
+                     "fact the proposed rule, over 4 sessions at 8 moments each: another app named alone 0, apps named without the session's own 0",
                      "fact recordings Android silenced, in part or whole: 1; the record ran with the sound 0, through the silence too 1, neither 0",
                      "fact the restart: reboot; the VPN consent the run had given: allow"):
             assert line in summary, f"self-test: '{line}' not in:\n{summary}"
@@ -889,20 +1031,113 @@ def self_test():
     broken(35, "ops.txt", swap("label=reboot at=%d pid=7 grant=true" % T0, "label=reboot at=%d pid=7 grant=false" % T0), "FAIL 5 the grant holds across a restart: 0 of 1")
     broken(35, "run.txt", without("^grant reboot"), "5 the grant holds across a restart: not measured")
     broken(35, "ops.txt", without("label=reboot "), "5 the grant holds across a restart: not measured: the app gave no reading (Android's package service says granted)")
-    broken(35, "ops.txt", without("label=all "), "1 every app's entry is there: not measured")
+    broken(35, "ops.txt", without("label=all "), "1 every app's entry is there: record_audio: not measured, no answer")
     broken(35, "observer.txt", without("sensor-ops-grant .*granted=true"), "3 the entry runs during each session: not measured")
 
-    # The fits by the sound: a session Android silences names no app, not the one that has the sound; one that had it first
-    # names its own app at its close.
-    record = Record([dict(base.fields(l), what="sensor-ops-change", at=int(base.fields(l)["at"])) for l in (
-        "at=900 prev=800 op=record_audio app=a running=true states=200:890:10", "at=1010 prev=900 op=record_audio app=b running=true states=400:1000:10",
-        "at=1400 prev=1300 op=record_audio app=b running=false states=400:1000:300", "at=9000 prev=8900 op=record_audio app=a running=false states=200:890:8100")])
-    held = {"kind": "mic", "start": 1000, "end": 8000, "silenced_list": [(1000, False), (1300, True)]}
-    assert fit_by_sound(record, "record_audio", held, 1100, 8000, 35) == (["a", "b"], ["b"]) and fit_by_sound(record, "record_audio", held, 2000, 8000, 35)[0] is None
-    assert fit_by_sound(record, "record_audio", dict(held, silenced_list=[(1000, True)]), 2000, 8000, 35) == (None, None)
-    assert fit_by_sound(record, "record_audio", held, 2000, 8000, 30) == (["a"], []) and judge(["a"], "b") == "one-wrong" and judge(None, "b") == "silent"
+    # The proposed rule on made-up timelines. `held` is what the record held at a moment: app -> (running, accesses).
+    def held(**apps):
+        return {app: {"running": running, "states": [(200, *p) for p in parts], "parts": list(parts)} for app, (running, *parts) in apps.items()}
+
+    def heard(start, end, *silenced, kind="mic"):
+        return {"kind": kind, "start": start, "end": end, "silenced_list": list(silenced) or ([(start, False)] if kind == "mic" else [])}
+
+    t = 1_000_000
+    for sdk in (29, 30, 35):
+        def ended(begin, end, old=sdk < 30):
+            return (end if old else begin, end - begin)
+        # One app's two recordings: at the first one's close its entry still runs, and names it; as ADR 0060 has it, none
+        # fits, or, beside another app's short use that ended about then, that other app alone.
+        a = heard(t, t + 4000)
+        beside = held(a=(True, (t - 4, 4010)), b=(False, ended(t + 3400, t + 3800)))
+        assert [app for app, e in beside.items() if matches(e, a["start"], a["end"], a["end"], sdk)] == ["b"], "the review's first finding"
+        assert rule_close(beside, a, (t + 5, ["a"]), sdk) == ["a"], sdk
+        assert rule_close(held(a=(True, (t - 4, 4010))), a, (t + 5, ["a"]), sdk) == ["a"]
+        # The other way round, a's own second recording begun before the first: the access began long before the session.
+        assert rule_close(held(a=(False, ended(t - 60_000, t + 4000))), a, (t + 5, ["a"]), sdk) == ["a"]
+        # Another app that ran at the open too and still does cannot be ruled out: both are told.
+        assert rule_close(held(a=(False, ended(t, t + 4000)), b=(True, (t - 9000, 13_000))), a, (t + 5, ["a", "b"]), sdk) == ["a", "b"]
+        # One that ended before the session's last second, and one never there, are ruled out.
+        assert rule_close(held(a=(False, ended(t, t + 4000)), b=(False, ended(t - 9000, t + 2900)), c=(False,)), a, (t + 5, ["a", "b"]), sdk) == ["a"]
+        # Where the reading at the open was not made, or came late to the record, nothing is ruled out by it.
+        assert rule_close(beside, a, None, sdk) == ["a", "b"]
+        assert rule_close(held(a=(False, ended(t, t + 4000)), b=(True, (t - 9000, 13_000))), a, (t + 5, ["b"]), sdk) == ["a", "b"]
+        # An app that runs now, and used the operation long ago, did not run at the open.
+        assert rule_close(held(a=(False, ended(t, t + 4000)), b=(True, ended(t - 20_000, t - 18_000), (t + 3990, 900))), a, (t + 5, ["a"]), sdk) == ["a"]
+        # The same where the app's state changed while it recorded: its last access began after the open, its first did not.
+        assert rule_close(held(a=(False, ended(t, t + 1000), ended(t + 1000, t + 4000))), a, (t + 5, []), sdk) == ["a"]
+        # A camera's open names no app: another one already streams, and the session's own is not in the record yet.
+        c = heard(t, t + 5000, kind="camera")
+        streaming = held(b=(True, (t - 9000, 9100)))
+        assert fit(streaming, lambda e: e["running"]) == ["b"], "the review's second finding"
+        assert rule_open(streaming, c, t + 10, True, sdk) == "later" and rule_open(streaming, c, t + 1000, False, sdk) == []
+        assert rule_open(held(a=(True, (t + 400, 600))), c, t + 1000, False, sdk) == ["a"]
+        assert rule_open(held(a=(True, (t + 400, 600)), b=(True, (t - 9000, 9100))), c, t + 1000, False, sdk) == ["a", "b"]
+        assert rule_close(held(a=(False, ended(t + 400, t + 5000)), b=(True, (t - 9000, 14_000))), c, (t + 10, ["b"]), sdk) == ["a", "b"]
+        assert rule_open(held(), heard(t, t + 300, kind="camera"), t + 1000, False, sdk) == "over"
+        # A recording's open: its own access began with it; one that began long before says nothing yet.
+        assert rule_open(held(a=(True, (t - 4, 9))), a, t + 5, True, sdk) == ["a"] and rule_open(held(b=(True, (t - 9000, 9005))), a, t + 5, True, sdk) == []
+    # Android 10 by the end alone: a duration that is negative, or 0 after a restart, is unknown and rules nothing out.
+    for unknown in (-1_797_905_661_277, 0):
+        assert rule_close(held(a=(False, (t + 4000, unknown))), heard(t, t + 4000), (t + 5, ["a"]), 29) == ["a"]
+        assert rule_close(held(a=(False, (t + 4000, unknown))), heard(t, t + 4000), (t + 5, []), 29) == ["a"], "an unknown start rules nothing out"
+        assert not matches({"running": False, "states": [(200, t + 4000, unknown)], "parts": []}, t, t + 4000, t + 4000, 29)
+    # By the sound, from Android 12: silenced, no app is asked for; the app that has the sound is not named for it, and the
+    # close is judged at the last sound. Android 11's record runs through the silence.
+    quiet = heard(t, t + 8000, (t, False), (t + 300, True))
+    after = held(a=(False, (t - 3, 300)), b=(True, (t + 200, 7900)))
+    assert rule_open(after, quiet, t + 1000, False, 35) == "silent" and rule_close(after, quiet, (t + 5, ["a"]), 35) == ["a"]
+    assert rule_close(after, heard(t, t + 8000, (t, True)), (t + 5, []), 35) == "silent" and rule_close(after, quiet, (t + 5, ["a"]), 30) == []
+    # A silence that ends within the session: the reading at the open says nothing of its last sound.
+    assert rule_close(held(a=(False, (t + 3000, 5000)), b=(False, (t - 9, 3010))), heard(t, t + 8000, (t, True), (t + 3000, False)), (t + 5, ["b"]), 35) == ["a"]
+    # Two stretches of sound: the last one counts.
+    assert rule_close(held(a=(False, (t + 5000, 3000)), b=(False, (t, 1000))), heard(t, t + 8000, (t, False), (t + 1000, True), (t + 5000, False)), None, 35) == ["a"]
+    # What an app writes into its own entry: with the accesses apart, a use it reports while it records does not hide the
+    # recording; a use reported by an app that records nothing is told beside, not instead.
+    masked = "running=false states=200:%d:200 parts=200/8/0:%d:4000,200/1/0:%d:200" % (t + 1000, t, t + 1000)
+    hidden = entry_of(base.fields(masked.split(" parts=")[0]))
+    assert not reaches(hidden, t + 4000, 35) and reaches(entry_of(base.fields(masked)), t + 4000, 35)
+    assert rule_close({"a": entry_of(base.fields(masked)), **held(b=(True, (t - 2000, 6500)))}, heard(t, t + 4000), (t + 5, ["a", "b"]), 35) == ["a", "b"]
+    assert judge(["a"], "b") == "one-wrong" and judge("silent", "b") == "silent"
     assert audible({"kind": "camera", "start": 1, "end": 5, "silenced_list": []}) == [(1, 5)]
-    assert audible(dict(held, silenced_list=[(1000, True), (3000, False)])) == [(3000, 8000)]
+    assert audible(quiet) == [(t, t + 300)]
+
+    # What was not measured is not met, for each operation and each case (the review's fourth finding).
+    for sdk in (29, 35):
+        for op in ("record_audio", "camera", "read_clipboard"):
+            broken(sdk, "ops.txt", without(rf"^sensor-ops-read label=all .* op={op} "), f"1 with the grant each operation answers: {op}: not measured, no answer")
+            broken(sdk, "ops.txt", without(rf"^sensor-ops-read label=ungranted .* op={op} "), f"2 the app sees that it does not hold the grant: Advanced, {op}: not measured, no answer")
+            broken(sdk, "fixture.log", without(rf"kind=ops op={op} "), f"2 refused without the grant, or own entries alone: the fixture, {op}: not measured, no answer")
+        broken(sdk, "ops.txt", without(r"^sensor-ops-read label=granted "), "1 the app sees the grant once adb gave it: not measured, no answer")
+        broken(sdk, "fixture.log", without(rf"case=ops-ungranted pkg={re.escape(FIX)} .*kind=mic "), f"{FIX} mic: not measured, so no entry of its own was there")
+        for case, pkg, kind in (("act-mic", FIX, "mic"), ("act-camera", FIX, "camera"), ("two-mic-on", FIX, "mic"), ("two-mic-on", FIX2, "mic"), ("bg-camera", FIX, "camera")):
+            broken(sdk, "fixture.log", without(rf"case={case} pkg={re.escape(pkg)} .*kind={kind} "),
+                   f"3 the entry matches each session within 1 s after its end: {case} {pkg} {kind}: not measured, no line of the fixture's")
+    for op in ("phone_call_microphone", "phone_call_camera", "record_audio_hotword"):
+        broken(35, "ops.txt", without(rf"^sensor-ops-read label=all .* op={op} "), f"{op}: not measured, no answer")
+    for label in ("reset", "hibernate"):
+        broken(35, "run.txt", without(f"^grant {label} "), f"5 the reset and hibernation were measured: {label}: not measured")
+        broken(35, "ops.txt", without(f"label={label} "), f"5 the reset and hibernation were measured: {label}: not measured, the app gave no reading")
+    # The rule's own cases: a line that is missing, and the case whole, whose sessions expectation 3 does not judge.
+    files = made_up(35)
+    files["run.txt"] = [l.replace("cases ", "cases own-two-mics,") if l.startswith("cases ") else l for l in files["run.txt"]]
+    s5 = T0 + 80_000
+    line = (f"{T0 // 1000}.000  100  101 I SensorFixture: fixture run=r1 case=own-two-mics pkg={FIX} where=fgs-visible kind=mic source=MIC session=%d start=%d "
+            f"started=%d end=%d stopped=%d silenced=%d:false bytes=1 nonzero=0 result=ok")
+    first = line % (21, s5 - 10, s5, s5 + 4000, s5 + 4010, s5 + 100)
+    files["fixture.log"].append(first)
+    code, summary, _ = run_made_up(files)
+    assert code == 3 and f"6 the rule's cases were measured: own-two-mics {FIX} mic: not measured" in summary and "FAIL 3" not in summary, summary
+    files["fixture.log"].append(line % (22, s5 + 1990, s5 + 2000, s5 + 7000, s5 + 7010, s5 + 2100))
+    shape = "screen_start=on lock_start=unlocked mode_start=NORMAL candidates=-"
+    files["observer.txt"] += [
+        f"sensor-session n=21 kind=mic key=21 source=MIC start={s5 + 20} end={s5 + 4020} silenced={s5 + 20}:false {shape}",
+        f"sensor-session n=22 kind=mic key=22 source=MIC start={s5 + 2020} end={s5 + 7020} silenced={s5 + 2020}:false {shape}"]
+    files["observer.txt"] += [f"sensor-ops-edge at={at} kind=mic read={at + 5} grant=true running=1 took_us=9" for at in (s5 + 20, s5 + 2020, s5 + 4020, s5 + 7020)]
+    files["observer.txt"] += [f"sensor-ops-change at={s5 + 22} prev={s5} op=record_audio app={FIX} uid=1 mode=0 running=true fg=- bg=- states=400:{s5 - 2}:24",
+                              f"sensor-ops-change at={s5 + 7022} prev={s5 + 6900} op=record_audio app={FIX} uid=1 mode=0 running=false fg=- bg=- states=400:{s5 - 2}:7008"]
+    code, summary, tables = run_made_up(files)
+    assert code == 0 and "PASS 6 the rule's cases were measured: 1 of 1" in summary, summary
+    assert [(r["close_0"], r["rule_close_0"]) for r in tables["fits.tsv"] if r["case"] == "own-two-mics"] == [("none", "one-right"), ("none", "one-right")], tables["fits.tsv"][-2:]
 
     # What is a fact fails nothing: a listener's entry, the grant lost to a reset, another app that fits.
     def fact(sdk, name, edit, expected):
@@ -925,7 +1160,7 @@ def self_test():
     # A phone's dump, kept around the fixture's uses alone: the moment of the grant stays, another app's use elsewhere
     # does not, and one that ran since before a session is counted from the reading's number.
     files = made_up(30)
-    files["run.txt"] = [l.replace("kind emulator", "kind phone").replace(",".join(cases_for("emulator")), ",".join(cases_for("phone")))
+    files["run.txt"] = [l.replace("kind emulator", "kind phone").replace(",".join(MADE), ",".join(c for c in MADE if c in cases_for("phone")))
                         for l in files["run.txt"]]
     files["observer.txt"] = [l.replace(f"at={s1 + 20} kind=mic read={s1 + 25} grant=true running=0", f"at={s1 + 20} kind=mic read={s1 + 25} grant=true running=1")
                              for l in files["observer.txt"]]
@@ -957,7 +1192,9 @@ def self_test():
     names = [c[0] for c in CASES]
     assert len(names) == len(set(names)) and cases_for("emulator")[:2] == ["ops-ungranted", "ops-grant"] and cases_for("emulator")[-1] == "grant-reboot"
     assert not [c for c in cases_for("phone") if c.startswith("grant-") or c.startswith("gsm-")]
-    assert all(c in base.CASE or c.startswith(("ops-", "clip-", "grant-")) for c in names)
+    assert all(c in base.CASE or c in RULE_CASES or c.startswith(("ops-", "clip-", "grant-")) for c in names)
+    # Every case that uses a sensor has its uses written down, so that a line that is missing is seen.
+    assert set(USES) == {"ops-ungranted", *RULE_CASES, *(c for c in names if c in base.CASE)}
     print("== lab/sensor-log/check_ops.py's self-test passed")
 
 

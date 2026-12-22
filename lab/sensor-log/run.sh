@@ -780,6 +780,42 @@ case_ops_grant() {
     # The observer's next readings see it too, before the first session.
     sleep 2
 }
+# The cases of the rule that names a session's app from the record: what could make it name another app than the one that
+# recorded, or none. Two apps' uses are set beside each other by the device's own clock ($1 ms from now), since a command
+# over adb takes up to a second.
+soon() { echo $(($(device_ms) + $1)); }
+# One app, two recordings that overlap: at the first one's end its entry still runs.
+case_own_two_mics() {
+    fgs own-two-mics mic,mic2 --es delay 3000 --es seconds 4 --es second 2000 --es second_seconds 5
+    wait_done own-two-mics 1 30
+}
+# The same, and the other app's use of 0.4 s that ends about when the first recording does.
+case_own_two_mics_beside() {
+    local at
+    at=$(soon 12000)
+    fgs own-two-mics-beside mic,mic2 --es at "$at" --es seconds 4 --es second 2000 --es second_seconds 5
+    front "$FIX2" own-two-mics-beside --es do mic --es at $((at + 3400)) --es millis 400
+    wait_done own-two-mics-beside 2 40
+}
+# A camera opened while the other app already streams from the other one, where the device allows both.
+case_two_cams() {
+    local at
+    at=$(soon 10000)
+    front "$FIX2" two-cams --ez fgs true --es do camera --es camera 1 --es at "$at" --es seconds 8
+    sleep 1
+    front "$FIX" two-cams --es do camera --es camera 0 --es at $((at + 3000)) --es seconds 3
+    wait_done two-cams 2 40
+}
+# What an app may write into its own entry: the first fixture reports a short use of its own while it records, which hides
+# the recording behind it in Android's one answer for a state; the second reports a use with no recording throughout.
+case_mic_masked() {
+    local at
+    at=$(soon 10000)
+    front "$FIX2" mic-masked --ez fgs true --es do hold --es at "$at" --es seconds 8
+    sleep 1
+    front "$FIX" mic-masked --es do mic,mask --es at $((at + 2000)) --es seconds 4
+    wait_done mic-masked 2 40
+}
 # A clip of the lab's own words, set by the second fixture in front, so that the first reads another app's.
 COPIES=0
 clip_copy() {
