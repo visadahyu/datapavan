@@ -125,6 +125,15 @@ class PhoneCallTest {
         call.mode(NORMAL, 3_700_000)
         call.mode(IN_CALL, 3_800_000)
         assertNull("nothing of one call is left for the next", call.overBy(3_900_000))
+        // One like the call's own that began in one call and ends in the next is not that next one's.
+        call.mode(NORMAL, 4_000_000)
+        call.mode(IN_CALL, 5_000_000)
+        call.recording("runs on", VOICE_COMMUNICATION, 5_001_000, heard = true)
+        call.mode(NORMAL, 5_100_000)
+        call.mode(IN_CALL, 5_200_000)
+        call.mode(IN_COMMUNICATION, 5_201_000)
+        call.recordingEnded("runs on", 5_210_000)
+        assertNull(call.overBy(5_300_000))
     }
 
     /** Before Android 12, with nothing told of the phone's calls, a reading of a mode not the phone's ends the call. */

@@ -15,7 +15,8 @@ UIDs, the named call apps' UIDs (`uid_named PKG UID`, run.sh --calls), the devic
 part's dump, `sensor-session` and the timeline: android/network/src/debug/.../SensorSpike.kt), and `trace.bin` (the
 engine's lab trace, scripts/real-apps/FORMAT.md section 1), where the build has it. Beside them, `product/` holds the
 same run with the product's own log (`sensor-log`, android/network/src/main/.../sensors/) in place of the spike's
-observer, held to the same criteria; its sessions say themselves whether they ran during the phone's own call.
+observer, held to the same criteria, and it is what the run is judged by; its sessions say themselves whether they ran
+during the phone's own call.
 
 The criteria (DESIGN §13.3, BH2; ADR 0060, decision 7), each over every use the fixture logged:
   1. every recording and camera session the fixture made is logged, its start and end within 1 s of the fixture's own
@@ -449,6 +450,10 @@ def check(out, quiet=False):
     rows, rule_rows, problems, notes = [], [], [], []
     matched = set()
     counts = {k: [0, 0] for k in ("logged", "times", "silenced", "candidates", "first", "calls", "no_false_call", "refused")}
+    # Why a recording was not logged, reported beside criterion 1, which counts it either way: Android's own list held it
+    # nowhere where the fixture's reading of its own recording's configuration found none (Android 10's emulator image,
+    # while the Google app listened for its wake word); one the fixture did read is the log's to answer for.
+    unlisted, unanswered = [], []
     # Reported, not judged: the candidates read at the close (the record judges the open's).
     at_close = {"among": [0, 0], "first": [0, 0]}
 
@@ -503,7 +508,9 @@ def check(out, quiet=False):
             continue
         counts["logged"][1] += 1
         if not candidates:
-            row["note"] = "not logged"
+            listed = u["kind"] != "mic" or u.get("silenced", "-") not in ("", "-")
+            (unanswered if listed else unlisted).append(case)
+            row["note"] = "not logged" if listed else "not logged: Android listed it nowhere"
             fail("1 logged", f"{case} {u['pkg']} {u['kind']} {u.get('session', u.get('camera'))}: no session")
             rows.append(row)
             continue
@@ -713,6 +720,9 @@ def check(out, quiet=False):
         for key, label in names.items():
             got, of = counts[key]
             lines.append(f"{'PASS' if got == of else 'FAIL'} {label}: {got} of {of}")
+        if unlisted or unanswered:
+            lines.append(f"not logged, Android's own list having held it nowhere: {len(unlisted)}{' ' + ','.join(unlisted) if unlisted else ''}; "
+                         f"though Android listed it: {len(unanswered)}{' ' + ','.join(unanswered) if unanswered else ''}")
         lines.append(f"at the close (reported, not judged): among the candidates {at_close['among'][0]} of {at_close['among'][1]}, "
                      f"first where alone {at_close['first'][0]} of {at_close['first'][1]}")
         for case, s, mode, v, logged_as, held, extra in manual:
@@ -966,6 +976,20 @@ def self_test():
             mutated = open(os.path.join(out, "summary.txt")).read()
             for e in expected + ("PASS 1 every session logged: 7 of 7", "PASS 2 silenced state right: 5 of 5"):
                 assert e in mutated, f"self-test: '{e}' not in the product's:\n{mutated}"
+        # A recording the log lacks: whose it is to answer for, by the fixture's own reading, and a failure either way.
+        fixture_text = open(os.path.join(out, "fixture.log")).read()
+        lacking = "\n".join(line for line in obs_text.splitlines() if "key=14 " not in line) + "\n"
+        for own, expected in ((None, "nowhere: 0; though Android listed it: 1 comm-none-off"),
+                              ("-", "nowhere: 1 comm-none-off; though Android listed it: 0")):
+            with open(os.path.join(out, "observer.txt"), "w") as f:
+                f.write(lacking)
+            with open(os.path.join(out, "fixture.log"), "w") as f:
+                f.write(fixture_text if own is None else fixture_text.replace(f"silenced={t0 + 40100}:false", f"silenced={own}"))
+            assert check(out, quiet=True) == 3
+            mutated = open(os.path.join(out, "summary.txt")).read()
+            assert expected in mutated and "FAIL 1 every session logged: 6 of 7" in mutated, mutated
+        with open(os.path.join(out, "fixture.log"), "w") as f:
+            f.write(fixture_text)
         with open(os.path.join(out, "observer.txt"), "w") as f:
             f.write(obs_text)
         # The equal tier: an app just left and an accessibility service, either first.

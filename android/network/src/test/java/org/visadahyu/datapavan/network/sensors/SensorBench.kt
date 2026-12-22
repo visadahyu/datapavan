@@ -157,14 +157,14 @@ internal class SensorBench(
 
     fun serviceStops(app: String, name: String = "$app.Recorder") = event(Kind.SERVICE_STOP, app, name)
 
-    /** The screen goes off, stopping [shown], or comes on. */
-    fun screen(on: Boolean, shown: String? = null) {
+    /** The screen goes off, stopping [shown], or comes on; Android writes its event [logged] ms after it says so. */
+    fun screen(on: Boolean, shown: String? = null, logged: Long = 0) {
         interactive = on
         if (!on) locked = true
-        event(if (on) Kind.SCREEN_ON else Kind.SCREEN_OFF, "android")
+        event(if (on) Kind.SCREEN_ON else Kind.SCREEN_OFF, "android", time = wall + logged)
         if (!on) {
-            event(Kind.KEYGUARD_SHOWN, "android")
-            if (shown != null) event(Kind.STOPPED, shown, "$shown.Main", time = wall + 100)
+            event(Kind.KEYGUARD_SHOWN, "android", time = wall + logged)
+            if (shown != null) event(Kind.STOPPED, shown, "$shown.Main", time = wall + logged + 100)
         }
         watch.screen(on)
     }

@@ -272,33 +272,6 @@ class UsageStates(
     }
 
     /**
-     * The wall clock was set ahead by `by` milliseconds: what is open and told is moved with it, as Android moves the
-     * events it keeps, by the same step either way [code: `UserUsageStatsService.onTimeChanged`, android10- to
-     * android14-release]. The events held are applied, and the next reading begins a second before their end, since
-     * Android tells its own step a moment apart from this one.
-     */
-    fun clockSetAhead(by: Long, uidOf: (String) -> Int?, keyboard: Int?) {
-        val moved = { time: Long -> if (time == Long.MIN_VALUE || time == Long.MAX_VALUE) time else time + by }
-        fun Base.ahead() = copy(
-            time = moved(time),
-            activities = activities.mapValues { (_, a) ->
-                a.copy(resumedAt = a.resumedAt?.let(moved), at = moved(a.at), keptAt = a.keptAt?.let(moved))
-            },
-            services = services.mapValues { moved(it.value) },
-            screenOnSince = screenOnSince?.let(moved),
-            screenOffSince = screenOffSince?.let(moved),
-            keyguardSince = moved(keyguardSince),
-            lastInUse = lastInUse.mapValues { moved(it.value) },
-        )
-        applyHeld(uidOf, keyboard)
-        base = base?.ahead()?.let { it.copy(time = it.time - STEP_SLACK_MS) }
-        carried = carried?.ahead()
-        toldUntil = toldUntil?.let(moved)
-        floor = moved(floor)
-        forgotten = moved(forgotten)
-    }
-
-    /**
      * Forgets what is past, at a clear of the live view at `at` by the wall clock, or, with [Long.MAX_VALUE], from now
      * until the next call: the events held for the next overlap are applied and none is held, now nor by the readings of
      * the ten seconds after, so that one Android writes later than the readings' margin is lost there. What is open stays,
@@ -498,9 +471,6 @@ class UsageStates(
 
         /** A reading tells the states up to this long before the wall clock, for events not reported yet. */
         const val MARGIN_MS = 2_000L
-
-        /** How much of its end a reading reads again once the clock was set ahead ([clockSetAhead]). */
-        private const val STEP_SLACK_MS = 1_000L
 
         /** Each reading reads again this much of the last, for events that come late or out of order. */
         const val LATE_MS = 10_000L

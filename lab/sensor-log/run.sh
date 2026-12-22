@@ -40,7 +40,7 @@
 # fixtures' permissions with adb, starts the tunnel, starts the network part's observer (`sensor-start`) and the
 # engine's trace, runs each case (one per line of `check.py --cases`), then keeps the observer's dump, the trace, the
 # fixture's lines and the log of the emulator. The product's own sensor log runs with the tunnel: its dump (`sensor-log`)
-# is kept in product/ beside the run's other files and held to the same criteria. On the lab's phone it keeps only the fixture's lines, the observer's
+# is kept in product/ beside the run's other files, held to the same criteria, and what the run is judged by. On the lab's phone it keeps only the fixture's lines, the observer's
 # sessions within the fixture's own uses (check.py --phone-filter), never the phone's log, and every package that is not
 # the project's shows as "other" in the observer's dump (SensorSpike.kt); it checks the call state before each step
 # that drives the screen and stops if a call is up; it changes no setting of the phone.
@@ -1131,11 +1131,14 @@ if [ "$OPS" = 1 ]; then
 else
     python3 -I "$HERE/check.py" "$OUT" || code=$?
     if [ -d "$PRODUCT" ]; then
+        # The run is the product's log's. The spike's observer beside it is reported: it reads its candidates once, at the
+        # session's open, when Android may not have written yet that the recorder's screen came up (act-mic, on Android 11
+        # on 2026-12-21 and on 14 in run 51009849916), which the product's log asks a moment later.
+        say "the spike's observer: $([ "$code" = 0 ] && echo "every criterion met" || echo "not every criterion met (summary.txt; exit $code)"), reported and not judged"
         product_files
         say "the product's own log, by the same criteria:"
-        product=0
-        python3 -I "$HERE/check.py" "$PRODUCT" || product=$?
-        [ "$product" = 0 ] || code=$product
+        code=0
+        python3 -I "$HERE/check.py" "$PRODUCT" || code=$?
     fi
 fi
 [ "$code" != 0 ] || [ "$failed" = 0 ] || code=1

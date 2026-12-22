@@ -588,9 +588,9 @@ internal class SensorLog(
 
     companion object {
         /**
-         * The most sessions held. A full log of them took 0.2 MB of a JVM's heap with six candidates and one change of
-         * silence each, and 1.7 MB with every bound of a session's reached too and no name shared, of the network part's
-         * 36 MB (docs/network-memory.md).
+         * The most sessions held. A full log of them took 0.4 MB of a JVM's heap with six candidates and one change of
+         * silence each, and 1.8 MB with every bound of a session's reached too, no name shared in either, of the network
+         * part's 36 MB (docs/network-memory.md).
          */
         const val MAX_SESSIONS = 256
 

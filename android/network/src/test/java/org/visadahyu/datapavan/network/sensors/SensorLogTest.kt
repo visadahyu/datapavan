@@ -544,13 +544,29 @@ class SensorLogTest {
         val phone = SensorBench()
         phone.screen(false)
         phone.recordings(sound(17))
-        phone.pass(10_000)
+        phone.pass(8_000)
         val before = phone.moment()
+        phone.pass(2_000)
+        phone.recordings()
         phone.pass(5_000)
         phone.snapshot()
-        phone.late(before) { phone.recordings(sound(17), sound(18)) }
+        phone.late(before) { phone.recordings(sound(18)) }
         phone.pass(5_000)
-        assertEquals(20_000L, phone.snapshot().screenOff!!.microphoneMs)
+        assertEquals("ten, and from the last word on", 15_000L, phone.snapshot().screenOff!!.microphoneMs)
+    }
+
+    /** A recording Android gave silence only is in no minutes, and still an event to look at (ADR 0060, amended 2026-12-22). */
+    @Test
+    fun aSilencedRecordingIsAnEventAndNoMinutes() {
+        val phone = SensorBench()
+        phone.screen(false)
+        phone.recordings(silence(17))
+        phone.pass(60_000)
+        assertEquals(ScreenOffUse(SensorBench.START, silencedMs = 60_000, events = 1), phone.snapshot().screenOff)
+        phone.recordings()
+        phone.pass(60_000)
+        phone.snapshot()
+        assertEquals("the history says so", SensorUse.Silence.THROUGHOUT, phone.uses.single().silence)
     }
 
     /** Turning the profile on forgets what was held; off again, the log keeps from then on, and restores nothing. */
@@ -680,7 +696,7 @@ class SensorLogTest {
         phone.pass(30_000)
         phone.recordings(sound(18))
         phone.pass(10_000)
-        phone.screen(false)
+        phone.screen(false, logged = 50)
         phone.recordings(sound(18), silence(17))
         phone.pass(100_000)
         assertEquals("not the app that was in front as the first began", SECOND, phone.names(phone.sessions().first()).first())

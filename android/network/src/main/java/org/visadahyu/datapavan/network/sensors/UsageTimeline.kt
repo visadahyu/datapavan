@@ -37,7 +37,7 @@ internal class UsageTimeline {
     private val names = HashMap<Int, Service>()
     private var next = 0
 
-    /** Nothing that ended before this is held or told ([forget]). */
+    /** Nothing that ended before this is held, and so nothing of it told ([forget]). */
     private var forgotten = Long.MIN_VALUE
 
     /** Up to when the last reading told: an interval that ends there runs on. */
@@ -96,9 +96,14 @@ internal class UsageTimeline {
         keep(emptyList(), since = Long.MIN_VALUE)
     }
 
-    /** The wall clock was set by [step] milliseconds, back where negative, found at [at] on it ([UsageStates]). */
+    /**
+     * The wall clock was set by [step] milliseconds, back where negative, found at [at] on it: what was told moves with it,
+     * as Android moves the events it keeps, by the same step either way [code: `UserUsageStatsService.onTimeChanged`,
+     * android10- to android14-release]. Set ahead, the next reading begins where the last left off by the old clock, and so
+     * tells of every event since again, at its new time.
+     */
     fun clockSet(at: Long, step: Long) {
-        if (step < 0) core.clockSetBack(at, -step, ::number, keyboard = null) else core.clockSetAhead(step, ::number, keyboard = null)
+        if (step < 0) core.clockSetBack(at, -step, ::number, keyboard = null)
         fun moved(time: Long) = if (time == Long.MIN_VALUE || time == Long.MAX_VALUE) time else time + step
         forgotten = moved(forgotten)
         toldUntil = moved(toldUntil)
@@ -130,7 +135,7 @@ internal class UsageTimeline {
                 interactive && running -> inUse[name.app] = maxOf(interval.from, inUse[name.app] ?: Long.MIN_VALUE)
                 interval.from <= moment -> {
                     val end = minOf(interval.until, moment)
-                    if (end > maxOf(moment - Candidates.RECENT_MS, forgotten)) left[name.app] = maxOf(end, left[name.app] ?: Long.MIN_VALUE)
+                    if (end > moment - Candidates.RECENT_MS) left[name.app] = maxOf(end, left[name.app] ?: Long.MIN_VALUE)
                 }
             }
         }

@@ -167,6 +167,46 @@ class CallEndsTest {
         }
     }
 
+    /**
+     * The Galaxy A56's calls of 2026-12-21 as Android told them (BH2's spike, run r20261221151443; milliseconds, the audio
+     * modes, and the recordings by audio session and source): two carrier calls, two of WhatsApp and four of IMO, here with
+     * the screen off. The normal mode after the long IMO call is not in the run's files, which keep only its cases' windows,
+     * and is put a second after that recording's end. The minutes of the carrier's two recordings are a call's to their end, the others' none, and in the
+     * history the carrier's have no time and each messenger's its own.
+     */
+    @Test
+    fun theA56sCallsAsAndroidToldThem() {
+        val phone = SensorBench(interactive = false)
+        val told = """
+            12242 mode 3|34116 mode 0|52798 mode 2|53775 mode 3|64506 list 16257:7|133444 list|135254 mode 0|161054 mode 3
+            161602 list 16289:7|169293 list|169409 list 16297:1|346437 list|347139 mode 0|380725 list 16329:7|381320 mode 3
+            403695 list|404688 mode 0|423028 mode 3|436047 list 16353:7|610580 list|611560 mode 0|613037 mode 1
+            613646 list 16401:16|613996 mode 0|616300 list 16401:16 16409:7|617488 list 16409:7|617500 mode 3|1461188 list
+            1462188 mode 0|1488891 mode 3|1488977 list 16449:7|1507245 list|1508220 mode 0|1520604 mode 1|1521062 list 16489:16
+            1522050 mode 0|1523988 list 16489:16 16497:7|1525395 mode 3|1525403 list 16497:7|1605606 list|1606564 mode 0
+            1638609 mode 2|1639662 mode 3|1642628 list 16537:7|1702425 list|1704081 mode 0
+        """.trimIndent().split('|', '\n').map { it.trim().split(' ') }
+        var now = 0L
+        for (word in told) {
+            phone.pass(word[0].toLong() - now)
+            now = word[0].toLong()
+            if (word[1] == "mode") {
+                phone.mode(word[2].toInt())
+            } else {
+                phone.recordings(*word.drop(2).map { it.split(':') }.map { (id, source) -> sound(id.toInt(), source.toInt()) }.toTypedArray())
+            }
+        }
+        phone.pass(60_000)
+        val off = phone.snapshot().screenOff!!
+        val carriers = (133_444L - 64_506) + (1_702_425L - 1_642_628)
+        assertEquals("to the end of each, no sign having come before the normal mode", carriers, off.callMicrophoneMs)
+        assertEquals(9, off.events)
+        assertEquals(listOf(16257, 16537), phone.sessions().filter { it.inCall != InCall.NO }.map { it.audioSession })
+        assertEquals("the carrier's two alone have no time", carriers, phone.uses.filter { it.times == null }.sumOf { use -> use.days.sumOf { it.maybeMs } })
+        assertEquals(2 to 9, phone.uses.count { it.times == null } to phone.uses.count { it.times != null })
+        assertEquals("no recording ran under the phone's own mode", 0, phone.snapshot().calls!!.recordings)
+    }
+
     /** Which of a recording's two edges are a call's, however the call lies to them. */
     @Test
     fun anEdgeInsideACallHasNoTime() {
@@ -243,6 +283,22 @@ class CallEndsTest {
         phone.pass(60_000)
         phone.snapshot()
         assertEquals("the first none, the messenger's after a normal mode its own", listOf(true, false), phone.uses.map { it.times == null })
+    }
+
+    /** With the screen off a reading comes once a minute: a recording waits for it, and is handed over with its app. */
+    @Test
+    fun aUseWaitsForItsAppToBeTold() {
+        val phone = recorder()
+        phone.read()
+        phone.recordings(sound(17))
+        phone.pass(1_000)
+        phone.recordings()
+        phone.pass(30_000)
+        phone.snapshot()
+        assertEquals("its app is not told yet", emptyList<SensorUse>(), phone.uses)
+        phone.pass(40_000)
+        phone.snapshot()
+        assertEquals(FIXTURE, phone.uses.single().inferred.candidates.single().app)
     }
 
     /** A use is handed over once it is over, its apps told and no call begun near its end; over midnight, each day its own. */
