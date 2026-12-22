@@ -41,6 +41,10 @@ ALPHA_ACTIVE = 0.05
 LEAST_ACTIVE = 2
 # How often a block of the least share may pass for "not seen". 0.02 is what 6 tries can show of one of 0.5.
 BETA = 0.02
+# The parts of the threshold where one question looks at several things: some ten servers with a port over each family, four
+# servers, four transports, five ways to share out the transfers. The last could not be less than half: the slowest six of
+# twelve are those six by chance once in 924.
+PART_CELL, PART_SERVER, PART_RESIDUAL, PART_PATH = 0.1, 0.25, 0.5, 0.5
 # Fewer tries than this on a server and port never make it "dead": with the three tries at once after a failure alone, a
 # residual block would look like one.
 LEAST_DEAD = 4
@@ -151,9 +155,10 @@ class Side:
         return Side(self.tries + other.tries, self.judge)
 
 
-def differ(test, control):
+def differ(test, control, part=1.0):
     """The families in which the test fails more than the control beyond what chance gives; both when it takes both to
-    show it. Three looks (each family, both together) share the threshold."""
+    show it. Three looks (each family, both together) share the threshold; a question that looks at several things gives
+    each a part of it."""
     def sharp(these, those, share):
         if not these.n or not those.n:
             return False
@@ -161,8 +166,8 @@ def differ(test, control):
             return True
         return these.active >= LEAST_ACTIVE and \
             exact.fisher(these.active, these.n, those.active, those.n) <= ALPHA_ACTIVE * share
-    found = [family for family in plan.FAMILIES if sharp(test.of(family), control.of(family), 0.25)]
-    if not found and sharp(test, control, 0.5):
+    found = [family for family in plan.FAMILIES if sharp(test.of(family), control.of(family), 0.25 * part)]
+    if not found and sharp(test, control, 0.5 * part):
         found = sorted({went.arm.family for went, bad in zip(test.tries, test.faults) if bad})
     return found
 
@@ -250,7 +255,7 @@ class Look:
         control = {key: Side([went for went in tries if went.arm.kind in ("tls", "http") and went.arm.name == "c"])
                    for key, tries in by.items()}
         alive = {key for key, tries in by.items() if Side(tries).right}
-        reached = Side([went for key in alive for went in control[key].tries])
+        reached = Side([went for key in alive for went in by[key]])
         found = {}
         for key, side in control.items():
             if key in alive:
@@ -258,7 +263,7 @@ class Look:
             elif side.faults.count("another's answer") * 2 > side.n:
                 found[key] = "another's"
             elif side.n >= LEAST_DEAD and (not reached.n or exact.fisher(side.failed, side.n, reached.failed, reached.n)
-                                           <= ALPHA_SILENT):
+                                           <= ALPHA_SILENT * PART_CELL):
                 found[key] = "dead"
             else:
                 found[key] = None
@@ -505,10 +510,12 @@ class Look:
                      or kind == "address" and (went.arm.host, went.arm.port) in pairs])
 
     def _partly(self, tries):
+        """A server where some tries fail and others pass, on the ports that are not dead themselves."""
+        tries = Side([went for went in tries.tries if self.reaches(went.arm)])
         for host in ("a", "b", "c", "page"):
             own = Side([went for went in tries.tries if went.arm.host == host])
             rest = Side([went for went in tries.tries if went.arm.host != host])
-            families = differ(own, rest)
+            families = differ(own, rest, PART_SERVER)
             if families and clear(rest, plan.LEAST_SHARE):
                 self.say("address", SEEN, test=own, control=rest, families=families, about=[host])
                 return True
@@ -520,7 +527,7 @@ class Look:
             soon, later = self.side(test, late=False), self.side(test, late=True)
             control = later + self.side(main)
             if soon.n and later.n and 2 * later.right >= later.n:
-                families = differ(soon, control)
+                families = differ(soon, control, PART_RESIDUAL)
                 if families:
                     self.say("residual", SEEN, test=soon, control=control, families=families, about=test.split()[0])
                     return
@@ -557,7 +564,8 @@ class Look:
         for word, about, mine, pool in looks:
             test, rest = Side([went for went in pool if mine(went)], stopped), \
                 Side([went for went in pool if not mine(went)], stopped)
-            if differ(test, rest):
+            part = PART_PATH if word == "path" else 1
+            if differ(test, rest, part):
                 p = exact.fisher(test.failed, test.n, rest.failed, rest.n)
                 found.setdefault("cut-" + word, []).append((p, str(about), test, rest))
             on, beside = ([went for went in side.tries if not stopped(went)] for side in (test, rest))
@@ -565,7 +573,7 @@ class Look:
                 continue
             fast, other = list(map(rate, on)), list(map(rate, beside))
             p = exact.slower(fast, other)
-            if p <= ALPHA_SILENT and exact.area(fast, other) >= AREA and statistics.median(fast) < FAST:
+            if p <= ALPHA_SILENT * part and exact.area(fast, other) >= AREA and statistics.median(fast) < FAST:
                 found.setdefault("slow-" + word, []).append((p, str(about), Side(on, stopped), Side(beside, stopped)))
         every = Side(reached, stopped)
         sizes = [went.curve[-1][1] for went in reached]
