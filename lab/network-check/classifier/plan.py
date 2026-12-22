@@ -60,7 +60,7 @@ DNS_SPACING = 700
 TCP_SPACING = 1500
 UDP_SPACING = 1500
 # The longest silence. TCP sends its first packet again after 1 s and its data after 0.2, 0.4, 0.8 and 1.6 s: with 3 s the
-# loss of one first packet, or of three packets with data, does not end a try. A fourth second would be charged a sixth more.
+# loss of one first packet, or of three packets with data, does not end a try. A fourth second would be charged a fifth more.
 SILENCE = 3000
 # A transfer held to 650 bytes a second (Xue et al., IMC 2022, 5.2) still moves within the sender's longest pause of 6.4 s,
 # where one that was cut never does again. Between the two lies what the word "stopped" means here.

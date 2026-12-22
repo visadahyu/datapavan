@@ -42,16 +42,19 @@ VALUES = {
 }
 # What an outcome costs. A false open weighs more than a false finding, and both more than no word; the figures are the
 # lab's and serve this table alone: the rule does not know them.
-COST = {"false open": 5, "false finding": 3, "other": 1, "no word": 1, "right": 0}
+OPEN_QUESTIONS = "questions without a word"
+COST = {OPEN_QUESTIONS: 0, "false open": 5, "false finding": 3, "other": 1, "no word": 1, "right": 0}
 
 
 def outcomes(networks):
     """For each network, its outcomes as the rule stands now: a counter."""
     found = {}
     for name, (family, run, acts, may) in networks.items():
-        acted, false = score.held(rule.Look(run).look(), acts, may)
+        findings = rule.Look(run).look()
+        acted, false = score.held(findings, acts, may)
         counts = collections.Counter(outcome for outcome, _ in acted)
         counts["false finding"] += len(false)
+        counts[OPEN_QUESTIONS] += sum(one.verdict == rule.UNKNOWN for one in findings)
         found[name] = family, counts
     return found
 
@@ -100,7 +103,7 @@ def thresholds(truths, runs):
         moved = collections.defaultdict(set)
         for value in values:
             for network, (family, counts) in found[value].items():
-                if counts != found[now][network][1]:
+                if any(counts[outcome] != found[now][network][1][outcome] for outcome in COST if COST[outcome] or outcome == "right"):
                     moved[family].add((value, network))
         for family, where in sorted(moved.items()):
             print(f"  moved by {family}: " + ", ".join(f"{network} at {value}" for value, network in sorted(where)[:5])

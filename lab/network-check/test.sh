@@ -3,7 +3,8 @@
 # The network-check lab's own tests. They need no root and no network: a user namespace, iproute2, nftables, OpenSSL,
 # Python 3 and Cargo (whose crates must be in its cache, or are fetched once).
 #
-#   lab/network-check/test.sh quick     the box with a clock of its own (test_box.py), the client's own unit tests and,
+#   lab/network-check/test.sh quick     the box with a clock of its own (test_box.py), the rule's tests on made-up lines
+#                                       (classifier/test_classifier.py), the client's own unit tests and,
 #                                       for real, five modes, the isolation from the host and the ending of a run
 #   lab/network-check/test.sh [whole]   all of it: every mode and confounder (test_modes.py), and the client under
 #                                       every mode and at its caps (test_client.py), and the comparison of routes with
@@ -22,7 +23,7 @@ case "${1:-whole}" in
         "$client Conduct Same.test_battery_combined"
         "test_routes.py Results") ;;
     whole) parts=("$modes Confounders Isolation Ending" "$modes Modes" "$client" "test_routes.py") ;;
-    *) sed -n '3,17s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
+    *) sed -n '3,18s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac
 if ! probe=$(unshare --user --map-root-user --net --mount sh -c 'nft list ruleset && ip link set lo up' 2>&1); then
     echo "no network lab here (a user namespace with nftables): $probe" >&2
@@ -30,6 +31,7 @@ if ! probe=$(unshare --user --map-root-user --net --mount sh -c 'nft list rulese
 fi
 (cd "$HERE/client" && cargo build --release --locked --quiet && cargo test --release --locked --quiet >/dev/null)
 python3 -I "$HERE/test_box.py"
+python3 -I "$HERE/classifier/test_classifier.py"
 # The parts side by side; each one's words are kept until all have ended.
 said="$(mktemp -d)"
 # The parts' own temporary folders go with it, also when a part is ended before it could remove them.
