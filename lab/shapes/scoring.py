@@ -144,8 +144,9 @@ def score(session, r1, r0):
     steady = [_seconds(start, i) for i in label["steady_ms"]]
     out = Scored(outside=len(whole) - sum(len(s) for s in steady))
     said = []
+    # A statement is the session's when it was raised within it: its window may reach into the second the session began in.
     for run in counters.derive(session.trace.events, r1.small_max, r1.counting):
-        said += [s for s in rules.statements(run, r1) if s.uid == label["uid"] and s.first >= whole.start and s.stated <= whole.stop]
+        said += [s for s in rules.statements(run, r1) if s.uid == label["uid"] and whole.start < s.stated <= whole.stop]
     out.statements = len(said)
     # Twice the seconds shared against the window: at least half, in whole numbers.
     out.false = sum(1 for s in said if 2 * sum(_common(range(s.first, s.stated), i) for i in steady) < r1.window_s)
@@ -157,7 +158,7 @@ def score(session, r1, r0):
             continue
         spans = [s for s in said if 2 * _common(range(s.first, s.end), seconds) >= r1.window_s]
         if out.episodes == 0 and spans:
-            out.first = spans[0].stated - (start + interval[0]) / 1000
+            out.first = (spans[0].stated * 1000 - start - interval[0]) / 1000
         out.episodes += 1
         out.missed += not spans
         out.episode_seconds += len(seconds)

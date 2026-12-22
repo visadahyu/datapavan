@@ -1,0 +1,19 @@
+shapes-plan	1
+session	fixture-1
+class	voice-20-dtx
+seconds	3
+reply	u	2	35
+p	0	a	u	90	3
+p	0	p	u	80	0
+p	20000	a	u	91	3
+p	40000	a	u	77	3
+p	60000	a	u	92	3
+p	460000	a	u	70	2
+p	860000	a	u	70	2
+p	1000000	a	u	93	3
+p	1020000	a	u	94	3
+p	1040000	a	u	95	3
+p	1700000	a	u	96	3
+p	1980000	a	u	97	3
+p	2000000	a	u	98	3
+end	13

@@ -1,4 +1,4 @@
-# The shapes lab: offline tools
+# The shapes lab
 
 For a research question (F2): can a steady small-packet upload be told from other steady uploads on the phone, without
 decrypting, from counts of packets and bytes per second, with a known error? [ADR
@@ -18,9 +18,10 @@ python3 -I lab/shapes/shapes.py counts OUT/voice-20-0/trace-0.bin
 python3 -I lab/shapes/shapes.py statements OUT/voice-20-0/trace-0.bin
 python3 -I lab/shapes/shapes.py score OUT/*
 python3 -I lab/shapes/shapes.py rules                  each constant, and where its value comes from
-lab/shapes/test.sh                                     the tools' tests, a few seconds
+lab/shapes/test.sh                                     the tools' tests, a quarter minute
 lab/shapes/test.sh speech                              and every speech table made again, a minute
 lab/shapes/test.sh engine                              and the engine's own code on the shared vectors, a few minutes
+lab/shapes-app/test.sh                                 the sender's tests, and the chain from it to the table, two minutes
 ```
 
 | File | What it is |
@@ -31,10 +32,41 @@ lab/shapes/test.sh engine                              and the engine's own code
 | [classes.py](classes.py) | The classes of traffic, each with its two labels: steady and small, and carrying audio |
 | [scoring.py](scoring.py) | A session's label and files, and the score table |
 | [intervals.py](intervals.py) | The table's 95 % intervals |
+| [plans.py](plans.py) | What each class sends, by moment and size: a plan the sender and its peer play |
+| [peer.py](peer.py) | The sender's other end: gives it the plan, plays its own side, keeps the sender's log |
+| [applog.py](applog.py) | The sender's log, its match with the packets of a trace, and the labels made from it |
+| [capture.py](capture.py) | An emulator's capture turned into a trace, for the first runs |
+| [../shapes-app/](../shapes-app) | The sender: one Android app for every class |
 | [speech/](speech) | The sizes and moments of Opus packets of a conversation nobody had: a made-up script, spoken by a program |
 
 Python with its own library alone, as the repository's other lab tools: the engine does not count packets per second
 yet, so there is no code of its to call, only accounting to follow.
+
+## One sender for every class
+
+A rule tried on sessions of several apps could learn the apps. So one app, the [sender](../shapes-app/AndroidManifest.xml), sends
+every class: it takes a plan from its peer and sends made-up bytes at the plan's moments, over the same four ports, with
+one TLS. It is not told what the plan stands for, and nothing in it depends on the class. `plans --over tls` moves a
+class to another transport, so that none is told by that either.
+
+It talks only to the address it is started with, a literal private or loopback one, and asks for INTERNET and for what a
+foreground service needs. It records nothing and keeps nothing on the phone: its log goes to the peer when the session is over.
+
+**The label comes from the log,** from what was sent and when, not from the plan. Sends are timed from the session's start,
+so a late one moves none after it. One that is more than 200 ms late, as after a sleep of the phone, is left out and logged so,
+and the label is cut there. The session's two marks, datagrams whose sizes come from the plan's hash, find
+the session in a trace that holds many; then each datagram must be there, in order and whole, and on a connection every byte.
+
+**A session on an emulator,** from its capture, before the engine writes a trace of its own:
+
+```
+python3 -I lab/shapes/speech/speech.py make SPEECH
+python3 -I lab/shapes/shapes.py plans PLANS voice-20 telemetry --seconds 300 --speech SPEECH
+python3 -I lab/shapes/peer.py --plans PLANS --out SESSIONS
+adb shell am start -n org.visadahyu.lab.shapesapp/.ShapesLabActivity --es peer 10.0.2.2:18850 --es session voice-20-1
+python3 -I lab/shapes/shapes.py label SESSIONS/voice-20-1 --capture CAPTURE.pcap
+python3 -I lab/shapes/shapes.py score SESSIONS/voice-20-1
+```
 
 ## Speech with nobody's voice
 

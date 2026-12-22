@@ -1,0 +1,68 @@
+package org.visadahyu.lab.shapesapp;
+
+/**
+ * What the app sent, when, and what it left out (lab/shapes/applog.py says the format): the source of the session's labels. In
+ * memory until the session is over, so that keeping it sends and writes nothing meanwhile.
+ */
+final class ShapesLabLog {
+    private final StringBuilder text = new StringBuilder("shapes-log\t1\n");
+    private int lines = 1;
+    private int sent, late, failed;
+    private boolean ended;
+
+    synchronized void head(String session, String planSha256, String family) {
+        line("session\t" + session);
+        line("plan\t" + planSha256);
+        line("family\t" + family);
+    }
+
+    /** Both clocks, read together. */
+    synchronized void clock(ShapesLabClock clock) {
+        line("clock\t" + clock.wallMs() + "\t" + clock.nanos() / 1000);
+    }
+
+    /** A mark sent before or after the session's own time. */
+    synchronized void mark(long us, int size) {
+        line("m\t" + us + "\t" + size);
+    }
+
+    synchronized void sent(long us, int index) {
+        sent++;
+        line("s\t" + us + "\t" + index);
+    }
+
+    synchronized void late(long us, int index) {
+        late++;
+        line("k\t" + us + "\t" + index);
+    }
+
+    synchronized void failed(long us, int index, Exception why) {
+        failed++;
+        line("f\t" + us + "\t" + index + "\t" + why.getClass().getSimpleName());
+    }
+
+    synchronized void reply(long us, char channel, int size) {
+        line("r\t" + us + "\t" + channel + "\t" + size);
+    }
+
+    synchronized void received(char channel, long count, long bytes) {
+        line("d\t" + channel + "\t" + count + "\t" + bytes);
+    }
+
+    /** The whole log; nothing that comes after it is kept. */
+    synchronized String end() {
+        if (!ended) text.append("end\t").append(lines).append('\n');
+        ended = true;
+        return text.toString();
+    }
+
+    synchronized String summary() {
+        return "sent=" + sent + " late=" + late + " failed=" + failed;
+    }
+
+    private void line(String line) {
+        if (ended) return;
+        text.append(line).append('\n');
+        lines++;
+    }
+}

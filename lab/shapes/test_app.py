@@ -1,0 +1,292 @@
+# SPDX-License-Identifier: Apache-2.0
+"""What stands between the shell app and the table: its log (applog.py), a capture of its packets (capture.py) and its peer
+(peer.py). The app's own side is tested on the JVM (lab/shapes-app/test.sh), and the two together in chain.py there."""
+import dataclasses
+import hashlib
+import os
+import socket
+import ssl
+import struct
+import tempfile
+import threading
+import unittest
+
+import applog
+import capture
+import peer
+import plans
+import synthetic
+from applog import LogError
+from plans import AUDIO, STEADY
+from tracefile import TCP, UDP, Packet, Trace, TraceError
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+APP = synthetic.APP
+
+
+def fixture(name):
+    with open(os.path.join(HERE, "testdata", name), encoding="ascii") as f:
+        return f.read()
+
+
+class Log(unittest.TestCase):
+    def setUp(self):
+        # Written by the app's own code on a clock moved by hand (ShapesLabTest.testTheLogsText).
+        self.plan, self.text = plans.parse(fixture("app.plan")), fixture("app.log")
+        self.log = applog.parse(self.text)
+
+    def test_the_apps_log_is_read(self):
+        log = self.log
+        self.assertEqual((log.session, log.plan, log.family), ("fixture-1", self.plan.sha256(), "jvm"))
+        self.assertEqual(log.clocks, [(1_800_000_005_000, 5_000_000), (1_800_000_008_000, 8_000_000)])
+        self.assertEqual(([i for _, i in log.sent], [i for _, i in log.late], log.failed), ([0, 2, 4, 5, 6, 7, 8, 9], [10, 11, 12], [(40_000, 3, "IOException")]))
+        self.assertEqual((log.replies, log.received), ([(1_990_000, "u", 35)], {"u": (12, 3456)}))
+        self.assertEqual([size for _, size in log.marks], applog.mark_sizes(self.plan.sha256()))
+        applog.check(log, self.plan)
+
+    def test_the_label_is_what_was_sent(self):
+        # Steady: 0 to 60 ms (the frame at 40 failed) and 1,000 to 1,040; what came after was left out for lateness. The lone frames at
+        # 460 and 860 ms join the audio, not the steady. (testdata/app.plan)
+        self.assertEqual(applog.intervals(self.log, self.plan, STEADY), [(0, 60_000), (1_000_000, 1_040_000)])
+        self.assertEqual(applog.intervals(self.log, self.plan, AUDIO), [(0, 1_040_000)])
+        label = applog.label(self.log, self.plan, applog.Match(7_250_400, 0, 0, []), "training", 5, [], {"screen": "off"})
+        self.assertEqual((label["from_ms"], label["to_ms"]), (7250, 10250))
+        self.assertEqual((label["steady_ms"], label["audio_ms"]), ([[7250, 7310], [8250, 8290]], [[7250, 8290]]))
+        self.assertEqual((label["class"], label["family"], label["condition"]), ("voice-20-dtx", "jvm", {"screen": "off"}))
+
+    def test_intervals_join_up_to_their_gap(self):
+        for tag, gap in ((STEADY, 250_000), (AUDIO, 1_000_000)):
+            plan = plans.Plan("x", "voice-20", 9, [plans.Send(0, "a", "u", 9, tag)] * 4)
+            log = applog.Log(sent=[(0, 0), (gap, 1), (2 * gap + 1, 2), (3 * gap, 3)])
+            self.assertEqual(applog.intervals(log, plan, tag), [(0, gap), (2 * gap + 1, 3 * gap)])
+        self.assertEqual(applog.intervals(applog.Log(sent=[(5, 0)]), plan, AUDIO), [])  # one send is no interval
+
+    def test_refused(self):
+        for old, new in (("shapes-log\t1", "shapes-log\t2"), ("end\t", "end\t1"), ("s\t0\t0\n", ""), ("family\tjvm", "s\t0\t0"), ("s\t20000\t2", "s\t20000"),
+                         ("s\t20000\t2", "sk\t20000\t2"), ("s\t20000\t2", "s\tx\t2"), ("s\t20000\t2", "clock\t1\t1"), ("s\t20000\t2", "session\tother"), ("m\t-250001", "m\t250001")):
+            self.assertIn(old, self.text)
+            with self.assertRaises(LogError, msg=f"{old!r} {new!r}"):
+                applog.parse(self.text.replace(old, new, 1))
+        for change in (lambda log: log.sent.pop(), lambda log: log.sent.append((9, 0)), lambda log: log.late.append((9, 1)), lambda log: setattr(log, "plan", "0" * 64),
+                       lambda log: setattr(log, "session", "other"), lambda log: log.marks.reverse()):
+            log = applog.parse(self.text)
+            change(log)
+            with self.assertRaises(LogError):
+                applog.check(log, self.plan)
+
+
+def played(name, seconds=12, **more):
+    """A plan played by arithmetic as synthetic.py does, with the marks a phone's session has, in a trace that began 5 s before."""
+    plan = plans.make(name, 2, seconds, **more)
+    trace, log = synthetic.play(plan)
+    log.marks = list(zip((-250_000, seconds * 1_000_000 + 250_000), applog.mark_sizes(log.plan)))
+    marks = [Packet(us, trace.wall_start + us // 1000, 1, APP, False, size, size + 28) for us, size in log.marks]
+    moved = [dataclasses.replace(p, us=p.us + 5_000_000) for p in marks[:1] + trace.events + marks[1:]]
+    # The app gives the peer's packets their answers a moment after they come.
+    log.replies = [(p.us - 5_000_000, "u", p.payload) for p in moved[1:-1] if plan.replies and not p.down and p.protocol == UDP]
+    return plan, log, Trace(trace.wall_start - 5_000, trace.boot_us, moved)
+
+
+class Match(unittest.TestCase):
+    def test_every_class_fits_its_own_trace(self):
+        for name in plans.MAKERS:
+            plan, log, trace = played(name)
+            fit = applog.match(log, plan, trace, APP)
+            self.assertEqual((fit.offset_us, fit.lag_us, fit.problems), (5_000_000, 0, []), name)
+            datagrams = sum(1 for s in plan.sends if s.side == "a" and s.channel == "u") + len(log.replies) + 2
+            self.assertEqual(fit.datagrams, datagrams, name)
+
+    def test_the_session_is_found_among_others(self):
+        one, two = played("telemetry"), played("voice-20")
+        later = [dataclasses.replace(p, us=p.us + 60_000_000) for p in two[2].events]
+        greeting = Packet(1, 0, 1, APP, False, 1, 29)
+        both = Trace(0, 0, [greeting] + one[2].events + [greeting] + later)
+        self.assertEqual(applog.match(one[1], one[0], both, APP).offset_us, 5_000_000)
+        fit = applog.match(two[1], two[0], both, APP)
+        self.assertEqual((fit.offset_us, fit.problems), (65_000_000, []))
+        cut = applog.within(both, fit, two[0])
+        self.assertEqual((len(cut.events), min(p.us for p in cut.events)), (len(later) - 1, 64_750_000))
+
+    def test_a_packet_lost_or_added_does_not_fit(self):
+        plan, log, trace = played("game-sync")
+        at = next(i for i, p in enumerate(trace.events) if i > 50 and not p.down)
+        for events in (trace.events[:at] + trace.events[at + 1 :], trace.events[:at] + [trace.events[at]] + trace.events[at:],
+                       trace.events[:at] + [dataclasses.replace(trace.events[at], payload=trace.events[at].payload + 1)] + trace.events[at + 1 :]):
+            self.assertIn("not in the trace", applog.match(log, plan, Trace(0, 0, events), APP).problems[0])
+        self.assertIn("not in the trace", applog.match(log, plan, trace, APP + 1).problems[0])
+
+    def test_lags(self):
+        plan, log, trace = played("tunnel-keepalive")
+        events = [dataclasses.replace(p, us=p.us + late) for p, late in zip([p for p in trace.events if not p.down], (300, 0, 900))]
+        fit = applog.match(log, plan, Trace(0, 0, events), APP)
+        self.assertEqual((fit.offset_us, fit.lag_us, fit.datagrams), (5_000_300, 900, 3))
+
+    def test_a_connections_bytes(self):
+        for over, name in (("t", "voice-40"), ("s", "upload")):
+            plan, log, trace = played(name, transport=over)
+            writes = [i for i, p in enumerate(trace.events) if p.protocol == TCP and not p.down and p.payload]
+            lost = Trace(0, 0, [p for i, p in enumerate(trace.events) if i != writes[3]])
+            self.assertIn("at least", applog.match(log, plan, lost, APP).problems[0])
+            again = Trace(0, 0, [p for i, p in enumerate(trace.events) for _ in range(2 if i in writes else 1)])
+            self.assertIn("sent again", applog.match(log, plan, again, APP).problems[0])
+
+    def test_a_pause_fits_and_cuts_the_label(self):
+        # The phone slept from 4 to 7 s: what was due then was not sent, and is not in the trace.
+        plan, log, trace = played("game-sync")
+        asleep = lambda us: 4_000_000 <= us < 7_000_000
+        log.late = [(7_000_000, i) for us, i in log.sent if asleep(us)]
+        log.sent = [(us, i) for us, i in log.sent if not asleep(us)]
+        applog.check(log, plan)
+        slept = Trace(0, 0, [p for p in trace.events if p.down or not asleep(p.us - 5_000_000)])
+        self.assertEqual(applog.match(log, plan, slept, APP).problems, [])
+        (a, b), (c, d) = applog.intervals(log, plan, STEADY)
+        self.assertEqual((a, b < 4_000_000, b > 3_900_000, c >= 7_000_000, c < 7_100_000, d > 11_900_000), (0, True, True, True, True, True))
+
+
+def ethernet(source, destination, protocol, ports, payload, fragment=0, kind=0x0800, flags=0x18):
+    head = struct.pack(">HHIIBBHHH", *ports, 0, 0, 5 << 4, flags, 0, 0, 0) if protocol == TCP else struct.pack(">HHHH", *ports, 8 + payload, 0)
+    ip = struct.pack(">BBHHHBBH4s4s", 0x45, 0, 20 + len(head) + payload, 0, fragment, 64, protocol, 0, socket.inet_aton(source), socket.inet_aton(destination))
+    return b"\0" * 12 + struct.pack(">H", kind) + ip + head + b"x" * payload
+
+
+def pcap(*frames, magic=0xA1B2C3D4, order="<", link=1, unit=1):
+    out = struct.pack(order + "IHHiIII", magic, 2, 4, 0, 0, 65535, link)
+    for us, frame in frames:
+        out += struct.pack(order + "4I", us // 1_000_000, us % 1_000_000 * unit, len(frame), len(frame)) + frame
+    return out
+
+
+class Capture(unittest.TestCase):
+    PHONE, HOST, PORT = "10.0.2.15", "10.0.2.2", 18850
+    AT = 1_800_000_000_999_500
+
+    def test_the_sessions_packets_alone(self):
+        up = lambda protocol, port, own, payload: ethernet(self.PHONE, self.HOST, protocol, (own, port), payload)
+        down = lambda protocol, port, own, payload: ethernet(self.HOST, self.PHONE, protocol, (port, own), payload)
+        frames = [up(TCP, self.PORT, 40000, 50), up(UDP, 53, 40001, 40), up(UDP, self.PORT + 1, 40002, 100), down(UDP, self.PORT + 1, 40002, 80),
+                  up(TCP, self.PORT + 3, 40003, 0), down(TCP, self.PORT + 2, 40004, 1200), up(UDP, self.PORT + 4, 40002, 9),
+                  ethernet(self.PHONE, self.HOST, 1, (0, self.PORT + 1), 8), ethernet(self.PHONE, self.HOST, UDP, (40002, self.PORT + 1), 8, kind=0x86DD), b"\0" * 20,
+                  ethernet(self.PHONE, self.HOST, UDP, (40002, self.PORT + 1), 8, fragment=100), up(UDP, self.PORT + 1, 40002, 7)]
+        wanted = [Packet(0, 1_800_000_000_999, 1, 7, False, 100, 128, UDP), Packet(1000, 1_800_000_001_000, 1, 7, True, 80, 108, UDP),
+                  Packet(2000, 1_800_000_001_001, 2, 7, False, 0, 40, TCP), Packet(3000, 1_800_000_001_002, 3, 7, True, 1200, 1240, TCP),
+                  Packet(9000, 1_800_000_001_008, 1, 7, False, 7, 35, UDP)]
+        timed = [(self.AT + 1000 * (i - 2), f) for i, f in enumerate(frames)]
+        for more in ({}, {"order": ">"}, {"magic": 0xA1B23C4D, "unit": 1000}, {"magic": 0xA1B23C4D, "unit": 1000, "order": ">"}):
+            trace = capture.trace(pcap(*timed, **more), self.PORT, 7)
+            self.assertEqual((trace.wall_start, trace.events), (1_800_000_000_999, wanted))
+        # The last packet cut, as when the emulator is killed: the rest stands.
+        self.assertEqual(capture.trace(pcap(*timed)[:-3], self.PORT, 7).events, wanted[:-1])
+
+    def test_refused(self):
+        one = ethernet(self.PHONE, self.HOST, UDP, (4000, self.PORT + 1), 8)
+        for blob in (b"", b"\0" * 40, pcap((0, one), link=101), pcap(), pcap((5, one), (4, one)),
+                     pcap((0, ethernet(self.PHONE, self.HOST, UDP, (4000, self.PORT + 1), 8, fragment=0x2000)))):
+            with self.assertRaises(TraceError):
+                capture.trace(blob, self.PORT, 7)
+
+
+class Peer(unittest.TestCase):
+    """The peer on this computer's loopback, against a client written here: the app's own is in chain.py."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = folder.name
+        os.makedirs(os.path.join(self.folder, "plans"))
+        self.said = []
+        self.peer = None
+        for _ in range(20):  # four ports in a row, wherever they are free
+            try:
+                self.peer = peer.Peer(os.path.join(self.folder, "plans"), os.path.join(self.folder, "out"), port=0, say=self.said.append)
+                break
+            except (OSError, OverflowError):
+                continue
+        thread = threading.Thread(target=self.peer.run)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(self.peer.stopping.set)
+
+    def keep(self, plan, name=None):
+        with open(os.path.join(self.folder, "plans", (name or plan.session) + ".plan"), "w", encoding="ascii") as f:
+            f.write(plan.text())
+
+    def greet(self, words):
+        s = socket.create_connection(("127.0.0.1", self.peer.port), timeout=10)
+        self.addCleanup(s.close)
+        s.sendall(words)
+        return s, s.makefile("rb")
+
+    def test_a_session(self):
+        plan = plans.Plan("t-1", "datachannel", 1, [plans.Send(us, "p", c, 100 + us // 1000) for us in range(0, 1_000_000, 100_000) for c in "ust"])
+        self.keep(plan)
+        control, lines = self.greet(b"shapes 1 t-1\n")
+        _, length, sha256, certificate = lines.readline().split()
+        text = lines.read(int(length))
+        self.assertEqual((text.decode(), sha256.decode()), (plan.text(), plan.sha256()))
+
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
+        context.check_hostname, context.verify_mode = False, ssl.CERT_NONE
+        secure = context.wrap_socket(socket.create_connection(("127.0.0.1", self.peer.port + 3), timeout=10))
+        plain = socket.create_connection(("127.0.0.1", self.peer.port + 2), timeout=10)
+        datagrams = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        for s in (secure, plain, datagrams):
+            self.addCleanup(s.close)
+        self.assertEqual((hashlib.sha256(secure.getpeercert(True)).hexdigest().encode(), secure.version()), (certificate, "TLSv1.3"))
+        datagrams.settimeout(10)
+        datagrams.connect(("127.0.0.1", self.peer.port + 1))
+        datagrams.send(b"H")
+        self.assertEqual(datagrams.recv(10), b"h")
+        control.sendall(b"ready\n")
+        self.assertEqual(lines.readline(), b"go\n")
+        datagrams.send(b"D" * 30)
+        datagrams.send(b"M" * 400)  # a mark is no frame
+        plain.sendall(b"D" * 40)
+        secure.sendall(b"D" * 50)
+        self.assertEqual([len(datagrams.recv(2000)) for _ in range(10)], [100 + 100 * i for i in range(10)])
+        for s in (plain, secure):
+            got = 0
+            while got < 5500:
+                got += len(s.recv(5500 - got))
+        log = applog.Log()
+        words = ["shapes-log\t1", "session\tt-1", f"plan\t{plan.sha256()}", "family\ttest", "clock\t1\t1", "clock\t2\t2"]
+        words += [f"m\t{us}\t{size}" for us, size in zip((-1, 1), applog.mark_sizes(plan.sha256()))]
+        log = ("\n".join(words) + f"\nend\t{len(words)}\n").encode()
+        control.sendall(f"log {len(log)}\n".encode() + log)
+        self.assertEqual(lines.readline(), b"bye\n")
+        kept = {}
+        for n in os.listdir(os.path.join(self.folder, "out", "t-1")):
+            with open(os.path.join(self.folder, "out", "t-1", n), "rb") as f:
+                kept[n] = f.read()
+        self.assertEqual((kept["session.plan"], kept["app.log"]), (text, log))
+        self.assertEqual(kept["peer.txt"].decode(), "received s 1 50\nreceived t 1 40\nreceived u 1 30\nlate 0\nsends 30\n")
+        # Once is enough.
+        self.assertEqual(self.greet(b"shapes 1 t-1\n")[1].readline(), b"no t-1 was played already\n")
+
+    def test_what_it_does_not_play(self):
+        self.keep(plans.make("mqtt", 1, 1, "other"), "misnamed")
+        for words, answer in ((b"shapes 1 none\n", b"no no plan none\n"), (b"shapes 2 x\n", b"no not a greeting\n"), (b"GET / HTTP/1.1\n", b"no not a greeting\n"),
+                              (b"shapes 1 ../plans/misnamed\n", b"no not a greeting\n"), (b"shapes 1 ..\n", b"no not a greeting\n"), (b"shapes 1 misnamed\n", b"no a plan of another name\n")):
+            self.assertEqual(self.greet(words)[1].readline(), answer)
+        # A log that is not the plan's is not kept.
+        self.keep(plans.Plan("t-2", "mqtt", 1, []))
+        control, lines = self.greet(b"shapes 1 t-2\n")
+        lines.read(int(lines.readline().split()[1]))
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as datagrams:
+            datagrams.settimeout(10)
+            datagrams.sendto(b"H", ("127.0.0.1", self.peer.port + 1))
+            datagrams.recv(1)
+        control.sendall(b"ready\nlog 5\nnever")
+        self.assertEqual((lines.readline(), lines.readline()), (b"go\n", b""))
+        self.assertFalse(os.path.exists(os.path.join(self.folder, "out", "t-2")))
+        self.assertTrue(self.said[-1].startswith("session failed: LogError"), self.said)
+
+    def test_where_it_listens(self):
+        for good in ("127.0.0.1", "10.0.0.1", "172.31.0.1", "192.168.1.1"):
+            self.assertEqual(peer.private(good), good)
+        for bad in ("0.0.0.0", "8.8.8.8", "172.32.0.1", "169.254.0.1", "::1", "localhost", "", "010.0.0.1"):
+            with self.assertRaises(ValueError):
+                peer.private(bad)
+
+
+if __name__ == "__main__":
+    unittest.main()

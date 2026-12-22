@@ -2,8 +2,9 @@
 """F2's classes of traffic and their two labels.
 
 - `steady`: the primary target, "a steady small-packet upload" as ADR 0061 decision 3 states it: the class's lab app, while
-  it sends, sends packets at a fixed interval, at least MIN_PER_S a second, each with a payload of at most 300 bytes, for
-  at least one window (30 s). MIN_PER_S lies between the fastest telemetry (a few a second) and the slowest codec frames
+  it sends, sends packets at a fixed interval, at least MIN_PER_S a second, more than half of them with a payload of at
+  most 300 bytes, for at least one window (30 s). More than half, as the ADR's "mostly": a few of a 60 ms frame's
+  packets are larger. MIN_PER_S lies between the fastest telemetry (a few a second) and the slowest codec frames
   modelled (60 ms, 16.7 a second); the ADR gives no number.
 - `audio`: the secondary, research-only target: the upload carries encoded audio.
 

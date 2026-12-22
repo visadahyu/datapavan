@@ -1,0 +1,279 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""The shell app's other end (lab/shapes-app): gives it its plan, plays the peer's side of it, and keeps the app's log.
+
+    python3 -I lab/shapes/peer.py --plans DIR --out DIR [--bind 127.0.0.1] [--port 18850] [--count N]
+
+--plans: a folder of NAME.plan files (plans.py). --out: a folder that gets one folder a session, NAME/, with the plan as it was
+given, the app's log and a line on what the peer sent and received; a session it holds already is refused. --count: stop
+after so many sessions whole; by default on SIGTERM or SIGINT.
+
+Ports, all on --bind, which must be a private or loopback IPv4 address (an emulator reaches the host's 127.0.0.1 as
+10.0.2.2): PORT for the plan and the log (TCP), PORT + 1 for datagrams, PORT + 2 for a TCP connection, PORT + 3 for a TLS
+one, whose certificate is made anew at each start and named to the app by its hash. One session at a time.
+
+A session: the app says `shapes 1 NAME`; the peer answers `plan LENGTH SHA256 CERTIFICATE_SHA256` and the plan, or `no WORDS`; the app
+opens the channels the plan uses, says `ready`, and the peer `go`: both begin half a second later. At the end the app sends
+`log LENGTH` and its log, and the peer says `bye`. All of it is before or after the session's own time.
+"""
+import argparse
+import hashlib
+import ipaddress
+import os
+import signal
+import socket
+import ssl
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import applog  # noqa: E402
+import plans  # noqa: E402
+
+PORT = 18850
+START_AFTER = 0.5
+LARGEST_LOG = 64 * 1024 * 1024
+HELLO, HELLO_BACK, FRAME, MARK = b"H", b"h", b"D", b"M"
+
+
+def private(text):
+    """The IPv4 address `text`, refused unless it is private (RFC 1918) or loopback."""
+    address = ipaddress.IPv4Address(text)
+    nets = ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "127.0.0.0/8")
+    if not any(address in ipaddress.IPv4Network(n) for n in nets):
+        raise ValueError(f"{text} is not a private or loopback address")
+    return str(address)
+
+
+class Refused(Exception):
+    """A session the peer does not play."""
+
+
+class Peer:
+    def __init__(self, plans_dir, out, bind="127.0.0.1", port=PORT, say=lambda words: None):
+        self.plans, self.out, self.say = plans_dir, out, say
+        self.bind = private(bind)
+        self.stopping = threading.Event()
+        self.done = 0
+        self.app = None  # the address the session's datagrams come from
+        self.received = {}
+        self.lock = threading.Lock()
+        self.listeners = {}
+        self.sockets = []
+        try:
+            self.control = self._listen(port)
+            self.port = self.control.getsockname()[1]
+            self.datagrams = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            self.sockets.append(self.datagrams)
+            self.datagrams.bind((self.bind, self.port + 1))
+            self.datagrams.settimeout(0.25)
+            self.listeners = {"t": self._listen(self.port + 2), "s": self._listen(self.port + 3)}
+            self.tls, self.certificate = _tls()
+        except BaseException:
+            self.close()
+            raise
+
+    def _listen(self, port):
+        s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self.sockets.append(s)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind((self.bind, port))
+        s.listen(4)
+        s.settimeout(0.25)
+        return s
+
+    def close(self):
+        for s in self.sockets:
+            s.close()
+
+    def run(self, count=0):
+        """Plays sessions until stopped, or until `count` of them were whole."""
+        reader = threading.Thread(target=self._datagrams)
+        reader.start()
+        try:
+            while not self.stopping.is_set() and not (count and self.done >= count):
+                try:
+                    conn, _ = self.control.accept()
+                except TimeoutError:
+                    continue
+                with conn:
+                    try:
+                        self._session(conn)
+                        self.done += 1
+                    except (Refused, OSError, ValueError) as e:
+                        self.say(f"session failed: {type(e).__name__}: {e}")
+        finally:
+            self.stopping.set()
+            reader.join()
+            self.close()
+
+    def _datagrams(self):
+        while not self.stopping.is_set():
+            try:
+                data, source = self.datagrams.recvfrom(65536)
+            except TimeoutError:
+                continue
+            except OSError:
+                return
+            if data[:1] == HELLO:
+                self.app = source
+                self.datagrams.sendto(HELLO_BACK, source)
+            elif data[:1] != MARK:
+                self._count("u", len(data))
+
+    def _count(self, channel, size):
+        with self.lock:
+            n, total = self.received.get(channel, (0, 0))
+            self.received[channel] = (n + 1, total + size)
+
+    def _session(self, conn):
+        conn.settimeout(15)
+        words = conn.makefile("rb")
+        hello = words.readline(200).decode("ascii", "replace").split()
+        try:
+            plan, text = self._plan(hello)
+        except Refused as e:
+            conn.sendall(f"no {e}\n".encode("ascii"))
+            raise
+        folder = os.path.join(self.out, plan.session)
+        self.app, self.received = None, {}  # before the app has the plan, and may greet
+        conn.sendall(f"plan {len(text)} {hashlib.sha256(text).hexdigest()} {self.certificate}\n".encode("ascii") + text)
+        streams = {}
+        try:
+            used = {s.channel for s in plan.sends}
+            for channel in sorted(used & {"t", "s"}):
+                streams[channel] = self._stream(channel)
+            if words.readline(200) != b"ready\n":
+                raise Refused("the app was not ready")
+            if self.app is None:
+                raise Refused("no greeting on the datagrams' port")
+            conn.sendall(b"go\n")
+            start = time.monotonic() + START_AFTER
+            players = [threading.Thread(target=self._play, args=(plan, c, streams.get(c), start)) for c in sorted(used)]
+            for p in players:
+                p.start()
+            conn.settimeout(plan.seconds + 60)
+            line = words.readline(200).decode("ascii", "replace").split()
+            for p in players:
+                p.join()
+            if len(line) != 2 or line[0] != "log" or not line[1].isdigit() or int(line[1]) > LARGEST_LOG:
+                raise Refused("no log came")
+            log = words.read(int(line[1]))
+            applog.check(applog.parse(log.decode("ascii")), plan)
+            os.makedirs(folder)
+            for name, content in (("session.plan", text), ("app.log", log), ("peer.txt", self._told(plan))):
+                with open(os.path.join(folder, name), "wb") as f:
+                    f.write(content)
+            conn.sendall(b"bye\n")
+            self.say(f"session whole: {plan.session}")
+        finally:
+            for s in streams.values():
+                s.close()
+
+    def _plan(self, hello):
+        if len(hello) != 3 or hello[:2] != ["shapes", "1"] or not plans.NAME.fullmatch(hello[2]) or hello[2].startswith("."):
+            raise Refused("not a greeting")
+        path = os.path.join(self.plans, hello[2] + ".plan")
+        if not os.path.isfile(path):
+            raise Refused(f"no plan {hello[2]}")
+        if os.path.exists(os.path.join(self.out, hello[2])):
+            raise Refused(f"{hello[2]} was played already")
+        with open(path, "rb") as f:
+            text = f.read()
+        plan = plans.parse(text.decode("ascii"))
+        if plan.session != hello[2]:
+            raise Refused("a plan of another name")
+        return plan, text
+
+    def _stream(self, channel):
+        """The app's connection on a channel, read and dropped as it comes."""
+        self.listeners[channel].settimeout(15)
+        conn, _ = self.listeners[channel].accept()
+        conn.settimeout(15)
+        conn.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        if channel == "s":
+            conn = self.tls.wrap_socket(conn, server_side=True)
+        # A bound on both ways, not a blocking socket: a read that waits would hold the TLS connection from the sender.
+        conn.settimeout(5)
+        threading.Thread(target=self._drop, args=(channel, conn), daemon=True).start()
+        return conn
+
+    def _drop(self, channel, conn):
+        while True:
+            try:
+                data = conn.recv(65536)
+            except TimeoutError:
+                continue
+            except (OSError, ValueError):
+                return
+            if not data:
+                return
+            self._count(channel, len(data))
+
+    def _play(self, plan, channel, stream, start):
+        """The peer's sends on one channel, each at its time; one that is late by more than the app's own bound is left out."""
+        for s in plan.sends:
+            if s.side != plans.PEER or s.channel != channel:
+                continue
+            due = start + s.us / 1e6
+            while (wait := due - time.monotonic()) > 0:
+                time.sleep(min(wait, 0.25))
+                if self.stopping.is_set():
+                    return
+            if -wait > applog.LATE_MS / 1000:
+                self._count("late", 1)
+                continue
+            payload = (FRAME * s.size)[: s.size]
+            try:
+                self.datagrams.sendto(payload, self.app) if channel == "u" else stream.sendall(payload)
+            except (OSError, ValueError):
+                return  # the app went away; its missing log says so
+
+    def _told(self, plan):
+        lines = [f"received {c} {n} {size}" for c, (n, size) in sorted(self.received.items()) if c != "late"]
+        late = self.received.get("late", (0, 0))[0]
+        return ("\n".join(lines + [f"late {late}", f"sends {sum(1 for s in plan.sends if s.side == plans.PEER)}"]) + "\n").encode("ascii")
+
+
+def _tls():
+    """A server's TLS context with a certificate made now, and the SHA-256 of that certificate."""
+    with tempfile.TemporaryDirectory() as folder:
+        key, cert = os.path.join(folder, "key.pem"), os.path.join(folder, "cert.pem")
+        subprocess.run(
+            ["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes", "-days", "30",
+             "-subj", "/CN=shapes lab peer", "-keyout", key, "-out", cert], check=True, capture_output=True)
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.minimum_version = ssl.TLSVersion.TLSv1_3
+        context.load_cert_chain(cert, key)
+        with open(cert, encoding="ascii") as f:
+            der = ssl.PEM_cert_to_DER_cert(f.read())
+    return context, hashlib.sha256(der).hexdigest()
+
+
+def main():
+    parser = argparse.ArgumentParser(description="The shell app's other end (lab/shapes/README.md).")
+    parser.add_argument("--plans", required=True)
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--bind", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=PORT)
+    parser.add_argument("--count", type=int, default=0)
+    args = parser.parse_args()
+    os.makedirs(args.out, exist_ok=True)
+    try:
+        peer = Peer(args.plans, args.out, args.bind, args.port, lambda words: print(words, flush=True))
+    except (OSError, ValueError, OverflowError) as e:
+        print(f"peer.py: {type(e).__name__}: {e}", file=sys.stderr)
+        return 1
+    for number in (signal.SIGTERM, signal.SIGINT):
+        signal.signal(number, lambda *_: peer.stopping.set())
+    print(f"peer ready on {args.bind}:{peer.port}", flush=True)
+    peer.run(args.count)
+    return 0 if not args.count or peer.done >= args.count else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

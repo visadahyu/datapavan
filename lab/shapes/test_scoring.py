@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The scorer (scoring.py) on sessions worked out by hand, and the command line (shapes.py) end to end on made-up ones."""
 import contextlib
+import dataclasses
 import hashlib
 import io
 import json
@@ -8,8 +9,10 @@ import os
 import tempfile
 import unittest
 
+import applog
 import classes
 import intervals
+import plans
 import scoring
 import shapes
 import synthetic
@@ -73,6 +76,19 @@ class OneSession(unittest.TestCase):
         events = packets([(0, 20), (22, 27)]) + packets([(22, 27)], down=True)
         s = session("telemetry", events, from_ms=22_000)
         self.assertEqual(score(s), Scored(outside=18, outside_shown=2, statements=1, false=1, windows=3, held=1))
+
+    def test_a_session_that_begins_within_a_second(self):
+        # It sends from 0.2 s on, so second 0 holds 16 packets, near enough to 20 for a spread of a tenth: the window that raises
+        # the statement begins in it, before the session's first whole second, and the statement is the session's still.
+        s = session("game-sync", [p for p in packets([(0, 30)]) if p.us >= 200_000], [(0, 30)], from_ms=0)
+        s.label.update(from_ms=200, to_ms=30_000, steady_ms=[[200, 30_000]])
+        got = score(s)
+        self.assertEqual((got.statements, got.false, got.missed, got.first), (1, 0, 0, 3.8))
+        # One raised as the session's first whole second begins was raised by what came before it.
+        for stated_at, statements in ((4, 0), (3, 1)):
+            s = session("telemetry", packets([(0, 20)]))
+            s.label.update(from_ms=stated_at * 1000)
+            self.assertEqual(score(s).statements, statements)
 
     def test_missed(self):
         # The first episode is quiet; the statement of the second does not count for it, nor give a first time.
@@ -199,12 +215,10 @@ class Labels(unittest.TestCase):
 
     def test_every_class_has_a_generator_and_a_label(self):
         for name in classes.CLASSES:
-            trace, steady, audio = synthetic.make(name, 5, 60)
-            self.assertTrue(trace.synthetic)
-            self.assertTrue(trace.events, name)
-            label = session(name, [], to=60).label if not any(classes.CLASSES[name]) else None
-            if label is None:
-                session(name, [], [(a / 1000, b / 1000) for a, b in steady], [(a / 1000, b / 1000) for a, b in audio], to=60)
+            trace, plan, label = synthetic.make(name, 5, 60)
+            self.assertTrue(trace.synthetic and trace.events, name)
+            self.assertEqual((label["class"], label["split"], label["condition"]), (name, "test", plan.detail))
+            scoring.check_label(label)
 
     def test_which_sessions_may_be_read(self):
         s = lambda split, start=WALL: session("mqtt", [], split=split, start=start)
@@ -238,31 +252,31 @@ class CommandLine(unittest.TestCase):
         lines = out.splitlines()
         self.assertEqual((status, lines[0]), (0, "# Made-up sessions: this table tests the tools. It measures no rule."))
         table = [dict(zip(lines[2].split("\t"), line.split("\t"))) for line in lines[3:]]
-        self.assertEqual([r["class"] for r in table], list(classes.CLASSES))
+        self.assertEqual(list(dict.fromkeys(r["class"] for r in table)), list(classes.CLASSES))
         self.assertEqual({r["split"] for r in table}, {"test"})
         by = {r["class"]: r for r in table}
         self.assertEqual((by["voice-20"]["missed"], by["telemetry"]["statements"], by["acks-quic"]["false"]), ("0", "0", "2"))
 
-        trace = os.path.join(made, "voice-20-0", "trace-0.bin")
+        trace = os.path.join(made, "voice-20-1", "trace-0.bin")
         status, out, _ = self.run_("counts", trace)
         first = dict(zip(*(line.split("\t") for line in out.splitlines()[:2])))
         self.assertEqual((first["run"], first["second"], first["uid"]), ("0", "0", "10001"))
-        self.assertLess(abs(int(first["up"]) - 50), 3)
+        self.assertEqual(first["up"], "51")  # 50 frames and one control datagram
         status, out, _ = self.run_("statements", trace)
         said = out.splitlines()[1].split("\t")
-        self.assertEqual((said[:4], said[5]), (["0", "10001", "0", "30"], "50"))
+        self.assertEqual((said[:4], said[5]), (["0", "10001", "0", "30"], "51"))
 
         # A file that is not the one the label names; and a synthetic trace said to be training.
-        with open(os.path.join(made, "mqtt-0", "trace-0.bin"), "ab") as f:
+        with open(os.path.join(made, "mqtt-1", "trace-0.bin"), "ab") as f:
             f.write(b"\0")
-        self.assertIn("is not the file the label names", self.run_("score", os.path.join(made, "mqtt-0"))[2])
-        path = os.path.join(made, "mqtt-1", "session.json")
+        self.assertIn("is not the file the label names", self.run_("score", os.path.join(made, "mqtt-1"))[2])
+        path = os.path.join(made, "mqtt-2", "session.json")
         with open(path, encoding="utf-8") as f:
             label = json.load(f)
         label["split"] = "training"
         with open(path, "w", encoding="utf-8") as f:
             json.dump(label, f)
-        status, out, err = self.run_("score", os.path.join(made, "mqtt-1"))
+        status, out, err = self.run_("score", os.path.join(made, "mqtt-2"))
         self.assertEqual((status, out), (1, ""))
         self.assertIn("synthetic traces are for the split test", err)
 
@@ -288,6 +302,44 @@ class CommandLine(unittest.TestCase):
         self.assertIn('"window_s": 4', out)
         row = dict(zip(scoring.COLUMNS, out.splitlines()[-1].split("\t")[1:]))
         self.assertEqual((row["first_median_s"], row["missed"]), ("4.0", "0"))
+
+    def test_plans_and_a_played_sessions_label(self):
+        out = os.path.join(self.folder, "plans")
+        self.assertEqual(self.run_("plans", out, "all", "--seconds", "5", "--over", "tls")[0], 0)
+        self.assertEqual(len(os.listdir(out)), len(classes.CLASSES) - 2)
+        status, said, _ = self.run_("plans", out, "game-sync", "--seconds", "40", "--seed", "3", "--sessions", "2")
+        self.assertEqual((status, said.split()), (0, ["game-sync-3", "game-sync-4"]))
+        self.assertIn("FileExistsError", self.run_("plans", out, "game-sync", "--seed", "3")[2])
+        self.assertIn("unknown class", self.run_("plans", out, "walkie")[2])
+
+        with open(os.path.join(out, "game-sync-3.plan"), encoding="ascii") as f:
+            plan = plans.parse(f.read())
+        trace, log = synthetic.play(plan)
+        trace.synthetic = False
+        lines = ["shapes-log\t1", f"session\t{plan.session}", f"plan\t{plan.sha256()}", "family\tshell", "clock\t1\t1", "clock\t2\t2"]
+        marks = list(zip((-100, 40_100_000), applog.mark_sizes(plan.sha256())))
+        lines += [f"m\t{us}\t{size}" for us, size in marks] + [f"s\t{us}\t{i}" for us, i in log.sent]
+        before, after = (Packet(us + 1000, trace.wall_start + us // 1000, 1, APP, False, size, size + 28) for us, size in marks)
+        trace.events = [before] + [dataclasses.replace(p, us=p.us + 1000) for p in trace.events] + [after]
+        folder = os.path.join(self.folder, "played")
+        os.makedirs(folder)
+        for name, content in (("session.plan", plan.text()), ("app.log", "\n".join(lines) + f"\nend\t{len(lines)}\n")):
+            with open(os.path.join(folder, name), "w", encoding="ascii") as f:
+                f.write(content)
+        whole = os.path.join(self.folder, "whole.bin")
+        with open(whole, "wb") as f:
+            f.write(encode(trace))
+        status, said, err = self.run_("label", folder, "--trace", whole, "--condition", "screen=off")
+        self.assertEqual((status, err), (0, ""))
+        status, table, _ = self.run_("score", folder)
+        self.assertTrue(table.startswith("# Training sessions"))
+        row = dict(zip(scoring.COLUMNS, table.splitlines()[-1].split("\t")[1:]))
+        self.assertEqual((row["class"], row["condition"], row["family"], row["missed"], row["false"]), ("game-sync", f"hz={plan.detail['hz']},screen=off", "shell", "0", "0"))
+        # A second label would hide the first.
+        self.assertIn("FileExistsError", self.run_("label", folder, "--trace", whole)[2])
+        with open(whole, "wb") as f:
+            f.write(encode(Trace(WALL, 0, trace.events[1:])))
+        self.assertIn("not in the trace", self.run_("label", folder, "--trace", whole)[2])
 
     def test_a_file_outside_the_sessions_folder(self):
         s = session("mqtt", [], files=[{"name": "../t.bin", "sha256": ""}])
