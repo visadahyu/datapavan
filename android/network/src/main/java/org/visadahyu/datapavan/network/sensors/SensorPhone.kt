@@ -23,6 +23,7 @@ import android.provider.Settings
 import android.telephony.PhoneStateListener
 import android.telephony.TelephonyManager
 import android.util.Log
+import androidx.annotation.ChecksSdkIntAtLeast
 import java.util.concurrent.Executor
 import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.SystemBroadcasts
@@ -100,6 +101,7 @@ internal class AndroidPhone(service: Context) : SensorPhone {
     private val handler by lazy { Handler(thread.looper) }
 
     override val own: String get() = context.packageName
+    @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
     override val toldEveryMode: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
     /** What [watch] registered, for [unwatch]; the handler's thread only, but the screen's receiver. */
