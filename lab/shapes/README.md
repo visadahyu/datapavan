@@ -36,6 +36,7 @@ lab/shapes-app/test.sh                                 the sender's tests, and t
 | [plans.py](plans.py) | What each class sends, by moment and size: a plan the sender and its peer play |
 | [peer.py](peer.py) | The sender's other end: gives it the plan, plays its own side, keeps the sender's log |
 | [applog.py](applog.py) | The sender's log, its match with the packets of a trace, and the labels made from it |
+| [external.py](external.py) | The registered rules on a public dataset of real apps' calls and chats, written with the dataset unopened |
 | [capture.py](capture.py) | An emulator's capture turned into a trace, for the first runs |
 | [../shapes-app/](../shapes-app) | The sender: one Android app for every class |
 | [speech/](speech) | The sizes and moments of Opus packets of a conversation nobody had: a made-up script, spoken by a program |
@@ -100,5 +101,8 @@ person, and no packet trace is published.
   be that of the mix the lab chose.
 - **Held-out and external sessions** are read only with a registration's constants (`--registration`), and a held-out session
   recorded before the registration is refused.
+- **The external check is no error.** Nobody of the lab made that traffic, so where it is steady and small is not known: its table says how
+  often the rule states anything. `external.py` reads nothing without a registration, writes no file, since the dataset's
+  licence lets nobody share what is adapted from it, and stops where a file is not as the public descriptions say.
 - **A trace is never published.** The sizes of speech packets can tell what was said; the counts per second may be
   published.
