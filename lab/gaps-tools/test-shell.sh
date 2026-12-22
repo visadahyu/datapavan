@@ -1278,10 +1278,10 @@ lines() { [ -f "$1" ] && grep -c "$2" "$1" || echo 0; }
 # The floor of free memory: one megabyte under it, the run is refused before anything starts, and its ledger line says why; with
 # just enough, the runs below go on. A real run reads the computer's own figure, by a line that takes nothing from outside.
 memory $((ENOUGH - 1))
-run 1 short FAKE_PROC=refused
+run 2 short FAKE_PROC=refused
 expect 2 "$status" "a run without the memory ($(tail -3 "$H/short.log"))"
 contains "$(cat "$H/short.log")" "only 18431 MB of memory available; 14 GB must stay free beside the emulator's 4096 MB" "the reason, on the terminal"
-contains "$(tail -1 "$LEDGER")" ",refused,boot 1 of 1 (none): only 18431 MB of memory available" "the refused run's ledger line"
+contains "$(tail -1 "$LEDGER")" ",refused,boot 1 of 2 (none): only 18431 MB of memory available" "the refused run's ledger line"
 [ ! -e "$H/state/emu.pid" ] || fail "an emulator was started without the memory"
 ok
 memory "$ENOUGH"
@@ -1307,7 +1307,7 @@ out=$("$R/lab/promote.sh" "$R/build/gaps-out/done" 2>&1) || fail "the done run d
 contains "$(tail -1 "$LEDGER")" ",promoted,runs/done" "the promoted run's ledger line"
 
 # A boot whose identity answers in another shape: unread, each of it, and never none.
-run 1 foreign FAKE_PROC=refused FAKE_FACTS=foreign
+run 2 foreign FAKE_PROC=refused FAKE_FACTS=foreign
 expect 0 "$status" "a run whose image's facts are not read ($(tail -3 "$H/foreign.log"))"
 expect "fingerprint unread security_patch unread play_update unread resolver unread connectivity_module unread build_id unread" \
     "$(cat "$R/build/gaps-out/foreign/"{image,run}.txt "$R/build/gaps-out/foreign/boot-1/"{image,run}.txt 2>/dev/null | grep -E '^(fingerprint|security_patch|play_update|resolver|connectivity_module|build_id) ' | paste -sd' ' -)" "facts nobody read"
