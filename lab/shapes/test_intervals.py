@@ -94,9 +94,10 @@ class NegativeBinomial(unittest.TestCase):
 
 class Proportions(unittest.TestCase):
     def test_wilson(self):
-        # The four examples of Newcombe's comparison (Statistics in Medicine 17, 1998), each end checked by its definition:
-        # (p - x)^2 = z^2 x (1 - x) / n at both.
-        for events, trials, low, high in ((81, 263, 0.2553, 0.3662), (15, 148, 0.0624, 0.1605), (0, 20, 0, 0.1611), (1, 29, 0.0061, 0.1718)):
+        # Computed here, not read in a source: each end is checked by the interval's definition, (p - x)^2 = z^2 x (1 - x) / n.
+        # The counts are those Newcombe compared seven methods on (Statistics in Medicine 17, 857-872, 1998, Table I, as
+        # others' code cites it); his table was not read, so these are not said to be his values.
+        for events, trials, low, high in ((81, 263, 0.2553, 0.3662), (15, 148, 0.0624, 0.1605), (0, 20, 0, 0.1611), (1, 29, 0.0061, 0.1718), (20, 20, 0.8389, 1), (1, 1, 0.2065, 1)):
             got = intervals.wilson(events, trials)
             self.assertEqual([round(x, 4) for x in got], [low, high])
             for x in got:
@@ -119,6 +120,13 @@ class Proportions(unittest.TestCase):
             self.assertAlmostEqual(got[1], high, 6)
         self.assertAlmostEqual(intervals.design_effect([5, 9], [20, 20]), 1.758242, 6)
         self.assertAlmostEqual(intervals.design_effect([1, 12, 2], twenty[:3]), 9.866667, 6)
+
+    def test_clusters_of_one_trial_are_trials(self):
+        # 1 of 2, each its own cluster: V = 2 (1/4 + 1/4) / 4 = 1/4 against 1/8 for a binomial, so n is 1; t is 12.706.
+        self.assertAlmostEqual(intervals.design_effect([1, 0], [1, 1]), 2, 12)
+        low, high = intervals.cluster_wilson([1, 0], [1, 1])
+        self.assertAlmostEqual(low + high, 1, 12)
+        self.assertAlmostEqual((0.5 - low) ** 2, 12.706205**2 * low * (1 - low), 9)
 
     def test_none_or_all_counts_the_clusters(self):
         # 0 of 100 in 5 clusters is 0 of 5: t^2 / (5 + t^2) = 7.708647 / 12.708647.

@@ -54,6 +54,10 @@ class Log(unittest.TestCase):
         self.assertEqual((label["steady_ms"], label["audio_ms"]), ([[7250, 7310], [8250, 8290]], [[7250, 8290]]))
         self.assertEqual((label["class"], label["family"], label["condition"]), ("voice-20-dtx", "jvm", {"screen": "off"}))
 
+    def test_the_apps_constants_are_these(self):
+        with open(os.path.join(HERE, "..", "shapes-app", "src", "org", "visadahyu", "lab", "shapesapp", "ShapesLabPacer.java"), encoding="utf-8") as f:
+            self.assertIn(f"LATE_US = {applog.LATE_MS}_000;", f.read())
+
     def test_intervals_join_up_to_their_gap(self):
         for tag, gap in ((STEADY, 250_000), (AUDIO, 1_000_000)):
             plan = plans.Plan("x", "voice-20", 9, [plans.Send(0, "a", "u", 9, tag)] * 4)
@@ -130,6 +134,17 @@ class Match(unittest.TestCase):
             again = Trace(0, 0, [p for i, p in enumerate(trace.events) for _ in range(2 if i in writes else 1)])
             self.assertIn("sent again", applog.match(log, plan, again, APP).problems[0])
 
+    def test_the_bytes_of_the_sessions_own_time(self):
+        # The plan before it and the log after it cross on another connection, and are not the session's.
+        plan, log, trace = played("upload", 3)
+        around = [Packet(5_000_000 + us, 0, 9, APP, False, 5000, 5052, TCP) for us in (-400_001, 3_900_001)]
+        self.assertEqual(applog.match(log, plan, Trace(0, 0, trace.events + around), APP).problems, [])
+        for us in (-400_000, 3_900_000):
+            within = Packet(5_000_000 + us, 0, 9, APP, False, 5000 + sum(s.size for s in plan.sends) // 50, 65000, TCP)
+            self.assertIn("another connection's", applog.match(log, plan, Trace(0, 0, trace.events + [within]), APP).problems[0])
+        # Each write is one record of TLS at the least: 22 bytes, and 16 more where the sender pads.
+        self.assertEqual((applog.TLS_RECORD, applog.TLS_PADDING), (22, 16))
+
     def test_a_pause_fits_and_cuts_the_label(self):
         # The phone slept from 4 to 7 s: what was due then was not sent, and is not in the trace.
         plan, log, trace = played("game-sync")
@@ -177,9 +192,15 @@ class Capture(unittest.TestCase):
         # The last packet cut, as when the emulator is killed: the rest stands.
         self.assertEqual(capture.trace(pcap(*timed)[:-3], self.PORT, 7).events, wanted[:-1])
 
+    def test_flows_and_cut_packets(self):
+        up, down = ((lambda own, a=a, b=b, back=back: ethernet(a, b, UDP, (self.PORT + 1, own) if back else (own, self.PORT + 1), 8)) for a, b, back in ((self.PHONE, self.HOST, False), (self.HOST, self.PHONE, True)))
+        trace = capture.trace(pcap((0, up(4000)), (1, down(4001)), (2, up(4001)), (3, down(4000)), (4, up(4000)[:41]), (5, up(4000)[:42])), self.PORT, 7)
+        # A frame kept only up to the ports' header is read, one byte less is passed over.
+        self.assertEqual([(p.us, p.flow, p.payload) for p in trace.events], [(0, 1, 8), (1, 2, 8), (2, 2, 8), (3, 1, 8), (5, 1, 8)])
+
     def test_refused(self):
         one = ethernet(self.PHONE, self.HOST, UDP, (4000, self.PORT + 1), 8)
-        for blob in (b"", b"\0" * 40, pcap((0, one), link=101), pcap(), pcap((5, one), (4, one)),
+        for blob in (b"", b"\0" * 40, pcap()[:20], pcap((0, one), link=101), pcap(), pcap((5, one), (4, one)),
                      pcap((0, ethernet(self.PHONE, self.HOST, UDP, (4000, self.PORT + 1), 8, fragment=0x2000)))):
             with self.assertRaises(TraceError):
                 capture.trace(blob, self.PORT, 7)

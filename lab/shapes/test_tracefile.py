@@ -18,6 +18,11 @@ class Format(unittest.TestCase):
             "0100000000000000" "0201000000000000" "0300000000000000" "04000000" "0500" "3900" "00" "06" "0000",
         )
 
+    def test_the_bits(self):
+        for event, bits in ((UP, 0), (Packet(1, 1, 1, 1, True, 1, 1), 1), (Packet(1, 1, 1, 1, False, 1, 1, held=True), 2), (Packet(1, 1, 1, 1, True, 1, 1, held=True), 3), (Marker(1, 1, 1), 4)):
+            blob = encode(Trace(1, 1, [event]))
+            self.assertEqual((blob[HEADER.size + 32], decode([blob]).events), (bits, [event]))
+
     def test_round_trip(self):
         for synthetic in (False, True):
             trace = Trace(1_800_000_000_123, 77, EVENTS, 0, synthetic)
