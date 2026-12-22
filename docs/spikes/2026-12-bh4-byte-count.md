@@ -196,6 +196,24 @@ the list kept), and nothing of it left outside, by either kind, on any of the si
   which is blind on Android 10 and loose by tens of kB elsewhere, and not what the app handed to TCP.
 - **What it does not cover:** a lookup in the gap, a chained or tunnelled app, an address clash, a first start.
 
+## Part 3's rule (unfinished: a design, not in the check yet, and with no run)
+
+The maintainer decided on 2026-12-22 that Advanced says what went outside the tunnel in three parts. The third, "at least N went
+around the tunnel" while it runs, from Android 12 on, needs a rule fixed before a run of its own. What it is to be:
+
+- **The rule above, less, from the sent side, all that the VPN's interface dropped in the window,** whoever sent it. An app is given
+  beneath at most what the kernel counted for it on the VPN's network: what the tunnel had of it, what was charged to it, what the
+  tunnel could not name, and what was dropped. So with all four taken off, what is left went around.
+- **What was dropped:** the growth of `TrafficStats`' sent count, over every `tun` interface by name, less the growth of all that the
+  tunnel read. By name, since a replacement brings the other of two names, and a name's count goes on when it comes back.
+- **All that the tunnel read,** from the log: every flow's sent bytes, and TCP's received ones once more, which the engine's own
+  listener sends over the tunnel to be handed to the app. In run 51009439922 that left 0 to 2 kB unaccounted for in most windows
+  whose apps were idle at both ends, and all of the flood's drops (`flood-b`). It is short by megabytes across a replacement,
+  where the reader read one interface's name alone.
+- **The order of a reading:** the interface, the tunnel, Android, the tunnel, the interface. A window takes the first two at its
+  start and the last two at its end, so that what moves meanwhile makes the statement smaller and never larger.
+- **The floor stays 64 KB,** from the design. No figure of a run may change the rule once it is fixed.
+
 ## Where the evidence is
 
 - **In the repository:** the check's summary of each of the six versions of run 51009439922, from its logs, in
