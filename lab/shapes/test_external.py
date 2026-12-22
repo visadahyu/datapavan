@@ -52,6 +52,8 @@ class Reading(unittest.TestCase):
         c = capture(NAME, text(flow(call), flow([(-2.5, True, 9), (9.5, False, 9)], "com.example.other", "Unknown"), flow([(0.3, True, 5)], how="most-common")))
         self.assertEqual((c.app, c.activity, c.void, c.guessed), (APP, "audiocall", None, 1))
         self.assertEqual(c.span, range(T - 2, T + 9))  # the capture's, of any app
+        spread = capture(NAME, text(flow([(3, True, 1), (0, True, 1), (7, True, 1), (5, True, 1)])))
+        self.assertEqual(spread.span, range(T, T + 7))
         self.assertEqual([(p.us - T * 1_000_000, p.wall - T * 1000, p.flow, p.uid, p.down, p.payload, p.wire, p.protocol) for p in c.packets],
                          [(250_000, 250, 1, 1, False, 100, 128, UDP), (300_000, 300, 2, 1, False, 5, 33, UDP), (500_000, 500, 1, 1, True, 200, 228, UDP), (3_750_000, 3750, 1, 1, False, 0, 28, UDP)])
 
@@ -130,11 +132,20 @@ class Reading(unittest.TestCase):
 class Table(unittest.TestCase):
     RULE = R1(window_s=4, spread_pm=100)
 
-    def row(self, *captures):
+    def test_two_statements_and_a_hold(self):
+        # Stated at 14 and at 24, each shown 1 s past its last window and 2 more by the hold; the breaks of 5 s are longer than it.
+        twice = capture(NAME, text(flow(steady(10, 15) + steady(20, 25)), flow([(0, True, 1), (40, True, 1)], "com.example.other")))
+        once = capture(NAME, text(flow(steady(10, 15)), flow([(0, True, 1), (40, True, 1)], "com.example.other")))
+        r = self.row(twice, once, rule=R1(window_s=4, spread_pm=100, hold_s=2))
+        self.assertEqual((r["statements"], r["first_median_s"], r["shown_share"]), ("3", "14", f"{3 * 4 / 80:.3f}"))
+        _, _, low, high = intervals.negative_binomial([2, 1], [40 / 3600] * 2)
+        self.assertEqual((r["nb_low"], r["nb_high"]), (f"{low:.3f}", f"{high:.3f}"))
+
+    def row(self, *captures, rule=None):
         row = external.Row()
         for c in captures:
             self.assertIsNone(c.void)
-            external.add(row, c, self.RULE, R0())
+            external.add(row, c, rule or self.RULE, R0())
         return dict(zip(external.COLUMNS, external.cells(APP, captures[0].activity, row)))
 
     def test_a_row(self):
