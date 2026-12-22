@@ -9,7 +9,8 @@ import java.util.function.LongSupplier;
  * check.py's table of roles gives each app's):
  *
  * - {@code ws}: a WebSocket kept open, a sign of life each {@code every} seconds ({@code beat}: {@code ping}, a WebSocket
- *   ping; {@code message}, a text of the app's own; {@code empty}, an empty text, as long as a ping), each answered by the
+ *   ping; {@code message}, a text of the app's own; {@code empty}, an empty text, as long as a ping; {@code none}, no sign
+ *   of life of its own: it only answers the server's messages), each answered by the
  *   server within 20 s or the connection is given up; opened again when it ends, after 2 s, then 4, up to 60;
  * - {@code stack}: a connection on which the app says nothing after its first request, kept open by TCP's own keep-alive;
  * - {@code poll}: a small request each {@code every} seconds, on the connection of the last one while the server keeps it;
@@ -165,14 +166,14 @@ final class ConnRole implements Runnable {
     private String path(String of) {
         StringBuilder path = new StringBuilder(of).append("?role=").append(word("role", "-")).append("&conn=").append(conn)
                 .append("&at=").append(System.currentTimeMillis());
-        for (String key : new String[] {"drop", "quiet", "push", "idle"}) {
+        for (String key : new String[] {"drop", "quiet", "push", "says", "idle"}) {
             if (asked.containsKey(key)) path.append('&').append(key).append('=').append(asked.get(key));
         }
         return path.toString();
     }
 
     private String live(ConnLink link, long every) throws IOException {
-        long next = clock.getAsLong() + every;
+        long next = word("beat", "ping").equals("none") ? FOREVER : clock.getAsLong() + every;
         long answerBy = FOREVER;
         while (!stopped) {
             ConnLink.Frame frame = link.read(Math.min(next, answerBy));

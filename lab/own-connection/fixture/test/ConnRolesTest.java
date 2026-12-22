@@ -62,6 +62,7 @@ public final class ConnRolesTest {
                 Map.of("role", "ping", "do", "ws", "beat", "ping", "every", "1", "quiet", "5"),
                 Map.of("role", "message", "do", "ws", "beat", "message", "every", "1", "drop", "3"),
                 Map.of("role", "empty", "do", "ws", "beat", "empty", "every", "1"),
+                Map.of("role", "irregular", "do", "ws", "beat", "none", "says", "1.2.5"),
                 Map.of("role", "stack", "do", "stack", "every", "1"),
                 Map.of("role", "poll", "do", "poll", "every", "3", "idle", "1", "size", "2000"),
                 Map.of("role", "kept", "do", "poll", "every", "1", "size", "300"),
@@ -87,6 +88,8 @@ public final class ConnRolesTest {
         check(said.get("message").count("kind=open") >= 2 && said.get("message").count("why=EOFException:server-closed") >= 1,
                 "opened again after the server dropped it", said.get("message"));
         check(said.get("empty").count("kind=beat") >= 7, "an empty text each second", said.get("empty"));
+        check(said.get("irregular").count("kind=message") == 3 && said.get("irregular").count("kind=beat") == 0
+                && said.get("irregular").count("kind=open") == 1, "only answers, three times", said.get("irregular"));
         check(said.get("stack").count("kind=stack seconds=1") == 1 && said.get("stack").count("kind=beat") == 0, "TCP's keep-alive alone", said.get("stack"));
         check(said.get("poll").count("kind=open") >= 2 && said.get("poll").count("why=server-closed-idle") >= 1, "a connection for each poll", said.get("poll"));
         check(said.get("poll").held < 1500, "a poll's connection held after the server closed it", said.get("poll"));

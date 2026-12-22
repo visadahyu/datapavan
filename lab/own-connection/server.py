@@ -12,7 +12,8 @@ connection's number, and `at` the device's clock in milliseconds, so that the tw
 
     /ws      a WebSocket (RFC 6455). A ping is answered by its pong, an empty text by an empty text, {"beat":"N"} by
              {"ok":"N"}. drop=S: the server ends the connection after S seconds; quiet=S: it ends it once nothing came for
-             S seconds, as servers do; push=1: it sends a message of its own now and then, which the app answers
+             S seconds, as servers do; push=1: it sends a message of its own now and then, which the app answers; says=A.B.C:
+             it does so A, B and C seconds after the connection opened
     /get     size=N: a body of N made-up bytes; idle=S: the connection is ended once nothing was asked for S seconds, 0
              for never. Any number of requests on one connection
     /down    pace=N: a body with no end, N bytes a second
@@ -145,8 +146,16 @@ class Server:
         now = time.monotonic
         ends = now() + float(ask["drop"]) if "drop" in ask else float("inf")
         quiet = float(ask.get("quiet", 0)) or float("inf")
-        pushes = ask.get("push") == "1"
-        next_push, pushed, heard = now() + self.random.uniform(40, 400) if pushes else float("inf"), 0, now()
+        opened, pushed, heard = now(), 0, now()
+        says = [opened + int(s) for s in ask["says"].split(".")] if "says" in ask else None
+
+        def after(at):
+            """When the server speaks next."""
+            if says is not None:
+                return says.pop(0) if says else float("inf")
+            return at + self.random.uniform(40, 400) if ask.get("push") == "1" else float("inf")
+
+        next_push = after(opened)
         reading = asyncio.ensure_future(read_frame(reader))
         try:
             while True:
@@ -176,7 +185,7 @@ class Server:
                     pushed += 1
                     writer.write(frame(TEXT, f'{{"msg":"{pushed:06d}","text":"made up by the lab"}}'.encode()))
                     self.note(ask, "push", n=pushed)
-                    next_push = now() + self.random.uniform(40, 400)
+                    next_push = after(now())
         finally:
             reading.cancel()
             with contextlib.suppress(BaseException):
@@ -240,6 +249,11 @@ async def tests(folder):
         reader, writer, _ = await connect("/ws?role=c&conn=2&at=5")
         writer.write(masked(CLOSE, b""))
         assert await asyncio.wait_for(reader.read(), 5) == b""
+        reader, writer, _ = await connect("/ws?role=g&conn=1&at=5&says=1.2")
+        begun = time.monotonic()
+        for n, by in ((b"000001", 1), (b"000002", 2)):
+            assert n in await asyncio.wait_for(reader.readuntil(b"}"), 5) and by - 0.2 < time.monotonic() - begun < by + 0.8, "not at its time"
+        writer.close()
         reader, writer, head = await connect("/get?role=d&conn=1&at=5&size=100000&idle=0.4")
         assert "Content-Length: 100000" in head and len(await reader.readexactly(100000)) == 100000
         writer.write(b"GET /get?role=d&conn=1&at=6&size=3&idle=0.4 HTTP/1.1\r\n\r\n")
