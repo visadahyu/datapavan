@@ -268,9 +268,35 @@ its width; one column below 68rem, the side column after the text. */
 <meta itemprop="inLanguage" content="zh"><meta itemprop="url" content="https://datapavan.org/zh/news/landfall-samsung-spyware/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/zh/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
 <p class="lede">Palo Alto Networks 的 Unit 42 发现了一种通过畸形图像文件发送的 Android 间谍软件，它利用了三星的一个漏洞，该漏洞已于 2025 年 4 月修复。样本的时间可追溯到 2024 年 7 月。其代码指向录音以及窃取位置、照片和消息。投递可能无需点按；这一点尚未证实。</p><p>该漏洞位于三星自己的图像库中，修复只能通过安全更新送达手机。</p><p><b>存在争议：</b> Unit 42 尚未将其归因于任何供应商或政府。开发者和受害者数量不明。</p>
-<p class="src">来源： <a href="https://unit42.paloaltonetworks.com/landfall-is-new-commercial-grade-android-spyware/" rel="noreferrer">Unit 42, Palo Alto Networks</a> · <a href="https://techcrunch.com/2025/11/07/landfall-spyware-abused-zero-day-to-hack-samsung-galaxy-phones/" rel="noreferrer">TechCrunch</a></p>
+<h2 id="背景">背景</h2>
+<p>手机会自动解码图片，例如在聊天中显示预览，因此图片库中的漏洞可能让一张特制的图片执行代码。2025 年 8 月，苹果修复了 CVE-2025-43300，这是其处理 DNG 图片（一种原始照片格式）时的一个漏洞，据报道攻击者曾利用过它；同月，一条涉及苹果设备和 WhatsApp 的漏洞利用链引起了关注。Palo Alto Networks 旗下 Unit 42 的研究人员在寻找那个 iOS 漏洞利用程序的样本时，发现了另外的东西。</p>
+<h2 id="事件经过">事件经过</h2>
+<p>2025 年 11 月 7 日，Unit 42 发布了对 LANDFALL 的分析，这是一款专为三星 Galaxy 手机打造的 Android 间谍软件。它隐藏在格式异常的 DNG 图片文件中，这些文件利用了三星图像处理库中的漏洞 CVE-2025-21042。这些文件在 2024 年至 2025 年初陆续被上传到恶意软件扫描服务 VirusTotal；最早的可追溯到 2024 年 7 月。它们的文件名，例如“WhatsApp Image 2025-02-10 at 4.54.17 PM.jpeg”，表明它们是通过 WhatsApp 发送的。Unit 42 没有在 WhatsApp 本身发现任何未知漏洞。</p>
+<p>在三星因收到攻击报告而于 2025 年 4 月修复该漏洞之前，它已在野外被利用。2025 年 9 月，三星又修复了同一个库中的第二个漏洞 CVE-2025-21043。Unit 42 称 LANDFALL 属于商业级间谍软件。它分析的部分是一个加载器，可以收集设备和 SIM 卡的详细信息并加载更多组件；其代码显示它能录制麦克风和通话、追踪位置，并窃取照片、联系人、通话记录、消息、文件和浏览历史。Unit 42 没有获得后续阶段的组件，因此这些能力是从代码中读出的，并非都看到实际运行。</p>
+<h2 id="受影响的人群">受影响的人群</h2>
+<p>三星 Galaxy 手机。该间谍软件的代码中列出了 Galaxy S22、S23 和 S24 系列以及 Z Fold4 和 Z Flip4。Unit 42 的 Itay Cohen 对 TechCrunch 表示，该漏洞可能也存在于其他 Galaxy 型号上，并影响 Android 13 至 15。VirusTotal 的数据显示，可能的目标位于伊拉克、伊朗、土耳其和摩洛哥；土耳其国家计算机应急响应小组 USOM 已把 LANDFALL 服务器的 IP 地址列为恶意地址。Unit 42 将其描述为针对中东的定向活动，Cohen 则称这是针对特定人员的精准攻击，而不是大规模传播的恶意软件。</p>
+<h2 id="个人可以做什么">个人可以做什么</h2>
+<p>Unit 42 表示，该漏洞自 2025 年 4 月起已被修补，因此目前的三星用户不存在持续的风险，而 2025 年 9 月的修复又增加了针对此类攻击的防护。</p>
+<h2 id="存在争议或尚不清楚之处">存在争议或尚不清楚之处</h2>
+<p>Unit 42 无法将 LANDFALL 归于某个已知的间谍软件供应商或政府。它指出，其服务器和域名模式与 Stealth Falcon 相似，这是一个此前被发现以中东人士为攻击目标的团体；该间谍软件还自称“Bridge Head”，这是几家间谍软件公司为其加载器使用的名称；但 Unit 42 表示，这两点都不构成直接关联。投递过程是否完全不需要受害者点击尚未得到证实：Unit 42 说可能涉及零点击投递。谁开发了该间谍软件、有多少人成为目标，目前都不清楚。三星没有回复 TechCrunch。</p>
+<h2 id="来源">来源</h2>
+<ul>
+<li>Unit 42, Palo Alto Networks，<a href="https://unit42.paloaltonetworks.com/landfall-is-new-commercial-grade-android-spyware/">LANDFALL: New Commercial-Grade Android Spyware in Exploit Chain Targeting Samsung Devices</a>，2025 年 11 月 7 日。</li>
+<li>TechCrunch，<a href="https://techcrunch.com/2025/11/07/landfall-spyware-abused-zero-day-to-hack-samsung-galaxy-phones/">&lsquo;Landfall&rsquo; spyware abused zero-day to hack Samsung Galaxy phones</a>，2025 年 11 月 7 日。</li>
+</ul>
+
 <p class="back end"><a href="../../../zh/news/">全部新闻</a></p>
 </article><aside class="side">
+<div class="blk"><h2>本页内容</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#背景">背景</a></li>
+    <li><a href="#事件经过">事件经过</a></li>
+    <li><a href="#受影响的人群">受影响的人群</a></li>
+    <li><a href="#个人可以做什么">个人可以做什么</a></li>
+    <li><a href="#存在争议或尚不清楚之处">存在争议或尚不清楚之处</a></li>
+    <li><a href="#来源">来源</a></li>
+  </ul>
+</nav></div>
 <div class="blk"><h2>此分类的更多新闻</h2><p class="d"><a href="../../../zh/news/category/spyware/">间谍软件与国家监控</a></p><ul><li><a href="../../../zh/news/candiru-wechat-zero-click/">公民实验室发现一个针对 Android 版 WeChat 的零点击漏洞利用程序，似乎出自 Candiru；已在 8.0.80 中修复</a><span class="d">2026年12月17日</span></li><li><a href="../../../zh/news/adfection-targeted-ads/">欧洲议会在公民实验室发布 AdFection 报告之后，就经由定向广告投放的间谍软件展开辩论</a><span class="d">2026年12月17日</span></li><li><a href="../../../zh/news/kryptos-logic-intellexa-exploits/">国际特赦组织将 Predator 间谍软件使用的零日漏洞利用归于美国公司 Kryptos Logic</a><span class="d">2026年12月14日</span></li><li><a href="../../../zh/news/paragon-thai-opposition-leader/">公民实验室在泰国反对派领袖的 iPhone 上发现 Paragon 间谍软件</a><span class="d">2026年12月10日</span></li><li><a href="../../../zh/news/webloc-ad-surveillance/">公民实验室详述 Webloc：一款通过应用和广告数据跟踪手机的工具</a><span class="d">2026年4月9日</span></li></ul></div>
 <div class="blk"><h2>新闻分类</h2><ul><li><a href="../../../zh/news/category/spyware/">间谍软件与国家监控</a></li><li><a href="../../../zh/news/category/malware/">恶意软件</a></li><li><a href="../../../zh/news/category/flaws/">漏洞与更新</a></li><li><a href="../../../zh/news/category/data/">数据、广告与跟踪器</a></li><li><a href="../../../zh/news/category/vpns/">VPN 与绕过网络限制的工具</a></li><li><a href="../../../zh/news/category/law/">法律、裁决与罚款</a></li><li><a href="../../../zh/news/category/own-findings/">Datapavan 自己的发现</a></li></ul></div>
 </aside>

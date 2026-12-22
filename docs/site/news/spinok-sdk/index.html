@@ -281,10 +281,38 @@ its width; one column below 68rem, the side column after the text. */
 <p class="meta"><time datetime="2023-05-29" itemprop="datePublished">May 29, 2023</time></p><p class="tags">Categories: <a href="../../news/category/data/"><span itemprop="articleSection">Data, ads and trackers</span></a>, <a href="../../news/category/malware/"><span itemprop="articleSection">Malware</span></a></p>
 <meta itemprop="inLanguage" content="en"><meta itemprop="url" content="https://datapavan.org/news/spinok-sdk/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
-<p class="lede">Doctor Web found a marketing SDK in 101 Google Play apps that could list and upload files and read or replace clipboard contents. It says a later version dropped these functions. BleepingComputer reports all but one of the ten most-downloaded listed apps were removed.</p><p>Code a developer adds for advertising can reach your files and clipboard, and the app itself gives no sign of it.</p><p><b>Disputed:</b> It is unclear whether app publishers knew what the SDK did. The 421 million figure is a total across all the apps, and some had the module only in certain versions.</p>
-<p class="src">Source: <a href="https://news.drweb.com/show/?i=14705" rel="noreferrer">Doctor Web</a> · <a href="https://www.bleepingcomputer.com/news/security/android-apps-with-spyware-installed-421-million-times-from-google-play/" rel="noreferrer">BleepingComputer</a></p>
+<p class="lede">Doctor Web found a marketing SDK in 101 Google Play apps that could list and upload files and read or replace clipboard contents. It says a later version dropped these functions. Some of the apps had already been removed from Google Play.</p><p>Code a developer adds for advertising can reach your files and clipboard, and the app itself gives no sign of it.</p><p><b>Disputed:</b> It is unclear whether app publishers knew what the SDK did. The 421 million figure is a total across all the apps, and some had the module only in certain versions.</p>
+<h2 id="background">Background</h2>
+<p>App developers often add software development kits (SDKs) from other companies to their apps, for features or for money. Such code runs with the same access as the app it is in, and the user usually cannot see it. SpinOk was offered as a marketing SDK, meant to keep users interested in an app with mini games, tasks and promised prizes and prize draws.</p>
+<h2 id="what-happened">What happened</h2>
+<p>On 29 May 2023 the antivirus company Doctor Web reported that it had found spyware functions in this SDK, which it named Android.Spy.SpinOk. When it starts, the module contacts its server with many technical details of the device, including sensor data that can help it detect an emulator and change its behaviour to avoid researchers; for the same reason it ignores the device&rsquo;s proxy settings. The server returns web addresses that the module opens to show ad banners.</p>
+<p>The module also gives the JavaScript code in those ad pages extra abilities: to list the files in chosen folders, check whether a file or folder exists, take a file from the device, and copy or replace what is in the clipboard. Doctor Web explains that this lets the module&rsquo;s operators obtain confidential information and files, for example files that the host app can access, by adding the right code to an ad page.</p>
+<p>Doctor Web found the module, and several variants, in 101 apps on Google Play with at least 421,290,300 downloads in total, and told Google. The most downloaded included Noizz and Zapya, with at least 100 million installs each, and VFly, MVBit and Biugo, with at least 50 million each. In Zapya the module was present only from version 6.3.3 to 6.4, not in the current 6.4.1.</p>
+<p>On 15 September 2023 Doctor Web added that SpinOk had contacted it to review the functions that caused the detection, and that SpinOk then released version 2.4.2 of the module, which does not have the spyware functions.</p>
+<h2 id="who-is-affected">Who is affected</h2>
+<p>Android users of the apps that carried the module, from Google Play. Doctor Web says some still carried it at the time of its report, others had it only in certain versions, and some had been removed from Google Play. Its full list of the 101 apps is linked from its report.</p>
+<h2 id="what-a-person-can-do">What a person can do</h2>
+<p>The sources give no specific steps. Doctor Web&rsquo;s full list shows which apps carried the module, and in some cases which versions, as with Zapya 6.3.3 to 6.4.</p>
+<h2 id="what-is-disputed-or-not-known">What is disputed or not known</h2>
+<p>Whether the app developers knew what the SDK could do is not stated in the sources. Doctor Web describes what the module could do, not how often its operators used these functions or what was taken. The 421 million figure is the total of the apps&rsquo; downloads, and some apps carried the module only in some versions, so it is not a count of affected phones. Doctor Web says SpinOk&rsquo;s version 2.4.2 is free of these functions.</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li>Doctor Web, <a href="https://news.drweb.com/show/?i=14705">Android apps containing SpinOk module with spyware features installed over 421,000,000 times</a>, 29 May 2023, updated 15 September 2023.</li>
+<li>Security Affairs, <a href="https://securityaffairs.com/146926/malware/spinok-android-malware.html">Apps with over 420 Million downloads from Google Play unveil the discovery of SpinOk spyware</a>, 1 June 2023.</li>
+</ul>
+
 <p class="back end"><a href="../../news/">All news</a></p>
 </article><aside class="side">
+<div class="blk"><h2>On this page</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#background">Background</a></li>
+    <li><a href="#what-happened">What happened</a></li>
+    <li><a href="#who-is-affected">Who is affected</a></li>
+    <li><a href="#what-a-person-can-do">What a person can do</a></li>
+    <li><a href="#what-is-disputed-or-not-known">What is disputed or not known</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ul>
+</nav></div>
 <div class="blk"><h2>More in this category</h2><p class="d"><a href="../../news/category/data/">Data, ads and trackers</a></p><ul><li><a href="../../news/blu-bank-app/">Datapavan&#39;s lab: the Blu bank app read the clipboard when opened and contacted two marketing services</a><span class="d">December 19, 2026</span></li><li><a href="../../news/vpn-clients-default-dns/">v2rayNG, NekoBox, FlClash and Clash Mi are set by default to use Alibaba&#39;s or Tencent&#39;s resolvers for some lookups</a><span class="d">December 19, 2026</span></li><li><a href="../../news/adfection-targeted-ads/">European Parliament debates spyware delivered through targeted ads, after Citizen Lab&#39;s AdFection report</a><span class="d">December 17, 2026</span></li><li><a href="../../news/meta-facebook-gallery-fine/">Italy fines Meta €805 million over the Facebook Android app&#39;s access to photo galleries</a><span class="d">November 14, 2026</span></li><li><a href="../../news/xandr-grindr-norway/">Norway&#39;s record fine hits Microsoft&#39;s Xandr over Grindr users&#39; advertising data</a><span class="d">October 12, 2026</span></li></ul></div>
 <div class="blk"><h2>News categories</h2><ul><li><a href="../../news/category/spyware/">Spyware and state surveillance</a></li><li><a href="../../news/category/malware/">Malware</a></li><li><a href="../../news/category/flaws/">Flaws and updates</a></li><li><a href="../../news/category/data/">Data, ads and trackers</a></li><li><a href="../../news/category/vpns/">VPNs and circumvention tools</a></li><li><a href="../../news/category/law/">Laws, rulings and fines</a></li><li><a href="../../news/category/own-findings/">Datapavan&#39;s own findings</a></li></ul></div>
 </aside>

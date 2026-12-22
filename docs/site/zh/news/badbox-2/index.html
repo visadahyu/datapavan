@@ -268,9 +268,41 @@ its width; one column below 68rem, the side column after the text. */
 <meta itemprop="inLanguage" content="zh"><meta itemprop="url" content="https://datapavan.org/zh/news/badbox-2/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/zh/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
 <p class="lede">FBI 称，电视盒子、投影仪等数百万台设备，通过出售前就已配置的软件或设置时必须安装的应用，加入了 BADBOX 2.0 僵尸网络。Google 称该僵尸网络感染了超过 1000 万台未经认证的 Android 设备，并已起诉其运营者。</p><p>这类软件可能在您拆开设备之前就已存在，被感染的设备最终会进入犯罪分子使用的代理服务。</p><p><b>存在争议：</b> Google 关于运营者的说法是其诉讼中的指控。</p>
-<p class="src">来源： <a href="https://www.ic3.gov/PSA/2025/PSA250605" rel="noreferrer">FBI Internet Crime Complaint Center</a> · <a href="https://blog.google/innovation-and-ai/technology/safety-security/google-taking-legal-action-against-the-badbox-20-botnet/" rel="noreferrer">Google</a></p>
+<h2 id="背景">背景</h2>
+<p>BADBOX 于 2023 年首次被公开披露：出售时就已带有后门恶意软件的 Android 设备。HUMAN Security 的 Satori 研究人员与合作伙伴对其进行了打击，德国政府还于 2024 年 12 月关停了其部分基础设施。2025 年 3 月 5 日，HUMAN 报告了它的后继者 BADBOX 2.0，称其为迄今发现的最大的受感染联网电视设备僵尸网络。</p>
+<h2 id="事件经过">事件经过</h2>
+<p>HUMAN 发现，BADBOX 2.0 始于低价消费设备上的一个后门，让运营者能够远程加载欺诈模块。这个后门通过三种方式进入设备：预装在设备上、设备首次启动时从命令服务器获取，或由用户从第三方应用市场下载。运营者利用这些设备进行广告欺诈（通过隐藏广告和隐藏浏览器窗口）、点击欺诈，并把设备当作住宅代理，在未经机主许可的情况下出售设备 IP 地址的使用权。HUMAN 指出，运营者可以向设备推送任何他们想要的代码。它发现了超过一百万台受感染设备。</p>
+<p>2025 年 6 月 5 日，FBI 互联网犯罪投诉中心发布了一则公共服务公告。公告警告说，犯罪分子通过电视流媒体盒子、数字投影仪、加装的车载信息娱乐系统和数码相框等受入侵的设备进入家庭网络，原因要么是设备在购买前就带有恶意软件，要么是设备下载了带后门的必需应用，通常发生在设置过程中。FBI 表示，该僵尸网络由数百万台受感染设备组成，其中大多数在中国制造，受感染设备可能成为用于犯罪活动的住宅代理服务的一部分。</p>
+<p>2025 年 7 月 17 日，Google 表示已在纽约联邦法院起诉该僵尸网络的运营者。它表示，BADBOX 2.0 已入侵超过 1000 万台运行 Android 开源项目的未认证设备，这些设备缺少 Google 的安全保护；它还更新了 Google Play Protect，以自动拦截与 BADBOX 相关的应用。The Hacker News 报道，诉讼针对的是 25 名未具名的在华个人或实体。</p>
+<h2 id="受影响的人群">受影响的人群</h2>
+<p>HUMAN 称，受感染设备是运行 Android 开源项目的较低价、无品牌、未认证的平板电脑、电视盒子、投影仪及类似设备，而不是 Android TV OS 设备或经 Play Protect 认证的 Android 设备。它观察到来自 222 个国家和地区的与 BADBOX 2.0 相关的流量；在其观察到的受感染设备中，超过三分之一位于巴西，其次是美国、墨西哥和阿根廷。</p>
+<h2 id="个人可以做什么">个人可以做什么</h2>
+<p>FBI 列出了可能表明设备受感染的迹象：设备要求关闭 Google Play Protect；被宣传为已解锁或能看免费内容的普通电视流媒体设备；品牌无法辨认的设备；未获 Play Protect 认证的 Android 设备；可疑的应用市场；以及无法解释的网络流量。它敦促人们检查家庭网络中的设备，考虑断开可疑设备，避免使用宣传免费流媒体的非官方市场中的应用，并保持软件和固件为最新。</p>
+<h2 id="存在争议或尚不清楚之处">存在争议或尚不清楚之处</h2>
+<p>FBI 指出，单一迹象本身并不能证明存在恶意活动。关于运营者的说法是 Google 在诉讼中的指控，而不是法院的认定。不同来源和时间给出的数字不同：HUMAN 在 2025 年 3 月的报告中称超过一百万台，Google 在 2025 年 7 月宣布起诉时称超过 1000 万台。</p>
+<h2 id="来源">来源</h2>
+<ul>
+<li>FBI Internet Crime Complaint Center，<a href="https://www.ic3.gov/PSA/2025/PSA250605">Home Internet Connected Devices Facilitate Criminal Activity (I-060525-PSA)</a>，2025 年 6 月 5 日。</li>
+<li>Google，<a href="https://blog.google/innovation-and-ai/technology/safety-security/google-taking-legal-action-against-the-badbox-20-botnet/">We&rsquo;re taking legal action against the BadBox 2.0 botnet</a>，2025 年 7 月 17 日。</li>
+<li>HUMAN Security，<a href="https://finance.yahoo.com/news/human-exposes-badbox-2-0-110000595.html">HUMAN Exposes BADBOX 2.0 Scheme Infecting 1 Million Off-Brand Android Open Source Project Devices</a>，新闻稿，2025 年 3 月 5 日。</li>
+<li>CSO Online，<a href="https://www.csoonline.com/article/3840157/badbox-android-botnet-disrupted-through-coordinated-threat-hunting.html">Badbox Android botnet disrupted through coordinated threat hunting</a>，2025 年 3 月 6 日。</li>
+<li>The Hacker News，<a href="https://thehackernews.com/2025/03/badbox-20-botnet-infects-1-million.html">BADBOX 2.0 Botnet Infects 1 Million Android Devices for Ad Fraud and Proxy Abuse</a>，2025 年 3 月 18 日。</li>
+<li>heise online，<a href="https://www.heise.de/en/news/Badbox-2-0-One-million-infected-devices-in-the-botnet-10327412.html">Badbox 2.0: One million infected devices in the botnet</a>，2025 年 3 月 25 日。</li>
+<li>The Hacker News，<a href="https://thehackernews.com/2025/07/google-sues-25-chinese-entities-over.html">Google Sues 25 Chinese Entities Over BADBOX 2.0 Botnet Affecting 10M Android Devices</a>，2025 年 7 月 18 日。</li>
+</ul>
+
 <p class="back end"><a href="../../../zh/news/">全部新闻</a></p>
 </article><aside class="side">
+<div class="blk"><h2>本页内容</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#背景">背景</a></li>
+    <li><a href="#事件经过">事件经过</a></li>
+    <li><a href="#受影响的人群">受影响的人群</a></li>
+    <li><a href="#个人可以做什么">个人可以做什么</a></li>
+    <li><a href="#存在争议或尚不清楚之处">存在争议或尚不清楚之处</a></li>
+    <li><a href="#来源">来源</a></li>
+  </ul>
+</nav></div>
 <div class="blk"><h2>此分类的更多新闻</h2><p class="d"><a href="../../../zh/news/category/malware/">恶意软件</a></p><ul><li><a href="../../../zh/news/keenadu-bsi-device-notice/">德国 BSI 通过恶意软件本身，向感染 Keenadu 的 Android 设备的用户弹窗示警</a><span class="d">2026年12月16日</span></li><li><a href="../../../zh/news/tzrat-android-rat/">ESET 发现 TZRat：冒充 Chrome、无需通常的同意即可投射屏幕的 Android 恶意软件</a><span class="d">2026年12月1日</span></li><li><a href="../../../zh/news/greedyrat-tv-boxes/">GreedyRat 把廉价 Android 电视盒子变成代理和出租的虚拟手机</a><span class="d">2026年11月30日</span></li><li><a href="../../../zh/news/bazuka-android-framework/">ThreatFabric 详述 Bazuka：一款躲在主屏幕截图后面的 Android 恶意软件</a><span class="d">2026年11月18日</span></li><li><a href="../../../zh/news/keenadu-signed-firmware/">在签名有效的 Android 平板固件中发现 Keenadu 后门</a><span class="d">2026年2月17日</span></li></ul></div>
 <div class="blk"><h2>新闻分类</h2><ul><li><a href="../../../zh/news/category/spyware/">间谍软件与国家监控</a></li><li><a href="../../../zh/news/category/malware/">恶意软件</a></li><li><a href="../../../zh/news/category/flaws/">漏洞与更新</a></li><li><a href="../../../zh/news/category/data/">数据、广告与跟踪器</a></li><li><a href="../../../zh/news/category/vpns/">VPN 与绕过网络限制的工具</a></li><li><a href="../../../zh/news/category/law/">法律、裁决与罚款</a></li><li><a href="../../../zh/news/category/own-findings/">Datapavan 自己的发现</a></li></ul></div>
 </aside>

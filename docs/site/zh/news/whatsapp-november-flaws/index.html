@@ -268,9 +268,40 @@ its width; one column below 68rem, the side column after the text. */
 <meta itemprop="inLanguage" content="zh"><meta itemprop="url" content="https://datapavan.org/zh/news/whatsapp-november-flaws/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/zh/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
 <p class="lede">WhatsApp 11 月的安全公告列出三个漏洞。在 2.26.17.4 之前的 WhatsApp 和 WhatsApp Business Android 版中，一条经过构造的广告回复消息只要在聊天中显示，就可能让手机从攻击者的服务器加载媒体，从而暴露其 IP 地址。另一个 Android 漏洞已在 2.26.35.74 中修复，它可让来自非官方客户端的构造消息在被点按后删除本地 WhatsApp 文件。第三个漏洞涉及应用如何验证 Meta AI 的服务器。</p><p>WhatsApp 描述第一个漏洞在消息于聊天中显示时即起作用，并未提到需要点按。美国网络安全和基础设施安全局（CISA）于 12 月 9 日将其列入已被利用漏洞清单，WhatsApp 建议保持应用更新。</p><p><b>存在争议：</b> WhatsApp 自己的措辞较为保留：该漏洞可能曾与垃圾消息一起被滥用。一位发言人表示，他们认为有诈骗者利用它让诈骗消息显得更可信，但没有说明针对了多少人、是否得逞。WhatsApp 称未发现另外两个漏洞被利用的迹象。</p>
-<p class="src">来源： <a href="https://www.whatsapp.com/security/advisories/2026" rel="noreferrer">WhatsApp</a> · <a href="https://thehackernews.com/2026/11/whatsapp-patches-3-security-flaws.html" rel="noreferrer">The Hacker News</a></p>
+<h2 id="背景">背景</h2>
+<p>WhatsApp 会发布安全公告，按 CVE 编号列出已修复的漏洞及受影响的应用版本。“Click to WhatsApp”广告让企业可以从广告直接与某人开始聊天；对这类广告的回复会出现在一个聊天会话中。IP 地址可能暴露一个人的大致位置和所用网络。</p>
+<h2 id="事件经过">事件经过</h2>
+<p>WhatsApp 2026 年安全公告页面在“November Update”下列出了三个漏洞；该页面没有注明具体日期，The Hacker News 于 2026 年 11 月 20 日报道了这些漏洞。</p>
+<ul>
+<li><strong>CVE-2026-23871。</strong> 在 2.26.17.4 之前的 Android 版 WhatsApp 和 Android 版 WhatsApp Business 中，广告回复链接未经完整检查。如果攻击者在一条特制的 Click to WhatsApp 广告回复消息于聊天中被处理和显示时，从其控制的服务器发送媒体，目标的手机就可能向攻击者暴露其 IP 地址。该漏洞由 WhatsApp 自己的安全团队发现。The Hacker News 给出的 CVSS 评分为 3.5。</li>
+<li><strong>CVE-2026-102769。</strong> 在 2.26.35.74 之前的 Android 版 WhatsApp 中，点按一条从非官方客户端发来的特制“订单详情”消息，可能触发 SQL 注入，删除存储在手机上的 WhatsApp 文件。如果消息到达时用户在线，它还可能通过时间侧信道泄露关于聊天数据库的一个比特的信息。该漏洞由一名外部研究人员通过 Meta 的漏洞赏金计划报告。</li>
+<li><strong>CVE-2026-44908。</strong> 这些应用未能正确检查 Meta AI 机密计算服务器验证器中的证书链，因此 Meta 基础设施内部的人本可以绕过硬件信任根。受影响的有 2.26.24.72 之前的 iOS 版 WhatsApp、2.26.23.72 之前的 iOS 版 WhatsApp Business 和 Mac 版 WhatsApp、2.26.23.74 之前的 Android 版 WhatsApp，以及 2.26.23.70 之前的 Android 版 WhatsApp Business。该漏洞由 Meta 内部研究人员发现。</li>
+</ul>
+<p>2026 年 12 月 9 日，美国网络安全和基础设施安全局（CISA）将 CVE-2026-23871 加入其已知被利用漏洞目录，并给美国联邦民事机构规定了 12 月 23 日的修复期限。</p>
+<h2 id="受影响的人群">受影响的人群</h2>
+<p>就前两个漏洞而言，是 Android 上版本低于上述修复版本的 WhatsApp 和 WhatsApp Business 用户；就第三个漏洞而言，是 iOS、Mac 和 Android 上版本低于所列版本的 WhatsApp 用户。</p>
+<h2 id="个人可以做什么">个人可以做什么</h2>
+<p>WhatsApp 建议用户保持应用和设备为最新版本。在 Android 上，广告回复漏洞已在 2.26.17.4 版中修复，“订单详情”漏洞已在 2.26.35.74 版中修复。WhatsApp 对广告回复漏洞的描述称，该漏洞在消息于聊天中被处理和显示时即起作用，并没有提到需要点按。</p>
+<h2 id="存在争议或尚不清楚之处">存在争议或尚不清楚之处</h2>
+<p>WhatsApp 对广告回复漏洞的措辞较为谨慎：它“可能被与特定垃圾消息结合滥用”。一位发言人对 The Hacker News 表示，该漏洞是在打击一场诈骗活动时发现的，“我们认为一名诈骗者利用它让其诈骗消息显得更可信”。WhatsApp 没有说明这类活动的规模，也没有说明其是否得逞。关于“订单详情”漏洞，WhatsApp 表示没有看到在野外被利用的证据。关于 Meta AI 漏洞，它表示任何伪造的证书都必须先发布到一个第三方透明度账本中，而该账本证实没有发生利用。</p>
+<h2 id="来源">来源</h2>
+<ul>
+<li>WhatsApp，<a href="https://www.whatsapp.com/security/advisories/2026">WhatsApp Security Advisories 2026</a>，November Update。</li>
+<li>The Hacker News，<a href="https://thehackernews.com/2026/11/whatsapp-patches-3-security-flaws.html">WhatsApp Patches 3 Security Flaws, Including Android Bug Suspected of Use in Scams</a>，2026 年 11 月 20 日，2026 年 12 月 9 日之后更新。</li>
+</ul>
+
 <p class="back end"><a href="../../../zh/news/">全部新闻</a></p>
 </article><aside class="side">
+<div class="blk"><h2>本页内容</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#背景">背景</a></li>
+    <li><a href="#事件经过">事件经过</a></li>
+    <li><a href="#受影响的人群">受影响的人群</a></li>
+    <li><a href="#个人可以做什么">个人可以做什么</a></li>
+    <li><a href="#存在争议或尚不清楚之处">存在争议或尚不清楚之处</a></li>
+    <li><a href="#来源">来源</a></li>
+  </ul>
+</nav></div>
 <div class="blk"><h2>此分类的更多新闻</h2><p class="d"><a href="../../../zh/news/category/flaws/">漏洞与更新</a></p><ul><li><a href="../../../zh/news/pars-vpn-open-proxy/">Datapavan 实验室：Pars VPN 连接期间在手机上运行一个无需密码的开放代理</a><span class="d">2026年12月19日</span></li><li><a href="../../../zh/news/v2rayng-tasker-receiver/">v2rayNG 的代码仍让手机上的任何应用都能停止或启动它的 VPN，其开发者此前拒绝了一项修复提议</a><span class="d">2026年12月19日</span></li><li><a href="../../../zh/news/candiru-wechat-zero-click/">公民实验室发现一个针对 Android 版 WeChat 的零点击漏洞利用程序，似乎出自 Candiru；已在 8.0.80 中修复</a><span class="d">2026年12月17日</span></li><li><a href="../../../zh/news/kryptos-logic-intellexa-exploits/">国际特赦组织将 Predator 间谍软件使用的零日漏洞利用归于美国公司 Kryptos Logic</a><span class="d">2026年12月14日</span></li><li><a href="../../../zh/news/telegram-widget-isolation/">Telegram 在一个其首席执行官否认存在的漏洞被报告之后，于 Android 上隔离机器人的消息小组件</a><span class="d">2026年11月12日</span></li></ul></div>
 <div class="blk"><h2>新闻分类</h2><ul><li><a href="../../../zh/news/category/spyware/">间谍软件与国家监控</a></li><li><a href="../../../zh/news/category/malware/">恶意软件</a></li><li><a href="../../../zh/news/category/flaws/">漏洞与更新</a></li><li><a href="../../../zh/news/category/data/">数据、广告与跟踪器</a></li><li><a href="../../../zh/news/category/vpns/">VPN 与绕过网络限制的工具</a></li><li><a href="../../../zh/news/category/law/">法律、裁决与罚款</a></li><li><a href="../../../zh/news/category/own-findings/">Datapavan 自己的发现</a></li></ul></div>
 </aside>

@@ -268,9 +268,36 @@ its width; one column below 68rem, the side column after the text. */
 <meta itemprop="inLanguage" content="zh"><meta itemprop="url" content="https://datapavan.org/zh/news/android-platform-keys/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/zh/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
 <p class="lede">Google 的 Android 安全团队列出了 10 个用泄露的平台密钥签名的恶意软件样本；这类密钥可以让应用获得系统级访问权限。已查明的密钥中包括三星、LG、Revoview 和联发科的密钥；另一些密钥的所有者未被查明。</p><p>用这类密钥签名的应用可以请求与系统相同的特权，并能广泛访问手机上的数据。</p><p><b>存在争议：</b> Google 表示手机厂商已采取行动保护用户，并称未在 Google Play 上发现这些恶意软件的迹象。当时的报道称，部分泄露的密钥仍在被用于为应用签名。</p>
-<p class="src">来源： <a href="https://www.bleepingcomputer.com/news/security/samsung-lg-mediatek-certificates-compromised-to-sign-android-malware/" rel="noreferrer">BleepingComputer (on Google&#39;s Android partner report)</a> · <a href="https://www.theregister.com/2022/12/05/compromised_android_keys/" rel="noreferrer">The Register</a></p>
+<h2 id="背景">背景</h2>
+<p>每家 Android 手机厂商都用自己的一把密钥，也就是平台证书，为其系统核心签名。Google 的警报解释说，这个证书为系统映像中的“android”应用签名，该应用以一个权限极高的用户 ID android.uid.system 运行，并拥有系统权限，其中包括访问用户数据的权限。任何用同一证书签名的其他应用都可以请求以同一 ID 运行，从而获得同样的访问级别。BleepingComputer 补充说，这类权限包括管理正在进行的通话、安装或删除应用，以及收集设备信息。</p>
+<h2 id="事件经过">事件经过</h2>
+<p>Google Android 安全团队的逆向工程师 Łukasz Siewierski 发现了一些用多家 Android 设备厂商的平台证书签名的恶意软件。他的报告提交在 Android Partner Vulnerability Initiative 的问题跟踪系统中，并在 2022 年 12 月 1 日前公开，其中列出了十个恶意软件样本及其 SHA-256 哈希值和签名所用的证书。</p>
+<p>BleepingComputer 在 VirusTotal 上搜索这些哈希值后发现，其中一些证书属于 Samsung Electronics、LG Electronics、Revoview 和 MediaTek。其余证书的所有者无法确定。VirusTotal 上的安全公司将这些样本识别为展示广告的木马、信息窃取程序、Metasploit 以及可以安装更多恶意软件的植入程序（dropper）。BleepingComputer 公布了这十个样本的包名。</p>
+<p>Google 的报告要求每家受影响的厂商用一组新密钥替换该证书，调查证书是如何泄露的，并尽量少用平台证书为应用签名，以便日后若再发生此类情况，替换成本更低。</p>
+<h2 id="受影响的人群">受影响的人群</h2>
+<p>该报告涉及的是厂商平台证书在这十个之列的 Android 设备。来源没有说明涉及哪些设备型号、多少部手机，也没有说明这些样本是在哪里发现的：应用商店、第三方网站，还是定向攻击中。Google 对这两家媒体表示，没有迹象表明该恶意软件现在或曾经出现在 Google Play 上。</p>
+<h2 id="个人可以做什么">个人可以做什么</h2>
+<p>Google 建议用户确认自己运行的是最新版本的 Android。它表示，手机厂商已为用户采取了保护措施，它用来扫描系统映像的 Build Test Suite 能检测出被泄露的密钥，Google Play Protect 也能检测出该恶意软件。The Register 援引 Mishaal Rahman 的话警告说，如果某厂商的平台证书已经泄露，就无法确信一个应用真的来自该厂商，并建议不要从第三方网站、在 Google Play 或厂商自己的可信商店之外安装此类应用。</p>
+<h2 id="存在争议或尚不清楚之处">存在争议或尚不清楚之处</h2>
+<p>这些证书是如何被用来为恶意软件签名的，目前尚不清楚：BleepingComputer 写道，没有信息表明是攻击者窃取了证书，还是有授权访问权限的人为这些应用签了名。Google 表示，所有受影响方都已获通知，并已采取措施减轻对用户的影响。但 BleepingComputer 发现，至少三星泄露的那张证书仍在用于为应用签名；The Register 报道，截至 12 月 1 日，一些泄露的证书仍在用于签名。</p>
+<h2 id="来源">来源</h2>
+<ul>
+<li>BleepingComputer，<a href="https://www.bleepingcomputer.com/news/security/samsung-lg-mediatek-certificates-compromised-to-sign-android-malware/">Samsung, LG, Mediatek certificates compromised to sign Android malware</a>，2022 年 12 月 1 日。</li>
+<li>The Register，<a href="https://www.theregister.com/2022/12/05/compromised_android_keys/">Google warns stolen Android keys used to sign info-stealing malware</a>，2022 年 12 月 5 日。</li>
+</ul>
+
 <p class="back end"><a href="../../../zh/news/">全部新闻</a></p>
 </article><aside class="side">
+<div class="blk"><h2>本页内容</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#背景">背景</a></li>
+    <li><a href="#事件经过">事件经过</a></li>
+    <li><a href="#受影响的人群">受影响的人群</a></li>
+    <li><a href="#个人可以做什么">个人可以做什么</a></li>
+    <li><a href="#存在争议或尚不清楚之处">存在争议或尚不清楚之处</a></li>
+    <li><a href="#来源">来源</a></li>
+  </ul>
+</nav></div>
 <div class="blk"><h2>此分类的更多新闻</h2><p class="d"><a href="../../../zh/news/category/malware/">恶意软件</a></p><ul><li><a href="../../../zh/news/keenadu-bsi-device-notice/">德国 BSI 通过恶意软件本身，向感染 Keenadu 的 Android 设备的用户弹窗示警</a><span class="d">2026年12月16日</span></li><li><a href="../../../zh/news/tzrat-android-rat/">ESET 发现 TZRat：冒充 Chrome、无需通常的同意即可投射屏幕的 Android 恶意软件</a><span class="d">2026年12月1日</span></li><li><a href="../../../zh/news/greedyrat-tv-boxes/">GreedyRat 把廉价 Android 电视盒子变成代理和出租的虚拟手机</a><span class="d">2026年11月30日</span></li><li><a href="../../../zh/news/bazuka-android-framework/">ThreatFabric 详述 Bazuka：一款躲在主屏幕截图后面的 Android 恶意软件</a><span class="d">2026年11月18日</span></li><li><a href="../../../zh/news/keenadu-signed-firmware/">在签名有效的 Android 平板固件中发现 Keenadu 后门</a><span class="d">2026年2月17日</span></li></ul></div>
 <div class="blk"><h2>新闻分类</h2><ul><li><a href="../../../zh/news/category/spyware/">间谍软件与国家监控</a></li><li><a href="../../../zh/news/category/malware/">恶意软件</a></li><li><a href="../../../zh/news/category/flaws/">漏洞与更新</a></li><li><a href="../../../zh/news/category/data/">数据、广告与跟踪器</a></li><li><a href="../../../zh/news/category/vpns/">VPN 与绕过网络限制的工具</a></li><li><a href="../../../zh/news/category/law/">法律、裁决与罚款</a></li><li><a href="../../../zh/news/category/own-findings/">Datapavan 自己的发现</a></li></ul></div>
 </aside>

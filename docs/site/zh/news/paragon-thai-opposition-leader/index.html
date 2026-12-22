@@ -268,9 +268,36 @@ its width; one column below 68rem, the side column after the text. */
 <meta itemprop="inLanguage" content="zh"><meta itemprop="url" content="https://datapavan.org/zh/news/paragon-thai-opposition-leader/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/zh/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
 <p class="lede">公民实验室（Citizen Lab）应 Natthaphong Ruengpanyawut 本人请求分析了这位泰国反对党人民党领袖的 iPhone，并以高置信度发现了 Paragon 的间谍软件。这部手机在 2026 年 2 月 4 日和 9 日前后、选举期间被感染，并在 3 月、5 月和 6 月借助首次感染对操作系统所做的修改再次遭到利用。该间谍软件可以上传通话记录以及 Signal 和 WhatsApp 聊天内容。</p><p>公民实验室称，苹果后来的更改缓解了这些入侵途径，但已安装在手机上的间谍软件被设置为可在重启和 iOS 更新后继续存在。</p><p><b>存在争议：</b> 公民实验室没有点名 Paragon 的客户，并称分析仍在进行。Paragon 没有回应路透社的置评请求。11 月，在这位反对派领袖公布苹果的威胁通知后，一名政府发言人驳斥了其政党关于国家是幕后黑手的暗示。</p>
-<p class="src">来源： <a href="https://citizenlab.ca/research/thai-opposition-leader-hacked-with-paragon-spyware-during-2026-elections/" rel="noreferrer">Citizen Lab</a> · <a href="https://thehackernews.com/2026/12/thai-opposition-leaders-iphone-hacked.html" rel="noreferrer">The Hacker News</a></p>
+<h2 id="背景">背景</h2>
+<p>The Hacker News 指出，Paragon 是一家在以色列创立、自 2024 年起归一家美国私募股权公司所有的间谍软件供应商。多伦多大学公民实验室于 2025 年在意大利的案件中首次确认了 Paragon 感染，并在那些案件中识别出了它在本案中使用的痕迹。2025 年 3 月，它把澳大利亚、加拿大、塞浦路斯、丹麦、以色列和新加坡列为 Paragon 的疑似客户；泰国不在这份名单上。2022 年，公民实验室曾发现，2020 年至 2021 年间至少有 30 名泰国活动人士、学者、律师和非政府组织工作人员遭到 NSO Group 的 Pegasus 入侵。</p>
+<h2 id="事件经过">事件经过</h2>
+<p>2026 年 11 月 3 日，泰国反对党人民党领袖 Natthaphong Ruengpanyawut 发布了一则苹果通知的截图，通知称他正成为雇佣间谍软件攻击的目标。公民实验室应他的请求分析了他的 iPhone，并在征得他同意后，于 2026 年 12 月 10 日与泰国团体 iLaw 和 Digital Reach 合作发布了调查结果。</p>
+<p>公民实验室以高置信度将此次入侵归于 Paragon 的间谍软件，依据是它最初在意大利案件中发现的两项指标：一种它称为 PRETZELBATH 的活动模式，以及一组它称为 PRETZELBASKET 的对 iOS 的持久性修改。它发现了 2026 年 2 月 4 日前后（即其政党选前最后一次集会的前两天）和 2 月 9 日（选举后一天）的感染。它还发现了另外三次漏洞利用，时间分别在 2026 年 3 月 13 日、5 月 19 日和 6 月 26 日前后，每次都临近某个政治事件；这几次利用依赖于 2 月的感染对手机操作系统文件所做的修改。公民实验室评估认为，从 2 月起直到 2026 年 11 月开始收集证据时，甚至可能在此之后，操作者都可能一直保有不间断的访问权限。</p>
+<p>该间谍软件可以利用 iOS 的功能持续监视手机，包括上传通话记录以及 Signal 和 WhatsApp 等应用中的聊天消息。它的部分功能，包括窃取消息，被设置为能在重启和 iOS 更新后继续存在。设备上还发现了一个公民实验室认为与攻击者有关的泰国电话号码，并与 2 月的感染关联起来。</p>
+<h2 id="受影响的人群">受影响的人群</h2>
+<p>报告涉及一部 iPhone，即泰国主要反对党领袖的手机。The Hacker News 报道，前总理 Abhisit Vejjajiva 表示他也收到了苹果的类似警告；他的情况涉及哪种间谍软件尚不清楚。</p>
+<h2 id="个人可以做什么">个人可以做什么</h2>
+<p>公民实验室评估认为，2 月的访问是通过苹果的一项服务实现的（它没有点名该服务），而苹果此后所做的更改减轻了这些入侵途径的风险。The Hacker News 的结论是，及时更新 iOS 是这些发现所支持的防御措施，同时也指出，这部手机上的间谍软件一旦安装，就被设置为能在更新后继续存在。</p>
+<h2 id="存在争议或尚不清楚之处">存在争议或尚不清楚之处</h2>
+<p>公民实验室没有将此次感染归于 Paragon 的某个特定客户，并表示调查仍在继续。之后三次漏洞利用的目的尚未查明；它们可能用于更新植入程序、清除痕迹或加载新功能。11 月，人民党暗示这次攻击背后可能是国家，一名政府发言人对此予以否认。The Hacker News 援引路透社报道称，政府没有立即回应新的调查结果，Paragon 也没有回复路透社的置评请求。苹果没有直接谈及泰国的案件，只表示其通知旨在告知面临风险的人，同时不惊动攻击者。</p>
+<h2 id="来源">来源</h2>
+<ul>
+<li>Citizen Lab，<a href="https://citizenlab.ca/research/thai-opposition-leader-hacked-with-paragon-spyware-during-2026-elections/">Thai Opposition Leader Hacked With Paragon Spyware During 2026 Elections</a>（Citizen Lab Brief），2026 年 12 月 10 日。</li>
+<li>The Hacker News，<a href="https://thehackernews.com/2026/12/thai-opposition-leaders-iphone-hacked.html">Thai Opposition Leader&rsquo;s iPhone Hacked With Spyware Built to Survive Reboots and iOS Updates</a>，2026 年 12 月 11 日。</li>
+</ul>
+
 <p class="back end"><a href="../../../zh/news/">全部新闻</a></p>
 </article><aside class="side">
+<div class="blk"><h2>本页内容</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#背景">背景</a></li>
+    <li><a href="#事件经过">事件经过</a></li>
+    <li><a href="#受影响的人群">受影响的人群</a></li>
+    <li><a href="#个人可以做什么">个人可以做什么</a></li>
+    <li><a href="#存在争议或尚不清楚之处">存在争议或尚不清楚之处</a></li>
+    <li><a href="#来源">来源</a></li>
+  </ul>
+</nav></div>
 <div class="blk"><h2>此分类的更多新闻</h2><p class="d"><a href="../../../zh/news/category/spyware/">间谍软件与国家监控</a></p><ul><li><a href="../../../zh/news/candiru-wechat-zero-click/">公民实验室发现一个针对 Android 版 WeChat 的零点击漏洞利用程序，似乎出自 Candiru；已在 8.0.80 中修复</a><span class="d">2026年12月17日</span></li><li><a href="../../../zh/news/adfection-targeted-ads/">欧洲议会在公民实验室发布 AdFection 报告之后，就经由定向广告投放的间谍软件展开辩论</a><span class="d">2026年12月17日</span></li><li><a href="../../../zh/news/kryptos-logic-intellexa-exploits/">国际特赦组织将 Predator 间谍软件使用的零日漏洞利用归于美国公司 Kryptos Logic</a><span class="d">2026年12月14日</span></li><li><a href="../../../zh/news/webloc-ad-surveillance/">公民实验室详述 Webloc：一款通过应用和广告数据跟踪手机的工具</a><span class="d">2026年4月9日</span></li><li><a href="../../../zh/news/landfall-samsung-spyware/">LANDFALL 间谍软件通过图像处理漏洞针对三星 Galaxy 手机</a><span class="d">2025年11月7日</span></li></ul></div>
 <div class="blk"><h2>新闻分类</h2><ul><li><a href="../../../zh/news/category/spyware/">间谍软件与国家监控</a></li><li><a href="../../../zh/news/category/malware/">恶意软件</a></li><li><a href="../../../zh/news/category/flaws/">漏洞与更新</a></li><li><a href="../../../zh/news/category/data/">数据、广告与跟踪器</a></li><li><a href="../../../zh/news/category/vpns/">VPN 与绕过网络限制的工具</a></li><li><a href="../../../zh/news/category/law/">法律、裁决与罚款</a></li><li><a href="../../../zh/news/category/own-findings/">Datapavan 自己的发现</a></li></ul></div>
 </aside>

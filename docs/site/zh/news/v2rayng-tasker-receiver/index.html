@@ -268,9 +268,43 @@ its width; one column below 68rem, the side column after the text. */
 <meta itemprop="inLanguage" content="zh"><meta itemprop="url" content="https://datapavan.org/zh/news/v2rayng-tasker-receiver/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/zh/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
 <p class="lede">v2rayNG 为自动化应用 Tasker 准备的接收器对手机上的所有应用开放，且不要求任何权限，因此按其代码，任何已安装的应用都能关闭或开启 v2rayNG 的 VPN。Datapavan 于 12 月 19 日阅读了开发者公开的源代码：最新代码，即 12 月 18 日的 2.4.7 预发布版，以及最新正式版 2.3.15，都仍然保留着它。一个本可让用户选择哪些应用能控制它的拉取请求于 9 月提出，并于 11 月 28 日未经合并即被关闭。</p><p>如果其他应用关闭了 VPN，您的应用就会在没有 VPN 的情况下联网，除非开启了 Android 的“屏蔽未使用 VPN 的所有连接”。用户能做的是为 v2rayNG 开启“始终开启的 VPN”和这一设置，并且只从可信来源安装应用。这一影响是从代码中读出的，并未在手机上测试。</p><p><b>存在争议：</b> 开发者 2dust 在 9 月回复说，这一改动会增加不必要的限制，使用自动化的用户很少，而不了解它的用户将无法使用。拉取请求的作者援引一份未披露来源的保密报告称，俄罗斯有两款与政府相关的应用已经在使用停止命令；Datapavan 没有看到相关证据。</p>
-<p class="src">来源： <a href="https://github.com/visadahyu/datapavan/blob/main/docs/findings/v2rayng-tasker-receiver.md" rel="noreferrer">Datapavan</a> · <a href="https://github.com/2dust/v2rayNG/pull/6206" rel="noreferrer">GitHub 上的 v2rayNG</a></p>
+<h2 id="背景">背景</h2>
+<p>v2rayNG 由开发者 2dust 开发，是一款支持 Xray 和 v2fly 内核的开源 Android 版 V2Ray 客户端，发布在 GitHub 上。与许多应用一样，它可以通过 Tasker 等自动化应用、借助一个“接收器”来控制：接收器是应用中接收其他应用所发消息（称为广播，broadcast）的部分。Android 允许应用把这种接收器声明为对所有应用开放，或要求一项权限，以便只有选定的应用才能使用它。</p>
+<h2 id="事件经过">事件经过</h2>
+<p>2026 年 9 月 7 日，一名贡献者在 v2rayNG 的代码库中提交了第 6206 号拉取请求。其中称，导出的 Locale/Tasker 接收器会在未经授权的情况下接受其他已安装应用发来的启动和停止命令，因此一个无关的应用就能停止用户的 VPN；该请求提议增加一项默认关闭的设置，用来选择哪些自动化应用可以控制 v2rayNG。9 月 11 日，2dust 用中文作了回复；按本项目的理解，其大意是：感谢，但虽然这一改动是出于安全考虑，它增加了一项并不需要的人为限制；使用自动化功能的用户很少，而这一改动会让不理解它的用户无法使用自动化功能。2026 年 11 月 28 日，2dust 未经合并关闭了该拉取请求。</p>
+<p>由于这一缺陷连同开发者的回复已经公开，根据本项目的规则（ADR 0064），无需私下报告。2026 年 12 月 19 日，Datapavan 通过 GitHub 的 API 阅读了开发者公开的源代码：最新代码，即 12 月 18 日的 c149b06 提交、2.4.7 预发布版，以及最新正式版，即 2026 年 11 月 1 日的 2.3.15。发现如下：</p>
+<ul>
+<li>应用清单把接收器 com.v2ray.ang.receiver.TaskerReceiver 声明为已导出，供 Locale/Tasker 插件操作使用，且不需要任何权限。</li>
+<li>该接收器会从广播中读取一个开关和一个配置。开关关闭时，它会停止 v2rayNG 的服务；开关打开时，它会启动选定的配置，或启动以其标识符指定的另一个已保存配置。它不检查广播是谁发送的。</li>
+<li>2.3.15 版以同样方式声明它；本项目在 11 月也读过 2.3.14 版随附的清单，结果相同。</li>
+</ul>
+<p>因此，按代码来看，手机上安装的任何应用，即使自身没有任何权限，也可以发送这条广播，从而关闭或开启 v2rayNG 的 VPN。这是在源代码中读到的，并未在手机上实际尝试。</p>
+<h2 id="受影响的人群">受影响的人群</h2>
+<p>在所阅读版本中使用 v2rayNG 的 Android 用户，可能还包括带有同一接收器、但未经检查的衍生版本。如果其他应用关闭了 VPN，用户的应用随后就会直接联网，不经过 VPN，除非 Android 的“屏蔽未使用 VPN 的所有连接”设置阻止了它们。其他应用也可能启动 VPN，或者在知道另一个已保存配置的标识符时，把 VPN 切换到该配置。</p>
+<h2 id="个人可以做什么">个人可以做什么</h2>
+<p>本项目的发现页面建议：在 Android 的 VPN 设置中（在许多手机上依次为网络、VPN、v2rayNG 旁边的齿轮图标；位置因厂商而异），开启“始终开启的 VPN”和“屏蔽未使用 VPN 的所有连接”，Android 设计这两项设置，就是为了让应用在没有 VPN 时无法联网；留意 VPN 的钥匙图标和 v2rayNG 的通知，因为它们消失就意味着 VPN 已关闭；只从您信任的来源安装应用。v2rayNG 以这种方式被停止时，屏蔽设置是否仍然有效，尚未测试。</p>
+<h2 id="存在争议或尚不清楚之处">存在争议或尚不清楚之处</h2>
+<p>如上所述，开发者认为这一限制并不需要。拉取请求的作者写道，一份来源未披露的保密报告称，俄罗斯有两款与政府相关的应用已经在检测 v2rayNG 并向其发送停止命令；拉取请求本身则表示，其复现展示的是机制，而不是谁在使用它。Datapavan 没有看到这种使用的证据。未经核查的方面：在手机上的实际效果；在 Android 12 及更高版本上从后台“启动”是否有效；以及 v2rayNG 的衍生版本。另一份关于另一个已导出组件的报告，即第 6231 号问题，已于 2026 年 12 月 7 日以“不予计划”关闭。</p>
+<h2 id="来源">来源</h2>
+<ul>
+<li>Datapavan，<a href="https://github.com/visadahyu/datapavan/blob/main/docs/findings/v2rayng-tasker-receiver.md">v2rayNG: in its source, any app on the phone can stop or start its VPN through its Tasker receiver</a>，2026 年 12 月 19 日。</li>
+<li>GitHub 上的 v2rayNG，<a href="https://github.com/2dust/v2rayNG/pull/6206">拉取请求 #6206：Add per-app access control for remote automation</a>，2026 年 9 月 7 日提出，2026 年 11 月 28 日关闭。</li>
+<li>GitHub 上的 v2rayNG，<a href="https://github.com/2dust/v2rayNG/blob/c149b06cdcc7b548e83e2146be3cf268db8442b0/V2rayNG/app/src/main/java/com/v2ray/ang/receiver/TaskerReceiver.kt#L21-L41">c149b06 提交中的接收器代码</a>和<a href="https://github.com/2dust/v2rayNG/blob/c149b06cdcc7b548e83e2146be3cf268db8442b0/V2rayNG/app/src/main/AndroidManifest.xml#L393-L401">其在清单中的声明</a>。</li>
+<li>Datapavan，<a href="https://github.com/visadahyu/datapavan/blob/main/docs/decisions/0064-findings-in-other-makers-apps.md">ADR 0064: Findings in other makers&rsquo; apps</a>，2026 年 12 月 19 日。</li>
+</ul>
+
 <p class="back end"><a href="../../../zh/news/">全部新闻</a></p>
 </article><aside class="side">
+<div class="blk"><h2>本页内容</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#背景">背景</a></li>
+    <li><a href="#事件经过">事件经过</a></li>
+    <li><a href="#受影响的人群">受影响的人群</a></li>
+    <li><a href="#个人可以做什么">个人可以做什么</a></li>
+    <li><a href="#存在争议或尚不清楚之处">存在争议或尚不清楚之处</a></li>
+    <li><a href="#来源">来源</a></li>
+  </ul>
+</nav></div>
 <div class="blk"><h2>此分类的更多新闻</h2><p class="d"><a href="../../../zh/news/category/own-findings/">Datapavan 自己的发现</a></p><ul><li><a href="../../../zh/news/blu-bank-app/">Datapavan 实验室：Blu 银行应用在打开时读取剪贴板，并连接了两家营销服务</a><span class="d">2026年12月19日</span></li><li><a href="../../../zh/news/pars-vpn-open-proxy/">Datapavan 实验室：Pars VPN 连接期间在手机上运行一个无需密码的开放代理</a><span class="d">2026年12月19日</span></li><li><a href="../../../zh/news/vpn-clients-default-dns/">v2rayNG、NekoBox、FlClash 和 Clash Mi 默认设置为将部分 DNS 查询交给阿里巴巴或腾讯的服务器</a><span class="d">2026年12月19日</span></li></ul></div>
 <div class="blk"><h2>新闻分类</h2><ul><li><a href="../../../zh/news/category/spyware/">间谍软件与国家监控</a></li><li><a href="../../../zh/news/category/malware/">恶意软件</a></li><li><a href="../../../zh/news/category/flaws/">漏洞与更新</a></li><li><a href="../../../zh/news/category/data/">数据、广告与跟踪器</a></li><li><a href="../../../zh/news/category/vpns/">VPN 与绕过网络限制的工具</a></li><li><a href="../../../zh/news/category/law/">法律、裁决与罚款</a></li><li><a href="../../../zh/news/category/own-findings/">Datapavan 自己的发现</a></li></ul></div>
 </aside>

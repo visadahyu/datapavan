@@ -282,9 +282,47 @@ its width; one column below 68rem, the side column after the text. */
 <meta itemprop="inLanguage" content="en"><meta itemprop="url" content="https://datapavan.org/news/blu-bank-app/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
 <p class="lede">On the project&#39;s own phone with Android 11, version 3.11.0.40 of Blu, the app of Bank Saman&#39;s digital bank, read the clipboard when it was opened; Android 11 shows no notice of this. While it was in use, it connected to WebEngage, a marketing-analytics service, and to AdTrace, an install-attribution service, beside the bank&#39;s own server. Its release build also carries development and test hosts and a crash-reporting setting that points to a development server, and its code can read device identifiers, location and contacts and checks for root, VPNs, emulators and accessibility services. These last points were read in its code, not seen running.</p><p>Anything copied before opening the app, such as a password or a one-time code, can be read by it, and Android 11 and older do not say so. Clearing the clipboard before opening it and keeping location and contacts refused limit what it can get; resetting the advertising ID limits what ad and marketing services can link across apps.</p><p><b>Disputed:</b> The bank was not asked, as Datapavan&#39;s published rule for an app&#39;s own behaviour says. The test covers one version on one phone on 12 November 2026; the current version, 3.12.0.43, was not tested.</p>
-<p class="src">Source: <a href="https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md" rel="noreferrer">Datapavan</a> · <a href="https://cafebazaar.ir/app/com.samanpr.blu" rel="noreferrer">Cafe Bazaar</a></p>
+<h2 id="background">Background</h2>
+<p>Blu is the app of Blu Bank, a digital bank of Bank Saman. Datapavan studies how Android apps behave on a phone, and its rules for findings about other makers&rsquo; apps (ADR 0064) say that an app&rsquo;s own behaviour, such as what it collects, where it sends it and what it checks on the phone, is published directly, whoever the maker is. This finding is of that kind, so the bank was not asked before publication.</p>
+<h2 id="what-happened">What happened</h2>
+<p>On 12 November 2026 the project tested version 3.11.0.40 of Blu (package com.samanpr.blu), installed from a file, on its own phone running Android 11. It looked twice: once when the app was opened, and once for about two minutes while it was in use. Network connections were read from the phone&rsquo;s own socket tables and, on the first look, from the project&rsquo;s network part; the app&rsquo;s use of the clipboard was read from Android&rsquo;s record of each app&rsquo;s access to protected operations. The app&rsquo;s installation file was also read on a computer, never run there.</p>
+<p>What was seen:</p>
+<ul>
+<li><strong>The clipboard.</strong> On the second look, Android&rsquo;s record dated Blu&rsquo;s last read of the clipboard to the moment it was opened; it did not read it again during the two minutes of use. Android 11 shows no notice when an app reads the clipboard. What Blu does with what it reads was not seen.</li>
+<li><strong>Two marketing services.</strong> While in use, Blu connected to the bank&rsquo;s own server and to WebEngage, a marketing-analytics service, and AdTrace, an install-attribution service. A new connection to WebEngage opened in the same second as Blu lost focus, by Blu&rsquo;s own log. On the first look, in the two minutes after opening, it connected only to WebEngage. The contents of these connections are encrypted and were not read.</li>
+</ul>
+<p>What was read in the code, and not seen running:</p>
+<ul>
+<li>the release build names two hosts on the bank&rsquo;s own domain whose names mark them as a development server and a test server;</li>
+<li>it holds a setting for Sentry, a crash-reporting service, that points to a host named as a development server; no connection to it was seen;</li>
+<li>the code, Blu&rsquo;s own or that of the libraries it carries, can read device identifiers, the advertising ID, the SIM&rsquo;s operator, location, contacts, the clipboard and the Wi-Fi network&rsquo;s name, and checks for root, a VPN, an emulator, app-modifying tools and accessibility services. This is what the code can do, not proof that it does it.</li>
+</ul>
+<p>On the test phone, the camera, microphone, location, contacts and storage were not granted, so Android would have refused any read of location or contacts during the test.</p>
+<h2 id="who-is-affected">Who is affected</h2>
+<p>The finding concerns version 3.11.0.40 on one phone with Android 11. On 19 December 2026 Google Play&rsquo;s web store answered &ldquo;not found&rdquo; for the app&rsquo;s package in the three countries&rsquo; stores checked, and the app&rsquo;s listing on Cafe Bazaar, an Android store, showed version 3.12.0.43, updated on 14 December 2026. That version was not tested.</p>
+<h2 id="what-a-person-can-do">What a person can do</h2>
+<p>The project&rsquo;s findings page suggests: before opening Blu, copy something harmless so that nothing sensitive is left in the clipboard (some keyboards can also clear it), and on Android 12 and later, watch for the short message Android shows when an app reads what another app copied; keep the camera, location and contacts refused unless a feature you use needs them; reset or delete the phone&rsquo;s advertising ID in Android&rsquo;s settings; and install the app from the bank&rsquo;s own channel and keep it updated.</p>
+<h2 id="what-is-disputed-or-not-known">What is disputed or not known</h2>
+<p>The bank was not asked, as ADR 0064 says for an app&rsquo;s own behaviour; an answer, if it gives one, will be quoted on the findings page. Not checked: the app&rsquo;s traffic after signing in and what any connection carried; versions other than 3.11.0.40; whether the code that reads identifiers, location or contacts is ever called; the app&rsquo;s signing certificate against one the bank publishes. The findings rest on one phone, one version and one day.</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li>Datapavan, <a href="https://github.com/visadahyu/datapavan/blob/main/docs/findings/blu-bank-app.md">Blu (bank app) 3.11.0.40: the clipboard, development hosts and marketing services</a>, 19 December 2026.</li>
+<li>Cafe Bazaar, <a href="https://cafebazaar.ir/app/com.samanpr.blu">Blu&rsquo;s listing</a>, read 21 December 2026.</li>
+<li>Datapavan, <a href="https://github.com/visadahyu/datapavan/blob/main/docs/decisions/0064-findings-in-other-makers-apps.md">ADR 0064: Findings in other makers&rsquo; apps</a>, 19 December 2026.</li>
+</ul>
+
 <p class="back end"><a href="../../news/">All news</a></p>
 </article><aside class="side">
+<div class="blk"><h2>On this page</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#background">Background</a></li>
+    <li><a href="#what-happened">What happened</a></li>
+    <li><a href="#who-is-affected">Who is affected</a></li>
+    <li><a href="#what-a-person-can-do">What a person can do</a></li>
+    <li><a href="#what-is-disputed-or-not-known">What is disputed or not known</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ul>
+</nav></div>
 <div class="blk"><h2>More in this category</h2><p class="d"><a href="../../news/category/own-findings/">Datapavan&#39;s own findings</a></p><ul><li><a href="../../news/pars-vpn-open-proxy/">Datapavan&#39;s lab: Pars VPN ran an open proxy on the phone, without a password, while connected</a><span class="d">December 19, 2026</span></li><li><a href="../../news/vpn-clients-default-dns/">v2rayNG, NekoBox, FlClash and Clash Mi are set by default to use Alibaba&#39;s or Tencent&#39;s resolvers for some lookups</a><span class="d">December 19, 2026</span></li><li><a href="../../news/v2rayng-tasker-receiver/">v2rayNG&#39;s code still lets any app on the phone stop or start its VPN, after its maker declined a proposed fix</a><span class="d">December 19, 2026</span></li></ul></div>
 <div class="blk"><h2>News categories</h2><ul><li><a href="../../news/category/spyware/">Spyware and state surveillance</a></li><li><a href="../../news/category/malware/">Malware</a></li><li><a href="../../news/category/flaws/">Flaws and updates</a></li><li><a href="../../news/category/data/">Data, ads and trackers</a></li><li><a href="../../news/category/vpns/">VPNs and circumvention tools</a></li><li><a href="../../news/category/law/">Laws, rulings and fines</a></li><li><a href="../../news/category/own-findings/">Datapavan&#39;s own findings</a></li></ul></div>
 </aside>

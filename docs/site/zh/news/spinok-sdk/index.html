@@ -267,10 +267,38 @@ its width; one column below 68rem, the side column after the text. */
 <p class="meta"><time datetime="2023-05-29" itemprop="datePublished">2023年5月29日</time></p><p class="tags">分类：<a href="../../../zh/news/category/data/"><span itemprop="articleSection">数据、广告与跟踪器</span></a>、<a href="../../../zh/news/category/malware/"><span itemprop="articleSection">恶意软件</span></a></p>
 <meta itemprop="inLanguage" content="zh"><meta itemprop="url" content="https://datapavan.org/zh/news/spinok-sdk/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/zh/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
-<p class="lede">Doctor Web 在 101 款 Google Play 应用中发现了一个营销 SDK，它可以列出并上传文件，还可以读取或替换剪贴板内容。Doctor Web 称后来的版本去掉了这些功能。BleepingComputer 报道称，名单中下载量最高的 10 款应用除一款外都已被移除。</p><p>开发者为广告加入的代码可能接触到您的文件和剪贴板，而应用本身不会显示任何迹象。</p><p><b>存在争议：</b> 目前尚不清楚应用发布者是否知道该 SDK 的行为。4.21 亿这一数字是所有应用的合计，其中一些应用只有特定版本才含有该模块。</p>
-<p class="src">来源： <a href="https://news.drweb.com/show/?i=14705" rel="noreferrer">Doctor Web</a> · <a href="https://www.bleepingcomputer.com/news/security/android-apps-with-spyware-installed-421-million-times-from-google-play/" rel="noreferrer">BleepingComputer</a></p>
+<p class="lede">Doctor Web 在 101 款 Google Play 应用中发现了一个营销 SDK，它可以列出并上传文件，还可以读取或替换剪贴板内容。Doctor Web 称后来的版本去掉了这些功能。其中一些应用此前已从 Google Play 下架。</p><p>开发者为广告加入的代码可能接触到您的文件和剪贴板，而应用本身不会显示任何迹象。</p><p><b>存在争议：</b> 目前尚不清楚应用发布者是否知道该 SDK 的行为。4.21 亿这一数字是所有应用的合计，其中一些应用只有特定版本才含有该模块。</p>
+<h2 id="背景">背景</h2>
+<p>应用开发者经常为了功能或收入，在自己的应用中加入其他公司的软件开发工具包（SDK）。这类代码以所在应用的相同权限运行，用户通常看不到它。SpinOk 是作为营销 SDK 提供的，旨在通过小游戏、任务以及承诺的奖品和抽奖来保持用户对应用的兴趣。</p>
+<h2 id="事件经过">事件经过</h2>
+<p>2023 年 5 月 29 日，杀毒软件公司 Doctor Web 报告说，它在这个 SDK 中发现了间谍软件功能，并将其命名为 Android.Spy.SpinOk。该模块启动时会联系其服务器，并发送大量设备技术信息，包括可帮助它识别模拟器、从而改变行为以避开研究人员的传感器数据；出于同样的原因，它会忽略设备的代理设置。服务器返回网址，模块打开这些网址来显示广告横幅。</p>
+<p>该模块还赋予这些广告页面中的 JavaScript 代码额外的能力：列出选定文件夹中的文件，检查某个文件或文件夹是否存在，从设备上获取文件，以及复制或替换剪贴板中的内容。Doctor Web 解释说，这使模块的运营者只要在广告页面中加入相应代码，就能获取机密信息和文件，例如宿主应用可以访问的文件。</p>
+<p>Doctor Web 在 Google Play 上的 101 款应用中发现了该模块及其若干变种，这些应用的总下载量至少为 421,290,300 次，并通知了 Google。下载量最大的包括 Noizz 和 Zapya，各自至少有 1 亿次安装，以及 VFly、MVBit 和 Biugo，各自至少有 5000 万次安装。在 Zapya 中，该模块只存在于 6.3.3 至 6.4 版本，当前的 6.4.1 版中没有。</p>
+<p>2023 年 9 月 15 日，Doctor Web 补充说，SpinOk 曾与其联系，以审查导致被检出的那些功能，随后 SpinOk 发布了不含间谍软件功能的 2.4.2 版模块。</p>
+<h2 id="受影响的人群">受影响的人群</h2>
+<p>从 Google Play 安装了带有该模块的应用的 Android 用户。Doctor Web 表示，在其报告发布时，有些应用仍带有该模块，有些只在特定版本中带有，还有些已从 Google Play 下架。其报告中附有全部 101 款应用的完整列表链接。</p>
+<h2 id="个人可以做什么">个人可以做什么</h2>
+<p>来源没有给出具体步骤。Doctor Web 的完整列表显示了哪些应用带有该模块，有些还注明了具体版本，例如 Zapya 的 6.3.3 至 6.4 版。</p>
+<h2 id="存在争议或尚不清楚之处">存在争议或尚不清楚之处</h2>
+<p>来源没有说明应用开发者是否知道该 SDK 能做什么。Doctor Web 描述的是该模块能够做什么，而不是其运营者使用这些功能的频率或拿走了什么。4.21 亿这一数字是这些应用的总下载量，而且有些应用只在部分版本中带有该模块，因此它并不是受影响手机的数量。Doctor Web 表示，SpinOk 的 2.4.2 版已不含这些功能。</p>
+<h2 id="来源">来源</h2>
+<ul>
+<li>Doctor Web，<a href="https://news.drweb.com/show/?i=14705">Android apps containing SpinOk module with spyware features installed over 421,000,000 times</a>，2023 年 5 月 29 日，2023 年 9 月 15 日更新。</li>
+<li>Security Affairs，<a href="https://securityaffairs.com/146926/malware/spinok-android-malware.html">Apps with over 420 Million downloads from Google Play unveil the discovery of SpinOk spyware</a>，2023 年 6 月 1 日。</li>
+</ul>
+
 <p class="back end"><a href="../../../zh/news/">全部新闻</a></p>
 </article><aside class="side">
+<div class="blk"><h2>本页内容</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#背景">背景</a></li>
+    <li><a href="#事件经过">事件经过</a></li>
+    <li><a href="#受影响的人群">受影响的人群</a></li>
+    <li><a href="#个人可以做什么">个人可以做什么</a></li>
+    <li><a href="#存在争议或尚不清楚之处">存在争议或尚不清楚之处</a></li>
+    <li><a href="#来源">来源</a></li>
+  </ul>
+</nav></div>
 <div class="blk"><h2>此分类的更多新闻</h2><p class="d"><a href="../../../zh/news/category/data/">数据、广告与跟踪器</a></p><ul><li><a href="../../../zh/news/blu-bank-app/">Datapavan 实验室：Blu 银行应用在打开时读取剪贴板，并连接了两家营销服务</a><span class="d">2026年12月19日</span></li><li><a href="../../../zh/news/vpn-clients-default-dns/">v2rayNG、NekoBox、FlClash 和 Clash Mi 默认设置为将部分 DNS 查询交给阿里巴巴或腾讯的服务器</a><span class="d">2026年12月19日</span></li><li><a href="../../../zh/news/adfection-targeted-ads/">欧洲议会在公民实验室发布 AdFection 报告之后，就经由定向广告投放的间谍软件展开辩论</a><span class="d">2026年12月17日</span></li><li><a href="../../../zh/news/meta-facebook-gallery-fine/">意大利因 Facebook Android 应用访问相册对 Meta 罚款 8.05 亿欧元</a><span class="d">2026年11月14日</span></li><li><a href="../../../zh/news/xandr-grindr-norway/">挪威开出创纪录罚单，微软旗下 Xandr 因 Grindr 用户的广告数据被罚</a><span class="d">2026年10月12日</span></li></ul></div>
 <div class="blk"><h2>新闻分类</h2><ul><li><a href="../../../zh/news/category/spyware/">间谍软件与国家监控</a></li><li><a href="../../../zh/news/category/malware/">恶意软件</a></li><li><a href="../../../zh/news/category/flaws/">漏洞与更新</a></li><li><a href="../../../zh/news/category/data/">数据、广告与跟踪器</a></li><li><a href="../../../zh/news/category/vpns/">VPN 与绕过网络限制的工具</a></li><li><a href="../../../zh/news/category/law/">法律、裁决与罚款</a></li><li><a href="../../../zh/news/category/own-findings/">Datapavan 自己的发现</a></li></ul></div>
 </aside>

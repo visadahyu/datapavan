@@ -282,9 +282,45 @@ its width; one column below 68rem, the side column after the text. */
 <meta itemprop="inLanguage" content="en"><meta itemprop="url" content="https://datapavan.org/news/pars-vpn-open-proxy/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
 <p class="lede">While Pars VPN 1.11.1, listed on Google Play as Iran IP Connect, was connected, it ran a proxy on the phone that accepted SOCKS5 and HTTP over TCP, and SOCKS5 over UDP, without a password. Datapavan found this on its own phone with Android 11 on 12 November 2026 and reported it to Google Play on 19 December. Version 1.11.4, updated on 16 December, was not tested.</p><p>Other apps on the phone could send their traffic through Pars VPN&#39;s server without asking you, and tell from the open port that the VPN is on. An app with internet access can reach such a port, but the lab tested from the phone&#39;s own shell, not from a second app, and did not test whether anything else is exposed. Until a fixed version is known, connect only while you use the app that needs it, disconnect afterwards, and install apps only from sources you trust.</p><p><b>Disputed:</b> The maker was not told first: its owner could not be identified, so the report went to Google Play instead. The maker has not commented publicly.</p>
-<p class="src">Source: <a href="https://github.com/visadahyu/datapavan/blob/main/docs/findings/pars-vpn-open-proxy.md" rel="noreferrer">Datapavan</a> · <a href="https://play.google.com/store/apps/details?id=com.everythingStudio.parsVpn" rel="noreferrer">Google Play</a></p>
+<h2 id="background">Background</h2>
+<p>Pars VPN is listed on Google Play as &ldquo;Iran IP Connect&rdquo; by the developer &ldquo;EverythingStudio&rdquo;. Its listing says its main purpose is to give users an Iranian IP address so that they can reach Iranian websites and services, such as banks and government portals, from abroad, and that it is not a traditional VPN service. On 19 December 2026 the listing showed more than 100,000 downloads, ads and in-app purchases. Many VPN apps run a small proxy inside the phone; when such a proxy asks for no password, other apps on the same phone can use it. Local proxy ports without a password in VPN apps have been reported publicly before, for example in v2rayNG&rsquo;s issue tracker in April 2026.</p>
+<h2 id="what-happened">What happened</h2>
+<p>On 12 November 2026 Datapavan tested version 1.11.1 of the app, installed from Google Play, on the project&rsquo;s own phone running Android 11, with the app connected in its VPN mode. The tests came from the phone&rsquo;s own shell, over the phone&rsquo;s internal loopback address, not from a second app.</p>
+<p>The finding: while Pars VPN is connected, it runs a proxy on the phone, at 127.0.0.1 port 1080, that asks for no password.</p>
+<ul>
+<li>It accepted SOCKS5 connections without a password, even from a client that offered one.</li>
+<li>The same port worked as an HTTP proxy: a request for a test page went through the VPN&rsquo;s server, and the page came back.</li>
+<li>It also relayed UDP without a password: a DNS query to a public resolver went through the VPN&rsquo;s server, and the answer came back.</li>
+<li>When another app took over the phone&rsquo;s VPN, Android stopped Pars VPN&rsquo;s VPN and the port closed.</li>
+</ul>
+<p>Nothing in the app&rsquo;s menu turns this proxy on or off; it is there whenever the VPN is connected.</p>
+<p>Under the project&rsquo;s rule for apps whose owner cannot be identified (ADR 0064, decision 4), the maker was not told first. The app&rsquo;s signing certificate names no one, and the developer details on the store listing could not be tied to the signer. The project reported the app to Google Play on 19 December 2026 through its policy violation form, under Device and Network Abuse, without reproduction details, and published the finding the same day. No reproduction steps are published.</p>
+<h2 id="who-is-affected">Who is affected</h2>
+<p>Users of Pars VPN version 1.11.1 on Android, while the VPN is connected. The listing showed version 1.11.4, updated on 16 December 2026, which was not tested.</p>
+<h2 id="what-a-person-can-do">What a person can do</h2>
+<p>The project&rsquo;s findings page suggests: connect Pars VPN only while using the app that needs it, and disconnect afterwards, since the port closes when the VPN is off; install apps only from sources you trust, since other apps on the phone could use the proxy while Pars VPN is on; and, if the app disappears from Google Play, do not install copies from unknown websites or channels, since an installed copy keeps working but gets no updates. For personal help, the Digital First Aid Kit lists free helplines, among them Access Now&rsquo;s Digital Security Helpline. No fixed version is known.</p>
+<h2 id="what-is-disputed-or-not-known">What is disputed or not known</h2>
+<p>The lab reached the port from the phone&rsquo;s shell. An ordinary app with internet access can reach the same loopback port, which is how Android works, but a test from a second app was not made. Not checked: other versions, including 1.11.4; whether apps excluded from the VPN can reach the port; whether other devices on the same Wi-Fi can; a full SOCKS5 connection over TCP (that check stopped at the greeting); and whether an app can learn the VPN server&rsquo;s address through the port. The tests showed that the port carries traffic through the VPN&rsquo;s server; whether it exposes anything else was not tested. The maker has not commented publicly. The finding rests on one phone, one version and one day.</p>
+<h2 id="sources">Sources</h2>
+<ul>
+<li>Datapavan, <a href="https://github.com/visadahyu/datapavan/blob/main/docs/findings/pars-vpn-open-proxy.md">Pars VPN (&ldquo;Iran IP Connect&rdquo;) 1.11.1: an open proxy on the phone while it is connected</a>, 19 December 2026.</li>
+<li>Google Play, <a href="https://play.google.com/store/apps/details?id=com.everythingStudio.parsVpn">Iran IP Connect&rsquo;s listing</a>, read 21 December 2026.</li>
+<li>Datapavan, <a href="https://github.com/visadahyu/datapavan/blob/main/docs/decisions/0064-findings-in-other-makers-apps.md">ADR 0064: Findings in other makers&rsquo; apps</a>, 19 December 2026.</li>
+<li>v2rayNG, <a href="https://github.com/2dust/v2rayNG/issues/5467">issue #5467</a>, April 2026.</li>
+</ul>
+
 <p class="back end"><a href="../../news/">All news</a></p>
 </article><aside class="side">
+<div class="blk"><h2>On this page</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#background">Background</a></li>
+    <li><a href="#what-happened">What happened</a></li>
+    <li><a href="#who-is-affected">Who is affected</a></li>
+    <li><a href="#what-a-person-can-do">What a person can do</a></li>
+    <li><a href="#what-is-disputed-or-not-known">What is disputed or not known</a></li>
+    <li><a href="#sources">Sources</a></li>
+  </ul>
+</nav></div>
 <div class="blk"><h2>More in this category</h2><p class="d"><a href="../../news/category/own-findings/">Datapavan&#39;s own findings</a></p><ul><li><a href="../../news/blu-bank-app/">Datapavan&#39;s lab: the Blu bank app read the clipboard when opened and contacted two marketing services</a><span class="d">December 19, 2026</span></li><li><a href="../../news/vpn-clients-default-dns/">v2rayNG, NekoBox, FlClash and Clash Mi are set by default to use Alibaba&#39;s or Tencent&#39;s resolvers for some lookups</a><span class="d">December 19, 2026</span></li><li><a href="../../news/v2rayng-tasker-receiver/">v2rayNG&#39;s code still lets any app on the phone stop or start its VPN, after its maker declined a proposed fix</a><span class="d">December 19, 2026</span></li></ul></div>
 <div class="blk"><h2>News categories</h2><ul><li><a href="../../news/category/spyware/">Spyware and state surveillance</a></li><li><a href="../../news/category/malware/">Malware</a></li><li><a href="../../news/category/flaws/">Flaws and updates</a></li><li><a href="../../news/category/data/">Data, ads and trackers</a></li><li><a href="../../news/category/vpns/">VPNs and circumvention tools</a></li><li><a href="../../news/category/law/">Laws, rulings and fines</a></li><li><a href="../../news/category/own-findings/">Datapavan&#39;s own findings</a></li></ul></div>
 </aside>

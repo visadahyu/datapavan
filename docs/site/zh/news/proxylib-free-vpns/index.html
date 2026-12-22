@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="../../../apple-touch-icon.png">
 <meta name="theme-color" content="#FBF7F0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#14161C" media="(prefers-color-scheme: dark)">
-<meta name="description" content="HUMAN 的研究人员列出了 28 款 Google Play 应用（其中 17 款是免费 VPN），它们通过 LumiApps 的一个变现 SDK 把 Android 设备变成代理节点。">
+<meta name="description" content="HUMAN 的研究人员列出了 28 款 Google Play 应用（其中 17 款是免费 VPN），它们通过一个隐藏的代码库 PROXYLIB 把 Android 设备变成代理节点；一个名为 LumiApps 的 SDK 也能加载这个代码库。">
 <link rel="canonical" href="https://datapavan.org/zh/news/proxylib-free-vpns/">
 <link rel="alternate" hreflang="en" href="https://datapavan.org/news/proxylib-free-vpns/">
 <link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/proxylib-free-vpns/">
@@ -25,7 +25,7 @@
 <link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/proxylib-free-vpns/">
 <meta property="og:site_name" content="Datapavan">
 <meta property="og:title" content="Google Play 上的免费 VPN 应用暗中把手机变成代理 · 达塔帕万 · Datapavan">
-<meta property="og:description" content="HUMAN 的研究人员列出了 28 款 Google Play 应用（其中 17 款是免费 VPN），它们通过 LumiApps 的一个变现 SDK 把 Android 设备变成代理节点。">
+<meta property="og:description" content="HUMAN 的研究人员列出了 28 款 Google Play 应用（其中 17 款是免费 VPN），它们通过一个隐藏的代码库 PROXYLIB 把 Android 设备变成代理节点；一个名为 LumiApps 的 SDK 也能加载这个代码库。">
 <meta property="og:type" content="article">
 <meta property="og:url" content="https://datapavan.org/zh/news/proxylib-free-vpns/">
 <meta property="article:published_time" content="2024-03-26">
@@ -267,10 +267,39 @@ its width; one column below 68rem, the side column after the text. */
 <p class="meta"><time datetime="2024-03-26" itemprop="datePublished">2024年3月26日</time></p><p class="tags">分类：<a href="../../../zh/news/category/vpns/"><span itemprop="articleSection">VPN 与绕过网络限制的工具</span></a>、<a href="../../../zh/news/category/malware/"><span itemprop="articleSection">恶意软件</span></a></p>
 <meta itemprop="inLanguage" content="zh"><meta itemprop="url" content="https://datapavan.org/zh/news/proxylib-free-vpns/">
 <span itemprop="publisher" itemscope itemtype="https://schema.org/Organization"><meta itemprop="name" content="Datapavan"><meta itemprop="url" content="https://datapavan.org/zh/"><span itemprop="logo" itemscope itemtype="https://schema.org/ImageObject"><meta itemprop="url" content="https://datapavan.org/images/icon-512.png"></span></span>
-<p class="lede">HUMAN 的研究人员列出了 28 款 Google Play 应用（其中 17 款是免费 VPN），它们通过 LumiApps 的一个变现 SDK 把 Android 设备变成代理节点。Google 移除了全部 28 款，并称 Play Protect 会停用它们。</p><p>免费 VPN 可能用您的连接传输别人的流量，而迹象可能只是网速变慢或网站被屏蔽。</p><p><b>存在争议：</b> 与代理销售商 Asocks 的关联是 HUMAN 自己的评估，目前尚不清楚这些应用的开发者知情到什么程度。</p>
-<p class="src">来源： <a href="https://www.bleepingcomputer.com/news/security/free-vpn-apps-on-google-play-turned-android-phones-into-proxies/" rel="noreferrer">BleepingComputer (on HUMAN&#39;s research)</a> · <a href="https://www.malwarebytes.com/blog/news/2024/04/free-vpn-apps-turn-android-phones-into-criminal-proxies" rel="noreferrer">Malwarebytes</a></p>
+<p class="lede">HUMAN 的研究人员列出了 28 款 Google Play 应用（其中 17 款是免费 VPN），它们通过一个隐藏的代码库 PROXYLIB 把 Android 设备变成代理节点；一个名为 LumiApps 的 SDK 也能加载这个代码库。这些应用已从 Google Play 下架，Malwarebytes 称 Play Protect 现在能保护用户免受 PROXYLIB 侵害。</p><p>免费 VPN 可能用您的连接传输别人的流量，而迹象可能只是网速变慢或网站被屏蔽。</p><p><b>存在争议：</b> 与代理销售商 Asocks 的关联是 HUMAN 自己的评估，目前尚不清楚这些应用的开发者知情到什么程度。</p>
+<h2 id="背景">背景</h2>
+<p>住宅代理网络出售普通人网络连接的使用权，让其客户的流量看起来来自家庭地址。Malwarebytes 指出，犯罪分子利用这类网络进行广告欺诈、密码喷洒和撞库攻击。The Hacker News 补充说，其中一些网络是通过诱骗人们安装会让其设备成为网络一部分的应用搭建起来的。</p>
+<h2 id="事件经过">事件经过</h2>
+<p>安全公司 HUMAN 的 Satori 团队在 Google Play 上发现了 28 款带有一个隐藏代码库的应用，并将该库命名为 PROXYLIB，它会把运行这些应用的手机变成代理节点。Malwarebytes 报道，这 28 款中有 17 款是免费 VPN。</p>
+<p>据 The Hacker News 报道，这些应用会联系一台远程服务器，把手机纳入代理网络，并在用户不知情的情况下处理来自该网络的请求。</p>
+<p>HUMAN 还发现了一个名为 LumiApps 的 SDK，可用来加载 PROXYLIB。应用开发者可以把它嵌入自己的应用；The Hacker News 报道，LumiApps 还允许任何人上传某个应用（甚至是正规应用）的安装文件，让其把 SDK 加进去。据 Malwarebytes 报道，HUMAN 在第三方应用库中发现了数百款似乎使用了 LumiApps 的应用。据 Malwarebytes 报道，HUMAN 还把 PROXYLIB 与出售代理节点访问权的公司 Asocks 联系了起来。</p>
+<p>在 HUMAN 的研究之后，这 28 款应用已从 Google Play 下架。Malwarebytes 表示，在装有 Google Play 服务的 Android 设备上默认开启的 Google Play Protect 现在能自动保护用户免受 PROXYLIB 侵害。</p>
+<h2 id="受影响的人群">受影响的人群</h2>
+<p>从 Google Play 安装了这 28 款应用之一（其中大多是免费 VPN）的 Android 用户，或从第三方网站安装了带有 LumiApps SDK 的修改版应用之一的用户。</p>
+<h2 id="个人可以做什么">个人可以做什么</h2>
+<p>Malwarebytes 建议卸载在下架前安装的任何一款所列应用，不要从第三方网站安装应用，也不要安装免费 VPN。它指出，受影响的人可能会发现网速变慢，因为他们的带宽被他人占用，而且他们的 IP 地址可能会在某个时候被网站封禁。</p>
+<h2 id="存在争议或尚不清楚之处">存在争议或尚不清楚之处</h2>
+<p>与 Asocks 的关联是 HUMAN 的评估，它对 Help Net Security 表示对此有高度把握。它还指出，Asocks 的网站没有提供任何关于其住宅代理如何获得的信息。每款应用的开发者知情到什么程度尚不清楚：HUMAN 称，开发者可能在使用 LumiApps 时并不知道它在后台做什么。各来源都没有说明有多少部手机被纳入其中，而 The Hacker News 统计的是 29 款应用，不是 28 款。</p>
+<h2 id="来源">来源</h2>
+<ul>
+<li>Help Net Security，<a href="https://www.helpnetsecurity.com/2024/03/26/smartphone-apps-proxy-network/">Apps secretly turning devices into proxy network nodes removed from Google Play</a>，2024 年 3 月 26 日。</li>
+<li>Malwarebytes，<a href="https://www.malwarebytes.com/blog/news/2024/04/free-vpn-apps-turn-android-phones-into-criminal-proxies">Free VPN apps turn Android phones into criminal proxies</a>，2024 年 4 月 1 日。</li>
+<li>The Hacker News，<a href="https://thehackernews.com/2024/04/malicious-apps-caught-secretly-turning.html">Malicious Apps Caught Secretly Turning Android Phones into Proxies for Cybercriminals</a>，2024 年 4 月 1 日。</li>
+</ul>
+
 <p class="back end"><a href="../../../zh/news/">全部新闻</a></p>
 </article><aside class="side">
+<div class="blk"><h2>本页内容</h2><nav id="TableOfContents">
+  <ul>
+    <li><a href="#背景">背景</a></li>
+    <li><a href="#事件经过">事件经过</a></li>
+    <li><a href="#受影响的人群">受影响的人群</a></li>
+    <li><a href="#个人可以做什么">个人可以做什么</a></li>
+    <li><a href="#存在争议或尚不清楚之处">存在争议或尚不清楚之处</a></li>
+    <li><a href="#来源">来源</a></li>
+  </ul>
+</nav></div>
 <div class="blk"><h2>此分类的更多新闻</h2><p class="d"><a href="../../../zh/news/category/vpns/">VPN 与绕过网络限制的工具</a></p><ul><li><a href="../../../zh/news/pars-vpn-open-proxy/">Datapavan 实验室：Pars VPN 连接期间在手机上运行一个无需密码的开放代理</a><span class="d">2026年12月19日</span></li><li><a href="../../../zh/news/v2rayng-tasker-receiver/">v2rayNG 的代码仍让手机上的任何应用都能停止或启动它的 VPN，其开发者此前拒绝了一项修复提议</a><span class="d">2026年12月19日</span></li><li><a href="../../../zh/news/vpn-clients-default-dns/">v2rayNG、NekoBox、FlClash 和 Clash Mi 默认设置为将部分 DNS 查询交给阿里巴巴或腾讯的服务器</a><span class="d">2026年12月19日</span></li><li><a href="../../../zh/news/hidden-vpn-families/">一项研究把下载量超过 7 亿次的 VPN 应用归为三个家族</a><span class="d">2025年8月14日</span></li></ul></div>
 <div class="blk"><h2>新闻分类</h2><ul><li><a href="../../../zh/news/category/spyware/">间谍软件与国家监控</a></li><li><a href="../../../zh/news/category/malware/">恶意软件</a></li><li><a href="../../../zh/news/category/flaws/">漏洞与更新</a></li><li><a href="../../../zh/news/category/data/">数据、广告与跟踪器</a></li><li><a href="../../../zh/news/category/vpns/">VPN 与绕过网络限制的工具</a></li><li><a href="../../../zh/news/category/law/">法律、裁决与罚款</a></li><li><a href="../../../zh/news/category/own-findings/">Datapavan 自己的发现</a></li></ul></div>
 </aside>
