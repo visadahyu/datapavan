@@ -306,6 +306,19 @@ lab_gates() {
     # check of a run, each of its expectations broken once, and its scripts' syntax.
     python3 -I "$ROOT/lab/sensor-log/check_ops.py" --self-test
     bash -n "$ROOT/lab/sensor-log/build-ops.sh"
+    # BH7's spike of apps that keep a connection of their own (docs/spikes/2026-12-bh7-own-connection.md): its fixtures, built
+    # both ways, ask for nothing beyond their lists (their build refuses more); their roles on this computer against the
+    # lab's server; the check of a night, on made-up nights, each expectation broken once; the run script on a made-up
+    # device. The servers take free ports of this computer's loopback.
+    echo "== Lab: BH7's connection fixtures build with the SDK's tools alone, and the spike's tools pass their self-tests"
+    "$ROOT/lab/own-connection/fixture/build.sh" --lab-phone >/dev/null
+    "$ROOT/lab/own-connection/fixture/build.sh" >/dev/null
+    python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/connection-fixture/*.apk
+    python3 -I "$ROOT/lab/own-connection/server.py" --self-test
+    "$ROOT/lab/own-connection/fixture/test.sh"
+    python3 -I "$ROOT/lab/own-connection/check.py" --self-test
+    "$ROOT/lab/own-connection/test-run.sh"
+    bash -n "$ROOT/lab/own-connection/build.sh"
 }
 
 # A lab app's manifest $1, and the APK $2 its build made, name no INTERNET permission: the fixture never uploads
