@@ -4,11 +4,11 @@ DESIGN §13.3's BH4 asks, before Advanced states a surplus, for a spike: does An
 between two readings by [ADR 0025](../decisions/0025-guided-check-and-traffic-facts.md)'s method, let the product say that
 traffic went around its tunnel, on each Android version; and where it does not, that no surplus is stated there.
 
-**Status: Android 11, 12, 13, 14 and 16 pass all that ran on them, each on one emulator, over two runs on 2026-12-22; Android
-10 fails one expectation, `around`; 15 is to run, and 10 again with a new case.** All six repeat an inside app's bytes on the network
-beneath, so one rule serves them: a surplus is Android's count outside the VPN less the tunnel's own count. It never stated
-too much. It can state too little, and on Android 10 it showed only 24 % of what went around when the tunnel was replaced in
-the same window (below, "What does not show").
+**Status: Android 11 to 16 pass all that ran on them, each on one emulator, over three runs on 2026-12-22; Android 10 fails
+one expectation, `around`, twice, and holds it once a reading is taken before each replacement of the tunnel (`replaced`).**
+All seven repeat an inside app's bytes on the network beneath, so one rule serves them: a surplus is Android's count outside
+the VPN less the tunnel's own count. It never stated too much. It can state too little, and on Android 10 it showed only 23
+and 24 % of what went around when the tunnel was replaced in the same window with no reading (below, "What does not show").
 
 ## The questions
 
@@ -108,7 +108,7 @@ app's count, and never leave them out.
 
 **The floor of `around`** follows from the design's two bars, not from the runs: a surplus is made of the count of bytes
 outside, which may be 5 % off, and of the count of an app inside, which may be off by 1 % of its session or 64 KB. Of 2,055 kB
-in a session of 10 MB that leaves 1,852 kB, 90 %. It was set after both runs, whose shares were known; before, `around` asked
+in a session of 10 MB that leaves 1,852 kB, 90 %. It was set after the first two runs, whose shares were known; before, `around` asked
 only for more than 100 kB, which let 24 % pass. In `replaced`, the window between the replacements holds the 2 MB alone, since
 the lab can send an app's bytes around only by leaving it out: bytes that go around beside the app's own in the tunnel are
 measured by the sum over the whole session alone.
@@ -152,24 +152,30 @@ The A40's kernel counts with `xt_qtaguid`, which counted sent bytes 10 to 29 % a
 
 ## Results
 
-Two runs on 2026-12-22, one emulator per version: 50966200597 (at 2b1a1919), read again with the check as it stood after it,
-and 50974600878 (at 871fbdef), Android 10, 11 and 12 alone, whose first attempt on 10 never booted its emulator and was
-repeated. The figures of 10, 11 and 12 are the second run's, those of 13, 14 and 16 the first's.
+Three runs on 2026-12-22, one emulator per version: 50966200597 (at 2b1a1919), read again with the check as it stood after it;
+50974600878 (at 871fbdef), Android 10, 11 and 12 alone, whose first attempt on 10 never booted its emulator and was repeated;
+and 50986632501 (at 1ebabd38), Android 10 and 15 alone, the first with the case `replaced`. The figures of 10 and 15 are the
+third run's, those of 11 and 12 the second's, those of 13, 14 and 16 the first's.
 
 | Android | Verdict | `inside`: repeated beneath, received and sent | An app left out, at most off the server's count | An app inside, 10 MB: surplus | 2 MB around: shown |
 |---|---|---|---|---|---|
-| 10 | **fails `around`**, holds the rest | 100 %, 100 % | 1.7 % | 0 | **24 %** |
+| 10 | **fails `around`**, holds the rest, `replaced` among it | 100 %, 100 % | 1.8 % | 0 | **23 %**; 102 % between two readings |
 | 11 | **passes** | 100 %, 99.9 % | 2.1 % | 0 | 97 % |
 | 12 | **passes** | 100 %, 99.4 % | 2.2 % | 0 | 99 % |
 | 13 | **passes** | 100 %, 96 % | 2.1 % | 0 | 94 % |
 | 14 | **passes** | 99.9 %, 99 % | 2.1 % | 0 | 97 % |
-| 15 | not run yet | | | | |
+| 15 | **passes** | 99.5 %, 99.1 % | 2.2 % | 0 | 95 %; 102 % between two readings |
 | 16 | **passes** | 99 %, 99 % | 2.1 % | 0 | 97 % |
 
-The table reads both runs by the floor of `around` as it stands now; the second run's own summary, made before it, says that 10
-passes. No run has had the case `replaced` yet: the next one, on 10 and 15, does. The rule `named` was made from the first
-run's files, and 10, 11 and 12 then held it on files it was not made from; 13, 14 and 16 held it only on those it was made
-from.
+The table reads every run by the floor of `around` as it stands now; the second run's own summary, made before it, says that 10
+passes. The case `replaced` has run once on 10 and once on 15, and on no other version. The rule `named` was made from the
+first run's files, and 10, 11, 12 and 15 then held it on files it was not made from; 13, 14 and 16 held it only on those it
+was made from.
+
+**A reading before each replacement saves Android 10's count.** In `replaced` the tunnel was replaced twice, as in `around`.
+Android left 2 kB on Advanced's own count, against 4,117 kB in `around` of the same run; the window between the replacements
+showed all of the 2 MB (2,102 of 2,055 kB, +2.3 %), the two windows inside no surplus, and the session as a whole 97 % of
+it. The verdict of 10 stays "fails", since `around` is what a product without those readings would state.
 
 **Why the first run was red on all six.**
 
@@ -198,12 +204,13 @@ from.
 ### 2 and 3. An app left out, an app inside
 
 An app left out is counted outside to within 2.2 % of the server's count, over Wi-Fi and mobile data, alone and beside the
-app inside. The app inside had no surplus in any case of either run.
+app inside. The app inside had no surplus in any case of the three runs.
 
 ### What does not show
 
 Bytes that go around are hidden as far as Android leaves the app's own tunnel bytes out beneath. The worst of each version,
-over every case of the run the table above names, beside what the app moved that way in the tunnel:
+over every case of the run the table above names (of 10, over the second and the third), beside what the app moved that way
+in the tunnel:
 
 | Android | Received | Sent |
 |---|---|---|
@@ -214,6 +221,7 @@ over every case of the run the table above names, beside what the app moved that
 | 12 | 257 kB beside 4.1 MB | 32 kB beside 0.1 MB |
 | 13 | 92 kB beside 8.3 MB | 450 kB beside 5.2 MB |
 | 14 | 341 kB beside 4.2 MB | 301 kB beside 5.2 MB |
+| 15 | 31 kB beside 5.3 MB | 128 kB beside 0.2 MB |
 | 16 | 76 kB beside 8.3 MB | **1,098 kB beside 5.2 MB** |
 
 - **It goes by the moment, not the version.** Android 11 left 1,694 kB of the session's 5.2 MB sent out in the first run (its
@@ -223,18 +231,18 @@ over every case of the run the table above names, beside what the app moved that
   stays with Advanced. When Android counts is its own affair: about each 2 MB, and whenever an app or the system asks.
 - **The network beneath changing** in mid-session costs most of the received ones: 257 to 363 kB of 4.2 MB on 10, 12 and 14.
 - **Replacing the tunnel, on Android 10.** The list of apps left out changed twice in the case `around`, and 4,113 kB, one
-  whole 4 MB download, stayed on Advanced's count; the first run, though its case stalled, left the same 4,114 kB there.
+  whole 4 MB download, stayed on Advanced's count; the third run left 4,117 kB there, and the first, though its case stalled, 4,114 kB.
   Android 10 takes the new list of VPNs before it counts the last bytes of the old one, so it no longer knows whose they are
   [code: `NetworkStatsService.java` android10-release, `updateIfaces`; lab: the download ended 0.1 s before the new tunnel,
-  with no count between]. On 11 to 16 the same case hid 92 kB at most.
+  with no count between]. On 11 to 16 the same case hid 116 kB at most.
 - **Advanced can see most of it.** Of every shortfall of 0.2 MB and more, Advanced's own count outside, which it can read in
-  the same window, held at least 79 %, in both runs. The smaller ones mostly do not show there.
+  the same window, held at least 79 %, in every run. The smaller ones mostly do not show there.
 
 ### 4. How late, and what two readings miss
 
 - **The delay is Android's limit on questions, not on counting.** A reading holds all of the traffic only when no query came
   in the 15 seconds before it. The lab's readings 17 s after the last query, 23 s after the traffic, held all of it on every
-  version; those 6 s after it held nothing on 10, 11, 12, 14 and 16, and all of it on 13, where Android had counted by itself.
+  version; those 6 s after it held nothing on 10, 11, 12, 14, 15 and 16, and all of it on 13, where Android had counted by itself.
   Each query starts the 15 seconds again, another app's too, which Advanced cannot see (ADR 0025).
 - **A tunnel that comes or goes makes Android count.** A reading as soon as the tunnel was up, 2 to 4 s after the last query,
   already held the 1 MB moved before it, on every version.
@@ -243,8 +251,8 @@ over every case of the run the table above names, beside what the app moved that
   2. the end's reading before the tunnel goes down, with no query of Advanced's own in the 15 seconds before it. Where the
      tunnel cannot wait, the window ends at the last good reading;
   3. a tunnel replaced (the apps left out, the addresses) is an end and a start: a window never spans it. On Android 10
-     what was moved since the last count is otherwise lost to the app. That a reading before the replacement saves it is what
-     `replaced` measures, not run yet; the readings before a stop did (`restart`, 19 kB short at most);
+     what was moved since the last count is otherwise lost to the app. A reading before the replacement saves it (`replaced`,
+     on 10 and 15), as one before a stop does (`restart`, 19 kB short at most);
   4. two readings that span a restart state what moved with no tunnel as a surplus (0.99 to 1.03 MB of the 1 MB here).
 - **An edge of Android's two-hour records** loses nothing between two readings of the same long period (13: +0.45 % for the
   app left out, no surplus inside); one reading from the session's start would have held 59 % of it. On the other versions
@@ -287,5 +295,4 @@ over every case of the run the table above names, beside what the app moved that
 - **Apps through a chosen tool or a WireGuard tunnel** (W6, W7). Android repeats beneath only what Advanced itself moved there;
   through a tool, the tool's UID moves it. By the rule for "repeated" that could hide a surplus and not make one up, by
   reading the code; it is not measured.
-- IPv6, which the emulators' network does not carry end to end; phones, until the A40 runs; Android 15, until it
-  runs, and 17 beyond W4's record, which holds no app left out and no reading by the product's call.
+- IPv6, which the emulators' network does not carry end to end; phones, until the A40 runs; and 17 beyond W4's record, which holds no app left out and no reading by the product's call.
