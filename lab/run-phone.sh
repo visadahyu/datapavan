@@ -50,6 +50,8 @@
 #
 # Exit: 0 done, 1 a session failed or is void, 2 refused, 3 held (a registered trigger), 4 the phone is not as it was found.
 set -euo pipefail
+# A reader of this script's words that goes away (a closed terminal, a pipe) ends none of it: the phone is put back first.
+trap : PIPE
 
 ROOT=${GAPS_ROOT:-"$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"}
 TOOLS=${GAPS_TOOLS:-}
@@ -75,6 +77,10 @@ GAP_S=${GAPS_PHONE_GAP_S:-600}
 WAIT_S=${GAPS_PHONE_WAIT_S:-180}
 BOUND_S=${GAPS_PHONE_BOUND_S:-60}
 SETTLE_S=${GAPS_PHONE_SETTLE_S:-3}
+# How long one install may take, Android's weighing of it included; and the span of a counted timing run's sessions, from the
+# first one's start to the last one's, which the row tools ask for (GapsPhone.SPAN_S).
+INSTALL_S=${GAPS_PHONE_INSTALL_S:-180}
+SPAN_S=21600
 
 usage() {
     awk 'NR >= 6 { if (/^# A session installs/) exit; print }' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2
@@ -235,6 +241,8 @@ gone() {
 }
 # The lab's three apps stopped and removed, by name, whatever is left of them; tried again while the phone comes and goes.
 INSTALL_CUT=no
+INSTALL_PID=""
+INSTALL_BEGAN=0
 remove_apps() {
     local app try left=yes until
     device_wait || return 1
@@ -249,9 +257,11 @@ remove_apps() {
         [ "$left" = yes ] || break
         sleep 2
     done
-    # An install that was cut off while Android still weighed it may end later: it is watched for a while, and removed.
+    # An install that was cut off while Android still weighed it may end later: it is watched for a minute, and at least until the
+    # time the install itself was given is over, and removed.
     if [ "$INSTALL_CUT" = yes ]; then
         until=$((SECONDS + ${GAPS_PHONE_CUT_S:-60}))
+        [ "$until" -ge $((INSTALL_BEGAN + INSTALL_S)) ] || until=$((INSTALL_BEGAN + INSTALL_S))
         while [ "$SECONDS" -lt "$until" ]; do
             for app in "${LAB_APPS[@]}"; do
                 gone "$app" || a shell pm uninstall "$app" >/dev/null || true
@@ -423,16 +433,23 @@ RESTORED=no
 stop() {
     EVENT=$1
     DETAIL=$2
-    echo "== stopped at $STAGE: ${3:-$2}" >&2
+    echo "== stopped at $STAGE: ${3:-$2}" >&2 || true
     case $1 in refused) exit 2 ;; *) exit 1 ;; esac
 }
 not_free() { stop "$([ "$SESSION_OPEN" = yes ] && echo failed || echo refused)" "the phone was not free" "$1"; }
-# Leaves the phone as it was found: the log's stream ended, the three apps removed, and everything read back.
+# Leaves the phone as it was found: an install still under way ended, the log's stream ended, the three apps removed, and
+# everything read back. It runs to its end whatever fails in it, a word that cannot be written among them: "set -e" is off from
+# here, and the caller that goes on sets it again.
 leave_phone() {
-    [ "$SESSION_OPEN" = yes ] || return 0
-    local left
     set +e
-    if [ -n "$LOG_PID" ]; then kill "$LOG_PID" 2>/dev/null; wait "$LOG_PID" 2>/dev/null; LOG_PID=""; fi
+    [ "$SESSION_OPEN" = yes ] || return 0
+    local left pid
+    for pid in $INSTALL_PID $LOG_PID; do
+        kill "$pid" 2>/dev/null
+        wait "$pid" 2>/dev/null
+    done
+    INSTALL_PID=""
+    LOG_PID=""
     if ! remove_apps; then
         RESTORED=no
         echo "!! the lab's apps could not all be removed, or the phone is not there: run lab/run-phone.sh --recover ${MODEL:+--phone $MODEL}${TEST:+--test-emulator $TEST} once it is" >&2
@@ -445,7 +462,6 @@ leave_phone() {
     fi
     SESSION_OPEN=no
     date +%s >"$STATE/last"
-    set -e
 }
 # The stop rule (ADR 0048, decision 4): the whole run into build/gaps-hold/, with no row, and its line in that ledger alone.
 hold() {
@@ -470,13 +486,14 @@ set_apart() {
 }
 on_exit() {
     local status=$?
-    # The way out is not interrupted: the phone is put back first.
-    trap '' INT TERM HUP
+    # The way out is neither interrupted nor ended by a word that cannot be written: the phone is put back first. The adb calls
+    # it makes ignore the same signals; their bound ends them.
+    set +e
+    trap '' INT TERM HUP PIPE
     trap - EXIT
     # A command that failed where none should: the terminal says at least where.
     [ "$status" -eq 0 ] || [ -n "$EVENT" ] || echo "== ended at $STAGE (exit $status)" >&2
     leave_phone
-    set +e
     if [ -n "$DIR" ] && [ -d "$DIR" ]; then
         set_apart
         if [ $? -eq 3 ]; then
@@ -533,12 +550,11 @@ call_guard() {
     not_free "$verdict"
 }
 keyguard() { { a shell dumpsys window policy; a shell dumpsys activity activities; } | checks keyguard; }
-network_route() { a shell ip -4 route show table all | checks route "$SERVER"; }
+# The phone's own networks alone are judged: what the observer's own interface ($1, "-" while it has none) routes is the lab's
+# tunnel, which takes the lab's address by design. Another VPN is no part of this: the check of the VPNs finds it.
 route_guard() {
     local verdict
-    verdict=$(network_route) || verdict=unread
-    # The emulator's own network is 10.0.2.0/24, where the lab's capture sees all of it: the dry run says so and goes on.
-    if [ -n "$TEST" ] && [ "$verdict" = covered ]; then return 0; fi
+    verdict=$(a shell ip -4 route show table all | checks route "$SERVER" "${1:--}" "$([ -n "$TEST" ] && echo emulator || echo phone)") || verdict=unread
     [ "$verdict" = clear ] || not_free "the phone's own network has a route that covers $SERVER, or its routes could not be read ($verdict): a payload could reach a neighbour"
 }
 # The app on top of the screen, and the one with the focus: read into memory, compared, and named only when it is one of the
@@ -652,9 +668,11 @@ install() {
     before=$(on_top) || before="- -"
     out=$KEEP/install.out
     INSTALL_CUT=yes
+    INSTALL_BEGAN=$SECONDS
     # What adb says of it is read by the checks alone, which keep "Success" or Android's code; ending them ends adb.
-    GAPS_ADB=$ADB GAPS_SERIAL=$SERIAL python3 -I "$CHECKS" install "$KEEP/apks/$(apk_of "$app").apk" "${GAPS_PHONE_INSTALL_S:-180}" </dev/null >"$out" 2>/dev/null 7>&- &
+    GAPS_ADB=$ADB GAPS_SERIAL=$SERIAL python3 -I "$CHECKS" install "$KEEP/apks/$(apk_of "$app").apk" "$INSTALL_S" </dev/null >"$out" 2>/dev/null 7>&- &
     pid=$!
+    INSTALL_PID=$pid
     while kill -0 "$pid" 2>/dev/null; do
         sleep 1
         now=$(on_top) || now=$before
@@ -670,6 +688,7 @@ install() {
         fi
     done
     wait "$pid" || code=$?
+    INSTALL_PID=""
     dialog_guard
     if [ "$code" -ne 0 ] || ! grep -q '^Success' "$out"; then
         code=$(grep -oE 'INSTALL_[A-Z_]+' "$out" | sed -n 1p || true)
@@ -690,6 +709,15 @@ lab_uids() {
 }
 kv() { sed -n "s/.*\(^\| \)$1=\([^ ]*\).*/\2/p" <<<"$2"; }
 observer_state() { a shell dumpsys activity service "$OBSERVER_SERVICE" | checks observer; }
+# Reads the VPNs into $networks: none, or the observer's alone, and no app set always-on; else the session ends here.
+no_other_vpn() {
+    local always
+    always=$(setting secure always_on_vpn_app) || always=unread
+    case $always in null | "") ;; *) not_free "an app is set as the phone's always-on VPN, or that could not be read" ;; esac
+    networks=$(vpns "$UID_OBSERVER") || networks=unread
+    [[ $networks == "vpns=0 "* ]] || [[ $networks =~ ^vpns=1\ ours=(yes|late)\  ]] ||
+        not_free "a VPN that is not the lab's observer's is up on the phone, or its networks could not be read: it is left alone"
+}
 # The observer's tunnel up, with the routes $1 and the apps $2, and an end of its own: its consent is the app-op that an
 # uninstall takes away, its start is the lab's own screen, and the tunnel must be the phone's only VPN and the observer's.
 observer_start() {
@@ -697,14 +725,20 @@ observer_start() {
     STAGE="the observer's start in session $N"
     a shell appops set --user 0 "$OBSERVER_PKG" ACTIVATE_VPN allow >/dev/null
     a shell appops get --user 0 "$OBSERVER_PKG" ACTIVATE_VPN | tr -d '\r' | grep 'allow' >/dev/null || stop failed "the observer has no VPN consent"
+    # Its start prepares it as Android's VPN app, which takes the slot from a VPN that is up: so none may be, just before each
+    # start, and no app may be set always-on. One that is up and is not the observer's ends the session, and nothing is tried
+    # again; the observer's own, come up late, is waited for and not started twice. (The observer looks once more itself.)
     for try in 1 2; do
+        no_other_vpn
+        route_guard "$(kv iface "$networks")"
         call_guard
         dialog_guard
-        route_guard
-        a_once shell am start -n "$OBSERVER_PKG/$OBSERVER_PKG.GapsObserver" --es routes "$1" --es apps "$2" --ez phone true --ei lifetime_s "$LIFETIME_S" >/dev/null || true
+        no_other_vpn
+        [[ $networks == "vpns=1 "* ]] ||
+            a_once shell am start -n "$OBSERVER_PKG/$OBSERVER_PKG.GapsObserver" --es routes "$1" --es apps "$2" --ez phone true --ei lifetime_s "$LIFETIME_S" >/dev/null || true
         for _ in $(seq 1 15); do
             sleep 1
-            networks=$(vpns "$UID_OBSERVER") || networks=""
+            no_other_vpn
             [[ $networks == "vpns=1 ours=yes "* ]] || continue
             state=$(observer_state) || state=""
             [ "$(kv running "$state")" != true ] || break 2
@@ -726,6 +760,9 @@ observer_start() {
 observer_stop() {
     local networks _
     a shell am force-stop "$PROBE" >/dev/null
+    # The stop is asked by a screen of the observer's, which no call may find on it. A call ends the session here, and the way
+    # out stops the observer without a screen.
+    call_guard
     a_once shell am start -n "$OBSERVER_PKG/$OBSERVER_PKG.GapsObserver" --es action stop >/dev/null || true
     for _ in $(seq 1 15); do
         sleep 1
@@ -763,6 +800,14 @@ wait_line() {
     ! said "$1" || return 0
     stop failed "a step of the probe did not end" "no line '$1' after $2 s"
 }
+# The step $1 counts only when the probe ran it whole: no error of its own, no line withheld, and, for a timing step ($2, its
+# trials), one line for each trial. A step cut short by an error ends with "done" too.
+step_whole() {
+    ! said "$BEHAVIOUR $1 error" && ! said "withheld:" ||
+        stop failed "a step of the probe ended in an error, or a line of it was withheld" "the probe's step $1 ended in an error, or logged something the privacy check does not allow, which was not written"
+    [ -z "${2:-}" ] || [ "$(sed -n "s/^$BEHAVIOUR $1 trial=\([0-9]*\) .*/\1/p" "$DIR/probe.log" | sort -n | uniq | wc -l)" -eq "$2" ] ||
+        stop failed "a step of the probe has not all its trials"
+}
 # Starts the probe ($1: its package) for the behaviour's step $2, once: a start sent twice would be two steps. Before it, the
 # phone is read again: at rest, no dialog, its routes clear of the lab's address, and the VPN the step needs.
 probe() {
@@ -770,12 +815,12 @@ probe() {
     shift 3
     STAGE="$step in session $N"
     dialog_guard
-    route_guard
     networks=$(vpns "$UID_OBSERVER") || networks=unread
     case $want in
         none) [[ $networks == "vpns=0 "* ]] || stop void "a VPN was up in a step without one" ;;
         *) [[ $networks == "vpns=1 ours=yes "* ]] || stop void "the observer's tunnel was not the phone's only VPN" ;;
     esac
+    route_guard "$(kv iface "$networks")"
     call_guard
     a_once shell am start -f 0x10008000 -n "$app/$PROBE.GapsProbe" --es behaviour "$BEHAVIOUR" --es step "$step" --ez phone true "$@" >/dev/null ||
         stop failed "the probe did not start"
@@ -795,21 +840,25 @@ timed_step() {
     rm -f "$before" "$KEEP/flows-after"
     observer_read "$step" after
     ! said "$BEHAVIOUR $step stopped" || stop void "the probe found itself outside the tunnel" "the probe's network was no VPN at a trial of $step, and it sent no more: the session is void"
+    step_whole "$step" "$TRIALS"
 }
 
 proc_net() {
     probe "$PROBE" once none
     wait_line "proc-net once done" 30
+    step_whole once
 }
 vpn_seen() {
     probe "$PROBE" none none
     wait_line "vpn-seen none done" 30
+    step_whole none
     local phase
     for phase in inside left-out; do
         observer_start lab "$([ "$phase" = inside ] && echo lab || echo peer)"
         observer_read "$phase" before
         probe "$PROBE" "$phase" ours
         wait_line "vpn-seen $phase done" 30
+        step_whole "$phase"
         observer_read "$phase" after
         observer_stop
     done
@@ -823,6 +872,8 @@ loopback() {
     probe "$PEER" connect ours
     wait_line "loopback connect done" 40
     wait_line "loopback listen done" 70
+    step_whole listen
+    step_whole connect
     sleep "$SETTLE_S"
     flows >"$DIR/flows-after.txt"
     observer_read exchange after
@@ -876,10 +927,11 @@ session() {
     "${BEHAVIOUR//-/_}"
     phone_now after >>"$DIR/run.txt"
     sleep 1
-    ! said "withheld:" || stop failed "a line of the probe was withheld" "the probe logged something the privacy check does not allow; it was not written"
+    ! said "withheld:" || stop failed "a line of the probe was withheld"
     echo "ended yes" >>"$DIR/run.txt"
     STAGE="the end of session $N"
     leave_phone
+    set -e
     [ "$RESTORED" = yes ] || { EVENT=not-restored; DETAIL="the phone was not read back as it was found"; exit 4; }
     echo "restored yes" >>"$DIR/run.txt"
     echo "finished $(date +%s)" >>"$DIR/run.txt"
@@ -925,6 +977,16 @@ while [ "$made" -lt "$NOW" ]; do
     # A session that failed or is void is made again, twice at most, whatever it showed (M6's pre-registration).
     tries=$(find "$KEEP/not-counted" -maxdepth 1 -name "session-$N-*" | wc -l)
     [ "$tries" -lt 3 ] || stop refused "the session failed three times: the run ends" "session $N failed three times: this run ends here; start a new one after reading why"
+    # The last session of a counted timing run starts 6 hours or more after the first one did, or the run could never give its
+    # row: made too early, it would spend a session on the phone for nothing.
+    if [ "$PURPOSE" = m6 ] && [ "$N" -eq "$SESSIONS" ] && [ "$N" -gt 1 ]; then
+        case $BEHAVIOUR in
+            short-lived | carried-by-system)
+                due=$(($(sed -n 's/^started //p' "$OUT/session-1/run.txt") + SPAN_S))
+                [ "$(date +%s)" -ge "$due" ] ||
+                    stop refused "the last session comes 6 hours or more after the first" "a timing run's last session starts 6 hours or more after its first (M6's pre-registration): --continue it from $(date -u -d "@$due" +%Y-%m-%dT%H:%M:%SZ)" ;;
+        esac
+    fi
     last=$(cat "$STATE/last" 2>/dev/null || echo 0)
     rest=$((last + GAP_S - $(date +%s)))
     if [ "$rest" -gt 0 ]; then

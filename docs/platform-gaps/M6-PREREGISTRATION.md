@@ -60,7 +60,13 @@ run in it. On the phone:
 - **It forwards nothing** and holds no INTERNET permission, as before.
 - **It ends by itself.** Its end is fixed at its start, 10 minutes later, by an alarm on the phone's elapsed clock that wakes it in
   idle: it closes the tunnel's descriptor, stops, and ends its process, so that a cable pulled or a script killed leaves no
-  tunnel behind.
+  tunnel behind. Its process ends whenever its tunnel closes, whoever closed it.
+- **It becomes the phone's prepared VPN app for the session.** Android has one VPN app prepared at a time, and the observer's
+  start (`VpnService.prepare`) makes it the one, in the place of the app that was before it, which is told (`onRevoke`) if its
+  VPN is up. So the observer is started only while no VPN is up and no app is set always-on, read just before each start, by
+  the runner and once more by the observer itself; when a VPN that is not its own comes up, the session ends and nothing is
+  tried again. The owner's VPN app keeps its consent, which is read back, and is prepared again when the owner next turns it
+  on. Between the last reading and the start a moment remains in which a VPN could come up and lose its place.
 - **Around each step** its state is read: a tunnel that is not up, that started again (`since=`), or that dropped a flow for want
   of room makes the session void.
 
@@ -68,7 +74,8 @@ run in it. On the phone:
 phone's network, and the observer's tunnel takes that address. A payload of 16 bytes, a connection's first
 packet, which carries none, or a name under `.example` could still leave, if the tunnel fell within a trial. So the probe checks before every trial and lookup that its own network is a VPN, and
 stops the step if it is not (the session is void); and a session is refused, and a step is not started, while the phone's own
-network has a route that covers 10.0.2.2.
+networks have a route that covers 10.0.2.2 (the routes of the observer's own interface are the tunnel's and are passed over; those
+of any other are judged).
 
 ## Sessions
 
@@ -78,8 +85,10 @@ day, not a fresh start as an emulator's boot is.
 
 - **Apart:** at least 10 minutes from one session's end to the next one's start on the phone, whatever they run. The five
   sessions of a timing row span at least 6 hours from the first one's start to the last one's, over one day or several: five in one
-  hour would be close to one cluster. The row tools read both again from the sessions' own times, and refuse a run that breaks
-  either.
+  hour would be close to one cluster. The runner does not make a timing run's last session before its time. The row tools read
+  both again from the sessions' own times, and refuse a run that breaks either.
+- **Whole:** a session counts only when the probe ran each of its steps to the end: every planned trial once, and no error of its
+  own. An error ends a step with its "done" too, so the runner and the row tools both look for it.
 - **Each session's counts are listed** in the row (`boots`), and the interval over sessions is M1's interval over boots with
   sessions in their place (`ci95_boots`). It speaks of this phone, never of phones.
 - **What a session changes, whole:** the lab's apps, installed for the phone's first user and removed; the observer's VPN consent
@@ -183,13 +192,13 @@ rows, made again, give no trigger and equal its `rows.csv`; and when the privacy
 ## The dry run
 
 Before the first session on the phone, the whole path runs on an emulator of Android 11 with its capture on: `lab/run-phone.sh
-<behaviour> --test-emulator emulator-PORT=AVD`, every step, refusal, clean-up and read-back as on the phone, except that the
-emulator's own network is 10.0.2.0/24, so the route's refusal is read and passed over. The runs say `capture none`, as a phone's
+<behaviour> --test-emulator emulator-PORT=AVD`, every step, check, clean-up and read-back as on the phone, except that one route is
+passed over: the emulator's own network is 10.0.2.0/24, and every other route is judged as a phone's is. The runs say `capture none`, as a phone's
 do; the same sessions are then judged a second time with the emulator's capture beside them. The two readings must give the same
 result words, and the capture must hold no payload and no name of the lab's. A dry run has the purpose `smoke` and names its
 emulator: it is never promoted, and its ledger stays under `build/`.
 
-**Its result, 2026-12-21** (the tools of commit 45a49ae3d4b4; one emulator of Android 11, revision 16, not restarted between the
+**The first, 2026-12-21** (the tools of commit 45a49ae3d4b4; one emulator of Android 11, revision 16, not restarted between the
 sessions): 16 sessions, 2 of each one-trial behaviour and 5 of each timing one, seconds apart instead of 10 minutes. Each was read
 back as it was found.
 
@@ -207,6 +216,13 @@ phone's mode, showed all 7 and all 5 names, and those are the only ones in it fr
 go on a phone: a tunnel whose end came while the probe was sending stopped the step at its next trial, and no payload is in the
 capture; a tunnel's end came on time while the emulator was forced into deep idle with its screen off; and a script killed in
 the middle of a step was refused its next session until `--recover` had removed the apps and read the emulator back.
+
+**What the first did not show.** Those tools passed over the route check's whole answer on an emulator. Judged as on a phone, the
+check took the observer's own route to 10.0.2.2 for one of the phone's networks: every session with a tunnel would have been
+refused at its first step. A review found it, not the dry run. The check now judges the phone's own networks alone, and the dry
+run judges as a phone's run does. The review's other findings changed the tools too: what is read before the observer's start, the
+way out when its words cannot be written, the end of a closed tunnel's process, the count of a step's trials, and the shapes of
+address that the privacy check knows.
 
 ## What M6 cannot claim
 

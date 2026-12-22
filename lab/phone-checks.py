@@ -8,8 +8,11 @@
     lab/phone-checks.py identity MODEL|- SAID QEMU MODEL_READ SERIALNO...    (the serial in GAPS_SERIAL)
     lab/phone-checks.py call TOOK_MS  <DUMP     "idle", or why nothing may be sent (device.py's own rule)
     lab/phone-checks.py keyguard      <DUMP     "off", "showing" or "unread"
-    lab/phone-checks.py route ADDRESS <DUMP     "clear", "covered" or "unread", from "ip -4 route show table all"
-    lab/phone-checks.py networks UID  <DUMP     "vpns=<n> ours=<yes|no> default=<kind>", from "dumpsys connectivity"
+    lab/phone-checks.py route ADDRESS OWN PLACE <DUMP     "clear", "covered" or "unread", from "ip -4 route show table all": OWN is the
+                                                observer's own interface while its tunnel is up, or "-"; PLACE is "phone", or
+                                                "emulator" for the dry run
+    lab/phone-checks.py networks UID  <DUMP     "vpns=<n> ours=<yes|late|no> iface=<the observer's own interface or -> default=<kind>",
+                                                from "dumpsys connectivity"; "late" is the observer's VPN, not up yet
     lab/phone-checks.py observer      <DUMP     the observer's own state, one line, from its dump
     lab/phone-checks.py install APK SECONDS     installs one app for the phone's first user: "Success", or Android's own code for a
                                                 refusal, and nothing else that adb said (GAPS_ADB, GAPS_SERIAL)
@@ -89,9 +92,14 @@ def keyguard(text):
     return "showing" if "true" in values else "off"
 
 
-def route(text, address):
-    """Whether a route other than a default one covers the address: on the link, or through a gateway of the phone's
-    own network. The default route covers every address and says nothing."""
+def route(text, address, own="-", place="phone"):
+    """Whether a route of the phone's own networks covers the address, other than a default one, which covers every address
+    and says nothing: on the link, or through a gateway. The routes of the observer's own interface, which it holds while its
+    tunnel is up, are the lab's and are passed over; those of any other tunnel are not. The dry run's emulator has 10.0.2.0/24
+    for its own network, whose every packet the lab's capture sees: that one network is passed over there, and all else is
+    judged as on a phone."""
+    if own != "-" and not re.fullmatch(r"tun\d+", own):
+        return "unread"
     wanted = ipaddress.ip_address(address)
     seen = False
     for line in text.replace("\r", "").splitlines():
@@ -108,6 +116,11 @@ def route(text, address):
         except ValueError:
             return "unread"
         seen = True
+        device = words[words.index("dev") + 1] if "dev" in words[:-1] else None
+        if own != "-" and device == own:
+            continue
+        if place == "emulator" and str(network) == "10.0.2.0/24" and re.fullmatch(r"(?:eth|radio|wlan)\d+", device or ""):
+            continue
         if network.prefixlen and wanted in network:
             return "covered"
     return "clear" if seen else "unread"
@@ -127,10 +140,15 @@ def networks(text, uid):
         kinds[netid.group(1)] = kind.group(1).lower()
         if kind.group(1) == "VPN":
             owner = re.search(r"(?:OwnerUid|EstablishingAppUid):\s*(\d+)", line)
-            vpns[netid.group(1)] = (owner.group(1) if owner else "-", "CONNECTED" in line)
-    ours = len(vpns) == 1 and all(o == uid and up for o, up in vpns.values())
+            iface = re.search(r"InterfaceName:\s*(tun\d+)(?!\w)", line)
+            vpns[netid.group(1)] = (owner.group(1) if owner else "-", re.search(r"(?<![A-Z])CONNECTED", line) is not None, iface.group(1) if iface else "-")
+    ours, iface = "no", "-"
+    if len(vpns) == 1:
+        owner, up, name = next(iter(vpns.values()))
+        if owner == uid:
+            ours, iface = "yes" if up else "late", name
     default = "none" if active.group(1) == "none" else kinds.get(active.group(1), "unread")
-    return f"vpns={len(vpns)} ours={'yes' if ours else 'no'} default={default}"
+    return f"vpns={len(vpns)} ours={ours} iface={iface} default={default}"
 
 
 def observer(text):
@@ -159,6 +177,13 @@ def ends_with_the_runner(child_of):
     def stop(*_):
         if child_of[0] is not None:
             child_of[0].terminate()
+            # adb is seen gone before this script is, so that what waits for this one has waited for both.
+            for _ in range(20):
+                if child_of[0].poll() is not None:
+                    break
+                time.sleep(0.1)
+            else:
+                child_of[0].kill()
         # Not an exit that waits for a stream: the runner goes on at once.
         os._exit(143)
     signal.signal(signal.SIGTERM, stop)
@@ -233,8 +258,8 @@ def main(args):
         print(device().CALL_COMMAND)
     elif what == "keyguard":
         print(keyguard(sys.stdin.read()))
-    elif what == "route" and len(args) == 2:
-        print(route(sys.stdin.read(), args[1]))
+    elif what == "route" and len(args) == 4 and args[3] in ("phone", "emulator"):
+        print(route(sys.stdin.read(), args[1], args[2], args[3]))
     elif what == "networks" and len(args) == 2:
         print(networks(sys.stdin.read(), args[1]))
     elif what == "observer":

@@ -68,7 +68,7 @@ expect off "$(printf 'KeyguardController:\n    mKeyguardShowing=false\n      sho
 expect showing "$(printf '    mKeyguardShowing=false\n      showing=true\n' | python3 -I "$C" keyguard)" "one of the two says it shows"
 expect unread "$(printf 'nothing of it\n' | python3 -I "$C" keyguard)" "no keyguard's line is no reading"
 expect unread "$(printf 'mKeyguardShowing=\nshowing=maybe\n' | python3 -I "$C" keyguard)" "a value that is neither"
-route() { python3 -I "$C" route 10.0.2.2; }
+route() { python3 -I "$C" route 10.0.2.2 "${1:--}" "${2:-phone}"; }
 expect clear "$(printf 'default via 192.168.7.1 dev wlan0 table 1021 proto static\n192.168.7.0/24 dev wlan0 proto kernel scope link src 192.168.7.23\nbroadcast 192.168.7.255 dev wlan0 table local\n' | route)" "a home network elsewhere"
 expect covered "$(printf 'default via 10.0.0.1 dev wlan0\n10.0.0.0/8 dev wlan0 proto kernel scope link src 10.0.9.9\n' | route)" "a home network that covers the lab's address"
 expect covered "$(printf 'default via 10.0.2.1 dev wlan0\n10.0.2.0/24 dev wlan0 scope link\n' | route)" "a home network that is the lab's"
@@ -76,13 +76,28 @@ expect covered "$(printf 'default via 192.168.7.1 dev wlan0\n10.0.0.0/16 via 192
 expect covered "$(printf 'local 10.0.2.2 dev wlan0 table local\n' | route)" "the phone itself at that address"
 expect unread "$(printf '' | route)" "no route read"
 expect unread "$(printf 'RTNETLINK answers: Permission denied\n' | route)" "no route in what was read"
+# The observer's own interface routes the lab's address by design; any other tunnel's route, and a home's beside it, count.
+TUNNEL='10.0.2.2 dev tun0 table 1040 proto static scope link\n10.222.0.53 dev tun0 table 1040 proto static scope link\nlocal 10.222.0.1 dev tun0 table local\n'
+HOME_NET='default via 192.168.7.1 dev wlan0\n192.168.7.0/24 dev wlan0 scope link\n'
+expect clear "$(printf "$HOME_NET$TUNNEL" | route tun0)" "the observer's own tunnel routes the lab's address"
+expect clear "$(printf "${HOME_NET}0.0.0.0/1 dev tun0\ndefault dev tun0\n$TUNNEL" | route tun0)" "the observer's tunnel routes every address"
+expect covered "$(printf "$HOME_NET$TUNNEL" | route)" "a tunnel before the observer's is up"
+expect covered "$(printf "$HOME_NET$TUNNEL" | route tun1)" "another tunnel than the observer's"
+expect covered "$(printf "$HOME_NET${TUNNEL}10.0.0.0/8 dev wlan0 scope link\n" | route tun0)" "a home network that covers it beside the tunnel"
+expect covered "$(printf "$HOME_NET${TUNNEL}10.0.2.2 dev tun01 scope link\n" | route tun0)" "an interface whose name begins as the tunnel's"
+expect unread "$(printf "$HOME_NET$TUNNEL" | route wlan0)" "an interface that is no VPN's is never passed over"
+expect clear "$(printf 'default via 10.0.2.2 dev eth0\n10.0.2.0/24 dev eth0 scope link\n%b' "$TUNNEL" | route tun0 emulator)" "the emulator's own network, and the tunnel"
+expect covered "$(printf 'default via 10.0.2.2 dev eth0\n10.0.2.0/24 dev eth0 scope link\n%b' "$TUNNEL" | route - emulator)" "the dry run judges the tunnel's route as a phone's run does"
+expect covered "$(printf 'default via 10.0.2.2 dev eth0\n10.0.0.0/16 dev eth0 scope link\n' | route - emulator)" "another network of the emulator's"
+expect covered "$(printf '10.0.2.0/24 dev eth0 scope link\n' | route)" "a phone's network is never taken for the emulator's"
 networks() { python3 -I "$C" networks 10312; }
 WIFI='  NetworkAgentInfo{ ni{[type: WIFI[], state: CONNECTED/CONNECTED, extra: ]}  network{100}  nc{[ Transports: WIFI Capabilities: INTERNET&NOT_VPN SSID: "HomeWifi" ]}}'
-VPN='  NetworkAgentInfo{ ni{[type: VPN[], state: CONNECTED/CONNECTED, extra: ]}  network{101}  nc{[ Transports: WIFI|VPN OwnerUid: 10312 ]}}'
-expect "vpns=0 ours=no default=wifi" "$(printf 'Active default network: 100\n%s\n' "$WIFI" | networks)" "no VPN"
-expect "vpns=1 ours=yes default=wifi" "$(printf 'Active default network: 100\n%s\n%s\n' "$WIFI" "$VPN" | networks)" "the observer's VPN"
-expect "vpns=1 ours=no default=wifi" "$(printf 'Active default network: 100\n%s\n%s\n' "$WIFI" "${VPN/10312/10200}" | networks)" "another app's VPN"
-expect "vpns=2 ours=no default=wifi" "$(printf 'Active default network: 100\n%s\n%s\n%s\n' "$WIFI" "$VPN" "${VPN/101/102}" | networks)" "two VPNs"
+VPN='  NetworkAgentInfo{ ni{[type: VPN[], state: CONNECTED/CONNECTED, extra: ]}  network{101}  lp{{InterfaceName: tun0 LinkAddresses: [ 10.222.0.1/32 ]}} nc{[ Transports: WIFI|VPN OwnerUid: 10312 ]}}'
+expect "vpns=0 ours=no iface=- default=wifi" "$(printf 'Active default network: 100\n%s\n' "$WIFI" | networks)" "no VPN"
+expect "vpns=1 ours=yes iface=tun0 default=wifi" "$(printf 'Active default network: 100\n%s\n%s\n' "$WIFI" "$VPN" | networks)" "the observer's VPN"
+expect "vpns=1 ours=no iface=- default=wifi" "$(printf 'Active default network: 100\n%s\n%s\n' "$WIFI" "${VPN/10312/10200}" | networks)" "another app's VPN"
+expect "vpns=1 ours=late iface=tun0 default=wifi" "$(printf 'Active default network: 100\n%s\n%s\n' "$WIFI" "${VPN/CONNECTED\/CONNECTED/DISCONNECTED/DISCONNECTED}" | networks)" "the observer's VPN, not up"
+expect "vpns=2 ours=no iface=- default=wifi" "$(printf 'Active default network: 100\n%s\n%s\n%s\n' "$WIFI" "$VPN" "${VPN/101/102}" | networks)" "two VPNs"
 expect unread "$(printf '%s\n' "$WIFI" | networks)" "a dump with no default network's line"
 expect "running=true since=1797900000123 starts=1 fd_open=true routes=lab apps=peer list=a.b lifetime_s=600 left_s=590 overflow=0" \
     "$(printf 'running true\nobserver routes=lab apps=peer mode=extras since=1797900000123 list=a.b\ntunnel state=up fd_open=true since=1 starts=1\nphone lifetime_s=600 left_s=590\nflows kept=1 max=4096 overflow=0\n' | python3 -I "$C" observer)" "the observer's state"
@@ -159,6 +174,7 @@ case ${1:-} in
     emu) cat "$P/avd" 2>/dev/null; echo OK; exit 0 ;;
     install)
         if [ -f "$P/play-protect" ]; then echo com.android.vending >"$P/top"; exec /usr/bin/sleep 20; fi
+        [ ! -f "$P/slow-install" ] || { echo $$ >"$P/install-pid"; exec /usr/bin/sleep 27.5; }
         if [ -f "$P/install-refused" ]; then echo "adb: failed to install x.apk: Failure [INSTALL_FAILED_VERIFICATION_FAILURE: $serial]"; exit 1; fi
         [ "$2 $3 $4" = "--no-incremental --user 0" ] || exit 1
         case $5 in *peer.apk) app=org.visadahyu.lab.gapsprobe.peer ;; *probe.apk) app=org.visadahyu.lab.gapsprobe ;; *) app=org.visadahyu.lab.gapsobserver ;; esac
@@ -193,7 +209,10 @@ case "$*" in
         echo "Active default network: 100"
         echo '  NetworkAgentInfo{ ni{[type: WIFI[], state: CONNECTED/CONNECTED, extra: ]}  network{100}  lp{{InterfaceName: wlan0 LinkAddresses: [ fe80::1234:56ff:fe78:9abc/64,192.168.7.23/24 ]}} nc{[ Transports: WIFI Capabilities: INTERNET&NOT_VPN SSID: "HomeWifi" ]}}'
         [ ! -s "$P/other-vpn" ] || echo '  NetworkAgentInfo{ ni{[type: VPN[], state: CONNECTED/CONNECTED, extra: VPN:com.example.work.vpn]}  network{105}  nc{[ Transports: WIFI|VPN OwnerUid: 10199 ]}}'
-        [ ! -s "$P/vpn" ] || echo '  NetworkAgentInfo{ ni{[type: VPN[], state: CONNECTED/CONNECTED, extra: ]}  network{101}  nc{[ Transports: WIFI|VPN OwnerUid: 10312 ]}}' ;;
+        late=$(cat "$P/late" 2>/dev/null || echo 0)
+        [ ! -s "$P/vpn" ] || [ "$late" = 0 ] || echo $((late - 1)) >"$P/late"
+        [ ! -s "$P/vpn" ] || [ "$late" = 0 ] || { echo '  NetworkAgentInfo{ ni{[type: VPN[], state: CONNECTING/CONNECTING, extra: ]}  network{101}  lp{{InterfaceName: tun0 }} nc{[ Transports: WIFI|VPN OwnerUid: 10312 ]}}'; exit 0; }
+        [ ! -s "$P/vpn" ] || echo '  NetworkAgentInfo{ ni{[type: VPN[], state: CONNECTED/CONNECTED, extra: ]}  network{101}  lp{{InterfaceName: tun0 LinkAddresses: [ 10.222.0.1/32 ]}} nc{[ Transports: WIFI|VPN OwnerUid: 10312 ]}}' ;;
     "dumpsys window policy") printf '    KeyguardServiceDelegate\n      showing=%s\n' "$([ "$(cat "$P/keyguard")" = off ] && echo false || echo true)" ;;
     "dumpsys activity activities") printf '    mResumedActivity: ActivityRecord{1b7 u0 %s/.Main t8}\n    mKeyguardShowing=%s\n' "$(cat "$P/top")" "$([ "$(cat "$P/keyguard")" = off ] && echo false || echo true)" ;;
     "dumpsys window") echo "  mCurrentFocus=Window{c4d u0 $(cat "$P/top")/$(cat "$P/top").Main}" ;;
@@ -202,7 +221,13 @@ case "$*" in
     "dumpsys thermalservice") echo "Thermal Status: 0" ;;
     "dumpsys package com.google.android.modulemetadata") echo "    versionName=2023-01-01" ;;
     "cat /proc/loadavg") echo "20.31 19.00 18.00 3/3000 4242" ;;
-    "ip -4 route show table all") cat "$P/routes" ;;
+    "ip -4 route show table all")
+        cat "$P/routes"
+        # The routes of the observer's tunnel, as Android lists them while it is up.
+        if [ -s "$P/vpn" ]; then
+            printf '10.0.2.2 dev tun0 table 1040 proto static scope link\n10.222.0.53 dev tun0 table 1040 proto static scope link\nlocal 10.222.0.1 dev tun0 table local proto kernel scope host src 10.222.0.1\n'
+            [ "$(cut -d' ' -f1 "$P/vpn")" != all ] || echo "default dev tun0 table 1040 proto static scope link"
+        fi ;;
     "echo @audio; "*) printf '@audio\n  mModeOwnerPid: %s\n@policy\n Phone state: %s\n@telephony\n    mCallState=%s\n' $(cat "$P/call") ;;
     "input keyevent KEYCODE_WAKEUP") ;;
     "wm dismiss-keyguard") [ "$(cat "$P/keyguard")" != swipe ] || echo off >"$P/keyguard" ;;
@@ -210,7 +235,7 @@ case "$*" in
     "am force-stop "*) ;;
     *"GapsObserver --es action stop") down ;;
     *"GapsObserver --es routes "*)
-        [ -s "$P/consents" ] || exit 0
+        [ -s "$P/consents" ] && [ ! -f "$P/no-tunnel" ] || exit 0
         [ -s "$P/vpn" ] || { echo "$7 ${10} $(now_ms) ${13:-}${16:-none}" >"$P/vpn"; : >"$P/flows"; } ;;
     "dumpsys activity service org.visadahyu.lab.gapsobserver/"*)
         [ -s "$P/vpn" ] || { echo "No services match"; exit 0; }
@@ -246,6 +271,8 @@ case "$*" in
                 n=$(cat "$P/port")
                 echo $((n + t)) >"$P/port"
                 for ((i = 0; i < t; i++)); do
+                    if [ -f "$P/broken" ] && [ "$i" -ge 5 ]; then said "$b $s error it_broke"; break; fi
+                    if [ -f "$P/fewer" ] && [ "$i" = 7 ]; then n=$((n + 1)); continue; fi
                     if [ -f "$P/outside" ] && [ "$i" -ge 5 ]; then said "$b $s stopped trial=$i vpn=no"; break; fi
                     n=$((n + 1))
                     case $s in
@@ -257,7 +284,8 @@ case "$*" in
                             case $s in udp*) flow udp "$n" 10.0.2.2:8796 "$owner" - ;; *) flow tcp "$n" 10.0.2.2:8792 "$owner" - ;; esac
                             said "$b $s trial=$i local=$n" ;;
                     esac
-                done ;;
+                done
+                [ ! -f "$P/late-error" ] || said "$b $s error it_broke" ;;
         esac
         said "$b $s done" ;;
     *) echo "unknown: $*" >>"$P/unknown"; exit 1 ;;
@@ -270,7 +298,7 @@ echo 20000 >"$P/port"
 # The phone at rest, as every test finds it.
 phone() {
     local file
-    for file in gone gone.next cut started hook play-protect install-refused stuck silent leaks outside ownerless other-vpn vpn left list endless avd flows; do rm -f "${P:?}/$file"; done
+    for file in gone gone.next cut started hook play-protect install-refused stuck silent leaks outside ownerless other-vpn vpn left list endless avd flows late no-tunnel slow-install broken fewer late-error install-alive install-pid; do rm -f "${P:?}/$file"; done
     for file in "${P:?}"/settings/*; do rm -f "$file"; done
     echo R00FAKE0XYZ >"$P/serial"
     printf 'ro.product.model=SM-A405FN\nro.serialno=R00FAKE0XYZ\nro.boot.serialno=R00FAKE0XYZ\nro.build.version.sdk=30\nro.product.manufacturer=samsung\nro.build.version.sep=120100\nro.build.fingerprint=samsung/labxx/lab:11/RP1A.200720.012/L405FNXXU4CWC1:user/release-keys\nro.build.version.security_patch=2023-03-01\nro.csc.sales_code=XXX\n' >"$P/props"
@@ -387,6 +415,20 @@ contains "$out" "the phone's own setting: mode=unset default=unset effective=opp
 expect "others 1" "$(tail -1 "$RESOLVE/session-1/flows-resolve-opportunistic.txt")" "another app's flow is counted"
 expect 21 "$(wc -l <"$RESOLVE/session-1/flows-resolve-opportunistic.txt")" "the lab's own flows are kept"
 
+# A timing run whose last session would come too early stops before it, and makes it once it is time.
+phone
+later 700
+run 2 "five sessions in an hour" carried-by-system --phone SM-A405FN --now 5
+EARLY=$(made)
+contains "$out" "starts 6 hours or more after its first" "a last session that comes too early"
+contains "$(last_line)" ",refused,session 5 of 5: the last session comes 6 hours or more after the first" "a last session too early, in the ledger"
+expect 4 "$(ls -d "$EARLY"/session-* | wc -l)" "the sessions made before it"
+lines=$(grep -c . "$P/adb.log")
+run 2 "the last session, still too early" --continue "$EARLY"
+expect "$lines" "$(grep -c . "$P/adb.log")" "nothing is asked of the phone before its time"
+later 21600
+run 0 "the last session in its time" --continue "$EARLY"
+contains "$out" "design effect 1.00 over 5 sessions" "the row of a run whose last session waited"
 phone
 later 700
 run 0 "a smoke run of vpn-seen" vpn-seen --phone SM-A405FN --purpose smoke
@@ -495,11 +537,19 @@ phone; echo emulator-5690 >"$P/serial"; echo ro.boot.qemu=1 >>"$P/props"; echo g
 run 2 "another AVD" proc-net --test-emulator emulator-5690=gaps-m6-dry
 contains "$out" "does not run the AVD gaps-m6-dry" "another AVD"
 echo gaps-m6-dry >"$P/avd"
+# The dry run judges the routes as a phone's run does, but for the emulator's own network: through the tunnel to its row.
+printf 'default via 10.0.2.2 dev eth0 table 1014\n10.0.2.0/24 dev eth0 table 1014 scope link\nlocal 10.0.2.15 dev eth0 table local\n' >"$P/routes"
+later 700
+run 0 "a dry run through the tunnel" loopback --test-emulator emulator-5690=gaps-m6-dry
 later 700
 lines=$(wc -l <"$LEDGER")
 run 0 "a dry run" proc-net --test-emulator emulator-5690=gaps-m6-dry
 expect "$lines" "$(wc -l <"$LEDGER")" "a dry run writes nothing into the public ledger"
 DRY=$(made)
+echo "10.0.0.0/8 dev wlan0 scope link" >>"$P/routes"
+later 700
+run 2 "a dry run beside another network that covers the lab's address" proc-net --test-emulator emulator-5690=gaps-m6-dry
+contains "$out" "has a route that covers 10.0.2.2" "the dry run's refusal is the phone's"
 run 2 "a dry run continued as a phone's" --continue "$DRY"
 fi
 
@@ -580,6 +630,27 @@ smoke proc-net 1 "an install that goes through late"
 [ "$(cat "$P/lists")" -ge 3 ] || fail "nothing was watched after the cut install"
 clean "an install that goes through late"
 rm -f "${P:?}/lists"
+# A script ended while Android weighs an install: the install's own process ends with it, and the watch lasts at least as long as
+# the install was given, so that one that goes through in that time is removed.
+phone; touch "$P/slow-install"
+echo 'if [[ $CALL == install* ]]; then (/usr/bin/sleep 5; echo org.visadahyu.lab.gapsprobe >>"$P/packages"; touch "$P/late-app") >/dev/null 2>&1 & fi
+if [[ $CALL == "shell am force-stop"* ]] && kill -0 "$(cat "$P/install-pid")" 2>/dev/null; then touch "$P/install-alive"; fi' >"$P/hook"
+later 700
+"$R/lab/run-phone.sh" proc-net --phone SM-A405FN --purpose smoke >"$LOGS/cut-install.log" 2>&1 </dev/null &
+pid=$!
+for _ in $(seq 1 300); do ! grep -q '^install' "$P/adb.log" || break; /usr/bin/sleep 0.1; done
+/usr/bin/sleep 0.5
+kill -TERM "$pid"
+code=0; wait "$pid" || code=$?
+expect 143 "$code" "a script ended during an install"
+[ ! -e "$P/install-alive" ] || fail "the install went on while the phone was put back"
+ok
+[ -e "$P/late-app" ] || fail "the watch ended before the install's own time"
+ok
+clean "a script ended during an install"
+[ -z "$(ps -eo args= | awk -v f="$R/build/" '$1 !~ /awk$/ && index($0, f) && /phone-checks.py install/')" ] && ! kill -0 "$(cat "$P/install-pid")" 2>/dev/null || fail "the install outlived the script"
+ok
+rm -f "${P:?}/late-app"
 # Another screen comes up while an install is weighed: whatever it is, the session ends, and it is not named.
 phone
 echo 'if [[ $CALL == install* ]]; then echo com.example.bank >"$P/top"; /usr/bin/sleep 6; fi' >"$P/hook"
@@ -611,6 +682,69 @@ phone
 echo 'case $CALL in *"--es step udp-closed "*) touch "$P/started" ;; *"dumpsys activity service"*) [ ! -f "$P/started" ] || echo "0 AUDIO_MODE_NORMAL 1" >"$P/call" ;; esac' >"$P/hook"
 smoke short-lived 1 "a call between two steps"
 expect 0 "$(started udp-open)" "no step into a call"
+# One that comes while the observer's tunnel is still up at a phase's end: its stop screen is not opened, and the way out stops it.
+phone
+echo 'case $CALL in *"--es step inside "*) touch "$P/started" ;; *"dumpsys activity service"*) [ ! -f "$P/started" ] || echo "0 AUDIO_MODE_NORMAL 1" >"$P/call" ;; esac' >"$P/hook"
+smoke vpn-seen 1 "a call before the observer's stop"
+expect 0 "$(grep -c -- '--es action stop' "$P/adb.log" || true)" "no screen of the observer's into a call"
+clean "a call before the observer's stop"
+# The way out with nobody to read its words: the terminal closed (HUP) and its error stream full, or a pipe whose reader has gone;
+# and a Ctrl-C, which reaches every process of the group at once, twice.
+out_of() { # $1 what, $2 the shell's redirections of the script, $3... what is sent, by python, to the script or its group
+    local what=$1 streams=$2 signals=$3 log="$LOGS/out-$tests-$((passed)).log"
+    phone; touch "$P/silent"
+    later 700
+    python3 -I - "$R/lab/run-phone.sh" "$streams" "$signals" "$P/adb.log" "$log" <<'EOF' || fail "$what: $(cat "$log" 2>/dev/null | tail -2)"
+import os, signal, subprocess, sys, time
+script, streams, signals, calls, log = sys.argv[1:6]
+command = '"$0" short-lived --phone SM-A405FN --purpose smoke </dev/null ' + streams
+def start():
+    os.setsid()
+    for s in (signal.SIGINT, signal.SIGHUP, signal.SIGPIPE, signal.SIGTERM):
+        signal.signal(s, signal.SIG_DFL)
+child = subprocess.Popen(["bash", "-c", "exec " + command, script], preexec_fn=start, env=dict(os.environ, LOG=log))
+for _ in range(400):
+    if "--es step udp-closed " in open(calls).read():
+        break
+    time.sleep(0.1)
+for name in signals.split():
+    whole = name.startswith("group:")
+    (os.killpg if whole else os.kill)(child.pid, getattr(signal, name.split(":")[-1]))
+    time.sleep(0.25)
+try:
+    child.wait(90)
+except subprocess.TimeoutExpired:
+    os.killpg(child.pid, signal.SIGKILL)
+    sys.exit("it did not end")
+# The script may outlive the shell that started it: until none of the group is left.
+for _ in range(900):
+    try:
+        os.killpg(child.pid, 0)
+    except ProcessLookupError:
+        break
+    time.sleep(0.1)
+else:
+    os.killpg(child.pid, signal.SIGKILL)
+    sys.exit("something of its group did not end")
+EOF
+    clean "$what"
+    [ ! -e "$STATE/open" ] || fail "$what: the session was left open"
+    ok
+    contains "$(last_line)" ",failed,session 1 of 1: ended at udp-closed" "$what, in the ledger"
+}
+out_of "a closed terminal with a full error stream" '>"$LOG" 2>/dev/full' SIGHUP
+out_of "both streams full" '>/dev/full 2>/dev/full' SIGTERM
+# A reader that leaves once the first step has started.
+READER="until grep -q -- '--es step udp-closed ' $P/adb.log; do /usr/bin/sleep 0.1; done"
+out_of "a reader that has gone" "2>&1 | bash -c \"$READER\"" "group:SIGTERM"
+out_of "a Ctrl-C of the whole group, again and again" '>"$LOG" 2>&1' "group:SIGINT group:SIGINT group:SIGINT group:SIGINT group:SIGINT group:SIGINT"
+# The reader goes away, and the script has something to say before its way out.
+phone; touch "$P/outside"
+later 700
+"$R/lab/run-phone.sh" short-lived --phone SM-A405FN --purpose smoke 2>&1 </dev/null | bash -c "$READER" || true
+clean "a void session with nobody to read it"
+[ ! -e "$STATE/open" ] || fail "a void session with nobody to read it was left open"
+ok
 # A script ended from outside, in the middle of a step: the same way out.
 phone; touch "$P/silent"
 later 700
@@ -674,6 +808,42 @@ smoke short-lived 1 "a tunnel with another app in it"
 contains "$out" "not the one asked for" "a tunnel with another app in it"
 ! grep -q 'GapsProbe --es' "$P/adb.log" || fail "a step was started in another tunnel than the one asked for"
 ok
+# The owner turns a VPN on, or sets one always-on, after the session began: the observer is not started, since its start would take
+# the slot; and one that comes up in the place of the observer's tunnel is not fought for.
+for change in 'echo up >"$P/other-vpn"' 'echo com.example.work.vpn >"$P/settings/always_on_vpn_app"'; do
+    phone
+    echo "case \$CALL in *\"appops set\"*) $change ;; esac" >"$P/hook"
+    smoke short-lived 4 "a VPN of the owner's before the observer's start"
+    expect 0 "$(grep -c 'GapsObserver --es routes' "$P/adb.log" || true)" "the observer takes no slot from the owner's VPN"
+    contains "$(last_line)" ",not-restored,session 1 of 1: the phone was not free" "the owner's VPN, in the ledger"
+    rm -f "${P:?}/hook" "${P:?}/other-vpn" "${P:?}/settings/always_on_vpn_app"
+    run 0 "--recover after the owner's VPN" --recover --phone SM-A405FN
+done
+# The same between the checks before the start and the start itself: the last look is after them all.
+phone
+echo 'case $CALL in *"appops get"*) touch "$P/started" ;; "shell dumpsys window") [ ! -f "$P/started" ] || echo up >"$P/other-vpn" ;; esac' >"$P/hook"
+smoke short-lived 4 "a VPN of the owner's just before the start"
+expect 0 "$(grep -c 'GapsObserver --es routes' "$P/adb.log" || true)" "the last look at the VPNs is the last thing before the start"
+rm -f "${P:?}/hook" "${P:?}/other-vpn"
+run 0 "--recover after a VPN just before the start" --recover --phone SM-A405FN
+phone; touch "$P/no-tunnel"
+echo 'case $CALL in *"GapsObserver --es routes"*) echo up >"$P/other-vpn" ;; esac' >"$P/hook"
+smoke short-lived 4 "a VPN of the owner's in the observer's place"
+expect 1 "$(grep -c 'GapsObserver --es routes' "$P/adb.log")" "a start beside the owner's VPN is not tried again"
+expect 1 "$(awk '/GapsObserver --es routes/ { on = 1 } /am force-stop/ { on = 0 } on && /dumpsys connectivity/ { n++ } END { print n + 0 }' "$P/adb.log")" "the owner's VPN ends the session at the first reading that shows it"
+rm -f "${P:?}/hook" "${P:?}/other-vpn"
+run 0 "--recover after it" --recover --phone SM-A405FN
+# The observer's own tunnel that comes up late is waited for, and not started twice.
+phone; echo 20 >"$P/late"
+smoke short-lived 0 "the observer's tunnel, late"
+expect 1 "$(grep -c 'GapsObserver --es routes' "$P/adb.log")" "one start of a tunnel that is late"
+# A step cut short by an error of the probe's, and one that lacks a trial, end with "done" too: neither counts.
+for how in broken fewer late-error; do
+    phone; touch "$P/$how"
+    smoke short-lived 1 "a step that is not whole ($how)"
+    contains "$(last_line)" ",failed,session 1 of 1: a step of the probe " "a step that is not whole, in the ledger"
+    expect 0 "$(started udp-open)" "no step after one that is not whole"
+done
 # A route that covers the lab's address comes up between two steps.
 phone
 echo 'case $CALL in *"--es step udp-closed "*) echo "10.0.2.0/24 dev wlan0 scope link" >>"$P/routes" ;; esac' >"$P/hook"
@@ -740,7 +910,7 @@ if part private; then
 # The probe logs an address of the phone's own network, as an older build of it would: the line is never written.
 phone; touch "$P/leaks"
 smoke vpn-seen 1 "a probe that logs the phone's own network"
-contains "$(last_line)" "a line of the probe was withheld" "a withheld line, in the ledger"
+contains "$(last_line)" "or a line of it was withheld" "a withheld line, in the ledger"
 clean "a withheld line"
 fi
 
