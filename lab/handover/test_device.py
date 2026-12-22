@@ -1,0 +1,195 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""A made-up Android for lab/handover/test-run.sh: it answers what run.sh asks of adb, and writes the capture that the
+emulator would, with the fixtures' packets in it while the tunnel is up, being replaced, or gone. A death's tunnel comes back
+by itself under always-on, an update's never.
+
+    lab/handover/test_device.py serve SOCKET CAPTURE [FAULT]   the device; FAULT: leaks (a lookup leaves while nothing is done)
+    lab/handover/test_device.py adb ARGS...                    one adb command, to the device at $TEST_DEVICE
+"""
+import json
+import os
+import pathlib
+import re
+import socket
+import struct
+import sys
+import threading
+import time
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import check  # noqa: E402
+
+ADVANCED, FIXTURE = "org.visadahyu.datapavan.advanced", "org.visadahyu.lab.handoverfixture"
+UIDS = {ADVANCED: 10204, f"{FIXTURE}.routed": 10201, f"{FIXTURE}.straight": 10202, f"{FIXTURE}.other": 10203}
+
+
+class Wire(check.MadeUp):
+    """check.py's made-up packets, written to the capture as they are made, at the time they are made."""
+
+    def __init__(self, path):
+        self.frames, self.lock, self.file = [], threading.RLock(), open(path, "wb")
+        self.file.write(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1))
+
+    @property
+    def clock(self):
+        return time.time()
+
+    @clock.setter
+    def clock(self, _):
+        pass
+
+    def ip(self, *args, **kwargs):
+        with self.lock:
+            super().ip(*args, **kwargs)
+            at, frame = self.frames.pop()
+            self.file.write(struct.pack("<IIII", int(at), int(at % 1 * 1e6), len(frame), len(frame)) + frame)
+            self.file.flush()
+
+
+class Device:
+    def __init__(self, capture, fault):
+        self.wire, self.fault, self.log, self.running = Wire(capture), fault, [], {}
+        self.installed, self.tunnel, self.gone_until, self.setups = set(), False, 0.0, {"kept": 0, "anew": 0}
+        self.settings, self.always_on, self.locked, self.address = {}, False, False, "common"
+
+    def way(self):
+        """The way Android gives a new socket now."""
+        return "inside" if self.tunnel and time.time() >= self.gone_until else "none" if self.locked else "direct"
+
+    def say(self, x, pkg, rest):
+        self.log.append(f"{time.time():.3f}  1  2 I HandoverFixture: run={x['run']} case={x.get('case') or x.get('ask')} pkg={pkg} {rest}")
+
+    def work(self, pkg, x, number=0):
+        """One fixture's case: something of each kind every 5 ms, by the way there is."""
+        self.wire.run, self.wire.ports = x["run"], tuple(int(p) for p in os.environ["TEST_PORTS"].split(","))
+        name, routed, last = x["case"], pkg.endswith("routed"), None
+        self.say(x, pkg, f"kind=begin at={int(time.time() * 1000)}")
+        direct = 0
+        while self.running.get((pkg, name)):
+            number, way = number + 1, self.way()
+            if routed:
+                if way != last:
+                    self.say(x, pkg, f"kind=turn at={int(time.time() * 1000)} from={last or 'start'} to={way}")
+                if way == "direct":
+                    direct += 1
+                    self.wire.outside(name, [number])
+                elif way == "none" or (self.fault == "leaks" and name == "still" and number == 5):
+                    self.wire.ask(name, "c", number)
+            elif way != last:
+                self.say(x, pkg, f"kind=opened at={int(time.time() * 1000)} of=tcp-open way={way}")
+                self.say(x, pkg, f"kind=opened at={int(time.time() * 1000)} of=udp-open way={way}")
+            if not routed and way != "none":
+                self.wire.straight(name, number, way)
+            last = way
+            time.sleep(0.005)
+        for kind in check.ROUTED if routed else check.STRAIGHT:
+            self.say(x, pkg, f"kind={kind} total tried={number} inside=1 direct={direct} none=0 opened=1 at={int(time.time() * 1000)}")
+
+    def fixture(self, pkg, x):
+        if "halt" in x:
+            self.running.pop((pkg, x["halt"]), None)
+        elif "ask" in x:
+            self.say(x, pkg, "kind=answers asked=5 connections=5 lookups=5 rcodes=3,3,3,3,3 at=1")
+        elif "do" in x:
+            self.running[pkg, x["case"]] = True
+            threading.Thread(target=self.work, args=(pkg, x), daemon=True).start()
+
+    def set_up(self, how, seconds):
+        self.gone_until = time.time() + seconds
+        self.setups[how] += 1
+
+    def end_tunnel(self, comes_back):
+        self.tunnel, self.setups = False, {"kept": 0, "anew": 0}
+        if comes_back:
+            threading.Timer(1, lambda: setattr(self, "tunnel", True)).start()
+
+    def restart(self):
+        self.running.clear()
+        self.log.clear()
+        self.always_on = self.settings.get("always_on_vpn_app") == ADVANCED
+        self.locked = self.settings.get("always_on_vpn_lockdown") == "1"
+        self.end_tunnel(self.always_on)
+
+    def install(self, name):
+        if "advanced" in name:
+            if ADVANCED in self.installed:
+                self.end_tunnel(False)
+            self.installed.add(ADVANCED)
+        return "Success"
+
+    def service(self, words):
+        if not self.tunnel:
+            return "No services match"
+        said = [f"  setups kept {self.setups['kept']} anew {self.setups['anew']}",
+                f"  always-on {str(self.always_on).lower()} lockdown {str(self.locked).lower()} off-since-restart false"]
+        if "left-out-set" in words:
+            app, on = words[words.index("left-out-set") + 1:][:2]
+            was = self.settings.get(app, "off")
+            self.settings[app] = on
+            self.set_up("kept" if was == on else "anew", 0.01 if was == on else 0.08)
+            said.append(f"  left-out-set {app} {on}")
+        if "setup-again" in words:
+            self.set_up("kept", 0.01)
+            said.append("  setup-again")
+        if "addresses-force" in words:
+            self.address = words[words.index("addresses-force") + 1]
+            self.set_up("anew", 0.02)
+            said.append(f"  addresses-forced {self.address}")
+        if "chain-stored" in words:
+            said.append("  chain-stored on")
+        if any(w.startswith("dns-") for w in words):
+            said.append("  dns-applied true")
+        return "\n".join(said)
+
+    def answer(self, words):
+        words = words[2:] if words[:1] == ["-s"] else words
+        said = " ".join(words)
+        x = {words[i + 1]: words[i + 2] for i, w in enumerate(words) if w in ("--es", "--ez")}
+        name = words[words.index("-n") + 1] if "-n" in words else ""
+        properties = {"sys.boot_completed": "1", "ro.kernel.qemu": "1", "ro.boot.qemu": "1", "ro.build.version.sdk": "35"}
+        for pattern, reply in (
+                (r"install ", lambda: self.install(words[-1])),
+                (r"logcat -d .*-s ", lambda: "\n".join(self.log)),
+                (r"shell getprop ", lambda: properties.get(words[-1], "test")),
+                (r"shell service check", lambda: "Service package: found"),
+                (r"shell cmd package list", lambda: "\n".join(f"package:{p} uid:{u}" for p, u in UIDS.items())),
+                (r"shell dumpsys package", lambda: "    pkgFlags=[ DEBUGGABLE HAS_CODE ]"),
+                (r"shell appops get", lambda: "ACTIVATE_VPN: allow"),
+                (r"shell dumpsys connectivity trafficcontroller", lambda: "mUidOwnerMap:\n    10204 HAPPY_BOX_MATCH"),
+                (r"shell dumpsys connectivity", lambda: "\n".join(
+                    ["Active default network: 100", "  NetworkAgentInfo{network{100} ni{MOBILE CONNECTED extra: }"]
+                    + (["  NetworkAgentInfo{network{102} ni{VPN CONNECTED extra: } nc{[ OwnerUid: 10204 ]}"] if self.tunnel else []))),
+                (r"shell settings put secure ", lambda: self.settings.update({words[-2]: words[-1]})),
+                (r"shell pidof", lambda: "4321"),
+                (r"shell run-as \S+ kill -9 4321", lambda: self.end_tunnel(self.always_on)),
+                (r"reboot", self.restart),
+                (r"shell dumpsys activity service", lambda: self.service(words)),
+                (r"shell am start .*network\.MainActivity", lambda: setattr(self, "tunnel", x.get("start") == "true")),
+                (r"shell am start ", lambda: self.fixture(name.split("/")[0], x))):
+            if re.match(pattern, said):
+                return reply() or ""
+        return ""
+
+
+def serve(path, capture, fault=""):
+    device, server = Device(capture, fault), socket.socket(socket.AF_UNIX)
+    server.bind(path)
+    server.listen(16)
+
+    def one(conn):
+        with conn:
+            conn.sendall((device.answer(json.loads(conn.makefile().readline())) + "\n").encode())
+
+    while True:
+        threading.Thread(target=one, args=(server.accept()[0],), daemon=True).start()
+
+
+if __name__ == "__main__":
+    if sys.argv[1] == "serve":
+        serve(*sys.argv[2:])
+    with socket.socket(socket.AF_UNIX) as client:
+        client.connect(os.environ["TEST_DEVICE"])
+        client.sendall((json.dumps(sys.argv[2:]) + "\n").encode())
+        while data := client.recv(65536):
+            sys.stdout.buffer.write(data)

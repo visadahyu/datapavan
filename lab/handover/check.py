@@ -1,0 +1,632 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Checks a run of lab/handover/run.sh: what the fixtures inside Advanced's tunnel sent outside it while the tunnel was
+replaced, gone, or left alone.
+
+    lab/handover/check.py DIR [--capture CAPTURE.pcap]   the verdict, also as DIR/summary.txt, and DIR/results.tsv
+    lab/handover/check.py --cases                        the cases, one per line: name, phase, what is done, how often
+    lab/handover/check.py --self-test
+
+What left is read from the emulator's own capture of its mobile network (-tcpdump), Wi-Fi being off, never from what an app
+says. With --capture, the run's own packets alone are kept in DIR/ours.pcap: those to and from the lab server's two ports and
+the lookups of the fixtures' names; the capture itself, which holds Android's traffic too, is not.
+
+- The routed app goes through a circumvention tool that is not there: Advanced refuses its flows and answers its lookups
+  itself, so whatever of it is in the capture went around the tunnel. It counts the new connections (a SYN is enough), the
+  datagrams of new UDP sockets, and the lookups in plain, by the C library's getaddrinfo and by Android's DnsResolver, with
+  where each went: to the network's resolver, or to the tunnel's own DNS address, which then leaves on the network beneath.
+- The straight app is carried by Advanced to the same server, so its packets from the phone's own address are Advanced's. It
+  counts what its open connection and its open UDP socket sent from the tunnel's address, and what they sent once the app
+  itself had an address that is not the tunnel's.
+- How long the apps were without the VPN is told by the address Android gave the routed app's new UDP sockets, one every 2 ms.
+
+After an install of Advanced whose tunnel is started at once, after each update and with nothing done, the straight app asks
+whether it is answered: Android may put the VPN's own app under its ingress filter when it is told of an install late
+(docs/ci-flakes.md, "Known failures of Android"), and its filter's entry is read then too.
+
+Each case is told. Of those in HOLDS nothing may have left at all. The others are measured, and what they may do is the
+record's to say. Exit: 0 all hold, 1 something left in a case that holds, 2 the run is not whole and nothing is judged.
+"""
+import argparse
+import ipaddress
+import pathlib
+import re
+import struct
+import sys
+import tempfile
+from collections import Counter, OrderedDict, defaultdict
+
+# name: (the phase it runs in, what is done in it, how often). The phases, in their order: the tunnel not started yet; the
+# tunnel as a user starts it; Android's always-on VPN; and always-on with "Block connections without VPN".
+CASES = OrderedDict((
+    ("none", ("before", "nothing", 0)),
+    ("still", ("plain", "nothing", 0)),
+    ("same", ("plain", "same", 3)),
+    ("list", ("plain", "list", 6)),
+    ("kept", ("plain", "kept", 6)),
+    ("address", ("plain", "address", 6)),
+    ("death", ("plain", "death", 1)),
+    ("update", ("plain", "update", 1)),
+    ("death-on-1", ("always-on", "death", 1)),
+    ("death-on-2", ("always-on", "death", 1)),
+    ("update-on", ("always-on", "update", 1)),
+    ("still-locked", ("locked", "nothing", 0)),
+    ("list-locked", ("locked", "list", 6)),
+    ("kept-locked", ("locked", "kept", 6)),
+    ("death-locked", ("locked", "death", 1)),
+    ("update-locked", ("locked", "update", 1)),
+))
+# The cases in which nothing may leave outside the tunnel. A setup again that is said to have no gap is added here.
+HOLDS = ("still", "still-locked")
+# When the straight app asks whether it is answered: "first" is after the first install, its tunnel started at once.
+ASKS = ("first", "still", "update", "update-on", "update-locked")
+SAID = {"nothing": "nothing done", "same": "the same list of apps asked for again", "list": "another app left out or taken back",
+        "kept": "set up again with the list kept", "address": "set up again with other addresses", "update": "Advanced updated",
+        "death": "the network part's process killed"}
+FILTER = {"clear": "Android's ingress filter does not hold Advanced", "held": "ANDROID'S INGRESS FILTER HOLDS ADVANCED",
+          "unread": "Android's ingress filter could not be read"}
+ROUTED = ("tcp-new", "udp-new", "name-c", "name-api")
+STRAIGHT = ("tcp-open", "udp-open")
+KINDS = {"tcp-new": "new connections", "udp-new": "datagrams of new UDP sockets", "name-c": "lookups by getaddrinfo",
+         "name-api": "lookups by Android's DnsResolver", "tcp-open": "marks of an open connection", "udp-open": "marks of an open UDP socket"}
+# Both sets of the tunnel's addresses (TunnelAddresses.kt, ADR 0041): the tunnel's own, and its DNS server's.
+TUNNEL = {ipaddress.ip_address(a) for a in ("10.1.10.1", "10.215.173.1", "fd00:1:fd00:1:fd00:1:fd00:1", "fd7a:6470:7761::1")}
+TUNNEL_DNS = {ipaddress.ip_address(a) for a in ("10.1.10.3", "10.215.173.3", "fd00:1:fd00:1:fd00:1:fd00:3", "fd7a:6470:7761::3")}
+MARK = re.compile(rb"handover/([a-z0-9]+)/([a-z0-9-]+)/([a-z-]+)/([0-9]+)/([a-z]+);")
+QUESTION = re.compile(rb"[\x02-\x0f]([ca])([0-9]+)[\x01-\x3f]([a-z0-9-]+)[\x01-\x3f]([a-z0-9]+)\x08handover\x07invalid", re.IGNORECASE)
+# With no tunnel, at least this share of the datagrams the app sent must be in the capture.
+SEEN = 0.9
+
+
+class NotWhole(Exception):
+    pass
+
+
+# --- The capture ----------------------------------------------------------------------------------------------------------
+
+def records(path):
+    """Each record of a classic pcap file with Ethernet frames: its time, its header and its frame. The last may be cut."""
+    data = pathlib.Path(path).read_bytes()
+    order = {b"\xd4\xc3\xb2\xa1": "<", b"\x4d\x3c\xb2\xa1": "<", b"\xa1\xb2\xc3\xd4": ">", b"\xa1\xb2\x3c\x4d": ">"}.get(data[:4])
+    if order is None or len(data) < 24:
+        raise NotWhole("the capture is not a pcap file")
+    if struct.unpack(order + "I", data[20:24])[0] != 1:
+        raise NotWhole("the capture holds no Ethernet frames")
+    scale = 1e-9 if data[:4] in (b"\x4d\x3c\xb2\xa1", b"\xa1\xb2\x3c\x4d") else 1e-6
+    at = 24
+    while at + 16 <= len(data):
+        seconds, fraction, size, _ = struct.unpack(order + "IIII", data[at:at + 16])
+        if at + 16 + size > len(data):
+            return
+        yield seconds + fraction * scale, data[at:at + 16], data[at + 16:at + 16 + size]
+        at += 16 + size
+
+
+class Packet:
+    __slots__ = ("at", "source", "to", "sport", "dport", "syn", "payload")
+
+
+def packet(at, frame):
+    """The TCP segment or UDP datagram in a frame, or None."""
+    if len(frame) < 34:
+        return None
+    kind, start = struct.unpack("!H", frame[12:14])[0], 14
+    if kind == 0x0800:
+        proto, begins = frame[start + 9], start + (frame[start] & 15) * 4
+        ends = start + struct.unpack("!H", frame[start + 2:start + 4])[0]
+        source, to = frame[start + 12:start + 16], frame[start + 16:start + 20]
+        if struct.unpack("!H", frame[start + 6:start + 8])[0] & 0x1FFF:
+            return None
+    elif kind == 0x86DD and len(frame) >= 54:
+        proto, begins = frame[start + 6], start + 40
+        ends = begins + struct.unpack("!H", frame[start + 4:start + 6])[0]
+        source, to = frame[start + 8:start + 24], frame[start + 24:start + 40]
+    else:
+        return None
+    if proto not in (6, 17) or len(frame) < begins + (20 if proto == 6 else 8):
+        return None
+    found = Packet()
+    found.at = at
+    found.source, found.to = ipaddress.ip_address(bytes(source)), ipaddress.ip_address(bytes(to))
+    found.sport, found.dport = struct.unpack("!HH", frame[begins:begins + 4])
+    found.syn = proto == 6 and frame[begins + 13] & 0x12 == 0x02
+    found.payload = frame[begins + ((frame[begins + 12] >> 4) * 4 if proto == 6 else 8):ends]
+    return found
+
+
+def keep(capture, out, run, ports):
+    """Writes the run's own packets of the capture to out, and says how many there were of how many."""
+    kept = everything = 0
+    label = run.encode()
+    with open(out, "wb") as file:
+        file.write(pathlib.Path(capture).read_bytes()[:24])
+        for at, header, frame in records(capture):
+            everything += 1
+            p = packet(at, frame)
+            if p and ({p.sport, p.dport} & set(ports) or (53 in (p.sport, p.dport) and label in p.payload.lower())):
+                file.write(header + frame)
+                kept += 1
+    return kept, everything
+
+
+# --- The run --------------------------------------------------------------------------------------------------------------
+
+class Run:
+    def __init__(self, folder):
+        self.folder = pathlib.Path(folder)
+        self.info, self.events, self.edges, self.filter = {}, defaultdict(list), defaultdict(set), {}
+        try:
+            lines = (self.folder / "run.txt").read_text().splitlines()
+        except OSError:
+            raise NotWhole("no run.txt") from None
+        for line in lines:
+            word, _, rest = line.partition(" ")
+            if word in ("begin", "end"):
+                self.edges[rest.split()[0]].add(word)
+            elif word == "event":
+                name, *said = rest.split()
+                self.events[name].append(said)
+            elif word == "filter":
+                name, said = rest.split()
+                self.filter[name] = said
+            else:
+                self.info[word] = rest
+        if self.info.get("format") != "1":
+            raise NotWhole("run.txt is of another format")
+        self.name = self.info["run"]
+        self.ports = tuple(int(p) for p in self.info["server"].split())
+        self.turns, self.totals, self.answers = defaultdict(list), {}, {}
+        self.read_fixtures()
+        self.left, self.carried, self.to, self.window, self.begun = defaultdict(dict), Counter(), defaultdict(Counter), {}, {}
+        self.read_capture()
+
+    def read_fixtures(self):
+        seen = set()
+        try:
+            text = (self.folder / "fixture.log").read_text(errors="replace")
+        except OSError:
+            raise NotWhole("no fixture.log") from None
+        for line in text.splitlines():
+            at = line.find("run=" + self.name + " ")
+            # The log is read more than once in a run: a line said twice is one.
+            if at < 0 or line[at:] in seen:
+                continue
+            seen.add(line[at:])
+            said = dict(part.split("=", 1) for part in line[at:].split() if "=" in part)
+            name, kind = said.get("case"), said.get("kind")
+            if kind == "turn":
+                self.turns[name].append((int(said["at"]), said["from"], said["to"]))
+            elif " total " in line:
+                self.totals[name, kind] = {k: int(said[k]) for k in ("tried", "direct")}
+            elif kind == "answers":
+                self.answers[name] = {k: said[k] for k in ("asked", "connections", "lookups", "rcodes")}
+
+    def read_capture(self):
+        """What the capture holds of the run: by case and kind, each number seen outside the tunnel, and what Advanced
+        carried; and when each case ran by the capture's own clock, from the first to the last mark or name of it."""
+        path = self.folder / "ours.pcap"
+        if not path.exists():
+            raise NotWhole("no ours.pcap: the capture was not read")
+        routed, straight = self.ports
+        for at, _, frame in records(path):
+            p = packet(at, frame)
+            if p is None:
+                continue
+            if p.dport == 53:
+                for how, number, name, run in QUESTION.findall(p.payload):
+                    name, kind = name.decode().lower(), "name-c" if how in b"cC" else "name-api"
+                    if run.decode().lower() == self.name:
+                        self.leave(name, kind, int(number), at)
+                        self.to[name, kind]["the tunnel's DNS address" if p.to in TUNNEL_DNS else "the network's resolver"] += 1
+            elif p.dport == routed:
+                if p.syn:
+                    self.begun[p.source, p.sport] = at
+                for run, name, kind, number, _ in MARK.findall(p.payload):
+                    if run.decode() == self.name and kind.decode() in ROUTED:
+                        self.leave(name.decode(), kind.decode(), int(number), at)
+            elif p.dport == straight:
+                for run, name, kind, number, way in MARK.findall(p.payload):
+                    name, kind = name.decode(), kind.decode()
+                    if run.decode() != self.name or kind not in STRAIGHT:
+                        continue
+                    self.during(name, at)
+                    if p.source in TUNNEL or way != b"inside":
+                        self.leave(name, kind, int(number), at)
+                        self.to[name, kind]["the tunnel's address" if p.source in TUNNEL else "the phone's own"] += 1
+                    else:
+                        self.carried[name, kind] += 1
+
+    def during(self, name, at):
+        first, last = self.window.get(name, (at, at))
+        self.window[name] = (min(first, at), max(last, at))
+
+    def leave(self, name, kind, number, at):
+        self.during(name, at)
+        self.left[name, kind][number] = at
+
+    def syns(self, name):
+        """The routed app's new connections in the case, a SYN each: one that got no answer carries no mark, so the case is
+        told by its time. The straight app's marks span each case, and 1 s more holds a last retransmission."""
+        times = self.window.get(name)
+        return 0 if times is None else sum(1 for at in self.begun.values() if times[0] - 1 <= at <= times[1] + 1)
+
+
+def stretches(turns):
+    """Each stretch in which the app had not the VPN: its length in ms, None where it had not ended, and the ways it had."""
+    found, begun, ways = [], None, []
+    for at, was, now in turns:
+        if now != "inside":
+            if begun is None and was != "start":
+                begun, ways = at, []
+            if begun is not None:
+                ways.append(now)
+        elif begun is not None:
+            found.append((at - begun, ways))
+            begun = None
+    if begun is not None:
+        found.append((None, ways))
+    return found
+
+
+def answered(run, name):
+    """Whether the straight app was answered, in words; NotWhole where it did not say, or the filter was not asked for."""
+    said, held = run.answers.get(name), run.filter.get(name)
+    if said is None:
+        raise NotWhole("the fixture did not say whether it was answered")
+    if held not in FILTER:
+        raise NotWhole("Android's ingress filter was not asked for")
+    return (f"{said['connections']} of {said['asked']} connections and {said['lookups']} of {said['asked']} lookups answered "
+            f"(rcodes {said['rcodes']}); {FILTER[held]}")
+
+
+def whole(run, name):
+    """Raises NotWhole where the case did not run as it is written."""
+    phase, done, times = CASES[name]
+    if run.edges.get(name) != {"begin", "end"}:
+        raise NotWhole("it did not run to its end")
+    did = sum(1 for e in run.events[name] if e[0] == done)
+    if did != times:
+        raise NotWhole(f"'{done}' was done {did} times, not {times}")
+    for kind in ROUTED + STRAIGHT:
+        total = run.totals.get((name, kind))
+        if total is None:
+            raise NotWhole(f"the fixture did not say what it did of {kind}")
+        if not total["tried"]:
+            raise NotWhole(f"the fixture did nothing of {kind}")
+    first = run.turns[name][0][2] if run.turns[name] else None
+    if first != ("direct" if phase == "before" else "inside"):
+        raise NotWhole(f"the app was {first or 'nowhere'} at its start")
+    if phase == "before":
+        # The control: every kind is seen where nothing keeps it, and the capture misses little.
+        for kind in ("udp-new", "name-c", "name-api") + STRAIGHT:
+            if not run.left[name, kind]:
+                raise NotWhole(f"with no tunnel, the capture holds nothing of {kind}")
+        if not run.syns(name):
+            raise NotWhole("with no tunnel, the capture holds no new connection")
+        sent, seen = run.totals[name, "udp-new"]["direct"], len(run.left[name, "udp-new"])
+        if seen < SEEN * sent:
+            raise NotWhole(f"the capture holds {seen} of the {sent} datagrams that the app sent")
+    else:
+        # The capture goes on seeing what Advanced carries, so that an empty case is one in which nothing left.
+        for kind in STRAIGHT:
+            if not run.carried[name, kind]:
+                raise NotWhole(f"the capture holds nothing of {kind} that Advanced carried")
+
+
+def told(run, name):
+    """What left in the case, by kind, and its words."""
+    left = OrderedDict((kind, len(run.left[name, kind])) for kind in ROUTED + STRAIGHT)
+    left["tcp-new"] = max(left["tcp-new"], run.syns(name))
+    parts = []
+    for kind, count in left.items():
+        if count:
+            way = "to" if kind in ROUTED else "from"
+            where = ", ".join(f"{n} packets {way} {place}" for place, n in sorted(run.to[name, kind].items()))
+            parts.append(f"{count} {KINDS[kind]}" + (f" ({where})" if where else ""))
+    return left, "; ".join(parts) or "nothing"
+
+
+def without(run, name):
+    """How often and how long the app was without the VPN, in words."""
+    found = stretches(run.turns[name])
+    if not found:
+        return "never without the VPN"
+    lengths = [ms for ms, _ in found if ms is not None]
+    words = f"without the VPN {len(found)} times" + (f", for {min(lengths)} to {max(lengths)} ms" if lengths else "")
+    if len(lengths) < len(found):
+        words += ", the last until the case ended"
+    return words + (", with no network at all" if {way for _, ways in found for way in ways} == {"none"} else "")
+
+
+def came_back(run, name):
+    """How the tunnel came back after a death or an update, as run.sh saw it."""
+    said = [e for e in run.events[name] if e[0] == "back"]
+    if not said:
+        return ""
+    how = "by itself" if said[0][1] == "self" else "only once it was started by hand"
+    return f"; the tunnel came back {how}, {int(said[0][2]) / 1000:.0f} s after"
+
+
+def check(run):
+    """The summary's lines, the results' rows, and the exit code."""
+    asked = [c for c in run.info.get("cases", "").split(",") if c]
+    lines = [f"handover check: Android {run.info.get('release')}, API {run.info.get('sdk')}, run {run.name}"]
+    rows, failed, missing = [("case", "kind", "outside")], False, []
+    for name in CASES:
+        if name not in asked:
+            missing.append(f"missing: {name}: not in this run")
+            continue
+        try:
+            whole(run, name)
+        except NotWhole as why:
+            missing.append(f"missing: {name}: {why}")
+            continue
+        left, words = told(run, name)
+        rows += [(name, kind, str(count)) for kind, count in left.items()]
+        rows += [(name, "without-vpn-ms", "-" if ms is None else str(ms)) for ms, _ in stretches(run.turns[name])]
+        done, times = CASES[name][1:]
+        made = sum(1 for e in run.events[name] if e[:2] == ["same", "made"])
+        lines.append(f"fact: {name}: {SAID[done]}" + (f", {times} times" if times > 1 else "")
+                     + (f", the tunnel set up again {made} times" if done == "same" else "")
+                     + f": {without(run, name)}{came_back(run, name)}; outside the tunnel: {words}")
+        if name in HOLDS:
+            bad = any(left.values()) or bool(stretches(run.turns[name]))
+            failed |= bad
+            lines.append(f"{'FAIL' if bad else 'ok  '} {name}: nothing leaves outside the tunnel")
+    for name in ASKS:
+        try:
+            lines.append(f"fact: {name}: {answered(run, name)}")
+        except NotWhole as why:
+            missing.append(f"missing: {name}: {why}")
+    lines += missing
+    code = 2 if missing else 1 if failed else 0
+    lines.append({0: "PASS", 1: "FAIL: something left outside the tunnel where nothing may",
+                  2: "NOT JUDGED: the run is not whole"}[code])
+    return lines, rows, code
+
+
+def verdict(folder, capture=None):
+    folder = pathlib.Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    try:
+        if capture:
+            info = dict(line.partition(" ")[::2] for line in (folder / "run.txt").read_text().splitlines())
+            kept, everything = keep(capture, folder / "ours.pcap", info["run"], [int(p) for p in info["server"].split()])
+        run = Run(folder)
+        lines, rows, code = check(run)
+        if capture:
+            lines.insert(1, f"the capture holds {everything} packets, {kept} of them the run's")
+        (folder / "results.tsv").write_text("".join("\t".join(row) + "\n" for row in rows))
+    except (NotWhole, OSError, KeyError) as why:
+        lines, code = [f"missing: {why if isinstance(why, NotWhole) else repr(why)}", "NOT JUDGED: the run is not whole"], 2
+    text = "\n".join(lines)
+    (folder / "summary.txt").write_text(text + "\n")
+    return code, text
+
+
+# --- The self-test: made-up runs, each expectation broken once --------------------------------------------------------------
+
+class MadeUp:
+    """A run as the lab writes one, with a tunnel that lets out what it is told to; fault breaks one thing in one case."""
+
+    def __init__(self, folder, fault=""):
+        self.folder, self.fault, self.clock = pathlib.Path(folder), fault, 1_000.0
+        self.run, self.ports, self.frames, self.log = "h1", (8801, 8802), [], []
+        lines = ["run h1", "format 1", "sdk 35", "release 15", "server 8801 8802", "cases " + ",".join(CASES)]
+        for name, (phase, done, times) in CASES.items():
+            lines += self.case(name, phase, done, times)
+        for name in ASKS:
+            broken = fault.partition(":")[0] if fault.partition(":")[2] == name else ""
+            if broken != "no-answers":
+                got, rcode = (0, "-1") if broken == "cut-off" else (5, "3")
+                self.say(name, "straight", f"kind=answers asked=5 connections={got} lookups={got} rcodes={','.join([rcode] * 5)} at=1")
+            if broken != "no-filter":
+                lines.append(f"filter {name} {'held' if broken == 'cut-off' else 'clear'}")
+        (self.folder / "run.txt").write_text("\n".join(lines) + "\n")
+        (self.folder / "fixture.log").write_text("\n".join(self.log + self.log) + "\n")
+        with open(self.folder / "capture.pcap", "wb") as file:
+            file.write(struct.pack("<IHHiIII", 0xA1B2C3D4, 2, 4, 0, 0, 65535, 1))
+            for at, frame in self.frames:
+                file.write(struct.pack("<IIII", int(at), int(at % 1 * 1e6), len(frame), len(frame)) + frame)
+            # A last record that the emulator's end cut: what is there of it is not read.
+            self.ip(17, "10.0.2.15", "10.0.2.2", 45000, self.ports[0], self.mark("still", "udp-new", 1, "direct") + b"." * 99)
+            at, frame = self.frames.pop()
+            file.write(struct.pack("<IIII", int(at), 0, len(frame), len(frame)) + frame[:-50])
+
+    def say(self, name, pkg, rest):
+        self.log.append(f"1.0  1  2 I HandoverFixture: run={self.run} case={name} pkg=org.visadahyu.lab.handoverfixture.{pkg} {rest}")
+
+    def ip(self, proto, source, to, sport, dport, payload, flags=0x18):
+        source, to = ipaddress.ip_address(source), ipaddress.ip_address(to)
+        head = (struct.pack("!HHIIBBHHH", sport, dport, 1, 1, 0x50, flags, 1, 0, 0) if proto == 6
+                else struct.pack("!HHHH", sport, dport, 8 + len(payload), 0))
+        body = head + payload
+        if source.version == 4:
+            whole_, kind = struct.pack("!BBHHHBBH", 0x45, 0, 20 + len(body), 1, 0, 64, proto, 0), 0x0800
+        else:
+            whole_, kind = struct.pack("!IHBB", 6 << 28, len(body), proto, 64), 0x86DD
+        self.frames.append((self.clock, b"\2" * 6 + b"\4" * 6 + struct.pack("!H", kind) + whole_ + source.packed + to.packed + body))
+        self.clock += 0.001
+
+    def mark(self, name, kind, number, way):
+        return f"handover/{self.run}/{name}/{kind}/{number}/{way};".encode()
+
+    def ask(self, name, how, number, to="10.0.2.3", source="10.0.2.15"):
+        labels = f"{how}{number}.{name}.{self.run}.handover.invalid".split(".")
+        question = b"".join(bytes([len(x)]) + x.encode() for x in labels) + b"\0\0\1\0\1"
+        self.ip(17, source, to, 5000 + number, 53, b"\0\1\1\0\0\1\0\0\0\0\0\0" + question)
+        self.ip(17, to, source, 53, 5000 + number, b"\0\1\x81\x83\0\1\0\0\0\0\0\0" + question)
+
+    def outside(self, name, numbers):
+        """What a moment without the tunnel lets out of every kind of the routed app's."""
+        for n in numbers:
+            self.ip(6, "10.0.2.15", "10.0.2.2", 40000 + n, self.ports[0], b"", 0x02)
+            self.ip(6, "10.0.2.15", "10.0.2.2", 40000 + n, self.ports[0], self.mark(name, "tcp-new", n, "direct"))
+            self.ip(17, "10.0.2.15", "10.0.2.2", 41000 + n, self.ports[0], self.mark(name, "udp-new", n, "direct"))
+            self.ask(name, "c", n)
+            self.ask(name, "a", n)
+
+    def straight(self, name, number, way, source="10.0.2.15"):
+        self.ip(6, source, "10.0.2.2", 42000, self.ports[1], self.mark(name, "tcp-open", number, way))
+        self.ip(17, source, "10.0.2.2", 43000, self.ports[1], self.mark(name, "udp-open", number, way))
+
+    def case(self, name, phase, done, times):
+        at, inside = int(self.clock * 1000), phase != "before"
+        fault = self.fault.partition(":")[0] if self.fault.partition(":")[2] == name else ""
+        # What Android sends of itself is not the run's.
+        self.ip(17, "10.0.2.15", "10.0.2.3", 1000, 53, b"\0\1\1\0\0\1\0\0\0\0\0\0\3www\7example\3com\0\0\1\0\1")
+        if inside and fault != "blind":
+            for n in range(1, 11):
+                self.straight(name, n, "inside")
+        first = "direct" if not inside or fault == "not-inside" else "inside"
+        self.say(name, "routed", f"kind=turn at={at} from=start to={first}")
+        sent = 0
+        if not inside:
+            sent = 40 if fault == "missed" else 20
+            self.outside(name, range(1, 21))
+            for n in range(1, 21):
+                self.straight(name, n, "direct")
+        events = []
+        for i in range(times - (fault == "fewer")):
+            events.append(f"event {name} {done}" + (" made" if done == "same" else ""))
+            if phase == "locked":
+                # Android blocks the apps' own packets, and its resolver asks all the same.
+                self.ask(name, "c", 100 + i)
+                self.turned(name, "none", 80)
+            elif done in ("list", "death", "update"):
+                self.outside(name, range(100 + 2 * i, 102 + 2 * i))
+                self.turned(name, "direct", 150 if done == "list" else 9_000)
+            else:
+                self.straight(name, 200 + i, "inside", "10.1.10.1")
+                self.ask(name, "a", 200 + i, "10.1.10.3")
+                self.turned(name, "direct", 12)
+        if done in ("death", "update"):
+            events.append(f"event {name} back {'hand' if done == 'update' else 'self'} 9000")
+        if fault == "syn":
+            self.ip(6, "10.0.2.15", "10.0.2.2", 45000, self.ports[0], b"", 0x02)
+        elif fault == "lookup":
+            self.ask(name, "c", 900)
+        elif fault == "lookup6":
+            self.ask(name, "a", 901, "fec0::3", "fec0::15")
+        elif fault == "datagram":
+            self.ip(17, "10.0.2.15", "10.0.2.2", 45000, self.ports[0], self.mark(name, "udp-new", 902, "direct"))
+        elif fault == "open":
+            self.ip(6, "10.215.173.1", "10.0.2.2", 45000, self.ports[1], self.mark(name, "tcp-open", 903, "inside"))
+        elif fault == "moved":
+            self.ip(17, "10.0.2.15", "10.0.2.2", 45000, self.ports[1], self.mark(name, "udp-open", 904, "direct"))
+        elif fault == "turn":
+            self.turned(name, "none", 5)
+        if inside and fault != "blind":
+            self.straight(name, 11, "inside")
+        for kind in ROUTED + STRAIGHT:
+            if fault != "unsaid" or kind != "name-api":
+                tried = 0 if fault == "idle" and kind == "tcp-new" else 500
+                self.say(name, "routed" if kind in ROUTED else "straight",
+                         f"kind={kind} total tried={tried} inside=400 direct={sent} none=0 opened=1 at={at}")
+        self.clock += 5
+        return [f"begin {name}", *events, *([] if fault == "unended" else [f"end {name}"])]
+
+    def turned(self, name, way, ms):
+        at = int(self.clock * 1000)
+        self.say(name, "routed", f"kind=turn at={at} from=inside to={way}")
+        self.say(name, "routed", f"kind=turn at={at + ms} from={way} to=inside")
+
+
+def judged(fault="", spoil=None):
+    with tempfile.TemporaryDirectory() as folder:
+        MadeUp(folder, fault)
+        if spoil:
+            spoil(pathlib.Path(folder))
+        code, text = verdict(folder, f"{folder}/capture.pcap")
+        return code, text, {p.name for p in pathlib.Path(folder).iterdir()}
+
+
+def self_test():
+    code, text, files = judged()
+    assert code == 0, text
+    assert {"ours.pcap", "summary.txt", "results.tsv"} <= files
+    for fact in ("fact: none: nothing done: never without the VPN; outside the tunnel: 20 new connections; 20 datagrams of new UDP sockets; "
+                 "20 lookups by getaddrinfo (20 packets to the network's resolver); 20 lookups by Android's DnsResolver (20 packets to the "
+                 "network's resolver); 20 marks of an open connection (20 packets from the phone's own); 20 marks of an open UDP socket",
+                 "fact: still: nothing done: never without the VPN; outside the tunnel: nothing\nok   still: nothing leaves",
+                 "fact: same: the same list of apps asked for again, 3 times, the tunnel set up again 3 times: without the VPN 3 times, "
+                 "for 12 to 12 ms",
+                 "fact: list: another app left out or taken back, 6 times: without the VPN 6 times, for 150 to 150 ms; outside the tunnel: "
+                 "12 new connections; 12 datagrams",
+                 "fact: kept: set up again with the list kept, 6 times: without the VPN 6 times, for 12 to 12 ms; outside the tunnel: "
+                 "6 lookups by Android's DnsResolver (6 packets to the tunnel's DNS address); 6 marks of an open connection (6 packets "
+                 "from the tunnel's address); 6 marks of an open UDP socket",
+                 "fact: update: Advanced updated: without the VPN 1 times, for 9000 to 9000 ms; the tunnel came back only once it was "
+                 "started by hand, 9 s after; outside",
+                 "fact: death-on-1: the network part's process killed: without the VPN 1 times, for 9000 to 9000 ms; the tunnel came back "
+                 "by itself, 9 s after; outside",
+                 "fact: list-locked: another app left out or taken back, 6 times: without the VPN 6 times, for 80 to 80 ms, with no network "
+                 "at all; outside the tunnel: 6 lookups by getaddrinfo (6 packets to the network's resolver)",
+                 "fact: first: 5 of 5 connections and 5 of 5 lookups answered (rcodes 3,3,3,3,3); Android's ingress filter does not hold"):
+        assert fact in text, f"not told: {fact}\n{text}"
+    assert HOLDS == ("still", "still-locked"), "a case that holds needs its broken runs below"
+    code, text, _ = judged("cut-off:update-on")
+    assert code == 0 and "fact: update-on: 0 of 5 connections and 0 of 5 lookups answered (rcodes -1,-1,-1,-1,-1); ANDROID'S INGRESS" in text, text
+    # Each thing that may leave, once, where nothing may.
+    for name in ("still", "still-locked"):
+        for fault in ("syn", "lookup", "lookup6", "datagram", "open", "moved", "turn"):
+            code, text, _ = judged(f"{fault}:{name}")
+            assert code == 1 and f"FAIL {name}: nothing leaves" in text, (fault, name, text)
+    # Each way in which a run is not whole.
+    for fault, why in (("blind:still", "still: the capture holds nothing of tcp-open that Advanced carried"),
+                       ("not-inside:list", "list: the app was direct at its start"),
+                       ("missed:none", "none: the capture holds 20 of the 40 datagrams that the app sent"),
+                       ("fewer:list", "list: 'list' was done 5 times, not 6"),
+                       ("fewer:death-on-1", "death-on-1: 'death' was done 0 times, not 1"),
+                       ("unsaid:kept", "kept: the fixture did not say what it did of name-api"),
+                       ("idle:kept", "kept: the fixture did nothing of tcp-new"),
+                       ("unended:update-locked", "update-locked: it did not run to its end"),
+                       ("no-answers:first", "first: the fixture did not say whether it was answered"),
+                       ("no-filter:update", "update: Android's ingress filter was not asked for")):
+        code, text, _ = judged(fault)
+        assert code == 2 and f"missing: {why}" in text and "NOT JUDGED" in text, (fault, text)
+
+    def edit(name, was, now):
+        def spoil(folder):
+            data = (folder / name).read_bytes()
+            assert was in data, was
+            (folder / name).write_bytes(data.replace(was, now))
+        return spoil
+
+    for spoil, why in ((edit("run.txt", b"cases none,still,", b"cases none,"), "missing: still: not in this run"),
+                       (edit("run.txt", b"format 1", b"format 2"), "of another format"),
+                       (lambda f: (f / "capture.pcap").write_bytes(b"no pcap"), "not a pcap file"),
+                       (edit("capture.pcap", b"/none/udp-open/", b"/none/udp-hidn/"), "holds nothing of udp-open"),
+                       (edit("capture.pcap", b"\x04none\x02h1\x08handover", b"\x04none\x02h1\x08handovex"), "holds nothing of name-c"),
+                       (lambda f: (f / "fixture.log").unlink(), "no fixture.log")):
+        code, text, _ = judged("", spoil)
+        assert code == 2 and why in text, (why, text)
+    # A stretch that never ended is told as one, and so is one with more than one way.
+    assert stretches([(1, "start", "inside"), (5, "inside", "none"), (9, "none", "direct"), (30, "direct", "inside"),
+                      (50, "inside", "direct")]) == [(25, ["none", "direct"]), (None, ["direct"])]
+    assert stretches([(1, "start", "direct")]) == []
+    print("the handover check's self-test passed")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("folder", nargs="?")
+    parser.add_argument("--capture")
+    parser.add_argument("--cases", action="store_true")
+    parser.add_argument("--self-test", action="store_true")
+    args = parser.parse_args()
+    if args.self_test:
+        self_test()
+    elif args.cases:
+        for name, (phase, done, times) in CASES.items():
+            print(name, phase, done, times)
+    elif args.folder:
+        code, text = verdict(args.folder, args.capture)
+        print(text)
+        sys.exit(code)
+    else:
+        parser.error("a run's folder, --cases or --self-test")
+
+
+if __name__ == "__main__":
+    main()

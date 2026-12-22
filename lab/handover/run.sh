@@ -1,0 +1,387 @@
+#!/usr/bin/env bash
+# What leaves outside Advanced's tunnel while it is replaced or gone: runs the cases of lab/handover/check.py on one
+# emulator, with apps of the project's own that go on connecting, sending and looking names up without pause.
+#
+#   lab/handover/run.sh --serial emulator-NNNN --out DIR [--advanced APK] [--ports ROUTED,STRAIGHT] [--cases LIST]
+#
+#   --serial     the emulator, which must have been started with -tcpdump: its capture is what tells what left
+#   --out        where the run's files go (made; an existing run there is refused)
+#   --advanced   Advanced's debug APK; build/handover/advanced.apk by default (lab/handover/build.sh)
+#   --ports      the ports of the lab's server on this computer, which the run starts and stops; 8811,8812 by default
+#   --cases      some of the cases, comma-separated (check.py --cases lists them); by default all
+#
+# The verdict is the check's, once the emulator has stopped and its capture is whole:
+#
+#   lab/handover/check.py DIR --capture CAPTURE.pcap
+#
+# Three fixtures (lab/handover/fixture): one goes through a circumvention tool that is not there, by the chain's own setting,
+# so that Advanced lets nothing of it out; one is passed straight on; one is left out of the tunnel and taken back.
+# Lookups are asked of a resolver of the user's own on a port of this computer where nothing listens, in "strict", so that
+# Advanced sends none of them out in plain: a lookup in the capture went around it. The capture sees the emulator's mobile
+# network only, so Wi-Fi is off throughout.
+#
+# The cases run in four phases, in check.py's order: with no tunnel, the control; with the tunnel started by hand; with
+# Android's always-on VPN; and with "Block connections without VPN" too, for which the emulator is started anew, as Android
+# reads both when its user starts. In each of the last three the network part's process is killed, as Android's low-memory
+# killer ends one, and Advanced is updated with the same build; the run waits to see whether the tunnel comes back by itself.
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}"
+command -v adb >/dev/null || PATH="$PATH:$SDK/platform-tools"
+ADVANCED=org.visadahyu.datapavan.advanced
+NETWORK_SCREEN=org.visadahyu.datapavan.network.MainActivity
+NETWORK_SERVICE=$ADVANCED/org.visadahyu.datapavan.network.NetworkVpnService
+FIXTURE=org.visadahyu.lab.handoverfixture
+ACT=$FIXTURE.HandoverFixture
+ROUTED=$FIXTURE.routed STRAIGHT=$FIXTURE.straight OTHER=$FIXTURE.other
+# How long the tunnel is waited for after a death or an update, before it is started by hand: longer where Android's
+# always-on VPN may start it.
+BACK_PLAIN=8 BACK_ALWAYS_ON=60
+
+SERIAL="" OUT="" PORTS=8811,8812 CASES="" APK="$ROOT/build/handover/advanced.apk"
+usage() { sed -n '5,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+while [ $# -gt 0 ]; do
+    case $1 in
+        --serial) SERIAL=$2; shift 2 ;;
+        --out) OUT=$2; shift 2 ;;
+        --advanced) APK=$2; shift 2 ;;
+        --ports) PORTS=$2; shift 2 ;;
+        --cases) CASES=$2; shift 2 ;;
+        *) usage ;;
+    esac
+done
+[[ $SERIAL =~ ^emulator-[0-9]+$ ]] && [ -n "$OUT" ] && [[ $PORTS =~ ^[0-9]+,[0-9]+$ ]] || usage
+export ANDROID_SERIAL=$SERIAL
+# The emulator's networks, and with it the checks' helpers (scripts/adb-ui.sh).
+# shellcheck source=scripts/emulator-networks.sh
+. "$ROOT/scripts/emulator-networks.sh"
+is_emulator || { echo "$SERIAL does not say that it is an emulator" >&2; exit 2; }
+[ -f "$APK" ] || { echo "no Advanced debug build at $APK (lab/handover/build.sh)" >&2; exit 2; }
+[ ! -e "$OUT/run.txt" ] || { echo "$OUT already holds a run" >&2; exit 2; }
+mkdir -p "$OUT"
+: >"$OUT/run.log"
+
+# adb with the device's serial, each command bounded at 90 s, its stdin closed.
+ad() { timeout -k 5 90 adb -s "$SERIAL" "$@" </dev/null; }
+say() { echo "== $*" | tee -a "$OUT/run.log"; }
+die() { echo "!! $*" | tee -a "$OUT/run.log" >&2; exit 1; }
+note() { echo "$*" >>"$OUT/run.txt"; }
+now_ms() { date +%s%3N; }
+# A pause of $1 seconds that gives a device time; a tenth of it and less on lab/handover/test-run.sh's made-up one.
+pause() { if [ -z "${HANDOVER_QUICK:-}" ]; then sleep "$1"; else sleep "0.$1"; fi; }
+[ -z "${HANDOVER_QUICK:-}" ] || BACK_PLAIN=1 BACK_ALWAYS_ON=2
+
+declare -A PHASE=() DOES=() TIMES=()
+ORDER=()
+while read -r name phase does times; do
+    ORDER+=("$name") PHASE[$name]=$phase DOES[$name]=$does TIMES[$name]=$times
+done < <(python3 -I "$HERE/check.py" --cases)
+[ "${#ORDER[@]}" -gt 0 ] || die "check.py lists no case"
+[ -n "$CASES" ] || CASES=$(IFS=,; echo "${ORDER[*]}")
+asked() { [[ ,$CASES, == *,$1,* ]]; }
+
+# On CI the image is the one pinned for its version, as scripts/emulator-shard.sh requires of the shards.
+SDK_INT=$(ad shell getprop ro.build.version.sdk | tr -d '\r')
+if [ "${GITHUB_ACTIONS:-}" = true ]; then
+    mark=${PIN_MARK:-${RUNNER_TEMP:-/tmp}/emulator-image-pinned}
+    [ -s "$mark" ] || die "the AVD was not set on the pinned image (scripts/emulator-image.sh pin's lines above)"
+    expected=$("$ROOT/scripts/emulator-image.sh" fingerprint "$SDK_INT")
+    fingerprint=$(ad shell getprop ro.build.fingerprint | tr -d '\r')
+    [ "$fingerprint" = "$expected" ] || die "the emulator booted $fingerprint, not the pinned $expected"
+fi
+
+RUN=h$(date -u +%Y%m%d%H%M%S)
+{
+    echo "run $RUN"
+    echo "format 1"
+    echo "sdk $SDK_INT"
+    echo "release $(ad shell getprop ro.build.version.release | tr -d '\r')"
+    echo "build $(ad shell getprop ro.build.fingerprint | tr -d '\r')"
+    echo "server ${PORTS/,/ }"
+    echo "cases $CASES"
+} >"$OUT/run.txt"
+say "the handover check: run $RUN, API $SDK_INT"
+
+SERVER_PID="" ALWAYS_ON_SET=0
+cleanup() {
+    [ -z "$SERVER_PID" ] || kill "$SERVER_PID" 2>/dev/null || true
+    keep_logs || true
+    if [ "$ALWAYS_ON_SET" = 1 ]; then
+        ad shell settings delete secure always_on_vpn_app >/dev/null 2>&1 || true
+        ad shell settings put secure always_on_vpn_lockdown 0 >/dev/null 2>&1 || true
+    fi
+}
+trap cleanup EXIT
+# The fixtures' lines, read again at each case's end and before each restart, which empties Android's log; and the whole log,
+# for a reader of what Android did.
+keep_fixtures() { ad logcat -d -v epoch -s HandoverFixture:I 2>/dev/null | grep "run=$RUN " >>"$OUT/fixture.log" || true; }
+keep_logs() {
+    keep_fixtures
+    ad logcat -d -v epoch 2>/dev/null >>"$OUT/logcat.txt" || true
+}
+
+python3 -I "$HERE/server.py" "${PORTS%,*}" "${PORTS#*,}" >>"$OUT/run.log" 2>&1 &
+SERVER_PID=$!
+sleep 1
+kill -0 "$SERVER_PID" 2>/dev/null || die "the lab's server did not start on the ports $PORTS"
+
+# --- The device -------------------------------------------------------------------------------------------------------
+
+default_is() { # whether the default network is of the type $1
+    local id
+    id=$(default_network)
+    grep -qE "(^|;)$id $1[^ ;]* CONNECTED" <<<"$(networks)"
+}
+on_mobile() { ! up WIFI && { default_is MOBILE || default_is VPN; }; }
+# The capture sees the mobile network alone; Android may turn Wi-Fi on again after a start.
+mobile_only() {
+    ad shell svc wifi disable
+    if ! up MOBILE && ! wait_up 60; then
+        mobile_again || die "no mobile data ($(networks))"
+        ad shell svc wifi disable
+    fi
+    within 60 on_mobile || die "mobile data is not the default network, with Wi-Fi off ($(networks))"
+}
+awake() {
+    ad logcat -G 16M >/dev/null 2>&1 || true
+    ad shell svc power stayon true
+    ad shell input keyevent KEYCODE_WAKEUP
+    ad shell wm dismiss-keyguard >/dev/null 2>&1 || true
+}
+install_apk() {
+    local out try
+    for try in 1 2 3 4 5; do
+        if grep -q 'Service package: found' <<<"$(ad shell service check package 2>/dev/null | tr -d '\r')" &&
+            out=$(ad install -r "$1" 2>&1) && grep -q Success <<<"$out"; then
+            return 0
+        fi
+        echo "== install of $(basename "$1") failed (try $try of 5): $(tr '\n' ' ' <<<"${out:-no package service}" | cut -c1-200)" >>"$OUT/run.log"
+        out=""
+        sleep 5
+    done
+    return 1
+}
+uid_of() { ad shell cmd package list packages -U "$1" | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\).*$/\1/p"; }
+vpns() { ad shell dumpsys connectivity | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' || true; }
+tunnel_up() { vpn_owned_by "$UID_ADVANCED" "$(vpns)"; }
+tunnel_down() { ! tunnel_up; }
+start_tunnel() {
+    timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez start true </dev/null >/dev/null || true
+    within 30 tunnel_up || die "the network part's tunnel did not come up"
+}
+net() { ad shell dumpsys activity service "$NETWORK_SERVICE" "$@" | tr -d '\r' | sed 's/^ *//'; }
+takes() { # the network part's debug command $2..., which answers with a line that begins with $1
+    local answer=$1
+    shift
+    grep -q "^$answer" <<<"$(net "$@")" || die "the network part did not take: $*"
+}
+# How often the network part has set its tunnel up again.
+setups() { net | awk '/^setups kept [0-9]+ anew [0-9]+$/ { print $3 + $5 }'; }
+set_up_since() { [ "$(setups)" -gt "$1" ]; }
+
+# --- The traffic ------------------------------------------------------------------------------------------------------
+
+fixture() { ad shell am start -n "$1/$ACT" "${@:2}" >/dev/null; }
+# Both fixtures in sight again, after Advanced's screen covered them: Android would freeze them there.
+in_sight() { fixture "$ROUTED"; fixture "$STRAIGHT"; }
+fixture_said() { # whether the fixtures' log holds $2 lines or more of the case $1 that match $3
+    [ "$(ad logcat -d -v epoch -s HandoverFixture:I 2>/dev/null | grep "run=$RUN case=$1 " | grep -cE -- "$3" || true)" -ge "$2" ]
+}
+begin() {
+    note "begin $1"
+    fixture "$ROUTED" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS%,*}" --es do tcp-new,udp-new,name-c,name-api
+    fixture "$STRAIGHT" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS#*,}" --es do tcp-open,udp-open
+    within 20 fixture_said "$1" 3 'kind=(turn|opened)' || say "$1: the fixtures were slow to begin"
+    pause 2
+}
+end() {
+    local pkg
+    pause 1
+    for pkg in "$ROUTED" "$STRAIGHT"; do fixture "$pkg" --es halt "$1"; done
+    # The last lookups end once Android gives them up.
+    within 90 fixture_said "$1" 6 ' total ' || say "$1: the fixtures did not say all they did"
+    keep_fixtures
+    note "end $1"
+}
+
+# --- What is done in a case -------------------------------------------------------------------------------------------
+
+# Waits until the tunnel was set up again since the count $1, and gives the engine and the apps a moment.
+replaced() { within 20 set_up_since "$1" || die "the tunnel was not set up again: $2"; }
+do_nothing() { pause 8; }
+do_list() { # left out and taken back by turns
+    local i on=on before
+    for i in $(seq 1 "$2"); do
+        before=$(setups)
+        takes "left-out-set $OTHER $on$" left-out-set "$OTHER" "$on"
+        replaced "$before" "$OTHER left out, $on"
+        note "event $1 list"
+        if [ "$on" = on ]; then on=off; else on=on; fi
+        pause 2
+    done
+}
+# The list as it is, asked for again. Whether the tunnel is set up again for it is told, not required.
+do_same() {
+    local i before
+    for i in $(seq 1 "$2"); do
+        before=$(setups)
+        takes "left-out-set $OTHER off$" left-out-set "$OTHER" off
+        pause 3
+        if set_up_since "$before"; then note "event $1 same made"; else note "event $1 same skipped"; fi
+    done
+}
+do_kept() {
+    local i before
+    for i in $(seq 1 "$2"); do
+        before=$(setups)
+        takes 'setup-again$' setup-again
+        replaced "$before" "with nothing changed"
+        note "event $1 kept"
+        pause 2
+    done
+}
+do_address() {
+    local i before to=spare
+    for i in $(seq 1 "$2"); do
+        before=$(setups)
+        takes "addresses-forced $to$" addresses-force "$to"
+        replaced "$before" "with the $to addresses"
+        note "event $1 address"
+        if [ "$to" = spare ]; then to=common; else to=spare; fi
+        pause 2
+    done
+}
+# The tunnel gone since $2 (now_ms): waited for, then started by hand; how it came back, and how long after, are noted.
+back() {
+    local wait=$BACK_ALWAYS_ON how=self
+    [ "${PHASE[$1]}" != plain ] || wait=$BACK_PLAIN
+    within 10 tunnel_down || true
+    within "$wait" tunnel_up || { how=hand; start_tunnel; in_sight; }
+    note "event $1 back $how $(($(now_ms) - $2))"
+    pause 3
+}
+do_death() {
+    local pid at
+    pid=$(ad shell pidof "$ADVANCED:network" | tr -d '\r')
+    [[ $pid =~ ^[0-9]+$ ]] || die "the network part's process was not found ('$pid')"
+    at=$(now_ms)
+    kill_app_process "$ADVANCED" "$pid" || die "the network part's process could not be killed"
+    note "event $1 death"
+    back "$1" "$at"
+}
+do_update() {
+    local at
+    at=$(now_ms)
+    install_apk "$APK" || die "Advanced could not be updated"
+    note "event $1 update"
+    back "$1" "$at"
+}
+
+# Whether the straight app is answered, and whether Android holds Advanced under its VPN's ingress filter, once Android has
+# told of the installs so far. The lookups may take any way meanwhile, the network's resolver among them.
+ask() {
+    install_told 60 2>>"$OUT/run.log"
+    ad shell dumpsys activity service "$NETWORK_SERVICE" dns-strict off dns-only off >/dev/null
+    fixture "$STRAIGHT" --es run "$RUN" --es ask "$1" --es server "10.0.2.2:${PORTS#*,}"
+    within 40 fixture_said "$1" 1 'kind=answers' || say "$1: the fixture did not say whether it was answered"
+    ad shell dumpsys activity service "$NETWORK_SERVICE" dns-strict on dns-only on >/dev/null
+    keep_fixtures
+    note "filter $1 $(filter_of)"
+}
+# As scripts/adb-ui.sh's keep_filter reads it: the connectivity service prints the map by UID from Android 13, netd before.
+filter_of() {
+    local map service=connectivity
+    [ "$SDK_INT" -ge 33 ] || service=netd
+    map=$(ad shell dumpsys "$service" trafficcontroller 2>/dev/null) || true
+    printf '%s\n' "$map" | grep -E "UidOwnerMap|^ *$UID_ADVANCED " >>"$OUT/run.log" || true
+    if ! grep 'UidOwnerMap' <<<"$map" >/dev/null; then
+        echo unread
+    elif ingress_filter_line "$UID_ADVANCED" <<<"$map" >/dev/null; then
+        echo held
+    else
+        echo clear
+    fi
+}
+
+one() {
+    asked "$1" || return 0
+    say "case $1"
+    begin "$1"
+    "do_${DOES[$1]}" "$1" "${TIMES[$1]}"
+    end "$1"
+    case $1 in still | update*) ask "$1" ;; esac
+}
+phase() { local name; for name in "${ORDER[@]}"; do [ "${PHASE[$name]}" != "$1" ] || one "$name"; done; }
+wanted() { local name; for name in "${ORDER[@]}"; do [ "${PHASE[$name]}" != "$1" ] || ! asked "$name" || return 0; done; return 1; }
+
+# Starts the emulator anew, with Android's always-on VPN set for Advanced where $1 says so, and connections without a VPN
+# blocked where $2 is 1; Android itself then brings the tunnel up.
+restart() {
+    if [ "$1" = always-on ]; then
+        ALWAYS_ON_SET=1
+        ad shell settings put secure always_on_vpn_app "$ADVANCED"
+        ad shell settings put secure always_on_vpn_lockdown "$2"
+    fi
+    # Android keeps its app-ops, the VPN's consent among them, in memory (scripts/verify-onboarding.sh, reboot_and_unlock).
+    ad shell cmd appops write-settings >/dev/null 2>&1 || ad shell appops write-settings >/dev/null 2>&1 || true
+    keep_logs
+    ad shell sync
+    ad reboot >/dev/null 2>&1 || true
+    pause 20
+    timeout -k 5 240 adb -s "$SERIAL" wait-for-device </dev/null || die "the emulator did not come back"
+    within 240 booted || die "the emulator did not start again"
+    awake
+    if [ "$1" != always-on ]; then
+        start_tunnel
+    elif ! within 120 tunnel_up; then
+        say "Android did not start its always-on VPN within 120 s: it is started by hand"
+        start_tunnel
+    fi
+    mobile_only
+    within 30 says "always-on $([ "$1" = always-on ] && echo true || echo false) lockdown $([ "$2" = 1 ] && echo true || echo false)" ||
+        die "the network part reads Android's always-on otherwise: $(net | grep '^always-on' || true)"
+    in_sight
+    install_told 90 2>>"$OUT/run.log"
+}
+booted() { [ "$(ad shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ]; }
+says() { grep -q "^$1" <<<"$(net 2>/dev/null)"; }
+
+# --- The run ----------------------------------------------------------------------------------------------------------
+
+ad logcat -c >/dev/null 2>&1 || true
+awake
+for apk in routed straight other; do
+    install_apk "$ROOT/build/handover-fixture/handover-fixture-$apk.apk" || die "the fixture '$apk' did not install (lab/handover/build.sh)"
+done
+mobile_only
+phase before
+
+# The first install, its tunnel started at once, as a user's may be: before Android has told of it.
+say "Advanced's first install, its tunnel started at once"
+install_apk "$APK" || die "Advanced did not install"
+grep -q DEBUGGABLE <<<"$(ad shell dumpsys package "$ADVANCED" | tr -d '\r' | grep -m1 'pkgFlags=' || true)" || die "$APK is no debug build"
+UID_ADVANCED=$(uid_of "$ADVANCED")
+[[ $UID_ADVANCED =~ ^[0-9]+$ ]] || die "Advanced has no UID"
+note "sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
+consent() { ad shell appops set "$ADVANCED" ACTIVATE_VPN allow >/dev/null 2>&1; grep -q 'ACTIVATE_VPN: allow' <<<"$(ad shell appops get "$ADVANCED" ACTIVATE_VPN 2>/dev/null)"; }
+within 10 consent || die "the VPN's consent was not given"
+setup_done "$ADVANCED"
+ad shell run-as "$ADVANCED" sh -c "'printf off > /data/data/$ADVANCED/no_backup/profile'"
+start_tunnel
+takes 'dns-applied' dns-choice doh "https://doh.handover.invalid:9/dns-query" 10.0.2.2
+ask first
+if grep -q '^filter first held$' "$OUT/run.txt"; then
+    # Only a restart ends that, and every case after it would find no app answered.
+    say "Android holds Advanced under its ingress filter after the first install: the emulator is started anew"
+    restart by-hand 0
+fi
+takes 'chain-stored on$' chain-stored on "$ROUTED"
+in_sight
+pause 3
+
+phase plain
+if wanted always-on; then restart always-on 0; phase always-on; fi
+if wanted locked; then restart always-on 1; phase locked; fi
+say "the run is over: lab/handover/check.py $OUT --capture CAPTURE, once the emulator has stopped"

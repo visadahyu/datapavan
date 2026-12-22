@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# lab/handover/run.sh's paths on a made-up device (test_device.py), with the real server and the real check, no emulator:
+# every case of every phase, the restarts between them, a tunnel that comes back by itself and one that is started by hand.
+# A run in which nothing leaves where nothing may passes; one in which a single lookup leaves while nothing is done fails.
+#
+#   lab/handover/test-run.sh
+set -euo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+WORK=$(mktemp -d)
+trap 'rm -rf "${WORK:?}"' EXIT
+mkdir "$WORK/bin"
+printf '#!/usr/bin/env bash\nexec python3 -I %q adb "$@"\n' "$HERE/test_device.py" >"$WORK/bin/adb"
+chmod +x "$WORK/bin/adb"
+: >"$WORK/advanced.apk"
+export HANDOVER_QUICK=1 PATH="$WORK/bin:$PATH"
+
+# A run on a device with the fault $2, which the check must end with $1. In a subshell of its own, beside the other.
+judged() (
+    want=$1 fault=$2 out="$WORK/run-$1" DEVICE=""
+    trap '[ -z "$DEVICE" ] || kill "$DEVICE" 2>/dev/null || true' EXIT
+    mkdir "$out"
+    export TEST_DEVICE="$out/device"
+    TEST_PORTS=$(python3 -I -c '
+import socket
+a, b = socket.socket(), socket.socket()
+a.bind(("127.0.0.1", 0)); b.bind(("127.0.0.1", 0))
+print(a.getsockname()[1], b.getsockname()[1], sep=",")')
+    export TEST_PORTS
+    python3 -I "$HERE/test_device.py" serve "$TEST_DEVICE" "$out/capture.pcap" $fault &
+    DEVICE=$!
+    for _ in $(seq 1 50); do [ ! -S "$TEST_DEVICE" ] || break; sleep 0.1; done
+    fail() {
+        echo "lab/handover/test-run.sh: ${fault:-no fault}: $1" >&2
+        { cat "$out/run/summary.txt"; tail -20 "$out/run/run.log"; tail -5 "$out/said.txt"; } >&2 || true
+        exit 1
+    }
+    GITHUB_ACTIONS="" "$HERE/run.sh" --serial emulator-5554 --out "$out/run" --ports "$TEST_PORTS" --advanced "$WORK/advanced.apk" \
+        >"$out/said.txt" 2>&1 || fail "run.sh ended with $?"
+    kill "$DEVICE"
+    wait "$DEVICE" 2>/dev/null || true
+    DEVICE=""
+    code=0
+    python3 -I "$HERE/check.py" "$out/run" --capture "$out/capture.pcap" >/dev/null || code=$?
+    [ "$code" = "$want" ] || fail "the check ended with $code, not $want"
+    for fact in "list: another app left out or taken back, 6 times: without the VPN 6 times" \
+        "same: the same list of apps asked for again, 3 times, the tunnel set up again 3 times" \
+        "address: set up again with other addresses, 6 times: without the VPN 6 times" \
+        "death-on-1: the network part's process killed: without the VPN 1 times" \
+        "first: 5 of 5 connections and 5 of 5 lookups answered (rcodes 3,3,3,3,3); Android's ingress filter does not hold"; do
+        grep -qF "fact: $fact" "$out/run/summary.txt" || fail "'$fact' was not told"
+    done
+    grep -qE "^fact: death-on-2: .*; the tunnel came back by itself, " "$out/run/summary.txt" || fail "a tunnel that came back by itself was not told"
+    grep -qE "^fact: update-on: .*; the tunnel came back only once it was started by hand, " "$out/run/summary.txt" || fail "a tunnel started by hand was not told"
+    grep -qE "^fact: list-locked: .*, with no network at all; outside the tunnel: [0-9]+ lookups by getaddrinfo \([0-9]+ packets to the network's resolver\)$" \
+        "$out/run/summary.txt" || fail "lookups that left while connections were blocked were not told"
+    [ -z "${HANDOVER_SHOW:-}" ] || cat "$out/run/summary.txt"
+)
+judged 0 "" &
+one=$!
+judged 1 leaks &
+other=$!
+wait "$one" && wait "$other"
+echo "== lab/handover/test-run.sh passed: every case on a made-up device, one with nothing leaving and one with a lookup"
