@@ -1,0 +1,90 @@
+Android 15 (API 35, emulator, kernel 6.6.50-android15-8-g8adecb593e9b-ab12525588): FAILS: moving, others: no surplus may be stated on this version
+
+ok   left-out: plain: Android counted 5,218.0 kB received, 5,186.5 kB sent for 5,132.5 kB received, 5,128.0 kB sent by the server's count with headers (+1.67%; +4.37% against the payload alone)
+ok   left-out: left-out: Android counted 5,217.9 kB received, 5,196.0 kB sent for 5,132.5 kB received, 5,128.0 kB sent by the server's count with headers (+1.66%; +4.37% against the payload alone)
+ok   left-out: together: Android counted 5,218.0 kB received, 5,196.7 kB sent for 5,132.5 kB received, 5,128.0 kB sent by the server's count with headers (+1.67%; +4.37% against the payload alone)
+ok   left-out: mobile: Android counted 2,097.7 kB received, 1,563.0 kB sent for 2,054.8 kB received, 1,538.2 kB sent by the server's count with headers (+2.09%; +4.88% against the payload alone)
+ok   inside: inside: the inside app, inside-a to inside-b: nothing went around, and the rule finds 0.0 kB (outside: 5,149.6 kB received, 4,862.3 kB sent; in the tunnel: 5,204.0 kB received, 5,201.6 kB sent; for Android's services: 5.4 kB received, 4.4 kB sent)
+ok   inside: together: the inside app, together-a to together-b: nothing went around, and the rule finds 0.0 kB (outside: 5,182.2 kB received, 4,393.9 kB sent; in the tunnel: 5,199.3 kB received, 5,192.8 kB sent; for Android's services: 0.0 kB received, 0.0 kB sent)
+ok   inside: mobile: the inside app, mobile-a to mobile-b: nothing went around, and the rule finds 0.0 kB (outside: 2,097.2 kB received, 1,565.1 kB sent; in the tunnel: 2,105.2 kB received, 1,612.1 kB sent; for Android's services: 0.0 kB received, 0.0 kB sent)
+ok   inside: switch: the inside app, switch-a to switch-b: nothing went around, and the rule finds 0.0 kB (outside: 4,538.4 kB received, 28.0 kB sent; in the tunnel: 8,006.7 kB received, 115.6 kB sent; for Android's services: 0.0 kB received, 0.0 kB sent)
+ok   moving: moving: the inside app, moving-a to moving-b: nothing went around, and the rule finds 0.0 kB (outside: 112,922.4 kB received, 13,577.4 kB sent; in the tunnel: 114,610.6 kB received, 14,103.0 kB sent; for Android's services: 0.0 kB received, 0.0 kB sent)
+ok   moving: moving: the inside app, moving-1 to moving-3: nothing went around, and the rule finds 0.0 kB (outside: 69,868.9 kB received, 8,391.8 kB sent; in the tunnel: 107,336.4 kB received, 13,207.3 kB sent; for Android's services: 0.0 kB received, 0.0 kB sent)
+ok   moving: start: the inside app, start-2 to start-3: nothing went around, and the rule finds 0.0 kB (outside: 33,960.5 kB received, 4,077.7 kB sent; in the tunnel: 68,590.7 kB received, 8,774.8 kB sent; for Android's services: 1.5 kB received, 1.3 kB sent)
+ok   moving: start: the inside app, start-2 to start-b: nothing went around, and the rule finds 0.0 kB (outside: 41,034.9 kB received, 4,921.8 kB sent; in the tunnel: 75,864.9 kB received, 9,664.7 kB sent; for Android's services: 1.5 kB received, 1.3 kB sent)
+FAIL moving: flood: the inside app, flood-a to flood-b: nothing went around, and the rule finds 14,496.5 kB (outside: 0.1 kB received, 38,920.1 kB sent; in the tunnel: 0.0 kB received, 24,423.7 kB sent; for Android's services: 0.0 kB received, 0.0 kB sent)
+ok   moving: flood-other: the second inside app, flood-a to flood-b: nothing went around, and the rule finds 0.0 kB (outside: 72.5 kB received, 3,341.8 kB sent; in the tunnel: 72.6 kB received, 18,376.1 kB sent; for Android's services: 0.0 kB received, 0.0 kB sent)
+ok   late: late: the inside app, late-1 to late-3: nothing went around, and the rule finds 0.0 kB (outside: 308.5 kB received, 8.6 kB sent; in the tunnel: 311.6 kB received, 11.6 kB sent; for Android's services: 1.2 kB received, 1.4 kB sent)
+ok   late: late: the inside app, late-2 to late-3: nothing went around, and the rule finds 0.0 kB (outside: 308.5 kB received, 8.6 kB sent; in the tunnel: 311.6 kB received, 11.6 kB sent; for Android's services: 1.2 kB received, 1.4 kB sent)
+ok   restart: restart-slow: the inside app, restart-slow-0 to restart-slow-1: nothing went around, and the rule finds 0.0 kB (outside: 2,057.4 kB received, 24.2 kB sent; in the tunnel: 3,281.0 kB received, 185.5 kB sent; for Android's services: 4.6 kB received, 9.3 kB sent)
+ok   restart: restart-slow: the inside app, restart-slow-3 to restart-slow-4: nothing went around, and the rule finds 0.0 kB (outside: 2,055.8 kB received, 21.3 kB sent; in the tunnel: 4,155.1 kB received, 67.0 kB sent; for Android's services: 3.2 kB received, 3.4 kB sent)
+ok   restart: restart-quick: the inside app, restart-quick-0 to restart-quick-1: nothing went around, and the rule finds 0.0 kB (outside: 2,055.9 kB received, 23.3 kB sent; in the tunnel: 2,074.5 kB received, 33.6 kB sent; for Android's services: 0.0 kB received, 0.0 kB sent)
+ok   restart: restart-quick: the inside app, restart-quick-3 to restart-quick-4: nothing went around, and the rule finds 0.0 kB (outside: 2,056.0 kB received, 25.1 kB sent; in the tunnel: 4,152.0 kB received, 62.2 kB sent; for Android's services: 3.2 kB received, 3.3 kB sent)
+ok   around: around: 2,054.8 kB went around: the rule finds 2,002.6 kB (outside: 9,780.6 kB received, 608.4 kB sent; in the tunnel: 8,299.6 kB received, 86.1 kB sent; for Android's services: 0.7 kB received, 0.0 kB sent), 97% of it; before what was carried for Android's services is taken off, 97% (at least 90%)
+ok   replaced: replaced: the inside app, replaced-a to replaced-r1: nothing went around, and the rule finds 0.0 kB (outside: 4,111.5 kB received, 33.7 kB sent; in the tunnel: 4,149.3 kB received, 48.4 kB sent; for Android's services: 0.0 kB received, 0.0 kB sent)
+ok   replaced: replaced: the inside app, replaced-r4 to replaced-b: nothing went around, and the rule finds 0.0 kB (outside: 4,112.5 kB received, 35.1 kB sent; in the tunnel: 4,150.5 kB received, 44.7 kB sent; for Android's services: 0.0 kB received, 1.0 kB sent)
+ok   replaced: replaced: 2,054.8 kB went around between two replacements, a reading before each: the rule finds 2,096.3 kB (outside: 1,555.9 kB received, 540.4 kB sent; in the tunnel: 0.0 kB received, 0.0 kB sent; for Android's services: 0.0 kB received, 0.0 kB sent), 102.0% of it
+ok   replaced: replaced: 2,054.8 kB went around: the rule finds 1,996.2 kB (outside: 9,780.0 kB received, 609.1 kB sent; in the tunnel: 8,299.8 kB received, 93.1 kB sent; for Android's services: 0.0 kB received, 0.0 kB sent), 97% of it; before what was carried for Android's services is taken off, 97% (at least 90%)
+ok   gap: gap-list: 4,490.6 kB of payload went around while the tunnel was replaced: the rule finds 2,630.6 kB (outside: 98.9 kB received, 25,407.2 kB sent; in the tunnel: 46.9 kB received, 22,822.1 kB sent; for Android's services: 1.5 kB received, 5.0 kB sent)
+ok   gap: gap-kept: 637.1 kB of payload went around while the tunnel was replaced: the rule finds 111.7 kB (outside: 39.7 kB received, 23,768.6 kB sent; in the tunnel: 38.9 kB received, 23,654.0 kB sent; for Android's services: 0.0 kB received, 3.7 kB sent)
+ok   gap: gap-list-locked: 0.0 kB of payload went around while the tunnel was replaced: the rule finds 0.0 kB (outside: 297.6 kB received, 73,468.0 kB sent; in the tunnel: 309.5 kB received, 79,693.4 kB sent; for Android's services: 46.4 kB received, 8.6 kB sent)
+ok   gap: gap-kept-locked: 0.0 kB of payload went around while the tunnel was replaced: the rule finds 0.0 kB (outside: 219.3 kB received, 73,582.1 kB sent; in the tunnel: 238.8 kB received, 74,918.5 kB sent; for Android's services: 0.0 kB received, 0.0 kB sent)
+FAIL others: inside: in 4,526 windows of the apps inside, the rule goes 17,185.8 kB at most beyond what Android's own split leaves outside (the inside app, download-in-b to flood-b: the rule finds 17,238.7 kB (outside: 162.3 kB received, 88,110.4 kB sent; in the tunnel: 109.4 kB received, 70,914.4 kB sent; for Android's services: 1.5 kB received, 8.7 kB sent))
+ok   named: download-in: the inside app, download-in-a to download-in-b: nothing went around, and the rule finds 0.0 kB (outside: 2,056.0 kB received, 23.2 kB sent; in the tunnel: 0.0 kB received, 0.0 kB sent; for Android's services: 2,074.0 kB received, 32.5 kB sent)
+ok   named: dns-in: the inside app, dns-in-a to dns-in-b: nothing went around, and the rule finds 0.0 kB (outside: 23.5 kB received, 14.5 kB sent; in the tunnel: 23.5 kB received, 14.5 kB sent; for Android's services: 0.0 kB received, 0.0 kB sent)
+ok   call: plain: the inside app: the call says 5,218.0 kB received, 5,186.5 kB sent; the shell's dump, outside the VPN, 5,218.0 kB received, 5,186.5 kB sent
+ok   call: inside: the inside app: the call says 5,149.6 kB received, 4,862.3 kB sent; the shell's dump, outside the VPN, 5,149.6 kB received, 4,862.3 kB sent
+ok   call: left-out: the app left out: the call says 5,217.9 kB received, 5,196.0 kB sent; the shell's dump, outside the VPN, 5,217.9 kB received, 5,196.0 kB sent
+ok   call: together: the inside app: the call says 5,182.2 kB received, 4,393.9 kB sent; the shell's dump, outside the VPN, 5,182.2 kB received, 4,393.9 kB sent
+ok   call: together: the app left out: the call says 5,218.0 kB received, 5,196.7 kB sent; the shell's dump, outside the VPN, 5,218.0 kB received, 5,196.7 kB sent
+ok   call: mobile: the inside app: the call says 2,097.2 kB received, 1,565.1 kB sent; the shell's dump, outside the VPN, 2,097.2 kB received, 1,565.1 kB sent
+ok   call: mobile: the app left out: the call says 2,097.7 kB received, 1,563.0 kB sent; the shell's dump, outside the VPN, 2,097.7 kB received, 1,563.0 kB sent
+ok   call: around: the inside app: the call says 9,780.6 kB received, 608.4 kB sent; the shell's dump, outside the VPN, 9,780.6 kB received, 608.4 kB sent
+ok   call: replaced: the inside app: the call says 9,780.0 kB received, 609.1 kB sent; the shell's dump, outside the VPN, 9,780.0 kB received, 609.1 kB sent
+ok   call: download-in: the inside app: the call says 2,056.0 kB received, 23.2 kB sent; the shell's dump, outside the VPN, 2,056.0 kB received, 23.2 kB sent
+ok   call: dns-in: the inside app: the call says 23.5 kB received, 14.5 kB sent; the shell's dump, outside the VPN, 23.5 kB received, 14.5 kB sent
+ok   tunnel: inside: the tunnel counted 5,204.0 kB received, 5,201.6 kB sent and Android, on the VPN's network, 5,203.9 kB received, 5,201.6 kB sent (+0.00%)
+ok   tunnel: together: the tunnel counted 5,199.3 kB received, 5,192.8 kB sent and Android, on the VPN's network, 5,199.3 kB received, 5,192.8 kB sent (+0.00%)
+ok   tunnel: mobile: the tunnel counted 2,105.2 kB received, 1,612.1 kB sent and Android, on the VPN's network, 2,105.2 kB received, 1,612.1 kB sent (+0.00%)
+ok   tunnel: around: the tunnel counted 8,299.6 kB received, 86.1 kB sent and Android, on the VPN's network, 8,299.6 kB received, 86.1 kB sent (+0.00%)
+ok   tunnel: replaced: the tunnel counted 8,299.8 kB received, 93.1 kB sent and Android, on the VPN's network, 8,299.8 kB received, 93.1 kB sent (+0.00%)
+ok   fresh: late-in: the inside app: a reading 16 s after the last query holds 100.0% of the traffic
+ok   fresh: late-out: the app left out: a reading 16 s after the last query holds 100.0% of the traffic
+
+fact: inside: Android left 47.9 kB received, 337.7 kB sent on Advanced's own count
+fact: inside: outside, Android counts 54.3 kB received, 339.4 kB sent less for the app than the tunnel did (1.0%, 6.5%): as much going around would not show
+fact: together: Android left 37.1 kB received, 797.1 kB sent on Advanced's own count
+fact: together: outside, Android counts 17.2 kB received, 799.0 kB sent less for the app than the tunnel did (0.3%, 15.4%): as much going around would not show
+fact: mobile: Android left 0.0 kB received, 0.0 kB sent on Advanced's own count
+fact: mobile: outside, Android counts 8.0 kB received, 47.0 kB sent less for the app than the tunnel did (0.4%, 2.9%): as much going around would not show
+fact: an inside app's bytes: 5,203.9 kB received, 5,201.6 kB sent on the VPN's network, and 5,149.6 kB received, 4,862.3 kB sent outside it again (96.2%)
+fact: Advanced's own UID over the inside app's session: 3,341.0 kB received, 52,819.0 kB sent on the VPN's network, 47.9 kB received, 337.7 kB sent outside it
+fact: the same call asked for the VPN's network: null; asked for another app's traffic by tag: refused-SecurityException:Calling_package_org.visadahyu.lab.bytefixture.reader_cannot_access_tag_information_from_a_different_uid
+fact: over the same session TrafficStats' live totals grew by 111,172.3 kB received, 64,036.8 kB sent, and the call's sum over the UIDs read by 53,674.0 kB received, 5,590.2 kB sent
+fact: around: Android left 0.1 kB received, 1.6 kB sent on Advanced's own count
+fact: replaced: Android left 6.1 kB received, 5.7 kB sent on Advanced's own count
+fact: late: the inside app's traffic in the call's count after it ended: 0% at 0.6 s (1.1 s after the last query); 0% at 4.9 s (4.3 s after the last query); 100% at 22.2 s (17.3 s after the last query)
+fact: late: the app left out's traffic in the call's count after it ended: 0% at 0.5 s (1.1 s after the last query); 0% at 4.8 s (4.3 s after the last query); 100% at 22.2 s (17.3 s after the last query)
+fact: moving: 543.9 kB received, 66.0 kB sent went through the tunnel while the last reading was taken: read in the other order at both ends, the rule would state 0.0 kB, all of it false
+fact: start: the app's way out as it saw it: direct to inside 1.9 s before the first reading; direct to inside -1.0 s before the first reading
+fact: start: with the first reading as the window's start, and the tunnel's count from before it came up, the rule would state 0.0 kB, all of it false
+fact: restart-slow: the first reading of the new tunnel came 18.1 s after the last query and held 1,029.6 kB received, 17.8 kB sent of the 1,027.4 kB received, 0.0 kB sent moved with no tunnel
+fact: restart-quick: the first reading of the new tunnel came 2.7 s after the last query and held 1,028.0 kB received, 18.6 kB sent of the 1,027.4 kB received, 0.0 kB sent moved with no tunnel
+fact: download-in: whose count grew: the inside app on the VPN: 2,074.0 kB received, 32.5 kB sent (tagged: downloads 2,106.5 kB); the inside app outside: 2,056.0 kB received, 23.2 kB sent (tagged: downloads 2,079.1 kB); Advanced on the VPN: 32.6 kB received, 2,074.1 kB sent
+fact: download-in: the tunnel's own count: Android's download provider 2,074.1 kB received, 32.6 kB sent
+fact: dns-in: whose count grew: the inside app on the VPN: 23.5 kB received, 14.5 kB sent (tagged: DNS 38.0 kB); the inside app outside: 23.5 kB received, 14.5 kB sent (tagged: DNS 38.0 kB); Advanced outside: 50.2 kB received, 13.6 kB sent
+fact: dns-in: the tunnel's own count: the inside app 23.5 kB received, 14.5 kB sent
+fact: download-out: whose count grew: the app left out outside: 2,056.0 kB received, 25.6 kB sent (tagged: downloads 2,081.6 kB)
+fact: download-out: the tunnel's own count: 
+fact: dns-out: whose count grew: the app left out outside: 14.6 kB received, 14.6 kB sent (tagged: DNS 29.2 kB)
+fact: dns-out: the tunnel's own count: 
+fact: tag-own: an app put the tag of Android's downloads on its own socket: 100% of its 528.4 kB outside carry it: the tag does not prove that Android moved them
+fact: gap-list: over 6 replacements (list) the app was without the VPN 6 times, for 157 to 283 ms; it sent 3,866.6 kB by TCP and 624.0 kB by UDP outside the tunnel, of which 2,584.3 kB came to the server; it had no network 0 times, and its longest pause was 64 ms
+fact: gap-kept: over 6 replacements (kept) the app was without the VPN 6 times, for 9 to 94 ms; it sent 524.3 kB by TCP and 112.8 kB by UDP outside the tunnel, of which 125.9 kB came to the server; it had no network 0 times, and its longest pause was 40 ms
+fact: gap-list-locked: over 6 replacements (list) the app was without the VPN 6 times, for 83 to 821 ms; it sent 0.0 kB by TCP and 0.0 kB by UDP outside the tunnel, of which 0.0 kB came to the server; it had no network 820 times, and its longest pause was 139 ms
+fact: gap-kept-locked: over 6 replacements (kept) the app was without the VPN 6 times, for 15 to 21 ms; it sent 0.0 kB by TCP and 0.0 kB by UDP outside the tunnel, of which 0.0 kB came to the server; it had no network 73 times, and its longest pause was 20 ms
+fact: flood: the kernel counted 367,124.5 kB that the app sent and the tunnel never had, and 386.6 kB of the other app's
+fact: flood: over the same window TrafficStats counted 410,383.7 kB sent on the VPN's interface, Advanced's own 72.8 kB among them, as an app may ask from Android 12 on
+fact: switch: the network beneath changed (cellular then wifi) during 7,708.6 kB inside
+fact: edge: not measured: Android's statistics did not cross an edge of their records (they kept the network's time, not the clock's)
+fact: Android's own outside the tunnel, named and never a surplus: mDNS (1020) 959.3 kB; root (0) 33.3 kB; system (1000) 27.4 kB; network stack (1073) 18.3 kB; DNS resolver (1051) 2.2 kB
