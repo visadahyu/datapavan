@@ -53,12 +53,17 @@ class Grid(unittest.TestCase):
             level = r.choice((9, 20, 50))
             ups = [0 if r.random() < 0.05 else max(0, int(r.gauss(level, level * r.choice((0.02, 0.1, 0.25))))) for _ in range(70)]
             sessions.append(session(r.choice(("game-sync", "upload")), [(n - n // 9, n // 9) for n in ups], number=k))
-        for counting, s in itertools.product((counters.PAYLOAD, counters.ALL), sessions):
+        # At the edges of the constants: exactly 10 a second and 90 % small in a session of one window; a quiet stretch between
+        # two alike; and one stated before the session's own time began.
+        edges = [session("game-sync", even(10, 0, 30)), session("upload", even(50, 5, 30)), session("game-sync", even(50, 0, 32) + even(0, 0, 20) + even(50, 0, 32))]
+        begun = session("game-sync", even(50, 0, 70), number=1)
+        begun.label.update(from_ms=35_000, steady_ms=[[35_000, 70_000]])
+        for counting, s in itertools.product((counters.PAYLOAD, counters.ALL), sessions + edges + [begun]):
             prepared = fit.prepare(s, 30, 300, counting)
             for statistic, grid in fit.GRIDS.items():
                 got = fit.outcomes(prepared, statistic, 30, grid)
                 self.assertEqual(len(got), len(list(itertools.product(*(v for _, v, _ in grid)))))
-                for point in r.sample(sorted(got), 20):
+                for point in r.sample(sorted(got), 200 if s in edges else 20):
                     rule = R1(counting=counting, spread=statistic, **{name: v[i] for (name, v, _), i in zip(grid, point)})
                     scored = scoring.score(s, rule, R0())
                     self.assertEqual(got[point], (scored.false, scored.missed, scored.episodes), (s.label["session"], rule))
@@ -106,6 +111,14 @@ class Choice(unittest.TestCase):
         self.assertEqual(fit.margins({(0,), (1,), (2,)}, grid), {(0,): 1, (1,): 1, (2,): 1})
         self.assertEqual(fit.margins({(0,), (1,)}, grid), {(1,): 1, (0,): 2})
 
+    def test_where_a_constant_can_go_no_further(self):
+        ends = {(statistic, name): closed for statistic, grid in fit.GRIDS.items() for name, _, closed in grid}
+        self.assertEqual({k for k, closed in ends.items() if closed[0]}, {(DEVIATION, "hold_s"), (MEDIAN, "hold_s"), (MEDIAN, "off_s")})
+        self.assertEqual({k for k, closed in ends.items() if closed[1]}, {(DEVIATION, "small_share_pm"), (MEDIAN, "small_share_pm")})
+        # On a closed last end, the furthest lies at that end.
+        grid = (("small_share_pm", (1, 2, 3), (False, True)),)
+        self.assertEqual(fit.margins({(0,), (1,), (2,)}, grid), {(0,): 1, (1,): 2, (2,): 3})
+
     def test_which_statistic(self):
         c = lambda missed: fit.Choice((0,), missed, 9, 1, 1)
         for deviation, median, taken in ((c(2), c(2), DEVIATION), (c(2), c(3), DEVIATION), (c(2), c(1), MEDIAN), (None, c(9), MEDIAN), (c(9), None, DEVIATION), (None, None, None)):
@@ -148,7 +161,7 @@ class Known(unittest.TestCase):
         self.assertEqual((choice.missed, choice.episodes, f.constants(choice.point)["spread_pm"] <= 150), (1, 3, True))
 
     def test_no_admissible_point(self):
-        f = fitted([session("game-sync", even(50)), session("upload", even(50))])
+        f = fitted([session("game-sync", even(50)), session("upload", even(50)), session("telemetry", even(1))])
         self.assertIsNone(f.choose())
         point, wrong = f.nearest()
         self.assertEqual((wrong, f.constants(point)), ({"upload": 1}, {"small_share_pm": 1000, "spread_pm": 50, "min_per_s": 20, "hold_s": 0}))
@@ -182,6 +195,7 @@ class Known(unittest.TestCase):
         self.assertEqual((rate(), rate("other"), rate("own")), (15, 12, 15))
         said = []
         fit.tell(f, said.append)
+        self.assertNotIn("one family", "\n".join(said))
         self.assertIn("on other it then has 1 false, 0 of 1 episodes missed", "\n".join(said))
         self.assertIn("'min_per_s': -1", next(line for line in said if "without other" in line))
         self.assertIn("does not move", next(line for line in said if "without own" in line))
@@ -253,6 +267,8 @@ class CommandLine(unittest.TestCase):
         out = self.run_(fit, self.keep(s), self.keep(session("game-sync", even(50))))[1]
         self.assertIn("# void: game-sync-lossy-0: 3 packets dropped", out)
         self.assertIn("0 of 1 episodes missed", out)
+        self.assertNotIn("of 2 episodes", out)
+        self.assertLess(out.index("payload alone"), out.index("every packet"))
 
 
 if __name__ == "__main__":

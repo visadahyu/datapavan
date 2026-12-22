@@ -83,7 +83,7 @@ def prepare(session, window_s, small_max, counting, grids=GRIDS):
             squares = ordered = None
             for statistic, axis in axes.items():
                 rate = _passed(axis["min_per_s"], lambda v: total >= v * window_s)
-                if not rate or not total:
+                if not rate:
                     continue  # no point of the grid holds here
                 share = _passed(axis["small_share_pm"], lambda v: small * 1000 >= v * total)
                 if statistic == DEVIATION:
@@ -178,9 +178,9 @@ def margins(kept, grid):
     def bare(point):
         for step in steps:
             other = tuple(a + b for a, b in zip(point, step))
-            past = [0 if i < 0 else 1 for i, (_, values, _) in zip(other, grid) if not 0 <= i < len(values)]
-            closed = [ends[0 if i < 0 else 1] for i, (_, values, ends) in zip(other, grid) if not 0 <= i < len(values)]
-            if past and all(closed):
+            # The ends of the grid this step goes past, each closed or not.
+            past = [ends[i >= 0] for i, (_, values, ends) in zip(other, grid) if not 0 <= i < len(values)]
+            if past and all(past):
                 continue  # the constant can go no further: nothing lies there
             if past or other not in left:
                 return True
@@ -258,10 +258,7 @@ def tell(fit, say):
     if len(fit.sums) < 2:
         say("    one family of senders: nothing to leave out")
     for family in sorted(fit.sums) if len(fit.sums) > 1 else ():
-        again = fit.choose(without=family)
-        if not again:
-            say(f"    without {family}: no point without a false statement")
-            continue
+        again = fit.choose(without=family)  # fewer sessions rule out fewer points: there is one where there was one
         false, missed, total = fit.sums[family]
         moved = {name: b - a for (name, _, _), a, b in zip(fit.grid, choice.point, again.point) if a != b}
         say(f"    without {family}: " + (f"moves by {moved} steps" if moved else "does not move")
