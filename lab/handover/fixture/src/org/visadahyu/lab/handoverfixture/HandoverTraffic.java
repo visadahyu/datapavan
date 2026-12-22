@@ -36,8 +36,9 @@ import java.util.concurrent.atomic.AtomicLong;
  * - {@code tcp-open}, {@code udp-open}: marks sent every 4 ms on one connection, and from one connected UDP socket, opened
  *   before and kept for as long as they work.
  *
- * A mark says the run, the case, the kind, its number and the way, so that the emulator's capture of what left the virtual
- * phone tells by itself what each packet was. While the app is without the VPN these four slow down, more so after a second
+ * A mark says the run, the case, the kind, its number, the way and the socket's own port, so that the emulator's capture of what
+ * left the virtual phone tells by itself what each packet was, and whether the app sent it itself or Advanced did for it: a
+ * socket opened while there was no tunnel keeps its address, and Android sends it through the tunnel once there is one. While the app is without the VPN these four slow down, more so after a second
  * ({@link #pause}): a long stretch would else open tens of thousands of sockets on the emulator's host. The way is told by the
  * local address that Android gave the socket: the VPN interface's ("inside"), another's ("direct"), or none ("none"), as where
  * Android blocks connections without a VPN.
@@ -250,8 +251,12 @@ final class HandoverTraffic {
         }
     }
 
-    private byte[] mark(String kind, long number, String way) {
-        return ("handover/" + run + "/" + name + "/" + kind + "/" + number + "/" + way + ";").getBytes(StandardCharsets.US_ASCII);
+    private byte[] mark(String kind, long number, String way, int port) {
+        return ("handover/" + run + "/" + name + "/" + kind + "/" + number + "/" + way + "/" + port + ";").getBytes(StandardCharsets.US_ASCII);
+    }
+
+    private static int port(FileDescriptor socket) throws ErrnoException {
+        return ((InetSocketAddress) Os.getsockname(socket)).getPort();
     }
 
     private String question(char how, long number) {
@@ -281,7 +286,7 @@ final class HandoverTraffic {
                 socket.connect(server, 400);
                 String way = way(socket.getLocalAddress());
                 sum.sent(way);
-                socket.getOutputStream().write(mark(sum.kind, number, way));
+                socket.getOutputStream().write(mark(sum.kind, number, way, socket.getLocalPort()));
             } catch (IOException e) {
                 sum.none.incrementAndGet();
             }
@@ -322,7 +327,7 @@ final class HandoverTraffic {
                 long now = SystemClock.elapsedRealtime();
                 if (!way.equals(last)) sent = 0;
                 if (now - sent >= (way.equals("inside") ? gap : outside != 0 && now - outside >= 1_000 ? 200 : 20)) {
-                    byte[] mark = mark(sum.kind, sum.next(), way);
+                    byte[] mark = mark(sum.kind, sum.next(), way, port(socket));
                     Os.write(socket, mark, 0, mark.length);
                     sum.sent(way);
                     sent = now;
@@ -399,7 +404,7 @@ final class HandoverTraffic {
                 sum.opened.incrementAndGet();
                 out(head + " kind=opened at=" + System.currentTimeMillis() + " of=tcp-open way=" + way);
                 while (going()) {
-                    socket.getOutputStream().write(mark(sum.kind, sum.next(), way));
+                    socket.getOutputStream().write(mark(sum.kind, sum.next(), way, socket.getLocalPort()));
                     sum.sent(way);
                     SystemClock.sleep(4);
                 }
@@ -420,7 +425,7 @@ final class HandoverTraffic {
                 sum.opened.incrementAndGet();
                 out(head + " kind=opened at=" + System.currentTimeMillis() + " of=udp-open way=" + way);
                 while (going()) {
-                    byte[] mark = mark(sum.kind, sum.next(), way);
+                    byte[] mark = mark(sum.kind, sum.next(), way, port(socket));
                     Os.write(socket, mark, 0, mark.length);
                     sum.sent(way);
                     Thread.sleep(4);

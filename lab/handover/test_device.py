@@ -61,6 +61,8 @@ class Device:
         self.keeper, self.stopped, self.due, self.untold, self.observed = False, False, False, False, 0
         # An install that Android has not told of yet, as far as the network part knows, and the tunnel's routes.
         self.fresh, self.routes = False, "whole"
+        # When the tunnel came up; a crash that Android writes down, with a second process of the same name.
+        self.since, self.dying = 0, 0.0
         self.stretches, self.taken, self.quiet = [], {}, None
         # A wipe: whether it ran, whether the running tunnel has its copy, whether every app is held, and Android's job.
         self.wiped, self.frozen, self.held, self.job = False, False, False, False
@@ -141,6 +143,7 @@ class Device:
 
     def up(self):
         self.routes = "halves" if self.fresh else "whole"
+        self.since = int(time.time() * 1000)
         self.tunnel = self.job = self.keeper = True
 
     def hold(self, old):
@@ -156,6 +159,36 @@ class Device:
         self.stopped = False
         if self.due:
             self.back()
+
+    def crash(self):
+        """The process ends half a second later, its tunnel up until then."""
+        self.dying = time.time() + 0.5
+        threading.Timer(0.5, self.end_tunnel, [True]).start()
+
+    def crash_early(self, old):
+        """Each new process of it crashed at once, until Android makes none."""
+        for _ in range(500):
+            if self.pid != old:
+                self.stopped = True
+                time.sleep(1.5)
+                self.stopped, self.due, self.untold, self.tunnel = False, False, True, False
+                self.returns = 0
+                return f"crashed {self.pid}"
+            time.sleep(0.01)
+        return ""
+
+    def off_on(self):
+        self.tunnel = False
+        self.stretches.insert(0, ("user", 100))
+        threading.Timer(0.1, self.up).start()
+
+    def session(self):
+        """An update that names the package: the routes in halves a moment later."""
+        def halve():
+            self.set_up("kept", 0.01, "set_up")
+            self.routes = "halves"
+        threading.Timer(0.2, halve).start()
+        return "Success: created install session [71]"
 
     def run_job(self):
         if self.untold:
@@ -203,7 +236,7 @@ class Device:
         if "setup-again" in words and not self.settings.get("refused"):
             self.settings["refused"] = True
             return "Error dumping service info: (Unknown error -2147483646) activity"
-        said = [f"  setups kept {self.setups['kept']} anew {self.setups['anew']}",
+        said = [f"  running {str(self.tunnel).lower()}", f"  counters-since {self.since}", f"  setups kept {self.setups['kept']} anew {self.setups['anew']}",
                 f"  always-on {str(self.always_on).lower()} lockdown {str(self.locked).lower()} off-since-restart false"]
         if "left-out-set" in words:
             app, on, turn = (words[words.index("left-out-set") + 1:] + ["now"])[:3]
@@ -219,6 +252,12 @@ class Device:
         if "setup-again" in words:
             self.set_up("kept", 0.01, "set_up")
             said.append("  setup-again")
+        if "off-on" in words:
+            self.off_on()
+            said.append("  off-on asked")
+        if "keeper-end" in words:
+            self.keeper = False
+            said.append("  keeper-end true")
         if "routes-whole" in words:
             if self.routes == "halves":
                 self.set_up("kept", 0.01, "set_up")
@@ -278,14 +317,17 @@ class Device:
                 (r"shell settings put secure ", lambda: self.settings.update({words[-2]: words[-1]})),
                 (r"shell su 0 ip route show", lambda: "default dev tun0 table 1016 proto static\ndefault via 10.0.2.2 dev eth0 table 1002 proto static"),
                 (r"shell su 0 ip link set dev eth0 mtu ", lambda: setattr(self, "link", int(words[-1]))),
-                (r"shell pidof", lambda: str(self.pid) if ADVANCED in self.installed else ""),
+                (r"shell pidof", lambda: (f"{self.pid} 99999" if time.time() < self.dying else str(self.pid)) if ADVANCED in self.installed else ""),
+                (r"push ", lambda: "1 file pushed"),
+                (rf"shell cmd package install-create -r -t --pkg {ADVANCED} -S \d+$", self.session),
+                (r"shell cmd package install-write -S \d+ 71 base\.apk /data/local/tmp/", lambda: "Success: streamed 1 bytes"),
+                (r"shell cmd package install-commit 71$", lambda: self.install("advanced")),
                 (rf"shell run-as \S+ kill -9 {self.pid}$", lambda: self.end_tunnel(True)),
-                (rf"shell run-as \S+ kill -6 {self.pid}$", lambda: self.end_tunnel(True)),
+                (rf"shell run-as \S+ kill -6 {self.pid}$", self.crash),
                 (rf"shell am force-stop {ADVANCED}$", lambda: self.end_tunnel(False)),
                 (r"shell su 0 sh -c '.*kill -STOP", lambda: self.hold(int(re.search(r"\$p = (\d+) ", said)[1]))),
+                (r"shell su 0 sh -c 'old=\d+; .*kill -6", lambda: self.crash_early(int(re.search(r"old=(\d+);", said)[1]))),
                 (rf"shell su 0 kill -CONT {self.pid}$", self.go_on),
-                (r"shell su 0 am stopservice .*Return\$Keeper'$", lambda: setattr(self, "keeper", False)),
-                (r"shell dumpsys activity services ", lambda: f"  * ServiceRecord{{1a2b3c u0 {ADVANCED}/org.visadahyu.datapavan.network.Return$Keeper}}" if self.keeper else ""),
                 (rf"shell cmd jobscheduler run -f {ADVANCED} 7300$", self.run_job),
                 (r"shell am start .*gapsobserver", self.observe),
                 (r"shell am force-stop .*gapsobserver", lambda: setattr(self, "observer", False)),

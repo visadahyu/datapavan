@@ -75,6 +75,7 @@ print(*[port for port in random.sample(range(first, first + 2_000), 200) if free
     grep -qF "fact: whole: set up again after an update, its routes made whole: without the VPN 1 times" "$out/run/summary.txt" || fail "the routes made whole were not told"
     for back in "update: the tunnel comes back by itself" "death-again: the tunnel comes back by itself" "stopped: the tunnel stays off" \
         "forced: the tunnel stays off" "other-vpn: the tunnel stays off" "crash-loop: it came back 3 times" "unkept: the tunnel comes back by itself" \
+        "given-up: the tunnel comes back by itself" "off-on: the tunnel comes back by itself" \
         "first: Android lets the network part have its answers" "whole: Android lets the network part have its answers" \
         "update-on: Android lets the network part have its answers" \
         "wiped: back as it was: the copy there, held false; since then 0 left outside" "wiped-held: back holding every app: the copy not there" \

@@ -43,9 +43,8 @@ command -v adb >/dev/null || PATH="$PATH:$SDK/platform-tools"
 ADVANCED=org.visadahyu.datapavan.advanced
 NETWORK_SCREEN=org.visadahyu.datapavan.network.MainActivity
 NETWORK_SERVICE=$ADVANCED/org.visadahyu.datapavan.network.NetworkVpnService
-# The service beside the tunnel's that has Android make their process again, and the job that Android holds while the tunnel runs
-# (Return.kt, Carried.kt).
-KEEPER="$ADVANCED/org.visadahyu.datapavan.network.Return\$Keeper" JOB=7300
+# The job that Android holds while the tunnel runs (Carried.kt).
+JOB=7300
 FIXTURE=org.visadahyu.lab.handoverfixture
 ACT=$FIXTURE.HandoverFixture
 ROUTED=$FIXTURE.routed STRAIGHT=$FIXTURE.straight OTHER=$FIXTURE.other
@@ -121,7 +120,7 @@ GAP=0 ROOM=0 TOOK=0
 RUN=h$(date -u +%Y%m%d%H%M%S)
 {
     echo "run $RUN"
-    echo "format 1"
+    echo "format 2"
     echo "sdk $SDK_INT"
     echo "release $(ad shell getprop ro.build.version.release | tr -d '\r')"
     echo "build $(ad shell getprop ro.build.fingerprint | tr -d '\r')"
@@ -232,6 +231,9 @@ takes() { # the network part's debug command $2..., which answers with a line th
 setups() { net | awk '/^setups kept [0-9]+ anew [0-9]+$/ { print $3 + $5 }'; }
 set_up_since() { [ "$(setups)" -gt "$1" ]; }
 network_pid() { { ad shell pidof "$ADVANCED:network" || true; } | tr -d "\r"; }
+running() { grep -q '^running true$' <<<"$(net)"; }
+# When the running tunnel came up, by the time since the emulator's start.
+up_since() { net | sed -n 's/^counters-since \([0-9]*\)$/\1/p'; }
 # "halves" for a tunnel set up just after an install, which Android's ingress filter then passes by; "whole" after a setup of its
 # own, some minutes later, or once the lab says that Android has told of the install (TunnelRoutes.kt).
 routes() { net | sed -n 's/^routes \([a-z]*\)$/\1/p'; }
@@ -430,8 +432,10 @@ next_start() {
         NARROWEST=""
     fi
 }
-# Whether the tunnel is up in another process than $1, in which it was: a return may be over before it is looked for.
-tunnel_anew() { local now; now=$(network_pid); [ -n "$now" ] && [ "$now" != "$1" ] && tunnel_up; }
+# Whether the tunnel is up in another process than $1, in which it was: a return may be over before it is looked for. A process
+# that crashes has a second one of its name beside it while Android writes down why, its tunnel still there: on Android 15 that
+# was taken for a return, and the new process crashed in its first second (run 51109419413). So one process, that says so itself.
+tunnel_anew() { local now; now=$(network_pid); [[ $now =~ ^[0-9]+$ ]] && [ "$now" != "$1" ] && tunnel_up && running; }
 # The tunnel gone since $2 (now_ms) with the process $3: waited for, then started by hand; how it came back, and how long after,
 # are noted.
 back() {
@@ -555,21 +559,53 @@ do_dead() {
     note "event $1 dead"
     observer_keeps "$1" "$at"
 }
-# The service beside the tunnel's ended, as a maker's Android may, and the process killed before it is started again: nothing but
-# the job that Android holds knows of the tunnel. Android runs it within twenty minutes, here at once.
-keeper_gone() { ! grep -q 'ServiceRecord{.*Return\$Keeper' <<<"$(ad shell dumpsys activity services "$ADVANCED" | tr -d '\r')"; }
+# The tunnel turned off and on again at once, both asked before the first is read: a stop that took the start with it left the
+# tunnel off (run 51109419413, Android 10, where a screen made again asked both).
+up_again() { local now; now=$(up_since); [ -n "$now" ] && [ "$now" != "$1" ] && running; }
+do_offon() {
+    local at since how=self
+    since=$(up_since)
+    at=$(now_ms)
+    takes 'off-on asked$' off-on
+    note "event $1 offon"
+    within 20 up_again "$since" || { how=hand; start_tunnel; in_sight; }
+    note "event $1 back $how $(($(now_ms) - at))"
+    pause 3
+    notice_goes "$1"
+}
+# The network part crashed, and each new process of it in its first moments, by a loop on the emulator, until Android makes none
+# for 12 s: from Android 14 on it then runs no job in that process either. The job that it holds is run, here at once.
+EARLY='old=%s; z=" $(pidof zygote64 zygote) "; SECONDS=0; last=0; while [ $((SECONDS - last)) -lt 12 ] && [ $SECONDS -lt 70 ]; do for p in $(pidof %s:network); do case " $old " in *" $p "*) continue;; esac; case "$z" in *" $(($(ps -o PPID= -p $p))) "*) kill -6 $p && echo crashed $p; last=$SECONDS;; esac; old="$old $p"; done; done'
+do_early() {
+    local at loop
+    find_network
+    # shellcheck disable=SC2059
+    loop=$(printf "$EARLY" "$PID" "$ADVANCED")
+    at=$(now_ms)
+    ad shell "su 0 sh -c '$loop'" >"$OUT/.early" 2>>"$OUT/run.log" &
+    pause 1
+    ad shell run-as "$ADVANCED" kill -6 "$PID" 2>/dev/null || ad shell su 0 kill -6 "$PID" 2>/dev/null || die "the network part could not be made to crash"
+    wait $! || die "the loop on the emulator ended by itself"
+    cat "$OUT/.early" >>"$OUT/run.log"
+    grep -q '^crashed' "$OUT/.early" || die "no new process was made to crash"
+    tunnel_down || die "the tunnel came back without the job"
+    note "event $1 early"
+    run_job
+    back "$1" "$at" "$PID"
+}
+run_job() { ad shell cmd jobscheduler run -f "$ADVANCED" "$JOB" >>"$OUT/run.log" 2>&1 || die "Android did not run the job"; }
+# The service beside the tunnel's ended, as a maker's Android may, and the process killed: nothing but the job that Android holds
+# knows of the tunnel. Android runs it some twenty minutes later, here at once.
 do_unkept() {
     local at
     find_network
-    ! keeper_gone || die "the service beside the tunnel's does not run"
-    ad shell "su 0 am stopservice --user 0 -n '$KEEPER'" >>"$OUT/run.log" 2>&1 || die "the service beside the tunnel's could not be ended"
-    within 5 keeper_gone || die "the service beside the tunnel's did not end"
+    takes 'keeper-end true$' keeper-end
     at=$(now_ms)
     kill_app_process "$ADVANCED" "$PID" || die "the network part's process could not be killed"
     pause 5
     tunnel_down || die "the tunnel came back without the job"
     note "event $1 unkept"
-    ad shell cmd jobscheduler run -f "$ADVANCED" "$JOB" >>"$OUT/run.log" 2>&1 || die "Android did not run the job"
+    run_job
     back "$1" "$at" "$PID"
 }
 # A crash as a native part's is, by the signal its abort raises: Android counts it, and the process ends. A crash made with
@@ -648,11 +684,23 @@ after_wiped() {
     chained
 }
 after_held() { after_wiped; }
+# An update as a store makes one: in a session of Android's that names the package before anything of it is there. The network
+# part must have its routes in halves by then, below Android 17, since Android may tell itself of the install before it knows that
+# the tunnel of before went with the process (run 51109419413, Android 10 and 12). `adb install` names no package.
+SESSION="" UPDATE=/data/local/tmp/handover-update.apk
+before_update() {
+    ad push "$APK" "$UPDATE" >>"$OUT/run.log" 2>&1 || die "the update could not be copied to the emulator"
+    SESSION=$(ad shell cmd package install-create -r -t --pkg "$ADVANCED" -S "$(stat -c %s "$APK")" | sed -n 's/^Success.*\[\([0-9]*\)\].*/\1/p')
+    [ -n "$SESSION" ] || die "Android made no session for the update"
+    [ "$SDK_INT" -ge 37 ] || within 15 routes_are halves || die "an update is being installed, and the tunnel's routes are not in halves"
+}
 do_update() {
     local at
     at=$(now_ms)
     find_network
-    install_apk "$APK" || die "Advanced could not be updated"
+    grep -q '^Success' <<<"$(ad shell cmd package install-write -S "$(stat -c %s "$APK")" "$SESSION" base.apk "$UPDATE")" &&
+        grep -q '^Success' <<<"$(ad shell cmd package install-commit "$SESSION")" || die "Advanced could not be updated"
+    ad shell rm -f "$UPDATE" || true
     note "event $1 update"
     back "$1" "$at" "$PID"
 }
