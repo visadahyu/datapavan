@@ -1,0 +1,13 @@
+#!/usr/bin/env bash
+# The fake phone's uiautomator: the status bar's windows as accessibility describes them, another app's notification among them.
+P=${FAKE_PHONE:?}
+[ "$1 $2" = "dump --windows" ] || { echo "unknown: uiautomator $*" >>"$P/unknown"; exit 1; }
+[ ! -f "$P/blind" ] || { echo "ERROR: could not get idle state."; exit 0; }
+{
+    printf '<?xml version="1.0" encoding="UTF-8" standalone="yes" ?><displays><display id="0"><window index="1"><hierarchy rotation="0">'
+    printf '<node text="" content-desc="Chat notification: %s" package="com.android.systemui"/>' "${FAKE_OWNERS:?}"
+    [ ! -f "$P/icon" ] || printf '<node content-desc="Gaps probe (lab) notification: Gaps probe (lab)" package="com.android.systemui"/>'
+    [ ! -f "$P/maker-chip" ] || [ ! -f "$P/reading" ] || printf '<node content-desc="Microphone in use" package="com.android.systemui"/>'
+    printf '</hierarchy></window></display></displays>'
+} >"$3"
+echo "UI hierchary dumped to: $3"

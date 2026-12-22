@@ -280,6 +280,8 @@ lab_gates() {
     "$ROOT/lab/gaps-tools/test-shell.sh"
     echo "== Lab: lab/run-phone.sh's paths, a phone's run through lab/promote.sh, and what neither ever writes, on a fake phone (M6)"
     "$ROOT/lab/gaps-tools/test-phone.sh"
+    echo "== Lab: lab/run-phone-attended.sh's visit, its refusals and its ends, on the fake phone with a person played (M6)"
+    "$ROOT/lab/gaps-tools/test-attended.sh"
     echo "== Lab: no published run holds an address or a name of the network that ran it"
     python3 -I "$ROOT/scripts/check-lab-privacy.py" --self-test
     python3 -I "$ROOT/scripts/check-lab-privacy.py"

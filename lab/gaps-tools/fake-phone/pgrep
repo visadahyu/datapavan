@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# The fake phone's pgrep: the lab's guard alone.
+P=${FAKE_PHONE:?}
+[ "$*" = "-f gaps-m6b-[g]uard" ] || { echo "unknown: pgrep $*" >>"$P/unknown"; exit 1; }
+pid=$(cat "$P/guard-pid" 2>/dev/null) && kill -0 "$pid" 2>/dev/null && echo "$pid"

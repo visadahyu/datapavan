@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# The fake phone's dumpsys, for the scripts that lab/run-phone-attended.sh runs on the phone. $OWNERS is what a real one would hold of its owner.
+P=${FAKE_PHONE:?}
+OWNERS=${FAKE_OWNERS:?}
+case "$*" in
+    notification*)
+        echo "Current Notification Manager state:"
+        echo "  Toast Queue:"
+        if [ -f "$P/toast-until" ] && [ "$(date +%s%3N)" -lt "$(cat "$P/toast-until")" ]; then
+            echo "    TextToastRecord{1a2b3c 4242:org.visadahyu.lab.gapsprobe/u0a310 isSystemToast=false token=android.os.Binder@1 text=gaps-lab-control duration=1}"
+        fi
+        [ ! -f "$P/chat-toast" ] || echo "    TextToastRecord{1a2b3d 5252:com.example.chat/u0a199 isSystemToast=false token=android.os.Binder@2 text=$OWNERS duration=0}"
+        [ ! -f "$P/maker-toast" ] || [ ! -f "$P/reading" ] || echo "    TextToastRecord{1a2b3e 1000:com.samsung.android.privacy/1000 isSystemToast=true token=android.os.Binder@3 text=An app reads $OWNERS duration=0}"
+        echo "  Notification List:"
+        echo "    NotificationRecord(0x01a2: pkg=com.example.chat user=UserHandle{0} id=7 tag=null importance=3 key=0|com.example.chat|7|null|10199: Notification(channel=messages))"
+        echo "          android.title=String ($OWNERS)"
+        [ ! -f "$P/icon" ] || echo "    NotificationRecord(0x01a3: pkg=org.visadahyu.lab.gapsprobe user=UserHandle{0} id=2 tag=null importance=2: Notification(channel=gaps))"
+        [ ! -f "$P/named" ] || echo "          android.text=String (Gaps fixture (lab) used the microphone)" ;;
+    "activity service com.android.systemui")
+        echo "SERVICE com.android.systemui/.SystemUIService"
+        echo "  NotificationEntry $OWNERS"
+        [ ! -f "$P/items" ] || printf 'PrivacyItemController state:\n  Privacy Items:\n    PrivacyItem(privacyType=TYPE_MICROPHONE, application=PrivacyApplication(packageName=com.example.chat, uid=10199))\n' ;;
+    *) echo "unknown: dumpsys $*" >>"$P/unknown" ;;
+esac

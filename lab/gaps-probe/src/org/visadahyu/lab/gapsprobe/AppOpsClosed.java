@@ -67,6 +67,8 @@ final class AppOpsClosed {
     private static void history(Context context, String step, boolean phone) throws Exception {
         int fixture = context.getPackageManager().getPackageUid(FIXTURE, 0);
         GapsProbe.out("appops-closed", step, phone ? "scope=fixture " + few(ask(context, fixture, fixture)) : "scope=all " + ask(context, -1, fixture));
+        // On a phone, a step that holds GET_APP_OPS_STATS or is instrumented over adb asks for the fixture's history and nothing else.
+        if (phone && !step.equals("history-default") && !step.equals("history-self-instrumented")) return;
         // The control: the same call for this app's own UID only.
         String own = ask(context, Process.myUid(), Process.myUid());
         GapsProbe.out("appops-closed", step, "scope=own " + (phone ? few(own) : own));

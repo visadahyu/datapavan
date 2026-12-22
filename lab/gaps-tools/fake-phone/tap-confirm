@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# The person's tap on "Confirm", and what the fixture for a phone then does and logs (lab/gaps-fixture/phone).
+P=${FAKE_PHONE:?}
+[ -f "$P/fixture-waits" ] || exit 1
+read -r reads t0 <"$P/fixture-waits"
+rm -f "${P:?}/fixture-waits"
+t() { echo $(($(date +%s%3N) - t0)); }
+said() { echo "         $(date +%s.%3N)  4243  $((RANDOM + 1)) I GapsFixture: fixture $1" >>"$P/logcat"; }
+used() { echo "org.visadahyu.lab.gapsfixture $1" >>"$P/used"; }
+said "confirmed t=$(t)"
+touch "$P/reading"
+for kind in ${reads//,/ }; do
+    case $kind in
+        contacts) used READ_CONTACTS; said "read kind=contacts answer=read count=1 t=$(t)" ;;
+        media) used READ_MEDIA_IMAGES; said "read kind=media answer=read count=1 t=$(t)" ;;
+        mic)
+            used RECORD_AUDIO
+            from=$(t)
+            said "read kind=mic open=yes t=$from"
+            if [ "$reads" = mic ]; then bytes=32000; else bytes=320000; /usr/bin/sleep "${TAP_MIC_S:-4}"; fi
+            said "read kind=mic answer=read bytes=$bytes from=$from to=$(t)" ;;
+        socket) said "socket v4 answer=refused errno=EPERM error=SocketException" ;;
+    esac
+done
+rm -f "${P:?}/reading"
+said "done"
