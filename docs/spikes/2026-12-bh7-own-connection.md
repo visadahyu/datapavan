@@ -4,11 +4,12 @@ DESIGN §13.3's BH7 asks, before an app's page and "Now" state that an app kept 
 background, for a spike: through a forced Doze night, is a lab app that keeps a WebSocket open stated, with its rhythm, and
 is one that relies on the system's push service never stated?
 
-**Status: run once, on 2026-12-22, on Android 10, 12, 15 and 16, one emulator each (51005703202, at ad447a85). A second run is
-to come: the rule was corrected in two places on the first, and has not met data it was not corrected on.** In all four
-nights the two apps that kept a WebSocket in a foreground service were stated at each reading once ten minutes had passed, and
-none of the five that only look like it ever was. All four jobs were red, for reasons told apart below: the run's own, the
-check's, a limit of the log, and two faults of the rule. What the first run already answers is under "Results".
+**Status: run twice, on 2026-12-22, on Android 10, 12, 15 and 16, one emulator each (51005703202 at ad447a85, 51026102324 at
+d5f1dfb6). A third run is to come: the rule was corrected on each of the two, and its last form has not met data it was not
+made on.** In all eight nights the two apps that kept a WebSocket in a foreground service were stated at each reading once
+ten minutes had passed. What only looks like it was stated once, `pool` in the second run, by a fault told below. Read again with
+the check as it stands, all eight nights pass. Each red is told apart: the run's own, the check's, a limit of the log, and the
+rule's.
 
 ## The questions
 
@@ -56,6 +57,7 @@ check's, a limit of the log, and two faults of the rule. What the first run alre
 | `none` | nothing | no | a WebSocket, a ping every 30 s |
 | `nonex` | nothing | yes | the same |
 | `svcx` | a service with no notification | yes | a WebSocket, an empty text every 240 s, as long as a ping |
+| `irregular` | a foreground service | no | a WebSocket on which the server speaks at uneven times, 35 s to 7 min apart, and the app only answers (since the second run) |
 | `stack` | a foreground service | no | one request, then TCP's own keep-alive every 30 s and nothing else |
 | `push` | nothing | no | declares what Google's messaging library declares; keeps nothing; woken five times, it makes one small request |
 | `poll` | a foreground service | no | a small request every 3 min; the server closes the connection after 75 s |
@@ -99,18 +101,19 @@ count in the product; a release build has none. No product code is the spike's o
 
 ### The rule
 
-Set before the first run and corrected in two places after it (`check.py`; "What the rule got wrong"). Of one app and one
-destination, at one moment:
+Set before the first run and corrected after it and after the second (`check.py`; "What the rule got wrong"). Of one app and
+one destination, at one moment:
 
 - an **exchange** is the bytes of one connection less than 5 s apart; the one that ends the connection is none;
 - a connection is **kept** when, while the app was not in use (ADR 0046: with its notification, or in the background), it
   carried at least three exchanges in which the app sent something, each begun 10 s or more after the connection opened; half of
   them at most 2 kB, both ways together; and it was quiet for nine tenths of the time from the first to the last;
-- its **rhythm** is the gap between exchanges, to within a tenth, that fills the most time, where it fills half of it or more; else
-  it has none;
+- its **rhythm** is the gap between exchanges, to within a tenth, that fills the most time, where it came at least twice and fills
+  half of the time or more; else it has none;
 - the app **kept a connection of its own open** when its kept connections to that destination lasted ten minutes together, each
   from its opening, or from when the app was no longer in use, to its last such exchange. They are taken together only where one
-  rhythm runs through them; without one, each must last the ten minutes alone.
+  rhythm runs through them. Without one, a connection must last the ten minutes alone, and the server must have begun at least
+  two of its exchanges.
 
 Why so:
 
@@ -121,6 +124,8 @@ Why so:
 - **Small, and mostly quiet.** A download is one long exchange; a player's buffer is quiet between its parts, and large.
 - **Together, where they share a rhythm.** A server or a network that drops connections every few minutes must not hide an app
   that opens each one again. Short connections with no rhythm between them are ordinary requests.
+- **Who speaks first.** A client's requests are begun by the app, each one. On a connection kept for messages the server begins some,
+  unasked, and the app answers. Two, since the end of an idle connection can look like one.
 - **The gap that fills the time,** not the most frequent one: a message between two signs of life makes two short gaps of one.
 
 A connection on which the app sends nothing and its TCP stack does is told apart by the log's own counts, packets with no
@@ -140,6 +145,7 @@ in the self-test:
 | `log` | each connection the server had is one flow of the log, of its app, under its name, with its start and its end |
 | `stated` | an app whose connection the server saw kept for ten minutes is stated, under its name; one whose connection it did not is not |
 | `length`, `rhythm`, `size` | the time stated is the server's, to a minute or 5 %; the rhythm is the one the app was set to, to 2 s or 5 %; the bytes of an exchange are those its frames make in TLS |
+| `first` | how many exchanges are stated to have been begun by the server is what its log says, to within one |
 | `never` | `push`, `poll`, `download`, `stream`, `idle` and `pool` are stated at no reading |
 | `stack` | TCP's keep-alive alone is not stated by the app's bytes, and the log's packets give its time, and its rhythm to a fifth |
 | `push`, `exempt`, `service` | the reader's calls name exactly the apps that declare each push service's component, that the run exempted, and that ran a foreground service |
@@ -177,7 +183,8 @@ lab/own-connection/fixture/build.sh --lab-phone
 # From the maintainer's own terminal, one at a time (the lane guard reads each path): the lab's build, then each fixture.
 adb -s SERIAL install -r android/app/build-advanced/outputs/apk/debug/app-debug.apk
 adb -s SERIAL install -r build/connection-fixture-lab-phone/connection-fixture-lab-phone-fgs.apk
-#   ... and so for fgsx, none, nonex, svcx, stack, pollk, push, poll, download, stream, idle, pool, pushes and reader.
+#   ... and so for fgsx, none, nonex, svcx, irregular, stack, pollk, push, poll, download, stream, idle, pool, pushes
+#   and reader.
 # The run; ADDRESS is this computer's on the phone's Wi-Fi.
 lab/own-connection/run.sh --phone --installed --serial SERIAL --bind ADDRESS \
     --package org.visadahyu.datapavan.advanced.lab --out build/connection-log/a40
@@ -230,8 +237,8 @@ the bytes; the destination is left out unless "Log where these apps connect" is 
 
 ## Results
 
-The first run, 51005703202, read again with the corrected check, which passes on its files on all four versions. That is no
-test of the rule's two corrections: they were made on these files.
+The two runs read again with the check as it stands: all eight nights pass. That is no test of the corrections, which were
+made on these files; the third run is.
 
 ### Why the first run was red on all four
 
@@ -243,32 +250,64 @@ test of the rule's two corrections: they were made on these files.
   service were never frozen, so what the first run says of them stands. The logs of 10 and 12 show no lift.
 - **The check, on `stack`** (10, 12, 15). It left out the log's last record, which is cut when the log is exported, 12 s after the
   night, and so missed 14 of 49 minutes.
-- **The log, on `svcx`** (10, 12). An app that left the screen while its connection was quiet stays "in use" in that connection's
-  record until two minutes before its next byte: the engine puts at most 120 s of a quiet stretch in the new state (ADR 0046, "How
-  it is built"). With a sign of life every four minutes the record was 88 s late. The check now expects the log to say no more
-  than that; the time stated is then too short, never too long.
-- **Two faults of the rule,** below.
+- **The log, on `svcx`** (10, 12), below.
+- **The rule, on `fgs`** (all four): the first of its faults, below.
+
+### Why the second run was red on 10 and 15
+
+- **The check, on `svcx`** (10): 19.1 minutes stated, 18.0 by the server. It is the log's lag again, and the check's account of it
+  was not whole. An app that left the screen while its connection was quiet stays "in use" in that connection's record until two
+  minutes before the record's next byte *or its cut at a quarter hour,* whichever is first (ADR 0046, "How it is built": at most 120
+  s of a quiet stretch go to the new state). In the first run the byte came first, and the record was 88 s late. Here the quarter
+  hour came 140 s after the app was out of use, and the record was 19 s late. The check knew only the byte. The time stated is
+  never too long by this, and up to a sign of life's gap too short.
+- **The rule as the check applied it, on `pool`** (15): "open for 12.6 min, 6 exchanges, in no steady rhythm" at the last reading. It
+  was not a pool of requests that lasted: its last request came after 7.6 minutes, and the sixth exchange was the connection's own
+  end, five idle minutes later. The check took only bytes within 5 s of the record's end for the connection's end, and here the
+  record ended 27.7 s after them; the engine writes it up to 30 s after its relay ended. The check now also takes an alert's own
+  bytes within those 30 s. The engine itself knows when its relay ends, and needs neither.
+
+A pool that asks at uneven times for more than ten minutes on one connection would still have been stated by the rule as it was, though
+neither run held one. That is the fourth correction below.
 
 ### What the rule got wrong
 
-1. **A connection's end was counted as a sign of life.** TLS's closing alert takes 24 bytes of the app's, or 31. `fgs`, whose
-   server drops it every seven minutes, was stated 30 s longer for each connection, and Google Play services on Android 10,
+1. **A connection's end was counted as a sign of life** (first run). TLS's closing alert takes 24 bytes of the app's, or 31. `fgs`,
+   whose server drops it every seven minutes, was stated 30 s longer for each connection, and Google Play services on Android 10,
    which let two connections to `android.clients.google.com` go after five idle minutes each, 21.9 minutes instead of 11.9. *Was:*
    every exchange in which the app sent something, 10 s after the opening. *Now:* the one that ends the connection is none.
-2. **Short connections were added up whatever ran through them.** With the first corrected, those two connections, 4 and 8 minutes
-   of requests at uneven times, still came to 11.9 minutes, and two of the Google app's to `www.google.com` on Android 12 to 10.5.
-   That is an HTTP client's ordinary use, kept open by nothing. *Was:* all kept connections to one destination together. *Now:*
-   together only where one rhythm runs through them, else each must last ten minutes alone.
+2. **Short connections were added up whatever ran through them** (first run). With the first corrected, those two connections, 4 and
+   8 minutes of requests at uneven times, still came to 11.9 minutes, and two of the Google app's to `www.google.com` on Android 12
+   to 10.5. *Was:* all kept connections to one destination together. *Now:* together only where one rhythm runs through them.
+3. **One long pause passed for a rhythm** (read again in the first run). Play services' push connection on Android 12 was stated "one
+   about every 500 s" at two readings, by a single gap. *Was:* any gap that fills half of the time. *Now:* it must have come twice.
+4. **A connection with no rhythm was stated by its length alone** (second run). *Was:* ten minutes on one connection. *Now:* that, and at
+   least two exchanges begun by the server.
 
-The second costs something: an app whose connections all end within ten minutes, with signs of life at no steady rhythm, is not
-stated. `pool` repeats Play services' own times in the next run, and the image's apps will have others.
+**What parts messages from requests.** The engine sees which side's bytes come first in each exchange. In both runs' files:
+
+| Connections with a server-begun exchange that the app answered | |
+|---|---|
+| `fgsx`, whose server sends messages | 15 in each of the eight nights, exactly the server's own count (2 more fell within 5 s of a sign of life) |
+| Google Play services' push connection, `mtalk.google.com` | 1 to 4 a night in six nights; none in the first run on 12, and no such connection there on 10 |
+| `pool`, `pollk` and the lab's other requests | none |
+| All other connections of the image's apps, about 740 | one: an idle connection that its server ended, and the app's answer to that |
+
+So the count parts them on these files, and the "at least two" keeps the end of an idle connection out even where the engine did not
+know it for the end. What could still pass: a server that keeps an ordinary HTTP/2 connection alive by pings of its own, which
+the app's library answers. None did here.
+
+**What it costs.** An app is missed whose connection has no steady rhythm and whose server began fewer than two exchanges in ten
+minutes, or whose uneven connections each end sooner. Play services' push connection on 12 in the first run is one. For "What this
+view cannot see": "An app that keeps its own connection is shown only once the connection has been in use for ten minutes, with
+small messages at a steady rhythm or begun by the server. One that sends seldom and unevenly can be missed."
 
 ### 1. What the connection log sees
 
-- **Each connection's life, whole.** All 200 connections the server had in the four nights (45, 45, 55 and 55) are in the log under
+- **Each connection's life, whole.** All 397 connections the server had in the eight nights (45 to 55 each) are in the log under
   their app and name, their start within 0.6 s of the server's. `fgs`'s seven drops show as seven ends and seven new
   connections, 2.0 to 2.5 s later.
-- **The rhythm and the size, exact,** in the trace: `fgs`'s pings 30.0 s apart in all four nights, on both sides of each step of Doze, 28
+- **The rhythm and the size, exact,** in the trace: `fgs`'s pings 30.0 s apart in all nights, on both sides of each step of Doze, 28
   bytes sent and 24 received; `svcx`'s 239.9 to 240.1 s. The log's own records hold the bytes by quarter hour and no rhythm.
 - **Who keeps a connection through the night:**
 
@@ -277,29 +316,31 @@ stated. `pool` repeats Play services' own times in the next run, and the image's
 | `fgs`, `fgsx`: a foreground service, exempt or not | all night | all night | all night | all night |
 | `nonex`: exempt, nothing holding it | all night | all night | cut 11 s after it was left | cut 13 s after |
 | `svcx`: exempt, a service with no notification | all night | all night | cut 11 s after | cut 12 s after |
-| `none`: neither | cut as Doze began; back for a moment in light Doze and at the end | cut as Doze began; back in deep Doze's window and at the end | cut 5 s after, never back | cut 5 s after, never back |
+| `none`: neither | cut as Doze began; back in some of its windows and at the end | cut as Doze began; back in deep Doze's window and at the end | cut 5 s after, never back | cut 5 s after, never back |
 
 - **On 15 and 16 the exemption alone keeps nothing.** Android froze each app without a foreground service 11 to 13 s after it left
   the screen, the exempt ones too, and their connections ended in the same second, with the device awake. `none` had lost its own
   6 s before that: from 15 an app out of its lifecycle has no network ("What was known"), and an exempt one still has.
-  Both nights were disturbed by the run (above); the next run shows them undisturbed.
-- **Android 12's image marked `nonex` and `svcx` frozen after ten minutes, and both went on** with every sign of life to the end. Why
-  its freezer did not hold them was not looked into; a phone's may.
+  The first run woke them itself (above). In the second, undisturbed, each was frozen once, 12 to 13 s after it was left, and
+  none opened a connection again until the night was over.
+- **Android 12's image marked `nonex` and `svcx` frozen after ten minutes, in both runs, and both went on** with every sign of
+  life to the end. Why its freezer did not hold them was not looked into; a phone's may.
 - **An app cut off may stay open in the log.** On 10, `none` lost its connection as light Doze began; the log held it open 84 s more,
-  until the server gave it up. This is why the rule ends the time at the app's last exchange.
+  until the server gave it up as silent. This is why the rule ends the time at the app's last exchange.
 - **The app's state** is as ADR 0046 has it: `fgsx`, whose notification is not allowed, was "with its notification" on 10 and 12 and
   "in the background" on 15 and 16.
 
 ### 2. The rule
 
-- **Stated every time:** `fgs` and `fgsx` at all 8 readings after the tenth minute, on all four versions, `nonex` and `svcx` on 10 and
-  12, each under its name with its rhythm and its bytes. `fgsx`, with 17 of the server's messages between its own signs of
+- **Stated every time:** `fgs` and `fgsx` at every reading after the tenth minute, 8 or 9 a night, on all four versions, `nonex` and
+  `svcx` on 10 and 12, each under its name with its rhythm and its bytes. `fgsx`, with 17 of the server's messages between its own signs of
   life, still had its minute: the gap filled 71 % of the time, against the half the rule asks.
-- **Never:** `push`, `poll`, `download`, `stream` and `idle` at none of the 10 readings, on all four.
+- **Never:** `push`, `poll`, `download`, `stream` and `idle` at none of the 10 readings of any night; `pool` at one of 40 in the second
+  run, told above.
 - **The edge, `pollk`:** stated on all four, "open for 47.0 min, one about every 180 s".
-- **Of the image's own apps** the corrected rule states one, and it is the system's push service itself: Google Play services'
-  connection to `mtalk.google.com`, port 5228, on 12, 15 and 16, every 560 s on the last two and in no steady rhythm on 12. The product
-  must name it as that, not as an app with a connection of its own.
+- **Of the image's own apps** the rule states one, and it is the system's push service itself: Google Play services' connection to
+  `mtalk.google.com`, port 5228, every 530 to 560 s, in six of the eight nights. The product must name it as that, not as an app with
+  a connection of its own.
 
 ### 3. The manifest and Android
 
@@ -314,7 +355,8 @@ stated. `pool` repeats Play services' own times in the next run, and the image's
 ### 4. Kinds of keep-alive
 
 - **TCP's own** is in the log by its packets alone: 49.4 to 49.6 minutes of 49.6 to 49.8, 96 to 98 packets of 52 bytes, one
-  every 30 to 31 s, and not a byte of the app's. With the records cut every five seconds the packets fall 28 to 33 s apart.
+  every 30 to 31 s, and not a byte of the app's; the same in the second run. With the records cut every five seconds the
+  packets fall 28 to 33 s apart.
 - **A ping and an empty text of the app's own** are the same to the byte, 28 sent and 24 received, on 10 and 12, where both ran.
 
 ## Not covered
