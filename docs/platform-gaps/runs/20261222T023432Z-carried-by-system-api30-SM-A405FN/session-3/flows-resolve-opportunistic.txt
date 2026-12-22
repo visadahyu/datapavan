@@ -1,0 +1,21 @@
+udp 10.222.0.1:10495 10.222.0.53:53 10438 seen first=1797912030361 ask_us=1348 packets=1 - t8-onqn.gaps.example -
+udp 10.222.0.1:13254 10.222.0.53:53 10438 seen first=1797912028688 ask_us=5237 packets=1 - t0-onqn.gaps.example -
+udp 10.222.0.1:14457 10.222.0.53:53 10438 seen first=1797912030787 ask_us=3911 packets=1 - t10-onqn.gaps.example -
+udp 10.222.0.1:15751 10.222.0.53:53 10438 seen first=1797912028907 ask_us=2724 packets=1 - t1-onqn.gaps.example -
+udp 10.222.0.1:1609 10.222.0.53:53 10438 seen first=1797912029531 ask_us=1336 packets=1 - t4-onqn.gaps.example -
+udp 10.222.0.1:18092 10.222.0.53:53 10438 seen first=1797912029324 ask_us=1299 packets=1 - t3-onqn.gaps.example -
+udp 10.222.0.1:19091 10.222.0.53:53 10438 seen first=1797912031452 ask_us=2329 packets=1 - t13-onqn.gaps.example -
+udp 10.222.0.1:20954 10.222.0.53:53 10438 seen first=1797912029738 ask_us=1328 packets=1 - t5-onqn.gaps.example -
+udp 10.222.0.1:25772 10.222.0.53:53 10438 seen first=1797912029945 ask_us=1983 packets=1 - t6-onqn.gaps.example -
+udp 10.222.0.1:29184 10.222.0.53:53 10438 seen first=1797912031664 ask_us=2828 packets=1 - t14-onqn.gaps.example -
+udp 10.222.0.1:44938 10.222.0.53:53 10438 seen first=1797912031877 ask_us=2635 packets=1 - t15-onqn.gaps.example -
+udp 10.222.0.1:46161 10.222.0.53:53 10438 seen first=1797912031011 ask_us=3995 packets=1 - t11-onqn.gaps.example -
+udp 10.222.0.1:4822 10.222.0.53:53 10438 seen first=1797912032750 ask_us=2256 packets=1 - t19-onqn.gaps.example -
+udp 10.222.0.1:48741 10.222.0.53:53 10438 seen first=1797912030154 ask_us=1343 packets=1 - t7-onqn.gaps.example -
+udp 10.222.0.1:5208 10.222.0.53:53 10438 seen first=1797912029117 ask_us=1149 packets=1 - t2-onqn.gaps.example -
+udp 10.222.0.1:54213 10.222.0.53:53 10438 seen first=1797912032314 ask_us=2968 packets=1 - t17-onqn.gaps.example -
+udp 10.222.0.1:56730 10.222.0.53:53 10438 seen first=1797912032534 ask_us=4436 packets=1 - t18-onqn.gaps.example -
+udp 10.222.0.1:57871 10.222.0.53:53 10438 seen first=1797912032096 ask_us=5286 packets=1 - t16-onqn.gaps.example -
+udp 10.222.0.1:64429 10.222.0.53:53 10438 seen first=1797912030571 ask_us=2663 packets=1 - t9-onqn.gaps.example -
+udp 10.222.0.1:6460 10.222.0.53:53 10438 seen first=1797912031238 ask_us=1997 packets=1 - t12-onqn.gaps.example -
+others 0

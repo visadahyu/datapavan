@@ -1,0 +1,3 @@
+private-dns mode=unset default=unset effective=opportunistic
+observer step=resolve-opportunistic at=before running=true since=1797913960 same=yes starts=1 routes=lab apps=lab lifetime_s=600 overflow=0
+observer step=resolve-opportunistic at=after running=true since=1797913960 same=yes starts=1 routes=lab apps=lab lifetime_s=600 overflow=0

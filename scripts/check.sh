@@ -218,6 +218,9 @@ netlab_gate() {
         return 1
     fi
     cargo test -p datapavan-net --test netlab --locked -- --ignored
+    # The packet trace against the kernel's own tap on the tunnel: its feature's one test here (packettrace.rs).
+    cargo test -p datapavan-net --test netlab --locked --features lab-trace -- --ignored --exact \
+        the_packet_trace_holds_what_the_tunnel_carried
 }
 
 # The lab's probe of Android's platform gaps (ADR 0048, decision 7): its apps built with the SDK's build tools
@@ -314,6 +317,19 @@ lab_gates() {
     bash -n "$ROOT/lab/android10-dns/lib.sh"
     bash -n "$ROOT/lab/android10-dns/b-job.sh"
     "$ROOT/lab/android10-dns/b-job.sh" matrix all | python3 -I -m json.tool >/dev/null
+    # BH7's spike of apps that keep a connection of their own (docs/spikes/2026-12-bh7-own-connection.md): its fixtures, built
+    # both ways, ask for nothing beyond their lists (their build refuses more); their roles on this computer against the
+    # lab's server; the check of a night, on made-up nights, each expectation broken once; the run script on a made-up
+    # device. The servers take free ports of this computer's loopback.
+    echo "== Lab: BH7's connection fixtures build with the SDK's tools alone, and the spike's tools pass their self-tests"
+    "$ROOT/lab/own-connection/fixture/build.sh" --lab-phone >/dev/null
+    "$ROOT/lab/own-connection/fixture/build.sh" >/dev/null
+    python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/connection-fixture/*.apk
+    python3 -I "$ROOT/lab/own-connection/server.py" --self-test
+    "$ROOT/lab/own-connection/fixture/test.sh"
+    python3 -I "$ROOT/lab/own-connection/check.py" --self-test
+    "$ROOT/lab/own-connection/test-run.sh"
+    bash -n "$ROOT/lab/own-connection/build.sh"
 }
 
 # A lab app's manifest $1, and the APK $2 its build made, name no INTERNET permission: the fixture never uploads
@@ -355,9 +371,10 @@ rust_gates() {
     cd "$ROOT/core"
     cargo fmt --all --check
     cargo clippy --workspace --all-targets --locked -- -D warnings
-    # The A40 real-apps lab's burst trace (core/net/src/engine/labtrace.rs, and the JNI crate's entry for it), which only
-    # the lab's debug build turns on (-Pdatapavan.labTrace=true): linted and tested here, since no other build compiles
-    # it. The network crate's whole suite runs with it, since its hook sits where every flow's bytes are counted.
+    # The A40 real-apps lab's burst trace and the shapes lab's packet trace (core/net/src/engine/labtrace.rs and
+    # packettrace.rs, and the JNI crate's entry for them), which only the lab's debug build turns on
+    # (-Pdatapavan.labTrace=true): linted and tested here, since no other build compiles them. The network crate's whole
+    # suite runs with them, since their hooks sit where every flow's bytes are counted.
     cargo clippy -p datapavan-net --all-targets --locked --features lab-trace -- -D warnings
     cargo clippy -p datapavan-network-jni --all-targets --locked --features lab-trace -- -D warnings
     # Option B's prototype (ADR 0058, point 9; core/net/src/engine/standins_b.rs and the JNI crate's entry), which only

@@ -91,6 +91,40 @@ wifi_again() {
     adb shell cmd wifi connect-network AndroidWifi open >/dev/null 2>&1 || true
 }
 
+# Whether the kernel holds an IPv4 default route for the emulator's Wi-Fi. Android's own account of the network lists one
+# whether it is there or not.
+wifi_routed() { [[ "$(adb shell ip -4 route show table all dev wlan0 </dev/null 2>/dev/null | tr -d '\r')" == *"default via "* ]]; }
+# The emulator's Wi-Fi made whole where it came up without its IPv4 routes (docs/ci-flakes.md, "Known failures of Android": 3 of
+# 55 boots in CI run 51072597085). Its image runs a DHCP client of its own on wlan0 beside Android's; where that one is first,
+# Android adds the link's route by its address, then sets the address anew from its own lease, which takes every IPv4 route of
+# wlan0 with it, and adds none again. The network then stays connected and never validates, and Android falls back to it when
+# mobile data loses its validation. Joining again brings the routes, the other client holding its lease by then. Nothing where
+# Wi-Fi is not up or has its routes; fails where it has none after joining again. The state is printed as known, never hidden.
+wifi_routes_again() {
+    up WIFI && ! wifi_routed || return 0
+    echo "KNOWN FAILURE (the emulator's, API level $(adb shell getprop ro.build.version.sdk </dev/null | tr -d '\r')): its Wi-Fi is connected with no IPv4 route in the kernel ($(networks)): turning it off and on"
+    adb shell svc wifi disable </dev/null
+    for _ in $(seq 1 10); do
+        up WIFI || break
+        sleep 2
+    done
+    adb shell svc wifi enable </dev/null
+    for _ in $(seq 1 10); do
+        up WIFI && break
+        sleep 2
+    done
+    # Android does not join by itself a network it found without internet a moment ago.
+    up WIFI || adb shell cmd wifi connect-network AndroidWifi open >/dev/null 2>&1 </dev/null || true
+    for _ in $(seq 1 15); do
+        if up WIFI && wifi_routed; then
+            echo "  its Wi-Fi has its IPv4 routes ($(networks))"
+            return 0
+        fi
+        sleep 2
+    done
+    return 1
+}
+
 # The emulator came up with Wi-Fi and without its mobile data network, and turning mobile data off and on did not
 # bring it, four runs out of five (CI, 2026-11-20 and 2026-11-21: runs 44796928789, 44877347782, 44899858955 and
 # 44905337897, in the WireGuard check; docs/ci-flakes.md). So before a check fails for it, the radios are restarted

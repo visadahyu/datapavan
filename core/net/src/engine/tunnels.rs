@@ -1205,7 +1205,7 @@ pub(super) fn own_address(shared: &Shared, address: IpAddr) -> bool {
 }
 
 /// The bytes a TCP segment carries.
-fn tcp_payload(packet: &[u8], parsed: &Packet) -> usize {
+pub(super) fn tcp_payload(packet: &[u8], parsed: &Packet) -> usize {
     let offset = packet
         .get(parsed.transport + 12)
         .map_or(20, |b| usize::from(b >> 4) * 4);
@@ -3499,6 +3499,167 @@ pub(super) mod tests {
         fn keeps_alive(&self) -> bool {
             false
         }
+    }
+
+    /// The lab's packet trace holds each packet of a tunnelled flow once, both ways, with its own payload and IP bytes:
+    /// TCP's SYN, data, the same data sent again, a bare acknowledgement, FIN and RST, and UDP's datagrams, some without a
+    /// payload among them, one with an IP option too, which its size makes no ICMP error.
+    #[cfg(feature = "lab-trace")]
+    #[test]
+    #[allow(clippy::too_many_lines)]
+    fn each_tunnelled_packet_is_one_record_of_the_labs_trace() {
+        use super::super::packettrace::{DOWN, tests};
+        const OPTION: u8 = 0xff;
+        let shared = Arc::new(shared());
+        shared.tunnels.set(&setting(
+            vec![configured(1, "0.0.0.0/0", false)],
+            &[(10_300, 1)],
+            false,
+        ));
+        let sent = Arc::new(Mutex::new(Vec::new()));
+        lock(&shared.tunnels.table).tunnels.insert(
+            1,
+            Tunnel::with_core(
+                &configured(1, "0.0.0.0/0", false),
+                Box::new(Kept(Arc::clone(&sent))),
+                9,
+            ),
+        );
+        tests::begin(&shared, &[10_300]);
+        let (syn, parsed) = syn_packet(&shared);
+        let (app, server) = (parsed.source, parsed.destination);
+        let inside = SocketAddr::from(([10, 77, 0, 2], app.port()));
+        let mut expected = vec![(0, TCP, 0, syn.len())];
+        let _ = open_tcp(&shared, (Some(10_300), 1), (syn, parsed));
+        let flow = new_flow(&shared, UDP, (app, server), Some(10_300));
+        let id = flow.id;
+        let udp = Tflow {
+            tunnel: 1,
+            uid: Some(10_300),
+            id,
+            bytes: shared.record_tunnelled(flow, 1),
+            from: inside,
+            to: server,
+            lookups: false,
+            last: Instant::now(),
+            last_up: Instant::now(),
+            asking: false,
+            held: Vec::new(),
+            fin_up: false,
+            fin_down: false,
+            reset: false,
+            closed: None,
+        };
+        assert!(shared.tunnels.open((UDP, app, server), udp).is_ok());
+
+        let segment = |from: SocketAddr, to: SocketAddr, flags: u8, payload: &[u8]| {
+            let (SocketAddr::V4(from), SocketAddr::V4(to)) = (from, to) else {
+                unreachable!("IPv4")
+            };
+            let mut built =
+                etherparse::PacketBuilder::ipv4(from.ip().octets(), to.ip().octets(), 64)
+                    .tcp(from.port(), to.port(), 2, 64_240)
+                    .ack(3);
+            if flags & SYN != 0 {
+                built = built.syn();
+            }
+            if flags & FIN != 0 {
+                built = built.fin();
+            }
+            if flags & RST != 0 {
+                built = built.rst();
+            }
+            let mut bytes = Vec::new();
+            let _ = built.write(&mut bytes, payload);
+            bytes
+        };
+        // An empty datagram whose IP header holds four bytes of options.
+        let with_option = |from: SocketAddr, to: SocketAddr| {
+            let (SocketAddr::V4(from), SocketAddr::V4(to)) = (from, to) else {
+                unreachable!("IPv4")
+            };
+            let mut header = etherparse::Ipv4Header {
+                source: from.ip().octets(),
+                destination: to.ip().octets(),
+                protocol: etherparse::IpNumber::UDP,
+                time_to_live: 64,
+                total_len: 32,
+                options: [1, 1, 1, 0].into(),
+                ..Default::default()
+            };
+            header.header_checksum = header.calc_header_checksum();
+            let mut bytes = Vec::new();
+            let _ = header.write(&mut bytes);
+            let udp =
+                etherparse::UdpHeader::with_ipv4_checksum(from.port(), to.port(), &header, &[]);
+            let _ = udp.map(|udp| udp.write(&mut bytes));
+            bytes
+        };
+        let datagram =
+            |from, to, payload: &[u8]| packet::udp(from, to, payload).unwrap_or_default();
+        for (down, protocol, flags, length) in [
+            (true, TCP, SYN, 0),
+            (false, TCP, 0, 517),
+            (false, TCP, 0, 517),
+            (true, TCP, 0, 0),
+            (true, TCP, 0, 1_300),
+            (false, UDP, 0, 160),
+            (true, UDP, 0, 161),
+            (false, UDP, 0, 0),
+            (true, UDP, 0, 0),
+            (true, UDP, OPTION, 0),
+            (false, TCP, FIN, 0),
+            (true, TCP, RST, 0),
+        ] {
+            let payload = vec![0x5a; length];
+            let (from, to) = if down {
+                (server, inside)
+            } else {
+                (app, server)
+            };
+            let mut packet = if protocol == TCP {
+                segment(from, to, flags, &payload)
+            } else if flags == OPTION {
+                with_option(from, to)
+            } else {
+                datagram(from, to, &payload)
+            };
+            expected.push((if down { DOWN } else { 0 }, protocol, length, packet.len()));
+            let later = {
+                let mut table = lock(&shared.tunnels.table);
+                if down {
+                    let (given, later) = back(&mut table, &shared, 1, packet);
+                    assert!(given.is_some(), "not the app's");
+                    later
+                } else {
+                    let Ok(parsed) = packet::parse(&packet) else {
+                        unreachable!("unparsed")
+                    };
+                    let key = (protocol, app, server);
+                    let packet = (&mut packet[..], &parsed);
+                    let Some((Forwarded::Sent(_), later)) =
+                        forward(&mut table, &shared, key, packet, false)
+                    else {
+                        unreachable!("not into the tunnel")
+                    };
+                    later
+                }
+            };
+            later.run(&shared);
+        }
+        let rows = tests::end();
+        assert_eq!(
+            rows.iter()
+                .map(|r| {
+                    let (bits, protocol, payload, wire) = r.what();
+                    (bits, protocol, usize::from(payload), usize::from(wire))
+                })
+                .collect::<Vec<_>>(),
+            expected
+        );
+        assert!(rows.iter().all(|r| r.uid == 10_300));
+        assert!(rows.iter().all(|r| (r.flow == id) == (r.protocol == UDP)));
+        assert_eq!(lock(&sent).len(), 6, "what the app sent went in");
     }
 
     /// ADR 0058, decision 3: a lookup of Android's resolver, which the engine answers itself, enters the default tunnel

@@ -871,6 +871,20 @@ a shell settings put global animator_duration_scale 0
 a shell input keyevent KEYCODE_WAKEUP
 a shell wm dismiss-keyguard >/dev/null 2>&1 || true
 
+# One answer of the device, whole, or nothing when it was not read to its end (lab/gaps-lib.sh's facts take that as unread).
+device_says() {
+    local said
+    said=$(a shell "$@" </dev/null 2>/dev/null) || return 0
+    printf '%s\n' "$said"
+}
+# The first module ($1, as fact_packages takes it) among the APEX packages, "package@code"; "none" where the image lists none.
+apex_module() {
+    local said updatable
+    updatable=$(device_says getprop ro.apex.updatable | tr -d '\r')
+    said=$(device_says pm list packages --apex-only --show-versioncode | fact_packages "$1" "$updatable")
+    echo "${said%%$'\n'*}"
+}
+
 # The image's identity (ADR 0048, decision 2). The SDK keeps no archive once an image is installed, and its
 # repository lists each archive's SHA-1 only: that SHA-1, from the SDK manager's cache, and the SHA-256 of
 # the installed image's files stand for the archive's SHA-256.
@@ -897,24 +911,18 @@ PY
 )"
     # Sorted by path in byte order, whatever the computer's locale: the 2026-11-14 runs sorted in en_US.UTF-8's order.
     echo "image_files_sha256 $( (cd "$IMAGE_DIR" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum) | sha256sum | cut -d' ' -f1)"
-    echo "fingerprint $(a shell getprop ro.build.fingerprint | tr -d '\r')"
-    echo "security_patch $(a shell getprop ro.build.version.security_patch | tr -d '\r')"
-    play=$(a shell dumpsys package com.google.android.modulemetadata | tr -d '\r' | sed -n 's/^ *versionName=\([0-9]\{4\}-[0-9]\{2\}\).*/\1/p' | head -1)
-    echo "play_update ${play:-none}"
-    resolver=$(a shell pm list packages --apex-only --show-versioncode 2>/dev/null | tr -d '\r' |
-        sed -n 's/^package:\(com\.[a-z.]*resolv\) versionCode:\([0-9]*\)$/\1@\2/p' | head -1)
-    echo "resolver ${resolver:-none}"
+    echo "fingerprint $(device_says getprop ro.build.fingerprint | fact_word "$FINGERPRINT_SHAPE")"
+    echo "security_patch $(device_says getprop ro.build.version.security_patch | fact_word "$DATE_SHAPE")"
+    echo "play_update $(device_says dumpsys package com.google.android.modulemetadata | fact_play_update)"
+    echo "resolver $(apex_module 'com[.][a-z.]*resolv')"
     echo "emulator $("$EMULATOR" -version 2>/dev/null | sed -n 's/^Android emulator version \([^ ]*\).*/\1/p' | head -1)"
 } >"$OUT/image.txt"
 # The Connectivity module's package and version code (its APEX, com.android.tethering or Google's
 # com.google.android.tethering, from Android 11; "none" before), and the build id: M2's covariates, for every boot. A read
-# that fails records "none" and never fails the boot: they are covariates, not gates (an M1 boot runs this too).
+# that fails records "unread" ("none" until 2026-12-22) and never fails the boot: they are covariates, not gates (an M1 boot runs this too).
 {
-    module=$(a shell pm list packages --apex-only --show-versioncode </dev/null 2>/dev/null | tr -d '\r' |
-        sed -n 's/^package:\(com\.[a-z.]*tethering\) versionCode:\([0-9]*\)$/\1@\2/p' | sed -n 1p) || module=""
-    echo "connectivity_module ${module:-none}"
-    build_id=$(a shell getprop ro.build.id </dev/null 2>/dev/null | tr -d '\r') || build_id=""
-    echo "build_id ${build_id:-none}"
+    echo "connectivity_module $(apex_module 'com[.][a-z.]*tethering')"
+    echo "build_id $(device_says getprop ro.build.id | fact_word '[A-Za-z0-9_.-]+')"
 } >>"$OUT/run.txt"
 
 # The lab's server, for the behaviours that send to it; its ports are fixed in the probe, so one run at a
@@ -2472,8 +2480,8 @@ one_vpn() {
 #            installer), installer (answer=not-finished, reason=), force-stop (pkg=), restricted (pkg=, when=before|after,
 #            mode=, uid_mode=: ACCESS_RESTRICTED_SETTINGS), reader (answer=no-done), installee (answer=absent|no-done),
 #            advanced-ready (as one-vpn's)
-#   covariates build_id=<id> security_patch=<date> play_update=<yyyy-mm|none> permission_module=<apex@code|none>
-#            permission_controller=<package@code|none>
+#   covariates build_id=<id> security_patch=<date> play_update=<yyyy-mm|none|unread> permission_module=<apex@code|none|unread>
+#            permission_controller=<package@code|none|unread>
 #   state change=grant granted=<true|false|none> | change=special mode=<mode> uid_mode=<mode> | change=listener
 #            enabled=<true|false> | change=install installed=<true|false>   the system's record of each change: under
 #            "before" (the apps fresh), after each change (it took), and under r-system; an app-op's modes are the
@@ -3117,15 +3125,14 @@ install_access() {
 }
 # The covariates (the audit's minor 6): the build id, the security patch and the Google Play system update (read with
 # the image's identity), and the Permission module, its APEX (from Android 11) and its PermissionController's version;
-# also in run.txt. A read that fails records "none".
+# also in run.txt. A read that fails records "unread" ("none" until 2026-12-22).
 trace_covariates() {
     local module controller
-    module=$(a shell pm list packages --apex-only --show-versioncode </dev/null 2>/dev/null | tr -d '\r' |
-        sed -n 's/^package:\(com\.[a-z.]*\.permission\) versionCode:\([0-9]*\)$/\1@\2/p' | sed -n 1p) || module=""
-    controller=$(a shell pm list packages --show-versioncode </dev/null 2>/dev/null | tr -d '\r' |
-        sed -n 's/^package:\(com\.[a-z.]*permissioncontroller\) versionCode:\([0-9]*\)$/\1@\2/p' | sed -n 1p) || controller=""
-    printf 'permission_module %s\npermission_controller %s\n' "${module:-none}" "${controller:-none}" >>"$OUT/run.txt"
-    vpn_fact "boot covariates build_id=$(one_word "$(sed -n 's/^build_id //p' "$OUT/run.txt")") security_patch=$(one_word "$(sed -n 's/^security_patch //p' "$OUT/image.txt")") play_update=$(one_word "$(sed -n 's/^play_update //p' "$OUT/image.txt")") permission_module=${module:-none} permission_controller=${controller:-none}"
+    module=$(apex_module 'com[.][a-z.]*[.]permission')
+    controller=$(device_says pm list packages --show-versioncode | fact_packages 'com[.][a-z.]*permissioncontroller')
+    controller=${controller%%$'\n'*}
+    printf 'permission_module %s\npermission_controller %s\n' "$module" "$controller" >>"$OUT/run.txt"
+    vpn_fact "boot covariates build_id=$(one_word "$(sed -n 's/^build_id //p' "$OUT/run.txt")") security_patch=$(one_word "$(sed -n 's/^security_patch //p' "$OUT/image.txt")") play_update=$(one_word "$(sed -n 's/^play_update //p' "$OUT/image.txt")") permission_module=$module permission_controller=$controller"
 }
 # The read before any change: the four changes' record (the apps fresh), the fixture's restricted settings, and the
 # notification shade (what adb's own notification says).
@@ -3492,7 +3499,7 @@ adb_trace() {
 #   dumpsys-vpn netid= state= owner= extra=   each VPN network (M2's vpn_agents), or "dumpsys-vpn none"
 #   check-urls hosts=<host,...|none> probes=<n>   the hosts of the connectivity check's URLs that dumpsys network_stack
 #            prints in its PROBE_ lines
-#   module networkstack=<package@code|none>   the NetworkStack module's version
+#   module networkstack=<package@code|none|unread>   the NetworkStack module's version
 #   trafficcontroller answer=printed|empty|in-netstats lines=<n>   its maps' dump (netd's on 10 to 12; from 13 part of
 #            dumpsys netstats), kept under build/gaps-runs, a cross-check only
 #   packages answer=read|empty listed=<n>   packages.txt written (lock_packages): each package's UID and the permissions of
@@ -3892,9 +3899,8 @@ lockdown() {
     checks=$(a shell dumpsys network_stack </dev/null 2>/dev/null | tr -d '\r') || checks=""
     printf '%s\n' "$checks" >"$KEEP/network_stack.txt"
     vpn_fact "reads check-urls hosts=$(grep -oE 'PROBE_[A-Z_]+ (https?://)?[A-Za-z0-9.-]+\.[A-Za-z]{2,}' <<<"$checks" | awk '{ h = $2; sub(/^https?:\/\//, "", h); print tolower(h) }' | sort -u | paste -sd, - | sed 's/^$/none/') probes=$(grep -cE 'PROBE_[A-Z_]+ ' <<<"$checks" || true)"
-    networkstack=$(a shell pm list packages --show-versioncode </dev/null 2>/dev/null | tr -d '\r' |
-        sed -n 's/^package:\(com\.[a-z.]*networkstack\) versionCode:\([0-9]*\)$/\1@\2/p' | sort | paste -sd, -) || networkstack=""
-    vpn_fact "reads module networkstack=${networkstack:-none}"
+    networkstack=$(device_says pm list packages --show-versioncode | fact_packages 'com[.][a-z.]*networkstack' | sort | paste -sd, -)
+    vpn_fact "reads module networkstack=$networkstack"
     if [ "$SDK_INT" -ge 33 ]; then
         vpn_fact "reads trafficcontroller answer=in-netstats lines=$(grep -c . "$KEEP/netstats-p1-after.txt" 2>/dev/null || echo 0)"
     else

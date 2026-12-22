@@ -81,6 +81,8 @@ mod lookups;
 mod model;
 mod naming;
 mod now;
+#[cfg(feature = "lab-trace")]
+pub mod packettrace;
 pub mod resolver;
 use resolver::{DnsConfig, Exchange, Exchanges};
 mod proxied;
@@ -1383,6 +1385,7 @@ impl Engine {
         #[cfg(feature = "lab-trace")]
         if handover.is_none() {
             labtrace::fresh_start(&*platform.clock());
+            packettrace::fresh_start(&*platform.clock());
         }
         let Handover {
             mut chain,
@@ -3817,7 +3820,9 @@ mod tests {
 
     /// The event loop on a socket pair in place of the tunnel, with the engine's listener on `listener`
     /// as `Shared` says; the app's end of the pair, and the network's changes, which the loop holds.
-    fn a_loop(listener: u16) -> io::Result<(Loop, tokio::net::UnixDatagram, watch::Sender<u64>)> {
+    pub(super) fn a_loop(
+        listener: u16,
+    ) -> io::Result<(Loop, tokio::net::UnixDatagram, watch::Sender<u64>)> {
         let shared = Arc::new(shared());
         shared.listener4.bound(listener);
         let (engine_end, app_end) = std::os::unix::net::UnixDatagram::pair()?;

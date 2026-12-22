@@ -31,5 +31,31 @@ rm -rf "$OUT" && mkdir -p "$OUT/classes"
 javac --release 17 -XDsuppressNotes -d "$OUT/classes" $(find "$HERE/src" "$HERE/test" -name '*.java') \
     "$ROOT/lab/gaps-observer/src/org/visadahyu/lab/gapsobserver/ObserverPackets.java" \
     "$ROOT/lab/gaps-probe/src/org/visadahyu/lab/gapsprobe/TunnelName.java"
+# What the tests write goes into one folder of this run's own, under build/, which goes when the script ends, however it
+# ends (Java's own is /tmp, which nothing empties: hundreds of folders a run). The tests run in the background, so that a signal
+# is acted on at once: it ends them before their folder goes. What a kill leaves goes with the next build.
+TMP="$OUT/tmp"
+TESTS=""
+leave() {
+    local status=$?
+    trap '' INT TERM HUP
+    trap - EXIT
+    [ -z "$TESTS" ] || { kill "$TESTS" 2>/dev/null && wait "$TESTS" 2>/dev/null; } || true
+    rm -rf "${TMP:?}"
+    exit "$status"
+}
+trap leave EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+trap 'exit 129' HUP
+mkdir -p "$TMP/files"
+# The tests' stderr holds the tools' own words about the tests' runs ("a smoke run: its rows ... are never promoted"), which
+# lab/promote.sh's reader would take for words about the run being promoted: it is shown only when a test fails.
+status=0
 # The tests read the published results.csv too, from the repository's root.
-java -Dgaps.root="$ROOT" -cp "$OUT/classes" org.visadahyu.lab.gapstools.GapsToolsTest
+java -Djava.io.tmpdir="$TMP/files" -Dgaps.root="$ROOT" -cp "$OUT/classes" org.visadahyu.lab.gapstools.GapsToolsTest 2>"$TMP/stderr" &
+TESTS=$!
+wait "$TESTS" || status=$?
+TESTS=""
+[ "$status" -eq 0 ] || cat "$TMP/stderr" >&2
+exit "$status"
