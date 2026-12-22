@@ -448,3 +448,20 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-12-22T02:12:32Z,20261222T020130Z-short-lived-api30-SM-A405FN,short-lived,30,-,smoke,-,done,rows in build
 2026-12-22T02:23:21Z,20261222T021237Z-carried-by-system-api30-SM-A405FN,carried-by-system,30,resolver,smoke,-,session,session 1 of 1 done
 2026-12-22T02:23:21Z,20261222T021237Z-carried-by-system-api30-SM-A405FN,carried-by-system,30,resolver,smoke,-,done,rows in build
+2026-12-22T02:34:32Z,20261222T022414Z-short-lived-api30-SM-A405FN,short-lived,30,-,m6,-,session,session 1 of 5 done
+2026-12-22T02:45:11Z,20261222T023432Z-carried-by-system-api30-SM-A405FN,carried-by-system,30,resolver,m6,-,session,session 1 of 5 done
+2026-12-22T02:55:33Z,20261222T024511Z-proc-net-api30-SM-A405FN,proc-net,30,-,m6,-,session,session 1 of 2 done
+2026-12-22T03:06:40Z,20261222T022414Z-short-lived-api30-SM-A405FN,short-lived,30,-,m6,-,session,session 2 of 5 done
+2026-12-22T03:17:19Z,20261222T023432Z-carried-by-system-api30-SM-A405FN,carried-by-system,30,resolver,m6,-,session,session 2 of 5 done
+2026-12-22T03:28:10Z,20261222T031719Z-vpn-seen-api30-SM-A405FN,vpn-seen,30,-,m6,-,session,session 1 of 2 done
+2026-12-22T03:38:55Z,20261222T032810Z-loopback-api30-SM-A405FN,loopback,30,-,m6,-,session,session 1 of 2 done
+2026-12-22T03:50:03Z,20261222T022414Z-short-lived-api30-SM-A405FN,short-lived,30,-,m6,-,session,session 3 of 5 done
+2026-12-22T04:00:43Z,20261222T023432Z-carried-by-system-api30-SM-A405FN,carried-by-system,30,resolver,m6,-,session,session 3 of 5 done
+2026-12-22T04:11:05Z,20261222T024511Z-proc-net-api30-SM-A405FN,proc-net,30,-,m6,-,session,session 2 of 2 done
+2026-12-22T04:11:05Z,20261222T024511Z-proc-net-api30-SM-A405FN,proc-net,30,-,m6,-,done,rows in build
+2026-12-22T04:22:15Z,20261222T022414Z-short-lived-api30-SM-A405FN,short-lived,30,-,m6,-,session,session 4 of 5 done
+2026-12-22T04:32:56Z,20261222T023432Z-carried-by-system-api30-SM-A405FN,carried-by-system,30,resolver,m6,-,session,session 4 of 5 done
+2026-12-22T04:43:44Z,20261222T031719Z-vpn-seen-api30-SM-A405FN,vpn-seen,30,-,m6,-,session,session 2 of 2 done
+2026-12-22T04:43:44Z,20261222T031719Z-vpn-seen-api30-SM-A405FN,vpn-seen,30,-,m6,-,done,rows in build
+2026-12-22T04:54:28Z,20261222T032810Z-loopback-api30-SM-A405FN,loopback,30,-,m6,-,session,session 2 of 2 done
+2026-12-22T04:54:28Z,20261222T032810Z-loopback-api30-SM-A405FN,loopback,30,-,m6,-,done,rows in build
