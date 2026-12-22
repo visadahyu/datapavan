@@ -2,8 +2,9 @@
 # debug build and the lab's byte fixtures are built once (lab/byte-count/build.sh), then lab/byte-count/run.sh moves known
 # bytes inside the tunnel and beside it on an emulator of each Android version the spike names, a job each, with the lab's
 # own server on the runner, and keeps each run's files (Android's counts by the shell and by the call an app may make, the
-# tunnel's own, the server's, the check's summary) as an artifact. A job is green only where its version passes; its summary
-# says which rule passes, what fails, or why the run could not be judged. It changes nothing CI runs, and runs only on
+# tunnel's own, the server's, the check's summary) as an artifact, which GitHub drops after 30 days: where they are kept then
+# is the record's to say. A job is green only where its version passes; its summary says what fails, or why the run could not
+# be judged. Its tools' self-tests are part of `scripts/check.sh lab`, which CI runs (ci.yml); the workflow itself runs only on
 # pushes to the spike's branch that change what it runs, or by hand. Chosen versions alone: one by hand, `gh workflow run
 # bytes-spike.yml --ref bh4-spike -f android=11`; on a push, those of a line "Bytes-spike-versions: 11 12" in its last
 # commit's message (lab/byte-count/check.py --matrix).
@@ -148,7 +149,7 @@ jobs:
     name: Android ${{ matrix.android }}
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
@@ -196,7 +197,7 @@ jobs:
         run: echo "zone=$(scripts/emulator-shard.sh zone)" >>"$GITHUB_OUTPUT"
 
       - name: The scripted cases
-        timeout-minutes: 42
+        timeout-minutes: 52
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -212,7 +213,7 @@ jobs:
           # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's
           # stop is on the run's line, and the step ends with the run's status.
           script: |
-            timeout -k 30 34m lab/byte-count/run.sh --serial emulator-5554 --out "build/byte-log/android-${{ matrix.android }}"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+            timeout -k 30 44m lab/byte-count/run.sh --serial emulator-5554 --out "build/byte-log/android-${{ matrix.android }}"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
 
       - name: The version's verdict
         if: always()

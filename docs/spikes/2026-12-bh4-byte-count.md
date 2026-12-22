@@ -4,7 +4,21 @@ DESIGN §13.3's BH4 asks, before Advanced states a surplus, for a spike: does An
 between two readings by [ADR 0025](../decisions/0025-guided-check-and-traffic-facts.md)'s method, let the product say that
 traffic went around its tunnel, on each Android version; and where it does not, that no surplus is stated there.
 
-**Status: Android 11 to 16 pass all that ran on them, each on one emulator, over three runs on 2026-12-22; Android 10 fails
+> **Being rewritten (2026-12-22).** A review of the first three runs found that the rule below can state traffic that never
+> went around, and that only Android 15 had a whole run. The rule, the check and the cases have changed since:
+> `lab/byte-count/check.py` says what they are now. The verdicts, tables and conclusions of this page are the first check's, and
+> hold no more until they are rewritten from a run of the new one on all seven versions. By the new check, none of the three runs
+> is whole: Android 10 fails `around` as before, and the other six are not judged. Two things the three runs show when read
+> again with it:
+>
+> - naming the download provider and the resolver is not enough. Google Play services moves bytes for other apps too, and
+>   Android counts them under those: with it left out, the rule states up to 309, 235 and 336 kB of an app that went nowhere but
+>   through the tunnel, on Android 12, 13 and 14. The new rule takes off what the tunnel carried for every app that may have
+>   Android count its traffic under another (`UPDATE_DEVICE_STATS`);
+> - in 19,219 windows of the apps inside, between any two snapshots of the three runs, the new rule goes at most 1.7 kB beyond
+>   what Android's own split leaves outside the VPN, which the shell can see and an app cannot.
+
+**Status, of the first check: Android 11 to 16 pass all that ran on them, each on one emulator, over three runs on 2026-12-22; Android 10 fails
 one expectation, `around`, twice, and holds it once a reading is taken before each replacement of the tunnel (`replaced`).**
 All seven repeat an inside app's bytes on the network beneath, so one rule serves them: a surplus is Android's count outside
 the VPN less the tunnel's own count. It never stated too much. It can state too little, and on Android 10 it showed only 23
@@ -129,7 +143,7 @@ run: its image does not hold up on GitHub's runners ([BH2's record](2026-12-bh2-
 
 It needs the maintainer's word, Advanced 0.2.1's tunnel off for its length, and this computer's firewall open to the phone on
 port 8798, TCP and UDP. The run changes no setting, so `mobile`, `switch` and `edge` are left out; it keeps the counts of the
-project's own apps and of Android's download provider alone, and stops if a call is up or a VPN is on. The shell may not make
+project's own apps, and the bytes alone of Android's services that move them for other apps, and stops if a call is up or a VPN is on. The shell may not make
 Android 11 count, so there each snapshot waits for the reader's own query.
 
 ```sh
