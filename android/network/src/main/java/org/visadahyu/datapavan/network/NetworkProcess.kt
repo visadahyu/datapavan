@@ -73,6 +73,8 @@ object NetworkProcess {
         synchronized(this) {
             if (!scheduled) {
                 scheduled = true
+                // Before anything of this process takes its memory (docs/network-memory.md, "Freed pages given back").
+                SmallPages.ask()
                 val app = context.applicationContext
                 val interactive = app.getSystemService(PowerManager::class.java)?.isInteractive != false
                 screenFlow.value = Screen(interactive, 0, 0)
