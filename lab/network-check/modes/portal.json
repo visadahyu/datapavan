@@ -1,0 +1,32 @@
+{
+  "mode": "portal",
+  "about": "A captive portal before anyone has signed in: names resolve, every HTTP request is sent to the portal's page, and nothing else passes.",
+  "source": "The lab's reading of a portal; RFC 8952 describes the parts, not one behaviour.",
+  "fragments": "drop",
+  "rules": [
+    {
+      "name": "portal-page",
+      "when": {
+        "proto": "tcp",
+        "port": [80],
+        "not_address": ["203.0.113.80/32", "2001:db8:3::80/128"],
+        "host": ["*"]
+      },
+      "do": {
+        "action": "page",
+        "body": "HTTP/1.1 302 Found\r\nLocation: http://page.lab.test/\r\nContent-Length: 0\r\nConnection: close\r\n\r\n",
+        "flags": "fin"
+      }
+    },
+    {
+      "name": "portal-silence",
+      "when": {
+        "not_address": ["203.0.113.80/32", "2001:db8:3::80/128", "198.51.100.53/32", "2001:db8:2::53/128"],
+        "not_port": [80]
+      },
+      "do": {
+        "action": "silence"
+      }
+    }
+  ]
+}

@@ -1,0 +1,19 @@
+{
+  "mode": "host-page-reset",
+  "about": "The same with the reset flag on the page itself.",
+  "source": "Bock et al., WOOT 2021, IV: a page in a packet that has the reset flag, and the connection dropped.",
+  "rules": [
+    {
+      "name": "host-page",
+      "when": {
+        "proto": "tcp",
+        "host": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "page",
+        "body": "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 70\r\nConnection: close\r\n\r\n<html><body>This page is not available on this network.</body></html>\n",
+        "flags": "reset"
+      }
+    }
+  ]
+}

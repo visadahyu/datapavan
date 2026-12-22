@@ -4,9 +4,12 @@
 published times and rates as the modes' files give them, and the cases the live tests are too short for."""
 
 import glob
+import hashlib
+import hmac
 import json
 import os
 import ssl
+import struct
 import sys
 import unittest
 
@@ -33,6 +36,24 @@ def hello(name):
 
 
 LISTED, ORDINARY = hello(labmap.LISTED), hello(labmap.ORDINARY)
+
+
+def name_in(data, partial=False):
+    return pk.client_hello(data, partial).name
+
+
+def initial(message, connection=bytes.fromhex("8394c8f03e515708"), offset=0):
+    """A client's QUIC version 1 Initial that carries message, sealed as RFC 9001 says but for its tag."""
+    secret = pk._expand(hmac.new(pk.QUIC_SALT, connection, hashlib.sha256).digest(), b"client in", 32)
+    plain = b"\x06" + struct.pack("!HH", 0x4000 | offset, 0x4000 | len(message)) + message
+    plain += bytes(max(0, 1140 - len(plain)))
+    cipher, nonce = pk.Aes128(pk._expand(secret, b"quic key", 16)), int.from_bytes(pk._expand(secret, b"quic iv", 12), "big")
+    sealed = b"".join(bytes(a ^ b for a, b in zip(plain[i:i + 16], cipher.block(
+        (nonce ^ 2).to_bytes(12, "big") + (2 + i // 16).to_bytes(4, "big")))) for i in range(0, len(plain), 16)) + bytes(16)
+    head = b"\0\0\0\1" + bytes([len(connection)]) + connection + b"\0\0" + struct.pack("!H", 0x4000 | len(sealed) + 4)
+    number = (2).to_bytes(4, "big")
+    mask = pk.Aes128(pk._expand(secret, b"quic hp", 16)).block(sealed[:16])
+    return bytes([0xC3 ^ mask[0] & 15]) + head + bytes(a ^ b for a, b in zip(number, mask[1:])) + sealed
 
 
 class Bench:
@@ -74,17 +95,59 @@ class Packets(unittest.TestCase):
             self.assertIsNone(pk.parse(raw))
 
     def test_client_hello(self):
-        self.assertEqual(pk.client_hello(LISTED), labmap.LISTED)
+        self.assertEqual(name_in(LISTED), labmap.LISTED)
         name = LISTED.index(labmap.LISTED.encode())
         end = name + len(labmap.LISTED)
-        self.assertIs(pk.client_hello(LISTED[:-1]), pk.MORE)
-        self.assertIs(pk.client_hello(LISTED[:name + 5], partial=True), pk.MORE)
-        self.assertEqual(pk.client_hello(LISTED[:end], partial=True), labmap.LISTED)
+        self.assertIs(name_in(LISTED[:-1]), pk.MORE)
+        self.assertIs(name_in(LISTED[:name + 5], partial=True), pk.MORE)
+        self.assertEqual(name_in(LISTED[:end], partial=True), labmap.LISTED)
         for size in range(len(LISTED)):
-            self.assertNotEqual(pk.client_hello(LISTED[:size]), labmap.LISTED)
-            self.assertEqual(pk.client_hello(LISTED[:size], partial=True) == labmap.LISTED, size >= end)
-        self.assertIs(pk.client_hello(b"GET / HTTP/1.1\r\n"), pk.NO_NAME)
-        self.assertIs(pk.client_hello(LISTED[name:]), pk.NO_NAME)
+            self.assertNotEqual(name_in(LISTED[:size]), labmap.LISTED)
+            self.assertEqual(name_in(LISTED[:size], partial=True) == labmap.LISTED, size >= end)
+        self.assertIs(name_in(b"GET / HTTP/1.1\r\n"), pk.NO_NAME)
+        self.assertIs(name_in(LISTED[name:]), pk.NO_NAME)
+
+    def test_records_and_other_messages(self):
+        cut = LISTED.index(labmap.LISTED.encode()) + 4
+        spread = b"".join(LISTED[:3] + len(part).to_bytes(2, "big") + part for part in (LISTED[5:cut], LISTED[cut:]))
+        self.assertIs(name_in(spread), pk.NO_NAME)
+        self.assertEqual(name_in(pk.joined_records(spread)), labmap.LISTED)
+        self.assertIs(name_in(pk.joined_records(spread[:-1])), pk.MORE)
+        self.assertEqual(pk.joined_records(LISTED), LISTED)
+        self.assertEqual(pk.http_host(b"GET / HTTP/1.1\r\nA: b\r\nhost: Listed.lab.test:80\r\n\r\n"), labmap.LISTED)
+        self.assertIs(pk.http_host(b"GET / HTTP/1.1\r\n\r\nHost: x"), pk.NO_NAME)
+        for data, fits in ((b"GET /x HTTP", True), (b"PATCH /x", False), (LISTED, True), (LISTED[:-1], False),
+                           (bytes.fromhex("000001000001000000000000"), False),
+                           (pk.dns_query(1, "a.test", pk.A), True), (b"ECHO 0\n", False)):
+            self.assertEqual(pk.known_protocol(data), fits, data)
+
+    def test_quic(self):
+        # AES-128: FIPS 197, appendix C.1. The keys of a client's Initial: RFC 9001, appendix A.1.
+        self.assertEqual(pk.Aes128(bytes(range(16))).block(bytes.fromhex("00112233445566778899aabbccddeeff")).hex(),
+                         "69c4e0d86a7b0430d8cdb78070b4c55a")
+        secret = pk._expand(hmac.new(pk.QUIC_SALT, bytes.fromhex("8394c8f03e515708"), hashlib.sha256).digest(),
+                            b"client in", 32)
+        self.assertEqual([pk._expand(secret, label, size).hex() for label, size in (
+            (b"quic key", 16), (b"quic iv", 12), (b"quic hp", 16))], [
+            "1f369613dd76d5467730efcbe3b1a22d", "fa044b2f42a3fd3b46fb255c", "9f50449e04a0e810283a1e9933adedd2"])
+        self.assertEqual(pk.quic_hello(initial(LISTED[5:])).name, labmap.LISTED)
+        # What the first datagram holds is read, also when the hello goes on in the next; the rest alone is nothing.
+        end = LISTED.index(labmap.LISTED.encode()) + len(labmap.LISTED)
+        self.assertEqual(pk.quic_hello(initial(LISTED[5:end])).name, labmap.LISTED)
+        self.assertIs(pk.quic_hello(initial(LISTED[5:end - 1])).name, pk.MORE)
+        self.assertIs(pk.quic_hello(initial(LISTED[end - 1:], offset=end - 6)).name, pk.NO_NAME)
+        for data in (b"", b"\xc0\0\0\0\1", bytes(1200), b"\xc0\0\0\0\2" + bytes(1200)):
+            self.assertIsNone(pk.quic_hello(data))
+
+    def test_pings_and_pieces(self):
+        ping = pk.parse(bytes.fromhex("4500001c000040004001") + b"\0\0" + bytes([192, 0, 2, 2, 198, 51, 100, 10]) +
+                        bytes([8, 0, 0, 0, 0, 7, 0, 1]))
+        self.assertEqual((ping.proto, ping.sport, ping.dport), (pk.ICMP, 7, 0))
+        whole = pk.udp_packet(CLIENT6, 1, SERVER6, 2, b"x")
+        self.assertFalse(pk.is_fragment(whole))
+        self.assertTrue(pk.is_fragment(whole[:6] + b"\x2c" + whole[7:]))
+        moved = pk.parse(pk.readdressed(pk.parse(whole), CLIENT6, SERVER6))
+        self.assertEqual(moved.raw, whole)
 
     def test_dns(self):
         question = pk.dns(pk.dns_query(7, "Listed.lab.test", pk.AAAA))
@@ -142,6 +205,80 @@ class Modes(unittest.TestCase):
             self.assertIs(b.open(1), False)
         b.time += 120
         self.assertIs(b.open(1), True)
+
+    def test_quic_residual_begins_late_and_lasts(self):
+        b = Bench("quic-name-residual")
+
+        def say(cport, data, sport=443, server=SERVER):
+            return b.box.handle(pk.udp_packet(CLIENT, cport, server, sport, data))
+        # The client's port must be the larger one, and the first datagram alone is read.
+        self.assertIs(say(400, initial(LISTED[5:])), True)
+        self.assertIs(say(5000, b"first"), True)
+        self.assertIs(say(5000, initial(LISTED[5:])), True)
+        b.time += 10
+        self.assertIs(say(5001, b"x"), True)
+        self.assertIs(say(6000, initial(LISTED[5:])), True)
+        self.assertIs(say(6000, b"at once"), True)
+        b.time += 0.06
+        self.assertIs(say(6000, b"later"), False)
+        self.assertIs(say(6001, b"another"), False)
+        self.assertIs(say(6001, b"another", sport=8443), True)
+        self.assertIs(b.box.handle(pk.udp_packet(SERVER, 443, CLIENT, 6000, b"answer")), True)
+        b.time += 179.9
+        self.assertIs(say(6002, b"x"), False)
+        b.time += 0.1
+        self.assertIs(say(6002, b"x"), True)
+
+    def test_an_unknown_protocol_is_dropped_for_60_seconds(self):
+        b = Bench("allow-protocol")
+        for sport, port_read in ((80, True), (8080, False)):
+            b.open(sport, sport=sport)
+            self.assertIs(b.say(sport, b"ECHO 0\n", sport=sport), True)
+            self.assertIs(b.say(sport, b"ECHO 1\n", sport=sport, at=7), not port_read)
+        b.time += 59
+        self.assertIs(b.say(80, b"ECHO 1\n", sport=80, at=7), False)
+        b.time += 59
+        self.assertIs(b.say(80, b"ECHO 1\n", sport=80, at=7), False)
+        b.time += 60
+        self.assertIs(b.say(80, b"ECHO 1\n", sport=80, at=7), True)
+        # One that fits in the first or the second packet is let be.
+        for cport, says in ((90, [b"GET / HTTP/1.1\r\n\r\n", b"x", b"y"]), (91, [b"x", b"GET / HTTP/1.1\r\n\r\n", b"y"])):
+            b.open(cport, sport=80)
+            self.assertEqual([b.say(cport, data, sport=80) for data in says], [True] * 3)
+
+    def test_how_far_a_box_reads(self):
+        for before, more, refused in ((60, 1, True), (60, 2, True), (60, 4, False), (101, 1, False)):
+            with self.subTest(before=before, more=more):
+                b = Bench("name-reset-patient")
+                b.open(1)
+                for number in range(more):
+                    self.assertIs(b.say(1, bytes(before), at=before * number), True)
+                self.assertIs(b.say(1, LISTED, at=before * more), not refused)
+
+    def test_hours(self):
+        b = Bench("hours")
+        seen = []
+        for second in range(12):
+            b.time = 1000 + second
+            b.open(second + 1)
+            seen.append(b.say(second + 1, LISTED))
+        self.assertEqual(seen, [False] * 3 + [True] * 3 + [False] * 3 + [True] * 3)
+
+    def test_packets_that_still_pass(self):
+        b = Bench("name-silence-later")
+        b.open(1)
+        self.assertIs(b.say(1, LISTED), True)
+        self.assertEqual([b.hear(1, b"x") for _ in range(7)], [True] * 5 + [False] * 2)
+        self.assertIs(b.say(1, b"x", at=len(LISTED)), False)
+
+    def test_a_diverted_question(self):
+        b = Bench("dns-diverted")
+        out, net = labmap.address("out", 4), labmap.address("net", 4)
+        self.assertIs(b.box.handle(pk.udp_packet(CLIENT, 7, out, 53, pk.dns_query(1, "x.test", pk.A))), False)
+        self.assertEqual((pk.parse(b.sent[-1]).src, pk.parse(b.sent[-1]).dst), (CLIENT, net))
+        self.assertIs(b.box.handle(pk.udp_packet(net, 53, CLIENT, 7, b"answer")), False)
+        self.assertEqual((pk.parse(b.sent[-1]).src, pk.parse(b.sent[-1]).payload), (out, b"answer"))
+        self.assertIs(b.box.handle(pk.udp_packet(CLIENT, 8, net, 53, pk.dns_query(1, "x.test", pk.A))), True)
 
     def test_rate(self):
         b = Bench("rate")

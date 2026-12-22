@@ -1,0 +1,18 @@
+{
+  "mode": "quic-name",
+  "about": "A QUIC flow whose first datagram names a listed server is dropped from that datagram on, both ways.",
+  "source": "The trigger of Zohaib et al., USENIX Security 2025, 3.2, 3.3 and 3.6: version 1, the flow's first datagram alone, the client's port above the server's. Dropping that one flow is the lab's own simpler act; quic-name-residual has the published one.",
+  "rules": [
+    {
+      "name": "quic-name",
+      "when": {
+        "proto": "udp",
+        "quic_name": ["listed.lab.test"],
+        "client_port_above": true
+      },
+      "do": {
+        "action": "silence"
+      }
+    }
+  ]
+}

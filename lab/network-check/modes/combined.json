@@ -1,0 +1,40 @@
+{
+  "mode": "combined",
+  "about": "Three at once: forged DNS answers and resets by the server name, for listed names, and no UDP to port 443.",
+  "source": "The lab's own: dns-forged-race, name-reset and udp-port together.",
+  "rules": [
+    {
+      "name": "dns-forged",
+      "when": {
+        "dns": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "answer",
+        "addresses": ["203.0.113.80", "2001:db8:3::80"],
+        "ttl": 60,
+        "authoritative": true,
+        "race": true
+      }
+    },
+    {
+      "name": "name-reset",
+      "when": {
+        "proto": "tcp",
+        "name": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "reset"
+      }
+    },
+    {
+      "name": "udp-port",
+      "when": {
+        "proto": "udp",
+        "port": [443]
+      },
+      "do": {
+        "action": "silence"
+      }
+    }
+  ]
+}

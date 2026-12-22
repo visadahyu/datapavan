@@ -1,7 +1,7 @@
 {
   "mode": "address-silence",
-  "about": "Nothing to or from one address passes, over TCP or UDP, whatever the name.",
-  "source": "Xue et al., IMC 2022, 5.2: packets to a blocked address are dropped, whatever the payload or port. (Its dropped pings are not copied: this box passes ICMP.)",
+  "about": "Nothing to or from one address passes, over TCP, UDP or ICMP, whatever the name.",
+  "source": "Xue et al., IMC 2022, 5.2: packets to a blocked address are dropped, whatever the payload or port, pings too.",
   "rules": [
     {
       "name": "address-silence",

@@ -1,7 +1,7 @@
 {
   "mode": "dns-nxdomain",
-  "about": "A question for a listed name is answered: no such name.",
-  "source": "The lab's own variant of dns-forged; [to read] a paper that measures forged NXDOMAIN.",
+  "about": "The same, in the path: the question never reaches the resolver.",
+  "source": "The lab's own variant of dns-nxdomain-race.",
   "rules": [
     {
       "name": "dns-nxdomain",
