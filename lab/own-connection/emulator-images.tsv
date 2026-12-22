@@ -1,0 +1,11 @@
+# BH7's spike's system images (lab/own-connection, .github/workflows/connection-spike.yml): the google_apis x86_64 image of
+# each Android version the spike runs on (DESIGN §13.3, BH7, names 15 and 17; 10, 12 and 16 beside 15, since Android's
+# freezer and its cut of the network in the background came between them; 17 does not hold up on GitHub's runners), pinned
+# as scripts/emulator-images.tsv pins CI's, by its revision, its archive's SHA-1 and size, and the device's
+# ro.build.fingerprint; scripts/emulator-image.sh reads this table where EMULATOR_IMAGES names it. The rows are those of
+# BH2's spike (lab/sensor-log/emulator-images.tsv, where each row's source is told).
+# android	api	package	revision	archive	sha1	bytes	fingerprint
+10	29	android-29	13	x86_64-29_r13.zip	50c2953ab13f312ed797a961577ee74a911d087d	1314706136	google/sdk_gphone_x86_64/generic_x86_64:10/QSR1.211112.011/13135432:userdebug/dev-keys
+12	31	android-31	14	x86_64-31_r14.zip	9aedd3e85cad7a479146f6858f4a94840c2a3f29	1470822277	google/sdk_gphone64_x86_64/emulator64_x86_64_arm64:12/SE1A.220826.008/10564458:userdebug/dev-keys
+15	35	android-35	9	x86_64-35_r09.zip	0103e6dab21290c4b9d16550a3ce99476f884eef	1738815903	google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys
+16	36	android-36	7	x86_64-36_r07.zip	c6bf44bdcd885bb902b4ba752d111a073ad7a817	1895447397	google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys
