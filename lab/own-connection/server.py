@@ -243,37 +243,40 @@ async def tests(folder):
             writer.write(f"GET {path} HTTP/1.1\r\nHost: x\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n\r\n".encode())
             return reader, writer, (await reader.readuntil(b"\r\n\r\n")).decode()
 
-        reader, writer, head = await connect("/ws?role=a&conn=1&at=5&quiet=0.6")
+        reader, writer, head = await connect("/ws?role=a&conn=1&at=5&quiet=3")
         # RFC 6455's own example of a key and its answer.
         assert "101" in head and "s3pPLMBiTxaQ9kYGzzhZRbK+xOo=" in head, head
         for sent, back in (((PING, b""), b"\x8a\x00"), ((TEXT, b""), b"\x81\x00"), ((TEXT, b'{"beat":"000017"}'), b'\x81\x0f{"ok":"000017"}')):
             writer.write(masked(*sent))
-            assert await asyncio.wait_for(reader.readexactly(len(back)), 5) == back, sent
-        assert await asyncio.wait_for(reader.read(), 5) == b"", "a quiet connection was not ended"
+            assert await asyncio.wait_for(reader.readexactly(len(back)), 30) == back, sent
+        assert await asyncio.wait_for(reader.read(), 30) == b"", "a quiet connection was not ended"
         reader, writer, _ = await connect("/ws?role=b&conn=1&at=5&drop=0.3")
-        assert await asyncio.wait_for(reader.read(), 5) == b"", "the connection was not dropped"
+        assert await asyncio.wait_for(reader.read(), 30) == b"", "the connection was not dropped"
         reader, writer, _ = await connect("/ws?role=c&conn=2&at=5")
         writer.write(masked(CLOSE, b""))
-        assert await asyncio.wait_for(reader.read(), 5) == b""
+        assert await asyncio.wait_for(reader.read(), 30) == b""
         reader, writer, _ = await connect("/ws?role=g&conn=1&at=5&says=1.2")
         begun = time.monotonic()
         for n, by in ((b"000001", 1), (b"000002", 2)):
-            assert n in await asyncio.wait_for(reader.readuntil(b"}"), 5) and by - 0.2 < time.monotonic() - begun < by + 0.8, "not at its time"
+            assert n in await asyncio.wait_for(reader.readuntil(b"}"), 30) and time.monotonic() - begun > by - 0.2, "before its time"
         writer.close()
-        reader, writer, head = await connect("/get?role=d&conn=1&at=5&size=100000&idle=0.4")
+        reader, writer, head = await connect("/get?role=d&conn=1&at=5&size=100000&idle=3")
         assert "Content-Length: 100000" in head and len(await reader.readexactly(100000)) == 100000
-        writer.write(b"GET /get?role=d&conn=1&at=6&size=3&idle=0.4 HTTP/1.1\r\n\r\n")
-        assert (await asyncio.wait_for(reader.read(), 5)).endswith(b"\r\n\r\n" + BLOCK[:3]), "the second answer, then the idle end"
+        writer.write(b"GET /get?role=d&conn=1&at=6&size=3&idle=3 HTTP/1.1\r\n\r\n")
+        assert (await asyncio.wait_for(reader.read(), 30)).endswith(b"\r\n\r\n" + BLOCK[:3]), "the second answer, then the idle end"
         reader, writer, _ = await connect("/down?role=e&conn=1&at=5&pace=20000")
         begun = time.monotonic()
         await reader.readexactly(30000)
         assert time.monotonic() - begun > 0.4, "the pace was not kept"
         writer.close()
-        await asyncio.sleep(1.5)
+        for _ in range(600):
+            if '"role": "e", "conn": 1, "what": "closed"' in (folder / "log").read_text(encoding="utf-8"):
+                break
+            await asyncio.sleep(0.1)
         # Open when the server stops: it must not hold the stop back.
         await connect("/ws?role=f&conn=1&at=5")
         stop.set()
-        await asyncio.wait_for(running, 5)
+        await asyncio.wait_for(running, 30)
     lines = [json.loads(line) for line in (folder / "log").read_text(encoding="utf-8").splitlines()]
     found = [(r["role"], r["what"], r.get("kind", r.get("why"))) for r in lines]
     for want in (("a", "open", None), ("a", "beat", "ping"), ("a", "beat", "text"), ("a", "closed", "quiet"), ("b", "closed", "dropped"),

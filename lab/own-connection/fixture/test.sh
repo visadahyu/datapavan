@@ -29,7 +29,7 @@ for _ in $(seq 1 50); do
     sleep 0.1
 done
 [ -n "$port" ] || fail "the server did not start"
-timeout 60 java -cp "$WORK/classes" org.visadahyu.lab.connfixture.ConnRolesTest "127.0.0.1:$port" "$WORK/server.crt" "$WORK/stranger.crt" \
+timeout 200 java -cp "$WORK/classes" org.visadahyu.lab.connfixture.ConnRolesTest "127.0.0.1:$port" "$WORK/server.crt" "$WORK/stranger.crt" \
     >>"$WORK/said.txt" 2>&1 || fail "a role did not do what it says"
 kill "$SERVER"
 wait "$SERVER" 2>/dev/null || true

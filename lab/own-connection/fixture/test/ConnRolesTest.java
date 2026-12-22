@@ -10,8 +10,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The fixture's roles on this computer against the lab's real server (fixture/test.sh), each for some seconds with short
- * periods: what each says of itself in its log. The server's own log is read by the script. On a computer TCP's keep-alive is
+ * The fixture's roles on this computer against the lab's real server (fixture/test.sh), each with short periods until it has
+ * done all it must, two minutes at most, so that a slow computer only takes longer: what each says of itself in its log. The server's own log is read by the script. On a computer TCP's keep-alive is
  * set by the JDK's own options, on Android by the socket's (ConnWork).
  */
 public final class ConnRolesTest {
@@ -44,12 +44,23 @@ public final class ConnRolesTest {
         }
     }
 
-    private static int failed;
+    /** What one role must have done. */
+    private static final class Check {
+        final java.util.function.BooleanSupplier holds;
+        final String what;
+        final Said said;
 
-    private static void check(boolean ok, String what, Said said) {
-        if (ok) return;
-        failed++;
-        System.err.println("ConnRolesTest: " + what + ": " + said.lines);
+        Check(java.util.function.BooleanSupplier holds, String what, Said said) {
+            this.holds = holds;
+            this.what = what;
+            this.said = said;
+        }
+    }
+
+    private static final List<Check> checks = new ArrayList<>();
+
+    private static void check(java.util.function.BooleanSupplier holds, String what, Said said) {
+        checks.add(new Check(holds, what, said));
     }
 
     public static void main(String[] args) throws Exception {
@@ -59,12 +70,13 @@ public final class ConnRolesTest {
         List<ConnRole> roles = new ArrayList<>();
         Map<String, Said> said = new java.util.LinkedHashMap<>();
         for (Map<String, String> asked : List.of(
-                Map.of("role", "ping", "do", "ws", "beat", "ping", "every", "1", "quiet", "5"),
+                Map.of("role", "ping", "do", "ws", "beat", "ping", "every", "1", "quiet", "60"),
                 Map.of("role", "message", "do", "ws", "beat", "message", "every", "1", "drop", "3"),
                 Map.of("role", "empty", "do", "ws", "beat", "empty", "every", "1"),
-                Map.of("role", "irregular", "do", "ws", "beat", "none", "says", "1.2.5"),
+                // A period all the same, so that a sign of life of its own would show.
+                Map.of("role", "irregular", "do", "ws", "beat", "none", "every", "1", "says", "1.2.5"),
                 Map.of("role", "stack", "do", "stack", "every", "1"),
-                Map.of("role", "poll", "do", "poll", "every", "3", "idle", "1", "size", "2000"),
+                Map.of("role", "poll", "do", "poll", "every", "8", "idle", "1", "size", "2000"),
                 Map.of("role", "kept", "do", "poll", "every", "1", "size", "300"),
                 Map.of("role", "stream", "do", "stream", "every", "2", "size", "160000"),
                 Map.of("role", "download", "do", "download", "pace", "20000"),
@@ -81,26 +93,33 @@ public final class ConnRolesTest {
             thread.setDaemon(true);
             thread.start();
         }
-        Thread.sleep(9000);
-        roles.forEach(ConnRole::stop);
-        Thread.sleep(500);
-        check(said.get("ping").count("kind=beat") >= 7 && said.get("ping").count("kind=open") == 1, "a ping each second on one connection", said.get("ping"));
-        check(said.get("message").count("kind=open") >= 2 && said.get("message").count("why=EOFException:server-closed") >= 1,
+        check(() -> said.get("ping").count("kind=beat") >= 7 && said.get("ping").count("kind=open") == 1, "a ping each second on one connection", said.get("ping"));
+        check(() -> said.get("message").count("kind=open") >= 2 && said.get("message").count("why=EOFException:server-closed") >= 1,
                 "opened again after the server dropped it", said.get("message"));
-        check(said.get("empty").count("kind=beat") >= 7, "an empty text each second", said.get("empty"));
-        check(said.get("irregular").count("kind=message") == 3 && said.get("irregular").count("kind=beat") == 0
+        check(() -> said.get("empty").count("kind=beat") >= 7, "an empty text each second", said.get("empty"));
+        check(() -> said.get("irregular").count("kind=message") == 3 && said.get("irregular").count("kind=beat") == 0
                 && said.get("irregular").count("kind=open") == 1, "only answers, three times", said.get("irregular"));
-        check(said.get("stack").count("kind=stack seconds=1") == 1 && said.get("stack").count("kind=beat") == 0, "TCP's keep-alive alone", said.get("stack"));
-        check(said.get("poll").count("kind=open") >= 2 && said.get("poll").count("why=server-closed-idle") >= 1, "a connection for each poll", said.get("poll"));
-        check(said.get("poll").held < 1500, "a poll's connection held after the server closed it", said.get("poll"));
-        check(said.get("kept").count("kind=open") == 1 && said.get("kept").count("kind=beat") >= 7, "polls on one connection", said.get("kept"));
-        check(said.get("stream").count("size=160000") >= 4, "large answers on one connection", said.get("stream"));
-        check(said.get("download").count("kind=open") == 1, "one download", said.get("download"));
-        check(said.get("idle").count("why=again") >= 2, "left idle, closed by the server, and again", said.get("idle"));
-        check(said.get("pool").count("why=left-idle") >= 2 && said.get("pool").count("kind=beat conn=1 ") == 2
+        check(() -> said.get("stack").count("kind=stack seconds=1") == 1 && said.get("stack").count("kind=beat") == 0, "TCP's keep-alive alone", said.get("stack"));
+        check(() -> said.get("poll").count("kind=open") >= 2 && said.get("poll").count("why=server-closed-idle") >= 1, "a connection for each poll", said.get("poll"));
+        // Held until its next request, it would be 7 s.
+        check(() -> said.get("poll").held < 5000, "a poll's connection held after the server closed it", said.get("poll"));
+        check(() -> said.get("kept").count("kind=open") == 1 && said.get("kept").count("kind=beat") >= 7, "polls on one connection", said.get("kept"));
+        check(() -> said.get("stream").count("size=160000") >= 4, "large answers on one connection", said.get("stream"));
+        check(() -> said.get("download").count("kind=open") == 1, "one download", said.get("download"));
+        check(() -> said.get("idle").count("why=again") >= 2, "left idle, closed by the server, and again", said.get("idle"));
+        check(() -> said.get("pool").count("why=left-idle") >= 2 && said.get("pool").count("kind=beat conn=1 ") == 2
                 && said.get("pool").count("kind=beat conn=2 ") == 3, "asked at its own times, then let go", said.get("pool"));
-        check(said.get("stranger").count("kind=open") == 0 && said.get("stranger").count("SSLHandshakeException") >= 1,
+        check(() -> said.get("stranger").count("kind=open") == 0 && said.get("stranger").count("SSLHandshakeException") >= 1,
                 "a server with another certificate is refused", said.get("stranger"));
+        long until = System.nanoTime() + 120_000_000_000L;
+        while (System.nanoTime() < until && !checks.stream().allMatch(check -> check.holds.getAsBoolean())) Thread.sleep(100);
+        roles.forEach(ConnRole::stop);
+        int failed = 0;
+        for (Check check : checks) {
+            if (check.holds.getAsBoolean()) continue;
+            failed++;
+            System.err.println("ConnRolesTest: " + check.what + ": " + check.said.lines);
+        }
         System.exit(failed == 0 ? 0 : 1);
     }
 }
