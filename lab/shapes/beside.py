@@ -10,7 +10,9 @@ What can be told apart depends on the path:
 - *Datagrams, directly or through a tool on the phone:* one leaves for each the engine counted, with the same payload. Every one in the capture must
   be one the engine counted, in order; how many it counted that never left is told.
 - *Connections, directly or through a tool:* the engine counts the app's own packets, and sends their bytes on over a connection of its
-  own, cut anew. Only bytes can be set beside each other; how many packets carried them is given for both.
+  own, cut anew. Only bytes can be set beside each other; how many packets carried them is given for both. Each side sends some
+  again by itself, unseen by the other: the network's what was lost there, and the phone what an app was slow to acknowledge, which
+  the engine counts at each crossing (seen on a busy computer: 114 bytes of 715,112, one packet). So the bytes agree within a hundredth.
 - *Through the WireGuard tunnel:* each packet of the app, a bare acknowledgement too, is one message of the tunnel, of its length padded to 16
   bytes. The counts are of all packets, and an upload the engine counted may be lost before it left.
 
@@ -25,7 +27,7 @@ from tracefile import TCP, UDP, Packet
 MTU = 1420
 # How far the two wall clocks may be apart, and how much later than the engine's last count a queue on the phone may let the last packet go.
 NEAR_MS, LATE_MS = 5_000, 60_000
-# What a connection may carry beyond what the app wrote, in a hundred: bytes sent again.
+# What a connection may carry on either side beyond the other, in a hundred: bytes sent again there.
 AGAIN = 1
 
 
@@ -123,7 +125,7 @@ def _why(b, what):
         why.append(f"{captured} {what} came, {engine} counted")
     for count, words in ((2, "sent"), (3, "received")):
         engine, captured = b.total(0, count), b.total(1, count)
-        if not engine <= captured <= engine * (100 + AGAIN) / 100:
+        if abs(captured - engine) * 100 > AGAIN * min(engine, captured):
             why.append(f"{captured} bytes {words} on connections, {engine} counted")
     return why
 

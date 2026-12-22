@@ -104,7 +104,11 @@ class Compare(unittest.TestCase):
         for more, fits in ((ups[: len(ups) // 200], True), (ups[: len(ups) // 50], False)):
             again = Trace(cut.wall_start, 0, sorted(cut.events + [cut.events[i] for i in more], key=lambda p: p.us))
             self.assertEqual(not compare(trace, log, plan, APP, seen(again)).why, fits)
-        self.assertIn("bytes sent on connections", compare(trace, log, plan, APP, seen(cut, lost=ups[7:8])).why[0])
+        # The other way round: what the phone sent again to an app, or an app into the tunnel, is counted at each crossing and never leaves so.
+        for less, fits in ((ups[7:8], True), (ups[: len(ups) // 200], True), (ups[: len(ups) // 50], False)):
+            why = compare(trace, log, plan, APP, seen(cut, lost=less)).why
+            self.assertEqual(not why, fits)
+        self.assertIn("bytes sent on connections", why[0])
 
     def test_the_tunnels_messages(self):
         self.assertEqual([padded(n) for n in (29, 32, 33, 1405, 1408, 1409, 1420, 1500)], [32, 32, 48, 1408, 1408, 1420, 1420, 1500])
