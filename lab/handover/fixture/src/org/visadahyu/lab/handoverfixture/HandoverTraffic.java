@@ -49,6 +49,9 @@ import java.util.concurrent.atomic.AtomicLong;
  * Asked for a gap (run.sh does so on Android 10), the first four leave at least that many milliseconds between two sends of a
  * thread inside the VPN. What is watched is watched as closely: the way a new UDP socket gets is still asked every 2 ms, and
  * as soon as it is not the VPN's, each thread sends.
+ *
+ * Told to rest ({@link #rest}), every kind stops sending and keeps what it has open, as an app does that waits for nothing; the way
+ * a new UDP socket gets is asked on, which sends nothing.
  */
 final class HandoverTraffic {
     private static final String TAG = "HandoverFixture";
@@ -63,8 +66,8 @@ final class HandoverTraffic {
     /** How many connections and lookups {@link #ask} asks, and DNS's word for a name that does not exist (RFC 1035). */
     private static final int ASKED = 5;
     private static final int NO_SUCH_NAME = 3;
-    /** No case is meant to go on for longer: one never halted ends. */
-    private static final long MOST_MS = 240_000;
+    /** No case is meant to go on for longer: one never halted ends. The longest waits for the network part's own five minutes. */
+    private static final long MOST_MS = 1_200_000;
 
     private final InetSocketAddress server;
     private final String run;
@@ -74,6 +77,7 @@ final class HandoverTraffic {
     private final int gap;
     private final long until = SystemClock.elapsedRealtime() + MOST_MS;
     private volatile boolean halted;
+    private volatile boolean resting;
     /** Since when, by the time since boot, the app has been without the VPN, as {@code udp-new} last found; 0 inside it. */
     private volatile long outside;
 
@@ -162,6 +166,14 @@ final class HandoverTraffic {
         if (traffic != null) traffic.halted = true;
     }
 
+    /** The case's traffic rests, or goes on again. */
+    static void rest(String name, boolean rests) {
+        HandoverTraffic traffic = RUNNING.get(name);
+        if (traffic == null) return;
+        traffic.resting = rests;
+        out("run=" + traffic.run + " case=" + name + " kind=" + (rests ? "rests" : "resumes") + " at=" + System.currentTimeMillis());
+    }
+
     /** The lab's server must be the emulator's host: no case can send to a host outside the lab. */
     static InetSocketAddress address(String server) {
         String[] parts = server == null ? new String[0] : server.split(":");
@@ -171,8 +183,14 @@ final class HandoverTraffic {
         return new InetSocketAddress(parts[0], port);
     }
 
+    private boolean over() {
+        return halted || SystemClock.elapsedRealtime() >= until;
+    }
+
+    /** Whether the case goes on; while its traffic rests, once it no longer does. */
     private boolean going() {
-        return !halted && SystemClock.elapsedRealtime() < until;
+        while (resting && !over()) SystemClock.sleep(20);
+        return !over();
     }
 
     /**
@@ -325,7 +343,7 @@ final class HandoverTraffic {
         long sent = 0;
         ArrayDeque<FileDescriptor> kept = new ArrayDeque<>();
         ArrayDeque<Long> since = new ArrayDeque<>();
-        while (going()) {
+        while (!over()) {
             while (!since.isEmpty() && SystemClock.elapsedRealtime() - since.peek() >= KEPT_MS) {
                 since.remove();
                 Os.close(kept.remove());
@@ -337,7 +355,7 @@ final class HandoverTraffic {
                 way = way(socket);
                 long now = SystemClock.elapsedRealtime();
                 if (!way.equals(last)) sent = 0;
-                if (now - sent >= (way.equals("inside") ? gap : outside != 0 && now - outside >= 1_000 ? 200 : 20)) {
+                if (!resting && now - sent >= (way.equals("inside") ? gap : outside != 0 && now - outside >= 1_000 ? 200 : 20)) {
                     byte[] mark = mark(sum.kind, sum.next(), way, port(socket));
                     Os.write(socket, mark, 0, mark.length);
                     sum.sent(way);
