@@ -690,6 +690,19 @@ in_time() {
     tenths=${tenths%s}
     [ "$tenths" != - ] && [ "$((10#${tenths/./}))" -lt 45 ]
 }
+# Whether a timed result took from a second to under 2.5 s.
+a_trial() {
+    local tenths=${1#*/}
+    tenths=${tenths%s}
+    [ "$tenths" != - ] && [ "$((10#${tenths/./}))" -ge 10 ] && [ "$((10#${tenths/./}))" -lt 25 ]
+}
+# Whether both pairs and a target's own DoH are on trial together: their holds have ended, and nothing asked them since.
+dropped_on_trial() {
+    local now
+    now=$(holds)
+    grep -qx 'odoh lab-relay lab-target-a failed 0' <<<"$now" && grep -qx 'odoh lab-relay lab-target-b failed 0' <<<"$now" &&
+        grep -qx 'doh-target lab-target-[ab] failed 0' <<<"$now"
+}
 control=""
 for i in 1 2 3; do
     fresh_resolver
@@ -725,6 +738,30 @@ said="the control, the ways afresh before each:$control; then the first lookup $
 [ "$answered" -eq "$ANSWERED_AFTER" ] ||
     fail "not validated and not behind a portal, ODoH dropped: $answered of the $ANSWERED_AFTER lookups after the first answered by a preset within their deadline ($said; the holds$found)"
 [[ "$(way)" == preset* ]] || fail "not validated and not behind a portal, ODoH dropped: the way is not a preset ($said)"
+# And a lookup that finds the dropped ways' holds ended, waited for here: whether one of the six does is chance, and
+# without the repair (Ladder::overdue) the six passed in three of five runs. On trial, the dropped ways have a second
+# before the lookup goes on to the preset; Android 10 asks for AAAA and then A, so two seconds there. Without the repair no
+# lookup that finds one takes under 2.5 s, since a dropped way fails no sooner, and one that finds these three is past its
+# deadline. So only a time from 1 to 2.5 s shows the repair. A quicker one found them held again by another app's lookup,
+# and shows nothing, as does a slower one within the deadline: waited for again, three times in all.
+shown=""
+due=""
+for i in 1 2 3; do
+    if ! within 75 dropped_on_trial; then
+        due="$due; $i: not on trial together within 75 s ($(holds | paste -sd, -))"
+        continue
+    fi
+    name="name-${stamp}3$i.dnslab.test"
+    doh_mark=$(mark doh)
+    dot_mark=$(mark dot)
+    got=$(timed "$name")
+    due="$due; $i: $got"
+    [[ "$got" == 10.53.0.* ]] && in_time "$got" && { asked doh "$name" "$doh_mark" || asked dot "$name" "$dot_mark"; } ||
+        fail "ODoH dropped: a lookup that found the dropped ways' holds ended was not answered by a preset within its deadline (${due#; }; $said)"
+    a_trial "$got" && { shown=yes; break; }
+done
+[ -n "$shown" ] || fail "ODoH dropped: no lookup of three found the dropped ways' holds ended and was answered after their second (${due#; }; $said)"
+ok "ODoH dropped, the dropped ways' holds ended: a preset answered once they had had their second (${due#; })"
 ok "not validated and not behind a portal, ODoH dropped: $answered of the $ANSWERED_AFTER lookups after the first answered by a preset within their deadline, none in the control ($said)"
 all_pass
 dump dns-strict off dns-validated "$validated_again" dns-portal android >/dev/null
