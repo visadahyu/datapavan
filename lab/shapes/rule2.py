@@ -6,8 +6,8 @@ R2 is R1 with one thing changed, where steadiness is read from: not the spread o
 The window, the size of a small packet, the share of small ones, the least rate, the hold and what a packet is are R1's, and so is
 how statements are made of windows. It looks at each flow of an app by itself, since a rhythm is one stream's:
 
-- **The step** is the gap the flow typically waits: the smallest one such that gaps no longer than it make up at least half of the time
-  between the window's first and last packet. Packets sent at once have gaps of nought and weigh nothing.
+- **The step** is the middle one of the gaps between the window's packets, in order of length; of two in the middle the shorter. Pauses, a
+  burst after a late wake-up or a control packet between two frames do not move it while most gaps are the sender's own.
 - **In rhythm:** from the first packet hop to the one nearest to a step later, if it lies within `near_pm` of a step of that moment, and on
   from there; where none does, begin anew at the next packet. The time hopped over is in rhythm, but for a hop that passes over a packet
   right after one that did: there the flow sends faster than its step. One packet passed over now and then is a call's control packet
@@ -22,7 +22,6 @@ statements as a description.
 
 All arithmetic is in whole numbers, as R1's.
 """
-from bisect import bisect_left
 from dataclasses import dataclass
 
 import rules
@@ -78,15 +77,9 @@ class R2:
 
 
 def step(moments):
-    """The step of packets sent at `moments`, in order: the smallest of their gaps such that the gaps no longer than it make up at least
-    half of the time from the first to the last. 0 where there is no such time."""
+    """The step of packets sent at `moments`, in order: the median of their gaps, of two in the middle the shorter. 0 where there is none."""
     gaps = sorted(b - a for a, b in zip(moments, moments[1:]))
-    whole, so_far = sum(gaps), 0
-    for gap in gaps:
-        so_far += gap
-        if 2 * so_far >= whole:
-            return gap
-    return 0
+    return gaps[(len(gaps) - 1) // 2] if gaps else 0
 
 
 def slow_enough(step_us, min_per_s):
@@ -98,23 +91,26 @@ def in_rhythm(moments, step_us, near_pm):
     """How many microseconds of `moments` are hopped over, a step or nearly at a time, without the hops that pass over packets one after
     the other: any step has a packet near its end where packets come at twice its rate or more."""
     moments = sorted(set(moments))  # packets of one microsecond are one moment, and none passes over another
+    n, reach = len(moments), near_pm * step_us // 1000
     covered = at = 0
+    after = 0  # the first packet no earlier than one step after `at`
     passed = False  # whether the last hop passed over a packet
-    reach = near_pm * step_us // 1000
-    n = len(moments)
     while at < n:
-        here = moments[at]
-        due = here + step_us
-        # The first packet at or after the moment one is due, and the one before it: the nearest is one of the two.
-        after = bisect_left(moments, due, at + 1)
-        near = [i for i in (after - 1, after) if at < i < n and abs(moments[i] - due) <= reach]
-        if near:
-            to = min(near, key=lambda i: abs(moments[i] - due))  # of two equally near the earlier
-            if not (passed and to > at + 1):
-                covered += moments[to] - here
-            at, passed = to, to > at + 1
-        else:
+        due = moments[at] + step_us
+        after = max(after, at + 1)
+        while after < n and moments[after] < due:
+            after += 1
+        to, off = None, reach + 1
+        if after - 1 > at:
+            to, off = after - 1, due - moments[after - 1]
+        if after < n and moments[after] - due < off:  # of two equally near the earlier
+            to, off = after, moments[after] - due
+        if to is None or off > reach:
             at += 1
+            continue
+        if not (passed and to > at + 1):
+            covered += moments[to] - moments[at]
+        at, passed = to, to > at + 1
     return covered
 
 

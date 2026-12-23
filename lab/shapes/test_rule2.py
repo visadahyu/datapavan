@@ -43,17 +43,14 @@ def sent(gaps_us, small=None):
 
 
 class Step(unittest.TestCase):
-    def test_half_of_the_time_lies_in_gaps_no_longer(self):
+    def test_the_middle_gap(self):
         step = lambda *gaps: rule2.step([us for us, _ in sent(gaps)])
-        self.assertEqual(step(20, 20, 20), 20)
-        # 20 + 20 of 80 is just half; of 81 it is less.
-        self.assertEqual(step(20, 40, 20), 20)
-        self.assertEqual(step(20, 41, 20), 41)
-        self.assertEqual(step(41, 20, 20), 41)
+        self.assertEqual([step(20), step(30, 10), step(30, 10, 20), step(40, 30, 10, 20)], [20, 10, 20, 20])
 
-    def test_packets_sent_at_once_weigh_nothing(self):
-        # Three out of four gaps are nought: the median gap would be too.
-        self.assertEqual(rule2.step([us for us, _ in sent([0, 0, 0, 40] * 9)]), 40)
+    def test_what_does_not_move_it(self):
+        # A pause of a minute, five packets at once after it, a control packet in every fourth frame.
+        self.assertEqual(rule2.step([us for us, _ in sent([20] * 7 + [60_000, 0, 0, 0, 0])]), 20)
+        self.assertEqual(rule2.step([us for us, _ in sent([20, 20, 20, 7, 13] * 9)]), 20)
 
     def test_none(self):
         for moments in ([], [7], [7, 7, 7]):
