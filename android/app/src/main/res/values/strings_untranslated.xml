@@ -141,5 +141,5 @@
     <string name="number_signs_airplane">Airplane mode turns off the phone\'s mobile radio, for as long as it is on. If Wi-Fi is on, calls over Wi-Fi can still go through your operator: turn Wi-Fi off too.</string>
     <string name="number_signs_limits">No ordinary app can see what is on your SIM, what the SIM does, or that your number was moved. Datapavan cannot either.</string>
     <!-- The page's last line in the app; %1$s is a web address -->
-    <string name="number_sources">The source of each point here is on this page\'s copy on the web: %1$s</string>
+    <string name="number_sources">The sources of each part are on this page\'s copy on the web: %1$s</string>
 </resources>

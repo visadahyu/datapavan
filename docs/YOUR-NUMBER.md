@@ -52,7 +52,7 @@ Each row is one string of the page and the sources that carry it, by their keys 
 | aosp-airplane | Android's source, Android 17: ServiceStateTracker | https://android.googlesource.com/platform/frameworks/opt/telephony/+/android-17.0.0_r2/src/java/com/android/internal/telephony/ServiceStateTracker.java | 2026-12-23 |
 | aosp-keyguard | Android's source, Android 17: the lock screen's words on the PIN and the PUK | https://android.googlesource.com/platform/frameworks/base/+/android-17.0.0_r2/packages/SystemUI/res-keyguard/values/strings.xml | 2026-12-23 |
 | aosp-settings | Android's source, Android 10 and 17: the settings' words on the lock of the SIM | https://android.googlesource.com/platform/packages/apps/Settings/+/android-17.0.0_r2/res/values/strings.xml | 2026-12-23 |
-| aosp-stk | Android's source: the SIM Toolkit | https://android.googlesource.com/platform/packages/apps/Stk/+/android-17.0.0_r2/src/com/android/stk/StkAppService.java | 2026-11-14 |
+| aosp-stk | Android's source, Android 17: the SIM Toolkit | https://android.googlesource.com/platform/packages/apps/Stk/+/android-17.0.0_r2/src/com/android/stk/StkAppService.java | 2026-12-23 |
 | cisa-2024 | CISA, Mobile Communications Best Practice Guidance, December 2024 | https://www.cisa.gov/sites/default/files/2024-12/guidance-mobile-communications-best-practices.pdf | 2026-12-23 |
 | eff-2fa | EFF, How to: Enable Two-factor Authentication | https://ssd.eff.org/module/how-enable-two-factor-authentication | 2026-12-23 |
 | eff-encryption | EFF, What Should I Know About Encryption? | https://ssd.eff.org/module/what-should-i-know-about-encryption | 2026-12-23 |

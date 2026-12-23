@@ -16,6 +16,7 @@ What it holds:
 - each messenger's help page in the app is one of the sources of the text before it, read on the day the page shows;
 - no country in any of the page's strings or its sources' names and addresses;
 - none of ADR 0025's words that judge, in any of these strings or the SIM's (sim_*);
+- the address the app gives for the sources is the page the site's build writes, and the release opens it once it is live;
 - the care a line takes, where losing it can cost someone an account or their safety: its phrases, in their order (KEEPS).
 """
 import datetime
@@ -27,6 +28,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SCREEN = ROOT / "android/app/src/main/java/org/visadahyu/datapavan/ui/NumberScreen.kt"
 RECORD = ROOT / "docs/YOUR-NUMBER.md"
+RELEASE = ROOT / "docs/RELEASE.md"
+BUILD = ROOT / "scripts/build-site.sh"
 VALUES = ROOT / "android/app/src/main/res/values"
 
 # Countries by their English names: on a phone that may be searched, no line or link of the page names one (ADR 0047).
@@ -182,6 +185,19 @@ def check(page):
     return bad
 
 
+def address(screen, build, release):
+    """The one address of the page's copy on the web, in the app, in the site's build and in the release's steps."""
+    named = re.search(r'\$\{Release\.WEBSITE\}/([a-z-]+)/"', screen)
+    if not named:
+        return ["NumberScreen.kt: no address of the page's copy on the web"]
+    bad = []
+    if f"site/content/{named[1]}\"" not in build:
+        bad.append(f"scripts/build-site.sh does not write the page the app names, /{named[1]}/")
+    if f"https://datapavan.org/{named[1]}/" not in release:
+        bad.append(f"docs/RELEASE.md does not open /{named[1]}/ after the deploy")
+    return bad
+
+
 def keeps(name, text):
     """What of KEEPS the string does not say, or says out of order."""
     at = 0
@@ -266,21 +282,27 @@ def self_test():
     for name, phrases in KEEPS.items():
         for phrase in phrases:
             cases[f"{name} without \"{phrase}\""] = (f"{name} does not say", screen, record, {**words, name: words[name].replace(phrase, "")})
+    build, release = BUILD.read_text(encoding="utf-8"), RELEASE.read_text(encoding="utf-8")
+    links = {"another address in the app": (swap(screen, "/your-number/", "/your-sim/"), build, release),
+             "no address in the app": (swap(screen, "/your-number/", ""), build, release),
+             "a page the build does not write": (screen, swap(build, "content/your-number", "content/number"), release),
+             "a release that does not open the page": (screen, build, swap(release, "datapavan.org/your-number/", "datapavan.org/"))}
     failed = [f"the page as it is: {check(Page(screen, record, words))}"] if check(Page(screen, record, words)) else []
     for name, (said, *inputs) in cases.items():
         found = check(Page(*inputs))
         if not any(said in line for line in found):
             failed.append(f"{name}: not caught ({found})")
+    failed += [f"{name}: not caught" for name, texts in links.items() if not address(*texts)]
     if failed:
         sys.exit("number-page.py self-test: " + "; ".join(failed))
-    print(f"number-page.py self-test: {len(cases)} broken copies caught")
+    print(f"number-page.py self-test: {len(cases) + len(links)} broken copies caught")
 
 
 def main(argv):
     if argv == ["--self-test"]:
         return self_test()
     page = Page.load()
-    bad = check(page)
+    bad = check(page) + address(*(f.read_text(encoding="utf-8") for f in (SCREEN, BUILD, RELEASE)))
     if bad:
         sys.exit("\n".join(bad))
     if len(argv) == 2 and argv[0] == "--site":

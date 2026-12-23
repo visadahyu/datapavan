@@ -10,7 +10,7 @@ All notable changes to this project are documented here. The format follows
 
 - "Your number and your SIM", a page under "Phone" in both editions and on the website (ADR 0050, decision 3): what a code by
   SMS proves and what to use in its place, the second step of Telegram, WhatsApp and Signal with a link to each one's own help
-  page, a PIN for the SIM, and what an operator and a SIM can and cannot do. Each point has its source, on the website's page
+  page, a PIN for the SIM, and what an operator and a SIM can and cannot do. Each part has its sources, on the website's page
   and in docs/YOUR-NUMBER.md. In English only so far.
 - Above the apps that the phone's own software installed, the SIM in the phone at that moment: its operator's name, codes and
   country as Android gives them to any app, with no new permission, and whether the SIM gives Datapavan special rights
