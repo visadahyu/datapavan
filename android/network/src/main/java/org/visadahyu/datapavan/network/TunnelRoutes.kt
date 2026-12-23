@@ -20,8 +20,10 @@ package org.visadahyu.datapavan.network
  * the tunnel, let no app past it that a default route would not, and leave no filter to be put under.
  *
  * **What it costs.** While the routes are in halves, an app inside can be sent packets by the network beneath as well, as with no
- * VPN, and one that listens answers them past the tunnel (ADR 0034 says who can send what); and each change of them is one more moment in which apps go out directly, as each setup is, with the list of apps and the
- * addresses kept: 2 to 38 ms in run 51076539201.
+ * VPN, and one that listens answers them past the tunnel (ADR 0034 says who can send what). Each change of them is one more setup of
+ * the tunnel, with the list of apps and the addresses kept: a moment in which apps go out directly, 2 to 38 ms in run 51076539201,
+ * and one that can cut the apps' TCP connections though the engine keeps them all (`NetworkVpnService.setUpAgain` says how). So it
+ * waits for a moment in which nothing moves ([due]).
  */
 internal object TunnelRoutes {
     /** An address and its prefix's length, as `VpnService.Builder.addRoute` takes them. */
@@ -43,29 +45,28 @@ internal object TunnelRoutes {
     const val TOLD_MS = 5 * 60_000L
 
     /**
-     * How long a tunnel's routes stay in halves at the most, by the time since boot, sleep counted, where no quiet moment came; and
-     * how long in a day an update that is being installed counts ([UpdateComing.left]).
+     * How long after an install or update the routes stay in halves at the most where an app goes through a tool or a tunnel, by the
+     * time since boot, sleep counted, where no quiet moment came ([most]); and how long in a day an update that is being installed
+     * counts ([UpdateComing.left]).
      */
     const val MOST_MS = 60 * 60_000L
 
-    /** How soon the end of the halves is asked for again where a setup at [MOST_MS] did not bring it. */
+    /** How soon the end of the halves is asked for again where a setup at their [most] did not bring it. */
     private const val AGAIN_MS = 60_000L
 
-    /** What to do about routes in halves at a look, five minutes after the start, at a screen-off, and at [MOST_MS]. */
-    enum class Look { WAIT, QUIET, NOW }
-
     /**
-     * Routes that [mayBeWhole] are made so at a quiet moment, whatever the screen does; at once where no app goes through a tool
-     * or a tunnel ([routed]), which alone has something to lose by a setup, and once they were halved for [MOST_MS].
+     * For how long at the most the setup waits for a quiet moment once the routes may be whole. Where no app goes through a tool or a
+     * tunnel ([routed]), for as long as every app is spared ([spare]): what it breaks off then may be a call, or an upload that cannot
+     * go on, and none goes out past its tool; while all along the network beneath can reach every app that listens. Where one does,
+     * to the end of the hour after the install.
      */
-    fun look(mayBeWhole: Boolean, routed: Boolean, halvedFor: Long): Look = when {
-        !mayBeWhole -> Look.WAIT
-        !routed || halvedFor >= MOST_MS -> Look.NOW
-        else -> Look.QUIET
-    }
+    fun most(routed: Boolean, spare: Long = QuietMoment.SPARE_MS): Long = if (routed) MOST_MS - TOLD_MS else spare
 
-    /** In how many ms to look again: as the routes may be whole ([wholeIn]), then at [MOST_MS], and after that again and again. */
-    fun nextLook(wholeIn: Long, halvedFor: Long): Long = if (wholeIn > 0) wholeIn else (MOST_MS - halvedFor).coerceAtLeast(AGAIN_MS)
+    /** What is due about routes in halves that [mayBeWhole], and could be for [waited] ms already; null while they may not. */
+    fun due(mayBeWhole: Boolean, waited: Long, most: Long): QuietMoment.Due? = if (mayBeWhole) QuietMoment.due(waited, most) else null
+
+    /** In how many ms to look again: as the routes may be whole ([wholeIn]), then at their [most], and after that again and again. */
+    fun nextLook(wholeIn: Long, waited: Long, most: Long): Long = if (wholeIn > 0) wholeIn else (most - waited).coerceAtLeast(AGAIN_MS)
 
     /**
      * In how many ms a tunnel in halves may have whole routes, 0 for now: once an update that is [coming] no longer counts, and

@@ -877,7 +877,8 @@ post](https://mullvad.net/en/blog/dns-traffic-can-leak-outside-the-vpn-tunnel-on
 resolver's sockets as ones a VPN's rules do not hold. So the tunnel is set up again only for another list of apps left out, all changes at once and at a quiet moment, for a network that uses its
 addresses, whose common set then comes back at the next start alone (ADR 0041's amendment of that day), at the end of
 a hold, and below Android 17 twice around an update of Advanced, whose routes are then in halves for some minutes (ADR 0034's amendment
-of that day); and the old engine hands the new one its chain, resolver, stand-ins, names and
+of that day). Each can cut apps' open connections as well, so the ones that can wait do so for a moment in which no app moves
+anything (ADRs 0034 and 0041, amended on 2026-12-23). And the old engine hands the new one its chain, resolver, stand-ins, names and
 counters before the new one reads a packet, so that a chained app's traffic goes its way again from the new tunnel's first
 packet. What routers beyond it answer, "fragmentation needed" or "packet
 too big", reaches the app with their MTU. The engine does not answer "too large" itself: an independent review found
@@ -887,7 +888,8 @@ make-before-break setup with the chain carried over among it; phones in unit 11b
 0044](decisions/0044-udp-mapping-and-budgets.md), "How it is built".
 
 The tunnel set up again keeps the flows, 2026-11-16 (unit 12b, ADR 0044), built by a fresh agent from a written brief.
-Since 2026-12-22 only the debug builds' check takes this way, since no MTU sets the tunnel up again.
+Since 2026-12-22 no MTU sets the tunnel up again: what takes this way is the setup of the routes around an update of Advanced (ADR 0034),
+and the debug builds' check.
 When the network part sets its tunnel up again for a new MTU, Android keeps the VPN network, and the network part
 hands the new tunnel to the running engine, which goes on with it and keeps everything: every app's TCP connections
 and UDP mappings, the ping sockets, the chain, names, stand-ins and counters. The engine first handles what was still
@@ -909,7 +911,8 @@ built".
 When netd destroys the sockets on the tunnel's address, 2026-11-16 (unit 12b, ADR 0044). On the Android 15 emulator,
 after the tunnel had been set up again with the same addresses seven times, Android's netd destroyed every TCP socket
 on the tunnel's address, as it does for an address it believes was removed: its bookkeeping of which interfaces hold
-the address raced the in-place update. The connections through the tunnel ended with them, which no VPN can prevent,
+the address raced the in-place update. It was the engine that took the address away, by closing the old tunnel at once:
+since 2026-12-23 it does so a second later (ADR 0044, "What netd does"). The connections through the tunnel ended with them,
 and so did the engine's listener, whose accept loop ended at its first error: every connection after was refused. The
 loop never ends: a listener that no longer listens is bound anew on a new port, which the engine then rewrites new
 connections to; one that still listens accepts again, at once after an error of one connection, and after a pause of

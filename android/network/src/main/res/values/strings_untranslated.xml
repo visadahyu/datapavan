@@ -17,12 +17,18 @@
     <string name="left_out_why">You rarely need this. Datapavan already lets an app go straight to the internet, unless you send it through your tool or a WireGuard tunnel: it passes the app on, and can show you where it connects. Leave an app out only if it refuses to work while a VPN is on.</string>
     <string name="left_out_does">An app left out goes to the internet without Datapavan: Datapavan does not see or record its connections, and it does not go through your tool or a tunnel. One exception: where Android\'s settings give a PAC file, what the app sends through Android\'s PAC proxy can come back into the VPN, and Datapavan then sees and records it as that proxy\'s. Android no longer tells that app its network is a VPN, but the app may still find that the phone has a VPN interface.</string>
     <!-- Shown once the list was changed while the VPN is on. The first where no app goes through a tool or a tunnel. -->
-    <string name="left_out_moment">To change the list, Datapavan sets up its VPN again. For a moment, every app then goes to the internet without Datapavan.</string>
-    <string name="left_out_moment_routed">To change the list, Datapavan sets up its VPN again. For a moment, every app then goes to the internet directly, also the ones you send through your tool or a WireGuard tunnel.</string>
+    <string name="left_out_moment">To change the list, Datapavan sets up its VPN again. That ends the connections apps have open, so a call or a download can break off. For a moment, every app then goes to the internet without Datapavan.</string>
+    <string name="left_out_moment_routed">To change the list, Datapavan sets up its VPN again. That ends the connections apps have open, so a call or a download can break off. For a moment, every app then goes to the internet directly, also the ones you send through your tool or a WireGuard tunnel.</string>
     <!-- While the list is open: "Done" is left_out_done. -->
-    <string name="left_out_done_now">Tap \"Done\", and Datapavan makes all your changes at once.</string>
-    <string name="left_out_done_quiet">Tap \"Done\", and Datapavan makes all your changes at once, when the apps that go through your tool or a tunnel have sent nothing for some seconds.</string>
-    <string name="left_out_waits_quiet">Not changed yet. Datapavan waits until the apps that go through your tool or a tunnel have sent nothing for some seconds.</string>
+    <string name="left_out_done_quiet">Tap \"Done\", and Datapavan makes all your changes at once, when the apps that go through it have been quiet for some seconds.</string>
+    <!-- Beside it where the user takes an app back in: %d is 10, or 60 while an app goes through a tool or a WireGuard tunnel. -->
+    <plurals name="left_out_done_by">
+        <item quantity="one">It waits for %d minute at most: until then, an app you take back goes to the internet without Datapavan.</item>
+        <item quantity="other">It waits for %d minutes at most: until then, an app you take back goes to the internet without Datapavan.</item>
+    </plurals>
+    <string name="left_out_waits_quiet">Not changed yet. Datapavan waits until the apps that go through it have been quiet for some seconds.</string>
+    <!-- Beside it where the user takes an app back in. %1$s: a time of the day. -->
+    <string name="left_out_waits_by">It waits until %1$s at the latest: until then, an app you take back goes to the internet without Datapavan.</string>
     <string name="left_out_waits_next">Not changed yet. Your changes begin when Datapavan\'s VPN next starts, or before that if a new network makes Datapavan set it up again. Until then each app goes as it did.</string>
     <string name="left_out_now">Change it now</string>
     <string name="left_out_next">At the next start</string>

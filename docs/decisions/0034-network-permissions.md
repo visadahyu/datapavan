@@ -9,6 +9,9 @@
 - Amended by the maintainer on 2026-12-22: the tunnel starts again by itself after its process died and after Advanced was
   updated, where it was meant to run; no permission is added («بله، روشن شود», "yes, let it start", to the coordinator's
   proposal; the section "Amended by the maintainer on 2026-12-22").
+- Amended by the maintainer on 2026-12-23, in the same section: the tunnel's routes are made whole again after an update at a
+  moment in which no app moves anything, and each setup's cost to open connections is said («بله، با تکمیل ها», "yes, with the
+  additions", to the coordinator's proposal).
 - See also: [ADR 0045](0045-three-editions-of-one-app.md), decisions 9 and 10: the network part is a library that only
   Advanced includes, and each edition's merged manifest is checked against its own allowlist;
   [ADR 0040](0040-own-safety-in-an-untrusted-environment.md) for `HIDE_OVERLAY_WINDOWS` (item 6);
@@ -607,13 +610,22 @@ address into the tunnel, as one default route each does, and Android sets the fi
   Other sessions are kept in memory by their number alone. An update whose session names no package, as `adb install` makes one, or
   that comes from an installer of neither kind, keeps the chance above.
 - **After it:** every tunnel set up within five minutes of an install or update, always-on's and the user's own among them.
-- **Whole again:** by one setup, for the routes alone, as soon as five minutes have passed or the update is given up, whatever the
-  screen does: at once where no app goes through a tool or a WireGuard configuration, else once none of those moved anything for five
-  seconds. An alarm of Android's asks for it, one or two after an update, so that it comes while the phone sleeps too.
-- **How long at the worst:** an hour after the update by the time since boot, where no quiet moment came, and before it the hour of
-  the update itself; later only while Android holds an alarm back, which it may do for some minutes on a phone that idles.
-- **What it costs.** Each of the two setups lets apps out for a moment, as every one does (2 to 38 ms by run 51076539201). While the
-  routes are in halves, Android's filter is off for the apps too, and the network beneath can send them packets, as with no VPN:
+- **Whole again** (amended on 2026-12-23): by one setup, for the routes alone, once five minutes have passed or the update is given up,
+  whatever the screen does. It waits for five seconds in which nothing moved: for ten minutes, in any app; after that, where an app
+  goes through a tool or a WireGuard configuration, in those alone. Until then it had been made at once where no app does, as if no
+  other had anything to lose. An alarm of Android's asks for it, whose broadcast holds the phone awake for those seconds, so that
+  it comes while the phone sleeps too.
+- **How long at the worst,** where no quiet moment came: ten minutes after those five where no app goes through a tool or a
+  configuration, and to the end of the hour after the update where one does. In the last half a minute of either the first still
+  second will do. The bound is shorter where no app would go out past its tool: what the setup breaks off then may be a call, or an
+  upload that cannot go on, but until it is made the network beneath can reach every app that listens. Before the update, the hour
+  of the update itself. Later only while Android holds an alarm back, which it may do for some minutes on a phone that idles.
+- **What it costs.** Each of the two setups lets apps out for a moment, as every one does (2 to 38 ms by run 51076539201), and can
+  cut open TCP connections, though the engine keeps them all ([ADR 0044](0044-udp-mapping-and-budgets.md), unit 12b; not said here
+  until 2026-12-23): an app's segment sent in that moment leaves on the network beneath with the tunnel's address as its source, and
+  where something there answers it with a reset, the connection ends. The emulators' router does (seen in the project's own
+  runs; the numbers wait for `lab/handover`'s); how often a real network does is not measured. UDP sockets live on, less what they
+  send in that moment, so that a call over UDP loses some hundredths of a second. While the routes are in halves, Android's filter is off for the apps too, and the network beneath can send them packets, as with no VPN:
   - *an app that listens on a port,* as one that shares files on the home network does, can be reached there, and **its answers leave
     directly, past the tunnel,** also those of an app sent through a tool: Android marks what comes in on a network, and the
     connection accepted from it, as no VPN's to hold (netd's `modifyIncomingPacketMark`, `tcp_fwmark_accept`; read in 10, 12, 14 and
@@ -624,8 +636,11 @@ address into the tunnel, as one default route each does, and Android sets the fi
     link, on Wi-Fi the access point and who is on the same network, on mobile data the operator; no other host, since the address is
     private;
   - no app is made to send anything by it, and what it opens itself goes into the tunnel as before.
-- **Not taken:** halves for good, which would leave the apps open to that on every day; waiting for Android's word before the tunnel
-  comes up, since no app is given it and the tunnel of before is not helped; `allowBypass`, which avoids the filter too, but lets
+- **Not taken:** apps told by the engine to stop sending just before the setup, by a TCP window of zero, which would spare those
+  connections and keep the segments off the network beneath: the engine would have to know each connection's last numbers, which it
+  does not keep, and it is worth that only if a phone shows that real networks answer such segments. Halves for good, which would
+  leave the apps open to that on every day; waiting for Android's word before the tunnel comes up, since no app is given it and the
+  tunnel of before is not helped; `allowBypass`, which avoids the filter too, but lets
   any app pass the tunnel; an own app outside its tunnel, which the filter would not find, but the engine cannot do without ([ADR
   0012](0012-packet-engine.md)).
 
@@ -684,4 +699,5 @@ and after the first install, each update and the setup that makes the routes who
 and Android's filter does not hold Advanced. In every case nothing leaves outside the tunnel from 1.5 s after it is back to the case's
 end: so it was on Android 10, 12, 14 and 15 in runs 51109419413 and 51171190050, judged again by this rule. An app with no permission
 that keeps a session open in which Advanced would be installed halves nothing; and the routes come to be whole by the network part's
-own alarm. *Not run yet as built after the review:* those two, and an update after a "Force stop" and Advanced's launcher alone.
+own alarm. Since 2026-12-23 it shows too that this setup waits while an app sends, with an app routed and with none, that it comes at
+the end of its time all the same, and that a connection that rests lives through it, once by the network part's own five minutes. *Not run yet as built after the review:* those two, and an update after a "Force stop" and Advanced's launcher alone.

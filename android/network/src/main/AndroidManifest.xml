@@ -161,6 +161,16 @@
         </receiver>
 
         <!--
+            Android's alarm, one or two after an install or update of Advanced, to make the tunnel's routes whole again
+            (NetworkVpnService.LookAtHalves; ADR 0034, amended on 2026-12-23): a broadcast, for whose time Android holds the phone
+            awake. Not exported.
+        -->
+        <receiver
+            android:name=".NetworkVpnService$LookAtHalves"
+            android:exported="false"
+            android:process=":network" />
+
+        <!--
             A started service that does nothing while the tunnel runs beside it, in the same process: Android makes it again
             after that process died, as it does not the VPN's own, and it brings the tunnel back (Return.kt; ADR 0034, amended on
             2026-12-22). Not exported, no notification, no permission.

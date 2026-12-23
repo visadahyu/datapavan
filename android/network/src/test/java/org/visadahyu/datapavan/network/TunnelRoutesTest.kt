@@ -4,8 +4,10 @@ import java.math.BigInteger
 import java.net.InetAddress
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.visadahyu.datapavan.network.QuietMoment.Due
 
 /** The tunnel's routes just after an install, in halves (ADR 0034, amended on 2026-12-22). */
 class TunnelRoutesTest {
@@ -56,18 +58,22 @@ class TunnelRoutesTest {
 
     /**
      * An update at night, the screen off before and after it and the phone asleep but for Android's alarms: when the halves end, by
-     * the looks that the service makes ([TunnelRoutes.nextLook], [TunnelRoutes.look]).
+     * the looks that the service makes ([TunnelRoutes.nextLook], [TunnelRoutes.due]).
      */
     private fun halvesEnd(routed: Boolean, quiet: Boolean, coming: Long = 0): Long {
+        val most = TunnelRoutes.most(routed)
         var now = 0L
+        var since: Long? = null
         repeat(10) {
             val wholeIn = TunnelRoutes.wholeIn(sinceInstall = now + 1_000, up = now, coming = (coming - now).coerceAtLeast(0))
-            when (TunnelRoutes.look(mayBeWhole = wholeIn == 0L, routed, halvedFor = now)) {
-                TunnelRoutes.Look.NOW -> return now
-                TunnelRoutes.Look.QUIET -> if (quiet) return now
-                TunnelRoutes.Look.WAIT -> Unit
+            if (wholeIn == 0L && since == null) since = now
+            val waited = since?.let { now - it } ?: 0
+            when (TunnelRoutes.due(mayBeWhole = wholeIn == 0L, waited, most)) {
+                Due.NOW -> return now
+                Due.QUIET, Due.SOON -> if (quiet) return now
+                null -> Unit
             }
-            now += TunnelRoutes.nextLook(wholeIn, halvedFor = now)
+            now += TunnelRoutes.nextLook(wholeIn, waited, most)
         }
         error("the halves have no end")
     }
@@ -75,10 +81,26 @@ class TunnelRoutesTest {
     @Test
     fun theHalvesEndByThemselvesWhateverTheScreenDoes() {
         val told = TunnelRoutes.TOLD_MS
-        assertTrue("minutes after the update, where no app goes through a tool", halvesEnd(routed = false, quiet = false) in told - 1_000..told)
-        assertTrue("and at a quiet moment where one does", halvesEnd(routed = true, quiet = true) in told - 1_000..told)
-        assertEquals("within the hour where none is quiet, the phone's sleep counted", TunnelRoutes.MOST_MS, halvesEnd(routed = true, quiet = false))
+        for (routed in listOf(false, true)) {
+            assertTrue("at a quiet moment, minutes after the update (routed $routed)", halvesEnd(routed, quiet = true) in told - 1_000..told)
+        }
+        val hour = halvesEnd(routed = true, quiet = false)
+        assertTrue("within the hour where none is quiet, the phone's sleep counted", hour in TunnelRoutes.MOST_MS - 1_000..TunnelRoutes.MOST_MS)
         assertEquals("an update that is being installed keeps them, for its own hour", TunnelRoutes.MOST_MS, halvesEnd(routed = false, quiet = true, coming = TunnelRoutes.MOST_MS))
-        assertTrue("a setup that did not bring it is asked again, not at once", TunnelRoutes.nextLook(0, TunnelRoutes.MOST_MS * 2) >= 60_000)
+        assertTrue("a setup that did not bring it is asked again, not at once", TunnelRoutes.nextLook(0, waited = TunnelRoutes.MOST_MS * 2, most = 1) >= 60_000)
+    }
+
+    /** What runs is spared, for a while: all the time the network beneath can reach the apps that listen. */
+    @Test
+    fun whereNoAppGoesThroughAToolWhatRunsPutsItOffForTenMinutes() {
+        val told = TunnelRoutes.TOLD_MS
+        val end = halvesEnd(routed = false, quiet = false)
+        assertTrue("a call or a download that does not end: $end", end in told + 10 * 60_000L - 1_000..told + 10 * 60_000L)
+        assertTrue("an app past its tool costs more than a connection: it waits longer", TunnelRoutes.most(routed = false) < TunnelRoutes.most(routed = true))
+        assertNull("never before Android has told of the install", TunnelRoutes.due(mayBeWhole = false, waited = 0, most = 1))
+        // The update's own time does not count: one given up after forty minutes is no reason to cut a call at once.
+        val givenUp = halvesEnd(routed = false, quiet = false, coming = 40 * 60_000L)
+        assertEquals(50 * 60_000L, givenUp)
+        assertEquals("the lab's own time", 20_000L, TunnelRoutes.most(routed = false, spare = 20_000))
     }
 }
