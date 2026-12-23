@@ -30,7 +30,10 @@ Measured on GitHub's emulators (runs 51058827498, 51065094649 and 51073287719; `
   that start. The third run was red for one check alone, the phone app's before the questions.
 
 How long that takes depends on the phone: 17 days for the lab's idle A40 by its own count, four for an idle phone with a
-hundred apps by published counts; about two for a phone in ordinary use, an estimate.
+hundred apps by published counts; about two for a phone in ordinary use, an estimate. An app's UDP that goes nowhere, as
+through a tool whose UDP is off, cost a question for each datagram until 2026-12-24: at 50 a second, as in a call, the room
+would be used up in about eleven minutes (reckoned from 699 questions for 700 datagrams in the network lab, not run on a
+phone). Now it asks as often as UDP that is carried (ADR 0044, "Android is asked again").
 
 ## Decision
 
