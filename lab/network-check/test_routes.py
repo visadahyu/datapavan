@@ -30,7 +30,11 @@ case "$*" in *tap0*)
     ip link add to-guest type veth peer name eth0 netns guest
     ip link set to-guest master br0; ip link set to-guest up
     ip -n guest link set lo up; ip -n guest link set eth0 up
-    ip -n guest addr add 192.0.2.9/25 dev eth0; ip -n guest route add default via 192.0.2.1
+    case "$*" in *-wifi-tap*) ip -n guest addr add 192.0.2.9/25 dev eth0; ip -n guest route add default via 192.0.2.1 ;;
+        # The modem's link: its own address and way, in a table of its own as Android has it, a moment after the boot.
+        *) (sleep 2; ip -n guest addr add 10.0.2.15/8 dev eth0; ip -n guest rule add lookup 1015 pref 1000
+            ip -n guest route add 10.0.2.0/24 dev eth0 table 1015
+            ip -n guest route add default via 10.0.2.2 dev eth0 table 1015) & ;; esac
     nsenter --net=/run/netns/guest sysctl -qw net.ipv4.ping_group_range="0 0" ;;
 esac
 touch "$ROUTE_OUT/booted"
@@ -43,9 +47,12 @@ echo "adb USB=$ADB_USB LIBUSB=$ADB_LIBUSB MDNS=$ADB_MDNS PORT=$ANDROID_ADB_SERVE
 place="$ROUTE_OUT/phone"; mkdir -p "$place"
 getprop() { [ ! -e "$ROUTE_OUT/booted" ] || echo 1; }
 settings() { :; }; svc() { :; }; cmd() { :; }; dumpsys() { :; }
-export -f getprop settings svc cmd dumpsys
+id() { [ -e "$ROUTE_OUT/root" ] && echo 0 || echo 2000; }
+export -f getprop settings svc cmd dumpsys id
 case "$1" in
     push) cp "$2" "$place/${3##*/}" ;;
+    root) touch "$ROUTE_OUT/root" ;;
+    unroot) rm "$ROUTE_OUT/root" ;;
     shell) words="${2//\\/data\\/local\\/tmp/$place}"
         if [ -e /run/netns/guest ]; then exec nsenter --net=/run/netns/guest -- bash -c "$words"; fi
         exec bash -c "$words" ;;
@@ -144,21 +151,38 @@ class Real(unittest.TestCase):
                 for name in ("network-check", "lab-peer"):
                     os.symlink(os.path.join(routes.client.TARGET, "release", name),
                                os.path.join(place, "target", folder, name))
-            out = os.path.join(place, "out")
+            out, modem = os.path.join(place, "out"), os.path.join(place, "modem")
             environment = {**os.environ, "ANDROID_HOME": os.path.join(place, "sdk"),
                            "CARGO_TARGET_DIR": os.path.join(place, "target")}
             running = [subprocess.Popen([*ROUTES, "run", *words, "--short"], stderr=subprocess.PIPE, text=True,
                                         env=environment)
-                       for words in (["linux", out], ["nat", out, "--avd", "a"], ["tap", out, "--avd", "a", "--wifi"])]
+                       for words in (["linux", out], ["nat", out, "--avd", "a"], ["tap", out, "--avd", "a", "--wifi"],
+                                     ["linux", modem], ["tap", modem, "--avd", "a"])]
             for run in running:
                 said = run.communicate(timeout=300)[1]
                 self.assertEqual(run.returncode, 0, said)
+            # Behind the modem the guest gets the link's address by hand, as root, and the client does not run as root.
+            said = printed(modem)
+            self.assertIn("linux: ended well\ntap: ended well\n", said)
+            self.assertEqual([line for line in said.splitlines() if line.startswith("*")], [])
+            with open(os.path.join(modem, "tap", "guest.txt")) as file:
+                guest = file.read()
+            self.assertIn("== renumbered in table 1015", guest)
+            self.assertIn('"4": "192.0.2.3"', guest)
+            with open(os.path.join(modem, "tap", "told.txt")) as file:
+                told = [line.split("emulator-5554 ", 1)[-1] for line in file.read().splitlines()]
+            self.assertTrue(any("-net-tap tap0" in line for line in told), told)
+            self.assertLess(told.index("root"), told.index("unroot"))
+            client = [n for n, line in enumerate(told) if "network-check.ca LAB_CERTIFICATE" in line]
+            self.assertTrue(client and min(client) > told.index("unroot"), told)
             said = printed(out)
             self.assertIn("linux: ended well\ntap: ended well\nnat: ended well\n", said)
             self.assertEqual([line for line in said.splitlines() if line.startswith("*")], [])
             for route in ("tap", "nat"):
                 with open(os.path.join(out, route, "told.txt")) as file:
-                    first, *told = file.read().splitlines()
+                    told = file.read().splitlines()
+                # The emulator and the first adb begin at once: whose line comes first is chance.
+                first = next(line for line in told if line.startswith("emulator @"))
                 self.assertIn("@a -read-only", first)
                 self.assertEqual("-wifi-tap tap0" in first, route == "tap")
                 self.assertTrue(all(line.startswith("adb USB=0 LIBUSB=0 MDNS=0 PORT=5999 ") for line in told

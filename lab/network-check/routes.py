@@ -7,7 +7,9 @@ them must be known before any result from an emulator is read.
     python3 -I routes.py table OUT
 
   linux      the client as it is, in the client's place: what the others are held against
-  tap        an Android emulator there, whose own packets cross the box (a TAP device; --wifi: as its Wi-Fi)
+  tap        an Android emulator there, whose own packets cross the box (a TAP device, behind the modem it makes up; the
+             guest is given the link's address by hand, as root). --wifi: as its Wi-Fi, by DHCP. Emulator 37.3.10 takes
+             -wifi-tap and does not use it (seen on Android 12 and 15): the run then stops, for want of an address
   nat        an Android emulator there, behind its own address translation
   --short    one try of each and none of the long waits: to try the program, not a result
   stand-in   tap without an emulator: a namespace in its place, to try the bridge, the addresses and this program
@@ -67,6 +69,17 @@ NOWHERE = {4: "198.18.0.1:443", 6: "[2001:db8:ffff::1]:443"}
 CLIENT = {4: labmap.LINKS[0][3], 6: labmap.LINKS[0][5]}
 # What a guest on the client's link is given: a range by DHCP, any address of the prefix by itself.
 GIVEN = {4: ("192.0.2.3", "192.0.2.20"), 6: "2001:db8:1::/64"}
+# The emulator's modem gives its link 10.0.2.15 and a way by 10.0.2.2, whatever is behind the TAP device, and asks no DHCP. This
+# gives the link an address of the range and the lab's access router, in the table where Android looks the network up (a number to the
+# shell's user, a name to root).
+RENUMBER = r"""
+table=$(ip route show table all | sed -n 's/^default via 10\.0\.2\.2 dev eth0 table \([^ ]*\).*/\1/p' | head -n 1)
+old=$(ip -4 addr show dev eth0 | sed -n 's/^ *inet \(10\.0\.2\.15\/[0-9]*\) .*/\1/p' | head -n 1)
+[ -n "$table" ] && [ -n "$old" ] || { echo "table: $table, address: $old"; exit 1; }
+ip addr add GUEST/25 dev eth0 && ip addr del $old dev eth0 &&
+    ip route replace 192.0.2.0/25 dev eth0 table $table && ip route replace default via GATEWAY dev eth0 table $table &&
+    echo renumbered in table $table
+""".replace("GUEST", GIVEN[4][0]).replace("GATEWAY", labmap.LINKS[0][4])
 USB_OFF = {"ADB_USB": "0", "ADB_LIBUSB": "0", "ADB_MDNS": "0", "ADB_MDNS_AUTO_CONNECT": "0"}
 
 
@@ -250,12 +263,30 @@ class Guest:
             self.shell("svc data disable" if wifi else "svc wifi disable")
         try:
             if self.route == "tap":
+                if not wifi:
+                    self.renumber()
                 self.addressed(self.shell)
         finally:
             for ask in ("getprop ro.build.fingerprint", "ip addr", "ip route show table all",
                         "ip -6 route show table all", "cmd wifi status", "dumpsys connectivity --short",
                         "sysctl net.ipv4.tcp_syn_retries net.ipv4.ping_group_range"):
                 print("==", ask, self.shell(ask), sep="\n", file=self.log, flush=True)
+
+    def renumber(self):
+        """Gives the guest an address on the client's link, as root, and goes back to the shell's own user, as whom the client
+        runs. Only an image that may be asked for root can (Google's "google_apis", not "playstore"). IPv6's comes by itself."""
+        def become(who):
+            for words in ([who], ["wait-for-device"]):
+                subprocess.run([*self.adb, *words], timeout=60, stdout=self.log, stderr=self.log)
+        become("root")
+        said, until = "", time.monotonic() + 120
+        while "renumbered" not in said and time.monotonic() < until:
+            said = self.shell(f"({RENUMBER}) 2>&1")
+            time.sleep(1)
+        print("==", said or "the modem's link was not renumbered, and nothing said why", file=self.log, flush=True)
+        become("unroot")
+        if self.shell("id -u") == "0":
+            raise SystemExit("the guest's shell stayed root: the client would not run as it does by the other route")
 
     def shell(self, what, bound=60):
         try:
