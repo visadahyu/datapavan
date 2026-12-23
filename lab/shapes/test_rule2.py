@@ -281,8 +281,13 @@ class Traces(unittest.TestCase):
 
     def test_the_step_of_the_window_that_raised_it(self):
         self.assertEqual([s.step_us for s in R2().said(packets(every(25, 60)))], [25_000])
-        two = merged(packets(every(50, 60)), packets(every(20, 60), flow=2))
-        self.assertEqual([s.step_us for s in R2().said(two)], [20_000])
+        # Of two flows the shorter, whichever sent first.
+        for one, other in ((50, 20), (20, 50)):
+            two = merged(packets(every(one, 60)), packets(every(other, 60), flow=2))
+            self.assertEqual([s.step_us for s in R2().said(two)], [20_000])
+
+    def test_the_largest_small_packet(self):
+        self.assertEqual([told(packets(every(20, 60), size=size)) for size in (300, 301)], [[(APP, 0, 30, 60)], []])
 
     def test_bare_acknowledgements(self):
         # They count only by the other reading of a packet.
@@ -297,6 +302,10 @@ class Traces(unittest.TestCase):
         # One of 0.5 s that it does not mark puts later packets in an earlier second again: they are read by their moment.
         back = before + [replace(p, wall=p.wall - 500) for p in after]
         self.assertEqual(len(told(back)), 1)
+        over = packets([24_900, 25_100, 25_300])
+        over[2] = replace(over[2], wall=WALL + 24_800)
+        run, = rule2.derive(over, 300)
+        self.assertEqual([us for us, _ in run.sent(APP, 1, WALL // 1000 + 24, 2)], [24_900_000, 25_100_000, 25_300_000])
 
 
 class Reads(unittest.TestCase):

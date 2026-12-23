@@ -81,6 +81,13 @@ class Grid(unittest.TestCase):
                 self.assertEqual((false[i], missed[i], episodes), (scored.false, scored.missed, scored.episodes), (s.label["session"], rule))
         self.assertGreater(stated, 20)
 
+    def test_windows_that_no_point_passes_part_the_ones_beside_them(self):
+        # The same 40 s twice, a minute apart: the last window that a point passes before the silence and the first after it are alike.
+        s = session("game-sync-30", [(ms + at, size) for at in (0, 100_000) for ms, size in even(20, seconds=40)], 140)
+        kept = fit2.prepare(s, R2()).cells
+        self.assertTrue(any(a[2] == b[2] and b[0] > a[1] + 60 for a, b in zip(kept, kept[1:])), kept)
+        self.assertLess(sum(last - first + 1 for first, last, _ in kept), 60)
+
     def test_what_r1_has_too_is_tried_at_the_same_values(self):
         for name in ("small_share_pm", "min_per_s", "hold_s"):
             ours, = (axis for axis in fit2.GRID if axis[0] == name)
