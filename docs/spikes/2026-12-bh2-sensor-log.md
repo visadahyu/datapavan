@@ -564,7 +564,16 @@ made the recording and read audio from it, did not find it in Android's list eit
 control holds, with the Google app disabled, at least one recording made, and every one of them listed at once and
 logged. Without any one of these, and on every other version, it is a failure as before. On copies of the two CI runs' Android 10 files
 (50792586634 and 50808846792) it names 9 and 12 recordings listed nowhere and one listed 3 s late in each, and every
-other recording is logged within 1 s.
+other recording is logged within 1 s. So it is with the product's own log of its first run (51043625100, at 29b0d21a, read
+2026-12-22): 11 listed nowhere, and `two-mic-on`'s second app, whose start was 2.9 s off, found itself in Android's list only
+3.0 s after it began, once the first app had stopped. In that run the spike's observer missed one candidate on Android 11,
+`act-mic`'s at its open, the case described above, and the product's log, which asks a moment later, had 39 of 39.
+
+**The sealed history beside the log** (2026-12-23, with BH2's second unit; not run on an emulator yet). On the emulators the
+run now also has the product's log write what is due and read it back (`sensor-history`), and `check.py` holds it to the same
+log's sessions (criterion 6): a row for each session no call touched, with its times, sensor, silence and candidates, and none
+for any other. A session that began within two minutes of a call may have its times or not in this check, since the run does not
+know to the second when the call ended.
 
 ## What this means
 
