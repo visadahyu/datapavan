@@ -318,6 +318,9 @@ That session stopped its run by the rule above: the app without the permission w
 So for runs from this day on, either error is a socket refused, the row names which one came, and any other error stops the run as before. **The prediction above, `EPERM`, was wrong in its error** and stays as it was written. The stopped run gives no row; a new one of two sessions is made
 under this rule, which was written with the first session's answer known.
 
+**`indicators`, the same day:** its first whole run showed nothing by any reader or to the person, and is `in part`: in its second session one reading of the status bar never came back after the reads, so the control after them was not met. From the next run on a reading that takes more than 8 seconds is cut and counts as not
+read, and the next one begins (the longest whole reading took 3.3). No rule of judging changes. The run is made again, and both are told of: the ledger has the first.
+
 ### Privacy, more than above
 
 The fixture for a phone is an app of its own: it asks for three permissions, and its build fails if it asks for any other, calls a method of Android's that is not
