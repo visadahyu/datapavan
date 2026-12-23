@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+This is what Datapavan Basic and Datapavan Advanced 0.2.2, a small update that comes next, will hold, with what is merged
+before its cut. The larger release planned until 2026-12-23 as 0.2.2, "behaviour" (the sensor log, traffic shapes, apps'
+own connections and the transparency log of releases among it), is now 0.3.0 ([DESIGN.md §13.3](docs/DESIGN.md#133-v030-behaviour)).
+
 ### Added
 
 - "Your number and your SIM", a page under "Phone" in both editions and on the website (ADR 0050, decision 3): what a code by
@@ -45,7 +49,7 @@ All notable changes to this project are documented here. The format follows
 - Advanced on Android 10: some of its first releases lose a little of the room they work in each time a VPN app asks whose a
   connection is, and restart by themselves once it is used up (Google repaired it in March 2020). Datapavan reads in the
   phone's own code whether it does, counts its questions, says in time that an update or a restart is needed, and stops asking
-  before the limit; with a tool in use, connections without a name go through it from then on (ADR 0066, proposed). 0.2.1 asks
+  before the limit; with a tool in use, connections without a name go through it from then on (ADR 0066). 0.2.1 asks
   without counting.
 - An app that the phone's own software installed is no longer "Not from a known app store", whose text hints at a modified
   copy (ADR 0050, decision 1). Its page now says which of the phone's own apps installed it, which app Android records as

@@ -1,7 +1,7 @@
 # 0066. Android 10's lost descriptors: what is still asked of it, and until when
 
-- Status: Proposed (the maintainer accepted its core on 2026-12-22, «بله، ساخته شود», and decision 5's way through the
-  tool the same day, «بله، از ابزار»; the text waits for their reading)
+- Status: Accepted (by the maintainer on 2026-12-23, with the strings of its screens: «بله، هر شش», "yes, all six"; its core on
+  2026-12-22, «بله، ساخته شود», and decision 5's way through the tool the same day, «بله، از ابزار»)
 - Date: 2026-12-22
 - Decided by: the maintainer, on the options and measurements of 2026-12-22. This record was drafted with AI help.
 - Builds on: ADRs [0003](0003-minimum-android-10.md), [0035](0035-wireguard-upstream.md) (question 7),

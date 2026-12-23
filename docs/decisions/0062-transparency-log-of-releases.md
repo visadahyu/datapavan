@@ -1,6 +1,9 @@
 # 0062. The transparency log of releases: Sigsum, proofs delivered apart, checked on the phone with no network
 
 - Status: Accepted (by the maintainer on 2026-12-15, «Yes, accept all», after their audit and the two choices of the same day)
+- The release's number: what this record calls 0.2.2 is **0.3.0** since 2026-12-23 (the maintainer); 0.2.2 is now a small
+  update that comes first and holds none of this ([DESIGN §13.3](../DESIGN.md#133-v030-behaviour)). The text below keeps the
+  number of its day.
 - Date: 2026-12-15
 - Decided by: the maintainer, 2026-11-30 (decision D3 of W9's part 4: Sigsum comes with 0.2.2, under a record that adds
   checking its proofs in the app and a monitor of the log), and 2026-12-13, on 0.2.2's plan (DESIGN §13.3): every

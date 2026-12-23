@@ -63,7 +63,7 @@ the same bytes.
 
 ## The transparency datasets
 
-From 0.2.2 ([ADR 0062](decisions/0062-transparency-log-of-releases.md), built in DESIGN §13.3's BH9), every pack is
+From 0.3.0 ([ADR 0062](decisions/0062-transparency-log-of-releases.md), built in DESIGN §13.3's BH9), every pack is
 logged to Sigsum before it is published, and two datasets serve the check of proofs on the phone; the format keeps its
 version 1:
 - **`transparency/policy`:** the Sigsum project's vetted trust policies, each kept by its name (first
