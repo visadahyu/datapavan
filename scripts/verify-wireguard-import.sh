@@ -766,11 +766,7 @@ sleep 3
 [ -z "$(sentinel_since)" ] || fail "on the locked phone the app whose configuration waits reached this computer directly"
 [ "$(flows_of "$WORKLOAD_UID" direct)" = "$direct_before" ] || fail "on the locked phone the waiting app has flows that went directly"
 grep -qx done <<<"$(workload_log)" || fail "the workload app did not run on the locked phone: the step above proves nothing"
-adb shell input keyevent KEYCODE_WAKEUP
-adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-sleep 1
-adb shell input text "$PIN"
-adb shell input keyevent KEYCODE_ENTER
+unlock_by_pin "$PIN" || fail "the phone's keyguard stayed after its PIN (it shows, it is on its way out: $(keyguard_state))"
 within 20 store_has 1 "name known set routes 1$" || fail "after the unlock the first configuration was not set: $(store_line 1)"
 within 10 notice_is none || fail "the notification stayed after the unlock: $(notice)"
 workload --es tcp 10.77.0.1:80
@@ -812,12 +808,7 @@ adb shell input keyevent KEYCODE_SLEEP
 sleep 3
 locked=$(probe open)
 own_locked=$(sed -n 's/^ *tunnel-opened 2 //p' <<<"$(dump tunnel-key-time)")
-adb shell input keyevent KEYCODE_WAKEUP
-adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-sleep 1
-adb shell input text "$PIN"
-adb shell input keyevent KEYCODE_ENTER
-sleep 2
+unlock_by_pin "$PIN" || fail "the phone's keyguard stayed after its PIN (it shows, it is on its way out: $(keyguard_state))"
 unlocked=$(probe open)
 probe clear >/dev/null
 adb shell locksettings clear --old "$PIN" >/dev/null && PIN=""

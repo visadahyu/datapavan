@@ -172,6 +172,9 @@ data_gates() {
     # The emulator checks that need root ask for it in one way (adb-ui.sh's adb_as_root), which reads adb's shell and not
     # what adb root returned (CI runs 51237755030 and 51278494701): with an adb made up for the test.
     "$ROOT/scripts/adb-root-test.sh" || failed=1
+    # The emulator checks unlock a phone by its PIN in one way (adb-ui.sh's unlock_by_pin), which sees it unlocked and gets
+    # past a keyguard Android left on its way out (CI run 51297487823): with a phone made up for the test.
+    "$ROOT/scripts/unlock-test.sh" || failed=1
     # The emulator checks find the ports of this computer their test servers take free before they start.
     "$ROOT/scripts/host-ports.sh" --self-test || failed=1
     # The pre-push check of the lab images' packages reads every Dockerfile: one it cannot read fails here, in CI,
