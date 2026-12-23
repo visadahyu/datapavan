@@ -6,14 +6,17 @@
                                                                    author's list, and no other
     python3 -I truth.py TABLE.json TRUTH.jsonl LIST.jsonl OUT      after it: OUT has a line for each run in LIST (heldout.py)
 
-WORDS.json is the author's list: {"word": "a sentence on it", ...}, or a list of words. TRUTH.jsonl has one object a network:
+WORDS.json is the author's list: {"words": {"word": "a sentence on it", ...}, "fields": {...}, "families": {...}}, where the
+fields and the families are those of the author's truth, or the words alone. TRUTH.jsonl has one object a network:
 
   name, family     the network's, as LIST has them
   acts             the words of what a client could notice, each once; there also when it is empty
-  either           groups of words that no client could tell apart in this network
+  either           pairs of words, an act of the network's and what a client could take it for: either word is a whole answer to the
+                   act, and no answer to the second word where that acts too. An act that is not in "acts" is one that no
+                   client is expected to name: neither of the two is then asked for, nor wrong
   may              words that are as true of it, but only follow from another act
-  unseen           true or a sentence: something acts that no client could notice, and "acts" and "either" are empty; or a list
-                   of words of such acts, which stand in none of the other three
+  unseen           true or a sentence: something acts that no client could notice, and "acts" is empty; or a list of words of
+                   such acts, which stand in none of the other three. To name them is not wrong either
 
 TABLE.json: {"words": {...}, "notes": [...], "families": {...}}. "notes" are the names of what the author says besides, which is
 not read; any other name is refused. "families" are the author's names for them, with those they are counted in. Each word is
@@ -73,15 +76,21 @@ def table(found):
     return {word: entry(word, said) for word, said in found["words"].items()}, set(found["notes"]), found["families"]
 
 
-def check(found, words):
-    """The table against the author's list of words."""
-    known, _, _ = table(found)
-    if len(set(words)) < len(words):
-        raise Stop("a word twice in the author's list")
-    if missing := set(words) - set(known):
-        raise Stop(f"not in the table: {', '.join(sorted(missing))}")
-    if more := set(known) - set(words):
-        raise Stop(f"not in the author's list: {', '.join(sorted(more))}")
+def check(found, said):
+    """The table against the author's list: its words, and where it names them its fields and families."""
+    known, notes, families = table(found)
+    whole = isinstance(said, dict) and isinstance(said.get("words"), dict)
+    for what, own, theirs in (("word", set(known), list(said["words"] if whole else said)),
+                              *((("field", notes | NEEDS | MAYBE, list(said["fields"])),
+                                 ("family", set(families), list(said["families"]))) if whole else ())):
+        # A name with a dot is of a field's own fields.
+        theirs = [name for name in theirs if what != "field" or "." not in name]
+        if len(set(theirs)) < len(theirs):
+            raise Stop(f"a {what} twice in the author's list")
+        if missing := set(theirs) - own:
+            raise Stop(f"{what} not in the table: {', '.join(sorted(missing))}")
+        if more := own - set(theirs):
+            raise Stop(f"{what} not in the author's list: {', '.join(sorted(more))}")
 
 
 def turned(truth, found):
@@ -99,37 +108,37 @@ def turned(truth, found):
         stop(f"the table has no family {truth['family']!r}")
     acts, groups, may, unseen = truth["acts"], truth.get("either", []), truth.get("may", []), truth.get("unseen", False)
     hidden = unseen if isinstance(unseen, list) else []
-    if any(not isinstance(words, list) for words in (acts, groups, may, *groups)) or any(len(group) < 2 for group in groups):
-        stop("acts, may and each group of either are lists of words, a group of two or more")
-    every = [*acts, *may, *hidden, *(word for group in groups for word in group)]
-    if unknown := [word for word in every if word not in known]:
+    if any(not isinstance(words, list) for words in (acts, groups, may, *groups)) or any(len(group) != 2 for group in groups):
+        stop("acts and may are lists of words, and each group of either is a pair of them")
+    every = [*acts, *may, *hidden]
+    if unknown := [word for word in [*every, *(word for group in groups for word in group)] if word not in known]:
         stop(f"not in the table: {', '.join(map(str, unknown))}")
-    if len(set(every)) < len(every):
+    if len(set(every)) < len(every) or any(act == other or act in may or act in hidden for act, other in groups):
         stop("a word in two places")
-    if unseen and not hidden and (acts or groups):
+    if unseen and not hidden and acts:
         stop("something acts unseen beside what is seen: unseen must name it")
     line = {"name": name, "family": families[truth["family"]], "acts": [], "either": [], "no_question": [], "may": []}
+    # What each act could be taken for: the kinds of its pairs' second words.
+    def of(word):
+        answers, covers = known[word]
+        return {kind for kinds in answers for kind in kinds} | set(covers or [])
+    taken = {word: set().union(*(of(other) for act, other in groups if act == word)) for word in {act for act, _ in groups}}
+    answered = {}
     for word in acts:
         answers, covers = known[word]
-        for kinds in answers:
-            line["acts" if len(kinds) == 1 else "either"].append(kinds[0] if len(kinds) == 1 else kinds)
         if covers is not None:
-            line["no_question"].append({"word": word, "covers": covers})
-        if not answers and covers is None:
+            line["no_question"].append({"word": word, "covers": sorted({*covers, *taken.get(word, ())})})
+        elif not answers:
             stop(f"{word} is no act by the table")
-    for group in groups:
-        # Naming what any of its words means is the whole answer to it.
-        kinds = sorted({kind for word in group for answer in known[word][0] for kind in answer})
-        covers = sorted({kind for word in group for kind in known[word][1] or []})
-        if kinds:
-            line["either"].append(kinds)
-        else:
-            line["no_question"].append({"word": " or ".join(group), "covers": covers})
-    line["may"] = sorted({kind for word in may for answer in known[word][0] for kind in answer} |
-                         {kind for word in may for kind in known[word][1] or []})
-    # A kind that two of its acts have in common is one act for a client: the narrower answer holds.
-    line["acts"] = sorted(set(line["acts"]))
-    line["either"] = [kinds for kinds in line["either"] if not set(kinds) & set(line["acts"])]
+        for kinds in answers:
+            answered.setdefault(frozenset(kinds), set()).update(taken.get(word, ()))
+    # Two words for one kind are one act for a client, and the narrower answer holds.
+    single = {kind for kinds in answered if len(kinds) == 1 for kind in kinds}
+    whole = {frozenset(kinds | more) for kinds, more in answered.items() if len(kinds) == 1 or not kinds & single}
+    line["acts"] = sorted(kind for kinds in whole if len(kinds) == 1 for kind in kinds)
+    line["either"] = sorted(sorted(kinds) for kinds in whole if len(kinds) > 1)
+    unasked = {*may, *hidden, *(word for group in groups if group[0] not in acts for word in group)}
+    line["may"] = sorted({kind for word in unasked for kind in of(word)})
     try:
         score.meant(line)
     except ValueError as error:
@@ -162,8 +171,8 @@ def main():
     try:
         if len(words) == 3 and words[0] == "--check":
             said = load(words[2])
-            check(load(words[1]), list(said))
-            print(f"the table has all {len(said)} words")
+            check(load(words[1]), said)
+            print(f"the table has all {len(said['words'] if 'fields' in said else said)} words")
         elif len(words) == 4:
             lines = turn(score.load(words[1]), load(words[0]), score.load(words[2]))
             with open(words[3], "w", encoding="utf-8") as file:

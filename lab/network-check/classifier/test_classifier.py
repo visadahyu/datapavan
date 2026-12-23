@@ -1491,21 +1491,39 @@ class Truth(unittest.TestCase):
         self.assertEqual(self.turned(acts=["list"])["either"], [["tls-name", "tls-other-names"]])
         self.assertEqual(truth.entry("sni", ["tls-name"]), truth.entry("sni", "tls-name"))
         self.assertEqual(self.turned(acts=["sni and host"])["acts"], ["http-host", "tls-name"])
-        self.assertEqual(self.turned(either=[["sni", "udp by range"]])["either"], [["tls-name", "udp-address"]])
-        self.assertEqual(self.turned(either=[["pings", "sctp"]])["no_question"],
-                         [{"word": "pings or sctp", "covers": ["unknown-protocol"]}])
         # The author's word is not the rule's of the same spelling.
         self.assertEqual(self.turned(acts=["port"])["acts"], ["udp-port"])
         # Two words for one kind are one act.
         self.assertEqual({key: self.turned(acts=["sni", "list"])[key] for key in ("acts", "either")}, {"acts": ["tls-name"],
                                                                                                       "either": []})
         self.assertEqual(self.turned(unseen="a rule for another client")["acts"], [])
-        self.assertEqual(self.turned(acts=["sni"], unseen=["pings"])["no_question"], [])
+        line = self.turned(acts=["sni"], unseen=["pings", "udp by range"])
+        self.assertEqual((line["no_question"], line["may"]), ([], ["udp-address"]))
+
+    def test_what_an_act_could_be_taken_for(self):
+        def turned(**more):
+            line = self.turned(**more)
+            return line["acts"], line["either"], line["may"], line["no_question"]
+        # Either word is a whole answer to the first, over all its pairs; to a second that acts too, only its own is.
+        self.assertEqual(turned(acts=["sni"], either=[["sni", "udp by range"]]), ([], [["tls-name", "udp-address"]], [], []))
+        self.assertEqual(turned(acts=["sni"], either=[["sni", "udp by range"], ["sni", "port"]]),
+                         ([], [["tls-name", "udp-address", "udp-port"]], [], []))
+        self.assertEqual(turned(acts=["sni", "port"], either=[["sni", "port"]]), (["udp-port"], [["tls-name", "udp-port"]], [], []))
+        # What only looks like a block names no kind, so the act's own word is asked for.
+        self.assertEqual(turned(acts=["sni"], either=[["sni", "loss"]]), (["tls-name"], [], [], []))
+        # An act that no client is expected to name: neither word is asked for, nor wrong.
+        for more in ({}, {"unseen": "it looks like a server that is down"}):
+            self.assertEqual(turned(either=[["port", "loss"], ["sni", "udp by range"]], **more),
+                             ([], [], ["tls-name", "udp-address", "udp-port"], []))
+        # An act without a question: to say that what it looks like is not there covers it.
+        self.assertEqual(turned(acts=["pings"], either=[["pings", "sni"]])[3], [{"word": "pings", "covers": ["tls-name"]}])
 
     def test_what_stops(self):
         for more in ({"acts": ["tls-name"]}, {"acts": ["quic"]}, {"acts": "sni"}, {"acts": ["loss"]}, {"kind": 1}, {"family": "x"},
                      {"acts": ["sni", "sni"]}, {"acts": ["sni"], "may": ["sni"]}, {"either": [["sni"]]}, {"either": ["sni"]},
-                     {"acts": ["sni"], "unseen": True}, {"either": [["sni", "port"]], "unseen": "yes"},
+                     {"acts": ["sni"], "unseen": True}, {"either": [["sni", "port", "pings"]]}, {"either": [["sni", "sni"]]},
+                     {"may": ["sni"], "either": [["sni", "port"]]}, {"unseen": ["sni"], "either": [["sni", "port"]]},
+                     {"either": [["sni", "other"]]},
                      {"acts": ["pings"], "unseen": ["pings"]}, {"unseen": ["other"]}):
             with self.assertRaises(truth.Stop, msg=more):
                 self.turned(**more)
@@ -1526,6 +1544,14 @@ class Truth(unittest.TestCase):
         for wrong in (words[1:], [*words, "new"], [*words, words[0]]):
             with self.assertRaises(truth.Stop):
                 truth.check(self.TABLE, wrong)
+        # With the author's fields and families, both ways too; a field's own fields have a dot and are read by people.
+        fields = {"name": "", "family": "", "acts": "", "either": "", "may": "", "unseen": "", "how": "", "how.long": "", "confounders": ""}
+        whole = {"words": dict.fromkeys(words, ""), "fields": fields, "families": {"Published": ""}}
+        truth.check(self.TABLE, whole)
+        for wrong in ({"fields": {**fields, "new": ""}}, {"fields": {key: "" for key in fields if key != "how"}}, {"families": {"Hard": ""}},
+                      {"families": {"Published": "", "Hard": ""}}, {"words": dict.fromkeys(words[1:], "")}):
+            with self.assertRaises(truth.Stop, msg=wrong):
+                truth.check(self.TABLE, {**whole, **wrong})
 
     def test_the_command(self):
         with tempfile.TemporaryDirectory() as folder:
