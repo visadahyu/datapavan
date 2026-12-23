@@ -1,18 +1,14 @@
 # BH4's spike of Android's count against the tunnel (DESIGN §13.3, BH4; docs/spikes/2026-12-bh4-byte-count.md): Advanced's
 # debug build and the lab's byte fixtures are built once (lab/byte-count/build.sh), then lab/byte-count/run.sh moves known
-# bytes inside the tunnel and beside it on an emulator of each Android version the spike names, a job each, with the lab's
-# own server on the runner, and keeps each run's files (Android's counts by the shell and by the call an app may make, the
-# tunnel's own, the server's, the check's summary) as an artifact, which GitHub drops after 30 days: where they are kept then
+# bytes inside the tunnel and beside it on an emulator of each Android version its rule can be asked on, 12 to 16, a job each, with
+# the lab's own server on the runner, and keeps each run's files (Android's counts by the shell and by the calls an app may make,
+# the tunnel's own, the server's, the check's summary) as an artifact, which GitHub drops after 30 days: where they are kept then
 # is the record's to say. A job is green only where its version passes; its summary says what fails, or why the run could not
-# be judged. Its tools' self-tests are part of `scripts/check.sh lab`, which CI runs (ci.yml); the workflow itself runs only on
-# pushes to the spike's branch that change what it runs, or by hand. Chosen versions alone: one by hand, `gh workflow run
-# bytes-spike.yml --ref bh4-spike -f android=11`; on a push, those of a line "Bytes-spike-versions: 11 12" in its last
-# commit's message (lab/byte-count/check.py --matrix).
+# be judged. Its tools' self-tests are part of `scripts/check.sh lab`, which CI runs (ci.yml).
 #
-# Each version's system image is pinned by lab/byte-count/emulator-images.tsv. Android 11 and 15, which W4 measured
-# (DESIGN, W4, 2026-11-09 and 2026-11-10), are run too: 11 to show how its double count is told and handled, 15 because W4
-# records none there while 14 and 16 have it. Android 17 is not run: its image does not hold up on GitHub's runners
-# (sensor-spike.yml).
+# A push starts nothing by itself. It runs by hand, `gh workflow run bytes-spike.yml --ref bh4-spike -f android=all`, or by a push
+# to the spike's branch whose last commit's message has a line "Bytes-spike-versions: 12 13 14 15 16", those versions alone
+# (lab/byte-count/check.py --matrix). Each version's system image is pinned by lab/byte-count/emulator-images.tsv.
 name: Byte count spike (BH4)
 
 on:
@@ -33,17 +29,19 @@ on:
         description: The Android version to run alone, or all
         type: choice
         default: all
-        options: [all, "10", "11", "12", "13", "14", "15", "16"]
+        options: [all, "12", "13", "14", "15", "16"]
 
 permissions:
   contents: read
 
+# A push that starts nothing is a group of its own, so that it ends no run under way.
 concurrency:
-  group: bytes-spike-${{ github.ref }}
+  group: bytes-spike-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Bytes-spike-versions:')) && 'runs' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Bytes-spike-versions:')
     outputs:
       versions: ${{ steps.versions.outputs.versions }}
     runs-on: ubuntu-24.04
@@ -129,7 +127,7 @@ jobs:
         timeout-minutes: 15
         run: scripts/check.sh resolve
 
-      # Advanced's debug build, with the engine as it ships, and the three fixtures.
+      # Advanced's debug build, with the engine as it ships, and the fixtures.
       - name: Advanced's debug build and the byte fixtures
         run: lab/byte-count/build.sh
 
@@ -139,9 +137,7 @@ jobs:
           name: bytes-spike-apks
           path: |
             build/byte-count/advanced.apk
-            build/byte-fixture/byte-fixture-in.apk
-            build/byte-fixture/byte-fixture-out.apk
-            build/byte-fixture/byte-fixture-reader.apk
+            build/byte-fixture/*.apk
           if-no-files-found: error
           retention-days: 7
 
