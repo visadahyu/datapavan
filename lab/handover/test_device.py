@@ -108,8 +108,9 @@ class Device:
                 self.wire.straight(name, number, way)
             last = way
             time.sleep(0.005)
-        # A case here takes a quarter of a real one's time, about. The rates are run 51042026108's, and the gap's for six threads.
-        within = int(inside * 4 * (6_000 / gap if gap else 850) / len(check.ROUTED))
+        # A case here takes a quarter to a half of a real one's time, and on a busy computer more: at twice the pace the run still has to
+        # start its Android 10 anew several times. The rates are run 51042026108's, and the gap's for six threads.
+        within = int(inside * 2 * (6_000 / gap if gap else 850) / len(check.ROUTED))
         for kind in kinds:
             self.say(x, pkg, f"kind={kind} total tried={number} within={within} inside=1 direct={direct} none=0 opened=1 at={int(time.time() * 1000)}")
 
