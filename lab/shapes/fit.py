@@ -26,7 +26,9 @@ named that bound it: those stated falsely one step looser, and those missed one 
 --out writes the constants, with the sessions they came from, in the form `shapes.py --rules` reads. It is a registration only once its
 date is added and it is committed. Refused with --out: made-up and trial sessions, a set in which any class has fewer than --least sessions
 that can be scored, void ones apart, one with no steady stretch to miss, and one in which no class rules out any point. How many
-sessions each class had, scored and void, is printed first and written beside the constants.
+sessions each class had, scored and void, is printed first and written beside the constants. So are the conditions and who made them: with --out
+sessions of two conditions, or of two engines, senders or sets of tools, are refused, since a slow uplink's misses, or a fault mended
+half-way, would pull the constants; --mixed takes them together, and what was written says so.
 """
 import argparse
 import itertools
@@ -357,6 +359,7 @@ def main(argv=None):
     parser.add_argument("--try", dest="trying", action="store_true")
     parser.add_argument("--out")
     parser.add_argument("--least", type=int, default=0)
+    parser.add_argument("--mixed", action="store_true")
     parser.add_argument("--counting", choices=(counters.PAYLOAD, counters.ALL), default=counters.PAYLOAD)
     parser.add_argument("--window", type=int, default=rules.R1.window_s)
     parser.add_argument("--small", type=int, default=rules.R1.small_max)
@@ -377,6 +380,13 @@ def run(args):
         raise scoring.SessionError("made-up sessions fix no constant: --try writes nothing")
     if args.out and args.least < 1:
         raise scoring.SessionError("--out asks for --least N, the sessions each class must have: a class that is missing must not go unseen")
+    made, conditions = scoring.makes(labels), Counter(scoring.condition(label) for label in labels)
+    if args.out:
+        scoring.one_make(labels, args.mixed)
+        if any("-" in m for m in made):
+            raise scoring.SessionError("sessions that do not say which engine, sender and tools made them")
+        if len(conditions) > 1 and not args.mixed:
+            raise scoring.SessionError("sessions of more than one condition (--mixed takes them together): " + "; ".join(sorted(conditions)))
     if args.trying:
         print("# Made-up sessions: this tries the tool. It fixes no constant.")
     prepared, voids, files = {counters.PAYLOAD: [], counters.ALL: []}, [], []
@@ -392,6 +402,9 @@ def run(args):
     for name, why in voids:
         print(f"# void: {name}: {why}")
     scored, given = Counter(p.kind for p in prepared[args.counting]), Counter(label["class"] for label in labels)
+    print("# conditions: " + "; ".join(f"{name} {n}" for name, n in sorted(conditions.items())))
+    for m in made:
+        print("# made by: " + ", ".join(f"{k} {v}" for k, v in zip(scoring.BY, m)))
     print("# sessions scored, and void: " + ", ".join(f"{kind} {scored[kind]}" + (f" ({given[kind] - scored[kind]})" if given[kind] > scored[kind] else "") for kind in classes.CLASSES))
     if not files:
         raise scoring.SessionError("no session that can be scored")
@@ -420,7 +433,7 @@ def run(args):
         return 1
     if args.out:
         data = {"r1": rules.as_json(fixed[args.counting]), "r0": rules.as_json(rules.R0()), "limits": rules.as_json(scoring.Limits()), "fitted_on": sorted(files), "void": sorted(v[0] for v in voids),
-                "least": args.least, "sessions": {kind: scored[kind] for kind in classes.CLASSES}}
+                "conditions": sorted(conditions), "by": [dict(zip(scoring.BY, m)) for m in made], "least": args.least, "sessions": {kind: scored[kind] for kind in classes.CLASSES}}
         with open(args.out, "x", encoding="utf-8") as f:
             json.dump(data, f, indent=1)
             f.write("\n")

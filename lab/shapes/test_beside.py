@@ -4,6 +4,7 @@ import contextlib
 import dataclasses
 import io
 import os
+import shutil
 import tempfile
 import unittest
 
@@ -11,6 +12,7 @@ import applog
 import beside
 import capture
 import plans
+import scoring
 import shapes
 import tracefile
 from beside import BesideError, compare, padded
@@ -215,6 +217,33 @@ class Commands(unittest.TestCase):
             self.assertTrue(rows[2]["in_all"].startswith("cannot be compared"))
             with open(os.path.join(folder, "one", "seconds.tsv"), encoding="ascii") as f:
                 self.assertEqual(len(f.readlines()), 15)
+
+            # Its last word goes into the label, and where it voids the session, into the ledger.
+            one, everything = os.path.join(folder, "one"), os.path.join(folder, "all.pcap")
+            self.assertEqual(self.said("label", one, "--trace", os.path.join(one, "engine-0.bin"), "--uid", APP)[0], 0)
+            self.assertIsNone(scoring.load_label(one)["beside"])
+            self.said("beside", one, "--capture", everything, "--uid", APP)
+            self.assertEqual(scoring.load_label(one)["beside"], "same")
+            with open(everything, "wb") as f:
+                twice = next(i for i, p in enumerate(trace.events) if p.down and i > 100)
+                f.write(pcap(*frames[:twice], frames[twice], *frames[twice:]))  # one more came than was counted
+            self.said("beside", one, "--capture", everything, "--uid", APP)
+            self.assertIn("datagrams came", scoring.load_label(one)["beside"])
+            self.assertIn("void: the engine's count is not the capture's", scoring.ledger([one])[-1][-1])
+
+            # Of a held-out one nothing but that word is told.
+            held = os.path.join(folder, "held")
+            os.mkdir(held)
+            plan.made["pool"] = "heldout"
+            lines[2] = f"plan\t{plan.sha256()}"
+            for name, text in (("session.plan", plan.text()), ("app.log", "\n".join(lines + [f"end\t{len(lines)}"]) + "\n")):
+                with open(os.path.join(held, name), "w", encoding="ascii") as f:
+                    f.write(text)
+            shutil.copy(os.path.join(one, "engine-0.bin"), held)
+            row = dict(zip(beside.COLUMNS, self.said("beside", held, "--capture", everything, "--uid", APP)[1][1].split("\t")))
+            self.assertEqual({v for k, v in row.items() if k not in ("session", "class", "in_all")}, {"-"})
+            self.assertNotEqual(row["in_all"], "-")
+            self.assertFalse(os.path.exists(os.path.join(held, "seconds.tsv")))
 
 
 if __name__ == "__main__":

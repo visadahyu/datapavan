@@ -253,7 +253,7 @@ def behind_ms(log, plan, share=0.95):
     return round(late[min(len(late) - 1, int(share * len(late)))] / 1000, 1) if late else 0.0
 
 
-def label(log, plan, fit, uid, files, condition=None, split=None):
+def label(log, plan, fit, uid, files, condition=None, split=None, by=None):
     """The session's label for scoring.py, its times moved to the trace's clock by the match. The split is the plan's pool. What the phone
     said of itself is a condition: nobody types it."""
     ms = lambda us: max(0, (us + fit.offset_us) // 1000)
@@ -261,7 +261,7 @@ def label(log, plan, fit, uid, files, condition=None, split=None):
     phone = {**({"awake": "yes"} if held else {}), **({} if screen is None else {"screen": "on" if screen else "off"}), **({"doze": "yes"} if doze else {})}
     received = received_share(log, plan)
     return {
-        "format": 2, "session": plan.session, "class": plan.name, "split": split or plan.made["pool"], "family": log.family,
+        "format": 3, "session": plan.session, "class": plan.name, "split": split or plan.made["pool"], "family": log.family,
         "condition": {**plan.detail, **phone, **(condition or {})}, "made": plan.made, "plan": plan.sha256(), "uid": uid,
         "from_ms": ms(0), "to_ms": ms(plan.seconds * 1_000_000),
         "steady_ms": [[ms(a), ms(b)] for a, b in intervals(log, plan, plans.STEADY)],
@@ -269,5 +269,5 @@ def label(log, plan, fit, uid, files, condition=None, split=None):
         "sends": {"made": len(log.sent), "late": len(log.late), "failed": len(log.failed) + log.refused, "uncounted": fit.uncounted,
                   "received_pm": None if received is None else int(received * 1000), "resent_pm": round(fit.resent * 1000),
                   "lag_ms": round(fit.lag_us / 1000, 1), "behind_ms": behind_ms(log, plan)},
-        "files": files,
+        "by": {"engine": "-", "sender": "-", "tools": "-", **(by or {})}, "beside": None, "files": files,
     }

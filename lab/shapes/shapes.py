@@ -5,18 +5,21 @@ a score table. Python alone, no device.
 
     python3 -I lab/shapes/shapes.py counts TRACE...              the counts per app and second, as TSV
     python3 -I lab/shapes/shapes.py statements TRACE...          R1's statements
-    python3 -I lab/shapes/shapes.py score SESSION...             the score table of labelled sessions (folders)
+    python3 -I lab/shapes/shapes.py score SESSION... [--mixed]   the score table of labelled sessions (folders; what else lies beside them
+                                                                 is passed over). --mixed: sessions of more than one engine, sender or
+                                                                 set of tools together, which the table then says
     python3 -I lab/shapes/shapes.py rules                        the rules' constants and where each comes from, as JSON
     python3 -I lab/shapes/shapes.py plans OUT CLASS... --pool training|heldout|trial [--seconds N] [--seed N] [--sessions N]
                                     [--over tcp|tls] [--kept]    plans for the shell app and its peer, one file a session
-    python3 -I lab/shapes/shapes.py label SESSION [--capture FILE [--port N] | --trace FILE...] [--condition KEY=VALUE]...
+    python3 -I lab/shapes/shapes.py label SESSION [--capture FILE [--port N] | --trace FILE...] [--condition KEY=VALUE]... [--by KEY=VALUE]...
                                                                  sets a played session's log beside its packets, and writes its
                                                                  session.json and trace-0.bin beside the log, and its line in the
                                                                  ledger beside its folder
     python3 -I lab/shapes/shapes.py beside SESSION... --capture FILE --uid UID [--port N | --wireguard N]
                                                                  the engine's trace of each session (engine-0.bin in its folder)
                                                                  beside the run's capture, a row a session, and by second in the
-                                                                 session's seconds.tsv
+                                                                 session's seconds.tsv; its last word goes into the session's label.
+                                                                 Of a held-out session that word alone is given
     python3 -I lab/shapes/shapes.py head FILE...                 of one trace's files: records and packets dropped
     python3 -I lab/shapes/shapes.py room PLAN                    the capacity a trace of the plan's session needs
     python3 -I lab/shapes/shapes.py synthetic OUT [--seed N] [--sessions N] [--seconds N]
@@ -27,7 +30,7 @@ TRACE...: one trace's files, in order. `counts` and `statements` print seconds s
 session is read by any of these commands; not with --rules.
 plans: CLASS is one of classes.py's, or `all`. The pool is the split its sessions will have. Each session has a conversation of its own,
 from its seed; --kept takes the first minute of one kept here, for every session, to try the tools where the encoder is missing.
-label: SESSION is the folder peer.py made. --capture is an emulator's -tcpdump file, --trace the files of the engine's.
+label: SESSION is the folder peer.py made. --by: engine, sender and tools, who made it. --capture is an emulator's -tcpdump file, --trace the files of the engine's.
 """
 import argparse
 import hashlib
@@ -103,7 +106,11 @@ def statements(args):
 
 def score(args):
     registered, r1, r0, limits = chosen(args)
-    split = scoring.may_read([scoring.load_label(folder) for folder in args.session], registered)
+    # `SESSIONS/*` holds the ledger too.
+    args.session = [folder for folder in args.session if os.path.isdir(folder) or not os.path.exists(folder)]
+    labels = [scoring.load_label(folder) for folder in args.session]
+    split = scoring.may_read(labels, registered)
+    made = scoring.one_make(labels, args.mixed or split in ("trial", "test"))
     # One trace at a time in memory: a night's are gigabytes.
     rows, voids = scoring.table((scoring.after(scoring.load(folder), registered) for folder in args.session), r1, r0, limits)
     print({
@@ -118,10 +125,12 @@ def score(args):
         tsv(split, *scoring.cells(row))
     for name, why in voids:
         print(f"# void: {name}: {why}")
-    given = {scoring.load_label(folder)["session"] for folder in args.session}
-    for name, rest in sorted(scoring.ledger(args.session).items()):
-        if name not in given:
-            print(f"# played and not in this table: {name}: {' '.join(rest)}")
+    for m in made:
+        if set(m) != {"-"}:
+            print("# made by: " + ", ".join(f"{k} {v}" for k, v in zip(scoring.BY, m)))
+    given = [label["session"] for label in labels]
+    for _, name, *rest in scoring.also_played(args.session, given):
+        print(f"# {'another try of one in this table' if name in given else 'played and not in this table'}: {name}: {' '.join(rest)}")
 
 
 def print_rules(args):
@@ -193,11 +202,13 @@ def label(args):
             raise applog.LogError(f"{plan.session}: {'; '.join(fit.problems)}")
         short = applog.shortfalls(log, plan, fit)
         trace, fit = applog.within(trace, fit, plan)
-        keep(args.session, trace, applog.label(log, plan, fit, args.uid, [], dict(c.split("=", 1) for c in args.condition)))
+        made = applog.label(log, plan, fit, args.uid, [], dict(c.split("=", 1) for c in args.condition), by=dict(b.split("=", 1) for b in args.by))
+        keep(args.session, trace, made)
+        void = scoring.void(scoring.Session(made, trace))
     except (OSError, ValueError) as e:
         told(f"no label: {e}")
         raise
-    what = "fits, but " + ", ".join(short) if short else "whole"
+    what = f"void: {void}" if void else "fits, but " + ", ".join(short) if short else "whole"
     told(what)
     print(f"{plan.session}: {what}")
 
@@ -214,13 +225,34 @@ def print_beside(args):
             with open(os.path.join(folder, "app.log"), encoding="ascii") as f:
                 log = applog.parse(f.read())
             applog.check(log, plan)
-            b = beside.compare(opened([os.path.join(folder, "engine-0.bin")], None), log, plan, args.uid, captured, bool(args.wireguard))
+            b = beside.compare(tracefile.read([os.path.join(folder, "engine-0.bin")]), log, plan, args.uid, captured, bool(args.wireguard))
         except (OSError, ValueError) as e:
-            tsv(plan.session, plan.name, *["-"] * (len(beside.COLUMNS) - 3), f"cannot be compared: {e}")
+            tsv(plan.session, plan.name, *["-"] * (len(beside.COLUMNS) - 3), f"{scoring.NOT_COMPARED}: {e}")
+            compared(folder, f"{scoring.NOT_COMPARED}: {e}")
+            continue
+        compared(folder, "; ".join(b.why) or "same")
+        if plan.made["pool"] == "heldout":
+            # Whether the engine counted rightly must be known before any score; how much was counted in which second is not to be seen yet.
+            tsv(plan.session, plan.name, *["-"] * (len(beside.COLUMNS) - 3), "; ".join(b.why) or "same")
             continue
         tsv(*beside.cells(plan, b))
         with open(os.path.join(folder, "seconds.tsv"), "w", encoding="ascii") as f:
             f.writelines("\t".join(map(str, line)) + "\n" for line in beside.by_second(b))
+
+
+def compared(folder, words):
+    """Writes into the session's label, if it has one, what the capture has beside it; and into the ledger where that voids it."""
+    path = os.path.join(folder, "session.json")
+    if not os.path.exists(path):
+        return
+    label = scoring.load_label(folder)
+    label["beside"] = " ".join(words.split())
+    scoring.check_label(label)
+    with open(path + ".new", "w", encoding="utf-8") as f:
+        json.dump(label, f, indent=1)
+    os.replace(path + ".new", path)
+    if scoring.differs(label):
+        scoring.write_ledger(folder, label["session"], label["class"], label["split"], f"void: the engine's count is not the capture's: {label['beside']}")
 
 
 def head(args):
@@ -258,6 +290,8 @@ def main(argv=None):
         given.add_argument("--registration")
         if what:
             p.add_argument(what, nargs="+")
+        if name == "score":
+            p.add_argument("--mixed", action="store_true")
         p.set_defaults(run=run)
     p = commands.add_parser("synthetic")
     p.add_argument("out")
@@ -283,6 +317,7 @@ def main(argv=None):
     p.add_argument("--port", type=int, default=peer.PORT)
     p.add_argument("--uid", type=int, default=synthetic.APP)
     p.add_argument("--condition", action="append", default=[])
+    p.add_argument("--by", action="append", default=[])
     p.set_defaults(run=label)
     p = commands.add_parser("beside")
     p.add_argument("session", nargs="+")

@@ -24,6 +24,7 @@ from tracefile import Packet, Trace, encode
 
 APP = 10001
 WALL = 1_000_000_000_000
+BY = {"engine": "e", "sender": "s", "tools": "t"}
 
 
 def session(name, seconds, family="own", number=0):
@@ -32,7 +33,7 @@ def session(name, seconds, family="own", number=0):
                for s, (small, large) in enumerate(seconds) for i in range(small + large) for us in (s * 1_000_000 + i * 1000,)]
     whole = [[0, len(seconds) * 1000]]
     steady, audio = classes.CLASSES[name]
-    label = {"format": 2, "session": f"{name}-{family}-{number}", "class": name, "split": "training", "family": family, "condition": {}, "uid": APP,
+    label = {"format": 3, "by": BY, "beside": None, "session": f"{name}-{family}-{number}", "class": name, "split": "training", "family": family, "condition": {}, "uid": APP,
              "made": {"pool": "training"}, "plan": f"{name}-{family}-{number}",
              "from_ms": 0, "to_ms": len(seconds) * 1000, "steady_ms": whole if steady else [], "audio_ms": whole if audio else [], "sends": {**dict.fromkeys(scoring.SENDS, 0), "received_pm": None}, "files": []}
     scoring.check_label(label)
@@ -351,6 +352,26 @@ class CommandLine(unittest.TestCase):
         self.assertIn('"small_share_pm": 850', self.run_(shapes, "score", "--rules", path, folders[-1])[1])
         self.assertIn("KeyError", self.run_(shapes, "score", "--registration", path, folders[-1])[2])  # no date: no registration
         self.assertIn("FileExistsError", self.run_(fit, *folders, "--out", path, "--least", "1")[2])
+
+    def test_what_is_pooled_is_said_and_refused(self):
+        path = os.path.join(self.folder, "fit.json")
+        folders = self.whole_set()
+        for change, words in (({"condition": {"link": "uplink-500"}}, "more than one condition (--mixed takes them together): -; link=uplink-500"),
+                              ({"by": {**BY, "tools": "t2"}}, "more than one engine, sender or set of tools"), ({"by": {**BY, "tools": "-"}}, "do not say which engine")):
+            other = session("game-sync-30", even(50), "other")
+            other.label.update(change)
+            one = self.keep(other)
+            status, out, err = self.run_(fit, *folders, one, "--out", path, "--least", "1", *(["--mixed"] if "do not" in words else []))
+            self.assertEqual((status, os.path.exists(path)), (1, False))
+            self.assertIn(words, err)
+            if "condition" in change:
+                # Without --out too it is told; with --mixed it is written, and says so.
+                self.assertIn(f"# conditions: - {len(folders)}; link=uplink-500 1", self.run_(fit, *folders, one)[1])
+                self.assertEqual(self.run_(fit, *folders, one, "--out", path, "--least", "1", "--mixed")[0], 0)
+                with open(path, encoding="utf-8") as f:
+                    self.assertEqual(json.load(f)["conditions"], ["-", "link=uplink-500"])
+                os.remove(path)
+            shutil.rmtree(one)
 
     def test_a_class_that_is_missing_or_void_stops_it(self):
         path = os.path.join(self.folder, "fit.json")

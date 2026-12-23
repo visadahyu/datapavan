@@ -24,6 +24,7 @@ from tracefile import FRESH_ENGINE, Marker, Packet, Trace, encode
 
 APP = 10001
 WALL = 1_000_000_000_000
+BY = {"engine": "e", "sender": "s", "tools": "t"}
 SENDS = {**dict.fromkeys(scoring.SENDS, 0), "received_pm": None}
 RULE = R1(window_s=4, spread_pm=100, min_per_s=10)
 
@@ -35,7 +36,7 @@ def packets(spans, down=False, uid=APP, size=100, start=WALL):
 
 
 def session(name, events, steady=(), audio=(), to=40, split="training", start=WALL, dropped=0, **more):
-    label = {"format": 2, "session": "s", "class": name, "split": split, "family": "own", "condition": {}, "made": {"pool": split}, "plan": "p", "uid": APP, "from_ms": 0,
+    label = {"format": 3, "by": BY, "beside": None, "session": "s", "class": name, "split": split, "family": "own", "condition": {}, "made": {"pool": split}, "plan": "p", "uid": APP, "from_ms": 0,
              "to_ms": to * 1000, "steady_ms": [[a * 1000, b * 1000] for a, b in steady], "audio_ms": [[a * 1000, b * 1000] for a, b in audio],
              "sends": SENDS, "files": [], **more}
     scoring.check_label(label)
@@ -222,6 +223,20 @@ class Table(unittest.TestCase):
         with self.assertRaises(ValueError):
             scoring.Limits(least_made_pm=1001)
 
+    def test_a_count_that_the_capture_contradicts_is_void(self):
+        why = lambda beside, **condition: scoring.void(session("telemetry", [], beside=beside, condition=condition))
+        self.assertIn("the engine's count is not the capture's: 90 datagrams came, 89 counted", why("90 datagrams came, 89 counted", via="direct"))
+        for fine in (why(None), why("same"), why("cannot be compared: no mark"), why("9 of 90 datagrams counted never left", link="uplink-500")):
+            self.assertIsNone(fine)
+        # How many of a row the capture agrees with is told: one that nobody compared is not among them.
+        r, = self.row(session("telemetry", [], beside="same"), session("telemetry", []), session("telemetry", [], beside="cannot be compared: no mark"))
+        self.assertEqual((r["sessions"], r["same_as_capture"]), ("3", "1"))
+
+    def test_the_sessions_that_miss_beside_the_episodes(self):
+        # One session broken in three, all missed, and one found: three of four episodes, one of two sessions.
+        r, = self.row(session("game-sync-30", [], [(0, 10), (12, 22), (24, 40)]), session("game-sync-30", packets([(0, 40)]), [(0, 40)]))
+        self.assertEqual([r[k] for k in ("episodes", "missed", "episode_sessions", "missed_sessions")], ["4", "3", "2", "1"])
+
     def test_a_class_that_could_not_be_stated_has_no_bound(self):
         r, = self.row(session("upload", [], to=7200), session("upload", [], to=3600))
         self.assertEqual([r[k] for k in ("basis", "outside_hours", "false_per_hour", "poisson_high", "cited_high", "false_sessions_high")], ["arithmetic", "3.00", "0.000", "-", "-", "-"])
@@ -268,6 +283,9 @@ class Labels(unittest.TestCase):
             lambda: session("mqtt", [], sends={**SENDS, "made": None}),
             lambda: session("mqtt", [], split="heldout", made={"pool": "training"}),
             lambda: session("mqtt", [], split="training", made={"pool": "trial"}),
+            lambda: session("mqtt", [], by={"engine": "e", "sender": "s"}),
+            lambda: session("mqtt", [], by={**BY, "tools": ""}),
+            lambda: session("mqtt", [], beside=1),
         ):
             with self.assertRaises(SessionError):
                 bad()
@@ -455,6 +473,20 @@ class CommandLine(unittest.TestCase):
         self.assertTrue(table.startswith("# Training sessions"))
         row = dict(zip(scoring.COLUMNS, table.splitlines()[-1].split("\t")[1:]))
         self.assertEqual((row["class"], row["condition"], row["family"], row["missed"], row["false"]), ("game-sync-30", "network=wifi,screen=on", "shell", "0", "0"))
+        # What a void session is void for stands in the ledger; and who made one, in its label.
+        empty = os.path.join(self.folder, "void")
+        shutil.copytree(folder, empty)
+        for name in ("session.json", "trace-0.bin"):
+            os.remove(os.path.join(empty, name))
+        lossy = os.path.join(self.folder, "lossy.bin")
+        with open(lossy, "wb") as f:
+            f.write(encode(Trace(trace.wall_start, 0, trace.events, 2)))
+        self.assertTrue(self.run_("label", empty, "--trace", lossy, "--by", "engine=abc")[1].endswith("game-sync-30-3: void: 2 packets dropped\n"))
+        self.assertEqual(scoring.load_label(empty)["by"], {"engine": "abc", "sender": "-", "tools": "-"})
+        with open(os.path.join(self.folder, scoring.LEDGER), encoding="utf-8") as f:
+            self.assertIn("void: 2 packets dropped", f.read())
+        os.remove(os.path.join(self.folder, scoring.LEDGER))
+        scoring.write_ledger(folder, plan.session, plan.name, "training", "whole")
         # A second label would hide the first.
         self.assertIn("FileExistsError", self.run_("label", folder, "--trace", whole)[2])
         with open(whole, "wb") as f:
@@ -467,6 +499,54 @@ class CommandLine(unittest.TestCase):
             self.assertEqual([line.split("\t")[0:3] for line in f], [["game-sync-30-3", "game-sync-30", "training"]] * 3)
         scoring.write_ledger(folder, "mqtt-9", "mqtt", "training", "no label:\nthe log\tis cut")
         self.assertIn("# played and not in this table: mqtt-9: mqtt training no label: the log is cut", self.run_("score", folder)[1].splitlines())
+
+    def keep(self, run, name, what="whole", **more):
+        """A session's folder in the folder of a run, and its line in the run's ledger."""
+        folder = os.path.join(self.folder, run, name)
+        os.makedirs(folder)
+        trace = Trace(WALL, 0, packets([(0, 40)]))
+        blob = encode(trace)
+        with open(os.path.join(folder, "t.bin"), "wb") as f:
+            f.write(blob)
+        s = session("game-sync-30", [], [(0, 40)], **{"session": name, "plan": name, "files": [{"name": "t.bin", "sha256": hashlib.sha256(blob).hexdigest()}], **more})
+        with open(os.path.join(folder, "session.json"), "w", encoding="utf-8") as f:
+            json.dump(s.label, f)
+        scoring.write_ledger(folder, name, "game-sync-30", "training", what)
+        return folder
+
+    def test_every_try_is_told(self):
+        # One that failed and came whole the second time; one that never got a label; and one played whole in another night too.
+        one = os.path.join(self.folder, "a", "s-1")
+        scoring.write_ledger(one, "s-1", "game-sync-30", "training", "not kept: the engine started afresh")
+        self.keep("a", "s-1")
+        scoring.write_ledger(one, "s-2", "game-sync-30", "training", "not labelled: its network changed")
+        self.keep("b", "s-1")
+        self.keep("b", "s-3")
+        out = self.run_("score", one, os.path.join(self.folder, "b", "s-3"))[1].splitlines()
+        self.assertEqual([line for line in out if "another try" in line or "not in this" in line], [
+            "# another try of one in this table: s-1: game-sync-30 training not kept: the engine started afresh",
+            "# played and not in this table: s-2: game-sync-30 training not labelled: its network changed",
+            "# another try of one in this table: s-1: game-sync-30 training whole"])
+        # The ledger lies among the sessions' folders: SESSIONS/* is taken for what it means.
+        self.assertEqual(self.run_("score", one, os.path.join(self.folder, "a", scoring.LEDGER))[0], 0)
+        self.assertIn("FileNotFoundError", self.run_("score", one, os.path.join(self.folder, "a", "s-9"))[2])
+
+    def test_two_makes_are_not_read_together_unsaid(self):
+        one, other = self.keep("a", "s-1"), self.keep("a", "s-2", by={**BY, "engine": "e2"})
+        status, out, err = self.run_("score", one, other)
+        self.assertEqual((status, out), (1, ""))
+        self.assertIn("more than one engine, sender or set of tools", err)
+        out = self.run_("score", "--mixed", one, other)[1].splitlines()
+        self.assertEqual([line for line in out if line.startswith("# made by")], ["# made by: engine e, sender s, tools t", "# made by: engine e2, sender s, tools t"])
+        # The first trials' labels said neither, and are read as what they are.
+        path = os.path.join(one, "session.json")
+        with open(path, encoding="utf-8") as f:
+            label = json.load(f)
+        del label["by"], label["beside"]
+        for split, status in (("trial", 0), ("training", 1)):
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({**label, "format": 2, "split": split, "made": {"pool": split}}, f)
+            self.assertEqual(self.run_("score", one)[0], status)
 
     def test_a_file_outside_the_sessions_folder(self):
         s = session("mqtt", [], files=[{"name": "../t.bin", "sha256": ""}])
