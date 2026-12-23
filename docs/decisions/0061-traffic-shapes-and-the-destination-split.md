@@ -9,11 +9,16 @@
   questions routed to the research lane, with no partner (decision 14). This record was drafted with AI help.
 - Builds on: ADRs [0020](0020-same-company-trackers.md), [0036](0036-ip-to-organisation-dataset.md),
   [0044](0044-udp-mapping-and-budgets.md), [0052](0052-apps-built-in-proxies.md) and
-  [0060](0060-sensor-log-and-the-usb-grant.md) (the sensor log, beside which a steady upload is stated).
+  [0060](0060-sensor-log-and-the-usb-grant.md) (the sensor log; no line of this record joins it to an app's bytes,
+  decision 3a).
 - Amends (each change in the section "Amends", made in the amended texts on its acceptance, 2026-12-15): ADR
   [0046](0046-live-activity.md), decisions 2 (d), 3 and 4 (its two flags and its minimal baseline), which this record
   extends; ADR [0047](0047-profile-for-phones-that-may-be-searched.md), decision 3's baseline row and decision 11's
   test; DESIGN §8.1; [PRIVACY.md](../../PRIVACY.md); [VPN.md](../VPN.md), "Behaviour analysis".
+- Amended by the maintainer on 2026-12-23: the four flags made exact, and what is marked apart from what the page states; an
+  upload that is "kept up" in place of a steady rhythm; and no sentence that joins the microphone to what an app sent
+  (decisions 1, 3, 3a, 4, 7 and 8; «بله، هر پنج», "yes, all five", to the coordinator's five proposals after one audit; the
+  section "Amended by the maintainer on 2026-12-23"). It stands on ADR 0060's amendment of the same day.
 
 ## Context
 
@@ -52,21 +57,21 @@ no app secretly sending microphone audio: the base rate is low, which is ADR 002
 ### 1. What the engine counts, in memory
 
 Per app and state, beside ADR 0046's bytes, for each second: the **packets** each way, and the packets sent that are
-**small** (a payload at or under a size BH6's spike sets, first 300 bytes). And per app, state and minute, the bytes sent
-to each **kind of destination** (decision 2), for the windows "Now" shows (the minutes of the last hour, as ADR
-0046 keeps bytes by state), and the same since the screen came on. Nothing new is written to the log: the log's records already carry each
-flow's destination, from which the split is read again (decision 2), and the rhythm statements are live only (decision
-3).
+**small** (a payload at or under decision 3's `SMALL`, first 700 bytes; 300 until the amendment of 2026-12-23). And per
+app, state and minute, the bytes sent to each **kind of destination** (decision 2), for the windows "Now" shows (the
+minutes of the last hour, as ADR 0046 keeps bytes by state), and the same since the screen came on. Nothing new is
+written to the log: the log's records already carry each flow's destination, from which the split is read again
+(decision 2), and the statements of decision 3 are live only.
 
-**Bounds** (each held by a test at its edge): the per-second counts for the last 60 seconds of each app, for the
-rhythm, at most 512 apps as ADR 0046's windows, under 1 KB an app (under 0.5 MB in all). The bytes by kind are kept
-sparsely, one entry for each minute, state and kind that holds bytes, 8 bytes each (the minute, state and kind in 4,
-the bytes in 4); held densely, 60 minutes, three states and ten kinds would be 14.4 KB an app at 8 bytes a count, about
-7.4 MB for 512 apps, a fifth of the memory gate, so the entries have a bound of their own: at most 65,536 in all
+**Bounds** (each held by a test at its edge): the per-second counts for the last 60 seconds of each app, for decision
+3's statement, at most 512 apps as ADR 0046's windows, under 1 KB an app (under 0.5 MB in all). The bytes by kind are
+kept sparsely, one entry for each minute, state and kind that holds bytes, 8 bytes each (the minute, state and kind in
+4, the bytes in 4); held densely, 60 minutes, three states and ten kinds would be 14.4 KB an app at 8 bytes a count,
+about 7.4 MB for 512 apps, a fifth of the memory gate, so the entries have a bound of their own: at most 65,536 in all
 (512 KB), each app at most a quarter of them, as ADR 0046 shares its other bounds. Past its share an app gives up its
 oldest minutes; past the bound of all, the app with bytes the longest ago does. The window since the screen came on
-keeps each app's ten kinds by its three states, 240 bytes an app (123 KB for 512). Worst case for this record: under
-1.2 MB, held by a test at the bounds. The window while the screen was off keeps no kinds: the summary needs none.
+keeps each app's ten kinds by its three states, 240 bytes an app (123 KB for 512). Worst case for this record: under 1.2
+MB, held by a test at the bounds. The window while the screen was off keeps no kinds: the summary needs none.
 
 **Budgets.** The network part stays within its memory gate, 36 MB of footprint at `open` and `alone`, and its baseline
 ([docs/network-memory.md](../network-memory.md), `scripts/verify-network-release.sh`), with the counters on, on the
@@ -95,46 +100,138 @@ from the log's records of the days kept. It needs no history and no baseline, so
 app's first day, which a baseline learns as its usual. It fails where an app sends everything to one endpoint of its own,
 and weakens where names are hidden (ECH, an app's own DNS), and the view says both.
 
-### 3. Shape facts that need no history: stated by rhythm and size only
+### 3. An upload that is kept up: stated by its rate and size only
 
-A **steady upload** is stated when, over a window BH6 sets (first 30 seconds), an app sends packets at a steady rhythm
-(the spread of its packets per second below a bound) and mostly small ones, for example: "About 50 small packets a
-second, 32 kbit/s, for 6 min, while the microphone was in use." The last clause comes only where ADR 0060's sensor log
-holds a session that overlaps; otherwise the app's state is said ("in the background"). **Never a word for what it may
-carry:** no "voice", "audio", "call", "video" or "like", in any language (ADR 0025, decision 4). Which steady uploads
-are stated, and which are missed, is measured on the project's own lab apps only; how often it is wrong on real phones
-is not known until the research lane measures it, and the release notes say so.
+(Amended 2026-12-23. The text of 2026-12-15 stated a "steady upload", packets at an even rhythm and mostly of at most
+300 bytes. By public code and arithmetic, not by measurement, that would miss a sender that nearly stops while its user
+is silent, as Signal's does, and one that sends about eight larger packets a second, as Telegram's group calls do on
+Android; and it would state the acknowledgements of a long download over QUIC.)
 
-The statement shows on the app's page and in "Now" while it lasts and for the window "Now" shows. It is never logged in
-0.2.2: a user who looks back finds the bytes and the sensor session, not the rhythm. It never feeds the summary, the
-widget or the flag notice: ADR 0025's list of what shows outside the app does not change here.
+**Kept up** means that over `WINDOW` an app sends at least `RATE` packets a second on average; at least `FILLED_PACKETS`
+packets in `FILLED_SHARE` of the seconds; three in four of them of at most `SMALL` bytes; at least `MEAN` bytes each on
+average; and at most `MOST_BITS`. Only packets with a payload count, over TCP too, and not lookups to the tunnel's own
+DNS address. Windows that touch are one statement.
+
+**The constants are open** until real calls are measured. BH6 begins with 30 seconds, 5, 2, 8 in 10, 700 bytes, 50 bytes
+and 128 kbit/s, which rest on public code and arithmetic. The word **"evenly"** is added only where the spread of the
+packets per second is under `SPREAD` as well, open too.
+
+**Words:** "It kept sending for 6 min, mostly in small packets: about 8 a second, 24 kbit/s." With the spread's test,
+"It kept sending evenly for 6 min, ...". Where the app's state changed meanwhile it stays one statement and says so:
+"for 6 min, 4 of them while its notification could show". **Never a word for what it may carry:** no "voice", "audio",
+"call", "video" or "like", in any language (ADR 0025, decision 4). Below it stands one line of limits: "This tells how
+the app sent, not what. Calls and games send this way too." **The word "calls" stands on that line alone, by the
+maintainer's exception of 2026-12-23,** since the likely cause helps a frightened reader. The check with about five
+people before the release (ADR 0060) shows it under a messenger and under an app that makes no calls; if it is read
+there as "it sent my voice", the line becomes "Games and other live features send this way too."
+
+**Where:** always on the app's page; in "Now", on the app's row, when any of it was sent in the background or while the
+app's notification could show. No colour, no mark, and no order by it. On a circumvention tool's page it adds "This
+includes the apps sent through it." The cost, accepted: an ordinary call through an app shows in "Now" once the user
+moves to another app, and perhaps while the phone is held to the ear, which is not measured.
+
+It shows while it lasts and for the window "Now" shows. It is never logged in 0.3.0 (called 0.2.2 above): a user who
+looks back finds the bytes and the sensor session, not the rate. It never feeds the summary, the widget or the flag
+notice: ADR 0025's list of what shows outside the app does not change here. Which uploads are stated, and which are
+missed, is measured on the project's own lab apps only; how often it is wrong on real phones is not known until the
+research lane measures it, and the release notes say so.
 
 **The share of sent to received bytes** stays where ADR 0025 decision 2 put it, in the guided check: a passive view
 cannot know that the user only received.
 
+### 3a. No sentence joins the microphone to what an app sent
+
+(Amended 2026-12-23. The text of 2026-12-15 let decision 3's statement end with "while the microphone was in use".)
+
+"Now" shows the microphone's sessions with their candidates (ADR 0060) and each app's bytes, each in its own place. No
+line of an app says that it sent while the microphone was in use, by bytes or by rate, and no session's row holds bytes.
+Almost any app would carry such a line at some time: in the research lane's model, no measurement, some app that did not
+send the sound sent something in 93 % of sessions of five minutes. And a recorder that keeps the sound and sends it
+later would read as clean.
+
+**The view says so.** On the microphone's page: "Datapavan cannot tell whether sound was sent. It sees how much an app
+sends, never what, and a recording can be sent later." And each candidate of a session opens that app's own page and
+history, as a tap on an app does: a path, the same for every candidate, not a statement. Nothing of this record tells
+when a phone's call was (ADR 0060, decision 3).
+
 ### 4. Against the app's own past: a handful of numbers
 
-ADR 0046's two flags stay as they are, with the thresholds BH5's lab run sets. They gain one more comparison, by kind
-of destination:
-- **first send to a kind:** "First time in the days Datapavan keeps: [app] sent [X] to advertising trackers while you
-  were not using it.";
-- **a day above its own most to a kind:** "[App] sent [X] to analytics trackers today while you were not using it. On
-  the other days Datapavan keeps, it sent at most [Y] in a day."
+(Rewritten by the amendment of 2026-12-23.) ADR 0046's two flags, an app's
+first send in the background and a day above its own most, gain one more comparison, by kind of destination: a first
+send to a kind, and a day above its own most to a kind.
 
-Both count **bytes sent in the background only**, as ADR 0046's flags do: what the user sent while using an app is the
-user's own, and keeping only background bytes keeps a search from learning the user's own posting by kind. Both are
+All count **bytes sent in the background only**, as ADR 0046's flags do: what the user sent while using an app is the
+user's own, and keeping only background bytes keeps a search from learning the user's own posting by kind. All are
 **flags of ADR 0046 decision 4**: beside the app they concern, and counted, with nothing named, in the opt-in flag
-notice, which ADR 0025 decision 1 already allows ("a count of new flags"); no new surface outside the app.
+notice, which ADR 0025 decision 1 already allows ("a count of new flags"); no new surface outside the app. **The notice
+counts them only once their rate was measured on a phone in daily use** (the research lane's study of weeks); until then
+it counts the sensor log's events alone, and its switch says "It does not count changes in what apps send yet."
 
-Their history is the log kept seven days or more, read as in ADR 0046; or **the minimal baseline, by the user's choice
-and off by default,** which now holds per app the day's most sent in the background (as now) and the day's most sent in
-the background to each kind of destination: at most eleven numbers an app. **No time of day, no date but when the user turned it on, no
-destination, no day-by-day series.** It is sealed, kept, wiped and deleted as ADR 0046 decision 4 keeps its one number,
-and never kept under the profile. A search of a phone with it learns, for each app, the size of its largest day to each
-kind of destination since the baseline was turned on: which kinds each app reached, and no routine.
+**What the page states, and what is marked, are two things.** An app's page always gives, at any size and with no mark,
+what it sent in the background today, its most on another day, and "first seen today", in all and for each kind. A
+**mark** (the flag) needs the amounts below, and the view says them: "Datapavan marks a first send from 10 KB to a
+tracker and from 100 KB elsewhere, and a day of more than twice its most and at least 1 MB above it. Smaller changes are
+in the numbers, with no mark." The page gives the app's own bound: "Marked today above 44 MB."
 
-**Words:** "compared with what this app sent on the other days Datapavan keeps", never "unusual", "normal", "expected"
-or "more than usual"; absolute numbers first; nothing names what an upload carried.
+**The rules,** for all four:
+- **A day that counts** is one on which the network part ran six hours or more with usage access, since without it no
+  app has a state. The flags keep their own count of such days: with the log, one sealed mark for each day, gone with
+  that day (ADR 0037); with the baseline, a number for the phone. A comparison needs **seven besides today;** until then
+  the view says how many there are ("Datapavan compares after 7 days that count: 3 so far."). Bytes seen on other days
+  still count towards a most.
+- **An app is held back** for seven days that count after it was installed (Android's own install date, read and not
+  kept; the baseline takes seven calendar days) and after the user took it back into the tunnel. Its kinds are held so
+  after its destinations begin to be kept: it left the tool or a WireGuard tunnel, or the user turned on "Log where apps
+  connect through your tool, WireGuard or a proxy". The day of such a change is kept with that setting, only while flags
+  run, and dropped after the hold; never under the profile.
+- **A first send:** nothing there on the other days kept, and today at least `FIRST_TRACKER` for the seven tracker kinds
+  and `FIRST_LEAST` for the rest. A smaller day has no mark and still counts as "sent before": the floor silences a mark
+  and never makes one.
+- **A day above its own most:** more than `MARGIN` times the most of the other days **and** at least `ABOVE_LEAST` above it.
+- **"Other destinations" and "no name seen" are compared as one kind,** "not on the tracker list, or no name seen",
+  since a name goes missing when an app or the user changes the resolver, with no more sent. The split of decision 2
+  still shows them apart. So nine kinds and the total are compared: ten numbers.
+- **One app and one day are one event,** whatever it raises. A tracker of several kinds is one line that names them, and
+  the joined kind's day above its most is left out where the day's total is marked.
+- **A new tracker list** starts the learning anew for each kind whose network signatures or company tables it changes,
+  and for the joined kind: the baseline drops those numbers for every app. The log needs nothing: its kinds are read
+  again, past and today alike.
+- **Destinations the user's switch leaves out** have no kind: "X through your tool; where it went is not kept". They are
+  in no comparison by kind.
+
+`FIRST_TRACKER`, `FIRST_LEAST`, `MARGIN` and `ABOVE_LEAST` start at **10 KB, 100 KB, 2 and 1 MB. These are choices, not
+measurements,** and are open until weeks on a phone in daily use were counted. The rules are pure functions with these
+constants by name, shared with the research lane's instrument; a release writes no line about a flag.
+
+**The history** is the log where it is kept for 30 days: a log of seven days holds six besides today, so that choice
+serves no flag, and the screen that offers it says so. Or it is **the minimal baseline, by the user's choice and off by
+default.** Where the user has both, the log speaks, and the baseline while the log has too few days.
+
+**The baseline** holds for each app the most it sent in the background in one day, in all and to each of the nine kinds,
+for each of **two stretches of 30 days that count,** this one and the one before; the older goes when a stretch ends. So
+"the most since [date]" stays true, and one very large day, as after a phone's restore, is forgotten after 30 to 60 such
+days. It also holds **today's totals so far,** so that a stop of the tunnel in the middle of a day does not make two
+days of it; they join the stretch when the day is over. That is at most ten numbers an app for each stretch and ten for
+today, and for the phone the dates of the stretches and of today and the number of days learned, in all and by kind.
+**No time of day, no destination, no day-by-day series.** "Start again" deletes all of it. It is sealed, kept, wiped and
+deleted as ADR 0046 decision 4 says, and never kept under the profile. A death of the process loses what was not yet
+written, so a most can be too low and a later mark one too many. A search of a phone with it learns, for each app, what
+it sent in the background today and the size of its largest day in each of two stretches, in all and to each kind of
+destination: which kinds each app reached, and no routine.
+
+**Words.** Each flag names the state it counts, since an app also sends while its notification could show and while it
+is used, and "nothing" or "at most" said without it would be false. "In the background" is explained once: "you were not
+using the app, and it had no running service whose notification could show".
+
+| | With the log | With the baseline |
+|---|---|---|
+| First send | "Sent in the background today: 240 KB. On the other days kept, 22 of them long enough to compare, Datapavan saw it send nothing in the background." | "Sent in the background today: 240 KB. From 3 November until today, Datapavan saw it send nothing in the background." |
+| First send to a kind | "Sent to analytics trackers in the background today: 240 KB. On the other days kept, 22 of them long enough to compare, Datapavan saw it send them nothing in the background." | the same, "From 3 November until today" |
+| Above its most, in all or to a kind | "Sent in the background today: 8 MB. On the other days kept, 22 of them long enough to compare, at most 3 MB in a day." | "Sent in the background today: 8 MB. From 3 November until today, at most 3 MB in a day." |
+| Always beside it | where there were any, "While its notification could show, it sent up to 500 MB in a day." and "While you used it, up to 3 MB in a day."; for a kind, the same of that kind | "What it sends while you use it, or while its notification could show, is not in this comparison." |
+| Where Android's last update of the app is at most seven days old | "The app was updated on 21 December.", a date and never "because" | the same |
+
+Never "unusual", "normal", "expected" or "more than usual"; absolute numbers first; nothing names what an upload carried.
 
 ### 5. Proxy-like behaviour and TLS hellos
 
@@ -150,28 +247,47 @@ or "more than usual"; absolute numbers first; nothing names what an upload carri
 
 ### 6. Under the profile for phones that may be searched
 
-Nothing is kept: no baseline, no comparison with the past, no flag. The split and the rhythm statement, which need no
+Nothing is kept: no baseline, no comparison with the past, no flag. The split and decision 3's statement, which need no
 history, show within the screen-on session and are cleared with the live view at each screen-off and screen-on (ADR
 0047, decision 6); the counters of this record, and the hellos' hashes of decision 5, are among those the clear takes.
 
 ### 7. What it cannot see, said on the view
 
-"What this view cannot see" (ADR 0046, decision 5) adds: an upload's rhythm and size do not say what it carries; a
+"What this view cannot see" (ADR 0046, decision 5) adds: an upload's rate and size do not say what it carries; a
 tracker reached under a name Datapavan cannot read, or through the app's own servers, counts as another destination;
 traffic sent on an app's behalf counts under the sender (already said).
+
+And since the amendment of 2026-12-23: what an app sends while its notification could show is in no flag, so an app that
+runs a service all day has nothing to compare; an upload the user started can go on after they leave the app, and then
+counts as sent in the background; an app can send the same data later, more slowly or in larger pieces, and then no line
+of decision 3 comes; and a line missing says nothing about the app.
 
 ### 8. How it is checked before it ships
 
 **BH6's spike,** recorded in `docs/spikes/`, on the emulators and the A40, with lab apps of the project's: one that
-records and uploads voice frames over UDP and over TLS, one that uploads a photo-sized file, one that streams video
-and only acknowledges, one that sends small telemetry every second. It passes when the rhythm statement comes for every
-voice session of the lab app within 30 seconds and for none of the telemetry, video and idle sessions over a night; the
-split puts each lab upload under the kind its destination's row says; every statement and flag on W3's ten-app session
-and on the A40's sessions is explained in the notes; and the memory and CPU budgets of decision 1 hold on the A40.
-**Tests:** the bounds at their edges; the split's kinds against a table of every alternative's kinds; the baseline's
-file holding at most eleven numbers an app and no time or destination; the strings against ADR 0025's list.
+records and uploads voice frames over UDP and over TLS, one that uploads a photo-sized file, one that streams video and
+only acknowledges, one that sends small telemetry every second. Since the amendment of 2026-12-23 also a voice sender
+that falls silent, one of packets of 120 ms, and a long download over QUIC. It passes when decision 3's statement comes
+for every voice session of the lab app within the window and five seconds more (a window of 30 whole seconds cannot be
+full sooner), and for none of the telemetry, video, download and idle sessions over a night; the split puts each lab
+upload under the kind its destination's row says; every statement and flag on W3's ten-app session and on the A40's
+sessions is explained in the notes; and the memory and CPU budgets of decision 1 hold on the A40.
+
+**Tests:** the bounds at their edges; the split's kinds against a table of every alternative's kinds; the baseline's file holding at most the
+numbers of decision 4 and no time or destination; the strings against ADR 0025's list.
+
+**Tests added on 2026-12-23,** each with a case that breaks it: a day under a floor makes no mark and no later "first";
+a day without usage access, and one of a minute less than six hours, does not count, and its bytes still count towards
+the most; an app installed, taken back into the tunnel, or whose destinations begin to be kept is held; a day cut in two
+by a stop is one day; the end of a stretch drops the older one alone; a list that changes one kind leaves the others;
+the two joined kinds raise nothing when bytes move between them; one app and day is one event; an app that sent under
+its notification alone is never said to have sent nothing without that being named; the notice counts no flag; and no
+screen or string puts an app's bytes beside a session of the sensor log.
 
 ## Amends
+
+(As made on 2026-12-15. What the amendment of 2026-12-23 changed of it, the "eleven numbers" and the "rhythm" among
+them, is in that section.)
 
 1. **ADR 0046,** decision 2 (d): "Now"'s rows gain, per app, its bytes sent by kind of destination and the rhythm
    statement of decision 3. Decision 3's table is unchanged: neither leaves the app. Decision 4: the minimal baseline
@@ -208,9 +324,10 @@ file holding at most eleven numbers an app and no time or destination; the strin
 - **The destination split: at least at the field's level.** Bytes sent per kind of destination, per app and state, on the
   phone, with no decryption: TrackerControl names the companies and purposes; whether it shows the bytes sent to each was not
   checked for this record.
-- **Comparisons with the app's own past and the rhythm statement: S-tier in design, unproven in accuracy.** Facts
-  against the app's own past, and a steady small-packet upload stated beside the sensor log, which nothing in the field
-  read combines; but its error on real phones is unknown, and no label of kind ships.
+- **Comparisons with the app's own past and the rhythm statement: S-tier in design, unproven in accuracy** (corrected on
+  2026-12-23: not called S-tier while their error is unknown; that section's verdict stands in its place). Facts against
+  the app's own past, and a steady small-packet upload stated beside the sensor log, which nothing in the field read
+  combines; but its error on real phones is unknown, and no label of kind ships.
 - **Frontier research is needed, and this record waits on it for two things** (the maintainer's decision of 2026-12-13,
   routed to the research lane, with no partner and ground truth from the project's own lab apps): how often a learned
   per-app shape is wrong on users' phones; and whether a steady small-packet upload can be told from other steady
@@ -223,21 +340,107 @@ file holding at most eleven numbers an app and no time or destination; the strin
 
 With the acceptance («Yes, accept all»):
 - **The fourth kind is named "other destinations, not on the tracker list"** on screen; ROADMAP's "content" follows.
-- **The rhythm statement is not logged in the history** until BH6's measurements; a later record may add it beside the
-  sensor session, with the user's retention.
+- **The rhythm statement** (since 2026-12-23, decision 3's "kept up") **is not logged in the history** until BH6's
+  measurements; a later record may add it beside the sensor session, with the user's retention.
 
 ## Consequences
 
 - **A few counters on the hot path and a few kilobytes per app,** inside the existing budgets, held by the memory gate,
   W2's bar and BH11's paired battery run.
 - **More words held to ADR 0025's list,** in eight languages, and in the comprehension test of March 2027.
-- **The baseline grows from one number per app to at most eleven,** only for users who turn it on, never under the
-  profile.
+- **The baseline grows from one number per app** to at most ten for each of two stretches of 30 days and ten for today
+  (at most eleven until the amendment of 2026-12-23), only for users who turn it on, never under the profile.
 - **The split depends on the tracker list's coverage** and on names being seen; ECH and an app's own DNS weaken it.
 - **Nothing here is a ground truth.** The research lane's measurements decide whether a later record may say more.
+
+## Amended by the maintainer on 2026-12-23: the flags made exact, "kept up", and the microphone
+
+«بله، هر پنج» ("yes, all five"), to the coordinator's five proposals, each as recommended, after one audit of the text.
+Nothing of it is built. Drafted with AI help.
+
+**Why.** Before the build of BH5 and BH6 the research lane ran the four flags as worded on made-up phones, a model whose
+rates of ordinary life are guesses, and read public code of calling apps. **Every rate in this section is the model's,
+never a measurement,** and none is the product's error. Three things do not hang on the guesses:
+- with no margin, a day like the others is above the 29 before it once in 30, whatever the app does;
+- a log of seven days holds six besides today;
+- a most that never falls is blinded for good by one very large day.
+
+And the audit found two sentences that would have been false: "saw it send nothing" of an app that had sent under its
+notification, and of days on which Datapavan had no usage access.
+
+**The five decisions.**
+1. **The microphone** (decision 3a): no sentence joins it to what an app sent, and the clause of 2026-12-15 goes. The
+   microphone's page says what Datapavan cannot tell, and each candidate opens its own page.
+2. **What is marked** (decision 4): every size stands on the page; a mark needs 10 KB to a tracker, 100 KB elsewhere, or
+   a day more than twice the most and 1 MB above it; "no name seen" is compared with "other destinations".
+3. **How long the baseline remembers** (decision 4): two stretches of 30 days in place of for ever.
+4. **Before it is measured** (decision 4): the marks ship inside the app; the opt-in notice does not count them yet.
+5. **An upload that is kept up** (decision 3): its place, and the word "calls" on its line of limits.
+
+**How often, by the model,** for a phone and a day; an event is one app on one day:
+
+| | Log of 30 days | Baseline |
+|---|---|---|
+| As worded on 2026-12-15 | 6.8 events; 6 % of days with none | 4.4; 7 % |
+| Twice and 1 MB, first sends of any size | 1.5; 28 % | 1.1; 40 % |
+| **As decided** | **0.8; 50 %** | **0.6; 61 %** |
+| Three times and 5 MB, first sends from 1 MB | 0.2; 82 % | 0.2; 86 % |
+
+The last three rows have the two kinds joined and, for the baseline, two stretches. The order follows from the rules;
+the figures are the guesses'.
+
+**What it costs.**
+- Smaller changes have no mark. By arithmetic, an hour of speech as text is about 54 KB, and 1 MB is 5.6 minutes of
+  sound at 24 kbit/s.
+- **The bound is right for quiet apps and next to none for busy ones:** in the model, what an app could have sent more
+  on one day without a mark is about 1 MB for a quiet one and 20 MB for a messenger. No constant mends that, so the page
+  gives each app's own bound.
+- An app that begins to hide its names is not marked for it.
+- An app that knows the rules stays out: by a running service, by staying under the amounts, or by sending later.
+  Decision 7 says so on the view.
+- The baseline's file holds up to thirty numbers an app where the text of 2026-12-15 promised eleven.
+- "Did it send while it listened?" is answered with "Datapavan cannot tell".
+
+**Not taken:** the microphone's line under every app that sent, which accuses innocent apps; a quieter or a louder set
+of amounts; a most that shrinks a little each day, since "at most" would be false; a most kept for ever, with a button
+to start again as its only cure; holding the flags back until the study ends; the notice counting them at once, which in
+the model could come on half of all days; and six other days as enough for a log of seven, with 2.7 events a day in the
+model.
+
+**What stays open:**
+- `FIRST_TRACKER`, `FIRST_LEAST`, `MARGIN`, `ABOVE_LEAST`, the seven days, the six hours and the stretches' length:
+  weeks on one phone in daily use, by the research lane. One phone fixes nothing for other people.
+- `WINDOW`, `RATE`, `FILLED_PACKETS`, `FILLED_SHARE`, `SMALL`, `MEAN`, `MOST_BITS` and `SPREAD`: BH6's spike, then an
+  evening of real calls, an hour of video, a large download over QUIC and online games, counted a second at a time with
+  no content.
+- How often "kept up" comes in the background: no harmless sender was found in public sources, which is a gap in what
+  was read and not a rate. Seven days on a phone in daily use, by app and state, with no times and no destinations.
+- The state Android gives an app's call held to the ear, or left for another app.
+- The words, with about five people before 0.3.0.
+- Whether, with the grant of ADR 0060, the page of the one app Android's record names may say how much it sent in a
+  session: a question for a later record. It would say no time of day, and nothing for a session that a phone's call
+  touches.
+
+**What it changes elsewhere,** made the same day: ADR 0037 (a mark for each day that counts); ADR 0046, decisions 2 (d),
+4, 5 and 6; ADR 0047, decision 3's row on the baseline; ADR 0060, decisions 3 and 6; DESIGN §5's line on changes in
+behaviour, §8.1 and §13.3 (BH5, BH6 and the lines on shapes); ROADMAP; README; VPN.md, "Behaviour analysis"; and
+PRIVACY.md (the baseline), its translations to follow by ADR 0030's process.
+
+**Against the field** (searched briefly on 2026-12-23). Of the tools read (GlassWire's help, NetGuard's FAQ,
+Little Snitch's help; RethinkDNS in part), none was found to compare an app with its own past. The idea is on the market
+for a home's devices: Firewalla's "Abnormal Upload", learned from past uploads, and "Large Upload" (by search excerpts,
+its page not read). Android's own "has used more data than usual" measures a data plan's limit [code:
+`NetworkPolicyManagerService`, android16-release]. In a study with eight people (Shabtai's group, arXiv 1208.0564, read
+in part), up to 20 to 25 % of an app's ordinary records deviated from its own model, and more after an update: hence a
+margin and the update's date. Not found anywhere: saying how many days a comparison rests on, what is not marked and
+what it cannot see. **Not called best in class while its error on real phones is unknown. Frontier research is needed
+for that alone,** and is with the research lane.
 
 ## Sources
 
 ADR 0046 and its "How it is built"; `data/exodus/trackers.tsv` (εxodus, ODbL), counted on 2026-12-15; RFC 6716 (Opus);
 Shabtai et al., Computers & Security 43, 2014 (abstract); Pan et al., "Panoptispy", PoPETs 2018 (abstract); FoxIO's JA4+
-licence FAQ (by search, 2026-12-13); AntMonitor and ReCon as named by 0.2.2's audit, not read.
+licence FAQ (by search, 2026-12-13); AntMonitor and ReCon as named by 0.2.2's audit, not read. For the amendment of
+2026-12-23, read that day: the calling code of RingRTC (`signalapp/ringrtc`, b1993c2c) and Telegram
+(`TelegramMessenger/tgcalls`, ae05179a), and QUIC's acknowledgements in quiche (`google/quiche`, 75bf985b), by the
+research lane; the tools' pages named in that section.
