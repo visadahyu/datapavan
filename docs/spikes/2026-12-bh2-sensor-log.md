@@ -592,6 +592,26 @@ no sound. The check now takes who made each recording from the fixture. **The gr
 log did, and showed nothing. The run now waits the last call out before each, and the check fails a case that shows nothing.
 So a recording across a call and one in pieces are held by the JVM tests alone until the next run.
 
+**The next run of the same day** (51315879941, at ca24501f) is the first in which a recording goes on across a call, on all six versions.
+`gsm-span` is one row on each, with its own two times and no word of the call; `gsm-pieces` is one row from its first piece's
+start to its last one's end on Android 12, 14, 15 and 16. Criterion 6 was red on every version all the same, for three reasons:
+- **The product's, on Android 11:** the row of `gsm-pieces` ended with the eleventh of its twelve pieces, and the twelfth had no times.
+  The log led a piece on to the next one of its own audio session's number before any other. That emulator's audio
+  server started anew eleven times in the pieces' 63 s, and counts these numbers from the beginning each time, so a piece had the
+  number of the one before the last: the pieces were two uses, the second begun in the call and so without times. No row told of the
+  call. A recorder that makes pieces of less than ten seconds by turns with two recordings would be split so on any version. Now a
+  piece never goes on past one that was over as the next began; the number tells only between two recordings that ran at once.
+- **The run's, on all six:** the next case's call rang 7 to 8 s after the second recording of `gsm-near` ended, within the ten seconds, so its
+  missing row did not show what the case is for. The run now waits there too.
+- **The check's, on Android 10:** it held every recording across a call to have had sound away from it. Android 10 silenced `gsm-span` 1.2 s after
+  its start, 17 s before the ring, and to its end, as the Google app listened; the row said so, rightly. The check now asks the
+  log's own states away from the call.
+
+On Android 10 four of `gsm-pieces`' twelve recordings were logged: six had sound and Android listed them nowhere, and two, begun in the
+call, Android's audio server refused (`createRecord` returned -22, as the Google app's own recording was opened and closed). So its pieces are
+judged on the other five versions alone. The FAIL line now names what is at fault; the check had it on lines of the summary that are easily
+passed over.
+
 **What the phone's own apps connect to around a call** (ADR 0060, decision 3, amended 2026-12-23) is noted by the same run, not judged: an
 incoming call from a made-up number that is in no contacts, taken after five seconds and ended fourteen later (`net-taken`), and
 one that rings for twenty and is not taken (`net-missed`), each for 80 s from the ring, beside a quiet stretch of 80 s before
@@ -608,7 +628,10 @@ the ring is by a clock read to the second):
 - the phone app opened none on any version but that one, nor did the telephony parts;
 - so the connection log can date a call, on an emulator with no account too, and by Play services more than by the phone app.
 
-It is one run, and what the connections were for is not known. The emulators have no account and no SIM of an operator: an app
+In run 51315879941 Play services opened one within 1.4 s of the ring on Android 14 in five of the seven calls, the one not taken among them,
+and the phone app one, 0.7 s after the first; on the other versions nothing told of a call.
+
+These are two runs, and what the connections were for is not known. The emulators have no account and no SIM of an operator: an app
 that connects to nothing there may well do so on a phone.
 
 ## What this means

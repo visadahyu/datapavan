@@ -663,7 +663,9 @@ case_gsm_call_mic() { gsm_call gsm-call-mic mic; }
 # both sides of a call; a recorder in pieces of five seconds, some of them in the call; and one recording that ends seconds
 # before a call and one that begins seconds after it.
 # Each waits first until the last call lies so far back that it touches nothing of it: two minutes, and the seconds by which the
-# run's times can be off (check.py, SURE_MS). In run 51299149039 they did not, and none of the three showed anything.
+# run's times can be off (check.py, SURE_MS). In run 51299149039 they did not, and none of the three showed anything. And the last
+# waits at its end too, until the next case's call can be none of its second recording's: ten seconds, those same three, and one for
+# the second a ring is noted to. In run 51315879941 it did not, and the next rang 7 to 8 s after that recording's end.
 after_calls() {
     local last
     last=$(awk '$1 == "phone-call" { print $5 }' "$OUT/run.txt" | tail -n 1)
@@ -693,6 +695,7 @@ case_gsm_near() {
     sleep 3
     fgs gsm-near mic --es seconds 12
     wait_done gsm-near 2 30
+    sleep 16
 }
 # What the phone's own apps connect to around a call from a number that is in no contacts, taken and not taken, beside a quiet
 # stretch as long (ADR 0060, decision 3, amended 2026-12-23; check.py --call-network): no recording, and the home screen.

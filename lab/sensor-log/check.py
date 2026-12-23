@@ -206,7 +206,8 @@ def read_run(out):
 
 def read_fixture(path, run_id):
     """The fixture's lines of this run, from the log streamed during the run, the lines read at each case's wait
-    (fixture-cases.log) and the dump read at its end (fixture-dump.log), each line once: each a dict of its fields, with `logged` the logcat epoch in ms."""
+    (fixture-cases.log) and the dump read at its end (fixture-dump.log), each line once, by its time and its text, since two recordings Android
+    refused say the same: each a dict of its fields, with `logged` the logcat epoch in ms."""
     uses, seen = [], set()
     lines = []
     for name in (path, os.path.join(os.path.dirname(path), "fixture-dump.log"),
@@ -215,13 +216,10 @@ def read_fixture(path, run_id):
             with open(name, encoding="utf-8", errors="replace") as f:
                 lines += f.readlines()
     for line in lines:
-        m0 = re.search(r"SensorFixture: fixture (.*)$", line.rstrip("\r\n"))
-        if not m0 or m0.group(1) in seen:
-            continue
-        seen.add(m0.group(1))
         m = re.match(r"\s*(\d+)\.(\d+).*?SensorFixture: fixture (.*)$", line.rstrip("\r\n"))
-        if not m:
+        if not m or m.groups() in seen:
             continue
+        seen.add(m.groups())
         d = fields(m.group(3))
         if d.get("run") != run_id:
             continue
@@ -543,6 +541,32 @@ def in_a_call(start, end, calls):
     return verdict
 
 
+def held_away(start, end, calls, margin):
+    """Whether any of the time from start to end lies further than margin from every call, before its ring and after its end."""
+    for rung, over in sorted(calls):
+        if start < min(rung - margin, end):
+            return True
+        start = max(start, over + margin)
+    return start < end
+
+
+def silences(path, calls):
+    """What a row of these uses may say of their silence: what held away from every call, since Android silences a recording as a
+    call begins and that would tell of it. The log's own states are asked, not taken to have been sound away from a call: Android
+    10 silences a recording whose call is far off too, while the Google app listens (run 51315879941). A state that held only
+    where the run's times do not say whether it lay near a call, or for no time at all, may be told of or not."""
+    sure, may = set(), set()
+    for use in path:
+        told = [(t, state) for t, state in use["silenced_list"] if state is not None]
+        for (t, state), until in zip(told, [t for t, _ in told[1:]] + [use["end"]]):
+            if held_away(t, until, calls, NEAR_CALL_MS + SURE_MS):
+                sure.add(state)
+            if held_away(t, until, calls, NEAR_CALL_MS - SURE_MS) or t >= until and not in_a_call(t, t, calls):
+                may.add(state)
+    words = ((set(), "NEVER"), ({False}, "NEVER"), ({True}, "THROUGHOUT"), ({False, True}, "PARTLY"))
+    return {word for states, word in words if sure <= states <= may | sure}
+
+
 def history_faults(sessions, rows, calls, today, offset, made=None):
     """What the history's rows have wrong against the log's own sessions and the run's calls (each from its ring to its end): a
     use with no row that should have one; a row that is no use's, or one's that a call touches; a recorder's pieces in more rows
@@ -582,14 +606,9 @@ def history_faults(sessions, rows, calls, today, offset, made=None):
         for key in ("ended_by", "screen_end", "lock_end"):
             if row.get(key) != last.get(key):
                 out.append(f"{name}: {key} is {row.get(key)}, the log's {last.get(key)}")
-        beside = any(rung - NEAR_CALL_MS - SURE_MS <= last["end"] and over + NEAR_CALL_MS + SURE_MS >= first["start"] for rung, over in calls)
-        states = {v for u in path for _, v in u["silenced_list"]}
-        silence = "-" if first["kind"] == "camera" else "NEVER" if states == {False} else "THROUGHOUT" if states == {True} else "PARTLY"
-        if beside:
-            # What a call silenced is not said: so none, where the uses had sound away from it, as every one of the run's cases has.
-            silence = "NEVER" if first["kind"] == "mic" and False in states else silence
-        if row["silence"] != silence:
-            out.append(f"{name}: its silence is {row['silence']}, the log's {silence}")
+        allowed = {"-"} if first["kind"] == "camera" else silences(path, calls)
+        if row["silence"] not in allowed:
+            out.append(f"{name}: its silence is {row['silence']}, the log's {' or '.join(sorted(allowed))}")
         apps = [c[0] for c in parse_candidates(row["candidates"])]
         if len(path) == 1:
             if row["candidates"] != first.get("candidates"):
@@ -638,15 +657,20 @@ def history_faults(sessions, rows, calls, today, offset, made=None):
     return faults
 
 
-def cases_that_show(sessions, calls, made):
+def cases_that_show(sessions, calls, made, lacking=None):
     """The cases made for the history that show nothing, since another call lies too near them or too far, each with why; and what
-    each of the others showed. `calls`: each by its case, its ring and its end."""
-    faults, shown = [], []
+    each of the others showed. `calls`: each by its case, its ring and its end; `lacking`: why the log lacks a case's recordings,
+    each with how many."""
+    faults, shown, lacking = [], [], lacking or {}
+
+    def near(use_start, use_end, those):
+        """Which of those calls touch a use, or may, by their cases."""
+        return ", ".join(f"{c}'s, rung {rung - use_end:+} ms from its end" for c, rung, over in those if in_a_call(use_start, use_end, [(rung, over)]) is not False)
     uses = {u["n"]: u for u in whole_uses(sessions) if u["end"] is not None}
     for case in (*SPAN_CASES, NEAR_CASE):
         mine = sorted((uses[n] for n, (_, c) in made.items() if c == case and n in uses), key=lambda u: u["start"])
         own = [(rung, over) for c, rung, over in calls if c == case]
-        others = [(rung, over) for c, rung, over in calls if c != case]
+        others = [call for call in calls if call[0] != case]
         if not mine:
             continue
         if not own:
@@ -654,17 +678,21 @@ def cases_that_show(sessions, calls, made):
         elif case in SPAN_CASES:
             start, end = mine[0]["start"], mine[-1]["end"]
             if len(mine) < SPAN_CASES[case]:
-                shown.append(f"{case} not judged as a whole, {len(mine)} of its {SPAN_CASES[case]} recordings being logged")
-            elif in_a_call(start, end, own + others) is not False:
-                faults.append(f"{case} shows nothing: a call lies at its edge, or ended less than two minutes before it")
+                why = ", ".join(f"{n} {what}" for what, n in lacking.get(case, {}).items())
+                shown.append(f"{case} not judged as a whole, {len(mine)} of its {SPAN_CASES[case]} recordings being logged" + (f" ({why})" if why else ""))
+            elif near(start, end, calls):
+                faults.append(f"{case} shows nothing: a call lies at its edge, or ended less than two minutes before it: {near(start, end, calls)}")
             elif not (start < own[0][0] and own[0][1] < end):
                 faults.append(f"{case} shows nothing: its call is not within it")
             else:
                 shown.append(f"{case} across its call")
         else:
             for u in mine:
-                if in_a_call(u["start"], u["end"], own) is not True or in_a_call(u["start"], u["end"], others) is not False:
-                    faults.append(f"{case} shows nothing of the recording at {u['start']}: its own call alone is to touch it")
+                if in_a_call(u["start"], u["end"], own) is not True:
+                    faults.append(f"{case} shows nothing of the recording at {u['start']}: its own call is not near it")
+                elif near(u["start"], u["end"], others):
+                    faults.append(f"{case} shows nothing of the recording at {u['start']}: its own call alone is to touch it, and another does or may: "
+                                  + near(u["start"], u["end"], others))
             if not any(f.startswith(case) for f in faults):
                 shown.append(f"{case}, {len(mine)} beside its call")
     return faults, shown
@@ -748,6 +776,8 @@ def check(out, quiet=False):
     # Of the first, and of those listed late, the ones this run shows to be Android's own: named, not judged.
     own_list = observed and androids_own(run, uses, sessions)
     apart, late = [], []
+    # Why the log lacks a case's recordings, by the case: how many Android refused, and how many it listed nowhere.
+    lacking = {}
     # Reported, not judged: the candidates read at the close (the record judges the open's).
     at_close = {"among": [0, 0], "first": [0, 0]}
 
@@ -798,12 +828,16 @@ def check(out, quiet=False):
             else:
                 counts["refused"][0] += 1
                 row["note"] = "refused by Android, no session logged"
+                why = lacking.setdefault(case, {})
+                why["refused by Android"] = why.get("refused by Android", 0) + 1
             rows.append(row)
             continue
         # Never one of the control's: left out or late with the Google app disabled, it makes `own_list` false.
         excusable = own_list and u["kind"] == "mic" and int(u.get("bytes") or 0) > 0
         if excusable and not candidates and first_listed(u) is None:
             apart.append(case)
+            why = lacking.setdefault(case, {})
+            why["listed nowhere by Android"] = why.get("listed nowhere by Android", 0) + 1
             row["note"] = "not logged: Android listed it nowhere, its own omission"
             rows.append(row)
             continue
@@ -1024,9 +1058,16 @@ def check(out, quiet=False):
                  "calls": "4 no call logged as screen off without a call",
                  "no_false_call": "5 no session without a call logged as a call",
                  "refused": "a use Android refused left no session"}
+        criteria = {"logged": "1 logged", "times": "1 times", "silenced": "2 silenced", "candidates": "3 candidates", "first": "3 first",
+                    "calls": "4 calls", "no_false_call": "5 no false call", "refused": "refused"}
+
+        def at_fault(criterion):
+            """What a criterion's FAIL line says is wrong: its first faults, each whole; every one has its line further down (`problem`)."""
+            mine = [text for c, text in (p.split(": ", 1) for p in problems) if c == criterion]
+            return f"; at fault: {' | '.join(mine[:3])}" + (f" | and {len(mine) - 3} more (problem lines)" if len(mine) > 3 else "") if mine else ""
         for key, label in names.items():
             got, of = counts[key]
-            lines.append(f"{'PASS' if got == of else 'FAIL'} {label}: {got} of {of}")
+            lines.append(f"{'PASS' if got == of else 'FAIL'} {label}: {got} of {of}{at_fault(criteria[key]) if got != of else ''}")
         history = os.path.join(out, "history.txt")
         if os.path.exists(history):
             with open(history, encoding="utf-8", errors="replace") as f:
@@ -1045,13 +1086,13 @@ def check(out, quiet=False):
                 faults = ["the history did not open"]
             else:
                 faults = history_faults(parts, rows_read, [(rung, over) for _, rung, over in calls], int(head["today"]), int(head["offset_ms"]), made)
-                nothing, shown = cases_that_show(parts, calls, made)
+                nothing, shown = cases_that_show(parts, calls, made, lacking)
                 faults += nothing
             for fault in faults:
                 fail("6 history", fault)
             lines.append(f"{'FAIL' if faults else 'PASS'} 6 the history holds the uses no call touched, each once, and no other: "
                          f"{sum(row.get('what') == 'session' for row in rows_read)} rows with times, {len(calls)} calls of the phone's"
-                         + (f"; {'; '.join(shown)}" if shown else ""))
+                         + at_fault("6 history") + (f"; {'shown all the same: ' if faults else ''}{'; '.join(shown)}" if shown else ""))
         network = os.path.join(out, "call-network.tsv")
         if os.path.exists(network):
             with open(network, encoding="utf-8") as f:
@@ -1440,6 +1481,37 @@ def self_test():
         after = [logged(1, 11, t0 - 15_000, t0 + 150_000), logged(2, 12, t0 + 160_500, t0 + 170_000)]
         assert judged(after, [], one, [(t0 - 20_000, t0 - 10_000)]) == []
         assert len(judged(after[1:], [], one, [(t0 - 20_000, t0 - 10_000)])) == 1
+        # Silence: Android 10's shape (run 51315879941), a recording silenced a second after its start and to its end, across a call twenty
+        # seconds on: its own silence is told, though it held in the call too. What the call alone silenced is not, however the row says
+        # it; and where the run's times do not say on which side of the ten seconds a silence lay, either will do.
+        def silent(*told, start=t0, end=t0 + 60_000):
+            line = logged(1, 11, start, end)
+            return [re.sub(r"silenced=\S+", "silenced=" + "|".join(f"{start + at}:{state}" for at, state in told), line)]
+        own_call = [(t0 + 18_000, t0 + 31_000)]
+        for told, calls_now, words in (
+                (((0, "false"), (1_200, "true")), own_call, {"PARTLY"}),
+                (((0, "true"),), own_call, {"THROUGHOUT"}),
+                (((0, "false"), (20_000, "true"), (32_000, "false")), own_call, {"NEVER"}),
+                (((0, "false"), (12_000, "true"), (37_000, "false")), own_call, {"NEVER"}),
+                (((0, "false"), (9_000, "true"), (32_000, "false")), own_call, {"NEVER", "PARTLY"}),
+                (((0, "false"), (4_000, "true"), (32_000, "false")), own_call, {"PARTLY"}),
+                (((0, "false"), (20_000, "true"), (40_000, "false")), own_call, {"NEVER", "PARTLY"}),
+                (((0, "false"), (20_000, "true"), (45_000, "false")), own_call, {"PARTLY"}),
+                (((0, "false"), (20_000, "true"), (32_000, "false")), [], {"PARTLY"}),
+                (((0, "true"), (0, "false")), [], {"NEVER", "PARTLY"})):
+            for word in ("NEVER", "THROUGHOUT", "PARTLY"):
+                got = judged(silent(*told), [sealed("MIC", t0, t0 + 60_000, silence=word)], {}, calls_now)
+                assert (got == []) == (word in words), (told, word, got)
+                assert word in words or f"its silence is {word}, the log's {' or '.join(sorted(words))}" in got[0], got
+        # A recorder's pieces, in run 51315879941's own shape on Android 11: one row to the last piece's end, and the fault it had.
+        starts = [0, 5047, 10095, 15139, 20259, 25293, 30348, 36093, 41317, 46361, 52082, 57138]
+        ends = [5040, 10087, 15130, 20251, 25285, 30341, 36044, 41309, 46354, 52076, 57118, 62817]
+        eleven = [logged(i + 1, 100 + i, t0 + a, t0 + b) for i, (a, b) in enumerate(zip(starts, ends))]
+        by_one = {str(i): (FIX, "gsm-pieces") for i in range(1, 13)}
+        ring = [(t0 + 18_600, t0 + 32_600)]
+        assert judged(eleven, [sealed("MIC", t0, t0 + 62_817)], by_one, ring) == []
+        cut = judged(eleven, [sealed("MIC", t0, t0 + 57_118)], by_one, ring)
+        assert len(cut) == 1 and f"apart in the history: mic MIC {t0 + 52_082} to {t0 + 57_118}, and mic MIC {t0 + 57_138} to {t0 + 62_817}" in cut[0], cut
         # The cases made for the history must show something: their own call where it is to be, and no other near.
         pieces = [logged(i, 100 + i, t0 + 5200 * i, t0 + 5200 * i + 5000) for i in range(1, 13)]
         mine = {str(i): (FIX, "gsm-pieces") for i in range(1, 13)}
@@ -1449,17 +1521,24 @@ def self_test():
         assert "its call is not in the run" in cases_that_show(of(pieces), [], mine)[0][0]
         assert "not within it" in cases_that_show(of(pieces), [("gsm-pieces", t0 + 90_000, t0 + 100_000)], mine)[0][0]
         assert cases_that_show(of(pieces[:3]), [call_in], mine)[1] == ["gsm-pieces not judged as a whole, 3 of its 12 recordings being logged"]
+        assert cases_that_show(of(pieces[:3]), [call_in], mine, {"gsm-pieces": {"refused by Android": 2, "listed nowhere by Android": 7}})[1] == [
+            "gsm-pieces not judged as a whole, 3 of its 12 recordings being logged (2 refused by Android, 7 listed nowhere by Android)"]
         beside = [logged(1, 11, t0, t0 + 12_000), logged(2, 12, t0 + 30_000, t0 + 42_000)]
         of_near = {n: (FIX, "gsm-near") for n in "12"}
         assert cases_that_show(of(beside), [("gsm-near", t0 + 16_000, t0 + 26_000)], of_near) == ([], ["gsm-near, 2 beside its call"])
         assert len(cases_that_show(of(beside), [("gsm-pieces", t0 - 60_000, t0 - 30_000), ("gsm-near", t0 + 16_000, t0 + 26_000)], of_near)[0]) == 2
         assert len(cases_that_show(of(beside), [("gsm-near", t0 + 40_000, t0 + 50_000)], of_near)[0]) == 1
+        # The next case's call, seven seconds after the second recording's end (run 51315879941), is named; sixteen after it is none of it.
+        for after, expected in ((7_200, [f"gsm-near shows nothing of the recording at {t0 + 30_000}: its own call alone is to touch it, and another does or may: "
+                                         "gsm-call-voice's, rung +7200 ms from its end"]), (16_000, [])):
+            assert cases_that_show(of(beside), [("gsm-near", t0 + 16_000, t0 + 26_000), ("gsm-call-voice", t0 + 42_000 + after, t0 + 70_000)], of_near)[0] == expected
         # And the whole of the check says so, by the fixture's own case.
         with open(os.path.join(out, "fixture.log"), "w") as f:
             f.write(fixture_text_now + fx(t0, f"case=gsm-span pkg={FIX} where=fgs-visible kind=mic source=MIC session=90 start={t0 + 200_000} started={t0 + 200_010} "
                                           f"end={t0 + 260_000} stopped={t0 + 260_010} silenced={t0 + 200_100}:false bytes=1 nonzero=1 result=ok"))
         for before, right in (("", no_fault + "1 rows with times, 1 calls of the phone's; gsm-span across its call"),
-                              (f"phone-call gsm-near {t0 + 150_000} {t0 + 151_000} {t0 + 160_000}\n", "problem 6 history: gsm-span shows nothing")):
+                              (f"phone-call gsm-near {t0 + 150_000} {t0 + 151_000} {t0 + 160_000}\n",
+                               "0 rows with times, 2 calls of the phone's; at fault: gsm-span shows nothing: a call lies at its edge")):
             for name, text in (("run.txt", run_text_now + before + f"phone-call gsm-span {t0 + 215_000} {t0 + 217_000} {t0 + 230_000}\n"),
                                ("observer.txt", logged(1, 90, t0 + 200_005, t0 + 260_005) + "\n"),
                                ("history.txt", f"sensor-history open today={t0 // 86_400_000} offset_ms=3600000\n" +
