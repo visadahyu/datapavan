@@ -169,6 +169,9 @@ data_gates() {
     # The WireGuard import check finds a button on the network screen by half screens that do not fling (CI run
     # 51278494701), on a made-up list with adb stubbed: past none, at the gesture bar, at the list's foot, on a lost dump.
     "$ROOT/scripts/tap-tag-test.sh" || failed=1
+    # The emulator checks ask in one way whether a tunnel is up (adb-ui.sh's vpn_is_up), where one look decides and the
+    # failure says what it read (CI run 51326479041): with an adb made up for the test, and no script asking its own way.
+    "$ROOT/scripts/vpn-up-test.sh" || failed=1
     # The emulator checks that need root ask for it in one way (adb-ui.sh's adb_as_root), which reads adb's shell and not
     # what adb root returned (CI runs 51237755030 and 51278494701): with an adb made up for the test.
     "$ROOT/scripts/adb-root-test.sh" || failed=1

@@ -135,12 +135,7 @@ fail() {
 # The steps of the network part's searches for the tool, which a debug build logs (Tools.search).
 search_log() { tag_log NetworkChain; }
 
-vpn_up() {
-    local uid vpns
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    vpns=$(adb shell dumpsys connectivity | tr -d '\r')
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$vpns"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 
 "$ROOT/scripts/test-tool/build.sh" >/dev/null
 "$ROOT/scripts/workload-app/build.sh" >/dev/null
@@ -172,8 +167,7 @@ profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell am force-stop "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up"
+within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 echo "ok: the tunnel is up for every app"
 
 expected="tool answering $TOOL 127.0.0.1:$TOOL_PORT uid $TOOL_UID password yes owner yes"
@@ -1028,8 +1022,7 @@ seen=$(workload_flows_now)
 tap_text "Choose apps to leave out" || fail "the screen has no button to leave apps out"
 tap_text "Datapavan workload" || fail "the workload app is not in the list of apps to leave out"
 left_out_done
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come back after an app was left out"
+within 25 vpn_up || fail "the network part's tunnel did not come back after an app was left out: $VPN_READ"
 scroll_to_top
 scroll_to "1 app is left out." || fail "the screen does not say that one app is left out"
 workload_reaches || fail "the app left out did not reach the server"
@@ -1041,8 +1034,7 @@ scroll_to_top
 scroll_to "Choose apps to leave out" && tap_text "Choose apps to leave out" || fail "the screen has no button to open the list again"
 tap_text "Datapavan workload" || fail "the workload app could not be taken back"
 left_out_done
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come back after the app was taken back"
+within 25 vpn_up || fail "the network part's tunnel did not come back after the app was taken back: $VPN_READ"
 scroll_to_top
 scroll_to "No app is left out." || fail "the screen does not say that no app is left out"
 workload_reaches || fail "the app taken back did not reach the server"

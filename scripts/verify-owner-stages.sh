@@ -70,11 +70,7 @@ tracker_pongs() {
 }
 tool_connects() { tag_log DatapavanTestTool | grep -c "^connect $HOST $PORT$" || true; }
 sentinel_lines() { wc -l <"$WORK/sentinel.log"; }
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" </dev/null | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity </dev/null | tr -d '\r')"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 start_tool() {
     adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" </dev/null >/dev/null
 }
@@ -96,7 +92,7 @@ sdk=$(adb shell getprop ro.build.version.sdk </dev/null | tr -d '\r')
 [ "$sdk" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell am force-stop "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-within 20 vpn_up || fail "the network part's tunnel did not come up"
+within 20 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 
 echo "== 1. as the phone is"
 within 20 says '^owner-leak (leaks|closes|cannot-tell) ' || fail "the phone's own code was not read"

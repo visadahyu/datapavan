@@ -1073,6 +1073,52 @@ vpn_owned_by() {
     grep -qE -- "$(vpn_owner_pattern "$1")" <<<"$2"
 }
 
+# Whether Android lists a VPN of the package $1's, from one look at the phone: 0 where it does; 1 where it was read and
+# lists none; 2 where it could not be read, for want of the package's UID or of a dump that says its default network.
+# Only the lines of the VPNs' own networks are looked at. What was read stays in $VPN_READ, for the failure to say.
+# One look decides: a wait is `within SECONDS vpn_up || fail "...: $VPN_READ"`, never a loop that ends on one look and a
+# second look straight after it. On CI run 51326479041 (Android 14) the loop had seen the tunnel, the look after it had
+# not, and nothing said what either had read. scripts/vpn-up-test.sh holds every script to this.
+VPN_READ="nothing yet"
+vpn_is_up() {
+    local listed uid dumped vpns
+    listed=$(adb shell cmd package list packages -U "$1" </dev/null 2>&1 | tr -d '\r') || true
+    uid=$(sed -n "s/^package:$1 uid:\([0-9]*\)$/\1/p" <<<"$listed")
+    dumped=$(adb shell dumpsys connectivity </dev/null 2>&1 | tr -d '\r') || true
+    vpns=$(grep -E 'ni\{(VPN |\[type: VPN)' <<<"$dumped" || true)
+    VPN_READ="$1 has the UID ${uid:-none, from \"$(head -c 200 <<<"$listed" | tr '\n' ' ')\"}; dumpsys connectivity gave $(grep -c . <<<"$dumped" || true) lines"
+    if grep -q '^Active default network: ' <<<"$dumped"; then
+        VPN_READ+=", the default network $(sed -n 's/^Active default network: //p' <<<"$dumped" | sed -n 1p), VPNs: "
+        VPN_READ+=$(grep -oE 'network\{[0-9]+\}|ni\{[^}]{0,80}\}?|(OwnerUid|EstablishingAppUid): [0-9]+' <<<"$vpns" | paste -sd ' ' || true)
+        [ -n "$vpns" ] || VPN_READ+=none
+    else
+        VPN_READ+=" and no default network's, the last \"$(tail -n 1 <<<"$dumped" | cut -c1-200)\""
+    fi
+    if vpn_owned_by "$uid" "$vpns"; then return 0; fi
+    if [ -n "$uid" ] && grep -q '^Active default network: ' <<<"$dumped"; then return 1; fi
+    return 2
+}
+
+# True when the phone was read and lists no VPN of the package $1's: a look that read nothing is not one that saw it gone.
+vpn_is_down() {
+    local status=0
+    vpn_is_up "$1" || status=$?
+    [ "$status" = 1 ]
+}
+
+# True when the VPN of the package $1, seen up before, still is: for a check that wants the tunnel to stay. The first look
+# that was read decides, so a tunnel that went is not waited for; a look that read nothing is made again, twice at most.
+vpn_still_up() {
+    local status
+    for _ in 1 2 3; do
+        status=0
+        vpn_is_up "$1" || status=$?
+        [ "$status" = 2 ] || return "$status"
+        sleep 1
+    done
+    return 2
+}
+
 # What `adb shell cmd wifi status` prints. Android 10 has no `cmd wifi status` (2026-12-09, seen on dp-api29): there the
 # two lines the checks read are made from `dumpsys wifi`, "Wifi is enabled" (or disabled) from its first line, and
 # 'Wifi is connected to "SSID"' from mWifiInfo's SSID once its supplicant state is COMPLETED.
