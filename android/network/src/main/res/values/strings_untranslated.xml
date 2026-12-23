@@ -2,7 +2,8 @@
 <!--
     The words of Android 10's lost descriptors (ADR 0066) and of the tunnel's handover (2026-12-22): the notification while the tunnel is off after its process died or
     Advanced was updated (Return.kt, ADR 0034), the list of apps left out and when it is changed (ADR 0041), each stretch
-    without the VPN in "Now" (ADR 0044), and Android's own block in the setup checklist. In English only until ADR 0030's next
+    without the VPN in "Now" (ADR 0044), Android's own block in the setup checklist, and what a log of one day leaves out of the
+    sensor log (ADR 0060, decision 3, amended 2026-12-23). In English only until ADR 0030's next
     round translates them into the seven other languages; the words then move into strings.xml. Until then the plain-language
     gate holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone. A release needs
     it gone (docs/RELEASE.md, "Strings").
@@ -87,4 +88,6 @@
     <string name="owners_stopped_no_udp">What apps send over UDP, as many calls do, has no connection until then, in any app: Datapavan sends no UDP through your tool.</string>
     <string name="owners_stopped_blocking">Trackers are blocked in every app until then, also in browsers and where you allowed them.</string>
     <string name="owners_more">Datapavan\'s network screen says what this changes.</string>
+    <!-- Beside the choice of keeping the log for one day: a day's record of these is written once the day is over. -->
+    <string name="log_one_day_calls">With one day, the log leaves out which apps may have used the microphone or a camera during your phone calls.</string>
 </resources>

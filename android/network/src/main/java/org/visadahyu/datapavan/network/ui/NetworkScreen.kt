@@ -382,6 +382,7 @@ private fun LogSettings(
                 }
             }
         }
+        if (retentionDays == 1) Text(stringResource(R.string.log_one_day_calls), style = MaterialTheme.typography.bodyMedium)
         logSwitch()
         OutlinedButton(onClick = onDelete) { Text(stringResource(R.string.log_delete)) }
         if (deleted) {
