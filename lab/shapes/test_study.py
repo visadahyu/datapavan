@@ -109,7 +109,7 @@ class Session(unittest.TestCase):
         self.assertEqual(study.judged(at)[2]["B"], [])
         # Of another program: Android's list is all there is, and it must hold nearly the whole.
         at = played(15, self.folder)
-        self.change(at, "observer.txt", (f"end={WALL + 340_070}", f"end={WALL + 300_000}"))
+        self.change(at, "observer.txt", (f"end={WALL + 320_070}", f"end={WALL + 280_000}"))
         self.refused(at, study.UNLISTED)
 
     def test_counted_otherwise_than_sent(self):

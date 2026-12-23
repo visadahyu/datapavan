@@ -60,8 +60,8 @@ import plans  # noqa: E402
 
 LAB, WHO = ("lab-a", "lab-b"), ("lab-a", "lab-b", "mumla", "luanti", "tool")
 PLACES, SOUNDS, ACTS = ("front", "behind"), ("sound", "silenced", "-"), ("mic-off",)
-# Situations 1 to 14, and 25: a minute of recording between two of quiet. 15 to 24: five minutes between two stretches of 40 s, longer than the widest edge asked about.
-SHORT, LONG, QUIET, QUIET_LONG, LATER = 60, 300, 60, 40, 180
+# Situations 1 to 14, and 25: a minute of recording between two of quiet. 15 to 24: 260 s, between two of quiet too: the edges of 30 s look at the 30 s beyond them.
+SHORT, LONG, QUIET, QUIET_LONG, LATER = 60, 260, 60, 60, 180
 VERSIONS, EACH, EACH_LONG = ("30", "31", "34", "36"), 3, 5
 
 
@@ -223,8 +223,9 @@ def recordings(number, does):
         return []
     if number == 12:
         return [(at, record / 2 - 0.5), (at + record / 2 + 0.5, record / 2 - 0.5)]
-    # The silenced one begins after the one in front and ends before it, so that it is never alone with the microphone.
-    return [(at + 2, record - 4)] if does.sound == "silenced" else [(at, record)]
+    # A silenced one lasts as long as the other: Android 11's record leaves it possible only where it was there at the other's open and at its close. Which of the two
+    # begins first by some ms is chance, so it may have the microphone alone for that moment.
+    return [(at, record)]
 
 
 TURN_S, TALKS = 20, (0.25, 0.75)
@@ -254,8 +255,6 @@ def plan_of(number, does, letter, session, seed, voice):
     """One app's plan: the traffic of its class, moved to when it is sent."""
     at, record, whole = length(number)
     begin, lasts = {"all": (0, whole), "after": (at + record + does.after, 10), "with": (at, record)}[does.when]
-    if does.sound == "silenced":
-        begin, lasts = begin + 2, lasts - 4
     m = plans.Maker(does.sends if does.sends in plans.MAKERS else "mqtt", "study", seed, lasts, voice)
     m.steady = m.audio = False
     (plans.MAKERS.get(does.sends) or OWN[does.sends])(m)
