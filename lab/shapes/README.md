@@ -140,6 +140,21 @@ missing, and `night.log` in the set has a line for each session.
 Then `fit.py --set SET --out FILE --least 20`, `fit2.py --set SET --beside FILE --out BOTH` for R2, and for held-out sets, once none is missing, `shapes.py score --set SET --registration FILE`, whose sizes
 `sets.py registered SET` gives.
 
+## The microphone's study
+
+A second question, on the same tools: with the microphone open, which app does each way of naming point at? [situations.py](situations.py) holds its 24
+situations: who records, who sends, who is in front. **Its head says the form of a session's files,** a `.cell` file and a plan for each app, which the
+runner plays and the prediction reads:
+
+```
+python3 -I lab/shapes/situations.py list               the 215 sessions
+python3 -I lab/shapes/situations.py make OUT --kept    their files, with the kept minute of speech
+python3 -I lab/shapes/situations.py show OUT/c10-a34-1.cell
+```
+
+A plan of a situation may have a line `record US FOR`; no other plan may. Of what a recording holds nothing is kept, and nothing of it is sent: what an app
+sends is made up, at the plan's moments, whether it records or not.
+
 ## Speech with nobody's voice
 
 A sender of voice frames needs the sizes a real encoder gives, frame by frame, with its silences. [speech.py](speech/speech.py)
