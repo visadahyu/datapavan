@@ -39,6 +39,8 @@ own connections and the transparency log of releases among it), is now 0.3.0 ([D
   changes once, on leaving it, when the apps that go through Datapavan have been quiet for some seconds; a change that takes an app
   back waits ten minutes at most, or an hour while another goes through a tool or a tunnel. "Now" says each time apps were
   without the VPN, for how long and why.
+- Advanced: an app that opened a connection at the moment the VPN came up could wait without an answer, for up to a minute and more,
+  in 0.2.0 and 0.2.1 too. That connection is ended now as soon as the app sends in it again, and the app opens another (ADR 0034).
 - Advanced: after its process died, or an update, the tunnel starts again by itself, in one to three seconds on emulators of
   Android 10, 12, 14 and 15; until now it stayed off until Datapavan was opened, with no word of it. It never does after the user
   turned it off, nor over another VPN. After three times in a row it stays off, and a notification says so. After a wipe
@@ -47,8 +49,10 @@ own connections and the transparency log of releases among it), is now 0.3.0 ([D
 - Advanced: after an update, Android can cut off every app in the VPN until the phone restarts (issue 441315112, fixed in Android
   17). Datapavan has its routes in two halves then, which that fault passes by: from the start of the update until some minutes
   after it, a quarter of an hour at most, or an hour while an app goes through a tool or a tunnel, and some minutes more while the
-  phone sleeps. In that time an app that waits for connections can be reached from the same network, as with no VPN. Going back can break off a call or a download, so it waits for a
-  quiet moment for as long as it can; and connections that lie idle are no longer lost by it.
+  phone sleeps. In that time an app that waits for connections can be reached from the same network, as with no VPN. Going back can
+  break off a call or a download, so it waits for a quiet moment for as long as it can; and connections that lie idle are no longer
+  lost by it. Where the fault comes all the same, Datapavan finds it by a test that never leaves the phone, and one notification says
+  that the phone needs a restart.
 - Advanced on Android 10: most of its releases lose a little of the room they work in each time a VPN app asks whose a
   connection is, and restart by themselves once it is used up. Google repaired it in March 2020, but in its own releases
   alone: the line of the monthly security updates does not have the repair; Android 11 and later do. Datapavan reads in the

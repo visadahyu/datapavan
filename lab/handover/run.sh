@@ -29,6 +29,9 @@
 # whole after an update must spare it while it sends, and come at the end of its time all the same. "list-quiet": so must a changed
 # list of apps left out, which has an end where it takes an app back. "real-time": the network part's own five minutes, with none of
 # the lab's words, while the app's connection lies idle.
+# In "cut-off", the last of the second phase, Android's own fault is brought on purpose, which cuts Advanced off from every answer
+# (docs/ci-flakes.md, "Known failures of Android"): the network part's own test must say no before and yes after, and its notice
+# must show. After each update that test is set beside Android's own map. Only a start of the emulator ends the fault.
 # While connections without a VPN are blocked the tunnel is left alone: that switch with the tunnel gone, or away for
 # a moment, is lane 2's (ADR 0051), and the run refuses a case of it.
 #
@@ -607,7 +610,7 @@ back() {
 }
 # The one notification that says the VPN is off (Notices.STOPPED), among those shown now: Android's list of the last ones that
 # went holds it too, as another kind of record.
-notified() { grep -qE 'id=7205( |$)' <<<"$(ad shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' | grep "NotificationRecord(.*pkg=$ADVANCED " || true)"; }
+notified() { grep -qE "id=${1:-7205}( |$)" <<<"$(ad shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' | grep "NotificationRecord(.*pkg=$ADVANCED " || true)"; }
 not_notified() { ! notified; }
 # Whether it goes once the tunnel is on again: after a second start in a row it stays for ten seconds.
 notice_goes() { if within 15 not_notified; then note "event $1 notice gone"; else note "event $1 notice left"; fi; }
@@ -669,9 +672,17 @@ observer_ready() {
     install_apk "$ROOT/build/gaps-observer/gaps-observer.apk" || die "the lab's VPN did not install (lab/gaps-observer/build.sh)"
     ad shell appops set "$OBSERVER" ACTIVATE_VPN allow
 }
+# Android 15 said once that the lab's VPN had not the user's consent, given half a second before, just after its install (run
+# 51357545187): it is given again then, and asked again.
 observer_takes() {
-    ad shell am start -n "$OBSERVER/.GapsObserver" --es routes lab --es apps every >/dev/null
-    within 20 observer_up || die "the lab's VPN did not come up"
+    local try
+    for try in 1 2 3; do
+        ad shell am start -n "$OBSERVER/.GapsObserver" --es routes lab --es apps every >/dev/null
+        ! within 10 observer_up || return 0
+        say "the lab's VPN is not up after its start $try: $(ad shell appops get "$OBSERVER" ACTIVATE_VPN 2>&1 | tr -d '\r' | head -1)"
+        ad shell appops set "$OBSERVER" ACTIVATE_VPN allow
+    done
+    die "the lab's VPN did not come up"
 }
 # The slot must stay the lab's VPN's; then that one stops, and Advanced's tunnel must stay off, since $2.
 observer_keeps() {
@@ -877,6 +888,51 @@ ask() {
     within 40 fixture_said "$1" 1 'kind=answers' || say "$1: the fixture did not say whether it was answered"
     ad shell dumpsys activity service "$NETWORK_SERVICE" dns-strict on dns-only on >/dev/null
     note "filter $1 $(filter_of)"
+    # After an update the network part asks by itself, ten seconds after its tunnel's start.
+    case $1 in update | update-on) if within 40 own_filter_since 0; then note "own-asked $1 itself"; else note "own-asked $1 never"; fi ;; esac
+    note "own-filter $1 $(own_filter)"
+}
+# The network part's own test of whether Android's filter holds Advanced (OwnFilter.kt), asked now: what it says, "silent" where it
+# has not answered. A yes is asked for again two seconds later, before it is said to the user.
+own_filter_asked() { net | sed -n 's/^own-filter asked \([0-9]*\) .*/\1/p'; }
+own_filter_since() { [ "$(own_filter_asked)" -gt "$1" ]; }
+own_filter() {
+    local before
+    before=$(own_filter_asked)
+    takes 'own-filter-ask asked$' own-filter-ask
+    within 20 own_filter_since "$before" || { echo silent; return; }
+    pause 5
+    net | sed -n 's/^own-filter asked [0-9]* said \([a-z-]*\) .*/\1/p'
+}
+# Android's fault, as an install that is told late brings it by chance (run 51109419413): its connectivity service hears of Advanced's
+# install while the tunnel is up. It hears of installs by a broadcast of Android's, which root may send too (`PermissionMonitor` from
+# 12 on, `ConnectivityService` itself on 10 and 11). Where that brings nothing on Android 10, netd is given what the service would
+# give it (INetd.firewallAddUidInterfaceRules, the 91st call of that version's INetd.aidl), and the run says so.
+filter_holds() { [ "$(filter_of)" = held ]; }
+cut_off() {
+    local tun told wait=15
+    # A made-up device that tells nothing is not waited for: the fixtures' flows of those seconds are too many for Android 10.
+    [ -z "${HANDOVER_QUICK:-}" ] || wait=2
+    told=$(ad shell su 0 am broadcast -a android.intent.action.PACKAGE_ADDED -d "package:$ADVANCED" --ei android.intent.extra.UID "$UID_ADVANCED" \
+        -p android 2>&1 | tr -d '\r' | tail -1) || true
+    ! within "$wait" filter_holds || return 0
+    [ "$SDK_INT" = 29 ] || return 1
+    say "the broadcast brought no filter on Android 10 (${told:-no answer}): netd is given its rule"
+    # Its shell may not ask the kernel for the links (run 51343887079).
+    tun=$(ad shell su 0 ip -o link show | sed -n 's/^[0-9]*: \(tun[0-9]*\): <[^>]*UP.*/\1/p' | head -1)
+    ad shell su 0 service call netd 91 s16 "$tun" i32 1 i32 "$UID_ADVANCED" >>"$OUT/run.log" 2>&1 || true
+    within 15 filter_holds
+}
+do_cut() {
+    local before after shown=nothing
+    before=$(own_filter)
+    cut_off || die "the fault was not brought: Android's filter does not hold Advanced ($(filter_of))"
+    after=$(own_filter)
+    ! notified 7207 || shown=notice
+    note "event $1 cut $before $after $shown"
+    # What run.sh does after a case that leaves the filter held: the emulator is started anew.
+    note "filter $1 held"
+    pause 3
 }
 # As scripts/adb-ui.sh's keep_filter reads it: the connectivity service prints the map by UID from Android 13, netd before,
 # whom Android's policy lets root alone ask, not the shell. An image whose kernel gives Android no BPF has no such filter.
@@ -964,7 +1020,7 @@ one() {
     if [ "$code" != 0 ]; then
         grep -q "^broke $1 " "$OUT/run.txt" || note "broke $1 a command of the run failed (run.log)"
         sound_again "$1"
-    elif [ "${PHASE[$1]}" = plain ] && grep -qx "filter $1 held" "$OUT/run.txt"; then
+    elif [ "${PHASE[$1]}" = plain ] && grep -qx "filter $1 held" "$OUT/run.txt" && ! { [ "$1" = cut-off ] && wanted always-on; }; then
         say "Android holds Advanced under its ingress filter after $1: the emulator is started anew"
         # shellcheck disable=SC2086
         restart $STARTED

@@ -319,6 +319,7 @@ class NetworkVpnService : VpnService() {
                 tellDnsNetwork(null, null, "")
                 // A tool not found yet may answer on this network (review N4).
                 main.post { chainHeld() }
+                if (ownFilterWaits) main.postDelayed(::askOwnFilter, ownFilterLook, OwnFilter.AGAIN_MS)
             }
             setUnderlyingNetworks(arrayOf(network))
         }
@@ -2128,6 +2129,7 @@ class NetworkVpnService : VpnService() {
             Carried.ranSound()
         }, soundCheck, Return.SOUND_MS)
         lookAtHalves()
+        askOwnFilterLater()
         Carried.begin(this, goesOn = returning)
         carryAgain()
         keepProcess()
@@ -2206,7 +2208,7 @@ class NetworkVpnService : VpnService() {
      * major 1), so that a chained app's packets go its way from the new tunnel's first on; its flows begin anew. Where
      * neither differs, as for the routes alone ([TunnelRoutes]) and the debug `setup-again` ([TunnelSetup.canSwap]), the running
      * engine takes the new tunnel and keeps everything, its connections, mappings, ping sockets, chain and counters among them, and
-     * closes the old tunnel once it has read what was still queued there ([swapTunnel], ADR 0044, unit 12b).
+     * closes the old tunnel a second after it has read what was still queued there ([swapTunnel], ADR 0044, unit 12b).
      *
      * **What that way still cuts:** the TCP connections in which an app sends just then. Its segment leaves on the network beneath,
      * with the tunnel's address as its source, and a reset from there ends the connection. The emulators' router answers every such
@@ -2494,6 +2496,71 @@ class NetworkVpnService : VpnService() {
         }
     }
 
+    /**
+     * The looks at whether Android's filter holds Advanced itself ([OwnFilter]); whether one waits for a network; whether the last
+     * said that it does; whether the user was told in this run; how many were answered in it, and the last answer, for the dump. Main
+     * thread only.
+     */
+    private val ownFilterLook = Any()
+    private var ownFilterWaits = false
+    private var ownFilterHeld = false
+    private var ownFilterTold = false
+    private var ownFilterAsked = 0
+    private var ownFilterSaid: OwnFilter.Said? = null
+
+    private fun askOwnFilterLater() {
+        ownFilterAsked = 0
+        ownFilterSaid = null
+        val stands = Notices.shown(this, Notices.Kind.CUT_OFF)
+        if (!OwnFilter.asks(Build.VERSION.SDK_INT, sinceInstall(), SystemClock.elapsedRealtime(), stands)) return
+        for (at in OwnFilter.AT_MS) main.postDelayed(::askOwnFilter, ownFilterLook, at)
+    }
+
+    private fun askOwnFilter() {
+        if (!active) return
+        val network = current
+        ownFilterWaits = network == null
+        if (network == null) return
+        measuring.execute {
+            val said = ownFilterOn(network)
+            main.post { if (active) ownFilterSays(said) }
+        }
+    }
+
+    private fun ownFilterSays(said: OwnFilter.Said) {
+        ownFilterAsked++
+        ownFilterSaid = said
+        val again = ownFilterHeld
+        ownFilterHeld = said == OwnFilter.Said.HELD
+        val shown = OwnFilter.notice(said, again, ownFilterTold, silent = TunnelState.leavesNoTrace)
+        shown?.let { Notices.show(this, Notices.Kind.CUT_OFF, it) }
+        ownFilterTold = OwnFilter.told(ownFilterTold, shown, reaches = Notices.reach(this))
+        if (ownFilterHeld && !again) main.postDelayed(::askOwnFilter, ownFilterLook, OwnFilter.AGAIN_MS)
+    }
+
+    /** What the phone says of it on [network], by IPv4, or by IPv6 where that cannot tell, as on a network without IPv4. */
+    private fun ownFilterOn(network: Network): OwnFilter.Said {
+        val beneath = connectivity.getLinkProperties(network)?.interfaceName?.let(Os::if_nametoindex) ?: 0
+        for (v4 in listOf(true, false)) {
+            val said = try {
+                val socket = Os.socket(if (v4) OsConstants.AF_INET else OsConstants.AF_INET6, OsConstants.SOCK_DGRAM, OsConstants.IPPROTO_UDP)
+                try {
+                    // Into the tunnel it would come back by the one interface that the filter lets in.
+                    network.bindSocket(socket)
+                    ParcelFileDescriptor.dup(socket).use { OwnFilter.Said.of(Engine.nativeOwnFilter(it.fd, v4, beneath)) }
+                } finally {
+                    Os.close(socket)
+                }
+            } catch (e: ErrnoException) {
+                OwnFilter.Said.UNKNOWN
+            } catch (e: IOException) {
+                OwnFilter.Said.UNKNOWN
+            }
+            if (said != OwnFilter.Said.UNKNOWN) return said
+        }
+        return OwnFilter.Said.UNKNOWN
+    }
+
     /** When this run's tunnel came up, by the time since boot. */
     private var upSince = 0L
 
@@ -2633,6 +2700,11 @@ class NetworkVpnService : VpnService() {
         settingsReleasing = false
         main.removeCallbacksAndMessages(settingsRetry)
         main.removeCallbacksAndMessages(soundCheck)
+        main.removeCallbacksAndMessages(ownFilterLook)
+        ownFilterWaits = false
+        ownFilterHeld = false
+        ownFilterTold = false
+        Notices.show(this, Notices.Kind.CUT_OFF, false)
         wholeSince = null
         wholeMay = null
         main.removeCallbacksAndMessages(halvesLook)
@@ -3024,6 +3096,12 @@ class NetworkVpnService : VpnService() {
             writer.println("left-out-turn ${leftOutTurn.word} waits ${LeftOut.of(this).apps != leftOutTaken}")
             writer.println("routes ${if (setup?.wholeRoutes == false) "halves" else "whole"}")
             writer.println("quiet-moment ${if (quiet == null) "none" else "looked-for"}")
+            // Whether Android's filter holds Advanced itself, as its own test last said; `own-filter-ask` has it asked now.
+            writer.println("own-filter asked $ownFilterAsked said ${ownFilterSaid?.word ?: "-"} notice ${Notices.shown(this, Notices.Kind.CUT_OFF)}")
+            if ("own-filter-ask" in args.orEmpty()) {
+                main.post(::askOwnFilter)
+                writer.println("own-filter-ask asked")
+            }
             val stretches = Stretches.told.value
             writer.println("stretches ${stretches.stretches.size + stretches.dropped}")
             for (one in stretches.stretches) writer.println("stretch ${one.why.name.lowercase()} ${one.lasted ?: "-"}")

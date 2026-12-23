@@ -3861,11 +3861,16 @@ mod tests {
     /// A TCP segment from `from` to `to` with `flags` (`packet::SYN`, `packet::RST`, `packet::ACK`),
     /// as the tunnel carries it; its sequence number is 7,000.
     fn segment(from: SocketAddr, to: SocketAddr, flags: u8) -> io::Result<Vec<u8>> {
-        let (SocketAddr::V4(from), SocketAddr::V4(to)) = (from, to) else {
-            return Err(io::ErrorKind::InvalidInput.into());
+        let ends = match (from, to) {
+            (SocketAddr::V4(from), SocketAddr::V4(to)) => {
+                etherparse::PacketBuilder::ipv4(from.ip().octets(), to.ip().octets(), 64)
+            }
+            (SocketAddr::V6(from), SocketAddr::V6(to)) => {
+                etherparse::PacketBuilder::ipv6(from.ip().octets(), to.ip().octets(), 64)
+            }
+            _ => return Err(io::ErrorKind::InvalidInput.into()),
         };
-        let mut builder = etherparse::PacketBuilder::ipv4(from.ip().octets(), to.ip().octets(), 64)
-            .tcp(from.port(), to.port(), 7_000, 65_535);
+        let mut builder = ends.tcp(from.port(), to.port(), 7_000, 65_535);
         if flags & packet::ACK != 0 {
             builder = builder.ack(9_000);
         }
@@ -4150,6 +4155,54 @@ mod tests {
         assert_eq!(seen()?, passed, "a segment dropped marked it as seen");
         let later = passed + nat::TCP_IDLE + Duration::from_millis(1);
         assert_eq!(lock(&state.nat).sweep(later), vec![port]);
+        Ok(())
+    }
+
+    /// A connection that an app opened past the tunnel, in a moment in which it was out of it (ADR 0034): what comes of it into the
+    /// tunnel has the network's address as its source, and gets a reset, which the app's stack takes for its number; a SYN tried
+    /// again is refused; and a reset is never answered, whatever else it carries. By IPv4 and by IPv6. Nothing of it goes on, and it
+    /// is counted as skipped.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_connection_opened_past_the_tunnel_is_reset() -> io::Result<()> {
+        let (state, app_end, _moving) = a_loop(4_000)?;
+        let v6 = |last| Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, last);
+        for (app, destination) in [
+            (
+                SocketAddr::from(([10, 0, 2, 15], 40_000)),
+                SocketAddr::from(([198, 51, 100, 9], 443)),
+            ),
+            ((v6(0x15), 40_000).into(), (v6(9), 443).into()),
+        ] {
+            through(&state, segment(app, destination, packet::ACK)?).await?;
+            let mut buffer = vec![0u8; 2048];
+            let n = tokio::time::timeout(Duration::from_millis(500), app_end.recv(&mut buffer))
+                .await??;
+            let parsed = packet::parse(&buffer[..n]).map_err(|_| io::ErrorKind::InvalidData)?;
+            assert_eq!((parsed.source, parsed.destination), (destination, app));
+            assert_eq!(packet::tcp_flags(&buffer[..n], &parsed), packet::RST);
+            // The segment's own acknowledgement: any other number is one that the app's stack questions or drops.
+            assert_eq!(packet::tcp_sequence(&buffer[..n], &parsed), 9_000);
+
+            through(&state, segment(app, destination, packet::SYN)?).await?;
+            assert_eq!(
+                written(&app_end).await,
+                Some((destination, app, packet::RST | packet::ACK)),
+                "a SYN tried again, from {app}"
+            );
+            for with in [packet::ACK, packet::SYN] {
+                through(&state, segment(app, destination, packet::RST | with)?).await?;
+                assert_eq!(
+                    written(&app_end).await,
+                    None,
+                    "a reset was answered, with {with:#x}, from {app}"
+                );
+            }
+        }
+        assert_eq!(state.shared.counters.snapshot()[8], 8, "skipped");
+        assert!(
+            lock(&state.pending).is_empty(),
+            "a connection was opened for it"
+        );
         Ok(())
     }
 

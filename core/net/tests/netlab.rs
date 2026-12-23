@@ -7197,3 +7197,124 @@ fn a_flood_of_lookups_holds_up_no_other_connection_nor_lookup() -> Outcome {
             Ok(())
         })
 }
+
+/// How many packets the namespace's "near" has sent (/proc/net/dev).
+fn sent_by_near() -> Result<u64, Box<dyn std::error::Error>> {
+    let text = std::fs::read_to_string("/proc/net/dev")?;
+    let line = text
+        .lines()
+        .find_map(|line| line.trim_start().strip_prefix("near:"))
+        .ok_or("no near in /proc/net/dev")?;
+    Ok(line
+        .split_whitespace()
+        .nth(9)
+        .ok_or("no count of sent packets")?
+        .parse()?)
+}
+
+/// The loopback's index, in every namespace.
+const LOOPBACK: u32 = 1;
+
+/// What Android's filter for the apps inside a VPN does to a socket, as a filter of its own: what comes in passes by the
+/// interfaces `open` alone, by none where that is empty. Both run in the kernel's one place for a socket's filters
+/// (`sk_filter_trim_cap`).
+fn filtered(socket: &Socket, open: &[u32]) -> Outcome {
+    /// `SKF_AD_OFF + SKF_AD_IFINDEX` (linux/filter.h): the index of the interface a packet came in by.
+    const INTERFACE: u32 = 0xffff_f008;
+    let mut filter = vec![socket2::SockFilter::new(0x20, 0, 0, INTERFACE)];
+    // Each one that is open jumps over those after it and the drop.
+    for (at, &interface) in open.iter().enumerate() {
+        let over = u8::try_from(open.len() - at)?;
+        filter.push(socket2::SockFilter::new(0x15, over, 0, interface));
+    }
+    filter.push(socket2::SockFilter::new(0x06, 0, 0, 0));
+    filter.push(socket2::SockFilter::new(0x06, 0, 0, u32::MAX));
+    Ok(socket.attach_filter(&filter)?)
+}
+
+/// The network part asks the phone alone whether Android's filter holds it (`own_filter`): yes and no are told apart, by IPv4 and
+/// by IPv6, a socket that hears nothing at all says neither, by IPv6 the interface that was named is the one that is asked, and
+/// not one of the datagrams leaves by the interface.
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn the_filter_that_holds_the_network_part_is_told_by_no_packet_that_leaves() -> Outcome {
+    if let Some(outcome) = in_namespace(
+        "the_filter_that_holds_the_network_part_is_told_by_no_packet_that_leaves",
+        &[],
+    ) {
+        return outcome;
+    }
+    let ip = |args: &[&str]| -> Outcome {
+        let done = Command::new("ip").args(args).status()?;
+        if done.success() {
+            Ok(())
+        } else {
+            Err(format!("ip {args:?}").into())
+        }
+    };
+    ip(&["route", "add", "224.0.0.0/4", "dev", "near"])?;
+    let near = nix::net::if_::if_nametoindex("near")?;
+    let socket = |v4: bool| {
+        Socket::new(
+            if v4 { Domain::IPV4 } else { Domain::IPV6 },
+            Type::DGRAM,
+            Some(Protocol::UDP),
+        )
+    };
+    // The kernel's own packets for IPv6's groups go first; and it asks for no router, as it would again some 4 s after the first
+    // time, while the packets are counted.
+    std::fs::write("/proc/sys/net/ipv6/conf/near/router_solicitations", "0")?;
+    std::thread::sleep(Duration::from_secs(3));
+    let before = sent_by_near()?;
+    for v4 in [true, false] {
+        let free = socket(v4)?;
+        assert_eq!(
+            datapavan_net::own_filter::holds(&free, v4, near),
+            Some(false),
+            "no filter, v4 {v4}"
+        );
+        let held = socket(v4)?;
+        filtered(&held, &[LOOPBACK])?;
+        assert_eq!(
+            datapavan_net::own_filter::holds(&held, v4, near),
+            Some(true),
+            "the filter, v4 {v4}"
+        );
+        let deaf = socket(v4)?;
+        filtered(&deaf, &[])?;
+        assert_eq!(
+            datapavan_net::own_filter::holds(&deaf, v4, near),
+            None,
+            "nothing at all comes, v4 {v4}"
+        );
+    }
+    // Asked by the interface that is named, not by one that the kernel picks, which can be only one of the two.
+    for name in ["near", "far"] {
+        let interface = nix::net::if_::if_nametoindex(name)?;
+        let open = socket(false)?;
+        filtered(&open, &[LOOPBACK, interface])?;
+        assert_eq!(
+            datapavan_net::own_filter::holds(&open, false, interface),
+            Some(false),
+            "asked by {name}, where it is open"
+        );
+    }
+    assert_eq!(
+        sent_by_near()?,
+        before,
+        "a datagram of the test left by the interface"
+    );
+    // The count sees one that does leave.
+    let leaves = socket(true)?;
+    leaves.set_multicast_ttl_v4(1)?;
+    leaves.send_to(b"x", &SocketAddr::from(([224, 0, 0, 1], 9)).into())?;
+    assert_eq!(sent_by_near()?, before + 1);
+    // With no way to the group, as on a network without the IP version, it says nothing.
+    ip(&["route", "del", "224.0.0.0/4", "dev", "near"])?;
+    ip(&["route", "add", "unreachable", "224.0.0.0/4"])?;
+    assert_eq!(
+        datapavan_net::own_filter::holds(&socket(true)?, true, near),
+        None
+    );
+    Ok(())
+}

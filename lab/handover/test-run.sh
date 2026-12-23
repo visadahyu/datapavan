@@ -3,7 +3,7 @@
 # every case of every phase, the restarts between them, a tunnel that comes back by itself and one that is started by hand.
 # A run in which nothing leaves where nothing may passes; one in which a single lookup leaves while nothing is done fails; one in
 # which a case breaks off fails for that case alone, and goes on to its end with the others as ever; one whose tunnel is set up while
-# an app sends, and not at the end of its time, fails for the four that show it; and on Android 10 one passes
+# an app sends, and not at the end of its time, and whose own test of Android's filter always says no, fails for the five that show it; and on Android 10 one passes
 # at that version's own pace, its emulator started anew between the cases, and is judged by neither without the other (check.py's
 # MOST_FLOWS).
 #
@@ -88,7 +88,12 @@ print(*[port for port in random.sample(range(first, first + 2_000), 200) if free
     [ "$fault" != heedless ] || spared="FAIL spared: it broke off: the tunnel was set up again while an app sent" \
         busy="FAIL busy: it broke off: an app that goes on sending keeps the tunnel's routes in halves" \
         whole="FAIL whole: it broke off: with an app routed, the tunnel was set up again" quietly="FAIL list-quiet: it broke off: the list was changed while an app sent"
-    for said in "$spared" "$busy" "$whole" "$quietly" "ok   real-time: a connection that rests lives through the setup" \
+    cut="ok   cut-off: the network part's own test says clear before it and held after it, clear and held being right, and its notice shows"
+    [ "$fault" != heedless ] || cut="FAIL cut-off: the network part's own test says clear before it and clear after it"
+    for said in "$spared" "$busy" "$whole" "$quietly" "$cut" "ok   real-time: a connection that rests lives through the setup" \
+        "ok   update: the network part's own test of the filter says clear, as Android's map does" \
+        "ok   the network part's own test of the filter: 0 of its datagrams left the phone" \
+        "ok   no connection that the app opened past the tunnel hung once it was back: " \
         "ok   kept: Android destroyed the connections on the tunnel's address 0 times by IPv4"; do grep -qF "$said" "$out/run/summary.txt" || fail "'$said' was not judged"; done
     for back in "update: the tunnel comes back by itself" "death-again: the tunnel comes back by itself" "stopped: the tunnel stays off" \
         "forced: the tunnel stays off" "other-vpn: the tunnel stays off" "crash-loop: it came back 3 times" "unkept: the tunnel comes back by itself" \

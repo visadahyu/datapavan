@@ -12,6 +12,8 @@
 - Amended by the maintainer on 2026-12-23, in the same section: the tunnel's routes are made whole again after an update at a
   moment in which no app moves anything, and each setup's cost to open connections is said («بله، با تکمیل ها», "yes, with the
   additions", to the coordinator's proposal).
+- Amended by the maintainer on 2026-12-23, in the same section: where Android's filter holds Advanced after an update all the same, the
+  user is told that the phone needs a restart.
 - Amended by the maintainer on 2026-12-23, in the same section: how long after an update the routes may stay in halves, said as Android's
   late alarms have it («بله، خوب است», "yes, it is good", to the coordinator's sentence, which stands there).
 - Corrected on 2026-12-23, in the same section, where a second reading of Android's code, version by version, found the record wrong or
@@ -717,17 +719,44 @@ spaces the restarts of all apps' services by ten seconds, and from 13 on waits l
 line runs says nothing until the job does, some twenty minutes later, and later still where Android holds back the jobs of an app
 it gave up. Phones whose makers end background apps in ways of their own are not measured.
 
-**Not said to the user yet:** that an update which kept the chance above left Android's filter on Advanced, which cuts every app off
-until the phone restarts. From the outside it looks like any network without an answer, and Android's own "validated" may be old. What
-could tell it surely is a test on the phone itself: a datagram to the all-hosts group with a time to live of 0, which leaves no
-phone, comes back to its own socket by the network's interface, where the filter drops it and the socket's own count of drops says
-so. That is read in the kernel's and Android's code, not tried; it needs a call in the native library, a notice, and a run on each
-version with the filter on.
+**Where that filter holds Advanced all the same, the user is told once in a run of the tunnel: "This phone needs a restart"**
+(`OwnFilter`, the engine's `own_filter`; the maintainer, 2026-12-23). An update that kept the chance above cuts every app off until the phone restarts, and from
+the outside that looks like any network without an answer. The phone alone is asked:
+- **How.** The network part sends three datagrams to the all-hosts group, with a time to live of 0, by a socket on the network beneath. The
+  kernel gives a copy back to that socket by the network's own interface, and lets none out (`ip_mc_output`, `ip6_finish_output2`). The filter
+  drops the copies by their interface, and the socket counts what was dropped. A fourth datagram goes by the loopback, which the filter
+  lets through: it brings the count, and shows that the socket works. *Read* in Linux 4.9 and 6.12 and in Android 10 to 16, and tried on
+  Linux 7.3 with a filter that does the same.
+- **What counts as a yes:** all three missing and counted as dropped, on a socket that works, twice in a row, two seconds apart. One
+  wrong yes costs a restart for nothing. What cannot be told is not said: with no network it waits for one, and where IPv4 says nothing it asks
+  by IPv6.
+- **When:** ten seconds, one minute and six minutes after a start of the tunnel, below Android 17, until the phone's first restart after an
+  install or update of Advanced, be it weeks later: a user who turned the VPN off for the fault has no notice any more; and wherever the
+  notice of a run before still stands.
+- **The notice** names nothing that the user chose, so ADR 0047's profile does not silence it, as it does not that of [ADR
+  0066](0066-android-10s-lost-descriptors.md). After a wipe none comes. It goes with the tunnel, or once the phone says no. Swiped away, it does
+  not come back in that run of the tunnel. From Android 13 it needs the user's leave for notifications, and without it nothing says it.
+- **Not taken:** whole routes at once on a phone that has 17's repair by its module. This test alone could tell, by a no after an install that
+  Android told of with the routes whole; but to find out takes the very risk that the halves avoid, and no app is told when Android has
+  heard of an install.
 
 **A connection that an app opened while the tunnel was off** goes on after it is back (run 51109419413, Android 10, 12, 14 and 15): an
-open UDP socket's datagrams go through Advanced like the app's others. A TCP connection opened in the last moments stalls, since
-the tunnel knows nothing of its beginning; what the app wrote into it waits, and leaves directly where TCP tries again while the
-tunnel is off the next time.
+open UDP socket's datagrams go through Advanced like the app's others. A TCP connection opened in the last moments stalled, since
+the tunnel knows nothing of its beginning; what the app wrote into it waited, and left directly where TCP tried again while the
+tunnel was off the next time.
+- **Since 2026-12-23 the engine resets it at its next segment,** and the app opens a new one, through the tunnel. An app that only
+  waits for an answer in it goes on waiting until it sends again. Android ends the apps' connections as a tunnel comes up, and an app that
+  opens a new one at once can still find the way past it. How often other apps do is not measured: the lab's opens its next one within
+  some milliseconds.
+  - *Seen* without the reset: at the end of 7 of 27 cases on Android 12 (run 51351879651) and of 8 of 30 on 15 (run 51357545187), without an
+    answer for up to 105 s, the case's own end.
+  - *Seen* with it: at the end of none of 32 cases on each version of run 51376852176, in at least 19, 20, 22 and 21 of which, on Android 10,
+    12, 14 and 15, the app had opened one so. Seen on emulators of Android 10, 12, 14 and 15, not on 11, 13, 16, 17 or a maker's phone; and by
+    IPv4, which is all that the lab's app speaks: by IPv6 it is tested in the engine alone.
+- **What else the engine does not know at a start** (read in the engine): the connections of the tunnel before, after a death or for
+  another list, which come from the tunnel's address and were reset already ([ADR 0044](0044-udp-mapping-and-budgets.md), unit 12). None of them
+  could go on, since the engine that held them is gone. After a change of the tunnel's addresses nothing is left to reset: once the old address
+  is gone the phone sends nothing more of the connections on it (tried on Linux 7.3), and Android ends them itself (ADR 0044, "What netd does").
 
 **The check** (`lab/handover`, always-on off and on): the tunnel comes back by itself after a death, after an update, after Off and
 On at once, and by the job where the second service is gone or Android gave the network part's process up; its routes are in halves
@@ -739,6 +768,11 @@ and Android's filter does not hold Advanced. In every case nothing leaves outsid
 end: so it was on Android 10, 12, 14 and 15 in runs 51109419413 and 51171190050, judged again by this rule. An app with no permission
 that keeps a session open in which Advanced would be installed halves nothing; and the routes come to be whole by the network part's
 own alarm. Since 2026-12-23 it shows too that this setup waits while an app sends, with an app routed and with none, that it comes at
-the end of its time all the same, and that a connection that rests lives through it, once by the network part's own five minutes. In run 51343215397, on Android 10, 12, 14 and 15,
-such a session halved nothing, and the tunnel stayed off after a "Force stop", Advanced's launcher alone and an update; the routes came to
-be whole by themselves on 10, 14 and 15, and on 12 not in the lab's time, since an app of the case before had gone on sending.
+the end of its time all the same, and that a connection that rests lives through it, once by the network part's own five minutes.
+In run 51343215397, on Android 10, 12, 14 and 15, such a session halved nothing, and the tunnel stayed off after a "Force stop",
+Advanced's launcher alone and an update; the routes came to be whole by themselves on 10, 14 and 15, and on 12 not in the lab's
+time, since an app of the case before had gone on sending; with the wait counted anew they did on all four, some five minutes after
+the update (run 51357545187). And it brings Android's fault on purpose, by the broadcast of an install that root sends, and on Android 10,
+where that brought no filter, by the rule itself, which root gives netd: the network part's own test must say no before and yes after, the
+notice must show, after each update the test must say what Android's own map says, and none of its datagrams may leave the phone. So it was
+in run 51376852176: seen on emulators of Android 10, 12, 14 and 15, not on 11, 13, 16, 17 or a maker's phone.
