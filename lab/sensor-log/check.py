@@ -947,7 +947,8 @@ def check(out, quiet=False):
             with open(os.path.join(out, "run.txt"), encoding="utf-8") as f:
                 for line in f:
                     p = line.split()
-                    if len(p) == 5 and p[0] == "phone-call":
+                    # One that nobody took is no call (ADR 0060, decision 8), and has no time of an answer.
+                    if len(p) == 5 and p[0] == "phone-call" and p[3] != "0":
                         calls.append((int(p[2]), int(p[4])))
             if head is None:
                 faults = ["the history did not open"]
@@ -1289,7 +1290,7 @@ def self_test():
                 ("a day's record", rows_right + [f"sensor-row what=day day={t0 // 86_400_000} recordings=1"], "problem 6 history: a day's record (day, day"),
                 ("a use without times by itself", rows_right + [f"sensor-row what=touched day={t0 // 86_400_000 - 1} kind=mic"], "problem 6 history: a day's record (touched, day"),
                 ("it did not open", None, "problem 6 history: the history did not open")):
-            for name, text in (("run.txt", run_text_now + f"phone-call gsm-pieces {call[0]} {call[0] + 2000} {call[1]}\n"), ("observer.txt", "\n".join(in_log) + "\n"),
+            for name, text in (("run.txt", run_text_now + f"phone-call gsm-pieces {call[0]} {call[0] + 2000} {call[1]}\nphone-call net-missed {t0 - 3000} 0 {t0 + 1000}\n"), ("observer.txt", "\n".join(in_log) + "\n"),
                                ("history.txt", "\n".join(["sensor-history locked"] if rows_now is None else
                                                          [f"sensor-history open today={t0 // 86_400_000} offset_ms=3600000"] + rows_now) + "\n")):
                 with open(os.path.join(out, name), "w") as f:
