@@ -8,9 +8,11 @@ scripts/verify-sim.sh reads Android's own properties and the screen, and leaves 
       I are the properties gsm.sim.state, gsm.sim.operator.alpha, .numeric and .iso-country, one value for each slot; SLOT
       is the default SIM's slot, counted from 0, or empty; L is the operator's name in Android's own list, one value for
       each slot, or empty where the phone does not say it: that line is then printed as seen and not checked.
-  scripts/sim-card.py --swipe WIDTH DUMP
-      where to start a swipe of the filters' row, "x y": on its last chip, and never at the screen's edge, where Android
-      takes a swipe for Back
+  scripts/sim-card.py --filter ID WIDTH DUMP
+      what to do next to choose the filter whose chip is ID, in the row that scrolls sideways: "chosen" where the chip says
+      so, "tap X Y", or "swipe X Y TO" where too little of the chip is clear of the screen's edges. At an edge Android
+      takes a touch for its Back gesture, a tap too: on Android 14 a tap on the 46 pixels of a chip that showed there
+      chose nothing (CI run 51278494701)
   scripts/sim-card.py --self-test
       right cards that pass and wrong ones that do not (scripts/check.sh data)
 
@@ -137,14 +139,29 @@ def judge(lines, wanted, unchecked):
     return "the card says\n  " + "\n  ".join(lines or ["(nothing)"]) + "\nand should say\n  " + "\n  ".join(wanted), seen
 
 
-def swipe_from(width, dump):
-    """The middle of the row's last chip on the screen, brought in from both edges to a fifth of the width."""
-    chips = [bounds(n) for n in ET.fromstring(dump).iter("node") if n.get("resource-id", "").startswith("filter-")]
-    chips = [c for c in chips if c]
+# How much of a chip, in pixels, has to be clear of the edges to be tapped.
+CLEAR = 40
+
+
+def choose(name, width, dump):
+    """The next step to choose the filter [name], or None where the row is not on the screen. No touch begins or ends in the
+    outer fifths of the width."""
+    chips = {n.get("resource-id"): (bounds(n), "true" in (n.get("checked"), n.get("selected")))
+             for n in ET.fromstring(dump).iter("node") if n.get("resource-id", "").startswith("filter-") and bounds(n)}
     if not chips:
         return None
-    left, top, right, bottom = max(chips, key=lambda c: c[2])
-    return max(width // 5, min(width * 4 // 5, (left + right) // 2)), (top + bottom) // 2
+    low, high = width // 5, width * 4 // 5
+    if name in chips:
+        (left, top, right, bottom), chosen = chips[name]
+        if chosen:
+            return "chosen"
+        if min(right, high) - max(left, low) >= CLEAR:
+            return f"tap {(max(left, low) + min(right, high)) // 2} {(top + bottom) // 2}"
+        back = right < low + CLEAR
+    else:
+        back = False
+    _, top, _, bottom = max((box for box, _ in chips.values()), key=lambda box: box[2])
+    return "swipe {} {} {}".format(*((low, (top + bottom) // 2, high) if back else (high, (top + bottom) // 2, low)))
 
 
 def self_test():
@@ -233,24 +250,40 @@ def self_test():
             failed.append(f"{name}: not said")
         except ValueError:
             pass
-    # The swipe: a sliver at the right edge, a chip in the middle, one at the left edge, no chip.
-    for boxes, start in (([(300, 400, 700, 480), (1070, 400, 1080, 480)], (864, 440)), ([(500, 400, 700, 480)], (600, 440)),
-                         ([(0, 400, 60, 480)], (216, 440)), ([], None)):
-        if swipe_from(1080, "<hierarchy>" + "".join(node("x", b, "filter-x") for b in boxes) + "</hierarchy>") != start:
-            failed.append(f"the swipe of {boxes} does not start at {start}")
+    # The filter's chip, "x", beside others: how it shows and what is done. The first is the row of CI run 51278494701.
+    def chip(name, box, chosen=""):
+        return node("", box, f"filter-{name}").replace(" />", f' checkable="true" {chosen} />')
+
+    steps = {
+        "a sliver at the right edge": ([("a", (664, 514, 1013, 640)), ("x", (1034, 514, 1080, 640))], "swipe 864 577 216"),
+        "a sliver at the left edge": ([("x", (0, 514, 60, 640)), ("a", (81, 514, 700, 640))], "swipe 216 577 864"),
+        "a chip off the screen": ([("a", (664, 514, 1013, 640))], "swipe 864 577 216"),
+        "a whole chip": ([("x", (400, 514, 700, 640))], "tap 550 577"),
+        "a chip half off the right edge": ([("x", (700, 514, 1080, 640))], "tap 782 577"),
+        "a chip that ends past the left fifth": ([("x", (0, 514, 400, 640))], "tap 308 577"),
+        "a chip as wide as the screen": ([("x", (0, 514, 1080, 640))], "tap 540 577"),
+        "a chosen chip": ([("x", (1034, 514, 1080, 640), 'checked="true"')], "chosen"),
+        "a chosen chip that says selected": ([("x", (400, 514, 700, 640), 'selected="true"')], "chosen"),
+        "a chip not chosen beside a chosen one": ([("a", (42, 514, 300, 640), 'checked="true"'), ("x", (400, 514, 700, 640), 'checked="false"')], "tap 550 577"),
+        "no row of filters": ([], None),
+    }
+    for name, (chips, step) in steps.items():
+        done = choose("filter-x", 1080, "<hierarchy>" + "".join(chip(*c) for c in chips) + "</hierarchy>")
+        if done != step:
+            failed.append(f"{name}: {done}, not {step}")
     if failed:
         sys.exit("sim-card.py self-test: " + "; ".join(failed))
-    print(f"sim-card.py self-test: {len(right)} right cards pass, {len(wrong)} wrong ones do not")
+    print(f"sim-card.py self-test: {len(right)} right cards pass, {len(wrong)} wrong ones do not, {len(steps)} rows of filters")
 
 
 def main(argv):
     if argv == ["--self-test"]:
         return self_test()
-    if len(argv) == 3 and argv[0] == "--swipe":
-        start = swipe_from(int(argv[1]), Path(argv[2]).read_text(encoding="utf-8"))
-        if start is None:
+    if len(argv) == 4 and argv[0] == "--filter":
+        step = choose(argv[1], int(argv[2]), Path(argv[3]).read_text(encoding="utf-8"))
+        if step is None:
             sys.exit("no filter on the screen")
-        return print(*start)
+        return print(step)
     keys = ["states", "names", "codes", "countries", "default", "lists", "airplane"]
     given = dict(zip(argv[0:14:2], argv[1:14:2]))
     if list(given) != [f"--{key}" for key in keys] or len(argv) < 15:

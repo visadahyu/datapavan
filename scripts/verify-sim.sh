@@ -70,18 +70,21 @@ list_names() {
     sed 's/,/\\,/g' <<<"$names" | paste -sd,
 }
 
-# The filter's chip, in a row that scrolls sideways: tapped once it is on the screen.
-tap_filter() {
-    local x y
-    for _ in $(seq 1 10); do
+# The filter whose chip is $1, in a row that scrolls sideways, tapped until the chip itself says that it is chosen: a touch at
+# the screen's edge is Android's Back gesture's, and a tap there can choose nothing (scripts/sim-card.py --filter).
+choose_filter() {
+    local step what x y to
+    for _ in $(seq 1 15); do
         dump_screen || return 1
         adb shell cat "$DUMP" </dev/null >"$SCREENS/filters.xml" || return 1
-        if grep "resource-id=\"$1\"" "$SCREENS/filters.xml" >/dev/null; then
-            tap_dumped_id "$1"
-            return
-        fi
-        read -r x y < <(python3 -I "$ROOT/scripts/sim-card.py" --swipe "$WIDTH" "$SCREENS/filters.xml") || return 1
-        adb shell input swipe "$x" "$y" $((WIDTH / 5)) "$y" 400 </dev/null
+        step=$(python3 -I "$ROOT/scripts/sim-card.py" --filter "$1" "$WIDTH" "$SCREENS/filters.xml") || return 1
+        read -r what x y to <<<"$step"
+        case $what in
+            chosen) return 0 ;;
+            tap) adb shell input tap "$x" "$y" </dev/null ;;
+            swipe) adb shell input swipe "$x" "$y" "$to" "$y" 400 </dev/null ;;
+            *) return 1 ;;
+        esac
         sleep 1
     done
     return 1
@@ -136,7 +139,7 @@ run_mark=$(log_mark)
 WIDTH=$(adb shell wm size </dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x[0-9]*$/\1/p' | tail -1)
 start_audit || fail "the audit overview did not appear"
 open_tab apps || fail "no apps destination"
-tap_filter filter-phone_installed || fail "no filter \"Installed by the phone's software\""
+choose_filter filter-phone_installed || fail "the filter \"Installed by the phone's software\" could not be chosen"
 check_card "opened"
 
 # 2. Read again at a return: another name for the operator, in every slot.
