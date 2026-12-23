@@ -205,6 +205,8 @@ internal class SensorLog(
     fun close(at: Moment) {
         val now = event(at)
         for (key in uses.keys.toList()) finish(key, now, Edge.LOG)
+        // Whether the phone that rings is answered will not be told: its ring counts as a call's.
+        if (ringsSince(now.elapsed) != null) callBegan(now)
         handOver(now, all = true)
     }
 

@@ -163,11 +163,20 @@ class ConnectionLog internal constructor(
     }
 
     /** Deletes what retention no longer keeps; [done] runs on the log's thread afterwards. */
-    fun expire(done: () -> Unit = {}) {
+    fun expire(done: () -> Unit = {}) = expireNow(done) {}
+
+    /**
+     * What [LogExpiryJob] does every six hours or so: [expire], and what the sensor log has due written, since with no traffic
+     * there is no batch of the engine's for it to go with.
+     */
+    internal fun expireAndWrite(done: () -> Unit) = expireNow(done) { writeHeld(beside, pastRetention = false) }
+
+    private fun expireNow(done: () -> Unit, then: () -> Unit) {
         submit(
             guarded {
                 try {
                     tidy()
+                    then()
                 } finally {
                     done()
                 }
@@ -296,17 +305,27 @@ class ConnectionLog internal constructor(
         return records
     }
 
+    /**
+     * Writes [batch], and after it, on their own, the rows held [beside]: these may need the key of a day that is over, and a
+     * Keystore or a disk that fails then takes no flow with it.
+     */
     private fun writeNow(batch: ByteArray, pastRetention: Boolean, beside: HeldRows?) {
         tidyOrCount()
-        // Asked whatever the retention, so that with none what waited is dropped as the batch is; and its failure is not the batch's.
-        val held = try {
-            beside?.due().orEmpty()
-        } catch (e: Exception) {
-            failure("The sensor log's records did not come", e)
-            emptyList()
-        }
-        if (retentionDays == 0) return
-        val records = file(batch, clock, firstKept(), pastRetention, held) { skipped.incrementAndGet() }
+        if (retentionDays > 0) insert(file(batch, clock, firstKept(), pastRetention) { skipped.incrementAndGet() })
+        writeHeld(beside, pastRetention)
+    }
+
+    /**
+     * Writes the rows [beside] has due, together or not at all: those not written stay held, and come with the next batch. With
+     * retention 0, and for days past it, they are dropped.
+     */
+    private fun writeHeld(beside: HeldRows?, pastRetention: Boolean) {
+        val held = beside?.due() ?: return
+        if (retentionDays > 0) insert(held.filter { pastRetention || it.day >= firstKept() }.map { Filed(null, it.bytes, it.day) })
+        beside.written()
+    }
+
+    private fun insert(records: List<Filed>) {
         if (records.isEmpty()) return
         val db = open().writableDatabase
         // Each new day key's row is committed on its own before the batch: a batch that fails then
@@ -533,8 +552,7 @@ class ConnectionLog internal constructor(
         private var instance: ConnectionLog? = null
 
         /**
-         * The rows the log writes for [batch], in order: its records, then what the sensor log [held], each with the day it
-         * is filed under. For a record that is the local day of
+         * The records of [batch] that the log keeps, each with the day it is filed under: the local day of
          * its start, in the zone [clock] gives, read once for the batch, so that a zone that changes while
          * the batch is written, as on a journey or when the user sets it, cannot file one record under a day
          * whose key the batch did not draw (review 1 of W5's first part, names, finding 6). Days before
@@ -545,12 +563,12 @@ class ConnectionLog internal constructor(
             clock: LogClock,
             first: Long,
             pastRetention: Boolean,
-            held: List<HeldRow> = emptyList(),
             skipped: () -> Unit,
         ): List<Filed> {
             val zone = clock.zone()
-            val records = LogRecord.batch(batch, skipped).map { (record, bytes) -> Filed(record, bytes, clock.dayOf(record.start, zone)) }
-            return (records + held.map { Filed(null, it.bytes, it.day) }).filter { pastRetention || it.day >= first }
+            return LogRecord.batch(batch, skipped)
+                .map { (record, bytes) -> Filed(record, bytes, clock.dayOf(record.start, zone)) }
+                .filter { pastRetention || it.day >= first }
         }
 
         /** The process's one log. */

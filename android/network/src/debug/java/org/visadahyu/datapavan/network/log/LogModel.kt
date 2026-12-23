@@ -50,7 +50,8 @@ import org.visadahyu.datapavan.network.sensors.UseDay
  * - nothing is counted as a failure while nothing fails, and nothing the log does ends the process;
  * - the sensor log's records are held to all of this too, and neither kind is ever read as the other: a use with its times is
  *   in the file from the next write, cut at each midnight; one without, and its day's record, only from the first write a
- *   quarter of an hour after that day's end; and what waited at a wipe, at a restart or before a retention was chosen, never.
+ *   quarter of an hour after that day's end, once the usage events of that time were read, the day's record first and the
+ *   others by their bytes; and what waited at a wipe, at a restart or before a retention was chosen, never.
  */
 object LogModel {
     private val state = AtomicReference("log-model idle")
@@ -84,7 +85,7 @@ private class Violation(message: String) : Exception(message)
 private data class Expected(val id: Long, val uid: Int?, val start: Long, val day: Long, val sure: Boolean, val failuresBefore: Int)
 
 /** A record of the sensor log the model expects, as [Expected]; each is made unlike every other, so that it is its own id. */
-private data class ExpectedSensor(val record: SensorRecord, val day: Long, val sure: Boolean, val failuresBefore: Int)
+private data class ExpectedSensor(val record: SensorRecord, val day: Long)
 
 private class ModelClock(var now: Long, var zone: ZoneId) : LogClock {
     override fun now(): Long = now
@@ -159,8 +160,19 @@ private class Run(private val context: Context, private val seed: Long, private 
     private val sensorRandom = Random(seed xor SENSORS)
     private var history = SensorHistory(clock)
     private var closing = false
+
+    /** Whether the log has said since the last look that what it was given is written: else it is held, and comes again. */
+    private var wrote = false
+
+    /** Up to when the usage events were read: often a while ago, as after a sleep. */
+    private var readUntil = 0L
     private val beside = object : HeldRows {
-        override fun due() = history.due(clock.now, readUntil = clock.now, closing = closing)
+        override fun due() = history.due(clock.now, readUntil = readUntil, closing = closing)
+        override fun written() {
+            history.written()
+            wrote = true
+        }
+
         override fun forget() = history.forget()
     }
 
@@ -246,6 +258,7 @@ private class Run(private val context: Context, private val seed: Long, private 
         val failuresBefore = failures
         if (diskFull) limitPages()
         if (sensorRandom.nextInt(3) == 0) use()
+        if (sensorRandom.nextInt(3) > 0) readUntil = clock.now
         val roll = random.nextInt(100)
         val maintained = when {
             roll < 30 -> write()
@@ -350,21 +363,33 @@ private class Run(private val context: Context, private val seed: Long, private 
         }
         waitingTimed.clear()
         val last = waitingDays.entries.lastOrNull { (day, waits) ->
-            if (closing) day < today() else waits.calls != null && clock.now - startOf(day + 1) >= 15 * MINUTE
+            if (closing) day < today() else waits.calls != null && minOf(clock.now, readUntil) - startOf(day + 1) >= 15 * MINUTE
         }?.key ?: return due
         for (day in waitingDays.keys.filter { it <= last }) {
             val waits = waitingDays.remove(day) ?: continue
             waits.calls?.let { due += day to SensorRecord.Calls(it.first, it.second, 0, 0, 0) }
-            waits.untimed.forEach { due += day to it }
+            waits.untimed.sortedWith { a, b -> compare(a.bytes(), b.bytes()) }.forEach { due += day to it }
         }
         return due
     }
 
-    /** A write took what was due: [sure] when nothing failed. */
+    /** By their bytes, the shorter first where one begins as the other. */
+    private fun compare(a: ByteArray, b: ByteArray): Int = a.indices.firstOrNull { it >= b.size || a[it] != b[it] }
+        ?.let { if (it >= b.size) 1 else a[it].compareTo(b[it]) } ?: (a.size - b.size)
+
+    /**
+     * A moment the log may have written what was due: what it said is written is in the file for sure, a failing disk or
+     * Keystore or not; the rest waits as before, and a failure was counted.
+     */
     private fun wroteSensors(sure: Boolean, failuresBefore: Int) {
+        val took = wrote
+        wrote = false
+        if (!took && sure) throw Violation("what the sensor log held was not written while nothing failed")
+        if (!took && failures == failuresBefore) throw Violation("what the sensor log held was not written and no failure was counted")
+        if (!took) return
         val first = firstKept()
         for ((day, record) in dueSensors()) if (retention > 0 && day >= first) {
-            expectedSensors += ExpectedSensor(record, day, sure, failuresBefore)
+            expectedSensors += ExpectedSensor(record, day)
             sensorRows++
         } else {
             goneSensors += record
@@ -598,10 +623,13 @@ private class Run(private val context: Context, private val seed: Long, private 
     private fun job(): Boolean {
         note("job")
         var done = false
-        log.expire { done = true }
+        val (sure, failuresBefore) = !faulty() to failures
+        turnDay()
+        log.expireAndWrite { done = true }
         log.settle(SETTLE)
         if (!done) throw Violation("the expiry job did not finish")
         expireModel()
+        wroteSensors(sure, failuresBefore)
         return true
     }
 
@@ -621,7 +649,7 @@ private class Run(private val context: Context, private val seed: Long, private 
         keyRows.keys.firstOrNull { it < first }?.let { throw Violation("day $it, past retention, still has a key row") }
         for ((day, count) in rows) {
             val all = expected.values.count { it.day == day } + expectedSensors.count { it.day == day }
-            val sure = expected.values.count { it.day == day && it.sure } + expectedSensors.count { it.day == day && it.sure }
+            val sure = expected.values.count { it.day == day && it.sure } + expectedSensors.count { it.day == day }
             if (count !in sure..all) throw Violation("day $day has $count rows, the model $sure to $all")
         }
     }
@@ -639,7 +667,7 @@ private class Run(private val context: Context, private val seed: Long, private 
             if (!excused) throw Violation("day $day did not open (locked ${wrap.locked}, keystore ${wrap.fault ?: "works"})")
             return false
         }
-        if (wrap.locked && day != today() && (got.isNotEmpty() || flows.any { it.sure } || sensors.any { it.sure })) {
+        if (wrap.locked && day != today() && (got.isNotEmpty() || flows.any { it.sure } || sensors.isNotEmpty())) {
             throw Violation("earlier day $day gave ${got.size} records on a locked phone")
         }
         return true
@@ -652,20 +680,10 @@ private class Run(private val context: Context, private val seed: Long, private 
         val all = expectedSensors.filter { it.day == day }
         for (record in got) if (all.none { it.record == record }) throw Violation("day $day gave $record, which the model does not hold")
         if (got.distinct().size != got.size) throw Violation("day $day gave a sensor's record twice")
-        for (want in all) {
-            when {
-                want.record in got -> if (!want.sure) {
-                    expectedSensors[expectedSensors.indexOf(want)] = want.copy(sure = true)
-                    keptUnderFaults++
-                }
-                want.sure -> throw Violation("${want.record} of day $day, written while nothing failed, is missing")
-                failures == want.failuresBefore -> throw Violation("${want.record} was lost and no failure was counted")
-                else -> {
-                    expectedSensors.remove(want)
-                    lostUnderFaults++
-                }
-            }
-        }
+        // In the order they were due, so that no row's place tells which use ended first.
+        val inOrder = all.map { it.record }.filter { it in got }
+        if (inOrder != got) throw Violation("day $day gave its sensor records in another order: $got")
+        all.firstOrNull { it.record !in got }?.let { throw Violation("${it.record} of day $day, which the log said was written, is missing") }
     }
 
     /** What a read of [day] gave, against the model. */

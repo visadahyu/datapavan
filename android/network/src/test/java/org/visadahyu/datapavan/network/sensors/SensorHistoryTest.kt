@@ -13,6 +13,7 @@ import org.visadahyu.datapavan.network.activity.ReadingRules
 import org.visadahyu.datapavan.network.activity.States
 import org.visadahyu.datapavan.network.log.AppState
 import org.visadahyu.datapavan.network.log.ConnectionLog
+import org.visadahyu.datapavan.network.log.HeldRow
 import org.visadahyu.datapavan.network.log.LogClock
 import org.visadahyu.datapavan.network.log.LogRecord
 import org.visadahyu.datapavan.network.log.SensorRecord
@@ -52,8 +53,10 @@ class SensorHistoryTest {
         fun batch() {
             val lookups = ByteBuffer.allocate(6 + 43).order(ByteOrder.LITTLE_ENDIAN).putInt(1).putShort(43).put(LogRecord.VERSION).put(2)
                 .putInt(10_100).putLong(phone.wall).putLong(phone.wall).putInt(1).putLong(0).putLong(0).put(AppState.BACKGROUND.toByte())
-            rows += ConnectionLog.file(lookups.array(), clock, first, pastRetention = false, phone.watch.rows.due()) { error("skipped") }
+            rows += ConnectionLog.file(lookups.array(), clock, first, pastRetention = false) { error("skipped") }
                 .map { Row(batches, it.day, it.bytes.toList()) }
+            rows += phone.watch.rows.due().filter { it.day >= first }.map { Row(batches, it.day, it.bytes.toList()) }
+            phone.watch.rows.written()
             batches++
         }
 
@@ -71,6 +74,9 @@ class SensorHistoryTest {
 
         val sensors: List<SensorRecord> get() = rows.mapNotNull { it.record }
     }
+
+    /** What is due now, taken as a write that worked takes it. */
+    private fun SensorBench.taken(): List<HeldRow> = watch.rows.due().also { watch.rows.written() }
 
     private class Step(val at: Long, val run: SensorBench.() -> Unit)
 
@@ -259,12 +265,12 @@ class SensorHistoryTest {
             phone.pass(1_000)
             phone.recordings()
             phone.sleep(6 * hour)
-            assertEquals("due as it wakes, $touched", emptyList<SensorRecord>(), phone.watch.rows.due().mapNotNull { SensorRecord.parse(it.bytes) }.filter { it !is SensorRecord.Session })
+            assertEquals("due as it wakes, $touched", emptyList<SensorRecord>(), phone.taken().mapNotNull { SensorRecord.parse(it.bytes) }.filter { it !is SensorRecord.Session })
             phone.read()
-            val rows = phone.watch.rows.due().map { SensorRecord.parse(it.bytes) }
+            val rows = phone.taken().map { SensorRecord.parse(it.bytes) }
             assertEquals(if (touched) listOf(true, false) else listOf(false, true), listOf(rows.any { it is SensorRecord.Untimed }, rows.any { it is SensorRecord.Session }))
             assertEquals(1, rows.count { it is SensorRecord.Calls })
-            assertEquals("held no more", 0, phone.watch.rows.due().size)
+            assertEquals("held no more", 0, phone.taken().size)
         }
     }
 
@@ -275,7 +281,7 @@ class SensorHistoryTest {
             override fun now() = 0L
             override fun zone() = ZoneOffset.UTC
         })
-        fun due(text: String) = at(text).let { history.due(it, it, closing = false) }.map { it.day to SensorRecord.parse(it.bytes)!!.javaClass.simpleName }
+        fun due(text: String) = at(text).let { history.due(it, it, closing = false) }.also { history.written() }.map { it.day to SensorRecord.parse(it.bytes)!!.javaClass.simpleName }
         val day = at("2026-12-22T00:00:00") / 86_400_000
         history.day(CallDay(day))
         assertEquals("a quarter of an hour, to the millisecond", 0, due("2026-12-23T00:14:59.999").size)
@@ -308,7 +314,7 @@ class SensorHistoryTest {
             phone.pass(12_000)
             phone.recordings()
             phone.pass(12_000)
-            fun first() = phone.watch.rows.due().mapNotNull { SensorRecord.parse(it.bytes) as? SensorRecord.Session }.filter { it.end.wall - it.start.wall > 60_000 }
+            fun first() = phone.taken().mapNotNull { SensorRecord.parse(it.bytes) as? SensorRecord.Session }.filter { it.end.wall - it.start.wall > 60_000 }
                 .map { it.inferred.candidates.first().app }
             assertEquals("$call", if (call) listOf("another.recorder") else emptyList(), first())
             phone.pass(60_000)
@@ -339,7 +345,7 @@ class SensorHistoryTest {
         phone.pass(60_000)
         phone.recordings()
         phone.pass(80_000)
-        val long = phone.watch.rows.due().mapNotNull { SensorRecord.parse(it.bytes) as? SensorRecord.Session }.single { it.end.wall - it.start.wall > 200_000 }
+        val long = phone.taken().mapNotNull { SensorRecord.parse(it.bytes) as? SensorRecord.Session }.single { it.end.wall - it.start.wall > 200_000 }
         assertEquals("the later service had the sound, so the silenced one was more likely another", listOf(DIALER, FIXTURE, "another.recorder"), long.inferred.candidates.map { it.app })
     }
 
@@ -357,9 +363,9 @@ class SensorHistoryTest {
             phone.pass(ring ?: 30_000)
             if (ring != null) phone.mode(RINGTONE)
             phone.pass(65_000)
-            assertEquals("$ring", if (held) 0 else 1, phone.watch.rows.due().size)
+            assertEquals("$ring", if (held) 0 else 1, phone.taken().size)
             phone.mode(NORMAL)
-            assertEquals("$ring", if (held) 1 else 0, phone.watch.rows.due().size)
+            assertEquals("$ring", if (held) 1 else 0, phone.taken().size)
         }
     }
 
@@ -407,7 +413,7 @@ class SensorHistoryTest {
         phone.recordings()
         val end = phone.wall
         phone.pass(20_000)
-        val session = phone.watch.rows.due().map { SensorRecord.parse(it.bytes) as SensorRecord.Session }.single()
+        val session = phone.taken().map { SensorRecord.parse(it.bytes) as SensorRecord.Session }.single()
         assertEquals(end - 120_000 to end, session.start.wall to session.end.wall)
     }
 
@@ -432,16 +438,16 @@ class SensorHistoryTest {
         phone.recordings(sound(19))
         phone.pass(100_000)
         phone.read()
-        assertEquals("not a quarter of an hour into the next", 0, phone.watch.rows.due().size)
+        assertEquals("not a quarter of an hour into the next", 0, phone.taken().size)
         phone.watch.stop()
-        val rows = phone.watch.rows.due()
+        val rows = phone.taken()
         val records = rows.map { SensorRecord.parse(it.bytes) }
         assertEquals(1 to 1, records.count { it is SensorRecord.Calls } to records.count { it is SensorRecord.Untimed })
         val running = records.filterIsInstance<SensorRecord.Session>().single()
         assertEquals(Edge.LOG, running.end.by)
         assertEquals(FIXTURE, running.inferred.candidates.single().app)
         assertEquals("the untimed one and the counts are yesterday's", rows.last().day - 1, rows.first { SensorRecord.parse(it.bytes) is SensorRecord.Calls }.day - 1)
-        assertEquals("nothing after", 0, phone.watch.rows.due().size)
+        assertEquals("nothing after", 0, phone.taken().size)
     }
 
     /** Where no reading came before the log ended, the history says that the app was not told, never that it comes in a moment. */
@@ -451,7 +457,7 @@ class SensorHistoryTest {
         phone.recordings(sound(17))
         phone.pass(500)
         phone.watch.stop()
-        val inferred = phone.watch.rows.due().map { SensorRecord.parse(it.bytes) as SensorRecord.Session }.single().inferred
+        val inferred = phone.taken().map { SensorRecord.parse(it.bytes) as SensorRecord.Session }.single().inferred
         assertEquals(Inferred(Basis.NOT_TOLD), inferred)
         assertEquals(Said.NOT_ANSWERED, inferred.said)
     }
@@ -516,6 +522,109 @@ class SensorHistoryTest {
         assertTrue("Now keeps its sessions", phone.sessions().size >= 4)
     }
 
+    /**
+     * A write that fails lets go of nothing: the same rows come with the next batch, in one batch still, with what fell due
+     * since; and a wipe between the two forgets them.
+     */
+    @Test
+    fun whatWasNotWrittenComesAgain() {
+        for (wiped in listOf(false, true)) {
+            val phone = SensorBench(start = at("2026-12-22T22:00:00"), interactive = false)
+            phone.service(FIXTURE, microphone)
+            phone.pass(10_000)
+            phone.mode(IN_CALL)
+            phone.recordings(silence(17))
+            phone.pass(60_000)
+            phone.mode(NORMAL)
+            phone.pass(200_000)
+            phone.recordings(sound(18))
+            phone.pass(60_000)
+            phone.recordings()
+            phone.pass(at("2026-12-23T00:20:00") - phone.wall)
+            phone.read()
+            fun kinds(rows: List<HeldRow>) = rows.map { SensorRecord.parse(it.bytes)!!.javaClass.simpleName }
+            val first = phone.watch.rows.due()
+            assertEquals(listOf("Session", "Calls", "Untimed"), kinds(first))
+            phone.recordings(sound(19))
+            phone.pass(60_000)
+            phone.recordings()
+            phone.pass(80_000)
+            if (wiped) phone.watch.rows.forget()
+            val again = phone.watch.rows.due()
+            assertEquals("$wiped", if (wiped) emptyList() else listOf("Session", "Session", "Calls", "Untimed"), kinds(again))
+            if (!wiped) assertTrue("the same rows", first.map { it.bytes.toList() }.all { row -> again.any { it.bytes.toList() == row } })
+            phone.watch.rows.written()
+            assertEquals("held no more", 0, phone.watch.rows.due().size)
+        }
+    }
+
+    /** A disk that stays full: what waits keeps its bound, and the day says how many were left out. */
+    @Test
+    fun whatIsNeverWrittenKeepsItsBound() {
+        val history = SensorHistory(object : LogClock {
+            override fun now() = 0L
+            override fun zone() = ZoneOffset.UTC
+        })
+        val noon = at("2026-12-22T12:00:00")
+        val day = noon / 86_400_000
+        fun moment(ms: Long) = Moment(ms, ms, false, true, 0)
+        fun use(n: Int, timed: Boolean) = SensorUse(
+            SensorKind.CAMERA, null, "$n", Inferred(Basis.NO_ACCESS), null,
+            if (timed) SensorUse.Times(moment(noon - n * 1_000L), Edge.SENSOR, moment(noon), Edge.SENSOR) else null, !timed, false, day,
+            if (timed) emptyList() else listOf(UseDay(day, outsideMs = n * 60_000L)),
+        )
+        history.day(CallDay(day, recordings = 1, microphoneMs = 60_000))
+        fun due() = history.due(noon + 24 * hour, noon + 24 * hour, closing = false).map { SensorRecord.parse(it.bytes) }
+        repeat(3) { round ->
+            for (n in 1..100) for (timed in listOf(true, false)) history.use(use(round * 100 + n, timed))
+            due()
+        }
+        history.day(CallDay(day, recordings = 1, microphoneMs = 60_000))
+        history.leftOut(day)
+        val rows = due()
+        assertEquals(SensorHistory.MOST, rows.count { it is SensorRecord.Session })
+        assertEquals("the longest", (45..300).toSet(), rows.filterIsInstance<SensorRecord.Untimed>().map { it.outsideMinutes }.toSet())
+        assertEquals(listOf(SensorRecord.Calls(2, 2, 0, 0, 44 + 44 + 1)), rows.filterIsInstance<SensorRecord.Calls>())
+    }
+
+    /** Asking for what is due takes no more memory than the rows are long, however many wait (the review's minor 5). */
+    @Test
+    fun aRecordTakesNoMoreRoomThanItNeeds() {
+        val apps = Inferred(Basis.EVENTS, List(6) { Candidate("com.example.app$it", setOf(Reason.SERVICE), true) })
+        val record = SensorRecord.Untimed(SensorKind.MICROPHONE, 1, 2, 3, apps)
+        record.bytes()
+        val bean = java.lang.management.ManagementFactory.getThreadMXBean() as com.sun.management.ThreadMXBean
+        val before = bean.currentThreadAllocatedBytes
+        repeat(100) { record.bytes() }
+        val each = (bean.currentThreadAllocatedBytes - before) / 100
+        assertTrue("$each bytes for ${record.bytes().size}", each < 4_000)
+    }
+
+    /** The tunnel stops while the phone rings: whether a call came of it is not known, so what began or ended since has no time. */
+    @Test
+    fun aStopWhileThePhoneRingsWritesNoTimeOfIt() {
+        for ((ring, timed) in listOf(null to 2, 5_000L to 1, 40_000L to 0, SensorLog.RING_MS + 1_000 to 2)) {
+            val phone = SensorBench(start = at("2026-12-22T10:00:00"), interactive = false)
+            phone.service(FIXTURE, microphone)
+            phone.pass(60_000)
+            phone.recordings(sound(17))
+            phone.pass(200_000)
+            fun ringAt(ms: Long) = if (ring == ms) phone.mode(RINGTONE) else Unit
+            ringAt(SensorLog.RING_MS + 1_000)
+            phone.pass(SensorLog.RING_MS + 1_000 - 40_000)
+            ringAt(40_000)
+            phone.pass(15_000)
+            phone.recordings()
+            phone.pass(20_000)
+            ringAt(5_000)
+            phone.pass(2_000)
+            phone.recordings(sound(18))
+            phone.pass(3_000)
+            phone.watch.stop()
+            assertEquals("$ring", timed, phone.taken().count { SensorRecord.parse(it.bytes) is SensorRecord.Session })
+        }
+    }
+
     /** Under the profile nothing waits to be written, and turning it on forgets what did. */
     @Test
     fun underTheProfileNothingWaits() {
@@ -534,7 +643,7 @@ class SensorHistoryTest {
         file.until(at("2026-12-23T03:00:00"))
         phone.watch.stop()
         assertEquals(emptyList<SensorRecord>(), file.sensors)
-        assertEquals(0, phone.watch.rows.due().size)
+        assertEquals(0, phone.taken().size)
     }
 
     /** Of too many the shortest are left out, and the day says how many. */
@@ -554,7 +663,7 @@ class SensorHistoryTest {
         }
         flood()
         phone.pass(200_000)
-        val timed = phone.watch.rows.due().map { SensorRecord.parse(it.bytes) as SensorRecord.Session }
+        val timed = phone.taken().map { SensorRecord.parse(it.bytes) as SensorRecord.Session }
         assertEquals(SensorHistory.MOST, timed.size)
         assertTrue("the long one stays", timed.any { it.end.wall - it.start.wall > 60_000 })
         phone.mode(IN_CALL)

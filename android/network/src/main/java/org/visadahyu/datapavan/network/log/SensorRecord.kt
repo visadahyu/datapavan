@@ -78,7 +78,7 @@ internal sealed interface SensorRecord {
 
     /** The record as it is sealed. */
     fun bytes(): ByteArray {
-        val b = ByteBuffer.allocate(MOST).order(ByteOrder.LITTLE_ENDIAN).put(MARK).put(VERSION)
+        val b = ByteBuffer.allocate(atMost()).order(ByteOrder.LITTLE_ENDIAN).put(MARK).put(VERSION)
         when (this) {
             is Session -> {
                 require((source == null) == (kind == SensorKind.CAMERA) && (silence == null) == (kind == SensorKind.CAMERA))
@@ -95,6 +95,17 @@ internal sealed interface SensorRecord {
             is Calls -> b.put(CALLS).putInt(recordings).putInt(microphoneMinutes).putInt(cameras).putInt(cameraMinutes).putInt(leftOut)
         }
         return b.array().copyOf(b.position())
+    }
+
+    /** No fewer bytes than this record has: what it holds beside its texts, and three for each letter of those. */
+    private fun atMost(): Int {
+        fun of(text: String) = 2 + minOf(TEXT, 3 * text.length)
+        fun of(inferred: Inferred) = inferred.candidates.sumOf { of(it.app) }
+        return BESIDE_TEXTS + when (this) {
+            is Session -> of(camera.orEmpty()) + of(inferred)
+            is Untimed -> of(inferred)
+            is Calls -> 0
+        }
     }
 
     companion object {
@@ -124,8 +135,8 @@ internal sealed interface SensorRecord {
         /** The longest text, by the byte that says how long; Android's package names are shorter. */
         private const val TEXT = 255
 
-        /** The longest record: 255 candidates of the longest names, and what comes before them. */
-        private const val MOST = 64 + TEXT + 255 * (2 + TEXT)
+        /** More than any record has beside its texts: its three first bytes, two times, five numbers and some codes. */
+        private const val BESIDE_TEXTS = 64
 
         /** Whether [bytes] are a sensor's record, of whatever version, rather than one of the engine's. */
         fun isOne(bytes: ByteArray): Boolean = bytes.isNotEmpty() && bytes[0] == MARK
@@ -218,8 +229,11 @@ internal class HeldRow(val day: Long, val bytes: ByteArray)
 
 /** Who holds rows for the connection log until it writes ([ConnectionLog.beside]): the sensor log. Asked on the log's own thread. */
 internal interface HeldRows {
-    /** What is due now, held no more. */
+    /** What is due now, held until it is [written]: asked again before that, it gives the same, and what fell due since. */
     fun due(): List<HeldRow>
+
+    /** What [due] gave last is on the disk, or is not to be: it is held no more. */
+    fun written()
 
     /** The history was wiped, or begins to be kept: nothing of before now is to be written after. */
     fun forget()

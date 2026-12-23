@@ -75,6 +75,8 @@ internal class SensorWatch(
             }
         }
 
+        override fun written() = synchronized(log) { history.written() }
+
         override fun forget() {
             val at = phone.moment()
             synchronized(log) { if (running) log.beginHistory(at) else history.forget() }

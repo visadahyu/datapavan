@@ -27,29 +27,38 @@ internal open class SensorHistory(private val clock: LogClock) {
         var calls: CallDay? = null
         val untimed = ArrayList<SensorUse>()
         var leftOut = 0
+
+        fun add(over: CallDay) {
+            val before = calls ?: CallDay(over.day)
+            calls = CallDay(
+                over.day, before.recordings + over.recordings, before.microphoneMs + over.microphoneMs,
+                before.cameras + over.cameras, before.cameraMs + over.cameraMs,
+            )
+        }
     }
 
     private val timed = ArrayList<SensorUse>()
     private val days = TreeMap<Long, Day>()
 
+    /** What [due] gave last and nobody said is [written]: the uses with their times, and the days. */
+    private var given: Pair<List<SensorUse>, Map<Long, Day>>? = null
+
     /** [use] is over, and all that will be told of it is. */
     open fun use(use: SensorUse) {
         if (!use.hasRow) return
         val day = days.getOrPut(use.endDay, ::Day)
-        val held = if (use.times != null) timed else day.untimed
+        hold(if (use.times != null) timed else day.untimed, use, day)
+    }
+
+    /** Of too many the shortest goes, so that no flood of short ones pushes out a long one; [day] counts it. */
+    private fun hold(held: MutableList<SensorUse>, use: SensorUse, day: Day) {
         held += use
-        // Of too many the shortest goes, so that no flood of short ones pushes out a long one.
         if (held.size > MOST) held.remove(held.minBy(::length)).also { day.leftOut++ }
     }
 
     /** A day is over, with what ran in its calls; one the clock was set back into is handed over twice, and is one here. */
     open fun day(over: CallDay) {
-        val day = days.getOrPut(over.day, ::Day)
-        val before = day.calls ?: CallDay(over.day)
-        day.calls = CallDay(
-            over.day, before.recordings + over.recordings, before.microphoneMs + over.microphoneMs,
-            before.cameras + over.cameras, before.cameraMs + over.cameraMs,
-        )
+        days.getOrPut(over.day, ::Day).add(over)
     }
 
     /** One more use of [day] than could be held. */
@@ -61,17 +70,41 @@ internal open class SensorHistory(private val clock: LogClock) {
     open fun forget() {
         timed.clear()
         days.clear()
+        given = null
+    }
+
+    /** What [due] gave last is on the disk, or is not to be. */
+    fun written() {
+        given = null
+    }
+
+    /** What [due] gave and was not [written], a disk or a Keystore having failed, is held as before. */
+    private fun takeBack() {
+        val (uses, gone) = given ?: return
+        given = null
+        for ((day, held) in gone) {
+            val now = days.put(day, held) ?: continue
+            now.calls?.let(held::add)
+            held.leftOut += now.leftOut
+            now.untimed.forEach { hold(held.untimed, it, held) }
+        }
+        val since = timed.toList()
+        timed.clear()
+        for (use in uses + since) hold(timed, use, days.getOrPut(use.endDay, ::Day))
     }
 
     /**
-     * The rows due at [now], held no more; [readUntil], up to when the usage events were read. [closing], as the log ends:
-     * then every day that is over goes, whole or not, and nothing else will.
+     * The rows due at [now], held until they are [written]; [readUntil], up to when the usage events were read. [closing], as
+     * the log ends: then every day that is over goes, whole or not, and nothing else will.
      */
     fun due(now: Long, readUntil: Long, closing: Boolean): List<HeldRow> {
+        takeBack()
         // Read once: a zone changed in between would cut a use at another's midnights.
         val zone = clock.zone()
-        val rows = timed.flatMapTo(ArrayList()) { rows(it, zone) }
+        val uses = timed.toList()
+        val rows = uses.flatMapTo(ArrayList()) { rows(it, zone) }
         timed.clear()
+        given = uses to emptyMap()
         val today = clock.dayOf(now, zone)
         val last = days.entries.lastOrNull { (day, held) ->
             if (closing) day < today else held.calls != null && minOf(now, readUntil) >= startOf(day + 1, zone) + SETTLED_MS
@@ -82,6 +115,7 @@ internal open class SensorHistory(private val clock: LogClock) {
             held.calls?.let { rows += HeldRow(day, record(it, held.leftOut).bytes()) }
             rows += held.untimed.map { record(it).bytes() }.sortedWith(::compare).map { HeldRow(day, it) }
         }
+        given = uses to going.toMap()
         going.clear()
         return rows
     }
