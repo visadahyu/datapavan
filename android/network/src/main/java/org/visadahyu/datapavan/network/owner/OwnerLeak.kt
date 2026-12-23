@@ -13,10 +13,13 @@ import java.util.zip.Inflater
 
 /**
  * Whether this phone's Android loses a file descriptor of its system process at each question whose a connection is
- * (`ConnectivityManager.getConnectionOwnerUid`). Android 10's first releases do: `InetDiagMessage.getConnectionOwnerUid`
- * opens a socket and never closes it (android-10.0.0_r1 to r29, r46 and r47). Google closed it for Android 10 in March 2020
- * (r30, "Fix FD leak in ConnectivityManager.getConnectionOwnerUid", bug 141603906) and in every version since. A maker's
- * Android 10 may be built from either, and neither its version nor its patch level says which. The phone's own code does:
+ * (`ConnectivityManager.getConnectionOwnerUid`). Most of Android 10's releases do: `InetDiagMessage.getConnectionOwnerUid`
+ * opens a socket and never closes it. Google closed it for Android 10 in March 2020 ("Fix FD leak in
+ * ConnectivityManager.getConnectionOwnerUid", bug 141603906), but in its own quarterly releases alone, android-10.0.0_r30 to
+ * r45: r1 to r29, r46 and r47 do not close it, nor do the tags read of `android-security-10.0.0_r48` to `r75`, the line of the
+ * monthly security updates (six of the 28, the first and the last among them). Android 11 to 17 close it, each read at its
+ * first release. A maker's Android 10 may be built from either line, and neither its version nor its patch level says which.
+ * The phone's own code does:
  * the method is in `/system/framework/services.jar`, which every app may read, or, where a build moved the code out of the
  * JAR, in `services.vdex` beside it.
  *

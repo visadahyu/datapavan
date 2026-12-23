@@ -121,7 +121,7 @@ echo "== 3. the second stage"
 dump owner-bounds 1 1000000 2000000 0 >/dev/null
 within 10 stage_is stage needed || fail "not the second stage: $(dump | grep '^owner-stage')"
 within 10 says '^owner-notice true$' || fail "the user was not told"
-says '^owner-lines CURE ' || fail "the repair is not the first line: $(dump | grep '^owner-lines')"
+says '^owner-lines WHY(_MAYBE)? .*(BY|TODAY|SOON) .*CURE left' || fail "the lines are not why, the restart and last the newer Android: $(dump | grep '^owner-lines')"
 before=$(asked)
 for _ in $(seq 5); do pongs || fail "no answer in the second stage"; done
 [ "$(asked)" = "$before" ] || fail "with no rule, $(($(asked) - before)) questions were asked in the second stage"
@@ -131,7 +131,7 @@ before=$(asked)
 for _ in $(seq 5); do pongs || fail "no answer with blocking on"; done
 [ $(($(asked) - before)) -ge 5 ] || fail "with blocking on, flows were not asked about in the second stage"
 tracker_pongs || fail "a tracker's host was blocked in the shell, which has a name and is not covered: step 4 proves nothing"
-echo "ok: told once, the repair first; nothing asked without a rule, flows asked about with blocking on"
+echo "ok: told once, the restart first and the newer Android last; nothing asked without a rule, flows asked about with blocking on"
 
 echo "== 4. the third stage"
 dump owner-bounds 1 2 3 0 >/dev/null

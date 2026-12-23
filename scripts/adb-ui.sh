@@ -267,8 +267,8 @@ no_crash_since() {
 # Whether Android ended no process of the package $2 ($PKG by default), itself or one of its own as $2:network, for a
 # synchronous binder call that reached it while Android's freezer held it, since the mark $1 (log_mark). AOSP's
 # CachedAppOptimizer ends such a process at its next thaw from Android 12, where the freezer runs, with the reason
-# "Sync transaction while in frozen state" (android12-release to android14-release; android15-release at the thaw too),
-# and "Sync transaction while frozen" in android15-release's second path and at once on Android 17: either is the
+# "Sync transaction while in frozen state", and, by default in Android 14's newest release and in 15, 16 and 17, also while
+# it is still frozen, looked for every ten seconds at most, with "Sync transaction while frozen": either is the
 # events buffer's am_kill. The network part once read the audit's scan by such a call (ScanShare, BH1 unit 3); it asks
 # one way now. Returns 1 naming each end and the binder errors Android logged with the caller's name, 2 saying so where
 # the events buffer could not be read, which says nothing either way (BH1 unit 3's review, major 2).
