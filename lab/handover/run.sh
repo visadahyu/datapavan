@@ -278,19 +278,23 @@ begin() {
     pause 2
 }
 end() {
-    local pkg destroyed
+    local destroyed
     pause 1
     # The check looks from a second and a half after the tunnel is back on, on a made-up device too.
     [ -z "${HANDOVER_QUICK:-}" ] || sleep 2
-    for pkg in "$ROUTED" "$STRAIGHT"; do fixture "$pkg" --es halt "$1"; done
-    # The last lookups end once Android gives them up.
-    within 90 fixture_said "$1" "$(if alone "$1"; then echo 3; else echo 6; fi)" ' total ' || say "$1: the fixtures did not say all they did"
+    halt "$1"
+    # The last lookups end once Android gives them up. A halt can be lost: on Android 12 one app went on sending through the whole next
+    # case, whose quiet moment then never came (run 51343215397).
+    within 45 all_said "$1" || { say "$1: the fixtures are halted once more"; halt "$1"; within 60 all_said "$1"; } ||
+        say "$1: the fixtures did not say all they did"
     note "said $1$(said_since)"
     destroyed=$(destroyed_since "$BEGAN") || die "Android's log could not be read for the connections it destroyed"
     note "destroyed $1 $destroyed"
     note "end $1"
     TOOK=$((TOOK + $(flows "$1")))
 }
+halt() { local pkg; for pkg in "$ROUTED" "$STRAIGHT"; do fixture "$pkg" --es halt "$1"; done; }
+all_said() { fixture_said "$1" "$(if alone "$1"; then echo 3; else echo 6; fi)" ' total '; }
 # Whether the straight app alone sends in the case $1, no app going through a tool.
 alone() { case ${DOES[$1]} in spared | busy | quietly | itself) ;; *) return 1 ;; esac; }
 # How often Android's netd destroyed the TCP sockets on an IPv4 address and on an IPv6 one since " @$1", the phone's time in ms: at
