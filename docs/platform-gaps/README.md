@@ -615,8 +615,12 @@ not read. No row rests on it. The raw files stay as the tool wrote them.
 
 One line for each record of an image, the oldest first: a row's image is the line with its own emulator and image
 files' SHA-256 in `results.csv`. The runs of 2026-11-14 and M1's ran the same revisions and fingerprints (and,
-where the SDK's cache holds the archive, the same archive SHA-1) under other emulators, and the SHA-256 over each
-image's installed files differs between them; why is not yet read.
+where the SDK's cache holds the archive, the same archive SHA-1) under other emulators. Their SHA-256 over each image's
+installed files differs because of the order in which the files were listed (Method, "The image's identity"): read again
+on 2026-12-23, the installed images of Android 10, 11, 14, 15, 16 and 17 give both values, one for each order. Android 12's
+image was installed again on 2026-11-29, so its first value could not be made again; and between its runs of 2026-12-13 and
+2026-12-17 the SDK manager wrote its own description of the package (`package.xml`) anew, the only file of the image with a
+later date, which gives the third.
 
 <!-- images: written from results.csv by lab/gaps-tools; do not edit -->
 | Android | Image and revision | Archive SHA-1 | Image files' SHA-256 | Fingerprint | Security patch | Google Play system update | Resolver | Emulator |
@@ -718,4 +722,10 @@ settled). This section then records the tag, its date, the SHA-256 of `results.c
 number of runs. `scripts/check.sh lab` fails if a run file a snapshot lists has changed, since published runs never
 change, and, once the tag exists, if the tag's `results.csv` is not the one its sums record.
 
-No snapshot has been tagged yet.
+`lab/gaps-tools/release.sh prepare <date>` does all of this, and dates [CITATION.cff](CITATION.cff) and `.zenodo.json`; `release.sh bundle
+<tag> <directory>` then makes the archive of the snapshot, the same byte for byte each time, with its SHA256SUMS: the results and the lab's
+code, never a build of its apps. [DATASET.md](DATASET.md) is the guide for a reader who has the archive alone.
+
+| Tag | Date | SHA-256 of `results.csv` | SHA-256 of `snapshots/<tag>.sha256`, which records each raw output's | Runs |
+|---|---|---|---|---|
+| `platform-gaps-YYYY-MM-DD` | not tagged yet | - | - | - |
