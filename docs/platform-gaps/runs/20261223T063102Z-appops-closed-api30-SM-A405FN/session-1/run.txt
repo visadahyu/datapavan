@@ -1,0 +1,23 @@
+behaviour appops-closed
+android 11
+api 30
+date 2026-12-23T06:32:00Z
+probe_commit 5a18f673409a
+tools_sha256 b4ef6d64fbe6673709a763b31ac83bab812e0995298e756f6b807bee9fbe03ac
+purpose m6
+trials 1
+device SM-A405FN
+attended yes
+lab_apk_sha256 gaps-probe.apk 1bf066c06cdb80b0f0ba10177b4bb20a3059c27ea0535f01fcf4b6e35e635e4b
+lab_apk_sha256 gaps-probe-peer.apk 796da33cd24de13da17329143ec153917505066d5eec169f1624b245adfa2ba0
+lab_apk_sha256 gaps-fixture-lab-phone.apk 965a98107fc62a48da6871a83300777ebce7b6ad7bf4e57b073ad0489e4abe3b
+lab_apk_sha256 gaps-observer.apk 4921d067ae1938275c7a6d63f4b934e11b2aad9c3398feebb85c346b8df1ca9a
+session 1/2
+capture none
+started 1798007520
+phone_before load1=22.04 battery=100 temperature_c=26.1 screen=on thermal=0
+run runs/20261223T063102Z-appops-closed-api30-SM-A405FN/session-1
+phone_after load1=19.19 battery=100 temperature_c=26.2 screen=on thermal=0
+ended yes
+restored yes
+finished 1798007655
