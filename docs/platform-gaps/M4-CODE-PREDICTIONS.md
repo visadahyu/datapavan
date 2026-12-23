@@ -1,7 +1,7 @@
 # M4's predictions from AOSP's code, as they were written before the runs
 
 [M4's pre-registration](M4-PREREGISTRATION.md) says that predictions read from AOSP's code "were written before the runs, apart from this page, and are published with the rows". They were left out by mistake when the rows were recorded on 2026-12-21, and stand here since 2026-12-23, in the words of their day,
-2026-12-15, before any smoke or counted run. One half-sentence is left out, and marked. That they were written then rests on the project's own record, which is not public. What each run showed is in [results.csv](results.csv); nothing here was changed to fit it. "Class 1" to "class 4" are the pre-registration's.
+2026-12-15, before any smoke or counted run. A pointer to a note of our own is left out. That they were written then rests on the project's own record, which is not public. What each run showed is in [results.csv](results.csv); nothing here was changed to fit it. "Class 1" to "class 4" are the pre-registration's.
 
 ## Phase 0, the control (no VPN, no lockdown), every version
 
@@ -22,8 +22,8 @@
   the VPN covers. No app lookup outside the tunnel (no class 4) expected.
 - **Google Play services:** its traffic enters the tunnel; none outside it expected (it does not bind to the underlying
   network for ordinary traffic). Uncertain on 17's Play image.
-- **Network time:** expected inside the tunnel while it is up [some words left out here: they are of the time
-  when no tunnel is up, which M4 does not measure]. If system_server's request leaves outside, it is class 3
+- **Network time:** expected inside the tunnel while it is up (Mullvad's 2022 report on 249990229 names the time
+  before the first unlock, when no tunnel is up). If system_server's request leaves outside, it is class 3
   by Google's comment on 250529027; uncertain, likeliest on 10 and 11.
 - **The link's own:** IPv6 router solicitations and neighbour discovery if the emulator's cellular network has IPv6;
   DHCP not expected on the emulated radio.
