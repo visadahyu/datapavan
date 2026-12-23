@@ -178,9 +178,11 @@ it counts the sensor log's events alone, and its switch says "It does not count 
 
 **What the page states, and what is marked, are two things.** An app's page always gives, at any size and with no mark,
 what it sent in the background today, its most on another day, and "first seen today", in all and for each kind. A
-**mark** (the flag) needs the amounts below, and the view says them: "Datapavan marks a first send from 10 KB to a
-tracker and from 100 KB elsewhere, and a day of more than twice its most and at least 1 MB above it. Smaller changes are
-in the numbers, with no mark." The page gives the app's own bound: "Marked today above 44 MB."
+**mark** (the flag) needs the amounts below, and the view says them: "Datapavan marks a day that reaches 10 KB to a
+tracker when no other day kept did, a first send of 100 KB or more elsewhere, and a day of more than twice its most and
+at least 1 MB above it. Smaller changes are in the numbers, with no mark: an app that began with a small day can go up
+by about 1 MB a day, and so can one already marked for a tracker; and one that stays just under these amounts has none."
+The page gives the app's own bound: "Marked today above 44 MB."
 
 **The rules,** for all four:
 - **A day that counts** is one on which the network part ran six hours or more with usage access, since without it no
@@ -193,9 +195,11 @@ in the numbers, with no mark." The page gives the app's own bound: "Marked today
   after its destinations begin to be kept: it left the tool or a WireGuard tunnel, or the user turned on "Log where apps
   connect through your tool, WireGuard or a proxy". The day of such a change is kept with that setting, only while flags
   run, and dropped after the hold; never under the profile.
-- **A first send:** nothing there on the other days kept, and today at least `FIRST_TRACKER` for the seven tracker kinds
-  and `FIRST_LEAST` for the rest. A smaller day has no mark and still counts as "sent before": the floor silences a mark
-  and never makes one.
+- **A first send, to the seven tracker kinds:** today reaches `FIRST_TRACKER`, and no other day kept did (repaired on
+  2026-12-23, after the acceptance; that day's section says why). Smaller days before it take nothing away. The most that
+  is kept says it, so nothing new is kept.
+- **A first send, for the rest and in all:** nothing there on the other days kept, and today at least `FIRST_LEAST`. A
+  smaller day has no mark and still counts as "sent before": the floor silences a mark and never makes one.
 - **A day above its own most:** more than `MARGIN` times the most of the other days **and** at least `ABOVE_LEAST` above it.
 - **"Other destinations" and "no name seen" are compared as one kind,** "not on the tracker list, or no name seen",
   since a name goes missing when an app or the user changes the resolver, with no more sent. The split of decision 2
@@ -236,6 +240,7 @@ using the app, and it had no running service whose notification could show".
 |---|---|---|
 | First send | "Sent in the background today: 240 KB. On the other days kept, 22 of them long enough to compare, Datapavan saw it send nothing in the background." | "Sent in the background today: 240 KB. From 3 November until today, Datapavan saw it send nothing in the background." |
 | First send to a kind | "Sent to analytics trackers in the background today: 240 KB. On the other days kept, 22 of them long enough to compare, Datapavan saw it send them nothing in the background." | the same, "From 3 November until today" |
+| To a tracker kind, where smaller days came before | "Sent to analytics trackers in the background today: 900 KB. On the other days kept, 22 of them long enough to compare, at most 9 KB in a day." | "Sent to analytics trackers in the background today: 900 KB. From 3 November until today, at most 9 KB in a day." |
 | Above its most, in all or to a kind | "Sent in the background today: 8 MB. On the other days kept, 22 of them long enough to compare, at most 3 MB in a day." | "Sent in the background today: 8 MB. From 3 November until today, at most 3 MB in a day." |
 | Always beside it | where there were any, "While its notification could show, it sent up to 500 MB in a day." and "While you used it, up to 3 MB in a day."; for a kind, the same of that kind | "What it sends while you use it, or while its notification could show, is not in this comparison." |
 | Where Android's last update of the app is at most seven days old | "The app was updated on 21 December.", a date and never "because" | the same |
@@ -276,22 +281,26 @@ of decision 3 comes; and a line missing says nothing about the app.
 **BH6's spike,** recorded in `docs/spikes/`, on the emulators and the A40, with lab apps of the project's: one that
 records and uploads voice frames over UDP and over TLS, one that uploads a photo-sized file, one that streams video and
 only acknowledges, one that sends small telemetry every second. Since the amendment of 2026-12-23 also a voice sender
-that falls silent, one of packets of 120 ms (as reported of WhatsApp), and a long download over QUIC. It passes when decision 3's statement comes
-for every voice session of the lab app within the window and five seconds more (a window of 30 whole seconds cannot be
-full sooner), and for none of the telemetry, video, download and idle sessions over a night; the split puts each lab
-upload under the kind its destination's row says; every statement and flag on W3's ten-app session and on the A40's
-sessions is explained in the notes; and the memory and CPU budgets of decision 1 hold on the A40.
+that falls silent, one of packets of 120 ms (as reported of WhatsApp), and a long download over QUIC. It passes when
+decision 3's statement comes for every voice session of the lab app within the window and five seconds more (a window of
+30 whole seconds cannot be full sooner), and for none of the telemetry, video, download and idle sessions over a night;
+the split puts each lab upload under the kind its destination's row says; every statement and flag on W3's ten-app
+session and on the A40's sessions is explained in the notes; and the memory and CPU budgets of decision 1 hold on the
+A40.
 
 **Tests:** the bounds at their edges; the split's kinds against a table of every alternative's kinds; the baseline's
 file holding at most the numbers of decision 4 and no time or destination; the strings against ADR 0025's list.
 
-**Tests added on 2026-12-23,** each with a case that breaks it: a day under a floor makes no mark and no later "first";
-a day without usage access, and one of a minute less than six hours, does not count, and its bytes still count towards
-the most; an app installed, taken back into the tunnel, or whose destinations begin to be kept is held; a day cut in two
-by a stop is one day; the end of a stretch drops the older one alone; a list that changes one kind leaves the others;
-the two joined kinds raise nothing when bytes move between them; one app and day is one event; an app that sent under
-its notification alone is never said to have sent nothing without that being named; the notice counts no flag; and no
-screen or string puts an app's bytes beside a session of the sensor log.
+**Tests added on 2026-12-23,** each with a case that breaks it: a day under a floor makes no mark, and outside the
+tracker kinds no later "first"; to a tracker kind, 9 KB and then 900 KB a day, 2 and 38 KB on the two sides of midnight,
+6 KB, 11 KB and then 900 KB, and 1 KB a day for eight days and then 900 KB are each marked once, on the day that reaches
+10 KB, with "at most 9 KB in a day" (or what it was) and never "nothing"; 9.9 KB every day is not marked; a day without
+usage access, and one of a minute less than six hours, does not count, and its bytes still count towards the most; an
+app installed, taken back into the tunnel, or whose destinations begin to be kept is held; a day cut in two by a stop is
+one day; the end of a stretch drops the older one alone; a list that changes one kind leaves the others; the two joined
+kinds raise nothing when bytes move between them; one app and day is one event; an app that sent under its notification
+alone is never said to have sent nothing without that being named; the notice counts no flag; and no screen or string
+puts an app's bytes beside a session of the sensor log.
 
 ## Amends
 
@@ -381,7 +390,8 @@ notification, and of days on which Datapavan had no usage access.
 1. **The microphone** (decision 3a): no sentence joins it to what an app sent, and the clause of 2026-12-15 goes. The
    microphone's page says what Datapavan cannot tell, and each candidate opens its own page.
 2. **What is marked** (decision 4): every size stands on the page; a mark needs 10 KB to a tracker, 100 KB elsewhere, or
-   a day more than twice the most and 1 MB above it; "no name seen" is compared with "other destinations".
+   a day more than twice the most and 1 MB above it (repaired the same day, below); "no name seen" is compared with
+   "other destinations".
 3. **How long the baseline remembers** (decision 4): two stretches of 30 days in place of for ever.
 4. **Before it is measured** (decision 4): the marks ship inside the app; the opt-in notice does not count them yet.
 5. **An upload that is kept up** (decision 3): its place, and the word "calls" on its line of limits.
@@ -392,11 +402,28 @@ notification, and of days on which Datapavan had no usage access.
 |---|---|---|
 | As worded on 2026-12-15 | 6.8 events; 6 % of days with none | 4.4; 7 % |
 | Twice and 1 MB, first sends of any size | 1.5; 28 % | 1.1; 40 % |
-| **As decided** | **0.8; 50 %** | **0.6; 61 %** |
+| As accepted | 0.79; 50 % | 0.58; 61 % |
+| **With the repair below** | **0.92; 45 %** | **0.68; 55 %** |
 | Three times and 5 MB, first sends from 1 MB | 0.2; 82 % | 0.2; 86 % |
 
-The last three rows have the two kinds joined and, for the baseline, two stretches. The order follows from the rules;
+All rows but the first have the two kinds joined and, for the baseline, two stretches. The order follows from the rules;
 the figures are the guesses'.
+
+**A repair, found after the maintainer's yes and told to them the same day.** The text as accepted counted any smaller
+day as "sent before", for trackers too. So an app whose first contact with a tracker was 9 KB used up its first send,
+and from then on only the bound of 1 MB above its most could mark it: it could send that tracker 900 KB every day with
+no mark. It needs no hostile app: a first contact is often one small question, and a day ends at midnight wherever the
+sending stands. The research lane found it by running the accepted rules, and ran four rules side by side. Taken: **for
+the seven tracker kinds, a day that reaches 10 KB is marked when no other day kept did;** everything else as accepted.
+By the model, 0.92 marks a day with the log and 0.68 with the baseline, against 0.79 and 0.58; and of the new tracker
+contacts that reach 10 KB within 30 days none stays unmarked, against 16 and 17 %. The same rule outside the trackers
+would bring 0.30 and 0.24 marks a day more, mostly of ordinary apps whose days lie near 100 KB, so it was not taken
+there.
+
+**What the repair leaves,** which the app's page says too:
+- outside the trackers a small first day still hides up to about 1 MB a day;
+- after a mark, growth to a tracker needs 1 MB above its most, as everything else does;
+- 9.9 KB every day has no mark.
 
 **What it costs.**
 - Smaller changes have no mark. By arithmetic, an hour of speech as text is about 54 KB, and 1 MB is 5.6 minutes of
@@ -413,8 +440,8 @@ the figures are the guesses'.
 **Not taken:** the microphone's line under every app that sent, which accuses innocent apps; a quieter or a louder set
 of amounts; a most that shrinks a little each day, since "at most" would be false; a most kept for ever, with a button
 to start again as its only cure; holding the flags back until the study ends; the notice counting them at once, which in
-the model could come on half of all days; and six other days as enough for a log of seven, with 2.7 events a day in the
-model.
+the model could come on about half of all days; and six other days as enough for a log of seven, with 2.7 events a day
+in the model.
 
 **What stays open:**
 - `FIRST_TRACKER`, `FIRST_LEAST`, `MARGIN`, `ABOVE_LEAST`, the seven days, the six hours and the stretches' length:
