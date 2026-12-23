@@ -151,7 +151,7 @@ runner plays and the prediction reads:
 python3 -I lab/shapes/situations.py list               the 227 sessions
 python3 -I lab/shapes/situations.py make OUT --kept    their files, with the kept minute of speech
 python3 -I lab/shapes/situations.py show OUT/c10-a34-1.cell
-python3 -I lab/shapes/naming.py predict OUT            which app each of fourteen ways would name, from the plans alone
+python3 -I lab/shapes/naming.py predict OUT            which app each of thirteen ways would name, from the plans alone
 python3 -I lab/shapes/naming.py check SESSION...       bytes counted against bytes sent; it names no app
 python3 -I lab/shapes/naming.py table SET              what each way named; refused before every session is in
 ```

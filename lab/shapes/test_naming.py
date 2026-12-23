@@ -72,8 +72,8 @@ class Table(unittest.TestCase):
                 got = naming.predict(situations.make(name))
                 for way, apps in self.columns(number).items():
                     self.assertEqual("".join(sorted(got[way])), self.OTHERWISE.get((number, way), apps), (name, way))
-                self.assertEqual(got["record"], {"A"}, name)
-                self.assertEqual(got["candidates"], {a.letter for a in situations.make(name).apps} | {PHONE})
+                self.assertEqual(got["record"], {"A", "B"} if name.startswith("c10-a30") else {"A"}, name)
+                self.assertEqual(naming.foretold(situations.make(name)).candidates, {a.letter for a in situations.make(name).apps} | {PHONE})
 
     def test_nine_is_named_wrongly_by_every_way_of_traffic(self):
         for name in situations.sessions():
@@ -81,7 +81,7 @@ class Table(unittest.TestCase):
                 cell = situations.make(name)
                 got = naming.predict(cell)
                 self.assertEqual({way: outcome(got[way], naming.truth(cell)) for way in TRAFFIC}, dict.fromkeys(TRAFFIC, OTHERS))
-                self.assertEqual((outcome(got["record"], naming.truth(cell)), outcome(got["candidates"], naming.truth(cell))), (ALONE, WITH))
+                self.assertEqual(outcome(got["record"], naming.truth(cell)), ALONE)
 
     def test_silences_at_the_edges_and_long_turns(self):
         # Why situation 2's minute is drawn as one of turns: P hangs on who speaks when. Both outcomes come about, on made-up turns of 268 bytes each 60 ms, and in
@@ -96,21 +96,22 @@ class Table(unittest.TestCase):
 
     def test_open_cells_name_both_outcomes(self):
         cell = situations.make("c21-a34-1")
-        self.assertEqual({number for number, _ in naming.OPEN}, {16, 21})
+        self.assertEqual(set(naming.OPEN), {(16, "P"), (16, "K"), (21, "P"), (21, "K"), (10, "record")})
+        self.assertEqual([naming.shown(situations.make(f"c10-a{v}-1"))["record"] for v in ("30", "31")], ["A**B** or A", "A"])
         for way in ("P", "K"):
             self.assertEqual({frozenset(x) for x in naming.may_be(cell)[way]}, {frozenset("B"), frozenset()})
             self.assertEqual(sorted(naming.shown(cell)[way].split(" or ")), ["**B**", "–"])
         self.assertEqual(len(naming.may_be(cell)["L"]), 1)
 
     def test_android_s_record_holds_a_silenced_recording_before_12_alone(self):
-        # In the study's plans B's silenced recording begins two seconds after A's and ends two before, and either rules B out. One that is there from A's first
-        # moment to its last does not.
         for name, apps in (("c10-a30-1", {"A", "B"}), ("c10-a31-1", {"A"})):
             cell = situations.make(name)
-            self.assertEqual(naming.predict(cell)["record"], {"A"})
             b, = (a for a in cell.apps if a.letter == "B")
-            b.plan.records = [(59_500_000, 60_500_000)]
             self.assertEqual(naming.predict(cell)["record"], apps)
+            # One that begins just after the other's open was read, or ends over a second before it does, is ruled out.
+            for us, lasts in ((60_050_000, 59_950_000), (60_000_000, 58_900_000)):
+                b.plan.records = [(us, lasts)]
+                self.assertEqual(naming.predict(cell)["record"], {"A"})
 
 
 class Defeats(unittest.TestCase):
@@ -210,11 +211,11 @@ class Numbers(unittest.TestCase):
         self.assertEqual([near(sent(A, 1000, 250, 60, 110), sent(A, 1000, n, 110, 120))[0] for n in (62, 63)], [False, True])
 
     def test_quiet_that_was_not_counted(self):
-        # 40 s on either side leave ten for the edges of 30 s, and that is enough; 38 do not.
+        # The edges of 30 s need 60 s on either side; one less is let pass, since a recording may end up to a second late.
         long = lambda quiet: heard(voice(A, quiet, quiet + 60), sound=((quiet, quiet + 60),), seconds=2 * quiet + 60)
-        self.assertEqual(ways(long(40))["edges 30 s, 1"], {"A"})
+        self.assertEqual(ways(long(59))["edges 30 s, 1"], {"A"})
         with self.assertRaisesRegex(naming.NamingError, "edges of 30 s look for quiet"):
-            ways(long(38))
+            ways(long(58))
 
     def test_half_a_window_of_a_statement(self):
         # A stream that goes on from long before and stops 15 s into the session, or a second sooner.
@@ -350,6 +351,16 @@ class Folder(unittest.TestCase):
             json.dump({**label, "heard": {"A": [[START, START + 5]]}}, f)
         self.assertRaisesRegex(naming.NamingError, "not those it was labelled by", naming.load, folder)
 
+    def test_two_recordings_that_begin_together(self):
+        # B's is there 40 ms before A's and has the microphone for that moment: it is no recorder, and Android's record of its use is not asked.
+        def first(text):
+            key = next(line for line in text.split("\n") if ":true candidates" in line).split("key=")[1].split()[0]
+            return "\n".join(line.replace(f"start={START + 60_000}", f"start={START + 59_960}").replace(f"silenced={START + 60_000}:true", f"silenced={START + 59_960}:false|{START + 60_000}:true")
+                             if f" key={key} " in line else line for line in text.split("\n"))
+        for name, record in (("c10-a34-1", {"A"}), ("c10-a30-1", {"A", "B"})):
+            p = naming.load(self.play(name, edit={"observer.txt": first}))
+            self.assertEqual((p.recorders, p.session[0], named(p.heard, p.session)["record"]), ({"A"}, START + 60_000, record))
+
     def test_a_record_that_comes_late(self):
         # Android's record shows the use only half a second after the session's end: it is read a second after.
         late = lambda t: "\n".join(line.replace(f"at={START + 120_040}", f"at={START + 120_500}") for line in t.split("\n") if "running=true" not in line)
@@ -405,6 +416,12 @@ class Folder(unittest.TestCase):
         self.assertIn("- any: 2; 0", text)
         self.assertIn("- edges 5 s, 1: 0; 1", text)
         self.assertIn("- record: 0; 0", text)
+        self.assertNotIn("- candidates", text)
+        self.assertIn("no way of naming: 3 to 3 apps, 3 in the middle session; the recorder among them in 3 of 3 sessions.", text)
+        played[0].heard.candidates = {"B", "com.keys", "x", "y"}
+        said.clear()
+        naming.tell(played, said.append)
+        self.assertIn("3 to 4 apps, 3 in the middle session; the recorder among them in 2 of 3 sessions, not in c09-a30-1.", "\n".join(said))
         self.assertIn("1 differ from what the app sent by more than two seconds' traffic", text)
 
     def test_predict(self):
@@ -413,7 +430,7 @@ class Folder(unittest.TestCase):
         status, out, err = self.run_("predict", self.folder)
         self.assertEqual((status, err), (0, ""))
         row = next(line for line in out.split("\n") if line.startswith("| 9 |"))
-        self.assertEqual(row.split(" | ")[2:], ["**B**"] * 12 + ["A**B+**", "A |"])
+        self.assertEqual(row.split(" | ")[2:], ["**B**"] * 12 + ["A |"])
         self.assertIn(" or ", next(line for line in out.split("\n") if line.startswith("| 21 |")))
         self.assertIn("no .cell file", self.run_("predict", os.path.dirname(os.path.abspath(__file__)))[2])
 

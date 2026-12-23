@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""With the microphone open, which app does each way of naming point at? Fourteen ways on the same sessions, none chosen.
+"""With the microphone open, which app does each way of naming point at? Thirteen ways on the same sessions, none chosen.
 
     python3 -I lab/shapes/naming.py ways                  each way and its numbers
     python3 -I lab/shapes/naming.py predict [FOLDER]      situations by ways, from the plans alone: those that `situations.py make` wrote into FOLDER, or
@@ -17,9 +17,10 @@ session. **What an app sent** is the payload that the engine counted under its U
 - *edges*: of those with 1 or 6 kbit/s, the ones whose upload also begins and ends with the session, within 5 or 30 s: ten seconds taken so long after
   its start, and its last ten, have at least half that rate, and the 30 s that end so long before it, and that begin so long after it, at most a quarter;
 - *shape*: of those with 1 kbit/s, the ones of which a statement spans half a window of the session: P, even; K, kept up; L, K at its loosest (kept.py);
-- *candidates*: the apps that Android's screens and services leave possible at the session's start (ADR 0060, decision 2). No traffic is looked at.
-  Apps of the phone's own are among them and are shown as one, "+": its keyboard is always one while the screen is on (docs/spikes, BH2);
 - *record*: the apps that Android's own record of use leaves possible, which needs a grant (ADR 0060, decision 4), by the rule of lab/sensor-log/check_ops.py.
+
+**The candidates** (ADR 0060, decision 2), the apps that Android's screens and services leave possible at the session's start, are no way of naming: the keyboard is
+one while the screen is on, so "wrong" would be true by construction. Of them it is told how many are listed, and whether the recorder is among them.
 
 **A way is wrong** in a session when it names an app that had no recording with sound in it. Four things can come out: the recorder alone, the recorder and
 others, others alone, nobody. An app that sent is not said to have sent sound, by any of this.
@@ -59,9 +60,9 @@ MARKS = {"any": 0, "1": 1000, "2": 2000, "4": 4000, "6": 6000}  # bits a second
 EDGES = {f"edges {s} s, {mark}": (s, mark) for s in (5, 30) for mark in ("1", "6")}
 SHAPES = {"P": kept.P, "K": kept.K, "L": kept.L}
 SHAPE_MARK = "1"
-BASE_S, LEAST_BASE_S = 30, 9  # how long the quiet around a session is looked at, and how much of that must have been counted
-GLIMPSE_MS = 300  # sound that an app had for less in all is no recording of its own: Android may give the first moment before it silences
-WAYS = (*MARKS, *EDGES, *SHAPES, "candidates", "record")
+BASE_S, LEAST_BASE_S = 30, 29  # how long the quiet around a session is looked at, and how much of that must have been counted
+GLIMPSE_MS = 300  # sound that a recording had for less in all is none: of two that begin together the first has the microphone until the other is there
+WAYS = (*MARKS, *EDGES, *SHAPES, "record")
 PACKAGES = {"lab-a": "org.visadahyu.lab.recorder.a", "lab-b": "org.visadahyu.lab.recorder.b", "mumla": "se.lublin.mumla", "luanti": "net.minetest.minetest",
             "tool": "org.visadahyu.datapavan.testtool"}  # as study.sh starts them
 PHONE = "+"  # every app that is none of the situation's
@@ -75,14 +76,14 @@ class NamingError(ValueError):
 @dataclass
 class Heard:
     """What a phone, or a plan, gives of one situation's session: `events`, the engine's packets; `uids`, the app of each UID; `stretches`, (from, to) of
-    each time a recording had sound, ms of the wall clock; `span`, (from, to) of the time in which packets were counted; `candidates` and `record`,
-    (when a recording with sound began, the apps that way names for it)."""
+    each time a recording had sound, ms of the wall clock; `span`, (from, to) of the time in which packets were counted; `record`: (when a
+    recording with sound began, the apps that Android's record names for it); `candidates`: the apps listed at the first one's start."""
 
     events: list
     uids: dict
     stretches: list
     span: tuple
-    candidates: list = field(default_factory=list)
+    candidates: set = field(default_factory=set)
     record: list = field(default_factory=list)
 
 
@@ -145,7 +146,7 @@ def named(heard, session):
     for way, rule in SHAPES.items():
         stated = {heard.uids.get(s.uid) for s in rule.said(heard.events) if spans_half(s, session, rule.window_s)}
         out[way] = stated & out[SHAPE_MARK]
-    out["candidates"], out["record"] = (set().union(*(apps for at, apps in found if a <= at < b)) for found in (heard.candidates, heard.record))
+    out["record"] = set().union(*(apps for at, apps in heard.record if a <= at < b))
     return out
 
 
@@ -162,6 +163,11 @@ def outcome(apps, recorders):
 
 START = 1_800_000_000_000
 OP = "record_audio"
+
+
+def sound(session):
+    """Whether one of the observer's sessions had sound, for more than a glimpse."""
+    return sum(b - a for a, b in ops.audible(session)) >= GLIMPSE_MS
 
 
 def by_the_record(session, held, opened, sdk):
@@ -186,12 +192,11 @@ def foretold(cell):
             silenced = [(begin, a.sound != "sound")] + ([(START + off // 1000, True)] if off is not None and us < off < us + lasts else [])
             every.append((a.letter, {"kind": "mic", "start": begin, "end": end, "silenced_list": silenced}))
     heard.events.sort(key=lambda p: p.us)
-    candidates = {PHONE} | {a.letter for a in cell.apps if a.place == "front" or a.who != "luanti"}  # the others run a service of their own
+    heard.candidates = {PHONE} | {a.letter for a in cell.apps if a.place == "front" or a.who != "luanti"}  # the others run a service of their own
     for _, s in every:
-        sounds = ops.audible(s)
-        if not sounds:
+        if not sound(s):
             continue
-        heard.stretches += sounds
+        heard.stretches += ops.audible(s)
         held = {}
         for app, other in every:
             for x, y in ops.audible(other) if sdk >= 31 else [(other["start"], other["end"])]:
@@ -200,7 +205,6 @@ def foretold(cell):
                     entry["running"] |= y > s["end"]
                     entry["parts"].append((x, min(y, s["end"]) - x))
         ran = [app for app, other in every if other["start"] <= s["start"] < other["end"]]
-        heard.candidates.append((s["start"], candidates))
         heard.record.append((s["start"], by_the_record(s, held, (s["start"], ran), sdk)))
     return heard
 
@@ -219,15 +223,18 @@ def predict(cell):
     return named(heard, found[0])
 
 
-# What a plan cannot foretell: Luanti is a model from its source, and its own numbers stand on a rule's bound. Either outcome is foretold, with B or without.
-OPEN = {(number, way): why for number in (16, 21) for way, why in (
+# What a plan cannot foretell, and on which versions of Android. Either outcome is foretold, with B or without. Luanti is a model from its source, and its own numbers
+# stand on a rule's bound. And Android 11's record names a silenced recording too, if it was there when the record was read at the other's open.
+OPEN = {**{(number, way): (situations.VERSIONS, why) for number in (16, 21) for way, why in (
     ("P", "Luanti sends its place 10.0 times a second, and P asks for 10"),
-    ("K", "Luanti's packet is of 57 bytes, and two acknowledgements a second bring the mean under K's 50"))}
+    ("K", "Luanti's packet is of 57 bytes, and two acknowledgements a second bring the mean under K's 50"))},
+    (10, "record"): (("30",), "on Android 11, whose record holds silenced recordings: without B where A's began first, by as much as its open takes to be read")}
 
 
 def may_be(cell):
     """{way: the outcomes that a cell's plans allow, the plain one first}."""
-    return {way: [apps, apps ^ {"B"}] if (cell.number, way) in OPEN else [apps] for way, apps in predict(cell).items()}
+    is_open = lambda way: cell.android in OPEN.get((cell.number, way), ((),))[0]
+    return {way: [apps, apps ^ {"B"}] if is_open(way) else [apps] for way, apps in predict(cell).items()}
 
 
 def shown(cell):
@@ -291,7 +298,7 @@ def load(folder):
     seen = [s for s in seen if s["kind"] == "mic"]
     if any(s["end"] is None for s in seen):
         raise NamingError(f"{name}: a recording still open when the observer was read")
-    heard = Heard(trace.events, {uid: letter for letter, uid in label["uids"].items()}, [x for s in seen for x in ops.audible(s)], (trace.wall_start, zero + cell.seconds * 1000))
+    heard = Heard(trace.events, {uid: letter for letter, uid in label["uids"].items()}, [x for s in seen if sound(s) for x in ops.audible(s)], (trace.wall_start, zero + cell.seconds * 1000))
     found = sessions(heard.stretches)
     if len(found) != 1:
         raise NamingError(f"{name}: {len(found)} sessions in Android's list, not one")
@@ -300,11 +307,11 @@ def load(folder):
     if not grants or grants[-1].get("granted") != "true":
         raise NamingError(f"{name}: without the grant Android's record says nothing")
     letter_of = {PACKAGES[a.who]: a.letter for a in cell.apps}
+    # Any other app is one of the phone's own.
     known = lambda apps: {letter_of.get(app, PHONE) for app in apps}
-    for s in seen:
-        if not ops.audible(s):
-            continue
-        heard.candidates.append((s["start"], known(c[0] for c in s["cands"])))
+    with_sound = sorted((s for s in seen if sound(s)), key=lambda s: s["start"])
+    heard.candidates = {letter_of.get(c[0], c[0]) for c in with_sound[0]["cands"]}
+    for s in with_sound:
         read = int(edges[s["start"]]["read"]) if s["start"] in edges else None
         opened = None if read is None else (read, ops.fit(record.at(OP, read), lambda e: e["running"]))
         # A second after its end the record holds it (BH3's readings at the close).
@@ -378,6 +385,10 @@ def tell(played, say, given_up=(), failed=()):
     say(f"\nSituations, of {len(rows)}, in which a way named an app that had no recording with sound: in every session; in some.")
     for way in WAYS:
         say(f"- {way}: {sum(1 for found in wrong[way].values() if all(found))}; {sum(1 for found in wrong[way].values() if any(found) and not all(found))}")
+    listed = sorted(len(p.heard.candidates) for p in played)
+    without = [p.cell.session for p in played if not p.recorders <= p.heard.candidates]
+    say(f"\nThe candidates by Android's screens and services, no way of naming: {listed[0]} to {listed[-1]} apps, {listed[len(listed) // 2]} in the middle session; "
+        f"the recorder among them in {len(played) - len(without)} of {len(played)} sessions" + (f", not in {', '.join(without)}." if without else "."))
     off = [n for n in sized if not n[4] <= n[2] <= n[5]]
     say(f"\nThe instrument: of {len(sized)} counts, {len(off)} differ from what the app sent by more than two seconds' traffic.")
     for session, app, counted, said, _, _ in off:
@@ -417,7 +428,7 @@ def main(argv=None):
             cells = cells_in(args.folder)
             print(markdown(together(cells, shown), {c.number: c.words for c in cells}))
             print("\nOpen, both outcomes named:")
-            for (number, way), why in OPEN.items():
+            for (number, way), (_, why) in OPEN.items():
                 print(f"- {number}, {way}: {why}")
         elif args.command == "check":
             print("session", "app", "counted", "sent", "within two seconds' traffic", sep="\t")
@@ -439,7 +450,7 @@ def ways_words(way):
         return "any byte" if not MARKS[way] else f"{MARKS[way]} bit/s"
     if way in EDGES:
         return f"within {EDGES[way][0]} s, {MARKS[EDGES[way][1]]} bit/s"
-    return f"{MARKS[SHAPE_MARK]} bit/s, and {SHAPES[way]}" if way in SHAPES else {"candidates": "ADR 0060, decision 2", "record": "ADR 0060, decision 4"}[way]
+    return f"{MARKS[SHAPE_MARK]} bit/s, and {SHAPES[way]}" if way in SHAPES else "ADR 0060, decision 4"
 
 
 if __name__ == "__main__":
