@@ -149,6 +149,7 @@ adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
+routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 echo "ok: the tunnel is up, with usage access"
 # The table of trackers "Now" marks with (ADR 0046, decision 2 (d)): the εxodus network signatures of the data
 # pack the audit verifies, read in the network process by the network part's own library, one alternative outside the

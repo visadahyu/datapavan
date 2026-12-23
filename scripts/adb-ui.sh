@@ -596,7 +596,7 @@ keep_networks() {
 keep_filter() {
     local uid sdk map line
     # Android's firewall map by UID: the connectivity service prints it from Android 13, netd before, whom Android's policy
-    # seems to let root alone ask, not the shell ("su 0", which the userdebug images have; lab/handover, run 51034900940).
+    # seems to let root alone ask, not the shell ("su 0", which the userdebug images have; seen with lab/handover).
     local ask=(dumpsys connectivity trafficcontroller)
     sdk=$(evidence_adb 3 shell getprop ro.build.version.sdk | tr -d '\r')
     if [[ $sdk =~ ^[0-9]+$ ]] && [ "$sdk" -lt 33 ]; then ask=(su 0 dumpsys netd trafficcontroller); fi
@@ -1042,6 +1042,20 @@ install_told() {
     timeout -k 1 "${1:-60}" adb shell am "$wait" </dev/null >/dev/null 2>&1 ||
         echo "  Android did not say within ${1:-60} s that it had told the apps and itself of the installs ($wait)" >&2
     [ $((SECONDS - began)) -lt 5 ] || echo "  waited $((SECONDS - began)) s for Android to deliver the installs' broadcasts" >&2
+}
+
+# Has the network part of the debug build $1 make its tunnel's routes whole now, and waits for it, at most 20 s. Below Android 17
+# a tunnel started within five minutes of an install has them in halves, and makes them whole by a setup of its own some minutes
+# later (ADR 0034). That can cut an app's open connection, in whatever step of a check is under way then: verify-activity.sh on
+# Android 14 and 15, CI runs 51209061008 and 51237755030. So a check that goes on for that long calls this once its tunnel is up,
+# before it opens a connection that it keeps. Android has told of the installs by then (allow_vpn), which is all that the network
+# part waits for. What such a setup costs an app is lab/handover's to measure. A release build takes no such word.
+routes_settled() {
+    grep -q '^ *routes-whole asked$' <<<"$(network_service_says "$1" routes-whole)" && within 20 routes_whole "$1"
+}
+routes_whole() { grep -q '^ *routes whole$' <<<"$(network_service_says "$1")"; }
+network_service_says() {
+    adb shell dumpsys activity service "$1/org.visadahyu.datapavan.network.NetworkVpnService" "${@:2}" </dev/null | tr -d '\r'
 }
 
 # Reads Android's firewall map by UID on its input (keep_filter) and prints the UID $1's line where a VPN's ingress

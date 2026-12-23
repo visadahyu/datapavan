@@ -5,7 +5,9 @@ emulator would, with the fixtures' packets in it while the tunnel is up, being r
 by default; the fixtures say that they began as many new flows as the real ones do in the time that the real run takes.
 
     lab/handover/test_device.py serve SOCKET CAPTURE [FAULT]   the device; FAULT: leaks (a lookup leaves while nothing is done),
-                                                               breaks (the lab's VPN comes up the first time alone)
+                                                               breaks (the lab's VPN comes up the first time alone),
+                                                               heedless (routes in halves are made whole while an app
+                                                               sends, and not at the end of their time)
     lab/handover/test_device.py adb ARGS...                    one adb command, to the device at $TEST_DEVICE
 """
 import json
@@ -61,11 +63,14 @@ class Device:
         self.keeper, self.stopped, self.due, self.untold, self.observed = False, False, False, False, 0
         # An install that Android has not told of yet, as far as the network part knows, and the tunnel's routes.
         self.fresh, self.routes = False, "whole"
+        # Whether an app goes through the tool, the cases whose traffic rests, whether a quiet moment is looked for, and for how many
+        # ms every app is spared, a quarter of them here.
+        self.chained, self.resting, self.looks, self.spare = False, set(), False, 600_000
         # When the user's list is taken, where it waits.
         self.turn = "none"
         # When the tunnel came up; a crash that Android writes down, with a second process of the same name.
         self.since, self.dying = 0, 0.0
-        self.stretches, self.taken, self.quiet = [], {}, None
+        self.stretches, self.taken, self.quiet, self.netd = [], {}, None, []
         # A wipe: whether it ran, whether the running tunnel has its copy, whether every app is held, and Android's job.
         self.wiped, self.frozen, self.held, self.job = False, False, False, False
 
@@ -79,15 +84,15 @@ class Device:
     def work(self, pkg, x, number=0):
         """One fixture's case: something of each kind every 5 ms, by the way there is."""
         self.wire.run, self.wire.ports = x["run"], tuple(int(p) for p in os.environ["TEST_PORTS"].split(","))
-        name, routed, last = x["case"], pkg.endswith("routed"), None
+        name, routed, last, kinds = x["case"], pkg.endswith("routed"), None, x["do"].split(",")
         self.say(x, pkg, f"kind=begin at={int(time.time() * 1000)}")
         direct, inside, gap, before = 0, 0.0, int(x.get("gap", 0)), time.time()
         while self.running.get((pkg, name)):
             number, way = number + 1, self.way()
             inside, before = inside + (time.time() - before if way == "inside" else 0), time.time()
+            if way != last and "udp-new" in kinds:
+                self.say(x, pkg, f"kind=turn at={int(time.time() * 1000)} from={last or 'start'} to={way}")
             if routed:
-                if way != last:
-                    self.say(x, pkg, f"kind=turn at={int(time.time() * 1000)} from={last or 'start'} to={way}")
                 if way == "direct":
                     direct += 1
                     self.wire.outside(name, [number])
@@ -96,13 +101,13 @@ class Device:
             elif way != last:
                 self.say(x, pkg, f"kind=opened at={int(time.time() * 1000)} of=tcp-open way={way}")
                 self.say(x, pkg, f"kind=opened at={int(time.time() * 1000)} of=udp-open way={way}")
-            if not routed and way != "none" and not self.held:
+            if not routed and way != "none" and not self.held and name not in self.resting:
                 self.wire.straight(name, number, way)
             last = way
             time.sleep(0.005)
         # A case here takes a quarter of a real one's time, about. The rates are run 51042026108's, and the gap's for six threads.
         within = int(inside * 4 * (6_000 / gap if gap else 850) / len(check.ROUTED))
-        for kind in check.ROUTED if routed else check.STRAIGHT:
+        for kind in kinds:
             self.say(x, pkg, f"kind={kind} total tried={number} within={within} inside=1 direct={direct} none=0 opened=1 at={int(time.time() * 1000)}")
 
     def fixture(self, pkg, x):
@@ -111,6 +116,12 @@ class Device:
                 self.say(x, pkg, "kind=session id=72")
         elif "halt" in x:
             self.running.pop((pkg, x["halt"]), None)
+        elif "rest" in x:
+            self.resting.add(x["rest"])
+            if x["rest"] == "real-time":
+                self.told()
+        elif "resume" in x:
+            self.resting.discard(x["resume"])
         elif "ask" in x:
             self.say(x, pkg, "kind=answers asked=5 connections=5 lookups=5 rcodes=3,3,3,3,3 at=1")
         elif "do" in x and self.fault == "breaks" and pkg.endswith("straight") and x["case"] == "same" and not x.get("late"):
@@ -124,6 +135,8 @@ class Device:
         self.gone_until = time.time() + seconds
         self.setups[how] += 1
         self.stretches.insert(0, (why, int(seconds * 1000)))
+        if how == "anew":
+            self.netd.append(f"{time.time():.3f}  1  2 I Netd    : Destroyed 1 sockets on fd00:1:fd00:1:fd00:1:fd00:1 in 270us")
 
     def take(self):
         """The list of apps left out as the user has it, taken by the tunnel in one setup."""
@@ -198,12 +211,43 @@ class Device:
         threading.Timer(0.2, halve).start()
         return "Success: streamed 1 bytes"
 
+    def waits(self, bounded, chained=False):
+        """The network part's wait for a quiet moment: until every app rests, or, where it is bounded, its time is over; where an app
+        goes through a tool, whose flows are refused and count for nothing, until its time is over as well."""
+        end, heedless = time.time() + self.spare / 4_000, self.fault == "heedless"
+        while chained or {name for _, name in list(self.running)} - self.resting:
+            # The heedless one waits for no app, and never ends a wait of itself.
+            if heedless and (chained or self.spare > 100_000) or not heedless and bounded and time.time() >= end:
+                break
+            time.sleep(0.01)
+
     def told(self):
         """Android has told of the install: the network part makes the routes whole itself, and leaves the list as it waits."""
+        heedless, self.looks = self.fault == "heedless", False
+
         def whole():
+            time.sleep(0.3)
+            self.looks = not heedless
+            self.waits(bounded=True, chained=self.chained)
             self.set_up("kept", 0.01, "set_up")
-            self.fresh, self.routes = False, "whole"
-        threading.Timer(0.3, whole).start()
+            # Where none was waited for, the word that a quiet moment is looked for comes after the setup, and stands on: the run looks for
+            # the setup once it has read that word, and on a quick computer it had looked before there was one (run 51343196479).
+            self.fresh, self.routes, self.looks = False, "whole", heedless
+        threading.Thread(target=whole, daemon=True).start()
+
+    def take_quietly(self, back):
+        """The user's list taken at a quiet moment, at the end of its time at the latest where it takes an app back."""
+        mine = self.quiet = object()
+
+        def take():
+            # The heedless one is to fail for four other cases: here it waits long enough for the second change of the list.
+            if self.chained and self.fault == "heedless":
+                time.sleep(1)
+            else:
+                self.waits(bounded=back or self.chained, chained=self.chained)
+            if self.quiet is mine:
+                self.take()
+        threading.Thread(target=take, daemon=True).start()
 
     def run_job(self):
         if self.untold:
@@ -229,6 +273,7 @@ class Device:
     def restart(self):
         self.running.clear()
         self.log.clear()
+        self.netd.clear()
         self.always_on = self.settings.get("always_on_vpn_app") == ADVANCED
         self.locked = self.settings.get("always_on_vpn_lockdown") == "1"
         # Android's own start of its always-on VPN begins no row of returns, and asks no service of the network part's.
@@ -256,13 +301,11 @@ class Device:
         if "left-out-set" in words:
             app, on, turn = (words[words.index("left-out-set") + 1:] + ["now"])[:3]
             self.settings[app], self.turn = on, turn
-            if self.quiet:
-                self.quiet.cancel()
+            self.quiet = None
             if turn == "now":
                 self.take()
             elif turn == "quiet":
-                self.quiet = threading.Timer(1, self.take)
-                self.quiet.start()
+                self.take_quietly(back=on == "off")
             said.append(f"  left-out-set {app} {on}")
         if "setup-again" in words:
             self.set_up("kept", 0.01, "set_up")
@@ -277,13 +320,17 @@ class Device:
         said.append(f"  left-out-turn {self.turn if waits else 'none'} waits {str(waits).lower()}")
         if "routes-told" in words:
             self.told()
-            said.append("  routes-told 8000")
+            said.append(f"  routes-told {words[words.index('routes-told') + 1]}")
+        if "quiet-spare" in words:
+            self.spare = int(words[words.index("quiet-spare") + 1])
+            said.append(f"  quiet-spare {self.spare}")
         if "routes-whole" in words:
             if self.routes == "halves":
                 self.set_up("kept", 0.01, "set_up")
             self.fresh, self.routes = False, "whole"
             said.append("  routes-whole asked")
         said.append(f"  routes {self.routes}")
+        said.append(f"  quiet-moment {'looked-for' if self.looks else 'none'}")
         if "addresses-force" in words:
             asked = words[words.index("addresses-force") + 1]
             if asked not in ("auto", self.address):
@@ -305,7 +352,8 @@ class Device:
             said.append(f"  first-hop-measure {told}".rstrip())
         said += [f"  mtu {self.mtu} first-hop {self.link} -", f"  mtu-narrowest {self.narrowest if self.narrowest < 1500 else '-'}"]
         if "chain-stored" in words:
-            said.append("  chain-stored on")
+            self.chained = words[words.index("chain-stored") + 1] == "on"
+            said.append(f"  chain-stored {'on' if self.chained else 'off'}")
         if any(w.startswith("dns-") for w in words):
             said.append("  dns-applied true")
         return "\n".join(said)
@@ -318,6 +366,7 @@ class Device:
         properties = {"sys.boot_completed": "1", "ro.kernel.qemu": "1", "ro.boot.qemu": "1", "ro.build.version.sdk": os.environ.get("TEST_SDK", "35")}
         for pattern, reply in (
                 (r"install ", lambda: self.install(words[-1])),
+                (r"logcat .*-s Netd:I", lambda: "\n".join(self.netd)),
                 (r"logcat .*-s ", lambda: "\n".join(self.log)),
                 (r"shell getprop ", lambda: properties.get(words[-1], "test")),
                 (r"shell service check", lambda: "Service package: found"),

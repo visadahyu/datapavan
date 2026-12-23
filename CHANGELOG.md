@@ -36,7 +36,8 @@ own connections and the transparency log of releases among it), is now 0.3.0 ([D
 - Advanced: apps are without the VPN far less often, and are told of it (ADRs 0034, 0041 and 0044, amended on 2026-12-22).
   Android lets every app out directly for a moment whenever a VPN is set up again. Datapavan no longer sets its own up
   again for a network with a narrower limit or with the same addresses, but at the next start; the list of apps left out
-  changes once, on leaving it, when the apps that go through a tool or a tunnel are quiet. "Now" says each time apps were
+  changes once, on leaving it, when the apps that go through Datapavan have been quiet for some seconds; a change that takes an app
+  back waits ten minutes at most, or an hour while another goes through a tool or a tunnel. "Now" says each time apps were
   without the VPN, for how long and why.
 - Advanced: after its process died, or an update, the tunnel starts again by itself, in one to three seconds on emulators of
   Android 10, 12, 14 and 15; until now it stayed off until Datapavan was opened, with no word of it. It never does after the user
@@ -44,8 +45,10 @@ own connections and the transparency log of releases among it), is now 0.3.0 ([D
   under the profile for phones that may be searched, it goes on as it was until the tunnel stops. **Not seen yet on a
   Samsung.**
 - Advanced: after an update, Android can cut off every app in the VPN until the phone restarts (issue 441315112, fixed in Android
-  17). Datapavan has its routes in two halves then, for some minutes and an hour at most, which that fault passes by; in
-  that time an app that waits for connections can be reached from the same network, as with no VPN.
+  17). Datapavan has its routes in two halves then, which that fault passes by: from the start of the update until some minutes
+  after it, a quarter of an hour at most, or an hour while an app goes through a tool or a tunnel, and some minutes more while the
+  phone sleeps. In that time an app that waits for connections can be reached from the same network, as with no VPN. Going back can break off a call or a download, so it waits for a
+  quiet moment for as long as it can; and connections that lie idle are no longer lost by it.
 - Advanced on Android 10: most of its releases lose a little of the room they work in each time a VPN app asks whose a
   connection is, and restart by themselves once it is used up. Google repaired it in March 2020, but in its own releases
   alone: the line of the monthly security updates does not have the repair; Android 11 and later do. Datapavan reads in the

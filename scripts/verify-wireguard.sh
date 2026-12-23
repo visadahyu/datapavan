@@ -210,6 +210,7 @@ profile_off "$PKG"
 adb shell am force-stop "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
+routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 
 # The first configuration names the workload app as its own (IncludedApplications): the network part's side reads it,
 # for part 2's import to offer, and the engine routes by the network part's own choice alone.

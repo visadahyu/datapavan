@@ -191,12 +191,12 @@ internal object Carried {
  * away, so one that runs with no tunnel says that nothing told its end: it shows the notice first, whatever comes, and then has
  * the network part come back ([Return.Untold]).
  *
- * **In a process of its own, `:returns`,** which holds nothing else and lives for the job alone. Android gives up a process that
- * crashed twice within a minute before its VPN was up, and from Android 14 on runs no job in one
- * (`JobServiceContext`, `ProcessList.startProcessLocked` with `FLAG_FROM_BACKGROUND`; read in 10, 12, 14 and 16), so that a job in
- * the network part's would never come where nothing else is left: in run 51109419413 on Android 15 the new process ended 0.9 s
- * after it began, before its first line, and nothing said that the tunnel was off. A binding by the app itself makes such a
- * process good again.
+ * **In a process of its own, `:returns`,** which holds nothing else and lives for the job alone. Android runs no job in a process that it
+ * gave up for its crashes (`JobSchedulerService.isComponentUsable`, `AppErrors`; read in 10 to 17), so that a job in the network part's
+ * might never come where nothing else is left: in run 51109419413 on Android 15 the new process ended 0.9 s after it began, before
+ * its first line, Android made no third, and nothing said that the tunnel was off. Which of its rules that was is not known (ADR 0034).
+ * A binding by the app itself makes such a process good again. On Android 10 and 11 the whole app is given up, not one process, so there
+ * this one has no job either until the user opens Datapavan.
  *
  * The network part answers by what it does with the job: it takes it away or makes it anew, which ends this one ([onStopJob]).
  * Where no answer comes within [ANSWER_MS] the notice is shown again, with its sound.

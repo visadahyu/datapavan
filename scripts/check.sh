@@ -335,6 +335,7 @@ lab_gates() {
         "$ROOT"/build/handover-fixture/handover-fixture-straight.apk "$ROOT"/build/handover-fixture/handover-fixture-other.apk
     python3 -I "$ROOT/lab/handover/check.py" --self-test
     python3 -I "$ROOT/lab/handover/server.py" --self-test
+    python3 -I "$ROOT/lab/handover/phone_setups.py" --self-test
     "$ROOT/lab/handover/test-run.sh"
     bash -n "$ROOT/lab/handover/build.sh"
     # BH2's spike of the sensor log (docs/spikes/2026-12-bh2-sensor-log.md): its fixture, built both ways, asks for nothing
