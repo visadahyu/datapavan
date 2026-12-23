@@ -35,8 +35,8 @@ internal object Engine {
      * ([TunnelSetup]), the descriptor [fd], which it takes over as [nativeStart] does (from
      * `ParcelFileDescriptor.detachFd()`): the engine goes
      * on with it in place of the old tunnel, keeping its connections, mappings, ping sockets, chain,
-     * names, stand-ins and counters, and closes the old one once it has handled what was still queued
-     * on it (ADR 0044, unit 12b). Returns whether it took it; false, with [fd] closed, when no engine
+     * names, stand-ins and counters. It handles what was still queued on the old one, and closes it a second
+     * later (ADR 0044, unit 12b). Returns whether it took it; false, with [fd] closed, when no engine
      * runs or it could not take it.
      */
     external fun nativeSwapTunnel(fd: Int): Boolean
