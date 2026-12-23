@@ -11,7 +11,10 @@ T=$(mktemp -d)
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T/sdk/platform-tools" "$T/sdk/emulator" "$T/sdk/cmdline-tools/latest/bin" "$T/classes" "$T/root/build" "$T/bin"
 # A root of its own, so that nothing is written in the repository's build folder.
-mkdir "$T/root/lab" && cp -r "$HERE" "$T/root/lab/shapes"
+mkdir "$T/root/lab" && cp -r "$HERE" "$T/root/lab/shapes" && cp -r "$HERE/../sensor-log" "$T/root/lab/sensor-log"
+# What the builds leave there: a runner under stand-ins builds nothing, and copies what it would copy.
+mkdir -p "$T/root/build/shapes-app" "$T/root/build/shapes-recorder" "$T/root/build/test-tool"
+for apk in shapes-app/shapes-app shapes-recorder/recorder-a shapes-recorder/recorder-b test-tool/test-tool; do echo "$apk" >"$T/root/build/$apk.apk"; done
 javac --release 17 -XDsuppressNotes -d "$T/classes" $(find "$ROOT/lab/shapes-app/src" "$ROOT/lab/shapes-app/test" -name '*.java' \
     ! -name ShapesLabActivity.java ! -name ShapesLabService.java) || exit 1
 
@@ -69,7 +72,10 @@ case "\$*" in
     "emu avd name") cat "\$S/other-name" 2>/dev/null || cat "\$S/avd"; echo OK ;;
     "emu kill") [ -e "\$S/never-ends" ] || kill "\$(cat "\$S/pid")"; echo "OK: killing emulator, bye bye" ;;
     "shell getprop sys.boot_completed") echo 1 ;;
-    "install"*) ! once install-fails || { echo "adb: device offline" >&2; exit 1; } ;;
+    # As adb: a file that is not there goes nowhere. Android has an app from then on.
+    "install"*) ! once install-fails || { echo "adb: device offline" >&2; exit 1; }
+        apk=\${@: -1}; [ -f "\$apk" ] || { echo "adb: failed to stat \$apk: No such file or directory" >&2; exit 1; }
+        basename "\$apk" >>"\$S/installed" ;;
     "shell svc wifi disable") ! once svc-fails || { echo "Can't find service: wifi" >&2; exit 1; }; rm -f "\$S/wifi-on" ;;
     "shell dumpsys wifi") if [ -e "\$S/wifi-on" ]; then echo "Wi-Fi is enabled"; else echo "Wi-Fi is disabled"; fi ;;
     "shell dumpsys connectivity") echo "  NetworkAgentInfo{network{100} ni{[type: MOBILE[LTE], state: CONNECTED/CONNECTED]} lp{{InterfaceName: eth0 LinkAddresses: [ 10.0.2.15/24 ]}}}"
@@ -79,16 +85,19 @@ case "\$*" in
     "shell input keyevent KEYCODE_WAKEUP") rm -f "\$S/asleep" ;;
     # Whatever a runner asks beyond the smoke run's words, the test's own stand-in answers.
     "shell am start -n org.visadahyu.datapavan"* | "shell am start-foreground-service"* | "shell am wait"* | "shell pm"* | "shell appops"* | "shell su"* | "shell date"* | \\
-        "shell cat"* | "shell dumpsys activity"* | "shell dumpsys deviceidle"* | "shell run-as"* | "exec-out"* | "logcat"*)
+        "shell cat"* | "shell dumpsys activity"* | "shell dumpsys deviceidle"* | "shell run-as"* | "exec-out"* | "logcat"* | "shell cmd sensor_privacy"* | "shell am force-stop"*)
         [ ! -e $T/more.py ] || exec python3 -I -B $T/more.py "\$S" "\$@" ;;
     "shell am start"*)
         ! once start-fails || { echo "adb: device offline" >&2; exit 1; }
         args=("\$@"); name=\${args[10]}
         [ "\$name" != "\$(cat "\$S/wifi-returns-in" 2>/dev/null)" ] || touch "\$S/wifi-on"
         [ "\$name" != "\$(cat "\$S/never-begins" 2>/dev/null)" ] || exit 0
-        records=; case "\$*" in *" --ez records true"*) records=records ;; esac
+        # The phone gives a recording silence where the app in front records too: situation 10's B. Another word where a case asks for it.
+        records=; case "\$*" in *" --ez records true"*) records=sound ;; esac
+        [[ -z "\$records" || "\$name" != c10-*.B ]] || records=silenced
+        [ -z "\$records" ] || [ "\$name" != "\$(cat "\$S/silences" 2>/dev/null)" ] || records=silenced
         echo "\${args[4]%%/*}" >"\$S/front"
-        setsid java -cp $T/classes org.visadahyu.lab.shapesapp.ShapesLabHost "127.0.0.1:\${args[7]#*:}" "\$name" \$records >>"\$S/host.log" 2>&1 & ;;
+        setsid java -Dapp="\$S:\$(cat "\$S/front")" -cp $T/classes org.visadahyu.lab.shapesapp.ShapesLabHost "127.0.0.1:\${args[7]#*:}" "\$name" \$records \${records:+"\$S/mic-off"} >>"\$S/host.log" 2>&1 & ;;
 esac
 exit 0
 E2

@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 """The stand-in for Advanced and the rest of the phone that record.sh asks (test-record.sh): `more.py STATE adb's words...`. Its engine's trace is made
 from what the stand-in emulator saw of the network since the trace's start, so that a session's trace and capture are of the same packets.
+
+**It answers as the real build does, and never what a runner hopes for:** each answer is written after the code that gives the real one, which is named
+beside it. A command that the real one passes over in silence gets no answer here either.
+
 Files in the folder STATE make it fail, each in one way:
 
     trace-absent, room-wrong    how a start is answered       other-uid      the packets are another app's
@@ -10,17 +14,26 @@ Files in the folder STATE make it fail, each in one way:
     miscounts                   the engine misses a datagram that came
     tc-fails                    the phone's tc refuses
     stranger, no-fence          the phone's firewall counted a packet for another address; it does not answer
+    jump-gone                   the firewall's own chain is there, and nothing leads to it
     unlisted                    Android's list lacks the recordings
+    observer-gone, no-grant     the observer does not run when it is asked for its list; Android's record is refused to it
+    switch-does-nothing         the switch for every microphone is taken, and changes nothing
 """
 import dataclasses
 import json
 import os
+import re
+import subprocess
 import sys
 import time
+from collections import Counter
 
 UIDS = {"org.visadahyu.lab.shapesapp": 10234, "org.visadahyu.datapavan.advanced": 10235, "org.visadahyu.datapavan.testtool": 10236,
         "org.visadahyu.lab.recorder.a": 10240, "org.visadahyu.lab.recorder.b": 10241}
+APKS = {"shapes-app.apk": "org.visadahyu.lab.shapesapp", "advanced.apk": "org.visadahyu.datapavan.advanced", "test-tool.apk": "org.visadahyu.datapavan.testtool",
+        "recorder-a.apk": "org.visadahyu.lab.recorder.a", "recorder-b.apk": "org.visadahyu.lab.recorder.b"}
 RECORDERS = [UIDS["org.visadahyu.lab.recorder.a"], UIDS["org.visadahyu.lab.recorder.b"]]
+KEPT_FLOWS = 512  # NetworkVpnService.kt
 STATE, WORDS = sys.argv[1], sys.argv[2:]
 AT = os.path.join(STATE, "engine.json")
 PEER = 18850
@@ -44,7 +57,7 @@ def load():
     if os.path.exists(AT):
         with open(AT, encoding="ascii") as f:
             return json.load(f)
-    return {"on": False, "room": 0, "since": 0, "until": None, "epoch": 1, "n": 0, "over": True, "way": "direct"}
+    return {"on": False, "room": 0, "since": 0, "until": None, "epoch": 1, "n": 0, "over": True, "ways": {}, "flows": [], "sensor": None, "fence": {}}
 
 
 def keep(state):
@@ -70,11 +83,19 @@ def trace(state):
         base = whole.wall_start * 1000
         first = [e for e in whole.events if state["since"] <= base + e.us <= (state["until"] or 1 << 62)]
         events += [dataclasses.replace(e, us=max(0, base + e.us - state["since"])) for e in first]
+    # What goes through the tool is counted twice: as the app's, and as the tool's own.
+    tool = UIDS["org.visadahyu.datapavan.testtool"]
+    if tool in state.get("uids", ()):
+        events += [dataclasses.replace(e, uid=tool, flow=e.flow + 1000) for e in events if way_of(e.uid, state) == "tool"]
     events.sort(key=lambda e: e.us)
     if flag("miscounts"):
         gone = next((e for e in events if e.down and e.protocol == 17 and e.payload > 1), None)
         events = [e for e in events if e is not gone]
     return Trace(state["since"] // 1000, 1, events)
+
+
+def way_of(uid, state):
+    return "direct" if flag("went-direct") else state["ways"].get(str(uid), "direct")
 
 
 def packets(words):
@@ -86,7 +107,7 @@ def packets(words):
         several = asked[0] in (*RECORDERS, UIDS["org.visadahyu.datapavan.testtool"])
         if len(words) != 3 or not several and asked != [UIDS["org.visadahyu.lab.shapesapp"]]:
             return "lab-usage lab-packets start UID[,UID...] [CAPACITY]"
-        state["several"] = several
+        state.update(several=several, uids=asked)
         state.update(on=True, room=int(words[2]), since=now, until=None, over=False)
         keep(state)
         return f"lab-packets started {state['room'] - flag('room-wrong')}"
@@ -99,6 +120,10 @@ def packets(words):
         mine, others = (0, n) if flag("other-uid") else (n, 7)
         return f"lab-packets {'on' if state['on'] else 'off'} {mine} {state['room']} {state['epoch']} {others}"
     if words[0] == "stop":
+        if state["on"]:
+            # The engine keeps its last flows, whatever session they were of, each with the way it went (engine.rs, `keep_flows`).
+            state["flows"] += [[uid, way_of(uid, state)] for uid, _ in sorted({(e.uid, e.flow) for e in trace(state).events})]
+            state["flows"] = state["flows"][-KEPT_FLOWS:]
         state.update(on=False, until=state["until"] or now)
         keep(state)
         return "lab-packets stopped"
@@ -119,37 +144,115 @@ def packets(words):
     return "lab-usage"
 
 
+def recordings(since):
+    """What the apps' stand-ins recorded from `since` on: (Android's number of it, from, to, [(at, silenced)], the app's UID)."""
+    out = []
+    if os.path.exists(os.path.join(STATE, "host.log")):
+        with open(os.path.join(STATE, "host.log"), encoding="ascii") as f:
+            for _, key, begun, closed, states, name in (line.split() for line in f if line.startswith("recorded ")):
+                if int(begun) >= since:
+                    out.append((key, int(begun), int(closed), [(int(at), word == "true") for at, word in (one.split(":") for one in states.split("|"))], RECORDERS["AB".index(name[-1])]))
+    return out
+
+
+def observed(sensor):
+    """The observer's list as SensorSpike.kt and OpsSpike.kt give it: its timeline holds what came since it began or was cleared, and the line on
+    the grant is written once, at the first reading of an observer's life."""
+    sdk, lines, timeline = int(re.search(r"-(\d\d)-\d{8}T", open(os.path.join(STATE, "avd"), encoding="ascii").read())[1]), [], []
+    since, granted, package = max(sensor["began"], sensor["cleared"]), "false" if flag("no-grant") else "true", {uid: name for name, uid in UIDS.items()}
+    if sensor["began"] >= sensor["cleared"]:
+        timeline += [f"sensor-mode at={since} mode=NORMAL by=start", f"sensor-recordings at={since} list=-", f"sensor-ops-grant at={since} granted={granted}"]
+    for n, (key, begun, closed, states, uid) in enumerate([] if flag("unlisted") else recordings(since)):
+        lines.append(f"sensor-session n={n + 1} kind=mic key={key} source=MIC start={begun} end={closed} silenced=" + "|".join(f"{at}:{str(silent).lower()}" for at, silent in states)
+                     + f" screen_start=on lock_start=unlocked mode_start=NORMAL candidates={package[uid]}/fgs-typed/granted/1;com.keys/keyboard/denied/6 candidates_end=-")
+        timeline += [f"sensor-recordings at={at} list={key}:MIC:{str(silent).lower()}" for at, silent in states] + [f"sensor-recordings at={closed} list=-"]
+        timeline += [f"sensor-ops-edge at={at} kind=mic read={at + 5 if granted == 'true' else '-'} grant={granted} running=1 took_us=9" for at in (begun, closed)]
+        if granted == "true" and (sdk < 31 or any(not silent for _, silent in states)):
+            entry = f"op=record_audio app={package[uid]} uid={uid} mode=0 running={{}} fg={begun}:{{}} bg=- states=200:{begun}:{{}} parts=-"
+            timeline += [f"sensor-ops-change at={begun + 2} prev={begun - 50} " + entry.format("true", 2, 2), f"sensor-ops-change at={closed + 40} prev={closed} " + entry.format("false", closed - begun, closed - begun)]
+    return lines + timeline + ["sensor-ops-stats op=record_audio readings=9 failed=0 median_us=9 p95_us=9 max_us=9"]
+
+
+def sensor(words):
+    """SensorSpike.dump: nothing else of the service is printed beside it."""
+    state, now = load(), int(time.time() * 1000)
+    if "sensor-start" in words:
+        first = state["sensor"] is None
+        state["sensor"] = state["sensor"] or {"began": now, "cleared": 0}
+        # What it says of its usage events is of the last reading, and at its first start there was none.
+        print("  sensor-started sdk=34 redact=false named=-\n  sensor-sources assistant=ok voice_interaction=ok keyboard=set:com.keys accessibility=empty usage=" + ("unread" if first else "read:7"))
+    if "sensor-dump" in words:
+        print("  sensor-not-running" if state["sensor"] is None or flag("observer-gone") else "\n".join("  " + line for line in observed(state["sensor"])))
+    if "sensor-clear" in words:
+        if state["sensor"]:
+            state["sensor"]["cleared"] = now
+        print("  sensor-cleared")
+    if "sensor-stop" in words:
+        state["sensor"] = None
+        print("  sensor-stopped")
+    keep(state)
+
+
 def service(words):
     if not flag("vpn"):
         return
+    if any(w.startswith("sensor-") for w in words):
+        return sensor(words)
     state = load()
-    way = "direct" if flag("went-direct") else state["way"]
-    print("running true", "routes-held false", "counters-since 1800000000000", "mtu 1500", sep="\n  ")
-    print(f"  flow-route 2000 direct 3\n  flow-route {UIDS['org.visadahyu.lab.shapesapp']} {way} 4")
-    for uid in RECORDERS:
-        print(f"  flow-route {uid} {way} 4")
-    if "sensor-start" in words:
-        print("  sensor-started sdk=34 redact=false named=-\n  sensor-sources assistant=ok usage=read:7")
-    elif "sensor-clear" in words:
-        print("  sensor-cleared")
-    elif "sensor-dump" in words and not flag("unlisted"):
-        with open(os.path.join(STATE, "host.log"), encoding="ascii") as f:
-            for n, line in enumerate(line.split() for line in f if line.startswith("recorded ")):
-                print(f"  sensor-session n={n} kind=mic key={line[1]} source=mic start={line[2]} end={line[3]} silenced={line[2]}:false candidates=-")
-    if "lab-packets" in words:
-        print("  " + packets(words[words.index("lab-packets") + 1 :]))
-    elif "tunnel-store-add" in words:
-        state["way"] = "tunnel:1"
-        keep(state)
+    print("running true", "routes-held false", "settings-held false", "counters-since 1800000000000", "mtu 1500", sep="\n  ")
+    # debugChain, in its order; `chain` with fewer than five words after it is passed over.
+    if "unchain" in words:
+        state["ways"] = {uid: way for uid, way in state["ways"].items() if way != "tool"}
+        print("  chain off")
+    elif "chain" in words and len(words) - words.index("chain") > 5:
+        apps = words[words.index("chain") + 5]
+        state["ways"].update({uid: "tool" for uid in apps.split(",")})
+        print("  chain on")
+    for (uid, way), n in sorted(Counter(map(tuple, [[2000, "direct"], *state["flows"]])).items()):
+        print(f"  flow-route {uid} {way} {n}")
+    if "tunnel-store-add" in words:
         print("  tunnel-store-added 1")
     elif "tunnel-store-route" in words:
-        print("  tunnel-store-routed", *words[words.index("tunnel-store-route") + 1 :])
-    elif "chain" in words:
-        state["way"] = "direct" if "off" in words else "tool"
-        keep(state)
-        print("  chain off" if "off" in words else "  chain on")
-    elif "known-apps-hand" in words:
-        print("  known-apps-handed 88")
+        package, slot = words[words.index("tunnel-store-route") + 1 :]
+        state["ways"][str(UIDS[package])] = f"tunnel:{slot}"
+        print("  tunnel-store-routed", package, slot)
+    if "known-apps-hand" in words:
+        print("  known-apps-handed " + ("88" if words[words.index("known-apps-hand") + 1] == "on" else "none"))
+    keep(state)
+    if "lab-packets" in words:
+        print("  " + packets(words[words.index("lab-packets") + 1 :]))
+
+
+def fence(words):
+    """The phone's iptables, as far as the study's fence asks it."""
+    state = load()
+    table = state["fence"].setdefault(words[0], {"rules": None, "jump": False})
+    ask = words[1:]
+    code = 0
+    if ask == ["-N", "shapes_lab"]:
+        code = int(table["rules"] is not None)
+        table["rules"] = table["rules"] or []
+    elif table["rules"] is None or flag("no-fence") and "-S" in ask:
+        code = 1
+    elif ask == ["-F", "shapes_lab"]:
+        table["rules"] = []
+    elif ask[:2] == ["-A", "shapes_lab"]:
+        table["rules"].append(" ".join(ask[2:]))
+    elif ask[1:] == ["OUTPUT", "-j", "shapes_lab"]:
+        if ask[0] == "-I":
+            table["jump"] = True
+        else:
+            code = int(not table["jump"] or flag("jump-gone") and ask[0] == "-C")
+            table["jump"] = table["jump"] and ask[0] != "-D"
+    elif "-S" in ask:
+        print("-N shapes_lab")
+        went = os.path.getsize(os.path.join(STATE, "plain.pcap")) // 100 if os.path.exists(os.path.join(STATE, "plain.pcap")) and not flag("jump-gone") else 0
+        for rule in table["rules"]:
+            match, _, target = rule.rpartition(" -j ")
+            n = 3 * flag("stranger") * ("10240" in match) if target == "REJECT" else went if words[0] == "iptables" else 0
+            print(f"-A shapes_lab {match + ' ' if match else ''}-c {n} {n * 80} -j {target}")
+    keep(state)
+    sys.exit(code)
 
 
 def main():
@@ -158,7 +261,10 @@ def main():
         for name in os.listdir(STATE):
             if name.startswith("late."):
                 os.rename(os.path.join(STATE, name), os.path.join(STATE, name[5:]))
-        print(f"package:{WORDS[-1]} uid:{UIDS[WORDS[-1]]}")
+        # Of an app that is not installed Android says nothing.
+        with open(os.path.join(STATE, "installed"), encoding="ascii") as f:
+            if WORDS[-1] in {APKS.get(line.strip()) for line in f}:
+                print(f"package:{WORDS[-1]} uid:{UIDS[WORDS[-1]]}")
     elif "appops get" in line:
         print("ACTIVATE_VPN: allow")
     elif "MainActivity" in line:
@@ -177,13 +283,29 @@ def main():
     elif "wmem_default" in line:
         print(212992)
     elif WORDS[0] == "logcat":
-        print("listening 10870")
+        # The log keeps what the tool said at each of its starts.
+        if flag("tool.log"):
+            with open(os.path.join(STATE, "tool.log"), encoding="ascii") as f:
+                sys.stdout.write(f.read())
+    elif "start-foreground-service" in line:
+        with open(os.path.join(STATE, "tool.log"), "a", encoding="ascii") as f:
+            f.write("listening 10870\n")
+    elif "am force-stop" in line:
+        # What runs of the app ends with it; its stand-in is named by it.
+        subprocess.run(["pkill", "-KILL", "-f", f"^java -Dapp={re.escape(STATE)}:{re.escape(WORDS[-1])} "], check=False)
+    elif "cmd sensor_privacy" in line:
+        # It says nothing, whether it did anything or not.
+        off = os.path.join(STATE, "mic-off")
+        if WORDS[3] == "enable" and not flag("switch-does-nothing"):
+            open(off, "w").close()
+        elif os.path.exists(off):
+            os.remove(off)
     elif "su 0" in line:
         with open(os.path.join(STATE, "root.log"), "a", encoding="ascii") as f:
             f.write(line.split("su 0 ", 1)[1] + "\n")
-        if "-nvxL" in line:
-            print(f"    {3 if flag('stranger') else 0}  120 REJECT  all  --  *  *  0.0.0.0/0  0.0.0.0/0  owner UID match 10240 reject-with icmp-port-unreachable")
-            sys.exit(1 if flag("no-fence") else 0)
+        asked = line.split("su 0 ", 1)[1].split()
+        if asked[0] in ("iptables", "ip6tables"):
+            fence(asked)
         sys.exit(1 if flag("tc-fails") else 0)
     elif "rm -f no_backup/lab/packets-*.bin" in line:
         for name in os.listdir(STATE):

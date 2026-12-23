@@ -1,10 +1,12 @@
 package org.visadahyu.lab.shapesapp;
 
+import java.io.File;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * The app's own session code on the host, for the chain's test (lab/shapes-app/test.sh): PEER SESSION [records]. With the third word it is the
- * recorder's, with a microphone that is none: it keeps a recording's times and opens nothing.
+ * The app's own session code on the host, for the chain's test (lab/shapes-app/test.sh): PEER SESSION [sound|silenced [FILE]]. With the third word it is the
+ * recorder's, with a microphone that is none: it keeps a recording's times and opens nothing. The word is what Android would say that it gives the
+ * recording; from the moment FILE is there, the phone's switch for every microphone is off, and it says silence.
  */
 final class ShapesLabHost {
     private ShapesLabHost() {}
@@ -26,17 +28,27 @@ final class ShapesLabHost {
             }
         };
         System.out.println(ShapesLabSession.play(ShapesLabAddress.parse(args[0]), args[1], "jvm", clock, ShapesLabSession.Phone.NONE,
-                args.length > 2 ? new None(clock) : ShapesLabBeside.NONE));
+                args.length > 2 ? new None(clock, args[1], args[2].equals("silenced"), args.length > 3 ? new File(args[3]) : null) : ShapesLabBeside.NONE));
         System.exit(0);
     }
 
     private static final class None implements ShapesLabBeside {
         private final ShapesLabClock clock;
+        private final String name;
+        private final boolean silenced;
+        private final File off;
         private final StringBuilder lines = new StringBuilder();
         private Thread thread;
 
-        None(ShapesLabClock clock) {
+        None(ShapesLabClock clock, String name, boolean silenced, File off) {
             this.clock = clock;
+            this.name = name;
+            this.silenced = silenced;
+            this.off = off;
+        }
+
+        private boolean silent() {
+            return silenced || off != null && off.exists();
         }
 
         @Override public void begin(long[] us, long[] lasts, long start) {
@@ -47,11 +59,19 @@ final class ShapesLabHost {
                         long session = ProcessHandle.current().pid() * 10 + i;
                         ShapesLabPacer.waitUntil(clock, start + us[i] * 1000);
                         long at = (clock.nanos() - start) / 1000, begun = clock.wallMs();
-                        lines.append("o\t").append(at).append('\t').append(session).append("\ni\t").append(at + 100_000).append('\t').append(session).append("\t0\n");
-                        ShapesLabPacer.waitUntil(clock, start + (us[i] + lasts[i]) * 1000);
+                        boolean silent = silent();
+                        StringBuilder states = new StringBuilder(begun + ":" + silent);
+                        lines.append("o\t").append(at).append('\t').append(session).append("\ni\t").append(at + 100_000).append('\t').append(session).append(silent ? "\t1\n" : "\t0\n");
+                        for (long until = start + (us[i] + lasts[i]) * 1000; clock.nanos() < until; ) {
+                            ShapesLabPacer.waitUntil(clock, Math.min(until, clock.nanos() + 100_000_000));
+                            if (silent() == silent) continue;
+                            silent = !silent;
+                            states.append('|').append(clock.wallMs()).append(':').append(silent);
+                            lines.append("i\t").append((clock.nanos() - start) / 1000).append('\t').append(session).append(silent ? "\t1\n" : "\t0\n");
+                        }
                         lines.append("c\t").append((clock.nanos() - start) / 1000).append('\t').append(session).append("\nn\t").append(session).append("\t").append(lasts[i] * 4 / 125).append('\n');
                         // For a stand-in of Android's list (lab/shapes/standins/more.py).
-                        System.out.println("recorded " + session + " " + begun + " " + clock.wallMs());
+                        System.out.println("recorded " + session + " " + begun + " " + clock.wallMs() + " " + states + " " + name);
                     }
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();

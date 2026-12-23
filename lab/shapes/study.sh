@@ -31,9 +31,9 @@ take_sender() {
         cp "$FROZEN/recorder-a.apk" "$FROZEN/recorder-b.apk" "$W/" || refuse "no recorder in $FROZEN"
     else (
         flock 9
-        [ -n "$FAKE" ] || { "$R/lab/shapes-recorder/build.sh" >/dev/null && cp "$R/build/shapes-recorder/recorder-a.apk" "$R/build/shapes-recorder/recorder-b.apk" "$W/"; }
+        { [ -n "$FAKE" ] || "$R/lab/shapes-recorder/build.sh" >/dev/null; } && cp "$R/build/shapes-recorder/recorder-a.apk" "$R/build/shapes-recorder/recorder-b.apk" "$W/"
     ) 9>"$R/build/shapes-sender.lock" || refuse "the recorder was not built"; fi
-    [ ! -f "$W/recorder-a.apk" ] || echo "sender=$(cat "$W/recorder-a.apk" "$W/recorder-b.apk" | sha256sum | cut -c1-16)" >"$W/made.txt"
+    echo "sender=$(cat "$W/recorder-a.apk" "$W/recorder-b.apk" | sha256sum | cut -c1-16)" >"$W/made.txt"
 }
 # sessions.txt as any run's: name, seconds, link, screen, wake lock.
 make_plans() {
@@ -44,6 +44,7 @@ make_plans() {
         [ "$(of_cell "$name" android)" = "$API" ] || refuse "$name is not of API $API"
         printf '%s\t%s\t-\ton\t-\n' "$name" "$(of_cell "$name" seconds)"
     done >"$W/sessions.txt"
+    ! needs tool || take_tool
     # The lane guard of this computer sees a command, and not what a script installs within it: so the script asks for the word itself.
     { ! needs mumla && ! needs luanti; } || [ "${WITH_PROGRAMS:-}" = yes ] ||
         refuse "these sessions install programs of other makers: only by the maintainer's word for these two files (WITH_PROGRAMS=yes, programs.sh)"
@@ -56,7 +57,7 @@ tell() { study tell "$W/sessions" "$1" "$2"; }
 close_ledger() { WHOLE=$(study close "$W/sessions" "$W/sessions.txt" "${HALT:-the run ended before it}"); }
 # A situation ends once a recording was missing twice from Android's list; sets.py says the same of the nights after.
 skip() {
-    [ "$(grep -c "^${1%%-*}-.*not in Android's list of recordings" "$W/sessions/ledger.tsv" 2>/dev/null)" -ge 2 ] && echo "its situation ended"
+    [ "$(cat "$W/sessions/ledger.tsv" 2>/dev/null | grep -c "^${1%%-*}-.*not in Android's list of recordings")" -ge 2 ] && echo "its situation ended"
 }
 # Ends the run, and the study with it.
 stop_study() {
@@ -99,32 +100,44 @@ set_way() {
     ! needs 'luanti' || serve_luanti || end "the Luanti server did not start"
 }
 root() { a shell su 0 "$@"; }
-# Every packet of the study's apps for another address than this computer's or the phone's own is refused and counted. A chain of its own, so that its counters are.
+# Every packet of the study's apps for another address than this computer's or the phone's own is refused and counted. The phone's own apps are not fenced:
+# what they send elsewhere is let through and counted, so that it can be told. A chain of its own, so that its counts are.
 fence() {
-    local ip uid to
+    local ip uid to here
     for ip in iptables ip6tables; do
+        here=$([ $ip = iptables ] && echo "$HOST 127.0.0.0/8" || echo ::1)
         root $ip -N shapes_lab >/dev/null 2>&1
         root $ip -F shapes_lab && root $ip -D OUTPUT -j shapes_lab >/dev/null 2>&1
         for uid in "${UID_OF[@]}"; do
             [ -n "$uid" ] || continue
-            for to in $([ $ip = iptables ] && echo "$HOST 127.0.0.0/8" || echo ::1); do root $ip -A shapes_lab -m owner --uid-owner "$uid" -d "$to" -j RETURN || return 1; done
+            for to in $here; do root $ip -A shapes_lab -m owner --uid-owner "$uid" -d "$to" -j RETURN || return 1; done
             root $ip -A shapes_lab -m owner --uid-owner "$uid" -j REJECT || return 1
         done
+        for to in $here; do root $ip -A shapes_lab -d "$to" -j RETURN || return 1; done
+        # Advanced carries what others send, which was counted when they sent it.
+        root $ip -A shapes_lab -m owner --uid-owner "$ADVANCED_UID" -j RETURN && root $ip -A shapes_lab -j RETURN || return 1
         root $ip -I OUTPUT -j shapes_lab || return 1
     done
 } >>"$W/fence.txt" 2>&1
-# How many packets the fence refused since it stands; no answer is none that anybody may trust.
-strangers() {
-    local ip told all=0
+# What the fence counted since it stands: "REFUSED PASSED LEFT BYTES", the packets of the study's apps that it refused and let through, and the other apps' that
+# left for elsewhere. No answer, or a chain that nothing leads to, is none that anybody may trust.
+fenced() {
+    local ip told all=''
     for ip in iptables ip6tables; do
-        told=$(root $ip -nvxL shapes_lab 2>/dev/null | tr -d '\r') && grep -q REJECT <<<"$told" || return 1
-        all=$((all + $(awk '$3 == "REJECT" { n += $1 } END { print n + 0 }' <<<"$told")))
+        root $ip -C OUTPUT -j shapes_lab >/dev/null 2>&1 || return 1
+        told=$(root $ip -v -S shapes_lab 2>/dev/null | tr -d '\r') && grep -q -- '-j REJECT' <<<"$told" || return 1
+        all+=$told$'\n'
     done
-    echo "$all"
+    awk '/^-A/ {
+        for (i = 1; i < NF; i++) if ($i == "-c") { n = $(i + 1); size = $(i + 2) }
+        if (/-j REJECT/) refused += n; else if (/--uid-owner/) { if (/ -d /) passed += n } else if (!/ -d /) { left += n; bytes += size }
+    } END { print refused + 0, passed + 0, left + 0, bytes + 0 }' <<<"$all"
 }
+# Reads the fence into the file $1; not where it refused something, which ends the study.
 no_stranger() {
     local n
-    n=$(strangers) || { WHY="not kept: the fence could not be read"; return 1; }
+    fenced >"$1" || { WHY="not kept: the fence could not be read"; return 1; }
+    n=$(cut -d' ' -f1 "$1")
     [ "$n" = 0 ] || { stop_study "$n packets for an address that is not the lab's"; WHY="not kept: $HALT"; return 1; }
 }
 # The emulator hears nothing of this computer's.
@@ -146,13 +159,26 @@ room_of() {
     [ "$all" -le 1048576 ] || { echo "its trace may need $all records"; return 1; }
     echo "$all"
 }
+# How many of the flows that the engine keeps, its last 512 of whatever app and session, went each way: "UID WAY COUNT" a line, into the file $1.
+KEPT_FLOWS=512
+ways_now() {
+    local dump
+    dump=$(net) && grep -q '^running ' <<<"$dump" && sed -n 's/^flow-route \([^ ]* [^ ]* [0-9]*\)$/\1/p' <<<"$dump" >"$1"
+}
+# The ways that the app $1 took since the first of the two lists.
+ways_since() { awk -v uid="$1" 'FILENAME == ARGV[1] { had[$1 " " $2] = $3; next } $1 == uid && $3 > had[$1 " " $2] + 0 { print $2 }' "$2" "$3" | sort | paste -sd' '; }
 right_ways() {
-    local letter who ways want
+    local letter who ways want before=$W/state/$1.ways after=$W/state/$1.ways-after
+    ways_now "$after" || { echo "the ways of its flows could not be read"; return 1; }
     while IFS=$'\t' read -r letter who _; do
-        ways=$(ways_of "${UID_OF[$who]}") want=direct
-        [ "$(of_cell "$1" via)" != chain ] || [ "$who" = tool ] || want=tool
         # The tool's own way out is the engine's choice, and is not asked for.
-        [ "$who" = tool ] || [ "$ways" = "$want" ] || { echo "$letter's flows went ${ways:-no way}, not $want"; return 1; }
+        [ "$who" != tool ] || continue
+        ways=$(ways_since "${UID_OF[$who]}" "$before" "$after") want=direct
+        [ "$(of_cell "$1" via)" != chain ] || want=tool
+        [ "$ways" != "$want" ] || continue
+        # Once the engine keeps as many as it may, an old one goes for each that comes, and the count of a way may stand still.
+        [ -z "$ways" ] && [ "$(awk '{ n += $3 } END { print n + 0 }' "$after")" -ge "$KEPT_FLOWS" ] && grep -q "^${UID_OF[$who]} $want " "$after" ||
+            { echo "$letter's flows went ${ways:-no way}, not $want"; return 1; }
     done < <(apps_of "$1")
 }
 eval "one_$(declare -f before)"
@@ -167,13 +193,28 @@ before() {
     done < <(apps_of "$1")
     # force-stop takes the tool's service with it.
     [ "$(of_cell "$1" via)" != chain ] || start_tool || { unready "the tool did not come up"; return 1; }
-    if [ "$(of_cell "$1" via)" = chain ]; then chain_on; else grep -qx "chain off" <<<"$(net chain off)"; fi || { unready "the chain is not as the session asks"; return 1; }
+    if [ "$(of_cell "$1" via)" = chain ]; then chain_on; else grep -qx "chain off" <<<"$(net unchain)"; fi || { unready "the chain is not as the session asks"; return 1; }
     silent || { unready "${WHY#not kept: }"; return 1; }
-    no_stranger || { unready "${WHY#not kept: }"; return 1; }
+    mkdir -p "$W/state"
+    no_stranger "$W/state/$1.fence" || { unready "${WHY#not kept: }"; return 1; }
     TRACED=$(IFS=,; echo "${uids[*]}")
     one_before "$1" || return 1
-    # Again for each session: a network part that was started afresh has no observer.
-    grep -q '^sensor-started ' <<<"$(net sensor-start ops)" && grep -q '^sensor-cleared' <<<"$(net sensor-clear)" || { unready "the observer did not start"; return 1; }
+    watch_microphones || return 1
+    ways_now "$W/state/$1.ways" || { unready "the ways of its flows could not be read"; return 1; }
+}
+# An observer of the session's own. A new one and never one cleared: it says once, at its first reading, whether Android's record of use is open to it, and
+# it tells of an app's use only what changed since its last reading.
+watch_microphones() {
+    local dump='' _
+    net sensor-stop >/dev/null
+    grep -q '^sensor-started ' <<<"$(net sensor-start ops)" || { unready "the observer did not start"; return 1; }
+    for _ in $(seq 10); do
+        dump=$(net sensor-dump)
+        ! grep -q '^sensor-ops-grant .*granted=true' <<<"$dump" || break
+        sleep 0.5
+    done
+    grep -q '^sensor-ops-grant .*granted=true' <<<"$dump" || { unready "Android's record of use is not open to the observer"; return 1; }
+    # What it says of its sources is of its last reading: the first answer came before any.
     grep -q '^sensor-sources .*usage=read' <<<"$(net sensor-start ops)" || { unready "the observer may not read which app is in use"; return 1; }
 }
 start_tool() {
@@ -256,7 +297,10 @@ after() {
     [ ! -f "$W/zero.txt" ] || mv "$W/zero.txt" "$folder/"
     # Read once the recordings are closed, and before the way's own questions.
     net sensor-dump | grep '^sensor-' >"$folder/observer.txt"
-    no_stranger && silent || return 1
+    no_stranger "$W/state/$name.fence-after" && silent || return 1
+    # A fence that counted none of this session's own packets does not stand where they go.
+    [ "$(cut -d' ' -f2 "$W/state/$name.fence-after")" -gt "$(cut -d' ' -f2 "$W/state/$name.fence")" ] || { WHY="not kept: the fence saw none of its apps' packets"; return 1; }
+    paste -d' ' "$W/state/$name.fence" "$W/state/$name.fence-after" | awk '{ print "packets", $7 - $3; print "bytes", $8 - $4 }' >"$folder/left.txt"
     one_after "$name" || return 1
     if words=$(study judge "$folder"); then AGAINST=0; return 0; fi
     WHY="not kept: $words"
@@ -294,7 +338,7 @@ label_all() {
         timeout -k 5 1800 python3 -I "$TOOL/study.py" beside "${done[@]}" --capture "$W/capture.pcap" --port "A=$PEER" --port "B=$ALSO" >"$W/beside.tsv" || note "the capture could not be read beside the traces"
     fi
     close_ledger
-    SAME=$(awk -F'\t' '$2 == "same"' "$W/beside.tsv" 2>/dev/null | wc -l)
-    note "== $WHOLE of $PLANNED sessions whole, $SAME of ${#done[@]} as the capture has them; $W"
+    SAME=$(awk -F'\t' '$2 == "same" || $2 == "nothing to compare"' "$W/beside.tsv" 2>/dev/null | wc -l)
+    note "== $WHOLE of $PLANNED sessions whole, $SAME of ${#done[@]} as the capture has them, or with nothing to compare; $W"
     [ "$WHOLE" -eq "$PLANNED" ]
 }

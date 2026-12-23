@@ -61,9 +61,9 @@ take_sender() {
     # The sender, a set's own (night.py), or built anew: one run at a time builds it, whichever its kind, and each keeps its own APK.
     if [ -n "$FROZEN" ]; then cp "$FROZEN/shapes-app.apk" "$W/" || refuse "no sender in $FROZEN"; else (
         flock 9
-        { [ -n "$FAKE" ] || "$R/lab/shapes-app/build.sh" >/dev/null; } && { [ -n "$FAKE" ] || cp "$R/build/shapes-app/shapes-app.apk" "$W/"; }
+        { [ -n "$FAKE" ] || "$R/lab/shapes-app/build.sh" >/dev/null; } && cp "$R/build/shapes-app/shapes-app.apk" "$W/"
     ) 9>"$R/build/shapes-sender.lock" || refuse "the sender was not built"; fi
-    [ ! -f "$W/shapes-app.apk" ] || echo "sender=$(sha256sum "$W/shapes-app.apk" | cut -c1-16)" >"$W/made.txt"
+    echo "sender=$(sha256sum "$W/shapes-app.apk" | cut -c1-16)" >"$W/made.txt"
 }
 make_plans() {
     if [ -n "${ROWS:-}" ]; then
@@ -106,7 +106,8 @@ prepare() {
     who $$ >"$W/owner"
     export ANDROID_AVD_HOME=$W/avd
     echo "== this run's folder: $W"
-    mkdir "$W/tools" && (cd "$TOOL" && cp -r ./*.py ./*.sh programs.tsv speech "$W/tools/") && rm -rf "$W"/tools/test* "$W"/tools/standins* "$W/tools/speech/__pycache__" || refuse "no copy of the tools"
+    mkdir "$W/tools" && (cd "$TOOL" && cp -r ./*.py ./*.sh programs.tsv speech "$W/tools/") && rm -rf "$W"/tools/test* "$W"/tools/standins* "$W/tools/speech/__pycache__" &&
+        mkdir "$W/sensor-log" && cp "$TOOL/../sensor-log/check.py" "$TOOL/../sensor-log/check_ops.py" "$W/sensor-log/" || refuse "no copy of the tools"
     TOOL=$W/tools
     take_sender
     if [ -n "$FROZEN" ]; then cp "$FROZEN/commit.txt" "$W/"; else git -C "$R" rev-parse HEAD >"$W/commit.txt" 2>/dev/null; fi

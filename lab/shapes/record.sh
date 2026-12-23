@@ -125,6 +125,11 @@ tunnel_up() {
     grep -qE "(OwnerUid|EstablishingAppUid): $uid[] ]" <<<"$vpn"
 }
 end() { note "$*"; exit 1; }
+# The lab's own tool on the phone, a set's own or built anew, for a run that sends through it.
+take_tool() {
+    if [ -n "$FROZEN" ]; then cp "$FROZEN/test-tool.apk" "$W/" || refuse "no test tool in $FROZEN"
+    else { [ -n "$FAKE" ] || "$R/scripts/test-tool/build.sh" >/dev/null; } && cp "$R/build/test-tool/test-tool.apk" "$W/" || refuse "the test tool was not built"; fi
+}
 
 install_all() {
     install_app "$W/shapes-app.apk" "the sender"
@@ -392,10 +397,7 @@ prepare "${MORE_PORTS[@]}"
 printf '%s\n' "VIA=$VIA" "POOL=$POOL" >>"$W/how"
 echo "engine=$(sed -n 's/^commit //p' "$APK.built-from" | cut -c1-12)/$(sed -n 's/^apk_sha256 //p' "$APK.built-from" | cut -c1-16)" >>"$W/made.txt"
 cp "$APK" "$W/advanced.apk" && cp "$APK.built-from" "$W/advanced.built-from" || refuse "no copy of $APK"
-if [ "$VIA" = chain ]; then
-    if [ -n "$FROZEN" ]; then cp "$FROZEN/test-tool.apk" "$W/" || refuse "no test tool in $FROZEN"
-    else { [ -n "$FAKE" ] || "$R/scripts/test-tool/build.sh" >/dev/null; } && { [ -n "$FAKE" ] || cp "$R/build/test-tool/test-tool.apk" "$W/"; } || refuse "the test tool was not built"; fi
-fi
+[ "$VIA" != chain ] || take_tool
 note "via=$VIA link=${LINK:-none} pool=$POOL; Advanced: $(paste -sd' ' "$W/advanced.built-from")"
 start_emulator
 [ "$VIA" != wireguard ] || start_wireguard || end "the lab's WireGuard peer did not start: $(tail -1 "$W/docker.txt")"

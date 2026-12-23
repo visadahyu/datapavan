@@ -42,7 +42,9 @@ case_a_stream_within() {
 case_no_sound_server() { PLAY="c07-a34-1" study put no-sound-server; ends "cannot be asked"; }
 case_a_strangers_address() { PLAY="c01-a34-1 c07-a34-1" study put stranger; ends "6 packets for an address that is not the lab's"; }
 case_the_wrong_word() { MORE="EMULATOR_ARGS=-allow-host-audio" PLAY="c07-a34-1" study put; code 1; says "a word that lets the emulator hear this computer's microphone"; [ ! -f "$ST/pid" ] || bad "it was started"; }
-case_no_fence() { PLAY="c07-a34-1" study put no-fence; code 1; told '^c07-a34-1\tc07\tstudy\tnot played: the fence could not be read'; }
+case_no_fence() {
+    for flag in no-fence jump-gone; do rm -rf "$ST"; PLAY="c07-a34-1" study put $flag; code 1; told '^c07-a34-1\tc07\tstudy\tnot played: the fence could not be read'; done
+}
 
 case_unlisted() { PLAY="c01-a34-1" study put unlisted; code 1; [ "$(grep -c "not in Android's list of recordings" "$RUN/sessions/ledger.tsv")" = 2 ] || bad "$(cat "$RUN/sessions/ledger.tsv")"; }
 # Its third session is told, and not played.

@@ -101,7 +101,7 @@ def play_together(folder, classes, cell):
     try:
         apps = []
         for a, p in zip(cell.apps, both):
-            apps.append(subprocess.Popen(["java", "-cp", classes, "org.visadahyu.lab.shapesapp.ShapesLabHost", f"127.0.0.1:{p.port}", a.plan.session, *(["records"] if a.plan.records else [])]))
+            apps.append(subprocess.Popen(["java", "-cp", classes, "org.visadahyu.lab.shapesapp.ShapesLabHost", f"127.0.0.1:{p.port}", a.plan.session, *(["sound"] if a.plan.records else [])]))
             time.sleep(1)  # as Android starts them, one after the other
         assert [app.wait(60) for app in apps] == [0] * len(apps), said
     finally:
