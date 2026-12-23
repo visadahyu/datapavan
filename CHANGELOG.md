@@ -6,6 +6,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- "Your number and your SIM", a page under "Phone" in both editions and on the website (ADR 0050, decision 3): what a code by
+  SMS proves and what to use in its place, the second step of Telegram, WhatsApp and Signal with a link to each one's own help
+  page, a PIN for the SIM, and what an operator and a SIM can and cannot do. Each point has its source, on the website's page
+  and in docs/YOUR-NUMBER.md. In English only so far.
+- Above the apps that the phone's own software installed, the SIM in the phone at that moment: its operator's name, codes and
+  country as Android gives them to any app, with no new permission, and whether the SIM gives Datapavan special rights
+  (carrier privileges), which it should not. Datapavan reads no phone number and no number of the SIM, and keeps none of this.
+  With two SIMs only the default one is shown, and Android does not record which SIM was in the phone when an app came.
+  **Waiting for a SIM made for the lab:** which apps an operator installs or switches on when its SIM goes in, and what the
+  SIM's own menu (the SIM Toolkit) is called, so Datapavan says nothing of either yet. The SIM's lines rest on Android's source
+  for Android 10 to 17; a phone with two SIMs, an eSIM or a locked SIM has not been tried.
+
 ### Changed
 
 - Advanced: apps are without the VPN far less often, and are told of it (ADRs 0034, 0041 and 0044, amended on 2026-12-22).
