@@ -6,6 +6,60 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- Advanced: apps are without the VPN far less often, and are told of it (ADRs 0034, 0041 and 0044, amended on 2026-12-22).
+  Android lets every app out directly for a moment whenever a VPN is set up again. Datapavan no longer sets its own up
+  again for a network with a narrower limit or with the same addresses, but at the next start; the list of apps left out
+  changes once, on leaving it, when the apps that go through a tool or a tunnel are quiet. "Now" says each time apps were
+  without the VPN, for how long and why.
+- Advanced: after its process died, or an update, the tunnel starts again by itself, in one to three seconds on emulators of
+  Android 10, 12, 14 and 15; until now it stayed off until Datapavan was opened, with no word of it. It never does after the user
+  turned it off, nor over another VPN. After three times in a row it stays off, and a notification says so. After a wipe
+  under the profile for phones that may be searched, it goes on as it was until the tunnel stops. **Not seen yet on a
+  Samsung.**
+- Advanced: after an update, Android can cut off every app in the VPN until the phone restarts (issue 441315112, fixed in Android
+  17). Datapavan has its routes in two halves then, for some minutes and an hour at most, which that fault passes by; in
+  that time an app that waits for connections can be reached from the same network, as with no VPN.
+- Advanced on Android 10: some of its first releases lose a little of the room they work in each time a VPN app asks whose a
+  connection is, and restart by themselves once it is used up (Google repaired it in March 2020). Datapavan reads in the
+  phone's own code whether it does, counts its questions, says in time that an update or a restart is needed, and stops asking
+  before the limit; with a tool in use, connections without a name go through it from then on (ADR 0066, proposed). 0.2.1 asks
+  without counting.
+- An app that the phone's own software installed is no longer "Not from a known app store", whose text hints at a modified
+  copy (ADR 0050, decision 1). Its page now says which of the phone's own apps installed it, which app Android records as
+  its installer where that is another one, and when; and the app list has a filter for these apps, newest first. It is
+  information, never something to look at. Android keeps only the last installer: where the app was updated since, the
+  page says so, and an app that a store has updated since is not among them. Where Android does not say which app ran the
+  install, as on Android 10, the page says what is recorded and that Datapavan cannot tell. An app installed through
+  Android's debugging (adb) is never counted as the phone's own software's. Someone who set up the phone, or copied apps to
+  it, can use the same software, and the page says so; what Android's own work set-up installed has words of its own.
+  What this rests on: installs by a store, through the package installer and over adb, measured on emulators with the
+  project's own apps. **Not measured yet:** the installs of a real phone maker's or operator's software, with a SIM made for
+  the lab, and what a phone holds after a factory reset. Both wait for the lab.
+
+### Fixed
+
+- Advanced, with the profile for phones that may be searched: a clear, at each time the screen goes off or on, left in memory the
+  names that apps sent through a WireGuard configuration had looked up, for their time to live. They are forgotten with the
+  others now (ADR 0047). 0.2.1 has this fault; nothing of it was ever written to storage.
+- A store is believed only where Android names it as the app that ran the install, and only as that store: a system app, or
+  one signed with the store's recorded key. Until now the audit took the installer on Android's record for it, and an install
+  over USB can write any app's name there: an app put on the phone that way with Google Play's name got no finding, and the
+  warning about a leaked or public system key became a note (ADR 0050 and ADR 0023, amended on 2026-12-22).
+  - From Android 13 on the page now says that the installer on record did not install the app, and from Android 14 on that
+    it was installed through Android's debugging. An app installed that way with no name given says so too.
+  - **On Android 10, 11 and 12 such an install still gets no finding of its own** where nothing shows that the name is false.
+    On 11 and 12 the dates can show it once the phone has named other installs, which is reasoned and not yet confirmed on a
+    phone. The page's line says that Android does not name the app that ran the install, and that a computer or another app can
+    write that name. Apps installed before a phone was updated from Android 10 read the same.
+  - An app signed with a leaked or public system key whose source nothing confirms is no longer a note: it says what cannot
+    be told, at a level that goes by whose key it is. On Android 10 nothing tells who ran an install, so malware signed with
+    the phone's own leaked key gets a low finding there.
+  - A build of a store whose key is not recorded, such as Aurora Store's own, is not taken for the store: what it installs is
+    "Not from a known app store" on Android 11 and later.
+  - The line on each app's page that says who installed it follows the same rule, for the updates of preinstalled apps too.
+
 ## [0.2.1] - 2026-12-11
 
 The first release of **Datapavan Advanced**, and **Datapavan Basic 0.2.1**, from one commit under one tag. 0.2.0 was

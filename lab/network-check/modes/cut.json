@@ -1,0 +1,18 @@
+{
+  "mode": "cut",
+  "about": "A connection to one address passes until the server has sent 16 KiB, then goes silent both ways.",
+  "source": "Cloudflare's blog, 2025-06-26: transfers cut after 16 KB, and net4people/bbs issue 490 (users' reports: 15 to 20 KB, by server address, silent). Not a paper; the exact count is not settled there.",
+  "rules": [
+    {
+      "name": "cut",
+      "when": {
+        "proto": "tcp",
+        "address": ["203.0.113.10/32", "2001:db8:3::10/128"]
+      },
+      "do": {
+        "action": "cut",
+        "bytes": 16384
+      }
+    }
+  ]
+}

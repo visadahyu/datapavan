@@ -190,7 +190,6 @@ store_has() { grep -qE "$2" <<<"$(store_line "$1")"; }
 state_field() { [ "$(awk -v f="$2" '{print $f}' <<<"$(state_of "$1")")" = "$3" ]; }
 capture_left() { adb shell run-as "$PKG" ls cache/qr-capture 2>/dev/null | tr -d '\r' || true; }
 no_capture() { [ -z "$(capture_left)" ]; }
-vpn_down() { ! vpn_up; }
 confirmation_or_refusal() { screen_has "No QR code could be read" || has_id tunnel-confirm; }
 images() { adb shell content query --uri content://media/external/images/media --projection _id 2>/dev/null | tr -d '\r' | grep -c '^Row' || true; }
 # The confirmation's Save, once its screen shows.
@@ -577,10 +576,7 @@ start_network_part() {
 }
 
 # 3. The network process killed and started again: the tunnels come back from the store, and the app through its own.
-pid=$(adb shell pidof "$PKG:network" | tr -d '\r')
-[ -n "$pid" ] || fail "no process of the network part's"
-kill_app_process "$PKG" "$pid" || fail "the network process could not be killed"
-within 20 vpn_down || fail "the network part's VPN stayed up with its process killed"
+end_network_process "$PKG" || fail "the network process could not be ended"
 start_network_part
 within 20 vpn_up || fail "the network part's tunnel did not come up again"
 within 10 store_has 1 " set routes 1$" && within 10 store_has 2 " set " ||
@@ -723,13 +719,10 @@ if [ -n "$key_b_later" ]; then
 fi
 adb shell input keyevent KEYCODE_SLEEP
 sleep 3
-pid=$(adb shell pidof "$PKG:network" | tr -d '\r')
-[ -n "$pid" ] || fail "no process of the network part's"
-kill_app_process "$PKG" "$pid" || fail "the network process could not be killed"
-within 20 vpn_down || fail "the network part's VPN stayed up with its process killed"
 # ADR 0047's switch itself on (W9, part 1): the network process brings the store's own flag into line with it at its
-# start, so the dump's turning on alone would be undone.
+# start, so the dump's turning on alone would be undone. Before the process ends, since the next one may start by itself.
 adb shell run-as "$PKG" sh -c "'printf on > /data/data/$PKG/no_backup/profile'" </dev/null
+end_network_process "$PKG" || fail "the network process could not be ended"
 start_network_part
 within 20 vpn_up || fail "the network part's tunnel did not come up on the locked phone"
 within 10 store_has 1 "name locked unset routes 1$" ||
@@ -817,10 +810,7 @@ echo "measure: the network part's own key opens a configuration in ${opened:-?} 
 # the user lets the apps go their way, which forgets the store, and the app goes directly again. Since W9's threat
 # model's fixes (m2) the sealed settings are lost with key A too, and say so first: their card, then the configurations'.
 grep -qE "^ *tunnel-key-deleted a$" <<<"$(dump tunnel-key-delete a)" || fail "key A could not be deleted"
-pid=$(adb shell pidof "$PKG:network" | tr -d '\r')
-[ -n "$pid" ] || fail "no process of the network part's"
-kill_app_process "$PKG" "$pid" || fail "the network process could not be killed"
-within 20 vpn_down || fail "the network part's VPN stayed up with its process killed"
+end_network_process "$PKG" || fail "the network process could not be ended"
 start_network_part
 within 20 vpn_up || fail "the network part's tunnel did not come up with key A gone"
 lost_state() { grep -qE "^ *tunnel-state lost$" <<<"$(dump tunnel-store)"; }

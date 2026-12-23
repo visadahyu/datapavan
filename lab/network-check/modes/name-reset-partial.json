@@ -1,0 +1,20 @@
+{
+  "mode": "name-reset-partial",
+  "about": "The same without reassembly, by a box that reads a record cut short as far as it goes.",
+  "source": "The lab's own variant between the two others: a split after the name is caught, one inside it is not.",
+  "hello": {
+    "partial": true
+  },
+  "rules": [
+    {
+      "name": "name-reset",
+      "when": {
+        "proto": "tcp",
+        "name": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "reset"
+      }
+    }
+  ]
+}

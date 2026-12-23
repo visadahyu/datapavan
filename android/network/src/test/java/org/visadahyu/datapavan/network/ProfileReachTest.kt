@@ -83,7 +83,7 @@ class ProfileReachTest {
         val source = File("src/main/java/org/visadahyu/datapavan/network/NetworkProcess.kt").readText()
         val body = source.substringAfter("fun forgetLive() {").substringBefore("\n    }")
         assertTrue(body, "Engine.nativeClearActivity()" in body && "SensorWatch.current?.clear()" in body)
-        assertTrue("the screen's clear", "clear = ::forgetLive" in source)
+        assertTrue("the screen's clear", "forgetLive()" in source.substringAfter("private fun clearScreen(").substringAfter("clear = {").substringBefore("raise ="))
         assertTrue("a wipe's", "forgetLive()" in source.substringAfter("fun wipeIfPending"))
         assertTrue("and the switch, turned on", "SensorWatch.current?.follow(on)" in source.substringAfter("fun apply("))
     }

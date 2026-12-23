@@ -1,0 +1,166 @@
+# SPDX-License-Identifier: Apache-2.0
+"""The stand-in for Advanced and the rest of the phone that record.sh asks (test-record.sh): `more.py STATE adb's words...`. Its engine's trace is made
+from what the stand-in emulator saw of the network since the trace's start, so that a session's trace and capture are of the same packets.
+Files in the folder STATE make it fail, each in one way:
+
+    trace-absent, room-wrong    how a start is answered       other-uid      the packets are another app's
+    restarts, drops, no-file    once: the engine starts afresh, the trace lacks room, its file does not come
+    vpn-drops-in, went-direct   the tunnel goes down in the session named; the flows go another way
+    miscounts                   the engine misses a datagram that came
+    tc-fails                    the phone's tc refuses
+"""
+import dataclasses
+import json
+import os
+import sys
+import time
+
+UIDS = {"org.visadahyu.lab.shapesapp": 10234, "org.visadahyu.datapavan.advanced": 10235, "org.visadahyu.datapavan.testtool": 10236}
+STATE, WORDS = sys.argv[1], sys.argv[2:]
+AT = os.path.join(STATE, "engine.json")
+
+
+def flag(name):
+    return os.path.exists(os.path.join(STATE, name))
+
+
+def once(name):
+    if flag(name):
+        os.remove(os.path.join(STATE, name))
+        return True
+    return False
+
+
+def load():
+    if os.path.exists(AT):
+        with open(AT, encoding="ascii") as f:
+            return json.load(f)
+    return {"on": False, "room": 0, "since": 0, "until": None, "epoch": 1, "n": 0, "over": True, "way": "direct"}
+
+
+def keep(state):
+    with open(AT, "w", encoding="ascii") as f:
+        json.dump(state, f)
+
+
+def trace(state):
+    """The packets of the session's ports since the trace's start."""
+    sys.path.insert(0, os.environ["SHAPES_TOOLS"])
+    import capture
+    from tracefile import Trace, TraceError
+
+    with open(os.path.join(STATE, "plain.pcap"), "rb") as f:
+        blob = f.read()
+    try:
+        whole = capture.trace(blob, 18850, UIDS["org.visadahyu.lab.shapesapp"])
+    except TraceError:
+        return Trace(state["since"] // 1000, 1)
+    base = whole.wall_start * 1000
+    first = [e for e in whole.events if state["since"] <= base + e.us <= (state["until"] or 1 << 62)]
+    events = [dataclasses.replace(e, us=max(0, base + e.us - state["since"])) for e in first]
+    if flag("miscounts"):
+        gone = next((e for e in events if e.down and e.protocol == 17 and e.payload > 1), None)
+        events = [e for e in events if e is not gone]
+    return Trace(state["since"] // 1000, 1, events)
+
+
+def packets(words):
+    state, now = load(), time.time_ns() // 1000
+    if flag("trace-absent"):
+        return "lab-packets absent"
+    if words[0] == "start":
+        if words[1:2] != [str(UIDS["org.visadahyu.lab.shapesapp"])] or len(words) != 3:
+            return "lab-usage lab-packets start UID[,UID...] [CAPACITY]"
+        state.update(on=True, room=int(words[2]), since=now, until=None, over=False)
+        keep(state)
+        return f"lab-packets started {state['room'] - flag('room-wrong')}"
+    if words[0] == "status":
+        time.sleep(0.4)  # the stand-in emulator writes what it saw ten times a second
+        n = len(trace(state).events) if not state["over"] else 0
+        if n and once("restarts"):
+            state["epoch"] += 1
+            keep(state)
+        mine, others = (0, n) if flag("other-uid") else (n, 7)
+        return f"lab-packets {'on' if state['on'] else 'off'} {mine} {state['room']} {state['epoch']} {others}"
+    if words[0] == "stop":
+        state.update(on=False, until=state["until"] or now)
+        keep(state)
+        return "lab-packets stopped"
+    if words[0] == "drain":
+        if state["over"]:
+            return "lab-packets drain-failed"
+        state.update(over=True, n=state["n"] + 1)
+        keep(state)
+        if once("no-file"):
+            return f"lab-packets drain-failed {state['n']}"
+        made = trace(state)
+        import tracefile
+
+        made.dropped = 3 if once("drops") else 0
+        tracefile.write(os.path.join(STATE, f"packets-{state['n']}.bin"), made)
+        return f"lab-packets drain-started {state['n']} {len(made.events)} {made.dropped}"
+    return "lab-usage"
+
+
+def service(words):
+    if not flag("vpn"):
+        return
+    state = load()
+    way = "direct" if flag("went-direct") else state["way"]
+    print("running true", "routes-held false", "counters-since 1800000000000", "mtu 1500", sep="\n  ")
+    print(f"  flow-route 2000 direct 3\n  flow-route {UIDS['org.visadahyu.lab.shapesapp']} {way} 4")
+    if "lab-packets" in words:
+        print("  " + packets(words[words.index("lab-packets") + 1 :]))
+    elif "tunnel-store-add" in words:
+        state["way"] = "tunnel:1"
+        keep(state)
+        print("  tunnel-store-added 1")
+    elif "tunnel-store-route" in words:
+        print("  tunnel-store-routed", *words[words.index("tunnel-store-route") + 1 :])
+    elif "chain" in words:
+        state["way"] = "tool"
+        keep(state)
+        print("  chain on")
+    elif "known-apps-hand" in words:
+        print("  known-apps-handed 88")
+
+
+def main():
+    line = " ".join(WORDS)
+    if "pm list packages -U" in line:
+        print(f"package:{WORDS[-1]} uid:{UIDS[WORDS[-1]]}")
+    elif "appops get" in line:
+        print("ACTIVATE_VPN: allow")
+    elif "MainActivity" in line:
+        open(os.path.join(STATE, "vpn"), "w").close()
+    elif "dumpsys activity service" in line:
+        service(WORDS[5:])
+    elif "deviceidle" in line:
+        print("ACTIVE")
+    elif "date +%s" in line:
+        print(int(time.time()))
+    elif "wmem_default" in line:
+        print(212992)
+    elif WORDS[0] == "logcat":
+        print("listening 10870")
+    elif "su 0" in line:
+        with open(os.path.join(STATE, "root.log"), "a", encoding="ascii") as f:
+            f.write(line.split("su 0 ", 1)[1] + "\n")
+        sys.exit(1 if flag("tc-fails") else 0)
+    elif "run-as" in line:
+        name = os.path.join(STATE, os.path.basename(WORDS[-1]))
+        if " ls " in line:
+            print(*(n for n in os.listdir(STATE) if n.startswith("packets-")), sep="\n")
+        elif " stat " in line:
+            print(os.path.getsize(name))
+        elif WORDS[0] == "exec-out":
+            with open(name, "rb") as f:
+                sys.stdout.buffer.write(f.read())
+        elif " rm " in line and "packets-" in name:
+            os.remove(name)
+        elif "cat >files" in line:
+            with open(os.path.join(STATE, "shapes.conf"), "w", encoding="ascii") as f:
+                f.write(sys.stdin.read())
+
+
+main()

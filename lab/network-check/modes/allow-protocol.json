@@ -1,0 +1,28 @@
+{
+  "mode": "allow-protocol",
+  "about": "On ports 53, 80 and 443, a TCP connection whose first two data packets fit neither DNS, HTTP nor TLS is dropped from the second on, the client's packets only, for 60 s that begin again at each.",
+  "source": "Bock et al., FOCI 2020, 4.1 and 4.3: the ports, the two packets, the three fingerprints, 60 s restarted.",
+  "rules": [
+    {
+      "name": "allow-protocol",
+      "when": {
+        "proto": "tcp",
+        "port": [
+          53,
+          80,
+          443
+        ],
+        "unknown_protocol": 2
+      },
+      "do": {
+        "action": "silence",
+        "direction": "to-server"
+      },
+      "residual": {
+        "seconds": 60,
+        "tuple": 4,
+        "refresh": true
+      }
+    }
+  ]
+}

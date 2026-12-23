@@ -29,7 +29,6 @@
     <string name="detail_installer">由 %1$s 安装</string>
     <string name="detail_installed_from">从 %1$s 安装</string>
     <string name="detail_installed_by_app">由 %1$s（%2$s）安装</string>
-    <string name="detail_system_app_source">预装系统应用 · 安装来源：%1$s</string>
     <string name="detail_installer_unknown">安装来源未知</string>
     <string name="detail_dates">安装于 %1$s · 上次更新于 %2$s</string>
     <string name="detail_findings">发现的情况</string>

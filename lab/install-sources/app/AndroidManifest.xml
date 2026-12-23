@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    BH10's lab rows of ADR 0050, decision 5, item 1: the app that is installed. It has no code, no permission and no
+    screen; lab/install-sources/build.sh builds it twice, as versions 1 and 2, for a first install and an update.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.installsource.app">
+
+    <application android:label="Install source app (lab)" android:hasCode="false" />
+</manifest>

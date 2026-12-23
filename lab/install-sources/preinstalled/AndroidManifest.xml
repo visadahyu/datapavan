@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    BH10's lab rows of ADR 0050, decision 5, item 1: an app that came with the phone and may ask to install others, as a
+    preinstalled browser may, without INSTALL_PACKAGES. On an emulator only, where lab/install-sources/device.sh lays it over
+    /system/priv-app beside the system fixture. It shows that the rule needs the permission, not only a system app: what it
+    installs, the person confirms. Never shipped, never installed on a phone; no INTERNET permission.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.installsource.preinstalled">
+
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <queries>
+        <package android:name="org.visadahyu.lab.installsource.app" />
+    </queries>
+
+    <application android:label="Install source preinstalled app (lab)" android:hasCode="true">
+        <activity
+            android:name="org.visadahyu.lab.installsource.InstallSourceAct"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:permission="android.permission.DUMP" />
+        <receiver android:name="org.visadahyu.lab.installsource.InstallSourceResult" android:exported="false" />
+    </application>
+</manifest>

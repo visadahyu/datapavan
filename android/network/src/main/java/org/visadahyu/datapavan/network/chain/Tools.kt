@@ -10,6 +10,7 @@ import android.util.Log
 import java.net.InetSocketAddress
 import org.visadahyu.datapavan.audit.SignatureVerdict
 import org.visadahyu.datapavan.network.guides.Guides
+import org.visadahyu.datapavan.network.owner.Owners
 
 /** Finding the user's tool from any part of the network part (W6). Blocking: call it off the main thread. */
 object Tools {
@@ -210,10 +211,11 @@ object Tools {
 
     /**
      * Android's owner of the TCP connection from [local] to [remote]. Only the active VPN may ask;
-     * otherwise, and when Android does not know, null.
+     * otherwise, and when Android does not know, null. It is asked as a search: on an Android 10 that is asked no more, a
+     * tool must still be found, or the chosen apps would be held until the phone's restart (ADR 0066, decision 5).
      */
     private fun ownerOf(connectivity: ConnectivityManager, local: InetSocketAddress, remote: InetSocketAddress): Int? = try {
-        connectivity.getConnectionOwnerUid(OsConstants.IPPROTO_TCP, local, remote).takeIf { it >= 0 }
+        Owners.uid(connectivity, OsConstants.IPPROTO_TCP, local, remote, search = true).takeIf { it >= 0 }
     } catch (e: SecurityException) {
         null
     } catch (e: IllegalArgumentException) {

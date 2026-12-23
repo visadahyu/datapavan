@@ -69,8 +69,9 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
-known=$("$ROOT/scripts/emulator-shard.sh" list)
-[ ${#shards[@]} -gt 0 ] || mapfile -t shards <<<"$known"
+# Without a name, the shards of every version; the one of Android 10 alone by its name, on an AVD of that version.
+known=$("$ROOT/scripts/emulator-shard.sh" list 10)
+[ ${#shards[@]} -gt 0 ] || mapfile -t shards < <("$ROOT/scripts/emulator-shard.sh" list)
 for shard in "${shards[@]}"; do
     grep -qx "${shard%%:*}" <<<"$known" || { echo "no shard named ${shard%%:*}; the shards are: $(echo $known)" >&2; exit 2; }
     case $shard in

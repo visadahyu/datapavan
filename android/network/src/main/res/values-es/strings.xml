@@ -814,7 +814,6 @@
     <string name="now_proxy_network_pac">Los ajustes de esta red indican un archivo PAC. Las apps que se inician dentro de la VPN de Datapavan no lo usan.</string>
     <string name="proxy_pac_handler">Este es el proxy PAC de Android, que se conecta en nombre de otras apps, incluidas las que dejaste fuera.</string>
     <string name="proxy_tool">%1$s es una herramienta para eludir bloqueos. Esta es su propia conexión a través de un proxy.</string>
-    <string name="left_out_body">Si una app no funciona con la VPN de Datapavan, déjala fuera. Así se conecta a internet sin pasar por Datapavan: Datapavan no ve sus conexiones ni guarda registros de ellas, y la app tampoco pasa por tu herramienta para eludir bloqueos. Una excepción: si los ajustes de Android indican un archivo PAC, lo que la app envía a través del proxy PAC de Android puede volver a entrar en la VPN, y entonces Datapavan lo ve y lo registra como tráfico de ese proxy. Android ya no le dice a esa app que su red es una VPN, pero la app puede seguir detectando que el teléfono tiene una interfaz VPN. Mientras la VPN está activada, un cambio tarda un momento, porque Datapavan vuelve a configurar su túnel.</string>
     <string name="proxy_app_log">Registrar adónde se conecta %1$s a través de un proxy</string>
     <string name="proxy_app_log_link">Registrar adónde se conecta esta app a través de un proxy</string>
     <string name="proxy_app_log_title">¿Registrar adónde se conecta %1$s a través de un proxy?</string>
@@ -973,7 +972,6 @@
     <string name="setup_always_on_restarted">El teléfono se reinició y la VPN de Datapavan siguió desactivada, porque el interruptor «%1$s» estaba desactivado. Seguirá desactivada hasta que la actives.</string>
     <string name="setup_always_on_other_vpn">Ahora hay otra VPN activada. El interruptor «%1$s» de Datapavan es para cuando Datapavan es la única VPN del teléfono.</string>
     <string name="setup_always_on_last_run">Según lo leyó la VPN de Datapavan la última vez que estuvo en marcha.</string>
-    <string name="setup_always_on_how_quoted">Cuando Datapavan sea la única VPN del teléfono, abre «%1$s», toca los ajustes de Datapavan Advanced, activa «%2$s» y, debajo, activa «%3$s». Entonces ninguna app se conecta mientras la VPN de Datapavan no está en marcha. Una app que dejaste fuera de ella no puede conectarse a internet en absoluto.</string>
     <plurals name="setup_always_on_left_out">
         <item quantity="one">Dejaste %1$d app fuera de la VPN de Datapavan. Mientras «%2$s» está activado, no puede conectarse a internet. Sin ese ajuste, esa app funciona, pero las apps pueden conectarse sin ser vistas mientras la VPN de Datapavan no está en marcha.</item>
         <item quantity="many">Dejaste %1$d apps fuera de la VPN de Datapavan. Mientras «%2$s» está activado, no pueden conectarse a internet. Sin ese ajuste, esas apps funcionan, pero las apps pueden conectarse sin ser vistas mientras la VPN de Datapavan no está en marcha.</item>

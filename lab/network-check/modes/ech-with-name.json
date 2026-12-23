@@ -1,0 +1,19 @@
+{
+  "mode": "ech-with-name",
+  "about": "The same, only for one outer name and one range of addresses.",
+  "source": "Niere et al., FOCI 2025, 5: the extension, one outer name and one operator's address ranges together.",
+  "rules": [
+    {
+      "name": "ech-with-name",
+      "when": {
+        "proto": "tcp",
+        "ech": true,
+        "name": ["ordinary.lab.test"],
+        "address": ["198.51.100.10/32", "2001:db8:2::10/128"]
+      },
+      "do": {
+        "action": "silence"
+      }
+    }
+  ]
+}

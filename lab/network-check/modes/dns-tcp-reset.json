@@ -1,0 +1,17 @@
+{
+  "mode": "dns-tcp-reset",
+  "about": "A question for a listed name over TCP is refused by a reset to both ends.",
+  "source": "Hoang et al., USENIX Security 2021, 3.2: questions over TCP get resets, not answers.",
+  "rules": [
+    {
+      "name": "dns-tcp-reset",
+      "when": {
+        "proto": "tcp",
+        "dns_tcp": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "reset"
+      }
+    }
+  ]
+}

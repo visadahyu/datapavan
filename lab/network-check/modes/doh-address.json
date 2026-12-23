@@ -1,0 +1,17 @@
+{
+  "mode": "doh-address",
+  "about": "The encrypted resolver's address is refused on port 443, in silence; the same address still answers on port 53.",
+  "source": "The lab's form of a refused encrypted resolver. Niere et al., FOCI 2025, 5 reports both this and the next (addresses dropped, names read in the ClientHello).",
+  "rules": [
+    {
+      "name": "doh-address",
+      "when": {
+        "port": [443],
+        "address": ["203.0.113.53/32", "2001:db8:3::53/128"]
+      },
+      "do": {
+        "action": "silence"
+      }
+    }
+  ]
+}

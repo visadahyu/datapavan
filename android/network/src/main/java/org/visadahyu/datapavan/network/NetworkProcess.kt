@@ -145,6 +145,7 @@ object NetworkProcess {
                 if (profile && AppLock.of(context).hasCode) ScreenProtection.finishTasksAtScreenOff(context, "network")
             }
             val ons = screenFlow.value.ons + if (on) 1 else 0
+            if (!on) NetworkVpnService.screenWentOff()
             // This screen-on's clear is raised only once it has run: "Now" waits meanwhile (review N6).
             screenFlow.value = screenFlow.value.copy(on = on, ons = ons)
             if (profile) clearScreen(context, off, ons) else raiseCleared(ons)
@@ -174,7 +175,11 @@ object NetworkProcess {
                 off,
                 clearSession = { LoggedApps.of(context).clearSession(handOver = false) },
                 handOver = { after -> NetworkVpnService.handChoice(after) },
-                clear = ::forgetLive,
+                clear = {
+                    // What the user did before the screen went off; a stretch while it was off is the phone's own, and stays.
+                    if (off) Stretches.forget()
+                    forgetLive()
+                },
                 raise = { raiseCleared(ons) },
             )
         }
@@ -313,6 +318,8 @@ object NetworkProcess {
             // is refused until key A is gone, so that no write between seals under the key the wipe deletes (W9 parts 3
             // and 3b's review, S's minor 4).
             val sealed = SealedSettings.of(context)
+            // What was asked of Android 10 in this boot goes with them, in memory too, and is not written back (ADR 0066).
+            org.visadahyu.datapavan.network.owner.Owners.wiped()
             sealed.wipe()
             try {
                 // The frozen copy keeps the running tunnel's chain; the disk's goes.
@@ -326,17 +333,18 @@ object NetworkProcess {
                 sealed.wipeEnded()
             }
             LoggedApps.of(context).wipe()
-            // The frozen copies keep the running tunnel's proxy choices and blocking; the disk's go.
+            // The frozen copies keep the running tunnel's proxy choices, blocking and the names' setting; the disk's go.
             BlockingSettings.wipeDisk(context)
             // The scan's copy in memory too (W9, part 3); the frozen one keeps the running tunnel's grades.
             org.visadahyu.datapavan.network.blocking.ScanMemory.wipe()
             LeftOut.wipeDisk(context)
             ThroughProxy.wipeDisk(context)
-            DnsSettings.of(context).wipe()
+            DnsSettings.wipeDisk(context)
             NowActivity.wipe(context)
             if (kind.deletesLock) AppLock.of(context).wipe()
             if (kind.deletesPin) PanicPin.write(context, null)
             forgetLive()
+            Stretches.forget()
             context.getSystemService(NotificationManager::class.java)?.cancelAll()
             SensitiveCopy.forget(context)
             AppLock.lock(context)

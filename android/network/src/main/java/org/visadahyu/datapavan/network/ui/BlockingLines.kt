@@ -24,6 +24,7 @@ import org.visadahyu.datapavan.network.activity.History
 import org.visadahyu.datapavan.network.activity.TrackerMarks
 import org.visadahyu.datapavan.network.blocking.BlockingFacts
 import org.visadahyu.datapavan.network.blocking.BlockingTable
+import org.visadahyu.datapavan.network.blocking.Coverage
 import org.visadahyu.datapavan.network.blocking.Grades
 import org.visadahyu.datapavan.network.blocking.Tallies
 import org.visadahyu.datapavan.network.blocking.TrackerCode
@@ -131,13 +132,17 @@ internal fun units(
     }
     .sortedWith(compareByDescending<BlockUnit> { it.lookups + it.connections }.thenBy { it.named.toString() })
 
-/** What an app's row says of blocking: until when it is allowed (null for not allowed), and its allows with their counts. */
-internal data class AppBlocking(val allowedUntil: Long?, val units: List<BlockUnit>, val gradesWait: Boolean = false)
+/**
+ * What an app's row says of blocking: until when it is allowed (null for not allowed), and its allows with their counts;
+ * [undo] false where nothing can be allowed: for flows Android named no app for, which are no app of the user's.
+ */
+internal data class AppBlocking(val allowedUntil: Long?, val units: List<BlockUnit>, val gradesWait: Boolean = false, val undo: Boolean = true)
 
 /**
  * The blocking of the app [uid] of the [packages], for its row in "Now" and the top of its history, or null where it
  * says nothing: blocking off, no table, an app Android named no package for, or one blocking does not cover and that
- * has no count. The rows it reached are those the engine counted for it.
+ * has no count. The rows it reached are those the engine counted for it. Of the flows Android named no app for ([uid]
+ * null) it says what was blocked, once Android is asked no more whose a connection is (ADR 0066, decision 4).
  */
 internal fun appBlocking(
     view: BlockingView,
@@ -148,9 +153,14 @@ internal fun appBlocking(
     hideHost: Boolean,
 ): AppBlocking? {
     val facts = view.facts ?: return null
-    if (!view.on || uid == null || packages.isEmpty() || facts.table.rows.isEmpty()) return null
-    val tallies = view.tallies.filter { it.uid == uid }
-    if (uid !in facts.covered && tallies.isEmpty()) return null
+    if (!view.on || facts.table.rows.isEmpty()) return null
+    val tallies = talliesOf(view, uid)
+    if (uid == null) {
+        if (tallies.isEmpty()) return null
+        val rows = tallies.mapNotNull { facts.table.row(it.host) }
+        return AppBlocking(null, units(rows, tallies, name, company, emptySet(), hideHost), undo = false)
+    }
+    if (packages.isEmpty() || uid !in facts.covered && tallies.isEmpty()) return null
     val rows = tallies.mapNotNull { facts.table.row(it.host) }
     val allowed = view.entriesAllowed.filter { it.first in packages }.map { it.second }.toSet()
     return AppBlocking(
@@ -159,6 +169,9 @@ internal fun appBlocking(
         gradesWait = facts.gradesWait && uid in facts.covered,
     )
 }
+
+/** What the engine counted for the app [uid], or for the flows Android named no app for. */
+private fun talliesOf(view: BlockingView, uid: Int?): List<Tallies.Tally> = view.tallies.filter { it.uid == (uid ?: Coverage.UNNAMED) }
 
 /**
  * Why a row the app reached is not blocked in it, as a string, or null for one blocked: the table keeps it (it also
@@ -230,14 +243,17 @@ internal fun historyBlocking(
     val app = appBlocking(view, uid, packages, { name(it, hideHost) }, company, hideHost)
     val facts = view.facts
     if (app == null || facts == null) return HistoryBlocking(app, emptyList(), emptyList())
-    val tallies = view.tallies.filter { it.uid == uid }
+    val tallies = talliesOf(view, uid)
     val logged = entries.mapNotNull { rowOf(it, facts.table) }
     val ofSdks = entries.filter { it.blocked && rowOf(it, facts.table) == null }.flatMap { facts.table.ofSdk(it.blockedSdk) }
     val hidden = hideHost || entries.any { it.blocked && it.unlogged }
     val reached = (tallies.mapNotNull { facts.table.row(it.host) } + logged + ofSdks).distinctBy { it.host }
     val allowed = view.entriesAllowed.filter { it.first in packages }.map { it.second }.toSet()
-    val blocked = reached.filter { facts.blocks(uid, it) }
-    val kept = reached.filter { !facts.blocks(uid, it) && it in logged }
+    // A flow without a name is no app's that the facts could say it of: what was counted was blocked.
+    val counted = tallies.map { it.host }.toSet()
+    val blocks = { row: BlockingTable.Row -> if (uid == null) row.host in counted else facts.blocks(uid, row) }
+    val blocked = reached.filter(blocks)
+    val kept = reached.filter { !blocks(it) && it in logged }
         .mapNotNull { row -> keptFact(row, facts.decided[uid]?.get(row.host))?.let { name(row, hideHost) to it } }
         .distinct()
     return HistoryBlocking(app, units(blocked, tallies, { name(it, hidden) }, company, allowed, hidden), kept)
@@ -324,6 +340,7 @@ internal fun AllowNotes() {
 internal fun AppBlockingLines(context: Context, blocking: AppBlocking, packages: List<String>, actions: BlockingActions, counts: Boolean = true) {
     if (blocking.gradesWait) Text(stringResource(R.string.blocking_grades_wait), style = MaterialTheme.typography.bodyMedium)
     if (counts) for (unit in blocking.units) UnitCounts(context, unit)
+    if (!blocking.undo) return
     val until = blocking.allowedUntil
     if (until != null) {
         Text(
@@ -358,6 +375,7 @@ internal fun HistoryBlockingLines(context: Context, blocking: HistoryBlocking, p
             Text(stringResource(R.string.blocking_function, function.removeSuffix(".")), style = MaterialTheme.typography.bodySmall)
         }
         UnitCounts(context, unit)
+        if (!app.undo) continue
         if (unit.allowed) {
             Text(stringResource(R.string.blocking_entry_allowed), style = MaterialTheme.typography.bodyMedium)
             OutlinedButton(onClick = { actions.onBlockEntriesAgain(packages, unit.hosts) }) {
@@ -369,7 +387,7 @@ internal fun HistoryBlockingLines(context: Context, blocking: HistoryBlocking, p
             }
         }
     }
-    if (blocking.units.isNotEmpty()) AllowNotes()
+    if (blocking.units.isNotEmpty() && app.undo) AllowNotes()
     for ((named, fact) in blocking.kept) {
         Text(namedText(named), style = MaterialTheme.typography.titleSmall)
         Text(stringResource(fact), style = MaterialTheme.typography.bodySmall)

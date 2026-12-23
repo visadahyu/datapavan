@@ -1,0 +1,17 @@
+{
+  "mode": "name-silence",
+  "about": "A ClientHello that names a listed server is dropped, and everything after it, both ways.",
+  "source": "Xue et al., IMC 2022, 5.2: the behaviour that drops all packets from both sides, the ClientHello included.",
+  "rules": [
+    {
+      "name": "name-silence",
+      "when": {
+        "proto": "tcp",
+        "name": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "silence"
+      }
+    }
+  ]
+}

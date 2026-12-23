@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: Apache-2.0
+# The stand-in for Docker (test-record.sh): the lab's WireGuard peer is nothing but its answers, and the sender's peer in it runs on this computer's loopback.
+echo "$*" >>"$SHAPES_FAKE_SDK/docker.log"
+case "$*" in
+    "image inspect "*) [ ! -e "$SHAPES_FAKE_SDK/no-image" ] ;;
+    *" genkey" | *" pubkey" | *" public-key") echo "made-up-key=" ;;
+    "run -d "*) [ ! -e "$SHAPES_FAKE_SDK/docker-fails" ] || { echo "docker: no" >&2; exit 125; } ;;
+    "run --rm "*)
+        declare -A at
+        while [ "$1" != datapavan-wglab-peer ]; do
+            [ "$1" != -v ] || { IFS=: read -r here there _ <<<"$2"; at[$there]=$here; shift; }
+            shift
+        done
+        shift 3 # the image, -I and -B
+        words=()
+        for word in "$@"; do
+            [ "$word" != 10.77.0.1 ] || word=127.0.0.1
+            for there in "${!at[@]}"; do case $word in "$there" | "$there"/*) word=${at[$there]}${word#"$there"}; break ;; esac; done
+            words+=("$word")
+        done
+        exec python3 -I -B "${words[@]}"
+        ;;
+esac

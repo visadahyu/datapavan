@@ -6,7 +6,9 @@
 # shard the checks run in this order, each resetting what it changed, as they did in one job before
 # 2026-11-14.
 #
-#   scripts/emulator-shard.sh list       the shards, one per line
+#   scripts/emulator-shard.sh list [ANDROID]
+#                                        the shards of Android 15, or of that version, one per line: every version's,
+#                                        and after them its own alone
 #   scripts/emulator-shard.sh check      only says whether the device in ANDROID_SERIAL may run a shard,
 #                                        reading two of its properties and nothing else
 #   scripts/emulator-shard.sh checks <shard>
@@ -48,6 +50,13 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
 SHARDS="network activity audit audit-data screens dns proxies blocking profile onboarding wireguard"
+
+# The shards of Android version $1, one per line: every version's, and Android 10's own, which is about an error that only
+# that version has.
+shards_of() {
+    tr ' ' '\n' <<<"$SHARDS"
+    [ "$1" != 10 ] || echo owners
+}
 
 # The checks of shard $1, in order.
 checks_of() {
@@ -112,6 +121,10 @@ checks_of() {
         # the network part's process, once Advanced was installed again, and the page then rightly read the network part
         # as running where the check needs it stopped (dp-api34, 2026-12-17).
         onboarding) echo verify-own-copy.sh verify-onboarding.sh ;;
+        # What the network part still asks an Android 10 that loses a descriptor at each question whose a connection is, and
+        # where flows without a name go once it asks no more (ADR 0066), with the lab's test tool. On Android 10 alone, the one
+        # version it holds on, which is also where the phone's own code is read as losing them.
+        owners) echo verify-owner-stages.sh ;;
         *) return 1 ;;
     esac
 }
@@ -273,14 +286,14 @@ shard_end() {
 }
 
 case "${1:-}" in
-    list) tr ' ' '\n' <<<"$SHARDS" ;;
+    list) shards_of "${2:-15}" ;;
     check) emulator_guard ;;
-    checks) checks_of "${2:-}" | tr ' ' '\n' || { echo "no shard named ${2:-}; the shards are: $SHARDS" >&2; exit 2; } ;;
+    checks) checks_of "${2:-}" | tr ' ' '\n' || { echo "no shard named ${2:-}; the shards are: $(shards_of 10 | paste -sd ' ' -)" >&2; exit 2; } ;;
     zone) zone ;;
-    "") echo "usage: $0 list | check | zone | <shard>[:<check>[,<check>...]]" >&2; exit 2 ;;
+    "") echo "usage: $0 list [ANDROID] | check | zone | <shard>[:<check>[,<check>...]]" >&2; exit 2 ;;
     *)
         shard=${1%%:*}
-        checks=$(checks_of "$shard") || { echo "no shard named $shard; the shards are: $SHARDS" >&2; exit 2; }
+        checks=$(checks_of "$shard") || { echo "no shard named $shard; the shards are: $(shards_of 10 | paste -sd ' ' -)" >&2; exit 2; }
         case $1 in
             *:*)
                 only=" ${1#*:} "

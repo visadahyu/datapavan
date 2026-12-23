@@ -57,4 +57,41 @@ class TunnelSetupTest {
         assertTrue("the same allowed apps", TunnelSetup.canSwap(allowed, TunnelSetup(TunnelAddresses.COMMON, apps.toList(), emptyList())))
         assertFalse("other allowed apps", TunnelSetup.canSwap(allowed, TunnelSetup(TunnelAddresses.COMMON, apps.reversed(), emptyList())))
     }
+
+    /** A setup again is a moment in which apps can go out directly, so none is made where nothing would change. */
+    @Test
+    fun aTunnelIsLeftAsItIsOnlyWhereNothingOfItWouldChange() {
+        val apps = listOf("org.example.bank", "org.example.chat")
+        val stands = TunnelSetup(TunnelAddresses.COMMON, emptyList(), apps)
+        fun left(wanted: TunnelSetup) = TunnelSetup.changesNothing(stands, wanted)
+        assertTrue("the same setup asked for again", left(stands.copy(disallowedApps = apps.toList())))
+        assertFalse("no tunnel stands", TunnelSetup.changesNothing(null, stands))
+        assertFalse("other addresses", left(stands.copy(addresses = TunnelAddresses.SPARE)))
+        assertFalse("an app left out more", left(stands.copy(disallowedApps = apps + "org.example.game")))
+        assertFalse("an app taken back", left(stands.copy(disallowedApps = apps.take(1))))
+        assertFalse("every app taken back", left(stands.copy(disallowedApps = emptyList())))
+        assertFalse("apps only allowed", left(TunnelSetup(TunnelAddresses.COMMON, apps, emptyList())))
+    }
+
+    /** Halves of the routes are made whole at a moment of their own, the engine and its flows kept (ADR 0034, amended on 2026-12-22). */
+    @Test
+    fun halvesOfTheRoutesAreMadeWholeOnlyWhereThatIsAskedAndTheEngineGoesOn() {
+        val halves = TunnelSetup(TunnelAddresses.COMMON, emptyList(), listOf("org.example.bank"), wholeRoutes = false)
+        val whole = halves.copy(wholeRoutes = true)
+        assertTrue("nothing else asks for a setup by it", TunnelSetup.changesNothing(halves, whole))
+        assertFalse("but the quiet moment looked for", TunnelSetup.changesNothing(halves, whole, forRoutes = true))
+        assertTrue("which has nothing to do where they are whole", TunnelSetup.changesNothing(whole, whole, forRoutes = true))
+        assertTrue("Android keeps the VPN network, and the engine takes the tunnel", TunnelSetup.canSwap(halves, whole))
+        assertFalse("not with another list", TunnelSetup.canSwap(halves, whole.copy(disallowedApps = emptyList())))
+        assertTrue("a tunnel is whole unless it is said", TunnelSetup(TunnelAddresses.COMMON, emptyList(), emptyList()).wholeRoutes)
+    }
+
+    /** What stands holds the apps the `Builder` took: one it refused is handed to it again at the next setup asked for. */
+    @Test
+    fun anAppTheBuilderRefusedIsHandedToItAgain() {
+        val wanted = TunnelSetup(TunnelAddresses.COMMON, emptyList(), listOf("org.example.bank", "org.example.removed"))
+        val stands = wanted.copy(disallowedApps = handed(wanted.disallowedApps).second)
+        assertEquals(listOf("org.example.bank"), stands.disallowedApps)
+        assertFalse(TunnelSetup.changesNothing(stands, wanted))
+    }
 }
