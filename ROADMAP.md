@@ -185,7 +185,7 @@ time, and every release costs an offline signing session and texts reviewed in e
 The milestones of 0.2.0, W1 to W9, with what each must show before it counts as done, are in
 [DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools).
 
-Where it stands on 2026-12-22: the four items before W1 are drafted (ADRs
+Where it stands on 2026-12-23: the four items before W1 are drafted (ADRs
 [0034](docs/decisions/0034-network-permissions.md), [0035](docs/decisions/0035-wireguard-upstream.md) and
 [0036](docs/decisions/0036-ip-to-organisation-dataset.md), accepted; the table of tools in `data/tools/`).
 W1, the network part's skeleton, and W2, the packet engine in the product, are in `main`: every app's traffic passes
@@ -263,8 +263,9 @@ app from the lab ([ADR 0028](docs/decisions/0028-ranges-for-kinds-of-app-from-th
 to two of 0.2.2's records: ADR 0060, on silence, calls and the grant's reach, and
 [ADR 0050](docs/decisions/0050-operators-and-sim-cards.md), on when an app is said to be installed by the phone's own software. That finding
 is built and on `gate2` since 2026-12-22, its rule held against what Android 10 to 16 record of 19 kinds of install
-([the record](docs/spikes/2026-12-bh10-install-sources.md)); the SIM's operator, the page "Your number and your SIM" and Advanced's
-marks come next.
+([the record](docs/spikes/2026-12-bh10-install-sources.md)); the SIM's operator and the page "Your number and your SIM" are there since
+2026-12-23, and Advanced's marks come next. On 2026-12-23 the maintainer accepted
+[ADR 0066](docs/decisions/0066-android-10s-lost-descriptors.md), on what is still asked of an Android 10 that loses descriptors.
 
 The items, in order:
 

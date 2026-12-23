@@ -38,7 +38,7 @@ All notable changes to this project are documented here. The format follows
 - Advanced on Android 10: some of its first releases lose a little of the room they work in each time a VPN app asks whose a
   connection is, and restart by themselves once it is used up (Google repaired it in March 2020). Datapavan reads in the
   phone's own code whether it does, counts its questions, says in time that an update or a restart is needed, and stops asking
-  before the limit; with a tool in use, connections without a name go through it from then on (ADR 0066, proposed). 0.2.1 asks
+  before the limit; with a tool in use, connections without a name go through it from then on (ADR 0066). 0.2.1 asks
   without counting.
 - An app that the phone's own software installed is no longer "Not from a known app store", whose text hints at a modified
   copy (ADR 0050, decision 1). Its page now says which of the phone's own apps installed it, which app Android records as
