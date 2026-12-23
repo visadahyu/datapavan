@@ -150,7 +150,13 @@ runner plays and the prediction reads:
 python3 -I lab/shapes/situations.py list               the 227 sessions
 python3 -I lab/shapes/situations.py make OUT --kept    their files, with the kept minute of speech
 python3 -I lab/shapes/situations.py show OUT/c10-a34-1.cell
+python3 -I lab/shapes/naming.py predict OUT            which app each of fourteen ways would name, from the plans alone
+python3 -I lab/shapes/naming.py check SESSION...       bytes counted against bytes sent; it names no app
+python3 -I lab/shapes/naming.py table STUDY            what each way named; refused before every session is there
 ```
+
+[naming.py](naming.py) says what the ways are, when one is wrong, and what a played session's folder holds; [kept.py](kept.py) has the two ways to say that an
+upload is one of small packets beside R1. **The table is no rate:** the situations are chosen, and most outcomes follow from their plans.
 
 A plan of a situation may have a line `record US FOR`; no other plan may. Of what a recording holds nothing is kept, and nothing of it is sent: what an app
 sends is made up, at the plan's moments, whether it records or not.

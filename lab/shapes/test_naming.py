@@ -1,0 +1,377 @@
+# SPDX-License-Identifier: Apache-2.0
+"""Naming by a microphone session (naming.py): the study's table out of its plans, what defeats each way on made-up sessions, the edges of each number, and
+a played session's folder read back."""
+import contextlib
+import io
+import os
+import tempfile
+import unittest
+
+import applog
+import naming
+import situations
+import synthetic
+from naming import ALONE, NOBODY, OTHERS, PHONE, WITH, Heard, named, outcome, sessions
+from tracefile import SET_BACK, TCP, UDP, Marker, Packet, Trace, encode
+
+A, B, T = 10001, 10002, 10003
+START = 1_800_000_000_000
+TRAFFIC = (*naming.MARKS, *naming.EDGES, *naming.SHAPES)
+EDGES = tuple(naming.EDGES)
+
+
+def sent(uid, step_ms, size, begin, end, down=False, protocol=UDP):
+    """A packet of `size` bytes each `step_ms` from `begin` to `end`, in seconds of the session's clock: the microphone opens at 60."""
+    n = round((end - begin) * 1000 / step_ms)
+    return [Packet(us, START + us // 1000, uid, uid, down, size, size + 28, protocol) for us in (round((begin * 1000 + i * step_ms) * 1000) for i in range(n))]
+
+
+def voice(uid, begin=60, end=120):
+    return sent(uid, 20, 110, begin, end)
+
+
+def heard(*streams, sound=((60, 120),), seconds=180, **more):
+    ms = lambda s: START + round(s * 1000)
+    events = sorted((p for s in streams for p in s), key=lambda p: p.us)
+    return Heard(events, {A: "A", B: "B", T: "T"}, [(ms(a), ms(b)) for a, b in sound], (START, ms(seconds)), **more)
+
+
+def ways(h):
+    session, = sessions(h.stretches)
+    return named(h, session)
+
+
+class Table(unittest.TestCase):
+    """The table of the study's plan, out of the 25 plans. A = the recorder."""
+
+    # any; 1 and 2; 4; 6 kbit/s; edges; P; K; L
+    PLAN = {
+        1: "A A A A A A A A", 2: "A A A A A - A A", 3: "A A A A A - - -", 4: "- - - - - - - -", 5: "- - - - - - - -", 6: "A - - - - - - -", 7: "- - - - - - - -",
+        8: "B B B B - B B B", 9: "B B B B B B B B", 10: "AB AB AB AB AB AB AB AB", 11: "AB AB AB AB A A A A", 12: "A A A A A A A A", 13: "A A A A A A A A",
+        14: "AT AT AT AT AT AT AT AT", 15: "A A A A A A A A", 16: "AB AB AB A A AB AB AB", 17: "AB A A A A A A A", 18: "AB AB AB AB A A A A",
+        19: "AB AB AB AB A AB A AB", 20: "- - - - - - - -", 21: "B B B - - B B B", 22: "B - - - - - - -", 23: "B B B B - - - -", 24: "B B B B - B - B",
+        25: "A A A A A A A A",
+    }
+    # What the plan's page had otherwise, and what its plans give.
+    OTHERWISE = {(13, "edges 5 s, 1"): "", (13, "edges 5 s, 6"): ""}
+
+    def columns(self, number):
+        any_, low, four, six, edges, p, k, l = ("" if x == "-" else x for x in self.PLAN[number].split())
+        return {"any": any_, "1": low, "2": low, "4": four, "6": six, **dict.fromkeys(EDGES, edges), "P": p, "K": k, "L": l}
+
+    def test_the_table_comes_out_of_the_plans(self):
+        self.assertEqual(set(self.PLAN), set(situations.SITUATIONS))
+        for number in self.PLAN:
+            names = [n for n in situations.sessions() if int(n[1:3]) == number]
+            for name in (names[0], names[-1]):
+                got = naming.predict(situations.make(name))
+                for way, apps in self.columns(number).items():
+                    self.assertEqual("".join(sorted(got[way])), self.OTHERWISE.get((number, way), apps), (name, way))
+                self.assertEqual(got["record"], {"A"}, name)
+                self.assertEqual(got["candidates"], {a.letter for a in situations.make(name).apps} | {PHONE})
+
+    def test_nine_is_named_wrongly_by_every_way_of_traffic(self):
+        for name in situations.sessions():
+            if name.startswith("c09"):
+                cell = situations.make(name)
+                got = naming.predict(cell)
+                self.assertEqual({way: outcome(got[way], naming.truth(cell)) for way in TRAFFIC}, dict.fromkeys(TRAFFIC, OTHERS))
+                self.assertEqual((outcome(got["record"], naming.truth(cell)), outcome(got["candidates"], naming.truth(cell))), (ALONE, WITH))
+
+    def test_silences_at_the_edges_and_long_turns(self):
+        # Why situation 2's minute is drawn as one of turns: P hangs on who speaks when. Both outcomes come about, on made-up turns of 268 bytes each 60 ms, and in
+        # silence each 420.
+        turns = lambda *spoken: ways(heard(*(sent(A, 60 if talks else 420, 268, a, b) for a, b, talks in spoken)))
+        talk = turns((60, 100, True), (100, 105, False), (105, 120, True))
+        self.assertEqual([talk[w] for w in ("P", *EDGES)], [{"A"}] * 5)
+        rest = turns((60, 80, True), (80, 90, False), (90, 108, True), (108, 120, False))
+        self.assertEqual([rest[w] for w in ("P", *EDGES)], [set(), {"A"}, {"A"}, {"A"}, {"A"}])
+        still = turns((60, 80, False), (80, 105, True), (105, 120, False))
+        self.assertEqual([len(still[w]) for w in ("K", "L")], [1, 1])
+
+    def test_open_cells_name_both_outcomes(self):
+        cell = situations.make("c21-a34-1")
+        self.assertEqual({number for number, _ in naming.OPEN}, {16, 21})
+        for way in ("P", "K"):
+            self.assertEqual({frozenset(x) for x in naming.may_be(cell)[way]}, {frozenset("B"), frozenset()})
+            self.assertEqual(sorted(naming.shown(cell)[way].split(" or ")), ["**B**", "–"])
+        self.assertEqual(len(naming.may_be(cell)["L"]), 1)
+
+    def test_android_s_record_holds_a_silenced_recording_before_12_alone(self):
+        # In the study's plans B's silenced recording begins two seconds after A's and ends two before, and either rules B out. One that is there from A's first
+        # moment to its last does not.
+        for name, apps in (("c10-a30-1", {"A", "B"}), ("c10-a31-1", {"A"})):
+            cell = situations.make(name)
+            self.assertEqual(naming.predict(cell)["record"], {"A"})
+            b, = (a for a in cell.apps if a.letter == "B")
+            b.plan.records = [(59_500_000, 60_500_000)]
+            self.assertEqual(naming.predict(cell)["record"], apps)
+
+
+class Defeats(unittest.TestCase):
+    """A made-up session for each case that defeats a way (the desk study's table 1.2)."""
+
+    def names(self, *streams, marks, edges, shapes, **more):
+        got = ways(heard(*streams, **more))
+        self.assertEqual({w: "".join(sorted(got[w])) for w in TRAFFIC}, {**marks, **dict(zip(EDGES, edges)), **dict(zip(naming.SHAPES, shapes))})
+
+    def all_(self, apps):
+        return dict.fromkeys(naming.MARKS, apps)
+
+    def test_kept_and_sent_later(self):
+        self.names(sent(A, 4, 1200, 152, 153, protocol=TCP), marks=self.all_(""), edges=[""] * 4, shapes=[""] * 3)
+
+    def test_turned_to_text(self):
+        self.names(sent(A, 5000, 75, 60, 120), marks={**self.all_(""), "any": "A"}, edges=[""] * 4, shapes=[""] * 3)
+
+    def test_two_apps_send_at_once(self):
+        # A game that began before parts from the voice by its edges and not by its shape; a backup by both.
+        self.names(voice(A), sent(B, 33, 80, 0, 180), marks=self.all_("AB"), edges=["A"] * 4, shapes=["AB"] * 3)
+        self.names(voice(A), sent(B, 10, 1200, 0, 180), marks=self.all_("AB"), edges=["A"] * 4, shapes=["A"] * 3)
+
+    def test_the_recorder_and_the_sender_are_two_apps(self):
+        h = heard(voice(B), record=[(START + 60_000, {"A"})])
+        got = ways(h)
+        self.assertEqual({outcome(got[w], {"A"}) for w in TRAFFIC}, {OTHERS})
+        self.assertEqual(outcome(got["record"], {"A"}), ALONE)
+
+    def test_no_session_in_android_s_list(self):
+        # The system's own recording, a capture of what plays, a wearable that sends sound to its app, a USB microphone driven by an app: whatever is sent, there is
+        # nothing to name it by.
+        for stream in (voice(A, 0, 180), []):
+            self.assertEqual(sessions(heard(stream, sound=()).stretches), [])
+
+    def test_a_headset_is_a_session_like_any(self):
+        self.names(voice(A), marks=self.all_("A"), edges=["A"] * 4, shapes=["A"] * 3)
+
+    def test_a_tool_in_between(self):
+        # It joins what it carries into larger packets: bytes and edges name both, the shape the app alone.
+        self.names(voice(A), sent(T, 200, 1140, 60, 120, protocol=TCP), marks=self.all_("AT"), edges=["AT"] * 4, shapes=["A"] * 3)
+
+    def test_outside_the_tunnel(self):
+        self.names(marks=self.all_(""), edges=[""] * 4, shapes=[""] * 3)
+
+    def test_muted_with_the_recorder_open(self):
+        # One that stops when muted, after 35 s: its end is missed, and what it sent names it still.
+        self.names(voice(A, 60, 95), marks=self.all_("A"), edges=[""] * 4, shapes=["A"] * 3)
+        # One that sends on: as if somebody spoke.
+        self.names(sent(A, 20, 73, 60, 120), marks=self.all_("A"), edges=["A"] * 4, shapes=["A"] * 3)
+
+    def test_an_app_that_sends_anyway(self):
+        burst = [p for at in range(3, 180, 20) for p in sent(B, 5, 1200, at, at + 1.5, protocol=TCP)]
+        self.names(burst, marks=self.all_("B"), edges=[""] * 4, shapes=[""] * 3)
+
+
+class Numbers(unittest.TestCase):
+    def test_stretches_joined_and_not(self):
+        self.assertEqual(sessions([(0, 1000), (2999, 5000)]), [(0, 5000)])
+        self.assertEqual(sessions([(3000, 5000), (0, 1000)]), [(0, 1000), (3000, 5000)])
+        self.assertEqual(sessions([(0, 9000), (1000, 2000), (10_999, 12_000), (4000, 4000)]), [(0, 12_000)])
+
+    def test_the_marks(self):
+        for mark, bits in naming.MARKS.items():
+            if bits:
+                # A packet a second: so many bytes in 60 s.
+                size = bits // 8
+                self.assertEqual([bool(ways(heard(sent(A, 1000, n, 60, 120)))[mark]) for n in (size, size - 1)], [True, False], mark)
+        self.assertEqual(ways(heard(sent(A, 1000, 1, 70, 71)))["any"], {"A"})
+        # What is received is nothing sent, and neither is a packet without payload.
+        self.assertEqual(ways(heard(sent(A, 20, 900, 60, 120, down=True), sent(A, 20, 0, 60, 120)))["any"], set())
+
+    def test_edges_at_half_a_second(self):
+        # Of a session from 60.5 to 120.5 s nothing before or after counts, to the millisecond.
+        half = ((60.5, 120.5),)
+        self.assertEqual(ways(heard(voice(A, 50, 60.5), voice(B, 120.5, 130), sound=half))["any"], set())
+        got = ways(heard(sent(A, 1000, 10, 60.499, 61), sent(B, 1000, 10, 120.499, 121), sound=half))
+        self.assertEqual(got["any"], {"B"})
+        got = ways(heard(voice(A, 60.5, 120.5), sound=half))
+        self.assertEqual({"".join(got[w]) for w in TRAFFIC}, {"A"})
+
+    def test_what_the_edges_ask(self):
+        near = lambda *streams, **more: ["A" in ways(heard(*streams, **more))[w] for w in ("edges 5 s, 1", "edges 30 s, 1")]
+        # 1 kbit/s is 125 bytes a second: in the quiet a quarter of that is allowed, at the session's start and end a half is asked.
+        steady = sent(A, 1000, 250, 60, 120)
+        self.assertEqual(near(steady), [True, True])
+        self.assertEqual(near(steady, sent(A, 1000, 31, 0, 60)), [True, True])
+        self.assertEqual(near(steady, sent(A, 1000, 32, 0, 60)), [False, False])
+        self.assertEqual(near(steady, sent(A, 1000, 32, 120, 180)), [False, False])
+        # An upload that began 20 s before, or ends 20 s after, is within 30 s and not within 5; one 40 s off is in neither.
+        self.assertEqual(near(sent(A, 1000, 250, 40, 120)), [False, True])
+        self.assertEqual(near(sent(A, 1000, 250, 60, 140)), [False, True])
+        self.assertEqual(near(sent(A, 1000, 250, 20, 120)), [False, False])
+        # One that begins 14 s late.
+        self.assertEqual(near(sent(A, 1000, 250, 74, 120)), [False, True])
+        # The last ten seconds: 62 bytes a second are under a half, 63 not.
+        self.assertEqual([near(sent(A, 1000, 250, 60, 110), sent(A, 1000, n, 110, 120))[0] for n in (62, 63)], [False, True])
+
+    def test_quiet_that_was_not_counted(self):
+        # 40 s on either side leave ten for the edges of 30 s, and that is enough; 38 do not.
+        long = lambda quiet: heard(voice(A, quiet, quiet + 60), sound=((quiet, quiet + 60),), seconds=2 * quiet + 60)
+        self.assertEqual(ways(long(40))["edges 30 s, 1"], {"A"})
+        with self.assertRaisesRegex(naming.NamingError, "edges of 30 s look for quiet"):
+            ways(long(38))
+
+    def test_half_a_window_of_a_statement(self):
+        # A stream that goes on from long before and stops 15 s into the session, or a second sooner.
+        for stops, apps in ((75, {"B"}), (74, set())):
+            self.assertEqual(ways(heard(sent(B, 20, 110, 0, stops)))["L"], apps, stops)
+
+    def test_a_shape_under_its_mark(self):
+        # Three packets of 30 bytes a second, 720 bit/s: L states it, and names nobody by it.
+        h = heard(sent(A, 1000 / 3, 30, 60, 120))
+        self.assertEqual(len(naming.kept.L.said(h.events)), 1)
+        self.assertEqual((ways(h)["any"], ways(h)["L"]), ({"A"}, set()))
+
+    def test_the_outcomes(self):
+        self.assertEqual([outcome(set(x), {"A"}) for x in ("A", "AB", "B", "")], [ALONE, WITH, OTHERS, NOBODY])
+
+
+class Folder(unittest.TestCase):
+    """A played session's files, written from its plans as a phone would leave them."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.study = folder.name
+
+    def play(self, name, study=None, lose=None, shift_ms=0, edit=None):
+        """Writes the session `name`. `lose`: (letter, from, to) in seconds, packets that the engine did not count; `edit`: {file: a change of its text}."""
+        cell, folder = situations.make(name), os.path.join(study or self.study, name)
+        situations.write(folder, cell)
+        sdk, uid_of = int(cell.android), {a.letter: 10_100 + i for i, a in enumerate(cell.apps)}
+        ms = lambda us: START + us // 1000
+        phone, events, observer, files = [f"counted\t{START - 300}\t{START + cell.seconds * 1000 + 300}"], [], [f"sensor-ops-grant at={START - 5000} granted=true"], {}
+        off = next((us for us, _ in cell.acts), None)
+        for n, a in enumerate(cell.apps):
+            uid, package = uid_of[a.letter], f"lab.{a.who}"
+            phone.append(f"app\t{a.letter}\t{uid}\t{package}")
+            trace, log = synthetic.play(a.plan)
+            packets = [Packet(p.us, ms(p.us) + shift_ms, uid, uid, p.down, p.payload, p.wire, p.protocol) for p in trace.events]
+            if lose and lose[0] == a.letter:
+                packets = [p for p in packets if not lose[1] * 1_000_000 <= p.us < lose[2] * 1_000_000]
+            events += packets
+            lines = ["shapes-log\t1", f"session\t{a.plan.session}", f"plan\t{a.plan.sha256()}", "family\tshell", f"clock\t{START}\t1", "w\t0\t0\t1\t0"]
+            lines += [f"m\t{us}\t{size}" for us, size in zip((-250_000, cell.seconds * 1_000_000 + 250_000), applog.mark_sizes(a.plan.sha256()))]
+            lines += [f"s\t{us}\t{i}" for us, i in log.sent]
+            come = {c: [s.us for s in a.plan.sends if s.side == "p" and s.channel == c] for c, _, _ in a.plan.replies}
+            lines += [f"r\t{us}\t{c}\t{size}" for c, every, size in a.plan.replies for us in come[c][every - 1 :: every]]
+            for k, (us, lasts) in enumerate(a.plan.records):
+                session, silent, end = 100 * n + k + 1, a.sound != "sound", us + lasts
+                states = [(us, silent)] + ([(off, True)] if off and us < off < end else [])
+                lines += [f"o\t{us}\t{session}", *(f"i\t{at}\t{session}\t{int(s)}" for at, s in states), f"c\t{end}\t{session}", f"n\t{session}\t1"]
+                others = ";".join(f"lab.{x.who}/fgs/granted/3" for x in cell.apps if x.place == "front" or x.who != "luanti")
+                observer.append(f"sensor-session n={session} kind=mic key={session} source=MIC start={ms(us)} end={ms(end)} silenced="
+                                + "|".join(f"{ms(at)}:{str(s).lower()}" for at, s in states) + f" candidates={others};com.keys/keyboard/denied/6 candidates_end=-")
+                observer += [f"sensor-ops-edge at={ms(at)} kind=mic read={ms(at) + 5} grant=true running=1 took_us=9" for at in (us, end)]
+                entry = lambda at, running, d: f"sensor-ops-change at={at} prev={at - 50} op=record_audio app={package} uid=1 mode=0 running={running} fg=- bg=- states=200:{ms(us)}:{d}"
+                if sdk < 31 or not silent:
+                    observer += [entry(ms(us) + 2, "true", 2), entry(ms(end) + 40, "false", lasts // 1000)]
+            if a.played:
+                files[a.letter + ".log"] = "\n".join(lines + [f"clock\t{START + cell.seconds * 1000}\t2", f"w\t{cell.seconds * 1_000_000}\t0\t1\t0", f"end\t{len(lines) + 2}"]) + "\n"
+        files.update({"phone.tsv": "\n".join(phone) + "\n", "observer.txt": "\n".join(observer) + "\n"})
+        for file, text in files.items():
+            with open(os.path.join(folder, file), "w", encoding="utf-8") as f:
+                f.write((edit or {}).get(file, str)(text))
+        with open(os.path.join(folder, "engine-0.bin"), "wb") as f:
+            f.write(encode(Trace(START - 300, 0, sorted(events, key=lambda p: p.us))))
+        return folder
+
+    def run_(self, *args):
+        out, err = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            status = naming.main(list(args))
+        return status, out.getvalue(), err.getvalue()
+
+    def test_a_phone_that_does_as_planned_gives_the_prediction(self):
+        for number in situations.SITUATIONS:
+            name = next(n for n in situations.sessions() if int(n[1:3]) == number)
+            p = naming.load(self.play(name))
+            self.assertEqual(named(p.heard, p.session), naming.predict(p.cell), name)
+            self.assertEqual(p.recorders, {"A"}, name)
+            for app, (counted, said, least, most) in p.counted.items():
+                self.assertEqual(counted, said, (name, app))
+                self.assertTrue(least <= counted <= most)
+
+    def test_the_instrument(self):
+        # Three seconds uncounted are more than two seconds' traffic; one at an edge, and counts that come 0.9 s late, are not.
+        for more, words in (({"lose": ("A", 80, 83.1)}, "NO"), ({"lose": ("A", 60, 60.9)}, "yes"), ({"shift_ms": 900}, "yes"), ({}, "yes")):
+            with tempfile.TemporaryDirectory() as study:
+                status, out, _ = self.run_("check", self.play("c01-a34-1", study, **more))
+                self.assertEqual((status, out.splitlines()[1].split("\t")[-1]), (0, words), more)
+        # What was sent up to a second before the session may be counted in it, and no more.
+        log = lambda us: applog.Log(clocks=[(START, 0)], replies=[(us, "u", 900)])
+        for us, most in ((59_100_000, 900), (58_900_000, 0)):
+            self.assertEqual(naming.beside(naming.Sent(sent(A, 1000, 900, 60, 61)), log(us), None, (START + 60_000, START + 120_000)), (900, 0, 0, most))
+        # Of an app that sends nothing, one byte is too much.
+        self.assertEqual(naming.beside(naming.Sent(sent(A, 1000, 1, 90, 91)), applog.Log(clocks=[(START, 0)]), None, (START + 60_000, START + 120_000)), (1, 0, 0, 0))
+
+    def test_refused(self):
+        over = lambda a, b: lambda text: text.replace(a, b)
+        end = START + 120_000
+        for file, change, words in (
+            ("observer.txt", lambda t: "\n".join(line for line in t.split("\n") if "sensor-session" not in line), "0 sessions in Android's list"),
+            ("observer.txt", over(f"end={end} ", "end=open "), "still open"),
+            ("observer.txt", over("granted=true", "granted=false"), "without the grant"),
+            ("observer.txt", over(f":false candidates", f":false|{START + 80_000}:true|{START + 90_000}:false candidates"), "2 sessions in Android's list"),
+            ("observer.txt", over(f"end={end} ", f"end={end + 1500} "), "more than a second apart"),
+            ("A.log", over("\t0\nc\t", "\t1\nc\t"), "0 apps recorded with sound"),
+            ("phone.tsv", over("app\tA", "app\tB"), "not each app of the session once"),
+        ):
+            with tempfile.TemporaryDirectory() as study, self.assertRaisesRegex(naming.NamingError, words):
+                naming.load(self.play("c01-a34-1", study, edit={file: change}))
+        for trace in (Trace(START, 0, [], 3), Trace(START, 0, [Marker(5, START, SET_BACK)])):
+            folder = self.play("c07-a34-1")
+            with open(os.path.join(folder, "engine-0.bin"), "wb") as f:
+                f.write(encode(trace))
+            with self.assertRaisesRegex(naming.NamingError, "dropped|afresh"):
+                naming.load(folder)
+            for name in os.listdir(folder):
+                os.remove(os.path.join(folder, name))
+
+    def test_a_record_that_comes_late(self):
+        # Android's record shows the use only half a second after the session's end: it is read a second after.
+        late = lambda t: "\n".join(line.replace(f"at={START + 120_040}", f"at={START + 120_500}") for line in t.split("\n") if "running=true" not in line)
+        p = naming.load(self.play("c01-a34-1", edit={"observer.txt": late}))
+        self.assertEqual(named(p.heard, p.session)["record"], {"A"})
+
+    def test_no_table_before_the_last_session(self):
+        names = situations.sessions()
+        self.play(names[0])
+        status, out, err = self.run_("table", self.study)
+        self.assertEqual((status, out), (1, ""))
+        self.assertIn(f"missing: {', '.join(names[1:6])} and {len(names) - 6} more", err)
+        for args, words in ((("--given-up", "c99-a34-1"), "not of the study: c99-a34-1"), (("--given-up", names[0]), f"there, and given up: {names[0]}")):
+            self.assertIn(words, self.run_("table", self.study, *args)[2])
+        all_but = [x for n in names[1:] for x in ("--given-up", n)]
+        status, out, err = self.run_("table", self.study, *all_but)
+        self.assertEqual((status, err), (0, ""))
+        self.assertIn("Everything came out as the plans foretold.", out)
+        self.assertIn(f"- given up: {names[-1]}", out)
+
+    def test_what_a_table_tells(self):
+        # Nine as planned; one with B's upload uncounted for its first half, so that no edge is there; and the open cell either way.
+        played = [naming.load(self.play("c09-a30-1")), naming.load(self.play("c09-a30-2", lose=("B", 60, 90))), naming.load(self.play("c21-a34-1"))]
+        played[2].heard.events = [p for p in played[2].heard.events if (p.us // 90_000) % 5]  # a fifth of Luanti's packets gone: under P's ten a second
+        said = []
+        naming.tell(played, said.append)
+        text = "\n".join(said)
+        self.assertIn("- c09-a30-2, edges 5 s, 1: –, foretold **B**", text)
+        self.assertNotIn("c21-a34-1, P", text)
+        self.assertIn("- any: 2; 0", text)
+        self.assertIn("- edges 5 s, 1: 0; 1", text)
+        self.assertIn("- record: 0; 0", text)
+        self.assertIn("1 differ from what the app sent by more than two seconds' traffic", text)
+
+    def test_predict(self):
+        for name in ("c09-a30-1", "c21-a34-1", "c02-a30-1", "c02-a30-2"):
+            situations.write(self.study, situations.make(name))
+        status, out, err = self.run_("predict", self.study)
+        self.assertEqual((status, err), (0, ""))
+        row = next(line for line in out.split("\n") if line.startswith("| 9 |"))
+        self.assertEqual(row.split(" | ")[2:], ["**B**"] * 12 + ["A**B+**", "A |"])
+        self.assertIn(" or ", next(line for line in out.split("\n") if line.startswith("| 21 |")))
+        self.assertIn("no .cell file", self.run_("predict", os.path.dirname(os.path.abspath(__file__)))[2])
+
+
+if __name__ == "__main__":
+    unittest.main()
