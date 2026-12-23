@@ -719,8 +719,8 @@ spaces the restarts of all apps' services by ten seconds, and from 13 on waits l
 line runs says nothing until the job does, some twenty minutes later, and later still where Android holds back the jobs of an app
 it gave up. Phones whose makers end background apps in ways of their own are not measured.
 
-**Where that filter holds Advanced all the same, the user is told once: "This phone needs a restart"** (`OwnFilter`, the engine's
-`own_filter`; the maintainer, 2026-12-23). An update that kept the chance above cuts every app off until the phone restarts, and from
+**Where that filter holds Advanced all the same, the user is told once in a run of the tunnel: "This phone needs a restart"**
+(`OwnFilter`, the engine's `own_filter`; the maintainer, 2026-12-23). An update that kept the chance above cuts every app off until the phone restarts, and from
 the outside that looks like any network without an answer. The phone alone is asked:
 - **How.** The network part sends three datagrams to the all-hosts group, with a time to live of 0, by a socket on the network beneath. The
   kernel gives a copy back to that socket by the network's own interface, and lets none out (`ip_mc_output`, `ip6_finish_output2`). The filter
@@ -730,11 +730,12 @@ the outside that looks like any network without an answer. The phone alone is as
 - **What counts as a yes:** all three missing and counted as dropped, on a socket that works, twice in a row, two seconds apart. One
   wrong yes costs a restart for nothing. What cannot be told is not said: with no network it waits for one, and where IPv4 says nothing it asks
   by IPv6.
-- **When:** ten seconds, one minute and six minutes after a start of the tunnel, below Android 17, in the boot and within the day of an install
-  or update of Advanced; and wherever the notice of a run before still stands.
+- **When:** ten seconds, one minute and six minutes after a start of the tunnel, below Android 17, until the phone's first restart after an
+  install or update of Advanced, be it weeks later: a user who turned the VPN off for the fault has no notice any more; and wherever the
+  notice of a run before still stands.
 - **The notice** names nothing that the user chose, so ADR 0047's profile does not silence it, as it does not that of [ADR
-  0066](0066-android-10s-lost-descriptors.md). After a wipe none comes. It goes with the tunnel, or once the phone says no. From Android 13 it needs
-  the user's leave for notifications, and without it nothing says it.
+  0066](0066-android-10s-lost-descriptors.md). After a wipe none comes. It goes with the tunnel, or once the phone says no. Swiped away, it does
+  not come back in that run of the tunnel. From Android 13 it needs the user's leave for notifications, and without it nothing says it.
 - **Not taken:** whole routes at once on a phone that has 17's repair by its module. This test alone could tell, by a no after an install that
   Android told of with the routes whole; but to find out takes the very risk that the halves avoid, and no app is told when Android has
   heard of an install.

@@ -78,10 +78,11 @@ class SetupWiringTest {
         body("askOwnFilter").has("ownFilterWaits = network == null", "measuring.execute {", "ownFilterOn(network)", "ownFilterSays(said)")
         assertTrue("if (ownFilterWaits) main.postDelayed(::askOwnFilter, ownFilterLook, OwnFilter.AGAIN_MS)" in service)
         body("ownFilterSays").has(
-            "val again = ownFilterHeld", "OwnFilter.notice(said, again, silent = TunnelState.leavesNoTrace)?.let",
-            "Notices.Kind.CUT_OFF, it)", "if (ownFilterHeld && !again) main.postDelayed(::askOwnFilter",
+            "val again = ownFilterHeld", "val shown = OwnFilter.notice(said, again, ownFilterTold, silent = TunnelState.leavesNoTrace)", "shown?.let",
+            "Notices.Kind.CUT_OFF, it)", "ownFilterTold = OwnFilter.told(ownFilterTold, shown, reaches = Notices.reach(this))",
+            "if (ownFilterHeld && !again) main.postDelayed(::askOwnFilter",
         )
         body("ownFilterOn").has("for (v4 in listOf(true, false))", "network.bindSocket(socket)", "Engine.nativeOwnFilter(it.fd, v4, beneath)")
-        body("close").has("removeCallbacksAndMessages(ownFilterLook)", "ownFilterHeld = false", "Notices.Kind.CUT_OFF, false)")
+        body("close").has("removeCallbacksAndMessages(ownFilterLook)", "ownFilterHeld = false", "ownFilterTold = false", "Notices.Kind.CUT_OFF, false)")
     }
 }

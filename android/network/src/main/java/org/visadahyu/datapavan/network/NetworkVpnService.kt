@@ -2498,11 +2498,13 @@ class NetworkVpnService : VpnService() {
 
     /**
      * The looks at whether Android's filter holds Advanced itself ([OwnFilter]); whether one waits for a network; whether the last
-     * said that it does; how many were answered in this run, and the last answer, for the dump. Main thread only.
+     * said that it does; whether the user was told in this run; how many were answered in it, and the last answer, for the dump. Main
+     * thread only.
      */
     private val ownFilterLook = Any()
     private var ownFilterWaits = false
     private var ownFilterHeld = false
+    private var ownFilterTold = false
     private var ownFilterAsked = 0
     private var ownFilterSaid: OwnFilter.Said? = null
 
@@ -2530,7 +2532,9 @@ class NetworkVpnService : VpnService() {
         ownFilterSaid = said
         val again = ownFilterHeld
         ownFilterHeld = said == OwnFilter.Said.HELD
-        OwnFilter.notice(said, again, silent = TunnelState.leavesNoTrace)?.let { Notices.show(this, Notices.Kind.CUT_OFF, it) }
+        val shown = OwnFilter.notice(said, again, ownFilterTold, silent = TunnelState.leavesNoTrace)
+        shown?.let { Notices.show(this, Notices.Kind.CUT_OFF, it) }
+        ownFilterTold = OwnFilter.told(ownFilterTold, shown, reaches = Notices.reach(this))
         if (ownFilterHeld && !again) main.postDelayed(::askOwnFilter, ownFilterLook, OwnFilter.AGAIN_MS)
     }
 
@@ -2699,6 +2703,7 @@ class NetworkVpnService : VpnService() {
         main.removeCallbacksAndMessages(ownFilterLook)
         ownFilterWaits = false
         ownFilterHeld = false
+        ownFilterTold = false
         Notices.show(this, Notices.Kind.CUT_OFF, false)
         wholeSince = null
         wholeMay = null
