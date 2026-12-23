@@ -4,7 +4,7 @@ Website: <https://datapavan.org>
 
 **Datapavan shows what the apps on your Android phone can reach and how much they send, and guides you
 to the Android settings that limit it.** Datapavan Advanced also shows where each app connects, and can block known
-trackers; fuller blocking is planned for v0.3. Everything runs on the device. It needs no root and no cloud service of the project's,
+trackers; fuller blocking is planned for after 0.3.0. Everything runs on the device. It needs no root and no cloud service of the project's,
 and Datapavan Basic does not even have permission to use the internet.
 
 It comes as editions of one app ([ADR 0045](docs/decisions/0045-three-editions-of-one-app.md)): **Datapavan
