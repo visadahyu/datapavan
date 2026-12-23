@@ -744,14 +744,19 @@ the outside that looks like any network without an answer. The phone alone is as
 open UDP socket's datagrams go through Advanced like the app's others. A TCP connection opened in the last moments stalled, since
 the tunnel knows nothing of its beginning; what the app wrote into it waited, and left directly where TCP tried again while the
 tunnel was off the next time.
-- **Since 2026-12-23 the engine resets it at its next segment,** and the app opens a new one, through the tunnel. It is no rare case:
-  Android ends the apps' connections as a tunnel comes up, and an app that opens a new one at once can still find the way past it.
-  *Seen* at the end of 7 of 27 cases on Android 12 (run 51351879651) and of 8 of 30 on 15 (run 51357545187), without an answer for up to
-  105 s, the case's own end. *Not run yet with the reset.*
+- **Since 2026-12-23 the engine resets it at its next segment,** and the app opens a new one, through the tunnel. An app that only
+  waits for an answer in it goes on waiting until it sends again. Android ends the apps' connections as a tunnel comes up, and an app that
+  opens a new one at once can still find the way past it. How often other apps do is not measured: the lab's opens its next one within
+  some milliseconds.
+  - *Seen* without the reset: at the end of 7 of 27 cases on Android 12 (run 51351879651) and of 8 of 30 on 15 (run 51357545187), without an
+    answer for up to 105 s, the case's own end.
+  - *Seen* with it: at the end of none of 32 cases on each version of run 51376852176, in at least 19, 20, 22 and 21 of which, on Android 10,
+    12, 14 and 15, the app had opened one so. Seen on emulators of Android 10, 12, 14 and 15, not on 11, 13, 16, 17 or a maker's phone; and by
+    IPv4, which is all that the lab's app speaks: by IPv6 it is tested in the engine alone.
 - **What else the engine does not know at a start** (read in the engine): the connections of the tunnel before, after a death or for
-  another list, which come from the tunnel's address and were reset already ([ADR 0044](0044-udp-mapping-and-budgets.md), unit 12); and
-  after a change of the tunnel's addresses those of the old ones, where Android has not ended them itself, which are reset now too.
-  None of them could go on: the engine that held them is gone, or their answers never come in by the tunnel.
+  another list, which come from the tunnel's address and were reset already ([ADR 0044](0044-udp-mapping-and-budgets.md), unit 12). None of them
+  could go on, since the engine that held them is gone. After a change of the tunnel's addresses nothing is left to reset: once the old address
+  is gone the phone sends nothing more of the connections on it (tried on Linux 7.3), and Android ends them itself (ADR 0044, "What netd does").
 
 **The check** (`lab/handover`, always-on off and on): the tunnel comes back by itself after a death, after an update, after Off and
 On at once, and by the job where the second service is gone or Android gave the network part's process up; its routes are in halves
@@ -767,6 +772,7 @@ the end of its time all the same, and that a connection that rests lives through
 In run 51343215397, on Android 10, 12, 14 and 15, such a session halved nothing, and the tunnel stayed off after a "Force stop",
 Advanced's launcher alone and an update; the routes came to be whole by themselves on 10, 14 and 15, and on 12 not in the lab's
 time, since an app of the case before had gone on sending; with the wait counted anew they did on all four, some five minutes after
-the update (run 51357545187). And it brings Android's fault on purpose, by the broadcast of an install that root sends: the network part's own test must say no before and yes after,
-the notice must show, after each update the test must say what Android's own map says, and none of its datagrams may leave the
-phone. *Not run yet:* that last.
+the update (run 51357545187). And it brings Android's fault on purpose, by the broadcast of an install that root sends, and on Android 10,
+where that brought no filter, by the rule itself, which root gives netd: the network part's own test must say no before and yes after, the
+notice must show, after each update the test must say what Android's own map says, and none of its datagrams may leave the phone. So it was
+in run 51376852176: seen on emulators of Android 10, 12, 14 and 15, not on 11, 13, 16, 17 or a maker's phone.

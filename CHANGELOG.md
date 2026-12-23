@@ -40,7 +40,7 @@ own connections and the transparency log of releases among it), is now 0.3.0 ([D
   back waits ten minutes at most, or an hour while another goes through a tool or a tunnel. "Now" says each time apps were
   without the VPN, for how long and why.
 - Advanced: an app that opened a connection at the moment the VPN came up could wait without an answer, for up to a minute and more,
-  in 0.2.0 and 0.2.1 too. It is told at once now, and opens another (ADR 0034).
+  in 0.2.0 and 0.2.1 too. That connection is ended now as soon as the app sends in it again, and the app opens another (ADR 0034).
 - Advanced: after its process died, or an update, the tunnel starts again by itself, in one to three seconds on emulators of
   Android 10, 12, 14 and 15; until now it stayed off until Datapavan was opened, with no word of it. It never does after the user
   turned it off, nor over another VPN. After three times in a row it stays off, and a notification says so. After a wipe
