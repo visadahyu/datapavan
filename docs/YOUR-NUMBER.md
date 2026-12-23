@@ -19,12 +19,12 @@ Each row is one string of the page and the sources that carry it, by their keys 
 | `number_instead_app` | google-authenticator, eff-2fa |
 | `number_instead_sms` | eff-2fa, nist-63b |
 | `number_instead_after` | cisa-2024, google-2sv, eff-2fa |
-| `number_messengers_body` | telegram-faq, whatsapp-recover, signal-pin |
+| `number_messengers_body` | telegram-faq, whatsapp-manage, whatsapp-recover, whatsapp-reset, signal-pin |
 | `number_telegram` | telegram-faq |
 | `number_whatsapp` | whatsapp-manage, whatsapp-reset |
 | `number_signal` | signal-pin |
 | `number_messengers_other` | none: advice, no claim about a service |
-| `number_accounts_recovery` | soups-2020, fbi-2022 |
+| `number_accounts_recovery` | soups-2020, fbi-2022, eff-2fa |
 | `number_accounts_never` | whatsapp-recover, fbi-2022 |
 | `number_accounts_operator` | cisa-2024, fcc-2023 |
 | `number_pin_body` | etsi-102221 |

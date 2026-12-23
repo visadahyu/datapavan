@@ -37,6 +37,10 @@ JUDGING = re.compile(
 # What a line keeps when its words change, in this order (the unit's one review). The English is held; the translations
 # follow it (ADR 0030).
 KEEPS = {
+    # Another way in comes before one is taken away.
+    "number_instead_after": ["First save the backup codes", "leave SMS codes on", "Then turn off SMS codes"],
+    "number_accounts_recovery": ["First set another way back", "Then remove your phone number"],
+    "number_messengers_body": ["recovery e-mail address", "keep you out for days"],
     # Airplane mode alone does not end the phone's contact with its operator: Wi-Fi calling goes on.
     "number_signs_airplane": ["mobile radio", "Wi-Fi can still go through your operator", "turn Wi-Fi off"],
 }
@@ -217,6 +221,9 @@ def self_test():
         "a word that judges": ('says "risk"', screen, record, {**words, "sim_absent": "No SIM, no risk."}),
         "airplane mode said to end the contact": ("number_signs_airplane does not say", screen, record,
                                                   {**words, "number_signs_airplane": "Airplane mode stops the phone's contact with the mobile network."}),
+        "a way in taken away before another is there": (
+            "number_instead_after does not say", screen, record,
+            {**words, "number_instead_after": "Then turn off SMS codes. First save the backup codes, or leave SMS codes on."}),
         "no list at all": ("no NUMBER_SECTIONS", swap(screen, "internal val NUMBER_SECTIONS", "internal val OTHER"), record, words),
     }
     # Each phrase a line has to keep, taken out of it in turn.

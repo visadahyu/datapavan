@@ -106,9 +106,9 @@
     <string name="number_instead_passkey">A passkey or a security key. It works only with the service it was made for, so a false page gets nothing from it.</string>
     <string name="number_instead_app">An authenticator app. It makes the codes on your phone, with no SMS and no mobile network. A false page can still ask you for such a code.</string>
     <string name="number_instead_sms">A code by SMS, if there is nothing else. It is better than a password alone.</string>
-    <string name="number_instead_after">Then turn off SMS codes for that account, if the service lets you. Some services keep them as a second way in. Keep the backup codes that the service gives you on paper, so that you can still log in without your phone.</string>
+    <string name="number_instead_after">First save the backup codes that the service gives you, on paper, and add a second key or app if you can. If a lost phone would still lock you out, leave SMS codes on. Then turn off SMS codes for that account, if the service lets you. Some services keep them as a second way in.</string>
     <string name="number_messengers_title">Each messenger\'s own second step</string>
-    <string name="number_messengers_body">Many messengers know you by your number. With the code from an SMS, someone else can log in as you. A second step asks for something that the code does not give. Turn it on before you need it, and keep the password or the PIN where you can find it.</string>
+    <string name="number_messengers_body">Many messengers know you by your number. With the code from an SMS, someone else can log in as you. A second step asks for something that the code does not give. Turn it on before you need it, and keep the password or the PIN where you can find it. If the app offers a recovery e-mail address, add one. Without it, a forgotten password can keep you out for days.</string>
     <!-- "Two-step verification" is the name in Telegram and WhatsApp, and "registration lock" in Signal: use each app's own words in your language. -->
     <string name="number_telegram">Telegram: two-step verification. It asks for a password of your own after the code. You find it in Telegram\'s settings, under privacy and security. A passkey in Telegram does not replace it, since a login by SMS stays possible.</string>
     <string name="number_whatsapp">WhatsApp: two-step verification. You find it in WhatsApp\'s settings, under your account. It was a PIN of six digits, and WhatsApp is changing it to a password. It does not hold for ever: someone who has your code but not the password can reset the account after seven days.</string>
@@ -119,7 +119,7 @@
     <!-- %1$s is a date -->
     <string name="number_messengers_read">These services can change this at any time. Their help pages were read on %1$s.</string>
     <string name="number_accounts_title">Your accounts and your operator</string>
-    <string name="number_accounts_recovery">Where a service lets you, remove your phone number as a way to get back into the account. If your number alone can reset the password, whoever has your number has the account.</string>
+    <string name="number_accounts_recovery">If your number alone can reset a password, whoever has your number has the account. First set another way back, such as backup codes or an e-mail address that has its own second step. Then remove your phone number as a way back into the account, if the service lets you.</string>
     <string name="number_accounts_never">Never give a code to anyone, whoever asks. That includes friends and family, and people who say that they work for the service or for your operator.</string>
     <string name="number_accounts_operator">Ask your operator for a lock or a PIN on your account, against a new SIM and a move of your number. Some operators offer one.</string>
     <string name="number_pin_title">A PIN for your SIM</string>
