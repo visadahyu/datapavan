@@ -623,7 +623,7 @@ private fun Loading(insets: PaddingValues) {
     }
 }
 
-/** Where an app came from, in one line (audit/Stores.kt); names and package names are isolated. */
+/** Where an app came from, in one line (audit/StoreRecord.kt); names and package names are isolated. */
 @Composable
 internal fun installLine(source: InstallSource): String = when (source) {
     InstallSource.Preinstalled -> stringResource(R.string.detail_system_app)

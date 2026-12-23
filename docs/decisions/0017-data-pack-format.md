@@ -77,7 +77,7 @@ The constraints:
    - **The key lives on an offline computer, under a passphrase, not on a hardware token:** `signify`
      does not support tokens. This is revisited together with multiple signatures.
 
-10. **The transparency datasets** (ADR 0062, from 0.2.2). The pack's format keeps its version 1: the proofs
+10. **The transparency datasets** (ADR 0062, from 0.3.0). The pack's format keeps its version 1: the proofs
     (`transparency/proofs`) and the Sigsum policies (`transparency/policy`, each kept by its name) are datasets, not
     header lines. The policies are a trusted setting: an imported pack that adds one, or marks one no longer accepted
     for new proofs, makes a trust change shown before it is taken, which the user may refuse; it never alters a named

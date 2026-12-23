@@ -282,7 +282,7 @@ it and this section differ, this section holds.
 
 - **Two key sticks, as decision 1 makes them.** Basic's (LUKS with no label, ext4 `datapavan-keys`) holds Basic's
   APK key, the data-signing and release-notes keys, Play's upload key, once it is made, the code transparency
-  key (ADR 0057), and from 0.2.2 the Sigsum submit key (ADR 0062). Whoever takes that stick and its passphrases holds
+  key (ADR 0057), and from 0.3.0 the Sigsum submit key (ADR 0062). Whoever takes that stick and its passphrases holds
   Basic's APK key, the data key and the submit key together, and could sign a Basic APK and log it; only the monitor of
   the log, which sees every entry, catches it (ADR 0062, decision 2). Advanced's (LUKS `datapavan-advanced`, ext4 `dp-advanced-keys`) holds Advanced's APK key.
 - **Backup sticks of every key.** An encrypted stick (LUKS2 and ext4, both labelled `dp-backup-1` or `dp-backup-2`)

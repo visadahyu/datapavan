@@ -131,7 +131,7 @@ paper, never typed on an online computer; no dice and no printed word list (the 
 10. **The rotation rehearsal**, a gate of 0.2.0 and of every release after a change to these procedures:
     `scripts/release-rehearsal.sh --rotate`, with throwaway keys, both editions, on the Android 10, 12 and 13
     emulators and the newest one. Its result and date go into "The rotation rehearsal" below.
-11. **Before 0.2.2: the Sigsum submit key** ([ADR 0062](decisions/0062-transparency-log-of-releases.md), decision 2,
+11. **Before 0.3.0: the Sigsum submit key** ([ADR 0062](decisions/0062-transparency-log-of-releases.md), decision 2,
     to be built in DESIGN §13.3's BH9). An Ed25519 key of its own, made offline on Basic's key stick in a signing
     session, never an APK key, the data key or the code transparency key, its public key published and pinned in both
     editions' code in the release commit, and the backups written again with it (`ceremony.sh --backup --reformat`).
@@ -300,7 +300,7 @@ paper, never typed on an online computer; no dice and no printed word list (the 
 
    On `dp-api30`, put Basic's signed APK through `INSTALL_ABI=armeabi-v7a scripts/smoke.sh <apk>` and
    `verify-shortcuts.sh`.
-8. **Publish.** From 0.2.2 (ADR 0062, BH9), first the transparency log: the requests signed offline in step 5, after
+8. **Publish.** From 0.3.0 (ADR 0062, BH9), first the transparency log: the requests signed offline in step 5, after
    the APKs (`sigsum-submit -k`, one for each signed APK, the data pack and `notes.txt`), leave with the signed files;
    on the main system `transparency/published.tsv` gains their rows in a commit before the submission, so that the
    monitor never meets the project's own entry first; then the requests are submitted from an online computer, each

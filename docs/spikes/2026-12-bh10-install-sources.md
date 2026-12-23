@@ -171,7 +171,7 @@ kept before, on every page: each was as it should be.
 
 ## The rule
 
-`PhoneInstalls` (android/app, `audit/PhoneInstalls.kt`), a pure function, tested over all 133 rows:
+`PhoneInstalls` (android/shared, `audit/PhoneInstalls.kt`; in android/app until the network part judged by it too), a pure function, tested over all 133 rows:
 
 - A user app was installed by the phone's own software when the app that ran the install, **the initiating package**, is a
   system app that holds `INSTALL_PACKAGES` and is not a store (`audit/Stores.kt`, or this maker's own), not the phone's
@@ -204,7 +204,7 @@ list of such apps: an app the phone's software installed and a store has updated
 Until these rows, the audit took the installer of record for the source: a store on record gave no finding, and Google Play
 or the maker's store on record turned the warning about a leaked or public system key into a note. Whoever installs over
 adb writes that name (`adb-names-store`), so an app put on a phone over USB could silence both. `StoreRecord`
-(`audit/Stores.kt`) now believes a store only as the initiating package. Its test runs over all 133 rows, with the lab's
+(android/app, `audit/StoreRecord.kt`; the stores are android/shared's `audit/Stores.kt`) now believes a store only as the initiating package. Its test runs over all 133 rows, with the lab's
 ordinary store as the one store known:
 
 | Android's record | Which rows | What the app says |

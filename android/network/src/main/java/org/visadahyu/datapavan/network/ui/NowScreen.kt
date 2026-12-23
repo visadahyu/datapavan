@@ -542,6 +542,7 @@ private fun AppRow(
                     style = MaterialTheme.typography.bodySmall,
                 )
             }
+            InstallMarkLines(named)
             Text(stringResource(R.string.now_state_now, stateName(app.now)), style = MaterialTheme.typography.bodyMedium)
             if (AppState.why(app.now) != 0) Text(whyName(AppState.why(app.now)), style = MaterialTheme.typography.bodyMedium)
             pacHandlerLine(view.proxies.pacHandler, app.uid)?.let { Text(lineText(it), style = MaterialTheme.typography.bodyMedium) }
@@ -1101,7 +1102,7 @@ private fun CannotSee() {
         for (line in listOf(
             R.string.cannot_see_sender, R.string.cannot_see_content, R.string.cannot_see_device, R.string.cannot_see_together,
             R.string.cannot_see_gaps, R.string.cannot_see_sizes, R.string.cannot_see_notification, R.string.cannot_see_in_use,
-            R.string.cannot_see_proxy,
+            R.string.cannot_see_proxy, R.string.cannot_see_installed,
         )) {
             Text("• " + stringResource(line), style = MaterialTheme.typography.bodyMedium)
         }

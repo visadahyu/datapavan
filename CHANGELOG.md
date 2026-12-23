@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+This is what Datapavan Basic and Datapavan Advanced 0.2.2, a small update that comes next, will hold, with what is merged
+before its cut. The larger release planned until 2026-12-23 as 0.2.2, "behaviour" (the sensor log, traffic shapes, apps'
+own connections and the transparency log of releases among it), is now 0.3.0 ([DESIGN.md §13.3](docs/DESIGN.md#133-v030-behaviour)).
+
 ### Added
 
 - "Your number and your SIM", a page under "Phone" in both editions and on the website (ADR 0050, decision 3): what a code by
@@ -19,6 +23,13 @@ All notable changes to this project are documented here. The format follows
   **Waiting for a SIM made for the lab:** which apps an operator installs or switches on when its SIM goes in, and what the
   SIM's own menu (the SIM Toolkit) is called, so Datapavan says nothing of either yet. The SIM's lines rest on Android's source
   for Android 10 to 17; a phone with two SIMs, an eSIM or a locked SIM has not been tried.
+- Advanced: "Now" and an app's history say when the phone's own software installed the version of an app you have, or when
+  Android's work set-up did (ADR 0050, decision 4), by the same rule as the app's page. It says how the app came, never whose
+  it is or who reads what it sends. Android keeps only the last installer, so an app that a store has updated since has no such
+  line, and Android 10 names nobody. Apps copied from another phone can have the line too. **Not seen yet with an app of a
+  real maker's or operator's.**
+- Advanced: the history of an app that came with the phone says so, on every version of Android, and beside it who installed
+  the version you have now, where it was updated since and Android names who.
 
 ### Changed
 
@@ -35,10 +46,11 @@ All notable changes to this project are documented here. The format follows
 - Advanced: after an update, Android can cut off every app in the VPN until the phone restarts (issue 441315112, fixed in Android
   17). Datapavan has its routes in two halves then, for some minutes and an hour at most, which that fault passes by; in
   that time an app that waits for connections can be reached from the same network, as with no VPN.
-- Advanced on Android 10: some of its first releases lose a little of the room they work in each time a VPN app asks whose a
-  connection is, and restart by themselves once it is used up (Google repaired it in March 2020). Datapavan reads in the
-  phone's own code whether it does, counts its questions, says in time that an update or a restart is needed, and stops asking
-  before the limit; with a tool in use, connections without a name go through it from then on (ADR 0066). 0.2.1 asks
+- Advanced on Android 10: most of its releases lose a little of the room they work in each time a VPN app asks whose a
+  connection is, and restart by themselves once it is used up. Google repaired it in March 2020, but in its own releases
+  alone: the line of the monthly security updates does not have the repair; Android 11 and later do. Datapavan reads in the
+  phone's own code whether it does, counts its questions, says in time that a restart is needed, or a newer Android, and
+  stops asking before the limit; with a tool in use, connections without a name go through it from then on (ADR 0066). 0.2.1 asks
   without counting.
 - An app that the phone's own software installed is no longer "Not from a known app store", whose text hints at a modified
   copy (ADR 0050, decision 1). Its page now says which of the phone's own apps installed it, which app Android records as

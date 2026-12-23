@@ -267,8 +267,8 @@ no_crash_since() {
 # Whether Android ended no process of the package $2 ($PKG by default), itself or one of its own as $2:network, for a
 # synchronous binder call that reached it while Android's freezer held it, since the mark $1 (log_mark). AOSP's
 # CachedAppOptimizer ends such a process at its next thaw from Android 12, where the freezer runs, with the reason
-# "Sync transaction while in frozen state" (android12-release to android14-release; android15-release at the thaw too),
-# and "Sync transaction while frozen" in android15-release's second path and at once on Android 17: either is the
+# "Sync transaction while in frozen state", and, by default in Android 14's newest release and in 15, 16 and 17, also while
+# it is still frozen, looked for every ten seconds at most, with "Sync transaction while frozen": either is the
 # events buffer's am_kill. The network part once read the audit's scan by such a call (ScanShare, BH1 unit 3); it asks
 # one way now. Returns 1 naming each end and the binder errors Android logged with the caller's name, 2 saying so where
 # the events buffer could not be read, which says nothing either way (BH1 unit 3's review, major 2).
@@ -1114,6 +1114,55 @@ setup_done() {
 profile_while_running() {
     adb shell run-as "$1" sh -c "'mkdir -p /data/data/$1/no_backup && printf $2 > /data/data/$1/no_backup/profile'" </dev/null
     grep -q "profile-applied true" <<<"$(adb shell dumpsys activity service "$1/org.visadahyu.datapavan.network.NetworkVpnService" profile-apply </dev/null | tr -d '\r')"
+}
+
+# Android's own keyguard, as its activity manager says: whether it shows and whether it is on its way out, "true false" and
+# the like; "unsaid" for a line the release does not have.
+keyguard_state() {
+    adb shell dumpsys activity activities </dev/null | tr -d '\r' | awk '
+        match($0, /mKeyguardShowing=(true|false)/) && !shows { shows = substr($0, RSTART + 17, RLENGTH - 17) }
+        match($0, /mKeyguardGoingAway=(true|false)/) && !leaves { leaves = substr($0, RSTART + 19, RLENGTH - 19) }
+        END { print (shows ? shows : "unsaid"), (leaves ? leaves : "unsaid") }'
+}
+
+# Unlocks the phone with its PIN $1, and sees it unlocked: up to three tries, nothing typed once the keyguard is gone.
+# - A PIN typed before the bouncer is up reaches nothing, on a slow runner a second after the wake (docs/ci-flakes.md,
+#   2026-12-01): each try waits longer for it, and types again.
+# - Android can take the PIN and never finish its keyguard's leaving: on CI run 51297487823 (Android 15) it folded the
+#   leaving into a transition of the launcher's that was under way, which the launcher played, so that nothing ended it.
+#   mKeyguardGoingAway then stays true with the keyguard still up, no PIN typed after it is read, and Android has no
+#   timeout for it: the screen is turned off, at which Android shows its keyguard anew, and the next try begins.
+# A release that does not say whether its keyguard shows keeps one try, unseen. Each further try is said on stderr. Fails
+# where the keyguard stays; what it last said is keyguard_state's.
+unlock_by_pin() {
+    local try state
+    for try in 1 2 3; do
+        adb shell input keyevent KEYCODE_WAKEUP </dev/null
+        sleep 1
+        adb shell wm dismiss-keyguard </dev/null >/dev/null 2>&1 || true
+        sleep "$try"
+        state=$(keyguard_state) || state="unsaid unsaid"
+        case $state in false*) return 0 ;; esac
+        adb shell input text "$1" </dev/null
+        adb shell input keyevent KEYCODE_ENTER </dev/null
+        for _ in 1 2 3 4 5; do
+            sleep 2
+            state=$(keyguard_state) || state="unsaid unsaid"
+            case $state in false* | unsaid*) return 0 ;; esac
+        done
+        if [ "$state" = "true true" ]; then
+            echo "  note: Android's keyguard is still on its way out 10 s after its PIN (try $try of 3)" >&2
+            # Not after the last try: the failure's evidence is to show the phone as it was left.
+            if [ "$try" -lt 3 ]; then
+                echo "  the screen is turned off and on" >&2
+                adb shell input keyevent KEYCODE_SLEEP </dev/null
+                sleep 2
+            fi
+        else
+            echo "  note: the phone's keyguard still shows 10 s after its PIN (try $try of 3)" >&2
+        fi
+    done
+    return 1
 }
 
 # The phone's screen turned off and on again, the keyguard dismissed where it has no PIN: under ADR 0047's profile the
