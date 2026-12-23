@@ -2,14 +2,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """The lab's own server for BH4's byte fixture (lab/byte-count/fixture): the other end of its traffic, and its own count.
 
-    lab/byte-count/server.py --port P --log FILE [--bind ADDRESS]
+    lab/byte-count/server.py --port P --log FILE [--serve FILE]
     lab/byte-count/server.py --self-test
 
 On TCP port P, one line, then bytes:
 
     down N CASE PACE     it writes N bytes (at most PACE a second, 0 for as fast as it goes) and closes
     up N CASE 0          it reads N bytes and answers "ok N"
-    GET /down/N/CASE     the same as down, as HTTP, for Android's DownloadManager
+    GET /down/N/CASE/PACE        the same as down, as HTTP, for Android's DownloadManager; the file --serve names, where
+                                 N is its size
     stream-down CASE WAY PACE    it writes until the other end is gone
     stream-up CASE WAY PACE      it reads until the other end is gone
 
@@ -24,13 +25,13 @@ On UDP port P, one datagram each:
 WAY is what the fixture says of the way the bytes left the device, "inside" the tunnel or "direct"; the count is kept by it.
 
 Each transfer is a line of JSON in FILE: its case, its operation, the bytes of payload and the datagrams the server itself
-wrote or read, and whether it ended whole. It keeps no address and none of what it reads. It listens on 127.0.0.1 by
-default, which the emulator reaches as 10.0.2.2; for the lab's phone, --bind names the lab's computer's address on the
-phone's network.
+wrote or read, and whether it ended whole. It keeps no address and none of what it reads. It listens on 127.0.0.1, which
+the emulator reaches as 10.0.2.2.
 """
 import argparse
 import collections
 import json
+import pathlib
 import random
 import signal
 import socket
@@ -46,16 +47,17 @@ BLOCK = random.Random(4).randbytes(64 * 1024)
 
 
 class Server:
-    def __init__(self, port, log, bind="127.0.0.1"):
+    def __init__(self, port, log, served=b""):
         self.tcp = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self.tcp.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        self.tcp.bind((bind, port))
+        self.tcp.bind(("127.0.0.1", port))
         self.port = self.tcp.getsockname()[1]
         self.tcp.listen(16)
         self.udp = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.udp.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 1 << 21)
-        self.udp.bind((bind, self.port))
+        self.udp.bind(("127.0.0.1", self.port))
         self.log = log
+        self.served = served
         self.lock = threading.Lock()
         self.stopping = threading.Event()
         self.came = {}
@@ -102,10 +104,10 @@ class Server:
                     parts = words[1].strip("/").split("/")
                     while stream.readline(4096).strip():
                         pass
-                    if len(parts) == 3 and parts[0] == "down" and parts[1].isdigit():
+                    if len(parts) == 4 and parts[0] == "down" and parts[1].isdigit() and parts[3].isdigit():
                         conn.sendall((f"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {parts[1]}\r\n"
                                       "Cache-Control: no-store\r\nConnection: close\r\n\r\n").encode())
-                        self.down(conn, int(parts[1]), parts[2], 0, "download")
+                        self.down(conn, int(parts[1]), parts[2], int(parts[3]), "download")
                     else:
                         conn.sendall(b"HTTP/1.1 404 Not Found\r\nContent-Length: 0\r\nConnection: close\r\n\r\n")
             except OSError:
@@ -114,9 +116,11 @@ class Server:
     def down(self, conn, count, case, pace, op):
         left, begun = count, time.monotonic()
         most = len(BLOCK) if not pace else max(1, min(len(BLOCK), pace // 10))
+        file = self.served if op == "download" and count == len(self.served) else None
         try:
             while left:
-                left -= conn.send(BLOCK[: min(left, most)])
+                part = BLOCK[: min(left, most)] if file is None else file[count - left : count - left + most]
+                left -= conn.send(part)
                 if pace:
                     ahead = (count - left) / pace - (time.monotonic() - begun)
                     if ahead > 0:
@@ -217,7 +221,7 @@ def self_test():
         return total
 
     with tempfile.TemporaryFile("w+", encoding="utf-8") as log:
-        server = Server(0, log)
+        server = Server(0, log, b"update!" * 10000)
         server.start()
         at = ("127.0.0.1", server.port)
         with socket.create_connection(at, timeout=5) as s:
@@ -236,9 +240,12 @@ def self_test():
             s.shutdown(socket.SHUT_WR)
             assert s.recv(64) == b"", "a short upload was answered as whole"
         with socket.create_connection(at, timeout=5) as s:
-            s.sendall(b"GET /down/5000/c HTTP/1.1\r\nHost: lab\r\n\r\n")
+            s.sendall(b"GET /down/5000/c/0 HTTP/1.1\r\nHost: lab\r\n\r\n")
             head, _, body = b"".join(iter(lambda: s.recv(65536), b"")).partition(b"\r\n\r\n")
             assert head.startswith(b"HTTP/1.1 200") and b"Content-Length: 5000" in head and len(body) == 5000
+        with socket.create_connection(at, timeout=5) as s:
+            s.sendall(b"GET /down/70000/file/0 HTTP/1.1\r\nHost: lab\r\n\r\n")
+            assert b"".join(iter(lambda: s.recv(65536), b"")).partition(b"\r\n\r\n")[2] == b"update!" * 10000
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
             s.settimeout(3)
             s.connect(at)
@@ -276,7 +283,7 @@ def self_test():
         noted = {(r["case"], r["op"], *([r["way"]] if "way" in r else [])): (r["payload"], r["datagrams"], r["whole"]) for r in map(json.loads, log)}
         assert noted.pop(("g", "stream-down", "inside"))[0] >= 60000
         want = {("a", "tcp-down"): (300000, 0, True), ("paced", "tcp-down"): (30000, 0, True), ("b", "tcp-up"): (200000, 0, True),
-                ("short", "tcp-up"): (1000, 0, False), ("c", "download"): (5000, 0, True), ("d", "udp-down"): (24000, 20, True),
+                ("short", "tcp-up"): (1000, 0, False), ("c", "download"): (5000, 0, True), ("file", "download"): (70000, 0, True), ("d", "udp-down"): (24000, 20, True),
                 ("e", "udp-up"): (8400, 7, True), ("f", "datagrams", "inside"): (2400, 2, True),
                 ("f", "datagrams", "direct"): (1200, 1, True), ("g", "stream-up", "direct"): (5000, 0, True)}
         assert noted == want, noted
@@ -287,7 +294,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--port", type=int)
     parser.add_argument("--log")
-    parser.add_argument("--bind", default="127.0.0.1")
+    parser.add_argument("--serve")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
@@ -299,7 +306,7 @@ def main():
     for sign in (signal.SIGTERM, signal.SIGINT):
         signal.signal(sign, lambda *_: stop.set())
     with open(args.log, "a", encoding="utf-8") as log:
-        server = Server(args.port, log, args.bind)
+        server = Server(args.port, log, pathlib.Path(args.serve).read_bytes() if args.serve else b"")
         server.start()
         print(f"the byte server listens on port {server.port}, TCP and UDP", flush=True)
         stop.wait()

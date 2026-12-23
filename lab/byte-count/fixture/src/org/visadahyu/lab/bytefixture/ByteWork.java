@@ -4,7 +4,6 @@ import android.content.Context;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.net.NetworkCapabilities;
-import android.net.TrafficStats;
 import android.os.Bundle;
 import android.os.Process;
 import android.os.SystemClock;
@@ -21,10 +20,9 @@ import android.util.Log;
  *
  * The extra {@code net} says which network the app must have first, as Android gives it to the app: {@code vpn},
  * {@code direct} (no VPN) or {@code any}; it is waited for, 30 s at most, before each operation. {@code pace} is the most
- * bytes a second of a TCP download or stream, 0 for as fast as it goes; {@code every} the microseconds between two
+ * bytes a second of a download or stream, 0 for as fast as it goes; {@code every} the microseconds between two
  * {@code datagrams}; {@code pause} the milliseconds between operations;
- * {@code tries} how often a broken TCP operation is asked again for the rest of its bytes (a network that changes);
- * {@code tag} the tag, in hexadecimal, the app sets on its own sockets, as any app may (TrafficStats).
+ * {@code tries} how often a broken TCP operation is asked again for the rest of its bytes (a network that changes).
  *
  * One line per operation goes to the device's log under the tag ByteFixture, and one when the case is done:
  *
@@ -80,8 +78,6 @@ final class ByteWork implements Runnable {
         }
         String net = extras.getString("net", "any");
         int pause = number("pause", 0);
-        String tag = extras.getString("tag");
-        if (tag != null) TrafficStats.setThreadStatsTag(Integer.parseUnsignedInt(tag, 16));
         for (String item : extras.getString("do", "").split(",")) {
             String[] parts = item.split(":");
             if (parts.length != 2 || !parts[1].matches("[0-9]{1,9}")) {
@@ -129,7 +125,7 @@ final class ByteWork implements Runnable {
                 new ByteTraffic(extras.getString("server"), name, number("pace", 0), number("tries", 1)).move(op, asked, moved);
                 break;
             case "download":
-                ByteAndroid.download(context, extras.getString("server"), name, asked, moved);
+                ByteAndroid.download(context, extras.getString("server"), name, asked, number("pace", 0), moved);
                 break;
             case "dns":
                 ByteAndroid.lookUp(extras.getString("run"), name, asked, moved);

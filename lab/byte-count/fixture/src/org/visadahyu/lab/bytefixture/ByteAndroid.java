@@ -15,9 +15,9 @@ final class ByteAndroid {
 
     private ByteAndroid() {}
 
-    static void download(Context context, String server, String name, long asked, ByteWork.Moved moved) throws Exception {
+    static void download(Context context, String server, String name, long asked, int pace, ByteWork.Moved moved) throws Exception {
         java.net.InetSocketAddress at = ByteTraffic.address(server);
-        Uri uri = Uri.parse("http://" + at.getHostString() + ":" + at.getPort() + "/down/" + asked + "/" + name);
+        Uri uri = Uri.parse("http://" + at.getHostString() + ":" + at.getPort() + "/down/" + asked + "/" + name + "/" + pace);
         DownloadManager manager = context.getSystemService(DownloadManager.class);
         long id = manager.enqueue(new DownloadManager.Request(uri)
                 .setTitle("Byte fixture (lab)")

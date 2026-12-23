@@ -5,9 +5,9 @@
     (lab/byte-count/server.py), and that reads Android's counts by the calls Datapavan makes (ADR 0022, ADR 0025).
     lab/byte-count/run.sh drives it over adb; nothing in it is shipped.
 
-    The same APK is built under three packages (fixture/build.sh, by aapt2's renaming of the manifest's package): one
-    that stays inside the tunnel, one that Datapavan Advanced leaves out of it (ADR 0041), and one that only reads, so
-    that what a reading costs is never counted with what an app moved.
+    The same APK is built under four packages (fixture/build.sh, by aapt2's renaming of the manifest's package): one
+    that stays inside the tunnel, one that Datapavan Advanced leaves out of it (ADR 0041), one that reads the counts, and
+    one that Android updates in the run, with an APK it fetched by its DownloadManager for it.
 
     It logs its own counts, never a destination other than the lab's server, whose address the run gives it. What it
     downloads through Android's DownloadManager goes to its own folder and is removed at once.

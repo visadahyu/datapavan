@@ -5,7 +5,7 @@
 #   lab/byte-count/build.sh
 #
 #   build/byte-count/advanced.apk    Advanced's debug build
-#   build/byte-fixture/*.apk         the three fixtures (lab/byte-count/fixture/build.sh)
+#   build/byte-fixture/*.apk         the fixtures (lab/byte-count/fixture/build.sh)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
