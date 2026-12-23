@@ -121,12 +121,13 @@ subscriptions; the audit asks nothing where the device declares no telephony, an
 
 | Case | What the audit says |
 | --- | --- |
-| No SIM | "Android shows no SIM, and no eSIM in use." |
+| No SIM, on a phone whose every slot Android calls absent | "Android shows no SIM, and no eSIM in use." |
+| No SIM, on a phone with an eSIM chip and no eSIM in use | "Android shows no SIM that it can read now. The phone may have none in use, ..." Android's last state of such a slot is "not ready", not "absent", so with no default SIM it answers "unknown" (`SubscriptionInfoUpdater.handleSimNotReady` at Android 10, `UiccController` at 17), as for a SIM that is off or in error. |
 | Two SIMs | The default one, and a line that says so. On such a phone the plain calls answer for different SIMs: `getSimOperator` takes the one for data first, `getSimOperatorName` the default. The audit asks for one SIM by its subscription, so the name and the codes are the same SIM's. |
 | An eSIM in use | The same as a card. Whether it is an eSIM cannot be told without `READ_PHONE_STATE`, and is not claimed. |
-| Airplane mode | The operator, where the phone still reads the SIM with its radio off. Where the radio goes away altogether, Android drops the card: the state is then not "ready", and the line says that airplane mode is on. Which phones do which is not measured. |
+| Airplane mode | The operator, where the phone still reads the SIM with its radio off. Where the radio goes away altogether, Android drops the card: the state is then not "ready", and the line says that airplane mode is on and that no SIM can be read. Which phones do which is not measured. |
 | Waiting for its PIN or PUK | "The SIM is locked." |
-| Anything else | "Android does not show the SIM now." |
+| Off in the settings, blocked for good, locked to a network, in error, or not ready yet | "Android shows no SIM that it can read now. The phone may have none in use, or the SIM may be off or not ready yet." |
 
 An operator's name or code left over from before counts for nothing unless the SIM is ready. Nothing of this is kept: it lives
 in the facts of one audit, in memory. The build refuses the calls that give a phone number, an IMSI or an ICCID

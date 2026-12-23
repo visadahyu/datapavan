@@ -19,7 +19,10 @@ enum class SimState {
 
     READY,
 
-    /** Anything else: not read yet, the radio off, a card in error, or no answer. */
+    /**
+     * Anything else: not read yet, off, the radio off, a card in error or no answer; and an eSIM chip with no eSIM in use,
+     * whose slot Android calls not ready rather than absent.
+     */
     UNREADABLE,
 }
 

@@ -37,6 +37,9 @@ JUDGING = re.compile(
 # What a line keeps when its words change, in this order (the unit's one review). The English is held; the translations
 # follow it (ADR 0030).
 KEEPS = {
+    # Said of a SIM not ready, and as well of a phone with an eSIM chip and no eSIM in use, whose state Android calls unknown.
+    "sim_unreadable": ["shows no SIM that it can read now", "may have none in use"],
+    "sim_unreadable_airplane": ["Airplane mode is on", "shows no SIM that it can read now", "may have none in use"],
     # Another way in comes before one is taken away.
     "number_instead_after": ["First save the backup codes", "Then turn off SMS codes", "lock you out, leave SMS codes on"],
     "number_accounts_recovery": ["First set another way back", "Then remove your phone number"],

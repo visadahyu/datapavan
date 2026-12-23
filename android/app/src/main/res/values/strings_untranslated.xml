@@ -88,8 +88,8 @@
     <string name="sim_no_operator">Android reads the SIM but gives no name or code of its operator.</string>
     <string name="sim_absent">Android shows no SIM, and no eSIM in use.</string>
     <string name="sim_locked">The SIM is locked. Android shows its operator once you enter its PIN.</string>
-    <string name="sim_unreadable">Android does not show the SIM now, so its operator is not known here. Open Datapavan again later to see it.</string>
-    <string name="sim_unreadable_airplane">Airplane mode is on, and Android does not show the SIM now. Some phones read it only with airplane mode off.</string>
+    <string name="sim_unreadable">Android shows no SIM that it can read now. The phone may have none in use, or the SIM may be off or not ready yet.</string>
+    <string name="sim_unreadable_airplane">Airplane mode is on, and Android shows no SIM that it can read now. The phone may have none in use, or read it only with airplane mode off.</string>
     <string name="sim_no_radio">This device has no mobile radio, so it has no SIM.</string>
     <!-- "Carrier privileges" is Android's term for the rights a SIM can give an app. The self-check of Datapavan's own. -->
     <string name="sim_privileges_none">A SIM can give an app special rights on the phone (carrier privileges). Android says that Datapavan has none, as it should be.</string>
