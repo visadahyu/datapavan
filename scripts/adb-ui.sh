@@ -1445,16 +1445,52 @@ screen_has_holding() {
     grep -q "text=\"[^\"]*$1" <<<"$screen"
 }
 
-# Taps the element of a new dump whose text holds $1, as a row of the network part's "Now", whose texts the screen may
-# read as one; the isolates around a package name are dropped first.
+# Taps the element whose text holds $1, as a row of the network part's "Now", whose texts the screen may read as one; the
+# isolates around a package name are dropped first. scripts/tap-holding-test.sh holds it to what follows.
+# - Where the screen does not show it, it is looked for from the list's top down, by drag_up's half screens, which do not
+#   fling: what "Now" says above its rows pushes them below the first screen (CI run 51326479041, Android 12: the section
+#   "Without the VPN" and the line on usage access), and network_now leaves the list at its top.
+# - No step is made on a dump that was not written, and the search ends where two half screens in a row changed nothing,
+#   the list's foot, or after 40.
+# - An element in the screen's lowest eighth, where the gesture bar takes a tap, is moved up first, once; one that the
+#   list's edge cuts is tapped where it shows (shown_part); one listed with empty bounds is scrolled to.
 tap_holding() {
-    local bounds
-    dump_screen || return 1
-    bounds=$(adb shell cat "$DUMP" | LC_ALL=C sed 's/\xe2\x81[\xa6-\xa9]//g' | grep -o "text=\"[^\"]*$1[^\"]*\"[^>]*bounds=\"[^\"]*\"" | sed -n 1p |
-        grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ') || return 1
-    [ -n "$bounds" ] || return 1
-    set -- $bounds
-    adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+    local bounds height screen last="" same=0 raised="" top="" read=0
+    height=$(adb shell wm size </dev/null | tr -d '\r' | sed -n 's/.*x\([0-9]*\)$/\1/p' | tail -1)
+    for _ in $(seq 1 40); do
+        if ! dump_screen || ! screen=$(adb shell cat "$DUMP" </dev/null 2>/dev/null) || [ -z "$screen" ]; then
+            sleep 1
+            continue
+        fi
+        read=$((read + 1))
+        bounds=$(LC_ALL=C sed 's/\xe2\x81[\xa6-\xa9]//g' <<<"$screen" | grep -o "text=\"[^\"]*$1[^\"]*\"[^>]*bounds=\"[^\"]*\"" | sed -n 1p |
+            grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | paste -sd ' ') || bounds=""
+        # shellcheck disable=SC2086 # the bounds are four words
+        [ -z "$bounds" ] || bounds=$(shown_part $bounds) || bounds=""
+        if [ -n "$bounds" ]; then
+            if [ -z "$raised" ] && [ "${bounds##* }" -gt $((height * 7 / 8)) ]; then
+                raised=1
+                drag_up
+                continue
+            fi
+            # shellcheck disable=SC2086 # as above
+            set -- $bounds
+            adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )) </dev/null
+            return
+        fi
+        if [ -z "$top" ]; then
+            top=1
+            scroll_to_top
+            sleep 1
+            continue
+        fi
+        if [ "$screen" = "$last" ]; then same=$((same + 1)); else same=0; fi
+        [ "$same" -lt 2 ] || break
+        last=$screen
+        drag_up
+    done
+    echo "tap_holding: nothing that holds $1 to tap in $read dumps, from the list's top down$([ "$same" -lt 2 ] || echo " to its foot")" >&2
+    return 1
 }
 
 # Waits until the audit overview shows, in any language, past its loading screen.
