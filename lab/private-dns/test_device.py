@@ -8,6 +8,7 @@ names, and TEST_HOST the run's --host. TEST_KIND says how it takes strict mode b
     no-names  no name ever resolves in strict mode
 """
 import fcntl
+import importlib.util
 import json
 import os
 import sys
@@ -17,6 +18,9 @@ DEVICE, HOST, KIND = os.environ["TEST_DEVICE"], os.environ["TEST_HOST"], os.envi
 UNIT = 0.5  # the wait after the first refusal, in seconds, a second on Android
 FLAG = "networkmonitor_async_privdns_resolution"
 PROVIDER = "resolver.dnslab.test"
+spec = importlib.util.spec_from_file_location("read", os.path.join(os.path.dirname(os.path.abspath(__file__)), "read.py"))
+read = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(read)
 
 
 def path(name):
@@ -72,6 +76,9 @@ def join(state):
 
 
 def answer(state, said):
+    if "cmd notification post" in said:
+        state["shown"] = said.split("private-dns '")[1].rstrip("'")
+        return ""
     if "log -t private-dns-lab" in said:
         write("private-dns-lab", said.split("'")[1])
     if "private_dns_mode" in said:
@@ -106,6 +113,14 @@ def answer(state, said):
         if " put " in said:
             state["set_flag"] = True
         return "1" if state["set_flag"] else "null"
+    if said == "dumpsys notification --noredact":
+        return f"  extras={{\n    android.bigText=String ({state['shown']})\n"
+    if said == "dumpsys account":
+        return "User UserInfo{0:Owner:4c13}:\n  Accounts: 0\n"
+    if said.startswith("date "):
+        return time.strftime("%H:%M:%S")
+    if said.startswith("pkill"):
+        state["recording"] = False
     if said == "id -u":
         return "0"
     if said.startswith("getprop "):
@@ -133,7 +148,7 @@ def main():
     if words == ["make"]:
         with open(path("state"), "w", encoding="ascii") as file:
             json.dump({"wifi": True, "network": 100, "mode": "off", "handed": False, "kept": False, "validated": True, "due": None,
-                       "wait": UNIT, "flag": False, "set_flag": False}, file)
+                       "wait": UNIT, "flag": False, "set_flag": False, "shown": "", "recording": False}, file)
         open(path("log"), "w", encoding="ascii").close()
         return
     if words[0] == "logcat":
@@ -144,6 +159,21 @@ def main():
                 sys.stdout.write(log.read())
                 sys.stdout.flush()
                 time.sleep(0.05)
+    if words[:2] == ["shell", "screenrecord"]:
+        began = time.time()
+        locked(lambda state: state.update(recording=True))
+        while locked(lambda state: state["recording"]):
+            time.sleep(0.05)
+        with open(path("film"), "wb") as film:
+            film.write(read.made_up_film(int(time.time() - began)))
+        return
+    if words[0] == "pull":
+        os.replace(path("film"), words[2])
+        return
+    if words[0] == "bugreport":
+        with open(path("log"), encoding="ascii") as log, open(words[1], "wb") as report:
+            report.write(read.made_up_report(log.read()))
+        return
     if words[0] == "shell":
         said = locked(lambda state: answer(state, " ".join(words[1:])))
         if said:

@@ -2,11 +2,13 @@
 # Strict Private DNS turned off and on again with the same provider, on Android alone: no app of this project's is on the
 # emulator. The question, the rounds' kinds and what is made of them are read.py's.
 #
-#   ANDROID_SERIAL=emulator-NNNN lab/private-dns/run.sh --host DIR --out DIR [--kinds "KIND ..."]
+#   ANDROID_SERIAL=emulator-NNNN lab/private-dns/run.sh --host DIR --out DIR [--kinds "KIND ..." | --film]
 #
 #   --host   host.sh's folder: the provider's log, and its mode, which the rounds change
 #   --out    where the run's files go (made; an existing run there is refused); summary.txt is what it came to
 #   --kinds  other rounds than the run's own
+#   --film   one round alone, filmed (Android 16): OUT/film holds the screen's film, the shown lines as text (steps.txt), pictures
+#            and `adb bugreport` after it
 #
 # The emulator is one that adb may make root, started with -dns-server 10.153.53.1 once host.sh runs. The run makes the lab's
 # test CA one of its system certificates, by a mount that a restart takes away (as scripts/verify-private-dns.sh), and turns its
@@ -23,17 +25,21 @@ IMAGES=${EMULATOR_IMAGES:-$ROOT/lab/sensor-log/emulator-images.tsv}
 # stays off; when the run begins no more rounds.
 WATCH=${PRIVATE_DNS_WATCH:-45} LONG=${PRIVATE_DNS_LONG:-480} WAITED=${PRIVATE_DNS_WAITED:-4} OFF=${PRIVATE_DNS_OFF:-2} UNTIL=${PRIVATE_DNS_UNTIL:-2280}
 
-HOST="" OUT="" KINDS=""
-usage() { sed -n '5,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+HOST="" OUT="" KINDS="" FILM=""
+usage() { sed -n '5,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case $1 in
         --host) HOST=${2:-}; shift 2 ;;
         --out) OUT=${2:-}; shift 2 ;;
         --kinds) KINDS=${2:-}; shift 2 ;;
+        --film) FILM=1; shift ;;
         *) usage ;;
     esac
 done
 [ -n "${ANDROID_SERIAL:-}" ] && [ -n "$HOST" ] && [ -n "$OUT" ] || usage
+[ -z "$FILM" ] || [ -z "$KINDS" ] || usage
+# One wait more before a film's round turns strict mode off, 8 s and then 16: opening the page for the picture takes some seconds.
+[ -z "$FILM" ] || WAITED=${PRIVATE_DNS_WAITED:-8}
 [ -s "$HOST/provider.log" ] || { echo "no provider runs in $HOST: lab/private-dns/host.sh" >&2; exit 2; }
 [ ! -e "$OUT/run.txt" ] || { echo "$OUT already holds a run" >&2; exit 2; }
 mkdir -p "$OUT"
@@ -41,9 +47,10 @@ mkdir -p "$OUT"
 # shellcheck source=scripts/emulator-networks.sh
 . "$ROOT/scripts/emulator-networks.sh"
 is_emulator || { echo "this runs on an emulator only" >&2; exit 2; }
-LOGCAT=""
+LOGCAT="" RECORDER=""
 finish() {
     [ -z "$LOGCAT" ] || kill "$LOGCAT" 2>/dev/null || true
+    [ -z "$RECORDER" ] || kill "$RECORDER" 2>/dev/null || true
     ad shell settings put global private_dns_mode off >/dev/null 2>&1 || true
     # A run cut short is read as far as it went.
     cp "$HOST/provider.log" "$OUT/provider.log" || true
@@ -59,6 +66,53 @@ event() { printf '%s\t%s\t%s\n' "$(now)" "$ROUND" "$(IFS=$'\t'; echo "$*")" >>"$
 step() {
     event "$1"
     ad shell "log -t private-dns-lab 'round $ROUND $1'; ${2:-true}" >/dev/null
+    [ -z "${2:-}" ] || show "\$ $2"
+}
+
+# The film. Android's own recorder writes the time over the picture (screenrecord --bugreport). What adb's shell was told and what it
+# answered stand on the screen as a notification of the shell's, the newest line first, and in steps.txt; Android's page
+# "Network & internet", whose row "Private DNS" says whether the provider is reached, is opened between them.
+SHOWN="" PICTURES=0 FILM_FILE=/data/local/tmp/private-dns.mp4
+show() {
+    [ -n "$FILM" ] || return 0
+    local line
+    line="$(ad shell date +%H:%M:%S | tr -d '\r') $(tr -d "'" <<<"$1")"
+    echo "$line" >>"$OUT/film/steps.txt"
+    SHOWN=$(printf '%s\n%s\n' "$line" "$SHOWN" | sed -n 1,12p)
+    ad shell "su shell cmd notification post -S bigtext -t 'adb shell, the newest first' private-dns '$SHOWN'" >/dev/null || true
+}
+picture() {
+    PICTURES=$((PICTURES + 1))
+    timeout -k 2 40 adb exec-out screencap -p </dev/null >"$OUT/film/picture-$PICTURES-$1.png" || true
+}
+settings_page() {
+    [ -n "$FILM" ] || return 0
+    ad shell "cmd statusbar collapse; am start -a android.settings.WIRELESS_SETTINGS; sleep 2; input swipe 540 1600 540 800 400; sleep 2" >/dev/null || true
+    picture "settings-$1"
+    ad shell "cmd statusbar expand-notifications" >/dev/null || true
+}
+film_on() {
+    # The emulator's screen and its bug report hold no person's data: it has no account.
+    ad shell dumpsys account | tr -d '\r' | grep -E '^ *Accounts: 0$' >/dev/null || die "the emulator has an account, or does not say: it is not filmed"
+    ad shell "logcat -G 16M; svc power stayon true; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard" >/dev/null
+    adb shell screenrecord --bugreport --bit-rate 4000000 --time-limit 0 "$FILM_FILE" </dev/null >"$OUT/film/screenrecord.txt" 2>&1 &
+    RECORDER=$!
+    sleep 2
+    kill -0 "$RECORDER" 2>/dev/null || die "Android's recorder did not run: $(head -c 300 "$OUT/film/screenrecord.txt")"
+    event film-on
+    show "\$ settings put global private_dns_specifier $PROVIDER"
+}
+recorded() { ! kill -0 "$RECORDER" 2>/dev/null; }
+film_off() {
+    local last
+    last=$(tail -n 1 "$OUT/film/steps.txt")
+    sleep 3
+    picture lines
+    if ad shell dumpsys notification --noredact | tr -d '\r' | grep -F -- "$last" >/dev/null; then event film-shown yes; else event film-shown no; fi
+    ad shell pkill -INT screenrecord || true
+    within 30 recorded || event note "Android's recorder did not end"
+    event film-off
+    timeout -k 5 120 adb pull "$FILM_FILE" "$OUT/film/film.mp4" </dev/null >/dev/null || true
 }
 provider() { echo "$1" >"$HOST/mode"; }
 STRICT="settings put global private_dns_mode hostname" PLAIN="settings put global private_dns_mode off"
@@ -73,10 +127,17 @@ validated() { [[ "$(now_state)" == *$'\tvalidated=true\t'* ]]; }
 NAMES=1000
 lookup() {
     NAMES=$((NAMES + 1))
-    LOOKED_UP=$(ad shell "ping -c 1 -W 1 name-$NAMES.dnslab.test 2>&1" | tr -d '\r' | sed -n "s/^PING name-$NAMES\.dnslab\.test (\([0-9.]*\)).*/\1/Ip" | head -1) || true
+    PING=$(ad shell "ping -c 1 -W 1 name-$NAMES.dnslab.test 2>&1" | tr -d '\r') || true
+    LOOKED_UP=$(sed -n "s/^PING name-$NAMES\.dnslab\.test (\([0-9.]*\)).*/\1/Ip" <<<"$PING" | head -1) || true
     [ "$LOOKED_UP" = "10.53.0.$((NAMES % 256))" ]
 }
-name() { if lookup; then event name "$1" ok "$LOOKED_UP"; else event name "$1" none "${LOOKED_UP:--}"; return 1; fi; }
+name() {
+    local status=0
+    lookup || status=1
+    if [ "$status" = 0 ]; then event name "$1" ok "$LOOKED_UP"; else event name "$1" none "${LOOKED_UP:--}"; fi
+    show "\$ ping -c 1 -W 1 name-$NAMES.dnslab.test: ${PING%%$'\n'*}"
+    return "$status"
+}
 refused() { [ "$(python3 -I "$HERE/read.py" waited "$OUT/logcat.txt" "$ROUND" "$NETWORK")" -ge "$WAITED" ]; }
 
 no_wifi() { ! up WIFI; }
@@ -114,6 +175,7 @@ keep_state() {
     said=$(now_state)
     NETWORK=${said#network=} NETWORK=${NETWORK%%$'\t'*}
     event state "$1" "$said"
+    show "# dumpsys connectivity: $(tr '\t' ' ' <<<"$said")"
     mv "$OUT/account.txt" "$ROUND_OUT/$1-connectivity.txt"
     ad shell dumpsys dnsresolver 2>/dev/null | tr -d '\r' | gzip -9 >"$ROUND_OUT/$1-dnsresolver.txt.gz" || true
 }
@@ -123,6 +185,7 @@ round() {
     event begin "$kind"
     footing || { event not-made "the network was not validated with strict mode off"; return 0; }
     if [ "$kind" = answered ]; then provider answer; else provider refuse; fi
+    [ "$kind" != film ] || film_on
     step on "$STRICT"
     if [ "$kind" = answered ]; then
         watch before 60 && validated || { event not-made "Android did not validate the network by a provider that answers"; return 0; }
@@ -130,9 +193,12 @@ round() {
     else
         name before || true
         keep_state before
-        # From here to strict mode's return nothing may wait: Android tries again twice as long after its last refusal.
+        settings_page refused
+        # From here to strict mode's return nothing may wait: Android tries again twice as long after its last refusal. (A film's
+        # lines take some tenths of a second; the reader sets the round aside where the try came first.)
         within 90 refused || { event not-made "Android never waited $WAITED s between two refused tests"; return 0; }
         provider answer
+        show "# PROBE_PRIVDNS failed again, $WAITED s after the last; from now on the provider answers it"
     fi
     if [ "$kind" = untouched ]; then
         step answers
@@ -145,6 +211,7 @@ round() {
     watch watch "$seconds" || true
     keep_state watched
     step watched
+    settings_page off-and-on
     case $kind in
         toggled-off)
             step ending-off "$PLAIN"
@@ -154,13 +221,15 @@ round() {
             watch after "$WATCH" || true
             keep_state after
             ;;
-        toggled-* | async)
+        toggled-* | async | film)
+            show "# Wi-Fi off and on"
             wifi_off_on || event note "Wi-Fi did not come back"
             event ending wifi
             watch after "$WATCH" || true
             keep_state after
             ;;
     esac
+    [ "$kind" != film ] || { settings_page after-wifi; film_off; }
     event end
 }
 
@@ -191,7 +260,10 @@ fi
 adb_as_root || die "adb could not run as root: ${ADB_ROOT_SAID:-adb root said nothing}"
 certificates || die "the lab's test CA could not be put among the system's certificates"
 
-if [ -z "$KINDS" ]; then
+if [ -n "$FILM" ]; then
+    KINDS=film
+    mkdir "$OUT/film"
+elif [ -z "$KINDS" ]; then
     KINDS="answered toggled-off untouched toggled-wifi toggled-off toggled-wifi answered toggled-off untouched toggled-wifi toggled-off toggled-wifi answered untouched toggled-long"
     # From Android 15 the monitor has another way to look the provider up, off unless this flag says otherwise.
     [ "$SDK_INT" -lt 35 ] || KINDS="$KINDS async async"
@@ -238,6 +310,9 @@ for kind in $KINDS; do
 done
 sleep 1
 cp "$HOST/provider.log" "$OUT/provider.log"
+# After the film, so that Android's own report holds the log of all that is on it.
+[ -z "$FILM" ] || timeout -k 5 900 adb bugreport "$OUT/film/bugreport.zip" </dev/null >"$OUT/film/bugreport.txt" 2>&1 || true
 status=0
 python3 -I "$HERE/read.py" run "$OUT" || status=$?
+[ -z "$FILM" ] || python3 -I "$HERE/read.py" film "$OUT" | tee -a "$OUT/summary.txt" || status=2
 exit "$status"
