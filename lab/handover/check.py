@@ -34,7 +34,9 @@ the routes whole after an update.
 What a setup costs an app is told of every case in which the tunnel is set up while it runs: how often its open connection broke
 off, and how often Android's netd destroyed the TCP sockets on the tunnel's address, by IP version. Where the engine keeps its
 flows (KEEPS) it may destroy none on the IPv4 one: it did where the engine closed the old tunnel too early
-(NetworkVpnService.setUpAgain; ADR 0044). The IPv6 one is Android's own.
+(NetworkVpnService.setUpAgain; ADR 0044). The IPv6 one is Android's own. The count is netd's own log line, which no image from
+android-16.0.0_r4 on writes: so a run in which it did not come in the cases of ENDS either, where the list or the addresses change and
+netd destroys at the least the engine's listener each time (seen on 10, 12, 14 and 15), is not judged.
 
 In the case address-back the tunnel has its spare addresses, as after a network that used the common ones, and none uses them
 now: it keeps them, and has the common ones at its next start (ADR 0041, amended on 2026-12-22). In the case mtu the emulator's
@@ -133,6 +135,8 @@ GAPS, SETUPS = {"list": "times", "together": 2, "kept": "times", "address": "tim
     "list", "together", "kept", "address", "whole", "spared", "busy", "itself", "quietly")
 # Of those, the ones in which Android keeps the VPN's network and the engine its flows.
 KEEPS = ("kept", "whole", "spared", "busy", "itself")
+# And the ones that must bring netd's word that it destroyed connections: without it in any, its silence in KEEPS says nothing.
+ENDS = ("list", "address")
 # For how many seconds at the least a case must go on once its tunnel is back, to be judged.
 JUDGED = 0.5
 # How a tunnel comes back after a wipe (ADR 0047, decision 7, amended on 2026-12-22): with the wipe's frozen copy or not, and
@@ -679,6 +683,10 @@ def check(run):
         bad = run.filter[name] == "held" or 2 * int(said["connections"]) < int(said["asked"])
         failed |= bad
         lines.append(f"{'FAIL' if bad else 'ok  '} {name}: Android lets the network part have its answers")
+    kept, ended = ([name for name in run.destroyed if CASES[name][1] in kinds] for kinds in (KEEPS, ENDS))
+    if kept and not any(sum(run.destroyed[name]) for name in ended):
+        missing.append(f"missing: netd's word that it destroyed connections came in none of {', '.join(ended) or 'the cases that must bring it, which did not run'}: "
+                       f"what it says of {', '.join(kept)} cannot be told on this image (ADR 0044, \"What netd does\")")
     lines += missing
     code = 2 if missing else 1 if failed else 0
     lines.append({0: "PASS", 1: "FAIL: something left outside the tunnel where nothing may, or a start or a return was not as it should",
@@ -903,7 +911,8 @@ class MadeUp:
             self.ip(6, "10.0.2.15", "10.0.2.2", 42000, self.ports[1], self.mark(name, "tcp-open", 11, "inside", 52000))
         opened = {"tcp-open": 2 if fault == "cut" else times + 1 if done == "kept" else 1, "udp-open": 2 if fault == "cut-udp" else 1}
         if done in SETUPS and fault != "not-counted":
-            events.append(f"destroyed {name} {int(fault == 'ended')} {int(fault == 'ended-6')}")
+            silent = self.fault == "netd-silent" or done not in ENDS
+            events.append(f"destroyed {name} {int(fault == 'ended')} {int(fault == 'ended-6') if silent else times}")
         for kind in ALONE.get(done, ROUTED + STRAIGHT):
             if fault != "unsaid" or kind != "name-api":
                 tried = 0 if fault == "idle" and kind == "tcp-new" else 500
@@ -976,7 +985,7 @@ def self_test():
                  "fact: whole: set up again after an update, its routes made whole: without the VPN 1 times, for 12 to 12 ms; the network part says none; ",
                  "fact: kept: the straight app's open connection broke off 6 times, its open UDP socket 0 times\nok   kept: Android destroyed "
                  "the connections on the tunnel's address 0 times by IPv4, none being right, and 0 times by IPv6\n",
-                 "fact: list: Android destroyed the connections on the tunnel's address 0 times by IPv4 and 0 times by IPv6\n",
+                 "fact: list: Android destroyed the connections on the tunnel's address 0 times by IPv4 and 6 times by IPv6\n",
                  "fact: spared: no app going through a tool, its routes made whole once the app rested: without the VPN 1 times, for 12 to 12 ms; ",
                  "fact: busy: no app going through a tool, its routes made whole while the app went on sending: without the VPN 1 times, ",
                  "ok   spared: a connection that rests lives through the setup\n", "ok   real-time: a connection that rests lives through the setup\n",
@@ -1099,6 +1108,7 @@ def self_test():
                        ("fewer:list", "list: 'list' was done 5 times, not 6"),
                        ("fewer:death-on-1", "death-on-1: 'death' was done 0 times, not 1"),
                        ("not-counted:spared", "spared: the run does not say whether Android destroyed the sockets"),
+                       ("netd-silent", "netd's word that it destroyed connections came in none of list, address: what it says of kept, "),
                        ("unsaid:kept", "kept: the fixture did not say what it did of name-api"),
                        ("idle:kept", "kept: the fixture did nothing of tcp-new"),
                        ("unended:still-locked", "still-locked: it did not run to its end"),

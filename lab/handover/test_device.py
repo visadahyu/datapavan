@@ -70,7 +70,7 @@ class Device:
         self.turn = "none"
         # When the tunnel came up; a crash that Android writes down, with a second process of the same name.
         self.since, self.dying = 0, 0.0
-        self.stretches, self.taken, self.quiet = [], {}, None
+        self.stretches, self.taken, self.quiet, self.netd = [], {}, None, []
         # A wipe: whether it ran, whether the running tunnel has its copy, whether every app is held, and Android's job.
         self.wiped, self.frozen, self.held, self.job = False, False, False, False
 
@@ -135,6 +135,8 @@ class Device:
         self.gone_until = time.time() + seconds
         self.setups[how] += 1
         self.stretches.insert(0, (why, int(seconds * 1000)))
+        if how == "anew":
+            self.netd.append(f"{time.time():.3f}  1  2 I Netd    : Destroyed 1 sockets on fd00:1:fd00:1:fd00:1:fd00:1 in 270us")
 
     def take(self):
         """The list of apps left out as the user has it, taken by the tunnel in one setup."""
@@ -267,6 +269,7 @@ class Device:
     def restart(self):
         self.running.clear()
         self.log.clear()
+        self.netd.clear()
         self.always_on = self.settings.get("always_on_vpn_app") == ADVANCED
         self.locked = self.settings.get("always_on_vpn_lockdown") == "1"
         # Android's own start of its always-on VPN begins no row of returns, and asks no service of the network part's.
@@ -359,6 +362,7 @@ class Device:
         properties = {"sys.boot_completed": "1", "ro.kernel.qemu": "1", "ro.boot.qemu": "1", "ro.build.version.sdk": os.environ.get("TEST_SDK", "35")}
         for pattern, reply in (
                 (r"install ", lambda: self.install(words[-1])),
+                (r"logcat .*-s Netd:I", lambda: "\n".join(self.netd)),
                 (r"logcat .*-s ", lambda: "\n".join(self.log)),
                 (r"shell getprop ", lambda: properties.get(words[-1], "test")),
                 (r"shell service check", lambda: "Service package: found"),

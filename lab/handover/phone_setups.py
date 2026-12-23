@@ -15,8 +15,9 @@ says at its end that it lived. One line for each setup:
 
     setup  3: 14 ms without the tunnel; the busy connection was cut after 181 of 500 lines, the resting one lived; netd destroyed connections 0 times by IPv4, 1 by IPv6
 
-then the sum. For M2's repair (ADR 0044, "What netd does"): the same with a build of before it and one of after it. Exit: 0 all
-setups were made, whatever they cut; 1 one was not, or another way than with the running engine.
+then the sum. The last count is netd's own log line, which no Android from android-16.0.0_r4 on writes: 0 says nothing there. For
+M2's repair (ADR 0044, "What netd does"): the same with a build of before it and one of after it. Exit: 0 all setups were made,
+whatever they cut; 1 one was not, or another way than with the running engine.
 """
 import argparse
 import os

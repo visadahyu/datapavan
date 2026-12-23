@@ -278,7 +278,7 @@ begin() {
     pause 2
 }
 end() {
-    local pkg
+    local pkg destroyed
     pause 1
     # The check looks from a second and a half after the tunnel is back on, on a made-up device too.
     [ -z "${HANDOVER_QUICK:-}" ] || sleep 2
@@ -286,7 +286,8 @@ end() {
     # The last lookups end once Android gives them up.
     within 90 fixture_said "$1" "$(if alone "$1"; then echo 3; else echo 6; fi)" ' total ' || say "$1: the fixtures did not say all they did"
     note "said $1$(said_since)"
-    note "destroyed $1 $(destroyed_since "$BEGAN")"
+    destroyed=$(destroyed_since "$BEGAN") || die "Android's log could not be read for the connections it destroyed"
+    note "destroyed $1 $destroyed"
     note "end $1"
     TOOK=$((TOOK + $(flows "$1")))
 }
@@ -294,10 +295,11 @@ end() {
 alone() { case ${DOES[$1]} in spared | busy | quietly | itself) ;; *) return 1 ;; esac; }
 # How often Android's netd destroyed the TCP sockets on an IPv4 address and on an IPv6 one since " @$1", the phone's time in ms: at
 # a setup again it does so where it hears that the old interface lost the tunnel's address before it has the new one in the VPN's
-# network. The IPv4 one goes as the engine closes the old tunnel, the IPv6 one as Android takes the old interface down.
+# network. The IPv4 one goes as the engine closes the old tunnel, the IPv6 one as Android takes the old interface down. From
+# android-16.0.0_r4 on netd does not, and says nothing: check.py judges no run in which this line never came.
 BEGAN=""
 destroyed_since() {
-    { ad logcat -d -v epoch -s Netd:I 2>/dev/null || true; } | tr -d '\r' |
+    ad logcat -d -v epoch -s Netd:I 2>/dev/null | tr -d '\r' |
         awk -v since="${1# @}" '$1 * 1000 >= since + 0 && /Destroyed [1-9][0-9]* sockets on [0-9]+\./ { four++ }
             $1 * 1000 >= since + 0 && /Destroyed [1-9][0-9]* sockets on [0-9a-f]*:/ { six++ } END { print four + 0, six + 0 }'
 }
@@ -726,7 +728,7 @@ do_offon() {
     notice_goes "$1"
 }
 # The network part crashed, and each new process of it in its first moments, by a loop on the emulator, until Android makes none
-# for 12 s: from Android 14 on it then runs no job in that process either. The job that it holds is run, here at once.
+# for 12 s: where it gave the process up for its crashes it runs no job in it either (ADR 0034). The job that it holds is run, here at once.
 EARLY='old=%s; z=" $(pidof zygote64 zygote) "; SECONDS=0; last=0; while [ $((SECONDS - last)) -lt 12 ] && [ $SECONDS -lt 70 ]; do for p in $(pidof %s:network); do case " $old " in *" $p "*) continue;; esac; case "$z" in *" $(($(ps -o PPID= -p $p))) "*) kill -6 $p && echo crashed $p; last=$SECONDS;; esac; old="$old $p"; done; done'
 do_early() {
     local at loop
@@ -768,7 +770,7 @@ crash_network() {
 }
 not_observer() { ! observer_up; }
 # A crash each time the tunnel is up, as a fault that comes back does. Android makes the process again about a second after each,
-# later while memory is short.
+# from Android 13 on later while memory is short.
 do_loop() {
     local at returns=0 wait=45
     [ -z "${HANDOVER_QUICK:-}" ] || wait=4
