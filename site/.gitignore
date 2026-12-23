@@ -6,3 +6,6 @@ resources/
 content/guides/
 # Written by scripts/number-page.py from the app's strings and docs/YOUR-NUMBER.md (scripts/build-site.sh).
 content/your-number/
+# Written by the build from data/app-signers (scripts/genuine-page.py).
+content/genuine-vpn/
+data/signers.json

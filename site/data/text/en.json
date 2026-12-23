@@ -572,5 +572,83 @@
    "Of all nations",
    "The word comes from Xerxes I's inscription on the Gate of All Nations at Persepolis, which speaks of this gateway of all nations. The inscription is in three languages, and guardians stand at the gate's doorways. We chose the name for a planned foundation that belongs to no single nation or company. That the name opens with visa in English is wordplay too, not a shared origin: this gateway of all nations asks no one for a visa."
   ]
- ]
+ ],
+ "genuine": {
+  "title": "Is this VPN app genuine?",
+  "desc": "The signing certificates (SHA-256) of well-known VPN, proxy and messaging apps for Android, how each is known, and how to compare your own copy safely.",
+  "lead": [
+   "Every Android app is signed with a key that only its developer, or the store that signs for them, holds. Someone who changes the app has to sign it again with another key. So the certificate of that key can tell a changed copy from the real one, even when the name, the icon and the screens are the same.",
+   "Below are the certificates of {apps} apps: VPN, proxy and messaging apps, and Datapavan itself. They were read from the developers’ own pages, from the records of app repositories and from official copies. Datapavan compares with the same data on the phone, as it was when your version of Datapavan came out. Some apps that Datapavan knows are not shown here."
+  ],
+  "how_title": "How to compare your copy",
+  "how": [
+   "**With Datapavan.** [Datapavan Basic](../) compares every installed app that it knows and says what it found, without internet access. First make sure that Datapavan itself is genuine, with one of the other two ways: a changed copy can show any text it likes.",
+   "**With another app.** [Verified Apps](https://github.com/privacyguides/verified-apps-android), by Privacy Guides, and [AppVerifier](https://github.com/soupslurpr/AppVerifier) show the certificate of an installed app.",
+   "**On a computer.** `apksigner verify --print-certs app.apk`, from Android’s SDK build tools, prints the certificate’s fingerprint as “certificate SHA-256 digest”. Use the line that says “Signer”, not the one that says “Source Stamp Signer”."
+  ],
+  "how_note": "Compare all 64 characters, not only the first and the last. Capital letters and colons make no difference. Compare with every row of the app: if it is the same as any one of them, it matches. If several signers signed your copy, each of them has to be in a row.",
+  "means_title": "What the answer means",
+  "means": [
+   [
+    "Your copy’s certificate is in a row of the app",
+    "Your copy was signed with the key of that certificate. That says who signed it. It does not say that the app deserves your trust, that this version is the newest one, or that it has no flaws."
+   ],
+   [
+    "It is in none of the app’s rows",
+    "This is not a warning by itself. For most apps we do not know every key: stores sign with keys of their own, developers change theirs, and we read most Google Play copies on one version of Android only. Ask the developer, on a page or a channel that is theirs. Until you know, be careful what you type into the app and what you send through it."
+   ],
+   [
+    "It is in none of the rows, and the app is marked “Every official key is here”",
+    "Then someone has most likely changed your copy. Stop using it, and get the app from its developer."
+   ],
+   [
+    "Before you remove an app",
+    "Android installs a copy with another key only after you remove the copy you have, and that deletes what is in it: messages, contacts, server settings. Save them first, and keep another way to connect."
+   ],
+   [
+    "The app is not on this page",
+    "Then this page says nothing about it. A fake can also use a name and a package of its own, which no list of certificates catches."
+   ]
+  ],
+  "table_title": "The certificates",
+  "table_note": "One row for each certificate. Do not rely on this list after {until}: keys change, and its oldest row was read on {oldest}.",
+  "once_title": "Read only once",
+  "once_note": "Each certificate of these apps was read from one official copy, on one day, and nothing else confirms it yet. The same key means only that your copy was signed like the copy we read.",
+  "cols": [
+   "App",
+   "Copies from",
+   "SHA-256 of the certificate",
+   "How it is known",
+   "Read on"
+  ],
+  "closed": "Every official key is here",
+  "channels": {
+   "website": "the developer’s site",
+   "flclash": "the project’s own repository"
+  },
+  "grades": {
+   "1": "Published by the developer",
+   "2": "In a repository’s reviewed or signed record",
+   "3": "Checked by a repository, or with the developer’s own signature",
+   "4": "The same in official copies from two places or two phones",
+   "5": "Read once, from an official copy"
+  },
+  "notes": {
+   "org.bepass.oblivion": "Versions 1 to 7, on GitHub, carry another genuine key: {key}",
+   "moe.nb4a": "From May 2024 its page on Google Play was run by someone else, not by its developer.",
+   "com.v2ray.ang": "It is not on Google Play. Copies in other stores come from other people.",
+   "app.slipnet": "Its developer gives it out on GitHub and Telegram, and says that copies in stores are not theirs. The Telegram copies were not read."
+  },
+  "limits_title": "Good to know",
+  "limits": [
+   "The address of this page stays in your browser’s history. If someone may look through your phone, read it in a private tab or on another device.",
+   "Being on this page does not mean that an app is good, and being missing from it does not mean that it is bad.",
+   "The list, the source of every row and the program that reads them are [in the repository]({data}). The list is free for anyone to use (CC0).",
+   "If a row is wrong or out of date, or if you make one of these apps, [tell us]({repo}/blob/main/data/CORRECTIONS.md)."
+  ],
+  "comma": ","
+ },
+ "genuine_link": "The certificates it compares with, app by app",
+ "compare_link": "Tool by tool: Datapavan beside five others",
+ "send_link": "What do the apps on my phone send, and to whom?"
 }

@@ -1,0 +1,32 @@
+{{ define "main" }}
+{{- /* "Is this VPN app genuine?" (/genuine-vpn/): the signing certificates that Datapavan compares with, for people without
+it. The rows are site/data/signers.json, written from data/app-signers by scripts/genuine-page.py, never by hand; the words are
+`genuine` in site/data/text. An app whose every row was read only once stands in a table of its own. No row has an anchor: a
+link to one would leave the app's name in the browser's history. */ -}}
+{{- $g := (index site.Data.text site.Language.Lang).genuine -}}
+{{- $d := site.Data.signers -}}
+{{- $data := printf "%s/tree/main/data/app-signers" site.Params.repo -}}
+{{- $until := partial "day.html" (time.AsTime $d.until) -}}
+{{- $oldest := partial "day.html" (time.AsTime $d.oldest) -}}
+<main id="main"><section><div class="w prose"><h1>{{ .Title }}</h1>
+{{ range $g.lead }}<p>{{ replace . "{apps}" (partial "num.html" $d.apps) | markdownify }}</p>
+{{ end }}<h2>{{ $g.how_title }}</h2><ul>{{ range $g.how }}<li>{{ . | markdownify }}</li>{{ end }}</ul><p>{{ $g.how_note | markdownify }}</p>
+<h2>{{ $g.means_title }}</h2><dl class="means">{{ range $g.means }}<div><dt>{{ index . 0 }}</dt><dd>{{ index . 1 | markdownify }}</dd></div>{{ end }}</dl>
+</div>
+{{- range $once := slice false true }}
+{{- $title := cond $once $g.once_title $g.table_title }}
+<div class="w"><h2 class="sig-h">{{ $title }}</h2><p class="sub">{{ replace (replace (cond $once $g.once_note $g.table_note) "{until}" $until) "{oldest}" $oldest }}</p>
+<div class="scroll" tabindex="0" role="region" aria-label="{{ $title }}"><table class="cmp sig"><thead><tr>
+{{- range $g.cols }}<th scope="col">{{ . }}</th>{{ end }}</tr></thead><tbody>
+{{- $seen := "" }}{{ range where $d.rows "once" $once }}{{ $first := ne .package $seen }}{{ $seen = .package }}
+<tr><th scope="row"><bdi>{{ .name }}</bdi><span class="fp">{{ .package }}</span>{{ if .closed }}<span class="all">{{ $g.closed }}</span>{{ end }}
+{{- if and $first .note }}<span class="all">{{ $key := .key }}{{ with index $g.notes .package }}{{ replace . "{key}" (printf `<span class="fp hash">%s</span>` $key) | safeHTML }}{{ end }}</span>{{ end }}</th>
+<td>{{ range $i, $c := .channels }}{{ if $i }}{{ $g.comma }} {{ end }}{{ with index $d.names $c }}<bdi>{{ . }}</bdi>{{ else }}{{ index $g.channels $c }}{{ end }}{{ end }}</td>
+<td><span class="fp hash">{{ .sha256 }}</span></td>
+<td>{{ $how := index $g.grades (string .grade) }}{{ with .published }}<a href="{{ . }}">{{ $how }}</a>{{ else }}{{ $how }}{{ end }}</td>
+<td><time datetime="{{ .checked }}" class="ltr">{{ .checked }}</time></td></tr>{{ end }}
+</tbody></table></div></div>
+{{- end }}
+<div class="w prose"><h2>{{ $g.limits_title }}</h2><ul>{{ range $g.limits }}<li>{{ replace (replace . "{data}" $data) "{repo}" site.Params.repo | markdownify }}</li>{{ end }}</ul>
+</div></section></main>
+{{ end }}

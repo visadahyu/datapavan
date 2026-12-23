@@ -144,6 +144,9 @@ data_gates() {
     # the app and on the website, and the check's own test.
     python3 -I "$ROOT/scripts/number-page.py" || failed=1
     python3 -I "$ROOT/scripts/number-page.py" --self-test || failed=1
+    # The page "Is this VPN app genuine?" (ADR 0018): its rows from data/app-signers, and the words each needs.
+    python3 -I "$ROOT/scripts/genuine-page.py" || failed=1
+    python3 -I "$ROOT/scripts/genuine-page.py" --self-test || failed=1
     # The judge of the SIM's card on an emulator (scripts/verify-sim.sh): right cards pass, and wrong ones do not.
     python3 -I "$ROOT/scripts/sim-card.py" --self-test || failed=1
     # The phone makers' battery guides of Advanced's setup checklist (W9, part 2): every step with its source and licence.
