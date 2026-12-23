@@ -16,7 +16,7 @@ import java.util.concurrent.locks.LockSupport;
  * where the start asked for it does it hold a wake lock, for the session alone; else a phone that sleeps pauses it. The log
  * says whether it was held, the screen on and Doze begun, as Android says at the session's start and end.
  */
-public final class ShapesLabService extends Service {
+public class ShapesLabService extends Service {
     private static final String TAG = "ShapesLab";
     private Thread playing;
 
@@ -35,6 +35,11 @@ public final class ShapesLabService extends Service {
             if (Thread.interrupted()) throw new InterruptedException();
         }
     };
+
+    /** What the app does beside its sends: here nothing, and a plan that asks for it is refused. */
+    ShapesLabBeside beside() {
+        return ShapesLabBeside.NONE;
+    }
 
     @Override public int onStartCommand(Intent intent, int flags, int id) {
         NotificationManager manager = getSystemService(NotificationManager.class);
@@ -65,7 +70,7 @@ public final class ShapesLabService extends Service {
                 Thread.sleep(wait * 1_000L);
                 Log.i(TAG, "session=" + session + " result=begun");
                 Log.i(TAG, "session=" + session + " result=ok " + ShapesLabSession.play(ShapesLabAddress.parse(peer), session, "shell", CLOCK,
-                        () -> word(lock.isHeld()) + "\t" + word(power.isInteractive()) + "\t" + word(power.isDeviceIdleMode())));
+                        () -> word(lock.isHeld()) + "\t" + word(power.isInteractive()) + "\t" + word(power.isDeviceIdleMode()), beside()));
             } catch (Exception e) {
                 Log.i(TAG, "session=" + session + " result=failed error=" + e.getClass().getSimpleName() + " " + e.getMessage());
             }

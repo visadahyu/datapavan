@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The shell app's other end (lab/shapes-app): gives it its plan, plays the peer's side of it, and keeps the app's log.
 
-    python3 -I lab/shapes/peer.py --plans DIR --out DIR [--bind 127.0.0.1] [--port 18850] [--count N] [--tls DIR]
+    python3 -I lab/shapes/peer.py --plans DIR --out DIR [--bind 127.0.0.1] [--port 18850] [--also PORT] [--count N] [--tls DIR]
 
 --plans: a folder of NAME.plan files (plans.py). --out: a folder that gets one folder a session, NAME/, with the plan as it was
 given, the app's log and a line on what the peer sent and received; a session it holds already is refused. One that
@@ -13,6 +13,9 @@ Ports, all on --bind, which must be a private or loopback IPv4 address (an emula
 10.0.2.2): PORT for the plan and the log (TCP), PORT + 1 for datagrams, PORT + 2 for a TCP connection, PORT + 3 for a TLS
 one, whose certificate is made anew at each start and named to the app by its hash. One session at a time. --tls: a folder with
 key.pem and cert.pem to use instead, for a place without openssl; `--tls DIR --make-tls` makes them there and ends.
+
+--also: a second peer on this port and the three after it, for a second app at the same time. Where a plan says that several apps are played
+in its session (situations.py: `made cell`, `made apps`), the peers say `go` to all of them at once, or to none.
 
 A session: the app says `shapes 1 NAME`; the peer answers `plan LENGTH SHA256 CERTIFICATE_SHA256` and the plan, or `no WORDS`; the app
 opens the channels the plan uses, says `ready`, and the peer `go`: both begin half a second later. At the end the app sends
@@ -56,8 +59,32 @@ class Refused(Exception):
     """A session the peer does not play."""
 
 
+class Together:
+    """Where the apps of one session wait for each other before they begin."""
+
+    WAIT_S = 15  # an app waits 20 for the peer's word
+
+    def __init__(self):
+        self.lock, self.barriers = threading.Lock(), {}
+
+    def wait(self, plan):
+        n = int(plan.made.get("apps", 1))
+        if n < 2:
+            return
+        name = plan.made["cell"]
+        with self.lock:
+            barrier = self.barriers.get(name)
+            if barrier is None or barrier.broken:
+                barrier = self.barriers[name] = threading.Barrier(n)
+        try:
+            barrier.wait(self.WAIT_S)
+        except threading.BrokenBarrierError:
+            raise Refused(f"not all {n} apps of {name} came") from None
+
+
 class Peer:
-    def __init__(self, plans_dir, out, bind="127.0.0.1", port=PORT, say=lambda words: None, tls=None):
+    def __init__(self, plans_dir, out, bind="127.0.0.1", port=PORT, say=lambda words: None, tls=None, together=None):
+        self.together = together or Together()
         self.plans, self.out, self.say = plans_dir, out, say
         self.bind = private(bind)
         self.stopping = threading.Event()
@@ -162,6 +189,7 @@ class Peer:
                 raise Refused("the app was not ready")
             if self.app is None:
                 raise Refused("no greeting on the datagrams' port")
+            self.together.wait(plan)
             conn.sendall(b"go\n")
             start = time.monotonic() + START_AFTER
             players = [threading.Thread(target=self._play, args=(plan, c, streams.get(c), start)) for c in sorted(used)]
@@ -287,6 +315,7 @@ def main():
     parser.add_argument("--out")
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=PORT)
+    parser.add_argument("--also", type=int)
     parser.add_argument("--count", type=int, default=0)
     parser.add_argument("--tls")
     parser.add_argument("--make-tls", action="store_true")
@@ -297,13 +326,18 @@ def main():
     if args.make_tls or not (args.plans and args.out):
         parser.error("--plans and --out, or --tls and --make-tls")
     os.makedirs(args.out, exist_ok=True)
+    say, together, second = lambda words: print(words, flush=True), Together(), None
     try:
-        peer = Peer(args.plans, args.out, args.bind, args.port, lambda words: print(words, flush=True), args.tls)
+        peer = Peer(args.plans, args.out, args.bind, args.port, say, args.tls, together)
+        if args.also:
+            second = Peer(args.plans, args.out, args.bind, args.also, say, args.tls, together)
     except (OSError, ValueError, OverflowError) as e:
         print(f"peer.py: {type(e).__name__}: {e}", file=sys.stderr)
         return 1
     for number in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(number, lambda *_: peer.stopping.set())
+        signal.signal(number, lambda *_: [p.stopping.set() for p in (peer, second) if p])
+    if second:
+        threading.Thread(target=second.run, daemon=True).start()
     print(f"peer ready on {args.bind}:{peer.port}", flush=True)
     peer.run(args.count)
     return 0 if not args.count or peer.done >= args.count else 1

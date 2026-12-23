@@ -8,6 +8,7 @@ the app's log, the labels made from it, and the table. It tests the tools: a loo
 """
 import os
 import socket
+import statistics
 import struct
 import subprocess
 import sys
@@ -22,6 +23,7 @@ import peer as peers  # noqa: E402
 import plans  # noqa: E402
 import rules  # noqa: E402
 import scoring  # noqa: E402
+import situations  # noqa: E402
 import tracefile  # noqa: E402
 
 UID = 10001
@@ -86,6 +88,55 @@ def play(folder, classes, plan):
     return done.stdout.strip(), log, capture.trace(blob, peer.port, UID)
 
 
+def play_together(folder, classes, cell):
+    """The apps of a situation at once, each on its own peer: (each app's log, the clocks' distance at the start in ms)."""
+    for a in cell.apps:
+        with open(os.path.join(folder, "plans", a.plan.session + ".plan"), "w", encoding="ascii") as f:
+            f.write(a.plan.text())
+    together, said = peers.Together(), []
+    both = [peers.Peer(os.path.join(folder, "plans"), os.path.join(folder, "out"), say=said.append, together=together, port=port) for port in (18850, 18855)[: len(cell.apps)]]
+    running = [threading.Thread(target=p.run, args=(1,)) for p in both]
+    for r in running:
+        r.start()
+    try:
+        apps = []
+        for a, p in zip(cell.apps, both):
+            apps.append(subprocess.Popen(["java", "-cp", classes, "org.visadahyu.lab.shapesapp.ShapesLabHost", f"127.0.0.1:{p.port}", a.plan.session, *(["records"] if a.plan.records else [])]))
+            time.sleep(1)  # as Android starts them, one after the other
+        assert [app.wait(60) for app in apps] == [0] * len(apps), said
+    finally:
+        for p in both:
+            p.stopping.set()
+        for r in running:
+            r.join()
+    logs = []
+    for a in cell.apps:
+        with open(os.path.join(folder, "out", a.plan.session, "app.log"), encoding="ascii") as f:
+            logs.append(applog.parse(f.read()))
+        applog.check(logs[-1], a.plan)
+    walls = [log.clocks[0][0] for log in logs]
+    return logs, max(walls) - min(walls)
+
+
+def situations_chain(folder, classes):
+    """Short copies of three situations: a gap in the recording; two apps, one silenced; and a recorder that sends nothing."""
+    situations.QUIET, situations.SHORT = 2, 6
+    for number in (12, 10, 7):
+        cell = situations.make(situations.name(number, "34", 1))
+        logs, apart = play_together(folder, classes, cell)
+        assert apart < 100, apart
+        for a, log in zip(cell.apps, logs):
+            assert [(round(r.begun / 1e6, 1), round(r.closed / 1e6, 1)) for r in log.recordings] == [(at / 1e6, (at + lasts) / 1e6) for at, lasts in a.plan.records], log.recordings
+            assert not log.late and not log.failed and len(log.sent) == sum(1 for s in a.plan.sends if s.side == plans.APP)
+        print(f"situation {number}: {len(logs)} apps began within {apart} ms of each other; recorded as planned")
+        if number == 12:
+            # The same plan without its recording: the same sends, at the same moments but for the computer's own unevenness.
+            bare = plans.Plan(cell.session + ".bare", *[getattr(cell.apps[0].plan, k) for k in ("name", "seconds", "sends", "replies", "detail", "made")])
+            _, log, _ = play(folder, classes, bare)
+            assert [i for _, i in log.sent] == [i for _, i in logs[0].sent] and not log.recordings
+            assert statistics.median(abs(x - y) for (x, _), (y, _) in zip(log.sent, logs[0].sent)) < 5_000
+
+
 def main(classes):
     sessions = []
     cases = [("voice-20", None), ("voice-60-dtx", None), ("voice-20", "s"), ("voice-40", "t"), ("game-sync-30", None), ("telemetry", None),
@@ -109,6 +160,7 @@ def main(classes):
             label = applog.label(log, plan, fit, UID, [])
             scoring.check_label(label)
             sessions.append(scoring.Session(label, trace))
+        situations_chain(folder, classes)
     rows, voids = scoring.table(sessions, RULE, rules.R0())
     assert not voids, voids
     got = {}
