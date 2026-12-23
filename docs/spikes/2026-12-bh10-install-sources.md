@@ -204,7 +204,7 @@ list of such apps: an app the phone's software installed and a store has updated
 Until these rows, the audit took the installer of record for the source: a store on record gave no finding, and Google Play
 or the maker's store on record turned the warning about a leaked or public system key into a note. Whoever installs over
 adb writes that name (`adb-names-store`), so an app put on a phone over USB could silence both. `StoreRecord`
-(`audit/Stores.kt`) now believes a store only as the initiating package. Its test runs over all 133 rows, with the lab's
+(android/app, `audit/StoreRecord.kt`; the stores are android/shared's `audit/Stores.kt`) now believes a store only as the initiating package. Its test runs over all 133 rows, with the lab's
 ordinary store as the one store known:
 
 | Android's record | Which rows | What the app says |

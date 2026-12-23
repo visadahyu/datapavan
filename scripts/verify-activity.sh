@@ -226,11 +226,21 @@ within_5 "$(up "$notice" 10m 2)" "$notice_sent" ||
 [ "$(up "$notice" 10m 3)" = 0 ] || fail "the foreground service's app has bytes in the background: $notice"
 echo "ok: a foreground service's bytes are with its notification"
 # The same from the screen: "Now" names each app with its state and its bytes (W5's third part).
+# The sentences on how an app came, from the network part's own strings, one a line, so that a change of words finds this
+# check too.
+MARKS=$(python3 -I - "$ROOT"/android/network/src/main/res/values/strings*.xml <<'PY'
+import sys, xml.etree.ElementTree as ET
+words = {e.get("name"): "".join(e.itertext()).replace("\\'", "'") for f in sys.argv[1:] for e in ET.parse(f).getroot() if e.tag == "string"}
+print(words["now_installed_by_phone"])
+print(words["now_installed_by_work_setup"])
+PY
+) || fail "the sentences on how an app came are not in the network part's strings"
+[ "$(grep -c . <<<"$MARKS")" = 2 ] || fail "not two sentences on how an app came: $MARKS"
 # Whether "Now"'s row or the history's head $1 (now-screen.py's output) was read and says nothing of how the app came.
 no_mark() {
     local texts
     texts=$(grep '^texts ' <<<"$1") || return 1
-    ! grep -qF "installed the version you have now" <<<"$texts"
+    ! grep -qF -e "$MARKS" <<<"$texts"
 }
 record_of() { adb shell dumpsys package "$1" </dev/null | tr -d '\r' | grep -iE 'installerPackageName|initiatingPackageName' | tr -s ' \n' ' ' || true; }
 background_screen=$(now_screen "$BACKGROUND_APP")

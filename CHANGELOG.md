@@ -22,7 +22,8 @@ All notable changes to this project are documented here. The format follows
 - Advanced: "Now" and an app's history say when the phone's own software installed the version of an app you have, or when
   Android's work set-up did (ADR 0050, decision 4), by the same rule as the app's page. It says how the app came, never whose
   it is or who reads what it sends. An app that came with the phone has no such line, and no app has one on Android 10, which
-  does not name the app that ran an install. **Not seen yet with an app of a real maker's or operator's.**
+  does not name the app that ran an install, nor once a store has updated it, since Android keeps only the last installer. Apps
+  copied from another phone can have the line too. **Not seen yet with an app of a real maker's or operator's.**
 
 ### Changed
 

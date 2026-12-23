@@ -65,7 +65,7 @@ class SystemKeys private constructor(private val keys: Map<String, KeyKind>) {
             app.updatedSystemApp -> Origin.UPDATED_SYSTEM_APP
             else -> Origin.SYSTEM_IMAGE
         }
-        val stores = setOf(PLAY_STORE) + makerStores(manufacturer) + MAKER_INSTALLERS[manufacturer.lowercase()].orEmpty()
+        val stores = setOf(PLAY_STORE) + Stores.ofMaker(manufacturer) + MAKER_INSTALLERS[manufacturer.lowercase()].orEmpty()
         return KeyFacts(
             signedWithSystemKey, app.uid == SYSTEM_UID, untrusted(app.signing), origin,
             trustedStore = StoreRecord.of(app, stores),
@@ -90,9 +90,6 @@ class SystemKeys private constructor(private val keys: Map<String, KeyKind>) {
         private val MAKER_INSTALLERS = mapOf(
             "samsung" to setOf("com.samsung.android.app.updatecenter", "com.samsung.android.app.omcagent"),
         )
-
-        /** The app stores of the maker that the phone reports as [manufacturer] ([Stores.ofMaker]). */
-        fun makerStores(manufacturer: String): Set<String> = Stores.ofMaker(manufacturer)
 
         /**
          * Reads `keys.tsv` as `data/system-keys` holds it, through the reader the trust warning uses too

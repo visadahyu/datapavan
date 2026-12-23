@@ -58,41 +58,88 @@ class AppNamesTest {
         assertEquals("org.example.quiet", names.of(5).label)
     }
 
-    /** How each package came goes with the names, by package, and only where the phone's own software stands in its record. */
+    /** The version that the phone's own software installed goes with the names, by package. */
     @Test
-    fun aUidKeepsHowItsPackagesCame() {
+    fun aUidKeepsWhichOfItsPackagesThePhonesSoftwareInstalled() {
         val names = AppNames(
             packagesFor = { if (it == 10_300) listOf("c.d", "a.b") else emptyList() },
             labelOf = { null },
             installedAt = { null },
-            installOf = { if (it == "a.b") PhoneInstall.Ran("com.example.agent") else null },
+            newReader = { { if (it == "a.b") PhoneInstall.Ran("com.example.agent") else null } },
         )
         assertEquals(mapOf("a.b" to PhoneInstall.Ran("com.example.agent")), names.of(10_300).installs)
-        assertEquals(emptyMap<String, PhoneInstall>(), names.of(10_301).installs)
-        assertEquals(emptyMap<String, PhoneInstall>(), names.of(null).installs)
+        assertEquals(emptyMap<String, PhoneInstall.Ran>(), names.of(10_301).installs)
+        assertEquals(emptyMap<String, PhoneInstall.Ran>(), names.of(null).installs)
     }
 
-    /** An app updated by another way while the view was off the screen: what was known of it is read again, once. */
-    @Test
-    fun namesReadAgainForgetWhatWasKnown() {
-        var installer = "com.example.agent"
-        var asked = 0
+    /** A phone whose apps change under the names: what each call answers now, and how often each was made. */
+    private class Phone {
+        val apps = mutableMapOf(10_300 to listOf("a.b"), 10_301 to listOf("c.d"))
+        val updated = mutableMapOf("a.b" to 5L, "c.d" to 5L, "e.f" to 5L)
+        var installer: String? = "com.example.agent"
+        var labels = 0
+        var installs = 0
+        var readers = 0
         val names = AppNames(
-            packagesFor = { listOf("a.b") },
-            labelOf = { null },
-            installedAt = { null },
-            installOf = {
-                asked++
-                PhoneInstall.Ran(installer)
-            },
+            packagesFor = { apps[it].orEmpty() },
+            labelOf = { labels++; "label of $it" },
+            installedAt = { 1L },
+            updatedAt = { updated[it] },
+            newReader = { readers++; { installs++; installer?.let(PhoneInstall::Ran) } },
         )
-        names.of(10_300)
-        installer = "com.example.other"
-        assertEquals("com.example.agent", names.of(10_300).installs.getValue("a.b").installer)
-        val again = names.again(listOf(10_300))
-        assertEquals("com.example.other", again.getValue(10_300).installs.getValue("a.b").installer)
-        assertEquals(setOf<Int?>(10_300), again.keys)
-        assertEquals(again.getValue(10_300), names.of(10_300))
-        assertEquals(2, asked)
+    }
+
+    /** What "Now" pays as it comes back, however many apps it has shown: no label and no install of an app that did not change. */
+    @Test
+    fun appsThatDidNotChangeAreNotReadAgain() {
+        val phone = Phone()
+        for (uid in 10_400 until 10_500) {
+            phone.apps[uid] = listOf("app.$uid")
+            phone.updated["app.$uid"] = 5L
+            phone.names.of(uid)
+        }
+        phone.names.of(null)
+        assertEquals(100 to 100, phone.labels to phone.installs)
+        assertEquals(emptyMap<Int?, AppNames.Named>(), phone.names.renewed((10_400 until 10_500) + listOf(null)))
+        assertEquals(100 to 100, phone.labels to phone.installs)
+    }
+
+    /** An app updated by another way: its mark goes, or comes, with the update, by a reader that keeps nothing from before. */
+    @Test
+    fun anUpdatedAppIsReadAgainAlone() {
+        val phone = Phone()
+        phone.names.of(10_300)
+        phone.names.of(10_301)
+        phone.installer = null
+        phone.updated["a.b"] = 9L
+        val renewed = phone.names.renewed(listOf(10_300, 10_301))
+        assertEquals(setOf<Int?>(10_300), renewed.keys)
+        assertEquals(emptyMap<String, PhoneInstall.Ran>(), renewed.getValue(10_300).installs)
+        assertEquals(renewed.getValue(10_300), phone.names.of(10_300))
+        assertEquals(3 to 2, phone.labels to phone.readers)
+        phone.installer = "com.example.other"
+        phone.updated["a.b"] = 10L
+        assertEquals("com.example.other", phone.names.renewed(listOf(10_300)).getValue(10_300).installs.getValue("a.b").installer)
+    }
+
+    /** An app removed while its row shows: the row keeps its name, and says no more what holds of a version that is gone. */
+    @Test
+    fun aRemovedAppKeepsItsNameAndLosesItsMark() {
+        val phone = Phone()
+        val before = phone.names.of(10_300)
+        phone.apps.remove(10_300)
+        assertEquals(mapOf<Int?, AppNames.Named>(10_300 to before.copy(installs = emptyMap())), phone.names.renewed(listOf(10_300)))
+        assertEquals(AppNames.Kind.NAMED, phone.names.of(10_300).kind)
+        // The next app to hold the UID is another one.
+        phone.apps[10_300] = listOf("e.f")
+        assertEquals("label of e.f", phone.names.renewed(listOf(10_300)).getValue(10_300).label)
+    }
+
+    /** A UID that no row showed, as of most of the packages Android tells of, is not read. */
+    @Test
+    fun anAppNotShownIsNotRead() {
+        val phone = Phone()
+        assertEquals(emptyMap<Int?, AppNames.Named>(), phone.names.renewed(listOf(10_300, -1, null)))
+        assertEquals(0, phone.labels)
     }
 }
