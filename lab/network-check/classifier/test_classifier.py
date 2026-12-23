@@ -598,6 +598,13 @@ class Rule(unittest.TestCase):
         own = self.only(away("a", "b"), "udp-address")["udp-address"].said()
         self.assertEqual((own["test"]["tries"], own["test"]["failed"], own["control"]["tries"], own["control"]["failed"]),
                          (72, 72, 48, 0))
+        # A server that nothing comes from over one family is named as that: its datagrams over the other are no second act, and
+        # nothing is said to be there of them. Beside another server's they are named.
+        server = of(made.SILENT, "tls", "http", "get", "udp", "quic", host="c", family=6)
+        over4 = of(made.SILENT, "udp", "quic", host="c", family=4)
+        found = self.only(any_of(server, over4), "address")
+        self.assertEqual((found["address"].about, found["udp-address"].verdict), (["c"], UNKNOWN))
+        self.only(any_of(server, over4, away("a", family=4)), "address", "udp-address")
 
     def test_all_datagrams_where_one_port_was_not_asked(self):
         """QUIC's silence stands for port 443's."""

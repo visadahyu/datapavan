@@ -591,9 +591,13 @@ class Look:
             self.say("udp", NOT_SEEN if every else UNKNOWN, "" if every else why, test=sent, control=resolver)
         if away:
             hosts = sorted(set().union(*away.values()))
-            self.say("udp-address", SEEN, families=sorted(away), about=hosts,
-                     test=sent.only(lambda went: went.arm.host in hosts),
-                     control=sent.only(lambda went: went.arm.host not in hosts))
+            test, control = (sent.only(lambda went, inside=inside: (went.arm.host in hosts) == inside) for inside in (True, False))
+            address = self.found["address"]
+            if address.verdict == SEEN and set(hosts) <= set(address.about or ()):
+                # Named as servers that nothing comes from, over one family at least: that their datagrams fail is no second act.
+                self.say("udp-address", UNKNOWN, "nothing at all comes from these servers", test=test, control=control)
+            else:
+                self.say("udp-address", SEEN, families=sorted(away), about=hosts, test=test, control=control)
         else:
             enough = every and len({host for host, _ in places}) > 1
             self.say("udp-address", NOT_SEEN if enough else UNKNOWN, "" if enough else why, test=sent)
