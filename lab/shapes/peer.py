@@ -191,6 +191,8 @@ class Peer:
                 raise Refused("no greeting on the datagrams' port")
             self.together.wait(plan)
             conn.sendall(b"go\n")
+            if "cell" in plan.made:  # when the plan's time begins, for a runner that acts within it
+                self.say(f"session goes: {plan.session} {time.time_ns() // 1_000_000 + int(START_AFTER * 1000)}")
             start = time.monotonic() + START_AFTER
             players = [threading.Thread(target=self._play, args=(plan, c, streams.get(c), start)) for c in sorted(used)]
             for p in players:

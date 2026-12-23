@@ -12,7 +12,7 @@
 # The tools run from a copy in the run's folder, so that an edit of the worktree at night changes no session of it; `made.txt` there names the copy
 # and the builds. Free disk is asked for before the run and before each session: FLOOR_GB (50, the machine's rule) must stay free. At the end the
 # emulator's disk is removed, and the capture too once every session was compared with it. STOP_FILE: a file that ends the run after the session it is made in;
-# UNTIL: no session is begun that would end after this second since 1970. NIGHT_LOG: a file that gets a line a session.
+# EMULATOR_ARGS: more words for the emulator. UNTIL: no session is begun that would end after this second since 1970. NIGHT_LOG: a file that gets a line a session.
 #
 # Every command to the device has a time limit. No command is sent to an emulator this run did not start: before each, its process
 # must live and the device at its port must bear its name.
@@ -54,6 +54,27 @@ put_back() { :; }
 mend() { :; }
 before_stop() { :; }
 clean_up() { :; }
+# What a study of another kind does its own way (study.sh): the app that sends, the plans, and a word in the ledger.
+take_sender() {
+    # The sender, a set's own (night.py), or built anew: one run at a time builds it, whichever its kind, and each keeps its own APK.
+    if [ -n "$FROZEN" ]; then cp "$FROZEN/shapes-app.apk" "$W/" || refuse "no sender in $FROZEN"; else (
+        flock 9
+        { [ -n "$FAKE" ] || "$R/lab/shapes-app/build.sh" >/dev/null; } && { [ -n "$FAKE" ] || cp "$R/build/shapes-app/shapes-app.apk" "$W/"; }
+    ) 9>"$R/build/shapes-sender.lock" || refuse "the sender was not built"; fi
+    [ ! -f "$W/shapes-app.apk" ] || echo "sender=$(sha256sum "$W/shapes-app.apk" | cut -c1-16)" >"$W/made.txt"
+}
+make_plans() {
+    if [ -n "${ROWS:-}" ]; then
+        python3 -I "$TOOL/shapes.py" plans "$W/plans" --list "$ROWS" --pool "$POOL" ${FAKE:+--kept} >"$W/sessions.txt" || refuse "no plans"
+    else
+        python3 -I "$TOOL/shapes.py" plans "$W/plans" "${CLASSES[@]}" --pool "${POOL:-trial}" --seconds "$SECONDS_EACH" --sessions "${SESSIONS:-1}" \
+            --seed "${SEED:-1}" ${OVER:+--over "$OVER"} ${FAKE:+--kept} >"$W/names.txt" || refuse "no plans"
+        sed "s/$/\t$SECONDS_EACH\t${LINK:--}\t${SCREEN:-on}\t${AWAKE:+yes}/; s/\t$/\t-/" "$W/names.txt" >"$W/sessions.txt" && rm "$W/names.txt"
+    fi
+}
+tell() { python3 -I "$TOOL/shapes.py" failed "$W/sessions" "$W/plans/$1.plan" "$2"; }
+# The emulator's own sound: none, neither in nor out.
+SOUND=(-no-audio)
 
 free_disk() { if [ -n "$FAKE" ]; then cat "$FAKE/free" 2>/dev/null || echo 1000; else df --output=avail -BG "$1" | tail -1 | tr -dc 0-9; fi; }
 # This process, so that nobody takes its number for it later: its own and when it began.
@@ -83,24 +104,12 @@ prepare() {
     who $$ >"$W/owner"
     export ANDROID_AVD_HOME=$W/avd
     echo "== this run's folder: $W"
-    mkdir "$W/tools" && (cd "$TOOL" && cp -r ./*.py ./*.sh speech "$W/tools/") && rm -rf "$W"/tools/test* "$W"/tools/standins* "$W/tools/speech/__pycache__" || refuse "no copy of the tools"
+    mkdir "$W/tools" && (cd "$TOOL" && cp -r ./*.py ./*.sh programs.tsv speech "$W/tools/") && rm -rf "$W"/tools/test* "$W"/tools/standins* "$W/tools/speech/__pycache__" || refuse "no copy of the tools"
     TOOL=$W/tools
-
-    # The sender, a set's own (night.py), or built anew: one run at a time builds it, whichever its kind, and each keeps its own APK.
-    if [ -n "$FROZEN" ]; then cp "$FROZEN/shapes-app.apk" "$W/" || refuse "no sender in $FROZEN"; else (
-        flock 9
-        { [ -n "$FAKE" ] || "$R/lab/shapes-app/build.sh" >/dev/null; } && { [ -n "$FAKE" ] || cp "$R/build/shapes-app/shapes-app.apk" "$W/"; }
-    ) 9>"$R/build/shapes-sender.lock" || refuse "the sender was not built"; fi
+    take_sender
     if [ -n "$FROZEN" ]; then cp "$FROZEN/commit.txt" "$W/"; else git -C "$R" rev-parse HEAD >"$W/commit.txt" 2>/dev/null; fi
-    [ ! -f "$W/shapes-app.apk" ] || echo "sender=$(sha256sum "$W/shapes-app.apk" | cut -c1-16)" >"$W/made.txt"
     echo "tools=$(python3 -I "$TOOL/shapes.py" digest)" >>"$W/made.txt"
-    if [ -n "${ROWS:-}" ]; then
-        python3 -I "$TOOL/shapes.py" plans "$W/plans" --list "$ROWS" --pool "$POOL" ${FAKE:+--kept} >"$W/sessions.txt" || refuse "no plans"
-    else
-        python3 -I "$TOOL/shapes.py" plans "$W/plans" "${CLASSES[@]}" --pool "${POOL:-trial}" --seconds "$SECONDS_EACH" --sessions "${SESSIONS:-1}" \
-            --seed "${SEED:-1}" ${OVER:+--over "$OVER"} ${FAKE:+--kept} >"$W/names.txt" || refuse "no plans"
-        sed "s/$/\t$SECONDS_EACH\t${LINK:--}\t${SCREEN:-on}\t${AWAKE:+yes}/; s/\t$/\t-/" "$W/names.txt" >"$W/sessions.txt" && rm "$W/names.txt"
-    fi
+    make_plans
     PLANNED=$(wc -l <"$W/sessions.txt")
     [ "$PLANNED" -gt 0 ] || refuse "no sessions"
     # What a run that broke off is finished by (record.sh --finish).
@@ -162,7 +171,7 @@ label_one() {
     shift
     name=$(basename "$folder")
     if ! grep -qx "$name network ok ok" "$W/network.txt" 2>/dev/null; then
-        python3 -I "$TOOL/shapes.py" failed "$W/sessions" "$W/plans/$name.plan" "not labelled: its network, or the run, was not the same after it"
+        tell "$name" "not labelled: its network, or the run, was not the same after it"
         echo "$name: not labelled: its network was not Wi-Fi off and mobile data up before and after it"
     else
         timeout -k 5 600 python3 -I "$TOOL/shapes.py" label "$folder" "$@" --condition "android=$API" $(sed 's/^/--by /' "$W/made.txt") 2>&1 || echo "$name: not labelled"
@@ -177,9 +186,12 @@ start_emulator() {
     echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n "$AVD" -k "system-images;android-$API;google_apis;x86_64" -d pixel_7 >/dev/null ||
         { note "no AVD was made"; exit 1; }
     sed -i 's/^hw.ramSize=.*/hw.ramSize=4096/; s/^hw.cpu.ncore=.*/hw.cpu.ncore=4/' "$ANDROID_AVD_HOME/$AVD.avd/config.ini"
+    local words=(-avd "$AVD" -port "$P" -no-snapshot -wipe-data -timezone Etc/UTC -tcpdump "$W/capture.pcap" -no-window -gpu swiftshader_indirect -no-boot-anim "${SOUND[@]}"
+        -camera-back none -camera-front none ${EMULATOR_ARGS:-})
+    # The one word that lets an emulator hear the room: never, whatever put it there.
+    [[ "${words[*]}" != *host-audio* ]] || { note "refused: a word that lets the emulator hear this computer's microphone"; exit 1; }
     # In UTC, as lab/run.sh runs its own.
-    TZ=UTC nice -n 10 ${CORES:+taskset -c "$CORES"} "$SDK/emulator/emulator" -avd "$AVD" -port "$P" -no-snapshot -wipe-data -timezone Etc/UTC -tcpdump "$W/capture.pcap" \
-        -no-window -gpu swiftshader_indirect -no-boot-anim -no-audio -camera-back none -camera-front none >"$W/emulator.log" 2>&1 &
+    TZ=UTC nice -n 10 ${CORES:+taskset -c "$CORES"} "$SDK/emulator/emulator" "${words[@]}" >"$W/emulator.log" 2>&1 &
     EMU=$!
     while [ "$SECONDS" -lt "$latest" ]; do
         alive || { note "the emulator ended before it booted; see $W/emulator.log"; exit 1; }
@@ -281,7 +293,7 @@ try() {
         note "$name: its network was not Wi-Fi off and mobile data up after it"
     fi
     if [ -z "$good" ]; then
-        python3 -I "$TOOL/shapes.py" failed "$W/sessions" "$W/plans/$name.plan" "$WHY"
+        tell "$name" "$WHY"
         mkdir -p "$W/broken"
         [ ! -d "$W/sessions/$name" ] || mv "$W/sessions/$name" "$W/broken/$name-$(date -u +%H%M%S)"
         return 1

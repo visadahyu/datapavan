@@ -17,6 +17,8 @@
 # POOL=trial (the default) | training | heldout: what the sessions are for. The last two are recorded from a set's list alone (sets.py), by night.py, which
 #   gives ROWS, the rows of this run, and the set's own copy of the tools and builds; held-out ones not before their REGISTRATION either. So no session
 #   of theirs is played twice for want of another SEED, and none is missing unsaid.
+#   study: the situations of the microphone's study (situations.py) in place of classes, by their sessions' names: `POOL=study record.sh 34 1 c01-a34-1`; study.sh
+#   says what is done otherwise.
 # SESSIONS=1 a class, from SEED=1 on, for trials.
 # ADVANCED_APK: another build of Advanced than android/app/build-advanced/outputs/apk/debug/app-debug.apk, with its record beside it.
 # ADB_PORT (5580, and the one after it) and PEER_PORT (18850, and the four after it) move its ports, for two at once; CORES, as "0-5", keeps the
@@ -52,8 +54,9 @@ SENDER_UID='' ADVANCED_UID='' DEVICE='' LINKED='' WGLAB=''
 case $VIA in direct) WAY=direct ;; wireguard) WAY=tunnel:1 REACH=10.77.0.1 ;; chain) WAY=tool ;; *) usage ;; esac
 case ${OVER:-} in '' | tcp | tls) ;; *) usage ;; esac
 case ${SCREEN:-on} in on | off) ;; *) usage ;; esac
-case $POOL in trial | training | heldout) ;; *) refuse "POOL=$POOL: trial, training or heldout" ;; esac
-if [ "$POOL" != trial ] && [ -z "$FINISH" ]; then
+case $POOL in trial | training | heldout | study) ;; *) refuse "POOL=$POOL: trial, training, heldout or study" ;; esac
+[ "$POOL" != study ] || [ "$VIA$LINK${OVER:-}${SCREEN:-}" = direct ] || refuse "a session of the study says its own way, link and screen"
+if [ "$POOL" != trial ] && [ "$POOL" != study ] && [ -z "$FINISH" ]; then
     [ -n "${ROWS:-}" ] && [ -n "$FROZEN" ] || refuse "$POOL sessions are recorded from a set's list, by night.py: a seed typed by hand plays one twice"
     [ "$POOL" = training ] || python3 -I "$TOOL/shapes.py" rules --registration "${REGISTRATION:-none}" >/dev/null 2>&1 || refuse "a held-out session waits for its registration (REGISTRATION)"
 fi
@@ -68,7 +71,7 @@ if [ -z "$FINISH" ]; then
 [ -f "$APK" ] && [ -f "$APK.built-from" ] || refuse "no Advanced with a record at $APK: lab/build-advanced.sh --lab-trace"
 [ "$(sed -n 's/^apk_sha256 //p' "$APK.built-from")" = "$(sha256sum "$APK" | cut -d' ' -f1)" ] || refuse "$APK is not the build its record names"
 grep -qx "lab_trace yes" "$APK.built-from" || refuse "$APK was built without the lab's traces: lab/build-advanced.sh --lab-trace"
-[ "$POOL" = trial ] || grep -qx "dirty no" "$APK.built-from" || refuse "$APK was built from changes no commit holds: no $POOL session with it"
+[ "$POOL" = trial ] || [ "$POOL" = study ] && [ -z "${ROWS:-}" ] || grep -qx "dirty no" "$APK.built-from" || refuse "$APK was built from changes no commit holds: no $POOL session with it"
 if [ "$VIA" = wireguard ]; then
     timeout 20 docker image inspect "$IMAGE" >/dev/null 2>&1 || refuse "no image $IMAGE in Docker: scripts/wglab.sh builds it (it fetches packages)"
     [ -n "$FAKE" ] || [ -d /sys/module/wireguard ] || refuse "the wireguard module is not loaded on this computer"
@@ -258,20 +261,29 @@ before() {
     # A file that came after its session was given up is not the next one's: the marks of a session's second try are those of its first.
     a shell run-as $ADVANCED sh -c "'rm -f no_backup/lab/packets-*.bin'" >/dev/null 2>&1
     DEVICE=$(sed -n 's/^interface //p' "$W/state/$name.before" | head -1)
-    room=$(python3 -I "$TOOL/shapes.py" room "$W/plans/$name.plan" 2>&1) || { unready "$room"; return 1; }
+    room=$(room_of "$name" 2>&1) || { unready "$room"; return 1; }
     if [ -n "$LINK" ]; then
         LINKED=''
         link off "$name" >/dev/null 2>&1
         link on "$name" || { HALT="the phone did not take the link's limits: $(tail -1 "$W/link.txt")"; unready "$HALT"; return 1; }
         LINKED=yes
     fi
-    answer=$(packets start "$SENDER_UID" "$room")
+    answer=$(packets start "${TRACED:-$SENDER_UID}" "$room")
     # No answer is adb's failure, and tried again; another answer is this build's, or this script's, and would be the same for every session.
     [ -n "$answer" ] || { unready "the trace's start was not answered"; return 1; }
     [ "$answer" = "lab-packets started $room" ] || { HALT="the trace was not started with room for $room: $answer"; unready "$HALT"; return 1; }
     answer=$(packets status)
     [[ $answer =~ ^lab-packets\ on\ ([0-9]+)\ $room\ ([0-9]+)\ [0-9]+$ ]] || { unready "the trace is not on: $answer"; return 1; }
     FILL=${BASH_REMATCH[1]} EPOCH=${BASH_REMATCH[2]}
+}
+
+room_of() { python3 -I "$TOOL/shapes.py" room "$W/plans/$1.plan"; }
+# The ways the flows of the app $1 went.
+ways_of() { net | sed -n "s/^flow-route $1 \([^ ]*\) [0-9]*$/\1/p" | sort -u | paste -sd' '; }
+right_ways() {
+    local ways
+    ways=$(ways_of "$SENDER_UID")
+    [ "$ways" = "$WAY" ] || { echo "its flows went ${ways:-no way}, not $WAY"; return 1; }
 }
 
 # Keeps the trace of the session $1 beside its log and says in words what is not as it should be; then the session is to be played again.
@@ -284,7 +296,7 @@ after() {
     return 1
 }
 take_trace() {
-    local name=$1 folder=$W/sessions/$1 status fill epoch others file='' size got='' why ways
+    local name=$1 folder=$W/sessions/$1 status fill epoch others file='' size got='' why
     [ "$LINKED" != failed ] || { echo "the link's limits were not all taken"; return 1; }
     status=$(packets status)
     for _ in 1 2 3; do [ "$(packets stop)" != "lab-packets stopped" ] || break; sleep 1; done
@@ -296,8 +308,7 @@ take_trace() {
     [ "$epoch" = "$EPOCH" ] || { echo "the engine started afresh"; return 1; }
     read_state "$W/state/$name.after" || { echo "the state after it could not be read"; return 1; }
     why=$(right_state "$W/state/$name.after" "$([ -n "$SCREEN" ] && echo 'Asleep|Dozing' || echo Awake)") && why=$(same_state "$W/state/$name.before" "$W/state/$name.after") || { echo "$why"; return 1; }
-    ways=$(net | sed -n "s/^flow-route $SENDER_UID \([^ ]*\) [0-9]*$/\1/p" | sort -u | paste -sd' ')
-    [ "$ways" = "$WAY" ] || { echo "its flows went ${ways:-no way}, not $WAY"; return 1; }
+    right_ways "$name" || return 1
     [[ $(packets status) == "lab-packets off "* ]] || { echo "the trace did not stop"; return 1; }
     # Once: a stopped trace gives its file once. Its answer may be lost, so the file is looked for whatever it was.
     packets drain >>"$W/drains.txt"
@@ -356,6 +367,10 @@ label_all() {
 SAME=0
 no_need_of_capture() { [ "$SAME" -eq "$(find "$W/sessions" -name engine-0.bin | wc -l)" ]; }
 
+MORE_PORTS=()
+[ "$VIA" != wireguard ] || MORE_PORTS=("$WG")
+[ "$POOL" != study ] || . "$TOOL/study.sh"
+
 if [ -n "$FINISH" ]; then
     W=$FINISH API=$(how API) AVD=$(how AVD) STAMP=$(how STAMP) SENDER_UID=$(how SENDER_UID) WGLAB=$(how WGLAB) TOOL=$W/tools
     PLANNED=$(wc -l <"$W/sessions.txt") HALT="the run broke off"
@@ -373,7 +388,7 @@ fi
 
 # From here on the shell has read all of this file: an edit of it changes no run.
 {
-prepare $([ "$VIA" != wireguard ] || echo "$WG")
+prepare "${MORE_PORTS[@]}"
 printf '%s\n' "VIA=$VIA" "POOL=$POOL" >>"$W/how"
 echo "engine=$(sed -n 's/^commit //p' "$APK.built-from" | cut -c1-12)/$(sed -n 's/^apk_sha256 //p' "$APK.built-from" | cut -c1-16)" >>"$W/made.txt"
 cp "$APK" "$W/advanced.apk" && cp "$APK.built-from" "$W/advanced.built-from" || refuse "no copy of $APK"

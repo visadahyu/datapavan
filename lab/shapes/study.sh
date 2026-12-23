@@ -1,0 +1,293 @@
+# SPDX-License-Identifier: Apache-2.0
+# The microphone's study (lab/shapes/README.md): what record.sh does otherwise with POOL=study. Sourced by it, never run by itself.
+#
+# A session is one of situations.py's: several apps at once, each under its UID in one trace; the network part's observer beside them, with Android's own
+# record of use by the grant GET_APP_OPS_STATS; the apps started in the order the session gives, so that the last one is in front. The lab's app is built
+# twice (lab/shapes-recorder). Two programs of other makers take part in seven situations (programs.sh), on an emulator alone.
+#
+# **No room is heard.** 1. The emulator is started with `-audio none`. 2. A word that lets it hear this computer (`-allow-host-audio`) is refused (emulator.sh).
+# 3. Before each session and every few seconds within it, this computer's sound server is asked for its recording streams and the emulator's processes
+# for their open sound devices (study.py, `silence`): one of the emulator's ends the study, and so does a sound server that does not answer.
+# 4. The lab's app drops what it reads.
+#
+# **Nothing goes to a stranger.** The phone's firewall refuses every packet of these apps that is not for this computer (10.0.2.2) or the phone itself, and
+# counts it: one such packet ends the study.
+#
+# What ends the study, and not a run alone, is written into STOP_FILE, which night.py does not take away: a sound stream, a stranger's address, three
+# sessions running that the engine counted otherwise than the apps sent.
+. "$TOOL/programs.sh"
+
+RECORDER=org.visadahyu.lab.recorder
+declare -A PKG=([lab-a]=$RECORDER.a [lab-b]=$RECORDER.b [tool]=$TESTTOOL [mumla]=$MUMLA [luanti]=$LUANTI) UID_OF=()
+SENDER=${PKG[lab-a]} SOUND=(-audio none) KIND=shapes-record AROUND=60
+HOST=10.0.2.2 LISTEN_EVERY=5 AGAINST=0
+# A's peer has the four ports from PEER on, B's the four from PEER + 5; Luanti's server PEER + 4 and Mumble's PEER + 9.
+ALSO=$((PEER + 5)) LUANTI_PORT=$((PEER + 4)) MUMBLE_PORT=$((PEER + 9))
+MORE_PORTS=("$ALSO" "$((ALSO + 1))" "$((ALSO + 2))" "$((ALSO + 3))" "$LUANTI_PORT" "$MUMBLE_PORT")
+study() { python3 -I "$TOOL/study.py" "$@"; }
+
+take_sender() {
+    if [ -n "$FROZEN" ]; then
+        cp "$FROZEN/recorder-a.apk" "$FROZEN/recorder-b.apk" "$W/" || refuse "no recorder in $FROZEN"
+    else (
+        flock 9
+        [ -n "$FAKE" ] || { "$R/lab/shapes-recorder/build.sh" >/dev/null && cp "$R/build/shapes-recorder/recorder-a.apk" "$R/build/shapes-recorder/recorder-b.apk" "$W/"; }
+    ) 9>"$R/build/shapes-sender.lock" || refuse "the recorder was not built"; fi
+    [ ! -f "$W/recorder-a.apk" ] || echo "sender=$(cat "$W/recorder-a.apk" "$W/recorder-b.apk" | sha256sum | cut -c1-16)" >"$W/made.txt"
+}
+# sessions.txt as any run's: name, seconds, link, screen, wake lock.
+make_plans() {
+    local names=("${CLASSES[@]}")
+    [ -z "${ROWS:-}" ] || mapfile -t names < <(cut -f4 "$ROWS")
+    python3 -I "$TOOL/situations.py" make "$W/plans" "${names[@]}" ${FAKE:+--kept --short} || refuse "no plans"
+    for name in "${names[@]}"; do
+        [ "$(of_cell "$name" android)" = "$API" ] || refuse "$name is not of API $API"
+        printf '%s\t%s\t-\ton\t-\n' "$name" "$(of_cell "$name" seconds)"
+    done >"$W/sessions.txt"
+}
+of_cell() { sed -n "s/^$2\t//p" "$W/plans/$1.cell"; }
+# The session's apps, a line each: letter, who, place, sound, played.
+apps_of() { of_cell "$1" app; }
+needs() { grep -qE "^app	.	$1	" "$W"/plans/*.cell; }
+tell() { study tell "$W/sessions" "$1" "$2"; }
+close_ledger() { WHOLE=$(study close "$W/sessions" "$W/sessions.txt" "${HALT:-the run ended before it}"); }
+# Ends the run, and the study with it.
+stop_study() {
+    HALT="the study stops: $1"
+    [ -z "${STOP_FILE:-}" ] || echo "$(date -u +%FT%TZ) $S $1" >>"$STOP_FILE"
+}
+
+install_all() {
+    local who
+    install_app "$W/recorder-a.apk" "the recorder A"
+    install_app "$W/recorder-b.apk" "the recorder B"
+    install_app "$W/advanced.apk" "Advanced"
+    ! needs tool || install_app "$W/test-tool.apk" "the test tool"
+    ! needs mumla || install_program mumla
+    ! needs luanti || install_program luanti
+    ADVANCED_UID=$(uid_of $ADVANCED)
+    for who in lab-a lab-b tool mumla luanti; do UID_OF[$who]=$(uid_of "${PKG[$who]}"); done
+    SENDER_UID=${UID_OF[lab-a]}
+    [ -n "$SENDER_UID" ] && [ -n "${UID_OF[lab-b]}" ] && [ -n "$ADVANCED_UID" ] || end "Android gives no UID for the recorders or Advanced"
+    note "the recorders are UIDs $SENDER_UID and ${UID_OF[lab-b]}, Advanced $ADVANCED_UID; tool ${UID_OF[tool]:--}, Mumla ${UID_OF[mumla]:--}, Luanti ${UID_OF[luanti]:--}"
+    echo "SENDER_UID=$SENDER_UID" >>"$W/how"
+    # What the observer reads: which app was in use, and Android's own record of it.
+    a shell appops set $ADVANCED GET_USAGE_STATS allow >/dev/null 2>&1
+    a shell pm grant $ADVANCED android.permission.GET_APP_OPS_STATS >/dev/null 2>&1 || end "Android did not grant the network part its record of use"
+}
+
+set_way() {
+    local password
+    if needs tool; then
+        password=$(python3 -I -c 'import secrets; print(secrets.token_urlsafe(15))')
+        CHAIN=("${UID_OF[tool]}" udp "$SENDER_UID" datapavan "$password")
+        a shell am start-foreground-service -n $TESTTOOL/.ToolService --ei port $TOOL_PORT --es user datapavan --es password "$password" >/dev/null 2>&1
+        for _ in $(seq 20); do
+            ! grep -q "^listening $TOOL_PORT" <<<"$(a logcat -d -v raw -s DatapavanTestTool:I 2>/dev/null | tr -d '\r')" || break
+            sleep 1
+        done
+    fi
+    fence || end "the phone's firewall did not take the fence"
+    ! needs 'mumla' || serve_mumble || end "the Mumble server did not start"
+    ! needs 'luanti' || serve_luanti || end "the Luanti server did not start"
+}
+root() { a shell su 0 "$@"; }
+# Every packet of the study's apps for another address than this computer's or the phone's own is refused and counted. A chain of its own, so that its counters are.
+fence() {
+    local ip uid to
+    for ip in iptables ip6tables; do
+        root $ip -N shapes_lab >/dev/null 2>&1
+        root $ip -F shapes_lab && root $ip -D OUTPUT -j shapes_lab >/dev/null 2>&1
+        for uid in "${UID_OF[@]}"; do
+            [ -n "$uid" ] || continue
+            for to in $([ $ip = iptables ] && echo "$HOST 127.0.0.0/8" || echo ::1); do root $ip -A shapes_lab -m owner --uid-owner "$uid" -d "$to" -j RETURN || return 1; done
+            root $ip -A shapes_lab -m owner --uid-owner "$uid" -j REJECT || return 1
+        done
+        root $ip -I OUTPUT -j shapes_lab || return 1
+    done
+} >>"$W/fence.txt" 2>&1
+# How many packets the fence refused since it stands; no answer is none that anybody may trust.
+strangers() {
+    local ip told all=0
+    for ip in iptables ip6tables; do
+        told=$(root $ip -nvxL shapes_lab 2>/dev/null | tr -d '\r') && grep -q REJECT <<<"$told" || return 1
+        all=$((all + $(awk '$3 == "REJECT" { n += $1 } END { print n + 0 }' <<<"$told")))
+    done
+    echo "$all"
+}
+no_stranger() {
+    local n
+    n=$(strangers) || { WHY="not kept: the fence could not be read"; return 1; }
+    [ "$n" = 0 ] || { stop_study "$n packets for an address that is not the lab's"; WHY="not kept: $HALT"; return 1; }
+}
+# The emulator hears nothing of this computer's.
+silent() {
+    local words code=0
+    words=$(study silence "$EMU") || code=$?
+    [ "$code" != 0 ] || return 0
+    alive || return 1
+    stop_study "$words"
+    WHY="not kept: $HALT"
+    return 1
+}
+
+# ---- A session.
+
+room_of() {
+    local plan all=0 n
+    for plan in "$W/plans/$1".?.plan; do n=$(python3 -I "$TOOL/shapes.py" room "$plan") || { echo "$n"; return 1; }; all=$((all + n)); done
+    [ "$all" -le 1048576 ] || { echo "its trace may need $all records"; return 1; }
+    echo "$all"
+}
+right_ways() {
+    local letter who ways want
+    while IFS=$'\t' read -r letter who _; do
+        ways=$(ways_of "${UID_OF[$who]}") want=direct
+        [ "$(of_cell "$1" via)" != chain ] || [ "$who" = tool ] || want=tool
+        # The tool's own way out is the engine's choice, and is not asked for.
+        [ "$who" = tool ] || [ "$ways" = "$want" ] || { echo "$letter's flows went ${ways:-no way}, not $want"; return 1; }
+    done < <(apps_of "$1")
+}
+eval "one_$(declare -f before)"
+eval "one_$(declare -f after)"
+before() {
+    local letter who sound uids=()
+    while IFS=$'\t' read -r letter who _ sound _; do
+        uids+=("${UID_OF[$who]}")
+        a shell am force-stop "${PKG[$who]}" >/dev/null 2>&1
+        # An app holds the microphone's permission only where it records: else Advanced's candidates would have a reason that the session does not give.
+        [[ $who != lab-* ]] || a shell pm "$([ "$sound" = - ] && echo revoke || echo grant)" "${PKG[$who]}" android.permission.RECORD_AUDIO >/dev/null 2>&1
+    done < <(apps_of "$1")
+    # force-stop takes the tool's service with it.
+    [ "$(of_cell "$1" via)" != chain ] || start_tool || { unready "the tool did not come up"; return 1; }
+    if [ "$(of_cell "$1" via)" = chain ]; then chain_on; else grep -qx "chain off" <<<"$(net chain off)"; fi || { unready "the chain is not as the session asks"; return 1; }
+    silent || { unready "${WHY#not kept: }"; return 1; }
+    no_stranger || { unready "${WHY#not kept: }"; return 1; }
+    TRACED=$(IFS=,; echo "${uids[*]}")
+    one_before "$1" || return 1
+    # Again for each session: a network part that was started afresh has no observer.
+    grep -q '^sensor-started ' <<<"$(net sensor-start ops)" && grep -q '^sensor-cleared' <<<"$(net sensor-clear)" || { unready "the observer did not start"; return 1; }
+    grep -q '^sensor-sources .*usage=read' <<<"$(net sensor-start ops)" || { unready "the observer may not read which app is in use"; return 1; }
+}
+start_tool() {
+    a shell am start-foreground-service -n $TESTTOOL/.ToolService --ei port $TOOL_PORT --es user datapavan --es password "${CHAIN[4]}" >/dev/null 2>&1
+    sleep 2
+}
+run_peer() { exec python3 -I "$TOOL/peer.py" --plans "$W/plans" --out "$W/apps" --port "$PEER" --also "$ALSO"; }
+in_front() { a shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity' | grep -qF " ${PKG[$1]}/"; }
+ms() { date +%s%3N; }
+
+# The session's apps in their order, each begun before the next is put in front of it; then the session's own time, with what the runner does within it.
+play() {
+    local name=$1 lines letter who sound played last='' zero='' lasts=$((LASTS * 1000)) listened=0 acts=() now k port played_any=''
+    WHY="not played: it did not begin"
+    kill -0 "$PP" 2>/dev/null || start_peer || return 1
+    lines=$(wc -l <"$W/peer.log")
+    screen
+    # On their own descriptor: adb takes what stands on the standard input.
+    while IFS=$'\t' read -r letter who _ sound played <&6; do
+        if [ "$played" = yes ]; then
+            played_any=yes port=$PEER
+            [ "$letter" = A ] || port=$ALSO
+            a shell am start -n "${PKG[$who]}/org.visadahyu.lab.shapesapp.ShapesRecorderActivity" --es peer "$HOST:$port" --es session "$name.$letter" \
+                $([ "$sound" = - ] || echo "--ez records true") >>"$W/starts.txt" 2>&1 || return 1
+            says "session begun: $name.$letter" "$lines" "$BEGIN" || return 1
+        elif [ "$who" != tool ]; then
+            begin_program "$who" "$name" || { WHY="not played: $who did not begin"; return 1; }
+        fi
+        [ "$who" = tool ] || last=$who
+    done 6< <(apps_of "$name")
+    in_front "$last" || { WHY="not played: $last is not in front"; return 1; }
+    WHY="not kept: it did not come whole"
+    if [ -n "$played_any" ]; then
+        for _ in $(seq "$BEGIN"); do
+            zero=$(tail -n "+$((lines + 1))" "$W/peer.log" | sed -n "s/^session goes: $name\\.. //p" | head -1)
+            [ -z "$zero" ] || break
+            alive || return 1
+            sleep 0.5
+        done
+        [ -n "$zero" ] || return 1
+    else
+        zero=$(($(ms) + 1000))
+        # The phone's clock beside this computer's, asked in between two readings of it.
+        now=$(ms) k=$(a shell date +%s%3N 2>/dev/null | tr -dc 0-9)
+        [ -n "$k" ] || return 1
+        echo $((zero + k - (now + $(ms)) / 2)) >"$W/zero.txt"
+    fi
+    # What is done at which moment, by the session and by its programs.
+    mapfile -t acts < <({ of_cell "$name" do; program_acts "$name"; } | sort -n)
+    k=0
+    while now=$(($(ms) - zero)); [ "$now" -lt "$lasts" ]; do
+        alive || return 1
+        while [ "$k" -lt "${#acts[@]}" ] && [ $((${acts[$k]%%$'\t'*} / 1000)) -le "$now" ]; do
+            act "$name" "${acts[$k]#*$'\t'}" || { WHY="not kept: ${acts[$k]#*$'\t'} was not done"; return 1; }
+            k=$((k + 1))
+        done
+        if [ $((now - listened)) -ge $((LISTEN_EVERY * 1000)) ]; then silent || return 1; listened=$now; fi
+        sleep 0.2
+    done
+    in_front "$last" || { WHY="not kept: $last is no longer in front"; return 1; }
+    while IFS=$'\t' read -r letter _ _ _ played <&6; do
+        [ "$played" != yes ] || says "session whole: $name.$letter" "$lines" 60 || return 1
+    done 6< <(apps_of "$name")
+}
+act() {
+    case $2 in
+        # The phone's own switch, from Android 12 on.
+        mic-off) a shell cmd sensor_privacy enable 0 microphone >>"$W/acts.txt" 2>&1 && echo "$1 $(date -u +%T) mic-off" >>"$W/acts.txt" ;;
+        *) act_program "$@" ;;
+    esac
+}
+after() {
+    local name=$1 folder=$W/sessions/$1 letter who played words
+    WHY="not kept: what it left could not be gathered"
+    mkdir -p "$folder" && cp "$W/plans/$name".* "$folder/" || return 1
+    while IFS=$'\t' read -r letter who _ _ played; do
+        [ "$played" != yes ] || mv "$W/apps/$name.$letter" "$folder/$letter" || return 1
+        echo "$letter ${UID_OF[$who]}"
+    done < <(apps_of "$name") >"$folder/uids.txt"
+    [ ! -f "$W/zero.txt" ] || mv "$W/zero.txt" "$folder/"
+    # Read once the recordings are closed, and before the way's own questions.
+    net sensor-dump | grep '^sensor-' >"$folder/observer.txt"
+    no_stranger && silent || return 1
+    one_after "$name" || return 1
+    if words=$(study judge "$folder"); then AGAINST=0; return 0; fi
+    WHY="not kept: $words"
+    note "$name: $words"
+    [[ $words != *"counted otherwise than sent"* ]] || { AGAINST=$((AGAINST + 1)); [ "$AGAINST" -lt 3 ] || stop_study "three sessions running were counted otherwise than sent"; }
+    return 1
+}
+# After each try, whole or not: the microphones on again, no app of the study's running, and what a broken one left out of the way.
+put_back() {
+    local letter who
+    [ -z "$(of_cell "$1" do)" ] || a shell cmd sensor_privacy disable 0 microphone >>"$W/acts.txt" 2>&1
+    while IFS=$'\t' read -r letter who _; do
+        [ "$who" = tool ] || a shell am force-stop "${PKG[$who]}" >/dev/null 2>&1 </dev/null
+        [ ! -d "$W/apps/$1.$letter" ] || { mkdir -p "$W/broken/$1-apps"; mv "$W/apps/$1.$letter" "$W/broken/$1-apps/$letter-$(date -u +%H%M%S)"; }
+    done < <(apps_of "$1")
+    rm -f "$W/zero.txt"
+}
+eval "one_$(declare -f clean_up)"
+clean_up() { stop_servers; one_clean_up; }
+
+# ---- The end.
+
+label_all() {
+    local folder done
+    for folder in "$W"/sessions/*/; do
+        [ -d "$folder" ] && [ ! -f "$folder/session.json" ] || continue
+        if grep -qx "$(basename "$folder") network ok ok" "$W/network.txt" 2>/dev/null; then
+            study label "${folder%/}" $(sed 's/^/--by /' "$W/made.txt")
+        else
+            tell "$(basename "$folder")" "not labelled: its network, or the run, was not the same after it"
+        fi
+    done | tee -a "$W/labels.txt"
+    mapfile -t done < <(labelled)
+    if [ "${#done[@]}" -gt 0 ]; then
+        timeout -k 5 1800 python3 -I "$TOOL/study.py" beside "${done[@]}" --capture "$W/capture.pcap" --port "A=$PEER" --port "B=$ALSO" >"$W/beside.tsv" || note "the capture could not be read beside the traces"
+    fi
+    close_ledger
+    SAME=$(awk -F'\t' '$2 == "same"' "$W/beside.tsv" 2>/dev/null | wc -l)
+    note "== $WHOLE of $PLANNED sessions whole, $SAME of ${#done[@]} as the capture has them; $W"
+    [ "$WHOLE" -eq "$PLANNED" ]
+}

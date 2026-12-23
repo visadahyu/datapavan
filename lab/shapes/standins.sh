@@ -86,10 +86,14 @@ case "\$*" in
         args=("\$@"); name=\${args[10]}
         [ "\$name" != "\$(cat "\$S/wifi-returns-in" 2>/dev/null)" ] || touch "\$S/wifi-on"
         [ "\$name" != "\$(cat "\$S/never-begins" 2>/dev/null)" ] || exit 0
-        setsid java -cp $T/classes org.visadahyu.lab.shapesapp.ShapesLabHost "127.0.0.1:\${args[7]#*:}" "\$name" >>"\$S/host.log" 2>&1 & ;;
+        records=; case "\$*" in *" --ez records true"*) records=records ;; esac
+        echo "\${args[4]%%/*}" >"\$S/front"
+        setsid java -cp $T/classes org.visadahyu.lab.shapesapp.ShapesLabHost "127.0.0.1:\${args[7]#*:}" "\$name" \$records >>"\$S/host.log" 2>&1 & ;;
 esac
 exit 0
 E2
+# This computer's sound server: no stream records but the one a case puts there.
+printf '#!/usr/bin/env bash\n[ ! -e "$SHAPES_FAKE_SDK/no-sound-server" ] || exit 1\ncat "$SHAPES_FAKE_SDK/streams" 2>/dev/null || echo "[]"\n' >"$T/bin/pactl"; chmod +x "$T/bin/pactl"
 chmod +x "$T/sdk/platform-tools/adb" "$T/sdk/emulator/emulator" "$T/sdk/cmdline-tools/latest/bin/avdmanager"
 
 failed=0
