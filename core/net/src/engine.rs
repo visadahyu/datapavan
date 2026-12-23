@@ -2015,10 +2015,10 @@ impl Loop {
     /// The old tunnel then stays open for [`Limits::old_tunnel_kept`]. Android's reset takes its interface down, which
     /// removes the IPv6 address alone; the IPv4 one goes as the last descriptor closes, and that is this one. netd then
     /// destroys the TCP sockets on that address, unless another interface of the same VPN network has it too (AOSP,
-    /// `NetworkController::removeInterfaceAddress`, Android 10 to 16), and it learns that the new interface is in that network
-    /// only from another process, after `establish()` returned. Closed at once, as until 2026-12-23, the old tunnel took every
-    /// app's connections along in some setups, the idle ones too. An engine that stops meanwhile closes it with the rest: its
-    /// tasks end with its thread.
+    /// `NetworkController::removeInterfaceAddress`, Android 10 to 16's first release; later ones destroy none here), and it
+    /// learns that the new interface is in that network only from another process, after `establish()` returned. Closed at
+    /// once, as until 2026-12-23, the old tunnel took every app's connections along in some setups, the idle ones too. An
+    /// engine that stops meanwhile closes it with the rest: its tasks end with its thread.
     async fn take_tunnel(&self, (fd, done): Swap, buffer: &mut [u8]) {
         let old = match self.tun.replace(fd) {
             Ok(old) => old,

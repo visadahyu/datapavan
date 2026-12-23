@@ -9,7 +9,8 @@ package org.visadahyu.datapavan.network
  * filter too: every connection of the network part then goes out and none is answered, for every app, until the phone restarts or
  * another VPN was up in between, whatever the app does (docs/ci-flakes.md, "Known failures of Android"; AOSP's
  * `PermissionMonitor.onPackageAdded`, Android 10 to 16; Mullvad's report for several VPN apps, Google's issue 441315112; Android 17
- * keeps the VPN's own app out). There are two ways into it:
+ * keeps the VPN's own app out). On 13 to 16 an install that is told while the routes are in halves ends an older fault as well: the
+ * entry is written anew, for any interface. There are two ways into it:
  * - **the tunnel of before the update:** Android ends the process, and may tell of the install before it knows that the tunnel went
  *   with it: 1 ms before on Android 12 and 165 ms on 10, in run 51109419413. Nothing that comes after the update can avoid that, so the
  *   routes are halved while the update is being installed ([UpdateComing]);

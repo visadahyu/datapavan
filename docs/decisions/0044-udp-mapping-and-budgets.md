@@ -1034,10 +1034,15 @@ the debug builds' `setup-again`. Other addresses and another list of apps start 
   only takes the old interface down. That removes its IPv6 address; the IPv4 one goes when the interface does, as the last
   descriptor of the old tunnel closes, and the engine held that one and closed it at once, within a millisecond of the swap (tried in
   a network namespace of its own; the logs agree). netd keeps the sockets where another interface of the same VPN network has the
-  address too (`NetworkController::removeInterfaceAddress`, read in Android 10, 12, 14, 15 and 16), but it is told by another process, some
+  address too (`NetworkController::removeInterfaceAddress`, read in Android 10, 12, 14, 15 and 16's first release), but it is told by another process, some
   milliseconds later, that the new interface is in that network. So the engine now holds the old descriptor for a second after
   the swap. The interface is down and carries nothing; an engine that stops meanwhile closes it with the rest, and a second setup within
   that second has a third interface. Not so for IPv6, whose address goes inside `establish()`: there Android's own race stays.
+- **From android-16.0.0_r4 on, and in 17, netd does neither** (added on 2026-12-23, by a second reading). `ConnectivityService` destroys
+  sockets there, and only where the network's own list of addresses loses one. A setup with the same addresses on the network that was
+  kept loses none, so nothing is destroyed, by IPv4 or IPv6, and listening sockets never are. The engine's second is not needed there and
+  does no harm. netd's log line does not come either, so `lab/handover`, which counts it, judges no run in which it did not come where the
+  list or the addresses changed.
 - **What a setup with the same addresses can lose.** Then every TCP connection on the tunnel's address ends: the apps'
   own sockets, which netd destroys with the rest and which fail at once in the apps (`ECONNABORTED`), and the engine's
   ends of them. No VPN can keep those once netd has heard of it; the swap keeps what netd leaves, and UDP mappings and pings, whose sockets are
@@ -2438,7 +2443,8 @@ Read in AOSP's code of Android 10 to 16 (`Vpn.java`, `ConnectivityService.java`,
 `NetworkController`):
 - **The list changes:** the new VPN network waits for an answer of the network stack's own process before its rules are set,
   and the old one's are taken away at once. `Vpn.java` says in its own comment that a seamless handover is not supported
-  there.
+  there. From android-16.0.0_r4 on a new VPN network has its routes before the apps are sent to it, though it waits for that answer
+  as before, so that the table's 57 to 309 ms may be another number there: not measured (added on 2026-12-23, by a second reading).
 - **The list is kept:** `establish` takes the old interface down as it returns, and the routes into the new one are set
   after, on another thread.
 - In that moment an app's packets fall to the network beneath, and so do its lookups. No call or order of calls that Android

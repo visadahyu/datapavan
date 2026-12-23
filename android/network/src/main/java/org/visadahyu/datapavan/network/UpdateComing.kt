@@ -1,9 +1,9 @@
 package org.visadahyu.datapavan.network
 
 /**
- * Whether an update of Advanced is being installed, as Android tells every app of the sessions in which packages are installed
- * (`PackageInstaller.registerSessionCallback`, for which it asks no permission): so that the tunnel's routes are in halves by the
- * time the update ends this process ([TunnelRoutes]).
+ * Whether an update of Advanced is being installed, as Android tells every app of the sessions in which packages are installed, from
+ * 13 on of those whose package it can see (`PackageInstaller.registerSessionCallback`, for which it asks no permission): so that
+ * the tunnel's routes are in halves by the time the update ends this process ([TunnelRoutes]).
  *
  * **Whose session counts.** Any app may make a session that names any package, and halves let the network beneath reach the apps in
  * the VPN: so only one of an installer that could update Advanced without another's leave, or that installed it ([trusted]).

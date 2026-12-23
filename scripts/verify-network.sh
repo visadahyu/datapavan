@@ -695,10 +695,11 @@ fi
 # connection, and the tunnel keep the MTU the network part chose (the first-hop values beside it may change with a
 # measure). Each output is read whole before it is parsed.
 #
-# Android's netd destroys every TCP socket on an address it believes was removed. The old interface's reset removes
-# the tunnel's address there while the new interface holds it, and netd's count of the interfaces that hold it can
-# race (the Android 15 emulator, 2026-11-16: "Destroyed 5 sockets on 10.1.10.1" right after the new tunnel was
-# established): the kept connection's sockets go then, the shell's own among them, and no VPN could keep it. The network
+# Android's netd destroys every TCP socket on an address it believes was removed. The tunnel's address goes with the old
+# interface while the new one holds it, and netd may not have the new one in the VPN's network yet (the Android 15
+# emulator, 2026-11-16: "Destroyed 5 sockets on 10.1.10.1" right after the new tunnel was
+# established): the kept connection's sockets go then, the shell's own among them. Until 2026-12-23 the engine brought
+# that on itself, by closing the old tunnel at once (ADR 0044). The network
 # part's engine lost its listener with them, and refused every connection after, until it bound its listener anew (ADR
 # 0044, unit 12b). So when the kept connection carries no second answer, a new connection through the network part must
 # pass right after, and Android's log tells a destroy by netd, which is reported and passes, from a stall, which fails.

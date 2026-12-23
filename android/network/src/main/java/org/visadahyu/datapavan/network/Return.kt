@@ -18,9 +18,9 @@ import org.visadahyu.datapavan.setup.Setup
 /**
  * The tunnel started again by itself after its process died or Advanced was updated (ADR 0034, amended by the maintainer on
  * 2026-12-22, «بله، روشن شود»). Android does neither: an always-on VPN is started when it is set, at a user's first unlock
- * and once its package was replaced, never after its process died (AOSP's `Vpn.startAlwaysOnVpn` and its callers, Android 10
- * to 16), and a VPN that is not always-on is started by nobody. Until then every app goes out directly, the ones sent through
- * a tool or a WireGuard configuration among them.
+ * and once its package was replaced, unless it still takes the old tunnel for connected then, never after its process died (AOSP's
+ * `Vpn.startAlwaysOnVpn` and its callers, Android 10 to 16), and a VPN that is not always-on is started by nobody. Until then
+ * every app goes out directly, the ones sent through a tool or a WireGuard configuration among them.
  *
  * - **After a death** Android makes a started, sticky service again, about a second later; but not one that it bound itself as a
  *   VPN's. As the tunnel's interface goes with the process, `Vpn` lets go of its binding before Android knows of the death, and
@@ -341,7 +341,7 @@ internal object Return {
      *
      * **From [onCreate], not at a start with no intent:** where the process that died was the app's only one, as it is unless a
      * screen of the audit's was open of late, Android 10 to 13 take the app as idle the moment the new process begins, and end its
-     * started services at once, before that start is told (`OomAdjuster.updateUidsLocked`, `ActiveServices.stopInBackgroundLocked`;
+     * started services at once, before that start is told (`OomAdjuster`, `ActiveServices.stopInBackgroundLocked`;
      * from 14 on not one "just started"). The service is made all the same, and the process stays (run 51076539201: "Stopping
      * service due to app idle" on 10 and 12, 20 ms after the process began).
      */

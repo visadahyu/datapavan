@@ -2210,7 +2210,8 @@ class NetworkVpnService : VpnService() {
      * Until 2026-12-23 it cut all of them at times, the idle ones too, by our own doing: the engine closed the old tunnel at once,
      * the kernel then took its IPv4 address away, and netd destroyed the TCP sockets on that address, since it did not have the new
      * interface in the VPN's network yet (`Loop::take_tunnel` in the engine). IPv6's address goes as Android itself takes the old
-     * interface down, so that a connection over IPv6 can still end so, by a race inside Android.
+     * interface down, so that a connection over IPv6 can still end so, by a race inside Android. From android-16.0.0_r4 on nothing is
+     * destroyed by either way, since the network keeps its addresses (ADR 0044, "What netd does").
      *
      * An app's UDP sockets live on, less what they send in that moment.
      *
