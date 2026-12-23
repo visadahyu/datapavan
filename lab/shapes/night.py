@@ -2,7 +2,8 @@
 # SPDX-License-Identifier: Apache-2.0
 """A night of recording: several emulators side by side, each taking from one set's list (sets.py) what is still missing.
 
-    python3 -I lab/shapes/night.py freeze SET             once: the set's own copy of the tools, the sender and Advanced, from commits alone
+    python3 -I lab/shapes/night.py freeze SET             once: the set's own copy of the tools, the sender and Advanced, from commits alone; the study's sessions too
+    python3 -I lab/shapes/night.py registered SET         the two lines that the study's registration must hold: the SHA-256 of set.tsv and of frozen/SUMS
     python3 -I lab/shapes/night.py run SET --cores 0-3 --cores 4-7 ...  [--hours 9] [--port 5580] [--peer 18850] [--apart 180] [--block 180]
                                    [--registration FILE] [--with-programs] [--new-night]
     python3 -I lab/shapes/night.py stop SET               each emulator ends after the session it plays; `run` takes the file away again, but not
@@ -18,7 +19,10 @@ what is missing is played: a night whose time is not over keeps its number and i
 Two drivers of one set refuse each other.
 
 **--with-programs:** the maintainer's word that the study may install its two programs of other makers, by their hash, on these emulators (programs.sh).
-Without it the situations that need them are left out of the night, which says so, and stay missing.
+Without it the situations that need them are left out of the night, which says so, and stay missing. With it each of their files is checked before the night
+begins, and both servers are started once and stopped again.
+
+**A registration** of the study is held to its set: --registration FILE must have both lines of `registered`, or the night does not begin.
 
 **What it tells.** SET/night.log has a line for each session as it was played, and for each block's begin and end. `sets.py status SET` says what is kept,
 void and missing. An emulator whose blocks kept nothing three times in a row ends its night, and says so: nothing that would fail all night runs all
@@ -88,17 +92,16 @@ def freeze(folder, apk=APK, root=ROOT):
     with open(os.path.join(made, "commit.txt"), "w", encoding="ascii") as f:
         f.write(git("rev-parse", "HEAD") + "\n")
     app, apks = ("shapes-recorder", ("recorder-a.apk", "recorder-b.apk")) if facts["pool"] == "study" else ("shapes-app", ("shapes-app.apk",))
-    if FAKE:
-        for name in (*apks, "test-tool.apk"):
-            with open(os.path.join(made, name), "w", encoding="ascii") as f:
-                f.write(f"{name}\n")
-    else:
-        said(os.path.join(root, f"lab/{app}/build.sh"))
-        for name in apks:
-            shutil.copy(os.path.join(root, f"build/{app}", name), made)
-        if any(r.setup[1] == "chain" or r.name == "c14" for r in rows):
-            said(os.path.join(root, "scripts/test-tool/build.sh"))
-            shutil.copy(os.path.join(root, "build/test-tool/test-tool.apk"), made)
+    build = lambda name: None if FAKE else said(os.path.join(root, name))  # under stand-ins, what a build leaves is there already
+    build(f"lab/{app}/build.sh")
+    for name in apks:
+        shutil.copy(os.path.join(root, f"build/{app}", name), made)
+    if any(r.setup[1] == "chain" or r.name == "c14" for r in rows):
+        build("scripts/test-tool/build.sh")
+        shutil.copy(os.path.join(root, "build/test-tool/test-tool.apk"), made)
+    if facts["pool"] == "study":
+        # Its sessions' files are made here and once: an encoder of another version would make others.
+        said(sys.executable, "-I", "-B", os.path.join(made, "shapes", "situations.py"), "make", os.path.join(made, "sessions"), *(r.session for r in rows), *(("--kept", "--short") if FAKE else ()))
     shutil.copy(apk, os.path.join(made, "advanced.apk"))
     shutil.copy(apk + ".built-from", os.path.join(made, "advanced.apk.built-from"))
     with open(os.path.join(made, "SUMS"), "w", encoding="ascii") as f:
@@ -110,6 +113,28 @@ def freeze(folder, apk=APK, root=ROOT):
 def sums(folder):
     names = sorted(os.path.relpath(os.path.join(at, name), folder) for at, _, files in os.walk(folder) for name in files if "__pycache__" not in at and name != "SUMS")
     return said("sha256sum", "--", *names, cwd=folder)
+
+
+def digest(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def registered(folder):
+    """What the study's registration must hold: which sessions there are, and with what they are made and recorded."""
+    return [f"set.tsv {digest(os.path.join(folder, sets.LIST))}", f"frozen/SUMS {digest(os.path.join(is_frozen(folder), 'SUMS'))}"]
+
+
+def try_programs(frozen):
+    """Refuses a night with programs of other makers whose files are not those named, or whose servers do not start."""
+    at = os.environ.get("PROGRAMS", os.path.expanduser("~/.cache/datapavan/study1"))
+    with open(os.path.join(frozen, "shapes", "programs.tsv"), encoding="ascii") as f:
+        for want, name in (line.rstrip("\n").split("\t") for line in f):
+            if not os.path.isfile(os.path.join(at, name)) or digest(os.path.join(at, name)) != want:
+                raise NightError(f"{name} in {at} is not the file it should be")
+    done = subprocess.run(["bash", os.path.join(frozen, "shapes", "programs-check.sh")], capture_output=True, text=True, stdin=subprocess.DEVNULL)
+    if done.returncode:
+        raise NightError(f"the programs' servers: {(done.stdout + done.stderr).strip()[-300:]}")
 
 
 def is_frozen(folder):
@@ -296,6 +321,7 @@ def main(argv=None):
     p.add_argument("set")
     p.add_argument("--apk", default=os.environ.get("ADVANCED_APK", APK))
     commands.add_parser("stop").add_argument("set")
+    commands.add_parser("registered").add_argument("set")
     p = commands.add_parser("run")
     p.add_argument("set")
     p.add_argument("--cores", action="append", required=True)
@@ -311,6 +337,8 @@ def main(argv=None):
     try:
         if args.command == "freeze":
             print(freeze(args.set, args.apk))
+        elif args.command == "registered":
+            print(*registered(args.set), sep="\n")
         elif args.command == "stop":
             sets.read(args.set)
             open(os.path.join(args.set, "stop"), "w").close()
@@ -323,8 +351,16 @@ def main(argv=None):
             facts, _ = sets.read(args.set)
             if facts["pool"] == "heldout":
                 scoring.registration(args.registration or "none")
-            if facts["pool"] == "study" and facts["trial"] != "yes" and not os.path.isfile(args.registration or ""):
-                raise NightError("the study is registered before its night: --registration FILE")
+            if facts["pool"] == "study" and facts["trial"] != "yes":
+                if not os.path.isfile(args.registration or ""):
+                    raise NightError("the study is registered before its night: --registration FILE")
+                with open(args.registration, encoding="utf-8") as f:
+                    text = f.read()
+                lacking = [line for line in registered(args.set) if not all(word in text for word in line.split())]
+                if lacking:
+                    raise NightError(f"{args.registration} is not this set's registration: it lacks {'; '.join(lacking)}")
+            if args.with_programs:
+                try_programs(is_frozen(args.set))
             held = alone(args.set)
             left = Night(args.set, args.cores, args.hours, args.port, args.peer, args.apart, args.block, args.registration, args.new_night, args.with_programs).run()
             held.close()

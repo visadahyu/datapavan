@@ -363,12 +363,12 @@ def main(argv=None):
     p.add_argument("out")
     p.add_argument("session", nargs="*")
     p.add_argument("--kept", action="store_true", help="the kept minute of speech, where the encoder is missing")
-    p.add_argument("--short", action="store_true", help="recordings of 6 s between two stretches of 2, to try a runner")
+    p.add_argument("--short", action="store_true", help="recordings of 6 s, and of 24 s in 15 to 24, between two stretches of 2, to try a runner")
     commands.add_parser("show").add_argument("file")
     args = parser.parse_args(argv)
     if args.command == "make" and args.short:
         global SHORT, LONG, QUIET, QUIET_LONG
-        SHORT, LONG, QUIET, QUIET_LONG = 6, 6, 2, 2
+        SHORT, LONG, QUIET, QUIET_LONG = 6, 24, 2, 2
     try:
         if args.command == "list":
             for s in sessions():

@@ -8,6 +8,8 @@ table would refuse is played again the same night, and not found out once nothin
 
     python3 -I lab/shapes/study.py silence PID                     ends 0 where nothing of the emulator with this process records on this
                                                                    computer, 1 where something does, 2 where that cannot be asked
+    python3 -I lab/shapes/study.py button LABEL                    "X Y", the middle of the button with this label in the screen's list on the standard
+                                                                   input (uiautomator's); ends 1 where there is none
     python3 -I lab/shapes/study.py judge SESSION                   ends 0 where the session in the folder stands; else says why not
     python3 -I lab/shapes/study.py label SESSION --by KEY=VALUE... writes its session.json, and its line in the ledger beside it
     python3 -I lab/shapes/study.py beside SESSION... --capture FILE --port LETTER=PORT...
@@ -119,6 +121,21 @@ def loud(pid, proc="/proc", asked=None):
         if by.isdigit() and int(by) in mine or not by.isdigit() and re.search("qemu|emulator", name, re.IGNORECASE):
             return "a stream of the emulator's records on this computer"
     return None
+
+
+# ---- The screen.
+
+def button(screen, label):
+    """The middle of the one button with this label in uiautomator's list of the screen, or None."""
+    import xml.etree.ElementTree as tree
+
+    found = [node.get("bounds", "") for node in tree.fromstring(screen).iter("node")
+             if node.get("text", "").casefold() == label.casefold() and node.get("class", "").endswith("Button") and node.get("enabled") == "true"]
+    spots = [re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", one) for one in found]
+    if len(spots) != 1 or not spots[0]:
+        return None
+    x1, y1, x2, y2 = map(int, spots[0].groups())
+    return (x1 + x2) // 2, (y1 + y2) // 2
 
 
 # ---- A session.
@@ -393,6 +410,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="study.py", description="The sessions of the microphone's study (lab/shapes/README.md).")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("silence").add_argument("pid", type=int)
+    commands.add_parser("button").add_argument("label")
     commands.add_parser("judge").add_argument("session")
     p = commands.add_parser("label")
     p.add_argument("session")
@@ -417,6 +435,10 @@ def main(argv=None):
             print(words)
         return int(bool(words))
     try:
+        if args.command == "button":
+            at = button(sys.stdin.read(), args.label)
+            print(*(at or ()))
+            return int(at is None)
         if args.command == "judge":
             stands(args.session)
         elif args.command == "label":
@@ -438,7 +460,7 @@ def main(argv=None):
                 if line.split("\t")[0] not in last:
                     tell(args.sessions, line.split("\t")[0], "not played: " + " ".join(args.words))
             print(sum(1 for what in last.values() if what == "whole"))
-    except (OSError, ValueError, KeyError) as e:
+    except (OSError, ValueError, KeyError, SyntaxError) as e:
         print(f"{e}" if isinstance(e, StudyError | applog.LogError) else f"{type(e).__name__}: {e}")
         return 1
     return 0

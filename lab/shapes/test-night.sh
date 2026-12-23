@@ -88,6 +88,11 @@ case_the_study() {
     night; code 3; status >"$T/out"; says "# study: 5 sessions, 4 kept, 0 given up, 1 missing"; log "1 sessions with programs of other makers are left out"
     echo "a stream of the emulator's records" >"$SET/stop"; night; code 1; says "it stopped, and not by hand: a stream of the emulator's records"
     sed -i 's/^# trial yes/# trial no/' "$SET/set.tsv"; rm "$SET/stop"; night; code 1; says "the study is registered before its night"
+    # The set's own sessions are what its nights play; and a registration of another set, or of none, begins no night.
+    [ "$(ls "$SET/frozen/sessions" | grep -c '[.]cell$')" = 5 ] && cmp -s "$SET/frozen/sessions/c07-a34-1.A.plan" "$(ls "$SET"/runs/api34-*/sessions/c07-a34-1/c07-a34-1.A.plan | head -1)" || bad "not the sessions that were made with the set"
+    echo "words" >"$T/registration"; night --registration "$T/registration"; code 1; says "is not this set's registration: it lacks set.tsv"
+    # With both lines it is let through, and here to the next refusal: files that are none of the programs'.
+    python3 -I -B "$T/root/lab/shapes/night.py" registered "$SET" >>"$T/registration"; PROGRAMS=$T/none night --registration "$T/registration" --with-programs; code 1; says "is not the file it should be"
 }
 case_refused() {
     begin

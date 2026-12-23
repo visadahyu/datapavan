@@ -189,7 +189,7 @@ start_emulator() {
     echo no | "$SDK/cmdline-tools/latest/bin/avdmanager" create avd -n "$AVD" -k "system-images;android-$API;google_apis;x86_64" -d pixel_7 >/dev/null ||
         { note "no AVD was made"; exit 1; }
     sed -i 's/^hw.ramSize=.*/hw.ramSize=4096/; s/^hw.cpu.ncore=.*/hw.cpu.ncore=4/' "$ANDROID_AVD_HOME/$AVD.avd/config.ini"
-    local words=(-avd "$AVD" -port "$P" -no-snapshot -wipe-data -timezone Etc/UTC -tcpdump "$W/capture.pcap" -no-window -gpu swiftshader_indirect -no-boot-anim "${SOUND[@]}"
+    local words=(-avd "$AVD" -port "$P" -no-snapshot -wipe-data -timezone Etc/UTC -tcpdump "$W/capture.pcap" -no-window -gpu swiftshader_indirect -no-boot-anim -no-metrics "${SOUND[@]}"
         -camera-back none -camera-front none ${EMULATOR_ARGS:-})
     # The one word that lets an emulator hear the room: never, whatever put it there.
     [[ "${words[*]}" != *host-audio* ]] || { note "refused: a word that lets the emulator hear this computer's microphone"; exit 1; }

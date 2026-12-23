@@ -6,7 +6,8 @@
 #   lab/shapes/test-study.sh [CASE...]
 SCRIPT=record.sh KIND=shapes-record
 . "$(dirname "${BASH_SOURCE[0]}")/standins.sh" || exit 1
-cp "$HERE/standins/more.py" "$HERE/standins/wrapped.py" "$T/"
+cp "$HERE/standins/more.py" "$HERE/standins/program.py" "$HERE/standins/wrapped.py" "$T/"
+. "$HERE/standins/servers.sh"
 export SHAPES_TOOLS=$HERE
 mkdir "$T/apk"; echo a >"$T/apk/a.apk"
 printf '%s\n' "commit 0123" "dirty no" "apk_sha256 $(sha256sum "$T/apk/a.apk" | cut -d' ' -f1)" "lab_trace yes" >"$T/apk/a.apk.built-from"
@@ -39,11 +40,42 @@ case_a_stream_within() {
     hear() { (for _ in $(seq 900); do ! grep -q "session goes: c07-a34-1" "$T"/root/build/$KIND/api34-*/peer.log 2>/dev/null || { put "$HEARS"; break; }; sleep 0.1; done) & }
     PLAY="c07-a34-1 c01-a34-1" study hear; ends "a stream of the emulator's records on this computer"
 }
+# The other emulator, whose night this file ends, breaks off its session too.
+case_the_other_stops() {
+    other() { (for _ in $(seq 900); do ! grep -q "session goes: c07-a34-1" "$T"/root/build/$KIND/api34-*/peer.log 2>/dev/null || { echo "a stream" >"$STOP"; break; }; sleep 0.1; done) & }
+    PLAY="c07-a34-1 c01-a34-1" study other; code 1; told '^c07-a34-1\tc07\tstudy\tnot kept: the study stopped'; told '^c01-a34-1\tc01\tstudy\tnot played: the study stopped'
+}
+case_a_switch_that_does_nothing() { PLAY="c13-a34-1" study put switch-does-nothing; code 1; told '^c13-a34-1\tc13\tstudy\tnot kept: the switch for every microphone silenced none'; }
+# Android gave silence where sound was meant: void at once, and not when the table is made.
+case_silence() { PLAY="c08-a34-1" study put silences=c08-a34-1.A; code 1; told "^c08-a34-1\tc08\tstudy\tnot kept: 0 sessions in Android's list, not one"; }
+case_no_observer() { PLAY="c07-a34-1" study put observer-gone; code 1; told "^c07-a34-1\tc07\tstudy\tnot played: Android's record of use is not open"; }
+case_no_grant() { PLAY="c07-a34-1" study put no-grant; code 1; told "^c07-a34-1\tc07\tstudy\tnot played: Android's record of use is not open"; }
 case_no_sound_server() { PLAY="c07-a34-1" study put no-sound-server; ends "cannot be asked"; }
 case_a_strangers_address() { PLAY="c01-a34-1 c07-a34-1" study put stranger; ends "6 packets for an address that is not the lab's"; }
-case_the_wrong_word() { MORE="EMULATOR_ARGS=-allow-host-audio" PLAY="c07-a34-1" study put; code 1; says "a word that lets the emulator hear this computer's microphone"; [ ! -f "$ST/pid" ] || bad "it was started"; }
+case_other_words() { MORE="EMULATOR_ARGS='-audio pa'" PLAY="c07-a34-1" study put; code 1; says "the study's emulator gets no words but the study's own"; [ ! -f "$ST/pid" ] || bad "it was started"; }
 case_no_fence() {
     for flag in no-fence jump-gone; do rm -rf "$ST"; PLAY="c07-a34-1" study put $flag; code 1; told '^c07-a34-1\tc07\tstudy\tnot played: the fence could not be read'; done
+}
+
+# The two programs, by stand-ins that ask what the real ones ask: a certificate nobody knows, a menu before the game, settings where they are read.
+case_programs() {
+    programs "$T/programs" "$T/root/lab/shapes/programs.tsv"
+    PLAY="c15-a34-1 c16-a34-1 c21-a34-1 c17-a34-1" LIMIT=600 MORE="WITH_PROGRAMS=yes PROGRAMS=$T/programs" study put; code 0; says "4 of 4 sessions whole"
+    [ "$(one c16-a34-1 'sorted(s["uids"].items())')" = "[('A', 10250), ('B', 10251)]" ] && [ "$(one c16-a34-1 'len(s["heard"]["A"])')" = 1 ] || bad "not both, or not what Android lists"
+    [ "$(one c16-a34-1 's["beside"]')" = "nothing to compare" ] && [ "$(one c17-a34-1 's["beside"]')" = same ] || bad "not what the capture has to say"
+    [ "$(grep -c "input tap" "$ST/adb.log")" = 5 ] || bad "the certificate asked for more than once, or not: $(grep "input tap" "$ST/adb.log")"
+    [ ! -e "$RUN/servers" ] && [ ! -e "$RUN/programs" ] && [ -z "$(pgrep -f "$RUN/servers")" ] || bad "servers or files of the programs left"
+}
+# One that cannot be played costs its own sessions, and those of the lab's app go on.
+case_a_program_fails() {
+    programs "$T/programs" "$T/root/lab/shapes/programs.tsv"
+    echo another >"$T/programs/mumla/mumla.apk"
+    PLAY="c15-a34-1 c07-a34-1" MORE="WITH_PROGRAMS=yes PROGRAMS=$T/programs" study put; code 1; says "mumla/mumla.apk is not the file it should be"; says "1 of 2 sessions whole"
+    told '^c15-a34-1\tc15\tstudy\tnot played: mumla is not the file it should be'; ! grep -q "install .*mumla" "$ST/adb.log" || bad "it was installed"
+    echo mumla >"$T/programs/mumla/mumla.apk"; rm -rf "$ST"
+    PLAY="c15-a34-1 c07-a34-1" MORE="WITH_PROGRAMS=yes PROGRAMS=$T/programs" study put mumla-refused; code 1; says "1 of 2 sessions whole"; told '^c15-a34-1\tc15\tstudy\tnot played: mumla did not come to its server'
+    rm -rf "$ST"
+    PLAY="c21-a34-1 c07-a34-1" MORE="WITH_PROGRAMS=yes PROGRAMS=$T/programs" study put luanti-idles; code 1; says "1 of 2 sessions whole"; told "^c21-a34-1\\tc21\\tstudy\\tnot kept: (B's flows went no way|luanti was not in play)"
 }
 
 case_unlisted() { PLAY="c01-a34-1" study put unlisted; code 1; [ "$(grep -c "not in Android's list of recordings" "$RUN/sessions/ledger.tsv")" = 2 ] || bad "$(cat "$RUN/sessions/ledger.tsv")"; }

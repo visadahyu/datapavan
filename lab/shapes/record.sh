@@ -381,8 +381,8 @@ if [ -n "$FINISH" ]; then
     PLANNED=$(wc -l <"$W/sessions.txt") HALT="the run broke off"
     who $$ >"$W/owner"
     note "finished $(date -u +%FT%TZ), after it broke off"
-    # Its emulator and its peer by the names no other has, its AVD and its folder of plans: never by a port.
-    for name in "$AVD" "$W/plans"; do
+    # Its emulator, its peer and its servers by the names no other has, its AVD and its folders of plans and of servers: never by a port.
+    for name in "$AVD" "$W/plans" "$W/servers/"; do
         for signal in TERM KILL; do
             pkill "-$signal" -f -- "$name" 2>/dev/null && sleep 3
         done

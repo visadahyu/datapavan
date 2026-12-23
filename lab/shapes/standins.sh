@@ -87,6 +87,10 @@ case "\$*" in
     "shell am start -n org.visadahyu.datapavan"* | "shell am start-foreground-service"* | "shell am wait"* | "shell pm"* | "shell appops"* | "shell su"* | "shell date"* | \\
         "shell cat"* | "shell dumpsys activity"* | "shell dumpsys deviceidle"* | "shell run-as"* | "exec-out"* | "logcat"* | "shell cmd sensor_privacy"* | "shell am force-stop"*)
         [ ! -e $T/more.py ] || exec python3 -I -B $T/more.py "\$S" "\$@" ;;
+    # The two programs of the microphone's study, and what is done at the screen for them.
+    "shell am start "*" se.lublin.mumla/"* | "shell am start "*" net.minetest.minetest/"* | "shell uiautomator"* | "shell input tap"* | "shell input keyevent KEYCODE_ENTER" | \\
+        "shell input keyevent KEYCODE_F" | "shell rm -f /data/local/tmp/"*)
+        exec python3 -I -B $T/more.py "\$S" "\$@" ;;
     "shell am start"*)
         ! once start-fails || { echo "adb: device offline" >&2; exit 1; }
         args=("\$@"); name=\${args[10]}

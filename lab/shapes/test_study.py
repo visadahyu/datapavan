@@ -230,6 +230,19 @@ class Session(unittest.TestCase):
             ("c10-a34-1", "c10", "study", "whole"), ("c07-a34-1", "c07", "study", f"no label: a recording of A is {study.UNLISTED}"), ("c09-a34-1", "c09", "study", "not played: the time is up")])
 
 
+class Button(unittest.TestCase):
+    SCREEN = """<?xml version='1.0' encoding='UTF-8' standalone='yes' ?><hierarchy rotation="0"><node text="Connect to server" class="android.widget.TextView" enabled="true"
+        bounds="[0,0][900,100]"><node text="CANCEL" class="android.widget.Button" enabled="true" bounds="[500,900][700,1000]" /><node text="Connect"
+        class="android.widget.Button" enabled="true" bounds="[720,900][921,1001]" /></node></hierarchy>"""
+
+    def test_where_it_is(self):
+        self.assertEqual(study.button(self.SCREEN, "Connect"), (820, 950))
+        self.assertEqual(study.button(self.SCREEN, "Cancel"), (600, 950))
+        for screen, label in ((self.SCREEN, "Allow"), (self.SCREEN, "Connect to server"), (self.SCREEN.replace('enabled="true" bounds="[720', 'enabled="false" bounds="[720'), "Connect"),
+                              (self.SCREEN.replace("CANCEL", "Connect"), "Connect")):
+            self.assertIsNone(study.button(screen, label))
+
+
 class Silence(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
