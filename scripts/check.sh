@@ -166,6 +166,9 @@ data_gates() {
     # The A40 real-apps lab's tools (scripts/real-apps): PREREG-2b's features on synthetic traces, the lane-2 gate, the
     # call check on synthetic dumps, the pool, the cover, the crossing, the split and the aggregate; no device.
     python3 -I -B -m unittest discover -s "$ROOT/scripts/real-apps" -p 'test_*.py' || failed=1
+    # The WireGuard import check finds a button on the network screen by half screens that do not fling (CI run
+    # 51278494701), on a made-up list with adb stubbed: past none, at the gesture bar, at the list's foot, on a lost dump.
+    "$ROOT/scripts/tap-tag-test.sh" || failed=1
     # The emulator checks find the ports of this computer their test servers take free before they start.
     "$ROOT/scripts/host-ports.sh" --self-test || failed=1
     # The pre-push check of the lab images' packages reads every Dockerfile: one it cannot read fails here, in CI,
