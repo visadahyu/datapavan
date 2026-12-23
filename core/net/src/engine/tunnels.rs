@@ -1425,6 +1425,8 @@ fn back(
                 return (None, later);
             }
             Counters::add(&counters.echo_replies, 1);
+            // For the app that pinged, which the engine cannot name, as on the direct path.
+            shared.counted.answered_nobody(packet.len());
             packet
         }
         Back::Error(error) => {

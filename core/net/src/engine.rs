@@ -68,6 +68,7 @@ mod blocks;
 mod budget;
 mod chain;
 mod clock;
+mod counted;
 mod echo;
 mod errors;
 mod forwarding;
@@ -98,6 +99,8 @@ pub use blocks::{BlockSetting, Tally};
 use budget::Budget;
 pub use chain::Chain;
 pub use clock::{Clock, SystemClock};
+use counted::Counted;
+pub use counted::CountedNow;
 use echo::Echoes;
 use logbook::{FlowBytes, Live, Lookups, logger};
 #[cfg(test)]
@@ -1064,6 +1067,8 @@ pub struct Handover {
     blocking: BlockSetting,
     /// The network beneath's own proxy (S2), with what was learned of it.
     beneath: Option<Arc<Beneath>>,
+    /// What the tunnel carried for each app (BH4), which the next engine's flows add to.
+    counted: Arc<Counted>,
     /// The last flow number given: the next engine goes on from it, so that a number names one flow for the whole
     /// run. The segments handed over in `activity`, and the matches by number since unit A of the proxy record (a
     /// segment cut before its naming, a first hop held past its flow), would otherwise mistake an old flow for a new
@@ -1212,6 +1217,8 @@ struct Shared {
     /// The network beneath's own proxy (the proxy record's unit S2): a leaf lock, taken only to clone the `Arc`, once
     /// for each new TCP connection.
     beneath: Mutex<Option<Arc<Beneath>>>,
+    /// What the tunnel carried for each app, as Android may have counted it (BH4).
+    counted: Arc<Counted>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -1263,6 +1270,7 @@ impl Shared {
     fn clear_activity(&self) {
         let now = self.clock.wall_ms();
         lock(&self.activity).counts.clear(now);
+        self.counted.clear();
         self.clear_blocked();
         self.counters.forget_kinds();
         self.forget_names();
@@ -1393,6 +1401,7 @@ impl Engine {
             direct,
             mut blocking,
             mut beneath,
+            counted,
             next_id,
             taken_back,
         } = handover.unwrap_or_else(|| Handover {
@@ -1409,6 +1418,7 @@ impl Engine {
             direct: Vec::new(),
             blocking: BlockSetting::default(),
             beneath: None,
+            counted: Arc::default(),
             next_id: 0,
             taken_back: proxied::TakenBack::default(),
         });
@@ -1481,6 +1491,7 @@ impl Engine {
             blocks: Mutex::default(),
             blocking_set: AtomicU64::new(0),
             beneath: Mutex::new(beneath),
+            counted,
         });
         // In place before the thread reads its first packet: no direct app's lookup goes to the network's
         // resolver while the encrypted one is set.
@@ -1604,6 +1615,7 @@ impl Engine {
             direct,
             blocking: shared.blocking(),
             beneath: lock(&shared.beneath).clone(),
+            counted: Arc::clone(&shared.counted),
             next_id: shared.next_id.load(Ordering::Relaxed),
             taken_back,
         }
@@ -1867,6 +1879,13 @@ impl Engine {
             }
             None => false,
         }
+    }
+
+    /// What the tunnel carried for each app since the engine began, or since the last clear of the live view, as Android may
+    /// have counted it (BH4): an engine on a tunnel set up again goes on with the one before's.
+    #[must_use]
+    pub fn counted(&self) -> CountedNow {
+        self.shared.counted.now()
     }
 
     /// The latest flows kept, oldest first (only when [`Config::keep_flows`] is above 0).
@@ -2391,6 +2410,7 @@ mod tests {
             blocks: Mutex::default(),
             blocking_set: AtomicU64::new(0),
             beneath: Mutex::default(),
+            counted: Arc::default(),
         }
     }
 

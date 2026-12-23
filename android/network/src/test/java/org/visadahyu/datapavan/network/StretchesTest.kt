@@ -73,6 +73,32 @@ class StretchesTest {
     }
 
     @Test
+    fun aClockSetWithinAStretchOfThisProcessChangesNothingInItsLength() {
+        Stretches.ended(Why.USER, 1_000_000, since = 500)
+        Stretches.began(9_000_000, boot = 60_500)
+        assertEquals(Stretch(Why.USER, 1_000_000, 60_000), told.first())
+        // One that began before this process has the clock alone.
+        Stretches.ended(Why.ITSELF, 10_000_000)
+        Stretches.began(10_005_000, boot = 70_000)
+        assertEquals(Stretch(Why.ITSELF, 10_000_000, 5_000), told.first())
+    }
+
+    @Test
+    fun whatMovedIsSaidOfItsOwnStretchAlone() {
+        Stretches.ended(Why.USER, 1_000)
+        val first = Stretches.began(2_000)!!
+        Stretches.ended(Why.USER, 1_000)
+        val second = Stretches.began(2_000)!!
+        assertEquals("two alike", first, second)
+        val moved = Stretches.Moved(org.visadahyu.datapavan.network.outside.Ways(5, 6))
+        Stretches.moved(first, moved)
+        assertEquals(listOf(null, moved), told.map { it.moved })
+        Stretches.forget()
+        Stretches.moved(second, moved)
+        assertEquals("one forgotten does not come back", emptyList<Stretch>(), told)
+    }
+
+    @Test
     fun eachStretchHasWordsOfItsOwn() {
         assertEquals("one text for two causes", Why.entries.size, Why.entries.map(::stretchWords).toSet().size)
         assertFalse(stretchWordsUnknown(Why.UPDATE) == stretchWordsUnknown(Why.ITSELF))

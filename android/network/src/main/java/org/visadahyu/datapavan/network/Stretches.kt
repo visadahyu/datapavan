@@ -41,8 +41,15 @@ internal object Stretches {
         TAKEN,
     }
 
-    /** One stretch: why, when it began by the phone's clock, and its length in ms, each null where nothing says it. */
-    data class Stretch(val why: Why, val at: Long?, val lasted: Long?)
+    /**
+     * One stretch: why, when it began by the phone's clock, and its length in ms, each null where nothing says it. [moved] is what
+     * Android counted of the apps' traffic in it ([org.visadahyu.datapavan.network.outside.Outside]): null where nothing is said of
+     * it, as while it is not known yet, and of a setup again, which is too short to be counted at both ends.
+     */
+    data class Stretch(val why: Why, val at: Long?, val lasted: Long?, val moved: Moved? = null)
+
+    /** What all the apps that the tunnel carries moved in a stretch, together, at the least; [ways] is null where it is not known. */
+    internal data class Moved(val ways: org.visadahyu.datapavan.network.outside.Ways?)
 
     /** The stretches, the newest first, and how many older ones are no longer kept. */
     data class Told(val stretches: List<Stretch> = emptyList(), val dropped: Int = 0) {
@@ -55,21 +62,38 @@ internal object Stretches {
     private val flow = MutableStateFlow(Told())
     val told: StateFlow<Told> get() = flow.asStateFlow()
 
-    /** The stretch that began and has not ended: why, and when, null where nothing says it. */
-    private var open: Pair<Why, Long?>? = null
+    /** A stretch that began and has not ended. */
+    private class Open(val why: Why, val at: Long?, val since: Long?)
 
-    /** The tunnel ended at [at]. The first of several, with no tunnel between, is the one that began the stretch. */
+    private var open: Open? = null
+
+    /**
+     * The tunnel ended at [at] by the phone's clock, null where nothing says it, and at [since] by the time since the phone started,
+     * where it ended in this process. The first of several, with no tunnel between, is the one that began the stretch.
+     */
     @Synchronized
-    fun ended(why: Why, at: Long?) {
-        if (open == null) open = why to at
+    fun ended(why: Why, at: Long?, since: Long? = null) {
+        if (open == null) open = Open(why, at, since)
     }
 
-    /** The tunnel is up at [now]: an open stretch has its length. A clock set back meanwhile gives none. */
+    /**
+     * The tunnel is up at [now] by the phone's clock, [boot] by the time since the phone started: an open stretch has its length, which it
+     * gives back. By the time since the start where the stretch began in this process, so that a clock set meanwhile changes
+     * nothing in it; else by the clock, and a clock set back gives none.
+     */
     @Synchronized
-    fun began(now: Long) {
-        val (why, at) = open ?: return
+    fun began(now: Long, boot: Long? = null): Stretch? {
+        val was = open ?: return null
         open = null
-        add(Stretch(why, at, at?.let { now - it }?.takeIf { it >= 0 }))
+        val lasted = if (was.since != null && boot != null) boot - was.since else was.at?.let { now - it }
+        return Stretch(was.why, was.at, lasted?.takeIf { it >= 0 }).also(::add)
+    }
+
+    /** What moved in [stretch], as [began] gave it, is known now; nothing where it is no longer kept. */
+    @Synchronized
+    fun moved(stretch: Stretch, moved: Moved) {
+        val now = flow.value
+        flow.value = now.copy(stretches = now.stretches.map { if (it === stretch) it.copy(moved = moved) else it })
     }
 
     /** A setup again let apps out for [lasted] ms from [at] on; nothing where none could be seen. */

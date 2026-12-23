@@ -234,6 +234,7 @@ class NowActivity : ComponentActivity() {
             val running by NetworkVpnService.running.collectAsState()
             val proxies by org.visadahyu.datapavan.network.proxy.ProxyContext.state.collectAsState()
             val stretches by Stretches.told.collectAsState()
+            val outside by org.visadahyu.datapavan.network.outside.Outside.told.collectAsState()
             NetworkTheme {
                 org.visadahyu.datapavan.safety.ProtectedContent {
                 org.visadahyu.datapavan.network.lock.Guarded(now = true) {
@@ -256,6 +257,7 @@ class NowActivity : ComponentActivity() {
                         choices = choices.value,
                         beneathPassword = beneathPassword.value,
                         stretches = stretches,
+                        outside = outside,
                         networkProxy = networkProxy,
                     ),
                     history = history.value,
@@ -358,13 +360,16 @@ class NowActivity : ComponentActivity() {
 
     /** One second's snapshot, the names and companies of new UIDs and the trackers of new destinations, off the main thread. */
     private suspend fun refresh() {
+        // The apps left out are read again while they show, once a minute (BH4).
+        org.visadahyu.datapavan.network.outside.Outside.looked(this)
         val known = names.keys.toSet()
         val seen = trackers.keys.toSet()
         val read = withContext(worker) {
             val read = Snapshot.parse(Engine.nativeActivity())
             val password = (Engine.nativeBeneathState().toIntOrNull() ?: 0) and 4 != 0
             // An SDK Runtime UID's app too, whose name its choice's confirmation shows (unit C).
-            val uids = read?.apps.orEmpty().map { it.uid }
+            val uids = read?.apps.orEmpty().map { it.uid } +
+                org.visadahyu.datapavan.network.outside.Outside.told.value.lines.map { it.uid }
             val named = (uids + uids.map { it?.let(ProxyChoice::appOf) }).distinct().filter { it !in known }.associateWith(appNames::of)
             val grouped = named.mapValues { (_, app) -> groupOf(app) }
             val blocked = readBlocking()

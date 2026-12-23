@@ -644,6 +644,8 @@ async fn carry(
                     // Counted before it is written: an app that reads it may read the counters next.
                     Counters::add(&shared.counters.echo_replies, 1);
                     Counters::add(&shared.counters.bytes_down, read as u64);
+                    // Android counts it for the app that pinged, which the engine cannot name.
+                    shared.counted.answered_nobody(reply.len());
                     send_to_app(&tun, &shared, &reply).await;
                 }
                 if failed {

@@ -9,6 +9,7 @@ use super::logbook::FlowBytes;
 use super::naming::Begun;
 use super::proxied::{Handshake, Sniff};
 use super::resolver::{TcpLookups, connect_lookups};
+use super::tunnels::tcp_payload;
 use super::unnamed::LookupRoute;
 use super::upstream::{connect_tcp, local_refused, owner};
 use super::{Counters, Ech, Flow, Loop, NamedBy, Opened, Outcome, Shared, is_unreachable, lock};
@@ -184,7 +185,8 @@ impl Loop {
                 if let Some(bytes) = bytes {
                     #[cfg(feature = "lab-trace")]
                     let _segment = super::packettrace::Segment::of(packet, parsed);
-                    bytes.up(&self.shared, 0, packet.len());
+                    let payload = tcp_payload(packet, parsed);
+                    bytes.segment_up(&self.shared, payload, packet.len());
                 }
                 // To the listener the connection was rewritten to: a relayed one stays on its port
                 // when a listener is bound anew.
@@ -304,7 +306,8 @@ impl Loop {
             if let Some(bytes) = bytes {
                 #[cfg(feature = "lab-trace")]
                 let _segment = super::packettrace::Segment::of(packet, parsed);
-                bytes.down(&self.shared, 0, packet.len());
+                let payload = tcp_payload(packet, parsed);
+                bytes.segment_down(&self.shared, payload, packet.len());
             }
             if reset && !entry.relayed {
                 self.reset_before_the_relay(port, now, None);
@@ -334,6 +337,8 @@ impl Loop {
             None
         };
         if let Some(reset) = reset {
+            // For no flow of the app's, though Android counts it for the app.
+            self.shared.counted.answered_nobody(reset.len());
             self.send(&reset).await;
         }
     }
@@ -544,7 +549,8 @@ fn rewritten(
     if let Some(bytes) = &bytes {
         #[cfg(feature = "lab-trace")]
         let _segment = super::packettrace::Segment::of(&held.packet, &held.parsed);
-        bytes.up(shared, 0, held.packet.len());
+        let payload = tcp_payload(&held.packet, &held.parsed);
+        bytes.segment_up(shared, payload, held.packet.len());
         lock(&shared.wire).insert(held.port, Arc::clone(bytes));
     }
     lock(pending).insert(

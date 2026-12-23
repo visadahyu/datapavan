@@ -177,6 +177,8 @@ object NetworkProcess {
                     // What the user did before the screen went off; a stretch while it was off is the phone's own, and stays.
                     if (off) Stretches.forget()
                     Engine.nativeClearActivity()
+                    // After the engine's own count of what it carried went, which these are compared with (BH4).
+                    org.visadahyu.datapavan.network.outside.Outside.clear(context, goesOn = !off)
                     // The chain section's line of a stranger on the tool's port (E9) is the session's, as the view is.
                     NetworkVpnService.forgetStranger()
                 },
@@ -332,6 +334,7 @@ object NetworkProcess {
             if (kind.deletesPin) PanicPin.write(context, null)
             Engine.nativeClearActivity()
             Stretches.forget()
+            org.visadahyu.datapavan.network.outside.Outside.clear(context, goesOn = false)
             NetworkVpnService.forgetStranger()
             context.getSystemService(NotificationManager::class.java)?.cancelAll()
             SensitiveCopy.forget(context)
@@ -358,8 +361,12 @@ object NetworkProcess {
 class ProfileReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
-        NetworkProcess.ensure(app)
         val action = intent.action
+        if (action == Profile.ACTION_COUNTED) {
+            if (isOrderedBroadcast) resultData = org.visadahyu.datapavan.network.outside.Outside.lastAsked?.toString()
+            return
+        }
+        NetworkProcess.ensure(app)
         if (action == Profile.ACTION_LOCK) {
             // Any PanicKit trigger: lock, and clear nothing (ADR 0047, decision 7 as amended on 2026-11-24).
             AppLock.lock(app)

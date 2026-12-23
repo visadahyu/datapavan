@@ -34,6 +34,7 @@
 //!   moment after a quarter hour falls in the quarter hour before.
 
 use super::activity::{Force, Mark, NO_SECOND, Of, Piece};
+use super::counted::{AppCount, Kind};
 use super::{Counters, DnsUse, Ech, Flow, LOG_DELAY, NamedBy, Outcome, Shared, Via, lock};
 use crate::log;
 use crate::packet::{self, TCP};
@@ -56,6 +57,9 @@ use tokio::sync::watch;
 /// date changed at 02:31 or 03:01 UTC). The network part's Kotlin side checks it of the zones it knows, by their rules
 /// ahead (`LogDaysTest`; review 1 of W5's first part, names, finding 5).
 pub(super) const SEGMENT_MS: u64 = 15 * 60 * 1000;
+
+/// The headers of a lookup's packet, IPv6's and UDP's, the most of the two IP versions.
+const LOOKUP_HEADERS: usize = 48;
 
 /// Where an open segment ends, and where the next begins ([`cut`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -123,6 +127,10 @@ pub(crate) struct FlowBytes {
     ended: AtomicBool,
     /// The flow's app, whose share of what waits its marks count in (`activity`).
     uid: Option<u32>,
+    /// What the tunnel carried for that app, which all its flows share, and what the flow's packets are for it
+    /// (`counted`).
+    counted: Arc<AppCount>,
+    packets: Kind,
     /// The flow's id, for the lab's burst trace ([`super::labtrace`]).
     #[cfg(feature = "lab-trace")]
     id: u64,
@@ -143,6 +151,8 @@ impl Default for FlowBytes {
             marks: Mutex::default(),
             ended: AtomicBool::new(false),
             uid: None,
+            counted: Arc::default(),
+            packets: Kind::default(),
             #[cfg(feature = "lab-trace")]
             id: 0,
             #[cfg(feature = "lab-trace")]
@@ -157,6 +167,21 @@ impl FlowBytes {
     /// segment at any quarter hour passed since: the bytes fall in the quarter hour they were counted in,
     /// and in the second, whose mark comes before them.
     pub(super) fn up(&self, log: &Shared, app: usize, wire: usize) {
+        if wire > 0 {
+            log.counted.sent(&self.counted, self.packets, (app, wire));
+        }
+        self.count_up(log, app, wire);
+    }
+
+    /// Counts a TCP packet the app sent into the tunnel, `wire` IP bytes with `payload` in them: the app's bytes are
+    /// counted as the relay reads them ([`FlowBytes::up`]).
+    pub(super) fn segment_up(&self, log: &Shared, payload: usize, wire: usize) {
+        log.counted
+            .sent(&self.counted, self.packets, (payload, wire));
+        self.count_up(log, 0, wire);
+    }
+
+    fn count_up(&self, log: &Shared, app: usize, wire: usize) {
         #[cfg(feature = "lab-trace")]
         super::labtrace::count(&*log.clock, self.id, self.uid, false, app);
         let now = log.log_now();
@@ -169,6 +194,9 @@ impl FlowBytes {
 
     /// Counts what the app received, as [`FlowBytes::up`] counts what it sent.
     pub(super) fn down(&self, log: &Shared, app: usize, wire: usize) {
+        if wire > 0 {
+            self.counted.received(wire);
+        }
         #[cfg(feature = "lab-trace")]
         super::labtrace::count(&*log.clock, self.id, self.uid, true, app);
         let now = log.log_now();
@@ -177,6 +205,13 @@ impl FlowBytes {
         self.mark(log, now, app + wire);
         Self::add(&self.down, app);
         self.wire(&self.wire_down, wire, now);
+    }
+
+    /// Counts a TCP packet for the app that the engine's own listener sent into the tunnel, `wire` IP bytes with `payload`
+    /// in them, as [`FlowBytes::segment_up`] counts one of the app's.
+    pub(super) fn segment_down(&self, log: &Shared, payload: usize, wire: usize) {
+        log.counted.from_listener(self.packets, (payload, wire));
+        self.down(log, 0, wire);
     }
 
     /// Counts an ICMP error about the flow given to its app, `wire` IP bytes with none of the app's: as
@@ -536,6 +571,11 @@ impl Shared {
         }
         let bytes = Arc::new(FlowBytes {
             uid: flow.uid,
+            counted: self.counted.of(flow.uid),
+            packets: Kind {
+                v6: flow.app.is_ipv6(),
+                tcp: flow.protocol == TCP,
+            },
             #[cfg(feature = "lab-trace")]
             id: flow.id,
             #[cfg(feature = "lab-trace")]
@@ -564,6 +604,14 @@ impl Shared {
 
     /// Counts a lookup an app sent to the network part's own DNS address, `packet` bytes on the tunnel.
     pub(super) fn lookup(&self, uid: Option<u32>, packet: usize) {
+        // IPv6's, whose bounds are the wider ones: which of the two a lookup came by is not known here.
+        let lookup = Kind {
+            v6: true,
+            tcp: false,
+        };
+        let payload = packet.saturating_sub(LOOKUP_HEADERS);
+        self.counted
+            .sent(&self.counted.of(uid), lookup, (payload, packet));
         self.count_lookups(uid, [1, packet as u64, 0]);
         self.log_ready.notify_one();
     }
@@ -571,6 +619,7 @@ impl Shared {
     /// Counts an answer to an app's lookup, `packet` bytes on the tunnel. An answer whose lookup was
     /// counted in a quarter hour already cut is counted in its own, with no lookup.
     pub(super) fn lookup_answered(&self, uid: Option<u32>, packet: usize) {
+        self.counted.of(uid).received(packet);
         if self.count_lookups(uid, [0, 0, packet as u64]) {
             self.log_ready.notify_one();
         }

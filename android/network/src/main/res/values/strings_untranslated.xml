@@ -2,7 +2,8 @@
 <!--
     The words of Android 10's lost descriptors (ADR 0066) and of the tunnel's handover (2026-12-22): the notification while the tunnel is off after its process died or
     Advanced was updated (Return.kt, ADR 0034), the list of apps left out and when it is changed (ADR 0041), each stretch
-    without the VPN in "Now" (ADR 0044), and Android's own block in the setup checklist. In English only until ADR 0030's next
+    without the VPN in "Now" (ADR 0044), and Android's own block in the setup checklist; and of what went outside the VPN as Android
+    counted it (BH4, DESIGN §13.3). In English only until ADR 0030's next
     round translates them into the seven other languages; the words then move into strings.xml. Until then the plain-language
     gate holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone. A release needs
     it gone (docs/RELEASE.md, "Strings").
@@ -59,6 +60,31 @@
     <!-- What it costs, and what it may not stop: lookups of names (Mullvad, 2024; ADR 0044). -->
     <string name="setup_block_price">Some lookups of names can still go out while the VPN is off or is set up again. While it is set up again, the phone has no internet for a moment. An app that you leave out of the VPN later cannot reach the internet at all.</string>
     <string name="setup_always_on_how_alone_quoted">When Datapavan is the phone\'s one VPN, open \"%1$s\", tap the settings of Datapavan Advanced, and turn on \"%2$s\". Android then starts Datapavan\'s VPN again when the phone restarts.</string>
+
+    <!--
+        BH4 (DESIGN §13.3), in "Now": what went outside the VPN, as Android counted it. Held to ADR 0025's words. Never that nothing
+        went outside. Apps left out: under each app's name one of outside_app, outside_app_about (a phone whose Android counts sent
+        bytes too high), outside_app_between (Android may have counted here what its own services moved through the VPN),
+        outside_app_none and outside_app_waits. The times are when Android's counts were read.
+    -->
+    <string name="outside_title">Outside Datapavan\'s VPN, by your choice</string>
+    <string name="outside_note">You left these apps out. Android counts what they send over Wi-Fi and mobile data. Datapavan does not see where they connect.</string>
+    <string name="outside_app">Sent %1$s and received %2$s. Counted from %3$s to %4$s.</string>
+    <string name="outside_app_about">Sent about %1$s and received %2$s. Counted from %3$s to %4$s.</string>
+    <string name="outside_app_between">Sent between %1$s and %2$s, and received between %3$s and %4$s. Counted from %5$s to %6$s. Android may count downloads it made for this app here too.</string>
+    <string name="outside_app_none">Android counted no traffic from %1$s to %2$s.</string>
+    <string name="outside_app_waits">Android has not counted this app since %1$s.</string>
+    <string name="outside_no_access">Datapavan has no usage access, so it cannot tell how much these apps sent.</string>
+    <!-- Under a time without the VPN (now_stretch_...): what all the apps moved in it together. "The apps that Datapavan's VPN
+         carries": not those the user left out, which were outside before and after as well. -->
+    <string name="now_stretch_moved">In that time the apps that Datapavan\'s VPN carries sent at least %1$s and received at least %2$s without it, as Android counted it.</string>
+    <string name="now_stretch_sent">In that time the apps that Datapavan\'s VPN carries sent at least %1$s without it, as Android counted it.</string>
+    <string name="now_stretch_received">In that time the apps that Datapavan\'s VPN carries received at least %1$s without it, as Android counted it.</string>
+    <string name="now_stretch_moved_unknown">How much apps sent in that time is not known.</string>
+    <!-- What this view cannot see. cannot_see_around_old: on Android 10 and 11, %1$s its version. -->
+    <string name="cannot_see_around_old">Traffic can also go around the VPN while it is on. Android %1$s gives Datapavan no way to tell if it did, or how much.</string>
+    <string name="cannot_see_around">Traffic can also go around the VPN while it is on. Datapavan does not show yet if it did, or how much.</string>
+    <string name="cannot_see_shared">On most phones, a computer or phone that uses this phone\'s connection does not go through the VPN.</string>
 
     <!-- Android 10's lost descriptors (ADR 0066), held to ADR 0025's words. -->
     <string name="owners_channel">A restart Android 10 needs</string>
