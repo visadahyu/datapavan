@@ -13,7 +13,8 @@ s.sendto(b"join", to)
 mumla = "mumla" in package
 size, step = (108, 0.02) if mumla else (57, 0.1)
 due = time.monotonic()
-while True:
+# A hard end leaves nobody to stop it: it ends with its test's folder.
+while os.path.isdir(state):
     due += step
     time.sleep(max(0, due - time.monotonic()))
     if mumla or os.path.exists(os.path.join(state, "walks")):
