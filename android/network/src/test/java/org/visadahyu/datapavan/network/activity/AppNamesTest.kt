@@ -2,7 +2,8 @@ package org.visadahyu.datapavan.network.activity
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
-import org.visadahyu.datapavan.audit.PhoneInstall
+import org.visadahyu.datapavan.audit.Came
+import org.visadahyu.datapavan.audit.RanBy
 
 class AppNamesTest {
     /** A UID's apps: the label first in the alphabet names it, every package is listed, the first install counts. */
@@ -58,18 +59,41 @@ class AppNamesTest {
         assertEquals("org.example.quiet", names.of(5).label)
     }
 
-    /** The version that the phone's own software installed goes with the names, by package. */
+    private fun software(name: String) = Came(withPhone = false, by = RanBy.PhoneSoftware(name))
+
+    /** How each package came goes with the names, by package, and an installer that is any other app with its own name. */
     @Test
-    fun aUidKeepsWhichOfItsPackagesThePhonesSoftwareInstalled() {
-        val names = AppNames(
-            packagesFor = { if (it == 10_300) listOf("c.d", "a.b") else emptyList() },
-            labelOf = { null },
-            installedAt = { null },
-            newReader = { { if (it == "a.b") PhoneInstall.Ran("com.example.agent") else null } },
+    fun aUidKeepsHowItsPackagesCame() {
+        val came = mapOf(
+            "a.b" to software("com.example.agent"),
+            "c.d" to Came(withPhone = true, by = RanBy.App("com.example.files")),
+            "e.f" to Came(withPhone = true, by = RanBy.App("com.example.nameless")),
         )
-        assertEquals(mapOf("a.b" to PhoneInstall.Ran("com.example.agent")), names.of(10_300).installs)
-        assertEquals(emptyMap<String, PhoneInstall.Ran>(), names.of(10_301).installs)
-        assertEquals(emptyMap<String, PhoneInstall.Ran>(), names.of(null).installs)
+        val names = AppNames(
+            packagesFor = { if (it == 10_300) listOf("g.h", "e.f", "c.d", "a.b") else emptyList() },
+            labelOf = { mapOf("com.example.files" to "Files", "com.example.nameless" to " ")[it] },
+            installedAt = { null },
+            newReader = { came::get },
+        )
+        assertEquals(
+            mapOf(
+                "a.b" to software("com.example.agent"),
+                "c.d" to Came(withPhone = true, by = RanBy.App("com.example.files", "Files")),
+                "e.f" to Came(withPhone = true, by = RanBy.App("com.example.nameless")),
+            ),
+            names.of(10_300).came,
+        )
+        assertEquals(emptyMap<String, Came>(), names.of(10_301).came)
+        assertEquals(emptyMap<String, Came>(), names.of(null).came)
+    }
+
+    /** An app in the work profile: its UID is of another user of Android's, and it is read as any other. */
+    @Test
+    fun anAppOfTheWorkProfileIsReadByTheSameRule() {
+        val withPhone = Came(withPhone = true)
+        val names = AppNames(packagesFor = { listOf("a.b") }, labelOf = { "Mail" }, installedAt = { 1L }, newReader = { { withPhone } })
+        assertEquals(names.of(10_123).copy(uid = 1_010_123), names.of(1_010_123))
+        assertEquals(mapOf("a.b" to withPhone), names.of(1_010_123).came)
     }
 
     /** A phone whose apps change under the names: what each call answers now, and how often each was made. */
@@ -85,7 +109,7 @@ class AppNamesTest {
             labelOf = { labels++; "label of $it" },
             installedAt = { 1L },
             updatedAt = { updated[it] },
-            newReader = { readers++; { installs++; installer?.let(PhoneInstall::Ran) } },
+            newReader = { readers++; { installs++; installer?.let { Came(withPhone = false, by = RanBy.PhoneSoftware(it)) } } },
         )
     }
 
@@ -114,12 +138,12 @@ class AppNamesTest {
         phone.updated["a.b"] = 9L
         val renewed = phone.names.renewed(listOf(10_300, 10_301))
         assertEquals(setOf<Int?>(10_300), renewed.keys)
-        assertEquals(emptyMap<String, PhoneInstall.Ran>(), renewed.getValue(10_300).installs)
+        assertEquals(emptyMap<String, Came>(), renewed.getValue(10_300).came)
         assertEquals(renewed.getValue(10_300), phone.names.of(10_300))
         assertEquals(3 to 2, phone.labels to phone.readers)
         phone.installer = "com.example.other"
         phone.updated["a.b"] = 10L
-        assertEquals("com.example.other", phone.names.renewed(listOf(10_300)).getValue(10_300).installs.getValue("a.b").installer)
+        assertEquals(software("com.example.other"), phone.names.renewed(listOf(10_300)).getValue(10_300).came["a.b"])
     }
 
     /** An app removed while its row shows: the row keeps its name, and says no more what holds of a version that is gone. */
@@ -128,7 +152,7 @@ class AppNamesTest {
         val phone = Phone()
         val before = phone.names.of(10_300)
         phone.apps.remove(10_300)
-        assertEquals(mapOf<Int?, AppNames.Named>(10_300 to before.copy(installs = emptyMap())), phone.names.renewed(listOf(10_300)))
+        assertEquals(mapOf<Int?, AppNames.Named>(10_300 to before.copy(came = emptyMap())), phone.names.renewed(listOf(10_300)))
         assertEquals(AppNames.Kind.NAMED, phone.names.of(10_300).kind)
         // The next app to hold the UID is another one.
         phone.apps[10_300] = listOf("e.f")

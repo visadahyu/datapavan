@@ -96,8 +96,18 @@
     <string name="now_installed_by_work_setup">Android\'s work set-up installed the version you have now.</string>
     <!-- Where several apps count together: %1$s is the package name of the one meant, %2$s one of the two sentences above. -->
     <string name="now_installed_of">%1$s: %2$s</string>
-    <!-- Only in an app's history, under one of the sentences above. -->
+    <!-- Over an app's history only: of an app that came with the phone (Android counts it among the system's), and of several
+         such apps that count together. -->
+    <string name="history_came_with_phone">This app came with the phone.</string>
+    <string name="history_apps_came_with_phone">These apps came with the phone.</string>
+    <!-- Beside it, where the app was updated since and Android names what installed the update. %1$s is a store's name, or an app
+         as in history_installer_named. -->
+    <string name="history_installed_by">%1$s installed the version you have now.</string>
+    <string name="history_installed_by_debugging">The version you have now was installed through Android\'s debugging (adb).</string>
+    <!-- %1$s is an app's name on this phone, %2$s its package name. -->
+    <string name="history_installer_named">%1$s (%2$s)</string>
+    <!-- Only in an app's history, under one of the sentences on an install above. -->
     <string name="now_installed_record">This is Android\'s record of the last install or update. It says nothing about the traffic below.</string>
     <!-- Under "What this view cannot see". -->
-    <string name="cannot_see_installed">Where Android names the phone\'s own software as what installed an app, \"Now\" and the app\'s history say so. Phone makers and mobile operators install apps this way. So can someone who set up the phone, or who copied apps to it from another phone or a computer. It does not say whose app it is or who reads what it sends. Android keeps only the last installer, so an app that a store has updated since has no such line. Nor has an app that came with the phone, or any app on Android 10, which does not name the app that ran an install.</string>
+    <string name="cannot_see_installed">Where Android names the phone\'s own software as what installed an app, \"Now\" and the app\'s history say so. Phone makers and mobile operators install apps this way. So can someone who set up the phone, or who copied apps to it from another phone or a computer. It does not say whose app it is or who reads what it sends. Android keeps only the last installer, so an app that a store has updated since has no such line. Nor has any app on Android 10, which does not name the app that ran an install. Of an app that came with the phone, only its history says so.</string>
 </resources>

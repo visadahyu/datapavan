@@ -4,45 +4,92 @@ import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import org.visadahyu.datapavan.audit.PhoneInstall
+import org.visadahyu.datapavan.audit.Came
 import org.visadahyu.datapavan.audit.PhoneInstalls
+import org.visadahyu.datapavan.audit.RanBy
 import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.activity.AppNames
 
 /** The mark of how an app came, in "Now" and in its history (ADR 0050, decision 4). */
 class InstallMarksTest {
-    private val agent = "com.example.agent"
+    private val software = RanBy.PhoneSoftware("com.example.agent")
+    private val setup = RanBy.PhoneSoftware(PhoneInstalls.WORK_SETUP)
+    private val play = RanBy.Store("Google Play")
+    private val files = RanBy.App("com.example.files", "Files")
 
-    private fun named(vararg packages: Pair<String, PhoneInstall.Ran?>) = AppNames.Named(
+    private fun named(vararg packages: Pair<String, Came?>) = AppNames.Named(
         10_100, "Example", packages.map { it.first }, 1L,
-        installs = packages.mapNotNull { (name, install) -> install?.let { name to it } }.toMap(),
+        came = packages.mapNotNull { (name, came) -> came?.let { name to it } }.toMap(),
     )
 
+    private fun user(by: RanBy) = Came(withPhone = false, by = by)
+
+    private fun preinstalled(by: RanBy? = null) = Came(withPhone = true, by = by)
+
     @Test
-    fun `an app whose version the phone's own software installed is marked so`() {
-        assertEquals(listOf(InstallMark(R.string.now_installed_by_phone)), installMarks(named("a.b" to PhoneInstall.Ran(agent))))
+    fun `an app whose version the phone's own software installed is marked so, in its row and over its history`() {
+        val app = named("a.b" to user(software))
+        assertEquals(listOf(InstallMark(R.string.now_installed_by_phone)), rowMarks(app))
+        assertEquals(listOf(InstallMark(R.string.now_installed_by_phone)), historyMarks(app))
     }
 
     @Test
     fun `what Android's work set-up installed has words of its own`() {
-        assertEquals(
-            listOf(InstallMark(R.string.now_installed_by_work_setup)),
-            installMarks(named("a.b" to PhoneInstall.Ran(PhoneInstalls.WORK_SETUP))),
-        )
+        val app = named("a.b" to user(setup))
+        assertEquals(listOf(InstallMark(R.string.now_installed_by_work_setup)), rowMarks(app))
+        assertEquals(listOf(InstallMark(R.string.now_installed_by_work_setup)), historyMarks(app))
     }
 
     @Test
     fun `any other app has no mark, nor a row that no app names`() {
-        assertEquals(emptyList<InstallMark>(), installMarks(named("a.b" to null)))
-        assertEquals(emptyList<InstallMark>(), installMarks(AppNames.Named(null, null, emptyList(), null)))
-        assertEquals(emptyList<InstallMark>(), installMarks(null))
+        for (app in listOf(named("a.b" to null), AppNames.Named(null, null, emptyList(), null), null)) {
+            assertEquals(emptyList<InstallMark>(), rowMarks(app))
+            assertEquals(emptyList<InstallMark>(), historyMarks(app))
+        }
+    }
+
+    /** The maintainer's answer of 2026-12-23: over the history, and nowhere in the rows of "Now". */
+    @Test
+    fun `an app that came with the phone says so over its history alone`() {
+        val app = named("a.b" to preinstalled())
+        assertEquals(listOf(InstallMark(R.string.history_came_with_phone)), historyMarks(app))
+        assertEquals(emptyList<InstallMark>(), rowMarks(app))
     }
 
     @Test
-    fun `where several apps count together, each mark names the one it is of`() {
+    fun `one updated since says both, that it came with the phone and who installed the version it has`() {
+        val words = mapOf(
+            software to InstallMark(R.string.now_installed_by_phone),
+            setup to InstallMark(R.string.now_installed_by_work_setup),
+            play to InstallMark(R.string.history_installed_by, by = play),
+            files to InstallMark(R.string.history_installed_by, by = files),
+            RanBy.Debugging to InstallMark(R.string.history_installed_by_debugging),
+        )
+        for ((by, mark) in words) {
+            val app = named("a.b" to preinstalled(by))
+            assertEquals(listOf(InstallMark(R.string.history_came_with_phone), mark), historyMarks(app))
+            assertEquals("no row speaks of an app that came with the phone", emptyList<InstallMark>(), rowMarks(app))
+        }
+    }
+
+    @Test
+    fun `where several apps count together, each line names the one it is of`() {
+        val app = named("a.b" to null, "c.d" to user(software), "e.f" to preinstalled(play))
+        assertEquals(listOf(InstallMark(R.string.now_installed_by_phone, "c.d")), rowMarks(app))
         assertEquals(
-            listOf(InstallMark(R.string.now_installed_by_phone, "c.d"), InstallMark(R.string.now_installed_by_work_setup, "e.f")),
-            installMarks(named("a.b" to null, "c.d" to PhoneInstall.Ran(agent), "e.f" to PhoneInstall.Ran(PhoneInstalls.WORK_SETUP))),
+            listOf(
+                InstallMark(R.string.now_installed_by_phone, "c.d"), InstallMark(R.string.history_came_with_phone, "e.f"),
+                InstallMark(R.string.history_installed_by, "e.f", play),
+            ),
+            historyMarks(app),
+        )
+    }
+
+    @Test
+    fun `several apps that all came with the phone say it once, and each update by itself`() {
+        assertEquals(
+            listOf(InstallMark(R.string.history_apps_came_with_phone), InstallMark(R.string.history_installed_by, "c.d", play)),
+            historyMarks(named("a.b" to preinstalled(), "c.d" to preinstalled(play))),
         )
     }
 
@@ -73,8 +120,9 @@ class InstallMarksTest {
 
     @Test
     fun `an app's history has them under its title, with what they do not say`() {
-        assertHolds("the history", body("ui/HistoryScreen.kt", "HistoryScreen"), "R.string.history_title", " InstallMarkLines(view.app, alone = true)\n", "R.string.history_intro")
-        assertHolds("the lines", body("ui/InstallMarks.kt", "InstallMarkLines"), "if (alone && marks.isNotEmpty()) Text(stringResource(R.string.now_installed_record)")
+        assertHolds("the history", body("ui/HistoryScreen.kt", "HistoryScreen"), "R.string.history_title", " HistoryMarkLines(view.app)\n", "R.string.history_intro")
+        assertHolds("the lines", body("ui/InstallMarks.kt", "HistoryMarkLines"), "historyMarks(named)", "Text(markText(mark)", "R.string.now_installed_record")
+        assertHolds("the row's lines", body("ui/InstallMarks.kt", "InstallMarkLines"), "rowMarks(named)", "Text(markText(mark)")
     }
 
     @Test
@@ -87,7 +135,7 @@ class InstallMarksTest {
         assertHolds(
             "AppNames.of", File(sources, "activity/AppNames.kt").readText().substringAfter("fun of(packageManager: PackageManager, ownPackage: String)"),
             "updatedAt = { name -> packageManager.info(name)?.lastUpdateTime }",
-            "newReader = { InstallReader(packageManager, ownPackage, Build.MANUFACTURER.orEmpty())::ran }",
+            "newReader = { InstallReader(packageManager, ownPackage, Build.MANUFACTURER.orEmpty())::came }",
         )
     }
 

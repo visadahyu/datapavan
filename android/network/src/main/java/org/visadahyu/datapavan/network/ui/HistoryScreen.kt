@@ -130,7 +130,7 @@ internal fun HistoryScreen(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.semantics { heading() },
                 )
-                InstallMarkLines(view.app, alone = true)
+                HistoryMarkLines(view.app)
                 Text(stringResource(R.string.history_intro), style = MaterialTheme.typography.bodyLarge)
                 // Android's PAC proxy connects for other apps, the apps left out included (B5): said once, on its page.
                 pacHandlerLine(proxies.pacHandler, view.app.uid)?.let { Text(lineText(it), style = MaterialTheme.typography.bodyMedium) }

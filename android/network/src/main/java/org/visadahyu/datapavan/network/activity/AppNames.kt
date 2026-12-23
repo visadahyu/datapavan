@@ -3,28 +3,29 @@ package org.visadahyu.datapavan.network.activity
 import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.os.Build
+import org.visadahyu.datapavan.audit.Came
 import org.visadahyu.datapavan.audit.InstallReader
-import org.visadahyu.datapavan.audit.PhoneInstall
+import org.visadahyu.datapavan.audit.RanBy
 
 /**
  * The apps behind a UID, as "Now" and the history name them (ADR 0046, decision 2 (d)): the label of the
  * packages that hold it, all of them where several share one UID, which count together (decision 5); none
  * for a UID no package holds now (an app since removed) or for flows Android named no app for. Read once
  * per UID while the view is open, since a package installed again gets a new UID, and again only where an update changed
- * it ([renewed]). With the names, the packages whose version the phone's own software installed (ADR 0050, decision 4), by
- * the audit's own rule ([InstallReader]).
+ * it ([renewed]). With the names, how each package came to the phone (ADR 0050, decision 4), by the audit's own rule
+ * ([InstallReader]).
  */
 internal class AppNames(
     private val packagesFor: (Int) -> List<String>,
     private val labelOf: (String) -> String?,
     private val installedAt: (String) -> Long?,
     private val updatedAt: (String) -> Long? = { null },
-    /** A new reader of the app of the phone's own software that installed a package, if one did ([InstallReader.ran]). */
-    private val newReader: () -> (String) -> PhoneInstall.Ran? = { { null } },
+    /** A new reader of how a package came to the phone, where there is something to say ([InstallReader.came]). */
+    private val newReader: () -> (String) -> Came? = { { null } },
 ) {
     /**
      * A UID's apps: the label to show, the packages by name, when the first of them was installed, when each was last
-     * updated, and which of them the phone's own software installed.
+     * updated, and how each came to the phone.
      */
     data class Named(
         val uid: Int?,
@@ -32,7 +33,7 @@ internal class AppNames(
         val packages: List<String>,
         val installedAt: Long?,
         val updatedAt: Map<String, Long> = emptyMap(),
-        val installs: Map<String, PhoneInstall.Ran> = emptyMap(),
+        val came: Map<String, Came> = emptyMap(),
     ) {
         /** What the row is called by when no package names it. */
         val kind: Kind
@@ -50,7 +51,7 @@ internal class AppNames(
     enum class Kind { NAMED, SYSTEM, REMOVED, UNNAMED }
 
     private val known = HashMap<Int?, Named>()
-    private var ranBy = newReader()
+    private var cameOf = newReader()
 
     fun of(uid: Int?): Named = known.getOrPut(uid) { read(uid) }
 
@@ -61,12 +62,12 @@ internal class AppNames(
      */
     fun renewed(uids: Collection<Int?>): Map<Int?, Named> {
         // What the reader keeps of the installers may have changed with them.
-        ranBy = newReader()
+        cameOf = newReader()
         return uids.mapNotNull { uid ->
             val old = known[uid] ?: return@mapNotNull null
             val packages = uid?.let(packagesFor).orEmpty().sorted()
             val now = when {
-                packages.isEmpty() -> old.copy(installs = emptyMap())
+                packages.isEmpty() -> old.copy(came = emptyMap())
                 packages == old.packages && packages.all { updatedAt(it) == old.updatedAt[it] } -> old
                 else -> read(uid)
             }
@@ -82,8 +83,14 @@ internal class AppNames(
         val label = labels.minByOrNull { it.lowercase() }
         val installed = packages.mapNotNull(installedAt).minOrNull()
         val updated = packages.mapNotNull { name -> updatedAt(name)?.let { name to it } }.toMap()
-        val installs = packages.mapNotNull { name -> ranBy(name)?.let { name to it } }.toMap()
-        return Named(uid, label, packages, installed, updated, installs)
+        val came = packages.mapNotNull { name -> cameOf(name)?.let { name to labelled(it) } }.toMap()
+        return Named(uid, label, packages, installed, updated, came)
+    }
+
+    /** [came], with the name on this phone of the app that ran the install, where that is any other app. */
+    private fun labelled(came: Came): Came {
+        val by = came.by as? RanBy.App ?: return came
+        return came.copy(by = by.copy(label = labelOf(by.packageName)?.takeIf { it.isNotBlank() && it != by.packageName }))
     }
 
     companion object {
@@ -102,7 +109,7 @@ internal class AppNames(
             },
             installedAt = { name -> packageManager.info(name)?.firstInstallTime },
             updatedAt = { name -> packageManager.info(name)?.lastUpdateTime },
-            newReader = { InstallReader(packageManager, ownPackage, Build.MANUFACTURER.orEmpty())::ran },
+            newReader = { InstallReader(packageManager, ownPackage, Build.MANUFACTURER.orEmpty())::came },
         )
 
         private fun PackageManager.info(name: String): PackageInfo? = try {

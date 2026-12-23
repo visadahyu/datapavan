@@ -110,16 +110,52 @@ class InstallReader(private val android: InstallAnswers, private val manufacture
     )
 
     /**
-     * The app that ran the install of [packageName], where it is of the phone's own software; null for any other, for a system
-     * app and for one that is gone. Below Android 11 nothing is read: Android 10 names no app that ran an install.
+     * How [packageName] came to the phone; null where it is gone, or where there is nothing to say: of a user app only what
+     * the phone's own software installed is told. That an app came with the phone is told on every version. Who installed the
+     * version the phone has now is asked only where an install can have been: never of a preinstalled app that was not updated,
+     * and not below Android 11, which names no app that ran an install.
      */
-    fun ran(packageName: String): PhoneInstall.Ran? {
-        if (android.sdk < Build.VERSION_CODES.R) return null
+    fun came(packageName: String): Came? {
         val flags = flags(packageName) ?: return null
-        // Nothing is said of a system app, so its record is not asked for.
-        if (flags and ApplicationInfo.FLAG_SYSTEM != 0) return null
-        return phoneInstall(isSystem = false, source(packageName)) as? PhoneInstall.Ran
+        val withPhone = flags and ApplicationInfo.FLAG_SYSTEM != 0
+        val updated = flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0
+        val by = if (android.sdk >= Build.VERSION_CODES.R && (updated || !withPhone)) ranBy(source(packageName)) else null
+        return if (withPhone || by is RanBy.PhoneSoftware) Came(withPhone, by) else null
     }
+
+    /** The app that ran the install [source] is of, where Android names one. The rule for the phone's own software is [PhoneInstalls]'. */
+    private fun ranBy(source: InstallSourceRead): RanBy? {
+        val name = source.initiating ?: return null
+        val store = Stores.names[name]
+        return when {
+            phoneInstall(isSystem = false, source) is PhoneInstall.Ran -> RanBy.PhoneSoftware(name)
+            name == PhoneInstalls.SHELL -> RanBy.Debugging
+            store != null && Stores.isStore(name, installerFacts(name)?.isSystem == true, source.initiatingSigning) -> RanBy.Store(store)
+            else -> RanBy.App(name)
+        }
+    }
+}
+
+/**
+ * How an app came to the phone, by Android's record: with it ([withPhone], one of the system's apps, which an update of the
+ * system can have added as well), and [by] whom the version it has now was installed, null where Android names nobody or
+ * nothing was installed over the version that came. Both can hold, and neither stands for the other.
+ */
+data class Came(val withPhone: Boolean, val by: RanBy? = null)
+
+/** The app that ran an install, as Android names it: never the installer that is only on record. */
+sealed interface RanBy {
+    /** The phone's own software ([PhoneInstalls]). */
+    data class PhoneSoftware(val packageName: String) : RanBy
+
+    /** One of [Stores], which it is shown to be, by its [name]. */
+    data class Store(val name: String) : RanBy
+
+    /** Android's shell, for an install over its debugging (Android 14 and later). */
+    data object Debugging : RanBy
+
+    /** Any other app; its [label] on this phone is its own choice, so its package name always shows. */
+    data class App(val packageName: String, val label: String? = null) : RanBy
 }
 
 /** The activity that [intent] opens by default, or null when the user has not chosen one. */

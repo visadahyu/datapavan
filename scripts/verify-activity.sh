@@ -23,6 +23,7 @@
 # ADR 0050, decision 4: of the workload apps, which come through Android's debugging and not from the phone's own software,
 # neither "Now" nor the history says how they came. That the line shows for an app that the phone's own software installed
 # is not checked here: no app of the emulator's installs one in this run (InstallMarksTest and PhoneInstallsTest hold the rule).
+# Of the shell, which came with the emulator, the history says so, on every version, and its row in "Now" does not.
 #
 # Before the first unlock after a restart, item 6's other half, needs a phone restarted with a screen lock,
 # which an emulator check cannot unlock again on its own: the engine's and the tracker's tests cover it.
@@ -226,16 +227,18 @@ within_5 "$(up "$notice" 10m 2)" "$notice_sent" ||
 [ "$(up "$notice" 10m 3)" = 0 ] || fail "the foreground service's app has bytes in the background: $notice"
 echo "ok: a foreground service's bytes are with its notification"
 # The same from the screen: "Now" names each app with its state and its bytes (W5's third part).
-# The sentences on how an app came, from the network part's own strings, one a line, so that a change of words finds this
-# check too.
-MARKS=$(python3 -I - "$ROOT"/android/network/src/main/res/values/strings*.xml <<'PY'
-import sys, xml.etree.ElementTree as ET
-words = {e.get("name"): "".join(e.itertext()).replace("\\'", "'") for f in sys.argv[1:] for e in ET.parse(f).getroot() if e.tag == "string"}
-print(words["now_installed_by_phone"])
-print(words["now_installed_by_work_setup"])
+# The network part's own strings $@ in English, one a line, so that a change of words finds this check too.
+strings_of() {
+    python3 -I - "$ROOT/android/network/src/main/res/values" "$@" <<'PY'
+import pathlib, sys, xml.etree.ElementTree as ET
+files = pathlib.Path(sys.argv[1]).glob("strings*.xml")
+words = {e.get("name"): "".join(e.itertext()).replace("\\'", "'") for f in files for e in ET.parse(f).getroot() if e.tag == "string"}
+for name in sys.argv[2:]:
+    print(words[name])
 PY
-) || fail "the sentences on how an app came are not in the network part's strings"
-[ "$(grep -c . <<<"$MARKS")" = 2 ] || fail "not two sentences on how an app came: $MARKS"
+}
+# The sentences on how an app came.
+MARKS=$(strings_of now_installed_by_phone now_installed_by_work_setup) || fail "the sentences on how an app came are not in the network part's strings"
 # Whether "Now"'s row or the history's head $1 (now-screen.py's output) was read and says nothing of how the app came.
 no_mark() {
     local texts
@@ -464,6 +467,15 @@ grep -qx 'why Datapavan had no usage access.' <<<"$shell_screen" || fail "\"Now\
 grep -q 'Allow usage access' <<<"$(grep '^texts ' <<<"$shell_screen")" || fail "\"Now\" does not offer usage access without it"
 [ "$(screen_bytes "$shell_screen" none)" -gt 0 ] || fail "\"Now\" shows no bytes in no state for the shell"
 echo "ok: on the screen, without usage access, the app's row has no state and says why"
+# An app of the emulator's own (ADR 0050, amended on 2026-12-23).
+CAME=$(strings_of history_came_with_phone history_apps_came_with_phone) || fail "the words of an app that came with the phone are not in the strings"
+! grep -qF -e "$CAME" <<<"$shell_screen" || fail "\"Now\" says in the shell's row that it came with the phone"
+tap_holding com.android.shell || fail "no row of the shell to tap in \"Now\""
+within 15 screen_has "History of" || fail "the shell's history did not open"
+adb shell cat "$DUMP" >"$SCREENS/history.xml"
+shell_history=$(python3 -I "$ROOT/scripts/now-screen.py" "$SCREENS/history.xml" - | grep '^texts ') || fail "the shell's history could not be read"
+grep -qF -e "$CAME" <<<"$shell_history" || fail "the shell's history does not say that it came with the phone: $(cut -c1-600 <<<"$shell_history")"
+echo "ok: the shell's history says that it came with the phone, and its row in \"Now\" does not"
 
 # Item 4, for what this part adds: no notification of Advanced names an app or a destination of the run
 # (dumpsys notification, against every package and destination of the run). The network part posts none yet; W9's

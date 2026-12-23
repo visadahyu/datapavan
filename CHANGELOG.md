@@ -21,9 +21,11 @@ All notable changes to this project are documented here. The format follows
   for Android 10 to 17; a phone with two SIMs, an eSIM or a locked SIM has not been tried.
 - Advanced: "Now" and an app's history say when the phone's own software installed the version of an app you have, or when
   Android's work set-up did (ADR 0050, decision 4), by the same rule as the app's page. It says how the app came, never whose
-  it is or who reads what it sends. An app that came with the phone has no such line, and no app has one on Android 10, which
-  does not name the app that ran an install, nor once a store has updated it, since Android keeps only the last installer. Apps
-  copied from another phone can have the line too. **Not seen yet with an app of a real maker's or operator's.**
+  it is or who reads what it sends. Android keeps only the last installer, so an app that a store has updated since has no such
+  line, and Android 10 names nobody. Apps copied from another phone can have the line too. **Not seen yet with an app of a
+  real maker's or operator's.**
+- Advanced: the history of an app that came with the phone says so, on every version of Android, and beside it who installed
+  the version you have now, where it was updated since and Android names who.
 
 ### Changed
 

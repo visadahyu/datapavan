@@ -15,7 +15,9 @@
   نکن», "yes, claim nothing", to the coordinator's proposal; the section "Amended by the maintainer on 2026-12-22"), and
   again that day on their review (decision 1's stores, package source, shell and levels; «بله، هر دو», "yes, both"; the
   section after it); and on 2026-12-23, two sentences («بله، هر دو»): when the SIM is
-  read (decision 1), and that airplane mode alone leaves calls over Wi-Fi to the operator (decision 3).
+  read (decision 1), and that airplane mode alone leaves calls over Wi-Fi to the operator (decision 3); and that day once more
+  («بله، در تاریخچه», "yes, in the history"): an app that came with the phone says so over its history in Advanced
+  (decision 4; the section "Amended by the maintainer on 2026-12-23").
 
 ## Context
 
@@ -220,6 +222,10 @@ permissions Android gave it.
 - **The same view as every app.** Operator and maker apps' flows show in Advanced's per-app view (ADR 0046) as any
   app's do, with a mark that says how the app came: "installed by the phone's software" (decision 1), and, once
   decision 2 ships, "carrier app". The mark is a fact, never an alert, a colour or a rank (ADR 0025).
+- **An app that came with the phone says so over its history,** and nowhere in the rows of "Now" (amended on 2026-12-23): "This app
+  came with the phone.", on every version, Android 10 too. Where it was updated since and Android names the app that ran that
+  install, the history says that beside it, whoever it was; neither line stands in for the other. An app in the work profile
+  is told by the same rule.
 - **A page the SIM opens** counts under the browser that opens it, as a Custom Tab does (ADR 0048, decision 3).
 - **What Advanced does not see is said on the view** (ADR 0046, decision 5), once the lab measures it: a data
   channel the SIM opens goes through the modem and is not expected to reach Android's VPN **[unverified]**, nor are
@@ -349,6 +355,18 @@ with AI help. The rows are BH10's 112, Android 10 to 16, on Google's emulator im
 
 **Against the field.** Not surveyed: whether another tool checks who signed the app that ran an install, or sets the installer
 of record against it, is not known. No frontier research is needed.
+
+## Amended by the maintainer on 2026-12-23: an app that came with the phone, over its history
+
+«بله، در تاریخچه» ("yes, in the history"), to option (c) of BH10's third unit. Drafted with AI help.
+
+- **Why.** Decision 4's mark is of apps installed later. Most software of a phone's maker, and much of an operator's, is likely
+  to be in the phone's system from the start, and by the mark alone a reader could take its absence for "not the phone's".
+- **What is read:** Android's flag of a system app, which any version gives. An app that an update of the system added
+  carries it as well, so the line says no more than that the app is one the phone's system brought. Who installed an update is
+  the app that ran the install, by decision 1's rule: never the installer that is only on record.
+- **Not taken:** (a) the mark as it was, with nothing on these apps; (b) the same line in the rows of "Now", where most rows
+  would carry it and the ones that say more would be lost among them.
 
 ## Where it lands
 
