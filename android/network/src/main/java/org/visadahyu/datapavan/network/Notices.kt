@@ -45,15 +45,22 @@ internal object Notices {
          * [LOST]'s, which names nothing either.
          */
         SETTINGS_LOST(7_204, R.string.lost_title, R.string.settings_lost_notice),
+
+        /**
+         * The tunnel stopped by itself and is off ([Return]): shown before it starts again by itself, without a sound the first
+         * time in a row, taken away once it is back, and left where it stays off, until the user starts it.
+         */
+        STOPPED(7_205, R.string.stopped_title, R.string.stopped_text),
     }
 
     private const val CHANNEL = "network-unlock"
 
     /** The fallback's own channel, so that the user can silence it apart from the others. */
     private const val DNS_CHANNEL = "network-dns"
+    private const val QUIET_GROUP = "quiet"
 
-    /** Shows the notification [kind] while [on], and takes it away otherwise. */
-    fun show(context: Context, kind: Kind, on: Boolean) {
+    /** Shows the notification [kind] while [on], with no sound and no vibration where [quiet], and takes it away otherwise. */
+    fun show(context: Context, kind: Kind, on: Boolean, quiet: Boolean = false) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (!on) {
             manager.cancel(kind.id)
@@ -94,8 +101,9 @@ internal object Notices {
             .setPublicVersion(locked)
             .setContentIntent(open)
             .setOnlyAlertOnce(true)
-            .build()
-        manager.notify(kind.id, notice)
+        // A channel's sound is its group's summary's alone here, and there is none (as androidx's `setSilent` does it).
+        if (quiet) notice.setGroup(QUIET_GROUP).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
+        manager.notify(kind.id, notice.build())
     }
 
     /** Whether [kind] shows now, for the debug builds' dump. */

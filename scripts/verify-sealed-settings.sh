@@ -90,17 +90,12 @@ vpn_up() {
     uid=$(adb shell cmd package list packages -U "$PKG" </dev/null | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
     [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity </dev/null | tr -d '\r')"
 }
-vpn_down() { ! vpn_up; }
 # The network screen's debug extra starts the tunnel with the user's own action, bounded: `am start -W` can wait for ever.
 start_tunnel() { timeout -k 5 60 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null || true; }
-# Kills the network process, as Android ends it, and waits for its tunnel to go.
-kill_network() {
-    local pid
-    pid=$(adb shell pidof "$PKG:network" </dev/null | tr -d '\r')
-    [ -n "$pid" ] || fail "no process of the network part's"
-    kill_app_process "$PKG" "$pid" || fail "the network process could not be killed"
-    within 20 vpn_down || fail "the network part's VPN stayed up with its process killed"
-}
+# Kills the network process, as Android ends it. Its tunnel comes back by itself, or by the start that follows, whichever is first.
+kill_network() { end_network_process "$PKG" || fail "the network process could not be ended"; }
+# The settings in memory, but for the count of the tunnel's own returns (ADR 0034), which a kill is meant to change.
+remembered() { sed -n 's/^settings-memory //p' <<<"$1" | grep -v '^network_state returns ' || true; }
 # The notification of the sealed settings' loss (Notices.Kind.SETTINGS_LOST), as the notification service holds it.
 notice() {
     adb shell dumpsys notification --noredact </dev/null | tr -d '\r' |
@@ -196,14 +191,14 @@ done
 ok "the seven plain files were read into the sealed store and deleted; no file of the app's shows a value of theirs"
 
 echo "== 2. the settings survive the network process's end"
-before=$(sed -n 's/^settings-memory //p' <<<"$state")
+before=$(remembered "$state")
 kill_network
 start_tunnel
 within 20 vpn_up || fail "the tunnel did not come up again"
 within 20 running || fail "the network part's service does not answer after the restart"
 state=$(settings)
 grep -qx "settings-store open lost false" <<<"$state" || fail "the store did not open after the restart: $(grep '^settings-store' <<<"$state")"
-[ "$(sed -n 's/^settings-memory //p' <<<"$state")" = "$before" ] || fail "a restart changed the settings: $(sed -n 's/^settings-memory //p' <<<"$state" | tr '\n' ' ')"
+[ "$(remembered "$state")" = "$before" ] || fail "a restart changed the settings: $(remembered "$state" | tr '\n' ' ')"
 settings_held false || fail "the tunnel holds the apps for the settings, which opened"
 grep -q pong <<<"$(ping_from_shell)" || fail "adb's shell did not reach the server directly: the hold below proves nothing"
 ok "after the network process's end every setting reads as before, and nothing is held"
@@ -226,7 +221,7 @@ grep -qx "settings-store open lost true" <<<"$state" || fail "with key A gone th
 # told apart by its bytes (the review's E10: "sealed" alone said it of either).
 grep -qxE "settings-file (absent|sealed)" <<<"$state" || fail "the file that cannot be opened stayed: $(grep '^settings-file' <<<"$state")"
 [ "$(sealed_sum)" != "$old_sum" ] || fail "the file that cannot be opened stayed: its bytes are the same"
-! grep -E '^settings-(memory|disk) ' <<<"$state" | grep -qvE '^settings-(memory|disk) network_state (always_on|lockdown|boot) ' ||
+! grep -E '^settings-(memory|disk) ' <<<"$state" | grep -qvE '^settings-(memory|disk) network_state (always_on|lockdown|boot|returns) ' ||
     fail "a setting outlived its key: $(grep -E '^settings-(memory|disk) ' <<<"$state" | tr '\n' ' ')"
 has_file no_backup/network-settings.lost || fail "the loss was not marked"
 within 10 settings_held true || fail "the tunnel does not hold the apps after the loss"

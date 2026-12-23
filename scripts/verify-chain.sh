@@ -712,12 +712,15 @@ now_row() {
             read=$(python3 -I "$ROOT/scripts/now-screen.py" "${dumps[@]}" "$app") || break
             continue
         fi
-        grep -qx open <<<"$read" || break
+        # Not on the screen yet is no end: "Now" may say first when apps were without the VPN, which takes most of a screen
+        # (ADR 0044; CI run 51199169896).
+        grep -qxE 'open|no-row' <<<"$read" || break
         # Dragged, not flung, so that each dump shares lines with the one before (CI run 46431536100); one that shares
         # none ends the reading, and the caller's check fails with now-screen.py's `gap` in what it prints.
         drag_up
         dump_screen || continue
         adb shell cat "$DUMP" >"$at.$i" 2>/dev/null || continue
+        ! cmp -s "$at.$i" "${dumps[-1]}" || break
         dumps+=("$at.$i")
         read=$(python3 -I "$ROOT/scripts/now-screen.py" "${dumps[@]}" "$app") || continue
         if grep -q '^gap ' <<<"$read"; then

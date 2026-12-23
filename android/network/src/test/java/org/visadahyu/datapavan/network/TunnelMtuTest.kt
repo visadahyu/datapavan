@@ -38,27 +38,51 @@ class TunnelMtuTest {
         assertEquals("drawn anew each time", 2_000, v6.toSet().size)
     }
 
+    /** ADR 0044, amended on 2026-12-22: a tunnel is set up with the narrowest hop met, and never again for another. */
     @Test
-    fun withinOneNetworkTheMtuRisesOnlyTenMinutesAfterTheLastSetup() {
-        val soon = 1_000L
-        val wait = TunnelMtu.RISE_AFTER_MS
-        assertEquals("lower on the same network: taken at once", 1400, TunnelMtu.next(1500, 1400, true, soon))
-        assertEquals("higher on the same network, soon after a setup: waits", 1400, TunnelMtu.next(1400, 1500, true, soon))
-        assertEquals("a millisecond before ten minutes", 1400, TunnelMtu.next(1400, 1500, true, wait - 1))
-        assertEquals("at ten minutes: taken", 1500, TunnelMtu.next(1400, 1500, true, wait))
-        assertEquals("the same", 1500, TunnelMtu.next(1500, 1500, true, soon))
-        assertEquals("a new network takes its own, higher", 1500, TunnelMtu.next(1400, 1500, false, soon))
-        assertEquals("or lower", 1280, TunnelMtu.next(1500, 1280, false, soon))
+    fun aTunnelIsSetUpWithTheNarrowestFirstHopMet() {
+        assertEquals("nothing met narrower than Ethernet's", 1500, TunnelMtu.atSetup(1500, null))
+        assertEquals("Wi-Fi at the start, a narrower mobile network met before", 1440, TunnelMtu.atSetup(1500, 1440))
+        assertEquals("a network narrower than any before", 1400, TunnelMtu.atSetup(1400, 1440))
+        assertEquals("the same", 1440, TunnelMtu.atSetup(1440, 1440))
+        assertEquals("never below IPv6's least", 1280, TunnelMtu.atSetup(1500, 576))
+        assertEquals("never above Ethernet's", 1500, TunnelMtu.atSetup(9000, 65535))
     }
 
+    /** What is kept of it: two numbers in the network part's sealed settings ([TunnelState]), and nothing beside them. */
     @Test
-    fun aRiseHeldBackIsMeasuredAgainOnceItMayBeTaken() {
-        val wait = TunnelMtu.RISE_AFTER_MS
-        assertEquals("held back a second after a setup", wait - 1_000, TunnelMtu.riseWait(1400, 1500, true, 1_000))
-        assertEquals("a millisecond before", 1L, TunnelMtu.riseWait(1400, 1500, true, wait - 1))
-        assertEquals("taken at ten minutes: nothing to wait for", null, TunnelMtu.riseWait(1400, 1500, true, wait))
-        assertEquals("a fall is taken at once", null, TunnelMtu.riseWait(1500, 1400, true, 1_000))
-        assertEquals("the same value", null, TunnelMtu.riseWait(1500, 1500, true, 1_000))
-        assertEquals("a new network takes its own", null, TunnelMtu.riseWait(1400, 1500, false, 1_000))
+    fun aRunKeepsItsNarrowestFirstHopAlone() {
+        val kept = MemoryPreferences(emptyMap<String, Any>())
+        TunnelState.mtuRunBegan(kept, 1500)
+        assertEquals("a run on Ethernet's keeps nothing", emptyMap<String, Any?>(), kept.all)
+        assertEquals(null, TunnelState.narrowest(kept))
+        TunnelState.metMtu(kept, TunnelMtu.choose(null, null))
+        assertEquals("nor one whose first hop did not answer", emptyMap<String, Any?>(), kept.all)
+        for (met in listOf(1472, 1500, 1440, 1460)) TunnelState.metMtu(kept, met)
+        assertEquals("the narrowest of a run's networks", mapOf<String, Any?>("mtu" to 1440), kept.all)
+        assertEquals(1440, TunnelState.narrowest(kept))
+        kept.edit().putInt("mtu", 300).apply()
+        assertEquals("a number no tunnel takes is none", null, TunnelState.narrowest(kept))
+    }
+
+    /** One very narrow network must not cost speed for good: not met for two runs, it is forgotten. */
+    @Test
+    fun aNetworkNotMetForTwoRunsIsForgotten() {
+        val kept = MemoryPreferences(emptyMap<String, Any>())
+        /** Begins a run on a first hop of [measured], as the service does, and gives the tunnel's MTU for it. */
+        fun begins(measured: Int): Int = TunnelMtu.atSetup(measured, TunnelState.narrowest(kept)).also { TunnelState.mtuRunBegan(kept, measured) }
+        assertEquals("the first run, on Wi-Fi", 1500, begins(1500))
+        TunnelState.metMtu(kept, 1440)
+        TunnelState.metMtu(kept, 1280)
+        assertEquals("the next has the narrowest it met", 1280, begins(1500))
+        TunnelState.metMtu(kept, 1440)
+        assertEquals("so has the one after, where the first was not met again", 1280, begins(1500))
+        TunnelState.metMtu(kept, 1440)
+        assertEquals("then it is forgotten, and the one met since is not", 1440, begins(1500))
+        assertEquals("one run without it", 1440, begins(1500))
+        assertEquals("two", 1500, begins(1500))
+        assertEquals("and nothing is left", emptyMap<String, Any?>(), kept.all)
+        assertEquals("a run that begins on the narrow network", 1400, begins(1400))
+        assertEquals("is remembered as one that met it", 1400, begins(1500))
     }
 }

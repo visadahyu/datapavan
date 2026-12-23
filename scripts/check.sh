@@ -302,6 +302,17 @@ lab_gates() {
         "$ROOT"/build/gaps-observer/gaps-observer.apk "$ROOT"/build/gaps-observer-peer/gaps-observer-peer.apk
     echo "== Lab: the release check's lab strings cover every lab app"
     python3 -I "$ROOT/scripts/check-lab-classes.py" --self-test --lab "$ROOT/lab"
+    # What leaves outside the tunnel while it is replaced or gone (lab/handover, ADR 0044; handover.yml runs it): its fixture
+    # asks for nothing beyond its list (its build refuses more); the check of a run, on made-up runs, each expectation
+    # broken once; the lab's server, on this computer's loopback; the run script on a made-up device, a minute.
+    echo "== Lab: the handover fixture builds with the SDK's tools alone, and the handover check's tools pass their self-tests"
+    "$ROOT/lab/handover/fixture/build.sh" >/dev/null
+    python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/handover-fixture/handover-fixture-routed.apk \
+        "$ROOT"/build/handover-fixture/handover-fixture-straight.apk "$ROOT"/build/handover-fixture/handover-fixture-other.apk
+    python3 -I "$ROOT/lab/handover/check.py" --self-test
+    python3 -I "$ROOT/lab/handover/server.py" --self-test
+    "$ROOT/lab/handover/test-run.sh"
+    bash -n "$ROOT/lab/handover/build.sh"
     # BH2's spike of the sensor log (docs/spikes/2026-12-bh2-sensor-log.md): its fixture, built both ways, asks for nothing
     # beyond its list and its traffic names no recording (its build refuses both); the check of a run, on made-up runs; the
     # lab's peer, on this computer's loopback; the run script's syntax.

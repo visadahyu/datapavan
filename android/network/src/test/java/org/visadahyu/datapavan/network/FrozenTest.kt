@@ -75,7 +75,9 @@ class FrozenTest {
             Stores.LEFT_OUT to MemoryPreferences(mapOf("apps" to setOf("org.example.bank"))),
             Stores.NETWORK_PROXY to MemoryPreferences(emptyMap<String, Any>()),
             Stores.BLOCKING to MemoryPreferences(emptyMap<String, Any>()),
+            Stores.DNS to MemoryPreferences(emptyMap<String, Any>()),
         )
+        org.visadahyu.datapavan.network.dns.DnsSettings.over(disk.getValue(Stores.DNS)).strict = true
         ThroughProxy.over(disk.getValue(Stores.NETWORK_PROXY)).set(key, true)
         BlockingSettings.over(disk.getValue(Stores.BLOCKING)).on = true
         try {
@@ -85,6 +87,7 @@ class FrozenTest {
             assertTrue(Frozen.on)
             assertTrue("the proxy choice went with the disk", ThroughProxy.over(disk.getValue(Stores.NETWORK_PROXY)).on(key))
             assertTrue("blocking went with the disk", BlockingSettings.over(disk.getValue(Stores.BLOCKING)).on)
+            assertTrue("the names' setting went with the disk", org.visadahyu.datapavan.network.dns.DnsSettings.over(disk.getValue(Stores.DNS)).strict)
             val chain = ChainSettings.over(disk.getValue(Stores.CHAIN)) { false }
             assertTrue(chain.on)
             assertEquals(setOf("org.example.chat"), chain.apps)

@@ -80,6 +80,18 @@ kill_app_process() {
     adb shell su 0 kill -9 "$2" </dev/null 2>/dev/null
 }
 
+# Ends the network process of Datapavan Advanced ($1) the same way and waits until it is gone, its tunnel with it. A tunnel that
+# was meant to run is back in a new process a second or two later (ADR 0034, amended on 2026-12-22), so the moment without the
+# VPN may pass between two looks, and is not waited for.
+end_network_process() {
+    local pid
+    pid=$(adb shell pidof "$1:network" </dev/null | tr -d '\r')
+    [ -n "$pid" ] || { echo "end_network_process: no process of the network part's" >&2; return 1; }
+    kill_app_process "$1" "$pid" || { echo "end_network_process: the process $pid could not be killed" >&2; return 1; }
+    within 20 network_process_other "$1" "$pid" || { echo "end_network_process: the process $pid is still there" >&2; return 1; }
+}
+network_process_other() { [ "$(adb shell pidof "$1:network" </dev/null | tr -d '\r')" != "$2" ]; }
+
 # `adb shell am start -W` with the arguments given, bounded at 60 s: on Android 11 a start that drew no window, and so
 # wrote no "Displayed" line, waited for ever (2026-12-09, seen on dp-api30). After 60 s it says so on stderr and returns 0:
 # each caller then waits for what the start was for (a fixture's "done", a screen's id, the tunnel). Otherwise its
@@ -552,12 +564,14 @@ keep_networks() {
 # filter (ingress_filter_line), and on stderr where it does: that failure is then Android's and has a name, whatever the
 # check asserted.
 keep_filter() {
-    local uid sdk map line service=connectivity
-    # Android's firewall map by UID: the connectivity service prints it from Android 13, netd before.
+    local uid sdk map line
+    # Android's firewall map by UID: the connectivity service prints it from Android 13, netd before, whom Android's policy
+    # seems to let root alone ask, not the shell ("su 0", which the userdebug images have; lab/handover, run 51034900940).
+    local ask=(dumpsys connectivity trafficcontroller)
     sdk=$(evidence_adb 3 shell getprop ro.build.version.sdk | tr -d '\r')
-    if [[ $sdk =~ ^[0-9]+$ ]] && [ "$sdk" -lt 33 ]; then service=netd; fi
+    if [[ $sdk =~ ^[0-9]+$ ]] && [ "$sdk" -lt 33 ]; then ask=(su 0 dumpsys netd trafficcontroller); fi
     uid=$(evidence_adb 3 shell cmd package list packages -U "$1" | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\).*/\1/p")
-    map=$(evidence_adb 6 shell dumpsys "$service" trafficcontroller)
+    map=$(evidence_adb 6 shell "${ask[@]}")
     if [ -z "$uid" ] || ! grep 'UidOwnerMap' <<<"$map" >/dev/null; then
         echo "Android's ingress filter: its map by UID could not be read" >>"$2/what.txt"
     elif line=$(ingress_filter_line "$uid" <<<"$map"); then
@@ -1007,10 +1021,13 @@ install_told() {
 # app's tunnel is up: AOSP's PermissionMonitor.onPackageAdded leaves out no VPN's own app, where onVpnUidRangesAdded does
 # (Android 10, 11, 12, 14 and main, read on 2026-12-22). From then on everything the network part sends leaves and no answer reaches
 # it, for TCP, UDP and its own resolver alike, until the phone restarts: the filter's removal leaves the VPN's own app
-# out again.
+# out again. The interface 0 is none: Android 13 and later give a VPN without a default route such an entry, from which "allowed
+# interface=0 is a wildcard and does not drop packets" (netd.c), and Advanced has it too where Android tells of an update while its
+# routes are in halves (run 51171190050, Android 15, 5 of 5 answered). It stays so as the routes are made whole, since that setup
+# leaves the VPN's own app out.
 ingress_filter_line() {
     local lines
-    lines=$(tr -d '\r' | grep -E "^ *$1 .*IIF_MATCH") || return 1
+    lines=$(tr -d '\r' | grep -E "^ *$1 .*IIF_MATCH" | grep -vE ' 0 *$') || return 1
     sed 's/^ *//;q' <<<"$lines"
 }
 

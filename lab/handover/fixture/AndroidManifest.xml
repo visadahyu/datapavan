@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The fixture of the check of what leaves outside Advanced's tunnel while it is replaced or gone (lab/handover/run.sh): an
+    app of the project's own that goes on connecting, sending and looking names up without pause, as an app on a phone may
+    just then. It sends made-up marks to the lab's own server (lab/handover/server.py) alone, on the emulator's host, and
+    asks only for names under .invalid, which no resolver knows (RFC 6761). lab/handover/run.sh drives it over adb; nothing
+    in it is shipped.
+
+    The same APK is built under three packages (fixture/build.sh, by aapt2's renaming of the manifest's package): one that
+    Advanced sends through a circumvention tool that is not there, so that nothing of it may leave the phone at all; one
+    that Advanced passes straight on; and one that does nothing but be left out of the tunnel and taken back.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.handoverfixture">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- For Android's DnsResolver, which asks for it. -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <application
+        android:label="Handover fixture (lab)"
+        android:hasCode="true">
+        <!--
+            Only a caller that holds DUMP may start it, which the shell does and no installed app can. See-through, so that a
+            fixture beneath the other's stays visible: Android freezes an app that is out of sight, some seconds later.
+        -->
+        <activity
+            android:name="org.visadahyu.lab.handoverfixture.HandoverFixture"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

@@ -7,11 +7,13 @@ package org.visadahyu.datapavan.network
  * (`Setup.wiped`, in the shared module), the forgotten code's without the profile included, before the chain, the
  * configurations and the apps left out go, and a whole wipe's sweep then deletes onboarding's file; a fresh install has
  * no always-on VPN unless the user set one, so such a start is, in practice, Android's always-on VPN starting Advanced
- * again after a wipe, at a boot or once the network process ended; holding then keeps every formerly chained app from
+ * again after a wipe, at a boot, or Android making the service again once the network process ended and no frozen copy came
+ * back ([Return], [Carried]; the maintainer, 2026-12-22). Holding then keeps every formerly chained app from
  * going out directly from the user's own address, at the cost of no connectivity until the user chooses again, and it
  * needs no marker of the wipe: the start step unpassed, or the file absent, is the only sign, and a new user has it too.
  * "Set up again" keeps the step passed (`SetupProgress.again`). While [Frozen] holds a wipe's copy (the process
- * that ran the wipe still runs its tunnel), nothing changes: the frozen routes keep working, and the next start decides.
+ * that ran the wipe still runs its tunnel, or the one after it has the copy back), nothing changes: the frozen routes keep
+ * working, and the next start decides.
  */
 internal object HeldStart {
     /**
