@@ -47,9 +47,9 @@ All of `REGISTRATION.md`, section 6, holds: three times in all with the same see
 
 - the proof of the way fails: before the plan, a datagram of each IP family must reach the access router from an address of the phone's on the lab's link; or one family did not come;
 - before or after the run, an interface of the phone other than its loopback and its Wi-Fi has an address that is not link-local (a link-local one, as Android's own `dummy0` has on many builds, leads nowhere), or a VPN is up;
-- the phone left the Wi-Fi during the run, or its address changed;
+- the phone left the Wi-Fi during the run, or an address it had on it at the start was gone at the end (Android may add a temporary IPv6 address meanwhile);
 - a try that got an answer over TCP or UDP is not among what the client-side witness saw. The witness stands before the access router, so before anything the lab does to a packet;
-- a frame was lost between the radio and the lab inside the computer (the counters of the TAP device and of `airlink.py`);
+- a frame was lost between the radio and the lab inside the computer during the run (the counters of the TAP device and of `airlink.py`, before and after);
 - the screen was off at the end, the phone was gone from USB, or its clock was more than 5 s behind the computer's at the start (the lab's certificate would not be valid yet).
 
 **A loss on the air does not make a run void.** It is what this route is for. How many tries left no trace at the client-side witness is reported for every run.
