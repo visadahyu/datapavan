@@ -136,6 +136,9 @@ data_gates() {
     # the check's own test; build-site.sh below writes their pages from the same data.
     python3 -I "$ROOT/scripts/guides.py" || failed=1
     python3 -I "$ROOT/scripts/guides.py" --self-test || failed=1
+    # The page "Is this VPN app genuine?" (ADR 0018): its rows from data/app-signers, and the words each needs.
+    python3 -I "$ROOT/scripts/genuine-page.py" || failed=1
+    python3 -I "$ROOT/scripts/genuine-page.py" --self-test || failed=1
     # The phone makers' battery guides of Advanced's setup checklist (W9, part 2): every step with its source and licence.
     python3 -I "$ROOT/scripts/battery-guides.py" || failed=1
     python3 -I "$ROOT/scripts/battery-guides.py" --self-test || failed=1

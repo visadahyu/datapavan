@@ -91,6 +91,10 @@ PY
 # network part says.
 python3 -I "$ROOT/scripts/guides.py" --site "$ROOT/site/content/guides" >/dev/null
 
+# "Is this VPN app genuine?" (/genuine-vpn/): the certificates the app compares with (ADR 0018), in every language, written from
+# data/app-signers, so that the site and the app say the same.
+python3 -I "$ROOT/scripts/genuine-page.py" --site "$ROOT/site" >/dev/null
+
 # The current release's store changelog in each language, for the download section: fastlane/ holds it,
 # translated and reviewed like the app (ADR 0030).
 code=$(sed -n 's/^release_code = \([0-9]*\)$/\1/p' "$ROOT/site/hugo.toml")

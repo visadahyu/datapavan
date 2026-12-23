@@ -314,7 +314,13 @@ paper, never typed on an online computer; no dice and no printed word list (the 
    both signed APKs, the data pack, the notes, their signature, `SHA256SUMS`, and the two editions' SBOMs from the
    tag run (`datapavan-basic-<version>.cdx.json`, `datapavan-advanced-<version>.cdx.json`; ADR 0039, gate 5) on
    GitHub Releases under the tag `v<version>`, and under `download/` on the website, where `site/hugo.toml` names the
-   current APKs, their hashes, sizes, tag and `release_code`, whose store changelog the download section shows. That
+   current APKs, their hashes, sizes, tag and `release_code`, whose store changelog the download section shows. In the
+   same commit the pages that say what Datapavan does beside others are brought to the new release, in all eight languages
+   (the maintainer, 2026-12-23: always, with every release): `site/content/compare/` (each cell of the two Datapavan columns,
+   "Where Datapavan is behind", and the version in the table's last row) and `site/content/what-apps-send/`; the page
+   `/genuine-vpn/` follows `data/app-signers/` by itself. `scripts/check-truth.py` fails while the comparison names another
+   version than the website offers. The other makers' columns are read again when their tools changed much, and at least every
+   six months. That
    commit's message names the build it replaces, the `build` line of the live site's `/version.txt` read before the
    deploy, so that a withdrawal can find it from public sources ("Withdrawing a release"). The
    tag was pushed in step 5. It is not signed, since none of the offline keys can sign a Git tag. The

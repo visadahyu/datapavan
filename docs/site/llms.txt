@@ -95,9 +95,12 @@ Datapavan is a free, open-source privacy app for Android phones, under the Apach
   - [ZedSecure in proxy mode](https://datapavan.org/guides/zedsecure/)
 - [Accessibility](https://datapavan.org/accessibility/)
 - [If someone may look through your phone](https://datapavan.org/phone-search/)
+- [Is this VPN app genuine?](https://datapavan.org/genuine-vpn/)
 - [Privacy policy](https://datapavan.org/privacy/)
 - [Site map](https://datapavan.org/map/)
 - [What a bot or mini app can see](https://datapavan.org/bots/)
+- [What do the apps on my phone send, and to whom?](https://datapavan.org/what-apps-send/)
+- [Which Android privacy tool does what?](https://datapavan.org/compare/)
 
 ## Other languages
 

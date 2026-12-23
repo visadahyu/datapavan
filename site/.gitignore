@@ -4,3 +4,6 @@ data/changes.json
 resources/
 # Written by scripts/guides.py from data/tools/guide*.tsv and the network part's strings (scripts/build-site.sh).
 content/guides/
+# Written by the build from data/app-signers (scripts/genuine-page.py).
+content/genuine-vpn/
+data/signers.json

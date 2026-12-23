@@ -134,6 +134,20 @@ expect("an app built with another date than the changelog's",
 expect("an app older than the release", truth.check_releases(tags, changelog, status, swap(gradle, f'versionName = "{latest}"', 'versionName = "0.0.1"'), hugo), True)
 expect("a download button on an older release", truth.check_releases(tags, changelog, status, gradle, swap(hugo, f'release_tag = "v{shown}"', 'release_tag = "v0.0.1"')), True)
 
+# The website's comparison.
+compare = {language: read(f"site/content/compare/index.{language}.md") for language in truth.SITE_LANGUAGES}
+row = next(line for line in reversed(compare["en"].splitlines()) if line.startswith("|"))
+expect("the comparison as it is", truth.check_comparison(compare, hugo), False)
+expect("a new release beside the old comparison",
+       truth.check_comparison(compare, swap(hugo, f'release_tag = "v{offered}"', 'release_tag = "v9.9.9"')), True)
+expect("one language's comparison left behind",
+       truth.check_comparison({**compare, "ru": compare["ru"].replace(f"| {offered} | {offered} |", "| 0.0.1 | 0.0.1 |")}, hugo), True)
+expect("a version in another script's digits, left behind",
+       truth.check_comparison({**compare, "fa": compare["en"].replace(row, row.replace(offered, "۰.۰.۱"))}, hugo), True)
+expect("one edition left behind",
+       truth.check_comparison({**compare, "en": swap(compare["en"], row, row.replace(offered, "0.0.1", 1))}, hugo), True)
+expect("a comparison without its table", truth.check_comparison({**compare, "de": "no table"}, hugo), True)
+
 # Decisions.
 decisions = truth.adr_files(truth.ROOT / "docs/decisions")
 index = read("docs/decisions/README.md")
