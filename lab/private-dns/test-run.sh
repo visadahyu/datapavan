@@ -21,7 +21,8 @@ run() { # the device (and, after a dot, a word of the run's own), the kinds or -
     echo "0 ready made-up" >"$out/host/provider.log"
     echo answer >"$out/host/mode"
     python3 -I "$HERE/test_device.py" make
-    PATH="$WORK/bin:$PATH" GITHUB_ACTIONS="" ANDROID_SERIAL=emulator-5554 PRIVATE_DNS_WATCH=4 PRIVATE_DNS_OFF=0 PRIVATE_DNS_LONG=6 PRIVATE_DNS_WAITED=2 \
+    # The watch outlasts the 4 s the made-up monitor waits after its fourth refusal: a watch of 4 s ended before that try, or not.
+    PATH="$WORK/bin:$PATH" GITHUB_ACTIONS="" ANDROID_SERIAL=emulator-5554 PRIVATE_DNS_WATCH=6 PRIVATE_DNS_OFF=0 PRIVATE_DNS_LONG=6 PRIVATE_DNS_WAITED=2 \
         timeout 300 "$HERE/run.sh" --host "$out/host" --out "$out/run" "${what[@]}" >"$out/said.txt" 2>&1 || code=$?
     [ "$code" = "$3" ] || { echo "ended with $code, not $3" >>"$out/said.txt"; return 1; }
 }
