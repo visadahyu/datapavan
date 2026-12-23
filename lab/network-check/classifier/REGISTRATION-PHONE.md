@@ -1,7 +1,7 @@
 # The network check's rule on a real phone: the registration of a third route (2026-12-23)
 
 `REGISTRATION.md` (commit c81261ff84e1fffc85d95d8f3c61dc05b9d2b86a) fixed the rule, the held-out networks, two routes (Linux, an Android emulator) and the analysis, and left the lab's phone out. This page adds
-that route: which networks, how many runs, what makes a run void there, what is reported and what is foreseen. **It is registered by the commit that adds it.** What it does not name stands as `REGISTRATION.md` has it.
+that route: which networks, how many runs, what makes a run void there, what is reported and what is foreseen. **It is registered as it stands at the commit with which it was first made public;** the commits before that one are drafts. What it does not name stands as `REGISTRATION.md` has it.
 
 **When it was written, and what that is worth.** Written and committed before the held-out set was opened (planned for 2026-12-23, 19:30 UTC); its author had seen none of it. **The phone's runs come after the
 opening,** and most likely after the other two routes are scored. So:
