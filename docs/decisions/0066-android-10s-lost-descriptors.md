@@ -72,7 +72,10 @@ hundred apps by published counts; about two for a phone in ordinary use, an esti
    before its data went. That time is taken at the phone's own rate, read once from the first whole day of one run; until
    then at 16,000 a day, and for 16,000 at most, so that nothing is stopped by a guess. Above 2,000 the screens say that the
    count is not whole and advise a restart. Not asking at all until the restart was weighed: the user's tool is itself such
-   an app, so every user of one would have had no connection until then.
+   an app, so every user of one would have had no connection until then. Accepted by the maintainer on 2026-12-23 («بله، ادامه
+   پیدا کند», "yes, let it go on") for the update from 0.2.1 without a restart: a phone up for more than a day is told at once to
+   restart and has 8,000 questions left. What it costs: a phone that 0.2.1 had brought near the limit can still reach it
+   once, and Android then starts again by itself, as with 0.2.1.
 7. **The user is told once,** at 16,000 questions or two days before the stop at the phone's own rate, whichever comes first,
    and once more when it comes: one notification, and lines in "Now" and the checklist. The first line is the
    repair: a system update may hold it. Then the restart, by what day, and on the screens what the stop changes for this
