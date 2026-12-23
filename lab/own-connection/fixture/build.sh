@@ -70,7 +70,7 @@ make() { # $1 the role, $2 its manifest, $3 what it may ask for
         --out "$apk" "$OUT/aligned.apk"
     echo "$apk"
 }
-roles=$(python3 -I "$HERE/../check.py" --roles | cut -d' ' -f1)
+roles=$(python3 -I "$HERE/../check.py" --roles all 0 | cut -d' ' -f1)
 for role in $roles; do
     case $role in
         push) make push "$HERE/push/AndroidManifest.xml" "$PUSH" ;;

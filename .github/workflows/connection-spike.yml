@@ -1,25 +1,27 @@
-# BH7's spike of apps that keep a connection of their own (DESIGN §13.3, BH7; docs/spikes/2026-12-bh7-own-connection.md):
+# BH7's lab of apps that keep a connection of their own (DESIGN §13.3, BH7; docs/spikes/2026-12-bh7-own-connection.md):
 # Advanced's debug build with the engine's lab trace and the lab's connection fixtures are built once
-# (lab/own-connection/build.sh), then lab/own-connection/run.sh runs an hour's night of forced Doze on an emulator of each
-# Android version the spike names, a job each, with the lab's own server on the runner, and keeps each run's files (the
-# connection log, the trace, the server's own log, Doze's states, the check's summary) as an artifact. A job is green only
-# where its version passes; its summary says which expectation fails, or why the run could not be judged. It changes nothing
-# CI runs, and runs only on pushes to the spike's branch that change what it runs, or by hand. Chosen versions alone: one by
-# hand, `gh workflow run connection-spike.yml --ref bh7-spike -f android=15`; on a push, those of a line
-# "Connection-spike-versions: 12 15" in its last commit's message (lab/own-connection/check.py --matrix).
+# (lab/own-connection/build.sh), then lab/own-connection/run.sh runs, on an emulator of each Android version, a job each, an
+# hour's night of forced Doze and the visits of an app that comes back to the screen, with the lab's own server on the runner, and
+# keeps each run's files (what the engine stated, the connection log, the trace, the server's own log, Doze's states, the check's
+# summary) as an artifact. Each job draws the apps' schedules anew, by a seed its summary says; one by hand can be given a
+# seed, to run the same schedules again. A job is green only where its version passes; its summary says which expectation fails, or
+# why the run could not be judged. It changes nothing CI runs, and runs only on pushes to the branch that change what it runs, or by
+# hand. Chosen versions alone: one by hand, `gh workflow run connection-spike.yml --ref bh7-build -f android=15`; on a push, those of
+# a line "Connection-spike-versions: 12 15" in its last commit's message (lab/own-connection/check.py --matrix).
 #
 # Each version's system image is pinned by lab/own-connection/emulator-images.tsv. The design names Android 15 and 17: 17 is
 # not run, since its image does not hold up on GitHub's runners (sensor-spike.yml says which way it fails).
-name: Own connection spike (BH7)
+name: Own connection lab (BH7)
 
 on:
   push:
-    branches: [bh7-spike]
+    branches: [bh7-build]
     paths:
       - ".github/workflows/connection-spike.yml"
       - "lab/own-connection/**"
       - "android/**"
       - "core/**"
+      - "!core/fuzz/**"
       - "scripts/adb-ui.sh"
       - "scripts/emulator-image.sh"
       - "scripts/emulator-networks.sh"
@@ -32,6 +34,10 @@ on:
         type: choice
         default: all
         options: [all, "10", "12", "15", "16"]
+      seed:
+        description: The schedules' seed, empty for a new one
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -143,7 +149,7 @@ jobs:
           retention-days: 7
 
   emulator:
-    name: Android ${{ matrix.android }}
+    name: Android ${{ matrix.android }}, ${{ matrix.plan }}
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 110
@@ -192,8 +198,11 @@ jobs:
         id: zone
         run: echo "zone=$(scripts/emulator-shard.sh zone)" >>"$GITHUB_OUTPUT"
 
-      - name: The night
+      - name: The run
         timeout-minutes: 90
+        env:
+          # Through the environment, never into the script's text: a number or nothing, which run.sh checks.
+          SEED: ${{ inputs.seed }}
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -209,19 +218,19 @@ jobs:
           # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's
           # stop is on the run's line, and the step ends with the run's status.
           script: |
-            timeout -k 30 80m lab/own-connection/run.sh --serial emulator-5554 --out "build/connection-log/android-${{ matrix.android }}"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+            timeout -k 30 85m lab/own-connection/run.sh --serial emulator-5554 --plan ${{ matrix.plan }} ${SEED:+--seed "$SEED"} --out "build/connection-log/android-${{ matrix.android }}-${{ matrix.plan }}"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
 
       - name: The version's verdict
         if: always()
         run: |
-          summary="build/connection-log/android-${{ matrix.android }}/summary.txt"
-          { echo '```'; if [ -f "$summary" ]; then cat "$summary"; else echo "Android ${{ matrix.android }}: no summary: the run ended before its check"; fi; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          summary="build/connection-log/android-${{ matrix.android }}-${{ matrix.plan }}/summary.txt"
+          { echo '```'; if [ -f "$summary" ]; then cat "$summary"; else echo "Android ${{ matrix.android }}, ${{ matrix.plan }}: no summary: the run ended before its check"; fi; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
 
       - name: Keep the run's files
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: connection-log-android-${{ matrix.android }}
+          name: connection-log-android-${{ matrix.android }}-${{ matrix.plan }}
           path: build/connection-log/
           if-no-files-found: warn
           retention-days: 30

@@ -13,14 +13,16 @@ connection's number, and `at` the device's clock in milliseconds, so that the tw
     /ws      a WebSocket (RFC 6455). A ping is answered by its pong, an empty text by an empty text, {"beat":"N"} by
              {"ok":"N"}. drop=S: the server ends the connection after S seconds; quiet=S: it ends it once nothing came for
              S seconds, as servers do; push=1: it sends a message of its own now and then, which the app answers; says=A.B.C:
-             it does so A, B and C seconds after the connection opened
+             it does so A, B and C seconds after the connection opened; pings=S: a ping each S seconds, which the app answers;
+             ticks=S: a message each S seconds, which the app does not answer
     /get     size=N: a body of N made-up bytes; idle=S: the connection is ended once nothing was asked for S seconds, 0
-             for never. Any number of requests on one connection
+             for never; wait=S: the answer comes S seconds late. Any number of requests on one connection
     /down    pace=N: a body with no end, N bytes a second
 
 FILE gets a line of JSON for each event: `t` (this computer's clock, in milliseconds), `role`, `conn`, and `what`: open
-(the request read, with the device's `at`), beat (a frame of the app's, with its kind and its payload's bytes), push, get,
-or closed (with `why` and, for a body with no end, `sent`). No address is kept. It listens on 127.0.0.1 by default, which
+(the request read, with the device's `at`), beat (a frame of the app's, with its kind and its payload's bytes), push, tick, get,
+or closed (with `why` and, for a body with no end, `sent`); and `in` and `out`, the bytes TCP has brought from the app on the
+connection and those the app's side has acknowledged so far, TLS's among them, as Linux counts them. No address is kept. It listens on 127.0.0.1 by default, which
 the emulator reaches as 10.0.2.2; for the lab's phone, --bind names the lab's computer's address on the phone's network.
 """
 import argparse
@@ -33,7 +35,9 @@ import os
 import pathlib
 import random
 import signal
+import socket
 import ssl
+import struct
 import subprocess
 import sys
 import tempfile
@@ -72,12 +76,24 @@ def clock():
     return int(pathlib.Path(made_up).read_text(encoding="ascii")) if made_up else int(time.time() * 1000)
 
 
+def carried(writer):
+    """What TCP brought from the app and what its side acknowledged: Linux's tcpi_bytes_received and tcpi_bytes_acked (tcp_info,
+    since 4.1), the second without the opening's own number."""
+    sock = writer.get_extra_info("socket")
+    try:
+        info = sock.getsockopt(socket.IPPROTO_TCP, socket.TCP_INFO, 136)
+        acked, received = struct.unpack_from("=QQ", info, 120)
+    except (OSError, AttributeError, struct.error):
+        return {}
+    return {"in": received, "out": max(0, acked - 1)}
+
+
 class Server:
     def __init__(self, log, seed=7):
         self.log, self.random, self.serving = log, random.Random(seed), set()
 
-    def note(self, ask, what, **more):
-        line = {"t": clock(), "role": ask.get("role", "-"), "conn": int(ask.get("conn", 0)), "what": what}
+    def note(self, ask, what, writer=None, **more):
+        line = {"t": clock(), "role": ask.get("role", "-"), "conn": int(ask.get("conn", 0)), "what": what} | (carried(writer) if writer else {})
         self.log.write(json.dumps(line | more) + "\n")
         self.log.flush()
 
@@ -99,7 +115,7 @@ class Server:
                 url = urllib.parse.urlsplit(lines[0].split(" ")[1])
                 ask = dict(urllib.parse.parse_qsl(url.query))
                 if first:
-                    self.note(ask, "open", path=url.path, at=int(ask.get("at", 0)))
+                    self.note(ask, "open", writer, path=url.path, at=int(ask.get("at", 0)))
                     first = False
                 if url.path == "/ws":
                     fields = {k.lower(): v.strip() for k, _, v in (line.partition(":") for line in lines[1:])}
@@ -112,12 +128,15 @@ class Server:
                     why = "no-such-path"
                     break
                 size = int(ask.get("size", 0))
+                if int(ask.get("wait", 0)):
+                    self.note(ask, "asked", writer)
+                    await asyncio.sleep(int(ask["wait"]))
                 writer.write(f"HTTP/1.1 200 OK\r\nContent-Type: application/octet-stream\r\nContent-Length: {size}\r\n\r\n".encode())
                 while size > 0:
                     writer.write(BLOCK[: min(size, len(BLOCK))])
                     size -= len(BLOCK)
                     await writer.drain()
-                self.note(ask, "get", size=int(ask.get("size", 0)))
+                self.note(ask, "get", writer, size=int(ask.get("size", 0)))
         except (OSError, ssl.SSLError, ValueError, IndexError, asyncio.LimitOverrunError) as e:
             why = f"broken:{type(e).__name__}"
         except asyncio.CancelledError:
@@ -125,7 +144,7 @@ class Server:
             raise
         finally:
             if not first:
-                self.note(ask, "closed", why=why.split("|")[0], **({"sent": int(why.split("|")[1])} if "|" in why else {}))
+                self.note(ask, "closed", writer, why=why.split("|")[0], **({"sent": int(why.split("|")[1])} if "|" in why else {}))
             self.serving.discard(asyncio.current_task())
             writer.close()
             with contextlib.suppress(OSError, ssl.SSLError, asyncio.TimeoutError):
@@ -153,6 +172,8 @@ class Server:
         ends = now() + float(ask["drop"]) if "drop" in ask else float("inf")
         quiet = float(ask.get("quiet", 0)) or float("inf")
         opened, pushed, heard = now(), 0, now()
+        ticks, pings = float(ask.get("ticks", 0)), float(ask.get("pings", 0))
+        beat, ticked = opened + (ticks or pings or float("inf")), 0
         says = [opened + int(s) for s in ask["says"].split(".")] if "says" in ask else None
 
         def after(at):
@@ -165,7 +186,7 @@ class Server:
         reading = asyncio.ensure_future(read_frame(reader))
         try:
             while True:
-                until = min(ends, next_push, heard + quiet)
+                until = min(ends, next_push, heard + quiet, beat)
                 done, _ = await asyncio.wait({reading}, timeout=None if until == float("inf") else max(0.0, until - now()))
                 if done:
                     try:
@@ -175,7 +196,7 @@ class Server:
                     heard = now()
                     if opcode == CLOSE:
                         return "app-closed"
-                    self.note(ask, "beat", kind=KINDS.get(opcode, str(opcode)), size=len(payload))
+                    self.note(ask, "beat", writer, kind=KINDS.get(opcode, str(opcode)), size=len(payload))
                     if opcode == PING:
                         writer.write(frame(PONG, payload))
                     elif opcode == TEXT and not payload:
@@ -187,10 +208,15 @@ class Server:
                     return "dropped"
                 elif now() >= heard + quiet:
                     return "quiet"
+                elif now() >= beat:
+                    ticked += 1
+                    writer.write(frame(TEXT, f'{{"tick":"{ticked:06d}"}}'.encode()) if ticks else frame(PING, b""))
+                    self.note(ask, "tick" if ticks else "push", writer, n=ticked)
+                    beat += ticks or pings
                 elif now() >= next_push:
                     pushed += 1
                     writer.write(frame(TEXT, f'{{"msg":"{pushed:06d}","text":"made up by the lab"}}'.encode()))
-                    self.note(ask, "push", n=pushed)
+                    self.note(ask, "push", writer, n=pushed)
                     next_push = after(now())
         finally:
             reading.cancel()
@@ -205,8 +231,8 @@ def context(pem):
     return made
 
 
-async def listen(port, bind, pem, log, ready=None, stop=None):
-    server = Server(log)
+async def listen(port, bind, pem, log, ready=None, stop=None, seed=7):
+    server = Server(log, seed)
     listening = await asyncio.start_server(server.serve, bind, port, ssl=context(pem), limit=1 << 17)
     if ready:
         ready(listening.sockets[0].getsockname()[1])
@@ -260,6 +286,16 @@ async def tests(folder):
         for n, by in ((b"000001", 1), (b"000002", 2)):
             assert n in await asyncio.wait_for(reader.readuntil(b"}"), 30) and time.monotonic() - begun > by - 0.2, "before its time"
         writer.close()
+        reader, writer, _ = await connect("/ws?role=h&conn=1&at=5&ticks=1")
+        assert b'{"tick":"000002"}' in await asyncio.wait_for(reader.readuntil(b'000002"}'), 30)
+        writer.close()
+        reader, writer, _ = await connect("/ws?role=i&conn=1&at=5&pings=1")
+        assert await asyncio.wait_for(reader.readexactly(2), 30) == b"\x89\x00", "no ping of the server's"
+        writer.write(masked(PONG, b""))
+        assert await asyncio.wait_for(reader.readexactly(2), 30) == b"\x89\x00"
+        writer.close()
+        reader, writer, _ = await connect("/get?role=j&conn=1&at=5&size=3&wait=1")
+        writer.close()
         reader, writer, head = await connect("/get?role=d&conn=1&at=5&size=100000&idle=3")
         assert "Content-Length: 100000" in head and len(await reader.readexactly(100000)) == 100000
         writer.write(b"GET /get?role=d&conn=1&at=6&size=3&idle=3 HTTP/1.1\r\n\r\n")
@@ -282,7 +318,13 @@ async def tests(folder):
     for want in (("a", "open", None), ("a", "beat", "ping"), ("a", "beat", "text"), ("a", "closed", "quiet"), ("b", "closed", "dropped"),
                  ("c", "closed", "app-closed"), ("d", "closed", "idle"), ("e", "closed", "app-closed"), ("f", "closed", "server-stopped")):
         assert want in found, (want, found)
-    assert [r["size"] for r in lines if r["what"] == "get"] == [100000, 3] and all(r["at"] == 5 for r in lines if r["what"] == "open"), lines
+    # What the kernel says it carried: the request and the answer, with TLS's own, and more as more is asked.
+    asks = [(r["in"], r["out"]) for r in lines if r["role"] == "d" and r["what"] in ("open", "get", "closed")]
+    assert asks[0][0] > 80 and asks == sorted(asks) and 100_000 < asks[-1][1] < 104_000, asks
+    waited = [r["t"] for r in lines if r["role"] == "j" and r["what"] in ("asked", "get")]
+    assert len(waited) == 2 and waited[1] - waited[0] >= 900, waited
+    assert [r["what"] for r in lines if r["role"] == "i"][:3] == ["open", "push", "beat"] and [r["what"] for r in lines if r["role"] == "h"][:3] == ["open", "tick", "tick"], lines
+    assert [r["size"] for r in lines if r["what"] == "get" and r["role"] == "d"] == [100000, 3] and all(r["at"] == 5 for r in lines if r["what"] == "open"), lines
 
 
 def main():
@@ -291,6 +333,7 @@ def main():
     parser.add_argument("--pem")
     parser.add_argument("--log")
     parser.add_argument("--bind", default="127.0.0.1")
+    parser.add_argument("--seed", type=int, default=7, help="of the times at which push=1 sends its messages")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
@@ -307,7 +350,7 @@ def main():
             asyncio.get_running_loop().add_signal_handler(sign, stop.set)
         with open(args.log, "a", encoding="utf-8") as log:
             await listen(args.port, args.bind, args.pem, log,
-                         lambda port: print(f"the connection server listens on port {port}", flush=True), stop)
+                         lambda port: print(f"the connection server listens on port {port}", flush=True), stop, args.seed)
 
     asyncio.run(run())
     return 0

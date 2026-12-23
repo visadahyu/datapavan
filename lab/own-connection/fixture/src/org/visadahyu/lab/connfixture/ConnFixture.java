@@ -31,6 +31,13 @@ public final class ConnFixture extends Activity {
         handle(intent);
     }
 
+    /** When the app came to the screen: from then until it left, with ADR 0046's grace, it is in use. */
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (asked != null) ConnWork.shown(ConnWork.asked(asked));
+    }
+
     /** When the app left the screen: from then on, with ADR 0046's grace, it is not in use. */
     @Override
     protected void onStop() {

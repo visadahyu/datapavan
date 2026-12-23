@@ -52,12 +52,13 @@ def reach(address, seconds=60):
 class Device:
     def __init__(self, pem, mode, path):
         self.check, self.mode, self.history_file = check(), mode, path + ".history"
-        self.roles = [r.name for r in self.check.ROLES]
+        self.roles = [r.name for r in self.check.roles(0)]
         self.uids = {f"{LAB}.{n}": 10_200 + i for i, n in enumerate([*self.roles, "pushes", "reader"])} | {ADVANCED: 10_300, "com.google.android.gms": 10_100}
         self.light, self.deep, self.enabled, self.forced = "ACTIVE", "ACTIVE", True, False
         self.screen, self.charging, self.tunnel = True, True, False
         self.deaf = False  # Once it was forced: to the first taking back, as a device that adb lost for a moment.
         self.exempt, self.log, self.files, self.number, self.refusals = set(), [], {}, 0, 1
+        self.whole, self.visiting = False, None
         self.begun, self.flows, self.context = clock(), [], ssl.create_default_context(cafile=pem)
         self.context.check_hostname = False
 
@@ -76,7 +77,15 @@ class Device:
         conn.recv(4096)
         self.flows.append((len(self.flows) + 1, name, now, conn))
         head = f"{now / 1000:.3f}  1  2 I ConnFixture: run={x['run']} role={name} uid={self.uids[package]} at={now} up={now - self.begun} awake={now - self.begun}"
-        self.log += [f"{head} {said}" for said in (["kind=fetched size=2000"] if x.get("cmd") == "fetch" else ["kind=open conn=1 port=1", "kind=left"])]
+        self.log += [f"{head} {said}" for said in (["kind=fetched size=2000"] if x.get("cmd") == "fetch" else ["kind=shown", "kind=open conn=1 port=1", "kind=left"])]
+
+    def visit(self, package, kind):
+        """An app opened before comes back to the screen, or leaves it."""
+        now = clock()
+        run = re.search(r"run=(\S+)", self.log[0])[1]
+        self.log.append(f"{now / 1000:.3f}  1  2 I ConnFixture: run={run} role={package.rpartition('.')[2]} uid={self.uids[package]} at={now} up={now - self.begun} awake={now - self.begun} kind={kind}")
+        self.visiting = package if kind == "shown" else None
+        return self.did(f"{kind} {package}")
 
     def idle(self, words):
         what, which = words[0], words[1] if len(words) > 1 else "deep"
@@ -120,6 +129,14 @@ class Device:
         self.did("asked Advanced")
         line = " ".join(words)
         trace = self.check.bursttrace
+        if "routes-whole" in line:
+            # Made whole by a setup, as the network part's own, some seconds later.
+            self.whole = True
+            return "  routes-whole asked"
+        if "lab-kept" in line:
+            return "\n".join(f"  kept-read {(at - self.begun) // 1000} {at // 1000}" for at in range(self.begun, clock(), 300_000))
+        if "lab-" not in line and "log-" not in line:
+            return f"  routes {'whole' if self.whole else 'halves'}\n  setups kept 0 anew {1 + self.whole}"
         if "lab-trace start" in line:
             return "  lab-trace started 1048576"
         if "lab-trace drain" in line:
@@ -159,6 +176,8 @@ class Device:
         def key(code):
             if code in ("KEYCODE_SLEEP", "KEYCODE_WAKEUP"):
                 self.screen = code == "KEYCODE_WAKEUP"
+            if code == "KEYCODE_HOME" and self.visiting:
+                self.visit(self.visiting, "left")
             self.did(f"key {code}")
 
         def battery(what):
@@ -188,7 +207,8 @@ class Device:
                 (r"shell am broadcast .*ConnReader", self.reader),
                 (r"shell am broadcast .*ConnCommand", lambda: (self.did("woken"), self.app(name.split("/")[0], x))[0]),
                 (r"shell am start .*network\.MainActivity", lambda: setattr(self, "tunnel", x.get("start") == "true")),
-                (r"shell am start .*ConnFixture", lambda: self.app(name.split("/")[0], x) if "server" in x else self.did(f"opened {name.split('/')[0]}"))):
+                (r"shell am start .*ConnFixture", lambda: self.app(name.split("/")[0], x) if "server" in x else self.visit(name.split("/")[0], "shown") if name.startswith(f"{LAB}.returns/")
+                 else self.did(f"opened {name.split('/')[0]}"))):
             if re.match(pattern, said):
                 return reply() or ""
         return ""

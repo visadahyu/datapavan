@@ -4,7 +4,10 @@ DESIGN §13.3's BH7 asks, before an app's page and "Now" state that an app kept 
 background, for a spike: through a forced Doze night, is a lab app that keeps a WebSocket open stated, with its rhythm, and
 is one that relies on the system's push service never stated?
 
-**Status: done on the emulators. Three runs on 2026-12-22, each on Android 10, 12, 15 and 16, one emulator a version; the rule
+**The product's rule is another since its audit** ("The rule as corrected after its audit", below): no run has judged it yet. What
+follows up to there is the spike as it was.
+
+**Status of the spike: done on the emulators. Three runs on 2026-12-22, each on Android 10, 12, 15 and 16, one emulator a version; the rule
 was corrected on the first two, and the third, which it had not seen, passed on all four.** A review then found four faults
 that no night held, by made-up data; they are corrected, and what the rule says of the twelve nights changed in one statement of
 62 ("What the review found"). **The corrected parts have met no night yet:** they are conditions
@@ -205,10 +208,9 @@ lab/own-connection/fixture/build.sh --lab-phone
 # From the maintainer's own terminal, one at a time (the lane guard reads each path): the lab's build, then each fixture.
 adb -s SERIAL install -r android/app/build-advanced/outputs/apk/debug/app-debug.apk
 adb -s SERIAL install -r build/connection-fixture-lab-phone/connection-fixture-lab-phone-fgs.apk
-#   ... and so for fgsx, none, nonex, svcx, irregular, stack, pollk, push, poll, download, stream, idle, pool, pushes
-#   and reader.
-# The run; ADDRESS is this computer's on the phone's Wi-Fi.
-lab/own-connection/run.sh --phone --installed --serial SERIAL --bind ADDRESS \
+#   ... and so for each other name that `lab/own-connection/check.py --roles all 0` lists, pushes and reader.
+# The run; ADDRESS is this computer's on the phone's Wi-Fi. `--plan visits` for the other one.
+lab/own-connection/run.sh --phone --installed --serial SERIAL --bind ADDRESS --plan night \
     --package org.visadahyu.datapavan.advanced.lab --out build/connection-log/a40
 ```
 
@@ -454,6 +456,100 @@ emulator run before the statement ships:
 | A client at uneven times for more than ten minutes on one connection, whose server answers late, twice and more | stated at no reading |
 
 The log's record can miss a short visit to the screen between two bytes, so the first needs the tracker's state, as above.
+
+## The rule as corrected after its audit (2026-12-23)
+
+The product's unit was audited before it was built. The audit fed the rule above made-up connections and found what no night
+had shown: a "steady rhythm" is found by chance in ordinary requests, and some of what would have been said on screen was
+false. This section is the rule the product has. **It was written, with the roles and the expectations below, before any run
+of it; no run has been made yet.** The sections before this one tell the spike as it was.
+
+**Where it is.** The product's: `core/net/src/engine/standing.rs`, fed from the marks the engine keeps for each second of a
+flow, and from the readings of the apps' states. The lab's: `lab/own-connection/rule.py`, the same rule written a
+second time by the same hand, so that what both get wrong shows only against the truth of a run. Both answer the same cases, 76 named ones whose answers were set down by hand and 40 made-up ones (`core/net/testdata/standing-cases.txt`, by
+`cases.py`), so that a change of one alone fails. On 600 more made-up histories, 29,557 readings, they gave the same answers.
+
+| What was wrong | What the rule does now |
+|---|---|
+| A gap that came twice and filled half of the time was a rhythm: 3 to 35 of a hundred random clients were stated within an hour | it came four times and fills nine tenths of the time between the beats, or eight times and fills seven tenths; and it is half of the gaps at least |
+| One rhythm was looked for over all stretches, and the latest told with an earlier one's | from the newest sign of life backwards, over one stretch, with that stretch's own. Where the rhythm changed, the part with the newest one, once it came eight times: the rule chose that part itself, and chance has more tries there |
+| A message of the other side split the gap between two beats | the beats of one side alone make the gaps: the app's, else the server's |
+| The bytes told were those of the signs of life | all that the destination's connections carried from the stretch's beginning on |
+| "The app sent nothing" could be said where it had sent | each sign of life says whether the app sent |
+| "Not using the app" was said of a player and a call | each sign of life has its second's state, and whether the notification could show since the one before |
+| A short visit to the screen could be lost behind a later one | each time in use ends the stretch where it falls, in the order of time |
+
+Three more faults came out of the lab's own made-up runs while this was built. Large answers beside a beat pushed it out of a
+full list (they are counted now, not listed). A beat that slowed down was told from its first gap's end on, though the
+connection was open in that gap. And a message that fell within 5 s of a beat hid it, and with it the stretch's first
+minutes.
+
+**How often it is wrong by chance.** One connection on which the app asks at random (exponential gaps, means of 20 s to 15
+min, 7,000 of each), read every five minutes from the tenth:
+
+| | Connections stated at one reading or more | Readings that state one |
+|---|---|---|
+| An hour | 0.8 of a thousand | 0.17 of a thousand |
+| An hour, 15 % of the answers late | 0.5 of a thousand | 0.11 of a thousand |
+| Eight hours (300 of each) | 5 of a thousand | 0.7 of a thousand |
+
+For the audit's four means (90 to 420 s) it is 1.2 of a thousand hours; the audit's own repair (four times, seven tenths, over
+the whole list) gave 7.5. `cargo test` holds
+3,500 such hours of each kind to at most 7. **What is wrong then is the rhythm, not the connection:** it was open, and the
+app did send. A messenger whose server speaks at uneven times between two bounds is given a rhythm at some reading in 1 to 5
+of a hundred hours (gaps drawn evenly from 20 to 600 s, and from 60 to 240 s); with exponential gaps, in 0.3 to 0.5 of a
+thousand.
+
+**What it costs.** A beat each 30 or 60 s is told after 11 minutes, as before; each 240 s after 21, not 12; each 550 s after
+46, not 28. On the twelve kept nights `fgs`, `fgsx`, `nonex`, `pollk` and `irregular` are stated at every reading they were;
+`svcx` at 42 of 48, and Google Play services' push connection at 19 of 50, both told later. Nothing is stated that was not. A
+beat each 60 s whose gaps are off by up to 15 % each way is always told; by up to 30 %, in 39 of 200 hours; by up to 50 %, in
+6.
+
+**What it misses, however long the connection lasts:** data every four seconds or oftener, which is one exchange without an
+end; mostly large messages; an app's own signs of life at uneven times; and anything over UDP. An app that wants to stay out
+of it needs one line, a random delay, and pays nothing for it.
+
+**A stall starts the time anew.** A silence of more than two and a half beats ends a stretch, and only the newest is told. In
+a forced night on an emulator no network changes; on a phone that moves between networks, a night may be told as its last
+part. The A40's night will show how often.
+
+### The runs that will judge it
+
+`lab/own-connection/check.py`, on Android 10, 12, 15 and 16, two jobs a version: the **night**, 54 minutes of forced Doze
+with 23 apps, and the **visits**, 54 minutes with the screen on, in which one app comes back to the screen twice, for three
+minutes and for a moment.
+
+- **The schedules are drawn anew for each run** from a seed that the run says and keeps: when each client asks and how late
+  its server is, when a messenger's server speaks, every beat's gap. A run that makes us change the rule is a trial, and the
+  next, with other schedules, counts.
+- **The product's own statements are judged,** a reading each five minutes, which the engine's lab build writes down itself,
+  since a question over the dump lifts Android's freezer. They are held to the lab server's log, to the bytes its kernel
+  counted, to the apps' own lines of when they were on the screen and what they heard, and to rule.py fed from the engine's
+  trace.
+- **A full list is tried:** the lab build folds its lists at 64 signs of life, half an hour of its fastest beats, where the
+  product's hold 256.
+- **A run begins once the tunnel's routes are whole.** Some minutes after an install the tunnel is set up again for them,
+  which cuts every connection; a run in which that happens is not judged.
+
+| App (new, or drawn anew) | What it does | Expected |
+|---|---|---|
+| `pool`, `pool2`, `pool3` | a client that asks at random on one connection, for up to 55 minutes | stated at no reading |
+| `late` | the same, and three answers in ten come 6 to 18 s late, some with the next request behind them | stated at no reading |
+| `syncs` | a minute of small exchanges each 4 to 7 minutes, on a new connection each time | stated at no reading |
+| `irregular` | a messenger whose server speaks at random times | stated, with no rhythm |
+| `alone`, `alonecut` | the server alone speaks; the second app is held by nothing, and Android cuts it off | stated by the server's rhythm, the app having sent nothing; the second up to where it was cut off |
+| `heart`, `pinged` | a server's heartbeat beside the app's own requests; a server that pings an idle connection, which the app's library answers | stated by the server's rhythm, the app having sent |
+| `player` | a beat, its notification showing, beside large answers from the same place | stated with its beat, every byte, and its notification |
+| `slows` | a beat that gets some two to four times slower after 16 minutes | with its new rhythm, of its new part |
+| `returns` (visits) | another rhythm after each time on the screen | each of its three stretches, with its own rhythm |
+| `chatty` | a beat each 3 s | told, not judged |
+
+A stretch of five minutes is read beside the ten in the same runs, told and not used, so that the bound under "Keep nothing
+on this phone" can be decided from data.
+
+**Open:** the runs; Android 17; the A40, and on it one night with its usual apps, each statement explained. Until that night
+is read, how often the rule is wrong on real phones is not known.
 
 ## Not covered
 

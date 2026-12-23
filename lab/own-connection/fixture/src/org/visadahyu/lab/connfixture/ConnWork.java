@@ -21,7 +21,7 @@ import java.util.Map;
  * This app's role ({@link ConnRole}), one for the process, as the run's extras ask for it. One line for each thing it does goes to
  * the device's log under the tag ConnFixture:
  *
- *   run=R role=N uid=U at=MS up=MS awake=MS kind=open|beat|message|closed|fetched|left|refused ...
+ *   run=R role=N uid=U at=MS up=MS awake=MS kind=open|beat|talk|tick|message|closed|fetched|shown|left|refused ...
  *
  * {@code at} is the wall clock, {@code up} the time since the device started and {@code awake} the part of it the device was
  * awake: their difference grows only while it sleeps.
@@ -33,6 +33,8 @@ final class ConnWork implements ConnRole.Phone {
     private static final int TCP_KEEPINTVL = 5;
 
     private static ConnRole running;
+    /** How often the app came to the screen: its first time there is no return to it. */
+    private static int screens;
     private final String head;
 
     private ConnWork(Map<String, String> asked) {
@@ -61,6 +63,19 @@ final class ConnWork implements ConnRole.Phone {
         context.getSystemService(PowerManager.class).newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "connfixture:role").acquire();
         running = new ConnRole(asked, certificate(context), SystemClock::elapsedRealtime, work);
         new Thread(running, "fixture-role").start();
+        if ("1".equals(asked.get("beside"))) {
+            // A player: its buffer filled by large answers on a connection of its own to the same place, numbered from 100.
+            Map<String, String> stream = new HashMap<>(asked);
+            stream.keySet().removeAll(java.util.List.of("quiet", "every"));
+            stream.putAll(Map.of("do", "stream", "every", "10", "size", "160000", "first", "100"));
+            new Thread(new ConnRole(stream, certificate(context), SystemClock::elapsedRealtime, work), "fixture-beside").start();
+        }
+    }
+
+    /** The app is on the screen, for the first time or again. */
+    static synchronized void shown(Map<String, String> asked) {
+        new ConnWork(asked).out("kind=shown");
+        if (screens++ > 0 && running != null) running.visited();
     }
 
     /** One small request, as an app does that a push woke; on the caller's thread. */

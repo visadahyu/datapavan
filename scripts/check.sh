@@ -358,6 +358,7 @@ lab_gates() {
     python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/connection-fixture/*.apk
     python3 -I "$ROOT/lab/own-connection/server.py" --self-test
     "$ROOT/lab/own-connection/fixture/test.sh"
+    python3 -I "$ROOT/lab/own-connection/cases.py" --check
     python3 -I "$ROOT/lab/own-connection/check.py" --self-test
     "$ROOT/lab/own-connection/test-run.sh"
     bash -n "$ROOT/lab/own-connection/build.sh"

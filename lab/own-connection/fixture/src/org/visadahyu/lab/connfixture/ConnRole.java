@@ -10,15 +10,21 @@ import java.util.function.LongSupplier;
  *
  * - {@code ws}: a WebSocket kept open, a sign of life each {@code every} seconds ({@code beat}: {@code ping}, a WebSocket
  *   ping; {@code message}, a text of the app's own; {@code empty}, an empty text, as long as a ping; {@code none}, no sign
- *   of life of its own: it only answers the server's messages), each answered by the
- *   server within 20 s or the connection is given up; opened again when it ends, after 2 s, then 4, up to 60;
+ *   of life of its own: it only answers the server's messages and pings), each answered by the
+ *   server within 20 s or the connection is given up; opened again when it ends, after 2 s, then 4, up to 60. A server's
+ *   {@code tick} is not answered. {@code talks}: a message of the app's own at each of these seconds of the connection as well.
+ *   {@code steps} (AT:EVERY.AT:EVERY): from the second AT of the connection on, a sign of life each EVERY seconds;
+ *   {@code rates} (EVERY.EVERY): the first until the app comes back to the screen, then the next, and so on;
+ * - {@code syncs}: a sign of life each {@code every} seconds for {@code lasts} seconds, then the connection is closed, and a new
+ *   one opened {@code again} seconds after the last began;
  * - {@code stack}: a connection on which the app says nothing after its first request, kept open by TCP's own keep-alive;
  * - {@code poll}: a small request each {@code every} seconds, on the connection of the last one while the server keeps it;
  * - {@code stream}: a large answer asked for each {@code every} seconds on one connection, as a player fills its buffer;
  * - {@code download}: one body with no end, {@code pace} bytes a second;
  * - {@code idle}: one request, then nothing until the server ends the connection; again a minute later;
  * - {@code pool}: requests at the uneven seconds of {@code asks} (one list a connection, in turn), as an app's HTTP client
- *   keeps its connection for the next one; the client ends it once nothing was asked for {@code leaves} seconds.
+ *   keeps its connection for the next one; the client ends it once nothing was asked for {@code leaves} seconds. {@code waits}
+ *   (as long a list): how many seconds the server takes for each answer; a request due meanwhile goes right behind it.
  *
  * Nothing of Android's here: {@link Phone} gives the log and TCP's keep-alive, so that the fixture's test runs it on a
  * computer.
@@ -41,6 +47,8 @@ final class ConnRole implements Runnable {
     private final LongSupplier clock;
     private final Phone phone;
     private volatile boolean stopped;
+    /** How often the app came back to the screen ({@code rates}). */
+    private volatile int visits;
     private volatile ConnLink now;
     private int conn;
     private long beats;
@@ -52,6 +60,12 @@ final class ConnRole implements Runnable {
         this.certificate = certificate;
         this.clock = clock;
         this.phone = phone;
+        this.conn = (int) number("first", 0);
+    }
+
+    /** The app came back to the screen: the next of its {@code rates} from now on. */
+    void visited() {
+        visits++;
     }
 
     /** Ends the role: its connection is closed under it. */
@@ -108,7 +122,14 @@ final class ConnRole implements Runnable {
             case "ws":
                 link.upgrade(path("/ws"));
                 opened(link);
-                return live(link, every);
+                return live(link, FOREVER);
+            case "syncs":
+                long begun = clock.getAsLong();
+                link.upgrade(path("/ws"));
+                opened(link);
+                String why = live(link, begun + number("lasts", 60) * 1000);
+                resumes = begun + number("again", 600) * 1000;
+                return why;
             case "stack":
                 link.get(path("/get") + "&size=200");
                 phone.stackKeepsAlive(link.beneath, (int) (every / 1000));
@@ -140,10 +161,12 @@ final class ConnRole implements Runnable {
             case "pool":
                 opened(link);
                 String[] lists = word("asks", "0").split("_");
+                String[] waits = asked.containsKey("waits") ? word("waits", "").split("_")[(conn - 1) % lists.length].split("\\.") : null;
                 long first = clock.getAsLong();
+                int n = 0;
                 for (String ask : lists[(conn - 1) % lists.length].split("\\.")) {
                     if (link.ended(first + Long.parseLong(ask) * 1000)) return "server-closed";
-                    beat(link.get(path("/get") + "&size=" + number("size", 2000)));
+                    beat(link.get(path("/get") + "&size=" + number("size", 2000) + (waits == null ? "" : "&wait=" + waits[n++])));
                 }
                 if (link.ended(clock.getAsLong() + number("leaves", 300) * 1000)) return "server-closed";
                 resumes = clock.getAsLong() + number("again", 60) * 1000;
@@ -166,21 +189,47 @@ final class ConnRole implements Runnable {
     private String path(String of) {
         StringBuilder path = new StringBuilder(of).append("?role=").append(word("role", "-")).append("&conn=").append(conn)
                 .append("&at=").append(System.currentTimeMillis());
-        for (String key : new String[] {"drop", "quiet", "push", "says", "idle"}) {
+        for (String key : new String[] {"drop", "quiet", "push", "says", "idle", "ticks", "pings"}) {
             if (asked.containsKey(key)) path.append('&').append(key).append('=').append(asked.get(key));
         }
         return path.toString();
     }
 
-    private String live(ConnLink link, long every) throws IOException {
-        long next = word("beat", "ping").equals("none") ? FOREVER : clock.getAsLong() + every;
+    /** The period of its sign of life now, {@code lived} milliseconds after the connection opened. */
+    private long every(long lived) {
+        String now = word("every", "60");
+        if (asked.containsKey("rates")) {
+            String[] rates = word("rates", "").split("\\.");
+            now = rates[Math.min(visits, rates.length - 1)];
+        }
+        for (String step : word("steps", "").split("\\.")) {
+            String[] parts = step.split(":");
+            if (parts.length == 2 && lived >= Long.parseLong(parts[0]) * 1000) now = parts[1];
+        }
+        return Long.parseLong(now) * 1000;
+    }
+
+    private String live(ConnLink link, long until) throws IOException {
+        long begun = clock.getAsLong();
+        long next = word("beat", "ping").equals("none") ? FOREVER : begun + every(0);
         long answerBy = FOREVER;
+        String[] talks = asked.containsKey("talks") ? word("talks", "").split("\\.") : new String[0];
+        int talked = 0;
         while (!stopped) {
-            ConnLink.Frame frame = link.read(Math.min(next, answerBy));
+            long talk = talked < talks.length ? begun + Long.parseLong(talks[talked]) * 1000 : FOREVER;
+            ConnLink.Frame frame = link.read(Math.min(Math.min(next, talk), Math.min(answerBy, until)));
             long at = clock.getAsLong();
             if (frame == null) {
+                if (at >= until) return "enough";
                 if (at >= answerBy) return "no-answer";
+                if (at >= talk) {
+                    link.send(ConnLink.TEXT, String.format(java.util.Locale.ROOT, "{\"beat\":\"%06d\"}", ++talked));
+                    phone.out("kind=talk conn=" + conn);
+                    answerBy = at + ANSWER_MS;
+                    continue;
+                }
                 if (at < next) continue;
+                long every = every(at - begun);
                 switch (word("beat", "ping")) {
                     case "message": link.send(ConnLink.TEXT, String.format(java.util.Locale.ROOT, "{\"beat\":\"%06d\"}", beats + 1)); break;
                     case "empty": link.send(ConnLink.TEXT, ""); break;
@@ -193,6 +242,11 @@ final class ConnRole implements Runnable {
                 if (next <= at) next = at + every;
             } else if (frame.opcode == ConnLink.CLOSE) {
                 return "server-closed";
+            } else if (frame.opcode == ConnLink.PING) {
+                link.send(ConnLink.PONG, frame.text());
+                phone.out("kind=message conn=" + conn);
+            } else if (frame.opcode == ConnLink.TEXT && frame.text().startsWith("{\"tick\"")) {
+                phone.out("kind=tick conn=" + conn);
             } else if (frame.opcode == ConnLink.TEXT && frame.text().startsWith("{\"msg\"")) {
                 link.send(ConnLink.TEXT, "{\"got\":\"" + frame.text().substring(8, 14) + "\"}");
                 phone.out("kind=message conn=" + conn);
