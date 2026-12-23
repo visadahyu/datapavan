@@ -303,7 +303,7 @@ def compared(folder, words):
 
 def digest(args):
     """The SHA-256 of these files' names and hashes, its first 16 digits: every program here but the tests and their stand-ins."""
-    names = [n for n in os.listdir(HERE) if n.endswith((".py", ".sh")) and not n.startswith(("test", "standins"))]
+    names = [n for n in os.listdir(HERE) if (n.endswith((".py", ".sh")) or n == "programs.tsv") and not n.startswith(("test", "standins"))]
     names += [f"speech/{n}" for n in os.listdir(os.path.join(HERE, "speech")) if n.endswith((".py", ".tsv", ".sha256"))]
     whole = hashlib.sha256()
     for name in sorted(names):

@@ -75,15 +75,19 @@ class Made(unittest.TestCase):
             seconds = 60 if n == 25 else situations.length(n)[2]
             self.assertEqual(({s for _, s in got}, len(got)), ({size}, each * seconds))
         self.assertTrue(4000 < 57 * 10 * 8 < 6000)
-        # Signal's frames are all of one size, and in a silence one comes each 0.42 s or so and never later.
+        # Signal's frames are all of one size, and in a silence one comes each 0.42 s or so and never later; after each run of them, a frame of
+        # two bytes, 60 ms on, and no second one.
         got = situations.sends(self.app(2).plan)
-        gaps = [(b - a) / 1000 for (a, _), (b, _) in zip(got, got[1:])]
-        self.assertEqual({s for _, s in got}, {268})
-        self.assertEqual(min(gaps), 60)
-        self.assertTrue(300 < max(gaps) <= 480 and sum(gap > 300 for gap in gaps) > 10, max(gaps))
+        self.assertEqual({s for _, s in got}, {268, 30})
+        full = [us for us, size in got if size == 268]
+        gaps = [(b - a) / 1000 for a, b in zip(full, full[1:])]
+        self.assertTrue(min(gaps) == 60 and 300 < max(gaps) <= 480 and sum(gap > 300 for gap in gaps) > 10, max(gaps))
+        for (_, _), (a, size), (b, after) in zip(got, got[1:], got[2:]):
+            self.assertEqual(after == 30, b - a == 60_000 and b not in full, (a, b))
+            self.assertFalse(size == after == 30)
         # And its minute is one of turns, in no stretch of half a minute even: with the kept minute, and with one that never pauses.
         for k in range(1, 4):
-            sent = [us for us, _ in situations.sends(next(a for a in situations.make(situations.name(2, "36", k)).apps).plan)]
+            sent = [us for us, size in situations.sends(situations.make(situations.name(2, "36", k)).apps[0].plan) if size == 268]
             runs, begin = [], sent[0]
             for a, b in zip(sent, sent[1:]):
                 if b - a > 300_000:

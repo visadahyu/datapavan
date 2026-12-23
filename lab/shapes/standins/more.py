@@ -9,6 +9,8 @@ Files in the folder STATE make it fail, each in one way:
     late-file                   once: the trace's file comes only when the state is asked for the next time
     miscounts                   the engine misses a datagram that came
     tc-fails                    the phone's tc refuses
+    stranger, no-fence          the phone's firewall counted a packet for another address; it does not answer
+    unlisted                    Android's list lacks the recordings
 """
 import dataclasses
 import json
@@ -16,7 +18,9 @@ import os
 import sys
 import time
 
-UIDS = {"org.visadahyu.lab.shapesapp": 10234, "org.visadahyu.datapavan.advanced": 10235, "org.visadahyu.datapavan.testtool": 10236}
+UIDS = {"org.visadahyu.lab.shapesapp": 10234, "org.visadahyu.datapavan.advanced": 10235, "org.visadahyu.datapavan.testtool": 10236,
+        "org.visadahyu.lab.recorder.a": 10240, "org.visadahyu.lab.recorder.b": 10241}
+RECORDERS = [UIDS["org.visadahyu.lab.recorder.a"], UIDS["org.visadahyu.lab.recorder.b"]]
 STATE, WORDS = sys.argv[1], sys.argv[2:]
 AT = os.path.join(STATE, "engine.json")
 PEER = 18850
@@ -56,13 +60,17 @@ def trace(state):
 
     with open(os.path.join(STATE, "plain.pcap"), "rb") as f:
         blob = f.read()
-    try:
-        whole = capture.trace(blob, PEER, UIDS["org.visadahyu.lab.shapesapp"])
-    except TraceError:
-        return Trace(state["since"] // 1000, 1)
-    base = whole.wall_start * 1000
-    first = [e for e in whole.events if state["since"] <= base + e.us <= (state["until"] or 1 << 62)]
-    events = [dataclasses.replace(e, us=max(0, base + e.us - state["since"])) for e in first]
+    of = [(PEER, UIDS["org.visadahyu.lab.shapesapp"])] if not state.get("several") else [(PEER, RECORDERS[0]), (PEER + 5, RECORDERS[1])]
+    events = []
+    for port, uid in of:
+        try:
+            whole = capture.trace(blob, port, uid)
+        except TraceError:
+            continue
+        base = whole.wall_start * 1000
+        first = [e for e in whole.events if state["since"] <= base + e.us <= (state["until"] or 1 << 62)]
+        events += [dataclasses.replace(e, us=max(0, base + e.us - state["since"])) for e in first]
+    events.sort(key=lambda e: e.us)
     if flag("miscounts"):
         gone = next((e for e in events if e.down and e.protocol == 17 and e.payload > 1), None)
         events = [e for e in events if e is not gone]
@@ -74,8 +82,11 @@ def packets(words):
     if flag("trace-absent"):
         return "lab-packets absent"
     if words[0] == "start":
-        if words[1:2] != [str(UIDS["org.visadahyu.lab.shapesapp"])] or len(words) != 3:
+        asked = [int(uid) for uid in words[1].split(",")]
+        several = asked[0] in (*RECORDERS, UIDS["org.visadahyu.datapavan.testtool"])
+        if len(words) != 3 or not several and asked != [UIDS["org.visadahyu.lab.shapesapp"]]:
             return "lab-usage lab-packets start UID[,UID...] [CAPACITY]"
+        state["several"] = several
         state.update(on=True, room=int(words[2]), since=now, until=None, over=False)
         keep(state)
         return f"lab-packets started {state['room'] - flag('room-wrong')}"
@@ -115,6 +126,16 @@ def service(words):
     way = "direct" if flag("went-direct") else state["way"]
     print("running true", "routes-held false", "counters-since 1800000000000", "mtu 1500", sep="\n  ")
     print(f"  flow-route 2000 direct 3\n  flow-route {UIDS['org.visadahyu.lab.shapesapp']} {way} 4")
+    for uid in RECORDERS:
+        print(f"  flow-route {uid} {way} 4")
+    if "sensor-start" in words:
+        print("  sensor-started sdk=34 redact=false named=-\n  sensor-sources assistant=ok usage=read:7")
+    elif "sensor-clear" in words:
+        print("  sensor-cleared")
+    elif "sensor-dump" in words and not flag("unlisted"):
+        with open(os.path.join(STATE, "host.log"), encoding="ascii") as f:
+            for n, line in enumerate(line.split() for line in f if line.startswith("recorded ")):
+                print(f"  sensor-session n={n} kind=mic key={line[1]} source=mic start={line[2]} end={line[3]} silenced={line[2]}:false candidates=-")
     if "lab-packets" in words:
         print("  " + packets(words[words.index("lab-packets") + 1 :]))
     elif "tunnel-store-add" in words:
@@ -124,9 +145,9 @@ def service(words):
     elif "tunnel-store-route" in words:
         print("  tunnel-store-routed", *words[words.index("tunnel-store-route") + 1 :])
     elif "chain" in words:
-        state["way"] = "tool"
+        state["way"] = "direct" if "off" in words else "tool"
         keep(state)
-        print("  chain on")
+        print("  chain off" if "off" in words else "  chain on")
     elif "known-apps-hand" in words:
         print("  known-apps-handed 88")
 
@@ -142,10 +163,15 @@ def main():
         print("ACTIVATE_VPN: allow")
     elif "MainActivity" in line:
         open(os.path.join(STATE, "vpn"), "w").close()
+    elif "dumpsys activity activities" in line:
+        with open(os.path.join(STATE, "front"), encoding="ascii") as f:
+            print(f"    topResumedActivity=ActivityRecord{{1 u0 {f.read().strip()}/.X t9}}")
     elif "dumpsys activity service" in line:
         service(WORDS[5:])
     elif "deviceidle" in line:
         print("ACTIVE")
+    elif "date +%s%3N" in line:
+        print(int(time.time() * 1000))
     elif "date +%s" in line:
         print(int(time.time()))
     elif "wmem_default" in line:
@@ -155,6 +181,9 @@ def main():
     elif "su 0" in line:
         with open(os.path.join(STATE, "root.log"), "a", encoding="ascii") as f:
             f.write(line.split("su 0 ", 1)[1] + "\n")
+        if "-nvxL" in line:
+            print(f"    {3 if flag('stranger') else 0}  120 REJECT  all  --  *  *  0.0.0.0/0  0.0.0.0/0  owner UID match 10240 reject-with icmp-port-unreachable")
+            sys.exit(1 if flag("no-fence") else 0)
         sys.exit(1 if flag("tc-fails") else 0)
     elif "rm -f no_backup/lab/packets-*.bin" in line:
         for name in os.listdir(STATE):
