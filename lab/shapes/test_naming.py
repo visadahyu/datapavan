@@ -214,7 +214,7 @@ class Numbers(unittest.TestCase):
         # The edges of 30 s need 60 s on either side; one less is let pass, since a recording may end up to a second late.
         long = lambda quiet: heard(voice(A, quiet, quiet + 60), sound=((quiet, quiet + 60),), seconds=2 * quiet + 60)
         self.assertEqual(ways(long(59))["edges 30 s, 1"], {"A"})
-        with self.assertRaisesRegex(naming.NamingError, "edges of 30 s look for quiet"):
+        with self.assertRaisesRegex(study.StudyError, "edges of 30 s look for quiet"):
             ways(long(58))
 
     def test_half_a_window_of_a_statement(self):
@@ -247,7 +247,7 @@ class Folder(unittest.TestCase):
         situations.write(folder, cell)
         sdk, uid_of = int(cell.android), {a.letter: 10_100 + i for i, a in enumerate(cell.apps)}
         ms = lambda us: START + us // 1000
-        events, observer, files = [], [f"sensor-ops-grant at={START - 5000} granted=true"], {}
+        events, observer, files = [], [f"sensor-recordings at={START - 5000} list=-", f"sensor-ops-grant at={START - 5000} granted=true"], {}
         off = next((us for us, _ in cell.acts), None)
         for n, a in enumerate(cell.apps):
             uid, package = uid_of[a.letter], naming.PACKAGES[a.who]
@@ -275,7 +275,8 @@ class Folder(unittest.TestCase):
                     observer += [entry(ms(us) + 2, "true", 2), entry(ms(end) + 40, "false", lasts // 1000)]
             if a.played:
                 files[f"{a.letter}/app.log"] = "\n".join(lines + [f"clock\t{START + cell.seconds * 1000}\t2", f"w\t{cell.seconds * 1_000_000}\t0\t1\t0", f"end\t{len(lines) + 2}"]) + "\n"
-        files.update({"uids.txt": "".join(f"{letter} {uid}\n" for letter, uid in uid_of.items()), "observer.txt": "\n".join(observer) + "\n"})
+        observer.append("sensor-ops-stats op=record_audio readings=9 failed=0 median_us=9 p95_us=9 max_us=9")
+        files.update({"uids.txt": "".join(f"{letter} {uid}\n" for letter, uid in uid_of.items()), "observer.txt": "\n".join(observer) + "\n", "left.txt": "packets 3\nbytes 240\n"})
         if not any(a.played for a in cell.apps):
             files["zero.txt"] = f"{START}\n"
         for file, text in files.items():
@@ -331,14 +332,16 @@ class Folder(unittest.TestCase):
             ("observer.txt", lambda t: t + f"sensor-session n=9 kind=mic key=9 source=MIC start={end + 9000} end=open silenced={end + 9000}:false candidates=-\n", "still open"),
             ("A/app.log", over("\t0\nc\t", "\t1\nc\t"), "0 apps recorded with sound"),
         ):
-            folder = self.play("c01-a34-1", edit={file: change})
-            with self.assertRaisesRegex(naming.NamingError, words):
-                naming.load(folder)
-        with self.assertRaisesRegex(naming.NamingError, "afresh"):
-            naming.load(self.play("c07-a34-1", marker=True))
+            # The runner and the table say it by one function, and so alike.
+            folder = self.play("c01-a34-1", edit={file: change}, label=False)
+            for ask in (study.stands, naming.read, lambda at: study.label(at, {})):
+                with self.assertRaisesRegex(study.StudyError, words):
+                    ask(folder)
+        with self.assertRaisesRegex(study.StudyError, "afresh"):
+            naming.read(self.play("c07-a34-1", marker=True, label=False))
         # The capture has it otherwise; it could not be compared, which is no difference; and a label that is another's.
         folder = self.play("c01-a34-1")
-        for words, fine in (("A: 40 packets more", False), ("same", True), ("A: cannot be compared: a mark was lost", True)):
+        for words, fine in (("A: 40 packets more", False), ("same", True), (study.NOTHING, True), ("A: cannot be compared: a mark was lost", True)):
             study.compared(folder, words)
             if fine:
                 naming.load(folder)
@@ -349,6 +352,12 @@ class Folder(unittest.TestCase):
             label = json.load(f)
         with open(path, "w", encoding="utf-8") as f:
             json.dump({**label, "heard": {"A": [[START, START + 5]]}}, f)
+        self.assertRaisesRegex(naming.NamingError, "not those it was labelled by", naming.load, folder)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(label, f)
+        naming.load(folder)
+        with open(os.path.join(folder, "observer.txt"), "a", encoding="utf-8") as f:
+            f.write("sensor-screen at=1 event=on\n")
         self.assertRaisesRegex(naming.NamingError, "not those it was labelled by", naming.load, folder)
 
     def test_two_recordings_that_begin_together(self):
@@ -394,12 +403,27 @@ class Folder(unittest.TestCase):
         study.tell(at, names[1], f"not kept: A was {study.DIFFERS}: 200 of its datagrams are not in the trace")
         self.play(names[1], at)
         study.tell(at, names[1], "whole")
+        # What the first try left, put aside: four seconds that the engine did not count break evenness, and nothing else. It is told, and is in no number.
+        aside = os.path.join(os.path.dirname(at), "broken")
+        self.play(names[1], aside, lose=("A", 88, 92), label=False)
+        os.rename(os.path.join(aside, names[1]), os.path.join(aside, names[1] + "-101010"))
+        # One of another fault is not of these; nor is what the apps of a try left that did not come whole.
+        self.play(names[0], aside, edit={"observer.txt": lambda text: ""}, label=False)
+        os.makedirs(os.path.join(aside, names[1] + "-apps", "A-101010"))
         status, out, err = self.run_("table", study_set)
         self.assertEqual((status, err), (0, ""))
         self.assertIn("Everything came out as the plans foretold.", out)
+        self.assertIn(f"Tries void for their count alone: 1. What each way named in them, beside the table and in no number of it:\n- {names[1]}: P: –, foretold A\n", out)
+        self.assertIn("Situations, of 25, in which a way", out)
+        self.assertIn("With no session kept, and so in no number below: 2, 3, 4,", out)
+        self.assertIn("the phone's own sent 6 packets, 480 bytes, to others", out)
         self.assertIn(f"Given up: {len(names) - 2}.", out)
         self.assertIn(f"- {names[-1]}: void: made up", out)
         self.assertIn("it was why in 1.", out)
+        # One kept that the capture has otherwise is void too, and told so.
+        folder = os.path.join(at, names[0])
+        study.compared(folder, "A: 40 packets more")
+        self.assertEqual([(name, isinstance(p, naming.Played)) for name, p in naming.voided(study_set)], [(names[1], True), (names[0], True)])
 
     def test_what_a_table_tells(self):
         # Nine as planned; one with B's upload uncounted for its first half, so that no edge is there; and the open cell either way.

@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""What the microphone's study asks of a session once it is played (record.sh, study.sh): whether it is whole, by the apps' own logs, the engine's
+"""What the microphone's study asks of a session once it is played (record.sh, study.sh): whether it stands, by the apps' own logs, the engine's
 trace and Android's list of recordings; and that the emulator hears nothing meanwhile. It names no app by any rule: naming.py does, once all are in.
+
+**Whether a session stands is said by one function, `stands`,** which the runner asks after each session and naming.py asks again before its table: what the
+table would refuse is played again the same night, and not found out once nothing can be. What makes a session void is all in it and in what it calls.
 
     python3 -I lab/shapes/study.py silence PID                     ends 0 where nothing of the emulator with this process records on this
                                                                    computer, 1 where something does, 2 where that cannot be asked
-    python3 -I lab/shapes/study.py judge SESSION                   ends 0 where the session in the folder is whole; else says why not
+    python3 -I lab/shapes/study.py judge SESSION                   ends 0 where the session in the folder stands; else says why not
     python3 -I lab/shapes/study.py label SESSION --by KEY=VALUE... writes its session.json, and its line in the ledger beside it
     python3 -I lab/shapes/study.py beside SESSION... --capture FILE --port LETTER=PORT...
                                                                    sets each app's traffic beside the run's capture (beside.py)
@@ -19,21 +22,25 @@ trace and Android's list of recordings; and that the emulator hears nothing mean
     engine-0.bin    the engine's packet trace of all these UIDs together (tracefile.py)
     observer.txt    the network part's observer: Android's list of recordings, its record of use, the candidates
     zero.txt        the plans' zero on the phone's wall clock in ms, where no app of the lab's played
+    left.txt        what other apps of the phone's sent elsewhere meanwhile, by the phone's firewall: "packets N", "bytes N"
     session.json    {"format": "study 1", "session", "cell", "android", "uids": {LETTER: UID}, "zero_ms", "heard": {LETTER: [[FROM_MS, TO_MS], ...]},
-                    "by": {...}, "beside": ..., "files": [{"name", "sha256"}, ...]}
+                    "by": {...}, "left": {"packets", "bytes"}, "beside": ..., "files": [{"name", "sha256"}, ...]}
 
 `heard` is the truth of who recorded: where Android itself said that it gave the app's recording sound, in ms of the phone's wall clock. For the lab's
 app that is its own recording's flag; for another program, Android's list, where only that program may record. Never the samples: on an
 emulator they are nought, or a tone that Android makes, whatever is given.
 """
 import argparse
+import functools
 import hashlib
+import importlib.util
 import json
 import os
 import re
 import statistics
 import subprocess
 import sys
+from dataclasses import dataclass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -46,7 +53,13 @@ import tracefile  # noqa: E402
 
 UNLISTED = scoring.UNLISTED
 DIFFERS = "counted otherwise than sent"
+NOTHING = "nothing to compare"  # beside the capture: a session in which no app of the lab's sent straight on
 APART_MS = 500  # how far the zeros of two apps of one session may be apart
+JOIN_MS = 2000  # stretches with sound less than this apart are one session
+GLIMPSE_MS = 300  # sound that a recording had for less in all is none: of two that begin together the first has the microphone until the other is there
+NEAR_S, BASE_S, LEAST_BASE_S = (5, 30), 30, 29  # the edges asked about; how long the quiet beyond them is looked at, and how much of that must have been counted
+SWITCH_MS = 2000  # how soon after the phone's switch for every microphone its silence must be there
+PLAYING = 0.9  # of a session's seconds, those in which a program that no log tells of must have sent something: else it was not in play
 
 
 class StudyError(ValueError):
@@ -134,14 +147,130 @@ def text(folder, name):
         return f.read()
 
 
+@functools.cache
+def record_rules():
+    """lab/sensor-log's reading of the observer's lines, and its rule for Android's record of use."""
+    spec = importlib.util.spec_from_file_location("check_ops", os.path.join(HERE, "..", "sensor-log", "check_ops.py"))
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def sessions(stretches):
+    """The sessions of these stretches with sound, whoever recorded, as (from, to) in ms."""
+    out = []
+    for a, b in sorted((a, b) for a, b in stretches if b > a):
+        if out and a - out[-1][1] < JOIN_MS:
+            out[-1][1] = max(out[-1][1], b)
+        else:
+            out.append([a, b])
+    return [tuple(s) for s in out]
+
+
+def sound(one):
+    """Whether one of the observer's sessions had sound, for more than a glimpse."""
+    return sum(b - a for a, b in record_rules().audible(one)) >= GLIMPSE_MS
+
+
+def shared(stretches, session):
+    return sum(max(0, min(b, session[1]) - max(a, session[0])) for a, b in stretches)
+
+
+def quiet(session, span, near_s):
+    """The two stretches of quiet that the edges `near_s` seconds beyond a session are held against, before it and after it. Of `span`, the time in which
+    packets were counted, no more is looked at than there is; refused where that is less than LEAST_BASE_S."""
+    (a, b), near, base = session, near_s * 1000, BASE_S * 1000
+    out = (max(span[0], a - near - base), a - near), (b + near, min(span[1], b + near + base))
+    for x, y in out:
+        if y - x < LEAST_BASE_S * 1000:
+            raise StudyError(f"{(y - x) / 1000:.1f} s counted where the edges of {near_s} s look for quiet: at least {LEAST_BASE_S}")
+    return out
+
+
+def cell_file(folder):
+    """The session's .cell file: a try that was put aside has a folder of another name."""
+    found = [name for name in os.listdir(folder) if name.endswith(".cell")]
+    if len(found) != 1:
+        raise StudyError(f"{len(found)} sessions in one folder")
+    return os.path.join(folder, found[0])
+
+
 def uids(folder):
     return {letter: int(uid) for letter, uid in (line.split() for line in text(folder, "uids.txt").splitlines())}
 
 
-def judged(folder):
-    """(the session, its zero in ms, who heard what); raises StudyError with why it is not whole."""
-    cell = situations.read(os.path.join(folder, os.path.basename(os.path.abspath(folder)) + ".cell"))
-    of, trace, android = uids(folder), tracefile.read([os.path.join(folder, "engine-0.bin")]), listed(text(folder, "observer.txt"))
+@dataclass
+class Stood:
+    """A session that stands: its cell, its plans' zero in ms, who heard what, its trace, each app's UID; the observer's recordings and timeline; and its one
+    session, (from, to) in ms, with the apps that recorded with sound in it."""
+
+    cell: situations.Cell
+    zero: int
+    heard: dict
+    trace: tracefile.Trace
+    uids: dict
+    seen: list
+    timeline: list
+    session: tuple
+    recorders: set
+
+    @property
+    def span(self):
+        """The time in which packets were counted."""
+        return self.trace.wall_start, self.zero + self.cell.seconds * 1000
+
+
+def stands(folder, counted=True):
+    """The session in the folder, where it stands; raises StudyError with why it is void. `counted=False`: what the engine counted otherwise than the apps sent
+    is let pass, for a try that is void for that alone."""
+    cell, zero, heard = judged(folder, counted)
+    of, trace = uids(folder), tracefile.read([os.path.join(folder, "engine-0.bin")])
+    seen, timeline = record_rules().base.read_observer(os.path.join(folder, "observer.txt"))
+    seen = [s for s in seen if s["kind"] == "mic"]
+    if any(not isinstance(e, tracefile.Packet) for e in trace.events):
+        raise StudyError("the engine or the clock began afresh")
+    if any(s["end"] is None for s in seen):
+        raise StudyError("a recording still open when the observer was read")
+    logged = {r.session for a in cell.apps if a.played for r in applog.parse(text(folder, f"{a.letter}/app.log")).recordings}
+    if all(a.played for a in cell.apps if a.sound != "-") and any(sound(s) for s in seen if int(s["key"]) not in logged):
+        raise StudyError("an app of the phone's own recorded meanwhile")
+    grants = [t for t in timeline if t["what"] == "sensor-ops-grant"]
+    if not grants or grants[-1].get("granted") != "true":
+        raise StudyError("without the grant Android's record says nothing")
+    found = sessions(x for s in seen if sound(s) for x in record_rules().audible(s))
+    if len(found) != 1:
+        raise StudyError(f"{len(found)} sessions in Android's list, not one")
+    recorders = {letter for letter, stretches in heard.items() if shared(stretches, found[0]) >= GLIMPSE_MS}
+    if len(recorders) != 1:
+        raise StudyError(f"{len(recorders)} apps recorded with sound: every situation has one")
+    out = Stood(cell, zero, heard, trace, of, seen, timeline, found[0], recorders)
+    # One made short, to try a runner (situations.py --short), has no such quiet; no table takes it, since named() asks again.
+    for near_s in NEAR_S if cell.seconds >= situations.length(cell.number)[2] else ():
+        quiet(out.session, out.span, near_s)
+    for us, what in cell.acts:
+        off = zero + us // 1000
+        if what == "mic-off" and not off - 500 <= out.session[1] <= off + SWITCH_MS:
+            raise StudyError(f"the switch for every microphone silenced none within {SWITCH_MS // 1000} s")
+    for a in cell.apps:
+        if not a.played and playing(trace, of[a.letter], out.session) < PLAYING:
+            raise StudyError(f"{a.who} was not in play: it sent in {playing(trace, of[a.letter], out.session):.0%} of the session's seconds")
+    return out
+
+
+def playing(trace, uid, session):
+    """The share of a stretch's whole seconds in which the app sent something."""
+    a, n = session[0], (session[1] - session[0]) // 1000
+    return len({(e.wall - a) // 1000 for e in trace.events if isinstance(e, tracefile.Packet) and e.uid == uid and not e.down and e.payload and a <= e.wall < a + n * 1000}) / max(1, n)
+
+
+def judged(folder, counted=True):
+    """(the session, its zero in ms, who heard what) by the apps' logs and Android's list; raises StudyError with why it is not whole. `stands` asks the rest."""
+    cell = situations.read(cell_file(folder))
+    of, trace, kept = uids(folder), tracefile.read([os.path.join(folder, "engine-0.bin")]), text(folder, "observer.txt")
+    # A list that did not come, or not to its end, is a fault of the tool's and no word of Android's.
+    if not all(re.search(rf"^{word} ", kept, re.MULTILINE) for word in ("sensor-recordings", "sensor-ops-stats")):
+        raise StudyError("the observer's list did not come whole")
+    android = listed(kept)
     if trace.dropped:
         raise StudyError(f"its trace dropped {trace.dropped} packets")
     if set(of) != {a.letter for a in cell.apps}:
@@ -153,7 +282,7 @@ def judged(folder):
             applog.check(log, a.plan)
             zeros.append(log.clocks[0][0])
             known |= {r.session for r in log.recordings}
-            sent_as_counted(a, log, trace, of[a.letter])
+            sent_as_counted(a, log, trace, of[a.letter], counted)
     if zeros and max(zeros) - min(zeros) > APART_MS:
         raise StudyError(f"its apps began {max(zeros) - min(zeros)} ms apart")
     zero = int(statistics.median_low(zeros)) if zeros else int(text(folder, "zero.txt"))
@@ -172,18 +301,24 @@ def judged(folder):
         else:
             others = [one for one in android if one[0] not in known and one[2] is not None]
             heard[a.letter] = [list(span) for one in others for span in sounding(one)]
-            due = sum(lasts for _, lasts in a.plan.records) // 1000
-            if sum(y - x for x, y in heard[a.letter]) < due * 0.9:
-                raise StudyError(f"a recording of {a.letter} is {UNLISTED}, or was cut")
+            due, had = sum(lasts for _, lasts in a.plan.records) // 1000, sum(y - x for x, y in heard[a.letter])
+            if had < due * 0.9:
+                # It records for as long as it sends. One that did neither did not play; Android's list lacks one that sent.
+                planned = [(zero + us // 1000, zero + (us + lasts) // 1000) for us, lasts in a.plan.records]
+                sent = min(playing(trace, of[a.letter], span) for span in planned)
+                raise StudyError(f"a recording of {a.letter} is {UNLISTED}" if not had and sent >= PLAYING / 2 else
+                                 f"{a.who} recorded {had / 1000:.0f} s of {due // 1000}, and sent in {sent:.0%} of them")
     return cell, zero, heard
 
 
-def sent_as_counted(a, log, trace, uid):
+def sent_as_counted(a, log, trace, uid, counted=True):
     """Refuses an app whose traffic the engine counted otherwise than its log has it, by more than two seconds of it; or that did not send its plan."""
     due = len(log.sent) + len(log.late) + len(log.failed)
     left = len(log.late) + len(log.failed) + log.refused
     if left * 100 > due + log.refused:
         raise StudyError(f"{a.letter} left out {left} of {due} sends")
+    if not counted:
+        return
     fit = applog.match(log, a.plan, trace, uid)
     if fit.problems:
         raise StudyError(f"{a.letter} was {DIFFERS}: {'; '.join(fit.problems)}")
@@ -193,16 +328,22 @@ def sent_as_counted(a, log, trace, uid):
         raise StudyError(f"{a.letter} was {DIFFERS}: {fit.uncounted} of its datagrams are not in the trace")
 
 
+def digest(path):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
 def label(folder, by):
-    cell, zero, heard = judged(folder)
+    stood = stands(folder)
+    cell, zero, heard = stood.cell, stood.zero, stood.heard
+    left = dict(line.split() for line in text(folder, "left.txt").splitlines())
     files = []
     for at, _, names in sorted(os.walk(folder)):
         for name in sorted(names):
             path = os.path.join(at, name)
-            with open(path, "rb") as f:
-                files.append({"name": os.path.relpath(path, folder), "sha256": hashlib.sha256(f.read()).hexdigest()})
+            files.append({"name": os.path.relpath(path, folder), "sha256": digest(path)})
     made = {"format": "study 1", "session": cell.session, "cell": cell.number, "android": cell.android, "uids": uids(folder), "zero_ms": zero, "heard": heard,
-            "by": {**dict.fromkeys(scoring.BY, "-"), **by}, "beside": None, "files": files}
+            "by": {**dict.fromkeys(scoring.BY, "-"), **by}, "left": {k: int(left[k]) for k in ("packets", "bytes")}, "beside": None, "files": files}
     with open(os.path.join(folder, "session.json"), "x", encoding="utf-8") as f:
         json.dump(made, f, indent=1)
     return made
@@ -223,26 +364,27 @@ def tell(sessions, name, words):
 
 
 def set_beside(args):
-    """A line a session: the last word on each app of the lab's that sent straight on, or "same" where all agree. Through the tool its own
-    connections stand between the two, and are not compared."""
+    """A line a session: the last word on each app of the lab's that sent straight on, "same" where all agree, or NOTHING where there is none. Through the tool
+    its own connections stand between the two, and are not compared."""
     with open(args.capture, "rb") as f:
         blob = f.read()
     ports = dict(one.split("=", 1) for one in args.port)
     for folder in args.session:
-        cell = situations.read(os.path.join(folder, os.path.basename(os.path.abspath(folder)) + ".cell"))
-        said, of = [], uids(folder)
+        cell = situations.read(cell_file(folder))
+        said, of, some = [], uids(folder), False
         for a in cell.apps:
             if not a.played or cell.via != "direct":
                 continue
+            some = True
             try:
                 log = applog.parse(text(folder, f"{a.letter}/app.log"))
                 got = beside.compare(tracefile.read([os.path.join(folder, "engine-0.bin")]), log, a.plan, of[a.letter], capture.trace(blob, int(ports[a.letter]), of[a.letter]))
                 said += [f"{a.letter}: {why}" for why in got.why]
             except (OSError, ValueError) as e:
                 said.append(f"{a.letter}: {scoring.NOT_COMPARED}: {e}")
-        words = " ".join("; ".join(said).split()) or "same"
+        words = " ".join("; ".join(said).split()) or ("same" if some else NOTHING)
         compared(folder, words)
-        if words != "same" and any(scoring.NOT_COMPARED not in one for one in said):
+        if any(scoring.NOT_COMPARED not in one for one in said):
             tell(os.path.dirname(os.path.abspath(folder)), cell.session, f"void: the engine's count is not the capture's: {words}")
         print(cell.session, words, sep="\t")
 
@@ -276,7 +418,7 @@ def main(argv=None):
         return int(bool(words))
     try:
         if args.command == "judge":
-            judged(args.session)
+            stands(args.session)
         elif args.command == "label":
             at, name = os.path.split(os.path.abspath(args.session))
             try:

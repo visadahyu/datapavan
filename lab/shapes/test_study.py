@@ -26,7 +26,7 @@ def played(number, folder, late=0, sound=None):
     cell = situations.make(situations.name(number, "34", 1))
     at = os.path.join(folder, cell.session)
     situations.write(at, cell)
-    events, lines, key = [], [], 40
+    events, lines, key, off = [], [], 40, next((us for us, _ in cell.acts), None)
     for a in cell.apps:
         shift = late if a.letter == "B" else 0
         trace, log = synthetic.play(a.plan)
@@ -38,9 +38,13 @@ def played(number, folder, late=0, sound=None):
         for us, lasts in a.plan.records:
             key += 1
             silent = sound or {"sound": "0", "silenced": "1"}[a.sound]
-            own += [f"o\t{us + 20_000}\t{key}", f"i\t{us + 120_000}\t{key}\t{silent}", f"c\t{us + lasts + 30_000}\t{key}", f"n\t{key}\t{lasts // 1000 * 32}"]
             begun, closed = WALL + shift + us // 1000 + 60, WALL + shift + (us + lasts) // 1000 + 70
-            lines.append(f"sensor-session n={key} kind=mic key={key} source=mic start={begun} end={closed} silenced={begun}:{'false' if silent == '0' else 'true'} candidates=-")
+            # The phone's switch, where the situation has one, silences what is open.
+            switched = off is not None and us < off < us + lasts
+            own += [f"o\t{us + 20_000}\t{key}", f"i\t{us + 120_000}\t{key}\t{silent}", *([f"i\t{off + 300_000}\t{key}\t1"] if switched else []),
+                    f"c\t{us + lasts + 30_000}\t{key}", f"n\t{key}\t{lasts // 1000 * 32}"]
+            states = f"{begun}:{'false' if silent == '0' else 'true'}" + (f"|{WALL + off // 1000 + 250}:true" if switched else "")
+            lines.append(f"sensor-session n={key} kind=mic key={key} source=mic start={begun} end={closed} silenced={states} candidates=-")
         if a.played:
             os.makedirs(os.path.join(at, a.letter))
             text = ["shapes-log\t1", f"session\t{a.plan.session}", f"plan\t{a.plan.sha256()}", "family\tshell", f"clock\t{WALL + shift}\t1", "clock\t2\t2"] + ["w\t0\t0\t1\t0"] * 2
@@ -48,7 +52,10 @@ def played(number, folder, late=0, sound=None):
             text += [f"r\t{us}\tu\t{size}" for us, size in situations.sends(a.plan)] if a.plan.replies else []
             with open(os.path.join(at, a.letter, "app.log"), "w", encoding="ascii") as f:
                 f.write("\n".join([*text, f"end\t{len(text)}"]) + "\n")
-    put(at, "observer.txt", "\n".join(["sensor-mode at=1 mode=normal by=start", *lines]) + "\n")
+    # As the observer's dump has it: the sessions, its timeline, and last how long its readings of Android's record took.
+    timeline = [f"sensor-mode at={WALL - 9000} mode=NORMAL by=start", f"sensor-recordings at={WALL - 9000} list=-", f"sensor-ops-grant at={WALL - 9000} granted=true"]
+    put(at, "observer.txt", "\n".join([*lines, *timeline, "sensor-ops-stats op=record_audio readings=9 failed=0 median_us=9 p95_us=9 max_us=9"]) + "\n")
+    put(at, "left.txt", "packets 12\nbytes 900\n")
     put(at, "uids.txt", "".join(f"{a.letter} {UIDS[a.letter]}\n" for a in cell.apps))
     if not any(a.played for a in cell.apps):
         put(at, "zero.txt", f"{WALL}\n")
@@ -75,31 +82,102 @@ class Session(unittest.TestCase):
         put(at, name, text)
 
     def refused(self, at, words):
-        with self.assertRaisesRegex(ValueError, words):
-            study.judged(at)
+        with self.assertRaisesRegex(study.StudyError, words):
+            study.stands(at)
 
     def test_every_situation_whole(self):
         for number in situations.SITUATIONS:
             at = played(number, self.folder)
-            cell, zero, heard = study.judged(at)
-            self.assertEqual((cell.number, zero), (number, WALL))
+            stood = study.stands(at)
+            heard = stood.heard
+            self.assertEqual((stood.cell.number, stood.zero, stood.recorders), (number, WALL, {"A"}))
             quiet, record, _ = situations.length(number)
             spoke = sum(y - x for x, y in heard["A"])
-            self.assertAlmostEqual(spoke, (record - (number == 12)) * 1000, delta=50, msg=number)
+            self.assertAlmostEqual(spoke, {12: 59_000, 13: 30_250}.get(number, record * 1000), delta=60, msg=number)
             self.assertAlmostEqual(heard["A"][0][0], WALL + quiet * 1000, delta=100)
             if number == 10:
                 self.assertEqual(heard["B"], [])  # it recorded, and was given silence
             shutil.rmtree(at)
 
-    def test_what_android_gives_is_told_and_no_fault(self):
-        # A silenced where sound was meant: the session is whole, and the truth is that nobody heard.
-        _, _, heard = study.judged(played(8, self.folder, sound="1"))
-        self.assertEqual(heard, {"A": []})
+    def test_what_the_table_would_refuse_is_void_at_once(self):
+        added = lambda *lines: lambda text: "\n".join(lines) + "\n" + text
+        other = f"sensor-session n=9 kind=mic key=9 source=mic start={WALL + 3000} end={WALL + 9000} silenced={WALL + 3000}:false candidates=-"
+        beside = other.replace(str(WALL + 3000), str(WALL + 70_000)).replace(str(WALL + 9000), str(WALL + 80_000))
+        for change, words in (
+            (added(other), "2 sessions in Android's list|an app of the phone's own recorded"),
+            (added(beside), "an app of the phone's own recorded meanwhile"),
+            (added(other.replace(f"end={WALL + 9000}", "end=open")), "a recording still open"),
+            (lambda text: text.replace("granted=true", "granted=false"), "without the grant"),
+            (lambda text: "\n".join(line for line in text.splitlines() if "sensor-ops-grant" not in line) + "\n", "without the grant"),
+        ):
+            at = played(7, self.folder)
+            put(at, "observer.txt", change(study.text(at, "observer.txt")))
+            self.refused(at, words)
+            shutil.rmtree(at)
+        # Android gave the recorder silence all along: nobody recorded, and the situation did not happen.
+        self.refused(played(8, self.folder, sound="1"), "0 sessions in Android's list, not one")
+        # A recording that ends so late that too little quiet was counted after it.
+        for late, whole in ((900, True), (1200, False)):
+            at = played(15, self.folder)
+            self.change(at, "observer.txt", (f"end={WALL + 320_070}", f"end={WALL + 320_070 + late}"))
+            if whole:
+                study.stands(at)
+            else:
+                self.refused(at, "28.7 s counted where the edges of 30 s look for quiet: at least 29")
+            shutil.rmtree(at)
+        # A switch that was taken and did nothing.
+        at = played(13, self.folder)
+        self.change(at, "A/app.log", (f"i\t{90_300_000}\t41\t1\n", ""), ("end\t", "end\t-"))
+        text = study.text(at, "A/app.log").rpartition("end\t-")[0]
+        put(at, "A/app.log", text + f"end\t{text.count(chr(10))}\n")
+        self.change(at, "observer.txt", (f"|{WALL + 90_250}:true", ""))
+        self.refused(at, "the switch for every microphone silenced none within 2 s")
+        # The clock set back, or the engine begun afresh, within it.
+        at = played(7, self.folder)
+        trace = tracefile.read([os.path.join(at, "engine-0.bin")])
+        last = trace.events[-1]
+        tracefile.write(os.path.join(at, "engine-0.bin"), Trace(trace.wall_start, 0, [*trace.events, tracefile.Marker(last.us, last.wall, tracefile.SET_BACK)]))
+        self.refused(at, "began afresh")
+
+    def test_two_that_begin_together(self):
+        # B's recording is there first and has the microphone alone until A's: for a moment that is no recording, and for longer both recorded.
+        for alone, whole in ((250, True), (350, False)):
+            at = played(10, self.folder)
+            self.change(at, "B/app.log", ("i\t60120000\t41\t1\n", f"i\t60120000\t41\t0\ni\t{60_020_000 + alone * 1000}\t41\t1\n"))
+            text = study.text(at, "B/app.log").rpartition("end\t")[0]
+            put(at, "B/app.log", text + f"end\t{text.count(chr(10))}\n")
+            if whole:
+                self.assertEqual(study.stands(at).recorders, {"A"})
+            else:
+                self.refused(at, "2 apps recorded with sound")
+            shutil.rmtree(at)
+
+    def test_a_program_that_was_not_in_play(self):
+        for number, letter, words in ((16, "B", "luanti was not in play: it sent in 0%"), (21, "B", "luanti was not in play: it sent in 0%"), (14, "T", "tool was not in play")):
+            at = played(number, self.folder)
+            trace = tracefile.read([os.path.join(at, "engine-0.bin")])
+            tracefile.write(os.path.join(at, "engine-0.bin"), Trace(trace.wall_start, 0, [e for e in trace.events if e.uid != UIDS[letter]]))
+            self.refused(at, words)
+            shutil.rmtree(at)
+
+    def test_a_fault_of_the_tool_is_no_word_of_androids(self):
+        for number in (7, 15):
+            at = played(number, self.folder)
+            whole = study.text(at, "observer.txt")
+            for text in ("", "sensor-not-running\n", whole.rpartition("sensor-ops-stats")[0]):
+                put(at, "observer.txt", text)
+                self.refused(at, "the observer's list did not come whole")
+        # Mumla that did not connect neither records nor sends. One that sent all the time, and is not in the list, is Android's.
+        put(at, "observer.txt", "\n".join(line for line in whole.splitlines() if "sensor-session" not in line) + "\n")
+        self.refused(at, study.UNLISTED)
+        trace = tracefile.read([os.path.join(at, "engine-0.bin")])
+        tracefile.write(os.path.join(at, "engine-0.bin"), Trace(trace.wall_start, 0, trace.events[:1]))
+        self.refused(at, r"mumla recorded 0 s of 260, and sent in 0% of them")
 
     def test_a_recording_android_does_not_list(self):
         at = played(12, self.folder)
         whole = study.text(at, "observer.txt")
-        for bad in (whole.replace(" key=42 ", " key=52 "), "\n".join(whole.splitlines()[:-1]), whole.replace(f"start={WALL + 60_060}", f"start={WALL + 61_100}")):
+        for bad in (whole.replace(" key=42 ", " key=52 "), "\n".join(line for line in whole.splitlines() if " key=42 " not in line), whole.replace(f"start={WALL + 60_060}", f"start={WALL + 61_100}")):
             self.assertNotEqual(bad, whole)
             put(at, "observer.txt", bad)
             self.refused(at, "a recording of A is " + study.UNLISTED)
@@ -110,7 +188,7 @@ class Session(unittest.TestCase):
         # Of another program: Android's list is all there is, and it must hold nearly the whole.
         at = played(15, self.folder)
         self.change(at, "observer.txt", (f"end={WALL + 320_070}", f"end={WALL + 280_000}"))
-        self.refused(at, study.UNLISTED)
+        self.refused(at, "mumla recorded 220 s of 260, and sent in 100% of them")
 
     def test_counted_otherwise_than_sent(self):
         at = played(1, self.folder)
@@ -120,7 +198,7 @@ class Session(unittest.TestCase):
             gone = set(map(id, up[200 : 200 + lost]))
             tracefile.write(os.path.join(at, "engine-0.bin"), Trace(trace.wall_start, 0, [e for e in trace.events if id(e) not in gone]))
             if whole:
-                study.judged(at)
+                study.stands(at)
             else:
                 self.refused(at, f"A was {study.DIFFERS}: 300 of its datagrams")
         tracefile.write(os.path.join(at, "engine-0.bin"), Trace(trace.wall_start, 0, [dataclasses.replace(e, uid=1) for e in trace.events]))
@@ -131,7 +209,7 @@ class Session(unittest.TestCase):
     def test_apps_apart_and_without_a_uid(self):
         self.refused(played(9, self.folder, late=501), "began 501 ms apart")
         at = played(11, self.folder, late=400)
-        study.judged(at)
+        study.stands(at)
         put(at, "uids.txt", "A 10234\n")
         self.refused(at, "not every app has its UID")
 
@@ -142,8 +220,9 @@ class Session(unittest.TestCase):
             made = json.load(f)
         self.assertEqual((made["cell"], made["uids"], made["by"], made["heard"]["B"]), (10, {"A": 10234, "B": 10235}, {"engine": "e", "sender": "-", "tools": "-"}, []))
         self.assertIn("A/app.log", [f["name"] for f in made["files"]])
+        self.assertEqual(made["left"], {"packets": 12, "bytes": 900})
         bad = played(7, self.folder)
-        put(bad, "observer.txt", "")
+        put(bad, "observer.txt", "\n".join(line for line in study.text(bad, "observer.txt").splitlines() if "sensor-session" not in line) + "\n")
         self.assertEqual(study.main(["label", bad]), 1)
         put(self.folder, "planned", "c10-a34-1\t1\nc07-a34-1\t1\nc09-a34-1\t1\n")
         self.assertEqual(study.main(["close", self.folder, os.path.join(self.folder, "planned"), "the time is up"]), 0)

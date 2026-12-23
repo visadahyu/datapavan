@@ -6,6 +6,7 @@
     python3 -I lab/shapes/naming.py predict [FOLDER]      situations by ways, from the plans alone: those that `situations.py make` wrote into FOLDER, or
                                                           else every session's with the kept minute of speech
     python3 -I lab/shapes/naming.py check SESSION...      the instrument alone, while a study goes on: bytes counted against bytes sent. It names no app
+                                                          and refuses what `table` would refuse
     python3 -I lab/shapes/naming.py table SET             what each way named, beside what its plans foretold; refused while a session is missing
 
 **A session** is a stretch in which Android gave some recording sound. The network part's observer lists every recording there is, without its app's name
@@ -25,6 +26,9 @@ one while the screen is on, so "wrong" would be true by construction. Of them it
 **A way is wrong** in a session when it names an app that had no recording with sound in it. Four things can come out: the recorder alone, the recorder and
 others, others alone, nobody. An app that sent is not said to have sent sound, by any of this.
 
+**A try void for its count alone** is played again, and told all the same: what each way named in it, by the same code, beside the table and in no number of it.
+A lost count breaks evenness first, so its absence would flatter the ways that hang on evenness.
+
 The situations are chosen (situations.py), and in most of them the outcome follows from the plan. So nothing here is a rate, and no number is given over them but
 how many of them there are.
 
@@ -32,7 +36,6 @@ how many of them there are.
 `heard` is who recorded with sound. SET is the study's list with its runs (sets.py), which says what became of each session.
 """
 import argparse
-import importlib.util
 import json
 import os
 import sys
@@ -48,20 +51,14 @@ import sets  # noqa: E402
 import situations  # noqa: E402
 import study  # noqa: E402
 import synthetic  # noqa: E402
-import tracefile  # noqa: E402
+from study import GLIMPSE_MS, LEAST_BASE_S, StudyError, quiet, sessions, shared, sound  # noqa: E402, F401
 from tracefile import Packet  # noqa: E402
 
-_spec = importlib.util.spec_from_file_location("check_ops", os.path.join(HERE, "..", "sensor-log", "check_ops.py"))
-ops = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(ops)
-
-JOIN_MS = 2000  # stretches with sound less than this apart are one session
+ops = study.record_rules()
 MARKS = {"any": 0, "1": 1000, "2": 2000, "4": 4000, "6": 6000}  # bits a second
-EDGES = {f"edges {s} s, {mark}": (s, mark) for s in (5, 30) for mark in ("1", "6")}
+EDGES = {f"edges {s} s, {mark}": (s, mark) for s in study.NEAR_S for mark in ("1", "6")}
 SHAPES = {"P": kept.P, "K": kept.K, "L": kept.L}
 SHAPE_MARK = "1"
-BASE_S, LEAST_BASE_S = 30, 29  # how long the quiet around a session is looked at, and how much of that must have been counted
-GLIMPSE_MS = 300  # sound that a recording had for less in all is none: of two that begin together the first has the microphone until the other is there
 WAYS = (*MARKS, *EDGES, *SHAPES, "record")
 PACKAGES = {"lab-a": "org.visadahyu.lab.recorder.a", "lab-b": "org.visadahyu.lab.recorder.b", "mumla": "se.lublin.mumla", "luanti": "net.minetest.minetest",
             "tool": "org.visadahyu.datapavan.testtool"}  # as study.sh starts them
@@ -69,7 +66,7 @@ PHONE = "+"  # every app that is none of the situation's
 ALONE, WITH, OTHERS, NOBODY = "the recorder alone", "the recorder and others", "others alone", "nobody"
 
 
-class NamingError(ValueError):
+class NamingError(StudyError):
     """A session that cannot be read as one of the study's."""
 
 
@@ -85,17 +82,6 @@ class Heard:
     span: tuple
     candidates: set = field(default_factory=set)
     record: list = field(default_factory=list)
-
-
-def sessions(stretches):
-    """The sessions of these stretches with sound, whoever recorded, as (from, to) in ms."""
-    out = []
-    for a, b in sorted((a, b) for a, b in stretches if b > a):
-        if out and a - out[-1][1] < JOIN_MS:
-            out[-1][1] = max(out[-1][1], b)
-        else:
-            out.append([a, b])
-    return [tuple(s) for s in out]
 
 
 class Sent:
@@ -119,14 +105,10 @@ class Sent:
 def at_the_edges(sent, session, span, near_s, mark):
     """Whether an upload begins and ends with the session, within `near_s` seconds. Of the quiet around it no more is looked at than was counted (`span`)."""
     a, b = session
-    bits, near, base, ten = MARKS[mark], near_s * 1000, BASE_S * 1000, min(10_000, (b - a) // 2)
-    late = a + min(near, (b - a) // 2)
-    quiet = []
-    for x, y in ((max(span[0], a - near - base), a - near), (b + near, min(span[1], b + near + base))):
-        if y - x < LEAST_BASE_S * 1000:
-            raise NamingError(f"{(y - x) / 1000:.1f} s counted where the edges of {near_s} s look for quiet: at least {LEAST_BASE_S}")
-        quiet.append(sent.bytes(x, y) * 8000 * 4 <= bits * (y - x))
-    return all(quiet) and sent.passes(a, b, mark) and sent.reaches(late, late + ten, bits, 2) and sent.reaches(b - ten, b, bits, 2)
+    bits, ten = MARKS[mark], min(10_000, (b - a) // 2)
+    late = a + min(near_s * 1000, (b - a) // 2)
+    still = [sent.bytes(x, y) * 8000 * 4 <= bits * (y - x) for x, y in quiet(session, span, near_s)]
+    return all(still) and sent.passes(a, b, mark) and sent.reaches(late, late + ten, bits, 2) and sent.reaches(b - ten, b, bits, 2)
 
 
 def spans_half(statement, session, window_s):
@@ -163,11 +145,6 @@ def outcome(apps, recorders):
 
 START = 1_800_000_000_000
 OP = "record_audio"
-
-
-def sound(session):
-    """Whether one of the observer's sessions had sound, for more than a glimpse."""
-    return sum(b - a for a, b in ops.audible(session)) >= GLIMPSE_MS
 
 
 def by_the_record(session, held, opened, sdk):
@@ -278,62 +255,56 @@ class Played:
     session: tuple
     recorders: set
     counted: dict
+    truth: tuple = ()  # who heard what, and the plans' zero, as study.py has them
+    left: tuple = (0, 0)  # (packets, bytes) of the phone's other apps to elsewhere meanwhile
+
+
+def read(folder, counted=True):
+    """The played session in `folder`, where study.py says that it stands. `counted=False`: a try that is void for its count alone."""
+    stood = study.stands(folder, counted)
+    cell, found = stood.cell, stood.session
+    heard = Heard(stood.trace.events, {uid: letter for letter, uid in stood.uids.items()}, [x for s in stood.seen if sound(s) for x in ops.audible(s)], stood.span)
+    edges = {t["at"]: t for t in stood.timeline if t["what"] == "sensor-ops-edge" and t.get("kind") == "mic" and t.get("read", "-").isdigit()}
+    record, letter_of = ops.Record(stood.timeline), {PACKAGES[a.who]: a.letter for a in cell.apps}
+    # Any other app is one of the phone's own.
+    known = lambda apps: {letter_of.get(app, PHONE) for app in apps}
+    with_sound = sorted((s for s in stood.seen if sound(s)), key=lambda s: s["start"])
+    heard.candidates = {letter_of.get(c[0], c[0]) for c in with_sound[0]["cands"]}
+    for s in with_sound:
+        at = int(edges[s["start"]]["read"]) if s["start"] in edges else None
+        opened = None if at is None else (at, ops.fit(record.at(OP, at), lambda e: e["running"]))
+        # A second after its end the record holds it (BH3's readings at the close).
+        heard.record.append((s["start"], known(by_the_record(s, record.at(OP, s["end"] + ops.TOLERANCE_MS), opened, int(cell.android)))))
+    counts = {}
+    for a in cell.apps:
+        if a.played:
+            uid = stood.uids[a.letter]
+            counts[a.letter] = beside(Sent([e for e in stood.trace.events if e.uid == uid]), applog.parse(study.text(folder, f"{a.letter}/app.log")), a.plan, found)
+    return Played(cell, heard, found, stood.recorders, counts, (stood.heard, stood.zero))
 
 
 def load(folder):
-    """The played session in `folder`. Refused: what study.py finds not whole, one that the capture has otherwise or whose files changed since it was labelled, an
-    engine or a clock that began afresh, anything but one session in Android's list, and one without the grant."""
-    cell, zero, sounded = study.judged(folder)
-    name = cell.session
+    """The played session in `folder`, as it was labelled. Refused: one that does not stand (study.py, `stands`), one whose files changed since, and one that the
+    capture has otherwise."""
+    p, name = read(folder), os.path.basename(os.path.abspath(folder))
     with open(os.path.join(folder, "session.json"), encoding="utf-8") as f:
         label = json.load(f)
-    if label["format"] != "study 1" or label["session"] != name or (label["heard"], label["zero_ms"]) != (sounded, zero):
+    files = {one["name"]: one["sha256"] for one in label.get("files", [])}
+    if label["format"] != "study 1" or label["session"] != p.cell.session or (label["heard"], label["zero_ms"]) != p.truth or files != {one: study.digest(os.path.join(folder, one)) for one in files}:
         raise NamingError(f"{name}: its files are not those it was labelled by")
-    if label["beside"] not in (None, "same") and scoring.NOT_COMPARED not in label["beside"]:
+    if differs(label):
         raise NamingError(f"{name}: the engine's count is not the capture's: {label['beside']}")
-    trace = tracefile.read([os.path.join(folder, "engine-0.bin")])
-    if any(not isinstance(e, Packet) for e in trace.events):
-        raise NamingError(f"{name}: the engine or the clock began afresh")
-    seen, timeline = ops.base.read_observer(os.path.join(folder, "observer.txt"))
-    seen = [s for s in seen if s["kind"] == "mic"]
-    if any(s["end"] is None for s in seen):
-        raise NamingError(f"{name}: a recording still open when the observer was read")
-    heard = Heard(trace.events, {uid: letter for letter, uid in label["uids"].items()}, [x for s in seen if sound(s) for x in ops.audible(s)], (trace.wall_start, zero + cell.seconds * 1000))
-    found = sessions(heard.stretches)
-    if len(found) != 1:
-        raise NamingError(f"{name}: {len(found)} sessions in Android's list, not one")
-    edges = {t["at"]: t for t in timeline if t["what"] == "sensor-ops-edge" and t.get("kind") == "mic" and t.get("read", "-").isdigit()}
-    grants, record = [t for t in timeline if t["what"] == "sensor-ops-grant"], ops.Record(timeline)
-    if not grants or grants[-1].get("granted") != "true":
-        raise NamingError(f"{name}: without the grant Android's record says nothing")
-    letter_of = {PACKAGES[a.who]: a.letter for a in cell.apps}
-    # Any other app is one of the phone's own.
-    known = lambda apps: {letter_of.get(app, PHONE) for app in apps}
-    with_sound = sorted((s for s in seen if sound(s)), key=lambda s: s["start"])
-    heard.candidates = {letter_of.get(c[0], c[0]) for c in with_sound[0]["cands"]}
-    for s in with_sound:
-        read = int(edges[s["start"]]["read"]) if s["start"] in edges else None
-        opened = None if read is None else (read, ops.fit(record.at(OP, read), lambda e: e["running"]))
-        # A second after its end the record holds it (BH3's readings at the close).
-        heard.record.append((s["start"], known(by_the_record(s, record.at(OP, s["end"] + ops.TOLERANCE_MS), opened, int(cell.android)))))
-    recorders = {letter for letter, stretches in sounded.items() if shared(stretches, found[0]) >= GLIMPSE_MS}
-    if len(recorders) != 1:
-        raise NamingError(f"{name}: {len(recorders)} apps recorded with sound: every situation has one")
-    counted = {}
-    for a in cell.apps:
-        if a.played:
-            uid = label["uids"][a.letter]
-            counted[a.letter] = beside(Sent([e for e in trace.events if e.uid == uid]), applog.parse(study.text(folder, f"{a.letter}/app.log")), a.plan, found[0])
-    return Played(cell, heard, found[0], recorders, counted)
+    return replace(p, left=(label["left"]["packets"], label["left"]["bytes"]))
+
+
+def differs(label):
+    """Whether the capture has the session otherwise than the engine counted it."""
+    return label["beside"] not in (None, "same", study.NOTHING) and scoring.NOT_COMPARED not in label["beside"]
 
 
 def wall(log):
     """What turns the log's microseconds into ms of the wall clock."""
     return lambda us: log.clocks[0][0] + us / 1000
-
-
-def shared(stretches, session):
-    return sum(max(0, min(b, session[1]) - max(a, session[0])) for a, b in stretches)
 
 
 def beside(sent, log, plan, session):
@@ -366,8 +337,35 @@ def whole_study(folder):
     return [path for _, path in inside("kept")], inside("given up"), failed
 
 
-def tell(played, say, given_up=(), failed=()):
-    """The study's tables: what each way named, where that is not what the plans foretold, and by way in how many situations a wrong app was named."""
+def voided(folder):
+    """[(session, the try as read, or why it cannot be)] of every try in the study's runs that is void for its count alone: the engine counted it otherwise than
+    its apps sent, or than the capture has it. A lost count breaks evenness before all else, so leaving such tries unsaid would favour the ways that hang on it."""
+    out = []
+    for run in sets.runs(folder):
+        for at in sorted(os.path.join(run, kind, name) for kind in ("sessions", "broken") if os.path.isdir(os.path.join(run, kind)) for name in os.listdir(os.path.join(run, kind))):
+            try:
+                why = ""
+                study.stands(at)
+                if os.path.exists(os.path.join(at, "session.json")):
+                    with open(os.path.join(at, "session.json"), encoding="utf-8") as f:
+                        why = study.DIFFERS if differs(json.load(f)) else ""
+            except (OSError, ValueError, KeyError) as e:
+                why = str(e)
+            if study.DIFFERS not in why:
+                continue
+            name = situations.read(study.cell_file(at)).session
+            try:
+                p = read(at, counted=False)
+                named(p.heard, p.session)
+                out.append((name, p))
+            except (OSError, ValueError, KeyError) as e:
+                out.append((name, str(e)))
+    return out
+
+
+def tell(played, say, given_up=(), failed=(), void=()):
+    """The study's tables: what each way named, where that is not what the plans foretold, and by way in how many situations a wrong app was named. `void`: the tries
+    void for their count alone (voided), told beside and in no number of the table."""
     rows, words, other, wrong, sized = {}, {}, [], {way: {} for way in WAYS}, []
     for p in played:
         got, plan = named(p.heard, p.session), may_be(p.cell)
@@ -382,7 +380,10 @@ def tell(played, say, given_up=(), failed=()):
     say(f"\nWhat the plans foretold did not come out {len(other)} times:" if other else "\nEverything came out as the plans foretold.")
     for line in other:
         say(line)
-    say(f"\nSituations, of {len(rows)}, in which a way named an app that had no recording with sound: in every session; in some.")
+    absent = [n for n in situations.SITUATIONS if n not in rows]
+    if absent:
+        say(f"\nWith no session kept, and so in no number below: {', '.join(map(str, absent))}.")
+    say(f"\nSituations, of {len(situations.SITUATIONS)}, in which a way named an app that had no recording with sound: in every session; in some.")
     for way in WAYS:
         say(f"- {way}: {sum(1 for found in wrong[way].values() if all(found))}; {sum(1 for found in wrong[way].values() if any(found) and not all(found))}")
     listed = sorted(len(p.heard.candidates) for p in played)
@@ -397,6 +398,17 @@ def tell(played, say, given_up=(), failed=()):
     say(f"Of the tries that were not kept, {len(failed)}, it was why in {sum(study.DIFFERS in what for _, what in failed)}.")
     for session, what in failed:
         say(f"- {session}: {what}")
+    said = [(name, p, named(p.heard, p.session)) for name, p in void if isinstance(p, Played)]
+    say(f"\nTries void for their count alone: {len(void)}. What each way named in them, beside the table and in no number of it:")
+    for name, p, got in said:
+        otherwise = [f"{way}: {letters(got[way], p.recorders)}, foretold {shown(p.cell)[way]}" for way in WAYS if got[way] not in may_be(p.cell)[way]]
+        say(f"- {name}: " + ("; ".join(otherwise) or "as foretold"))
+    for name, why in ((name, p) for name, p in void if not isinstance(p, Played)):
+        say(f"- {name}: cannot be named: {why}")
+    if said:
+        say("A wrong app was named in them by " + ", ".join(f"{way} {sum(bool(got[way] - p.recorders) for _, p, got in said)}" for way in WAYS) + f", of {len(said)}.")
+    say(f"\nBeside the study's apps, which the phone's firewall keeps from every address but this computer's, the phone's own sent {sum(p.left[0] for p in played)} packets, "
+        f"{sum(p.left[1] for p in played)} bytes, to others during these sessions.")
     say(f"\nGiven up: {len(given_up)}.")
     for session, why in given_up:
         say(f"- {session}: {why}")
@@ -438,7 +450,7 @@ def main(argv=None):
                     print(p.cell.session, app, counted, said, "yes" if least <= counted <= most else "NO", sep="\t")
         else:
             folders, given_up, failed = whole_study(args.set)
-            tell([load(folder) for folder in folders], print, given_up, failed)
+            tell([load(folder) for folder in folders], print, given_up, failed, voided(args.set))
     except (OSError, ValueError, KeyError) as e:
         print(f"naming.py: {type(e).__name__}: {e}", file=sys.stderr)
         return 1

@@ -73,8 +73,8 @@ def freeze(folder, apk=APK, root=ROOT):
         raise NightError(f"{at} is there already: one set, one make")
     git = lambda *words: said("git", "-C", root, *words).strip()
     tried = facts["pool"] == "trial" or facts.get("trial") == "yes"
-    if not tried and git("status", "--porcelain", "--", "lab/shapes", "lab/shapes-app", "lab/shapes-recorder"):
-        raise NightError("lab/shapes, lab/shapes-app or lab/shapes-recorder has changes that no commit holds")
+    if not tried and git("status", "--porcelain", "--", "lab/shapes", "lab/shapes-app", "lab/shapes-recorder", "lab/sensor-log"):
+        raise NightError("lab/shapes, lab/shapes-app, lab/shapes-recorder or lab/sensor-log has changes that no commit holds")
     with open(apk + ".built-from", encoding="ascii") as f:
         built = dict(line.split(" ", 1) for line in f.read().splitlines())
     if built.get("lab_trace") != "yes" or (not tried and built.get("dirty") != "no"):
@@ -82,6 +82,9 @@ def freeze(folder, apk=APK, root=ROOT):
     made = at + ".new"
     shutil.rmtree(made, ignore_errors=True)
     shutil.copytree(HERE, os.path.join(made, "shapes"), ignore=shutil.ignore_patterns("test*", "standins*", "__pycache__", "engine-tie"))
+    os.mkdir(os.path.join(made, "sensor-log"))
+    for name in ("check.py", "check_ops.py"):
+        shutil.copy(os.path.join(HERE, "..", "sensor-log", name), os.path.join(made, "sensor-log"))
     with open(os.path.join(made, "commit.txt"), "w", encoding="ascii") as f:
         f.write(git("rev-parse", "HEAD") + "\n")
     app, apks = ("shapes-recorder", ("recorder-a.apk", "recorder-b.apk")) if facts["pool"] == "study" else ("shapes-app", ("shapes-app.apk",))
