@@ -233,17 +233,23 @@ datapavan_tile_node() {
 # past SystemUI's unbind delay (TileServiceManager.UNBIND_DELAY, 30 s), the service goes, and the next opening binds a
 # new one with the shown tile's token. A user taps the tile once it shows its state, and so does the check: while
 # SystemUI shows the tile "Unavailable" for 10 s, the panel closes for 35 s and opens again, at most three times, and the
-# check fails as that otherwise.
+# check fails as that otherwise. A look that finds no such node says nothing yet: the panel may not be drawn. Only an
+# opening whose every look found none ends the wait, for the panel's other pages and for an Android that names the tile
+# otherwise. On CI run 51376831548 the first look after the boot found none, and the click went out at once, half a second
+# after SystemUI had created the tile for the second time.
 panel_shows_tile() {
-    local round state
+    local round state unavailable
     for round in 1 2 3; do
         panel
+        unavailable=""
         for _ in $(seq 1 10); do
             state=0
             tile_in_panel || state=$?
-            [ "$state" = 1 ] || return 0
+            [ "$state" != 0 ] || return 0
+            [ "$state" != 1 ] || unavailable=yes
             sleep 1
         done
+        [ -n "$unavailable" ] || return 0
         echo "  note: SystemUI shows the Datapavan tile Unavailable (opening $round of the panel); it closes for 35 s" >&2
         adb shell cmd statusbar collapse </dev/null >/dev/null
         sleep 35

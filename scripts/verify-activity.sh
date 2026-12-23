@@ -178,7 +178,8 @@ within 150 sent || fail "the workload apps did not all log what they sent: $(wor
 # One start, one run of what it asks: each count below is of one run, which the workload app logs once. On CI run
 # 50500354366 (Android 14) Android relaunched the app in the background a second after its start, the app then did its
 # extras again, and the engine rightly counted both runs' bytes against the one the check read; the app now does them
-# once a start, and says when Android created its screen again.
+# once a start, also where its screen was finishing as Android relaunched it (run 51393811789), and says when Android
+# created its screen again.
 for each in "$BACKGROUND_APP background-sent" "$NOTICE_APP service-sent" "$SCREEN_APP stay-sent"; do
     runs=$(workload_log | grep -c "^$each " || true)
     [ "$runs" = 1 ] || fail "${each% *} logged $runs runs of what one start asked (${each#* }): $(workload_log | tr '\n' ';')"
