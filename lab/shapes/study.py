@@ -251,6 +251,10 @@ def stands(folder, counted=True):
     logged = {r.session for a in cell.apps if a.played for r in applog.parse(text(folder, f"{a.letter}/app.log")).recordings}
     if all(a.played for a in cell.apps if a.sound != "-") and any(sound(s) for s in seen if int(s["key"]) not in logged):
         raise StudyError("an app of the phone's own recorded meanwhile")
+    # Of another program's recording Android's list is all there is, and it names no app: one more than the plan's may be anybody's.
+    due = sum(len(a.plan.records) for a in cell.apps if not a.played and a.sound == "sound")
+    if due and sum(sound(s) for s in seen if int(s["key"]) not in logged) > due:
+        raise StudyError("a recording more than the program's own: whose it is nobody can say")
     grants = [t for t in timeline if t["what"] == "sensor-ops-grant"]
     if not grants or grants[-1].get("granted") != "true":
         raise StudyError("without the grant Android's record says nothing")

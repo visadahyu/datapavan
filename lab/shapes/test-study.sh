@@ -87,6 +87,19 @@ case_refused() {
     rm -rf "$ST"; PLAY="c07-a34-1 c15-a34-1" study put; code 1; says "only by the maintainer's word"; [ ! -f "$ST/adb.log" ] || bad "sent a command"
     rm -rf "$ST"; PLAY="c01-a34-1" MORE="SCREEN=off" study put; code 1; says "says its own way"
 }
+# A hard end while a program's server serves: --finish ends the servers too, whose ports the next block needs, and removes what was unpacked.
+case_a_hard_end_with_servers() {
+    programs "$T/programs" "$T/root/lab/shapes/programs.tsv"
+    local at="$T/root/build/$KIND/api34-*/servers/mumble.log"
+    # Its first line of somebody who is in is the meeting's before any session, its second the session's own.
+    hard() { (for _ in $(seq 1800); do [ "$(cat $at 2>/dev/null | grep -c Authenticated)" -lt 2 ] || { sleep 1; pkill -KILL -f "^bash $T/root/lab/shapes/record.sh"; break; }; sleep 0.1; done) & }
+    KEPT=yes PLAY="c16-a34-1" LIMIT=400 MORE="WITH_PROGRAMS=yes PROGRAMS=$T/programs" study hard
+    [ "$(pgrep -fc "$RUN/servers/root")" = 2 ] || bad "not both servers were left, so this shows nothing: $(pgrep -af "$RUN/servers")"
+    ANDROID_HOME=$T/sdk SHAPES_FAKE_SDK=$ST PATH=$T/bin:$PATH bash "$T/root/lab/shapes/record.sh" --finish "$RUN" >"$T/out" 2>&1; CODE=$?
+    code 1; told '^c16-a34-1\tc16\tstudy\tnot played: the run broke off'; [ -f "$RUN/ended" ] || bad "not ended"
+    [ -z "$(pgrep -f "$RUN/servers/root")" ] || { bad "a server runs on: $(pgrep -af "$RUN/servers/root")"; pkill -KILL -f "$RUN/servers/root"; }
+    [ ! -e "$RUN/servers" ] && [ ! -e "$RUN/programs" ] || bad "what was unpacked stays"
+}
 # A hard end within a session: it is finished as any run is.
 case_a_hard_end() {
     hard() { (for _ in $(seq 900); do ! grep -q "session goes: c07-a34-1" "$T"/root/build/$KIND/api34-*/peer.log 2>/dev/null || { sleep 1; pkill -KILL -f "^bash $T/root/lab/shapes/record.sh"; break; }; sleep 0.1; done) & }

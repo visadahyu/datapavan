@@ -114,6 +114,11 @@ class Session(unittest.TestCase):
             put(at, "observer.txt", change(study.text(at, "observer.txt")))
             self.refused(at, words)
             shutil.rmtree(at)
+        # Beside a program that keeps no log another's recording cannot be told from its own.
+        at = played(15, self.folder)
+        put(at, "observer.txt", added(beside)(study.text(at, "observer.txt")))
+        self.refused(at, "a recording more than the program's own")
+        shutil.rmtree(at)
         # Android gave the recorder silence all along: nobody recorded, and the situation did not happen.
         self.refused(played(8, self.folder, sound="1"), "0 sessions in Android's list, not one")
         # A recording that ends so late that too little quiet was counted after it.

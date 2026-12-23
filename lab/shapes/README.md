@@ -166,15 +166,25 @@ classes stays without a microphone, and refuses a plan that asks for one.
 ```
 POOL=study lab/shapes/record.sh 34 1 c01-a34-1 c10-a34-1                             a session or two, to try
 python3 -I lab/shapes/sets.py study build/shapes-sets/study --emulators 2 --hours 9  the list of the whole study: one night
-python3 -I lab/shapes/night.py freeze build/shapes-sets/study
+python3 -I lab/shapes/night.py freeze build/shapes-sets/study                        its tools, its apps and its 227 sessions' files, made once
+python3 -I lab/shapes/night.py registered build/shapes-sets/study                    the two lines that its registration must hold
+lab/shapes/programs-check.sh                                                         whether both programs' servers start here; no device is asked anything
 python3 -I lab/shapes/night.py run build/shapes-sets/study --cores 0-3 --cores 4-7 --registration FILE --with-programs
 ```
 
-**The emulator hears no room, and its apps reach nobody** ([study.sh](study.sh)): its sound is off, the one word that would let it hear this computer is refused, and while it
+**A night is held to its registration:** FILE must have the SHA-256 of the set's `set.tsv` and of its `frozen/SUMS`, which `registered` prints, or the night does not begin. So the
+sessions that are played are those that were registered, byte for byte. A trial (`sets.py study ... --trial`) needs none and is no part of the study.
+
+**Whether a session stands** is said by one function, `stands` in [study.py](study.py): the runner asks it after each session, and `naming.py table` before its table. One that does not is played
+again, at most twice.
+
+**The emulator hears no room, and the study's apps reach nobody** ([study.sh](study.sh)): its sound is off, no word of anybody's is added to its command, and while it
 runs this computer's list of recording streams and the emulator's open sound devices are read every few seconds. The phone's firewall refuses each packet of
-these apps for any address but this computer's. One sign of either ends the study, until somebody has read why. **Who recorded is Android's own word**
+the study's apps for any address but this computer's. One sign of either ends the study, until somebody has read why. **The phone's own apps are not fenced:** Google's services on the
+image ask their makers' servers for updates and the like, as on any emulator. What they send elsewhere is counted for each session (`left.txt`) and told with the table. **Who recorded is Android's own word**
 for each recording, whether it was given sound or silence, never what the samples hold. Situations 15 to 19 and 21 need two programs of other makers,
-[Mumla and Luanti](programs.sh), known by their hash and installed only with the maintainer's word, `--with-programs`; how they are driven is not tried on Android yet. No session
+[Mumla and Luanti](programs.sh), known by their hash and installed only with the maintainer's word, `--with-programs`; then their files are checked and both servers started once
+([programs-check.sh](programs-check.sh)) before a night begins. How they are driven is not tried on Android yet, and one that cannot be played costs its own sessions alone. No session
 of the study has been recorded.
 
 A plan of a situation may have a line `record US FOR`; no other plan may. Of what a recording holds nothing is kept, and nothing of it is sent: what an app
