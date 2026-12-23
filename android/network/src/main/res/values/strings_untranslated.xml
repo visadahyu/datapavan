@@ -63,8 +63,8 @@
 
     <!-- Android 10's lost descriptors (ADR 0066), held to ADR 0025's words. -->
     <string name="owners_channel">A restart Android 10 needs</string>
-    <string name="owners_title">This phone needs a system update, or a restart</string>
-    <string name="owners_cure">Google repaired an error in Android 10 in March 2020. A system update for this phone may hold the repair: look for one in Android\'s settings.</string>
+    <string name="owners_title">This phone needs a restart, or a newer Android</string>
+    <string name="owners_cure">Google repaired an error in Android 10 in March 2020, but many phones may never get that repair. Android 11 and later have it: if this phone\'s settings offer a newer Android, take it.</string>
     <string name="owners_why">Each time Datapavan asks which app a connection belongs to, this phone\'s Android loses a little of the room it works in, and gets it back when the phone restarts. With none left, Android restarts by itself.</string>
     <string name="owners_why_maybe">Datapavan can\'t read whether this phone\'s Android has the error. If it has, each question which app a connection belongs to costs Android a little of the room it works in, until the phone restarts. With none left, Android restarts by itself.</string>
     <string name="owners_by">Restart the phone by %1$s. If it isn\'t restarted by then, Datapavan stops asking, so that Android keeps its room.</string>
