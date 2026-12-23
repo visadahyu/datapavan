@@ -321,6 +321,9 @@ under this rule, which was written with the first session's answer known.
 **`indicators`, the same day:** its first whole run showed nothing by any reader or to the person, and is `in part`: in its second session one reading of the status bar never came back after the reads, so the control after them was not met. From the next run on a reading that takes more than 8 seconds is cut and counts as not
 read, and the next one begins (the longest whole reading took 3.3). No rule of judging changes. The run is made again, and both are told of: the ledger has the first.
 
+**How the day went, where it differs from the page:** the visit was in two parts, 2.5 hours apart, since five of the first part's sessions of `indicators` were given up: four for want of an answer in time, one for a screen that came up during an install. The microphone was open for 54 seconds in all, not 48 at most: the last 20 at the maintainer's word, given before them. From the sixth session of
+`indicators` on, the script's lines were shown to the person as windows in their language, and what they chose was typed for them; a window that was closed typed nothing.
+
 ### Privacy, more than above
 
 The fixture for a phone is an app of its own: it asks for three permissions, and its build fails if it asks for any other, calls a method of Android's that is not
