@@ -46,7 +46,7 @@ class SensorRecordTest {
             listOf(
                 SensorRecord.Touched(
                     SensorKind.MICROPHONE, 1, 180, 2,
-                    Inferred(Basis.EVENTS, listOf(Candidate("a.recorder", emptySet(), true), Candidate("b.shown", emptySet(), false)), 1),
+                    Inferred(Basis.EVENTS, listOf(Candidate("a.recorder", Reason.AT_ANY_TIME, true), Candidate("b.shown", emptySet(), false)), 1),
                 ),
                 SensorRecord.Touched(SensorKind.CAMERA, 0, 70_020, 0, Inferred(Basis.NO_ACCESS)),
             ),
@@ -113,7 +113,9 @@ class SensorRecordTest {
         val day = fixture[4]
         fun day(at: Int, code: Int) = SensorRecord.parse(day.copyOf().also { it[at] = code.toByte() })
         assertNotNull(day(3, 5))
-        assertNull("a reason with no time to it", day(43, 0x81))
+        // What the phone was set to, each by itself or none; never that the app was active, alone or beside those.
+        for (code in listOf(0x80, 0x90, 0xa0, 0xc0, 0x70)) assertNotNull("reasons %02x".format(code), day(43, code))
+        for (active in listOf(0x01, 0x02, 0x04, 0x08)) for (code in listOf(0x80, 0xf0)) assertNull("reasons %02x".format(code or active), day(43, code or active))
         assertNull("minutes below nought", day(28, 0x80))
         assertNull("more touched than there are", day(23, 3))
         assertNull("something in the noughts", day(day.size - 1, 1))
@@ -152,6 +154,23 @@ class SensorRecordTest {
         for ((record, length) in listOf(day(10, 40) to 8_192, day(25, 40) to 32_768, day(32, 60) to 131_072, day(32, 255) to 3 * 131_072)) {
             assertEquals(length, record.bytes().size)
             assertEquals(record, SensorRecord.parse(record.bytes()))
+        }
+    }
+
+    /** No day's record says that an app was active as a use began: the connections beside it say when that was. */
+    @Test
+    fun aDaysRecordRefusesWhatWouldDateACall() {
+        for (reason in Reason.entries) {
+            val app = Inferred(Basis.EVENTS, listOf(Candidate("a.recorder", setOf(reason, Reason.KEYBOARD), true)))
+            val days = listOf(
+                SensorRecord.Day(0, 0, 0, 0, 0, listOf(SensorRecord.Touched(SensorKind.CAMERA, 1, 0, 0, app)), emptyList()),
+                SensorRecord.Day(0, 0, 0, 0, 0, emptyList(), listOf(SensorRecord.Running(SensorKind.CAMERA, app))),
+            )
+            for (day in days) {
+                val read = runCatching { SensorRecord.parse(day.bytes()) }
+                assertEquals("$reason", if (reason in setOf(Reason.ACCESSIBILITY, Reason.ASSISTANT, Reason.KEYBOARD)) day else null, read.getOrNull())
+                assertEquals("$reason", read.getOrNull() == null, read.exceptionOrNull() is IllegalArgumentException)
+            }
         }
     }
 

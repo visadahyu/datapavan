@@ -19,6 +19,7 @@ import org.visadahyu.datapavan.network.log.LogRecord
 import org.visadahyu.datapavan.network.log.SensorRecord
 import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.DIALER
 import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.FIXTURE
+import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.HELPER
 import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.IN_CALL
 import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.IN_COMMUNICATION
 import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.NORMAL
@@ -178,6 +179,10 @@ class SensorHistoryTest {
             "a recorder in pieces of five minutes, all day" to { c -> call(c, a56 = true) + pieces(dawn, night, 300_000) },
             "a recorder in pieces that a call ends" to { c -> call(c) + pieces(c - 1_800_000, c + 30_000, 300_000) },
             "one recording, all day" to { c -> call(c, a56 = true) + recorder(dawn, night) },
+            // The reasons a day's record keeps: the same whenever the call was.
+            "beside an accessibility service, the assistant and the keyboard" to { c ->
+                call(c) + settings(dawn - 60_000) + recorder(c - hour / 2, c + 60_000)
+            },
         )
         val whole = setOf("a recorder in pieces of a minute, all day", "a recorder in pieces of five minutes, all day", "one recording, all day")
         for ((way, steps) in ways) {
@@ -369,6 +374,55 @@ class SensorHistoryTest {
             "eight and a half hours, with no reason, which the flows would date",
             SensorRecord.Day(1, 30, 0, 0, 0, listOf(SensorRecord.Touched(SensorKind.MICROPHONE, 540, 0, 0, app)), emptyList()), file.day("2026-12-23"),
         )
+    }
+
+    /** The phone from [at] on: its screen on, an accessibility service of [helper]'s, an assistant and a keyboard. */
+    private fun settings(at: Long, helper: String = HELPER) = listOf(
+        Step(at) {
+            namedNow = Named(assistant = SensorBench.ASSISTANT, accessibility = setOf(helper), keyboard = SensorBench.KEYS)
+            screen(true)
+        },
+    )
+
+    /**
+     * Of each app a day's record keeps whether it was the assistant, the keyboard or an accessibility service, by which it can use a
+     * sensor at any time; and never that it was active, not where it was both either, since the connections say when that was.
+     */
+    @Test
+    fun aDaysRecordKeepsWhatThePhoneWasSetToAlone() {
+        val c = calls[1]
+        val (at, night) = c - hour to at("2026-12-22T23:50:00")
+        val active = mapOf<String, List<Step>>(
+            "never active" to emptyList(),
+            "on the screen" to listOf(Step(c - hour / 2 - 30_000) { front(HELPER) }),
+            "a service of the sensor's" to listOf(Step(c - hour / 2 - 30_000) { service(HELPER, microphone) }),
+            "just left" to listOf(Step(c - hour / 2 - 60_000) { front(HELPER) }, Step(c - hour / 2 - 30_000) { front(SensorBench.LAUNCHER, from = HELPER) }),
+        )
+        fun reasons(names: Inferred) = names.candidates.associate { it.app to it.reasons }
+        val settings = mapOf(
+            HELPER to setOf(Reason.ACCESSIBILITY), SensorBench.ASSISTANT to setOf(Reason.ASSISTANT), SensorBench.KEYS to setOf(Reason.KEYBOARD),
+            FIXTURE to emptySet(), SensorBench.LAUNCHER to emptySet(),
+        )
+        for ((way, steps) in active) {
+            // One use that ends in the call, and one of another source that runs on over midnight.
+            val file = day(settings(at) + steps + call(c) + recorder(c - hour / 2, c + 60_000) + recorder(night, night + hour, session = 21, source = SensorBench.CAMCORDER))
+            listed.clear()
+            val day = file.day("2026-12-22")!!
+            for ((what, told) in mapOf("touched" to day.touched.map { it.inferred }, "running" to day.running.map { it.inferred })) {
+                assertTrue("$way, $what", told.isNotEmpty())
+                for (one in told.map(::reasons)) {
+                    assertTrue("$way, $what: $one", one.keys.containsAll(settings.keys - SensorBench.LAUNCHER))
+                    for ((app, why) in one) if (app != DIALER) assertEquals("$way, $what: $app", settings[app], why)
+                }
+            }
+        }
+        // Told together: what held at any of them.
+        val turnedOn = settings(c + hour)
+        val both = calls.subList(1, 3).flatMap { call(it) + recorder(it - hour / 2, it + 60_000) }
+        val day = day(both + turnedOn).also { listed.clear() }.day("2026-12-22")!!
+        assertEquals(setOf(Reason.ACCESSIBILITY), reasons(day.touched.single().inferred)[HELPER])
+        assertEquals(emptySet<Reason>(), reasons(day.touched.single().inferred)[FIXTURE])
+        assertEquals("with none set, none is told", setOf(emptySet<Reason>()), day(both).also { listed.clear() }.day("2026-12-22")!!.touched.flatMap { reasons(it.inferred).values }.toSet())
     }
 
     /** A recorder that never stops is in each day's record, and so in the history whatever ends the process (the review's M4). */

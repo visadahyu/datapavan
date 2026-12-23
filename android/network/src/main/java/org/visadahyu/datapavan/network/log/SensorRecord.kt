@@ -66,8 +66,8 @@ internal sealed interface SensorRecord {
 
     /**
      * The uses that a call touches, or that a mode any app can set may have made a call's, and whose most likely app is the
-     * same: how many they were is not told. Minutes in coarse steps, rounded up; the candidates of all of them, with no
-     * reasons, since the connections say when an app was in use.
+     * same: how many they were is not told. Minutes in coarse steps, rounded up; the candidates of all of them, of their reasons
+     * only what the phone was set to ([Reason.AT_ANY_TIME]), since the connections say when an app was in use.
      */
     data class Touched(
         val kind: SensorKind,
@@ -100,10 +100,10 @@ internal sealed interface SensorRecord {
                 b.put(size(touched))
                 for (one in touched) {
                     b.put(code(KINDS, one.kind)).putInt(one.outsideMinutes).putInt(one.maybeMinutes).putInt(one.silencedMinutes)
-                    apps(b, one.inferred)
+                    apps(b, undated(one.inferred))
                 }
                 b.put(size(running))
-                for (one in running) apps(b.put(code(KINDS, one.kind)), one.inferred)
+                for (one in running) apps(b.put(code(KINDS, one.kind)), undated(one.inferred))
                 return b.array().copyOf(lengthOf(b.position()))
             }
         }
@@ -177,14 +177,14 @@ internal sealed interface SensorRecord {
                     Session(
                         kind, source, camera, sides.first, sides.second,
                         if (recording) of(SILENCES, silence) else null.also { require(silence.toInt() == 0) },
-                        apps(b, reasons = true),
+                        apps(b).also { of -> require(of.candidates.all { it.reasons.isNotEmpty() }) },
                     )
                 }
                 DAY -> {
                     val day = Day(
                         count(b), count(b), count(b), count(b), count(b),
-                        List(b.get().toInt() and 0xff) { Touched(of(KINDS, b.get()), count(b), count(b), count(b), apps(b, reasons = false)) },
-                        List(b.get().toInt() and 0xff) { Running(of(KINDS, b.get()), apps(b, reasons = false)) },
+                        List(b.get().toInt() and 0xff) { Touched(of(KINDS, b.get()), count(b), count(b), count(b), undated(apps(b))) },
+                        List(b.get().toInt() and 0xff) { Running(of(KINDS, b.get()), undated(apps(b))) },
                     )
                     require(bytes.size == lengthOf(b.position()))
                     while (b.hasRemaining()) require(b.get().toInt() == 0)
@@ -228,13 +228,15 @@ internal sealed interface SensorRecord {
             }
         }
 
-        private fun apps(b: ByteBuffer, reasons: Boolean): Inferred {
+        /** A day's record says of no app that it was active: such a reason is neither written there nor read. */
+        private fun undated(inferred: Inferred): Inferred = inferred.also { of -> require(of.candidates.all { Reason.AT_ANY_TIME.containsAll(it.reasons) }) }
+
+        private fun apps(b: ByteBuffer): Inferred {
             val basis = of(BASES, b.get())
             val more = count(b)
             val apps = List(b.get().toInt() and 0xff) {
                 val flags = b.get().toInt() and 0xff
                 val why = REASONS.filterIndexedTo(HashSet()) { bit, _ -> flags and (1 shl bit) != 0 }
-                require(why.isNotEmpty() == reasons)
                 Candidate(text(b), why, granted = flags and GRANTED != 0)
             }
             require(basis == Basis.EVENTS || (apps.isEmpty() && more == 0))

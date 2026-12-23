@@ -185,6 +185,15 @@ private class Run(private val context: Context, private val seed: Long, private 
         val touched = sortedMapOf<Pair<SensorKind, String>, LongArray>(compareBy({ it.first }, { it.second }))
         val running = java.util.TreeSet<Pair<SensorKind, String>>(compareBy({ it.first }, { it.second }))
 
+        /** Of each app of those, what the phone was set to: all that is told of why it is one. */
+        val settings = HashMap<Pair<SensorKind, String>, Set<Reason>>()
+
+        /** One more use of [most], for [reasons]. */
+        fun why(most: Pair<SensorKind, String>, reasons: Set<Reason>) {
+            val kept = reasons - setOf(Reason.SERVICE_OF_SENSOR, Reason.IN_USE, Reason.SERVICE, Reason.JUST_LEFT)
+            settings[most] = settings[most].orEmpty() + kept
+        }
+
         fun add(other: WaitingDay) {
             for (kind in SensorKind.entries) {
                 counted.getValue(kind) += other.counted.getValue(kind)
@@ -192,6 +201,7 @@ private class Run(private val context: Context, private val seed: Long, private 
             }
             for ((most, ms) in other.touched) touched.getOrPut(most) { LongArray(3) }.let { for (i in ms.indices) it[i] += ms[i] }
             running += other.running
+            for ((most, reasons) in other.settings) why(most, reasons)
         }
 
         /** Whole minutes, in the steps the record says them in. */
@@ -204,12 +214,13 @@ private class Run(private val context: Context, private val seed: Long, private 
         }.toInt()
 
         fun record(): SensorRecord.Day {
-            fun app(name: String) = Inferred(Basis.EVENTS, listOf(Candidate(name, emptySet(), granted = true)))
+            fun app(most: Pair<SensorKind, String>) =
+                Inferred(Basis.EVENTS, listOf(Candidate(most.second, settings[most].orEmpty(), granted = true)))
             val (microphone, camera) = SensorKind.MICROPHONE to SensorKind.CAMERA
             return SensorRecord.Day(
                 uses.getValue(microphone), counted.getValue(microphone).size, uses.getValue(camera), counted.getValue(camera).size, 0,
-                touched.map { (most, ms) -> SensorRecord.Touched(most.first, steps(ms[0]), steps(ms[1]), steps(ms[2]), app(most.second)) },
-                running.map { SensorRecord.Running(it.first, app(it.second)) },
+                touched.map { (most, ms) -> SensorRecord.Touched(most.first, steps(ms[0]), steps(ms[1]), steps(ms[2]), app(most)) },
+                running.map { SensorRecord.Running(it.first, app(it)) },
             )
         }
     }
@@ -367,6 +378,9 @@ private class Run(private val context: Context, private val seed: Long, private 
         lookedElapsed = elapsed
     }
 
+    /** Why an app is a candidate of use [id]: some of all the reasons, others for each, with no draw of the seed's. */
+    private fun reasons(id: Int): Set<Reason> = Random(id).nextInt(1, 1 shl Reason.entries.size).let { bits -> Reason.entries.filter { bits shr it.ordinal and 1 == 1 }.toSet() }
+
     /** A recording or a camera that ended now: with its times, up to three days long, or without. */
     private fun use() {
         turnDay()
@@ -393,10 +407,11 @@ private class Run(private val context: Context, private val seed: Long, private 
             val from = sensorRandom.nextLong(0, 200)
             val until = from + sensorRandom.nextLong(0, 40)
             val inCalls = if (sensorRandom.nextBoolean()) listOf(SensorUse.Span(from * MINUTE, until * MINUTE)) else emptyList()
-            val names = apps.copy(candidates = listOf(Candidate(app, setOf(Reason.SERVICE), granted = true)))
+            val names = apps.copy(candidates = listOf(Candidate(app, reasons(id), granted = true)))
             val day = UseDay(today(), ms[0] * MINUTE, ms[1] * MINUTE, ms[2] * MINUTE)
             history.use(SensorUse(kind, null, null, names, null, null, true, false, today(), listOf(day), inCalls))
             waits.touched.getOrPut(kind to app) { LongArray(3) }.let { for (i in ms.indices) it[i] += ms[i] }
+            waits.why(kind to app, reasons(id))
             if (inCalls.isNotEmpty()) {
                 waits.uses[kind] = waits.uses.getValue(kind) + 1
                 waits.counted.getValue(kind) += from until until
@@ -424,10 +439,12 @@ private class Run(private val context: Context, private val seed: Long, private 
         waits.ran += before
         if (today == sensorDay) return
         // What runs on as the day ends has a name of its own, by which the day's record is unlike every other.
-        val name = "on.${sensorId++}"
-        val apps = Inferred(Basis.EVENTS, listOf(Candidate(name, setOf(Reason.IN_USE), granted = true)))
+        val id = sensorId++
+        val name = "on.$id"
+        val apps = Inferred(Basis.EVENTS, listOf(Candidate(name, reasons(id), granted = true)))
         history.running(sensorDay, SensorKind.MICROPHONE) { apps }
         waits.running += SensorKind.MICROPHONE to name
+        waits.why(SensorKind.MICROPHONE to name, reasons(id))
         history.turn(today)
         endDay()
         note("day-over $sensorDay ran ${waits.ran / HOUR}h")
@@ -570,10 +587,14 @@ private class Run(private val context: Context, private val seed: Long, private 
             val (sure, failuresBefore) = !faulty() to failures
             turnDay()
             // As a day's end, so that no two records are alike.
-            ending = "end.${sensorId++}"
-            val apps = Inferred(Basis.EVENTS, listOf(Candidate(ending, setOf(Reason.IN_USE), granted = true)))
+            val id = sensorId++
+            ending = "end.$id"
+            val apps = Inferred(Basis.EVENTS, listOf(Candidate(ending, reasons(id), granted = true)))
             history.running(sensorDay, SensorKind.MICROPHONE) { apps }
-            openDay?.let { it.running += SensorKind.MICROPHONE to ending }
+            openDay?.let {
+                it.running += SensorKind.MICROPHONE to ending
+                it.why(SensorKind.MICROPHONE to ending, reasons(id))
+            }
             closing = true
             log.last(beside)
             log.settle(SETTLE)

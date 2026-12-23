@@ -266,11 +266,12 @@ internal open class SensorHistory(private val clock: LogClock) {
         private val STEPS = listOf(0, 1, 5, 15, 30, 60)
 
         /**
-         * The apps of a use that has no time: without their reasons, since the connections say when an app was in use. Why none
+         * The apps of a use that has no time: of their reasons only what the phone was set to ([Reason.AT_ANY_TIME]), since the
+         * connections say when an app was in use. That one of these was active too is not said either, for the same reason. Why none
          * is known may date it too, as "before the phone's first unlock" does.
          */
         private fun undated(names: Inferred): Inferred = when (names.basis) {
-            Basis.EVENTS -> names.copy(candidates = names.candidates.map { it.copy(reasons = emptySet()) })
+            Basis.EVENTS -> names.copy(candidates = names.candidates.map { it.copy(reasons = it.reasons intersect Reason.AT_ANY_TIME) })
             Basis.NO_ACCESS -> names
             else -> Inferred(Basis.NOT_TOLD)
         }

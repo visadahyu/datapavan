@@ -242,6 +242,7 @@ internal class SensorBench(
         const val DIALER = "com.example.incallui"
         const val ASSISTANT = "com.example.assistant"
         const val KEYS = "com.example.keyboard"
+        const val HELPER = "com.example.helper"
 
         fun sound(session: Int, source: Int = MIC) = SensorLog.Recording(session, source, silenced = false)
         fun silence(session: Int, source: Int = MIC) = SensorLog.Recording(session, source, silenced = true)

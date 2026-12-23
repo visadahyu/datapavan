@@ -71,15 +71,25 @@ enum class Reason(val tier: Int) {
     ASSISTANT(5),
 
     /** It is the keyboard in use, which can type by voice. */
-    KEYBOARD(6),
+    KEYBOARD(6);
+
+    companion object {
+        /**
+         * What the phone was set to, not what the app did: by these an app can use a sensor at any time, so they do not say when
+         * a use was, and the day's record may keep them (ADR 0060, decision 3). The others say that the app was active as a use
+         * began, and the connections beside them when that was.
+         */
+        val AT_ANY_TIME: Set<Reason> = setOf(ACCESSIBILITY, ASSISTANT, KEYBOARD)
+    }
 }
 
 /**
- * An app that may have used the sensor: its package, every reason that names it, none where the history keeps it without its
- * times, and whether it holds the permission.
+ * An app that may have used the sensor: its package, every reason that names it, and whether it holds the permission. In a
+ * day's record, which has no times, only those of [Reason.AT_ANY_TIME]: that it was active as well is not kept, so none may be
+ * read as "only these".
  */
 data class Candidate(val app: String, val reasons: Set<Reason>, val granted: Boolean) {
-    /** Its best reason's tier, 0 where none is kept; members of [Candidates.EQUAL_TIER] with the same [granted] are shown as equal. */
+    /** Its best reason's tier, of those kept, 0 where none is; members of [Candidates.EQUAL_TIER] with the same [granted] are shown as equal. */
     val tier: Int get() = reasons.minOfOrNull { it.tier } ?: 0
 }
 
