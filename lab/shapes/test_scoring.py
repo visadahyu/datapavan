@@ -16,6 +16,7 @@ import intervals
 import plans
 import rules
 import scoring
+import sets
 import shapes
 import synthetic
 from rules import R0, R1
@@ -319,7 +320,8 @@ class Labels(unittest.TestCase):
         now = scoring.FIRST_MS + 1000
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "r.json")
-            good = {"registered_ms": now, "r1": rules.as_json(R1()), "r0": rules.as_json(R0()), "limits": rules.as_json(scoring.Limits(least_made_pm=900)), "fitted_on": [["a", ["x", "y"]], ["b", ["z"]]]}
+            good = {"registered_ms": now, "r1": rules.as_json(R1()), "r0": rules.as_json(R0()), "limits": rules.as_json(scoring.Limits(least_made_pm=900)), "fitted_on": [["a", ["x", "y"]], ["b", ["z"]]],
+                    "sizes": [["mqtt", {"android": "34"}, 4]]}
 
             def read(**change):
                 with open(path, "w", encoding="utf-8") as f:
@@ -327,9 +329,10 @@ class Labels(unittest.TestCase):
                 return scoring.registration(path, now)
 
             got = read()
+            self.assertEqual(got.sizes, (("mqtt", {"android": "34"}, 4),))
             self.assertEqual((got.registered_ms, got.r1, got.limits.least_made_pm, got.fitted_on), (now, R1(), 900, {"x", "y", "z"}))
             for bad in ({"registered_ms": 0}, {"registered_ms": None}, {"registered_ms": True}, {"registered_ms": float(now)}, {"registered_ms": str(now)}, {"registered_ms": now + 1},
-                        {"registered_ms": scoring.FIRST_MS - 1}, {"fitted_on": []}, {"limits": {}}):
+                        {"registered_ms": scoring.FIRST_MS - 1}, {"fitted_on": []}, {"limits": {}}, {"sizes": []}, {"sizes": [["walkie", {}, 1]]}, {"sizes": [["mqtt", {}, 0]]}):
                 with self.assertRaises(ValueError):
                     read(**bad)
 
@@ -388,17 +391,21 @@ class CommandLine(unittest.TestCase):
         self.assertIn("synthetic traces are for the split test", self.run_("score", os.path.join(made, "mqtt-2"))[2])
 
     def held_out(self):
-        """A held-out session's folder, and a registration one second before it."""
+        """A held-out session's folder in a run of its set, which has no other, and a registration one second before it."""
         start = scoring.FIRST_MS + 5000
         blob = encode(Trace(start, 0, packets([(0, 40)], start=start)))
-        folder = os.path.join(self.folder, "s")
+        rows = sets.make([{"classes": ["game-sync-30"], "sessions": 1, "seconds": 40, "conditions": [{}]}], 1, 1)
+        self.set = os.path.join(self.folder, "set")
+        sets.write(self.set, "heldout", rows, {"sessions": 1})
+        folder = os.path.join(self.set, "runs", "api34-20270101T000000Z-5580", "sessions", rows[0].session)
         os.makedirs(folder)
+        scoring.write_ledger(folder, rows[0].session, "game-sync-30", "heldout", "whole")
         with open(os.path.join(folder, "t.bin"), "wb") as f:
             f.write(blob)
-        s = session("game-sync-30", [], [(0, 40)], split="heldout", files=[{"name": "t.bin", "sha256": hashlib.sha256(blob).hexdigest()}])
+        s = session("game-sync-30", [], [(0, 40)], split="heldout", session=rows[0].session, files=[{"name": "t.bin", "sha256": hashlib.sha256(blob).hexdigest()}])
         with open(os.path.join(folder, "session.json"), "w", encoding="utf-8") as f:
             json.dump(s.label, f)
-        registered = {"registered_ms": start - 1000, **json.loads(self.run_("rules")[1]), "fitted_on": [["a", ["0"]]]}
+        registered = {"registered_ms": start - 1000, **json.loads(self.run_("rules")[1]), "fitted_on": [["a", ["0"]]], "sizes": sets.registered(rows)}
         registered["r1"]["window_s"]["value"] = 4
         path = os.path.join(self.folder, "registration.json")
         with open(path, "w", encoding="utf-8") as f:
@@ -409,12 +416,35 @@ class CommandLine(unittest.TestCase):
         folder, path, _ = self.held_out()
         self.assertIn("--registration", self.run_("score", folder)[2])
         self.assertIn("--registration", self.run_("score", "--rules", path, folder)[2])
-        status, out, _ = self.run_("score", "--registration", path, folder)
+        # Named by itself it is no set, and nobody says that it is all of one.
+        self.assertIn("not the sessions that were registered", self.run_("score", "--registration", path, folder)[2])
+        status, out, _ = self.run_("score", "--registration", path, "--set", self.set)
         self.assertEqual((status, out.splitlines()[0]), (0, "# Held-out sessions, by rules registered before them."))
         self.assertIn('"window_s": 4', out)
         row = dict(zip(scoring.COLUMNS, next(line for line in out.splitlines() if line.startswith("heldout\t")).split("\t")[1:]))
         self.assertEqual((row["first_median_s"], row["missed"]), ("4.0", "0"))
         self.assertIn("given twice", self.run_("score", "--registration", path, folder, folder)[2])
+
+    def test_nothing_is_read_before_all_are_in(self):
+        folder, path, _ = self.held_out()
+        ledger = os.path.join(os.path.dirname(folder), scoring.LEDGER)
+        name = os.path.basename(folder)
+        for what, said in (("not played: time is up", "missing: game-sync-30 1"), ("void: 2 packets dropped", "missing: game-sync-30 1")):
+            with open(ledger, "w", encoding="utf-8") as f:
+                f.write(f"{name}\tgame-sync-30\theldout\t{what}\n")
+            for args in (("score",), ("counts", os.path.join(folder, "t.bin"))):
+                status, out, err = self.run_(args[0], "--registration", path, "--set", self.set, *args[1:])
+                self.assertEqual((status, out), (1, ""))
+                self.assertIn(said if args[0] == "counts" else "", err)
+        # Another number than was registered, more or fewer.
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        with open(ledger, "w", encoding="utf-8") as f:
+            f.write(f"{name}\tgame-sync-30\theldout\twhole\n")
+        for sizes in ([[*data["sizes"][0][:2], 2]], [*data["sizes"], ["mqtt", {}, 1]], [["game-sync-30", {"android": "30"}, 1]]):
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({**data, "sizes": sizes}, f)
+            self.assertIn("not the sessions that were registered", self.run_("score", "--registration", path, "--set", self.set)[2])
 
     def test_no_command_reads_a_held_out_trace_without_one(self):
         folder, path, start = self.held_out()
@@ -424,7 +454,8 @@ class CommandLine(unittest.TestCase):
                 status, out, err = self.run_(command, *args, trace)
                 self.assertEqual((status, out), (1, ""))
                 self.assertIn("read only by rules registered before it", err)
-            self.assertEqual(self.run_(command, "--registration", path, trace)[0], 0)
+            self.assertEqual(self.run_(command, "--registration", path, "--set", self.set, trace)[0], 0)
+            self.assertEqual(self.run_(command, "--registration", path, trace)[0], 1)
         # Played and not labelled yet: its plan says what it is.
         os.remove(os.path.join(folder, "session.json"))
         with open(os.path.join(folder, "session.plan"), "w", encoding="ascii") as f:

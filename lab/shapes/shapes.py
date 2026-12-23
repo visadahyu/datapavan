@@ -27,7 +27,9 @@ a score table. Python alone, no device.
 
 TRACE...: one trace's files, in order. `counts` and `statements` print seconds since the trace's first, never a time of day.
 --rules FILE: other constants for R1 and R0, as `rules` prints them. --registration FILE: a registration's, the only way a held-out
-session is read by any of these commands; not with --rules.
+session is read by any of these commands; not with --rules. **--set SET,** as often as there are sets (sets.py): `score` takes the sessions kept in
+them. Of held-out sessions nothing is read before all that were registered are in, so there the sets must be named, by `counts` and
+`statements` too.
 plans: CLASS is one of classes.py's, or `all`. The pool is the split its sessions will have. Each session has a conversation of its own,
 from its seed; --kept takes the first minute of one kept here, for every session, to try the tools where the encoder is missing.
 label: SESSION is the folder peer.py made. --by: engine, sender and tools, who made it. --capture is an emulator's -tcpdump file, --trace the files of the engine's.
@@ -49,6 +51,7 @@ import peer  # noqa: E402
 import plans  # noqa: E402
 import rules  # noqa: E402
 import scoring  # noqa: E402
+import sets  # noqa: E402
 import synthetic  # noqa: E402
 import tracefile  # noqa: E402
 
@@ -69,8 +72,9 @@ def chosen(args):
     return None, rules.R1(), rules.R0(), scoring.Limits()
 
 
-def opened(paths, registered):
-    """The trace in `paths`; refused where a session's folder holds it and the session is held out, but for registered rules."""
+def opened(paths, registered, of=()):
+    """The trace in `paths`; refused where a session's folder holds it and the session is held out, but for registered rules and
+    once the sets `of` which it is one are whole."""
     pools = set()
     for folder in {os.path.dirname(os.path.abspath(path)) for path in paths}:
         if os.path.exists(os.path.join(folder, "session.json")):
@@ -81,12 +85,14 @@ def opened(paths, registered):
     trace = tracefile.read(paths)
     if "heldout" in pools and (registered is None or trace.wall_start <= registered.registered_ms):
         raise scoring.SessionError("a held-out trace is read only by rules registered before it (--registration)")
+    if "heldout" in pools and not {os.path.dirname(os.path.realpath(path)) for path in paths} <= {os.path.realpath(f) for f in sets.finished(of, registered.sizes)}:
+        raise scoring.SessionError("a held-out trace of no set that is named (--set)")
     return trace
 
 
 def counts(args):
     registered, r1, _, _ = chosen(args)
-    trace = opened(args.trace, registered)
+    trace = opened(args.trace, registered, args.set)
     tsv("run", "second", "uid", "up", "small", "down", "up_bytes", "down_bytes", "up_wire", "down_wire")
     for i, run in enumerate(counters.derive(trace.events, r1.small_max, r1.counting)):
         for uid in sorted(run.apps, key=lambda u: -1 if u is None else u):
@@ -96,7 +102,7 @@ def counts(args):
 
 def statements(args):
     registered, r1, _, _ = chosen(args)
-    trace = opened(args.trace, registered)
+    trace = opened(args.trace, registered, args.set)
     tsv("run", "uid", "first", "stated", "end", "packets_per_s", "kbit_per_s")
     for i, run in enumerate(counters.derive(trace.events, r1.small_max, r1.counting)):
         for s in rules.statements(run, r1):
@@ -107,9 +113,11 @@ def statements(args):
 def score(args):
     registered, r1, r0, limits = chosen(args)
     # `SESSIONS/*` holds the ledger too.
-    args.session = [folder for folder in args.session if os.path.isdir(folder) or not os.path.exists(folder)]
+    args.session = [folder for folder in args.session if os.path.isdir(folder) or not os.path.exists(folder)] + [folder for one in args.set for folder in sets.kept(one)]
     labels = [scoring.load_label(folder) for folder in args.session]
     split = scoring.may_read(labels, registered)
+    if split == "heldout" and sorted(map(os.path.realpath, args.session)) != sorted(map(os.path.realpath, sets.finished(args.set, registered.sizes))):
+        raise scoring.SessionError("held-out sessions are scored as whole sets, all of them (--set)")
     made = scoring.one_make(labels, args.mixed or split in ("trial", "test"))
     # One trace at a time in memory: a night's are gigabytes.
     rows, voids = scoring.table((scoring.after(scoring.load(folder), registered) for folder in args.session), r1, r0, limits)
@@ -129,7 +137,8 @@ def score(args):
         if set(m) != {"-"}:
             print("# made by: " + ", ".join(f"{k} {v}" for k, v in zip(scoring.BY, m)))
     given = [label["session"] for label in labels]
-    for _, name, *rest in scoring.also_played(args.session, given):
+    beside_them = scoring.also_played(args.session, given, [os.path.join(run, "sessions") for one in args.set for run in sets.runs(one)])
+    for _, name, *rest in beside_them:
         print(f"# {'another try of one in this table' if name in given else 'played and not in this table'}: {name}: {' '.join(rest)}")
 
 
@@ -289,7 +298,8 @@ def main(argv=None):
         given.add_argument("--rules")
         given.add_argument("--registration")
         if what:
-            p.add_argument(what, nargs="+")
+            p.add_argument(what, nargs="*" if name == "score" else "+")
+            p.add_argument("--set", action="append", default=[])
         if name == "score":
             p.add_argument("--mixed", action="store_true")
         p.set_defaults(run=run)

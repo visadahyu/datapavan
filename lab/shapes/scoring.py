@@ -372,11 +372,12 @@ class Registration:
     r0: rules.R0
     limits: Limits
     fitted_on: frozenset
+    sizes: tuple = ()  # (class, condition, sessions), as sets.py's `registered` gives them
 
 
 def registration(path, now_ms=None):
-    """A registration's JSON: {"registered_ms": N, "r1": {...}, "r0": {...}, "limits": {...}, "fitted_on": [[SESSION, [SHA256, ...]], ...]}, the
-    fit's output with its date added. Refused: a date that is no whole number of ms, before these tools or in the future, and
+    """A registration's JSON: {"registered_ms": N, "r1": {...}, "r0": {...}, "limits": {...}, "fitted_on": [[SESSION, [SHA256, ...]], ...],
+    "sizes": [[CLASS, {condition}, SESSIONS], ...]}, the fit's output with its date and the held-out sets' sizes (`sets.py registered`) added. Refused: a date that is no whole number of ms, before these tools or in the future, and
     one without the sessions its constants came from."""
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
@@ -386,7 +387,10 @@ def registration(path, now_ms=None):
     fitted = frozenset(sha for _, files in data["fitted_on"] for sha in files)
     if not fitted:
         raise SessionError("a registration that names no session its constants were fitted on")
-    return Registration(at, rules.from_json(rules.R1, data["r1"]), rules.from_json(rules.R0, data["r0"]), rules.from_json(Limits, data["limits"]), fitted)
+    sizes = tuple((name, dict(condition), n) for name, condition, n in data["sizes"])
+    if not sizes or any(name not in classes.CLASSES or type(n) is not int or n < 1 for name, _, n in sizes):
+        raise SessionError("a registration without the number of sessions of each class and condition")
+    return Registration(at, rules.from_json(rules.R1, data["r1"]), rules.from_json(rules.R0, data["r0"]), rules.from_json(Limits, data["limits"]), fitted, sizes)
 
 
 def may_read(labels, registered):
@@ -439,11 +443,11 @@ def write_ledger(folder, *cells):
         f.write("\t".join(" ".join(str(c).split()) for c in cells) + "\n")
 
 
-def ledger(folders):
-    """Every line in the ledgers beside these folders, in order: (the ledger's folder, the session, its class, its split, what became
+def ledger(folders, more=()):
+    """Every line in the ledgers beside these folders, and in the folders `more`, in order: (the ledger's folder, the session, its class, its split, what became
     of it)."""
     out = []
-    for at in sorted({os.path.dirname(os.path.abspath(folder)) for folder in folders}):
+    for at in sorted({os.path.dirname(os.path.abspath(folder)) for folder in folders} | {os.path.abspath(at) for at in more}):
         path = os.path.join(at, LEDGER)
         if os.path.exists(path):
             with open(path, encoding="utf-8") as f:
@@ -456,8 +460,8 @@ def is_kept(what):
     return what == "whole" or what.startswith("fits, but ")
 
 
-def also_played(folders, names):
+def also_played(folders, names, more=()):
     """The ledgers' lines that a table of these folders, whose sessions have these names, does not show: of sessions that are not among them, and of the tries of theirs
     that failed. A try that another one followed is told all the same: every session played is listed, whatever became of it."""
     given = {(os.path.dirname(os.path.abspath(folder)), name) for folder, name in zip(folders, names, strict=True)}
-    return [line for line in ledger(folders) if not (line[:2] in given and is_kept(line[4]))]
+    return [line for line in ledger(folders, more) if not (line[:2] in given and is_kept(line[4]))]

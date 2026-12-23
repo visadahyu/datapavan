@@ -3,6 +3,7 @@
 """Fixes R1's free constants on the training sessions, before the registration (rules.py marks them "training").
 
     python3 -I lab/shapes/fit.py SESSION... [--out FILE --least N] [--counting payload|all] [--window N] [--small N]
+    python3 -I lab/shapes/fit.py --set SET ...           the sessions kept in a set (sets.py), with the same words after them
     python3 -I lab/shapes/fit.py --try SESSION...        made-up sessions, to try the tool: writes nothing
 
 Every point of a grid over the constants is scored on every session. A point is admissible when it makes no false statement in any
@@ -45,6 +46,7 @@ import classes  # noqa: E402
 import counters  # noqa: E402
 import rules  # noqa: E402
 import scoring  # noqa: E402
+import sets  # noqa: E402
 from rules import DEVIATION, MEDIAN  # noqa: E402
 
 EXEMPT = ("acks-quic",)
@@ -355,7 +357,8 @@ def tell_without(fits, statistic, choice, say):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="fit.py", description="Fixes R1's free constants on training sessions (lab/shapes/README.md).")
-    parser.add_argument("session", nargs="+")
+    parser.add_argument("session", nargs="*")
+    parser.add_argument("--set", action="append", default=[])
     parser.add_argument("--try", dest="trying", action="store_true")
     parser.add_argument("--out")
     parser.add_argument("--least", type=int, default=0)
@@ -372,6 +375,7 @@ def main(argv=None):
 
 
 def run(args):
+    args.session += [folder for one in args.set for folder in sets.kept(one)]
     labels = [scoring.load_label(folder) for folder in args.session]
     split = scoring.may_read(labels, None) if not any(label["split"] == "heldout" for label in labels) else "heldout"
     if split != ("test" if args.trying else "training"):
