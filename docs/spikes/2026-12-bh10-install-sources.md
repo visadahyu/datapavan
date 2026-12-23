@@ -172,7 +172,12 @@ kept before, on every page: each was as it should be.
 
 ### The line on a screen, in Advanced
 
-**Written on 2026-12-23, and not run yet.** Advanced's "Now" and an app's history say when the phone's own software installed an
+**Run once, on 2026-12-23 ([51358823698](https://github.com/visadahyu/datapavan/actions/runs/51358823698), at b2898e58), and whole
+on all seven versions, 10 to 16: each screen said what the table below has, and nothing else on how an app came.** The 19 cases of
+`run.sh` were whole in it too. The screens were read from Android's dumps of them, on the emulators, with the lab's apps; the
+pictures the run keeps beside them were not looked at. No phone's own installer has been seen yet.
+
+Advanced's "Now" and an app's history say when the phone's own software installed an
 app, and the history when an app came with the phone (ADR 0050, decision 4). `verify-activity.sh` sees that the line is absent
 where it should be, and that the shell's history says it came with the phone; that the line on an install shows had been
 tested without a screen only. `now.sh` runs after `run.sh` on the same boot, on every version of the workflow, and reads the

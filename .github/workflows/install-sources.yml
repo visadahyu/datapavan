@@ -5,9 +5,8 @@
 # artifact. The record is read by the lab's own reader; Datapavan Basic's debug build is installed beside it, so that its
 # page is read too: which finding it gives of each install (run.sh --basic, check.py's PAGES). On the same boot now.sh then
 # reads Datapavan Advanced's "Now" and an app's history on how the app came (decision 4; check.py --now). It changes nothing
-# CI runs, and runs on pushes to BH10's branches that change what it runs, by hand once it is on main, and once a week on
-# main: the cards and the lines of what the phone's own software installed need a system app that installs, which no check
-# of CI's has.
+# CI runs, and runs on pushes to BH10's branches that change what it runs, by hand, and once a week on main: the cards and
+# the lines of what the phone's own software installed need a system app that installs, which no check of CI's has.
 #
 # Each version's system image is pinned by lab/sensor-log/emulator-images.tsv, as BH2's and BH3's spikes pin theirs.
 # Android 17 is not run: its image aborted SurfaceFlinger on GitHub's runners in each of BH2's spike's ways of running it
