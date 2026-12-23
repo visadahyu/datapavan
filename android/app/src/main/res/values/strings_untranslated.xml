@@ -2,7 +2,7 @@
 <!--
     ADR 0050, decision 1: which apps the phone's own software installed, in place of "Not from a known app store" for them.
     And the installer on Android's record where it is a store that did not run the install, or that nothing confirms. Then the
-    SIM at the time of the audit, and decision 3's page "Your number and your SIM", each of whose claims has its source in
+    SIM now in the phone, and decision 3's page "Your number and your SIM", each of whose claims has its source in
     docs/YOUR-NUMBER.md, and which the website shows too (scripts/number-page.py).
     The words hold to ADR 0025's list: what Android records and what it does not, never that the user did not agree, which
     Datapavan cannot know. In English only until ADR 0030's next round translates them into the seven other languages; they
@@ -75,7 +75,7 @@
         <item quantity="one">%1$d app that came with the phone was updated with this key, and Android does not say by which app. Its page says more.</item>
         <item quantity="other">%1$d apps that came with the phone were updated with this key, and Android does not say by which app. Their pages say more.</item>
     </plurals>
-    <!-- A card above the list of the filter "Installed by the phone's software": the phone's SIM when the audit ran. -->
+    <!-- A card above the list of the filter "Installed by the phone's software": the phone's SIM, read each time the card is shown. -->
     <string name="sim_title">The SIM in this phone now</string>
     <!-- %1$s is the operator's name as Android gives it, from the SIM or from the operator's settings -->
     <string name="sim_operator">Operator: %1$s</string>

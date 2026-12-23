@@ -1,8 +1,8 @@
 # "Your number and your SIM": the record
 
 What stands behind two things of [ADR 0050](decisions/0050-operators-and-sim-cards.md): the page "Your number and your SIM"
-(decision 3), in both editions and on the website, and the SIM's operator at the time of the audit with the self-check of
-carrier privileges (decision 1). The page's words are the app's `number_*` strings, its order is `NUMBER_SECTIONS`
+(decision 3), in both editions and on the website, and the SIM's operator with the self-check of carrier privileges
+(decision 1). The page's words are the app's `number_*` strings, its order is `NUMBER_SECTIONS`
 (`android/app/src/main/java/org/visadahyu/datapavan/ui/NumberScreen.kt`), and `scripts/number-page.py` writes the website's
 page from both. The same script, in `scripts/check.sh data`, holds every claim of the page to a row below.
 
@@ -101,8 +101,8 @@ Each row is one string of the page and the sources that carry it, by their keys 
 Read in Android's source on 2026-12-23 at `android-10.0.0_r47`, `android-11.0.0_r48`, `android-12.0.0_r34`,
 `android-13.0.0_r83`, `android-14.0.0_r75`, `android-15.0.0_r36`, `android-16.0.0_r4` and `android-17.0.0_r2`:
 `TelephonyManager` at each; `SubscriptionManager`, `PhoneInterfaceManager`, `UiccController` and `UiccProfile` at Android
-10 and 17, and the first two at 14 as well. **Read, not run:** no phone and no emulator has shown these lines yet, and makers
-ship telephony of their own.
+10 and 17, and the first two at 14 as well. **Read, not run:** no phone and no emulator has shown these lines yet (`scripts/verify-sim.sh`
+is the check for emulators), and makers ship telephony of their own.
 
 None of these calls carries `@RequiresPermission` at any of the releases, and the two that ask the telephony service check none:
 
@@ -117,18 +117,19 @@ None of these calls carries `@RequiresPermission` at any of the releases, and th
 | `hasCarrierPrivileges` | whether the SIM gives the calling app carrier privileges | "no" as well while the SIM's rules are not read |
 
 From Android 15 the calls that ask the telephony service can throw `UnsupportedOperationException` on a device that declares no
-subscriptions; the audit asks nothing where the device declares no telephony, and a call that throws counts as no answer.
+subscriptions; Datapavan asks nothing where the device declares no telephony, and a call that throws counts as no answer.
 
-| Case | What the audit says |
+| Case | What the card says |
 | --- | --- |
 | No SIM, on a phone whose every slot Android calls absent | "Android shows no SIM, and no eSIM in use." |
 | No SIM, on a phone with an eSIM chip and no eSIM in use | "Android shows no SIM that it can read now. The phone may have none in use, ..." Android's last state of such a slot is "not ready", not "absent", so with no default SIM it answers "unknown" (`SubscriptionInfoUpdater.handleSimNotReady` at Android 10, `UiccController` at 17), as for a SIM that is off or in error. |
-| Two SIMs | The default one, and a line that says so. On such a phone the plain calls answer for different SIMs: `getSimOperator` takes the one for data first, `getSimOperatorName` the default. The audit asks for one SIM by its subscription, so the name and the codes are the same SIM's. |
+| Two SIMs | The default one, and a line that says so. On such a phone the plain calls answer for different SIMs: `getSimOperator` takes the one for data first, `getSimOperatorName` the default. The card asks for one SIM by its subscription, so the name and the codes are the same SIM's. |
 | An eSIM in use | The same as a card. Whether it is an eSIM cannot be told without `READ_PHONE_STATE`, and is not claimed. |
 | Airplane mode | The operator, where the phone still reads the SIM with its radio off. Where the radio goes away altogether, Android drops the card: the state is then not "ready", and the line says that airplane mode is on and that no SIM can be read. Which phones do which is not measured. |
 | Waiting for its PIN or PUK | "The SIM is locked." |
 | Off in the settings, blocked for good, locked to a network, in error, or not ready yet | "Android shows no SIM that it can read now. The phone may have none in use, or the SIM may be off or not ready yet." |
 
-An operator's name or code left over from before counts for nothing unless the SIM is ready. Nothing of this is kept: it lives
-in the facts of one audit, in memory. The build refuses the calls that give a phone number, an IMSI or an ICCID
+The SIM is read when its card comes on the screen and again at each return to it, since the card says "now"; the audit does
+not read it. An operator's name or code left over from before counts for nothing unless the SIM is ready. Nothing of this is
+kept: it lives in memory while the card is shown. The build refuses the calls that give a phone number, an IMSI or an ICCID
 (`android/app/build.gradle.kts`), and no edition holds the permission they need.

@@ -143,7 +143,7 @@ internal fun Destinations(
                     )
                 }
                 // The SIM beside what the phone's software installed, since operators install apps this way (ADR 0050, decision 1).
-                if (filter == AppFilter.PHONE_INSTALLED) item { SimCard(audit.device.sim) }
+                if (filter == AppFilter.PHONE_INSTALLED) item { SimCard() }
                 items(shown, key = { it.app.packageName }) { item ->
                     // Among what the phone's software installed, by which of its apps (ADR 0050, decision 1).
                     val by = if (filter == AppFilter.PHONE_INSTALLED) installLine(InstallSource.of(item.app, labels::get)) else null

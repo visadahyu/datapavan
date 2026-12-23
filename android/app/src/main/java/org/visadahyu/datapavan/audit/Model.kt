@@ -191,8 +191,6 @@ data class DeviceFacts(
     val vendorBuild: PartitionBuild? = null,
     /** Whether developer options are on (`development_settings_enabled` is "1"; absent reads as off). */
     val developerOptions: Boolean = false,
-    /** The default SIM and its operator (ADR 0050, decision 1). */
-    val sim: SimFacts = SimFacts(SimState.UNREADABLE),
 )
 
 /** Why the hardware check gave no result. */

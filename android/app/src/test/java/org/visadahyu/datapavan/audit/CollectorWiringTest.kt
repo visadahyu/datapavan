@@ -47,9 +47,7 @@ class CollectorWiringTest {
                 "system" to "s/p/d:17/SYSTEM.1/22:user/release-keys",
             ),
             developerOptions = "1",
-            sim = SimFacts(SimState.ABSENT, carrierPrivileges = false),
         )
-        assertEquals(SimFacts(SimState.ABSENT, carrierPrivileges = false), read.sim)
         assertEquals(ModelCheck.Confirmed("Sony", "SO-52B"), read.model)
         assertEquals("Sony" to "SO-52B", read.systemManufacturer to read.systemModel)
         assertEquals(202_610, read.securityPatch)
