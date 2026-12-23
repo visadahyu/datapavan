@@ -119,8 +119,9 @@ this: the engines' own consoles report searches and clicks.
   only when that page's hash does, and `--check` fails if the ledger is behind. A guide whose steps wait is left out
   (`noindex, follow`, from `scripts/guides.py`), and stays on the guides' index.
 - **Each page's head** (`layouts/baseof.html`): its own title (the main page's says what Datapavan is, `home_title`,
-  while its heading keeps the slogan), a description of its own (`desc_*`, `news_lead` and `a11y_aim` in
-  `data/text`; a guide's opening), one canonical address, matching `og:url`, its translations, and a link
+  while its heading keeps the slogan; a news category's says that it is news, "Malware · News · Datapavan"), a
+  description of its own (`desc_*`, `news_lead` and `a11y_aim` in `data/text`; a guide's opening), one canonical
+  address, matching `og:url`, its translations, and a link
   preview: one large card for every language (`static/images/card.png`), and `og:locale` with an alternate for each
   translation (each language's `locale` in `hugo.toml`). The main page's hero says what Datapavan is in one sentence
   too (`home_define`).
