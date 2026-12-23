@@ -361,8 +361,13 @@ maintainer is recorded).**
   same windows, so thirty times `udp_reask` after its question at most, for 1,024 such destinations, which push out nothing
   but each other. It only refuses: once the app's route goes somewhere, what waits asks first, as for a new destination. One
   that names no app is not kept. An app that is handed the port meanwhile, with no pause of `udp_reask`, is refused there by
-  the same windows of the rule below. A way that fails, as through a tool that does not answer with its UDP on, is tried for
-  each datagram, and still asks for each.
+  the same windows of the rule below. A way through the tool that fails, its UDP being on, is tried, and Android asked for
+  it, once each `udp_reask` at most: until then what the app sends there is refused by the kept answer, unless the chain was
+  set anew. It was tried and asked about for each datagram: 185 questions for 185 of them through a tool that had stopped, and
+  177, with 177 more about the tool's port, for 177 through one that answers but refuses UDP, for as long as it was set so (a
+  test of the engine on a computer, `core/net/tests/refused.rs`). Now it is 14 for 636, and 14 and 14 for 628, in streams of 14
+  seconds. A tool that comes back by itself is used up to `udp_reask` later; one that the user sets anew, at once. A
+  destination that fails directly is still tried, and asked about, for each datagram.
 - **Whose a datagram is: the rule, in one place.** Every path of a UDP datagram asks one function,
   `Record::whose` in `core/net/src/engine/whose.rs`: one passing by a mapping, a lookup by its flow, one held while
   Android is asked, one joining a question out, one sorted when its way opens or is found stale. For each app

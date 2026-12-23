@@ -2354,6 +2354,9 @@ struct Socket {
     lookups: HashSet<SocketAddr>,
     /// How many of its destinations are in `UdpTable::nowhere`.
     nowhere: usize,
+    /// How its way through the tool failed last, when, and how many times the chain had been set by then
+    /// ([`UdpTable::failed_lately`]).
+    failed: Option<(Outcome, Instant, u64)>,
 }
 
 impl Default for Socket {
@@ -2364,6 +2367,7 @@ impl Default for Socket {
             waiting: BTreeMap::new(),
             lookups: crate::set(),
             nowhere: 0,
+            failed: None,
         }
     }
 }
@@ -2661,7 +2665,8 @@ impl UdpTable {
     /// What the app sent to `key`'s destination went nowhere: Android's answer that named the app is kept, so that the
     /// app's next datagrams there are refused by it, for as long as an open way would carry them by it ([`Record::whose`]:
     /// a second after the question, or a stream, to thirty times that), and each does not ask anew (ADR 0044, "Android is
-    /// asked again"). Nothing leaves by it: a datagram whose route goes somewhere by now asks ([`UdpTable::asks_anew`]).
+    /// asked again"). Nothing leaves by it: a datagram whose route goes somewhere by now asks ([`UdpTable::asks_anew`]), once
+    /// a way through the tool that failed is to be tried again ([`UdpTable::failed_lately`]).
     /// An answer that named no app is not kept, since the next question may name one that has a way; nor one for a lookup,
     /// which takes only an answer asked since it came.
     fn went_nowhere(&mut self, key: (SocketAddr, SocketAddr), shared: &Shared) {
@@ -2711,6 +2716,32 @@ impl UdpTable {
                 .get(&key.0)
                 .and_then(|socket| socket.record.newest()?.uid)
                 .is_some_and(|uid| !shared.tunnels.must_ask(uid, now))
+    }
+
+    /// The way of the app socket `app` failed so, as `wanted` says it was to go: through the tool, that is noted for
+    /// [`UdpTable::failed_lately`].
+    fn failed(&mut self, app: SocketAddr, wanted: &Wanted, outcome: Outcome) {
+        if let Exit::Tool(_) = wanted.exit
+            && let Some(socket) = self.sockets.get_mut(&app)
+        {
+            socket.failed = Some((outcome, Instant::now(), wanted.chains));
+        }
+    }
+
+    /// How the way of `key`'s socket through the tool failed, if that was less than `reask` ago with the chain set as it is,
+    /// and what the app sent there went nowhere since: its next datagrams are refused by the answer kept, and neither
+    /// Android is asked nor the tool tried for each, but both once each `reask` (ADR 0044, "Android is asked again").
+    fn failed_lately(
+        &self,
+        key: (SocketAddr, SocketAddr),
+        chains: u64,
+        reask: Duration,
+    ) -> Option<Outcome> {
+        if !self.nowhere.contains(&key) {
+            return None;
+        }
+        let (outcome, at, set) = self.sockets.get(&key.0)?.failed?;
+        (set == chains && at.elapsed() < reask).then_some(outcome)
     }
 
     /// What waits for `key`'s way has one now, but was taken for its app by an answer kept from when it went nowhere: it
@@ -3754,6 +3785,16 @@ async fn open_mapped(key: (SocketAddr, SocketAddr), uid: Option<u32>, context: C
             udp_failed(key, flow, tun, shared, flows).await;
             return;
         };
+        let failed = match exit {
+            Exit::Tool(_) => lock(flows).failed_lately(key, chains, shared.limits.udp_reask),
+            Exit::Direct => None,
+        };
+        if let Some(outcome) = failed {
+            let (_, mut flow) = begin_udp(shared, app, destination, uid);
+            flow.outcome = outcome;
+            udp_failed(key, flow, tun, shared, flows).await;
+            return;
+        }
         if lock(flows).asks_anew(key) {
             return;
         }
@@ -3947,6 +3988,7 @@ async fn open_peer(
             } else {
                 Outcome::Failed
             };
+            lock(flows).failed(app, &wanted, flow.outcome);
             udp_failed(key, flow, tun, shared, flows).await;
             return Made::Done;
         }
@@ -4000,6 +4042,7 @@ async fn open_peer(
             } else {
                 Outcome::Failed
             };
+            lock(flows).failed(app, &wanted, flow.outcome);
             udp_failed(key, flow, tun, shared, flows).await;
             return Made::Done;
         }
@@ -5957,6 +6000,40 @@ mod tests {
         assert_eq!((table.nowhere.len(), table.sockets.len()), (0, 1));
         assert!(table.keeps(APP, Some(10_077)));
         Ok(())
+    }
+
+    /// A way through the tool that failed refuses for less than `udp_reask`, with the chain set as it was, and only a
+    /// destination whose last datagram went nowhere: any other of the same socket is tried. One that failed directly
+    /// refuses nothing.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_failed_way_through_the_tool_refuses_for_a_pause() {
+        let shared = shared();
+        let reask = shared.limits.udp_reask;
+        let key = (SocketAddr::new(APP.ip(), 1), ASKER);
+        let uid = Some(10_077);
+        let mut table = UdpTable::default();
+        refuse(&mut table, (1, uid), Instant::now(), &shared);
+        let wanted = |exit| Wanted {
+            uid,
+            exit,
+            chains: 7,
+        };
+        table.failed(key.0, &wanted(Exit::Direct), Outcome::Unreachable);
+        assert_eq!(table.failed_lately(key, 7, reask), None, "directly");
+        let tool = Exit::Tool(Arc::new(Chain {
+            proxy: SocketAddr::from(([127, 0, 0, 1], 9)),
+            credentials: None,
+            tool: 10_200,
+            apps: None,
+            udp: true,
+            log_destinations: false,
+        }));
+        table.failed(key.0, &wanted(tool), Outcome::Failed);
+        assert_eq!(table.failed_lately(key, 7, reask), Some(Outcome::Failed));
+        assert_eq!(table.failed_lately(key, 8, reask), None, "set anew");
+        assert_eq!(table.failed_lately(key, 7, Duration::ZERO), None, "later");
+        let other = (key.0, OTHER);
+        assert_eq!(table.failed_lately(other, 7, reask), None, "not refused");
     }
 
     /// No answer is kept that names no app, or about a lookup; and one about an app that the network part is to be asked

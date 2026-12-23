@@ -1,7 +1,7 @@
 //! What an app sends over UDP where it goes nowhere, through the whole engine: a pair of datagram sockets stands in for the
 //! tunnel (ADR 0044, "Android is asked again"). A refused stream asks Android whose it is as often as a carried one, by the
 //! answer kept from its last refusal; nothing ever leaves by that answer, and it refuses nothing for longer once the user
-//! gives the app a way.
+//! gives the app a way. A tool that fails is tried, and Android asked for it, once a pause.
 
 mod common;
 
@@ -12,9 +12,10 @@ use datapavan_net::{Chain, Config, Engine, Platform, packet};
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, SocketAddr};
 use std::os::fd::{OwnedFd, RawFd};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
-use tokio::net::{UdpSocket, UnixDatagram};
+use tokio::net::{TcpListener, TcpStream, UdpSocket, UnixDatagram};
 
 type Outcome = Result<(), Box<dyn std::error::Error>>;
 
@@ -28,11 +29,13 @@ const UDP_FLOWS: usize = 1;
 const REASK: Duration = Duration::from_millis(200);
 const WINDOW: Duration = Duration::from_secs(6);
 
-/// Android as a table of the tunnel's ports and their apps, with when it was asked about one of them.
+/// Android as a table of the tunnel's ports and their apps, with when it was asked about one of them, and how often about
+/// the tool's own port.
 #[derive(Default)]
 struct Owners {
     held: Mutex<HashMap<u16, u32>>,
     asked: Mutex<Vec<Instant>>,
+    of_the_tool: AtomicUsize,
 }
 
 fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -56,6 +59,7 @@ impl Owners {
 impl Platform for Owners {
     fn owner(&self, _: u8, local: SocketAddr, _: SocketAddr) -> Option<u32> {
         if local.ip().is_loopback() {
+            self.of_the_tool.fetch_add(1, Ordering::Relaxed);
             return Some(TOOL);
         }
         locked(&self.asked).push(Instant::now());
@@ -257,6 +261,83 @@ async fn a_way_given_to_the_app_holds_from_its_next_datagram() -> Outcome {
         assert_eq!(lab.sends(echo).await?, Told::Heard, "{way}");
         assert_eq!(lab.android.asked(), asked + 1, "{way}: carried since");
     }
+    Ok(())
+}
+
+/// A tool with its UDP on that fails, one that stopped and one that answers and refuses UDP: a stream through it is refused
+/// datagram by datagram, each with its own error and record, but Android is asked whose it is, and whose the tool's port is,
+/// once each pause at most, not for each. Once the user sets the tool anew, it is used from the next datagram.
+#[tokio::test(flavor = "current_thread")]
+async fn a_tool_that_fails_is_tried_once_a_pause() -> Outcome {
+    const PAUSES: u32 = 10;
+    let echo = udp_echo().await?;
+    let tool = proxy(Settings::default()).await?;
+    let refusing = proxy(Settings {
+        fail_with: Some(7),
+        ..Settings::default()
+    })
+    .await?;
+    for (which, at) in [
+        ("stopped", SocketAddr::from(([127, 0, 0, 1], 9))),
+        ("refusing UDP", refusing.address),
+    ] {
+        let lab = Lab::new()?;
+        lab.android.set(PORT, Some(APP));
+        lab.chain(at, &[APP], true);
+        let (sent, pauses) = lab.refused_for(echo, REASK * PAUSES).await?;
+        let asked = lab.android.asked();
+        let of_the_tool = lab.android.of_the_tool.load(Ordering::Relaxed);
+        println!("{which}: {asked} and {of_the_tool} questions for {sent}, {pauses} pauses");
+        let most = PAUSES as usize + 1;
+        assert!((2..=most).contains(&asked), "{which}: {asked}");
+        assert_eq!(
+            of_the_tool,
+            if at.port() == 9 { 0 } else { asked },
+            "{which}"
+        );
+        assert_eq!(lab.engine.counters()[UDP_FLOWS], sent, "{which}");
+        lab.chain(tool.address, &[APP], true);
+        assert_eq!(lab.sends(echo).await?, Told::Heard, "{which}: set anew");
+        assert_eq!(lab.android.asked(), asked + 1, "{which}: asked for it");
+    }
+    Ok(())
+}
+
+/// A tool that stopped and listens again on its port by itself, which nothing tells the engine: the stream goes there within
+/// about a pause, once Android was asked for it.
+#[tokio::test(flavor = "current_thread")]
+async fn a_tool_that_comes_back_is_used_within_a_pause() -> Outcome {
+    let echo = udp_echo().await?;
+    let tool = proxy(Settings::default()).await?;
+    let port = TcpListener::bind("127.0.0.1:0").await?;
+    let at = port.local_addr()?;
+    drop(port);
+    let lab = Lab::new()?;
+    lab.android.set(PORT, Some(APP));
+    lab.chain(at, &[APP], true);
+    lab.refused_for(echo, REASK * 2).await?;
+    let back = TcpListener::bind(at).await?;
+    let since = Instant::now();
+    tokio::spawn(async move {
+        while let Ok((mut client, _)) = back.accept().await {
+            tokio::spawn(async move {
+                let mut tool = TcpStream::connect(tool.address).await?;
+                tokio::io::copy_bidirectional(&mut client, &mut tool).await
+            });
+        }
+    });
+    let mut last = Duration::ZERO;
+    loop {
+        let (sent, asked) = (since.elapsed(), lab.android.asked());
+        if lab.sends(echo).await? == Told::Heard {
+            assert_eq!(lab.android.asked(), asked + 1, "asked for it");
+            break;
+        }
+        last = sent;
+        assert!(sent < REASK * 10, "still refused");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert!(last < REASK * 2, "refused {last:?} after it was back");
     Ok(())
 }
 
