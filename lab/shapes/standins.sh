@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: Apache-2.0
+# Stand-ins for the SDK's adb, emulator and avdmanager, and how a runner is run with them (sourced by test-smoke.sh and test-record.sh, which set
+# SCRIPT, the runner's name, and KIND, its folder under build/). No emulator: the sender's own code runs on this computer's JVM in the app's
+# place, and everything runs in network namespaces of its own, so that no port of the computer is taken.
+set -uo pipefail
+
+HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$HERE/../.." && pwd)"
+why=$(unshare --user --map-root-user --net sh -c 'ip link set lo up' 2>&1) || { echo "$SCRIPT's test: NOT RUN: no network namespace here: $why"; exit 0; }
+T=$(mktemp -d)
+trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/sdk/platform-tools" "$T/sdk/emulator" "$T/sdk/cmdline-tools/latest/bin" "$T/classes" "$T/root/build" "$T/bin"
+# A root of its own, so that nothing is written in the repository's build folder.
+mkdir "$T/root/lab" && cp -r "$HERE" "$T/root/lab/shapes"
+javac --release 17 -XDsuppressNotes -d "$T/classes" $(find "$ROOT/lab/shapes-app/src" "$ROOT/lab/shapes-app/test" -name '*.java' \
+    ! -name ShapesLabActivity.java ! -name ShapesLabService.java) || exit 1
+
+cat >"$T/sdk/cmdline-tools/latest/bin/avdmanager" <<'E2'
+#!/usr/bin/env bash
+mkdir -p "$ANDROID_AVD_HOME/$4.avd"; printf 'hw.ramSize=1\nhw.cpu.ncore=1\n' >"$ANDROID_AVD_HOME/$4.avd/config.ini"; echo "$4" >"$SHAPES_FAKE_SDK/avd"
+E2
+# The emulator: a capture of the loopback, written as it comes.
+cat >"$T/sdk/emulator/emulator" <<E2
+#!/usr/bin/env python3
+import os, signal, sys, time
+sys.dont_write_bytecode = True
+sys.path[:0] = ["$ROOT/lab/shapes-app", "$HERE", "$T"]
+state = os.environ["SHAPES_FAKE_SDK"]
+path = sys.argv[sys.argv.index("-tcpdump") + 1]
+if os.path.exists(state + "/ends-at-once"):
+    sys.exit("the port is in use")
+import chain
+if os.path.exists(state + "/wireguard"):
+    import wrapped
+    shown = wrapped.frame
+else:
+    shown = lambda part: part
+capture = chain.Capture()
+over = []
+signal.signal(signal.SIGTERM, lambda *_: over.append(1))
+with open(state + "/pid", "w") as f:
+    f.write(str(os.getpid()))
+capture.start()
+# What it shows of the network goes where it was asked, and as it was to plain.pcap, for a stand-in of the engine.
+with open(path, "wb") as out, open(state + "/plain.pcap", "wb") as plain:
+    while not over or os.path.exists(state + "/never-ends"):
+        time.sleep(0.1)
+        while capture.parts:
+            part = capture.parts.pop(0)
+            plain.write(part)
+            out.write(shown(part))
+        plain.flush()
+        out.flush()
+        if os.path.exists(state + "/dies"):
+            os._exit(1)
+os._exit(0)
+E2
+cat >"$T/sdk/platform-tools/adb" <<E2
+#!/usr/bin/env bash
+S=\$SHAPES_FAKE_SDK
+[ "\$1" != devices ] || { echo "List of devices attached"; [ ! -e "\$S/known" ] || printf 'emulator-5580\tdevice\n'; exit 0; }
+shift 2; echo "\$*" >>"\$S/adb.log"
+once() { [ -e "\$S/\$1" ] && rm "\$S/\$1"; }
+case "\$*" in
+    "emu avd name") cat "\$S/other-name" 2>/dev/null || cat "\$S/avd"; echo OK ;;
+    "emu kill") [ -e "\$S/never-ends" ] || kill "\$(cat "\$S/pid")"; echo "OK: killing emulator, bye bye" ;;
+    "shell getprop sys.boot_completed") echo 1 ;;
+    "install"*) ! once install-fails || { echo "adb: device offline" >&2; exit 1; } ;;
+    "shell svc wifi disable") ! once svc-fails || { echo "Can't find service: wifi" >&2; exit 1; }; rm -f "\$S/wifi-on" ;;
+    "shell dumpsys wifi") if [ -e "\$S/wifi-on" ]; then echo "Wi-Fi is enabled"; else echo "Wi-Fi is disabled"; fi ;;
+    "shell dumpsys connectivity") echo "  NetworkAgentInfo{network{100} ni{[type: MOBILE[LTE], state: CONNECTED/CONNECTED]} lp{{InterfaceName: eth0 LinkAddresses: [ 10.0.2.15/24 ]}}}"
+        [ ! -e "\$S/vpn" ] || echo "  NetworkAgentInfo{network{101} ni{VPN CONNECTED extra: } lp{{InterfaceName: tun0 }} nc{[ Transports: CELLULAR|VPN OwnerUid: 10235 AdminUids: [10235]]}}" ;;
+    "shell dumpsys power") echo "  mWakefulness=Awake" ;;
+    # Whatever a runner asks beyond the smoke run's words, the test's own stand-in answers.
+    "shell am start -n org.visadahyu.datapavan"* | "shell am start-foreground-service"* | "shell am wait"* | "shell pm"* | "shell appops"* | "shell su"* | "shell date"* | \\
+        "shell cat"* | "shell dumpsys activity"* | "shell dumpsys deviceidle"* | "shell run-as"* | "exec-out"* | "logcat"*)
+        [ ! -e $T/more.py ] || exec python3 -I -B $T/more.py "\$S" "\$@" ;;
+    "shell am start"*)
+        ! once start-fails || { echo "adb: device offline" >&2; exit 1; }
+        args=("\$@"); name=\${args[10]}
+        [ "\$name" != "\$(cat "\$S/wifi-returns-in" 2>/dev/null)" ] || touch "\$S/wifi-on"
+        [ "\$name" != "\$(cat "\$S/never-begins" 2>/dev/null)" ] || exit 0
+        setsid java -cp $T/classes org.visadahyu.lab.shapesapp.ShapesLabHost "127.0.0.1:\${args[7]#*:}" "\$name" >>"\$S/host.log" 2>&1 & ;;
+esac
+exit 0
+E2
+chmod +x "$T/sdk/platform-tools/adb" "$T/sdk/emulator/emulator" "$T/sdk/cmdline-tools/latest/bin/avdmanager"
+
+failed=0
+bad() { echo "FAILED: $NAME: $*"; tail -15 "$T/out" | sed 's/^/    /'; failed=1; }
+# Runs the runner on two sessions of 3 s in a namespace of its own, for 100 s at the most, with the flags of the case in the stand-ins' folder.
+run() {
+    ST=$T/state-$NAME; mkdir "$ST"; rm -rf "$T/root/build/$KIND"
+    "$@"
+    unshare --user --map-root-user --net bash -c "ip link set lo up; ${BEFORE:-:}; ANDROID_HOME=$T/sdk SHAPES_FAKE_SDK=$ST PATH=$T/bin:$PATH ${WITH:-} timeout -k 5 ${LIMIT:-100} bash $T/root/lab/shapes/$SCRIPT 34 3 ${PLAY-game-sync-30 telemetry}" >"$T/out" 2>&1
+    CODE=$?
+    # A sender or an emulator left by a run would hold nothing else: the namespace goes with its last process.
+    [ ! -f "$ST/pid" ] || ! kill -0 "$(cat "$ST/pid")" 2>/dev/null || { [ -n "${KEPT:-}" ] || bad "its emulator still runs"; kill -9 "$(cat "$ST/pid")"; }
+    # Nor the peer: it is the run's own to end.
+    ! pgrep -f "^python3 -I $T/root/lab/shapes/peer.py" >/dev/null || { bad "its peer still runs"; pkill -f "^python3 -I $T/root/lab/shapes/peer.py"; }
+    RUN=$(echo "$T"/root/build/$KIND/api34-*)
+}
+put() { while [ $# -gt 0 ]; do echo "${1#*=}" >"$ST/${1%%=*}"; shift; done; }
+code() { [ "$CODE" = "$1" ] || bad "exit $CODE, not $1"; }
+says() { grep -qF -- "$1" "$T/out" || bad "does not say: $1"; }
+labelled() { local got; got=$(cd "$RUN/sessions" 2>/dev/null && ls -d */session.json 2>/dev/null | tr '\n' ' '); [ "$got" = "$1" ] || bad "labelled: $got, not $1"; }
+# Runs the cases named, or all.
+cases() {
+    [ $# -gt 0 ] || set -- $(declare -F | sed -n 's/^declare -f case_//p')
+    for NAME in "$@"; do
+        "case_$NAME"
+        echo "$NAME: done"
+    done
+    [ "$failed" = 0 ] || exit 1
+    echo "$SCRIPT's test passed: $# cases"
+}
