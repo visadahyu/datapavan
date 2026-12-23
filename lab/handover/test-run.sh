@@ -93,6 +93,7 @@ print(*[port for port in random.sample(range(first, first + 2_000), 200) if free
     for said in "$spared" "$busy" "$whole" "$quietly" "$cut" "ok   real-time: a connection that rests lives through the setup" \
         "ok   update: the network part's own test of the filter says clear, as Android's map does" \
         "ok   the network part's own test of the filter: 0 of its datagrams left the phone" \
+        "ok   no connection that the app opened past the tunnel hung once it was back: " \
         "ok   kept: Android destroyed the connections on the tunnel's address 0 times by IPv4"; do grep -qF "$said" "$out/run/summary.txt" || fail "'$said' was not judged"; done
     for back in "update: the tunnel comes back by itself" "death-again: the tunnel comes back by itself" "stopped: the tunnel stays off" \
         "forced: the tunnel stays off" "other-vpn: the tunnel stays off" "crash-loop: it came back 3 times" "unkept: the tunnel comes back by itself" \
