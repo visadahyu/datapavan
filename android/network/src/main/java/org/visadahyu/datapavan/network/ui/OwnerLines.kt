@@ -18,9 +18,9 @@ import org.visadahyu.datapavan.network.owner.OwnerWords
 import org.visadahyu.datapavan.network.owner.Owners
 
 /**
- * What a phone whose Android 10 loses a descriptor at each question whose a connection is, or may, comes to, and what
- * repairs it (ADR 0066): nothing on every other phone. In "Now" once the user is told of it ([always] false), in the
- * checklist from the start, whose item has its own title ([titled] false).
+ * What a phone whose Android 10 loses a descriptor at each question whose a connection is, or may, comes to, the restart
+ * that gives it back and what repairs it (ADR 0066): nothing on every other phone. In "Now" once the user is told of it
+ * ([always] false), in the checklist from the start, whose item has its own title ([titled] false).
  */
 @Composable
 internal fun OwnerLines(always: Boolean, titled: Boolean = true) {
