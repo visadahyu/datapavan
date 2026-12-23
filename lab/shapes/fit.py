@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """Fixes R1's free constants on the training sessions, before the registration (rules.py marks them "training").
 
-    python3 -I lab/shapes/fit.py SESSION... [--out FILE] [--counting payload|all] [--window N] [--small N]
+    python3 -I lab/shapes/fit.py SESSION... [--out FILE --least N] [--counting payload|all] [--window N] [--small N]
     python3 -I lab/shapes/fit.py --try SESSION...        made-up sessions, to try the tool: writes nothing
 
 Every point of a grid over the constants is scored on every session. A point is admissible when it makes no false statement in any
@@ -10,7 +10,8 @@ class that is not steady and small (classes.py), the acknowledgements over QUIC 
 tell (EXEMPT). Of those, the points with the fewest missed episodes are kept; of those, the one furthest from any point that is not
 kept, so that a small change of the traffic does not undo the choice. A distance is the largest number of grid steps along one
 constant. The grid's own edge counts as a point not kept, since what lies past it was not tried, but where a constant can go no
-further (no hold, all packets small).
+further (no hold, all packets small). A constant whose first value means "none" (the hold, the seconds that may be far) takes that value
+where every value of it does as well: what no class asks for is not added, and the grid's middle would be nobody's finding.
 
 It is done for both statistics of the spread and both readings of a packet. The deviation, the ADR's "spread" at its plainest, is
 taken unless it has no admissible point or misses more episodes than the median's: that choice is made here, on training
@@ -23,8 +24,9 @@ steady: without those nothing forbids any point, and a choice that does not move
 named that bound it: those stated falsely one step looser, and those missed one step tighter.
 
 --out writes the constants, with the sessions they came from, in the form `shapes.py --rules` reads. It is a registration only once its
-date is added and it is committed. Refused with --out: made-up and trial sessions, a set that lacks a class the first condition is about,
-one with no steady stretch to miss, and one in which no class rules out any point.
+date is added and it is committed. Refused with --out: made-up and trial sessions, a set in which any class has fewer than --least sessions
+that can be scored, void ones apart, one with no steady stretch to miss, and one in which no class rules out any point. How many
+sessions each class had, scored and void, is printed first and written beside the constants.
 """
 import argparse
 import itertools
@@ -46,7 +48,11 @@ from rules import DEVIATION, MEDIAN  # noqa: E402
 EXEMPT = ("acks-quic",)
 # Each constant's values, in order, and whether its first and its last are where it can go no further.
 SHARE = ("small_share_pm", (510, 600, 700, 800, 850, 900, 950, 1000), (False, True))
-RATE = ("min_per_s", (4, 6, 8, 10, 12, 15, 20), (False, False))
+# The definition's own 10 (classes.MIN_PER_S) has a value on either side that is no sender's rate or is the next class's: 9, between it and the
+# fastest class that is too slow (8), and 12, the slowest steady one. So where both classes hold it the choice is 10 and never 12, where a
+# single packet left out would end a statement. 11 is left out on purpose: it would tie with 10, and a rule that asks for more than 10 misses senders
+# that the definition calls steady.
+RATE = ("min_per_s", (4, 6, 8, 9, 10, 12, 15, 20), (False, False))
 HOLD = ("hold_s", (0, 1, 2, 3, 5, 10), (True, False))
 GRIDS = {
     DEVIATION: (SHARE, ("spread_pm", (50, 100, 150, 200, 250, 300, 350, 400, 500), (False, False)), RATE, HOLD),
@@ -172,7 +178,12 @@ def choose(false, missed, episodes, grid):
     # Still tied: the one in their middle, by the steps to all the others; then the strictest, which is a fixed order.
     along = [sorted(p[k] for p in furthest) for k in range(len(grid))]
     middle = lambda p: sum(sum(abs(p[k] - v) * n for v, n in Counter(along[k]).items()) for k in range(len(grid)))
-    return Choice(min(furthest, key=lambda p: (middle(p), _strict(p, grid))), fewest, episodes, margin, sum(kept))
+    point = min(furthest, key=lambda p: (middle(p), _strict(p, grid)))
+    at = {p: i for i, p in enumerate(points(grid))}
+    for k, (_, values, (none, _)) in enumerate(grid):
+        if none and all(kept[at[(*point[:k], i, *point[k + 1 :])]] for i in range(len(values))):
+            point = (*point[:k], 0, *point[k + 1 :])
+    return Choice(point, fewest, episodes, far[at[point]], sum(kept))
 
 
 def _strict(point, grid):
@@ -345,6 +356,7 @@ def main(argv=None):
     parser.add_argument("session", nargs="+")
     parser.add_argument("--try", dest="trying", action="store_true")
     parser.add_argument("--out")
+    parser.add_argument("--least", type=int, default=0)
     parser.add_argument("--counting", choices=(counters.PAYLOAD, counters.ALL), default=counters.PAYLOAD)
     parser.add_argument("--window", type=int, default=rules.R1.window_s)
     parser.add_argument("--small", type=int, default=rules.R1.small_max)
@@ -363,10 +375,8 @@ def run(args):
         raise scoring.SessionError(f"sessions of the split {split}: " + ("--try takes made-up ones" if args.trying else "constants are fitted on training sessions alone"))
     if args.trying and args.out:
         raise scoring.SessionError("made-up sessions fix no constant: --try writes nothing")
-    if args.out:
-        lacking = sorted({kind for kind in classes.CLASSES if counted(kind)} - {label["class"] for label in labels})
-        if lacking:
-            raise scoring.SessionError(f"no session of {', '.join(lacking)}: what is not tried cannot rule a point out")
+    if args.out and args.least < 1:
+        raise scoring.SessionError("--out asks for --least N, the sessions each class must have: a class that is missing must not go unseen")
     if args.trying:
         print("# Made-up sessions: this tries the tool. It fixes no constant.")
     prepared, voids, files = {counters.PAYLOAD: [], counters.ALL: []}, [], []
@@ -381,8 +391,13 @@ def run(args):
             kept.append(prepare(session, args.window, args.small, counting))
     for name, why in voids:
         print(f"# void: {name}: {why}")
+    scored, given = Counter(p.kind for p in prepared[args.counting]), Counter(label["class"] for label in labels)
+    print("# sessions scored, and void: " + ", ".join(f"{kind} {scored[kind]}" + (f" ({given[kind] - scored[kind]})" if given[kind] > scored[kind] else "") for kind in classes.CLASSES))
     if not files:
         raise scoring.SessionError("no session that can be scored")
+    few = [f"{kind} {scored[kind]}" for kind in classes.CLASSES if scored[kind] < args.least]
+    if args.out and few:
+        raise scoring.SessionError(f"fewer than {args.least} sessions that can be scored: {', '.join(few)}: what is not tried rules no point out, and is missed by none")
     if args.out and not any(len(stretch) >= args.window for p in prepared[args.counting] for stretch in p.steady):
         raise scoring.SessionError("no steady stretch of a window's length: nothing to miss, so nothing to fit")
     fixed = {}
@@ -404,7 +419,8 @@ def run(args):
         print("no constant is fixed: no point is admissible")
         return 1
     if args.out:
-        data = {"r1": rules.as_json(fixed[args.counting]), "r0": rules.as_json(rules.R0()), "limits": rules.as_json(scoring.Limits()), "fitted_on": sorted(files), "void": sorted(v[0] for v in voids)}
+        data = {"r1": rules.as_json(fixed[args.counting]), "r0": rules.as_json(rules.R0()), "limits": rules.as_json(scoring.Limits()), "fitted_on": sorted(files), "void": sorted(v[0] for v in voids),
+                "least": args.least, "sessions": {kind: scored[kind] for kind in classes.CLASSES}}
         with open(args.out, "x", encoding="utf-8") as f:
             json.dump(data, f, indent=1)
             f.write("\n")
