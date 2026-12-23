@@ -94,8 +94,10 @@ vpn_up() {
 start_tunnel() { timeout -k 5 60 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null || true; }
 # Kills the network process, as Android ends it. Its tunnel comes back by itself, or by the start that follows, whichever is first.
 kill_network() { end_network_process "$PKG" || fail "the network process could not be ended"; }
-# The settings in memory, but for the count of the tunnel's own returns (ADR 0034), which a kill is meant to change.
-remembered() { sed -n 's/^settings-memory //p' <<<"$1" | grep -v '^network_state returns ' || true; }
+# The settings in memory, but for what moves by itself: the count of the tunnel's own returns (ADR 0034), which a kill is meant to
+# change, and the count of the questions to Android (ADR 0066), which a debug build keeps on every version. What the phone's own code
+# says (`owner_leak`) is to stay.
+remembered() { sed -n 's/^settings-memory //p' <<<"$1" | grep -vE '^network_state (returns|owner_questions[a-z_]*) ' || true; }
 # The notification of the sealed settings' loss (Notices.Kind.SETTINGS_LOST), as the notification service holds it.
 notice() {
     adb shell dumpsys notification --noredact </dev/null | tr -d '\r' |
@@ -218,10 +220,11 @@ within 20 running || fail "the network part's service does not answer with key A
 state=$(settings)
 grep -qx "settings-store open lost true" <<<"$state" || fail "with key A gone the store is not lost: $(grep '^settings-store' <<<"$state")"
 # The start after the loss writes the network part's state anew (m2): a new file with that alone, never the old one's,
-# told apart by its bytes (the review's E10: "sealed" alone said it of either).
+# told apart by its bytes (the review's E10: "sealed" alone said it of either). There too stands how many
+# questions Android 10, and a debug build's any Android, was asked, and what the phone's own code says (ADR 0066): no settings.
 grep -qxE "settings-file (absent|sealed)" <<<"$state" || fail "the file that cannot be opened stayed: $(grep '^settings-file' <<<"$state")"
 [ "$(sealed_sum)" != "$old_sum" ] || fail "the file that cannot be opened stayed: its bytes are the same"
-! grep -E '^settings-(memory|disk) ' <<<"$state" | grep -qvE '^settings-(memory|disk) network_state (always_on|lockdown|boot|returns) ' ||
+! grep -E '^settings-(memory|disk) ' <<<"$state" | grep -qvE '^settings-(memory|disk) network_state (always_on|lockdown|boot|returns|owner_(questions(_boot|_began|_until|_started|_missed|_a_day|_told)?|leak(_why|_of)?)) ' ||
     fail "a setting outlived its key: $(grep -E '^settings-(memory|disk) ' <<<"$state" | tr '\n' ' ')"
 has_file no_backup/network-settings.lost || fail "the loss was not marked"
 within 10 settings_held true || fail "the tunnel does not hold the apps after the loss"

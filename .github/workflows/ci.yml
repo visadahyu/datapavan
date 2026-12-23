@@ -432,6 +432,9 @@ jobs:
   #   own copy: a debugger over JDWP and a native tracer, a screenshot by the screenshot key, a recording by the
   #   project's MediaProjection fixture, and Advanced's network part reading itself (W9's threat model's fixes, M8;
   #   scripts/verify-own-copy.sh), each step required;
+  # - owners: what the network part still asks an Android 10 that loses a descriptor at each question whose a connection is,
+  #   and where flows without a name go after (ADR 0066, scripts/verify-owner-stages.sh), on Android 10 alone, so only in
+  #   the versions lane;
   # - wireguard: the network part's WireGuard upstream and the import of its configurations against the lab's peers of the
   #   kernel's WireGuard on the runner (scripts/verify-wireguard.sh, verify-wireguard-import.sh), only where the
   #   scope rule's WireGuard checks run, and in the weekly run.

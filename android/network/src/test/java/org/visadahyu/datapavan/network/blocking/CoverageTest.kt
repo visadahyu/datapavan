@@ -106,6 +106,16 @@ class CoverageTest {
         assertFalse(Handover.text(true, false, 0, covered, facts.decided, emptyMap(), emptyList()).contains(admob.host))
     }
 
+    /** Flows without a name are one more covered app from just before Android is asked no more, unsigned as the engine reads it. */
+    @Test
+    fun flowsWithoutANameAreCoveredWhereTheyAreToBe() {
+        assertEquals(setOf(10_123), Coverage.with(setOf(10_123), unnamed = false))
+        val covered = Coverage.with(setOf(10_123), unnamed = true)
+        assertEquals(setOf(10_123, Coverage.UNNAMED), covered)
+        val text = Handover.text(true, false, 0, covered, emptyMap(), emptyMap(), emptyList())
+        assertTrue(text, text.lines().contains("covered 4294967295 10123"))
+    }
+
     private companion object {
         const val SELF = 10_200
         const val PLAY = 10_100

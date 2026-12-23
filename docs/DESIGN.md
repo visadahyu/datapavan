@@ -654,8 +654,9 @@ UDP through a `UDP ASSOCIATE` whose connection stays open for the flow, by the n
 (`core/net/src/standins.rs`) or by address; a tool without UDP sends their UDP nowhere. Their lookups are
 answered by the engine (`core/net/src/answers.rs`): a stand-in for A, no data for AAAA, the name for a reverse
 lookup of a stand-in, and any other question from Quad9 through the tool, rebuilt without address hints.
-The tool's own traffic and the other apps' go directly; a flow whose app Android cannot name goes nowhere,
-since it could be either. A stopped tool gets the app an ICMP error, and nothing leaves directly. Chained
+The tool's own traffic and the other apps' go directly; while the chain sends any app, a flow whose app
+Android cannot name goes nowhere, since it could be either, but for an Android 10 that is no longer asked, where
+it goes through the tool ([ADR 0066](decisions/0066-android-10s-lost-descriptors.md)). A stopped tool gets the app an ICMP error, and nothing leaves directly. Chained
 flows reach the log with their app and bytes but no destination, unless the user asks for them. Every
 answer has a time to live of 0 while a chain is on, and direct apps' repeated lookups are answered from
 the engine's own cache (`core/net/src/dnscache.rs`), so the network's resolver is asked no more often than
@@ -1545,6 +1546,7 @@ Each decision is recorded in full, with context and consequences, as an ADR in
 | [0062](decisions/0062-transparency-log-of-releases.md) | The transparency log of releases: Sigsum, proofs delivered apart, checked on the phone with no network | Accepted |
 | [0063](decisions/0063-the-websites-news.md) | The website's news: what becomes an item, how often, how it is corrected, and how it is shown | Accepted |
 | [0064](decisions/0064-findings-in-other-makers-apps.md) | Findings in other makers' apps: who is told, and when they are published | Accepted |
+| [0066](decisions/0066-android-10s-lost-descriptors.md) | Android 10's lost descriptors: what is still asked of it, and until when | Proposed |
 
 ## 15. Names
 

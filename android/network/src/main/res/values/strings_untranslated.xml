@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The words of the tunnel's handover (2026-12-22): the notification while the tunnel is off after its process died or
+    The words of Android 10's lost descriptors (ADR 0066) and of the tunnel's handover (2026-12-22): the notification while the tunnel is off after its process died or
     Advanced was updated (Return.kt, ADR 0034), the list of apps left out and when it is changed (ADR 0041), each stretch
     without the VPN in "Now" (ADR 0044), and Android's own block in the setup checklist. In English only until ADR 0030's next
     round translates them into the seven other languages; the words then move into strings.xml. Until then the plain-language
@@ -59,4 +59,32 @@
     <!-- What it costs, and what it may not stop: lookups of names (Mullvad, 2024; ADR 0044). -->
     <string name="setup_block_price">Some lookups of names can still go out while the VPN is off or is set up again. While it is set up again, the phone has no internet for a moment. An app that you leave out of the VPN later cannot reach the internet at all.</string>
     <string name="setup_always_on_how_alone_quoted">When Datapavan is the phone\'s one VPN, open \"%1$s\", tap the settings of Datapavan Advanced, and turn on \"%2$s\". Android then starts Datapavan\'s VPN again when the phone restarts.</string>
+
+    <!-- Android 10's lost descriptors (ADR 0066), held to ADR 0025's words. -->
+    <string name="owners_channel">A restart Android 10 needs</string>
+    <string name="owners_title">This phone needs a system update, or a restart</string>
+    <string name="owners_cure">Google repaired an error in Android 10 in March 2020. A system update for this phone may hold the repair: look for one in Android\'s settings.</string>
+    <string name="owners_why">Each time Datapavan asks which app a connection belongs to, this phone\'s Android loses a little of the room it works in, and gets it back when the phone restarts. With none left, Android restarts by itself.</string>
+    <string name="owners_why_maybe">Datapavan can\'t read whether this phone\'s Android has the error. If it has, each question which app a connection belongs to costs Android a little of the room it works in, until the phone restarts. With none left, Android restarts by itself.</string>
+    <string name="owners_by">Restart the phone by %1$s. If it isn\'t restarted by then, Datapavan stops asking, so that Android keeps its room.</string>
+    <string name="owners_today">Restart the phone today. If it isn\'t restarted within a day, Datapavan stops asking, so that Android keeps its room.</string>
+    <string name="owners_soon">Restart the phone when you can, so that Android gets the room back.</string>
+    <string name="owners_unseen">Datapavan can\'t tell how many such questions this phone\'s Android was asked since it started, by Datapavan or by another VPN app. It takes the count as higher than what it saw. Restart the phone once, so that the count is whole.</string>
+    <string name="owners_unnamed">New connections have no app name until the restart: none of your choices needs one.</string>
+    <string name="owners_then">From then until a restart, new connections have no app name.</string>
+    <string name="owners_then_tool">From then until a restart, every app\'s new connections go through your tool, also those of apps that went directly. Apps you left out of Datapavan\'s VPN still go directly. The tool itself is left out of it meanwhile, and its own lookups go to the network.</string>
+    <string name="owners_then_tunnel">From then until a restart, every app\'s new connections go through your default WireGuard configuration. So do those of apps that went directly. Apps you left out of Datapavan\'s VPN still go directly.</string>
+    <string name="owners_then_nowhere">From then until a restart, apps have no connection: Datapavan can\'t tell which belong in your tool and which in a WireGuard configuration. Apps you left out of Datapavan\'s VPN still go directly.</string>
+    <!-- owners_then_locked, owners_stopped_locked: %1$s is Android's label of the switch that blocks connections without a VPN. -->
+    <string name="owners_then_locked">From then until a restart, apps have no connection. Android\'s \"%1$s\" is on, and lets no app out that is left out of Datapavan\'s VPN. Inside it, Datapavan can\'t tell your tool\'s own connections from the apps\'.</string>
+    <string name="owners_then_no_udp">What apps send over UDP, as many calls do, has no connection then, in any app: Datapavan sends no UDP through your tool.</string>
+    <string name="owners_then_blocking">Trackers are then blocked in every app, also in browsers and where you allowed them.</string>
+    <string name="owners_stopped">Datapavan no longer asks Android which app a connection belongs to. New connections have no app name until the phone restarts.</string>
+    <string name="owners_stopped_tool">Datapavan no longer asks Android which app a connection belongs to. Until the phone restarts, every app\'s new connections go through your tool. Apps you left out of Datapavan\'s VPN still go directly. The tool itself is left out of it, and its own lookups go to the network.</string>
+    <string name="owners_stopped_tunnel">Datapavan no longer asks Android which app a connection belongs to. Until the phone restarts, every app\'s new connections go through your default WireGuard configuration. Apps you left out of Datapavan\'s VPN still go directly.</string>
+    <string name="owners_stopped_nowhere">Datapavan no longer asks Android which app a connection belongs to. Until the phone restarts, apps have no connection: it can\'t tell which belong in your tool and which in a WireGuard configuration. Apps you left out of Datapavan\'s VPN still go directly.</string>
+    <string name="owners_stopped_locked">Datapavan no longer asks Android which app a connection belongs to. Until the phone restarts, apps have no connection. Android\'s \"%1$s\" is on, and lets no app out that is left out of Datapavan\'s VPN. Inside it, Datapavan can\'t tell your tool\'s own connections from the apps\'.</string>
+    <string name="owners_stopped_no_udp">What apps send over UDP, as many calls do, has no connection until then, in any app: Datapavan sends no UDP through your tool.</string>
+    <string name="owners_stopped_blocking">Trackers are blocked in every app until then, also in browsers and where you allowed them.</string>
+    <string name="owners_more">Datapavan\'s network screen says what this changes.</string>
 </resources>

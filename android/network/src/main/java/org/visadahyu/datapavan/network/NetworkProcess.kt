@@ -305,6 +305,8 @@ object NetworkProcess {
             // is refused until key A is gone, so that no write between seals under the key the wipe deletes (W9 parts 3
             // and 3b's review, S's minor 4).
             val sealed = SealedSettings.of(context)
+            // What was asked of Android 10 in this boot goes with them, in memory too, and is not written back (ADR 0066).
+            org.visadahyu.datapavan.network.owner.Owners.wiped()
             sealed.wipe()
             try {
                 // The frozen copy keeps the running tunnel's chain; the disk's goes.

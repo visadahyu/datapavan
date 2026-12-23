@@ -77,6 +77,7 @@ point 5), and holds them.
 | [0062](0062-transparency-log-of-releases.md) | The transparency log of releases: Sigsum, proofs delivered apart, checked on the phone with no network | Accepted |
 | [0063](0063-the-websites-news.md) | The website's news: what becomes an item, how often, how it is corrected, and how it is shown | Accepted |
 | [0064](0064-findings-in-other-makers-apps.md) | Findings in other makers' apps: who is told, and when they are published | Accepted |
+| [0066](0066-android-10s-lost-descriptors.md) | Android 10's lost descriptors: what is still asked of it, and until when | Proposed |
 
 ## Template
 

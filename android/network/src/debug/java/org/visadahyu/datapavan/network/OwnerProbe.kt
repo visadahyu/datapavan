@@ -5,6 +5,7 @@ import android.system.OsConstants
 import java.io.PrintWriter
 import java.net.InetSocketAddress
 import java.net.Socket
+import org.visadahyu.datapavan.network.owner.Owners
 
 /**
  * Debug builds only: the measurement of C1's step 1 (W9, the threat model's fixes; BRIEF-threat-model.md and its audit's
@@ -24,6 +25,7 @@ internal object OwnerProbe {
     private const val ROOT = 0
 
     fun dump(connectivity: ConnectivityManager, args: List<String>, writer: PrintWriter) {
+        OwnerFlood.dump(connectivity, args, writer)
         val at = args.indexOf("owner-probe").takeIf { it >= 0 } ?: return
         val host = args.getOrNull(at + 1)
         val port = args.getOrNull(at + 2)?.toIntOrNull()
@@ -42,7 +44,7 @@ internal object OwnerProbe {
     }
 
     private fun owner(connectivity: ConnectivityManager, local: InetSocketAddress, remote: InetSocketAddress): Int = try {
-        connectivity.getConnectionOwnerUid(OsConstants.IPPROTO_TCP, local, remote)
+        Owners.uid(connectivity, OsConstants.IPPROTO_TCP, local, remote)
     } catch (e: SecurityException) {
         -2
     } catch (e: IllegalArgumentException) {

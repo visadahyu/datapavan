@@ -337,6 +337,7 @@ private fun NowList(
             val app = byUid[uid]
             if (app != null) AppRow(context, app, window, view, onHistory, onLogSwitch, blockingActions, onChoice, onToolChoice)
         }
+        item { OwnerLines(always = false) }
         item { CannotSee() }
     }
 }
