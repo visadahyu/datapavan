@@ -165,10 +165,11 @@ small update; what it holds is in the [changelog](CHANGELOG.md), under Unrelease
 - **Cross-checks** (0.3.0). Datapavan's own records against Android's: sensor use, and Android's per-app
   data accounting against what the VPN saw. *Why:* a contradiction between two records is evidence, for
   example of traffic that went around the VPN.
-- **Unusual behaviour** (0.3.0). The shape of each app's traffic: a steady, audio-like upload, or large
-  uploads while the user only scrolled. Datapavan never decrypts what apps send. *Why:* content stays encrypted,
-  but its shape does not. A baseline learned on the phone only detects change, so uploads are also split
-  by destination and compared with the project's lab measurements.
+- **Traffic shapes** (0.3.0). What each app sends in the background, compared with what it sent on the other days
+  Datapavan keeps, and a steady upload stated by its rhythm and size only, for example many small packets a second for some
+  minutes, never by what it may carry. Datapavan never decrypts what apps send. *Why:* content stays encrypted, but its
+  shape does not. A baseline learned on the phone only detects change, so uploads are also split by kind of destination.
+  Comparing with the project's lab measurements comes later.
 - **Fuller blocking** (the milestone v0.3, not the release 0.3.0): network access per app, and "notifications yes, hidden uploads no", which allows
   an app the network only while it is on screen. *Why:* notifications arrive through the system's push service,
   so most apps need no connection of their own in the background.
