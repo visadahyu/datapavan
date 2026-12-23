@@ -6,6 +6,9 @@ missing (night.py). No seed is typed at night, so none is played twice, and what
     python3 -I lab/shapes/sets.py sizes training|heldout > SIZES.json       the sizes as proposed, to be changed and accepted
     python3 -I lab/shapes/sets.py reckon SIZES.json [--hours 9] [--emulators 4]     the hours, nights and disk they cost; writes nothing
     python3 -I lab/shapes/sets.py make SET SIZES.json --pool training|heldout --emulators N --hours H [--nights N] [--keep-back PER_MILLE]
+    python3 -I lab/shapes/sets.py study SET --emulators N --hours H [--only c01,c08] [--android 34] [--each N] [--trial]
+                                                         the list of the microphone's study: its sessions are situations.py's own. --trial: a part
+                                                         of it, to try the runner, which needs no registration and is no part of the study
     python3 -I lab/shapes/sets.py status SET             what is kept, void, given up and missing, by class and condition
     python3 -I lab/shapes/sets.py folders SET            the folders of the sessions kept, a line each
     python3 -I lab/shapes/sets.py registered SET         the sizes as a registration holds them ("sizes" of registration.json)
@@ -23,7 +26,8 @@ one night, beside whatever the computer did then. Within a night an emulator pla
 together, since another asks for another start; which of them comes first changes from night to night.
 
 **What a session became** is read from the ledgers of the runs in SET/runs. A session is kept once a try gave one that can be scored; it is given up
-after TRIES tries that did not, and then stays listed. A try that never began is none.
+after TRIES tries that did not, and then stays listed. A try that never began is none. In the study a situation ends, on its Android version, once a
+recording was missing twice from Android's list: what is left of it is given up.
 """
 import argparse
 import json
@@ -38,15 +42,18 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import classes  # noqa: E402
 import scoring  # noqa: E402
+import situations  # noqa: E402
 
 LIST = "set.tsv"
 TRIES = 3  # the first, and made again at most twice
 # A condition's keys, each with the base's value; android is the API level in a row and the label, as record.sh takes it.
 CONDITION = {"android": "34", "via": "direct", "link": "-", "over": "-", "screen": "on", "awake": "-"}
-VERSIONS = {"11": "30", "14": "34", "16": "36"}
+VERSIONS = {"11": "30", "12": "31", "14": "34", "16": "36"}
 # Measured on 2026-12-22: 5 s around a session of 300; and what a block takes before its first session, in s, rather more than less: its plans, 2 to 5
 # minutes, since every conversation is spoken and encoded, and the emulator's start, 3 to 6. BLOCK_MIN: night.py's blocks.
 AROUND, START, BLOCK_MIN = 6, 600, 180
+# A session of the study has more around it: its apps started and stopped, permissions, the observer's lists, a game that joins its server. Reckoned.
+STUDY_AROUND = 20
 KEPT_MB = 31  # an hour of sessions, their traces, logs and plans, in the mix of all classes (107 MB for 44 of 5 minutes)
 COLUMNS = ("place", "night", "emulator", "session", "class", "seed", "seconds", *CONDITION)
 STEADY = ("voice-20", "voice-40", "voice-60", "voice-tls", "game-sync-20", "game-sync-30", "game-sync-60", "game-input-60", "game-input-125", "datachannel-15",
@@ -134,6 +141,17 @@ def streams(parts):
     return out
 
 
+def study(only=None, android=None, each=None):
+    """The microphone's study as streams: (situation, condition): (sessions, seconds)."""
+    out = {}
+    for session in situations.sessions():
+        name, api, k = session.split("-")
+        if (not only or name in only) and (not android or api[1:] in android) and (not each or int(k) <= each):
+            key = (name, whole({"android": api[1:]}))
+            out[key] = (out.get(key, (0,))[0] + 1, situations.length(int(name[1:]))[2] + STUDY_AROUND - AROUND)
+    return out
+
+
 def spread(many, lot):
     """Every session of the streams in the set's order, as (class, condition, seconds): the k-th of n in the k-th of n equal parts."""
     out = []
@@ -179,9 +197,9 @@ def deal(sessions, night, emulators):
     return out
 
 
-def make(parts, emulators, hours, nights=None, first=None, back_pm=100, seed="set"):
-    """The rows of a set. `first`: by class, the seed its sessions begin at."""
-    first, order = first or {}, spread(streams(parts), random.Random(f"{seed}"))
+def make(parts, emulators, hours, nights=None, first=None, back_pm=100, seed="set", many=None):
+    """The rows of a set. `first`: by class, the seed its sessions begin at. `many`: the study's streams in place of parts."""
+    first, order = first or {}, spread(many or streams(parts), random.Random(f"{seed}"))
     room = (hours * 3600 - START * math.ceil(hours * 60 / BLOCK_MIN)) * (1000 - back_pm) / 1000 * emulators
     if room <= 0 or not order:
         raise SetError("no time, or no sessions")
@@ -197,6 +215,11 @@ def make(parts, emulators, hours, nights=None, first=None, back_pm=100, seed="se
     rows, seeds = [], Counter()
     for night, sessions in enumerate(cut):
         for e, (name, condition, seconds) in deal(sessions, night, emulators):
+            if many:
+                seeds[(name, condition[0])] += 1
+                number = seeds[(name, condition[0])]
+                rows.append(Row(len(rows), night, e, f"{name}-a{condition[0]}-{number}", name, number, seconds, condition))
+                continue
             number = first.get(name, 1) + seeds[name]
             seeds[name] += 1
             over = dict(zip(CONDITION, condition))["over"]
@@ -237,7 +260,7 @@ def read(folder):
             facts[key] = value
         elif line != "\t".join(COLUMNS):
             rows.append(row(line))
-    if facts.get("pool") not in scoring.SPLITS or int(facts.get("sessions", -1)) != len(rows) or len({r.session for r in rows}) != len(rows):
+    if facts.get("pool") not in (*scoring.SPLITS, "study") or int(facts.get("sessions", -1)) != len(rows) or len({r.session for r in rows}) != len(rows):
         raise SetError("a set cut short, or of no pool, or with one session twice")
     return facts, rows
 
@@ -270,6 +293,7 @@ def became(folder, rows):
     for run in runs(folder):
         for at, name, _, _, what in scoring.ledger([os.path.join(run, "sessions", "x")]):
             words[name].append((at, what))
+    unlisted = Counter((r.name, r.condition[0]) for r in rows for _, what in words[r.session] if scoring.UNLISTED in what)
     for r in rows:
         last = {}
         failed = 0
@@ -281,6 +305,8 @@ def became(folder, rows):
             out[r.session] = ("kept", os.path.join(kept[0], r.session))
         elif failed >= TRIES:
             out[r.session] = ("given up", words[r.session][-1][1])
+        elif unlisted[(r.name, r.condition[0])] >= 2:
+            out[r.session] = ("given up", f"its situation ended: recordings {scoring.UNLISTED}")
         else:
             out[r.session] = ("missing", failed)
     return out
@@ -363,12 +389,29 @@ def main(argv=None):
         if name == "make":
             p.add_argument("--pool", choices=("training", "heldout", "trial"), required=True)
             p.add_argument("--nights", type=int)
+    p = commands.add_parser("study")
+    p.add_argument("set")
+    p.add_argument("--emulators", type=int, default=2)
+    p.add_argument("--hours", type=float, default=9)
+    p.add_argument("--only")
+    p.add_argument("--android")
+    p.add_argument("--each", type=int)
+    p.add_argument("--trial", action="store_true")
     for name in ("status", "folders", "registered"):
         commands.add_parser(name).add_argument("set")
     args = parser.parse_args(argv)
     try:
         if args.command == "sizes":
             print(json.dumps(sizes(args.pool), indent=1))
+        elif args.command == "study":
+            part = args.only or args.android or args.each
+            if part and not args.trial:
+                raise SetError("a part of the study is a trial: --trial")
+            many = study(args.only and args.only.split(","), args.android and args.android.split(","), args.each)
+            rows = make(None, args.emulators, args.hours, back_pm=50, seed="study", many=many)
+            nights = rows[-1].night + 1
+            write(args.set, "study", rows, {"sessions": len(rows), "nights": nights, "emulators": args.emulators, "hours": f"{args.hours:g}", "trial": "yes" if args.trial else "no"})
+            print(f"{len(rows)} sessions, {sum(cost(r.seconds) for r in rows) / 3600:.1f} hours with what is around them: {nights} nights of {args.hours:g} hours with {args.emulators} emulators")
         elif args.command in ("make", "reckon"):
             with open(args.sizes, encoding="utf-8") as f:
                 parts = json.load(f)

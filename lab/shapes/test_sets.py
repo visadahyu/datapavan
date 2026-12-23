@@ -12,6 +12,7 @@ import classes
 import plans
 import scoring
 import sets
+import situations
 from sets import SetError
 
 HOURS, EMULATORS = 9, 4
@@ -83,9 +84,17 @@ class Made(unittest.TestCase):
         self.assertEqual(sets.make(sets.sizes("training"), EMULATORS, HOURS), self.sets["training"])
         self.assertNotEqual(sets.make(sets.sizes("training"), EMULATORS, HOURS, seed="other"), self.sets["training"])
 
+    def test_the_study(self):
+        rows = sets.make(None, 2, 9, back_pm=50, seed="study", many=sets.study())
+        self.assertEqual({r.session for r in rows}, set(situations.sessions()))
+        self.assertEqual((len(rows), max(r.night for r in rows), {r.setup[0] for r in rows}), (227, 0, {"30", "31", "34", "36"}))
+        for r in rows:
+            self.assertTrue(r.session.startswith(f"{r.name}-a{r.setup[0]}-"))
+        self.assertEqual(len(sets.make(None, 2, 1, many=sets.study(["c01", "c13"], ["30", "31"], 1))), 3)
+
     def test_refused(self):
         good = {"classes": ["mqtt"], "sessions": 2, "seconds": 300, "conditions": [{}]}
-        for bad in ({"classes": ["walkie"]}, {"classes": ["mqtt", "mqtt"]}, {"sessions": 0}, {"seconds": 1.5}, {"conditions": [{"wind": "north"}]}, {"conditions": [{"android": "12"}]},
+        for bad in ({"classes": ["walkie"]}, {"classes": ["mqtt", "mqtt"]}, {"sessions": 0}, {"seconds": 1.5}, {"conditions": [{"wind": "north"}]}, {"conditions": [{"android": "13"}]},
                     {"conditions": [{"link": "loss-99"}]}, {"conditions": [{}, {"android": "14"}]}, {"conditions": [{"screen": "dim"}]}):
             with self.assertRaises(SetError, msg=bad):
                 sets.make([{**good, **bad}], 1, 9)
@@ -165,6 +174,16 @@ class Kept(unittest.TestCase):
         due = sets.next_block(rows, state, set(), 0, rows[0].emulator, 9 * 3600, 9 * 3600)
         self.assertFalse({a, c, f} & {r.session for r in due})
         self.assertEqual(len({r.setup for r in due}), 1)
+
+    def test_a_situation_that_ends(self):
+        # Twice missing from Android's list on Android 14: its third session is not played there, and is on Android 11.
+        self.assertEqual(self.said("study", self.set, "--only", "c01", "--trial")[0], 0)
+        rows = sets.read(self.set)[1]
+        for k in (1, 2):
+            self.told("api34-20270101T000000Z-5580", f"c01-a34-{k}", f"not kept: a recording of A is {scoring.UNLISTED}", label=False)
+        state = sets.became(self.set, rows)
+        self.assertEqual((state["c01-a34-3"][0], state["c01-a34-1"][0], state["c01-a30-3"]), ("given up", "given up", ("missing", 0)))
+        self.assertIn("a part of the study is a trial", self.said("study", self.set + "2", "--only", "c01")[2])
 
     def test_the_next_block(self):
         rows = sets.make(sets.sizes("training"), 2, 3)

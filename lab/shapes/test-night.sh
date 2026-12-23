@@ -79,6 +79,16 @@ case_a_refused_start() {
     begin; echo 57 >"$ST/free"; (sleep 9; rm "$ST/free") & night; wait; code 0; all_kept
     [ "$(grep -c "exit 1: refused: 57 GB of disk free" "$SET/night.log")" -ge 4 ] || bad "not refused, or given up: $(cat "$SET/night.log")"
 }
+# The microphone's study: a part of it on two versions side by side; and one that had to stop is not begun again before somebody read why.
+case_the_study() {
+    ST=$T/state-$NAME SET=$T/root/build/shapes-sets/$NAME
+    mkdir -p "$ST/5580" "$ST/5582" "$T/root/build/shapes-sets"; echo 18850 >"$ST/5580/peer"; echo 18860 >"$ST/5582/peer"
+    export ANDROID_HOME=$T/sdk SHAPES_FAKE_SDK=$ST
+    python3 -I -B "$T/root/lab/shapes/sets.py" study "$SET" --only c07,c10,c15 --android 31,34 --each 1 --trial --emulators 2 --hours 1 >"$T/out" 2>&1 && python3 -I -B "$T/root/lab/shapes/night.py" freeze "$SET" --apk "$T/apk/a.apk" >>"$T/out" 2>&1 || bad "no set"
+    night; code 3; status >"$T/out"; says "# study: 5 sessions, 4 kept, 0 given up, 1 missing"; log "1 sessions with programs of other makers are left out"
+    echo "a stream of the emulator's records" >"$SET/stop"; night; code 1; says "it stopped, and not by hand: a stream of the emulator's records"
+    sed -i 's/^# trial yes/# trial no/' "$SET/set.tsv"; rm "$SET/stop"; night; code 1; says "the study is registered before its night"
+}
 case_refused() {
     begin
     no() { [ "$CODE" = 1 ] || bad "exit $CODE"; says "$1"; }

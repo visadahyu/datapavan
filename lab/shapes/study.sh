@@ -44,6 +44,9 @@ make_plans() {
         [ "$(of_cell "$name" android)" = "$API" ] || refuse "$name is not of API $API"
         printf '%s\t%s\t-\ton\t-\n' "$name" "$(of_cell "$name" seconds)"
     done >"$W/sessions.txt"
+    # The lane guard of this computer sees a command, and not what a script installs within it: so the script asks for the word itself.
+    { ! needs mumla && ! needs luanti; } || [ "${WITH_PROGRAMS:-}" = yes ] ||
+        refuse "these sessions install programs of other makers: only by the maintainer's word for these two files (WITH_PROGRAMS=yes, programs.sh)"
 }
 of_cell() { sed -n "s/^$2\t//p" "$W/plans/$1.cell"; }
 # The session's apps, a line each: letter, who, place, sound, played.
@@ -51,6 +54,10 @@ apps_of() { of_cell "$1" app; }
 needs() { grep -qE "^app	.	$1	" "$W"/plans/*.cell; }
 tell() { study tell "$W/sessions" "$1" "$2"; }
 close_ledger() { WHOLE=$(study close "$W/sessions" "$W/sessions.txt" "${HALT:-the run ended before it}"); }
+# A situation ends once a recording was missing twice from Android's list; sets.py says the same of the nights after.
+skip() {
+    [ "$(grep -c "^${1%%-*}-.*not in Android's list of recordings" "$W/sessions/ledger.tsv" 2>/dev/null)" -ge 2 ] && echo "its situation ended"
+}
 # Ends the run, and the study with it.
 stop_study() {
     HALT="the study stops: $1"
