@@ -48,11 +48,28 @@ internal sealed interface SensorRecord {
     ) : SensorRecord
 
     /**
-     * One that a call touches, or that a mode any app can set may have made a call's: on the day it ended, with no time.
-     * Whole minutes, rounded up, all of them on this one day, since how they fall on two days would date an edge at
-     * midnight; no source nor camera; and its candidates with no reasons, since the flows say when an app was in use.
+     * All else of a day that the log ran for hours of ([org.visadahyu.datapavan.network.sensors.SensorHistory]): one for each
+     * such day, whatever is in it, and as long as any other ([LENGTHS]), so that on a locked phone too no row tells of a call.
+     * It has no time.
      */
-    data class Untimed(
+    data class Day(
+        /** How many uses ran under the phone's own call mode, and for how long: of those alone that have no [Session]. */
+        val recordings: Int,
+        val microphoneMinutes: Int,
+        val cameras: Int,
+        val cameraMinutes: Int,
+        /** How many uses of the day have no record, there having been too many. */
+        val leftOut: Int,
+        val touched: List<Touched>,
+        val running: List<Running>,
+    ) : SensorRecord
+
+    /**
+     * The uses that a call touches, or that a mode any app can set may have made a call's, and whose most likely app is the
+     * same: how many they were is not told. Minutes in coarse steps, rounded up; the candidates of all of them, with no
+     * reasons, since the connections say when an app was in use.
+     */
+    data class Touched(
         val kind: SensorKind,
         /** Outside the phone's own call. */
         val outsideMinutes: Int,
@@ -61,20 +78,10 @@ internal sealed interface SensorRecord {
         /** Of those two, how long Android gave it silence. */
         val silencedMinutes: Int,
         val inferred: Inferred,
-    ) : SensorRecord
+    )
 
-    /**
-     * What ran under the phone's own call mode on this day, all noughts where nothing did: one for each day that ended
-     * while the log ran, always of the same length.
-     */
-    data class Calls(
-        val recordings: Int,
-        val microphoneMinutes: Int,
-        val cameras: Int,
-        val cameraMinutes: Int,
-        /** How many uses of the day have no record, in a call or not, there having been too many. */
-        val leftOut: Int,
-    ) : SensorRecord
+    /** What still ran as the day ended, by its most likely app: its times, if it has any, come when it is over. */
+    data class Running(val kind: SensorKind, val inferred: Inferred)
 
     /** The record as it is sealed. */
     fun bytes(): ByteArray {
@@ -88,11 +95,17 @@ internal sealed interface SensorRecord {
                 b.put(if (silence == null) 0 else code(SILENCES, silence))
                 apps(b, inferred)
             }
-            is Untimed -> {
-                b.put(UNTIMED).put(code(KINDS, kind)).putInt(outsideMinutes).putInt(maybeMinutes).putInt(silencedMinutes)
-                apps(b, inferred)
+            is Day -> {
+                b.put(DAY).putInt(recordings).putInt(microphoneMinutes).putInt(cameras).putInt(cameraMinutes).putInt(leftOut)
+                b.put(size(touched))
+                for (one in touched) {
+                    b.put(code(KINDS, one.kind)).putInt(one.outsideMinutes).putInt(one.maybeMinutes).putInt(one.silencedMinutes)
+                    apps(b, one.inferred)
+                }
+                b.put(size(running))
+                for (one in running) apps(b.put(code(KINDS, one.kind)), one.inferred)
+                return b.array().copyOf(lengthOf(b.position()))
             }
-            is Calls -> b.put(CALLS).putInt(recordings).putInt(microphoneMinutes).putInt(cameras).putInt(cameraMinutes).putInt(leftOut)
         }
         return b.array().copyOf(b.position())
     }
@@ -103,8 +116,7 @@ internal sealed interface SensorRecord {
         fun of(inferred: Inferred) = inferred.candidates.sumOf { of(it.app) }
         return BESIDE_TEXTS + when (this) {
             is Session -> of(camera.orEmpty()) + of(inferred)
-            is Untimed -> of(inferred)
-            is Calls -> 0
+            is Day -> touched.sumOf { BESIDE_TEXTS + of(it.inferred) } + running.sumOf { BESIDE_TEXTS + of(it.inferred) }
         }
     }
 
@@ -114,8 +126,15 @@ internal sealed interface SensorRecord {
         const val VERSION: Byte = 1
 
         private const val SESSION: Byte = 1
-        private const val UNTIMED: Byte = 2
-        private const val CALLS: Byte = 3
+        private const val DAY: Byte = 2
+
+        /**
+         * How long a day's record is: the first of these that holds it, the rest noughts; one longer than the last, a multiple of
+         * that. The first is far more than the days measured need: some fifty apps' names.
+         */
+        val LENGTHS = listOf(2_048, 8_192, 32_768, 131_072)
+
+        private fun lengthOf(needed: Int): Int = LENGTHS.firstOrNull { needed <= it } ?: LENGTHS.last().let { (needed + it - 1) / it * it }
 
         // Each code is the place in its list, from 1: a new one goes last, and none is ever moved.
         private val KINDS = listOf(SensorKind.MICROPHONE, SensorKind.CAMERA)
@@ -161,8 +180,16 @@ internal sealed interface SensorRecord {
                         apps(b, reasons = true),
                     )
                 }
-                UNTIMED -> Untimed(of(KINDS, b.get()), count(b), count(b), count(b), apps(b, reasons = false))
-                CALLS -> Calls(count(b), count(b), count(b), count(b), count(b))
+                DAY -> {
+                    val day = Day(
+                        count(b), count(b), count(b), count(b), count(b),
+                        List(b.get().toInt() and 0xff) { Touched(of(KINDS, b.get()), count(b), count(b), count(b), apps(b, reasons = false)) },
+                        List(b.get().toInt() and 0xff) { Running(of(KINDS, b.get()), apps(b, reasons = false)) },
+                    )
+                    require(bytes.size == lengthOf(b.position()))
+                    while (b.hasRemaining()) require(b.get().toInt() == 0)
+                    day
+                }
                 else -> null
             }
             record.takeIf { !b.hasRemaining() }
@@ -175,6 +202,8 @@ internal sealed interface SensorRecord {
         private fun <T> code(list: List<T>, value: T): Byte = (list.indexOf(value) + 1).also { require(it > 0) { "no code" } }.toByte()
 
         private fun <T> of(list: List<T>, code: Byte): T = requireNotNull(list.getOrNull(code - 1))
+
+        private fun size(list: List<*>): Byte = list.size.also { require(it <= 255) }.toByte()
 
         private fun count(b: ByteBuffer): Int = b.int.also { require(it >= 0) }
 
@@ -191,7 +220,7 @@ internal sealed interface SensorRecord {
         }
 
         private fun apps(b: ByteBuffer, inferred: Inferred) {
-            b.put(code(BASES, inferred.basis)).putInt(inferred.more).put(inferred.candidates.size.also { require(it <= 255) }.toByte())
+            b.put(code(BASES, inferred.basis)).putInt(inferred.more).put(size(inferred.candidates))
             for (app in inferred.candidates) {
                 val why = app.reasons.sumOf { 1 shl REASONS.indexOf(it) }
                 b.put((why or if (app.granted) GRANTED else 0).toByte())
@@ -224,8 +253,11 @@ internal sealed interface SensorRecord {
     }
 }
 
-/** A row the connection log writes beside the engine's records, filed under [day]: no app's, since it may name several. */
-internal class HeldRow(val day: Long, val bytes: ByteArray)
+/**
+ * A row the connection log writes beside the engine's records, filed under [day]: no app's, since it may name several.
+ * [ofWholeDay], where it is a day's record, which comes once the day is over.
+ */
+internal class HeldRow(val day: Long, val bytes: ByteArray, val ofWholeDay: Boolean = false)
 
 /** Who holds rows for the connection log until it writes ([ConnectionLog.beside]): the sensor log. Asked on the log's own thread. */
 internal interface HeldRows {

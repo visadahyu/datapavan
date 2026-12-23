@@ -98,9 +98,11 @@ internal object SensorSpike {
         // An empty batch, with which what is due goes, whether or not an app was online meanwhile.
         log.write(ByteArray(0))
         val read = listOf(log.today() - 1, log.today()).map { it to log.sensors(it) }
-        writer.println("sensor-history ${if (read.any { it.second == null }) "locked" else "open"}")
+        // The local day now, and how far it is from UTC, so that the check can tell a row's day and whether it is over.
+        val offset = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())
+        writer.println("sensor-history ${if (read.any { it.second == null }) "locked" else "open"} today=${log.today()} offset_ms=$offset")
         for ((day, rows) in read) rows.orEmpty().forEach { row ->
-            writer.println(ProductDump.row(day, row) { app -> if (emulator()) app else SensorFormat.redacted(app, named) })
+            ProductDump.row(day, row) { app -> if (emulator()) app else SensorFormat.redacted(app, named) }.forEach(writer::println)
         }
     }
 

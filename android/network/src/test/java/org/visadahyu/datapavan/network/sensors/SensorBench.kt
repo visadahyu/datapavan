@@ -38,8 +38,8 @@ internal class SensorBench(
     var mode = mode
         private set
 
-    /** What the log handed over, and how many readings of the usage events were made. */
-    val days = mutableListOf<CallDay>()
+    /** What the log handed over, the days that began among them, and how many readings of the usage events were made. */
+    val days = mutableListOf<Long>()
     val uses = mutableListOf<SensorUse>()
     var readings = 0
         private set
@@ -87,9 +87,9 @@ internal class SensorBench(
 
     /** The product's own queue for the sealed history, which notes here what the log hands it. */
     private val history = object : SensorHistory(clock) {
-        override fun day(over: CallDay) {
-            days += over
-            super.day(over)
+        override fun turn(day: Long) {
+            days += day
+            super.turn(day)
         }
 
         override fun use(use: SensorUse) {

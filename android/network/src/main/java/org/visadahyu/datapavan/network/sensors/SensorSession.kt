@@ -71,18 +71,20 @@ data class SensorSession(
 )
 
 /**
- * One recording, or one use of a camera, whole, once it is over and its apps are told: what the history may write of it
- * (ADR 0060, decision 3, amended 2026-12-22), and nothing it may not. One that began before a call and ended after it is
- * one, with its own two times, and nothing here says that a call was up: so it has no minutes, which would leave out the
- * call's, and no time of a silence, since Android silences a recording as a call begins. One with an edge inside a call, or
- * within [SensorLog.NEAR_CALL_MS] of one or of the ring before it, or begun within [Candidates.RECENT_MS] after one, has no
- * time, since that edge would be the call's: only its days, its candidates and its minutes, to be written with the day's
- * record.
+ * One use of the microphone or of a camera, whole, once it is over and its apps are told: what the history may write of it
+ * (ADR 0060, decision 3, amended 2026-12-22 and 2026-12-23), and nothing it may not. **Recordings of one source that follow
+ * each other within [SensorLog.NEAR_CALL_MS] and may be one app's are one use,** and so are a camera's: else the pieces
+ * missing among a recorder's would show when a call was. One that began before a call and ended after it has its own two
+ * times, and nothing here says that a call was up: so it has no minutes, which would leave out the call's, and no silence
+ * that a call may have brought. One with an edge inside a call, or within [SensorLog.NEAR_CALL_MS] of one or of the ring
+ * before it, or begun within [Candidates.RECENT_MS] after one, has no time, since that edge would be the call's: only its
+ * day, its candidates and its minutes, to be written with the day's record.
  */
 data class SensorUse(
     val kind: SensorKind,
     val source: Int?,
     val camera: String?,
+    /** With its times, of the pieces begun away from any call alone: more would tell of the call. */
     val inferred: Inferred,
     /** Whether Android gave a recording silence: with its times, away from any call alone; null for a camera. */
     val silence: Silence?,
@@ -94,12 +96,17 @@ data class SensorUse(
     val endDay: Long,
     /** Where it has no times, how long it ran on each local day, in order. */
     val days: List<UseDay>,
+    /** Where it has no times, when it ran under the phone's own call mode, by the time since the phone started: for the day's count. */
+    val inCalls: List<Span> = emptyList(),
 ) {
     data class Times(val start: Moment, val startedBy: Edge, val end: Moment, val endedBy: Edge)
 
+    /** From [from] to [until], in milliseconds since the phone started. */
+    data class Span(val from: Long, val until: Long)
+
     enum class Silence { NEVER, PARTLY, THROUGHOUT }
 
-    /** Whether the history has a row of it beside the day's counts: not where all of it ran under the phone's own call mode. */
+    /** Whether the history tells of its apps: not where all of it ran under the phone's own call mode. */
     val hasRow: Boolean get() = times != null || days.any { it.outsideMs + it.maybeMs > 0 }
 }
 
@@ -139,9 +146,9 @@ data class ScreenOffUse(
 )
 
 /**
- * The sessions under the phone's own call mode on one local day (days since 1970): how many recordings and cameras ran,
- * and how long, with no time and no candidate, so that the history never becomes a record of the user's calls (ADR 0060,
- * decision 3). A session that runs over midnight counts on both days, each with its own minutes.
+ * The sessions under the phone's own call mode on one local day (days since 1970), for the screens, in memory alone: how many
+ * recordings and cameras ran, and how long. A session that runs over midnight counts on both days, each with its own minutes.
+ * The history's count is another ([SensorHistory]): it leaves out the uses that have their times there.
  */
 data class CallDay(
     val day: Long,

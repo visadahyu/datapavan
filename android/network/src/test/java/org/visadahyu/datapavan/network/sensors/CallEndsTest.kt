@@ -144,7 +144,7 @@ class CallEndsTest {
         phone.snapshot()
         val use = phone.uses.last()
         assertNull(use.times)
-        assertEquals(3_600_000L, use.days.sumOf { it.maybeMs })
+        assertEquals("with the call's own, which it follows at once: the same app may have made both", 56_000L + 3_600_000L, use.days.sumOf { it.maybeMs })
         assertTrue(FIXTURE in use.inferred.candidates.map { it.app })
         // Its own end is a sign like the call's: what records after it counts again.
         phone.recordings(sound(18))
@@ -173,7 +173,7 @@ class CallEndsTest {
      * the screen off. The normal mode after the long IMO call is not in the run's files, which keep only its cases' windows,
      * and is put a second after that recording's end. The minutes of the carrier's two recordings are a call's to their end, the others' none, and in the
      * history the carrier's have no time and each messenger's its own, but for the two parts of a WhatsApp call made half a
-     * minute after the first carrier's: the call's screen was still among the apps just left.
+     * minute after the first carrier's: the call's screen was still among the apps just left. Two of IMO's, six seconds apart, are one.
      */
     @Test
     fun theA56sCallsAsAndroidToldThem() {
@@ -204,7 +204,7 @@ class CallEndsTest {
         assertEquals(9, off.events)
         assertEquals(listOf(16257, 16537), phone.sessions().filter { it.inCall != InCall.NO }.map { it.audioSession })
         assertEquals("the carrier's two alone may have been a call's", carriers, phone.uses.sumOf { use -> use.days.sumOf { it.maybeMs } })
-        assertEquals(listOf(true, true, true, false, false, false, false, false, false, false, true), phone.uses.map { it.times == null })
+        assertEquals(listOf(true, true, true, false, false, false, false, false, false, true), phone.uses.map { it.times == null })
         assertEquals("no recording ran under the phone's own mode", 0, phone.snapshot().calls!!.recordings)
     }
 

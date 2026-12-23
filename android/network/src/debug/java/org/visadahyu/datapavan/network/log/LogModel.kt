@@ -49,7 +49,8 @@ import org.visadahyu.datapavan.network.sensors.UseDay
  *   whole or not at all, and if not at all, the log counted a failure;
  * - nothing is counted as a failure while nothing fails, and nothing the log does ends the process;
  * - the sensor log's records are held to all of this too, and neither kind is ever read as the other: a use with its times is
- *   in the file from the next write, cut at each midnight; one without, and its day's record, only from the first write a
+ *   in the file from the next write, cut at each midnight; a day's record, with all else of it, only where the log ran for six
+ *   hours of the day, never with a retention of a day, of one length, and from the end of a tunnel or the first write a
  *   quarter of an hour after that day's end, once the usage events of that time were read, the day's record first and the
  *   others by their bytes; and what waited at a wipe, at a restart or before a retention was chosen, never.
  */
@@ -173,18 +174,61 @@ private class Run(private val context: Context, private val seed: Long, private 
             wrote = true
         }
 
-        override fun forget() = history.forget()
+        override fun forget() = if (profile) history.forget() else history.begin(today())
     }
 
-    /** [calls], the day's count and its minutes: the sums of the draws' numbers and of their squares, so that no two days have the same. */
-    private class WaitingDay(var calls: Pair<Int, Int>? = null, val untimed: MutableList<SensorRecord> = mutableListOf())
+    /** A day of the plain model: how long the log ran, and all that its record is to say, in sets and sums. */
+    private class WaitingDay {
+        var ran = 0L
+        val counted = SensorKind.entries.associateWith { HashSet<Long>() }
+        val uses = SensorKind.entries.associateWith { 0 }.toMutableMap()
+        val touched = sortedMapOf<Pair<SensorKind, String>, LongArray>(compareBy({ it.first }, { it.second }))
+        val running = java.util.TreeSet<Pair<SensorKind, String>>(compareBy({ it.first }, { it.second }))
+
+        fun add(other: WaitingDay) {
+            for (kind in SensorKind.entries) {
+                counted.getValue(kind) += other.counted.getValue(kind)
+                uses[kind] = uses.getValue(kind) + other.uses.getValue(kind)
+            }
+            for ((most, ms) in other.touched) touched.getOrPut(most) { LongArray(3) }.let { for (i in ms.indices) it[i] += ms[i] }
+            running += other.running
+        }
+
+        /** Whole minutes, in the steps the record says them in. */
+        private fun steps(minutes: Long): Int = when {
+            minutes <= 1 -> minutes
+            minutes <= 5 -> 5
+            minutes <= 15 -> 15
+            minutes <= 30 -> 30
+            else -> (minutes + 59) / 60 * 60
+        }.toInt()
+
+        fun record(): SensorRecord.Day {
+            fun app(name: String) = Inferred(Basis.EVENTS, listOf(Candidate(name, emptySet(), granted = true)))
+            val (microphone, camera) = SensorKind.MICROPHONE to SensorKind.CAMERA
+            return SensorRecord.Day(
+                uses.getValue(microphone), counted.getValue(microphone).size, uses.getValue(camera), counted.getValue(camera).size, 0,
+                touched.map { (most, ms) -> SensorRecord.Touched(most.first, steps(ms[0]), steps(ms[1]), steps(ms[2]), app(most.second)) },
+                running.map { SensorRecord.Running(it.first, app(it.second)) },
+            )
+        }
+    }
 
     private val waitingTimed = mutableListOf<Triple<Int, Long, Long>>()
+
+    /** The days that are over and wait for their record, and the one the log runs in; null while ADR 0047's profile is on. */
     private val waitingDays = sortedMapOf<Long, WaitingDay>()
+    private var openDay: WaitingDay? = null
     private var sensorDay = 0L
+
+    /** The wall clock and the time gone by as the sensor log last looked, for the hours it ran, and the time gone by now. */
+    private var lookedWall = 0L
+    private var lookedElapsed = 0L
+    private var elapsed = 0L
     private val expectedSensors = mutableListOf<ExpectedSensor>()
     private val goneSensors = HashSet<SensorRecord>()
     private var sensorId = 1
+    private var ending = ""
     private var sensorRows = 0
 
     /** Failures of the logs this run closed, and of the one open. */
@@ -204,7 +248,7 @@ private class Run(private val context: Context, private val seed: Long, private 
         log.retentionDays = stored
         // A retention chosen after none forgets what waits: done before anything does.
         log.settle(SETTLE)
-        sensorDay = today()
+        beginDay()
         try {
             for (step in 1..steps) {
                 if (step % 10 == 0) state.set("log-model running seed $seed step $step/$steps")
@@ -314,10 +358,20 @@ private class Run(private val context: Context, private val seed: Long, private 
 
     private fun startOf(day: Long) = LocalDate.ofEpochDay(day).atStartOfDay(clock.zone).toInstant().toEpochMilli()
 
+    /** The history begins now, and the hours of its first day count from here. */
+    private fun beginDay() {
+        history.begin(today())
+        openDay = WaitingDay()
+        sensorDay = today()
+        lookedWall = clock.now
+        lookedElapsed = elapsed
+    }
+
     /** A recording or a camera that ended now: with its times, up to three days long, or without. */
     private fun use() {
-        val id = sensorId++
         turnDay()
+        val waits = openDay ?: return
+        val id = sensorId++
         val apps = Inferred(Basis.EVENTS, listOf(Candidate("app.$id", setOf(Reason.SERVICE), granted = true)))
         if (sensorRandom.nextBoolean()) {
             val length = when (sensorRandom.nextInt(3)) {
@@ -331,22 +385,54 @@ private class Run(private val context: Context, private val seed: Long, private 
             waitingTimed += Triple(id, clock.now - length, clock.now)
             note("use timed $id ${length / MINUTE}m")
         } else {
-            val day = UseDay(today(), outsideMs = id * MINUTE)
-            history.use(SensorUse(SensorKind.MICROPHONE, 1, null, apps, SensorUse.Silence.NEVER, null, true, false, today(), listOf(day)))
-            val kept = apps.copy(candidates = apps.candidates.map { it.copy(reasons = emptySet()) })
-            waitingDays.getOrPut(today(), ::WaitingDay).untimed += SensorRecord.Untimed(SensorKind.MICROPHONE, id, 0, 0, kept)
+            // Of a few apps, so that several of a day are told together; in a call for some minutes, two at once now and then.
+            val kind = SensorKind.entries[sensorRandom.nextInt(2)]
+            val app = "touched.${sensorRandom.nextInt(3)}"
+            val ms = LongArray(3) { sensorRandom.nextLong(0, 50) }
+            if (ms[0] + ms[1] == 0L) ms[0] = 1
+            val from = sensorRandom.nextLong(0, 200)
+            val until = from + sensorRandom.nextLong(0, 40)
+            val inCalls = if (sensorRandom.nextBoolean()) listOf(SensorUse.Span(from * MINUTE, until * MINUTE)) else emptyList()
+            val names = apps.copy(candidates = listOf(Candidate(app, setOf(Reason.SERVICE), granted = true)))
+            val day = UseDay(today(), ms[0] * MINUTE, ms[1] * MINUTE, ms[2] * MINUTE)
+            history.use(SensorUse(kind, null, null, names, null, null, true, false, today(), listOf(day), inCalls))
+            waits.touched.getOrPut(kind to app) { LongArray(3) }.let { for (i in ms.indices) it[i] += ms[i] }
+            if (inCalls.isNotEmpty()) {
+                waits.uses[kind] = waits.uses.getValue(kind) + 1
+                waits.counted.getValue(kind) += from until until
+            }
             note("use untimed $id@${today()}")
         }
     }
 
-    /** The day turned, as the sensor log finds at its next event: the day before is over, with its count of calls. */
+    /** The day the log runs in ends: held for its record where the log ran six hours of it, or where an earlier part of it waits. */
+    private fun endDay() {
+        val ends = openDay ?: return
+        openDay = null
+        if (ends.ran >= 6 * HOUR || sensorDay in waitingDays) waitingDays[sensorDay]?.add(ends) ?: waitingDays.put(sensorDay, ends)
+    }
+
+    /** The time gone by since the last look, by its days; and the day turned, if it did: the one before is over. */
     private fun turnDay() {
+        val waits = openDay ?: return
         val today = today()
+        val ran = elapsed - lookedElapsed
+        val before = if (today > sensorDay) (startOf(sensorDay + 1) - lookedWall).coerceIn(0, ran) else if (today == sensorDay) ran else 0
+        lookedWall = clock.now
+        lookedElapsed = elapsed
+        history.ran(before)
+        waits.ran += before
         if (today == sensorDay) return
-        val calls = sensorId++
-        history.day(CallDay(sensorDay, recordings = calls, microphoneMs = calls * calls * MINUTE))
-        waitingDays.getOrPut(sensorDay, ::WaitingDay).let { it.calls = (it.calls?.first ?: 0) + calls to (it.calls?.second ?: 0) + calls * calls }
-        note("day-over $sensorDay calls $calls")
+        // What runs on as the day ends has a name of its own, by which the day's record is unlike every other.
+        val name = "on.${sensorId++}"
+        val apps = Inferred(Basis.EVENTS, listOf(Candidate(name, setOf(Reason.IN_USE), granted = true)))
+        history.running(sensorDay, SensorKind.MICROPHONE) { apps }
+        waits.running += SensorKind.MICROPHONE to name
+        history.turn(today)
+        endDay()
+        note("day-over $sensorDay ran ${waits.ran / HOUR}h")
+        openDay = WaitingDay().also { it.ran = ran - before }
+        history.ran(ran - before)
         sensorDay = today
     }
 
@@ -362,20 +448,12 @@ private class Run(private val context: Context, private val seed: Long, private 
             }
         }
         waitingTimed.clear()
-        val last = waitingDays.entries.lastOrNull { (day, waits) ->
-            if (closing) day < today() else waits.calls != null && minOf(clock.now, readUntil) - startOf(day + 1) >= 15 * MINUTE
-        }?.key ?: return due
-        for (day in waitingDays.keys.filter { it <= last }) {
-            val waits = waitingDays.remove(day) ?: continue
-            waits.calls?.let { due += day to SensorRecord.Calls(it.first, it.second, 0, 0, 0) }
-            waits.untimed.sortedWith { a, b -> compare(a.bytes(), b.bytes()) }.forEach { due += day to it }
+        if (closing) endDay()
+        for (day in waitingDays.keys.filter { closing || minOf(clock.now, readUntil) - startOf(it + 1) >= 15 * MINUTE }) {
+            waitingDays.remove(day)?.let { due += day to it.record() }
         }
         return due
     }
-
-    /** By their bytes, the shorter first where one begins as the other. */
-    private fun compare(a: ByteArray, b: ByteArray): Int = a.indices.firstOrNull { it >= b.size || a[it] != b[it] }
-        ?.let { if (it >= b.size) 1 else a[it].compareTo(b[it]) } ?: (a.size - b.size)
 
     /**
      * A moment the log may have written what was due: what it said is written is in the file for sure, a failing disk or
@@ -388,7 +466,7 @@ private class Run(private val context: Context, private val seed: Long, private 
         if (!took && failures == failuresBefore) throw Violation("what the sensor log held was not written and no failure was counted")
         if (!took) return
         val first = firstKept()
-        for ((day, record) in dueSensors()) if (retention > 0 && day >= first) {
+        for ((day, record) in dueSensors()) if (day >= first && (retention > 1 || (retention == 1 && record !is SensorRecord.Day))) {
             expectedSensors += ExpectedSensor(record, day)
             sensorRows++
         } else {
@@ -396,10 +474,12 @@ private class Run(private val context: Context, private val seed: Long, private 
         }
     }
 
-    /** What waited is forgotten: a wipe, a retention chosen after none, or the end of the process. */
-    private fun forgetWaiting() {
+    /** What waited is forgotten, and the history begins anew: a wipe, a retention chosen after none, a new process, the profile. */
+    private fun newHistory() {
         waitingTimed.clear()
         waitingDays.clear()
+        openDay = null
+        if (profile) history.forget() else beginDay()
     }
 
     // Events. Each answers whether it is a moment at which the network part runs expiry.
@@ -465,6 +545,7 @@ private class Run(private val context: Context, private val seed: Long, private 
             else -> random.nextLong(20 * DAY, 40 * DAY)
         }
         clock.now += by
+        elapsed += by
         note("advance ${by / MINUTE}m to day ${today()}")
         return false
     }
@@ -488,6 +569,11 @@ private class Run(private val context: Context, private val seed: Long, private 
             note("stop")
             val (sure, failuresBefore) = !faulty() to failures
             turnDay()
+            // As a day's end, so that no two records are alike.
+            ending = "end.${sensorId++}"
+            val apps = Inferred(Basis.EVENTS, listOf(Candidate(ending, setOf(Reason.IN_USE), granted = true)))
+            history.running(sensorDay, SensorKind.MICROPHONE) { apps }
+            openDay?.let { it.running += SensorKind.MICROPHONE to ending }
             closing = true
             log.last(beside)
             log.settle(SETTLE)
@@ -497,8 +583,7 @@ private class Run(private val context: Context, private val seed: Long, private 
             if (log.beside != null) throw Violation("a sensor log that ended is still asked")
         }
         history = SensorHistory(clock)
-        forgetWaiting()
-        sensorDay = today()
+        newHistory()
         note("restart")
         pastFailures += log.failures
         log.close()
@@ -556,10 +641,11 @@ private class Run(private val context: Context, private val seed: Long, private 
     private fun retention(): Boolean {
         val days = ConnectionLog.RETENTION_CHOICES.filter { it != retention }.let { it[random.nextInt(it.size)] }
         note("retention $days")
-        if (stored == 0) forgetWaiting()
+        val begins = stored == 0
         log.retentionDays = days
         stored = days
         log.settle(SETTLE)
+        if (begins) newHistory()
         expireModel()
         return true
     }
@@ -575,7 +661,7 @@ private class Run(private val context: Context, private val seed: Long, private 
         expected.clear()
         goneSensors += expectedSensors.map { it.record }
         expectedSensors.clear()
-        forgetWaiting()
+        newHistory()
         when {
             done == null -> throw Violation("the wipe did not finish")
             !faulty() && done != true -> throw Violation("the wipe left something while nothing failed")
@@ -596,8 +682,7 @@ private class Run(private val context: Context, private val seed: Long, private 
         if (profile) stored = 0
         log.settle(SETTLE)
         // As the sensor log itself does either way ([org.visadahyu.datapavan.network.sensors.SensorWatch.follow]).
-        history.forget()
-        forgetWaiting()
+        newHistory()
         checkStored()
         expireModel()
         return true

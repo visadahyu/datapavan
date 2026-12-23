@@ -28,15 +28,25 @@ object ProductDump {
         },
     )
 
-    /** A row of the sealed history of [day] (days since 1970), as it is read back; its apps as in a session's line. */
-    internal fun row(day: Long, record: SensorRecord, name: (String) -> String): String = "sensor-row " + when (record) {
-        is SensorRecord.Session -> "what=session day=$day kind=${kind(record.kind)} sensor=${record.camera ?: SensorFormat.source(record.source)} " +
-            "start=${record.start.wall} end=${record.end.wall} started_by=${record.start.by?.name ?: "-"} ended_by=${record.end.by?.name ?: "-"} " +
-            "silence=${record.silence?.name ?: "-"} candidates=${candidates(record.inferred, name)}"
-        is SensorRecord.Untimed -> "what=untimed day=$day kind=${kind(record.kind)} outside_min=${record.outsideMinutes} " +
-            "maybe_min=${record.maybeMinutes} silenced_min=${record.silencedMinutes} candidates=${candidates(record.inferred, name)}"
-        is SensorRecord.Calls -> "what=calls day=$day recordings=${record.recordings} microphone_min=${record.microphoneMinutes} " +
-            "cameras=${record.cameras} camera_min=${record.cameraMinutes} left_out=${record.leftOut}"
+    /** A row of the sealed history of [day] (days since 1970), as it is read back, its apps as in a session's line; a day's record in several. */
+    internal fun row(day: Long, record: SensorRecord, name: (String) -> String): List<String> = when (record) {
+        is SensorRecord.Session -> listOf(
+            "what=session day=$day kind=${kind(record.kind)} sensor=${record.camera ?: SensorFormat.source(record.source)} " +
+                "start=${record.start.wall} end=${record.end.wall}${side("start", record.start)}${side("end", record.end)} " +
+                "silence=${record.silence?.name ?: "-"} candidates=${candidates(record.inferred, name)}",
+        )
+        is SensorRecord.Day -> listOf(
+            "what=day day=$day recordings=${record.recordings} microphone_min=${record.microphoneMinutes} " +
+                "cameras=${record.cameras} camera_min=${record.cameraMinutes} left_out=${record.leftOut} bytes=${record.bytes().size}",
+        ) + record.touched.map {
+            "what=touched day=$day kind=${kind(it.kind)} outside_min=${it.outsideMinutes} maybe_min=${it.maybeMinutes} " +
+                "silenced_min=${it.silencedMinutes} candidates=${candidates(it.inferred, name)}"
+        } + record.running.map { "what=running day=$day kind=${kind(it.kind)} candidates=${candidates(it.inferred, name)}" }
+    }.map { "sensor-row $it" }
+
+    private fun side(which: String, side: SensorRecord.Side): String {
+        fun word(yes: Boolean?, one: String, other: String) = if (yes == null) "-" else if (yes) one else other
+        return " ${which}ed_by=${side.by?.name ?: "-"} screen_$which=${word(side.interactive, "on", "off")} lock_$which=${word(side.locked, "locked", "unlocked")}"
     }
 
     private fun kind(kind: SensorKind) = if (kind == SensorKind.MICROPHONE) "mic" else "camera"

@@ -17,7 +17,12 @@ import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.VOICE_COMMU
  */
 class SensorModelTest {
     /** A recording or camera of the model, by the time since the phone started. */
-    private class Used(val start: Long, var end: Long = 0, var silenced: Boolean = false, var outsidePhonesMode: Long = 0) {
+    private class Used(val start: Long, val order: Int, val session: Int, val sensor: String, var end: Long = 0, var silenced: Boolean = false) {
+        var outsidePhonesMode = 0L
+        var inPhonesMode = 0L
+
+        /** The one it goes on from. */
+        var from: Used? = null
         /** Its silences and its sound, each from when. */
         val told = mutableListOf(start to silenced)
     }
@@ -35,6 +40,8 @@ class SensorModelTest {
         var silenced = 0L
         var filmed = 0L
         var inDay = 0L
+        var turns = 0
+        var order = 0
         var ringing: Long? = null
 
         fun pass(ms: Long) {
@@ -44,6 +51,7 @@ class SensorModelTest {
             }
             if (phone.mode == IN_CALL) {
                 if (recordings.isNotEmpty()) inDay += ms
+                (recordings.values + cameras.values).forEach { it.inPhonesMode += ms }
             } else {
                 (recordings.values + cameras.values).forEach { it.outsidePhonesMode += ms }
             }
@@ -56,7 +64,25 @@ class SensorModelTest {
 
         fun <K> flip(all: LinkedHashMap<K, Used>, key: K, silenced: Boolean = false) {
             val ended = all.remove(key)
-            if (ended == null) all[key] = Used(phone.elapsed, silenced = silenced) else over += ended.also { it.end = phone.elapsed }
+            if (ended == null) {
+                val (session, sensor) = if (key is Pair<*, *>) key.first as Int to "source ${key.second}" else 0 to "camera $key"
+                all[key] = Used(phone.elapsed, order++, session, sensor, silenced = silenced)
+            } else {
+                over += ended.also { it.end = phone.elapsed }
+            }
+        }
+
+        /** Each use whole, in its pieces: one goes on in the next of its source begun within ten seconds of its end. */
+        fun whole(): List<List<Used>> {
+            for (one in over) {
+                val next = over.filter {
+                    it.sensor == one.sensor && it.order > one.order && it.from == null && it.end >= one.end &&
+                        it.start - one.end in -1_000L..SensorLog.NEAR_CALL_MS
+                }
+                (next.filter { it.session == one.session }.ifEmpty { next }).minByOrNull { it.order }?.from = one
+            }
+            val gone = over.mapNotNull { it.from }.toSet()
+            return over.filter { it !in gone }.map { last -> generateSequence(last) { it.from }.toList().reversed() }
         }
 
         fun mode(mode: Int) {
@@ -122,6 +148,13 @@ class SensorModelTest {
             else -> SensorUse.Silence.PARTLY
         }
 
+        /** Of several pieces, those of which nothing was away from a call say nothing. */
+        fun both(all: List<Used>): SensorUse.Silence = when {
+            all.none { away(it, true) } -> SensorUse.Silence.NEVER
+            all.none { away(it, false) } -> SensorUse.Silence.THROUGHOUT
+            else -> SensorUse.Silence.PARTLY
+        }
+
         fun check(at: String) {
             val now = phone.snapshot()
             val open = now.sessions.filter { it.end == null }
@@ -137,7 +170,10 @@ class SensorModelTest {
                 assertEquals("$at: silenced", silenced, it.silencedMs)
                 assertEquals("$at: filmed", filmed, it.cameraMs + it.callCameraMs)
             }
-            assertEquals("$at: the days' calls", inDay, phone.days.sumOf { it.microphoneMs } + now.calls!!.microphoneMs)
+            // Within one day; as it turns, a part of the step's time is the day before's.
+            if (phone.days.size == turns) assertEquals("$at: the day's calls", inDay, now.calls!!.microphoneMs)
+            turns = phone.days.size
+            inDay = now.calls!!.microphoneMs
         }
 
         fun run(steps: Int, seed: Int) {
@@ -154,17 +190,21 @@ class SensorModelTest {
             }
             pass(200_000)
             check("seed $seed, the end")
-            fun edges(start: Long?, end: Long?, startIn: Boolean, endIn: Boolean, ms: Long, silence: SensorUse.Silence?) =
-                listOf(start, end, startIn, endIn, ms, silence).toString()
-            val expected = over.map {
-                val (first, last) = near(it.start, Candidates.RECENT_MS) to near(it.end)
-                val timed = !first && !last
-                edges(it.start.takeIf { timed }, it.end.takeIf { timed }, first, last, if (timed) 0 else it.outsidePhonesMode, if (timed) silence(it) else null)
+            fun edges(start: Long?, end: Long?, startIn: Boolean, endIn: Boolean, outside: Long, inside: Long, silence: SensorUse.Silence?) =
+                listOf(start, end, startIn, endIn, outside, inside, silence).toString()
+            val expected = whole().map { all ->
+                val (first, last) = near(all.first().start, Candidates.RECENT_MS) to near(all.last().end)
+                if (first || last) {
+                    edges(null, null, first, last, all.sumOf { it.outsidePhonesMode }, all.sumOf { it.inPhonesMode }, null)
+                } else {
+                    val silences = all.map(::silence).toSet()
+                    edges(all.first().start, all.last().end, false, false, 0, 0, silences.singleOrNull() ?: both(all))
+                }
             }
             val handed = phone.uses.map { use ->
                 edges(
                     use.times?.start?.elapsed, use.times?.end?.elapsed, use.startInCall, use.endInCall, use.days.sumOf { it.outsideMs + it.maybeMs },
-                    if (use.times == null) null else use.silence ?: SensorUse.Silence.NEVER,
+                    use.inCalls.sumOf { it.until - it.from }, if (use.times == null) null else use.silence ?: SensorUse.Silence.NEVER,
                 )
             }
             assertEquals("seed $seed", expected.sorted(), handed.sorted())

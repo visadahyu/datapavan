@@ -109,6 +109,57 @@ data class Inferred(
         }
 }
 
+/**
+ * The candidates of several uses told of as one: every app that was one of any of them, first the one in most of them, then
+ * the one ranked higher where it was; an app without the permission after all that have it, as ever. Of one use alone it is
+ * that use's own list.
+ */
+internal class Names() {
+    private class Place(val granted: Boolean, var uses: Int = 0, var ranks: Int = 0, val reasons: EnumSet<Reason> = EnumSet.noneOf(Reason::class.java))
+
+    private val places = LinkedHashMap<String, Place>()
+    private var basis: Basis? = null
+    private var more = 0
+
+    constructor(of: Names) : this() {
+        add(of)
+    }
+
+    /** One more use's. */
+    fun add(inferred: Inferred): Names {
+        inferred.candidates.forEachIndexed { rank, one -> add(one.app, one.granted, 1, rank, one.reasons) }
+        return known(inferred.basis, inferred.more)
+    }
+
+    fun add(other: Names): Names {
+        for ((app, place) in other.places) add(app, place.granted, place.uses, place.ranks, place.reasons)
+        return other.basis?.let { known(it, other.more) } ?: this
+    }
+
+    private fun add(app: String, granted: Boolean, uses: Int, ranks: Int, reasons: Set<Reason>) {
+        val place = places.getOrPut(app) { Place(granted) }
+        place.uses += uses
+        place.ranks += ranks
+        place.reasons += reasons
+    }
+
+    /** The apps of one use known are the apps of all: where those of others are not, they are not told apart. */
+    private fun known(basis: Basis, more: Int): Names {
+        val now = this.basis
+        if (now == null || now == Basis.NOT_YET || basis == Basis.EVENTS) this.basis = basis
+        this.more = maxOf(this.more, more)
+        return this
+    }
+
+    fun inferred(): Inferred {
+        val ranked = places.entries.sortedWith(
+            compareBy<Map.Entry<String, Place>> { !it.value.granted }.thenByDescending { it.value.uses }
+                .thenBy { it.value.ranks.toDouble() / it.value.uses }.thenBy { it.key },
+        ).map { (app, place) -> Candidate(app, place.reasons, place.granted) }
+        return Inferred(basis ?: Basis.NOT_TOLD, ranked.take(Candidates.MOST), more + (ranked.size - Candidates.MOST).coerceAtLeast(0))
+    }
+}
+
 /** What an app's settings name at a session's start besides its usage events, by package; null or empty where not read. */
 data class Named(val assistant: String? = null, val accessibility: Set<String> = emptySet(), val keyboard: String? = null)
 
@@ -167,6 +218,27 @@ internal object Candidates {
      * that records as it is created does so before Android has it on screen (the spike's `act-mic` on Android 11).
      */
     const val SETTLE_MS = 2_000L
+
+    /** The reasons by which an app may go on using a sensor, from one use of it to the next. */
+    private val LASTING = setOf(Reason.SERVICE_OF_SENSOR, Reason.IN_USE, Reason.SERVICE, Reason.ACCESSIBILITY)
+
+    /**
+     * Whether one app may have made two uses that follow each other at once, by the candidates of each: the same comes first
+     * of those that hold the permission, or one was there both times for the same reason; [anyReason] will do for a use begun
+     * in or near the phone's own call, which takes the screen from whatever had it. The assistant and the keyboard are among
+     * the candidates of nearly every use, so they say nothing. Where the apps of either are not known, it may.
+     */
+    fun mayBeOneApp(one: Inferred, next: Inferred, anyReason: Boolean): Boolean {
+        if (one.basis != Basis.EVENTS || next.basis != Basis.EVENTS) return true
+        val able = one.candidates.filter { it.granted }
+        val then = next.candidates.filter { it.granted }.associateBy { it.app }
+        if (able.isEmpty() && then.isEmpty()) return true
+        if (able.isNotEmpty() && able.first().app == then.keys.firstOrNull()) return true
+        return able.any { app ->
+            val later = then[app.app]?.reasons ?: return@any false
+            if (anyReason) app.reasons.any { it in LASTING } && later.any { it in LASTING || it == Reason.JUST_LEFT } else app.reasons.any { it in LASTING && it in later }
+        }
+    }
 
     /** The most candidates kept for a session. */
     const val MOST = 32

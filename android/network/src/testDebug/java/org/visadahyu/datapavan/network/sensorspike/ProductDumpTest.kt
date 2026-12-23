@@ -60,21 +60,41 @@ class ProductDumpTest {
     @Test
     fun theHistorysRowsInTheChecksWords() {
         val apps = Inferred(Basis.EVENTS, listOf(Candidate("a.b", setOf(Reason.SERVICE, Reason.JUST_LEFT), granted = true)))
-        fun line(record: SensorRecord) = ProductDump.row(20_000, record) { it }
+        fun lines(record: SensorRecord) = ProductDump.row(20_000, record) { it }
         assertEquals(
-            "sensor-row what=session day=20000 kind=mic sensor=MIC start=5 end=9 started_by=SENSOR ended_by=- silence=PARTLY candidates=a.b/fgs+recently-used/granted/3",
-            line(SensorRecord.Session(SensorKind.MICROPHONE, 1, null, SensorRecord.Side(5, Edge.SENSOR), SensorRecord.Side(9, null), SensorUse.Silence.PARTLY, apps)),
+            listOf(
+                "sensor-row what=session day=20000 kind=mic sensor=MIC start=5 end=9 started_by=SENSOR screen_start=on lock_start=unlocked " +
+                    "ended_by=- screen_end=- lock_end=- silence=PARTLY candidates=a.b/fgs+recently-used/granted/3",
+            ),
+            lines(
+                SensorRecord.Session(
+                    SensorKind.MICROPHONE, 1, null, SensorRecord.Side(5, Edge.SENSOR, interactive = true, locked = false), SensorRecord.Side(9, null), SensorUse.Silence.PARTLY, apps,
+                ),
+            ),
         )
         assertEquals(
-            "sensor-row what=session day=20000 kind=camera sensor=0 start=5 end=9 started_by=- ended_by=LOG silence=- candidates=-",
-            line(SensorRecord.Session(SensorKind.CAMERA, null, "0", SensorRecord.Side(5, null), SensorRecord.Side(9, Edge.LOG), null, Inferred(Basis.NO_ACCESS))),
+            listOf(
+                "sensor-row what=session day=20000 kind=camera sensor=0 start=5 end=9 started_by=- screen_start=- lock_start=- " +
+                    "ended_by=LOG screen_end=off lock_end=locked silence=- candidates=-",
+            ),
+            lines(
+                SensorRecord.Session(
+                    SensorKind.CAMERA, null, "0", SensorRecord.Side(5, null), SensorRecord.Side(9, Edge.LOG, interactive = false, locked = true), null, Inferred(Basis.NO_ACCESS),
+                ),
+            ),
         )
         assertEquals(
-            "sensor-row what=untimed day=20000 kind=mic outside_min=1 maybe_min=2 silenced_min=3 candidates=-",
-            line(SensorRecord.Untimed(SensorKind.MICROPHONE, 1, 2, 3, Inferred(Basis.EVENTS))),
-        )
-        assertEquals(
-            "sensor-row what=calls day=20000 recordings=1 microphone_min=2 cameras=3 camera_min=4 left_out=5", line(SensorRecord.Calls(1, 2, 3, 4, 5)),
+            listOf(
+                "sensor-row what=day day=20000 recordings=1 microphone_min=2 cameras=3 camera_min=4 left_out=5 bytes=2048",
+                "sensor-row what=touched day=20000 kind=mic outside_min=1 maybe_min=5 silenced_min=15 candidates=-",
+                "sensor-row what=running day=20000 kind=camera candidates=-",
+            ),
+            lines(
+                SensorRecord.Day(
+                    1, 2, 3, 4, 5, listOf(SensorRecord.Touched(SensorKind.MICROPHONE, 1, 5, 15, Inferred(Basis.EVENTS))),
+                    listOf(SensorRecord.Running(SensorKind.CAMERA, Inferred(Basis.NO_ACCESS))),
+                ),
+            ),
         )
     }
 }

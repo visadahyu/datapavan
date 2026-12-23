@@ -41,32 +41,47 @@ class SensorRecordTest {
             SensorKind.MICROPHONE, 6, null, SensorRecord.Side(t, Edge.SENSOR, interactive = true, locked = false),
             SensorRecord.Side(t + 1, Edge.SENSOR, interactive = true, locked = false), Silence.NEVER, Inferred(Basis.EVENTS),
         ),
-        SensorRecord.Untimed(
-            SensorKind.MICROPHONE, 1, 180, 2, Inferred(Basis.EVENTS, listOf(Candidate("a.recorder", emptySet(), true), Candidate("b.shown", emptySet(), false)), 1),
+        SensorRecord.Day(
+            2, 61, 1, 7, 300,
+            listOf(
+                SensorRecord.Touched(
+                    SensorKind.MICROPHONE, 1, 180, 2,
+                    Inferred(Basis.EVENTS, listOf(Candidate("a.recorder", emptySet(), true), Candidate("b.shown", emptySet(), false)), 1),
+                ),
+                SensorRecord.Touched(SensorKind.CAMERA, 0, 70_020, 0, Inferred(Basis.NO_ACCESS)),
+            ),
+            listOf(SensorRecord.Running(SensorKind.CAMERA, Inferred(Basis.NOT_TOLD)), SensorRecord.Running(SensorKind.MICROPHONE, Inferred(Basis.EVENTS))),
         ),
-        SensorRecord.Untimed(SensorKind.CAMERA, 0, 70_000, 0, Inferred(Basis.NO_ACCESS)),
-        SensorRecord.Untimed(SensorKind.CAMERA, 5, 0, 0, Inferred(Basis.NOT_TOLD)),
-        SensorRecord.Calls(0, 0, 0, 0, 0),
-        SensorRecord.Calls(2, 61, 1, 7, 300),
+        SensorRecord.Day(0, 0, 0, 0, 0, emptyList(), emptyList()),
     )
 
     private val path = "org/visadahyu/datapavan/network/log/sensor-records.hex"
     private fun hex(bytes: ByteArray) = bytes.joinToString("") { "%02x".format(it) }
+
+    /** A line of the fixture: the bytes in hex, and `+N` for N noughts at its end, which a day's record has many of. */
+    private fun line(bytes: ByteArray): String {
+        val noughts = bytes.reversed().takeWhile { it.toInt() == 0 }.size.takeIf { it > 100 } ?: return hex(bytes)
+        return hex(bytes.copyOf(bytes.size - noughts)) + "+$noughts"
+    }
+
+    private fun bytes(line: String): ByteArray =
+        line.substringBefore('+').chunked(2).map { it.toInt(16).toByte() }.toByteArray() + ByteArray(line.substringAfter('+', "0").toInt())
+
     private val fixture: List<ByteArray> by lazy {
         checkNotNull(javaClass.getResource("sensor-records.hex")) { "sensor-records.hex is missing" }.readText().lines()
-            .filterNot { it.startsWith("#") || it.isBlank() }.map { line -> line.chunked(2).map { it.toInt(16).toByte() }.toByteArray() }
+            .filterNot { it.startsWith("#") || it.isBlank() }.map(::bytes)
     }
 
     /** The writer writes the fixture. Run with DATAPAVAN_WRITE_FIXTURE=1 to write it anew, for a new version or kind alone. */
     @Test
     fun theFixtureIsWhatIsWritten() {
         if (System.getenv("DATAPAVAN_WRITE_FIXTURE") == "1") {
-            val head = "# The sensor log's records in the connection log (SensorRecord.kt, version 1), one in each line, in hex. Written by\n" +
+            val head = "# The sensor log's records in the connection log (SensorRecord.kt, version 1), one in each line, in hex, +N for N noughts. Written by\n" +
                 "# SensorRecordTest with DATAPAVAN_WRITE_FIXTURE=1, which fails when they are written otherwise. Not edited by hand.\n"
-            File("src/test/resources/$path").writeText(head + records.joinToString("\n", postfix = "\n") { hex(it.bytes()) })
+            File("src/test/resources/$path").writeText(head + records.joinToString("\n", postfix = "\n") { line(it.bytes()) })
             return
         }
-        assertEquals(records.map { hex(it.bytes()) }, fixture.map(::hex))
+        assertEquals(records.map { line(it.bytes()) }, fixture.map(::line))
     }
 
     /** The reader reads the same fixture, field by field. */
@@ -79,7 +94,7 @@ class SensorRecordTest {
         for (bytes in fixture) {
             for (size in 0 until bytes.size) assertNull("$size of ${hex(bytes)}", SensorRecord.parse(bytes.copyOf(size)))
             assertNull("a byte over", SensorRecord.parse(bytes + 0))
-            for (at in 0..2) for (code in 0..255) if (code.toByte() != bytes[at] && !(at == 2 && code in 1..3)) {
+            for (at in 0..2) for (code in 0..255) if (code.toByte() != bytes[at] && !(at == 2 && code in 1..2)) {
                 assertNull("byte $at $code", SensorRecord.parse(bytes.copyOf().also { it[at] = code.toByte() }))
             }
         }
@@ -94,8 +109,16 @@ class SensorRecordTest {
         assertNull("an end before the start", SensorRecord.parse(session.copyOf().also { it[21] = 0 }))
         assertNull("a candidate for no reason", with(start + 9, 0x80))
         assertNull("a camera with a silence", SensorRecord.parse(fixture[1].copyOf().also { it[it.size - 7] = 1 }))
-        assertNull("a reason with no time to it", SensorRecord.parse(fixture[4].copyOf().also { it[22] = 0x81.toByte() }))
-        assertNull("minutes below nought", SensorRecord.parse(fixture[4].copyOf().also { it[7] = 0x80.toByte() }))
+        // A day's: its five numbers, how many were touched, the first one's sensor, three numbers, basis, more, count, then its first app.
+        val day = fixture[4]
+        fun day(at: Int, code: Int) = SensorRecord.parse(day.copyOf().also { it[at] = code.toByte() })
+        assertNotNull(day(3, 5))
+        assertNull("a reason with no time to it", day(43, 0x81))
+        assertNull("minutes below nought", day(28, 0x80))
+        assertNull("more touched than there are", day(23, 3))
+        assertNull("something in the noughts", day(day.size - 1, 1))
+        assertNull("a length that is not the first to hold it", SensorRecord.parse(day.copyOf(8_192)))
+        assertNull(SensorRecord.parse(day.copyOf(2_000)))
     }
 
     /** Neither kind of record is ever read as the other. */
@@ -108,13 +131,28 @@ class SensorRecordTest {
         assertFalse(SensorRecord.isOne(ByteArray(0)))
     }
 
-    /** A record without its times has no field for one, nor for what might stand in for one; the day's is of one length. */
+    /** A day's record has no field for a time, nor for how many uses it tells of; and whatever is in it, it is as long as any other. */
     @Test
-    fun aRecordWithoutTimesHasNoPlaceForOne() {
+    fun aDaysRecordHasNoPlaceForATimeAndOneLength() {
         fun fields(of: Class<*>) = of.declaredFields.map { it.name }.filterNot { it.startsWith("$") }.toSet()
-        assertEquals(setOf("kind", "outsideMinutes", "maybeMinutes", "silencedMinutes", "inferred"), fields(SensorRecord.Untimed::class.java))
-        assertEquals(setOf("recordings", "microphoneMinutes", "cameras", "cameraMinutes", "leftOut"), fields(SensorRecord.Calls::class.java))
-        assertEquals(1, records.filterIsInstance<SensorRecord.Calls>().map { it.bytes().size }.distinct().size)
+        assertEquals(setOf("kind", "outsideMinutes", "maybeMinutes", "silencedMinutes", "inferred"), fields(SensorRecord.Touched::class.java))
+        assertEquals(setOf("kind", "inferred"), fields(SensorRecord.Running::class.java))
+        assertEquals(
+            setOf("recordings", "microphoneMinutes", "cameras", "cameraMinutes", "leftOut", "touched", "running"),
+            fields(SensorRecord.Day::class.java),
+        )
+        fun day(uses: Int, name: Int) = SensorRecord.Day(
+            uses, uses, 0, 0, 0,
+            List(uses) { n ->
+                SensorRecord.Touched(SensorKind.MICROPHONE, 1, 1, 1, Inferred(Basis.EVENTS, List(uses) { Candidate("%0${name}d".format(100 * n + it), emptySet(), true) }))
+            },
+            emptyList(),
+        )
+        assertEquals(setOf(2_048), records.filterIsInstance<SensorRecord.Day>().map { it.bytes().size }.toSet() + day(6, 40).bytes().size)
+        for ((record, length) in listOf(day(10, 40) to 8_192, day(25, 40) to 32_768, day(32, 60) to 131_072, day(32, 255) to 3 * 131_072)) {
+            assertEquals(length, record.bytes().size)
+            assertEquals(record, SensorRecord.parse(record.bytes()))
+        }
     }
 
     /** The longest Android could make one is written and read whole. */

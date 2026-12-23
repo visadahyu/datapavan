@@ -317,11 +317,13 @@ class ConnectionLog internal constructor(
 
     /**
      * Writes the rows [beside] has due, together or not at all: those not written stay held, and come with the next batch. With
-     * retention 0, and for days past it, they are dropped.
+     * retention 0, and for days past it, they are dropped; and with a retention of a day every day's record is, the one of a
+     * tunnel that stops within its day too, so that what the choice says of it is true (ADR 0060, decision 3).
      */
     private fun writeHeld(beside: HeldRows?, pastRetention: Boolean) {
         val held = beside?.due() ?: return
-        if (retentionDays > 0) insert(held.filter { pastRetention || it.day >= firstKept() }.map { Filed(null, it.bytes, it.day) })
+        val kept = held.filter { (pastRetention || it.day >= firstKept()) && (retentionDays > 1 || !it.ofWholeDay) }
+        if (retentionDays > 0) insert(kept.map { Filed(null, it.bytes, it.day) })
         beside.written()
     }
 

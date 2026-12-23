@@ -15,9 +15,8 @@ import org.visadahyu.datapavan.network.log.LogClock
  *   records is the same throughout.
  * - **For "Now"** ([snapshot]): the sessions, at most [MAX_SESSIONS], a call's among them.
  * - **For the history** ([SensorHistory]): each recording and camera's use, whole, once it is over and its apps are told
- *   ([SensorUse], which has no time where an edge is a call's, and otherwise nothing that a call changed); and the day's
- *   count and minutes of what ran under the phone's own call mode, once the day is over ([CallDay]). A day with no call is
- *   handed over too, all noughts, so that a file with a call and one without have the same rows (ADR 0037, decision 7). Both
+ *   ([SensorUse], which has no time where an edge is a call's, and otherwise nothing that a call changed), several of one app
+ *   that follow each other at once as one ([next]); and how long the log ran each day, and what ran on as the day ended. They
  *   come at the first event after, so whoever writes the history calls [event] before a write.
  * - **For the summary and the notice** ([ScreenOffUse]): the time in use while the screen was off, a call's apart until its
  *   early end.
@@ -46,7 +45,8 @@ internal class SensorLog(
 
         /**
          * For the history: its question, its own two edges and which of them are a call's; whether it had sound, and
-         * silence, away from any call; and its days.
+         * silence, away from any call; its days; when it ran under the phone's own call mode; and what the uses that it goes
+         * on from left ([next]).
          */
         var asked: Asked? = null
         var begun: Moment? = null
@@ -58,6 +58,30 @@ internal class SensorLog(
         var heard = Away()
         var silent = Away()
         val days = ArrayList<UseDay>(1)
+        val inCalls = ArrayList<SensorUse.Span>(0)
+        var before: Whole? = null
+
+        fun inCall(from: Long, until: Long) {
+            val last = inCalls.lastOrNull()
+            if (last != null && from <= last.until) inCalls[inCalls.lastIndex] = last.copy(until = until) else inCalls += SensorUse.Span(from, until)
+        }
+    }
+
+    /** What the history may be told of [use] with those it goes on from: one use, from the first one's start. */
+    private class Whole(use: Use) {
+        val begun: Moment = use.before?.begun ?: checkNotNull(use.begun)
+        val begunBy: Edge = use.before?.begunBy ?: use.begunBy
+        val startInCall: Boolean = use.before?.startInCall ?: use.startInCall
+        val heard: Boolean = use.before?.heard == true || use.heard.held
+        val silent: Boolean = use.before?.silent == true || use.silent.held
+        val days: List<UseDay> = (use.before?.days.orEmpty() + use.days).groupBy { it.day }.map { (day, all) ->
+            UseDay(day, all.sumOf { it.outsideMs }, all.sumOf { it.maybeMs }, all.sumOf { it.silencedMs })
+        }
+        val inCalls: List<SensorUse.Span> = use.before?.inCalls.orEmpty() + use.inCalls
+
+        /** The apps of all of them, and of those alone that began away from any call. */
+        val apps: Names = Names(use.before?.apps ?: Names()).add(checkNotNull(use.asked).kept)
+        val away: Names = Names(use.before?.away ?: Names()).also { if (!use.startInCall) it.add(checkNotNull(use.asked).kept) }
     }
 
     /**
@@ -193,14 +217,20 @@ internal class SensorLog(
         call.begin(at.mode, at.elapsed)
         apart = inCallsMinutes(at)
         if (!profile) {
-            day = CallDay(clock.dayOf(at.wall))
+            beginDay(at)
             if (!at.interactive) off = ScreenOffUse(from = at.wall)
         }
     }
 
+    /** The days begin with [at]'s, for the screens and for the history. */
+    private fun beginDay(at: Moment) = CallDay(clock.dayOf(at.wall)).let {
+        day = it
+        history.begin(it.day)
+    }
+
     /**
      * The log ends with the tunnel, at [at]: what is still in use ends there, by the log, and everything that waits is
-     * handed over as it stands. The day's counts so far are lost, as ADR 0060 decision 3 accepts.
+     * handed over as it stands.
      */
     fun close(at: Moment) {
         val now = event(at)
@@ -344,8 +374,8 @@ internal class SensorLog(
         callEnded = null
         apart = inCallsMinutes(at)
         off = if (profile || at.interactive) null else ScreenOffUse(from = at.wall)
-        day = if (profile) null else CallDay(clock.dayOf(at.wall))
-        history.forget()
+        day = null
+        if (profile) history.forget() else beginDay(at)
         for ((key, use) in uses.toList()) {
             uses[key] = Use(use.kind, use.source, use.audioSession, use.camera, use.silenced).also { record(it, at, Edge.LOG, named) }
         }
@@ -370,8 +400,7 @@ internal class SensorLog(
         if (profile) return history.forget()
         val now = event(at)
         over.clear()
-        history.forget()
-        day = CallDay(clock.dayOf(now.wall))
+        beginDay(now)
         for (use in uses.values) use.session?.let {
             begin(use, now, Edge.LOG)
             it.counted = false
@@ -407,6 +436,7 @@ internal class SensorLog(
             again(now)
             whileOff(length - inCall)
         }
+        if (call.now == InCall.YES) for (use in uses.values) if (use.session != null) use.inCall(last.elapsed, now.elapsed)
         if (call.now == InCall.NO) away(maxOf(last.elapsed, callEnded?.plus(NEAR_CALL_MS) ?: last.elapsed), now.elapsed)
         turnDay(last.wall, now.wall, length)
         handOver(now)
@@ -437,8 +467,8 @@ internal class SensorLog(
 
     /**
      * Adds [length] milliseconds to the days: of a call's sessions to the day's count, and to each use its own, those
-     * before midnight to the day that ends there, which is then over. A clock set to another day ends the day held too, so
-     * that a day may be handed over twice; its reader adds both up.
+     * before midnight to the day that ends there, which is then over: the history hears what runs on. A clock set to another
+     * day ends the day held too.
      */
     private fun turnDay(from: Long, until: Long, length: Long) {
         val held = day ?: return
@@ -448,7 +478,8 @@ internal class SensorLog(
         val midnight = LocalDate.ofEpochDay(held.day + 1).atStartOfDay(zone).toInstant().toEpochMilli()
         val before = if (today > held.day) (midnight - from).coerceIn(0, length) else 0
         addToDay(before)
-        day?.let(history::day)
+        for (use in uses.values) if (use.session != null) runsOn(use, held.day)
+        history.turn(today)
         day = CallDay(today)
         for (use in uses.values) use.session?.let {
             it.counted = false
@@ -457,8 +488,16 @@ internal class SensorLog(
         addToDay(length - before)
     }
 
+    /** [use] still ran as [over] ended; its apps are asked for once that day is written. */
+    private fun runsOn(use: Use, over: Long) {
+        val before = use.before
+        val asked = use.asked ?: return
+        history.running(over, use.kind) { Names(before?.apps ?: Names()).add(asked.kept).inferred() }
+    }
+
     private fun addToDay(length: Long) {
         val held = day ?: return
+        history.ran(length)
         val recorded = uses.values.filter { it.session != null }
         if (call.now == InCall.YES) {
             fun ran(kind: SensorKind) = if (recorded.any { it.kind == kind }) length else 0
@@ -512,6 +551,8 @@ internal class SensorLog(
         use.heard = Away()
         use.silent = Away()
         use.days.clear()
+        use.inCalls.clear()
+        use.before = null
     }
 
     private fun open(use: Use, at: Moment, by: Edge, asked: Asked) {
@@ -557,10 +598,12 @@ internal class SensorLog(
             use.days += UseDay(clock.dayOf(at.wall))
             (if (use.silenced) use.silent else use.heard).seen(at.elapsed)
         }
+        // One over in the moment it began is one of the call's too.
+        if (call.now == InCall.YES) use.inCall(at.elapsed, at.elapsed)
         over.addLast(use)
         if (over.size > MAX_WAITING) {
             // Not handed over before its time, which might lie beside a call; the shortest, as elsewhere.
-            val shortest = over.minBy { (it.ended?.elapsed ?: 0) - (it.begun?.elapsed ?: 0) }
+            val shortest = over.minBy { (it.ended?.elapsed ?: 0) - ((it.before?.begun ?: it.begun)?.elapsed ?: 0) }
             over.remove(shortest)
             history.leftOut(shortest.days.last().day)
         }
@@ -575,27 +618,63 @@ internal class SensorLog(
         // While the phone rings, whether a call began beside what ended since is not known yet; what ended well before goes, or
         // its place in the file would tell of the ring.
         val open = ringsSince(at.elapsed) ?: at.elapsed
-        over.filter { all || (!near(it.ended?.elapsed, open) && it.asked?.keptWaits != true) }.forEach {
-            over.remove(it)
-            hand(it)
+        for (use in over.toList()) {
+            if (!all && (near(use.ended?.elapsed, open) || use.asked?.keptWaits == true)) continue
+            val following = next(use)
+            // Whether it goes on is told by the apps of what follows it, which a reading may still have to tell.
+            if (!all && following.any { it.asked?.ranked?.basis == Basis.NOT_YET }) continue
+            over.remove(use)
+            val goesOn = following.firstOrNull { Candidates.mayBeOneApp(apps(use), apps(it), anyReason = it.startInCall) }
+            if (goesOn != null) join(use, goesOn) else hand(use)
         }
     }
 
+    private fun apps(use: Use): Inferred = use.asked?.kept ?: Inferred(Basis.NOT_TOLD)
+
+    /**
+     * The uses that [use], which ended, may go on in: of the same source or camera, begun no later than [NEAR_CALL_MS] after its
+     * end, nor long before it, over no sooner than it, and going on from no other; first one of the same audio session, then in
+     * the order they began. A recorder that writes its recording in pieces is so one use, and the pieces a call touched are no
+     * gap among the others' times.
+     */
+    private fun next(use: Use): List<Use> {
+        val end = use.ended?.elapsed ?: return emptyList()
+        return (over + uses.values).filter {
+            val begun = it.begun?.elapsed
+            it.kind == use.kind && it.source == use.source && it.camera == use.camera && it.session != null && it.before == null &&
+                it.number > use.number && begun != null && begun >= end - OVERLAP_MS && begun <= end + NEAR_CALL_MS &&
+                (it.ended?.elapsed ?: Long.MAX_VALUE) >= end
+        }.sortedWith(compareBy({ it.audioSession != use.audioSession }, { it.number }))
+    }
+
+    /** [use] goes on in [next], which is from here on both. */
+    private fun join(use: Use, next: Use) {
+        // Between the two the day ended: the use ran on.
+        val ended = use.days.last().day
+        val today = day?.day
+        if (today != null && ended != (next.days.firstOrNull()?.day ?: today)) runsOn(use, ended)
+        next.before = Whole(use)
+    }
+
     private fun hand(use: Use) {
-        val asked = use.asked ?: return
-        val start = use.begun ?: return
         val end = use.ended ?: return
-        val times = SensorUse.Times(start, use.begunBy, end, use.endedBy).takeIf { !use.startInCall && !use.endInCall }
-        val ran = use.days.sumOf { it.outsideMs + it.maybeMs }
-        val silenced = use.days.sumOf { it.silencedMs }
+        val whole = Whole(use)
+        val times = SensorUse.Times(whole.begun, whole.begunBy, end, use.endedBy).takeIf { !whole.startInCall && !use.endInCall }
+        val ran = whole.days.sumOf { it.outsideMs + it.maybeMs }
+        val silenced = whole.days.sumOf { it.silencedMs }
         val silence = when {
             use.kind == SensorKind.CAMERA -> null
             // With its times, only what held away from any call: more would tell of the call.
-            times != null -> silence(some = use.silent.held, all = !use.heard.held)
+            times != null -> silence(some = whole.silent, all = !whole.heard)
             else -> silence(some = silenced > 0, all = silenced >= ran)
         }
-        val days = if (times == null) use.days.toList() else emptyList()
-        history.use(SensorUse(use.kind, use.source, use.camera, asked.kept, silence, times, use.startInCall, use.endInCall, use.days.last().day, days))
+        history.use(
+            SensorUse(
+                use.kind, use.source, use.camera, (if (times != null) whole.away else whole.apps).inferred(), silence, times,
+                whole.startInCall, use.endInCall, use.days.last().day,
+                if (times == null) whole.days else emptyList(), if (times == null) whole.inCalls else emptyList(),
+            ),
+        )
     }
 
     private fun silence(some: Boolean, all: Boolean) = when {
@@ -710,6 +789,12 @@ internal class SensorLog(
          * to set once a recorder of the project's has been measured beside real calls (ADR 0060, decision 8).
          */
         const val NEAR_CALL_MS = 10_000L
+
+        /**
+         * How long before a recording's end the next may begin and still go on from it: a recorder may open its next piece
+         * before it closes the last. Not measured.
+         */
+        private const val OVERLAP_MS = 1_000L
 
         /**
          * How long a ring may be of the call that follows it: any app can set its mode, so one that holds it on puts no more than

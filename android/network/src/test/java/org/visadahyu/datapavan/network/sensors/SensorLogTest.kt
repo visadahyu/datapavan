@@ -94,30 +94,29 @@ class SensorLogTest {
         assertEquals(2 to 180_000L, phone.snapshot().calls!!.let { it.recordings to it.microphoneMs })
     }
 
-    /** A day's record once it is over, a call over midnight in both, a day with no call all the same, in the phone's zone. */
+    /** The day's calls for the screens: a call over midnight in both days, in the phone's zone; and each day that ends is told of. */
     @Test
-    fun eachDaysCallsAreHandedOverOnceItIsOver() {
+    fun eachDayHasItsOwnCallsInMemory() {
         val zone = "Europe/Istanbul"
         val phone = SensorBench(start = at("2026-12-22T23:50:00", zone), zone = ZoneId.of(zone))
         phone.mode(IN_CALL)
         phone.recordings(sound(17))
-        phone.pass(25 * 60_000L)
-        assertEquals("nothing says the day is over yet: no timer", emptyList<CallDay>(), phone.days)
+        phone.pass(9 * 60_000L)
+        assertEquals(CallDay(day("2026-12-22"), recordings = 1, microphoneMs = 9 * 60_000L), phone.snapshot().calls)
+        phone.pass(16 * 60_000L)
         phone.recordings()
         phone.mode(NORMAL)
-        assertEquals(listOf(CallDay(day("2026-12-22"), recordings = 1, microphoneMs = 10 * 60_000L)), phone.days)
+        assertEquals(listOf(day("2026-12-23")), phone.days)
         assertEquals(CallDay(day("2026-12-23"), recordings = 1, microphoneMs = 15 * 60_000L), phone.snapshot().calls)
         phone.pass(24 * 3_600_000L)
-        phone.snapshot()
-        assertEquals(2, phone.days.size)
-        phone.pass(24 * 3_600_000L)
-        phone.snapshot()
-        assertEquals("a day with no call hands over the same record, all noughts", CallDay(day("2026-12-24")), phone.days.last())
+        assertEquals("nothing says the day is over yet: no timer", 1, phone.days.size)
+        assertEquals(CallDay(day("2026-12-24")), phone.snapshot().calls)
+        assertEquals(listOf(day("2026-12-23"), day("2026-12-24")), phone.days)
     }
 
-    /** The day handed over holds no time, no app and no source: what it is made of says so. */
+    /** The day's count for the screens holds no time and no app: what it is made of says so. */
     @Test
-    fun theDaysRecordHasNoTimeAndNoCandidate() {
+    fun theDaysCountHasNoTimeAndNoCandidate() {
         assertEquals(
             setOf("day", "recordings", "microphoneMs", "cameras", "cameraMs"),
             CallDay::class.java.declaredFields.map { it.name }.filterNot { it.startsWith("$") }.toSet(),
@@ -444,7 +443,7 @@ class SensorLogTest {
         phone.recordings()
         phone.pass(48 * 3_600_000L)
         phone.snapshot()
-        assertEquals("no day is ever handed over", emptyList<CallDay>(), phone.days)
+        assertEquals("no day is ever told of", emptyList<Long>(), phone.days)
         assertEquals("nor a recording", emptyList<SensorUse>(), phone.uses)
     }
 
@@ -778,7 +777,7 @@ class SensorLogTest {
         phone.camera("0", inUse = true)
         phone.pass(120_000)
         val today = phone.snapshot().calls
-        assertEquals(listOf(CallDay(day("2026-12-22"), cameras = 1, cameraMs = 60_000)), phone.days)
+        assertEquals(listOf(day("2026-12-23")), phone.days)
         assertEquals(CallDay(day("2026-12-23"), cameras = 1, cameraMs = 60_000), today)
     }
 
