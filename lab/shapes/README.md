@@ -142,12 +142,12 @@ Then `fit.py --set SET --out FILE --least 20`, `fit2.py --set SET --beside FILE 
 
 ## The microphone's study
 
-A second question, on the same tools: with the microphone open, which app does each way of naming point at? [situations.py](situations.py) holds its 24
+A second question, on the same tools: with the microphone open, which app does each way of naming point at? [situations.py](situations.py) holds its 25
 situations: who records, who sends, who is in front. **Its head says the form of a session's files,** a `.cell` file and a plan for each app, which the
 runner plays and the prediction reads:
 
 ```
-python3 -I lab/shapes/situations.py list               the 215 sessions
+python3 -I lab/shapes/situations.py list               the 227 sessions
 python3 -I lab/shapes/situations.py make OUT --kept    their files, with the kept minute of speech
 python3 -I lab/shapes/situations.py show OUT/c10-a34-1.cell
 ```

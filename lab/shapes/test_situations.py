@@ -23,9 +23,9 @@ class Made(unittest.TestCase):
 
     def test_the_studys_sessions(self):
         names = situations.sessions()
-        self.assertEqual((len(names), len(set(names))), (215, 215))
-        count = Counter((int(s[1:3]) <= 14, s.split("-")[1]) for s in names)
-        self.assertEqual(count, {(True, "a30"): 39, (True, "a31"): 42, (True, "a34"): 42, (True, "a36"): 42, (False, "a34"): 50})
+        self.assertEqual((len(names), len(set(names))), (227, 227))
+        count = Counter((int(s[1:3]) not in range(15, 25), s.split("-")[1]) for s in names)
+        self.assertEqual(count, {(True, "a30"): 42, (True, "a31"): 45, (True, "a34"): 45, (True, "a36"): 45, (False, "a34"): 50})
         self.assertNotIn("c13-a30-1", names)
 
     def test_written_and_read_the_same(self):
@@ -59,7 +59,7 @@ class Made(unittest.TestCase):
 
     def test_who_sends_and_when(self):
         within = lambda n, letter="A": [us / S for us, _ in situations.sends(self.app(n, letter).plan)]
-        for n in (1, 2, 3, 6, 10, 11, 12, 13, 14):
+        for n in (1, 3, 6, 10, 11, 12, 13, 14, 25):
             self.assertTrue(60 <= min(within(n)) < 62 and 118 < max(within(n)) < 120, n)
         self.assertEqual([round(min(within(n)) - 120) for n in (4, 5)], [32, 180])  # past the edge of 30 s, and 3 minutes
         for n in (7, 8, 9, *range(20, 25)):
@@ -67,6 +67,37 @@ class Made(unittest.TestCase):
         self.assertTrue(min(within(8, "B")) < 1 and max(within(8, "B")) > 179)
         self.assertTrue(60 <= min(within(9, "B")) < 60.1 and 119.9 < max(within(9, "B")) < 120)
         self.assertEqual(situations.sends(self.app(14, "T").plan), situations.sends(self.app(14).plan))
+
+    def test_the_survey_of_sources(self):
+        # Luanti: 57 bytes ten times a second, over 4 kbit/s and under 6. A muted call: 73 bytes fifty times a second.
+        for (n, letter), (size, each) in {(16, "B"): (57, 10), (21, "B"): (57, 10), (25, "A"): (73, 50)}.items():
+            got = situations.sends(self.app(n, letter).plan)
+            seconds = 60 if n == 25 else situations.length(n)[2]
+            self.assertEqual(({s for _, s in got}, len(got)), ({size}, each * seconds))
+        self.assertTrue(4000 < 57 * 10 * 8 < 6000)
+        # Signal's frames are all of one size, and in a silence one comes each 0.42 s or so and never later.
+        got = situations.sends(self.app(2).plan)
+        gaps = [(b - a) / 1000 for (a, _), (b, _) in zip(got, got[1:])]
+        self.assertEqual({s for _, s in got}, {268})
+        self.assertEqual(min(gaps), 60)
+        self.assertTrue(300 < max(gaps) <= 480 and sum(gap > 300 for gap in gaps) > 10, max(gaps))
+        # And its minute is one of turns, in no stretch of half a minute even: with the kept minute, and with one that never pauses.
+        for k in range(1, 4):
+            sent = [us for us, _ in situations.sends(next(a for a in situations.make(situations.name(2, "36", k)).apps).plan)]
+            runs, begin = [], sent[0]
+            for a, b in zip(sent, sent[1:]):
+                if b - a > 300_000:
+                    runs.append(a - begin)
+                    begin = b
+            self.assertLess(max(runs + [sent[-1] - begin]), 20 * S)
+        with self.assertRaises(CellError):
+            always = type("Always", (), {"__init__": lambda self, words: None, "sizes": lambda self, *a: [240] * 2000})
+            kept, plans.Kept = plans.Kept, always
+            try:
+                situations.make("c02-a34-1")
+            finally:
+                plans.Kept = kept
+        self.assertEqual((self.app(25).sound, self.app(25).plan.records), ("sound", [(60 * S, 60 * S)]))
 
     def test_what_is_played(self):
         for n, cell in self.cells.items():
@@ -92,7 +123,7 @@ class Made(unittest.TestCase):
             plans.parse(text.replace("pool\tstudy", "pool\ttrial"))
         with self.assertRaises(plans.PlanError):  # nor are the situations' own senders classes
             plans.parse(self.app(7).plan.text().replace("pool\tstudy", "pool\ttrial").replace("record\t60000000\t60000000\n", ""))
-        for bad in ("c25-a34-1", "c1-a34-1", "c01-a35-1", "c01-34-1", "voice-20-1"):
+        for bad in ("c26-a34-1", "c1-a34-1", "c01-a35-1", "c01-34-1", "voice-20-1"):
             with self.assertRaises(CellError):
                 situations.make(bad)
 
