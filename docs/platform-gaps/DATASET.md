@@ -119,7 +119,7 @@ name you choose, only when your raw output matches.
 - **One team.** Both observers, the scripts and the computer are the project's. A `repeated` row is not a replication.
 - **What is possible, not how common.** No row says how many apps use a route.
 - **The registrations' dates** are those of the project's own signed commits. GitHub received the rules of M1, M3, M4 and M6 before their
-  first counted runs; those of M2, and M1's two corrections of 2026-12-21, only after the runs they govern.
+  first counted runs; those of M2, M1's two corrections of 2026-12-21, and M6's change of 2026-12-23, only after the runs they govern.
 - **The captures are not published,** since they also hold the system's own traffic. The rows can be checked against their summaries only.
 - **Rates near 0 or 1** have an interval, never a certainty: 100 of 100 still allows about 7 in 100 the other way (`ci95_boots`).
 

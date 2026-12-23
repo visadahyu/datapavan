@@ -369,9 +369,16 @@ t=$(echo -E "$d" | grep -F "ToastRecord{"); o=$(echo -E "$t" | grep -vF -e gaps-
 echo "toast $a $b read=$(echo -E "$d" | grep -cF "Notification Manager state") control=$(echo -E "$t" | grep -cF gaps-lab-control) fixture=$(echo -E "$t" | grep -vF gaps-lab-control | grep -c -e gapsfixture -e "Gaps fixture") system=$(echo -E "$o" | grep -cE '$MAKERS') other=$(echo -E "$o" | grep -F "ToastRecord{" | grep -cvE '$MAKERS')" || exit 0
 sleep 0.2; done'
 # The status bar as accessibility describes it: the lab's own icon in it, a description that names the microphone, one that names the fixture.
-READ_BAR='e=$((SECONDS + 180)); n=0; while [ $SECONDS -lt $e ] && [ $n -lt COUNT ]; do n=$((n + 1))
-a=$('$NOW_ON_PHONE'); d=$(DUMP | grep -o -e "<hierarchy" -e "<displays" -e "content-desc=\"[^\"]*\""); b=$('$NOW_ON_PHONE')
-echo "bar $a $b read=$(echo -E "$d" | grep -c "^<") lab=$(echo -E "$d" | grep -cF "Gaps probe (lab)") mic=$(echo -E "$d" | grep -vF "Gaps probe (lab)" | grep -ci microphone) fixture=$(echo -E "$d" | grep -cF "Gaps fixture (lab)")" || exit 0
+# A dump may never come back (seen on the lab's phone on 2026-12-23), so each has BAR_S seconds, by the phone's own "timeout" where it has one,
+# and 2 more until it is killed. Its uiautomator is one process by then (Android's script ends in "exec"), and "timeout" waits for its end. The
+# longest reading on that phone took 3.3 s, so 8 cuts none that is only slow (Android itself gives up after 10 s of a screen that never rests);
+# and after two cut in a row (20 s) a third still ends inside the 25 s that control() waits. Only a description with its beginning and its
+# end was read: one cut before that is "read=0", whatever stands in it.
+BAR_S=8
+READ_BAR='e=$((SECONDS + 180)); n=0; l="timeout -k 2 '$BAR_S'"; [ "$($l echo y 2>/dev/null)" = y ] || l=""; while [ $SECONDS -lt $e ] && [ $n -lt COUNT ]; do n=$((n + 1))
+a=$('$NOW_ON_PHONE'); d=$(DUMP | grep -o -e "</*hierarchy" -e "</*displays" -e "content-desc=\"[^\"]*\""); b=$('$NOW_ON_PHONE')
+case $d in "<displays"*"</displays" | "<hierarchy"*"</hierarchy") r=1 ;; *) r=0 ;; esac
+echo "bar $a $b read=$r lab=$(echo -E "$d" | grep -cF "Gaps probe (lab)") mic=$(echo -E "$d" | grep -vF "Gaps probe (lab)" | grep -ci microphone) fixture=$(echo -E "$d" | grep -cF "Gaps fixture (lab)")" || exit 0
 done'
 READ_NOTIFICATIONS='a=$('$NOW_ON_PHONE'); d=$(dumpsys notification --noredact 2>/dev/null | grep -F -e "Notification Manager state" -e org.visadahyu.lab.gaps -e "Gaps fixture (lab)"); b=$('$NOW_ON_PHONE')
 echo "notifications $a $b read=$(echo -E "$d" | grep -cF "Notification Manager state") probe=$(echo -E "$d" | grep -F "NotificationRecord(" | grep -cF "pkg=org.visadahyu.lab.gapsprobe ") fixture=$(echo -E "$d" | grep -F "NotificationRecord(" | grep -cF "pkg=org.visadahyu.lab.gapsfixture ") named=$(echo -E "$d" | grep -vF "NotificationRecord(" | grep -cF "Gaps fixture (lab)")"'
@@ -380,8 +387,8 @@ echo "notifications $a $b read=$(echo -E "$d" | grep -cF "Notification Manager s
 BAR_BY=pipe
 BAR_WAYS=${GAPS_ATTENDED_BAR:-pipe file}
 bar_reader() {
-    local dump="uiautomator dump --windows /proc/self/fd/1 2>/dev/null"
-    [ "$BAR_BY" = pipe ] || dump="{ uiautomator dump --windows $SCREEN_FILE >/dev/null 2>&1; cat $SCREEN_FILE; rm -f $SCREEN_FILE; }"
+    local dump="\$l uiautomator dump --windows /proc/self/fd/1 2>/dev/null"
+    [ "$BAR_BY" = pipe ] || dump="{ \$l uiautomator dump --windows $SCREEN_FILE >/dev/null 2>&1; cat $SCREEN_FILE; rm -f $SCREEN_FILE; }"
     dump=${READ_BAR/DUMP/"$dump"}
     echo "${dump/COUNT/$1}"
 }
@@ -406,9 +413,9 @@ readings_past() {
 }
 # The control $1 (before or after): the probe's toast, which the running reader of the toasts must see, and its icon in the bar.
 # Before, the bar is read here, twice; after, by the reader that runs since the tap, since Android gives the screen to one reader at a time:
-# of its next two readings the second began after the control.
+# its next reading may have begun before the control, and one after that must be read, not cut.
 control() {
-    local toasts bars
+    local toasts bars until
     toasts=$(grep -c 'control=[1-9]' "$KEEP/readings-toast" || true)
     probe "$PROBE" "control-$1" none
     wait_line "indicators control-$1 done" 20
@@ -420,7 +427,8 @@ control() {
         echo "== the status bar's description leaves the phone $([ "$BAR_BY" = pipe ] && echo "through a pipe" || echo "by a file of the shell's own on the phone, removed in the same command")"
     else
         bars=$(grep -c '^bar ' "$KEEP/readings-bar" || true)
-        readings_past bar $((bars + 1)) '^bar ' 25
+        until=$((SECONDS + 25))
+        while ! tail -n "+$((bars + 2))" "$KEEP/readings-bar" | grep -c '^bar .* read=[1-9]' >/dev/null && [ "$SECONDS" -lt "$until" ]; do sleep 1; done
     fi
     readings_past toast "$toasts" 'control=[1-9]' 6
 }

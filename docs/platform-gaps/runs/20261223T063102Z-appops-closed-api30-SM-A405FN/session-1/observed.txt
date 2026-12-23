@@ -1,0 +1,5 @@
+appops-state fixture RECORD_AUDIO yes
+appops-state probe RECORD_AUDIO yes
+grant step=history-granted given=true after=false
+grant step=history-instrumented given=true after=false
+grant step=history-self-instrumented-granted given=true after=false
