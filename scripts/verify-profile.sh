@@ -84,12 +84,7 @@ state_of() { sed -n "s/^ *$1 //p" <<<"$(state)"; }
 fixture_log() { tag_log DatapavanPanicFixture; }
 # Whether the tunnel is up: Android names its owner, as OwnerUid from Android 11 on and as EstablishingAppUid on Android
 # 10 (vpn_owner_pattern; 2026-12-09, seen on dp-api29).
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] || return 1
-    vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 
 # The app's files, as `ls -R` names them from its data folder, the folders the sweep goes through only; lib, code_cache
 # and Android's own are not the app's to keep.
@@ -428,7 +423,7 @@ allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 echo "== 0. a new install, the switch never answered"
 has_file "$PKG" no_backup/profile && fail "a new install has a switch file"
 start_tunnel
-within 20 vpn_up || fail "a new install's tunnel did not come up"
+within 20 vpn_up || fail "a new install's tunnel did not come up: $VPN_READ"
 [ "$(state_of profile-value)" = "unasked on true" ] || fail "a new install does not read the switch as on: $(state_of profile-value)"
 [ "$(state_of profile-log)" = "stored 0 holds 0" ] || fail "a new install's log keeps a retention: $(state_of profile-log)"
 within 10 has_id lock-set-code || fail "a new install's network screen opened without asking for a code first"
@@ -446,7 +441,7 @@ printf '%s\n' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" "<map>"
     "<boolean name='all_apps' value='false' />" "<set name='apps'>" "<string>$A</string>" "</set>" "</map>" >"$CHAIN_XML"
 put_whole "$PKG" shared_prefs/chain.xml "$CHAIN_XML"
 start_tunnel
-within 20 vpn_up || fail "the tunnel with a chain did not come up"
+within 20 vpn_up || fail "the tunnel with a chain did not come up: $VPN_READ"
 [ "$(state_of profile-tool)" = "none chain true" ] || fail "a chain with no tool found is not held: $(state_of profile-tool)"
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" --es user datapavan --es password lab >/dev/null
 within 60 tool_in_memory || fail "the service did not find the tool by itself while the chosen apps were held: $(state_of profile-tool)"
@@ -468,7 +463,7 @@ switch_file "$PKG" off
 setup_done "$PKG"
 seed_audit "$PKG"
 start_tunnel
-within 20 vpn_up || fail "the network part's tunnel did not come up"
+within 20 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 [ "$(dump profile-seed "$A" | grep -c '^ *profile-seeded')" = 1 ] || fail "the lab did not seed the network part's stores"
 # Preferences written with apply reach the disk a moment after.
 sleep 3
@@ -489,7 +484,7 @@ seeded_keys=$(state_of profile-keys)
 start_audit "$PKG" || fail "the audit did not open"
 adb shell am force-stop "$PKG"
 start_tunnel
-within 20 vpn_up || fail "the tunnel did not come up again"
+within 20 vpn_up || fail "the tunnel did not come up again: $VPN_READ"
 # Every seeded file and key survives the restart (review K6), SQLite's and the stores' own files beside them aside,
 # which come and go as the files are opened.
 missing=$(comm -23 <(grep -v -- '-wal$\|-shm$\|-journal$\|\.new$\|\.bak$' <<<"$seeded" | sort) <(files_of "$PKG" | sort))
@@ -704,7 +699,7 @@ else
     # The tunnel again, behind the code, as the steps after want it.
     adb shell am force-stop "$PKG"
     start_tunnel
-    within 20 vpn_up || fail "the tunnel did not come up again after step 3c"
+    within 20 vpn_up || fail "the tunnel did not come up again after step 3c: $VPN_READ"
     unlock
     ok "a held screen-off ended the audit's task of before, by its own late path with nothing in front, and kept the network screen opened since, in a task of its own and on the audit's"
 fi
@@ -817,7 +812,7 @@ extra=$(comm -23 <(grep -v '^no_backup/datapack\(/.*\)\?$\|^shared_prefs/setting
 keys=$(state_of profile-keys)
 [ "$keys" = network-lock ] || fail "the wipe left keys beside the lock's: $keys"
 [ "$(state_of profile-frozen)" = true ] || fail "the running tunnel's chain was not frozen at the wipe"
-vpn_up || fail "the tunnel stopped at the wipe"
+vpn_still_up "$PKG" || fail "the tunnel stopped at the wipe: $VPN_READ"
 ok "$A's trigger wiped everything but the kept list; the switch, the code and the pin stayed; the tunnel's chain is frozen"
 cleared=$(clip_now)
 [ "$cleared" = none ] || fail "the wipe left the value copied before it on the clipboard: ${cleared:-nothing read}"
@@ -855,10 +850,10 @@ within 20 has_id frozen || fail "with the frozen copy running, \"Now\" showed mo
 for shown in "through your tool" "$A"; do
     screen_has "$shown" && fail "with the frozen copy running, \"Now\" shows \"$shown\""
 done
-vpn_up || fail "the frozen copy's tunnel stopped before its stop"
+vpn_still_up "$PKG" || fail "the frozen copy's tunnel stopped before its stop: $VPN_READ"
 tap_id frozen-stop || fail "the frozen screen has no stop"
-vpn_off() { ! vpn_up; }
-within 20 vpn_off || fail "the frozen screen's stop did not stop the tunnel"
+vpn_off() { vpn_is_down "$PKG"; }
+within 20 vpn_off || fail "the frozen screen's stop did not stop the tunnel: $VPN_READ"
 CODE=$NEW_CODE
 ok "after \"Forgot the code\" and a new code, every network screen and \"Now\" show only the frozen line and its stop, which stops the tunnel"
 # The wipe took onboarding's file (ADR 0047 decision 7; W9, part 2): the network screen opens onboarding again, from its
@@ -884,7 +879,7 @@ within 30 sh -c "! adb shell run-as $PKG ls no_backup shared_prefs </dev/null | 
 sleep 2
 adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
 unlock
-within 20 vpn_up || fail "the tunnel did not come up after the code"
+within 20 vpn_up || fail "the tunnel did not come up after the code: $VPN_READ"
 ok "a wipe cut between its markers is finished at the next start, a store added later with it"
 
 echo "== 6. the phone's screen lock removed"

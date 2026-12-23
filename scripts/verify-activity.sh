@@ -93,14 +93,7 @@ now_screen() { network_now "$PKG" "$1" "$SCREENS/now.xml"; }
 # From now-screen.py's output $1: bytes sent (field 3) or received (4) in the state $2, or 0.
 screen_bytes() { awk -v state="$2" -v field="${3:-3}" '$1 == "bytes" && $2 == state { print $field; found = 1 } END { if (!found) print 0 }' <<<"$1"; }
 
-vpn_up() {
-    local uid vpns
-    uid=$(uid_of "$PKG")
-    vpns=$(adb shell dumpsys connectivity | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' || true)
-    [ -n "$uid" ] || return 1
-    # Android 10 names the owner as EstablishingAppUid, not OwnerUid (vpn_owner_pattern; 2026-12-09, seen on dp-api29).
-    vpn_owned_by "$uid" "$vpns"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 
 workload_log() { tag_log DatapavanWorkload; }
 
@@ -154,8 +147,7 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up"
+within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 echo "ok: the tunnel is up, with usage access"
 # The table of trackers "Now" marks with (ADR 0046, decision 2 (d)): the εxodus network signatures of the data

@@ -281,19 +281,23 @@ begin() {
     pause 2
 }
 end() {
-    local pkg destroyed
+    local destroyed
     pause 1
     # The check looks from a second and a half after the tunnel is back on, on a made-up device too.
     [ -z "${HANDOVER_QUICK:-}" ] || sleep 2
-    for pkg in "$ROUTED" "$STRAIGHT"; do fixture "$pkg" --es halt "$1"; done
-    # The last lookups end once Android gives them up.
-    within 90 fixture_said "$1" "$(if alone "$1"; then echo 3; else echo 6; fi)" ' total ' || say "$1: the fixtures did not say all they did"
+    halt "$1"
+    # The last lookups end once Android gives them up. A halt can be lost: on Android 12 one app went on sending through the whole next
+    # case, whose quiet moment then never came (run 51343215397).
+    within 45 all_said "$1" || { say "$1: the fixtures are halted once more"; halt "$1"; within 60 all_said "$1"; } ||
+        say "$1: the fixtures did not say all they did"
     note "said $1$(said_since)"
     destroyed=$(destroyed_since "$BEGAN") || die "Android's log could not be read for the connections it destroyed"
     note "destroyed $1 $destroyed"
     note "end $1"
     TOOK=$((TOOK + $(flows "$1")))
 }
+halt() { local pkg; for pkg in "$ROUTED" "$STRAIGHT"; do fixture "$pkg" --es halt "$1"; done; }
+all_said() { fixture_said "$1" "$(if alone "$1"; then echo 3; else echo 6; fi)" ' total '; }
 # Whether the straight app alone sends in the case $1, no app going through a tool.
 alone() { case ${DOES[$1]} in spared | busy | quietly | itself) ;; *) return 1 ;; esac; }
 # How often Android's netd destroyed the TCP sockets on an IPv4 address and on an IPv6 one since " @$1", the phone's time in ms: at
@@ -353,9 +357,11 @@ do_same() {
 do_together() {
     local before one waited also=com.android.settings
     before=$(setups)
+    # The straight app sends all the while, and is spared for ten minutes, here eight seconds; then the routed one alone, which rests.
+    takes 'quiet-spare 8000$' quiet-spare 8000
     takes "left-out-set $OTHER on$" left-out-set "$OTHER" on quiet
     takes "left-out-set $also on$" left-out-set "$also" on quiet
-    within 25 set_up_since "$before" || say "$1: no quiet moment came: $(net | grep '^left-out-turn' || true)"
+    within 40 set_up_since "$before" || say "$1: no quiet moment came: $(net | grep '^left-out-turn' || true)"
     pause 3
     one=$(($(setups) - before))
     takes "left-out-set $OTHER off$" left-out-set "$OTHER" off next
@@ -896,13 +902,16 @@ own_filter() {
 # give it (INetd.firewallAddUidInterfaceRules, the 91st call of that version's INetd.aidl), and the run says so.
 filter_holds() { [ "$(filter_of)" = held ]; }
 cut_off() {
-    local tun
-    ad shell su 0 am broadcast -a android.intent.action.PACKAGE_ADDED -d "package:$ADVANCED" --ei android.intent.extra.UID "$UID_ADVANCED" \
-        -p android >>"$OUT/run.log" 2>&1 || true
-    ! within 15 filter_holds || return 0
+    local tun told wait=15
+    # A made-up device that tells nothing is not waited for: the fixtures' flows of those seconds are too many for Android 10.
+    [ -z "${HANDOVER_QUICK:-}" ] || wait=2
+    told=$(ad shell su 0 am broadcast -a android.intent.action.PACKAGE_ADDED -d "package:$ADVANCED" --ei android.intent.extra.UID "$UID_ADVANCED" \
+        -p android 2>&1 | tr -d '\r' | tail -1) || true
+    ! within "$wait" filter_holds || return 0
     [ "$SDK_INT" = 29 ] || return 1
-    say "the broadcast brought no filter on Android 10: netd is given its rule"
-    tun=$(ad shell ip -o link show | sed -n 's/^[0-9]*: \(tun[0-9]*\): <[^>]*UP.*/\1/p' | head -1)
+    say "the broadcast brought no filter on Android 10 (${told:-no answer}): netd is given its rule"
+    # Its shell may not ask the kernel for the links (run 51343887079).
+    tun=$(ad shell su 0 ip -o link show | sed -n 's/^[0-9]*: \(tun[0-9]*\): <[^>]*UP.*/\1/p' | head -1)
     ad shell su 0 service call netd 91 s16 "$tun" i32 1 i32 "$UID_ADVANCED" >>"$OUT/run.log" 2>&1 || true
     within 15 filter_holds
 }

@@ -234,13 +234,16 @@ class Device:
 
     def told(self):
         """Android has told of the install: the network part makes the routes whole itself, and leaves the list as it waits."""
+        heedless, self.looks = self.fault == "heedless", False
+
         def whole():
             time.sleep(0.3)
-            self.looks = True
+            self.looks = not heedless
             self.waits(bounded=True, chained=self.chained)
             self.set_up("kept", 0.01, "set_up")
-            # The word that a quiet moment is looked for stands on where none was waited for, so that the run sees the setup itself.
-            self.fresh, self.routes, self.looks = False, "whole", self.fault == "heedless"
+            # Where none was waited for, the word that a quiet moment is looked for comes after the setup, and stands on: the run looks for
+            # the setup once it has read that word, and on a quick computer it had looked before there was one (run 51343196479).
+            self.fresh, self.routes, self.looks = False, "whole", heedless
         threading.Thread(target=whole, daemon=True).start()
 
     def take_quietly(self, back):
@@ -248,10 +251,11 @@ class Device:
         mine = self.quiet = object()
 
         def take():
-            if self.chained:
+            # The heedless one is to fail for four other cases: here it waits long enough for the second change of the list.
+            if self.chained and self.fault == "heedless":
                 time.sleep(1)
             else:
-                self.waits(bounded=back)
+                self.waits(bounded=back or self.chained, chained=self.chained)
             if self.quiet is mine:
                 self.take()
         threading.Thread(target=take, daemon=True).start()
@@ -394,7 +398,7 @@ class Device:
                 # Android 10 by netd's own call alone, so that the run's second way is tried.
                 (rf"shell su 0 am broadcast -a android\.intent\.action\.PACKAGE_ADDED -d package:{ADVANCED} --ei android\.intent\.extra\.UID 10204 -p android$",
                  lambda: setattr(self, "cut", self.tunnel and properties["ro.build.version.sdk"] != "29")),
-                (r"shell ip -o link show$", lambda: "3: dummy0: <BROADCAST,UP> mtu 1500\n7: tun0: <POINTOPOINT,UP,LOWER_UP> mtu 1500"),
+                (r"shell su 0 ip -o link show$", lambda: "3: dummy0: <BROADCAST,UP> mtu 1500\n7: tun0: <POINTOPOINT,UP,LOWER_UP> mtu 1500"),
                 (r"shell su 0 service call netd 91 s16 tun0 i32 1 i32 10204$", lambda: setattr(self, "cut", self.tunnel)),
                 (r"shell dumpsys connectivity", lambda: "\n".join(
                     ["Active default network: 100", "  NetworkAgentInfo{network{100} ni{MOBILE CONNECTED extra: }"]

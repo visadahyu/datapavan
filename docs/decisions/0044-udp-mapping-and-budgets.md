@@ -1038,6 +1038,8 @@ the debug builds' `setup-again`. Other addresses and another list of apps start 
   milliseconds later, that the new interface is in that network. So the engine now holds the old descriptor for a second after
   the swap. The interface is down and carries nothing; an engine that stops meanwhile closes it with the rest, and a second setup within
   that second has a third interface. Not so for IPv6, whose address goes inside `establish()`: there Android's own race stays.
+  *Seen* in run 51343215397 on Android 10, 12, 14 and 15: in 39 setups that kept the engine's flows netd destroyed no connection on the
+  IPv4 address, and those on the IPv6 one in two, one on 10 and one on 12.
 - **From android-16.0.0_r4 on, and in 17, netd does neither** (added on 2026-12-23, by a second reading). `ConnectivityService` destroys
   sockets there, and only where the network's own list of addresses loses one. A setup with the same addresses on the network that was
   kept loses none, so nothing is destroyed, by IPv4 or IPv6, and listening sockets never are. The engine's second is not needed there and

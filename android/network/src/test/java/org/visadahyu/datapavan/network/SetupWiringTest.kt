@@ -45,8 +45,13 @@ class SetupWiringTest {
             "when (routesDue(routed = goesThroughAnother() != null))", "QuietMoment.Due.NOW -> {", "val listWaits = leftOutTurn == LeftOutTurn.QUIET",
             "setUpAgain(forRoutes = !listWaits)", "if (quiet == null && !atTheList()) QuietMoment(since = wholeSince ?:", "lookForQuiet(it, forRoutes = true)", "lookAtHalves()",
         )
-        body("routesDue").has("setup?.wholeRoutes == false && mayBeWhole()", "wholeSince = if (may) wholeSince ?: now else null", "TunnelRoutes.most(routed, spareMs)")
-        body("lookAtHalves").has("TunnelRoutes.nextLook(wholeIn, wholeSince?.let { now - it } ?: 0, most)")
+        body("routesDue").has(
+            "setup?.wholeRoutes == false && mayBeWhole()", "TunnelRoutes.most(routed, spareMs)",
+            "wholeSince = if (may) wholeSince ?: TunnelRoutes.waitsFrom(wholeMay, now, most) else null",
+        )
+        body("lookAtHalves").has(
+            "main.removeCallbacksAndMessages(halvesLook)", "if (wholeIn > 0) {", "wholeMay = now + wholeIn",
+            "main.postDelayed(::wholeRoutesLater, halvesLook, wholeIn)", "TunnelRoutes.nextLook(wholeIn, wholeSince?.let { now - it } ?: 0, most)")
         // On a phone that sleeps the looks would stand still: Android holds it awake for as long as the alarm's broadcast lasts.
         assertTrue("PendingIntent.getBroadcast(this, 0, Intent(this, LookAtHalves::class.java)" in service)
         assertTrue(Regex("goAsync\\(\\)\\s+service\\.wholeRoutesLater\\(\\)\\s+mainThread\\.postDelayed\\(pending::finish, AWAKE_MS\\)") in service)

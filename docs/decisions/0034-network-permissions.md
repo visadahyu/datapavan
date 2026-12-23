@@ -644,12 +644,21 @@ either IP version, from 11 on of both.
   configuration, and to the end of the hour after the update where one does. In the last half a minute of either the first still
   second will do. The bound is shorter where no app would go out past its tool: what the setup breaks off then may be a call, or an
   upload that cannot go on, but until it is made the network beneath can reach every app that listens. Before the update, the hour
-  of the update itself. Later only while Android holds an alarm back, which it may do for some minutes on a phone that idles.
+  of the update itself.
+- **Android's alarms come late,** by up to three quarters of the time they were asked for ahead (read in Android 10 and 16; by some
+  three minutes on Android 14 in run 51343215397, the phone awake). Until then the ten minutes had counted from the late look, so that
+  the end could come 19 minutes after an update. So on a phone that is awake the network part looks by itself as the five minutes are
+  over; the ten count from then, whatever brings the first look, with forty seconds at the least left for a quiet moment; and the
+  later alarms are asked for so much sooner. With that the end holds on a phone in use, and within two minutes on one that sleeps.
+  In deep Doze Android 10 and 11 bring such an alarm once in nine minutes, so that it can come that much later there, while hardly
+  anything on the phone moves. *Not taken:* an exact alarm, which from Android 12 on asks for a permission that a new install does
+  not have from 14 on, and which comes no sooner in deep Doze on 10 and 11.
 - **What it costs.** Each of the two setups lets apps out for a moment, as every one does (2 to 38 ms by run 51076539201), and can
   cut open TCP connections, though the engine keeps them all ([ADR 0044](0044-udp-mapping-and-budgets.md), unit 12b; not said here
   until 2026-12-23): an app's segment sent in that moment leaves on the network beneath with the tunnel's address as its source, and
-  where something there answers it with a reset, the connection ends. The emulators' router does (seen in the project's own
-  runs; the numbers wait for `lab/handover`'s); how often a real network does is not measured. UDP sockets live on, less what they
+  where something there answers it with a reset, the connection ends. The emulators' router does: all 30 such segments on Android 12
+  in run 51343215397. In that run a connection whose app sent broke off in 11 of 24 setups on Android 12, 14 and 15 and in none of 8 on
+  10, and one that rested in none of 7. How often a real network does is not measured. UDP sockets live on, less what they
   send in that moment, so that a call over UDP loses some hundredths of a second. While the routes are in halves, Android's filter is off for the apps too, and the network beneath can send them packets, as with no VPN:
   - *an app that listens on a port,* as one that shares files on the home network does, can be reached there, and **its answers leave
     directly, past the tunnel,** also those of an app sent through a tool: Android marks what comes in on a network, and the
@@ -740,7 +749,9 @@ and Android's filter does not hold Advanced. In every case nothing leaves outsid
 end: so it was on Android 10, 12, 14 and 15 in runs 51109419413 and 51171190050, judged again by this rule. An app with no permission
 that keeps a session open in which Advanced would be installed halves nothing; and the routes come to be whole by the network part's
 own alarm. Since 2026-12-23 it shows too that this setup waits while an app sends, with an app routed and with none, that it comes at
-the end of its time all the same, and that a connection that rests lives through it, once by the network part's own five minutes. And it
-brings Android's fault on purpose, by the broadcast of an install that root sends: the network part's own test must say no before and yes after,
+the end of its time all the same, and that a connection that rests lives through it, once by the network part's own five minutes.
+In run 51343215397, on Android 10, 12, 14 and 15, such a session halved nothing, and the tunnel stayed off after a "Force stop",
+Advanced's launcher alone and an update; the routes came to be whole by themselves on 10, 14 and 15, and on 12 not in the lab's
+time, since an app of the case before had gone on sending. And it brings Android's fault on purpose, by the broadcast of an install that root sends: the network part's own test must say no before and yes after,
 the notice must show, after each update the test must say what Android's own map says, and none of its datagrams may leave the
-phone. *Not run yet as built after the review:* those two, and an update after a "Force stop" and Advanced's launcher alone.
+phone. *Not run yet:* that last.

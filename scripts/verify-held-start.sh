@@ -113,12 +113,7 @@ files_of() {
 has_file() { grep -qx "$1" <<<"$(files_of)"; }
 # Whether Android lists the package's VPN as the one up: Android names its owner, as OwnerUid from Android 11 on and as
 # EstablishingAppUid on Android 10 (vpn_owner_pattern; 2026-12-09, seen on dp-api29).
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" </dev/null | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] || return 1
-    vpn_owned_by "$uid" "$(adb shell dumpsys connectivity </dev/null | tr -d '\r')"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 locked_screen() { dump_screen && has_id lock-code; }
 # Types the code into the field tagged $1 and taps the button tagged $2, as verify-profile.sh does.
 type_code() {
@@ -195,7 +190,7 @@ adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_P
 # The network screen's debug extra starts the tunnel with the user's own action, before the lock (as verify-profile.sh's
 # start_tunnel), bounded: `am start -W` can wait for ever.
 timeout -k 5 60 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null || true
-within 20 vpn_up || fail "the user's own start did not bring the tunnel up"
+within 20 vpn_up || fail "the user's own start did not bring the tunnel up: $VPN_READ"
 within 15 has_id lock-set-code || fail "under the profile, the network screen did not ask for a code first"
 tap_id lock-set-code
 adb shell input text "$CODE" </dev/null
@@ -227,7 +222,7 @@ has_file shared_prefs/chain.xml && fail "the wipe left the chain's settings"
 # The chain's settings are a section of the file sealed under key A, which chain.xml above was read into (W9, part 3b).
 has_file no_backup/network-settings && fail "the wipe left the sealed settings"
 [ "$(state_of profile-frozen)" = true ] || fail "the running tunnel's chain was not frozen at the wipe"
-vpn_up || fail "the tunnel stopped at the wipe"
+vpn_still_up "$PKG" || fail "the tunnel stopped at the wipe: $VPN_READ"
 not_held || fail "the tunnel that runs through the wipe holds the apps: its frozen copy must keep working"
 ok "the wipe took onboarding's file and the chain; the running tunnel keeps its frozen copy and holds nothing"
 
@@ -244,7 +239,7 @@ grep -q "^tcp $HOST:$PORT pong$" <<<"$log" || fail "after the wipe the chained a
 login=$(tool_login)
 [ -n "$login" ] || fail "the tool was given no user name and password"
 end_network_process "$PKG" || fail "the network process could not be ended"
-within 30 vpn_up || fail "the tunnel did not come back after the wipe and its process's death"
+within 30 vpn_up || fail "the tunnel did not come back after the wipe and its process's death: $VPN_READ"
 within 20 running || fail "the network part's service does not answer after its return"
 [ "$(state_of profile-frozen)" = true ] || fail "the tunnel came back without the wipe's copy"
 not_held || fail "the tunnel came back with the wipe's copy and holds the apps"
@@ -266,7 +261,7 @@ ok "after the wipe and a death the tunnel came back as it was: the chained app t
 echo "== 2c. the same with the copy gone from Android's memory: every app is held"
 adb shell cmd jobscheduler cancel "$PKG" 7300 </dev/null >/dev/null || fail "Android did not cancel the job"
 end_network_process "$PKG" || fail "the network process could not be ended a second time"
-within 30 vpn_up || fail "without the copy the tunnel did not come back"
+within 30 vpn_up || fail "without the copy the tunnel did not come back: $VPN_READ"
 within 20 running || fail "the network part's service does not answer after its second return"
 held || fail "the tunnel came back with no copy and does not hold the apps"
 [ "$(state_of profile-frozen)" = false ] || fail "a copy came back from a job that was cancelled"

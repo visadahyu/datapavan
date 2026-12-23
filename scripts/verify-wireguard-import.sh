@@ -107,11 +107,7 @@ fail() {
     adb logcat -d -b crash 2>/dev/null | tail -30 >&2 || true
     exit 1
 }
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 workload() {
     clear_log
     start_w -n "$WORKLOAD/.WorkActivity" "$@" >/dev/null
@@ -284,7 +280,7 @@ profile_off "$PKG"
 adb shell cmd locale set-app-locales "$PKG" --locales en >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-within 20 vpn_up || fail "the network part's tunnel did not come up"
+within 20 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 
 # 1. A file, through Android's documents screen: the confirmation says what it does and proposes the app it names.
@@ -602,7 +598,7 @@ start_network_part() {
 # 3. The network process killed and started again: the tunnels come back from the store, and the app through its own.
 end_network_process "$PKG" || fail "the network process could not be ended"
 start_network_part
-within 20 vpn_up || fail "the network part's tunnel did not come up again"
+within 20 vpn_up || fail "the network part's tunnel did not come up again: $VPN_READ"
 routes_settled "$PKG" || fail "the tunnel's routes were not made whole after the process died"
 within 10 store_has 1 " set routes 1$" && within 10 store_has 2 " set " ||
     fail "the configurations did not come back from the store: $(store_line 1); $(store_line 2)"
@@ -749,7 +745,7 @@ sleep 3
 adb shell run-as "$PKG" sh -c "'printf on > /data/data/$PKG/no_backup/profile'" </dev/null
 end_network_process "$PKG" || fail "the network process could not be ended"
 start_network_part
-within 20 vpn_up || fail "the network part's tunnel did not come up on the locked phone"
+within 20 vpn_up || fail "the network part's tunnel did not come up on the locked phone: $VPN_READ"
 within 10 store_has 1 "name locked unset routes 1$" ||
     fail "on the locked phone the first configuration is not held unset with its app: $(store_line 1)"
 within 10 state_field 1 8 0 || fail "the engine does not hold the app for the configuration it cannot open: $(state_of 1)"
@@ -828,7 +824,7 @@ echo "measure: the network part's own key opens a configuration in ${opened:-?} 
 grep -qE "^ *tunnel-key-deleted a$" <<<"$(dump tunnel-key-delete a)" || fail "key A could not be deleted"
 end_network_process "$PKG" || fail "the network process could not be ended"
 start_network_part
-within 20 vpn_up || fail "the network part's tunnel did not come up with key A gone"
+within 20 vpn_up || fail "the network part's tunnel did not come up with key A gone: $VPN_READ"
 lost_state() { grep -qE "^ *tunnel-state lost$" <<<"$(dump tunnel-store)"; }
 lost_notice() { [ "$(sed -n 's/^ *tunnel-lost notice //p' <<<"$(dump tunnel-store)")" = "$1" ]; }
 # A notification of the network part's, by its id, as the notification service holds it: 7202 the configurations' loss

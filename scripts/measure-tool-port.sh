@@ -26,13 +26,7 @@ PORT=10870
 
 dump() { adb shell dumpsys activity service "$SERVICE" "$@" </dev/null | tr -d '\r'; }
 uid_of() { adb shell cmd package list packages -U "$1" </dev/null | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\)$/\1/p"; }
-vpn_up() {
-    local uid vpns
-    uid=$(uid_of "$PKG")
-    # Read whole first: grep -q under pipefail would fail the pipe it closes early.
-    vpns=$(adb shell dumpsys connectivity </dev/null | tr -d '\r')
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$vpns"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 probe() {
     local lines
     echo "== $1"
@@ -44,7 +38,7 @@ leave_out() {
     said=$(dump left-out-set "$1" "$2")
     grep -q "left-out-set $1 $2" <<<"$said" || echo "left-out-set $1 $2 not taken: $said"
     sleep 6
-    for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
+    within 25 vpn_up || echo "the tunnel was not back 25 s after left-out-set $1 $2: $VPN_READ"
 }
 cleanup() {
     adb shell am start -n "$PKG/$NETWORK_SCREEN" --ez stop true >/dev/null 2>&1 </dev/null || true
@@ -76,8 +70,7 @@ adb shell am force-stop "$PKG" </dev/null
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$PORT" >/dev/null </dev/null
 sleep 2
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || { echo "the tunnel did not come up" >&2; exit 1; }
+within 25 vpn_up || { echo "the tunnel did not come up: $VPN_READ" >&2; exit 1; }
 sleep 2
 
 probe "the test tool in the VPN"

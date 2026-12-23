@@ -51,12 +51,7 @@ device() {
     shift
     timeout "$seconds" adb shell "$@" </dev/null 2>&1 | tr -d '\r' || true
 }
-vpn_up() {
-    local uid vpns
-    uid=$(uid_of "$PKG")
-    vpns=$(adb shell dumpsys connectivity </dev/null | tr -d '\r')
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$vpns"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 fail() {
     check_failed "$*"
     echo "TOOL PORT CHECK FAILED: $*" >&2
@@ -101,8 +96,7 @@ profile_off "$PKG"
     adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK </dev/null
 adb shell am force-stop "$PKG" </dev/null
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up"
+within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 clear_log
 
 # The stranger takes the tool's port; the tool is not running.
@@ -152,7 +146,7 @@ echo "ok: the tool back on its port carries the shell through the same chain"
 # The tool left out of the VPN, as before the screen kept the chain's tool in: Android names no owner, nothing is sent.
 grep -q "left-out-set $TOOL on" <<<"$(dump left-out-set "$TOOL" on)" || fail "the tool could not be left out"
 sleep 6
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
+within 25 vpn_up || fail "the tunnel was not back once the tool was left out: $VPN_READ"
 chained=$(dump chain 127.0.0.1 "$TOOL_PORT" "$TOOL_UID" udp "$SHELL_UID" datapavan "$PASSWORD")
 grep -q "chain on" <<<"$chained" || fail "the chain did not turn on again: ${chained:-nothing}"
 clear_log
@@ -165,7 +159,7 @@ unknown=$(( $(counter "$UNKNOWN_PLACE") - before ))
 echo "ok: the tool left out of the VPN is asked for nothing; $unknown sessions refused with no owner named"
 grep -q "left-out-set $TOOL off" <<<"$(dump left-out-set "$TOOL" off)" || fail "the tool could not be taken back in"
 sleep 6
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
+within 25 vpn_up || fail "the tunnel was not back once the tool was taken back in: $VPN_READ"
 chained=$(dump chain 127.0.0.1 "$TOOL_PORT" "$TOOL_UID" udp "$SHELL_UID" datapavan "$PASSWORD")
 grep -q "chain on" <<<"$chained" || fail "the chain did not turn on once the tool was back in: ${chained:-nothing}"
 device 10 "printf 'hello' | toybox nc -w 4 $TARGET 9" >/dev/null

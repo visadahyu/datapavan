@@ -55,12 +55,7 @@ fi
 dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" "$@" </dev/null | tr -d '\r'; }
 counter() { dump | awk -v n="$1" '/^ *counters /{sub(/^ *counters /, ""); split($0, c, " ")} END{print c[n] + 0}'; }
 uid_of() { adb shell cmd package list packages -U "$1" </dev/null | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\)$/\1/p"; }
-vpn_up() {
-    local uid vpns
-    uid=$(uid_of "$PKG")
-    vpns=$(adb shell dumpsys connectivity </dev/null | tr -d '\r')
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$vpns"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 fail() {
     check_failed "$*"
     echo "LOCAL NETWORK CHECK FAILED: $*" >&2
@@ -159,7 +154,7 @@ if [ -n "$RELEASE" ]; then
 else
     start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null
 fi
-within 20 vpn_up || fail "the network part's tunnel did not come up"
+within 20 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 sleep 3
 before=0
 [ -n "$RELEASE" ] || before=$(counter "$REFUSED_PLACE")
