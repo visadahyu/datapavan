@@ -17,6 +17,8 @@
 {{- /* For search engines and the AI assistants that answer from them (site/README.md, "Search engines"): each page's
 own title and description, its one address, its translations, and a link preview. Nothing here loads anything. */ -}}
 {{- $title := cond $is404 (printf "%s · Datapavan" $t.notfound_title) (cond $isHome (printf "%sDatapavan · %s" (cond (ne $t.name_native "") (printf "%s · " $t.name_native) "") $t.home_title) (printf "%s · %sDatapavan" .Title (cond (ne $t.name_native "") (printf "%s · " $t.name_native) ""))) -}}
+{{- /* A news category's page says in its title that it is news ("Malware · News · Datapavan"): the category's name alone does not. */ -}}
+{{- if eq .Kind "term" }}{{ $title = printf "%s · %s · %sDatapavan" .Title $t.news_title (cond (ne $t.name_native "") (printf "%s · " $t.name_native) "") }}{{ end -}}
 {{- /* Each page says what it is in its own description (the site for search engines, fix 3), from site/data/text:
 the main page what Datapavan is, every other page what it holds. A guide and the guides' index, in English only, say
 it in their own opening. scripts/check-site.py refuses a description that another page of the language has. */ -}}
