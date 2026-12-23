@@ -280,7 +280,7 @@ def main(argv=None):
     p.add_argument("--port", type=int, default=5580)
     p.add_argument("--peer", type=int, default=18850)
     p.add_argument("--apart", type=int, default=180)
-    p.add_argument("--block", type=int, default=180)
+    p.add_argument("--block", type=int, default=sets.BLOCK_MIN)
     p.add_argument("--registration")
     p.add_argument("--new-night", action="store_true")
     args = parser.parse_args(argv)

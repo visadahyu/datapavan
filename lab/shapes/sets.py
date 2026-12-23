@@ -44,8 +44,9 @@ TRIES = 3  # the first, and made again at most twice
 # A condition's keys, each with the base's value; android is the API level in a row and the label, as record.sh takes it.
 CONDITION = {"android": "34", "via": "direct", "link": "-", "over": "-", "screen": "on", "awake": "-"}
 VERSIONS = {"11": "30", "14": "34", "16": "36"}
-# Measured on 2026-12-22: 5 s around a session of 300; and what a start of an emulator takes before the first, in s, rather more than less.
-AROUND, START = 6, 420
+# Measured on 2026-12-22: 5 s around a session of 300; and what a block takes before its first session, in s, rather more than less: its plans, 2 to 5
+# minutes, since every conversation is spoken and encoded, and the emulator's start, 3 to 6. BLOCK_MIN: night.py's blocks.
+AROUND, START, BLOCK_MIN = 6, 600, 180
 KEPT_MB = 31  # an hour of sessions, their traces, logs and plans, in the mix of all classes (107 MB for 44 of 5 minutes)
 COLUMNS = ("place", "night", "emulator", "session", "class", "seed", "seconds", *CONDITION)
 STEADY = ("voice-20", "voice-40", "voice-60", "voice-tls", "game-sync-20", "game-sync-30", "game-sync-60", "game-input-60", "game-input-125", "datachannel-15",
@@ -181,7 +182,7 @@ def deal(sessions, night, emulators):
 def make(parts, emulators, hours, nights=None, first=None, back_pm=100, seed="set"):
     """The rows of a set. `first`: by class, the seed its sessions begin at."""
     first, order = first or {}, spread(streams(parts), random.Random(f"{seed}"))
-    room = (hours * 3600 - START) * (1000 - back_pm) / 1000 * emulators
+    room = (hours * 3600 - START * math.ceil(hours * 60 / BLOCK_MIN)) * (1000 - back_pm) / 1000 * emulators
     if room <= 0 or not order:
         raise SetError("no time, or no sessions")
     cut, used = [[]], 0
