@@ -7212,27 +7212,29 @@ fn sent_by_near() -> Result<u64, Box<dyn std::error::Error>> {
         .parse()?)
 }
 
+/// The loopback's index, in every namespace.
+const LOOPBACK: u32 = 1;
+
 /// What Android's filter for the apps inside a VPN does to a socket, as a filter of its own: what comes in passes by the
-/// loopback alone, or by nothing where not even that. Both run in the kernel's one place for a socket's filters
+/// interfaces `open` alone, by none where that is empty. Both run in the kernel's one place for a socket's filters
 /// (`sk_filter_trim_cap`).
-fn filtered(socket: &Socket, loopback: bool) -> io::Result<()> {
+fn filtered(socket: &Socket, open: &[u32]) -> Outcome {
     /// `SKF_AD_OFF + SKF_AD_IFINDEX` (linux/filter.h): the index of the interface a packet came in by.
     const INTERFACE: u32 = 0xffff_f008;
-    let drop_all = socket2::SockFilter::new(0x06, 0, 0, 0);
-    if loopback {
-        socket.attach_filter(&[
-            socket2::SockFilter::new(0x20, 0, 0, INTERFACE),
-            socket2::SockFilter::new(0x15, 0, 1, 1),
-            socket2::SockFilter::new(0x06, 0, 0, u32::MAX),
-            drop_all,
-        ])
-    } else {
-        socket.attach_filter(&[drop_all])
+    let mut filter = vec![socket2::SockFilter::new(0x20, 0, 0, INTERFACE)];
+    // Each one that is open jumps over those after it and the drop.
+    for (at, &interface) in open.iter().enumerate() {
+        let over = u8::try_from(open.len() - at)?;
+        filter.push(socket2::SockFilter::new(0x15, over, 0, interface));
     }
+    filter.push(socket2::SockFilter::new(0x06, 0, 0, 0));
+    filter.push(socket2::SockFilter::new(0x06, 0, 0, u32::MAX));
+    Ok(socket.attach_filter(&filter)?)
 }
 
 /// The network part asks the phone alone whether Android's filter holds it (`own_filter`): yes and no are told apart, by IPv4 and
-/// by IPv6, a socket that hears nothing at all says neither, and not one of the datagrams leaves by the interface.
+/// by IPv6, a socket that hears nothing at all says neither, by IPv6 the interface that was named is the one that is asked, and
+/// not one of the datagrams leaves by the interface.
 #[test]
 #[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
 fn the_filter_that_holds_the_network_part_is_told_by_no_packet_that_leaves() -> Outcome {
@@ -7259,7 +7261,9 @@ fn the_filter_that_holds_the_network_part_is_told_by_no_packet_that_leaves() -> 
             Some(Protocol::UDP),
         )
     };
-    // The kernel's own packets for IPv6's groups go first.
+    // The kernel's own packets for IPv6's groups go first; and it asks for no router, as it would again some 4 s after the first
+    // time, while the packets are counted.
+    std::fs::write("/proc/sys/net/ipv6/conf/near/router_solicitations", "0")?;
     std::thread::sleep(Duration::from_secs(3));
     let before = sent_by_near()?;
     for v4 in [true, false] {
@@ -7270,18 +7274,29 @@ fn the_filter_that_holds_the_network_part_is_told_by_no_packet_that_leaves() -> 
             "no filter, v4 {v4}"
         );
         let held = socket(v4)?;
-        filtered(&held, true)?;
+        filtered(&held, &[LOOPBACK])?;
         assert_eq!(
             datapavan_net::own_filter::holds(&held, v4, near),
             Some(true),
             "the filter, v4 {v4}"
         );
         let deaf = socket(v4)?;
-        filtered(&deaf, false)?;
+        filtered(&deaf, &[])?;
         assert_eq!(
             datapavan_net::own_filter::holds(&deaf, v4, near),
             None,
             "nothing at all comes, v4 {v4}"
+        );
+    }
+    // Asked by the interface that is named, not by one that the kernel picks, which can be only one of the two.
+    for name in ["near", "far"] {
+        let interface = nix::net::if_::if_nametoindex(name)?;
+        let open = socket(false)?;
+        filtered(&open, &[LOOPBACK, interface])?;
+        assert_eq!(
+            datapavan_net::own_filter::holds(&open, false, interface),
+            Some(false),
+            "asked by {name}, where it is open"
         );
     }
     assert_eq!(
