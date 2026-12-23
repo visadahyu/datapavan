@@ -80,6 +80,12 @@ internal sealed interface LabCommand {
     /** `blocking-force-clear`: no row forced any more. */
     data object ForceClear : LabCommand
 
+    /**
+     * `lab-kept`: what the engine's own rule stated of the apps that kept a connection open, a reading each five minutes
+     * (lab/own-connection; core/net/src/engine/standing.rs).
+     */
+    data object Kept : LabCommand
+
     /** `lab-state`: what the lab's runner checks that the dump's other lines do not say. */
     data object State : LabCommand
 
@@ -123,10 +129,14 @@ internal object LabCommands {
     private const val FORCE = "blocking-force"
     private const val FORCE_CLEAR = "blocking-force-clear"
     private const val STATE = "lab-state"
+    private const val KEPT = "lab-kept"
+
+    /** The code the library takes for [LabCommand.Kept]. */
+    const val KEPT_CODE = 8
     private val TRACES = LabCommand.Trace.Of.entries.associateBy { it.word }
     private val NAMES = TRACES.keys + setOf(
         LOG_JSON, LOG_JSON_POLL, SWITCH, BLOCKING_POLL, ALLOW_APP, BLOCK_APP, ALLOW_ENTRIES, BLOCK_ENTRIES, FORCE,
-        FORCE_CLEAR, STATE,
+        FORCE_CLEAR, STATE, KEPT,
     )
 
     /** A Java package name, as Android's are: two parts or more, each a letter and then letters, digits or `_`. */
@@ -157,6 +167,7 @@ internal object LabCommands {
             FORCE -> words.takeIf { it.isNotEmpty() }?.let { LabCommand.Force(it.distinct()) }
             FORCE_CLEAR -> LabCommand.ForceClear.takeIf { words.isEmpty() }
             STATE -> LabCommand.State.takeIf { words.isEmpty() }
+            KEPT -> LabCommand.Kept.takeIf { words.isEmpty() }
             else -> null
         } ?: usage
     }

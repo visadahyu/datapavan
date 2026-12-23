@@ -86,6 +86,7 @@ pub mod packettrace;
 pub mod resolver;
 use resolver::{DnsConfig, Exchange, Exchanges};
 mod proxied;
+mod standing;
 mod tcp;
 mod tunnels;
 mod udp;

@@ -3196,6 +3196,7 @@ class NetworkVpnService : VpnService() {
             is LabCommand.LogJson -> labLogJson(command, log, writer)
             is LabCommand.LogJsonPoll -> labPoll(LAB_LOG, command.n, "log-json-running", "log-json-lost", writer)
             LabCommand.State -> labState(writer)
+            LabCommand.Kept -> writer.println(LabTrace.call(LabCommands.KEPT_CODE)?.toString(Charsets.UTF_8)?.trimEnd() ?: "lab-kept absent")
             is LabCommand.Usage -> writer.println(command.line)
             else -> Unit
         }

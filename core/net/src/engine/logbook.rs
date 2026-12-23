@@ -40,7 +40,7 @@ use crate::packet::{self, TCP};
 use crate::states::Placed;
 use std::collections::{HashMap, VecDeque};
 use std::net::SocketAddr;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::sync::watch;
@@ -118,6 +118,11 @@ pub(crate) struct FlowBytes {
     second: AtomicU64,
     /// Its seconds not placed in a state yet: the first count of each, with the counts before it.
     pub(super) marks: Mutex<VecDeque<Mark>>,
+    /// Who sent the first and the last of the app's bytes in the latest mark's second, 0 for none yet: 1 the app, 2 the
+    /// server, the last in the two bits above the first's (`standing`). Moved into the mark as the next begins.
+    spoke: AtomicU8,
+    /// The second in which its first side closed, [`NO_SECOND`] while none has.
+    closed: AtomicU64,
     /// Whether the flow's segments are all cut and handed to the log: a count after, as of a packet the
     /// tunnel carries once the relay has ended, notes no mark.
     ended: AtomicBool,
@@ -141,6 +146,8 @@ impl Default for FlowBytes {
             last: AtomicU64::new(0),
             second: AtomicU64::new(NO_SECOND),
             marks: Mutex::default(),
+            spoke: AtomicU8::new(0),
+            closed: AtomicU64::new(NO_SECOND),
             ended: AtomicBool::new(false),
             uid: None,
             #[cfg(feature = "lab-trace")]
@@ -163,6 +170,7 @@ impl FlowBytes {
         #[cfg(feature = "lab-trace")]
         self.packet(log, (now, false), (app, wire));
         self.mark(log, now, app + wire);
+        self.speaks(app, Self::APP);
         Self::add(&self.up, app);
         self.wire(&self.wire_up, wire, now);
     }
@@ -175,6 +183,7 @@ impl FlowBytes {
         #[cfg(feature = "lab-trace")]
         self.packet(log, (now, true), (app, wire));
         self.mark(log, now, app + wire);
+        self.speaks(app, Self::SERVER);
         Self::add(&self.down, app);
         self.wire(&self.wire_down, wire, now);
     }
@@ -223,10 +232,49 @@ impl FlowBytes {
         let counts = self.now();
         let held = {
             let mut marks = lock(&self.marks);
-            marks.push_back(Mark { second, counts });
+            self.spoken(&mut marks);
+            self.spoke.store(0, Ordering::Relaxed);
+            marks.push_back(Mark::new(second, counts));
             marks.len()
         };
         log.marked(self.uid, held, second);
+    }
+
+    const APP: u8 = 1;
+    const SERVER: u8 = 2;
+
+    /// Notes who sent `app` bytes, in the latest mark's second: one load and a comparison, and a store only where another spoke.
+    fn speaks(&self, app: usize, who: u8) {
+        let was = self.spoke.load(Ordering::Relaxed);
+        if app > 0 && was >> 2 != who {
+            let first = if was == 0 { who } else { was & 3 };
+            self.spoke.store(first | who << 2, Ordering::Relaxed);
+        }
+    }
+
+    /// Writes who spoke in the latest mark's second into that mark, with the marks' lock held.
+    pub(super) fn spoken(&self, marks: &mut VecDeque<Mark>) {
+        if let Some(mark) = marks.back_mut() {
+            mark.spoke = self.spoke.load(Ordering::Relaxed);
+        }
+    }
+
+    /// Whether the server, not the app, sent the first and the last of a second's bytes, by a mark's `spoke`; `None` for a
+    /// second with none.
+    pub(super) fn who(spoke: u8) -> Option<(bool, bool)> {
+        (spoke != 0).then_some((spoke & 3 == Self::SERVER, spoke >> 2 == Self::SERVER))
+    }
+
+    /// The flow's first side closed now: what comes after is no sign that its app keeps it (`standing`).
+    pub(super) fn closes(&self, log: &Shared) {
+        if self.closed.load(Ordering::Relaxed) == NO_SECOND {
+            self.closed.store(log.log_now() / 1000, Ordering::Relaxed);
+        }
+    }
+
+    /// The second in which its first side closed, if one has.
+    pub(super) fn closed(&self) -> Option<u64> {
+        Some(self.closed.load(Ordering::Relaxed)).filter(|&second| second != NO_SECOND)
     }
 
     /// The next count notes its second anew, even the second of the latest mark, as after a clock set back.
@@ -242,6 +290,7 @@ impl FlowBytes {
             self.ended.store(true, Ordering::Relaxed);
         }
         self.second.store(NO_SECOND, Ordering::Relaxed);
+        self.spoken(&mut marks);
         std::mem::take(&mut *marks)
     }
 
@@ -272,6 +321,8 @@ impl FlowBytes {
 pub(super) struct Live {
     pub(super) flow: Flow,
     pub(super) bytes: Arc<FlowBytes>,
+    /// The second it opened in.
+    pub(super) born: u64,
     pub(super) start: u64,
     /// The counts at the segment's start.
     pub(super) base: [u64; 4],
@@ -333,10 +384,7 @@ impl Lookups {
         let marked = match second {
             Some(second) if second != self.second => {
                 self.second = second;
-                self.marks.push_back(Mark {
-                    second,
-                    counts: self.counts,
-                });
+                self.marks.push_back(Mark::new(second, self.counts));
                 Some(self.marks.len())
             }
             _ => None,
@@ -364,6 +412,8 @@ impl Lookups {
             end: end.max(self.start),
             last: self.counts,
             continues: false,
+            born: None,
+            closed: None,
             marks: self.marks,
         }
     }
@@ -433,6 +483,8 @@ impl Shared {
                         end,
                         last: counts,
                         continues: true,
+                        born: Some(live.born),
+                        closed: live.bytes.closed(),
                         marks,
                     });
                     live.start = next;
@@ -530,6 +582,8 @@ impl Shared {
                 end: now,
                 last: [0; 4],
                 continues: false,
+                born: Some(now / 1000),
+                closed: None,
                 marks: VecDeque::new(),
             }]);
             return None;
@@ -547,6 +601,7 @@ impl Shared {
             Live {
                 flow: flow.clone(),
                 bytes: Arc::clone(&bytes),
+                born: now / 1000,
                 start: now,
                 base: [0; 4],
                 state: None,
@@ -817,6 +872,8 @@ impl Shared {
                 end: now,
                 last: counts,
                 continues: true,
+                born: Some(live.born),
+                closed: live.bytes.closed(),
                 marks,
             });
             live.start = now;
@@ -1074,6 +1131,8 @@ fn piece(live: Live, end: u64, continues: bool) -> Piece {
         end,
         last: live.bytes.now(),
         continues,
+        born: Some(live.born),
+        closed: live.bytes.closed(),
         marks,
         of: Of::Flow {
             flow: live.flow,

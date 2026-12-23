@@ -1242,7 +1242,10 @@ pub(super) mod tests {
         }
         let held: Vec<_> = end().iter().map(|r| r.wall_ms).collect();
         assert_eq!(held, counted);
-        let seconds: Vec<_> = lock(&bytes.marks).iter().map(|m| m.second).collect();
+        let seconds: Vec<_> = lock(&bytes.marks)
+            .iter()
+            .map(super::super::activity::Mark::second)
+            .collect();
         let theirs: Vec<_> = held.iter().map(|wall| wall / 1_000).collect();
         assert_eq!(seconds, theirs);
         assert!(theirs.is_sorted_by(|a, b| a < b));

@@ -515,6 +515,8 @@ pub(super) enum Forwarded {
 struct Later {
     up: Option<(Arc<FlowBytes>, usize, usize)>,
     down: Option<(Arc<FlowBytes>, usize, usize)>,
+    /// A side of the flow of `up` or `down` closed with this packet.
+    closes: bool,
     lookup: Option<(Option<u32>, usize)>,
     answered: Option<(Option<u32>, usize)>,
     learn: Option<Vec<u8>>,
@@ -526,9 +528,15 @@ impl Later {
     fn run(self, shared: &Shared) {
         if let Some((bytes, app, wire)) = self.up {
             bytes.up(shared, app, wire);
+            if self.closes {
+                bytes.closes(shared);
+            }
         }
         if let Some((bytes, app, wire)) = self.down {
             bytes.down(shared, app, wire);
+            if self.closes {
+                bytes.closes(shared);
+            }
         }
         if let Some((uid, length)) = self.lookup {
             shared.lookup(uid, length);
@@ -1203,6 +1211,7 @@ fn forward(
         }
         flow.fin_up |= flags & FIN != 0;
         flow.reset |= flags & RST != 0;
+        later.closes = flags & (FIN | RST) != 0;
         if flow.closed.is_none() && (flow.reset || (flow.fin_up && flow.fin_down)) {
             flow.closed = Some(now);
         }
@@ -1387,6 +1396,7 @@ fn back(
                 let flags = packet::tcp_flags(&packet, &parsed);
                 flow.fin_down |= flags & FIN != 0;
                 flow.reset |= flags & RST != 0;
+                later.closes = flags & (FIN | RST) != 0;
                 if flow.closed.is_none() && (flow.reset || (flow.fin_up && flow.fin_down)) {
                     flow.closed = Some(now);
                 }

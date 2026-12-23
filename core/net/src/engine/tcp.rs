@@ -1157,6 +1157,10 @@ async fn relay(mut app: TcpStream, mut upstream: Upstream, shared: &Arc<Shared>)
                 end = &mut up, if up_end.is_none() => up_end = Some(end),
                 end = &mut down, if down_end.is_none() => down_end = Some(end),
             }
+            // Whichever side closes first, what it sent just before is the connection's end, no sign that it is kept.
+            if let Some(bytes) = bytes {
+                bytes.closes(shared);
+            }
             for end in [up_end, down_end] {
                 if let Some(End::Blocked(entry)) = end {
                     break 'ends (true, Some(entry));

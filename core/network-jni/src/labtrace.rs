@@ -21,13 +21,16 @@ const PACKETS_STATUS: jint = 4;
 const PACKETS_START: jint = 5;
 const PACKETS_STOP: jint = 6;
 const PACKETS_DRAIN: jint = 7;
+/// What the engine's rule stated of the apps that kept a connection open (BH7's lab).
+const KEPT: jint = 8;
 
 /// `LabTrace.nativeLabTrace(command, argument, uids)`: `0` the trace's status, `1` starts it afresh with room for
 /// `argument` events (bounded by the trace), `2` stops it, each giving the status after it, 16 bytes
 /// (`labtrace::Status::bytes`); `3` drains it, giving the lab's file of the events since the last drain. `4` to `7` ask
 /// the same of the packet trace, whose status is 20 bytes (`packettrace::Status::bytes`). Its start is of the apps `uids`
 /// alone, which no other command reads, and gives an empty array where it is refused, as without one; its drain gives an
-/// empty array where it has no file. Any other command gives an empty array and does nothing.
+/// empty array where it has no file. `8` gives the lines of `labtrace::kept`. Any other command gives an empty array and does
+/// nothing.
 // SAFETY: exported under the JNI name of the Kotlin method `external fun nativeLabTrace(command: Int, argument: Long,
 // uids: IntArray): ByteArray` of the object `LabTrace`.
 #[unsafe(no_mangle)]
@@ -62,6 +65,7 @@ fn answer(command: jint, argument: jlong, uids: &[jint]) -> Vec<u8> {
         }
         PACKETS_STOP => packettrace::stop().bytes().to_vec(),
         PACKETS_DRAIN => packettrace::drain(),
+        KEPT => labtrace::kept(),
         _ => Vec::new(),
     }
 }

@@ -1,0 +1,2048 @@
+//! Which apps kept a connection of their own open while they were not on the screen (DESIGN §13.3, BH7): for how long at a
+//! stretch, with what rhythm, and how many bytes. The rule and what each of its numbers rests on are in
+//! `docs/spikes/2026-12-bh7-own-connection.md` ("The rule as corrected after its audit").
+//!
+//! One [`List`] is one app and one destination. It is fed in the order of time, every time in whole seconds since the phone
+//! started, sleep included: [`List::second`] a second in which one of its connections had bytes or packets, from the marks the
+//! activity settles; [`List::closed`] a connection's end; [`List::used`] a time in which the app was in use (ADR 0046, its grace
+//! included) or in which its state was not known; [`List::noted`] a time in which its notification could show. [`List::read`]
+//! is what it comes to. It holds times, sizes and the numbers of flows, never a name or an address, in memory alone.
+//!
+//! **The words.** An **exchange** is the bytes of one connection less than [`GAP`] apart; the server **began** it where its bytes
+//! came first and the app waited for no answer. A **sign of life** is an exchange out of use in which the app sent something, or
+//! its network stack acknowledged what the server sent, [`OPENING`] or more after the opening, and not the one that ended the
+//! connection. A **stretch** is what the statement is of: from the newest sign of life backwards, as far as one rhythm goes.
+//!
+//! `lab/own-connection/rule.py` is the same rule written apart from this one, for the lab's check. Both answer
+//! `testdata/standing-cases.txt` alike (the tests below), so that a change of one alone fails.
+//!
+//! **Nothing here may panic.** The release build ends the process on a panic and on a sum past its type, and with it the user's
+//! network part, for a view. So the lints below refuse what can: every sum saturates, and no index is taken unchecked.
+
+#![deny(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::string_slice,
+    clippy::unreachable
+)]
+
+use crate::states::{Known, State, Told};
+use std::collections::HashMap;
+use std::time::Duration;
+
+/// Seconds: bytes of one connection less than this apart are one exchange.
+const GAP: u32 = 5;
+/// Seconds after a connection's opening in which nothing is a sign of life: its handshake and first request.
+const OPENING: u32 = 10;
+/// Signs of life a connection needs to count.
+const EXCHANGES: u32 = 3;
+/// Bytes, both ways together, that more than half of a connection's signs of life have at most.
+const SMALL: u32 = 2_048;
+/// Percent of a connection's time that its signs of life fill at most.
+const BUSY: u64 = 10;
+/// Seconds a stretch lasts at least to be stated.
+pub(super) const KEPT: u32 = 600;
+/// How often a gap must have come to be a rhythm, over a stretch from its beginning.
+const TIMES: u64 = 4;
+/// How often, over the newest part of a stretch alone, whose beginning is the rule's own choice: chance has more tries there.
+/// Fewer must fill more of the time ([`FEW`]).
+const CHOSEN: u64 = 8;
+/// Percent of the gaps between the beats that the rhythm's is at least.
+const MOST: u64 = 50;
+/// Percent of the time between the beats that the rhythm's gap fills at least.
+const FILLS: u64 = 70;
+/// The same while it came fewer than [`CHOSEN`] times: few gaps are alike by chance more often than many.
+const FEW: u64 = 90;
+/// Percent of the rhythm's gap that another may be from it, and a second at the least.
+const SAME: u64 = 10;
+/// Percent of the rhythm's gap: a longer silence ends a stretch.
+const SILENCE: u64 = 250;
+/// Seconds of silence that end a stretch with no rhythm.
+const QUIET: u32 = 600;
+/// Exchanges the server must have begun in a stretch with no rhythm.
+const BEGUN: u32 = 2;
+/// Signs of life a list holds: half of them last [`KEPT`] at the fastest beat there is, [`GAP`]. The older half of a full list is
+/// folded into its totals.
+pub(super) const FULL: usize = 256;
+
+/// One of a connection's two ends.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Side {
+    App,
+    Server,
+}
+
+/// Who began an exchange: the app, the server with nothing of the app's waiting for an answer, or the server late with one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Began {
+    App,
+    Server,
+    Answer,
+}
+
+/// A second in which a connection had bytes or packets.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Second {
+    pub(super) at: u32,
+    /// The app's bytes, sent and received.
+    pub(super) up: u64,
+    pub(super) down: u64,
+    /// Who sent the first and the last of them.
+    pub(super) first: Side,
+    pub(super) last: Side,
+    /// Whether packets of the app's went out in it beyond its bytes: they acknowledge what the server sent.
+    pub(super) acked: bool,
+    /// Whether the app's notification could show in it.
+    pub(super) noted: bool,
+}
+
+/// What is stated of one destination.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) struct Said {
+    /// From when to when, the last sign of life's end.
+    pub(super) begun: u32,
+    pub(super) until: u32,
+    /// The seconds in which a connection was open in it, two at once counted once.
+    pub(super) seconds: u32,
+    /// How many connections, and how many signs of life.
+    pub(super) lines: u32,
+    pub(super) signs: u32,
+    /// The rhythm's gap in seconds and whose beat it is, if it has one.
+    pub(super) rhythm: Option<(u32, Side)>,
+    /// How many signs of life the server began and the app answered.
+    pub(super) server: u32,
+    /// The bytes of all the destination's connections in it, sent and received.
+    pub(super) sent: u64,
+    pub(super) received: u64,
+    /// Whether the app's notification could show at any time of it.
+    pub(super) noted: bool,
+    /// Whether the app sent anything in a sign of life of it.
+    pub(super) answered: bool,
+    /// The seconds the rhythm's gaps fill, of those between the beats.
+    near: u64,
+    total: u64,
+}
+
+/// The statement as the lab's files have it (`lab/own-connection/cases.py`).
+#[cfg(any(test, feature = "lab-trace"))]
+impl std::fmt::Display for Said {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let (rhythm, by) = match self.rhythm {
+            Some((rhythm, Side::App)) => (rhythm.to_string(), 'a'),
+            Some((rhythm, Side::Server)) => (rhythm.to_string(), 's'),
+            None => ("-".to_owned(), '-'),
+        };
+        write!(
+            f,
+            "{} {} {} {} {} {rhythm} {by} {} {} {} {} {}",
+            self.begun,
+            self.until,
+            self.seconds,
+            self.lines,
+            self.signs,
+            self.server,
+            self.sent,
+            self.received,
+            u8::from(self.noted),
+            u8::from(self.answered),
+        )
+    }
+}
+
+/// A sign of life.
+#[derive(Clone, Copy, Debug)]
+struct Sign {
+    at: u32,
+    end: u32,
+    line: u32,
+    /// Its own bytes, saturating: only small ones are told apart.
+    up: u32,
+    down: u32,
+    began: Began,
+    noted: bool,
+    /// What all the destination's connections had carried out of use when it ended.
+    carried: [u64; 2],
+}
+
+impl Sign {
+    /// What was carried before it.
+    fn before(&self) -> [u64; 2] {
+        [
+            self.carried[0].saturating_sub(self.up.into()),
+            self.carried[1].saturating_sub(self.down.into()),
+        ]
+    }
+}
+
+/// The exchange that runs on a connection.
+#[derive(Clone, Copy, Debug)]
+struct Exchange {
+    start: u32,
+    up: u32,
+    down: u32,
+    began: Began,
+    acked: bool,
+    noted: bool,
+    /// Whether it is no sign of life, or became one already.
+    spent: bool,
+}
+
+/// One connection.
+#[derive(Clone, Copy, Debug)]
+struct Line {
+    id: u32,
+    opened: u32,
+    /// Since when it counts, and what the destination had carried then.
+    begun: u32,
+    base: [u64; 2],
+    runs: Option<Exchange>,
+    /// The last second with bytes, and what the destination had carried after it.
+    last: u32,
+    carried: [u64; 2],
+    /// Whether the app waits for an answer.
+    owed: bool,
+    ended: bool,
+    /// The end of its last sign of life that a fold took from the list.
+    before: Option<u32>,
+    signs: Signs,
+}
+
+/// A connection's signs of life since it counts, the large ones among them, which no list holds.
+#[derive(Clone, Copy, Debug, Default)]
+struct Signs {
+    count: u32,
+    small: u32,
+    /// The seconds they fill, and the first's and the last's time.
+    busy: u64,
+    since: u32,
+    until: u32,
+    /// What the destination had carried at the end of the last.
+    carried: [u64; 2],
+}
+
+impl Signs {
+    /// Whether the connection is kept: three or more, small ones, and quiet between them.
+    fn kept(&self) -> bool {
+        let span = u64::from(self.until.saturating_sub(self.since).max(OPENING));
+        self.count >= EXCHANGES
+            && times(2, self.small) > self.count.into()
+            && times(100, self.busy) <= times(BUSY, span)
+    }
+}
+
+/// The signs of life of one app and one destination.
+#[derive(Debug)]
+pub(super) struct List {
+    kept: u32,
+    full: usize,
+    lines: Vec<Line>,
+    signs: Vec<Sign>,
+    /// What the signs folded away came to, and the last of them.
+    head: Option<(Said, Sign)>,
+    /// The last stretch that ended.
+    before: Option<Said>,
+    carried: [u64; 2],
+    /// Nothing before this counts: the app was in use, or its state was not known.
+    floor: u32,
+    /// Up to when the app's notification could show.
+    shown: u32,
+}
+
+/// A product that stays at the most there is.
+fn times(a: u64, b: impl Into<u64>) -> u64 {
+    a.saturating_mul(b.into())
+}
+
+/// How many there are of something listed.
+fn many(n: usize) -> u64 {
+    u64::try_from(n).unwrap_or(u64::MAX)
+}
+
+/// Whether a gap is the rhythm's.
+fn near(gap: u32, rhythm: u32) -> bool {
+    times(100, gap.abs_diff(rhythm)) <= times(SAME, rhythm).max(100)
+}
+
+/// The longest silence, in hundredths of a second, that a stretch goes on over.
+fn longest(rhythm: Option<u32>) -> u64 {
+    rhythm.map_or(times(100, QUIET), |r| times(SILENCE, r))
+}
+
+/// Whether the silence is longer than a stretch goes on over.
+fn ends(silence: u32, rhythm: Option<u32>) -> bool {
+    times(100, silence) > longest(rhythm)
+}
+
+fn median(values: &mut [u32]) -> u32 {
+    values.sort_unstable();
+    values.get(values.len() / 2).copied().unwrap_or(0)
+}
+
+/// Whether `part` is at least `percent` of `whole`.
+fn share(part: u64, percent: u64, whole: u64) -> bool {
+    times(100, part) >= times(percent, whole)
+}
+
+/// The silence before each sign of life, from the end of the one listed before it: nought before the first.
+fn silences(signs: &[Sign]) -> Vec<u32> {
+    let before = std::iter::once(None).chain(signs.iter().map(|sign| Some(sign.end)));
+    signs
+        .iter()
+        .zip(before)
+        .map(|(sign, before)| before.map_or(0, |end| sign.at.saturating_sub(end)))
+        .collect()
+}
+
+/// Which sign of life begins what the one numbered `last` belongs to: the one after the latest silence too long for the rhythm.
+fn start(silences: &[u32], last: usize, rhythm: Option<u32>) -> usize {
+    silences
+        .iter()
+        .take(last.saturating_add(1))
+        .rposition(|&silence| ends(silence, rhythm))
+        .unwrap_or(0)
+}
+
+/// A gap between two beats in seconds, the sum of those near it, and how many they are.
+#[derive(Clone, Copy)]
+struct Gap {
+    seconds: u32,
+    sum: u64,
+    count: u64,
+}
+
+/// One more gap: each is counted by those it is near to.
+fn add(gaps: &mut Vec<Gap>, seconds: u32) {
+    let mut new = Gap {
+        seconds,
+        sum: seconds.into(),
+        count: 1,
+    };
+    for other in gaps.iter_mut() {
+        if near(seconds, other.seconds) {
+            other.sum = other.sum.saturating_add(seconds.into());
+            other.count = other.count.saturating_add(1);
+        }
+        if near(other.seconds, seconds) {
+            new.sum = new.sum.saturating_add(other.seconds.into());
+            new.count = new.count.saturating_add(1);
+        }
+    }
+    gaps.push(new);
+}
+
+/// For each beat of the side `by`, the time to the next on its connection.
+fn to_next(signs: &[Sign], by: Side) -> Vec<Option<u32>> {
+    let beats = |sign: &Sign| (sign.began == Began::Server) == (by == Side::Server);
+    signs
+        .iter()
+        .enumerate()
+        .map(|(i, sign)| {
+            signs
+                .iter()
+                .skip(i.saturating_add(1))
+                .find(|next| beats(sign) && next.line == sign.line && beats(next))
+                .map(|next| next.at.saturating_sub(sign.at))
+        })
+        .collect()
+}
+
+impl List {
+    /// An empty list for which nothing before `floor` counts, and whose app's notification could show up to `shown`.
+    pub(super) fn new((kept, full): (u32, usize), floor: u32, shown: u32) -> Self {
+        Self {
+            kept,
+            full: full.max(2),
+            lines: Vec::new(),
+            signs: Vec::new(),
+            head: None,
+            before: None,
+            carried: [0; 2],
+            floor,
+            shown,
+        }
+    }
+
+    fn line(&self, id: u32) -> Option<&Line> {
+        self.lines.iter().find(|line| line.id == id)
+    }
+
+    // --- What happens ---
+
+    /// The connection `id`, opened at `at`.
+    pub(super) fn opened(&mut self, id: u32, at: u32) {
+        self.lines.retain(|line| line.id != id);
+        self.lines.push(Line {
+            id,
+            opened: at,
+            begun: at.max(self.floor),
+            base: self.carried,
+            runs: None,
+            last: 0,
+            carried: self.carried,
+            owed: false,
+            ended: false,
+            before: None,
+            signs: Signs::default(),
+        });
+    }
+
+    /// Whether it knows the connection `id`, so that its opening is told once.
+    pub(super) fn knows(&self, id: u32) -> bool {
+        self.line(id).is_some()
+    }
+
+    /// The first side of the connection `id` closed at `at`: the exchange that ends with it is no sign of life.
+    pub(super) fn closed(&mut self, id: u32, at: u32) {
+        let Some(last) = self
+            .line(id)
+            .filter(|line| !line.ended)
+            .map(|line| line.last)
+        else {
+            return;
+        };
+        if at.saturating_sub(last) >= GAP {
+            self.finish(id);
+        }
+        if let Some(line) = self.lines.iter_mut().find(|line| line.id == id) {
+            line.runs = None;
+            line.ended = true;
+        }
+        self.forget_ended();
+    }
+
+    /// The app was in use, or its state not known, from `begun` to `until`: each stretch ends.
+    pub(super) fn used(&mut self, begun: u32, until: u32) {
+        let running: Vec<u32> = self
+            .lines
+            .iter()
+            .filter(|line| line.runs.is_some_and(|runs| runs.start < begun))
+            .map(|line| line.id)
+            .collect();
+        for id in running {
+            self.finish(id);
+        }
+        self.end(Some(until));
+        self.floor = self.floor.max(until);
+    }
+
+    /// The app's notification could show from `begun` to `until`.
+    pub(super) fn noted(&mut self, begun: u32, until: u32) {
+        self.over(begun);
+        self.shown = self.shown.max(until);
+    }
+
+    /// A second of the connection `id`.
+    pub(super) fn second(&mut self, id: u32, second: &Second) {
+        let &Second { at, up, down, .. } = second;
+        let Some(line) = self
+            .lines
+            .iter_mut()
+            .find(|line| line.id == id && !line.ended)
+        else {
+            return;
+        };
+        let apart = at.saturating_sub(line.last);
+        if up == 0 && down == 0 {
+            // Packets alone may acknowledge what the server sent just before; they neither lengthen an exchange nor begin one.
+            if let Some(runs) = line.runs.as_mut().filter(|_| apart < GAP) {
+                runs.acked |= second.acked;
+            }
+            return;
+        }
+        if line.runs.is_some() && apart >= GAP {
+            self.finish(id);
+        }
+        if at >= self.floor {
+            self.carried[0] = self.carried[0].saturating_add(up);
+            self.carried[1] = self.carried[1].saturating_add(down);
+        }
+        let (floor, carried) = (self.floor, self.carried);
+        // Found again: a sign of life may have ended a stretch, which forgets the connections that ended.
+        let Some(line) = self.lines.iter_mut().find(|line| line.id == id) else {
+            return;
+        };
+        let began = match second.first {
+            Side::App => Began::App,
+            Side::Server if line.owed => Began::Answer,
+            Side::Server => Began::Server,
+        };
+        let fresh = Exchange {
+            start: at,
+            up: 0,
+            down: 0,
+            began,
+            acked: false,
+            noted: false,
+            spent: at < floor.max(line.opened.saturating_add(OPENING)),
+        };
+        let runs = line.runs.get_or_insert(fresh);
+        if apart >= GAP {
+            *runs = fresh;
+        }
+        runs.up = runs
+            .up
+            .saturating_add(u32::try_from(up).unwrap_or(u32::MAX));
+        runs.down = runs
+            .down
+            .saturating_add(u32::try_from(down).unwrap_or(u32::MAX));
+        runs.acked |= second.acked;
+        runs.noted |= second.noted;
+        // What the app sends to a message nobody asked for is its receipt, which waits for nothing.
+        line.owed = second.last == Side::App && runs.began != Began::Server;
+        line.last = at;
+        line.carried = carried;
+    }
+
+    /// Every exchange that is over by `now` is taken, before what happens then.
+    fn over(&mut self, now: u32) {
+        let over: Vec<u32> = self
+            .lines
+            .iter()
+            .filter(|line| now.saturating_sub(line.last) >= GAP)
+            .map(|line| line.id)
+            .collect();
+        for id in over {
+            self.finish(id);
+        }
+    }
+
+    // --- The list ---
+
+    /// The exchange that runs on the connection `id` is over: a sign of life, if the app or its network stack had a part in it.
+    fn finish(&mut self, id: u32) {
+        let Some(line) = self.lines.iter_mut().find(|line| line.id == id) else {
+            return;
+        };
+        let Some(runs) = line.runs.as_mut().filter(|runs| !runs.spent) else {
+            return;
+        };
+        runs.spent = true;
+        if runs.up == 0 && !runs.acked {
+            return;
+        }
+        let mut sign = Sign {
+            at: runs.start,
+            end: line.last,
+            line: id,
+            up: runs.up,
+            down: runs.down,
+            began: runs.began,
+            noted: runs.noted,
+            carried: line.carried,
+        };
+        let silence = self
+            .signs
+            .last()
+            .map_or(0, |newest| sign.at.saturating_sub(newest.end));
+        if self.may_end(silence)
+            && let Some(found) = self.look(&self.signs, self.kept)
+            && ends(silence, found.rhythm.map(|r| r.0))
+        {
+            self.end(None);
+        }
+        let Some(line) = self.lines.iter_mut().find(|line| line.id == id) else {
+            return;
+        };
+        let begun = line.begun;
+        let signs = &mut line.signs;
+        if signs.count == 0 {
+            signs.since = sign.at;
+        }
+        signs.count = signs.count.saturating_add(1);
+        signs.busy = signs
+            .busy
+            .saturating_add(sign.end.saturating_sub(sign.at).into());
+        signs.until = sign.end;
+        signs.carried = sign.carried;
+        if sign.up.saturating_add(sign.down) > SMALL {
+            // Counted alone: a large exchange is no beat, and many would push the beats out of the list.
+            return;
+        }
+        signs.small = signs.small.saturating_add(1);
+        sign.noted |= self.shown > self.signs.last().map_or(begun, |newest| newest.end);
+        let place = self.signs.partition_point(|other| other.at <= sign.at);
+        self.signs.insert(place, sign);
+        if self.signs.len() >= self.full {
+            self.fold();
+        }
+    }
+
+    /// Whether a stretch can have ended in a silence: it is a long one, or the time before it was filled by gaps of a rhythm short
+    /// enough. It spares the look at every sign of life.
+    fn may_end(&self, silence: u32) -> bool {
+        if silence > QUIET {
+            return true;
+        }
+        let (mut short, mut count, mut total) = (0u64, 0u64, 0u64);
+        let backwards = self.signs.iter().rev();
+        backwards
+            .clone()
+            .zip(backwards.skip(1))
+            .any(|(sign, before)| {
+                let gap = u64::from(sign.at.saturating_sub(before.at));
+                total = total.saturating_add(gap);
+                if times(SILENCE, gap.saturating_sub(1)) <= times(SAME.saturating_add(100), silence)
+                {
+                    short = short.saturating_add(gap);
+                    count = count.saturating_add(1);
+                }
+                count >= TIMES && share(short, FILLS, total)
+            })
+    }
+
+    /// The list's stretch ended, if it had one: the app was in use `until` then, and what follows counts from there; or there was
+    /// a silence, and each connection counts from its last sign of life, as long as the next stretch's rhythm allows.
+    fn end(&mut self, until: Option<u32>) {
+        self.before = self.look(&self.signs, self.kept).or(self.before);
+        for line in &mut self.lines {
+            if let Some(until) = until {
+                line.begun = line.begun.max(until);
+                line.base = self.carried;
+            } else if line.signs.count > 0 {
+                line.begun = line.signs.until;
+                line.base = line.signs.carried;
+            }
+            line.before = None;
+            line.signs = Signs::default();
+        }
+        self.signs.clear();
+        self.head = None;
+        self.forget_ended();
+    }
+
+    /// The older half of a full list goes, and what it came to is kept.
+    fn fold(&mut self) {
+        let stays = self.signs.split_off(self.signs.len() / 2);
+        let going = std::mem::replace(&mut self.signs, stays);
+        self.head = self.look(&going, 0).zip(newest(&going));
+        for sign in going {
+            if let Some(line) = self.lines.iter_mut().find(|line| line.id == sign.line) {
+                line.before = Some(sign.end);
+            }
+        }
+        self.forget_ended();
+    }
+
+    fn forget_ended(&mut self) {
+        let signs = &self.signs;
+        self.lines
+            .retain(|line| !line.ended || signs.iter().any(|sign| sign.line == line.id));
+    }
+
+    // --- The rule ---
+
+    /// The statement at `now`: of the stretch that the newest sign of life ends, or else of the last one before it.
+    // The lab and the tests alone read it until "Now" draws it (BH7's second step).
+    #[cfg_attr(not(any(test, feature = "lab-trace")), allow(dead_code))]
+    pub(super) fn read(&mut self, now: u32) -> Option<Said> {
+        self.over(now);
+        self.look(&self.signs, self.kept).or(self.before)
+    }
+
+    /// What the signs of life `listed` come to: the app's rhythm, else the server's, else one connection's with none.
+    fn look(&self, listed: &[Sign], least: u32) -> Option<Said> {
+        if listed.is_empty() {
+            return None;
+        }
+        let answered = self.chosen(listed, false);
+        self.steady(&answered, Side::App, least)
+            .or_else(|| self.steady(&self.chosen(listed, true), Side::Server, least))
+            .or_else(|| self.uneven(&answered, least))
+    }
+
+    /// The small signs of life of the connections that are kept. What the server alone said counts only where `alone` asks for it.
+    fn chosen(&self, listed: &[Sign], alone: bool) -> Vec<Sign> {
+        listed
+            .iter()
+            .filter(|sign| {
+                (alone || sign.up > 0) && self.line(sign.line).is_some_and(|line| line.signs.kept())
+            })
+            .copied()
+            .collect()
+    }
+
+    /// For each sign of life, from when its connection was open to it: from the one before on that connection; for its first,
+    /// from when the connection counts, unless that is a silence too long. And which are such firsts.
+    fn since(&self, signs: &[Sign], rhythm: Option<u32>) -> Vec<(u32, bool)> {
+        signs
+            .iter()
+            .enumerate()
+            .map(|(i, sign)| {
+                let line = self.line(sign.line);
+                let before = signs
+                    .iter()
+                    .take(i)
+                    .rfind(|other| other.line == sign.line)
+                    .map(|other| other.end)
+                    .or_else(|| line.and_then(|line| line.before));
+                if let Some(before) = before {
+                    return (before, false);
+                }
+                let begun = line.map_or(sign.at, |line| line.begun);
+                if ends(sign.at.saturating_sub(begun), rhythm) {
+                    (sign.at, false)
+                } else {
+                    (begun, true)
+                }
+            })
+            .collect()
+    }
+
+    /// The stretch with a rhythm, from the newest sign of life backwards: the shortest that has one says which, and it goes back
+    /// as far as that rhythm does. The beats of one side alone make the gaps, so that a message of the other's splits none; one
+    /// that falls together with a beat hides it, so that where fewer gaps than make a rhythm are left before, the stretch begins
+    /// at its beginning.
+    fn steady(&self, signs: &[Sign], by: Side, least: u32) -> Option<Said> {
+        let to_next = to_next(signs, by);
+        let silences = silences(signs);
+        let oldest = to_next.iter().position(Option::is_some)?;
+        let mut gaps: Vec<Gap> = Vec::new();
+        let (mut total, mut close, mut silence) = (0u64, 0u64, 0u32);
+        let mut rhythm: Option<u32> = None;
+        let mut best: Option<(usize, u64, u64)> = None;
+        // Where the stretch begins, and how many gaps are left between there and the last one of the rhythm.
+        let (mut first, mut left) = (0, 0u64);
+        // The silence after the sign, which was the one before the last looked at.
+        let mut after = 0;
+        for (i, (&new, &before)) in to_next.iter().zip(&silences).enumerate().rev() {
+            silence = silence.max(std::mem::replace(&mut after, before));
+            if rhythm.is_some() && ends(silence, rhythm) {
+                first = i.saturating_add(1);
+                break;
+            }
+            let Some(new) = new else {
+                continue;
+            };
+            total = total.saturating_add(new.into());
+            if let Some(rhythm) = rhythm {
+                // As far back as the same gap fills enough of the time, and begun by one of them.
+                left = left.saturating_add(1);
+                if near(new, rhythm) {
+                    close = close.saturating_add(new.into());
+                    if share(close, FILLS, total) {
+                        best = Some((i, close, total));
+                        left = 0;
+                    }
+                }
+                continue;
+            }
+            add(&mut gaps, new);
+            // The whole of a stretch, or its newest part alone, whose beginning is this rule's own choice.
+            let whole = |rhythm: u32| i == oldest || ends(before, Some(rhythm));
+            let top = gaps
+                .iter()
+                .filter(|gap| {
+                    let few = gap.count < CHOSEN;
+                    (!few || (gap.count >= TIMES && whole(gap.seconds)))
+                        && share(gap.count, MOST, many(gaps.len()))
+                        && share(gap.sum, if few { FEW } else { FILLS }, total)
+                        && !ends(silence, Some(gap.seconds))
+                        && (near(new, gap.seconds) || whole(gap.seconds))
+                })
+                .max_by_key(|gap| (gap.sum, std::cmp::Reverse(gap.seconds)));
+            let Some(&Gap { seconds: top, .. }) = top else {
+                continue;
+            };
+            let begins = if whole(top) {
+                start(&silences, i, Some(top))
+            } else {
+                i
+            };
+            let goes_on = self.head.is_some() && begins == 0;
+            let walked = self.walk(signs, begins, Some(top), None);
+            if !goes_on && walked.is_none_or(|(_, seconds)| seconds < least) {
+                continue;
+            }
+            let mut those: Vec<u32> = gaps
+                .iter()
+                .map(|gap| gap.seconds)
+                .filter(|&g| near(g, top))
+                .collect();
+            let found = median(&mut those);
+            rhythm = Some(found);
+            close = gaps
+                .iter()
+                .map(|gap| gap.seconds)
+                .filter(|&g| near(g, found))
+                .fold(0, |sum, gap| sum.saturating_add(gap.into()));
+            best = Some((i, close, total));
+        }
+        let mut best = best?;
+        if left < TIMES && share(close, FILLS, total) {
+            best = (first, close, total);
+        }
+        let (begins, close, total) = best;
+        self.tell(
+            signs,
+            (begins, begins == 0),
+            rhythm.map(|r| (r, by)),
+            (close, total),
+            least,
+        )
+    }
+
+    /// The stretch with no rhythm: one connection's alone, on which the server began some of the exchanges.
+    fn uneven(&self, signs: &[Sign], least: u32) -> Option<Said> {
+        let mut best: Option<Said> = None;
+        for (i, sign) in signs.iter().enumerate() {
+            if signs.iter().take(i).any(|other| other.line == sign.line) {
+                continue;
+            }
+            let those: Vec<Sign> = signs
+                .iter()
+                .copied()
+                .filter(|s| s.line == sign.line)
+                .collect();
+            let begins = start(&silences(&those), those.len(), None);
+            if let Some(found) = self.tell(&those, (begins, begins == 0), None, (0, 0), least)
+                && best.is_none_or(|best| (found.until, found.seconds) > (best.until, best.seconds))
+            {
+                best = Some(found);
+            }
+        }
+        best
+    }
+
+    /// The stretch from the sign `start` on: when it begins, and the seconds in which a connection was open in it, two at once
+    /// counted once; with `reached`, those after it alone.
+    fn walk(
+        &self,
+        signs: &[Sign],
+        start: usize,
+        rhythm: Option<u32>,
+        reached: Option<u32>,
+    ) -> Option<(u32, u32)> {
+        let since = self.since(signs, rhythm);
+        let mut stretch = signs.iter().zip(since).skip(start).peekable();
+        let &(first, (since, counts)) = stretch.peek()?;
+        let begun = if counts { since } else { first.at };
+        let (mut seconds, mut reached) = (0u32, reached.unwrap_or(begun));
+        for (sign, (before, _)) in stretch {
+            seconds = seconds.saturating_add(sign.end.saturating_sub(reached.max(before)));
+            reached = reached.max(sign.end);
+        }
+        Some((begun, seconds))
+    }
+
+    /// The statement of the stretch from the sign `start` on, if it lasts and holds what it must; `whole` where the list holds
+    /// nothing of it before, so that it may go on from what was folded away.
+    fn tell(
+        &self,
+        signs: &[Sign],
+        (start, whole): (usize, bool),
+        rhythm: Option<(u32, Side)>,
+        (near, total): (u64, u64),
+        least: u32,
+    ) -> Option<Said> {
+        let until = signs.get(..=start)?;
+        let head = self
+            .head
+            .filter(|head| whole && goes_on(head, until, rhythm, (near, total)));
+        let start = if head.is_some() { 0 } else { start };
+        let reached = head.map(|(head, _)| head.until);
+        let (begun, seconds) = self.walk(signs, start, rhythm.map(|r| r.0), reached)?;
+        let those = signs.get(start..)?;
+        let first = those.first()?;
+        let latest = newest(those)?;
+        let base = if begun < first.at {
+            self.line(first.line)
+                .map_or(first.before(), |line| line.base)
+        } else {
+            first.before()
+        };
+        let count = |n: usize| u32::try_from(n).unwrap_or(u32::MAX);
+        let firsts = those
+            .iter()
+            .enumerate()
+            .filter(|&(i, sign)| those.iter().take(i).all(|other| other.line != sign.line))
+            .map(|(_, sign)| sign);
+        let mut said = Said {
+            begun,
+            until: latest.end,
+            seconds,
+            lines: count(firsts.clone().count()),
+            signs: count(those.len()),
+            rhythm,
+            server: count(
+                those
+                    .iter()
+                    .filter(|sign| sign.began == Began::Server && sign.up > 0)
+                    .count(),
+            ),
+            sent: latest.carried[0].saturating_sub(base[0]),
+            received: latest.carried[1].saturating_sub(base[1]),
+            noted: those.iter().any(|sign| sign.noted),
+            answered: those.iter().any(|sign| sign.up > 0),
+            near,
+            total,
+        };
+        if let Some((head, end)) = head {
+            // A connection open across the fold is counted once.
+            let across = firsts.filter(|sign| {
+                self.line(sign.line)
+                    .is_some_and(|line| line.before.is_some())
+            });
+            said = Said {
+                begun: head.begun,
+                seconds: head.seconds.saturating_add(seconds),
+                lines: head
+                    .lines
+                    .saturating_add(said.lines)
+                    .saturating_sub(count(across.count()))
+                    .max(1),
+                signs: head.signs.saturating_add(said.signs),
+                server: head.server.saturating_add(said.server),
+                sent: head
+                    .sent
+                    .saturating_add(latest.carried[0].saturating_sub(end.carried[0])),
+                received: head
+                    .received
+                    .saturating_add(latest.carried[1].saturating_sub(end.carried[1])),
+                noted: head.noted || said.noted,
+                answered: head.answered || said.answered,
+                near: head.near.saturating_add(near),
+                total: head.total.saturating_add(total),
+                ..said
+            };
+        }
+        let holds = rhythm.is_some() || (said.server >= BEGUN && said.signs >= EXCHANGES);
+        (said.seconds >= least && holds).then_some(said)
+    }
+}
+
+/// Whether the stretch whose first signs of life are `signs` goes on from what was folded away: the same side's beat with the
+/// same rhythm, or the same connection; and no silence too long between.
+fn goes_on(
+    (head, end): &(Said, Sign),
+    signs: &[Sign],
+    rhythm: Option<(u32, Side)>,
+    (close, total): (u64, u64),
+) -> bool {
+    let alike = match (rhythm, head.rhythm) {
+        (Some((rhythm, by)), Some((before, side))) => {
+            by == side
+                && near(before, rhythm)
+                && share(
+                    head.near.saturating_add(close),
+                    FILLS,
+                    head.total.saturating_add(total),
+                )
+        }
+        (None, None) => signs.first().is_some_and(|first| first.line == end.line),
+        _ => false,
+    };
+    let mut until = head.until;
+    alike
+        && signs.iter().all(|sign| {
+            let silence = sign
+                .at
+                .saturating_sub(std::mem::replace(&mut until, sign.end));
+            !ends(silence, rhythm.map(|r| r.0))
+        })
+}
+
+/// The sign of life that ends last, the earlier of two that end together.
+fn newest(signs: &[Sign]) -> Option<Sign> {
+    signs
+        .iter()
+        .copied()
+        .reduce(|a, b| if b.end > a.end { b } else { a })
+}
+
+// --- Between the live view and the lists ---
+
+/// What happened on a connection of a destination, not told to its list yet.
+#[derive(Clone, Copy, Debug)]
+pub(super) enum Happened {
+    /// A second placed in a state, `at` left for the list's own time, on a connection that opened in the second `born` of the
+    /// wall clock.
+    Second { born: u64, second: Second },
+    /// A second whose state is not known.
+    Unknown,
+    /// Its first side closed.
+    Closed,
+}
+
+/// What a destination of the live view keeps for the rule: its list, once it had a TCP connection, and what was counted since
+/// the list was told last, each with its second of the wall clock and its connection.
+#[derive(Debug, Default)]
+pub(super) struct Place {
+    list: Option<Box<List>>,
+    waits: Vec<(u64, u32, Happened)>,
+    /// The latest time the list was told of: what comes later with an earlier one, as a second placed late or a clock that was
+    /// set back leaves it, is told as of then, so that the list's time never goes back.
+    told: u32,
+}
+
+impl Place {
+    pub(super) fn note(&mut self, second: u64, line: u32, what: Happened) {
+        self.waits.push((second, line, what));
+    }
+
+    /// Whether a list or what waits for one is there, so that what happens later is noted too.
+    pub(super) fn follows(&self) -> bool {
+        self.list.is_some() || !self.waits.is_empty()
+    }
+
+    /// Two destinations came to be one: the list that holds more stays, since two cannot be told apart in one.
+    pub(super) fn merge(&mut self, from: Self) {
+        let signs = |place: &Self| place.list.as_ref().map_or(0, |list| list.signs.len());
+        if signs(&from) > signs(self) {
+            self.list = from.list;
+        }
+        self.waits.extend(from.waits);
+    }
+
+    /// Tells the list what happened, in the order of time: the app's uses and notifications before what its connections did in
+    /// the same second.
+    fn stand(&mut self, uid: u32, step: &Step, before: (u32, u32)) {
+        enum Event {
+            Used(u32),
+            Noted(u32),
+            On(u32, Happened),
+        }
+        if !self.follows() {
+            return;
+        }
+        let mut events: Vec<(u32, u8, Event)> = Vec::new();
+        for (second, line, what) in std::mem::take(&mut self.waits) {
+            let order = if matches!(what, Happened::Closed) {
+                2
+            } else {
+                1
+            };
+            events.push((step.clocks.since_boot(second), order, Event::On(line, what)));
+        }
+        for &(from, until) in &step.blind {
+            events.push((from, 0, Event::Used(until)));
+        }
+        let of = |first: bool| {
+            step.apps
+                .partition_point(|used| used.uid < uid || (!first && used.uid == uid))
+        };
+        for used in step.apps.get(of(true)..of(false)).unwrap_or_default() {
+            let until = used.until;
+            let what = if used.shown {
+                Event::Noted(until)
+            } else {
+                Event::Used(until)
+            };
+            events.push((used.from, 0, what));
+        }
+        events.sort_by_key(|(at, order, _)| (*at, *order));
+        // Made before anything is told, so that a use the same reading told of before its first second is not lost.
+        let list = self
+            .list
+            .get_or_insert_with(|| Box::new(List::new(bounds(), before.0, before.1)));
+        for (at, _, event) in events {
+            let at = at.max(self.told);
+            self.told = at;
+            match event {
+                Event::Used(until) => list.used(at, until),
+                Event::Noted(until) => list.noted(at, until),
+                Event::On(line, Happened::Second { born, second }) => {
+                    if !list.knows(line) {
+                        list.opened(line, step.clocks.since_boot(born).min(at));
+                    }
+                    list.second(line, &Second { at, ..second });
+                }
+                Event::On(_, Happened::Unknown) => list.used(at, at.saturating_add(1)),
+                Event::On(line, Happened::Closed) => list.closed(line, at),
+            }
+        }
+    }
+
+    /// Whether its list was full once and went on.
+    #[cfg(test)]
+    fn folded(&self) -> bool {
+        self.list.as_ref().is_some_and(|list| list.head.is_some())
+    }
+
+    /// What is stated of it at the moment `now`, in seconds since the phone started.
+    #[cfg(any(test, feature = "lab-trace"))]
+    fn read(&mut self, now: u32) -> Option<Said> {
+        self.list.as_mut()?.read(now)
+    }
+}
+
+/// How long a stretch lasts and how many signs of life a list holds. The lab's build folds its lists after half an hour of its
+/// fastest messenger, so that a night of an hour tries what a night of eight does (`lab/own-connection/check.py`).
+fn bounds() -> (u32, usize) {
+    (
+        KEPT,
+        if cfg!(all(feature = "lab-trace", not(test))) {
+            64
+        } else {
+            FULL
+        },
+    )
+}
+
+/// The wall clock's seconds less the time since the phone started, as they were and as they are: the lists' times are the
+/// second, which a clock that is set does not move.
+#[derive(Clone, Copy, Debug)]
+struct Clocks {
+    now: i64,
+    before: i64,
+    /// Up to when the lists were told, since the phone started.
+    told: u32,
+}
+
+impl Clocks {
+    /// A second of the wall clock since the phone started: by the clock of now, but by the one of before where that puts it
+    /// before what was told already, as a second counted before the clock was set ahead.
+    fn since_boot(&self, second: u64) -> u32 {
+        let by = |offset: i64| {
+            let second = i64::try_from(second).unwrap_or(i64::MAX);
+            u32::try_from(second.saturating_sub(offset).max(0)).unwrap_or(u32::MAX)
+        };
+        let (now, before) = (by(self.now), by(self.before));
+        if now < self.told && before >= self.told {
+            before
+        } else {
+            now
+        }
+    }
+}
+
+/// A time in which an app was in use, or its notification could show.
+#[derive(Clone, Copy, Debug)]
+struct Used {
+    uid: u32,
+    from: u32,
+    until: u32,
+    shown: bool,
+}
+
+/// What the readings told since the lists were told last.
+#[derive(Debug)]
+struct Step {
+    clocks: Clocks,
+    /// The times no reading covers, or in which one knew nothing.
+    blind: Vec<(u32, u32)>,
+    apps: Vec<Used>,
+    until: u32,
+}
+
+/// What the rule follows of every app: when it was last in use, and up to when its notification could show, so that a connection
+/// that opens later counts from there. Memory alone, forgotten with the live view.
+#[derive(Debug, Default)]
+pub(super) struct Standing {
+    /// The wall clock less the time since the phone started, in seconds.
+    offset: Option<i64>,
+    /// The readings not told to the lists yet.
+    told: Vec<Told>,
+    /// Up to when the readings told, since the phone started.
+    until: Option<u32>,
+    seen: HashMap<u32, (u32, u32)>,
+    /// Nothing before this counts, whatever the app: the last clear of the live view.
+    floor: u32,
+    /// When the lab was told last.
+    #[cfg(feature = "lab-trace")]
+    lab: u32,
+}
+
+/// Seconds between two of the lab's readings of the rule.
+#[cfg(feature = "lab-trace")]
+const LAB_EVERY: u32 = 300;
+
+impl Standing {
+    /// The moment of the lab's next reading, if it has come: since the phone started, and by the wall clock.
+    #[cfg(feature = "lab-trace")]
+    pub(super) fn lab(&mut self) -> Option<(u32, i64)> {
+        let (boot, wall) = self.until()?;
+        (boot >= self.lab.saturating_add(LAB_EVERY)).then(|| {
+            self.lab = boot;
+            (boot, wall)
+        })
+    }
+
+    pub(super) fn tell(&mut self, told: &Told) {
+        self.told.push(told.clone());
+    }
+
+    /// The live view was cleared at the wall clock's `now`, in milliseconds: nothing of before stays but the clocks.
+    pub(super) fn cleared(self, now: u64) -> Self {
+        let offset = self.offset.unwrap_or(0);
+        let clocks = Clocks {
+            now: offset,
+            before: offset,
+            told: 0,
+        };
+        Self {
+            floor: self
+                .offset
+                .map_or(0, |_| clocks.since_boot(now.div_ceil(1000))),
+            offset: self.offset,
+            until: self.until,
+            ..Self::default()
+        }
+    }
+
+    /// What is to be told now, `now` being the wall clock in milliseconds and the time since the phone started, `None` for the
+    /// clock as it was. Nothing before the first reading of the clock.
+    fn step(&mut self, now: Option<(u64, Duration)>) -> Option<Step> {
+        let before = self.offset;
+        if let Some((wall, boot)) = now.filter(|(_, boot)| *boot != Duration::MAX) {
+            let boot = i64::try_from(boot.as_millis()).ok()?;
+            let apart = i64::try_from(wall).ok()?.saturating_sub(boot);
+            // Whole seconds, moved only by a clock that was set, not by one that is kept right.
+            let moved = |before: i64| apart.saturating_sub(before.saturating_mul(1_000));
+            if before.is_none_or(|before| !(-500..1_500).contains(&moved(before))) {
+                self.offset = Some(apart.div_euclid(1_000));
+            }
+        }
+        let clocks = Clocks {
+            now: self.offset?,
+            before: before.or(self.offset)?,
+            told: self.until.unwrap_or(0),
+        };
+        let mut step = Step {
+            clocks,
+            blind: Vec::new(),
+            apps: Vec::new(),
+            until: self.until.unwrap_or(0),
+        };
+        for told in std::mem::take(&mut self.told) {
+            let (from, until) = (
+                clocks.since_boot(told.from / 1_000),
+                clocks.since_boot(told.until / 1_000),
+            );
+            if told.known != Known::States {
+                step.blind.push((from.min(step.until), until));
+            } else if from > step.until.saturating_add(1) {
+                step.blind.push((step.until, from));
+            }
+            step.until = step.until.max(until);
+            step.apps.extend(
+                told.intervals
+                    .iter()
+                    .filter(|i| i.state != State::Background)
+                    .map(|i| Used {
+                        uid: i.uid,
+                        from: clocks.since_boot(i.from / 1_000),
+                        until: clocks.since_boot(i.until.div_ceil(1_000)),
+                        shown: i.state == State::Notification,
+                    }),
+            );
+        }
+        // By app, each app's in the order told.
+        step.apps.sort_by_key(|used| used.uid);
+        Some(step)
+    }
+
+    /// Tells the lists of `places`, each with its app, what was counted and what the readings told since the last time.
+    pub(super) fn stand<'a>(
+        &mut self,
+        now: Option<(u64, Duration)>,
+        places: impl Iterator<Item = (u32, &'a mut Place)>,
+    ) {
+        let Some(step) = self.step(now) else {
+            // There is no clock to tell it by: nothing waits for one, or it would wait without an end.
+            self.told.clear();
+            places.for_each(|(_, place)| place.waits.clear());
+            return;
+        };
+        for (uid, place) in places {
+            let (used, shown) = self.seen.get(&uid).copied().unwrap_or((0, 0));
+            place.stand(uid, &step, (used.max(self.floor), shown));
+        }
+        // What came before a clear is told again by the first reading after it, and is not taken.
+        for used in step.apps.iter().filter(|used| used.until > self.floor) {
+            let seen = self.seen.entry(used.uid).or_default();
+            let of = if used.shown { &mut seen.1 } else { &mut seen.0 };
+            *of = (*of).max(used.until);
+        }
+        for &(_, until) in &step.blind {
+            self.floor = self.floor.max(until);
+        }
+        self.until = Some(step.until);
+    }
+
+    /// Up to when the lists were told, in seconds since the phone started and by the wall clock.
+    #[cfg(feature = "lab-trace")]
+    pub(super) fn until(&self) -> Option<(u32, i64)> {
+        self.until
+            .zip(self.offset)
+            .map(|(until, offset)| (until, i64::from(until).saturating_add(offset)))
+    }
+
+    /// The statement of `place` now.
+    #[cfg(any(test, feature = "lab-trace"))]
+    pub(super) fn read(&self, place: &mut Place) -> Option<Said> {
+        place.read(self.until?)
+    }
+}
+
+#[cfg(test)]
+#[allow(
+    clippy::arithmetic_side_effects,
+    clippy::indexing_slicing,
+    clippy::unreachable
+)]
+mod tests {
+    use super::super::activity::tests::{T, UID, flow, telling_at, told};
+    use super::super::clock::{Clock, ManualClock};
+    use super::super::logbook::FlowBytes;
+    use super::super::{Shared, lock};
+    use super::*;
+    use crate::packet::UDP;
+    use std::sync::Arc;
+
+    /// The rule answers every case as lab/own-connection/rule.py does, which wrote them (`cases.py`): the named ones, whose
+    /// answers were set down by hand first, and made-up ones.
+    #[test]
+    fn the_rule_answers_as_the_labs() {
+        let side = |word: &str| if word == "s" { Side::Server } else { Side::App };
+        let mut list = List::new((KEPT, FULL), 0, 0);
+        let (mut name, mut answers) = ("", 0);
+        for line in include_str!("../../testdata/standing-cases.txt").lines() {
+            let words: Vec<&str> = line.split(' ').collect();
+            let number = |i: usize| {
+                words
+                    .get(i)
+                    .and_then(|w| w.parse::<u32>().ok())
+                    .unwrap_or(0)
+            };
+            match words[0] {
+                "case" => {
+                    name = words[1];
+                    let bounds = (number(2), usize::try_from(number(3)).unwrap_or(0));
+                    // The first case has the lab's own bounds, which are the product's.
+                    assert!(name != "steady" || bounds == (KEPT, FULL), "{bounds:?}");
+                    list = List::new(bounds, 0, 0);
+                }
+                "o" => list.opened(number(1), number(2)),
+                "c" => list.closed(number(1), number(2)),
+                "u" => list.used(number(1), number(2)),
+                "n" => list.noted(number(1), number(2)),
+                "s" => list.second(
+                    number(1),
+                    &Second {
+                        at: number(2),
+                        up: number(3).into(),
+                        down: number(4).into(),
+                        first: side(words[5]),
+                        last: side(words[6]),
+                        acked: words[7] == "1",
+                        noted: words[8] == "1",
+                    },
+                ),
+                "r" => {
+                    let said = list
+                        .read(number(1))
+                        .map_or("-".to_owned(), |said| said.to_string());
+                    assert_eq!(said, words[3..].join(" "), "{name}, at {}", words[1]);
+                    answers += 1;
+                }
+                _ => assert!(line.starts_with('#'), "{line}"),
+            }
+        }
+        assert!(answers > 1_000, "{answers} answers");
+    }
+
+    /// A made-up generator (`SplitMix64`), so that each run draws the same.
+    struct Draws(u64);
+
+    impl Draws {
+        fn unit(&mut self) -> f64 {
+            self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+            let mut z = self.0;
+            z = (z ^ (z >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+            z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+            f64::from(u32::try_from((z ^ (z >> 31)) >> 32).unwrap_or(0)) / f64::from(u32::MAX)
+        }
+
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        fn after(&mut self, mean: f64) -> u32 {
+            (-mean * (1.0 - self.unit()).max(1e-9).ln())
+                .round()
+                .max(1.0) as u32
+        }
+    }
+
+    /// Whether an hour of one connection is stated at a reading, each five minutes from the tenth on: the app asks at random
+    /// times, `mean` seconds apart, and the server answers some of it `late`.
+    fn asks_at_random(draws: &mut Draws, mean: f64, late: f64) -> bool {
+        let mut list = List::new((KEPT, FULL), 0, 0);
+        list.opened(1, 1_000);
+        let (mut at, mut reading, mut stated) = (1_000, 1_600, false);
+        let second = |at, up, down, first, last| Second {
+            at,
+            up,
+            down,
+            first,
+            last,
+            acked: true,
+            noted: false,
+        };
+        while at < 4_600 {
+            at += draws.after(mean);
+            while reading <= at.min(4_600) {
+                stated |= list.read(reading).is_some();
+                reading += 300;
+            }
+            if draws.unit() < late {
+                list.second(1, &second(at, 216, 0, Side::App, Side::App));
+                // Behind the late answer goes the next request, at every second one.
+                let next = draws.unit() < 0.5;
+                at += 6 + draws.after(5.0);
+                let ends = if next { Side::App } else { Side::Server };
+                list.second(
+                    1,
+                    &second(at, if next { 216 } else { 0 }, 520, Side::Server, ends),
+                );
+            } else {
+                list.second(1, &second(at, 216, 520, Side::App, Side::Server));
+            }
+        }
+        stated
+    }
+
+    /// Requests at random times pass for a rhythm by chance alone: at most two hours in a thousand of such a connection have a
+    /// reading that states one. Seven thousand of each kind gave 0.7 and 0.5 in a thousand
+    /// (docs/spikes/2026-12-bh7-own-connection.md); under the rule of before the audit, 15 to 30 in a hundred.
+    #[test]
+    fn requests_at_random_are_seldom_stated() {
+        for late in [0.0, 0.15] {
+            let mut draws = Draws(7);
+            let means = [20.0, 45.0, 90.0, 150.0, 240.0, 420.0, 900.0];
+            let stated: usize = means
+                .iter()
+                .map(|&mean| {
+                    (0..500)
+                        .filter(|_| asks_at_random(&mut draws, mean, late))
+                        .count()
+                })
+                .sum();
+            assert!(
+                stated <= 7,
+                "{stated} of 3,500 stated, with {late} of the answers late"
+            );
+        }
+    }
+
+    /// Whatever is told, in whatever order of time and with whatever sizes, the rule answers and does not panic, which in a
+    /// release build would end the network part.
+    #[test]
+    fn no_history_makes_it_panic() {
+        let mut draws = Draws(11);
+        #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+        let mut below = |n: u32| (draws.unit() * f64::from(n)) as u32;
+        for _ in 0..300 {
+            let full = usize::try_from(below(80)).unwrap_or(0);
+            let mut list = List::new((below(700), full), below(100), 0);
+            let mut at = 1_000;
+            for _ in 0..400 {
+                at = match below(20) {
+                    0 => below(5_000),
+                    1 => u32::MAX - below(3),
+                    _ => at.wrapping_add(below(90)),
+                };
+                let id = below(4);
+                match below(12) {
+                    0 => list.opened(id, at),
+                    1 => list.closed(id, at),
+                    2 => list.used(at, below(8_000)),
+                    3 => list.noted(at, below(8_000)),
+                    4 => {
+                        list.read(at);
+                    }
+                    n => {
+                        let side = |n| if n % 2 == 0 { Side::App } else { Side::Server };
+                        let sizes = [0, 28, 3_000, u64::MAX];
+                        let up = sizes[usize::try_from(below(4)).unwrap_or(0)];
+                        let second = Second {
+                            at,
+                            up,
+                            down: below(60).into(),
+                            first: side(n),
+                            last: side(below(2)),
+                            acked: n > 8,
+                            noted: n == 5,
+                        };
+                        list.second(id, &second);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The engine as a phone runs it: seconds pass, connections carry bytes, readings tell the states.
+    struct Phone {
+        shared: Shared,
+        clock: Arc<ManualClock>,
+        /// Seconds since [`T`], and up to when the states were told.
+        now: u64,
+        told: u64,
+    }
+
+    impl Phone {
+        fn new() -> Self {
+            let (shared, clock, _) = telling_at(T);
+            Self {
+                shared,
+                clock,
+                now: 0,
+                told: 0,
+            }
+        }
+
+        fn until(&mut self, second: u64) {
+            self.clock.pass((second - self.now) * 1_000);
+            self.now = second;
+        }
+
+        /// A connection of [`UID`] to one of two hosts.
+        fn open(&self, id: u64, host: Option<&str>) -> Arc<FlowBytes> {
+            let mut flow = flow(id, Some(UID));
+            if let Some(host) = host {
+                flow.name = Some(host.into());
+            }
+            let Some(bytes) = self.shared.record(flow) else {
+                unreachable!("an open flow is live")
+            };
+            bytes
+        }
+
+        /// The app's beat at `second`, answered in the same second.
+        fn beat(&mut self, bytes: &FlowBytes, second: u64) {
+            self.until(second);
+            bytes.up(&self.shared, 28, 80);
+            bytes.down(&self.shared, 24, 76);
+        }
+
+        /// A reading at `second` of the states up to two seconds before, from ten before the last one's end, with the times in which
+        /// the app was in use, in seconds.
+        fn read(&mut self, second: u64, used: &[(u64, u64, State)]) {
+            self.until(second);
+            let (from, until) = (self.told.saturating_sub(10), second - 2);
+            let used: Vec<_> = used
+                .iter()
+                .map(|&(a, b, state)| (T + a.max(from) * 1_000, T + b.min(until) * 1_000, state))
+                .filter(|(a, b, _)| a < b)
+                .collect();
+            self.shared
+                .tell(&told(T + from * 1_000, T + until * 1_000, &used));
+            self.told = until;
+        }
+
+        /// A beat each `every` seconds from `from` until `until`, a reading each minute.
+        fn beats(
+            &mut self,
+            bytes: &FlowBytes,
+            (from, until, every): (u64, u64, u64),
+            used: &[(u64, u64, State)],
+        ) {
+            let mut at = from;
+            while at < until {
+                self.beat(bytes, at);
+                if self.now >= self.told + 60 {
+                    self.read(at + 5, used);
+                }
+                at += every;
+            }
+            self.read(until.max(self.now + 7), used);
+        }
+
+        /// What is stated, its times in seconds after [`T`].
+        fn said(&self) -> Vec<Said> {
+            let mut activity = lock(&self.shared.activity);
+            let boot = 3_600;
+            let found = activity.counts.kept_open();
+            found
+                .into_iter()
+                .map(|(uid, _, said)| {
+                    assert_eq!(uid, UID);
+                    Said {
+                        begun: said.begun - boot,
+                        until: said.until - boot,
+                        near: 0,
+                        total: 0,
+                        ..said
+                    }
+                })
+                .collect()
+        }
+    }
+
+    const USED: State = State::InUse;
+
+    /// From the marks to the statement: the connection's bytes since the app left use, its beat, whose it is, up to its last.
+    #[test]
+    fn an_app_that_keeps_a_connection_is_stated_from_the_engines_own_marks() {
+        let mut phone = Phone::new();
+        let bytes = phone.open(1, None);
+        phone.until(1);
+        bytes.up(&phone.shared, 1_500, 1_700);
+        bytes.down(&phone.shared, 2_500, 2_700);
+        let used = [(0, 45, USED)];
+        phone.beats(&bytes, (30, 600, 30), &used);
+        assert!(phone.said().is_empty(), "for nine minutes");
+        phone.beats(&bytes, (630, 1_230, 30), &used);
+        let said = Said {
+            begun: 45,
+            until: 1_200,
+            seconds: 1_155,
+            lines: 1,
+            // The beat of the thirtieth second was still in use, and those from the sixtieth on count.
+            signs: 38,
+            rhythm: Some((30, Side::App)),
+            server: 0,
+            sent: 38 * 28,
+            received: 38 * 24,
+            noted: false,
+            answered: true,
+            near: 0,
+            total: 0,
+        };
+        assert_eq!(phone.said(), [said]);
+        // The connection ends, and an alert with it: no sign of life, and what was stated stands.
+        phone.until(1_234);
+        bytes.up(&phone.shared, 24, 76);
+        bytes.closes(&phone.shared);
+        phone.shared.finish(1);
+        phone.read(1_300, &used);
+        assert_eq!(phone.said(), [said]);
+    }
+
+    /// Who spoke first in a second is the mark's: a server whose messages the app answers begins them, and packets without a byte
+    /// before them say nothing of it.
+    #[test]
+    fn who_begins_an_exchange_is_told_by_the_marks() {
+        let mut phone = Phone::new();
+        let bytes = phone.open(1, None);
+        for (n, second) in [35, 160, 208, 518, 540, 635, 895, 965]
+            .into_iter()
+            .enumerate()
+        {
+            phone.until(second);
+            // The tunnel's packet comes first in each, the app's in every other.
+            if n % 2 == 0 {
+                bytes.up(&phone.shared, 0, 52);
+            } else {
+                bytes.down(&phone.shared, 0, 120);
+            }
+            bytes.down(&phone.shared, 68, 0);
+            bytes.up(&phone.shared, 44, 0);
+            phone.read(second + 7, &[]);
+        }
+        let [said] = phone.said()[..] else {
+            unreachable!("{:?}", phone.said())
+        };
+        assert_eq!((said.rhythm, said.server, said.signs), (None, 8, 8));
+    }
+
+    /// The server alone speaks: stated where the app's stack acknowledged it, in the same second or the next, up to the last
+    /// time it did.
+    #[test]
+    fn a_stream_the_app_only_acknowledges_is_stated_up_to_where_it_did() {
+        let mut phone = Phone::new();
+        let bytes = phone.open(1, None);
+        for n in 1..60 {
+            phone.until(45 * n);
+            bytes.down(&phone.shared, 41, 0);
+            bytes.down(&phone.shared, 0, 93);
+            if n < 30 {
+                phone.until(45 * n + n % 2);
+                bytes.up(&phone.shared, 0, 52);
+            }
+            phone.read(45 * n + 8, &[]);
+        }
+        let [said] = phone.said()[..] else {
+            unreachable!("{:?}", phone.said())
+        };
+        assert_eq!(said.rhythm, Some((45, Side::Server)));
+        assert_eq!((said.until, said.answered, said.sent), (29 * 45, false, 0));
+    }
+
+    /// The app on the screen for a moment between two beats parts them, though no byte passed; its notification between two is
+    /// told; and what is not known is not taken for out of use.
+    #[test]
+    fn the_readings_part_what_the_bytes_do_not() {
+        let mut phone = Phone::new();
+        let bytes = phone.open(1, None);
+        let used = [(1_212, 1_238, USED), (2_003, 2_009, State::Notification)];
+        phone.beats(&bytes, (30, 1_800, 30), &used);
+        let [said] = phone.said()[..] else {
+            unreachable!("{:?}", phone.said())
+        };
+        assert_eq!(
+            (said.begun, said.until),
+            (0, 1_200),
+            "the stretch of before"
+        );
+        phone.beats(&bytes, (1_800, 1_990, 30), &used);
+        let [said] = phone.said()[..] else {
+            unreachable!("{:?}", phone.said())
+        };
+        assert_eq!((said.begun, said.until, said.noted), (1_238, 1_980, false));
+        phone.beats(&bytes, (2_010, 2_100, 30), &used);
+        assert!(phone.said()[0].noted, "ten seconds between two beats");
+        // Without usage access nothing is known, and what follows counts from when it is again.
+        phone.until(2_160);
+        let blind = Told {
+            known: Known::NoAccess,
+            ..told(T + phone.told * 1_000, T + 2_158_000, &[])
+        };
+        phone.shared.tell(&blind);
+        phone.told = 2_158 + 10;
+        phone.beats(&bytes, (2_190, 2_900, 30), &[]);
+        let [said] = phone.said()[..] else {
+            unreachable!("{:?}", phone.said())
+        };
+        assert!(said.begun >= 2_158 && said.until == 2_880, "{said:?}");
+    }
+
+    /// Several connections to one place are one stretch, the time between them left out; one to another place is its own.
+    #[test]
+    fn connections_to_one_place_are_taken_together() {
+        let mut phone = Phone::new();
+        for id in 0..6 {
+            let bytes = phone.open(id + 1, None);
+            let from = phone.now;
+            for n in 1..=8 {
+                phone.beat(&bytes, from + 30 * n);
+                phone.read(from + 30 * n + 7, &[]);
+            }
+            phone.until(from + 260);
+            bytes.closes(&phone.shared);
+            phone.shared.finish(id + 1);
+            phone.until(from + 262);
+        }
+        let other = phone.open(9, Some("other.example"));
+        let from = phone.now;
+        phone.beats(&other, (from + 60, from + 400, 60), &[]);
+        let [said] = phone.said()[..] else {
+            unreachable!("{:?}", phone.said())
+        };
+        assert_eq!((said.lines, said.seconds, said.signs), (6, 6 * 240, 48));
+    }
+
+    /// A clear forgets every sign of life and every use: what is stated after it began after it, though the connection is older
+    /// and the first reading after it tells of before.
+    #[test]
+    fn a_clear_leaves_nothing_of_before() {
+        let mut phone = Phone::new();
+        let bytes = phone.open(1, None);
+        phone.beats(&bytes, (30, 1_200, 30), &[(100, 130, USED)]);
+        assert_eq!(phone.said().len(), 1);
+        phone.shared.clear_activity();
+        let cleared = phone.now;
+        assert_eq!(phone.said(), []);
+        phone.beats(
+            &bytes,
+            (cleared + 13, cleared + 550, 30),
+            &[(cleared - 8, cleared - 3, USED)],
+        );
+        assert!(phone.said().is_empty(), "for nine minutes since");
+        phone.beats(&bytes, (cleared + 553, cleared + 900, 30), &[]);
+        let [said] = phone.said()[..] else {
+            unreachable!("{:?}", phone.said())
+        };
+        assert!(
+            u64::from(said.begun) >= cleared,
+            "{said:?}, cleared at {cleared}"
+        );
+        assert_eq!(said.sent, u64::from(said.signs) * 28);
+    }
+
+    /// The wall clock set ahead or back by an hour makes no stretch longer than it was.
+    #[test]
+    fn a_clock_that_is_set_makes_no_time() {
+        for ahead in [true, false] {
+            let mut phone = Phone::new();
+            let bytes = phone.open(1, None);
+            phone.beats(&bytes, (30, 900, 30), &[]);
+            let before = phone.said()[0];
+            assert_eq!(before.seconds, 870);
+            // From here on the phone's clock is an hour off, and so are the readings.
+            let off = |second: u64| {
+                if ahead {
+                    T + (second + 3_600) * 1_000
+                } else {
+                    T + second * 1_000 - 3_600_000
+                }
+            };
+            phone.clock.set(off(phone.now));
+            let mut told_until = phone.now;
+            for n in 1..60 {
+                phone.beat(&bytes, 900 + 30 * n);
+                if n % 2 == 0 {
+                    phone.until(900 + 30 * n + 7);
+                    let until = phone.now - 2;
+                    phone.shared.tell(&told(off(told_until), off(until), &[]));
+                    told_until = until;
+                    for said in phone.said() {
+                        assert!(
+                            u64::from(said.seconds) <= phone.now,
+                            "{said:?} at {}",
+                            phone.now
+                        );
+                        assert!(
+                            u64::from(said.until) <= phone.now,
+                            "{said:?} at {}",
+                            phone.now
+                        );
+                    }
+                }
+            }
+            assert!(phone.said()[0].until > 2_500, "{:?}", phone.said());
+        }
+    }
+
+    /// The wall clock is set on and on while the phone's own time stands, as the engine's model does it (`model.rs`, whose three
+    /// tests ended here in a sum below nought): seconds counted before a set come after later ones were told. They are told as
+    /// of then, so that a list's time never goes back and its stretch goes on.
+    #[test]
+    fn a_second_told_late_does_not_turn_the_lists_time_back() {
+        let second = |at| Second {
+            at,
+            up: 28,
+            down: 24,
+            first: Side::App,
+            last: Side::Server,
+            acked: true,
+            noted: false,
+        };
+        let step = |until| Step {
+            clocks: Clocks {
+                now: 0,
+                before: 0,
+                told: 0,
+            },
+            blind: Vec::new(),
+            apps: Vec::new(),
+            until,
+        };
+        let mut place = Place::default();
+        let beat = |place: &mut Place, at: u32| {
+            let happened = Happened::Second {
+                born: 100,
+                second: second(0),
+            };
+            place.note(at.into(), 1, happened);
+        };
+        for n in 1..=30 {
+            beat(&mut place, 100 + 30 * n);
+        }
+        place.stand(UID, &step(1_005), (0, 0));
+        let before = place.read(1_005);
+        assert_eq!(
+            before.map(|said| (said.begun, said.until)),
+            Some((100, 1_000))
+        );
+        // Five minutes back, then on as before.
+        beat(&mut place, 700);
+        place.stand(UID, &step(1_010), (0, 0));
+        assert_eq!(place.told, 1_000);
+        for n in 31..=40 {
+            beat(&mut place, 100 + 30 * n);
+        }
+        place.stand(UID, &step(1_305), (0, 0));
+        let after = place.read(1_305);
+        assert_eq!(
+            after.map(|said| (said.begun, said.until, said.seconds, said.signs)),
+            Some((100, 1_300, 1_200, 40))
+        );
+
+        // The same through the engine: the clock is set a second and a half ahead at each step.
+        let (shared, clock, _) = telling_at(T);
+        let flow = shared.record(flow(1, Some(UID)));
+        let mut last = None;
+        for n in 1..400 {
+            let now = T + n * 1_500;
+            clock.set(now);
+            if let Some(bytes) = &flow {
+                bytes.up(&shared, 28, 80);
+            }
+            if n % 6 == 0 {
+                shared.tell(&told(now - 12_000, now - 2_000, &[]));
+                let activity = lock(&shared.activity);
+                let place = activity.counts.first_kept();
+                assert!(place.map(|place| place.told) >= last, "back at step {n}");
+                last = place.map(|place| place.told);
+            }
+        }
+        assert!(last.is_some());
+    }
+
+    /// Whatever the engine is told and in whatever order, no panic comes out of the rule, and nothing impossible is said: marks of
+    /// any size, the wall clock set back, ahead, to nought and to the end of time, the phone's own time no longer read,
+    /// readings of any span and knowledge, connections that end or close at any moment, clears between, and full lists.
+    #[test]
+    fn no_marks_and_no_clock_make_it_panic() {
+        let (mut stated, mut folded) = (0, 0);
+        for seed in 0..60 {
+            let mut draws = Draws(seed);
+            #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
+            let mut below = |n: u32| (draws.unit() * f64::from(n)) as u64;
+            // Every other phone is a quiet one, so that lists fill and stretches are stated among the strangest events.
+            let strange = [0, 3, 30][usize::try_from(seed % 3).unwrap_or(0)];
+            let (shared, clock, _) = telling_at(T);
+            let mut open: Vec<(u64, Arc<FlowBytes>)> = Vec::new();
+            let (mut next, mut told_until) = (1, T);
+            for _ in 0..1_500 {
+                clock.pass(5_000 + below(1_500));
+                let wall = clock.wall_ms();
+                if below(1_000) < strange {
+                    match below(8) {
+                        0 => clock.set(0),
+                        1 => clock.set(u64::MAX - below(3)),
+                        2 => clock.set(T + below(4_000_000)),
+                        3 => clock.set(wall.saturating_sub(below(4_000_000))),
+                        4 => clock.set(wall.saturating_add(below(4_000_000))),
+                        5 => shared.clear_activity(),
+                        6 => shared.flush(),
+                        _ => {
+                            let kinds = [USED, State::Notification, State::Background];
+                            let state = kinds[usize::try_from(below(3)).unwrap_or(0)];
+                            let any = [0, wall, wall / 2, u64::MAX]
+                                [usize::try_from(below(4)).unwrap_or(0)];
+                            let mut wild = told(
+                                any,
+                                wall,
+                                &[(any, wall.saturating_add(below(90_000)), state)],
+                            );
+                            wild.known = [Known::States, Known::NoAccess, Known::Locked]
+                                [usize::try_from(below(3)).unwrap_or(0)];
+                            shared.tell(&wild);
+                        }
+                    }
+                }
+                if open.is_empty() || (open.len() < 4 && below(200) == 0) {
+                    if let Some(bytes) = shared.record(flow(next, Some(UID))) {
+                        open.push((next, bytes));
+                    }
+                    next += 1;
+                }
+                let which = usize::try_from(below(4)).unwrap_or(0) % open.len();
+                let (id, bytes) = &open[which];
+                match below(300) {
+                    0 => bytes.closes(&shared),
+                    1 => {
+                        shared.finish(*id);
+                        open.remove(which);
+                    }
+                    n => {
+                        let size = if below(1_000) < strange {
+                            usize::MAX / 8
+                        } else {
+                            28
+                        };
+                        if n % 7 != 0 {
+                            bytes.up(&shared, size, size + 52);
+                        }
+                        bytes.down(&shared, usize::from(n % 11 != 0) * 24, 76);
+                    }
+                }
+                let wall = clock.wall_ms();
+                if below(10) == 0 && wall > 2_000 {
+                    let (from, until) = (told_until.saturating_sub(10_000), wall - 2_000);
+                    if from < until {
+                        shared.tell(&told(from, until, &[]));
+                    }
+                    told_until = until;
+                }
+                let mut activity = lock(&shared.activity);
+                folded += u32::from(activity.counts.first_kept().is_some_and(Place::folded));
+                for (_, _, said) in activity.counts.kept_open() {
+                    stated += 1;
+                    assert!(said.begun < said.until, "{said:?}, seed {seed}");
+                    assert!(said.seconds >= KEPT, "{said:?}, seed {seed}");
+                    assert!(
+                        said.seconds <= said.until - said.begun,
+                        "{said:?}, seed {seed}"
+                    );
+                    assert!(
+                        said.lines >= 1 && said.signs >= EXCHANGES,
+                        "{said:?}, seed {seed}"
+                    );
+                }
+            }
+        }
+        assert!(
+            stated > 1_000 && folded > 1_000,
+            "{stated} stated, {folded} folded"
+        );
+    }
+
+    /// Where the time since the phone started cannot be read, nothing is stated, and nothing is kept for later either.
+    #[test]
+    fn without_the_phones_own_time_nothing_waits() {
+        let phone = Phone::new();
+        phone.clock.fail_boot();
+        let bytes = phone.open(1, None);
+        for n in 1..60 {
+            let now = T + 30_000 * n;
+            phone.clock.set(now);
+            bytes.up(&phone.shared, 28, 80);
+            phone.shared.tell(&told(
+                now - 30_000,
+                now - 1_000,
+                &[(now - 9_000, now - 8_000, USED)],
+            ));
+        }
+        assert_eq!(phone.said(), []);
+        let activity = lock(&phone.shared.activity);
+        assert_eq!(activity.counts.lists(), 0);
+        assert_eq!(activity.counts.standing.told.len(), 0);
+    }
+
+    /// Flows that say nothing of a connection kept: UDP's, those of no app, and those whose destination is left out.
+    #[test]
+    fn only_an_apps_own_tcp_to_a_place_is_followed() {
+        let mut phone = Phone::new();
+        let mut udp = flow(1, Some(UID));
+        udp.protocol = UDP;
+        let nobody = flow(2, None);
+        let flows: Vec<_> = [udp, nobody]
+            .into_iter()
+            .filter_map(|flow| phone.shared.record(flow))
+            .collect();
+        for n in 1..60 {
+            for bytes in &flows {
+                phone.beat(bytes, 30 * n);
+            }
+            phone.read(30 * n + 7, &[]);
+        }
+        assert_eq!(phone.said(), []);
+        let activity = lock(&phone.shared.activity);
+        assert_eq!(activity.counts.lists(), 0);
+    }
+
+    /// Two places that come to be one keep the list that holds more, and what waits for either.
+    #[test]
+    fn two_places_made_one_keep_the_longer_list() {
+        let with = |signs: u32| {
+            let mut list = List::new((KEPT, FULL), 0, 0);
+            list.opened(1, 100);
+            for n in 1..=signs {
+                list.second(
+                    1,
+                    &Second {
+                        at: 100 + 30 * n,
+                        up: 28,
+                        down: 24,
+                        first: Side::App,
+                        last: Side::Server,
+                        acked: true,
+                        noted: false,
+                    },
+                );
+            }
+            list.read(100 + 30 * signs + 10);
+            Place {
+                list: Some(Box::new(list)),
+                waits: vec![(u64::from(signs), 1, Happened::Closed)],
+                told: 0,
+            }
+        };
+        for (mine, other) in [(30, 5), (5, 30)] {
+            let mut place = with(mine);
+            place.merge(with(other));
+            assert_eq!(place.read(2_000).map(|said| said.signs), Some(30));
+            assert_eq!(place.waits.len(), 2);
+        }
+    }
+}
