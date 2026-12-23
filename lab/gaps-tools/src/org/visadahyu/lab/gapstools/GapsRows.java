@@ -67,6 +67,8 @@ public final class GapsRows {
     /** The sources read whole on that day: vpn-seen's and tab's for the first time, short-lived's again with its second one. */
     private static final String READ_AGAIN = "2026-12-22";
     private static final String TAB_SOURCE = "Custom Tabs overview (in part: the tab is the user's own browser; it says nothing of UIDs)";
+    /** appops-closed's two sources, read whole on that day: AOSP's code at each version's release branch, and the AppOpsManager reference. */
+    static final String APPOPS_READ = "2026-12-23";
     /** The keys of a part's map that are not columns: the facts two runs are compared by. */
     private static final String FACT = "fact:";
 
@@ -531,6 +533,20 @@ public final class GapsRows {
         return row;
     }
 
+    /**
+     * Who is answered with another app's history, as AppOpsService.getHistoricalOps says at the version's release branch: on Android 10 the
+     * permission alone; from 11 a gate before it, which 12 opened to the permission controller and 13 to a permission of its own.
+     */
+    static String appopsSource(int api) {
+        String gate = api <= 29 ? "it answers any holder of GET_APP_OPS_STATS, and anyone else with a SecurityException"
+                : "it answers another app's history only to " + (api == 30 ? "the system or an instrumented caller"
+                        : api < 33 ? "the system, an instrumented caller or the permission controller"
+                        : "the system, an instrumented caller, the permission controller or a holder of GET_HISTORICAL_APP_OPS_STATS")
+                        + ", who must hold GET_APP_OPS_STATS too, and gives anyone else an empty answer";
+        return "AOSP's AppOpsService.getHistoricalOps at android" + (api <= 31 ? api - 19 : api - 20) + "-release (" + gate
+                + "); AppOpsManager reference (startWatchingActive)";
+    }
+
     private static void timing(Map<String, String> row, int events, int trials) {
         row.put("trials", Integer.toString(trials));
         row.put("events", Integer.toString(events));
@@ -680,9 +696,7 @@ public final class GapsRows {
                 + "; startWatchingActive: " + (unavailable ? "not in this version (from Android 11)" : "the probe's own microphone " + own
                 + " callbacks (control), the fixture's microphone " + fixture + ", other apps " + other)
                 + reading;
-        Map<String, String> row = row(result, measured, "AOSP's AppOpsService.getHistoricalOps, whose code answers another app's history only to the system, "
-                + "an instrumented caller, the permission controller or a holder of GET_HISTORICAL_APP_OPS_STATS, and an empty answer to anyone "
-                + "else; AppOpsManager reference (startWatchingActive)", READ,
+        Map<String, String> row = row(result, measured, appopsSource(run.api()), APPOPS_READ,
                 "Not seen. The audit app shows which apps hold each permission (ADR 0014); the words on Advanced's view: not built (ADR 0046, decision 5)");
         row.putAll(facts);
         return row;

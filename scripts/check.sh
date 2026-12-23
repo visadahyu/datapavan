@@ -306,6 +306,8 @@ lab_gates() {
     fi
     echo "== Lab: the platform gaps' snapshots: published runs unchanged, each tag's sums file and results.csv as the tag holds them"
     "$ROOT/lab/gaps-tools/snapshots.sh" "$ROOT" "$ROOT/build/gaps-tools/classes"
+    echo "== Lab: a snapshot's release: the same bundle twice, what it refuses, and the dataset's own check (on a throwaway clone)"
+    "$ROOT/lab/gaps-tools/test-release.sh"
     echo "== Lab: lab/run.sh's and lab/promote.sh's shell paths, on a fake SDK and a throwaway repository (no emulator)"
     "$ROOT/lab/gaps-tools/test-shell.sh"
     echo "== Lab: lab/run-phone.sh's paths, a phone's run through lab/promote.sh, and what neither ever writes, on a fake phone (M6)"

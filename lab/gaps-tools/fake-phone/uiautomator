@@ -9,6 +9,15 @@ flock -n 9 || { echo "java.lang.IllegalStateException: UiAutomationService andro
 # It waits for a second without a change of the screen; here a part of one.
 /usr/bin/sleep 0.3
 [ ! -f "$P/blind" ] || { echo "ERROR: could not get idle state." >&2; exit 0; }
+# One that never comes back: "hang" holds "after" (the first that begins once the microphone is closed) or "always". It is one process, as the
+# phone's is by then, holds the screen until it ends, and has written the half of its description, the lab's icon in it.
+hang=$(cat "$P/hang" 2>/dev/null || true)
+if [ $# -eq 3 ] && { [ "$hang" = always ] || { [ "$hang" = after ] && grep -q "kind=mic answer=read" "$P/logcat"; }; }; then
+    [ "$hang" = always ] || echo over >"$P/hang"
+    echo $$ >>"$P/hung"
+    echo "<displays><display id=\"0\"><window index=\"0\"><hierarchy rotation=\"0\"><node content-desc=\"Gaps probe (lab) notification: Gaps probe (lab)\" /></hierarchy>" >"$3"
+    exec /usr/bin/sleep 900
+fi
 node() { printf '<node index="0" text="" resource-id="" class="android.widget.ImageView" package="com.android.systemui" content-desc="%s" checkable="false" bounds="[0,0][60,84]" />' "$1"; }
 if [ $# -eq 2 ]; then
     # The app on top alone, as the dry run's tap asks for it (lab/gaps-tools/dry-visit.sh): the fixture's screen, while it waits.

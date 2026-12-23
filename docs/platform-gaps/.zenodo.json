@@ -1,0 +1,41 @@
+{
+  "title": "Android's platform gaps, measured: what stock Android hides from privacy tools, and what it exposes of them",
+  "upload_type": "dataset",
+  "publication_date": "YYYY-MM-DD",
+  "version": "YYYY-MM-DD",
+  "creators": [
+    {
+      "name": "Dashti, Mehdi",
+      "orcid": "0009-0000-7303-754X"
+    }
+  ],
+  "description": "<p>Stock Android, without root, leaves a privacy tool blind to some of what apps do, and exposes the tool to them. These limits change between versions. This dataset measures them with a small probe app of the project's own, on Google's emulator images of Android 10, 11, 12, 14, 15, 16 and 17, and for some behaviours on one phone.</p><p>Each row of <code>results.csv</code> is one behaviour, or a part of one, on one version. It gives the public source that states the behaviour, whether the measurement agrees with it, the values measured, the identity of the system image, and the run whose raw output it rests on. A behaviour that depends on timing has 100 trials or more over several fresh starts of the emulator, with a 95&nbsp;% interval; the others have at least two starts. What the runs were expected to show, and what would exclude or stop one, was written down before they were made; <code>ledger.csv</code> lists the attempts, refused and failed ones included.</p><p><strong>What it covers:</strong> what an app can see of a VPN, other apps' permission history, <code>/proc/net</code>, traffic between apps on the phone, the signs Android shows when data is read, traffic that Android's own services carry for apps, connections too short to name their app, web pages inside apps, one VPN at a time, what changes made over adb leave behind, and what leaves the phone outside a VPN that blocks other connections.</p><p><strong>Limits:</strong></p><ul><li>Google's x86_64 emulator images, not phones; most are debuggable builds. Phone makers change Android. The rows from one Samsung Galaxy A40 with Android 11 are true of that phone alone.</li><li>No Android 13.</li><li>Nobody outside the project has repeated a run yet: <code>replicated</code> says so in every row. The project's two observers were written by the same team.</li><li>The rows show what is possible on a version, not how many apps do it or how often.</li><li>A registered row that is missing has no published result.</li><li>The network captures are not published, since they also hold the system's own traffic. Their SHA-256 and a summary are.</li></ul><p><strong>Start with</strong> <code>DATASET.md</code>: the columns, the result words, how to check the numbers, and how to repeat a row with one command. You are invited to repeat one and send what you get, whether it matches or not.</p>",
+  "access_right": "open",
+  "license": "cc0-1.0",
+  "language": "eng",
+  "keywords": [
+    "Android",
+    "privacy",
+    "VPN",
+    "measurement",
+    "reproducibility",
+    "network monitoring",
+    "permissions"
+  ],
+  "notes": "<p>The data (<code>results.csv</code>, <code>ledger.csv</code>, <code>runs/</code>) is under CC0 1.0. The lab's code and the documents are under the Apache License 2.0. Words and screens of Android and of its apps, as the runs recorded them, remain their owners'.</p>",
+  "related_identifiers": [
+    {
+      "identifier": "https://github.com/visadahyu/datapavan/tree/platform-gaps-YYYY-MM-DD/docs/platform-gaps",
+      "relation": "isSupplementTo",
+      "resource_type": "software"
+    }
+  ],
+  "dates": [
+    {
+      "type": "Collected",
+      "start": "YYYY-MM-DD",
+      "end": "YYYY-MM-DD",
+      "description": "The first and the last day of the rows' runs"
+    }
+  ]
+}

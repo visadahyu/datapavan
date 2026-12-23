@@ -308,6 +308,22 @@ Beside a `not held` and what the page above lists:
   is a difference between a maker's Android and the stock one, read privately first, as any other. A read of the fixture's that Android's own record lacks stops the run too:
   a picture's is recorded as one of two operations, and is lacking when both were read and neither has it.
 
+### Changed on 2026-12-23, after the first session of `no-internet` was seen
+
+That session stopped its run by the rule above: the app without the permission was refused a socket with `EACCES`, where the emulator's Android 11 says `EPERM`. Read by public sources, both are Android's refusal of the socket itself, by kernels of two ages:
+
+- **`EPERM`:** netd's program on `cgroupsock/inet/create`, loaded on kernel 4.14 and later (system/netd at android-11.0.0_r1, `bpf_progs/netd.c`); Linux turns its "no" into `EPERM` (`kernel/bpf/cgroup.c`);
+- **`EACCES`:** older kernels with `CONFIG_ANDROID_PARANOID_NETWORK` (kernel/common, `deprecated/android-4.4-p`, `net/ipv4/af_inet.c`: `inet_create` returns it to a process outside the group `AID_INET`). This phone's kernel is 4.4.177, with that option set.
+
+So for runs from this day on, either error is a socket refused, the row names which one came, and any other error stops the run as before. **The prediction above, `EPERM`, was wrong in its error** and stays as it was written. The stopped run gives no row; a new one of two sessions is made
+under this rule, which was written with the first session's answer known.
+
+**`indicators`, the same day:** its first whole run showed nothing by any reader or to the person, and is `in part`: in its second session one reading of the status bar never came back after the reads, so the control after them was not met. From the next run on a reading that takes more than 8 seconds is cut and counts as not
+read, and the next one begins (the longest whole reading took 3.3). No rule of judging changes. The run is made again, and both are told of: the ledger has the first.
+
+**How the day went, where it differs from the page:** the visit was in two parts, 2.5 hours apart, since five of the first part's sessions of `indicators` were given up: four for want of an answer in time, one for a screen that came up during an install. The microphone was open for 54 seconds in all, not 48 at most: the last 20 at the maintainer's word, given before them. From the sixth session of
+`indicators` on, the script's lines were shown to the person as windows in their language, and what they chose was typed for them; a window that was closed typed nothing.
+
 ### Privacy, more than above
 
 The fixture for a phone is an app of its own: it asks for three permissions, and its build fails if it asks for any other, calls a method of Android's that is not
