@@ -191,7 +191,7 @@ printf '%s\n' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" "<map>"
     "<boolean name='all_apps' value='false' />" "<set name='apps'>" "<string>$WORKLOAD</string>" "</set>" "</map>" >"$CHAIN_XML"
 adb exec-in "run-as $PKG sh -c 'mkdir -p /data/data/$PKG/shared_prefs && cat > /data/data/$PKG/shared_prefs/chain.xml'" <"$CHAIN_XML"
 clear_log
-adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" --es user datapavan --es password lab >/dev/null </dev/null
+adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" --es user datapavan --es password lab --ez any true >/dev/null </dev/null
 # The network screen's debug extra starts the tunnel with the user's own action, before the lock (as verify-profile.sh's
 # start_tunnel), bounded: `am start -W` can wait for ever.
 timeout -k 5 60 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null || true
@@ -235,6 +235,14 @@ echo "== 2b. the network process dies after the wipe: the tunnel goes on as it w
 [ "$(job_size)" = "$size_before" ] || fail "the wipe changed the job's size: $size_before before it, $(job_size) after"
 # No file of a run after the wipe: it would say that the tunnel went on.
 no_trace() { ! grep -qE '^no_backup/(setup|network-settings)$' <<<"$(files_of)"; }
+# The tool takes any user name and password here, and says a hash of what it was given: the ones after the return must be those
+# before it. (With a password of the check's own, which Advanced never had, no session was let in: CI runs 51194020534 and
+# 51199169896, the first in which this step ran.)
+tool_login() { adb logcat -d -s DatapavanTestTool </dev/null | tr -d '\r' | sed -n 's/.*password any \([0-9a-f]*\)$/\1/p' | tail -1; }
+log=$(work --es tcp "$HOST:$PORT")
+grep -q "^tcp $HOST:$PORT pong$" <<<"$log" || fail "after the wipe the chained app did not reach the server through the tool: $log"
+login=$(tool_login)
+[ -n "$login" ] || fail "the tool was given no user name and password"
 end_network_process "$PKG" || fail "the network process could not be ended"
 within 30 vpn_up || fail "the tunnel did not come back after the wipe and its process's death"
 within 20 running || fail "the network part's service does not answer after its return"
@@ -248,6 +256,7 @@ for _ in $(seq 1 12); do
     sleep 3
 done
 grep -q "^tcp $HOST:$PORT pong$" <<<"$log" || fail "after its return the chained app did not reach the server through the tool: $log"
+[ "$(tool_login)" = "$login" ] || fail "after its return the tool was given another user name or password: $(tool_login), $login before"
 [ "$(route_count "$WORKLOAD_UID" tool)" -gt 0 ] || fail "after its return no flow of the chained app went through the tool"
 [ "$(route_count "$WORKLOAD_UID" direct)" = 0 ] || fail "after its return a flow of the chained app went directly"
 no_trace || fail "the return after the wipe left a file: $(files_of | paste -sd ' ' -)"

@@ -396,7 +396,13 @@ def since_back(run, name):
     until = run.window[name][1]
     if until - since < JUDGED:
         raise NotWhole("the case ended as the tunnel was back")
-    left = len({(kind, number) for at, kind, number in run.left_at[name] if since < at <= until})
+    # A lookup that Android first sent while there was no tunnel is Android's to send again, 5 s later, from the socket it has
+    # (run 51192420202, Android 10): the same number, told apart from one asked since.
+    first = {}
+    for at, kind, number in run.left_at[name]:
+        first.setdefault((kind, number), at)
+    left = len({(kind, number) for at, kind, number in run.left_at[name]
+                if since < at <= until and not (kind in ("name-c", "name-api") and first[kind, number] <= since)})
     begun = sum(1 for at in run.begun if since < at <= until)
     return left + begun, sum(1 for at in run.carried_at[name] if since < at <= until)
 
@@ -795,6 +801,9 @@ class MadeUp:
                 # The routed app goes on outside a while after the tunnel is back, seen by no turn of its way.
                 self.clock += 2
                 self.outside(name, range(700, 720))
+            if fault == "asked-again":
+                self.clock += 2
+                self.ask(name, "c", 100)
             for _ in range(5 if fault == "again" else 0):
                 self.clock += 1
                 self.turned(name, "direct", 300)
@@ -824,6 +833,9 @@ class MadeUp:
             if fault == "late-lookup":
                 self.clock += 2
                 self.ask(name, "c", 950)
+            if fault == "asked-again":
+                self.clock += 2
+                self.ask(name, "c", 100)
             if fault == "late-syn":
                 self.clock += 2
                 self.ip(6, "10.0.2.15", "10.0.2.2", 45001, self.ports[0], b"", 0x02)
@@ -927,6 +939,10 @@ def self_test():
     assert all(done in LOCKED for phase, done, _ in CASES.values() if phase == "locked"), "that switch with no tunnel is lane 2's"
     assert HOLDS == ("still", "same", "stranger", "address-back", "mtu", "still-locked"), "a case that holds needs its broken runs below"
     assert "the tunnel set up again 3 times" in judged("made:same")[1]
+    # A lookup of the time without a tunnel, sent again by Android once it is back, is no new one.
+    for name in ("death", "wiped"):
+        code, text, _ = judged(f"asked-again:{name}")
+        assert code == 0 and f"ok   {name}: once the tunnel is back" in text or name == "wiped" and code == 0, text
     # Android 10's pace: told there alone, and a run without it, or without the fresh starts, is not judged.
     assert "Android 10's pace" not in text, text
     code, text, _ = judged("ten")
