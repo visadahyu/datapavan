@@ -60,7 +60,7 @@ log in a separate app that the Google Play build could not read.
    internet access. Genuine Datapavan Advanced uses it only for your apps' traffic and to look up names. It sends
    nothing to the project. It never asks for your camera, microphone, location, contacts, messages or call log.
    Datapavan asks for a grant over USB only through its own guide, for one permission. No Datapavan app ever asks you
-   for money." The clause on the grant over USB comes with 0.2.2, which brings the grant (ADR 0060); the app's string,
+   for money." The clause on the grant over USB comes with 0.3.0, which brings the grant (ADR 0060); the app's string,
    the README and the website take it then, translated and reviewed as ADR 0030 sets out. Where the text allows a link, it links the privacy policy's list of each
    connection ([PRIVACY.md](../../PRIVACY.md#what-datapavan-advanced-connects-to)).
    - *Amended by the maintainer on 2026-12-03.* The sentence said "uses it only for your own apps' traffic and the

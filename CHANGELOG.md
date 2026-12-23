@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+This is what Datapavan Basic and Datapavan Advanced 0.2.2, a small update that comes next, will hold, with what is merged
+before its cut. The larger release planned until 2026-12-23 as 0.2.2, "behaviour" (the sensor log, traffic shapes, apps'
+own connections and the transparency log of releases among it), is now 0.3.0 ([DESIGN.md §13.3](docs/DESIGN.md#133-v030-behaviour)).
+
 ### Added
 
 - "Your number and your SIM", a page under "Phone" in both editions and on the website (ADR 0050, decision 3): what a code by
