@@ -374,7 +374,9 @@ def main(argv=None):
         return 1
 
 
-def run(args):
+def admitted(args):
+    """(the labels, their makes, how many of each condition) of the sessions that constants may be fitted on, `args.session` and those of
+    `args.set`, whose folders are then all in `args.session`. The refusals before any trace is read, for every rule that is fitted here."""
     args.session += [folder for one in args.set for folder in sets.kept(one)]
     labels = [scoring.load_label(folder) for folder in args.session]
     split = scoring.may_read(labels, None) if not any(label["split"] == "heldout" for label in labels) else "heldout"
@@ -391,6 +393,30 @@ def run(args):
             raise scoring.SessionError("sessions that do not say which engine, sender and tools made them")
         if len(conditions) > 1 and not args.mixed:
             raise scoring.SessionError("sessions of more than one condition (--mixed takes them together): " + "; ".join(sorted(conditions)))
+    return labels, made, conditions
+
+
+def enough(args, labels, made, conditions, voids, scored, steady, window_s):
+    """Prints what a fit rests on, and refuses one that rests on too little: `scored`, how many sessions of each class can be scored; `steady`, the
+    steady stretches of them all."""
+    for name, why in voids:
+        print(f"# void: {name}: {why}")
+    given = Counter(label["class"] for label in labels)
+    print("# conditions: " + "; ".join(f"{name} {n}" for name, n in sorted(conditions.items())))
+    for m in made:
+        print("# made by: " + ", ".join(f"{k} {v}" for k, v in zip(scoring.BY, m)))
+    print("# sessions scored, and void: " + ", ".join(f"{kind} {scored[kind]}" + (f" ({given[kind] - scored[kind]})" if given[kind] > scored[kind] else "") for kind in classes.CLASSES))
+    if not scored:
+        raise scoring.SessionError("no session that can be scored")
+    few = [f"{kind} {scored[kind]}" for kind in classes.CLASSES if scored[kind] < args.least]
+    if args.out and few:
+        raise scoring.SessionError(f"fewer than {args.least} sessions that can be scored: {', '.join(few)}: what is not tried rules no point out, and is missed by none")
+    if args.out and not any(len(stretch) >= window_s for stretch in steady):
+        raise scoring.SessionError("no steady stretch of a window's length: nothing to miss, so nothing to fit")
+
+
+def run(args):
+    labels, made, conditions = admitted(args)
     if args.trying:
         print("# Made-up sessions: this tries the tool. It fixes no constant.")
     prepared, voids, files = {counters.PAYLOAD: [], counters.ALL: []}, [], []
@@ -403,20 +429,8 @@ def run(args):
         files.append([session.label["session"], [f["sha256"] for f in session.label["files"]]])
         for counting, kept in prepared.items():
             kept.append(prepare(session, args.window, args.small, counting))
-    for name, why in voids:
-        print(f"# void: {name}: {why}")
-    scored, given = Counter(p.kind for p in prepared[args.counting]), Counter(label["class"] for label in labels)
-    print("# conditions: " + "; ".join(f"{name} {n}" for name, n in sorted(conditions.items())))
-    for m in made:
-        print("# made by: " + ", ".join(f"{k} {v}" for k, v in zip(scoring.BY, m)))
-    print("# sessions scored, and void: " + ", ".join(f"{kind} {scored[kind]}" + (f" ({given[kind] - scored[kind]})" if given[kind] > scored[kind] else "") for kind in classes.CLASSES))
-    if not files:
-        raise scoring.SessionError("no session that can be scored")
-    few = [f"{kind} {scored[kind]}" for kind in classes.CLASSES if scored[kind] < args.least]
-    if args.out and few:
-        raise scoring.SessionError(f"fewer than {args.least} sessions that can be scored: {', '.join(few)}: what is not tried rules no point out, and is missed by none")
-    if args.out and not any(len(stretch) >= args.window for p in prepared[args.counting] for stretch in p.steady):
-        raise scoring.SessionError("no steady stretch of a window's length: nothing to miss, so nothing to fit")
+    scored = Counter(p.kind for p in prepared[args.counting])
+    enough(args, labels, made, conditions, voids, scored, [stretch for p in prepared[args.counting] for stretch in p.steady], args.window)
     fixed = {}
     for counting, sessions in prepared.items():
         print(f"packets with payload alone ({counting}):" if counting == counters.PAYLOAD else f"every packet ({counting}):")

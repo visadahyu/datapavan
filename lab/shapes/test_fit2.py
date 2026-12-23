@@ -7,6 +7,7 @@ import io
 import json
 import os
 import random
+import shutil
 import tempfile
 import unittest
 
@@ -16,6 +17,7 @@ import fit
 import fit2
 import rules
 import scoring
+import sets
 import synthetic
 from rule2 import R2
 from rules import R0, R1
@@ -23,6 +25,7 @@ from tracefile import Packet, Trace, encode
 
 APP = 10001
 WALL = 1_800_000_000_000
+BY = {"engine": "e", "sender": "s", "tools": "t"}
 
 
 def session(name, sends, seconds=60, family="own", number=0, split="training"):
@@ -30,7 +33,7 @@ def session(name, sends, seconds=60, family="own", number=0, split="training"):
     packets = [Packet(round(ms * 1000), WALL + int(ms), flow[0] if flow else 1, APP, False, size, size + 28) for ms, size, *flow in sorted(sends)]
     whole = [[0, seconds * 1000]]
     steady, audio = classes.CLASSES[name]
-    label = {"format": 2, "session": f"{name}-{family}-{number}", "class": name, "split": split, "family": family, "condition": {}, "uid": APP, "made": {"pool": split},
+    label = {"format": 3, "by": BY, "beside": None, "session": f"{name}-{family}-{number}", "class": name, "split": split, "family": family, "condition": {}, "uid": APP, "made": {"pool": split},
              "plan": f"{name}-{family}-{number}", "from_ms": 0, "to_ms": seconds * 1000, "steady_ms": whole if steady else [], "audio_ms": whole if audio else [],
              "sends": {**dict.fromkeys(scoring.SENDS, 0), "received_pm": None}, "files": []}
     scoring.check_label(label)
@@ -113,7 +116,7 @@ class Known(unittest.TestCase):
     def test_the_one_point_there_is(self):
         f = fitted(self.sessions())
         choice = f.choose()
-        self.assertEqual(f.constants(choice.point), {"small_share_pm": 850, "near_pm": 250, "off_pm": 70, "min_per_s": 10, "hold_s": 2})
+        self.assertEqual(f.constants(choice.point), {"small_share_pm": 850, "near_pm": 250, "off_pm": 70, "min_per_s": 10, "hold_s": 0})
         self.assertEqual((choice.missed, choice.episodes, choice.kept), (0, 4, 6))
         rule = R2(**f.constants(choice.point))
         for s in self.sessions():
@@ -124,7 +127,7 @@ class Known(unittest.TestCase):
         f = fitted(self.sessions())
         self.assertEqual(f.bounds(f.choose()), {
             "small_share_pm": [(800, ["data-mixed"], []), (900, [], ["game-snapshot"])], "near_pm": [(200, [], ["game-sync-60"]), (300, ["game-play"], [])],
-            "off_pm": [(50, [], ["game-sync-30"]), (100, ["stream-paused"], [])], "min_per_s": [(8, ["sensor-8"], []), (12, [], ["sensor-12"])], "hold_s": [None, None]})
+            "off_pm": [(50, [], ["game-sync-30"]), (100, ["stream-paused"], [])], "min_per_s": [(9, ["sensor-8"], []), (12, [], ["sensor-12"])], "hold_s": [None, None]})
 
     def test_told_without_each(self):
         f, said = fitted(self.sessions(session("sensor-12", even(1000 / 11), family="other"))), []
@@ -182,8 +185,8 @@ class CommandLines(unittest.TestCase):
             status = tool.main(list(args))
         return status, out.getvalue(), err.getvalue()
 
-    def keep(self, s):
-        folder = os.path.join(self.folder, s.label["session"])
+    def keep(self, s, at=None):
+        folder = os.path.join(at or self.folder, s.label["session"])
         os.makedirs(folder)
         blob = encode(s.trace)
         with open(os.path.join(folder, "t.bin"), "wb") as f:
@@ -192,17 +195,17 @@ class CommandLines(unittest.TestCase):
             json.dump({**s.label, "files": [{"name": "t.bin", "sha256": hashlib.sha256(blob).hexdigest()}]}, f)
         return folder
 
-    def training(self):
-        """Folders of a set that both fits take: every class that is not steady, quiet, and the sessions of Known, without the one of uneven gaps,
-        which to R1 is as even as any and leaves it no point."""
-        quiet = [self.keep(session(name, even(1000), number=9)) for name in classes.CLASSES if fit.counted(name)]
-        return quiet + [self.keep(session(name, sends)) for name, sends in Known.BELOW + Known.ABOVE if name != "game-play"]
+    def training(self, without=()):
+        """Folders of a set that both fits take: a session of every class, quiet or as steady as can be, and the sessions of Known, without the one of
+        uneven gaps, which to R1 is as even as any and leaves it no point."""
+        plain = [self.keep(session(name, even(1000 if fit.counted(name) or name in fit.EXEMPT else 20), number=9)) for name in classes.CLASSES if name not in without]
+        return plain + [self.keep(session(name, sends)) for name, sends in Known.BELOW + Known.ABOVE if name != "game-play"]
 
     def test_from_r1s_fit_to_a_registration(self):
         lossy = session("telemetry", even(1000), family="lossy")
         lossy.trace.dropped = 2
         folders = [*self.training(), self.keep(lossy)]
-        self.assertEqual(self.run_(fit, *folders, "--out", self.r1)[0], 0)
+        self.assertEqual(self.run_(fit, *folders, "--out", self.r1, "--least", "1")[0], 0)
         status, out, err = self.run_(fit2, *folders, "--beside", self.r1, "--out", self.both, "--jobs", "2")
         self.assertEqual((status, err), (0, ""))
         self.assertIn("# void: telemetry-lossy-0", out)
@@ -222,23 +225,87 @@ class CommandLines(unittest.TestCase):
         # With its date it is a registration of both rules, and the only way to a held-out session.
         with open(self.both, encoding="utf-8") as f:
             data = json.load(f)
-        registered = os.path.join(self.folder, "registration.json")
-        with open(registered, "w", encoding="utf-8") as f:
-            json.dump({**data, "registered_ms": scoring.FIRST_MS + 1}, f)
-        held = self.keep(session("game-sync-30", even(20), family="held", split="heldout"))
+        held, of, path = self.held_out(data, scoring.FIRST_MS + 1)
         self.assertIn("only by registered rules", self.run_(compare2, held)[2])
         self.assertIn("only by registered rules", self.run_(compare2, held, "--rules", self.both)[2])
-        status, out, err = self.run_(compare2, held, "--registration", registered)
+        self.assertIn("not the sessions that were registered", self.run_(compare2, held, "--registration", path)[2])
+        status, out, err = self.run_(compare2, "--set", of, "--registration", path)
         self.assertEqual((status, err), (0, ""))
         self.assertIn("# Held-out sessions, by rules registered before them.", out)
         self.assertIn('"near_pm": 300, "off_pm": 70', out)
-        early = session("game-sync-30", even(20), family="early", split="heldout")
-        early.trace.wall_start = scoring.FIRST_MS
-        self.assertIn("recorded before the registration", self.run_(compare2, self.keep(early), "--registration", registered)[2])
+        self.assertIn("KeyError: 'r2'", self.run_(compare2, "--set", of, "--registration", self.registered({k: v for k, v in data.items() if k != "r2"}, scoring.FIRST_MS + 1))[2])
+        self.assertIn("recorded before the registration", self.run_(compare2, "--set", of, "--registration", self.registered(data, scoring.FIRST_MS + 3000))[2])
+        # Not before the last of them is in.
+        with open(os.path.join(os.path.dirname(held), scoring.LEDGER), "w", encoding="utf-8") as f:
+            f.write(f"{os.path.basename(held)}\tgame-sync-30\theldout\tnot played: time is up\n")
+        status, out, err = self.run_(compare2, held, "--set", of, "--registration", self.registered(data, scoring.FIRST_MS + 1))
+        self.assertEqual((status, out), (1, ""))
+        self.assertIn("missing: game-sync-30 1", err)
+
+    def registered(self, data, at):
+        """The file of a registration of `data`, the held-out set's one session, made at `at`."""
+        path = os.path.join(self.folder, "registration.json")
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({**data, "registered_ms": at, "sizes": [["game-sync-30", {"android": "34", "screen": "on", "via": "direct"}, 1]]}, f)
+        return path
+
+    def held_out(self, data, at):
+        """(the folder of a held-out session, its set, which has no other, the file of a registration before it)."""
+        rows = sets.make([{"classes": ["game-sync-30"], "sessions": 1, "seconds": 60, "conditions": [{}]}], 1, 1)
+        of = os.path.join(self.folder, "set")
+        sets.write(of, "heldout", rows, {"sessions": 1})
+        s = session("game-sync-30", even(20), split="heldout")
+        s.label["session"], s.trace.wall_start = rows[0].session, scoring.FIRST_MS + 2000
+        held = self.keep(s, os.path.join(of, "runs", "api34-20270101T000000Z-5580", "sessions"))
+        scoring.write_ledger(held, rows[0].session, "game-sync-30", "heldout", "whole")
+        path = self.registered(data, at)
+        with open(path, encoding="utf-8") as f:
+            self.assertEqual(json.load(f)["sizes"], sets.registered(rows))
+        return held, of, path
+
+    def test_a_class_too_few_and_what_is_pooled(self):
+        # R1's fit took what fit.py refuses now, and wrote it: R2's asks for the same by itself.
+        folders = self.training()
+        self.assertEqual(self.run_(fit, *folders, "--out", self.r1, "--least", "1")[0], 0)
+        with open(self.r1, encoding="utf-8") as f:
+            data = json.load(f)
+        r1, both = os.path.join(self.folder, "changed.json"), ("--out", self.both)
+
+        def beside(used, **change):
+            on = [[label["session"], [x["sha256"] for x in label["files"]]] for label in map(scoring.load_label, used)]
+            with open(r1, "w", encoding="utf-8") as f:
+                json.dump({**data, "fitted_on": on, **change}, f)
+            return "--beside", r1
+
+        for more, words in (({"least": 2}, "fewer than 2 sessions that can be scored: voice-20 1, "), ({"least": 0}, "asks for --least N")):
+            self.assertIn(words, self.run_(fit2, *folders, *beside(folders, **more), *both)[2])
+        lacking = [folder for folder in folders if "data-mixed" not in folder]
+        self.assertIn("fewer than 1 sessions that can be scored: data-mixed 0:", self.run_(fit2, *lacking, *beside(lacking), *both)[2])
+        void = session("data-mixed", even(1000), family="void")
+        void.trace.dropped = 1
+        with_void = [*lacking, self.keep(void)]
+        status, out, err = self.run_(fit2, *with_void, *beside(lacking, void=["data-mixed-void-0"]), *both)
+        self.assertEqual((status, "data-mixed 0 (1)" in out), (1, True))
+        self.assertIn("scored: data-mixed 0:", err)
+        for change, words in (({"condition": {"link": "uplink-500"}}, "more than one condition (--mixed takes them together): -; link=uplink-500"),
+                              ({"by": {**BY, "tools": "t2"}}, "more than one engine, sender or set of tools"), ({"by": {**BY, "tools": "-"}}, "do not say which engine")):
+            other = session("game-sync-30", even(20), family="other")
+            other.label.update(change)
+            one = self.keep(other)
+            used, known = [*folders, one], "do not" in words
+            self.assertIn(words, self.run_(fit2, *used, *beside(used), *both, *["--mixed"] * known)[2])
+            self.assertFalse(os.path.exists(self.both))
+            if not known:
+                self.assertEqual(self.run_(fit2, *used, *beside(used), *both, "--mixed")[0], 0)
+                os.remove(self.both)
+            if "by" in change:
+                self.assertIn("more than one engine", self.run_(compare2, folders[0], one)[2])
+                self.assertIn("# made by: engine e, sender s, tools t2" if not known else "# made by: engine e, sender s, tools -", self.run_(compare2, folders[0], one, "--mixed")[1])
+            shutil.rmtree(one)
 
     def test_r1s_window_small_size_and_reading_are_taken_over(self):
         folders = self.training()
-        self.assertEqual(self.run_(fit, *folders, "--out", self.r1, "--window", "20", "--small", "250")[0], 0)
+        self.assertEqual(self.run_(fit, *folders, "--out", self.r1, "--least", "1", "--window", "20", "--small", "250")[0], 0)
         self.assertEqual(self.run_(fit2, *folders, "--beside", self.r1, "--out", self.both)[0], 0)
         with open(self.both, encoding="utf-8") as f:
             data = json.load(f)
@@ -253,10 +320,12 @@ class CommandLines(unittest.TestCase):
         steady = lambda family, split: self.keep(session("game-sync-30", even(20), family=family, split=split))
         made, real, held, trial = steady("made", "test"), steady("real", "training"), steady("held", "heldout"), steady("trial", "trial")
         ways = ["--beside", self.r1, "--out", self.both]
+        with open(self.r1, "w", encoding="utf-8") as f:
+            json.dump({"least": 1, "r1": rules.as_json(R1()), "limits": rules.as_json(scoring.Limits()), "fitted_on": [], "void": []}, f)
         for args, words in (((made,), "training sessions alone"), ((made, "--try", *ways), "fix no constant"), ((real, "--try"), "--try takes made-up ones"),
                             ((trial,), "training sessions alone"), ((trial, "--try"), "--try takes made-up ones"), ((held,), "training sessions alone"), ((held, "--try"), "--try takes made-up ones"),
                             ((held, real), "training sessions alone"), ((made, real), "one split at a time"), ((real, real), "given twice"),
-                            ((real, "--out", self.both), "go together"), ((real, "--beside", self.r1), "go together"), ((real, *ways), "no session of")):
+                            ((real, "--out", self.both), "go together"), ((real, "--beside", self.r1), "go together"), ((real, *ways), "not the sessions R1 was fitted on")):
             status, out, err = self.run_(fit2, *args)
             self.assertEqual((status, out), (1, ""), args)
             self.assertIn(words, err)
@@ -264,8 +333,9 @@ class CommandLines(unittest.TestCase):
         self.assertFalse(os.path.exists(self.both))
 
     def test_no_class_that_rules_a_point_out(self):
-        folders = [self.keep(session(name, even(1000), number=9)) for name in classes.CLASSES if fit.counted(name)]
-        r1 = {"r1": rules.as_json(R1()), "r0": rules.as_json(R0()), "limits": rules.as_json(scoring.Limits()), "void": []}
+        # Every steady stretch under a window; then one that is not.
+        folders = [self.keep(session(name, even(1000) if fit.counted(name) else even(20, seconds=20), 60 if fit.counted(name) else 20, number=9)) for name in classes.CLASSES]
+        r1 = {"r1": rules.as_json(R1()), "r0": rules.as_json(R0()), "limits": rules.as_json(scoring.Limits()), "void": [], "least": 1}
         for more, words in ((None, "nothing to miss"), (self.keep(session("game-sync-30", even(20))), "no class rules out any point")):
             used = folders + [more] * bool(more)
             fitted_on = [[label["session"], [f["sha256"] for f in label["files"]]] for label in map(scoring.load_label, used)]
@@ -284,7 +354,7 @@ class CommandLines(unittest.TestCase):
         status, out, err = self.run_(compare2, *folders)
         self.assertEqual((status, err), (0, ""))
         first, second = out.split("\n\n")
-        lines = [dict(zip(second.split("\n")[0].split("\t"), line.split("\t"))) for line in second.split("\n")[1:] if line]
+        lines = [dict(zip(second.split("\n")[0].split("\t"), line.split("\t"))) for line in second.split("\n")[1:] if line.startswith("training\t")]
         got = {line["class"]: line for line in lines}
         self.assertEqual([got["game-sync-30"][k] for k in ("sessions", "episodes", "missed_r1_alone", "missed_r2_alone", "missed_both")], ["4", "4", "1", "1", "1"])
         self.assertEqual([got["upload"][k] for k in ("episodes", "false_sessions_r1_alone", "false_sessions_r2_alone", "false_sessions_both")], ["0", "1", "1", "1"])

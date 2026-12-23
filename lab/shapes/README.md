@@ -137,7 +137,7 @@ missing, and `night.log` in the set has a line for each session.
 - **Nothing is missing unsaid.** Each run's ledger has a line for every session it meant to play. A session that failed is made again twice at the most.
 - **The disk.** 50 GB stay free, asked before each session. The emulator's disk goes at each block's end, and the capture once every session agrees with it.
 
-Then `fit.py --set SET --out FILE --least 20`, and for held-out sets, once none is missing, `shapes.py score --set SET --registration FILE`, whose sizes
+Then `fit.py --set SET --out FILE --least 20`, `fit2.py --set SET --beside FILE --out BOTH` for R2, and for held-out sets, once none is missing, `shapes.py score --set SET --registration FILE`, whose sizes
 `sets.py registered SET` gives.
 
 ## Speech with nobody's voice

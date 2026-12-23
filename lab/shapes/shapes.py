@@ -116,27 +116,41 @@ def statements(args):
             tsv(i, s.uid, s.first - run.first, s.stated - run.first, s.end - run.first, round(s.packets / seconds), round(s.bytes * 8 / 1000 / seconds))
 
 
-def score(args):
-    registered, r1, r0, limits = chosen(args)
+WORDS = {
+    "test": "# Made-up sessions: this table tests the tools. It measures no rule.",
+    "trial": "# Trial sessions: played to try the chain. No figure of them is an error.",
+    "training": "# Training sessions: the rules' constants may have been fitted to them. Not an error to cite.",
+    "heldout": "# Held-out sessions, by rules registered before them.",
+}
+
+
+def gathered(args, registered):
+    """(the labels, their split, their makes) of the sessions a table is asked of, `args.session` and those of `args.set`, whose folders are then all in
+    `args.session`. Refused: what may not be read, held-out sessions but as the whole sets registered, and two makes unsaid."""
     # `SESSIONS/*` holds the ledger too.
     args.session = [folder for folder in args.session if os.path.isdir(folder) or not os.path.exists(folder)] + [folder for one in args.set for folder in sets.kept(one)]
     labels = [scoring.load_label(folder) for folder in args.session]
     split = scoring.may_read(labels, registered)
     if split == "heldout" and sorted(map(os.path.realpath, args.session)) != sorted(map(os.path.realpath, sets.finished(args.set, registered.sizes))):
         raise scoring.SessionError("held-out sessions are scored as whole sets, all of them (--set)")
-    made = scoring.one_make(labels, args.mixed or split in ("trial", "test"))
+    return labels, split, scoring.one_make(labels, args.mixed or split in ("trial", "test"))
+
+
+def score(args):
+    registered, r1, r0, limits = chosen(args)
+    labels, split, made = gathered(args, registered)
     # One trace at a time in memory: a night's are gigabytes.
     rows, voids = scoring.table((scoring.after(scoring.load(folder), registered) for folder in args.session), r1, r0, limits)
-    print({
-        "test": "# Made-up sessions: this table tests the tools. It measures no rule.",
-        "trial": "# Trial sessions: played to try the chain. No figure of them is an error.",
-        "training": "# Training sessions: the rules' constants may have been fitted to them. Not an error to cite.",
-        "heldout": "# Held-out sessions, by rules registered before them.",
-    }[split])
+    print(WORDS[split])
     print(f"# split={split} r1={json.dumps(rules.asdict(r1))} r0={json.dumps(rules.asdict(r0))} limits={json.dumps(rules.asdict(limits))}")
     tsv("split", *scoring.COLUMNS)
     for row in rows:
         tsv(split, *scoring.cells(row))
+    not_shown(args, labels, made, voids)
+
+
+def not_shown(args, labels, made, voids):
+    """What stands under a table: the sessions void, who made them all, and every try that the table does not show."""
     for name, why in voids:
         print(f"# void: {name}: {why}")
     for m in made:

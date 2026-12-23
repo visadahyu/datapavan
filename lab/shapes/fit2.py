@@ -4,6 +4,7 @@
 
     python3 -I lab/shapes/fit2.py SESSION... [--jobs N]                      what the fit says; writes nothing
     python3 -I lab/shapes/fit2.py SESSION... --beside FIT --out FILE         and R1's fit (fit.py --out) with R2's constants added
+    python3 -I lab/shapes/fit2.py --set SET ...                              the sessions kept in a set (sets.py), with the same words after them
     python3 -I lab/shapes/fit2.py --try SESSION...                           made-up sessions, to try the tool: writes nothing
 
 The principle is R1's and so is the code of the choice (fit.py): a point of the grid is admissible when it makes no false statement in any
@@ -15,14 +16,16 @@ A comparison of the rules is one of what they see only if all else is the same. 
 packet and limits, and the sessions must be the very ones R1 was fitted on, by the hashes of their traces. FILE is then what `shapes.py --rules` and
 compare2.py read, and with its date a registration of both.
 
-Refused as in fit.py: held-out sessions always; trial sessions, which are there to try the chain and fix nothing; with --out, a set that
-lacks a class the first condition is about, one with nothing to miss, and one in which no class rules out any point.
+Refused as in fit.py, by its code: held-out sessions always; trial sessions, which are there to try the chain and fix nothing; with --out,
+sessions of two conditions or two makes without --mixed, or that do not say who made them; fewer sessions of a class that can be scored than R1's fit asked
+for (its --least), void ones apart; nothing to miss; and no class that rules out any point.
 """
 import argparse
 import json
 import multiprocessing
 import os
 import sys
+from collections import Counter
 from dataclasses import dataclass
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -159,20 +162,24 @@ def tell_without(f, choice, say):
     say(f"  without each of {still} others nothing moves, and nothing is wrong on what was left out")
 
 
-def beside(path, labels):
-    """(R1's fit in `path`, an R2 with what it takes over from it, its limits). Refused: other sessions than those R1 was fitted on, or left
-    out as void, and one that has an R2 already."""
+def r1s_fit(path):
+    """R1's fit in `path`; refused where it has an R2 already."""
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
     if "r2" in data:
         raise scoring.SessionError(f"{path} has an R2 already")
+    return data
+
+
+def beside(data, labels):
+    """(an R2 with what it takes over from R1's fit, that fit's limits). Refused: other sessions than those R1 was fitted on, or left out as void."""
     r1 = rules.from_json(rules.R1, data["r1"])
     given = {label["session"]: sorted(f["sha256"] for f in label["files"]) for label in labels}
     fitted = {name: sorted(files) for name, files in data["fitted_on"]}
     other = sorted(name for name in set(given) | set(fitted) if given.get(name) != fitted.get(name) and not (name in given and name in data["void"]))
     if other:
         raise scoring.SessionError(f"not the sessions R1 was fitted on: {', '.join(other[:5])}{' and more' if len(other) > 5 else ''}")
-    return data, R2(**{name: getattr(r1, name) for name in SHARED}), rules.from_json(scoring.Limits, data["limits"])
+    return R2(**{name: getattr(r1, name) for name in SHARED}), rules.from_json(scoring.Limits, data["limits"])
 
 
 def prepared(job):
@@ -185,10 +192,12 @@ def prepared(job):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="fit2.py", description="Fixes R2's free constants on training sessions (lab/shapes/README.md).")
-    parser.add_argument("session", nargs="+")
+    parser.add_argument("session", nargs="*")
+    parser.add_argument("--set", action="append", default=[])
     parser.add_argument("--try", dest="trying", action="store_true")
     parser.add_argument("--beside")
     parser.add_argument("--out")
+    parser.add_argument("--mixed", action="store_true")
     parser.add_argument("--jobs", type=int, default=1)
     args = parser.parse_args(argv)
     try:
@@ -199,19 +208,12 @@ def main(argv=None):
 
 
 def run(args):
-    labels = [scoring.load_label(folder) for folder in args.session]
-    split = "heldout" if any(label["split"] == "heldout" for label in labels) else scoring.may_read(labels, None)
-    if split != ("test" if args.trying else "training"):
-        raise scoring.SessionError(f"sessions of the split {split}: " + ("--try takes made-up ones" if args.trying else "constants are fitted on training sessions alone"))
-    if args.trying and (args.out or args.beside):
-        raise scoring.SessionError("made-up sessions fix no constant: --try writes nothing and reads no fit")
     if bool(args.out) != bool(args.beside):
         raise scoring.SessionError("--out and --beside go together: R2 is registered beside R1 or not at all")
-    if args.out:
-        lacking = sorted({kind for kind in classes.CLASSES if fit.counted(kind)} - {label["class"] for label in labels})
-        if lacking:
-            raise scoring.SessionError(f"no session of {', '.join(lacking)}: what is not tried cannot rule a point out")
-    data, like, limits = beside(args.beside, labels) if args.beside else (None, R2(), scoring.Limits())
+    data = r1s_fit(args.beside) if args.beside else None
+    args.least = data["least"] if data else 0
+    labels, made, conditions = fit.admitted(args)
+    like, limits = beside(data, labels) if data else (R2(), scoring.Limits())
     if args.trying:
         print("# Made-up sessions: this tries the tool. It fixes no constant.")
     jobs = [(folder, like, limits) for folder in args.session]
@@ -222,14 +224,9 @@ def run(args):
         done = [prepared(job) for job in jobs]
     voids = [(name, why) for name, why, _, _ in done if why]
     sessions = [p for _, why, p, _ in done if not why]
-    for name, why in voids:
-        print(f"# void: {name}: {why}")
-    if not sessions:
-        raise scoring.SessionError("no session that can be scored")
+    fit.enough(args, labels, made, conditions, voids, Counter(p.kind for p in sessions), [stretch for p in sessions for stretch in p.steady], like.window_s)
     if data and sorted(name for name, _ in voids) != sorted(data["void"]):
         raise scoring.SessionError("other sessions are void than in R1's fit")
-    if args.out and not any(len(stretch) >= like.window_s for p in sessions for stretch in p.steady):
-        raise scoring.SessionError("no steady stretch of a window's length: nothing to miss, so nothing to fit")
     f = Fit(sessions, like.window_s)
     choice = fit.tell(f, print)
     if not choice:
