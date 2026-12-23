@@ -647,9 +647,10 @@ ok "once the network was validated, the holds made before went ($made held befor
 # target's own DoH. Until 2026-12-11 no failure counted on a network Android had not validated, so every lookup waited
 # them out again and failed, in strict as here (0 of 9 on an emulator started with -dns-server). Now the first
 # lookup holds them, and every lookup after it is answered by a preset, one that meets steps whose holds have ended
-# too: they have a second before the lookup goes on to the preset, known to answer by then (Ladder::overdue). Until
-# 2026-12-23 such a lookup waited them all out, and one or two of the six were let fail for it; on CI run 51251202579
-# the four came due at once at the last, which took 11.5 s. Android's own state where it cannot validate the network
+# too: they have a second before the lookup goes on to the preset, known to answer by then, or not failed where two rungs
+# have (Ladder::overdue). Until 2026-12-23 such a lookup waited them all out, and one or two of the six were let fail
+# for it; on CI run 51251202579 the four came due at once at the last, which took 11.5 s. On run 51393811789 they came due
+# at the first of the six, before any preset had been asked, and it failed after nine seconds. Android's own state where it cannot validate the network
 # here; else the debug commands. First the control: the same lookups, each with the ways started afresh before it, so
 # that none is held, as on every unvalidated network before: none is answered within its deadline (Android's later tries
 # may be, by what the first try's failures held), so that what answers the lookups after within theirs is the holds.

@@ -70,7 +70,8 @@ own connections and the transparency log of releases among it), is now 0.3.0 ([D
 ### Fixed
 
 - Advanced: on a network that blocks Oblivious DoH and its operators' own DoH, names could wait up to 13 seconds, at least once
-  a minute, while Datapavan tried those ways again. They wait about a second now (ADR 0042, point 6). 0.2.1 has this fault.
+  a minute, while Datapavan tried those ways again. They wait about a second now (ADR 0042, point 6). 0.2.1 has this fault. The first
+  name after a change of network still waits, about nine seconds or more, until each of those ways has failed there once.
 - Advanced, with the profile for phones that may be searched: a clear, at each time the screen goes off or on, left in memory the
   names that apps sent through a WireGuard configuration had looked up, for their time to live. They are forgotten with the
   others now (ADR 0047). 0.2.1 has this fault; nothing of it was ever written to storage.

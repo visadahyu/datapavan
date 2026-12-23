@@ -119,7 +119,11 @@ the maintainer; built on `watch-w8a` on 2026-11-20. Each point as built:
    of network, but kept when only strict, "only" or the choice changed (review R-m1). Nothing of it is stored or keyed
    by a network's name. Since 2026-12-23: a step whose hold has ended is on trial until it answers. Where a way below is
    known to answer (its rung has answered since any rung above it did), the steps on trial have one second together; then
-   they are held again and the lookup goes to that way, over steps never asked. A late answer frees them. A step the
+   they are held again and the lookup goes to that way, over steps never asked. Where none is known to answer, but a second
+   rung has failed on this network too, it goes in the same way to the first step that has not failed there: it is then the network that
+   stops them, not one relay, and the lookup that waited them out failed after nine seconds without coming to the presets
+   (Android 14, CI run 51393811789). With one rung failed alone it waits, since what is below sees more. A late answer
+   frees them. A step the
    lookup's deadline cuts off, or that a tool's path outran (ADR 0058), is held once it fails. A failure while a hold runs
    neither shortens nor doubles it, but a reset or a 401 that holds longer replaces it. Until then a lookup waited out each
    step whose hold had ended: up to 11.5 s, measured on Android 10 with ODoH and the targets' own DoH dropped, though a

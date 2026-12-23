@@ -1132,8 +1132,9 @@ impl Counters {
 /// tool: the resolver's answer (ID 0) and the step that gave it, or `None` when none answered by the deadline.
 /// The two pairs of ODoH are hedged: the second is asked [`HEDGE`] after the first, unless the first failed
 /// sooner. Steps on trial (their hold has ended, and they have not answered since) that have not answered within
-/// [`TRIAL`] give way to the first way below that is known to answer, if any ([`Ladder::overdue`]). Any other step is
-/// asked once the one before it failed. Directly, the ladder holds the pairs through the tool while a chain is on.
+/// [`TRIAL`] give way to the first way below that is known to answer, or that has not failed where a second rung has, if
+/// any ([`Ladder::overdue`]). Any other step is asked once the one before it failed. Directly, the ladder
+/// holds the pairs through the tool while a chain is on.
 async fn resolve(
     shared: &Arc<Shared>,
     config: &Arc<DnsConfig>,
@@ -1236,7 +1237,7 @@ async fn resolve_with(
                     start(&mut attempts, plan[next]);
                     next += 1;
                 } else {
-                    // No way below is known to answer: the steps on trial are waited for.
+                    // No way below is worth going on to: the steps on trial are waited for.
                     attempts.overdue = None;
                 }
             }
@@ -3504,6 +3505,24 @@ mod tests {
         assert_eq!(fake.seen(Carry::Network).len(), 0);
     }
 
+    /// CI run 51393811789, Android 14: on such a network, where nothing had answered yet, the lookup that found the holds of
+    /// the first one ended waited each out once more, and failed after nine seconds. The preset, never asked, has it within
+    /// about a second.
+    #[tokio::test(flavor = "current_thread")]
+    async fn the_second_lookup_where_nothing_answered_yet_comes_to_the_preset() {
+        let (shared, fake) = resolving("strict 1");
+        *lock(&fake.dropped) = DROPPED.to_vec();
+        put_on_trial(&shared, &PAIRS_AND_TARGETS);
+        for name in ["one", "two"] {
+            let started = Instant::now();
+            let query = app_query(&format!("{name}.example.com"), 1);
+            let (address, _) = read(answer(&shared, &query, false, None).await);
+            let took = started.elapsed();
+            assert_eq!(address, Some(v4(10, 53, 3, 3)), "{name}, by the preset");
+            assert!((TRIAL..TRIAL * 2).contains(&took), "{name}: {took:?}");
+        }
+    }
+
     /// A pair on trial that answers within its second carries the name, and nothing below is asked.
     #[tokio::test(flavor = "current_thread")]
     async fn a_pair_on_trial_that_answers_in_time_carries_the_name_alone() {
@@ -3571,7 +3590,13 @@ mod tests {
         *lock(&fake.late_relay) = Some(("relay-a.test".into(), 1_600));
         put_on_trial(
             &shared,
-            &[Step::Pair(0), Step::TargetDoh(0), Step::Preset(0)],
+            &[
+                Step::Pair(0),
+                Step::TargetDoh(0),
+                Step::Preset(0),
+                Step::Preset(1),
+                Step::Preset(2),
+            ],
         );
         let query = app_query("www.example.com", 1);
         let (address, _) = read(answer(&shared, &query, false, None).await);
