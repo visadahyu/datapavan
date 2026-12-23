@@ -171,7 +171,7 @@ kept before, on every page: each was as it should be.
 
 ## The rule
 
-`PhoneInstalls` (android/app, `audit/PhoneInstalls.kt`), a pure function, tested over all 133 rows:
+`PhoneInstalls` (android/shared, `audit/PhoneInstalls.kt`; in android/app until the network part judged by it too), a pure function, tested over all 133 rows:
 
 - A user app was installed by the phone's own software when the app that ran the install, **the initiating package**, is a
   system app that holds `INSTALL_PACKAGES` and is not a store (`audit/Stores.kt`, or this maker's own), not the phone's
