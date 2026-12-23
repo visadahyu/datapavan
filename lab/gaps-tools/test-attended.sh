@@ -95,7 +95,7 @@ export PATH="$H/bin:$PATH"
 echo 0 >"$P/clock"
 echo 20000 >"$P/port"
 # The phone at rest, as every test finds it.
-STATES="contact picture picture-bytes icon toast-until chat-toast maker-toast maker-chip named reading blind no-toast no-guard guard-script guard-pid
+STATES="contact picture picture-bytes icon toast-until chat-toast chat-shown maker-toast maker-chip named reading blind no-toast no-guard guard-script guard-pid
     guard-shell ten-minutes tmp sdcard ui.lock no-pipe provider-gone self-refused fixture-pid slowed loops sound
     fixture-waits grants used told-fixture uids-named sticky no-revoke no-grant hook cut other-vpn vpn list late flows started adb-server
     hang hung no-timeout"
@@ -438,8 +438,16 @@ ok
 run 0 "--recover" --recover --phone SM-A405FN
 clean "--recover"
 # A script killed at each point where something is on the phone.
+# Only this checkout's own script, by its whole path: the same test may run in another checkout at the same time. A bystander under another
+# checkout's path shows it.
+HERE_ONLY=$(sed 's/[][\.*^$+?(){}|]/\\&/g' <<<"$R")
+OTHER="$H/other/gaps-attended-test/repo/build/gaps-runs/run"
+mkdir -p "$OTHER"
+echo '/usr/bin/sleep 600 & trap "kill $!" TERM; wait' >"$OTHER/run-phone-attended.sh"
+bash "$OTHER/run-phone-attended.sh" indicators &
+bystander=$!
 kill_at() { # the script of indicators killed at the call that holds the words $1
-    printf 'case $CALL in *"%s"*) [ -f "$P/cut" ] || { touch "$P/cut"; pkill -KILL -f "^bash [^ ]*/gaps-attended-test/repo/build/gaps-runs/[^ ]*/run-phone-attended.sh " || true; } ;; esac\n' "$1" >"$P/hook"
+    printf 'case $CALL in *"%s"*) [ -f "$P/cut" ] || { touch "$P/cut"; pkill -KILL -f "^bash %s/build/gaps-runs/[^ ]*/run-phone-attended.sh " || true; } ;; esac\n' "$1" "$HERE_ONLY" >"$P/hook"
     later 700
     code=0
     played indicators --phone SM-A405FN --purpose smoke || code=$?
@@ -454,6 +462,10 @@ for at in "install --no-incremental" "pm grant --user 0 org.visadahyu.lab.gapsfi
     contains "$out" "the phone is as the session found it" "--recover after a kill at $at"
     clean "a kill at $at"
 done
+kill -0 "$bystander" 2>/dev/null || fail "a kill reached another checkout's script"
+kill "$bystander"
+wait "$bystander" 2>/dev/null || true
+ok
 # With nobody there: the script killed with everything on the phone, then the guard's ten minutes, then --recover, which finds it as it was.
 phone
 kill_at "PhoneFixture --es"
@@ -510,6 +522,7 @@ phone; touch "$P/no-toast"; blind "toasts that are not read" "the probe's own to
 phone; echo reading >"$P/chat-toast"; blind "another app's toast during the reads" "a toast of another app came, which was not read"
 phone; echo before >"$P/chat-toast"
 smoke indicators 0 "another app's toast before the reads"
+[ -f "$P/chat-shown" ] || fail "another app's toast before the reads: it stood in no reading"
 contains "$(cat "$(made)/rows.csv")" ",held," "another app's toast before the reads"
 # A phone whose dump does not leave by a pipe: by a file, which is gone each time; and the row is the same.
 phone; touch "$P/no-pipe"
@@ -582,7 +595,9 @@ refused "$(copy "$(name 02)")" "on a day of no batch agreed for SM-A405FN"
 cp "$H/consent" "$CONSENT"
 D=$(copy "$(name 03)"); sed -i '/^attended yes$/d' "$D/session-2/run.txt"; refused "$D" "do not say the same of a person beside the phone"
 D=$(copy "$(name 04)"); echo "fixture read kind=contacts answer=read count=214 t=1" >>"$D/session-1/probe.log"; refused "$D" "the privacy check failed"
-D=$(copy "$(name 05)"); sed -i 's/errno=EPERM/errno=EACCES/' "$D/session-1/probe.log"
+# An older kernel's EACCES is a refusal like EPERM (the rule of 2026-12-23): in one session alone it is no trigger, and the row is not the log's.
+D=$(copy "$(name 06)"); sed -i 's/errno=EPERM/errno=EACCES/' "$D/session-1/probe.log"; refused "$D" "its rows.csv is not what GapsRows makes of its raw output now"
+D=$(copy "$(name 05)"); sed -i 's/errno=EPERM/errno=EAFNOSUPPORT/' "$D/session-1/probe.log"
 code=0; "$R/lab/promote.sh" "$D" >/dev/null 2>&1 || code=$?
 expect 3 "$code" "a trigger found at promotion"
 text=$("$R/lab/promote.sh" "$LOOP" 2>&1) || fail "a run that a person confirmed was not promoted: $text"
