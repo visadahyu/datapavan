@@ -38,7 +38,7 @@ JUDGING = re.compile(
 # follow it (ADR 0030).
 KEEPS = {
     # Another way in comes before one is taken away.
-    "number_instead_after": ["First save the backup codes", "leave SMS codes on", "Then turn off SMS codes"],
+    "number_instead_after": ["First save the backup codes", "Then turn off SMS codes", "lock you out, leave SMS codes on"],
     "number_accounts_recovery": ["First set another way back", "Then remove your phone number"],
     "number_messengers_body": ["recovery e-mail address", "keep you out for days"],
     # The PIN and the PUK in hand before the lock, and the operator's PIN not kept.
