@@ -1219,9 +1219,8 @@ async fn resolve_with(
         };
         tokio::select! {
             () = &mut deadline => {
-                // What the deadline cuts off says how it fares later: until 2026-12-23 it was never held, and the next
-                // try waited it out again (CI run 51251202579).
-                attempts.running.detach_all();
+                // What the deadline cuts off runs on and is held once it fails ([`Attempts`]): until 2026-12-23 it never
+                // was, and the next try waited it out again (CI run 51251202579).
                 return None;
             }
             () = hedge => {
@@ -1245,6 +1244,7 @@ async fn resolve_with(
                 let Ok((step, got)) = done else { continue };
                 attempts.on_trial.retain(|s| *s != step);
                 if let Ok(answer) = got {
+                    attempts.answered = true;
                     answered(shared, config, epoch, step);
                     return Some((answer, step));
                 }
@@ -1278,10 +1278,11 @@ fn answered(shared: &Shared, config: &Arc<DnsConfig>, epoch: Option<u64>, step: 
     Counters::add(counter);
 }
 
-/// The attempts of one lookup under way. Each records what it says of its step as it ends ([`learn`]). A step on trial
-/// still running when the lookup ends runs on, so that it is held again, or freed by a late answer: a way that answered
-/// before it, or a tool's path that did, says nothing of it. Any other attempt is dropped with the lookup and records
-/// nothing, as a pair the hedge outran.
+/// The attempts of one lookup under way. Each records what it says of its step as it ends ([`learn`]). Those still running
+/// when the lookup ends run on and record it too, but where another step's answer ended the lookup with no step on trial
+/// under way: a pair the hedge outran is then dropped, and records nothing. So a step on trial is held again, or freed by
+/// a late answer; and a lookup that ran out of its deadline, or that a tool's path answered first, still holds the ways
+/// that say nothing.
 #[derive(Default)]
 struct Attempts {
     running: JoinSet<(Step, Result<Vec<u8>, Failure>)>,
@@ -1289,6 +1290,8 @@ struct Attempts {
     on_trial: Vec<Step>,
     /// When the steps on trial asked so far have had [`TRIAL`], from the first of them on.
     overdue: Option<tokio::time::Instant>,
+    /// Whether one of them gave the lookup its answer.
+    answered: bool,
 }
 
 impl Attempts {
@@ -1308,7 +1311,7 @@ impl Attempts {
 
 impl Drop for Attempts {
     fn drop(&mut self) {
-        if !self.on_trial.is_empty() {
+        if !self.answered || !self.on_trial.is_empty() {
             self.running.detach_all();
         }
     }
@@ -1845,7 +1848,7 @@ mod tests {
         /// The relay that answers late, by host, and the target key pairs, by target host.
         keys: HashMap<String, ([u8; 32], Vec<u8>)>,
         late_relay: Mutex<Option<(String, u64)>>,
-        /// The servers whose packets the network drops: no connection opens, as the Kotlin side says after 2.5 s.
+        /// The servers whose packets the network drops: no direct connection opens, as the Kotlin side says after 2.5 s.
         dropped: Mutex<Vec<&'static str>>,
         /// What every exchange through the tool does, whatever its carry, where set (ADR 0058's rungs).
         through: Mutex<Option<Does>>,
@@ -2008,7 +2011,7 @@ mod tests {
                 return false;
             };
             let reply = self.reply(request);
-            if lock(&self.dropped).contains(&request.host.as_str()) {
+            if request.through.is_none() && lock(&self.dropped).contains(&request.host.as_str()) {
                 std::thread::spawn(move || {
                     std::thread::sleep(Duration::from_millis(2_500));
                     exchanges.complete(ticket, Reply::Failed(Failure::Timeout));
@@ -3575,6 +3578,107 @@ mod tests {
         assert_eq!(address, Some(v4(10, 53, 1, 1)));
         assert_eq!(fake.seen(Carry::Doh).len(), 0);
         assert!(!shared.resolver.status().contains("odoh ra ta failed"));
+    }
+
+    /// Two names, the second begun while the first waits for a pair on trial. The pair's late answer to the first ends its
+    /// hold; when the second's own second is up the pair is no longer on trial, so it is waited for, and carries it.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_pair_freed_by_another_lookups_late_answer_is_waited_for() {
+        let (shared, fake) = resolving("pairs ra>ta");
+        *lock(&fake.late_relay) = Some(("relay-a.test".into(), 1_200));
+        put_on_trial(&shared, &[Step::Pair(0)]);
+        lock(&shared.resolver.ladder).answered(Step::Preset(0));
+        let (one, two) = (
+            app_query("one.example.com", 1),
+            app_query("two.example.com", 1),
+        );
+        let second = async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            answer(&shared, &two, false, None).await
+        };
+        let (first, second) = tokio::join!(answer(&shared, &one, false, None), second);
+        assert_eq!(read(first).0, Some(v4(10, 53, 3, 3)));
+        assert_eq!(read(second).0, Some(v4(10, 53, 1, 1)), "by the pair");
+        assert_eq!(fake.seen(Carry::Doh).len(), 1, "for the first name alone");
+        assert!(shared.resolver.status().contains("\nholds \n"));
+    }
+
+    /// Likewise where the pair answers the first name within its second and the second name takes longer.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_pair_that_answered_another_lookup_in_time_is_waited_for() {
+        let (shared, fake) = resolving("pairs ra>ta");
+        *lock(&fake.late_relay) = Some(("relay-a.test".into(), 300));
+        put_on_trial(&shared, &[Step::Pair(0)]);
+        lock(&shared.resolver.ladder).answered(Step::Preset(0));
+        let (one, two) = (
+            app_query("one.example.com", 1),
+            app_query("two.example.com", 1),
+        );
+        let second = async {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            *lock(&fake.late_relay) = Some(("relay-a.test".into(), 1_400));
+            answer(&shared, &two, false, None).await
+        };
+        let (first, second) = tokio::join!(answer(&shared, &one, false, None), second);
+        assert_eq!(read(first).0, Some(v4(10, 53, 1, 1)));
+        assert_eq!(read(second).0, Some(v4(10, 53, 1, 1)));
+        assert_eq!(fake.seen(Carry::Doh).len(), 0);
+        assert!(shared.resolver.status().contains("\nholds \n"));
+    }
+
+    /// A preset that answered before the pair last did is not known to answer now: the pair on trial is waited for.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_way_below_that_answered_long_ago_does_not_end_a_trial() {
+        let (shared, fake) = resolving("pairs ra>ta");
+        *lock(&fake.late_relay) = Some(("relay-a.test".into(), 1_300));
+        lock(&shared.resolver.ladder).answered(Step::Preset(0));
+        lock(&shared.resolver.ladder).answered(Step::Pair(0));
+        put_on_trial(&shared, &[Step::Pair(0)]);
+        let query = app_query("www.example.com", 1);
+        let (address, _) = read(answer(&shared, &query, false, None).await);
+        assert_eq!(address, Some(v4(10, 53, 1, 1)));
+        assert_eq!(fake.seen(Carry::Doh).len(), 0);
+    }
+
+    /// A lookup of no app that the tool's path answers, while every encrypted way is silent, still holds the ways it asked
+    /// once they fail: the next one does not ask them again.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_lookup_the_tools_path_answers_holds_the_silent_ways() {
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        *lock(&fake.dropped) = [&DROPPED[..], &["p.test", "ta-dns.test"]].concat();
+        let direct_pairs = || {
+            let seen = fake.seen(Carry::Odoh);
+            seen.iter().filter(|e| e.through.is_none()).count()
+        };
+        let route = LookupRoute::Encrypted(Some(tool_chain()));
+        let one = app_query("one.example", 1);
+        let (address, _) = read(answer_unnamed(&shared, &one, false, &route).await);
+        assert!(address.is_some(), "by the tool");
+        assert_eq!(direct_pairs(), 2);
+        let both = || {
+            let status = shared.resolver.status();
+            status.contains("odoh ra ta failed 5;") && status.contains("odoh rb tb failed 5;")
+        };
+        // Their own 2.5 s: past the lookup's end, which came at about one.
+        wait_for(both).await;
+        assert!(both(), "{}", shared.resolver.status());
+        let two = app_query("two.example", 1);
+        let (address, _) = read(answer_unnamed(&shared, &two, false, &route).await);
+        assert!(address.is_some());
+        assert_eq!(direct_pairs(), 2, "held, not asked again");
+    }
+
+    /// A pair the hedge outran, not on trial, is dropped with the lookup and records nothing.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_pair_the_hedge_outran_is_not_held() {
+        let (shared, fake) = resolving("");
+        *lock(&fake.dropped) = vec!["relay-a.test"];
+        let query = app_query("www.example.com", 1);
+        let (address, _) = read(answer(&shared, &query, false, None).await);
+        assert_eq!(address, Some(v4(10, 53, 1, 2)));
+        tokio::time::sleep(Duration::from_millis(2_600)).await;
+        assert!(shared.resolver.status().contains("\nholds \n"));
     }
 
     /// The second is the trial's alone: while a pair that is not on trial is under way, however slow, the lookup waits for

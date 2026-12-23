@@ -11,9 +11,9 @@
 //! up as soon as a higher rung answers: a rung below is used only while every step above is held, or on trial.
 //!
 //! **On trial.** A step whose hold has ended is on trial until it answers: it is asked in its place, before the rungs
-//! below, but where a way below is known to answer (it answered last within its rung, and has not failed since), the
-//! lookup goes on to that way once the steps on trial have had [`TRIAL`] and holds them again ([`Ladder::overdue`]). What
-//! they still say counts: a late answer ends the hold ([`Ladder::release`]). Until 2026-12-23 a lookup waited out every
+//! below, but where a way below is known to answer (its rung has answered since any rung above did, and the step has not
+//! failed since), the lookup goes on to that way once the steps on trial have had [`TRIAL`] together and holds them again
+//! ([`Ladder::overdue`]). What they still say counts: a late answer ends the hold ([`Ladder::release`]). Until 2026-12-23 a lookup waited out every
 //! step whose hold had ended, on a network that still dropped them 4.5 s three times over, 11.5 s in all, before the way
 //! that had answered the lookup before (CI run 51251202579).
 //!
@@ -188,6 +188,9 @@ pub struct Ladder {
     holds: Vec<(Step, Hold)>,
     /// Within each rung, the step that answered last, by the rung's place.
     learned: [Option<Step>; 5],
+    /// Whether each rung, by its place, has answered since any rung above it last did: what a rung answered before that
+    /// says nothing of it now ([`Ladder::overdue`]).
+    carried: [bool; 5],
     /// Android says the network beneath is behind a captive portal: a reset or a certificate that does not check holds
     /// a step as a refusal does.
     portal: bool,
@@ -206,6 +209,7 @@ impl Default for Ladder {
         Self {
             holds: Vec::new(),
             learned: [None; 5],
+            carried: [false; 5],
             portal: false,
             validated: true,
             clears_at_validation: true,
@@ -258,14 +262,18 @@ impl Ladder {
         self.hold(step).is_some_and(|h| h.until <= now)
     }
 
-    /// The steps `asked`, on trial, have not answered within [`TRIAL`], and `rest` is what is left of the lookup's plan:
+    /// The steps `asked`, on trial, have not answered this lookup within [`TRIAL`], and `rest` is what is left of its plan:
     /// the place in it of the first way known to answer, for the lookup to go on to, and the steps asked are held again
-    /// at `now`, as after a timeout. Without such a way nothing is held and nothing changes: the lookup waits on, since
-    /// what is below may answer no better.
+    /// at `now`, as after a timeout. A way is known to answer where its rung has answered since any rung above it did.
+    /// Without such a way nothing is held and nothing changes: the lookup waits on, since what is below may answer no
+    /// better. So it does where one of the steps asked has no hold any more: it has answered another lookup since.
     pub fn overdue(&mut self, asked: &[Step], rest: &[Step], now: Instant) -> Option<usize> {
+        if asked.iter().any(|s| self.hold(*s).is_none()) {
+            return None;
+        }
         let known = rest
             .iter()
-            .position(|s| self.learned(s.rung()) == Some(*s))?;
+            .position(|s| self.carried[s.rung() as usize] && self.learned(s.rung()) == Some(*s))?;
         for &step in asked {
             self.failed(step, Failure::Timeout, now);
         }
@@ -344,10 +352,14 @@ impl Ladder {
         }
     }
 
-    /// `step` answered: it is no longer held, it is tried first within its rung, and it is the way now.
+    /// `step` answered: it is no longer held, it is tried first within its rung, and it is the way now. What the rungs
+    /// below answered before is old from here on.
     pub fn answered(&mut self, step: Step) {
         self.holds.retain(|(s, _)| *s != step);
-        self.learned[step.rung() as usize] = Some(step);
+        let rung = step.rung() as usize;
+        self.learned[rung] = Some(step);
+        self.carried[rung] = true;
+        self.carried[rung + 1..].fill(false);
         self.now = Now::Way(step);
     }
 
@@ -415,6 +427,7 @@ impl Ladder {
         self.holds.clear();
         self.clears_at_validation = true;
         self.learned = [None; 5];
+        self.carried = [false; 5];
         self.now = Now::Unknown;
         self.epoch = self.epoch.wrapping_add(1);
     }
@@ -792,6 +805,51 @@ mod tests {
         ladder.release(Step::Pair(0));
         assert!(!ladder.on_trial(Step::Pair(0), after));
         assert_eq!(ladder.plan(&setup(), after)[0], Step::Pair(0));
+    }
+
+    /// A step without a hold has answered another lookup since this one asked it: the lookup waits on for it, and nothing
+    /// is held.
+    #[test]
+    fn a_step_that_answered_another_lookup_is_not_held_again() {
+        let mut ladder = Ladder::default();
+        let at = Instant::now();
+        for step in [Step::Pair(0), Step::Pair(1)] {
+            ladder.failed(step, Failure::Timeout, at);
+        }
+        ladder.answered(Step::Preset(5));
+        let after = at + BACKOFF_FIRST;
+        let plan = ladder.plan(&setup(), after);
+        ladder.release(Step::Pair(1));
+        assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), None);
+        assert_eq!(ladder.held(after), 0);
+        // With each of them still on trial, the lookup goes on.
+        ladder.failed(Step::Pair(1), Failure::Timeout, at);
+        assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), Some(2));
+        assert_eq!(ladder.held(after), 2);
+    }
+
+    /// A way below that answered before the pairs last did is not known to answer now: it counts again once it has.
+    #[test]
+    fn a_way_below_is_known_only_by_what_it_answered_since_the_way_above() {
+        let mut ladder = Ladder::default();
+        let at = Instant::now();
+        ladder.answered(Step::Preset(5));
+        ladder.answered(Step::Pair(0));
+        ladder.failed(Step::Pair(0), Failure::Timeout, at);
+        ladder.failed(Step::Pair(1), Failure::Timeout, at);
+        let after = at + BACKOFF_FIRST;
+        let plan = ladder.plan(&setup(), after);
+        assert_eq!(plan[4], Step::Preset(5), "still tried first in its rung");
+        assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), None);
+        ladder.answered(Step::Preset(5));
+        assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), Some(2));
+        // An answer lower down leaves a rung above it as it was; a change of network forgets both.
+        ladder.answered(Step::TargetDoh(1));
+        ladder.answered(Step::Preset(3));
+        assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), Some(1));
+        ladder.reset();
+        ladder.failed(Step::Pair(0), Failure::Timeout, at);
+        assert_eq!(ladder.overdue(&plan[..1], &plan[2..], after), None);
     }
 
     /// With no way below known to answer, as after an outage of everything, nothing is held and the lookup waits on.
