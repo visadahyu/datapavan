@@ -30,6 +30,7 @@ such limit, stated as a public source states it. A small app of the project's ow
 | `ledger.csv` | One line for each event of an attempt since 2026-11-29: done, refused, failed, promoted into `runs/` and so on |
 | `runs/` | The raw output of every published run, a directory each. Those of 2026-11-14 came before the registrations; the rows still taken from them are the `push` rows, which were not run |
 | `M1-` to `M6-PREREGISTRATION.md` | What the runs were expected to show, and which would count, written before them. Later changes are dated in the text |
+| `M3-CODE-PREDICTIONS.md`, `M4-CODE-PREDICTIONS.md` | What was predicted from Android's code before M3's and M4's runs, apart from their registrations |
 | `m1-build.txt`, `m2-build.txt` | Which build of Datapavan Advanced, the VPN under test, observed the runs |
 | `snapshots/` | The SHA-256 of `results.csv` and of every raw file, for each tagged version |
 
@@ -68,7 +69,7 @@ not apply" or "none was taken"; no cell is empty.
 | `measured` | No public source makes a claim that could hold or not; the row gives the values |
 | `not run` | Not measured; `measured` gives the reason |
 
-A missing row has no published result. Read nothing into its absence.
+A registered row that is missing has no published result.
 
 ## Check the numbers
 

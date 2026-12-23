@@ -7,7 +7,7 @@ source and what Datapavan Advanced does about it. This page holds the method, th
 results live in [results.csv](results.csv); the tables below are written from it by a program, never by hand,
 and CI checks that the two agree.
 
-Rows are added as they are run and checked. A missing row has no published result. A result that differs from
+Rows are added as they are run and checked. A registered row that is missing has no published result. A result that differs from
 its public source towards more exposure, or a behaviour that no public source states, is a possible new finding: it
 goes to its maker first (Google, or the phone's), under coordinated disclosure, and stays out of this repository until
 the maker answers or 45 days pass (ADR 0048, decision 4). A result more closed than its source is not a weakness; but the tools cannot tell the
@@ -65,8 +65,10 @@ answers no dialog, and it refuses to start when the phone is not at rest. It dif
   over the sessions of one phone. The quiet gate does not apply: the trials run on the phone, whose load, battery,
   temperature, screen and thermal state each session records. A fact that could not be read says `unread`, never a value: `none`
   only where the list was read and holds no such entry, and the screen `on` or `off` only as Android named its state.
-- **Less is kept:** no address but the lab's own, no package or UID of another app (a count of their flows alone), no serial and
-  no time of day from the phone (`lab/redact-phone.awk`, `scripts/check-lab-privacy.py`).
+- **Less is kept:** no address but the lab's own, no package or UID of another app (a count of their flows alone) and no serial. Of
+  times, only two kinds: when each session started and ended, from the computer's clock in UTC, and in `flows-*.txt` when the observer
+  read the first packet of each of the lab's own flows (`first=`, the phone's clock, in milliseconds since 1970, which names no time
+  zone). No time of anything else on the phone is kept (`lab/redact-phone.awk`, `scripts/check-lab-privacy.py`).
 
 **With the maintainer beside the phone** (the amendment of 2026-12-22; [M6's pre-registration](M6-PREREGISTRATION.md), "Sessions with the
 maintainer beside the phone"): three behaviours need a person's tap on the lab's fixture, and `lab/run-phone-attended.sh visit --phone MODEL`
@@ -146,9 +148,10 @@ becomes `other:<port>` with its UID, so that no run tells where it ran (`lab/red
 leaves the virtual phone, whoever sent it, on its cellular network; it does not see the emulator's Wi-Fi, so the
 run turns Wi-Fi off after boot. A row that rests on what the network part logged is checked against it. The run
 keeps a summary of the capture with its raw output (`capture.txt`: connections and datagrams to the lab's
-server, packets holding the probe's payloads, and the names of the probe's lookups); the capture itself stays on the machine that ran it, under
-`build/gaps-runs`, since it also holds the emulator's own traffic to Google's services. Its SHA-256 is in the
-run's `run.txt`.
+server, packets holding the probe's payloads, and the names of the probe's lookups); the capture itself is
+never published, since it also holds the emulator's own traffic to Google's services. Its SHA-256 is in the
+run's `run.txt`. The project does not promise to keep the captures: those of 2026-11-14 no longer exist, and many of attempts
+that gave no row were removed in December 2026. Those behind the rows of M1 to M4 were there on 2026-12-23, and each matched its SHA-256.
 
 **What each behaviour's run does:**
 - `vpn-seen`: the probe reads its own network, every network `getAllNetworks` lists, and every interface,
@@ -585,6 +588,22 @@ A private spike of 2026-12-11, not a counted run (one boot of `indicators` on ea
 target Android 12L's SDK 32 and signed with a throwaway key), asked whether an older app's read goes uncounted on the
 versions Google supports: on Android 14 to 17 it was counted under "Photos and videos", and the group's page named the
 fixture. The blind spot is Android 12's, and by its code 12L's, which has no image here.
+
+### Android 14's shared cache, where the two observers disagree
+
+In the rows `resolver-cache-answer` and `resolver-cache-nxdomain` of Android 14 (`runs/20261212T195534Z-carried-by-system-api34-cache`, ten
+boots), `observers` says `disagree`: `in part` by Advanced's boots, `measured` by the reference observer's. They disagree on how many trials
+count, not on what Android did. In boot 9, one of Advanced's five, none of Advanced's encrypted ways gave an answer, from the boot's first
+lookup to its last, so the network's resolver answered them all (`dns-way fallback` in `cache-answer.txt` and `cache-nxdomain.txt`; ADR 0042's
+fallback). The time to live is then not one that the lab reads, and [M1's rules](M1-PREREGISTRATION.md) leave out such a trial: all 96 of that
+boot. That leaves Advanced 96 valid trials of each cell where a rate needs 100, so the rows give counts and say `in part`.
+
+The captures agree with this: the names of the probe's lookups are in boot 9's alone (144 questions to the network's resolver, and their 144
+answers), and in none of the other nine. Neither observer missed a lookup or gave it to another app. In the trials that count, the shared
+cache answered the peer 94 of 96 times (`answer`) and 96 of 96 (`nxdomain`) with Advanced, and 120 of 120 with the reference observer; every
+control lookup (a time to live of 0) reached the VPN. Boot 9's excluded trials went the same way: 24 of 24, and every control. Why the encrypted ways gave no
+answer in that boot is not settled by the run's files. The column keeps `disagree`, as registered, and the rows are not to be cited as two
+observers agreeing.
 
 ## The lab's phones
 
