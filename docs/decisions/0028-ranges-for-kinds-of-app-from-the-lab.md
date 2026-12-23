@@ -2,6 +2,9 @@
 
 - Status: Accepted (by the maintainer on 2026-12-15, «Yes, accept all», after their audit and the two choices of the
   same day); drafted in 0.2.2, and no range ships until the lab's equipment, its pilot and its legal review exist
+- The release's number: what this record calls 0.2.2 is **0.3.0** since 2026-12-23 (the maintainer); 0.2.2 is now a small
+  update that comes first and holds none of this ([DESIGN §13.3](../DESIGN.md#133-v030-behaviour)). The text below keeps the
+  number of its day.
 - Date: 2026-12-15
 - Decided by: the maintainer, 2026-12-13, on 0.2.2's plan (DESIGN §13.3): this record is drafted in 0.2.2 and the
   ranges come later, with no purchase now («بدون خرید», the plan's decision 6, option A); device tests stay on Samsung

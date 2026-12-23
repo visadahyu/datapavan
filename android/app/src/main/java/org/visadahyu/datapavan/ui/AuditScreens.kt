@@ -392,6 +392,7 @@ private fun AuditApp(
     var selected by rememberSaveable { mutableStateOf<String?>(null) }
     var reviewing by rememberSaveable { mutableStateOf(false) }
     var identityOpen by rememberSaveable { mutableStateOf(false) }
+    var numberOpen by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(Destination.SUMMARY) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
@@ -414,6 +415,8 @@ private fun AuditApp(
         checking = null
         selected = null
         reviewing = false
+        identityOpen = false
+        numberOpen = false
         journaling = false
         settingsOpen = false
         settingsPage = null
@@ -439,6 +442,7 @@ private fun AuditApp(
             }
             "review" -> reviewing = true
             "identity" -> identityOpen = true
+            "number" -> numberOpen = true
             "journal" -> journaling = true
             "app" -> selected = argument
             "check" -> checking = argument
@@ -446,7 +450,8 @@ private fun AuditApp(
     }
     val entry = audit?.apps?.firstOrNull { it.first.packageName == selected }
     val checked = audit?.apps?.firstOrNull { it.first.packageName == checking }?.first
-    val topLevel = audit != null && checked == null && entry == null && !reviewing && !identityOpen && !planning && !journaling && !settingsOpen && settingsPage == null
+    val topLevel = audit != null && checked == null && entry == null && !reviewing && !identityOpen && !numberOpen && !planning && !journaling &&
+        !settingsOpen && settingsPage == null
 
     Scaffold(
         // Stable names for the emulator scripts, which cannot read labels in every language.
@@ -501,6 +506,10 @@ private fun AuditApp(
             identityOpen -> {
                 BackHandler { identityOpen = false }
                 Pane(stringResource(R.string.identity_title)) { IdentityScreen(insets, onBack = { identityOpen = false }) }
+            }
+            numberOpen -> {
+                BackHandler { numberOpen = false }
+                Pane(stringResource(R.string.number_title)) { NumberScreen(insets, onBack = { numberOpen = false }) }
             }
             reviewing -> {
                 BackHandler { reviewing = false }
@@ -568,6 +577,7 @@ private fun AuditApp(
             else -> Destinations(
                 tab, audit, scanProgress, usage, insets,
                 onTab = { tab = it }, onOpen = { selected = it }, onReview = { reviewing = true }, onIdentity = { identityOpen = true },
+                onNumber = { numberOpen = true },
                 onData = { settingsPage = SettingsPage.DATA_SOURCES }, onAbout = { settingsPage = SettingsPage.ABOUT },
                 onSettings = { settingsOpen = true },
                 network = { UsageOverview(usage, days, audit.apps.map { it.first }, onDays = { days = it }, onOpen = { selected = it }) },
@@ -613,7 +623,7 @@ private fun Loading(insets: PaddingValues) {
     }
 }
 
-/** Where an app came from, in one line (audit/Stores.kt); names and package names are isolated. */
+/** Where an app came from, in one line (audit/StoreRecord.kt); names and package names are isolated. */
 @Composable
 internal fun installLine(source: InstallSource): String = when (source) {
     InstallSource.Preinstalled -> stringResource(R.string.detail_system_app)

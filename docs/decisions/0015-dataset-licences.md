@@ -74,7 +74,7 @@ project's own channels.
      εxodus data is in it: a row joins its εxodus tracker at run time by its package prefix, a collective database
      (ODbL 4.5a). In the signed pack; the network part reads it from the pack the audit verifies.
    - the proofs of the project's published files in the Sigsum logs (`data/transparency/proofs`; ADR 0062, from
-     0.2.2), the project's own compilation of what the logs and witnesses publish; whether the logs state terms for the
+     0.3.0), the project's own compilation of what the logs and witnesses publish; whether the logs state terms for the
      tree heads and signatures the proofs repeat is checked before it ships.
 
    Each entry records its source, such as a security report or a project's release page, and a date.
@@ -96,7 +96,7 @@ project's own channels.
    - the ICANN section of the public suffix list
      (`data/public-suffix`), under MPL-2.0, as the list publishes it with its labels written as A-labels: a
      network's search domain that is a public suffix is never the network's own (ADR 0042);
-   - the Sigsum project's vetted trust policies (`data/transparency/policy`; ADR 0062, from 0.2.2), copied from
+   - the Sigsum project's vetted trust policies (`data/transparency/policy`; ADR 0062, from 0.3.0), copied from
      sigsum-go's builtin policies under the BSD 2-Clause licence, whose notice travels with them in their `LICENSE`
      and SPDX line.
 

@@ -368,16 +368,6 @@ click() {
     adb shell cmd statusbar click-tile "$1" </dev/null >/dev/null
     sleep 4
 }
-# Unlocks the phone's keyguard (the PIN set for step 8).
-phone_unlock() {
-    adb shell input keyevent KEYCODE_WAKEUP
-    sleep 1
-    adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-    sleep 1
-    adb shell input text "$PIN"
-    adb shell input keyevent KEYCODE_ENTER
-    sleep 3
-}
 reboot_and_unlock() {
     # A restart empties the crash buffer: a crash before it is read now.
     no_crash_since "$run_mark" || fail "$(crash_said $? verify-onboarding.sh "$PKG"), before a restart"

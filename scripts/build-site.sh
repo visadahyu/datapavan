@@ -91,6 +91,10 @@ PY
 # network part says.
 python3 -I "$ROOT/scripts/guides.py" --site "$ROOT/site/content/guides" >/dev/null
 
+# "Your number and your SIM" (ADR 0050, decision 3): the app's own page, for people who have not installed it. It is written
+# from the app's strings and docs/YOUR-NUMBER.md, its record of sources, which it links under each section.
+python3 -I "$ROOT/scripts/number-page.py" --site "$ROOT/site/content/your-number" >/dev/null
+
 # The current release's store changelog in each language, for the download section: fastlane/ holds it,
 # translated and reviewed like the app (ADR 0030).
 code=$(sed -n 's/^release_code = \([0-9]*\)$/\1/p' "$ROOT/site/hugo.toml")

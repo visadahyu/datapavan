@@ -635,12 +635,7 @@ echo "ok: the choice for one app never covers a proxy on the local network, live
 build_type=$(adb shell getprop ro.build.type | tr -d '\r')
 if [ "$build_type" != user ]; then
     UNROOT=1
-    adb root >/dev/null 2>&1 || true
-    timeout 60 adb wait-for-device || true
-    for _ in $(seq 1 10); do
-        [ "$(adb shell id -u 2>/dev/null | tr -d '\r')" = 0 ] && ROOTED=1 && break
-        sleep 1
-    done
+    if adb_as_root; then ROOTED=1; fi
 fi
 if [ -n "$ROOTED" ]; then
     ADV_UID=$(uid_of "$PKG")
@@ -807,12 +802,7 @@ beneath_row() {
         echo "SKIPPED: the network's own proxy's row: this computer cannot reach $unreachable, the runner's outage, not the engine's"
         return 0
     fi
-    adb root >/dev/null 2>&1 || true
-    timeout 60 adb wait-for-device || true
-    for _ in $(seq 1 10); do
-        [ "$(adb shell id -u 2>/dev/null | tr -d '\r')" = 0 ] && BENEATH_ROOTED=1 && break
-        sleep 1
-    done
+    if adb_as_root; then BENEATH_ROOTED=1; fi
     [ -n "$BENEATH_ROOTED" ] || { BENEATH_ROOTED=1; not_run "this $(adb shell getprop ro.build.type | tr -d '\r') build refuses adb root"; return 0; }
     # Three free ports in a row on this computer's loopback, from 18300, for the recorder's proxy, PAC and direct target.
     base=$(python3 -I - <<'PY'
@@ -1049,12 +1039,7 @@ grep -q "proxy-log $FIXTURE on" <<<"$(dump proxy-log "$FIXTURE" on)" || fail "th
 within 5 names_uid "$APP_UID" || fail "under the profile the network part did not hand the fixture as chosen: $(logged_uids)"
 if [ "$(adb shell getprop ro.build.type | tr -d '\r')" != user ]; then
     UNROOT=1
-    adb root >/dev/null 2>&1 || true
-    timeout 60 adb wait-for-device || true
-    for _ in $(seq 1 10); do
-        [ "$(adb shell id -u 2>/dev/null | tr -d '\r')" = 0 ] && ROOTED=1 && break
-        sleep 1
-    done
+    if adb_as_root; then ROOTED=1; fi
 fi
 if [ -n "$ROOTED" ]; then
     ADV_UID=$(uid_of "$PKG")

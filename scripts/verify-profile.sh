@@ -240,30 +240,8 @@ copy_from_field() {
     sleep 1
 }
 # Unlocks the phone's own keyguard (the PIN set for the lock's key).
-# Android's own keyguard, as its activity manager says: "true", "false", or nothing where the release has no such line.
-keyguard_showing() {
-    adb shell dumpsys activity activities </dev/null | tr -d '\r' | grep -m1 -oE 'mKeyguardShowing=(true|false)' | cut -d= -f2 || true
-}
-# The phone unlocked with its PIN, and seen unlocked: on a slow runner the PIN typed a second after the wake can reach no
-# bouncer, and the phone stays at its keyguard (docs/ci-flakes.md, 2026-12-01). Up to three tries, each waiting longer
-# for the bouncer; nothing is typed once the keyguard is gone. A release that does not say keeps the one try of before.
 phone_unlock() {
-    local try state
-    for try in 1 2 3; do
-        adb shell input keyevent KEYCODE_WAKEUP
-        sleep 1
-        adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-        sleep "$try"
-        state=$(keyguard_showing)
-        [ "$state" != false ] || return 0
-        adb shell input text "$PIN"
-        adb shell input keyevent KEYCODE_ENTER
-        sleep 2
-        state=$(keyguard_showing)
-        [ "$state" = true ] || return 0
-        echo "the phone's keyguard still shows after its PIN (try $try of 3)"
-    done
-    fail "the phone's keyguard stayed after its PIN, three times"
+    unlock_by_pin "$PIN" || fail "the phone's keyguard stayed after its PIN, three times (it shows, it is on its way out: $(keyguard_state))"
 }
 # The screen's broadcasts Android holds for a process of the package $1, one line "PID:PROCESS ACTION" each (SCREEN_OFF or
 # SCREEN_ON), as its activity manager's per-process queues list them (`dumpsys activity broadcasts`; "DEFERRED" there).

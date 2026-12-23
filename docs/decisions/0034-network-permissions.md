@@ -178,7 +178,7 @@ not checked.
    overlays stay possible.
 
 7. **`GET_APP_OPS_STATS`** (signature, privileged and development on every version from 10 to 17; [ADR
-   0060](0060-sensor-log-and-the-usb-grant.md), from 0.2.2). A development permission that Android grants only over
+   0060](0060-sensor-log-and-the-usb-grant.md), from 0.3.0). A development permission that Android grants only over
    adb, so it does nothing until the user grants it with a computer, through Advanced's guide. With it, the network part
    reads, at each start and end of a recording or a camera session in the sensor log, Android's own record of each
    app's last use of the microphone and cameras, one operation at a time, and names the app where that record rules out
