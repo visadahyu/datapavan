@@ -5,7 +5,8 @@ The question: strict Private DNS (a provider by its name) is turned off and on a
 not yet had an answer to its test name from it. Do names resolve afterwards, on Android alone, with no app of ours on the
 emulator? In every round the provider itself answers the lab's names all along; only Android's test name is refused at first and
 answered later. A toggled round asks this only where strict mode came back before Android's next try of the provider: one that
-fell while strict mode was off found nothing to try, and Android began afresh. Such a round is set aside, and said. The kinds:
+fell while strict mode was off found nothing to try, and Android began afresh. Such a round is set aside, and said; so is one with
+a second network beside the watched one, by which a name can go to the provider. The kinds:
 
     answered       control: the provider answers the test name from the start; strict mode off and on after Android validated it
     untouched      control: refused at first, then answered; strict mode is not touched
@@ -13,7 +14,7 @@ fell while strict mode was off found nothing to try, and Android began afresh. S
                    validated the network, and on
     toggled-wifi   the same, ended by turning Wi-Fi off and on, strict mode left on
     toggled-long   the same, watched for minutes, ended as toggled-wifi
-    film           toggled-wifi, alone and filmed (run.sh --film)
+    film           toggled-wifi, filmed (run.sh --film)
     async          toggled-wifi with Android's networkmonitor_async_privdns_resolution on (Android 15 and later)
 
     read.py run DIR          reads the run, writes DIR/summary.txt and prints it. Exit status: 0 where the run is whole and its
@@ -25,9 +26,10 @@ fell while strict mode was off found nothing to try, and Android began afresh. S
     read.py waited FILE N NETWORK
                              how long Android waited, in whole seconds, between its last two refused tests of the provider on that
                              network since round N turned strict mode on: its next wait is twice that
-    read.py film DIR         whether what run.sh --film leaves in DIR/film is whole: a film that was ended as it should and reaches to
-                             the last line shown, that line seen on the screen's own account, and a bug report with the log of
-                             Android's tests in it. Exit status 0, or 2.
+    read.py film DIR         which of the rounds that run.sh --film leaves in DIR/film shows the fault: no name came back while it was
+                             watched, and it is whole: a film that was ended as it should and reaches to the last line shown, that
+                             line seen on the screen's own account, and a bug report with the log of Android's tests in it. Exit
+                             status 0, or 2 where no round is both.
     read.py --self-test
 """
 import io
@@ -170,8 +172,13 @@ def facts(one, log, provider):
     first = next((time - began for time, ok in asked if ok), None)
     # With strict mode off a try that comes due finds nothing to try and lets the network pass.
     off = log_after(log, one.number, "off", "on-again") or []
+    aside = None
+    if one.kind in TOGGLED and any(f"[{network} " in line and "validation passed" in line for line in off):
+        aside = "Android's next try fell while strict mode was off"
+    elif one.kind in TOGGLED and any(given and given[0] != network and given[2] for given in map(handed, lines)):
+        aside = "a second network had the provider"
     fact = {
-        "aside": one.kind in TOGGLED and any(f"[{network} " in line and "validation passed" in line for line in off),
+        "aside": aside,
         "elsewhere": sum(TEST_ADDRESS not in test[3] for test in tests if test_passed(test[3])),
         "in-plain": sum(service == "plain" and words[0].startswith("name-") and began <= time <= ended for time, service, words in provider),
         "first": first, "asked": len(asked), "resolved": sum(ok for _, ok in asked), "watched": ended - began,
@@ -224,11 +231,12 @@ def describe(one, fact):
         ways = {"off": "strict mode off until Android validated the network, then on", "wifi": "Wi-Fi off and on"}
         said.append(f"then {ways[way]}: a name after {seconds(after)}")
     if fact["aside"]:
-        said[0] = "SET ASIDE, Android's next try fell while strict mode was off: " + said[0]
+        said[0] = f"SET ASIDE, {fact['aside']}: " + said[0]
     return "; ".join([f"{head} {said[0]}"] + said[1:] + one.notes)
 
 
-def judge(directory):
+def read_run(directory):
+    """(what run.txt says, [(round, what it came to)])."""
     def text(name):
         try:
             with open(os.path.join(directory, name), encoding="utf-8", errors="replace") as file:
@@ -237,16 +245,18 @@ def judge(directory):
             return ""
 
     about = dict(line.split(" ", 1) for line in text("run.txt").splitlines() if " " in line)
-    planned = about.get("kinds", "").split()
     log = text("logcat.txt").splitlines()
     provider = []
     for line in text("provider.log").splitlines():
         words = line.split()
         if len(words) > 2 and words[1] in ("provider", "plain"):
             provider.append((int(words[0]) / 1000, words[1], words[2:]))
-    rounds = rounds_of(text("events.tsv"))
-    read = [(one, facts(one, log, provider)) for one in rounds]
+    return about, [(one, facts(one, log, provider)) for one in rounds_of(text("events.tsv"))]
 
+
+def judge(directory):
+    about, read = read_run(directory)
+    planned = about.get("kinds", "").split()
     lines = [f"Android {about.get('android', '?')}, {about.get('fingerprint', '?')}",
              f"network stack {about.get('network-stack', '?')}; networkmonitor_async_privdns_resolution {about.get('async', '?')}", ""]
     lines += [describe(one, fact) for one, fact in read]
@@ -264,7 +274,7 @@ def judge(directory):
         if kind in CONTROLS and len(came) < len(told):
             status = 1
     # The ways out are part of the answer: said, and never counted against the run.
-    if not planned or [one.kind for one in rounds] != planned or any(isinstance(fact, str) for _, fact in read):
+    if not planned or [one.kind for one, _ in read] != planned or any(isinstance(fact, str) for _, fact in read):
         status = 2
     toggled = [fact for one, fact in read if one.kind in TOGGLED and not isinstance(fact, str)]
     if toggled and all(fact["aside"] for fact in toggled):
@@ -298,19 +308,19 @@ def film_seconds(data):
     return None
 
 
-def judge_film(directory):
-    def data(*name):
+def film_faults(directory, one):
+    """What of a filmed round is not whole."""
+    def data(name):
         try:
-            with open(os.path.join(directory, *name), "rb") as file:
+            with open(os.path.join(directory, "film", f"round-{one.number}", name), "rb") as file:
                 return file.read()
         except FileNotFoundError:
             return b""
 
-    one = next((one for one in rounds_of(data("events.tsv").decode()) if one.kind == "film"), None)
-    if one is None or one.at("film-on") is None or one.at("film-off") is None:
-        return "The film is not whole: it was not begun, or not ended.\n", 2
+    if one.at("film-on") is None or one.at("film-off") is None:
+        return ["the film was not begun, or not ended"]
     faults = []
-    length = film_seconds(data("film", "film.mp4"))
+    length = film_seconds(data("film.mp4"))
     last = max((time for time, word, _ in one.events if word in ("name", "state")), default=one.at("film-on"))
     if length is None:
         faults.append("the film has no length: its recorder was not ended in its own way, or it is not there")
@@ -319,15 +329,30 @@ def judge_film(directory):
     if not any(word == "film-shown" and rest == ["yes"] for _, word, rest in one.events):
         faults.append("the last line was not on the screen")
     try:
-        with zipfile.ZipFile(io.BytesIO(data("film", "bugreport.zip"))) as report:
+        with zipfile.ZipFile(io.BytesIO(data("bugreport.zip"))) as report:
             if not any("PROBE_PRIVDNS" in line for name in report.namelist() if re.fullmatch(r"bugreport-.*\.txt", name)
                        for line in io.TextIOWrapper(report.open(name), encoding="utf-8", errors="replace")):
                 faults.append("the bug report does not hold Android's tests of the provider")
     except zipfile.BadZipFile:
         faults.append("the bug report is not there or cannot be read")
-    if faults:
-        return f"The film is not whole: {'; '.join(faults)}.\n", 2
-    return f"The film is whole: {length:.0f} s, and a bug report made after it.\n", 0
+    return faults
+
+
+def judge_film(directory):
+    lines, fit = [], []
+    for one, fact in read_run(directory)[1]:
+        if one.kind != "film":
+            continue
+        not_shown = ([fact] if isinstance(fact, str) else [f"it is set aside, {fact['aside']}"] if fact["aside"] else
+                     [f"a name came back after {fact['first']:.0f} s"] if fact["first"] is not None else [])
+        faults = not_shown + film_faults(directory, one)
+        lines.append(f"film/round-{one.number}: " + ("not to be shown: " + "; ".join(faults) if faults else
+                                                     f"shows the fault, no name came back in {fact['watched']:.0f} s"))
+        if not faults:
+            # The plain case first: a round in which Android's test did not pass by another's answer.
+            fit.append((fact["elsewhere"], one.number))
+    lines.append(f"The film to show: film/round-{min(fit)[1]}." if fit else "No filmed round shows the fault: there is no film to show.")
+    return "\n".join(lines) + "\n", 0 if fit else 2
 
 
 # The self-test: a made-up run, and each thing the reading rests on broken once.
@@ -409,38 +434,59 @@ def film_self_test():
     line = "D NetworkMonitor/100: PROBE_PRIVDNS 0a1b2c3d-dnsotls-ds.metric.gstatic.com 4200us - Error: Unable to resolve host"
     whole = {"film.mp4": made_up_film(60), "bugreport.zip": made_up_report(line)}
 
-    def film(wanted, said, events=("on", "yes", "off"), **changed):
+    def film(wanted, said, rounds, stuck=("film",), log=None):
+        """rounds: for each, the events' words and the files that are not as they should be."""
         with tempfile.TemporaryDirectory() as directory:
-            made_up_run(directory, ["film"], stuck=("film",))
-            os.mkdir(os.path.join(directory, "film"))
-            for name, content in (whole | {name.replace("_", "."): content for name, content in changed.items()}).items():
-                if content is not None:
-                    with open(os.path.join(directory, "film", name), "wb") as file:
-                        file.write(content)
+            made_up_run(directory, ["film"] * len(rounds), stuck=stuck)
             path = os.path.join(directory, "events.tsv")
             with open(path, encoding="utf-8") as file:
-                lines = file.read().splitlines()
-            first, end = int(lines[0].split("\t")[0]), int(lines[-1].split("\t")[0])
-            lines.insert(1, f"{first}\t1\tfilm-{events[0]}")
-            lines[-1:-1] = [f"{end}\t1\tfilm-shown\t{events[1]}", f"{end}\t1\tfilm-{events[2]}"]
+                events = file.read().splitlines()
+            for number, (words, changed) in enumerate(rounds, 1):
+                os.makedirs(os.path.join(directory, "film", f"round-{number}"))
+                for name, content in (whole | changed).items():
+                    if content is not None:
+                        with open(os.path.join(directory, "film", f"round-{number}", name), "wb") as file:
+                            file.write(content)
+                own = [at for at, event in enumerate(events) if event.split("\t")[1] == str(number)]
+                first, end = events[own[0]].split("\t")[0], events[own[-1]].split("\t")[0]
+                events[own[-1]:own[-1]] = [f"{end}\t{number}\tfilm-shown\t{words[1]}", f"{end}\t{number}\tfilm-{words[2]}"]
+                events.insert(own[0] + 1, f"{first}\t{number}\tfilm-{words[0]}")
             with open(path, "w", encoding="utf-8") as file:
-                file.write("\n".join(lines) + "\n")
-            text, status = judge(directory)
-            assert status == 0 and "film: 1 planned, 1 read; names resolved in 0" in text, text
+                file.write("\n".join(events) + "\n")
+            if log:
+                path = os.path.join(directory, "logcat.txt")
+                with open(path, encoding="utf-8") as file:
+                    content = file.read()
+                assert re.search(log[0], content, re.S), log
+                with open(path, "w", encoding="utf-8") as file:
+                    file.write(re.sub(log[0], log[1], content, count=1, flags=re.S))
             text, status = judge_film(directory)
-            assert (status, said in text) == (wanted, True), f"{status}: {text}"
+            assert status == wanted and all(each in text for each in said), f"{status}: {text}"
 
-    film(0, "The film is whole: 60 s")
-    film(0, "The film is whole: 61 s", film_mp4=made_up_film(61, wide=True))
-    film(2, "has no length", film_mp4=made_up_film(60)[:80])  # the picture without its header
-    film(2, "has no length", film_mp4=None)
-    film(2, "the film is 20 s long", film_mp4=made_up_film(20))
-    film(2, "was not on the screen", events=("on", "no", "off"))
-    film(2, "not begun, or not ended", events=("on", "yes", "lost"))
-    film(2, "not begun, or not ended", events=("lost", "yes", "off"))
-    film(2, "does not hold Android's tests", bugreport_zip=made_up_report("nothing"))
-    film(2, "cannot be read", bugreport_zip=b"cut short")
-    film(2, "cannot be read", bugreport_zip=None)
+    words = ("on", "yes", "off")
+    good, none = (words, {}), "No filmed round shows the fault"
+    film(0, ["film/round-1: shows the fault, no name came back in 25 s", "The film to show: film/round-1."], [good])
+    film(0, ["round-1"], [(words, {"film.mp4": made_up_film(61, wide=True)})])
+    for fault, changed in (("has no length", {"film.mp4": made_up_film(60)[:80]}),  # the picture without its header
+                           ("has no length", {"film.mp4": None}), ("the film is 20 s long", {"film.mp4": made_up_film(20)}),
+                           ("does not hold Android's tests", {"bugreport.zip": made_up_report("nothing")}),
+                           ("cannot be read", {"bugreport.zip": b"cut short"}), ("cannot be read", {"bugreport.zip": None})):
+        film(2, [fault, none], [(words, changed)])
+        film(0, [fault, "The film to show: film/round-2."], [(words, changed), good])
+    film(2, ["was not on the screen", none], [(("on", "no", "off"), {})])
+    film(2, ["not begun, or not ended", none], [(("on", "yes", "lost"), {})])
+    film(2, ["not begun, or not ended", none], [(("lost", "yes", "off"), {})])
+    # A whole film of a round that does not show the fault: a name came back, as in run 51361964247, or it did not ask the question.
+    film(2, ["round-1: not to be shown: a name came back after 5 s", none], [good, good], stuck=())
+    second = r"\1  1798000000.000  900  950 D DnsManager: sendDnsConfigurationForNetwork(101, [10.0.2.3], [], 1800, 25, 8, 64, 0, 0, resolver.dnslab.test, [10.153.53.1])\n"
+    film(2, ["round-1: not to be shown: it is set aside, a second network had the provider", none], [good], log=(r"(round 1 on-again\n)", second))
+    film(0, ["round-1: not to be shown", "The film to show: film/round-2."], [good, good], log=(r"(round 1 on-again\n)", second))
+    film(2, ["it is set aside, Android's next try", none], [good],
+         log=(r"(round 1 off\n)", r"\1  1798000000.000  900  950 D ConnectivityService: [100 WIFI] validation passed\n"))
+    # The round whose test passed by another's answer is shown only where there is no plainer one.
+    other = (r"(round 1 on-again\n.*?4200us) - Error: Unable to resolve host", r"\1: [/192.0.2.1]")
+    film(0, ["The film to show: film/round-2."], [good, good], log=other)
+    film(0, ["The film to show: film/round-1."], [good], log=other)
 
 
 def self_test():

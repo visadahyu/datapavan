@@ -7,8 +7,8 @@
 #   --host   host.sh's folder: the provider's log, and its mode, which the rounds change
 #   --out    where the run's files go (made; an existing run there is refused); summary.txt is what it came to
 #   --kinds  other rounds than the run's own
-#   --film   one round alone, filmed (Android 16): OUT/film holds the screen's film, the shown lines as text (steps.txt), pictures
-#            and `adb bugreport` after it
+#   --film   three rounds, each filmed (Android 16): OUT/film/round-N holds the screen's film, the shown lines as text (steps.txt),
+#            pictures and `adb bugreport` after it; summary.txt names the one that shows the fault, and the run fails without one
 #
 # The emulator is one that adb may make root, started with -dns-server 10.153.53.1 once host.sh runs. The run makes the lab's
 # test CA one of its system certificates, by a mount that a restart takes away (as scripts/verify-private-dns.sh), and turns its
@@ -24,6 +24,8 @@ IMAGES=${EMULATOR_IMAGES:-$ROOT/lab/sensor-log/emulator-images.tsv}
 # waited between two refused tests before strict mode is turned off (its next wait is then 8 s: 1, 2, 4, 8, ...); how long it
 # stays off; when the run begins no more rounds.
 WATCH=${PRIVATE_DNS_WATCH:-45} LONG=${PRIVATE_DNS_LONG:-480} WAITED=${PRIVATE_DNS_WAITED:-4} OFF=${PRIVATE_DNS_OFF:-2} UNTIL=${PRIVATE_DNS_UNTIL:-2280}
+# How long no mobile network may have come before the rounds begin.
+QUIET=${PRIVATE_DNS_QUIET:-15}
 
 HOST="" OUT="" KINDS="" FILM=""
 usage() { sed -n '5,11p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
@@ -72,18 +74,18 @@ step() {
 # The film. Android's own recorder writes the time over the picture (screenrecord --bugreport). What adb's shell was told and what it
 # answered stand on the screen as a notification of the shell's, the newest line first, and in steps.txt; Android's page
 # "Network & internet", whose row "Private DNS" says whether the provider is reached, is opened between them.
-SHOWN="" PICTURES=0 FILM_FILE=/data/local/tmp/private-dns.mp4
+SHOWN="" PICTURES=0 FILM_OUT="" FILM_FILE=/data/local/tmp/private-dns.mp4
 show() {
     [ -n "$FILM" ] || return 0
     local line
     line="$(ad shell date +%H:%M:%S | tr -d '\r') $(tr -d "'" <<<"$1")"
-    echo "$line" >>"$OUT/film/steps.txt"
+    echo "$line" >>"$FILM_OUT/steps.txt"
     SHOWN=$(printf '%s\n%s\n' "$line" "$SHOWN" | sed -n 1,12p)
     ad shell "su shell cmd notification post -S bigtext -t 'adb shell, the newest first' private-dns '$SHOWN'" >/dev/null || true
 }
 picture() {
     PICTURES=$((PICTURES + 1))
-    timeout -k 2 40 adb exec-out screencap -p </dev/null >"$OUT/film/picture-$PICTURES-$1.png" || true
+    timeout -k 2 40 adb exec-out screencap -p </dev/null >"$FILM_OUT/picture-$PICTURES-$1.png" || true
 }
 settings_page() {
     [ -n "$FILM" ] || return 0
@@ -92,27 +94,31 @@ settings_page() {
     ad shell "cmd statusbar expand-notifications" >/dev/null || true
 }
 film_on() {
+    SHOWN="" PICTURES=0 FILM_OUT="$OUT/film/round-$ROUND"
+    mkdir -p "$FILM_OUT"
     # The emulator's screen and its bug report hold no person's data: it has no account.
     ad shell dumpsys account | tr -d '\r' | grep -E '^ *Accounts: 0$' >/dev/null || die "the emulator has an account, or does not say: it is not filmed"
     ad shell "logcat -G 16M; svc power stayon true; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard" >/dev/null
-    adb shell screenrecord --bugreport --bit-rate 4000000 --time-limit 0 "$FILM_FILE" </dev/null >"$OUT/film/screenrecord.txt" 2>&1 &
+    adb shell screenrecord --bugreport --bit-rate 4000000 --time-limit 0 "$FILM_FILE" </dev/null >"$FILM_OUT/screenrecord.txt" 2>&1 &
     RECORDER=$!
     sleep 2
-    kill -0 "$RECORDER" 2>/dev/null || die "Android's recorder did not run: $(head -c 300 "$OUT/film/screenrecord.txt")"
+    kill -0 "$RECORDER" 2>/dev/null || die "Android's recorder did not run: $(head -c 300 "$FILM_OUT/screenrecord.txt")"
     event film-on
     show "\$ settings put global private_dns_specifier $PROVIDER"
 }
 recorded() { ! kill -0 "$RECORDER" 2>/dev/null; }
 film_off() {
     local last
-    last=$(tail -n 1 "$OUT/film/steps.txt")
+    last=$(tail -n 1 "$FILM_OUT/steps.txt")
     sleep 3
     picture lines
     if ad shell dumpsys notification --noredact | tr -d '\r' | grep -F -- "$last" >/dev/null; then event film-shown yes; else event film-shown no; fi
     ad shell pkill -INT screenrecord || true
     within 30 recorded || event note "Android's recorder did not end"
     event film-off
-    timeout -k 5 120 adb pull "$FILM_FILE" "$OUT/film/film.mp4" </dev/null >/dev/null || true
+    timeout -k 5 120 adb pull "$FILM_FILE" "$FILM_OUT/film.mp4" </dev/null >/dev/null || true
+    # After the film, so that Android's own report holds the log of all that is on it.
+    timeout -k 5 600 adb bugreport "$FILM_OUT/bugreport.zip" </dev/null >"$FILM_OUT/bugreport.txt" 2>&1 || true
 }
 provider() { echo "$1" >"$HOST/mode"; }
 STRICT="settings put global private_dns_mode hostname" PLAIN="settings put global private_dns_mode off"
@@ -261,8 +267,7 @@ adb_as_root || die "adb could not run as root: ${ADB_ROOT_SAID:-adb root said no
 certificates || die "the lab's test CA could not be put among the system's certificates"
 
 if [ -n "$FILM" ]; then
-    KINDS=film
-    mkdir "$OUT/film"
+    KINDS=$(printf 'film %.0s' $(seq "${PRIVATE_DNS_FILMS:-3}")) KINDS=${KINDS% }
 elif [ -z "$KINDS" ]; then
     KINDS="answered toggled-off untouched toggled-wifi toggled-off toggled-wifi answered toggled-off untouched toggled-wifi toggled-off toggled-wifi answered untouched toggled-long"
     # From Android 15 the monitor has another way to look the provider up, off unless this flag says otherwise.
@@ -287,7 +292,17 @@ flag() { ad shell device_config get connectivity networkmonitor_async_privdns_re
 # Android's log from here on: its network monitor, its connectivity service and its resolver, and the rounds' marks.
 adb logcat -b main,system -v epoch -T 1 </dev/null 2>/dev/null > >(grep --line-buffered -E 'private-dns-lab|NetworkMonitor/|DnsManager|ConnectivityService|resolv *:|netd *:' >"$OUT/logcat.txt") &
 LOGCAT=$!
+# Mobile data is turned off once the modem has its SIM, and again where the network comes all the same: turned off at the start of the
+# run alone, it came during the first round (Android 15 in run 51318186767, 16 in 51361964247), and a name could go by it.
+sim_loaded() { [[ "$(prop gsm.sim.state)" == *LOADED* ]]; }
+within 90 sim_loaded || echo "the modem did not say that its SIM is loaded: $(prop gsm.sim.state)" | tee -a "$OUT/run.log"
 ad shell svc data disable
+quiet_since=$SECONDS
+for _ in $(seq 120); do
+    if up MOBILE; then ad shell svc data disable; quiet_since=$SECONDS; fi
+    [ $((SECONDS - quiet_since)) -lt "$QUIET" ] || break
+    sleep 1
+done
 ad shell settings put global private_dns_mode off
 ad shell settings put global private_dns_specifier "$PROVIDER"
 one_network() { ! up MOBILE && up WIFI && validated; }
@@ -310,8 +325,6 @@ for kind in $KINDS; do
 done
 sleep 1
 cp "$HOST/provider.log" "$OUT/provider.log"
-# After the film, so that Android's own report holds the log of all that is on it.
-[ -z "$FILM" ] || timeout -k 5 900 adb bugreport "$OUT/film/bugreport.zip" </dev/null >"$OUT/film/bugreport.txt" 2>&1 || true
 status=0
 python3 -I "$HERE/read.py" run "$OUT" || status=$?
 [ -z "$FILM" ] || python3 -I "$HERE/read.py" film "$OUT" | tee -a "$OUT/summary.txt" || status=2

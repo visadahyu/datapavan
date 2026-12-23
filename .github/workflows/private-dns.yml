@@ -5,9 +5,9 @@
 #
 # A job is red where its run is not whole or a control did not hold, never for what the toggled rounds came to: that is the
 # answer looked for, in the job's summary. It changes nothing CI runs, and runs only on pushes to its branch that change what it
-# runs, or by hand. By hand with "film", it makes one round on Android 16 alone, with the emulator's screen filmed, and
-# Android's bug report after it (run.sh --film): what a report to Android's makers is asked for. Each version's system image is
-# pinned by lab/sensor-log/emulator-images.tsv.
+# runs, or by hand. By hand with "film", it makes three rounds on Android 16 alone, each with the emulator's screen filmed and
+# Android's bug report after it (run.sh --film): what a report to Android's makers is asked for. It is red where none of them
+# shows the fault. Each version's system image is pinned by lab/sensor-log/emulator-images.tsv.
 name: Strict Private DNS lab
 
 on:
@@ -27,7 +27,7 @@ on:
   workflow_dispatch:
     inputs:
       film:
-        description: One round on Android 16, filmed, and a bug report after it
+        description: Three rounds on Android 16, each filmed, with a bug report after it
         type: boolean
         default: false
 

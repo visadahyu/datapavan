@@ -124,7 +124,7 @@ def answer(state, said):
     if said == "id -u":
         return "0"
     if said.startswith("getprop "):
-        return {"ro.boot.qemu": "1", "ro.build.version.sdk": "35", "ro.build.version.release": "15",
+        return {"ro.boot.qemu": "1", "gsm.sim.state": "LOADED", "ro.build.version.sdk": "35", "ro.build.version.release": "15",
                 "ro.build.fingerprint": "made/up"}.get(said.split()[1], "")
     if said.startswith("dumpsys package"):
         return "    versionName=made-up"
