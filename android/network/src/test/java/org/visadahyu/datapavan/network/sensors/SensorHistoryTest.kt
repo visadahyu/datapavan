@@ -343,6 +343,26 @@ class SensorHistoryTest {
         assertEquals("the later service had the sound, so the silenced one was more likely another", listOf(DIALER, FIXTURE, "another.recorder"), long.inferred.candidates.map { it.app })
     }
 
+    /** The phone rings while a use waits for its apps: one that ended well before the ring goes as it would without it. */
+    @Test
+    fun aRingHoldsBackOnlyWhatEndedBesideIt() {
+        for ((ring, held) in listOf(null to false, 30_000L to false, 5_000L to true)) {
+            val phone = SensorBench(interactive = false)
+            phone.service(FIXTURE, microphone)
+            phone.pass(10_000)
+            phone.read()
+            phone.recordings(sound(17))
+            phone.pass(1_000)
+            phone.recordings()
+            phone.pass(ring ?: 30_000)
+            if (ring != null) phone.mode(RINGTONE)
+            phone.pass(65_000)
+            assertEquals("$ring", if (held) 0 else 1, phone.watch.rows.due().size)
+            phone.mode(NORMAL)
+            assertEquals("$ring", if (held) 1 else 0, phone.watch.rows.due().size)
+        }
+    }
+
     /** A use with its own times goes with the next batch once its apps are told, a row for each local day, cut at its midnights. */
     @Test
     fun aUseWithItsTimesIsCutAtEachMidnight() {

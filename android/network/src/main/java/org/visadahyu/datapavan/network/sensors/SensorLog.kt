@@ -570,9 +570,10 @@ internal class SensorLog(
      */
     private fun handOver(at: Moment, all: Boolean = false) {
         if (!near(callEnded, at.elapsed, Candidates.RECENT_MS)) callEnded = null
-        // While the phone rings, whether a call began is not known yet.
-        val rings = ringsSince(at.elapsed) != null
-        over.filter { all || (!rings && !near(it.ended?.elapsed, at.elapsed) && it.asked?.keptWaits != true) }.forEach {
+        // While the phone rings, whether a call began beside what ended since is not known yet; what ended well before goes, or
+        // its place in the file would tell of the ring.
+        val open = ringsSince(at.elapsed) ?: at.elapsed
+        over.filter { all || (!near(it.ended?.elapsed, open) && it.asked?.keptWaits != true) }.forEach {
             over.remove(it)
             hand(it)
         }
