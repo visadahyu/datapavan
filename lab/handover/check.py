@@ -457,12 +457,14 @@ def since_back(run, name):
     if until - since < JUDGED:
         raise NotWhole("the case ended as the tunnel was back")
     # A lookup that Android first sent while there was no tunnel is Android's to send again, 5 s later, from the socket it has
-    # (run 51192420202, Android 10): the same number, told apart from one asked since.
-    first = {}
+    # (run 51192420202, Android 10). The fixture numbers the lookups of a kind as it asks them, so one was asked before where it,
+    # or a later one, had left by then: also where the capture never held its first sending (run 51426459116, Android 10: number
+    # 145 alone, 5.0 s after 144 and 146).
+    asked = {}
     for at, kind, number in run.left_at[name]:
-        first.setdefault((kind, number), at)
-    left = len({(kind, number) for at, kind, number in run.left_at[name]
-                if since < at <= until and not (kind in ("name-c", "name-api") and first[kind, number] <= since)})
+        if kind in ("name-c", "name-api") and at <= since:
+            asked[kind] = max(number, asked.get(kind, number))
+    left = len({(kind, number) for at, kind, number in run.left_at[name] if since < at <= until and number > asked.get(kind, -1)})
     begun = sum(1 for at in run.begun if since < at <= until)
     return left + begun, sum(1 for at in run.carried_at[name] if since < at <= until)
 
@@ -774,6 +776,11 @@ def verdict(folder, capture=None):
 
 # --- The self-test: made-up runs, each expectation broken once --------------------------------------------------------------
 
+# What the made-up phone's resolver sends once the tunnel is back: a lookup that had left before, and one asked before whose
+# first sending the capture does not hold.
+ASKED_BEFORE = {"asked-again": 100, "asked-unseen": 99}
+
+
 class MadeUp:
     """A run as the lab writes one, with a tunnel that lets out what it is told to; fault breaks one thing in one case."""
 
@@ -923,9 +930,9 @@ class MadeUp:
                 # The routed app goes on outside a while after the tunnel is back, seen by no turn of its way.
                 self.clock += 2
                 self.outside(name, range(700, 720))
-            if fault == "asked-again":
+            if fault in ASKED_BEFORE or fault == "asked-since":
                 self.clock += 2
-                self.ask(name, "c", 100)
+                self.ask(name, "c", ASKED_BEFORE.get(fault, 950))
             for _ in range(5 if fault == "again" else 0):
                 self.clock += 1
                 self.turned(name, "direct", 300)
@@ -955,9 +962,9 @@ class MadeUp:
             if fault == "late-lookup":
                 self.clock += 2
                 self.ask(name, "c", 950)
-            if fault == "asked-again":
+            if fault in ASKED_BEFORE or fault == "asked-since":
                 self.clock += 2
-                self.ask(name, "c", 100)
+                self.ask(name, "c", ASKED_BEFORE.get(fault, 950))
             if fault == "late-syn":
                 self.clock += 2
                 self.ip(6, "10.0.2.15", "10.0.2.2", 45001, self.ports[0], b"", 0x02)
@@ -1085,8 +1092,11 @@ def self_test():
     assert "the tunnel set up again 3 times" in judged("made:same")[1]
     # A lookup of the time without a tunnel, sent again by Android once it is back, is no new one.
     for name in ("death", "wiped"):
-        code, text, _ = judged(f"asked-again:{name}")
-        assert code == 0 and f"ok   {name}: once the tunnel is back" in text or name == "wiped" and code == 0, text
+        for fault in ASKED_BEFORE:
+            code, text, _ = judged(f"{fault}:{name}")
+            assert code == 0 and (name == "wiped" or f"ok   {name}: once the tunnel is back" in text), (fault, text)
+        code, text, _ = judged(f"asked-since:{name}")
+        assert code == 1 and "1 left" in text, text
     # Android 10's pace: told there alone, and a run without it, or without the fresh starts, is not judged.
     assert "Android 10's pace" not in text, text
     code, text, _ = judged("ten")
