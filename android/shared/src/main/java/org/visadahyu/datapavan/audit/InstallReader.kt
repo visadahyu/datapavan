@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.net.Uri
 import android.os.Build
+import androidx.core.net.toUri
 import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
 
@@ -33,7 +34,7 @@ class InstallReader(private val pm: PackageManager, private val ownPackage: Stri
     /** The phone's package installer, by what opens an APK and what uninstalls an app ([PhoneInstalls.packageInstallers]). */
     val packageInstallers: Set<String> by lazy {
         listOf(
-            Intent(Intent.ACTION_VIEW).setDataAndType(Uri.parse("content://org.visadahyu.datapavan/app.apk"), "application/vnd.android.package-archive"),
+            Intent(Intent.ACTION_VIEW).setDataAndType("content://org.visadahyu.datapavan/app.apk".toUri(), "application/vnd.android.package-archive"),
             Intent(Intent.ACTION_DELETE, Uri.fromParts("package", ownPackage, null)),
         ).map { pm.defaultActivity(it)?.activityInfo?.packageName }.let(PhoneInstalls::packageInstallers)
     }
