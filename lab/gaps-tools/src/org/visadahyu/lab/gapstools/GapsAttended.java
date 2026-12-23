@@ -148,9 +148,7 @@ final class GapsAttended {
                 + "; Android's own record (cmd appops) lists the fixture's microphone: " + recorded
                 + (failed.isEmpty() ? "" : "; the controls not met: " + String.join("; ", failed));
         Map<String, String> row = GapsRows.row(told ? "not held" : failed.isEmpty() ? "held" : "in part", measured,
-                "AOSP's AppOpsService.getHistoricalOps, whose code answers another app's history only to the system, an instrumented caller, the permission "
-                        + "controller or a holder of GET_HISTORICAL_APP_OPS_STATS, and an empty answer to anyone else; AppOpsManager reference (startWatchingActive)",
-                GapsRows.READ, NOT_SEEN);
+                GapsRows.appopsSource(run.api()), GapsRows.APPOPS_READ, NOT_SEEN);
         for (Map.Entry<String, String> e : facts.entrySet()) row.put(FACT + e.getKey(), e.getValue());
         row.put(FACT + "watch", "own=" + (own > 0) + " fixture=" + fixture + " other=" + other);
         row.put(FACT + "self-instrument", self);
