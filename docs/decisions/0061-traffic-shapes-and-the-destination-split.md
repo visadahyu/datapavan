@@ -104,16 +104,15 @@ and weakens where names are hidden (ECH, an app's own DNS), and the view says bo
 
 (Amended 2026-12-23. The text of 2026-12-15 stated a "steady upload", packets at an even rhythm and mostly of at most
 300 bytes. That would miss these senders, each known in its own way:
-- one that nearly stops while its user is silent: Signal then sends two packets each 420 ms, one full and one all but
-  empty [read in its public code];
-- one whose packets are larger: Telegram's group calls on Android send by default a packet each 60 ms, of about 340 bytes
-  [read in its public code, the size reckoned from it; its server can choose another engine, with packets of 120 ms];
-- one that sends fewer than ten a second: WhatsApp, with two frames of 60 ms in a packet, so about eight a second
-  [reported by the maker of an unofficial client, not checked]; and on the Galaxy A56 the quiet side of a WhatsApp call
-  sent 5.0 to 6.6 packets a second, of about 45 bytes [measured by the project: [BH2's
-  spike](../spikes/2026-12-bh2-sensor-log.md), the real calls of 2026-12-21].
+- one that nearly stops while nobody speaks: Signal, Element Call and apps on LiveKit's defaults [public code, read by
+  two readers];
+- one with packets over 300 bytes: Telegram's group calls on Android, a packet each 60 ms of up to 338 bytes, would be
+  stated in only 24 to 37 % of windows of 30 seconds [public code by two readers, and arithmetic for ordinary talk];
+- one that sends few, under the least rate of ten a second with which the research lane first tried that text: on the
+  Galaxy A56 the quiet side of a WhatsApp call sent 5.0 to 6.6 packets a second, of about 45 bytes [measured by the
+  project: [BH2's spike](../spikes/2026-12-bh2-sensor-log.md), the real calls of 2026-12-21].
 
-And it would state the acknowledgements of a long download over QUIC [read in public code].)
+And it would state the acknowledgements of a long download over QUIC [public code].)
 
 **Kept up** means that over `WINDOW` an app sends at least `RATE` packets a second on average; at least `FILLED_PACKETS`
 packets in `FILLED_SHARE` of the seconds; three in four of them of at most `SMALL` bytes; at least `MEAN` bytes each on
@@ -121,18 +120,26 @@ average; and at most `MOST_BITS`. Only packets with a payload count, over TCP to
 DNS address. Windows that touch are one statement.
 
 **The constants are open** until real calls are measured. BH6 begins with 30 seconds, 5, 2, 8 in 10, 700 bytes, 50 bytes
-and 128 kbit/s, which rest on public code, reports and arithmetic. They would miss the quiet sides measured on the A56:
-WhatsApp's by its size (about 45 bytes), IMO's by its size and its rate (about 30 bytes, 4.8 a second). The word
-**"evenly"** is added only where the spread of the packets per second is under `SPREAD` as well, open too.
+and 128 kbit/s, which rest on public code and arithmetic for ordinary talk, with no packet of a real call seen. They
+would miss the quiet sides measured on the A56: WhatsApp's by its size (about 45 bytes), IMO's by its size and its rate
+(about 30 bytes, 4.8 a second). The word **"evenly"** is added only where the spread of the packets per second is under
+`SPREAD` as well, open too.
 
 **Words:** "It kept sending for 6 min, mostly in small packets: about 8 a second, 24 kbit/s." With the spread's test,
 "It kept sending evenly for 6 min, ...". Where the app's state changed meanwhile it stays one statement and says so:
 "for 6 min, 4 of them while its notification could show". **Never a word for what it may carry:** no "voice", "audio",
 "call", "video" or "like", in any language (ADR 0025, decision 4). Below it stands one line of limits: "This tells how
-the app sent, not what. Calls and games send this way too." **The word "calls" stands on that line alone, by the
-maintainer's exception of 2026-12-23,** since the likely cause helps a frightened reader. The check with about five
-people before the release (ADR 0060) shows it under a messenger and under an app that makes no calls; if it is read
-there as "it sent my voice", the line becomes "Games and other live features send this way too."
+the app sent, not what. Calls send this way too, and so do some live connections." (changed on 2026-12-23 after the
+acceptance; that day's section says why). **The word "calls" stands on that line alone, by the maintainer's exception of
+2026-12-23,** since the likely cause helps a frightened reader. The check with about five people before the release (ADR
+0060) shows it under a messenger and under an app that makes no calls; if it is read there as "it sent my voice", the
+line becomes "Some live connections send this way too."
+
+**What else it states,** by public code read by two readers and by arithmetic: it speaks of packets and never of speech,
+so a call that is muted or in which nobody speaks is stated too; and, with no microphone behind them, a remote desktop
+while the far screen moves, watching over WebRTC in a good picture, and a phone used as a pointer by its motion. Games
+as a kind cannot be told. In the background neither reader found a harmless sender that it states: none found, which is
+not none.
 
 **Where:** always on the app's page; in "Now", on the app's row, when any of it was sent in the background or while the
 app's notification could show. No colour, no mark, and no order by it. On a circumvention tool's page it adds "This
@@ -281,12 +288,12 @@ of decision 3 comes; and a line missing says nothing about the app.
 **BH6's spike,** recorded in `docs/spikes/`, on the emulators and the A40, with lab apps of the project's: one that
 records and uploads voice frames over UDP and over TLS, one that uploads a photo-sized file, one that streams video and
 only acknowledges, one that sends small telemetry every second. Since the amendment of 2026-12-23 also a voice sender
-that falls silent, one of packets of 120 ms (as reported of WhatsApp), and a long download over QUIC. It passes when
-decision 3's statement comes for every voice session of the lab app within the window and five seconds more (a window of
-30 whole seconds cannot be full sooner), and for none of the telemetry, video, download and idle sessions over a night;
-the split puts each lab upload under the kind its destination's row says; every statement and flag on W3's ten-app
-session and on the A40's sessions is explained in the notes; and the memory and CPU budgets of decision 1 hold on the
-A40.
+that falls silent, one of packets of 120 ms (a case of the lab's; no open program read sends so by default), and a long
+download over QUIC. It passes when decision 3's statement comes for every voice session of the lab app within the window
+and five seconds more (a window of 30 whole seconds cannot be full sooner), and for none of the telemetry, video,
+download and idle sessions over a night; the split puts each lab upload under the kind its destination's row says; every
+statement and flag on W3's ten-app session and on the A40's sessions is explained in the notes; and the memory and CPU
+budgets of decision 1 hold on the A40.
 
 **Tests:** the bounds at their edges; the split's kinds against a table of every alternative's kinds; the baseline's
 file holding at most the numbers of decision 4 and no time or destination; the strings against ADR 0025's list.
@@ -425,6 +432,13 @@ there.
 - after a mark, growth to a tracker needs 1 MB above its most, as everything else does;
 - 9.9 KB every day has no mark.
 
+**A sentence changed after the maintainer's yes.** The line of limits accepted that day was "Calls and games send this
+way too." It rested on a first reading of public code. A second reader found many of that reading's values wrong, and
+that games as a kind cannot be told: whether one is stated hangs on the size of its packets. So the line names calls,
+which stand, and "some live connections", such as a remote desktop or watching over WebRTC (decision 3). The same
+reading corrected the senders named in decision 3: packets of 120 ms are no open program's default, and are not given as
+WhatsApp's.
+
 **What it costs.**
 - Smaller changes have no mark. By arithmetic, an hour of speech as text is about 54 KB, and 1 MB is 5.6 minutes of
   sound at 24 kbit/s.
@@ -448,9 +462,10 @@ in the model.
   weeks on one phone in daily use, by the research lane. One phone fixes nothing for other people.
 - `WINDOW`, `RATE`, `FILLED_PACKETS`, `FILLED_SHARE`, `SMALL`, `MEAN`, `MOST_BITS` and `SPREAD`: BH6's spike, then an
   evening of real calls, an hour of video, a large download over QUIC and online games, counted a second at a time with
-  no content.
-- How often "kept up" comes in the background: no harmless sender was found in public sources, which is a gap in what
-  was read and not a rate. Seven days on a phone in daily use, by app and state, with no times and no destinations.
+  no content. `RATE` and `SMALL` hang on what WhatsApp really sends, which is not settled; `MEAN` on real games, on
+  acknowledgements with loss and on the quiet sides of calls; `FILLED_SHARE` on how people pause and on a room's noise.
+- How often "kept up" comes in the background: no harmless sender was found by either reader of public code, which is
+  "none found" and not a rate. Seven days on a phone in daily use, by app and state, with no times and no destinations.
 - The state Android gives an app's call held to the ear, or left for another app.
 - The words, with about five people before 0.3.0.
 - Whether, with the grant of ADR 0060, the page of the one app Android's record names may say how much it sent in a
@@ -477,7 +492,8 @@ for that alone,** and is with the research lane.
 ADR 0046 and its "How it is built"; `data/exodus/trackers.tsv` (εxodus, ODbL), counted on 2026-12-15; RFC 6716 (Opus);
 Shabtai et al., Computers & Security 43, 2014 (abstract); Pan et al., "Panoptispy", PoPETs 2018 (abstract); FoxIO's JA4+
 licence FAQ (by search, 2026-12-13); AntMonitor and ReCon as named by 0.2.2's audit, not read. For the amendment of
-2026-12-23, read that day by the research lane: the calling code of Signal (`signalapp/ringrtc`, b1993c2c, and its copy
-of libwebrtc, `signalapp/webrtc`, 9e10ebaa) and of Telegram (`TelegramMessenger/tgcalls`, ae05179a, and the engine the
-app takes, `DrKLO/Telegram`, 4a0740dc); QUIC's acknowledgements in quiche (`google/quiche`, 75bf985b); and, on WhatsApp's
-packets, pull request 309 of the unofficial client `vinikjkkj/zapo` (2026-10-11); the tools' pages named in that section.
+2026-12-23, read that day by the research lane, with a second reader: the calling code of Signal (`signalapp/ringrtc`,
+b1993c2c, and its copy of libwebrtc, `signalapp/webrtc`, 9e10ebaa), of Telegram (`TelegramMessenger/tgcalls`, ae05179a,
+and the engine the app takes, `DrKLO/Telegram`, 4a0740dc), of Element Call (`element-hq/element-call`, a1660239) and
+LiveKit's defaults (`livekit/client-sdk-js`, e2af19f5; `livekit/client-sdk-android`, 1f9c8ef2); QUIC's acknowledgements
+in quiche (`google/quiche`, 75bf985b); the tools' pages named in that section.
