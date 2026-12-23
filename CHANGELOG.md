@@ -19,6 +19,10 @@ All notable changes to this project are documented here. The format follows
   **Waiting for a SIM made for the lab:** which apps an operator installs or switches on when its SIM goes in, and what the
   SIM's own menu (the SIM Toolkit) is called, so Datapavan says nothing of either yet. The SIM's lines rest on Android's source
   for Android 10 to 17; a phone with two SIMs, an eSIM or a locked SIM has not been tried.
+- Advanced: "Now" and an app's history say when the phone's own software installed the version of an app you have, or when
+  Android's work set-up did (ADR 0050, decision 4), by the same rule as the app's page. It says how the app came, never whose
+  it is or who reads what it sends. An app that came with the phone has no such line, and no app has one on Android 10, which
+  does not name the app that ran an install. **Not seen yet with an app of a real maker's or operator's.**
 
 ### Changed
 

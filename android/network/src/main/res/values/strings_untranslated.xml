@@ -2,7 +2,8 @@
 <!--
     The words of Android 10's lost descriptors (ADR 0066) and of the tunnel's handover (2026-12-22): the notification while the tunnel is off after its process died or
     Advanced was updated (Return.kt, ADR 0034), the list of apps left out and when it is changed (ADR 0041), each stretch
-    without the VPN in "Now" (ADR 0044), and Android's own block in the setup checklist. In English only until ADR 0030's next
+    without the VPN in "Now" (ADR 0044), Android's own block in the setup checklist, and the mark in "Now" of an app that the
+    phone's own software installed (ADR 0050, decision 4). In English only until ADR 0030's next
     round translates them into the seven other languages; the words then move into strings.xml. Until then the plain-language
     gate holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone. A release needs
     it gone (docs/RELEASE.md, "Strings").
@@ -87,4 +88,14 @@
     <string name="owners_stopped_no_udp">What apps send over UDP, as many calls do, has no connection until then, in any app: Datapavan sends no UDP through your tool.</string>
     <string name="owners_stopped_blocking">Trackers are blocked in every app until then, also in browsers and where you allowed them.</string>
     <string name="owners_more">Datapavan\'s network screen says what this changes.</string>
+
+    <!-- "Now" and an app's history: how the app came, by Android's record of its last install or update, under its name. It says
+         nothing of the app's traffic. Facts, by ADR 0025's list. -->
+    <string name="now_installed_by_phone">The phone\'s own software installed the version you have now.</string>
+    <!-- Android's own set-up of a phone for work, or of a work profile, which a person runs. -->
+    <string name="now_installed_by_work_setup">Android\'s work set-up installed the version you have now.</string>
+    <!-- Where several apps count together: %1$s is the package name of the one meant, %2$s one of the two sentences above. -->
+    <string name="now_installed_of">%1$s: %2$s</string>
+    <!-- Under "What this view cannot see". -->
+    <string name="cannot_see_installed">Where Android names the phone\'s own software as what installed an app, \"Now\" says so. Phone makers and mobile operators install apps this way, and so can someone who set up the phone. It does not say whose app it is or who reads what it sends. An app that came with the phone has no such line. Nor has any app on Android 10, which does not name the app that ran an install.</string>
 </resources>

@@ -214,7 +214,7 @@ class NowActivity : ComponentActivity() {
 
     /** The screen's set-up, once the lock is open. */
     private fun opened(savedInstanceState: Bundle?) {
-        appNames = AppNames.of(packageManager)
+        appNames = AppNames.of(packageManager, packageName)
         // Only a package name crosses from the audit's page; anything else in the intent is not read.
         only.value = if (savedInstanceState != null) {
             savedInstanceState.getString(SAVED_ONLY)
@@ -298,6 +298,7 @@ class NowActivity : ComponentActivity() {
                 org.visadahyu.datapavan.network.lock.AppLock.gate.first { it == org.visadahyu.datapavan.network.lock.AppLock.Gate.OPEN }
                 // Back from Android's page for Datapavan, where the local-network grant may have been given (S2).
                 if (nowPrefs.getBoolean(ASKED_LOCAL, false)) settleProxyAgain()
+                renewNames()
                 // A history shown when the view left the screen is read again as it comes back.
                 history.value?.takeIf { it.day == null && !it.reading }?.let { showDay(it.index) }
                 while (true) {
@@ -354,6 +355,18 @@ class NowActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         worker.close()
+    }
+
+    /**
+     * The names shown when the view left the screen, read again as it comes back, a history's too: an app may have been
+     * updated meanwhile, by another app than the one its mark speaks of (ADR 0050, decision 4). Nothing on the first start.
+     */
+    private suspend fun renewNames() {
+        val shown = names.keys.toSet() + setOfNotNull(history.value?.app).map { it.uid }
+        if (shown.isEmpty()) return
+        val read = withContext(worker) { appNames.again(shown) }
+        names.putAll(read)
+        history.value = history.value?.let { it.copy(app = read[it.app.uid] ?: it.app) }
     }
 
     /** One second's snapshot, the names and companies of new UIDs and the trackers of new destinations, off the main thread. */
@@ -619,7 +632,7 @@ class NowActivity : ComponentActivity() {
                 ).distinct().filter { it !in seen }
             keep(withContext(worker) { matchTrackers(hosts) })
             val now = history.value
-            if (now != null && now.index == index && now.app == shown.app) {
+            if (now != null && now.index == index && now.app.uid == shown.app.uid) {
                 // Once any day read holds a proxy record of the app, its switch for the choice stays (audit-C 25).
                 val seen = now.proxiesSeen || read?.entries.orEmpty().any { it.proxy != null }
                 history.value = now.copy(day = read, reading = false, closed = read == null, proxiesSeen = seen)

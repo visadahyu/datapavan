@@ -2,6 +2,7 @@ package org.visadahyu.datapavan.network.activity
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.visadahyu.datapavan.audit.PhoneInstall
 
 class AppNamesTest {
     /** A UID's apps: the label first in the alphabet names it, every package is listed, the first install counts. */
@@ -55,5 +56,43 @@ class AppNamesTest {
     fun aPackageWithNoLabelIsNamedByItsName() {
         val names = AppNames({ listOf("org.example.quiet") }, { null }, { null })
         assertEquals("org.example.quiet", names.of(5).label)
+    }
+
+    /** How each package came goes with the names, by package, and only where the phone's own software stands in its record. */
+    @Test
+    fun aUidKeepsHowItsPackagesCame() {
+        val names = AppNames(
+            packagesFor = { if (it == 10_300) listOf("c.d", "a.b") else emptyList() },
+            labelOf = { null },
+            installedAt = { null },
+            installOf = { if (it == "a.b") PhoneInstall.Ran("com.example.agent") else null },
+        )
+        assertEquals(mapOf("a.b" to PhoneInstall.Ran("com.example.agent")), names.of(10_300).installs)
+        assertEquals(emptyMap<String, PhoneInstall>(), names.of(10_301).installs)
+        assertEquals(emptyMap<String, PhoneInstall>(), names.of(null).installs)
+    }
+
+    /** An app updated by another way while the view was off the screen: what was known of it is read again, once. */
+    @Test
+    fun namesReadAgainForgetWhatWasKnown() {
+        var installer = "com.example.agent"
+        var asked = 0
+        val names = AppNames(
+            packagesFor = { listOf("a.b") },
+            labelOf = { null },
+            installedAt = { null },
+            installOf = {
+                asked++
+                PhoneInstall.Ran(installer)
+            },
+        )
+        names.of(10_300)
+        installer = "com.example.other"
+        assertEquals("com.example.agent", names.of(10_300).installs.getValue("a.b").installer)
+        val again = names.again(listOf(10_300))
+        assertEquals("com.example.other", again.getValue(10_300).installs.getValue("a.b").installer)
+        assertEquals(setOf<Int?>(10_300), again.keys)
+        assertEquals(again.getValue(10_300), names.of(10_300))
+        assertEquals(2, asked)
     }
 }

@@ -20,6 +20,10 @@
 # history from the log with its states, the audit's page of an app opening "Now" for that app, and item 4 for
 # what this part adds: no notification of Advanced names an app or a destination of the run.
 #
+# ADR 0050, decision 4: of the workload apps, which come through Android's debugging and not from the phone's own software,
+# neither "Now" nor the history says how they came. That the line shows for an app that the phone's own software installed
+# is not checked here: no app of the emulator's installs one in this run (InstallMarksTest and PhoneInstallsTest hold the rule).
+#
 # Before the first unlock after a restart, item 6's other half, needs a phone restarted with a screen lock,
 # which an emulator check cannot unlock again on its own: the engine's and the tracker's tests cover it.
 #
@@ -222,6 +226,13 @@ within_5 "$(up "$notice" 10m 2)" "$notice_sent" ||
 [ "$(up "$notice" 10m 3)" = 0 ] || fail "the foreground service's app has bytes in the background: $notice"
 echo "ok: a foreground service's bytes are with its notification"
 # The same from the screen: "Now" names each app with its state and its bytes (W5's third part).
+# Whether "Now"'s row or the history's head $1 (now-screen.py's output) was read and says nothing of how the app came.
+no_mark() {
+    local texts
+    texts=$(grep '^texts ' <<<"$1") || return 1
+    ! grep -qF "installed the version you have now" <<<"$texts"
+}
+record_of() { adb shell dumpsys package "$1" </dev/null | tr -d '\r' | grep -iE 'installerPackageName|initiatingPackageName' | tr -s ' \n' ' ' || true; }
 background_screen=$(now_screen "$BACKGROUND_APP")
 grep -qx 'now in the background' <<<"$background_screen" ||
     fail "\"Now\" does not show the app in the background now: $(tr '\n' ';' <<<"$background_screen" | cut -c1-800)"
@@ -235,6 +246,9 @@ within_5 "$(screen_bytes "$screen_screen" in-use)" "$screen_sent" ||
 notice_screen=$(now_screen "$NOTICE_APP")
 within_5 "$(screen_bytes "$notice_screen" notification)" "$notice_sent" ||
     fail "\"Now\" shows $(screen_bytes "$notice_screen" notification) bytes with its notification, not within 5 % of the $notice_sent sent"
+no_mark "$background_screen" && no_mark "$screen_screen" && no_mark "$notice_screen" ||
+    fail "\"Now\" says how an app came that the phone's own software did not install; Android's record: $(record_of "$BACKGROUND_APP")"
+echo "ok: \"Now\" says of none of the three that the phone's own software installed it"
 echo "ok: on the screen, \"Now\" shows the app in the background within 5 %, the app on screen in use, the service with its notification"
 # From Android 13 an app's notifications are off until the user allows them, and its foreground service then
 # shows no notification: the same service, its notifications refused, is in the background (ADR 0046).
@@ -293,6 +307,8 @@ tap_text "The last hour" || fail "no window of an hour in \"Now\""
 within 10 window_chosen "The last hour" || fail "the window of an hour is not chosen"
 tap_holding "$BACKGROUND_APP" || fail "no row of the app to tap in \"Now\""
 within 15 screen_has "History of" || fail "the app's history did not open"
+adb shell cat "$DUMP" >"$SCREENS/history.xml"
+no_mark "$(python3 -I "$ROOT/scripts/now-screen.py" "$SCREENS/history.xml" -)" || fail "the app's history says how it came, and the phone's own software did not install it"
 scroll_to "State: in the background" || fail "the history holds no segment in the background"
 adb shell cat "$DUMP" >"$SCREENS/history.xml"
 grep -q '^place 10\.0\.2\.2$' <<<"$(python3 -I "$ROOT/scripts/now-screen.py" "$SCREENS/history.xml" -)" ||
