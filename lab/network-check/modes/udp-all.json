@@ -1,0 +1,17 @@
+{
+  "mode": "udp-all",
+  "about": "No UDP passes but the questions to the network's own resolver.",
+  "source": "The lab's reading of a network that refuses UDP and still resolves names; Elmenhorst et al., IMC 2021 is about UDP by address, not all of it.",
+  "rules": [
+    {
+      "name": "udp-all",
+      "when": {
+        "proto": "udp",
+        "not_address": ["198.51.100.53/32", "2001:db8:2::53/128"]
+      },
+      "do": {
+        "action": "silence"
+      }
+    }
+  ]
+}

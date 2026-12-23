@@ -1,0 +1,17 @@
+{
+  "mode": "dns-nxdomain-race",
+  "about": "A question for a listed name is answered at once that there is no such name; the question goes on, so the real answer follows.",
+  "source": "Nabi, FOCI 2013: an injected NXDOMAIN that comes before the real answer (read in a search's summary; the paper's own text [to read]).",
+  "rules": [
+    {
+      "name": "dns-nxdomain",
+      "when": {
+        "dns": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "nxdomain",
+        "race": true
+      }
+    }
+  ]
+}

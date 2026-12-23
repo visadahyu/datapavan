@@ -2008,21 +2008,22 @@ class NetworkVpnService : VpnService() {
         val taken = SealedSettings.of(this).state == SealedSettings.State.OPEN && TunnelState.slotTaken(this)
         // Android's always-on VPN, set when this last ran too, had no other VPN before it since Android's start.
         val alwaysOn = !HeldStart.byUser(intent?.action) && TunnelState.known(this).first == true
+        // N5, the maintainer's decision of 2026-11-30 (ADR 0047, decision 7): a start the user did not make before
+        // onboarding is done, as Android's always-on VPN after a wipe, holds every app, decided before anything is handed
+        // to the engine or the tunnel is established, so that no formerly chained app's first packet goes out directly.
+        holding = HeldStart.holds(HeldStart.byUser(intent?.action), org.visadahyu.datapavan.setup.Setup.done(this), Frozen.on)
+        // Before the count of the questions begins, which writes: a return after a wipe leaves no file (CI run 51223469132).
+        TunnelState.heldReturn = holding && returning
         org.visadahyu.datapavan.network.owner.Owners.changed = { main.post(::ownersChanged) }
         org.visadahyu.datapavan.network.owner.Owners.begin(this, taken, alwaysOn)
         // C1: no tool is handed at a start before a search of this run confirmed its port's owner.
         toolConfirmed = false
         refusedSearchAt = 0L
         onlyApps =intent?.getStringExtra(EXTRA_ONLY_APPS)?.takeIf { debuggable }?.split(',')?.filter { it.isNotBlank() }
-        // N5, the maintainer's decision of 2026-11-30 (ADR 0047, decision 7): a start the user did not make before
-        // onboarding is done, as Android's always-on VPN after a wipe, holds every app, decided before anything is handed
-        // to the engine or the tunnel is established, so that no formerly chained app's first packet goes out directly.
-        holding = HeldStart.holds(HeldStart.byUser(intent?.action), org.visadahyu.datapavan.setup.Setup.done(this), Frozen.on)
         // The sealed settings likewise (W9, part 3b), opened at the process's start: while they cannot be opened, or were
         // lost and the user has not read so, every app is held, never read as unchained. A wipe's frozen copy runs on
         // what the stores held before it, and holds nothing for them.
         settingsHeld = !Frozen.on && SealedSettings.of(this).holds
-        TunnelState.heldReturn = holding && returning
         settingsTries = 0
         if (settingsHeld) retrySettingsLater()
         takeLeftOut()

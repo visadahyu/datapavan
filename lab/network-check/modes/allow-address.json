@@ -1,0 +1,16 @@
+{
+  "mode": "allow-address",
+  "about": "Only one server and the network's own resolver are reachable; the rest is silence.",
+  "source": "The lab's reading of an allowlist by address; [to read] a paper that measures one (net4people/bbs issue 490 reports exempt address ranges).",
+  "rules": [
+    {
+      "name": "allow-address",
+      "when": {
+        "not_address": ["198.51.100.10/32", "2001:db8:2::10/128", "198.51.100.53/32", "2001:db8:2::53/128"]
+      },
+      "do": {
+        "action": "silence"
+      }
+    }
+  ]
+}

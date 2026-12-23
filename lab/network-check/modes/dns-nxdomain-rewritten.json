@@ -1,0 +1,20 @@
+{
+  "mode": "dns-nxdomain-rewritten",
+  "about": "The network's own resolver answers a name that does not exist with the address of a page; only names that begin with www.",
+  "source": "Weaver et al., FOCI 2011, sections 2 and 5: rewriting for www names only is one of the published forms.",
+  "rules": [
+    {
+      "name": "nxdomain-rewritten",
+      "when": {
+        "address": ["198.51.100.53/32", "2001:db8:2::53/128"],
+        "dns": ["www.*"],
+        "nxdomain": true
+      },
+      "do": {
+        "action": "answer",
+        "addresses": ["203.0.113.80", "2001:db8:3::80"],
+        "ttl": 60
+      }
+    }
+  ]
+}

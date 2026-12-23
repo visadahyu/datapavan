@@ -1,0 +1,19 @@
+{
+  "mode": "rate-hard",
+  "about": "The same at 650 bytes a second.",
+  "source": "Xue et al., IMC 2022, 5.2: about 600 to 700 bytes a second. The burst is the lab's.",
+  "rules": [
+    {
+      "name": "rate-hard",
+      "when": {
+        "proto": "tcp",
+        "name": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "rate",
+        "bits_per_second": 5200,
+        "burst_bytes": 10000
+      }
+    }
+  ]
+}

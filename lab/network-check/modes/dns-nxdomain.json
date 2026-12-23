@@ -1,0 +1,16 @@
+{
+  "mode": "dns-nxdomain",
+  "about": "The same, in the path: the question never reaches the resolver.",
+  "source": "The lab's own variant of dns-nxdomain-race.",
+  "rules": [
+    {
+      "name": "dns-nxdomain",
+      "when": {
+        "dns": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "nxdomain"
+      }
+    }
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "mode": "name-silence-later",
+  "about": "After a ClientHello that names a listed server, 5 more packets of either side pass, then nothing.",
+  "source": "Xue et al., IMC 2022, 5.2: five to eight more packets, then all of both sides dropped.",
+  "rules": [
+    {
+      "name": "name-silence-later",
+      "when": {
+        "proto": "tcp",
+        "name": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "silence",
+        "after_packets": 5
+      }
+    }
+  ]
+}

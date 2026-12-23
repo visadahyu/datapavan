@@ -1,0 +1,24 @@
+{
+  "mode": "residual-refreshed",
+  "about": "The same for one connection's own ports (client port included), for 120 s that begin again at every packet the client sends.",
+  "source": "Bock et al., WOOT 2021, IV and table I: 120 s on both addresses and both ports, the timer reset by the client's packets.",
+  "rules": [
+    {
+      "name": "residual",
+      "when": {
+        "proto": "tcp",
+        "name": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "silence",
+        "direction": "to-server",
+        "trigger_passes": true
+      },
+      "residual": {
+        "seconds": 120,
+        "tuple": 4,
+        "refresh": true
+      }
+    }
+  ]
+}

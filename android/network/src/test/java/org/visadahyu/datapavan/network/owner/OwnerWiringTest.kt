@@ -123,6 +123,7 @@ class OwnerWiringTest {
     fun theCountBeginsAndEndsWithTheTunnel() {
         body("start").has(
             "TunnelState.slotTaken(this)", "val alwaysOn = !HeldStart.byUser(intent?.action) && TunnelState.known(this).first == true",
+            "TunnelState.heldReturn = holding && returning",
             "Owners.changed = { main.post(::ownersChanged) }", "Owners.begin(this, taken, alwaysOn)", "applyChain()", "applyTunnels()", "establish(wantedSetup())",
             "active = true", "ownersTurn()",
         )

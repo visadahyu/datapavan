@@ -220,11 +220,11 @@ within 20 running || fail "the network part's service does not answer with key A
 state=$(settings)
 grep -qx "settings-store open lost true" <<<"$state" || fail "with key A gone the store is not lost: $(grep '^settings-store' <<<"$state")"
 # The start after the loss writes the network part's state anew (m2): a new file with that alone, never the old one's,
-# told apart by its bytes (the review's E10: "sealed" alone said it of either). There too stands how many
+# told apart by its bytes (the review's E10: "sealed" alone said it of either). There too stand whether Android took the running tunnel's job (ADR 0034) and how many
 # questions Android 10, and a debug build's any Android, was asked, and what the phone's own code says (ADR 0066): no settings.
 grep -qxE "settings-file (absent|sealed)" <<<"$state" || fail "the file that cannot be opened stayed: $(grep '^settings-file' <<<"$state")"
 [ "$(sealed_sum)" != "$old_sum" ] || fail "the file that cannot be opened stayed: its bytes are the same"
-! grep -E '^settings-(memory|disk) ' <<<"$state" | grep -qvE '^settings-(memory|disk) network_state (always_on|lockdown|boot|returns|owner_(questions(_boot|_began|_until|_started|_missed|_a_day|_told)?|leak(_why|_of)?)) ' ||
+! grep -E '^settings-(memory|disk) ' <<<"$state" | grep -qvE '^settings-(memory|disk) network_state (always_on|lockdown|boot|returns|job|owner_(questions(_boot|_began|_until|_started|_missed|_a_day|_told)?|leak(_why|_of)?)) ' ||
     fail "a setting outlived its key: $(grep -E '^settings-(memory|disk) ' <<<"$state" | tr '\n' ' ')"
 has_file no_backup/network-settings.lost || fail "the loss was not marked"
 within 10 settings_held true || fail "the tunnel does not hold the apps after the loss"

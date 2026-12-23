@@ -1,0 +1,19 @@
+{
+  "mode": "rate",
+  "about": "A connection whose ClientHello names a listed server is held to 140 kbit/s each way by dropping what exceeds it.",
+  "source": "Xue et al., IMC 2021, 5 and 6.1: policing between 130 and 150 kbit/s, both directions, by the server name. It gives no burst; 10,000 bytes is near the smallest a router takes, 8 kB (Flach et al., SIGCOMM 2016, 5.1.1).",
+  "rules": [
+    {
+      "name": "rate",
+      "when": {
+        "proto": "tcp",
+        "name": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "rate",
+        "bits_per_second": 140000,
+        "burst_bytes": 10000
+      }
+    }
+  ]
+}
