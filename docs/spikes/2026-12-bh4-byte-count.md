@@ -91,6 +91,31 @@ query, and one as soon as the new tunnel was up; between them an app fetched 1,0
 - **A set-up again,** 2 to 309 ms, is too short to be read at both ends within Android's limit of one count in 15 seconds. Its
   length can be said; what left in it is part 3's to say, whose windows may span one.
 
+### What "Now" says of parts 1 and 2, and how it is judged (fixed on 2026-12-23, before its first run)
+
+The runs above made Android count by the shell, which no app can. The network part has its own readings alone
+(`android/network/.../outside/`), so its statements are judged by a run of their own: `lab/byte-count/product.sh`, with the
+expectations in `product.py`, on Android 10 to 16. No run has judged them yet.
+
+- **A reading is known to hold only what came before the beginning of an earlier one that it differs from** (`Run.since` below).
+  A window's beginning and its end are both proven so; where one is not, no amount is said. In run 51294427354 a reading 3.2 to
+  3.5 s after another held none of what had moved, and one 18.3 to 18.5 s after it held all of it.
+- **At a stop** it reads at once, 2 s later, and once more after Android's 15 seconds. For a stop shorter than some 18 s
+  everything rests on Android counting by itself as the VPN goes, which is read in Android 15's code and not measured. The
+  beginning must be read within 30 s: Android 15 freezes an app's process 10 s after its last screen or service, so a stop
+  from the tile, and one so long that Android ends the process, will often have no amount.
+- **The sum of a stretch is taken over all apps and clipped once:** what a service moves for an app is counted under the app, and
+  what the tunnel's queue dropped of one app gives it a share of another's. For one app alone neither is what it moved
+  outside. The maintainer decided the same day that only the sum is said, and no app is named.
+- **An app left out before or after the stop is not in the sum:** it is outside with the VPN on as well, and moves on while the
+  closing reading is made.
+- **An app left out** is told by the list that the running tunnel has, with the UIDs its apps had as Android took it. Where the tunnel
+  carried much for services that Android may count under it, two bounds are said.
+
+What the tunnel carried comes from a count in the engine, packet by packet (`core/net/src/engine/counted.rs`), not from the log: the
+least and the most that Android can have counted of each packet. A test holds both against Android's own arithmetic for every size
+of packet and every piece of up to 44 of them.
+
 ## Part 3: while the tunnel runs
 
 ### The rule, fixed on 2026-12-23 before its run

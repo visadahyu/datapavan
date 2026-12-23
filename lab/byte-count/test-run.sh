@@ -10,6 +10,9 @@
 #   stop; what went around while it was replaced is counted;
 # - an app's update is fetched for it and installed, while another app goes around; and the tunnel starts anew with a small MTU.
 #
+# And product.sh's, in all its cases, on a device whose network part says what it should of what went outside; and on one that is
+# wrong once, which fails by that name.
+#
 #   lab/byte-count/test-run.sh
 set -euo pipefail
 
@@ -20,7 +23,7 @@ mkdir "$WORK/bin"
 printf '#!/usr/bin/env bash\nexec python3 -I %q adb "$@"\n' "$HERE/test_device.py" >"$WORK/bin/adb"
 chmod +x "$WORK/bin/adb"
 : >"$WORK/advanced.apk"
-export BYTE_COUNT_FRESH=2 BYTE_COUNT_QUICK=1 BYTE_COUNT_SETTLED=1 PATH="$WORK/bin:$PATH"
+export BYTE_COUNT_FRESH=2 BYTE_COUNT_QUICK=1 BYTE_COUNT_SETTLED=1 BYTE_COUNT_PROVEN=1 BYTE_COUNT_MINUTE=6 PATH="$WORK/bin:$PATH"
 
 # One device: $1 its name, $2 who may force Android to count and the word of it, $3 the cases, $4 how many snapshots they take, and
 # then what must be judged to hold ("name: case"), or told ("fact: ...").
@@ -61,7 +64,30 @@ on_a_device update root:forced-su inside,update,gap-list 6 "around: update" "gap
 on_a_device moving root:forced-su inside,moving,start 5 "moving: moving" "moving: start" &
 on_a_device flood root:forced-su inside,gap-kept,flood,flood-around,narrow 10 "gap: gap-kept" "moving: flood" "interface: flood" "around: flood-around" \
     "moving: narrow" "fact: gap-kept: over 6 replacements (kept) the app was without the VPN 0 times" &
+# $1 its name, $2 what is wrong with the network part, or nothing; $3 how the run must end, and then what it must say.
+on_a_phone() {
+    local out="$WORK/$1" port code=0 said device
+    mkdir "$out"
+    export TEST_DEVICE="$out/device"
+    TEST_FAULT=$2 python3 -I "$HERE/test_device.py" serve "$TEST_DEVICE" shell &
+    device=$!
+    # shellcheck disable=SC2064
+    trap "kill $device 2>/dev/null || true" EXIT
+    for _ in $(seq 1 50); do [ ! -S "$TEST_DEVICE" ] || break; sleep 0.1; done
+    port=$(python3 -I -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')
+    GITHUB_ACTIONS="" "$HERE/product.sh" --serial emulator-5554 --out "$out/run" --port "$port" --advanced "$WORK/advanced.apk" \
+        >"$out/said.txt" 2>&1 || code=$?
+    for said in "exit $code" "${@:4}"; do
+        grep -qF -- "$said" <(echo "exit $3"; cat "$out/run/product.txt") || {
+            echo "lab/byte-count/test-run.sh: $1: '$said' is not what product.sh says" >&2
+            { cat "$out/run/product.txt"; tail -20 "$out/run/run.log"; tail -5 "$out/said.txt"; } >&2 || true
+            exit 1
+        }
+    done
+}
+on_a_phone right "" 0 "PASSES" &
+on_a_phone wrong stretches 1 "FAILS: never-more" &
 failed=0
 for job in $(jobs -p); do wait "$job" || failed=1; done
 [ "$failed" = 0 ] || exit 1
-echo "== lab/byte-count/test-run.sh passed: Android made to count by the shell and by root"
+echo "== lab/byte-count/test-run.sh passed: Android made to count by the shell and by root, and the product's own statements"

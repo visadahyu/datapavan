@@ -9,11 +9,14 @@
 # A push starts nothing by itself. It runs by hand, `gh workflow run bytes-spike.yml --ref bh4-spike -f android=all`, or by a push
 # to the spike's branch whose last commit's message has a line "Bytes-spike-versions: 12 13 14 15 16", those versions alone
 # (lab/byte-count/check.py --matrix). Each version's system image is pinned by lab/byte-count/emulator-images.tsv.
+#
+# **The product's own statements** (lab/byte-count/product.sh, judged by product.py), what "Now" says went outside the tunnel, run in the
+# same job on Android 10 to 16: by hand with `-f run=product`, or by a line "Bytes-product-versions: 10 11 12 13 14 15 16".
 name: Byte count spike (BH4)
 
 on:
   push:
-    branches: [bh4-spike]
+    branches: [bh4-spike, bh4-build]
     paths:
       - ".github/workflows/bytes-spike.yml"
       - "lab/byte-count/**"
@@ -29,19 +32,24 @@ on:
         description: The Android version to run alone, or all
         type: choice
         default: all
-        options: [all, "12", "13", "14", "15", "16"]
+        options: [all, "10", "11", "12", "13", "14", "15", "16"]
+      run:
+        description: The spike's rule (12 to 16), or what the product says went outside (10 to 16)
+        type: choice
+        default: spike
+        options: [spike, product]
 
 permissions:
   contents: read
 
 # A push that starts nothing is a group of its own, so that it ends no run under way.
 concurrency:
-  group: bytes-spike-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Bytes-spike-versions:')) && 'runs' || github.run_id }}
+  group: bytes-spike-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Bytes-spike-versions:') || contains(github.event.head_commit.message, 'Bytes-product-versions:')) && 'runs' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   build:
-    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Bytes-spike-versions:')
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Bytes-spike-versions:') || contains(github.event.head_commit.message, 'Bytes-product-versions:')
     outputs:
       versions: ${{ steps.versions.outputs.versions }}
     runs-on: ubuntu-24.04
@@ -61,8 +69,12 @@ jobs:
         env:
           ASKED: ${{ inputs.android }}
           MESSAGE: ${{ github.event.head_commit.message }}
+          RUN: ${{ inputs.run }}
         run: |
-          versions=$(printf '%s\n' "$MESSAGE" | python3 -I lab/byte-count/check.py --matrix "$ASKED")
+          spike='[]' product='[]'
+          [ "$RUN" = product ] || spike=$(printf '%s\n' "$MESSAGE" | python3 -I lab/byte-count/check.py --matrix "$ASKED")
+          [ "$RUN" = spike ] || product=$(printf '%s\n' "$MESSAGE" | python3 -I lab/byte-count/product.py --matrix "$ASKED")
+          versions=$(jq -cn --argjson a "$spike" --argjson b "$product" '$a + $b')
           echo "versions=$versions" | tee -a "$GITHUB_OUTPUT"
 
       - name: Validate the Gradle wrapper jar against the official checksum
@@ -142,7 +154,7 @@ jobs:
           retention-days: 7
 
   emulator:
-    name: Android ${{ matrix.android }}
+    name: Android ${{ matrix.android }} (${{ matrix.run }})
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
@@ -209,19 +221,20 @@ jobs:
           # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's
           # stop is on the run's line, and the step ends with the run's status.
           script: |
-            timeout -k 30 44m lab/byte-count/run.sh --serial emulator-5554 --out "build/byte-log/android-${{ matrix.android }}"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+            timeout -k 30 44m lab/byte-count/${{ matrix.run }}.sh --serial emulator-5554 --out "build/byte-log/android-${{ matrix.android }}"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
 
       - name: The version's verdict
         if: always()
         run: |
           summary="build/byte-log/android-${{ matrix.android }}/summary.txt"
+          [ "${{ matrix.run }}" = run ] || summary="build/byte-log/android-${{ matrix.android }}/product.txt"
           { echo '```'; if [ -f "$summary" ]; then cat "$summary"; else echo "Android ${{ matrix.android }}: no summary: the run ended before its check"; fi; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
 
       - name: Keep the run's files
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: byte-log-android-${{ matrix.android }}
+          name: byte-log-${{ matrix.run }}-android-${{ matrix.android }}
           path: build/byte-log/
           if-no-files-found: warn
           retention-days: 30

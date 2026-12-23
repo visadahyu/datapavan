@@ -309,6 +309,7 @@ lab_gates() {
     "$ROOT/lab/byte-count/fixture/build.sh" >/dev/null
     python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/byte-fixture/*.apk
     python3 -I "$ROOT/lab/byte-count/check.py" --self-test
+    python3 -I "$ROOT/lab/byte-count/product.py" --self-test
     python3 -I "$ROOT/lab/byte-count/server.py" --self-test
     "$ROOT/lab/byte-count/test-run.sh"
     bash -n "$ROOT/lab/byte-count/build.sh"

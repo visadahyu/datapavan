@@ -558,14 +558,16 @@ def ways(count):
     return f"{kb(count[0])} received, {kb(count[1])} sent"
 
 
-def matrix(asked, message, table):
-    """The workflow's matrix: each version to run with its API level, from the table of pinned images."""
-    known = {f[0]: f[1] for f in (line.split("\t") for line in table.splitlines() if line and not line.startswith("#"))}
-    named = re.search(r"^Bytes-spike-versions: *(.+?) *$", message, re.M)
+def matrix(asked, message, table, named_by="Bytes-spike-versions", least=FROM_SDK, run="run"):
+    """The workflow's matrix: each version to run with its API level, from the table of pinned images, those from the level [least] on;
+    [named_by] is the line of a commit message that names them, and [run] the script that runs there, this one's or product.sh."""
+    rows = [line.split("\t") for line in table.splitlines() if line and not line.startswith("#")]
+    known = {f[0]: f[1] for f in rows if int(f[1]) >= least}
+    named = re.search(rf"^{named_by}: *(.+?) *$", message, re.M)
     wanted = list(known) if asked == "all" else [asked] if asked else re.split(r"[ ,]+", named[1]) if named else []
     if unknown := [v for v in wanted if v not in known]:
         raise ValueError(f"no such version to run: {', '.join(unknown)} (of {', '.join(known)})")
-    return json.dumps([{"android": v, "api": known[v]} for v in known if v in wanted])
+    return json.dumps([{"android": v, "api": known[v], "run": run} for v in known if v in wanted])
 
 
 # --- The cases --------------------------------------------------------------------------------------------------------
@@ -1461,9 +1463,9 @@ def alone():
     said = "A fix\n\nBytes-spike-versions: 14, 12\n"
     assert [r["android"] for r in json.loads(matrix("all", said, table))] == ["12", "13", "14", "15", "16"]
     assert json.loads(matrix("", "A fix\n", table)) == []
-    assert json.loads(matrix("", said, table)) == [{"android": "12", "api": "31"}, {"android": "14", "api": "34"}]
-    assert json.loads(matrix("15", said, table)) == [{"android": "15", "api": "35"}]
-    for asked, message in (("17", ""), ("", said.replace("12", "12; x"))):
+    assert json.loads(matrix("", said, table)) == [{"android": "12", "api": "31", "run": "run"}, {"android": "14", "api": "34", "run": "run"}]
+    assert json.loads(matrix("15", said, table)) == [{"android": "15", "api": "35", "run": "run"}]
+    for asked, message in (("17", ""), ("11", ""), ("", said.replace("12", "12; x"))):
         try:
             matrix(asked, message, table)
         except ValueError:

@@ -36,6 +36,35 @@ class Device:
         self.gap_until, self.halted, self.whole, self.version = 0.0, set(), False, 1
         # The name of the VPN's interface, what was sent on each, and the first hop's MTU as last measured, which the next start takes.
         self.name, self.tuns, self.mtu, self.narrowest = 0, collections.Counter(), 1500, 1500
+        # For product.sh, what the network part says went outside, as it should: the apps left out, each from when and from which
+        # counts; the stretches, the newest first; and what moved outside the tunnel for each app.
+        self.direct, self.windows, self.stretches, self.off = collections.Counter(), {}, [], None
+        self.access, self.profile, self.pid = True, False, 4_000
+
+    @staticmethod
+    def boot():
+        return int((time.time() - BOOT + 1_000) * 1000)
+
+    def window(self, package):
+        """The app [package] is left out from now on, or what is said of it begins anew."""
+        uid = UIDS[package]
+        self.windows[package] = self.boot(), [self.android["wifi", uid, way] for way in (0, 1)], self.services()
+
+    def services(self):
+        return [sum(n for (_, uid, w), n in self.engine.items() if uid in (10050, 10060) and w == way) for way in (0, 1)]
+
+    def outside(self):
+        with self.lock:
+            lines = [f"outside-access {str(self.access).lower()}"]
+            for package, (since, base, services) in sorted(self.windows.items()):
+                most = [self.android["wifi", UIDS[package], way] - base[way] for way in (0, 1)]
+                least = [max(0, most[way] - self.services()[way] + services[way]) for way in (0, 1)]
+                lines.append(f"outside-app {package} from {since} " + (f"to {self.boot()} least {least[0]} {least[1]} most {most[0]} {most[1]}" if self.access
+                                                                         else "to - least 0 0 most -"))
+            return "\n".join(f"  {line}" for line in lines + [f"outside-stretch {s}" for s in self.stretches] + ["outside-end"])
+
+    def moved_outside(self):
+        return [sum(n for (p, w), n in self.direct.items() if w == way and p not in self.left_out) for way in (0, 1)]
 
     def inside(self, package):
         return self.tunnel and package not in self.left_out and time.time() >= self.gap_until
@@ -48,6 +77,8 @@ class Device:
         inside = self.inside(package) if inside is None else inside
         with self.lock:
             places = [("vpn", 1), ("wifi", 0.996)] if inside else [("wifi", 1)]
+            for way, n in ((0, received), (1, sent)) if not inside else ():
+                self.direct[package, way] += int(n)
             for (network, share), (way, n) in ((p, w) for p in places for w in ((0, received), (1, sent))):
                 self.android[network, UIDS[package], way] += int(n * share)
             if inside:
@@ -76,7 +107,16 @@ class Device:
         if up != self.tunnel:
             self.count()
             self.name, self.mtu = 1 - self.name, self.narrowest if up else self.mtu
+            if not up:
+                self.off = self.boot(), self.moved_outside()
+            elif self.off:
+                moved = [now - was for now, was in zip(self.moved_outside(), self.off[1])]
+                if os.environ.get("TEST_FAULT") == "stretches":
+                    moved[0] += 90_000_000
+                self.stretches.insert(0, f"user {self.boot() - self.off[0]} moved " + (f"{moved[0]} {moved[1]}" if any(moved) else "unknown"))
         self.tunnel = up
+        for package in self.windows if up else ():
+            self.window(package)
 
     def goes_on(self, package, x, op, at, head):
         """An operation that goes on until its case is halted: what it handed to each way, how often its way changed."""
@@ -163,7 +203,8 @@ class Device:
                 with socket.create_connection(at) as s:
                     s.sendall(f"GET /down/{asked}/{x['case']}/{x.get('pace', 0)} HTTP/1.1\r\n\r\n".encode())
                     moved = len(b"".join(iter(lambda: s.recv(65536), b"")).partition(b"\r\n\r\n")[2])
-                self.carry(package, moved * 1.03, moved * 0.015, "com.android.providers.downloads")
+                # By the provider's own socket, which is in the tunnel whether the app that asked is or not.
+                self.carry(package, moved * 1.03, moved * 0.015, "com.android.providers.downloads", inside=self.tunnel)
             self.log.append(f"{time.time():.3f}  1  2 I ByteFixture: {head} kind=op op={op} asked={asked} moved={moved} datagrams={datagrams} "
                             f"vpn={str(vpn).lower()} beneath=wifi{more} start={start} end={int(time.time() * 1000)} "
                             + (f"result=failed error={error}" if error else "result=ok"))
@@ -204,8 +245,13 @@ class Device:
         if "left-out-set" in words:
             package, on = words[words.index("left-out-set") + 1:][:2]
             (self.left_out.add if on == "on" else self.left_out.discard)(package)
+            self.window(package) if on == "on" else self.windows.pop(package, None)
             self.set_up("anew")
             return f"  left-out-set {package} {on}"
+        if "outside" in words:
+            return self.outside()
+        if "profile-apply" in words:
+            return "  profile-applied true"
         said = [f"  setups kept {self.setups['kept']} anew {self.setups['anew']}", f"  routes {'whole' if self.whole else 'halves'}",
                 f"  mtu {self.mtu} first-hop 1500 -", f"  mtu-narrowest {self.narrowest if self.narrowest < 1500 else '-'}", "  counters " + " ".join(["1"] * 89)]
         if "setup-again" in words:
@@ -228,6 +274,23 @@ class Device:
                     said.append(f"  log-record {proto} {uid} 10.0.2.2:1 up={up} down={down} ended wire={sent}/{received} - flow=1")
         return "\n".join(said)
 
+    def killed(self):
+        self.pid += 1
+        self.stretches.insert(0, "itself 90 moved unknown")
+
+    def may_read(self, access):
+        if access and not self.access:
+            for package in self.windows:
+                self.window(package)
+        self.access = access
+
+    def switched(self, on):
+        self.profile = on
+
+    def woke(self):
+        for package in self.windows if self.profile else ():
+            self.window(package)
+
     def answer(self, words):
         words = words[2:] if words[:1] == ["-s"] else words
         said = " ".join(words)
@@ -241,6 +304,13 @@ class Device:
                 (r"install .*updated-2", lambda: (setattr(self, "version", 2), "Success")[1]),
                 (r"install ", lambda: "Success"),
                 (r"shell am wait-for-broadcast", lambda: ""),
+                (r"uninstall ", lambda: (self.windows.pop(words[-1], None), self.left_out.discard(words[-1]), "Success")[2]),
+                (r"shell cat /proc/uptime", lambda: f"{self.boot() / 1000:.2f} 1.00"),
+                (r"shell appops set .* GET_USAGE_STATS (allow|ignore)", lambda: self.may_read(words[-1] == "allow")),
+                (r"shell pidof ", lambda: str(self.pid)),
+                (r"shell run-as \S+ kill -9", self.killed),
+                (r"shell run-as .*printf (on|off) ", lambda: self.switched("printf on" in said)),
+                (r"shell input keyevent KEYCODE_WAKEUP", self.woke),
                 (r"shell dumpsys package .*updated$", lambda: f"    versionCode={self.version} minSdk=29 targetSdk=35"),
                 (r"logcat .*-s ", lambda: "\n".join(self.log)),
                 (r"shell getprop ", lambda: properties.get(words[-1], "test")),
