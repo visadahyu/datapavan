@@ -12,6 +12,8 @@
 - Amended by the maintainer on 2026-12-23, in the same section: the tunnel's routes are made whole again after an update at a
   moment in which no app moves anything, and each setup's cost to open connections is said («بله، با تکمیل ها», "yes, with the
   additions", to the coordinator's proposal).
+- Amended by the maintainer on 2026-12-23, in the same section: how long after an update the routes may stay in halves, said as Android's
+  late alarms have it («بله، خوب است», "yes, it is good", to the coordinator's sentence, which stands there).
 - Corrected on 2026-12-23, in the same section, where a second reading of Android's code, version by version, found the record wrong or
   short: which versions, what ends the filter's fault, and what is not known of a crash loop. No decision changes.
 - See also: [ADR 0045](0045-three-editions-of-one-app.md), decisions 9 and 10: the network part is a library that only
@@ -643,6 +645,9 @@ either IP version, from 11 on of both.
   second will do. The bound is shorter where no app would go out past its tool: what the setup breaks off then may be a call, or an
   upload that cannot go on, but until it is made the network beneath can reach every app that listens. Before the update, the hour
   of the update itself.
+- **The bound, as the maintainer accepted it on 2026-12-23:** "After an update the routes are whole again within a quarter of an hour on a
+  phone in use, and within some two minutes more on one that sleeps; in deep sleep on Android 10 and 11 up to nine minutes more." Where an
+  app goes through a tool or a configuration and no quiet moment comes, the hour above stands in place of the quarter.
 - **Android's alarms come late,** by up to three quarters of the time they were asked for ahead (read in Android 10 and 16; by some
   three minutes on Android 14 in run 51343215397, the phone awake). Until then the ten minutes had counted from the late look, so that
   the end could come 19 minutes after an update. So on a phone that is awake the network part looks by itself as the five minutes are
