@@ -22,7 +22,8 @@
 #
 # ADR 0050, decision 4: of the workload apps, which come through Android's debugging and not from the phone's own software,
 # neither "Now" nor the history says how they came. That the line shows for an app that the phone's own software installed
-# is not checked here: no app of the emulator's installs one in this run (InstallMarksTest and PhoneInstallsTest hold the rule).
+# is not checked here: no app of the emulator's installs one in this run. lab/install-sources/now.sh, in a workflow of its
+# own (install-sources.yml), reads it on a screen; InstallMarksTest and PhoneInstallsTest hold the rule.
 # Of the shell, which came with the emulator, the history says so, on every version, and its row in "Now" does not.
 #
 # Before the first unlock after a restart, item 6's other half, needs a phone restarted with a screen lock,

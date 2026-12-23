@@ -50,7 +50,8 @@ They hold no store, no Android 13, no update and no dates, and Android's own dum
 the app that is installed, in two versions, with no code and no permission; a store that is an ordinary app and holds
 "Install unknown apps" alone; the same store as an app of the system's, which holds `INSTALL_PACKAGES`; and a reader,
 which holds the one permission Datapavan's audit has for this (`QUERY_ALL_PACKAGES`) and asks what the audit can ask.
-None holds the INTERNET permission, and only the shell may start them. From the second run on, Datapavan Basic's debug build
+None holds the INTERNET permission, and only the shell may start them. The one exception, added on 2026-12-23 for the case below ("The
+line on a screen"): version 3 of the installed app, which the system's store alone carries, holds it and sends a few datagrams. From the second run on, Datapavan Basic's debug build
 is installed beside them (`run.sh --basic`), and after six of the cases its page of the lab's app is read: which finding
 its card gives and, from the third, whom its line names as the installer and whether the card has its button.
 
@@ -168,6 +169,26 @@ Install source store" of one the system's store ran, against the card below it. 
 app that ran the install; where Android names none it gives the record as a record, and for the shell it says "Installed
 through Android's debugging (adb)". The third run's check read the line and the card's button, which lay below the screens
 kept before, on every page: each was as it should be.
+
+### The line on a screen, in Advanced
+
+**Written on 2026-12-23, and not run yet.** Advanced's "Now" and an app's history say when the phone's own software installed an
+app, and the history when an app came with the phone (ADR 0050, decision 4). `verify-activity.sh` sees that the line is absent
+where it should be, and that the shell's history says it came with the phone; that the line on an install shows had been
+tested without a screen only. `now.sh` runs after `run.sh` on the same boot, on every version of the workflow, and reads the
+app's row and the history a tap on it opens, for three cases:
+
+| Case | The row | The history |
+|---|---|---|
+| the lab's app, version 3, over adb: the control | nothing on how it came | nothing on how it came |
+| the same APK, installed by the system's store | on 11 to 16, "The phone's own software installed the version you have now."; on 10 nothing | the same, with "This is Android's record of the last install or update. It says nothing about the traffic below." |
+| Android's shell | nothing on how it came | "This app came with the phone." |
+
+`check.py --now` judges the screens' dumps by the network part's own strings: each sentence that should be there stands under the
+app's name with a place on the screen, and no other sentence on how an app came is anywhere on it. Whom Android names for the
+install is read first, so a case that is not what it says cannot pass. The control shows what the check does where the
+product leaves the line out: the two apps differ only in who installed them, and the control's screens, put in the place of the
+other's, fail the check (its self-test).
 
 ## The rule
 

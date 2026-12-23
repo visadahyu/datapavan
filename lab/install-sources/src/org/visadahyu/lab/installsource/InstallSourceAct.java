@@ -26,7 +26,7 @@ import java.lang.ref.WeakReference;
  *       (Intent.EXTRA_INSTALLER_PACKAGE_NAME);</li>
  *   <li>act=rename: setInstallerPackageName for the installed app, to "record".</li>
  * </ul>
- * "version" is 1 or 2. Every step is one line of logcat under the tag InstallSource, "act &lt;case&gt; ...".
+ * "version" is 1 or 2, or of the system fixture also 3 (InstallSourceTalk). Every step is one line of logcat under the tag InstallSource, "act &lt;case&gt; ...".
  */
 public final class InstallSourceAct extends Activity {
     static final String TAG = "InstallSource";

@@ -357,9 +357,11 @@ lab_gates() {
     echo "== Lab: BH10's install-source fixtures build with the SDK's tools alone, and the check of a run passes its self-test"
     "$ROOT/lab/install-sources/build.sh" >/dev/null
     python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/install-sources/store.apk \
-        "$ROOT"/build/install-sources/system.apk "$ROOT"/build/install-sources/reader.apk
+        "$ROOT"/build/install-sources/system.apk "$ROOT"/build/install-sources/reader.apk \
+        "$ROOT"/build/install-sources/app-3.apk
     python3 -I "$ROOT/lab/install-sources/check.py" --self-test
     bash -n "$ROOT/lab/install-sources/run.sh"
+    bash -n "$ROOT/lab/install-sources/now.sh"
     sh -n "$ROOT/lab/install-sources/device.sh"
     # BH7's spike of apps that keep a connection of their own (docs/spikes/2026-12-bh7-own-connection.md): its fixtures, built
     # both ways, ask for nothing beyond their lists (their build refuses more); their roles on this computer against the
