@@ -350,9 +350,11 @@ do_same() {
 do_together() {
     local before one waited also=com.android.settings
     before=$(setups)
+    # The straight app sends all the while, and is spared for ten minutes, here eight seconds; then the routed one alone, which rests.
+    takes 'quiet-spare 8000$' quiet-spare 8000
     takes "left-out-set $OTHER on$" left-out-set "$OTHER" on quiet
     takes "left-out-set $also on$" left-out-set "$also" on quiet
-    within 25 set_up_since "$before" || say "$1: no quiet moment came: $(net | grep '^left-out-turn' || true)"
+    within 40 set_up_since "$before" || say "$1: no quiet moment came: $(net | grep '^left-out-turn' || true)"
     pause 3
     one=$(($(setups) - before))
     takes "left-out-set $OTHER off$" left-out-set "$OTHER" off next

@@ -223,13 +223,16 @@ class Device:
 
     def told(self):
         """Android has told of the install: the network part makes the routes whole itself, and leaves the list as it waits."""
+        heedless, self.looks = self.fault == "heedless", False
+
         def whole():
             time.sleep(0.3)
-            self.looks = True
+            self.looks = not heedless
             self.waits(bounded=True, chained=self.chained)
             self.set_up("kept", 0.01, "set_up")
-            # The word that a quiet moment is looked for stands on where none was waited for, so that the run sees the setup itself.
-            self.fresh, self.routes, self.looks = False, "whole", self.fault == "heedless"
+            # Where none was waited for, the word that a quiet moment is looked for comes after the setup, and stands on: the run looks for
+            # the setup once it has read that word, and on a quick computer it had looked before there was one (run 51343196479).
+            self.fresh, self.routes, self.looks = False, "whole", heedless
         threading.Thread(target=whole, daemon=True).start()
 
     def take_quietly(self, back):
@@ -237,10 +240,11 @@ class Device:
         mine = self.quiet = object()
 
         def take():
-            if self.chained:
+            # The heedless one is to fail for four other cases: here it waits long enough for the second change of the list.
+            if self.chained and self.fault == "heedless":
                 time.sleep(1)
             else:
-                self.waits(bounded=back)
+                self.waits(bounded=back or self.chained, chained=self.chained)
             if self.quiet is mine:
                 self.take()
         threading.Thread(target=take, daemon=True).start()
