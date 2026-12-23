@@ -105,6 +105,7 @@ internal fun Destinations(
     onOpen: (String) -> Unit,
     onReview: () -> Unit,
     onIdentity: () -> Unit,
+    onNumber: () -> Unit,
     onData: () -> Unit,
     onAbout: () -> Unit,
     onSettings: () -> Unit,
@@ -141,6 +142,8 @@ internal fun Destinations(
                         onQuery = { query = it }, onFilter = { filter = it }, onSort = { picked = it },
                     )
                 }
+                // The SIM beside what the phone's software installed, since operators install apps this way (ADR 0050, decision 1).
+                if (filter == AppFilter.PHONE_INSTALLED) item { SimCard(audit.device.sim) }
                 items(shown, key = { it.app.packageName }) { item ->
                     // Among what the phone's software installed, by which of its apps (ADR 0050, decision 1).
                     val by = if (filter == AppFilter.PHONE_INSTALLED) installLine(InstallSource.of(item.app, labels::get)) else null
@@ -150,7 +153,7 @@ internal fun Destinations(
                 // Android lists to an app only the apps of its own profile.
                 item { Note(stringResource(R.string.other_profiles)) }
             }
-            Destination.PHONE -> phone(audit, onIdentity)
+            Destination.PHONE -> phone(audit, onIdentity, onNumber)
             Destination.NETWORK -> {
                 // Advanced: the network part, which shows where each app connects, above Android's counts.
                 if (BuildConfig.ADVANCED) item { NetworkEntry() }
@@ -242,7 +245,7 @@ private fun Shortcut(@StringRes title: Int, line: String, onClick: () -> Unit) {
     }
 }
 
-private fun androidx.compose.foundation.lazy.LazyListScope.phone(audit: AuditResult, onIdentity: () -> Unit) {
+private fun androidx.compose.foundation.lazy.LazyListScope.phone(audit: AuditResult, onIdentity: () -> Unit, onNumber: () -> Unit) {
     if (audit.deviceFindings.isEmpty()) item { Text(stringResource(R.string.device_all_clear), style = MaterialTheme.typography.bodyMedium) }
     items(audit.deviceFindings) { kind ->
         val context = LocalContext.current
@@ -271,6 +274,10 @@ private fun androidx.compose.foundation.lazy.LazyListScope.phone(audit: AuditRes
     // The identity unit's page (ADR 0056), under the hardware check's lines.
     item {
         TextButton(onClick = onIdentity, modifier = Modifier.testTag("identity-open")) { Text(stringResource(R.string.identity_open)) }
+    }
+    // The page on SMS codes, the SIM's PIN and what an operator can do (ADR 0050, decision 3).
+    item {
+        TextButton(onClick = onNumber, modifier = Modifier.testTag("number-open")) { Text(stringResource(R.string.number_open)) }
     }
 }
 

@@ -482,6 +482,7 @@ internal fun deviceFacts(
     securityPatch: String? = null,
     partitions: List<Pair<String, String>> = emptyList(),
     developerOptions: String? = null,
+    sim: SimFacts = SimFacts(SimState.UNREADABLE),
 ) = DeviceFacts(
     usbDebugging = usbDebugging,
     wirelessDebugging = wirelessDebugging,
@@ -500,6 +501,7 @@ internal fun deviceFacts(
     vendorBuild = systemAndVendor(partitions).second,
     // "1" alone is on: a fresh emulator leaves the setting unset while USB debugging is on.
     developerOptions = developerOptions == "1",
+    sim = sim,
 )
 
 /** Reads device-wide settings, user certificate authorities and hardware key attestation. */
@@ -519,6 +521,7 @@ class DeviceCollector(private val context: Context) {
         securityPatch = Build.VERSION.SECURITY_PATCH,
         partitions = partitions(),
         developerOptions = global(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED),
+        sim = SimCollector(context).collect(),
     )
 
     /** The fingerprinted partitions (API 29), as name and fingerprint; none where the system fails to give them. */

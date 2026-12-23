@@ -798,12 +798,12 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
     abstract val absentNames: ListProperty<String>
 
     /**
-     * Names the code of no APK may hold, debug or release: the calls that would read Android's history of use with
-     * GET_APP_OPS_STATS, which Datapavan says it does not do (ADR 0060, amended 2026-12-22). [ManifestAllowlistCheck]
-     * refuses the declaration they need.
+     * Names the code of no APK may hold, debug or release, each with why: the calls that would read Android's history of
+     * use with GET_APP_OPS_STATS, which Datapavan says it does not do (ADR 0060, amended 2026-12-22), and those that give
+     * a phone number, an IMSI or an ICCID (ADR 0050). [ManifestAllowlistCheck] refuses the declaration they need.
      */
     @get:Input
-    abstract val neverNames: ListProperty<String>
+    abstract val neverNames: MapProperty<String, String>
 
     /**
      * Names the APK's code must hold: the positive control of [absentNames] for the words only a debug build has, so that
@@ -886,8 +886,8 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
                     if (code.contains(name)) throw GradleException("${element.outputFile}: its code names $name, which only the lab's debug build may")
                     lines += "OK $apk names no $name"
                 }
-                neverNames.get().forEach { name ->
-                    if (code.contains(name)) throw GradleException("${element.outputFile}: its code names $name, which no edition may: it reads Android's history of use (ADR 0060)")
+                neverNames.get().forEach { (name, why) ->
+                    if (code.contains(name)) throw GradleException("${element.outputFile}: its code names $name, which no edition may: it reads $why")
                     lines += "OK $apk never names $name"
                 }
                 presentNames.get().forEach { name ->
@@ -1083,7 +1083,10 @@ androidComponents {
             // dump's words, and the record of use's permission and call, which BH3's build takes off this list.
             val spikes = listOf("sensor-session", "sensor-started", "sensor-ops-read", "GET_APP_OPS_STATS", "getPackagesForOps")
             absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace") + spikes)
-            neverNames.set(listOf("getHistoricalOps", "startInstrumentation"))
+            neverNames.set(
+                listOf("getHistoricalOps", "startInstrumentation").associateWith { "Android's history of use (ADR 0060)" } +
+                    listOf("getLine1Number", "getSubscriberId", "getSimSerialNumber", "getIccId").associateWith { "a number of the user's SIM (ADR 0050)" },
+            )
             // Their positive control: Advanced's debug APK holds the spikes' words (Basic carries no network part).
             presentNames.set(if (variant.buildType == "debug" && advanced) spikes else emptyList())
             report.set(layout.buildDirectory.file("reports/apk-native/${variant.name}.txt"))

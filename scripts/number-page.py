@@ -1,0 +1,227 @@
+#!/usr/bin/env python3
+"""The page "Your number and your SIM" (ADR 0050, decision 3): one text for the app and the website, each claim with its source.
+
+The words are the app's number_* strings, the order is NUMBER_SECTIONS in NumberScreen.kt, and the sources are the tables of
+docs/YOUR-NUMBER.md.
+
+  scripts/number-page.py               the check (scripts/check.sh data runs it)
+  scripts/number-page.py --site DIR    the check, then the website's page into DIR (scripts/build-site.sh)
+  scripts/number-page.py --self-test   the check's own test, on broken copies
+
+What it holds:
+- every number_* string is on the page, once, and every string the page names exists;
+- every paragraph and line of the page has a row in the record with its sources, or says that it claims nothing; no row is
+  left of a string that went;
+- every source has an https address and the day it was read, each once, and is used;
+- each messenger's help page in the app is one of the sources of the text before it, read on the day the page shows;
+- none of ADR 0025's words that judge, in any of these strings or the SIM's (sim_*).
+"""
+import datetime
+import re
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SCREEN = ROOT / "android/app/src/main/java/org/visadahyu/datapavan/ui/NumberScreen.kt"
+RECORD = ROOT / "docs/YOUR-NUMBER.md"
+VALUES = ROOT / "android/app/src/main/res/values"
+
+# The strings the page shows outside its sections, and those that name a button or a date: no claim of their own.
+FRAME = {"number_open", "number_title", "number_intro", "number_help_page", "number_sources"}
+CLAIMS_OF_FRAME = {"number_intro"}
+# ADR 0025, decision 4: words that judge or imply intent or content.
+JUDGING = re.compile(
+    r"\b(suspicious|unusual|abnormal|excessive|leaks?|spying|secretly|malicious|threats?|risks?|normal|expected|safe|safer)\b", re.I)
+PART = re.compile(
+    r"NumberSection\(\s*R\.string\.(?P<section>\w+)"
+    r"|NumberPart\.(?P<kind>Paragraph|Item|ReadOn)\(R\.string\.(?P<text>\w+)"
+    r'|NumberPart\.HelpPage\("(?P<name>[^"]+)", "(?P<address>[^"]+)"\)'
+    r"|NumberPart\.(?P<settings>SecuritySettings)\b")
+DESCRIPTION = ("What a code by SMS proves and what to use in its place, each messenger's own second step, a PIN for your SIM, "
+               "and what an operator and a SIM can and cannot do.")
+
+
+def strings(texts):
+    """The app's English strings by name, Android's escapes undone, from the files' texts."""
+    out = {}
+    for text in texts:
+        for element in ET.fromstring(text):
+            if element.tag == "string":
+                out[element.get("name")] = "".join(element.itertext()).replace("\\'", "'").replace('\\"', '"').replace("\\n", "\n")
+    return out
+
+
+def rows(record, heading, width):
+    """The rows of the table under a "## " heading of the record, its header and rule left out."""
+    match = re.search(rf"^## {re.escape(heading)}$(.*?)(?=^## |\Z)", record, re.M | re.S)
+    lines = [line for line in (match[1] if match else "").splitlines() if line.startswith("|")][2:]
+    cells = [[cell.strip() for cell in line.strip().strip("|").split("|")] for line in lines]
+    return [c for c in cells if len(c) == width], [c for c in cells if len(c) != width]
+
+
+class Page:
+    def __init__(self, screen, record, words):
+        self.words = words
+        listed = re.search(r"^internal val NUMBER_SECTIONS = listOf\((.*?)^\)$", screen, re.M | re.S)
+        self.parts = [m.groupdict() for m in PART.finditer(listed[1])] if listed else []
+        # Every string the list names, so that a part this script does not know is not passed over.
+        self.named = re.findall(r"R\.string\.(\w+)", listed[1]) if listed else []
+        read = re.search(r'^internal const val HELP_PAGES_READ = "([^"]+)"$', screen, re.M)
+        self.read = read[1] if read else ""
+        self.claims, bad_claims = rows(record, "The page's claims", 2)
+        self.sources, bad_sources = rows(record, "The sources", 4)
+        self.malformed = bad_claims + bad_sources
+
+    @staticmethod
+    def load():
+        files = [VALUES / "strings.xml", VALUES / "strings_untranslated.xml"]
+        return Page(SCREEN.read_text(encoding="utf-8"), RECORD.read_text(encoding="utf-8"),
+                    strings([f.read_text(encoding="utf-8") for f in files if f.exists()]))
+
+    def cited(self):
+        """Each claim's sources by its string; none where the record says it claims nothing."""
+        return {name.strip("`"): [] if keys.startswith("none:") else [k.strip() for k in keys.split(",")] for name, keys in self.claims}
+
+
+def day(text):
+    try:
+        return datetime.date.fromisoformat(text)
+    except ValueError:
+        return None
+
+
+def check(page):
+    bad = [f"docs/YOUR-NUMBER.md: a row with the wrong number of cells: {row}" for row in page.malformed]
+    if not page.parts:
+        return ["NumberScreen.kt: no NUMBER_SECTIONS found"]
+    known = [p["section"] or p["text"] for p in page.parts if p["section"] or p["text"]]
+    if known != page.named:
+        bad.append(f"NumberScreen.kt: NUMBER_SECTIONS names strings this script does not read: {sorted(set(page.named) - set(known))}")
+    own = {name for name in page.words if name.startswith("number_")}
+    for name in sorted({n for n in known if known.count(n) > 1}):
+        bad.append(f"{name} is on the page twice")
+    for name in sorted((set(known) | FRAME) - own):
+        bad.append(f"{name} is on the page and in no strings file")
+    for name in sorted(own - set(known) - FRAME):
+        bad.append(f"{name} is not on the page")
+    cited, sources = page.cited(), {key: (title, address, read) for key, title, address, read in page.sources}
+    if len(cited) != len(page.claims) or len(sources) != len(page.sources):
+        bad.append("docs/YOUR-NUMBER.md: a string or a source twice")
+    wanted = {p["text"] for p in page.parts if p["kind"] in ("Paragraph", "Item")} | CLAIMS_OF_FRAME
+    bad += [f"docs/YOUR-NUMBER.md: no sources for {name}" for name in sorted(wanted - set(cited))]
+    bad += [f"docs/YOUR-NUMBER.md: a row for {name}, which the page does not show" for name in sorted(set(cited) - wanted)]
+    used = {key for keys in cited.values() for key in keys}
+    bad += [f"docs/YOUR-NUMBER.md: the source {key} is not listed" for key in sorted(used - set(sources))]
+    bad += [f"docs/YOUR-NUMBER.md: no claim uses the source {key}" for key in sorted(set(sources) - used)]
+    for key, (title, address, read) in sources.items():
+        if not title or not re.fullmatch(r"https://[^\s|()]+", address):
+            bad.append(f"docs/YOUR-NUMBER.md: the source {key} has no title or no https address")
+        if day(read) is None:
+            bad.append(f"docs/YOUR-NUMBER.md: the source {key} has no day it was read")
+    if day(page.read) is None:
+        bad.append("NumberScreen.kt: HELP_PAGES_READ is no day")
+    before = None
+    for part in page.parts:
+        if part["address"]:
+            mine = [sources[key] for key in cited.get(before, []) if key in sources]
+            if not any(address == part["address"] and read == page.read for _, address, read in mine):
+                bad.append(f"{part['name']}'s help page is not among the sources of {before}, read on {page.read}")
+            if not page.words.get(before or "", "").startswith(part["name"] + ":"):
+                bad.append(f"{before} does not begin with {part['name']}")
+        before = part["text"] or before
+    for name, text in sorted(page.words.items()):
+        if name.startswith(("number_", "sim_")) and (word := JUDGING.search(text)):
+            bad.append(f"{name} says \"{word[0]}\", which ADR 0025 leaves out")
+    return bad
+
+
+def site(page):
+    """The website's page: the app's words in the app's order, each messenger's name linking to its help page, and under
+    each section the sources of what it says."""
+    words, cited = page.words, page.cited()
+    sources = {key: (title, address) for key, title, address, _ in page.sources}
+
+    def cite(keys):
+        links = ", ".join(f"[{sources[key][0]}]({sources[key][1]})" for key in dict.fromkeys(keys))
+        return [f"Sources: {links}."] if links else []
+
+    out, keys = [words["number_intro"], *cite(cited["number_intro"])], []
+    for i, part in enumerate(page.parts):
+        if part["section"]:
+            out += cite(keys) + [f"## {words[part['section']]}"]
+            keys = []
+        elif part["text"]:
+            text = words[part["text"]]
+            after = page.parts[i + 1] if i + 1 < len(page.parts) else {}
+            if after.get("address"):
+                text = f"[{after['name']}]({after['address']})" + text.removeprefix(after["name"])
+            if part["kind"] == "ReadOn":
+                read = day(page.read)
+                text = text.replace("%1$s", f"{read.day} {read:%B %Y}")
+            out.append(f"- {text}" if part["kind"] == "Item" else text)
+            keys += cited.get(part["text"], [])
+    out += cite(keys)
+    # Items that follow each other are one list.
+    body = re.sub(r"(?m)^(- .*)\n\n(?=- )", r"\1\n", "\n\n".join(out))
+    return f'---\ntitle: "{words["number_title"]}"\ndescription: "{DESCRIPTION}"\n---\n\n{body}\n'
+
+
+def self_test():
+    """Each thing the check holds, broken once: the check has to say so, and to pass the page as it is."""
+    screen, record = SCREEN.read_text(encoding="utf-8"), RECORD.read_text(encoding="utf-8")
+    words = Page.load().words
+
+    def swap(text, old, new):
+        assert text.count(old) >= 1, old
+        return text.replace(old, new, 1)
+
+    item = "            NumberPart.Item(R.string.number_can_cell),\n"
+    row = "| `number_can_cell` | eff-location |\n"
+    cases = {
+        "a line taken off the page": ("is not on the page", swap(screen, item, ""), record, words),
+        "a line twice": ("on the page twice", swap(screen, item, item * 2), record, words),
+        "a part this script does not know": ("does not read", swap(screen, item, "            NumberPart.Quote(R.string.number_can_cell),\n"), record, words),
+        "a string that is gone": ("in no strings file", screen, record, {k: v for k, v in words.items() if k != "number_can_cell"}),
+        "a claim with no row": ("no sources for number_can_cell", screen, swap(record, row, ""), words),
+        "a row of a string that went": ("which the page does not show", screen, swap(record, row, row + "| `number_gone` | eff-location |\n"), words),
+        "a row twice": ("a string or a source twice", screen, swap(record, row, row * 2), words),
+        "a row with a cell too many": ("wrong number of cells", screen, swap(record, row, row + "| `number_can_cell` | a | b |\n"), words),
+        "a source not listed": ("eff-nowhere is not listed", screen, swap(record, row, "| `number_can_cell` | eff-location, eff-nowhere |\n"), words),
+        "a source no claim uses": ("no claim uses the source eff-location", screen, swap(record, row, "| `number_can_cell` | eff-others |\n"), words),
+        "a source over http": ("no https address", screen, swap(record, "| https://ssd.eff.org/module/mobile", "| http://ssd.eff.org/module/mobile"), words),
+        "a source with no day": ("no day it was read", screen, swap(record, "location-tracking | 2026-12-23", "location-tracking | lately"), words),
+        "a help page that is no source": ("Signal's help page", swap(screen, "360007059792-Signal-PIN", "360007059792"), record, words),
+        "a help page read on another day": ("read on 2027-01-05", swap(screen, 'HELP_PAGES_READ = "2026-12-23"', 'HELP_PAGES_READ = "2027-01-05"'), record, words),
+        "a messenger's text under another's name": ("does not begin with Signal", screen, record, {**words, "number_signal": "Another: a lock."}),
+        "a word that judges": ('says "risk"', screen, record, {**words, "sim_absent": "No SIM, no risk."}),
+        "no list at all": ("no NUMBER_SECTIONS", swap(screen, "internal val NUMBER_SECTIONS", "internal val OTHER"), record, words),
+    }
+    failed = [f"the page as it is: {check(Page(screen, record, words))}"] if check(Page(screen, record, words)) else []
+    for name, (said, *inputs) in cases.items():
+        found = check(Page(*inputs))
+        if not any(said in line for line in found):
+            failed.append(f"{name}: not caught ({found})")
+    if failed:
+        sys.exit("number-page.py self-test: " + "; ".join(failed))
+    print(f"number-page.py self-test: {len(cases)} broken copies caught")
+
+
+def main(argv):
+    if argv == ["--self-test"]:
+        return self_test()
+    page = Page.load()
+    bad = check(page)
+    if bad:
+        sys.exit("\n".join(bad))
+    if len(argv) == 2 and argv[0] == "--site":
+        out = Path(argv[1])
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "index.en.md").write_text(site(page), encoding="utf-8")
+    elif argv:
+        sys.exit(__doc__)
+    print(f"number-page.py: {len(page.claims)} claims, {len(page.sources)} sources: the record holds")
+
+
+if __name__ == "__main__":
+    main(sys.argv[1:])
