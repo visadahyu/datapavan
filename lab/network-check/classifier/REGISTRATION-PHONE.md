@@ -29,7 +29,8 @@ On a real maker's Android and over a real Wi-Fi radio, does the registered rule 
 
 ## 3. The route
 
-- **The phone:** one Samsung Galaxy A40 with Android 11, a lab phone. The client is the registered one, built for its processor from the same source, started over USB from `adb shell`. It is not installed, and runs as the shell's user, as on the emulator.
+- **The phone:** one Samsung Galaxy A40 with Android 11, a lab phone. The client is the registered one, built for its processor from the same source
+  (SHA-256 `bdbd6a148bb0c7f6a3c2911738895eb5fa35d2bdc604aa2b9d94a29d6c6c7b6f`), started over USB from `adb shell`. It is not installed, and runs as the shell's user, as on the emulator.
 - **The network:** a Wi-Fi with a password that only this phone joins, made by a radio of the lab's computer (`air.sh`). It leads to the lab's access router and nowhere else. The phone gets its address by DHCP and by router
   advertisement. Its own packets cross the access router, the box and the witnesses, as the emulator's do.
 - **One channel for all 60:** 36 if the radio's rules allow it to begin there, else 11, settled in the trial and reported.
