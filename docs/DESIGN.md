@@ -878,7 +878,9 @@ resolver's sockets as ones a VPN's rules do not hold. So the tunnel is set up ag
 addresses, whose common set then comes back at the next start alone (ADR 0041's amendment of that day), at the end of
 a hold, and below Android 17 twice around an update of Advanced, whose routes are then in halves for some minutes (ADR 0034's amendment
 of that day). Each can cut apps' open connections as well, so the ones that can wait do so for a moment in which no app moves
-anything (ADRs 0034 and 0041, amended on 2026-12-23). And the old engine hands the new one its chain, resolver, stand-ins, names and
+anything (ADRs 0034 and 0041, amended on 2026-12-23). Where such an update left Android's filter on Advanced all the same, which cuts
+every app off, a test on the phone itself, by datagrams that never leave it, says so, and one notification asks for a restart
+(ADR 0034, amended that day). And the old engine hands the new one its chain, resolver, stand-ins, names and
 counters before the new one reads a packet, so that a chained app's traffic goes its way again from the new tunnel's first
 packet. What routers beyond it answer, "fragmentation needed" or "packet
 too big", reaches the app with their MTU. The engine does not answer "too large" itself: an independent review found

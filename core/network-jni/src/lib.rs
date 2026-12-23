@@ -897,6 +897,31 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeRouteMt
     })
 }
 
+/// `Engine.nativeOwnFilter(fd, v4, network)`: whether Android's filter for the apps inside a VPN holds the network part itself
+/// (`datapavan_net::own_filter`): 1 where it does, 0 where not, -1 where that cannot be told. Kotlin makes the UDP socket `fd`,
+/// binds it to the network beneath, whose interface is `network`, and closes it after this returns, half a second later at the
+/// most. No engine needs to run.
+// SAFETY: exported under the JNI name of the Kotlin method `external fun nativeOwnFilter(fd: Int, v4: Boolean, network: Int): Int`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeOwnFilter<'caller>(
+    unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    fd: jint,
+    v4: jboolean,
+    network: jint,
+) -> jint {
+    entry(unowned_env, &mut |_env| -> Result<jint, Error> {
+        if fd < 0 {
+            return Ok(-1);
+        }
+        // SAFETY: Kotlin holds `fd` open for the whole call and closes it only after this returns;
+        // the borrow ends with the call, and nothing here closes or keeps it.
+        let socket = unsafe { BorrowedFd::borrow_raw(fd) };
+        let network = u32::try_from(network).unwrap_or(0);
+        Ok(datapavan_net::own_filter::holds(&socket, v4, network).map_or(-1, jint::from))
+    })
+}
+
 /// `mallopt`'s purge of bionic's allocator (bionic's `<malloc.h>`): the free pages it holds go back to the
 /// system. `M_PURGE` from Android 9 (jemalloc on Android 10, Scudo from 11), `M_PURGE_ALL` from Android 14,
 /// which takes the free pages of every thread's cache too.

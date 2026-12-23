@@ -13,6 +13,11 @@
     <string name="stopped_title">Datapavan\'s VPN is off</string>
     <string name="stopped_text">It stopped without you turning it off. Until you turn it on again, no app\'s traffic goes through Datapavan.</string>
 
+    <!-- The notification after an install or update of Datapavan that left Android's own error behind (ADR 0034, amended on
+         2026-12-23): Android then gives Datapavan no answer from any network. A locked screen shows the title alone. -->
+    <string name="cut_off_title">This phone needs a restart</string>
+    <string name="cut_off_text">Android cut Datapavan off from the network when it was installed or updated. This is an error in Android. Until the phone restarts, apps get no answers while Datapavan\'s VPN is on.</string>
+
     <!-- Apps and the VPN (ADR 0041, amended on 2026-12-22), on the network screen: whether to leave an app out at all, and
          what it does. In place of left_out_body. PAC file, PAC proxy: Android's automatic proxy setting. -->
     <string name="left_out_why">You rarely need this. Datapavan already lets an app go straight to the internet, unless you send it through your tool or a WireGuard tunnel: it passes the app on, and can show you where it connects. Leave an app out only if it refuses to work while a VPN is on.</string>

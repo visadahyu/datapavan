@@ -7,7 +7,8 @@ by default; the fixtures say that they began as many new flows as the real ones 
     lab/handover/test_device.py serve SOCKET CAPTURE [FAULT]   the device; FAULT: leaks (a lookup leaves while nothing is done),
                                                                breaks (the lab's VPN comes up the first time alone),
                                                                heedless (routes in halves are made whole while an app
-                                                               sends, and not at the end of their time)
+                                                               sends, and not at the end of their time; and the network
+                                                               part's own test of Android's filter always says no)
     lab/handover/test_device.py adb ARGS...                    one adb command, to the device at $TEST_DEVICE
 """
 import json
@@ -66,6 +67,8 @@ class Device:
         # Whether an app goes through the tool, the cases whose traffic rests, whether a quiet moment is looked for, and for how many
         # ms every app is spared, a quarter of them here.
         self.chained, self.resting, self.looks, self.spare = False, set(), False, 600_000
+        # Whether Android's filter holds Advanced itself, and how often the network part's own test of it was asked.
+        self.cut, self.own = False, 0
         # When the user's list is taken, where it waits.
         self.turn = "none"
         # When the tunnel came up; a crash that Android writes down, with a second process of the same name.
@@ -162,7 +165,15 @@ class Device:
         self.frozen, self.held = self.wiped and self.job, self.wiped and not self.job
         self.up()
 
+    def own_says(self):
+        return "held" if self.cut and self.fault != "heedless" else "clear"
+
+    def ask_own(self):
+        self.own += 1
+
     def up(self):
+        self.own = 0
+        threading.Timer(0.3, self.ask_own).start()
         self.routes = "halves" if self.fresh else "whole"
         self.since = int(time.time() * 1000)
         self.tunnel = self.job = self.keeper = True
@@ -274,7 +285,7 @@ class Device:
         self.locked = self.settings.get("always_on_vpn_lockdown") == "1"
         # Android's own start of its always-on VPN begins no row of returns, and asks no service of the network part's.
         self.returns, self.keeper = -1 if self.always_on else 0, True
-        self.stopped, self.observer = False, False
+        self.stopped, self.observer, self.cut = False, False, False
         self.end_tunnel(self.always_on)
 
     def install(self, name):
@@ -326,6 +337,10 @@ class Device:
             self.fresh, self.routes = False, "whole"
             said.append("  routes-whole asked")
         said.append(f"  routes {self.routes}")
+        said.append(f"  own-filter asked {self.own} said {self.own_says() if self.own else '-'} notice {str(self.own_says() == 'held').lower()}")
+        if "own-filter-ask" in words:
+            threading.Timer(0.2, self.ask_own).start()
+            said.append("  own-filter-ask asked")
         said.append(f"  quiet-moment {'looked-for' if self.looks else 'none'}")
         if "addresses-force" in words:
             asked = words[words.index("addresses-force") + 1]
@@ -374,7 +389,13 @@ class Device:
                     "      Transient extras: mParcelledData.dataSize=65600\n" if self.job else ""),
                 (r"shell dumpsys package", lambda: "    pkgFlags=[ DEBUGGABLE HAS_CODE ]"),
                 (r"shell appops get", lambda: "ACTIVATE_VPN: allow"),
-                (r"shell (dumpsys connectivity|su 0 dumpsys netd) trafficcontroller", lambda: "mUidOwnerMap:\n    10204 HAPPY_BOX_MATCH IIF_MATCH BACKGROUND_MATCH 0"),
+                (r"shell (dumpsys connectivity|su 0 dumpsys netd) trafficcontroller", lambda: f"mUidOwnerMap:\n    10204 HAPPY_BOX_MATCH IIF_MATCH BACKGROUND_MATCH {48 if self.cut else 0}"),
+                # Told of the install while the tunnel is up, by the broadcast that root sends; the made-up
+                # Android 10 by netd's own call alone, so that the run's second way is tried.
+                (rf"shell su 0 am broadcast -a android\.intent\.action\.PACKAGE_ADDED -d package:{ADVANCED} --ei android\.intent\.extra\.UID 10204 -p android$",
+                 lambda: setattr(self, "cut", self.tunnel and properties["ro.build.version.sdk"] != "29")),
+                (r"shell ip -o link show$", lambda: "3: dummy0: <BROADCAST,UP> mtu 1500\n7: tun0: <POINTOPOINT,UP,LOWER_UP> mtu 1500"),
+                (r"shell su 0 service call netd 91 s16 tun0 i32 1 i32 10204$", lambda: setattr(self, "cut", self.tunnel)),
                 (r"shell dumpsys connectivity", lambda: "\n".join(
                     ["Active default network: 100", "  NetworkAgentInfo{network{100} ni{MOBILE CONNECTED extra: }"]
                     + (["  NetworkAgentInfo{network{102} ni{VPN CONNECTED extra: } nc{[ OwnerUid: 10204 ]}"] if self.tunnel else [])
@@ -401,7 +422,8 @@ class Device:
                 (r"shell am force-stop .*gapsobserver", lambda: setattr(self, "observer", False)),
                 # One that went stays in Android's list of the last ones, as another kind of record.
                 (r"shell dumpsys notification", lambda: f"    StatusBarNotification(pkg={ADVANCED} user=UserHandle{{0}} id=7205 tag=null)"
-                    + (f"\n    NotificationRecord(0x1: pkg={ADVANCED} user=0 id=7205 tag=null)" if self.returns >= 3 and not self.tunnel else "")),
+                    + (f"\n    NotificationRecord(0x1: pkg={ADVANCED} user=0 id=7205 tag=null)" if self.returns >= 3 and not self.tunnel else "")
+                    + (f"\n    NotificationRecord(0x2: pkg={ADVANCED} user=0 id=7207 tag=null)" if self.tunnel and self.own and self.own_says() == "held" else "")),
                 (r"reboot", self.restart),
                 (r"shell dumpsys activity service", lambda: self.service(words)),
                 (r"shell am start .*network\.MainActivity", lambda: self.by_hand(x.get("start") == "true")),

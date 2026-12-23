@@ -58,6 +58,12 @@ internal object Notices {
          * ([org.visadahyu.datapavan.network.owner.OwnerStages.notice]), until the tunnel stops.
          */
         OWNERS(7_206, R.string.owners_title, R.string.owners_soon),
+
+        /**
+         * Android holds Advanced itself under the filter for the apps inside its VPN, so that none of them gets an answer
+         * ([OwnFilter]): until the phone restarts, or the tunnel stops.
+         */
+        CUT_OFF(7_207, R.string.cut_off_title, R.string.cut_off_text),
     }
 
     private const val CHANNEL = "network-unlock"

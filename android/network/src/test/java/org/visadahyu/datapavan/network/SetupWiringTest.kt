@@ -64,4 +64,19 @@ class SetupWiringTest {
             "lookForQuiet(moment, forRoutes, moment.again(waited, bounded = forRoutes || most != null))", "setUpAgain(forRoutes = forRoutes)",
         )
     }
+
+    /** Android's own fault: asked after a start and once a network comes, twice before a word, and forgotten with the tunnel. */
+    @Test
+    fun theFilterThatHoldsAdvancedIsAskedForAndSaid() {
+        body("start").has("active = true", "lookAtHalves()", "askOwnFilterLater()")
+        body("askOwnFilterLater").has("val stands = Notices.shown(this, Notices.Kind.CUT_OFF)", "if (!OwnFilter.asks(", "stands)) return", "for (at in OwnFilter.AT_MS) main.postDelayed(::askOwnFilter, ownFilterLook, at)")
+        body("askOwnFilter").has("ownFilterWaits = network == null", "measuring.execute {", "ownFilterOn(network)", "ownFilterSays(said)")
+        assertTrue("if (ownFilterWaits) main.postDelayed(::askOwnFilter, ownFilterLook, OwnFilter.AGAIN_MS)" in service)
+        body("ownFilterSays").has(
+            "val again = ownFilterHeld", "OwnFilter.notice(said, again, silent = TunnelState.leavesNoTrace)?.let",
+            "Notices.Kind.CUT_OFF, it)", "if (ownFilterHeld && !again) main.postDelayed(::askOwnFilter",
+        )
+        body("ownFilterOn").has("for (v4 in listOf(true, false))", "network.bindSocket(socket)", "Engine.nativeOwnFilter(it.fd, v4, beneath)")
+        body("close").has("removeCallbacksAndMessages(ownFilterLook)", "ownFilterHeld = false", "Notices.Kind.CUT_OFF, false)")
+    }
 }

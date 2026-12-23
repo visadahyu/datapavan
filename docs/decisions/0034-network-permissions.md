@@ -12,6 +12,8 @@
 - Amended by the maintainer on 2026-12-23, in the same section: the tunnel's routes are made whole again after an update at a
   moment in which no app moves anything, and each setup's cost to open connections is said («بله، با تکمیل ها», "yes, with the
   additions", to the coordinator's proposal).
+- Amended by the maintainer on 2026-12-23, in the same section: where Android's filter holds Advanced after an update all the same, the
+  user is told that the phone needs a restart.
 - Corrected on 2026-12-23, in the same section, where a second reading of Android's code, version by version, found the record wrong or
   short: which versions, what ends the filter's fault, and what is not known of a crash loop. No decision changes.
 - See also: [ADR 0045](0045-three-editions-of-one-app.md), decisions 9 and 10: the network part is a library that only
@@ -703,12 +705,25 @@ spaces the restarts of all apps' services by ten seconds, and from 13 on waits l
 line runs says nothing until the job does, some twenty minutes later, and later still where Android holds back the jobs of an app
 it gave up. Phones whose makers end background apps in ways of their own are not measured.
 
-**Not said to the user yet:** that an update which kept the chance above left Android's filter on Advanced, which cuts every app off
-until the phone restarts. From the outside it looks like any network without an answer, and Android's own "validated" may be old. What
-could tell it surely is a test on the phone itself: a datagram to the all-hosts group with a time to live of 0, which leaves no
-phone, comes back to its own socket by the network's interface, where the filter drops it and the socket's own count of drops says
-so. That is read in the kernel's and Android's code, not tried; it needs a call in the native library, a notice, and a run on each
-version with the filter on.
+**Where that filter holds Advanced all the same, the user is told once: "This phone needs a restart"** (`OwnFilter`, the engine's
+`own_filter`; the maintainer, 2026-12-23). An update that kept the chance above cuts every app off until the phone restarts, and from
+the outside that looks like any network without an answer. The phone alone is asked:
+- **How.** The network part sends three datagrams to the all-hosts group, with a time to live of 0, by a socket on the network beneath. The
+  kernel gives a copy back to that socket by the network's own interface, and lets none out (`ip_mc_output`, `ip6_finish_output2`). The filter
+  drops the copies by their interface, and the socket counts what was dropped. A fourth datagram goes by the loopback, which the filter
+  lets through: it brings the count, and shows that the socket works. *Read* in Linux 4.9 and 6.12 and in Android 10 to 16, and tried on
+  Linux 7.3 with a filter that does the same.
+- **What counts as a yes:** all three missing and counted as dropped, on a socket that works, twice in a row, two seconds apart. One
+  wrong yes costs a restart for nothing. What cannot be told is not said: with no network it waits for one, and where IPv4 says nothing it asks
+  by IPv6.
+- **When:** ten seconds, one minute and six minutes after a start of the tunnel, below Android 17, in the boot and within the day of an install
+  or update of Advanced; and wherever the notice of a run before still stands.
+- **The notice** names nothing that the user chose, so ADR 0047's profile does not silence it, as it does not that of [ADR
+  0066](0066-android-10s-lost-descriptors.md). After a wipe none comes. It goes with the tunnel, or once the phone says no. From Android 13 it needs
+  the user's leave for notifications, and without it nothing says it.
+- **Not taken:** whole routes at once on a phone that has 17's repair by its module. This test alone could tell, by a no after an install that
+  Android told of with the routes whole; but to find out takes the very risk that the halves avoid, and no app is told when Android has
+  heard of an install.
 
 **A connection that an app opened while the tunnel was off** goes on after it is back (run 51109419413, Android 10, 12, 14 and 15): an
 open UDP socket's datagrams go through Advanced like the app's others. A TCP connection opened in the last moments stalls, since
@@ -725,4 +740,7 @@ and Android's filter does not hold Advanced. In every case nothing leaves outsid
 end: so it was on Android 10, 12, 14 and 15 in runs 51109419413 and 51171190050, judged again by this rule. An app with no permission
 that keeps a session open in which Advanced would be installed halves nothing; and the routes come to be whole by the network part's
 own alarm. Since 2026-12-23 it shows too that this setup waits while an app sends, with an app routed and with none, that it comes at
-the end of its time all the same, and that a connection that rests lives through it, once by the network part's own five minutes. *Not run yet as built after the review:* those two, and an update after a "Force stop" and Advanced's launcher alone.
+the end of its time all the same, and that a connection that rests lives through it, once by the network part's own five minutes. And it
+brings Android's fault on purpose, by the broadcast of an install that root sends: the network part's own test must say no before and yes after,
+the notice must show, after each update the test must say what Android's own map says, and none of its datagrams may leave the
+phone. *Not run yet as built after the review:* those two, and an update after a "Force stop" and Advanced's launcher alone.

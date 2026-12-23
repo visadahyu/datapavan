@@ -51,6 +51,13 @@ internal object Engine {
      */
     external fun nativeRouteMtu(fd: Int): Int
 
+    /**
+     * Whether Android's filter for the apps inside a VPN holds the network part itself ([OwnFilter]): 1 where it does, 0 where not,
+     * -1 where that cannot be told. [fd] is a new UDP socket, of IPv4 where [v4], bound to the network beneath, whose interface is
+     * [network]; the caller keeps it open for the call, half a second at the most. Nothing leaves the phone; no engine needs to run.
+     */
+    external fun nativeOwnFilter(fd: Int, v4: Boolean, network: Int): Int
+
     /** The release month of the organisation table the engine reads, such as "2026-11", or "" for none. */
     external fun nativeOrganisations(): String
 

@@ -7197,3 +7197,109 @@ fn a_flood_of_lookups_holds_up_no_other_connection_nor_lookup() -> Outcome {
             Ok(())
         })
 }
+
+/// How many packets the namespace's "near" has sent (/proc/net/dev).
+fn sent_by_near() -> Result<u64, Box<dyn std::error::Error>> {
+    let text = std::fs::read_to_string("/proc/net/dev")?;
+    let line = text
+        .lines()
+        .find_map(|line| line.trim_start().strip_prefix("near:"))
+        .ok_or("no near in /proc/net/dev")?;
+    Ok(line
+        .split_whitespace()
+        .nth(9)
+        .ok_or("no count of sent packets")?
+        .parse()?)
+}
+
+/// What Android's filter for the apps inside a VPN does to a socket, as a filter of its own: what comes in passes by the
+/// loopback alone, or by nothing where not even that. Both run in the kernel's one place for a socket's filters
+/// (`sk_filter_trim_cap`).
+fn filtered(socket: &Socket, loopback: bool) -> io::Result<()> {
+    /// `SKF_AD_OFF + SKF_AD_IFINDEX` (linux/filter.h): the index of the interface a packet came in by.
+    const INTERFACE: u32 = 0xffff_f008;
+    let drop_all = socket2::SockFilter::new(0x06, 0, 0, 0);
+    if loopback {
+        socket.attach_filter(&[
+            socket2::SockFilter::new(0x20, 0, 0, INTERFACE),
+            socket2::SockFilter::new(0x15, 0, 1, 1),
+            socket2::SockFilter::new(0x06, 0, 0, u32::MAX),
+            drop_all,
+        ])
+    } else {
+        socket.attach_filter(&[drop_all])
+    }
+}
+
+/// The network part asks the phone alone whether Android's filter holds it (`own_filter`): yes and no are told apart, by IPv4 and
+/// by IPv6, a socket that hears nothing at all says neither, and not one of the datagrams leaves by the interface.
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn the_filter_that_holds_the_network_part_is_told_by_no_packet_that_leaves() -> Outcome {
+    if let Some(outcome) = in_namespace(
+        "the_filter_that_holds_the_network_part_is_told_by_no_packet_that_leaves",
+        &[],
+    ) {
+        return outcome;
+    }
+    let ip = |args: &[&str]| -> Outcome {
+        let done = Command::new("ip").args(args).status()?;
+        if done.success() {
+            Ok(())
+        } else {
+            Err(format!("ip {args:?}").into())
+        }
+    };
+    ip(&["route", "add", "224.0.0.0/4", "dev", "near"])?;
+    let near = nix::net::if_::if_nametoindex("near")?;
+    let socket = |v4: bool| {
+        Socket::new(
+            if v4 { Domain::IPV4 } else { Domain::IPV6 },
+            Type::DGRAM,
+            Some(Protocol::UDP),
+        )
+    };
+    // The kernel's own packets for IPv6's groups go first.
+    std::thread::sleep(Duration::from_secs(3));
+    let before = sent_by_near()?;
+    for v4 in [true, false] {
+        let free = socket(v4)?;
+        assert_eq!(
+            datapavan_net::own_filter::holds(&free, v4, near),
+            Some(false),
+            "no filter, v4 {v4}"
+        );
+        let held = socket(v4)?;
+        filtered(&held, true)?;
+        assert_eq!(
+            datapavan_net::own_filter::holds(&held, v4, near),
+            Some(true),
+            "the filter, v4 {v4}"
+        );
+        let deaf = socket(v4)?;
+        filtered(&deaf, false)?;
+        assert_eq!(
+            datapavan_net::own_filter::holds(&deaf, v4, near),
+            None,
+            "nothing at all comes, v4 {v4}"
+        );
+    }
+    assert_eq!(
+        sent_by_near()?,
+        before,
+        "a datagram of the test left by the interface"
+    );
+    // The count sees one that does leave.
+    let leaves = socket(true)?;
+    leaves.set_multicast_ttl_v4(1)?;
+    leaves.send_to(b"x", &SocketAddr::from(([224, 0, 0, 1], 9)).into())?;
+    assert_eq!(sent_by_near()?, before + 1);
+    // With no way to the group, as on a network without the IP version, it says nothing.
+    ip(&["route", "del", "224.0.0.0/4", "dev", "near"])?;
+    ip(&["route", "add", "unreachable", "224.0.0.0/4"])?;
+    assert_eq!(
+        datapavan_net::own_filter::holds(&socket(true)?, true, near),
+        None
+    );
+    Ok(())
+}
