@@ -20,8 +20,8 @@
   "sha256": "4fa607cbad4494a1971e91ee736b59248c7dc61ced22e7d3efd1b31b905c6f00"
  },
  "/ar/map/": {
-  "date": "2026-12-22",
-  "sha256": "bbf4c900fa25daa4da99c565132d1c10144262d7ff865c26329bc9273166a345"
+  "date": "2026-12-23",
+  "sha256": "fa75d47004f9dd2ba917eb3b76d81376fb763fe0f264b6b442372e3b66777f1d"
  },
  "/ar/news/": {
   "date": "2026-12-22",
@@ -228,8 +228,8 @@
   "sha256": "665cc099917422a263408ee8e86bbef6a23a370dbf3a2bf15abc81b0ecaf37f7"
  },
  "/de/map/": {
-  "date": "2026-12-21",
-  "sha256": "4e8ec7b103d22c853f8ebf9208adc1b2176217e30d526eca2a97cdb0c2de42ca"
+  "date": "2026-12-23",
+  "sha256": "4296295ec6a3aaa6760cce5da11c93785c8407ec7987ba6c690d4ebfa5e00dd9"
  },
  "/de/news/": {
   "date": "2026-12-21",
@@ -432,8 +432,8 @@
   "sha256": "4a5b2d53c0086cf8c957776481697d86f7acaecf244c017f37793c44d10cc2ae"
  },
  "/es/map/": {
-  "date": "2026-12-22",
-  "sha256": "4f87dbf2903ac793b7256ee6ef0c48cf411329e72bf4baef4fd14af4990eb808"
+  "date": "2026-12-23",
+  "sha256": "788c503ca640cdd124faa8e293093621c95ac4ee8811eeb98876e67947bbaf0f"
  },
  "/es/news/": {
   "date": "2026-12-22",
@@ -636,8 +636,8 @@
   "sha256": "8e8cd0fad0923a895f42f580091552ce9d83c90a47419e305c176dc83c1858cf"
  },
  "/fa/map/": {
-  "date": "2026-12-22",
-  "sha256": "8d0bd0f8582357d2ee2a54723a7684db0c1f57be0bd2cd897f6e429fe20e67dc"
+  "date": "2026-12-23",
+  "sha256": "f7a25306370522833e4bb00756547dfb1a10ac6af47d88fc48b519066d2eb7f6"
  },
  "/fa/news/": {
   "date": "2026-12-22",
@@ -840,8 +840,8 @@
   "sha256": "e6a765c74098b7e7e6448956a2000297e179fb87dcb24425e8ab0d7c7f16f22e"
  },
  "/fr/map/": {
-  "date": "2026-12-21",
-  "sha256": "e5a9c9dc42c536ef74f5c4bc9d2025f09e00526453c81e585394bdd2a6edaf77"
+  "date": "2026-12-23",
+  "sha256": "2402548ecafac18e8a659500ddf2b615ca4848979bd0b6c289562dc7538ef0c9"
  },
  "/fr/news/": {
   "date": "2026-12-21",
@@ -1232,8 +1232,8 @@
   "sha256": "e276124b9c8e77f0216fc2000100b9986ca1e852af26934f88e38234a9139dea"
  },
  "/map/": {
-  "date": "2026-12-21",
-  "sha256": "11983e8b4bbe4e8f1a3016c8ea40a599631f3283f09380425c5e51400f3d213d"
+  "date": "2026-12-23",
+  "sha256": "700478bca9d645a82df286604193220ec9f93ac9eea4d49bdafe0efc7f5b9e54"
  },
  "/news/": {
   "date": "2026-12-21",
@@ -1420,8 +1420,8 @@
   "sha256": "f4a8c4ba13315dbe1db83c806a8bd9ef387f3ef0e39ad643a06136c95cc259f7"
  },
  "/privacy/": {
-  "date": "2026-12-22",
-  "sha256": "652e2595f497225ed3f7f7ec5ffd48b69f49e585739ccc184ff39400e893162c"
+  "date": "2026-12-23",
+  "sha256": "dc4773f9254344c33e23ecf57f11cd20ccd6e8ac08ee19edb875d6e7c8a007e7"
  },
  "/ru/": {
   "date": "2026-12-13",
@@ -1436,8 +1436,8 @@
   "sha256": "d5cfcff15bc621657f57b090cbe635bd105d3eda49653ca645b68f4570ab14a9"
  },
  "/ru/map/": {
-  "date": "2026-12-22",
-  "sha256": "fc3682a220a14c545a5756b9b69883b25fccb450647a59a6dc99024a2573cad9"
+  "date": "2026-12-23",
+  "sha256": "31cdec763e922b60a0f236e784d08c4f7e5489c3f5ae449fea7235a88169028b"
  },
  "/ru/news/": {
   "date": "2026-12-22",
@@ -1627,6 +1627,10 @@
   "date": "2026-12-22",
   "sha256": "d7bebfbdc6c37834560cf39f1f34fa54b58625e56f6360fb1d930ba3f1bb595c"
  },
+ "/your-number/": {
+  "date": "2026-12-23",
+  "sha256": "2acf9928ba762087982df216e12d260ec13645c2a16cd482de4af4e70d4eeb5a"
+ },
  "/zh/": {
   "date": "2026-12-13",
   "sha256": "123c7e7e28293b5a7ee9f05097170d696d60b4958b0edbd971926c16f83fa900"
@@ -1640,8 +1644,8 @@
   "sha256": "cc2149a510800900737bfcdc355fc3c6274ed0114a298506385084e6bc209675"
  },
  "/zh/map/": {
-  "date": "2026-12-21",
-  "sha256": "703abaa248d6d81d7b7cd057c6c0e50fadadc43e527426b0293d1c5918c45b8b"
+  "date": "2026-12-23",
+  "sha256": "19666c55331fe21eda7e0e916883cbca2d4bf7465ca44d3da2dfaa9377a7cb45"
  },
  "/zh/news/": {
   "date": "2026-12-22",

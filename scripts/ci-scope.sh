@@ -375,6 +375,7 @@ emulator core/Cargo.lock
 emulator rust-toolchain.toml
 emulator scripts/verify-network.sh
 emulator scripts/verify-identity.sh
+emulator scripts/verify-sim.sh
 emulator scripts/identity-probe/src/org/visadahyu/datapavan/identityprobe/ProbeActivity.java
 emulator scripts/verify-profile.sh
 emulator scripts/verify-onboarding.sh

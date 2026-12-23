@@ -776,6 +776,12 @@ dump dns-refresh 8 10 >/dev/null
 # again, which resets what the ladder learned and keeps the keys (Resolver::set: the ways are the same), and a lookup
 # makes target-a's pair the way with its key of before, tried three times at most; and the lab's rotation ends only
 # once target-a answers through the relay with its new key (scripts/dnslab.sh rotate), as it did before its restart.
+# And the pairs are set once more after the rotation: another app's lookup during target-a's restart finds no target
+# behind the relay, and holds the pair as refused, for 5 to 10 s. By all signs one did on CI runs 51237755030 (Android 14)
+# and 51278494701 (Android 10), before the step's own lookup: that one never asked target-a, the check took the refusal's
+# hold for the 401's and its end for the new key's fetch, and the lookup it then expected by target-a's pair was the first
+# to meet the 401. Set again once target-a answers, the pair keeps no hold of the restart. The relay's log says what the
+# target answered each time (scripts/dnslab/odoh-server-go/lab.patch), and CI keeps it.
 for _ in 1 2 3; do
     dump dns-pairs "'lab-relay>lab-target-a'" >/dev/null
     dump dns-pairs default >/dev/null
@@ -784,11 +790,16 @@ for _ in 1 2 3; do
 done
 expect "target-a's pair is the way before its key rotates" "$(way)" "odoh lab-relay lab-target-a"
 "$LAB" rotate >/dev/null || fail "the lab's target-a did not rotate its key, or does not answer through the relay with its new key"
-target_b_mark=$(mark target-b)
-name=$(fresh)
-lookup "$name" >/dev/null
-asked target-b "$name" "$target_b_mark" || fail "after target-a's new key, the other pair did not carry $name"
+for _ in 1 2 3; do
+    dump dns-pairs "'lab-relay>lab-target-a'" >/dev/null
+    dump dns-pairs default >/dev/null
+    target_b_mark=$(mark target-b)
+    name=$(fresh)
+    lookup "$name" >/dev/null
+    [ "$(held)" -ge 1 ] && break
+done
 [ "$(held)" -ge 1 ] || fail "target-a's pair was not held after its 401"
+asked target-b "$name" "$target_b_mark" || fail "after target-a's new key, the other pair did not carry $name"
 ok "target-a's key rotated: the other pair carried the name ($(way)), held $(held)"
 # The fetch, eight to ten seconds after the 401: the hold ends once the new key is in.
 released=""

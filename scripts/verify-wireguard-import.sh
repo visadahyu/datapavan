@@ -45,6 +45,9 @@ HOST=10.0.2.2
 PEER_DIR="$ROOT/spikes/wireguard-core/peer"
 compose=(docker compose -f "$PEER_DIR/compose.yaml" -f "$PEER_DIR/compose.publish.yaml")
 WORK="$(mktemp -d)"
+# The dumps of tap_tag's searches that found nothing, which a failure keeps (adb-ui.sh's keep_evidence).
+CHECK_DUMPS=$WORK/dumps
+mkdir "$CHECK_DUMPS"
 SERVER=""
 PIN=""
 
@@ -123,35 +126,55 @@ network_screen() {
     sleep 1
     scroll_to_top
 }
-# Scrolls the network screen until the element whose resource-id is $1 shows, and taps it. One in the screen's lowest
-# eighth is moved up first, as tap_text does: CI's emulator has Android's gesture bar at the bottom edge, which takes a
-# tap there, where the local AVD has none (W7, part 3a: the check's first runs on CI failed at a way to choose and,
-# on an emulator like CI's, at the button that lets the apps go). One that lies wholly below the list's edge is in the
-# dump with empty bounds, "0 0 0 0" (CI run 50988501718, Android 10: the button under the one the screen ended on): it is
-# scrolled to, never taken for tapped. The tap is kept in $LAST_TAP for the failure's account.
+# Scrolls the network screen down until the element whose resource-id is $1 shows, and taps it. scripts/tap-tag-test.sh
+# holds it to what follows, on a made-up list.
+# - It goes by drag_up's half screens, which do not fling, never by swipe_up, whose flings went past the first
+#   configuration's Remove, drawn on the screen, to the list's foot (CI run 51278494701, Android 15: one of the two Remove
+#   buttons was seen just above the list's top, and none of the 30 dumps held the first's), as in scroll_to and
+#   verify-chain.sh's tap_tag before. At most 40, as scroll_to's: part 3a's blocking section put the tunnels' buttons
+#   past ten.
+# - No step is made on a dump that was not written: what that screen held is not known.
+# - An element in the screen's lowest eighth is moved up first, once, as tap_text does: CI's emulator has Android's
+#   gesture bar at the bottom edge, which takes a tap there, where the local AVD has none (W7, part 3a: the check's first
+#   runs on CI failed at a way to choose and, on an emulator like CI's, at the button that lets the apps go).
+# - One that lies wholly below the list's edge is in the dump with empty bounds, "0 0 0 0" (CI run 50988501718, Android
+#   10: the button under the one the screen ended on): it is scrolled to, never taken for tapped.
+# - The search ends where two half screens in a row changed nothing: the list's foot.
+# The tap is kept in $LAST_TAP for the failure's account; a search that found nothing says so on stderr, and its dumps
+# stay in $CHECK_DUMPS as tap-SEARCH-TAG.STEP.xml.
 LAST_TAP=""
+SEARCHES=0
 tap_tag() {
-    local bounds height
-    # Up to 30 half screens, as adb-ui.sh's scroll_to: part 3a's blocking section put the tunnels' buttons past ten.
-    for _ in $(seq 1 30); do
-        if has_id "$1"; then
-            bounds=$(id_bounds "$1")
-            height=$(adb shell wm size | tr -d '\r' | sed -n 's/.*x\([0-9]*\)$/\1/p' | tail -1)
-            if [ -n "$bounds" ] && [ "$(cut -d' ' -f4 <<<"$bounds")" -gt $((height * 7 / 8)) ]; then
-                set -- "$1" $bounds
-                adb shell input swipe $((($2 + $4) / 2)) $((height * 3 / 5)) $((($2 + $4) / 2)) $((height * 2 / 5)) 300
-                sleep 1
-                has_id "$1" || continue
-                bounds=$(id_bounds "$1")
-            fi
-            LAST_TAP="$1 at $bounds on a screen $height high"
-            # Nothing of it shows, so nothing was tapped: down by half a screen, which does not fling.
-            tap_dumped_id "$1" && return 0
-            drag_up
+    local bounds height step screen last="" same=0 raised="" read=0 kept
+    SEARCHES=$((SEARCHES + 1))
+    kept="tap-$SEARCHES-$1"
+    height=$(adb shell wm size | tr -d '\r' | sed -n 's/.*x\([0-9]*\)$/\1/p' | tail -1)
+    for step in $(seq 1 40); do
+        if ! dump_screen || ! screen=$(adb shell cat "$DUMP" 2>/dev/null) || [ -z "$screen" ]; then
+            sleep 1
             continue
         fi
-        swipe_up
+        read=$((read + 1))
+        printf '%s\n' "$screen" >"$CHECK_DUMPS/$kept.$step.xml"
+        if grep -qF "resource-id=\"$1\"" <<<"$screen"; then
+            bounds=$(id_bounds "$1")
+            if [ -z "$raised" ] && [ -n "$bounds" ] && [ "$(cut -d' ' -f4 <<<"$bounds")" -gt $((height * 7 / 8)) ]; then
+                raised=1
+                drag_up
+                continue
+            fi
+            LAST_TAP="$1 at $bounds on a screen $height high"
+            if tap_dumped_id "$1"; then
+                rm -f "${CHECK_DUMPS:?}/$kept".*.xml
+                return 0
+            fi
+        fi
+        if [ "$screen" = "$last" ]; then same=$((same + 1)); else same=0; fi
+        [ "$same" -lt 2 ] || break
+        last=$screen
+        drag_up
     done
+    echo "tap_tag: no $1 to tap in $read dumps, from where the search began down$([ "$same" -lt 2 ] || echo " to the list's foot")" >&2
     return 1
 }
 # The bounds of the element whose resource-id is $1 in the last dump, as "left top right bottom".
@@ -313,7 +336,7 @@ grep -q "Server: $HOST, port $WGLAB_PORT\." <<<"$shown" || fail "the confirmatio
 grep -q "10.77.0.2/32, fd77::2/128" <<<"$shown" || fail "the confirmation does not name the addresses"
 grep -q 'text="wg-import-one"' <<<"$shown" || fail "the configuration's name is not the file's"
 ! grep -qF "$WGLAB_PLAIN" <<<"$shown" || fail "the confirmation shows the private key"
-for _ in $(seq 1 8); do has_id "tunnel-app-$WORKLOAD" && break; swipe_up; done
+for _ in $(seq 1 16); do has_id "tunnel-app-$WORKLOAD" && break; drag_up; done
 ticked "tunnel-app-$WORKLOAD" || fail "the app the file names is not proposed"
 screen_has "Its way now: Directly" || fail "the proposed app's way now is not shown"
 # The confirmation survives the screen made anew (review M1 of the fix round): a name typed into it, then a rotation,
@@ -332,14 +355,14 @@ keyboard_away() {
 }
 keyboard_away
 within 5 screen_has 'wg-import-one-kept' || fail "the name typed into the confirmation does not show"
-# The confirmation and its name; with "ticked", the proposed app's tick too, which takes scrolling, and swipe_up's
-# lengths are the portrait screen's, so not in landscape.
+# The confirmation and its name; with "ticked", the proposed app's tick too, which takes scrolling (half screens that do
+# not fling, as tap_tag's), and drag_up's lengths are the portrait screen's, so not in landscape.
 recreated() {
     within 20 has_id tunnel-confirm || return 1
     keyboard_away
     screen_has 'wg-import-one-kept' || return 1
     [ "${1:-}" = ticked ] || return 0
-    for _ in $(seq 1 8); do has_id "tunnel-app-$WORKLOAD" && break; swipe_up; done
+    for _ in $(seq 1 16); do has_id "tunnel-app-$WORKLOAD" && break; drag_up; done
     ticked "tunnel-app-$WORKLOAD"
 }
 rotation=$(adb shell settings get system user_rotation | tr -d '\r')
@@ -745,11 +768,7 @@ sleep 3
 [ -z "$(sentinel_since)" ] || fail "on the locked phone the app whose configuration waits reached this computer directly"
 [ "$(flows_of "$WORKLOAD_UID" direct)" = "$direct_before" ] || fail "on the locked phone the waiting app has flows that went directly"
 grep -qx done <<<"$(workload_log)" || fail "the workload app did not run on the locked phone: the step above proves nothing"
-adb shell input keyevent KEYCODE_WAKEUP
-adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-sleep 1
-adb shell input text "$PIN"
-adb shell input keyevent KEYCODE_ENTER
+unlock_by_pin "$PIN" || fail "the phone's keyguard stayed after its PIN (it shows, it is on its way out: $(keyguard_state))"
 within 20 store_has 1 "name known set routes 1$" || fail "after the unlock the first configuration was not set: $(store_line 1)"
 within 10 notice_is none || fail "the notification stayed after the unlock: $(notice)"
 workload --es tcp 10.77.0.1:80
@@ -791,12 +810,7 @@ adb shell input keyevent KEYCODE_SLEEP
 sleep 3
 locked=$(probe open)
 own_locked=$(sed -n 's/^ *tunnel-opened 2 //p' <<<"$(dump tunnel-key-time)")
-adb shell input keyevent KEYCODE_WAKEUP
-adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-sleep 1
-adb shell input text "$PIN"
-adb shell input keyevent KEYCODE_ENTER
-sleep 2
+unlock_by_pin "$PIN" || fail "the phone's keyguard stayed after its PIN (it shows, it is on its way out: $(keyguard_state))"
 unlocked=$(probe open)
 probe clear >/dev/null
 adb shell locksettings clear --old "$PIN" >/dev/null && PIN=""

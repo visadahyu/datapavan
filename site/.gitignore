@@ -4,3 +4,5 @@ data/changes.json
 resources/
 # Written by scripts/guides.py from data/tools/guide*.tsv and the network part's strings (scripts/build-site.sh).
 content/guides/
+# Written by scripts/number-page.py from the app's strings and docs/YOUR-NUMBER.md (scripts/build-site.sh).
+content/your-number/

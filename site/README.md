@@ -12,6 +12,9 @@ size and fingerprint; Datapavan Advanced's download shows once `advanced_apk` is
 - `content/categories/`: the news's categories' pages, written by the build from `data/text` (`news_cat`,
   `news_cat_desc`) in the order of `hugo.toml`'s `news_categories`; served at `/news/category/<key>/`.
 - `content/privacy/`: written by the build from `PRIVACY.md`, which stays the one source.
+- `content/your-number/`: "Your number and your SIM" (ADR 0050, decision 3), written by the build
+  (`scripts/number-page.py`) from the app's strings and the table of sources in `docs/YOUR-NUMBER.md`, so that the app and
+  the site say the same. In English only until those strings are translated.
 - `layouts/`, `assets/style.css`: the pages. The drawing is `layouts/_partials/drawing-*.html`.
 - `static/`: fonts under the SIL Open Font License 1.1 (`static/fonts/LICENSES.txt`), images, `security.txt`. Chinese uses
   the phone's own fonts. `static/images` comes from `scripts/store-images.sh`, except the link-preview card

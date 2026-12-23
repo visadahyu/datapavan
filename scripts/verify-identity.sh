@@ -119,7 +119,7 @@ expect() {
     echo "ok: $1"
 }
 
-# The phone's page from its top to the identity button, its last item: every text on it, one per line. Each dump is
+# The phone's page from its top to the identity button, which only the button of the page on the SIM follows: every text on it, one per line. Each dump is
 # kept in $SCREENS, as phone-<reading>-<half screen>.xml.
 PAGE_TEXTS=""
 PAGE_READINGS=0

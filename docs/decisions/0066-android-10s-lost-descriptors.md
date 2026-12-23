@@ -1,7 +1,7 @@
 # 0066. Android 10's lost descriptors: what is still asked of it, and until when
 
-- Status: Proposed (the maintainer accepted its core on 2026-12-22, «بله، ساخته شود», and decision 5's way through the
-  tool the same day, «بله، از ابزار»; the text waits for their reading)
+- Status: Accepted (by the maintainer on 2026-12-23, with the strings of its screens: «بله، هر شش», "yes, all six"; its core on
+  2026-12-22, «بله، ساخته شود», and decision 5's way through the tool the same day, «بله، از ابزار»)
 - Date: 2026-12-22
 - Decided by: the maintainer, on the options and measurements of 2026-12-22. This record was drafted with AI help.
 - Builds on: ADRs [0003](0003-minimum-android-10.md), [0035](0035-wireguard-upstream.md) (question 7),
@@ -72,7 +72,10 @@ hundred apps by published counts; about two for a phone in ordinary use, an esti
    before its data went. That time is taken at the phone's own rate, read once from the first whole day of one run; until
    then at 16,000 a day, and for 16,000 at most, so that nothing is stopped by a guess. Above 2,000 the screens say that the
    count is not whole and advise a restart. Not asking at all until the restart was weighed: the user's tool is itself such
-   an app, so every user of one would have had no connection until then.
+   an app, so every user of one would have had no connection until then. Accepted by the maintainer on 2026-12-23 («بله، ادامه
+   پیدا کند», "yes, let it go on") for the update from 0.2.1 without a restart: a phone up for more than a day is told at once to
+   restart and has 8,000 questions left. What it costs: a phone that 0.2.1 had brought near the limit can still reach it
+   once, and Android then starts again by itself, as with 0.2.1.
 7. **The user is told once,** at 16,000 questions or two days before the stop at the phone's own rate, whichever comes first,
    and once more when it comes: one notification, and lines in "Now" and the checklist. The first line is the
    repair: a system update may hold it. Then the restart, by what day, and on the screens what the stop changes for this

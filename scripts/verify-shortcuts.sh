@@ -3,7 +3,8 @@
 # debug build of Datapavan installed. Android must list the three shortcuts with their English labels,
 # and each one, started with the very intent and flags that Android hands the launcher, must open its
 # screen: the plan without the navigation bar, the apps and data use with their tab selected. Back
-# from the plan must lead to the summary. It changes nothing on the device apart from the app's own
+# from the plan must lead to the summary. The plan's action sent to a running Datapavan must open the plan in place of an
+# open page of the phone's. It changes nothing on the device apart from the app's own
 # language, which start_audit sets to English as every other script does.
 #
 #   scripts/verify-shortcuts.sh
@@ -104,6 +105,23 @@ echo "ok: the plan shortcut opens the plan"
 adb shell input keyevent KEYCODE_BACK
 wait_until selected_id nav-summary || fail "back from the plan did not lead to the summary"
 echo "ok: back from the plan leads to the summary"
+
+# One of the shortcuts' actions sent to Datapavan while it runs (MainActivity.onNewIntent), as another app can send it: the
+# plan takes the place of a page opened from the phone's page, which otherwise stays in front of it. NEW_TASK and
+# SINGLE_TOP, and no CLEAR_TASK, which starts the screen anew, as a launcher does.
+plan_action=$(grep -A8 'android:shortcutId="plan"' "$XML" | sed -n 's/.*android:action="\([^"]*\)".*/\1/p' | head -1)
+[ -n "$plan_action" ] || fail "shortcuts.xml gives the plan no action"
+for page in identity number; do
+    open_tab phone || fail "no phone destination"
+    scroll_to_id "$page-open" || fail "no button of the $page page on the phone's page"
+    tap_id "$page-open" || fail "the button of the $page page could not be tapped"
+    within 10 has_id "$page-page" || fail "the $page page did not open"
+    start_w -a "$plan_action" -f 0x30000000 -n "$PKG/.MainActivity" >/dev/null
+    wait_until has_id plan || fail "the plan's action left the $page page in front of the plan"
+    adb shell input keyevent KEYCODE_BACK
+    wait_until selected_id nav-summary || fail "back from the plan did not lead to the summary, after the $page page"
+    echo "ok: the plan's action, sent while the $page page is open, opens the plan in its place"
+done
 
 no_crash_since "$run_mark" || fail "$(crash_said $? verify-shortcuts.sh "$PKG")"
 echo "ok: no crash"

@@ -14,7 +14,8 @@
 - Amended by the maintainer on 2026-12-22, on BH10's first measured rows (decision 1's rule and the Consequences; «بله، ادعا
   نکن», "yes, claim nothing", to the coordinator's proposal; the section "Amended by the maintainer on 2026-12-22"), and
   again that day on their review (decision 1's stores, package source, shell and levels; «بله، هر دو», "yes, both"; the
-  section after it).
+  section after it); and on 2026-12-23, two sentences («بله، هر دو»): when the SIM is
+  read (decision 1), and that airplane mode alone leaves calls over Wi-Fi to the operator (decision 3).
 
 ## Context
 
@@ -154,7 +155,7 @@ permissions Android gave it.
   person chose that app and it can control the phone (amended 2026-12-22).
 - **A filter in the app list,** "Installed by the phone's software", ordered by install time, with the installer
   and its package on each row.
-- **The SIM, at the time of the audit,** on the same view: the operator's name as the SIM gives it, the carrier
+- **The SIM, when its card is shown,** on the same view, read again at each return to it (amended on 2026-12-23): the operator's name as the SIM gives it, the carrier
   name, MCC and MNC, and country, of the default SIM. The view says plainly that Android does not record which SIM
   was in the phone when an app was installed, and that a second SIM is not shown.
 - **A self-check line:** Datapavan holds no carrier privileges (`hasCarrierPrivileges`), as it should not.
@@ -209,7 +210,8 @@ permissions Android gave it.
   - **cannot:** read end-to-end encrypted messages or the content of encrypted connections, or, in Android's own
     code, start a call through the SIM without a prompt;
   - **signs to know:** a sudden loss of signal and SMS can mean a SIM swap, which the FBI advises people to watch
-    for; airplane mode stops the phone's contact with the mobile network.
+    for; airplane mode turns off the phone's mobile radio, but with Wi-Fi on, calls over Wi-Fi can still go through the
+    operator, so turn Wi-Fi off too (amended on 2026-12-23).
 - **Translated as ADR 0030 says,** in the eight languages, one model translating and two reviewing alone. These are
   care texts and get the closest reading. Each claim on the page cites the source this ADR cites for it.
 

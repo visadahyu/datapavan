@@ -23,7 +23,8 @@ Basic and Advanced are free for everyone. A person at risk can keep Basic alone,
 checks from outside. The two share one version line (the maintainer, 2026-11-14): the release out is Datapavan
 Basic 0.1.2, and the first release of Advanced is Datapavan Advanced 0.2.1, built from the same commit as Datapavan
 Basic 0.2.1 (0.2.0 was tagged and never released: [CHANGELOG.md](CHANGELOG.md)). The milestones keep their numbers: v0.1, the audit, is Basic; v0.2's network part, v0.3's
-blocking and v0.4's reports land in Advanced, and what of them needs no network comes to Basic as well.
+blocking and v0.4's reports land in Advanced, and what of them needs no network comes to Basic as well. A milestone's
+number is not a release's: the release 0.3.0, "behaviour", belongs to the milestone v0.2, and v0.3's blocking is not in it.
 
 ---
 
@@ -132,7 +133,7 @@ Datapavan Advanced, while Datapavan Basic keeps the audit with no internet
 name and recognises apps' own encrypted DNS (ADR 0045, decision 11). Before this version
 starts, a spike picked the packet engine on 2026-11-07: Android's own TCP stack reached through rewritten addresses, in Rust ([ADR 0012](docs/decisions/0012-packet-engine.md)). Design: [docs/VPN.md](docs/VPN.md).
 
-Two releases, each of use on its own (the maintainer, 2026-11-09: a release with the connection log alone
+Several releases, each of use on its own (the maintainer, 2026-11-09, then of two: a release with the connection log alone
 would leave out everyone who already runs a VPN or a circumvention tool, since Android allows one VPN at a
 time, and every release costs an offline signing session and texts reviewed in eight languages):
 
@@ -151,13 +152,20 @@ time, and every release costs an offline signing session and texts reviewed in e
    behaviour flagged (W8's part 2b) is not in 0.2.0: its thresholds need sessions of real apps on the
    A40 and the maintainer's word.
    A public transparency log of the releases (Sigsum, [ADR 0043](docs/decisions/0043-release-integrity-and-repository-controls.md))
-   is not in 0.2.0 either: it comes with 0.2.2, under an ADR that adds checking its proofs in the app and a monitor of
+   is not in 0.2.0 either: it comes with 0.3.0, under an ADR that adds checking its proofs in the app and a monitor of
    the log (the maintainer's decision D3 of W9's part 4, 2026-11-30).
-2. **Datapavan Advanced 0.2.2, behaviour:** the sensor log, the cross-checks and the learned traffic shapes, planned in
-   [DESIGN.md §13.3](docs/DESIGN.md#133-v022-behaviour) (2026-12-13); what of them needs no network comes to Datapavan Basic 0.2.2 as well. Their
+2. **Datapavan Basic and Advanced 0.2.2, a small update that comes next** (the maintainer, 2026-12-23): what
+   [CHANGELOG.md](CHANGELOG.md) lists under Unreleased, with what is merged before its cut. In Advanced, the tunnel comes
+   back after its process died or after an update, an update's fault of Android's is passed by, Android 10's lost
+   descriptors are counted ([ADR 0066](docs/decisions/0066-android-10s-lost-descriptors.md)), a clear forgets the names it
+   left, and names are answered faster where a way of encrypted DNS is down; in both editions, what the phone's own
+   software installed, the SIM's operator and the page "Your number and your SIM" (see "Mobile operators and SIM cards"
+   below).
+3. **Datapavan Advanced 0.3.0, behaviour** (called 0.2.2 until 2026-12-23): the sensor log, the cross-checks and the learned traffic shapes, planned in
+   [DESIGN.md §13.3](docs/DESIGN.md#133-v030-behaviour) (2026-12-13); what of them needs no network comes to Datapavan Basic 0.3.0 as well. Their
    feasibility spikes come first, so 0.2.0 does not wait for their results. They were planned as 0.2.1, a number that
    went to the release of 0.2.0's fix (2026-12-11).
-3. **After 0.2.2, a provider's WireGuard configuration in a few taps** (proposed on 2026-12-15; an ADR comes first).
+4. **After 0.3.0, a provider's WireGuard configuration in a few taps** (proposed on 2026-12-15; an ADR comes first).
    Today the user makes the file on the provider's account page, downloads it and imports it into Advanced. Two steps
    would make this nearly automatic, with Datapavan never holding the provider's password:
    - for every provider, the tool's guide opens the provider's own download page in the user's browser, the user signs
@@ -167,7 +175,7 @@ time, and every release costs an offline signing session and texts reviewed in e
      provider's terms let another app register keys is read first, provider by provider.
 
    Never: storing a provider's password, driving its sign-in page, or solving its CAPTCHAs.
-4. **After 0.2.2, a check of the user's own network** (proposed on 2026-12-15; research and an ADR come first). In
+5. **After 0.3.0, a check of the user's own network** (proposed on 2026-12-15; research and an ADR come first). In
    Advanced, it says whether the network the phone is on blocks or tampers with connections, and how: names changed in
    DNS, server names refused in TLS, addresses blocked, QUIC or other UDP refused, transfers cut or slowed after a few
    kilobytes. From that it says which kinds of tunnel are likely to pass, matches them against the table of tools, and
@@ -185,7 +193,7 @@ time, and every release costs an offline signing session and texts reviewed in e
 The milestones of 0.2.0, W1 to W9, with what each must show before it counts as done, are in
 [DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools).
 
-Where it stands on 2026-12-22: the four items before W1 are drafted (ADRs
+Where it stands on 2026-12-23: the four items before W1 are drafted (ADRs
 [0034](docs/decisions/0034-network-permissions.md), [0035](docs/decisions/0035-wireguard-upstream.md) and
 [0036](docs/decisions/0036-ip-to-organisation-dataset.md), accepted; the table of tools in `data/tools/`).
 W1, the network part's skeleton, and W2, the packet engine in the product, are in `main`: every app's traffic passes
@@ -255,16 +263,17 @@ on 2026-12-09), and the special access Android 10 does not let the audit read, w
 ([ADR 0059](docs/decisions/0059-special-access-android-10-cannot-read.md), accepted by the maintainer on 2026-12-10).
 Their later steps, B and a watcher of the ops, are studied in the maintainer's notes of 2026-12-10; B's prototype is
 built on the branch `next`, to be decided after 0.2.1.
-The four records that 0.2.2's BH2 waited for were accepted by the maintainer on 2026-12-15, after their audit: the sensor log
+The four records that 0.3.0's BH2 waited for were accepted by the maintainer on 2026-12-15, after their audit: the sensor log
 and the grant over USB ([ADR 0060](docs/decisions/0060-sensor-log-and-the-usb-grant.md)), traffic shapes and the
 destination split ([ADR 0061](docs/decisions/0061-traffic-shapes-and-the-destination-split.md)), ranges for kinds of
 app from the lab ([ADR 0028](docs/decisions/0028-ranges-for-kinds-of-app-from-the-lab.md)) and the transparency log
 ([ADR 0062](docs/decisions/0062-transparency-log-of-releases.md)). On 2026-12-22 the maintainer accepted amendments
-to two of 0.2.2's records: ADR 0060, on silence, calls and the grant's reach, and
-[ADR 0050](docs/decisions/0050-operators-and-sim-cards.md), on when an app is said to be installed by the phone's own software. That finding
+to two records: ADR 0060, 0.3.0's, on silence, calls and the grant's reach, and
+[ADR 0050](docs/decisions/0050-operators-and-sim-cards.md), 0.2.2's, on when an app is said to be installed by the phone's own software. That finding
 is built and on `gate2` since 2026-12-22, its rule held against what Android 10 to 16 record of 19 kinds of install
-([the record](docs/spikes/2026-12-bh10-install-sources.md)); the SIM's operator, the page "Your number and your SIM" and Advanced's
-marks come next.
+([the record](docs/spikes/2026-12-bh10-install-sources.md)); the SIM's operator and the page "Your number and your SIM" are there since
+2026-12-23, and Advanced's marks come next. On 2026-12-23 the maintainer accepted
+[ADR 0066](docs/decisions/0066-android-10s-lost-descriptors.md), on what is still asked of an Android 10 that loses descriptors.
 
 The items, in order:
 
@@ -274,7 +283,7 @@ The items, in order:
   the phone's network: no inbound access from the VPN provider's network, and proxy-like behaviour,
   including the tool's own, is flagged. Per-tool guides for proxy mode.
 - Apps that bypass Datapavan's resolver are flagged; TLS fingerprints identify the client library.
-- A sensor activity log: when the microphone recorded or the camera was on, and whether the screen was off. Outside the app only counts appear: the summary notification's minutes of use while the screen was off, and an opt-in notice that names no app (ADR 0025's list of what may show outside the app, amended for 0.2.2). Android hides which app records, so the app is inferred from what was on screen and which services ran. A feasibility spike comes first.
+- A sensor activity log: when the microphone recorded or the camera was on, and whether the screen was off. Outside the app only counts appear: the summary notification's minutes of use while the screen was off, and an opt-in notice that names no app (ADR 0025's list of what may show outside the app, amended for 0.3.0). Android hides which app records, so the app is inferred from what was on screen and which services ran. A feasibility spike comes first.
 - Apps that keep their own always-on connection instead of the system push service are flagged.
 - An optional advanced mode, granted once over USB, reads Android's own record of each app's last use of the microphone and cameras, and of each app's last read of the clipboard (its time, never what it held; the amendment of 2026-12-19), and names the app where that record rules out every other; Android's history of that use, which the same permission can open on Android 11 to 16 to an app built for it, is not read, and the build refuses the means (the amendment of 2026-12-22) ([ADR 0060](docs/decisions/0060-sensor-log-and-the-usb-grant.md)).
 - Cross-checks report contradictions: our sensor log against Android's record, and Android's per-app data accounting against what the VPN saw.
@@ -344,15 +353,15 @@ and SMS permissions without asking, and makers and operators can install apps in
 phone number receives its SMS login codes. No app without system privileges can see a SIM's applets or what it
 does, and Datapavan says so.
 
-The first two items below were planned for 0.2.0 and are not in it; their release is not yet set.
+The first two items below were planned for 0.2.0 and are not in it; they come with 0.2.2.
 
-- **Datapavan Basic, after 0.2.0:** the apps installed by the phone's own software, with the installer, the package that
+- **Datapavan Basic 0.2.2:** the apps installed by the phone's own software, with the installer, the package that
   actually ran the install and the date, as their own finding, in place of today's "Not from a known app store",
   which wrongly suggests a modified copy for them; the SIM's operator at the time of the audit; and a page, "Your
   number and your SIM", in the app and on the website: passkeys, authenticator apps and each messenger's own second
   step rather than SMS codes, a SIM PIN, and what a SIM and an operator can and cannot do. No new permission.
-- **Datapavan Advanced, after 0.2.0:** operator and maker apps' traffic shown like any app's, marked by how the app came.
-- **Datapavan Basic and Advanced 0.2.2:** the SIM Toolkit, with the name the SIM gave it, and the carrier apps a SIM
+- **Datapavan Advanced 0.2.2:** the same, and operator and maker apps' traffic shown like any app's, marked by how the app came.
+- **Datapavan Basic and Advanced, in a release not yet set** (neither 0.2.2 nor 0.3.0's plan): the SIM Toolkit, with the name the SIM gave it, and the carrier apps a SIM
   switched on, in plain words with their limits, once the lab has measured them.
 - **The lab:** with a lab SIM only, never a personal one, on lab phones under consent for each device and session:
   install sources with and without a SIM, the carrier apps a SIM enables, the SIM Toolkit's label, type-0 messages
