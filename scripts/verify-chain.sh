@@ -1014,11 +1014,20 @@ workload_reaches() {
     for _ in $(seq 1 20); do [ "$(workload_log | grep -c "^tcp $HOST:$PORT pong$" || true)" -gt "$before" ] && return 0; sleep 1; done
     return 1
 }
+# A change of the list is made at its end, "Done", or as the screen is left (ADR 0041, amended on 2026-12-22): the app's own start
+# would else race with it (Android 14, CI run 51209061008).
+left_out_made() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" </dev/null | tr -d '\r' | grep -q '^ *left-out-turn none waits false$'; }
+left_out_done() {
+    # The button that opened the list, above it.
+    scroll_to_top
+    scroll_to "Done" && tap_text "Done" || fail "the list of apps to leave out has no Done"
+    within 30 left_out_made || fail "the change of the apps left out was not made"
+}
 start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
 seen=$(workload_flows_now)
 tap_text "Choose apps to leave out" || fail "the screen has no button to leave apps out"
 tap_text "Datapavan workload" || fail "the workload app is not in the list of apps to leave out"
-sleep 2
+left_out_done
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come back after an app was left out"
 scroll_to_top
@@ -1028,8 +1037,10 @@ fresh=$(new_workload_flows "$seen")
 [ -z "$fresh" ] || fail "the network part still saw the left-out app's traffic: $(head -3 <<<"$fresh" | tr '\n' ';')"
 echo "ok: an app left out on the screen reaches the server without the network part seeing it"
 seen=$(workload_flows_now)
+scroll_to_top
+scroll_to "Choose apps to leave out" && tap_text "Choose apps to leave out" || fail "the screen has no button to open the list again"
 tap_text "Datapavan workload" || fail "the workload app could not be taken back"
-sleep 2
+left_out_done
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come back after the app was taken back"
 scroll_to_top

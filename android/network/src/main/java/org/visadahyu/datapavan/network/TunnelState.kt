@@ -39,7 +39,7 @@ internal object TunnelState {
      * file made after the wipe would say so (ADR 0047, decision 7, amended on 2026-12-22). [heldReturn] is the service's word for
      * a return that holds every app.
      */
-    private val leavesNoTrace: Boolean get() = Frozen.on || heldReturn
+    internal val leavesNoTrace: Boolean get() = Frozen.on || heldReturn
 
     @Volatile
     var heldReturn = false

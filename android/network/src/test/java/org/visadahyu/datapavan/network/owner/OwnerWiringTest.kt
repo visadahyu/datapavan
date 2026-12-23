@@ -139,4 +139,15 @@ class OwnerWiringTest {
         code("chain/Tools.kt").has("private fun ownerOf(", "Owners.uid(connectivity, OsConstants.IPPROTO_TCP, local, remote, search = true)")
         body("ownerUid").has("Owners.uid(")
     }
+
+    /** Nothing of the count is written while a tunnel runs on after a wipe or came back after one, nor on a phone that loses nothing. */
+    @Test
+    fun theCountLeavesNoTraceAfterAWipe() {
+        val owners = java.io.File("src/main/java/org/visadahyu/datapavan/network/owner/Owners.kt").readText()
+        assertTrue("settings.state == SealedSettings.State.OPEN && !TunnelState.leavesNoTrace" in owners)
+        assertTrue("if (!TunnelState.leavesNoTrace && found.kept)" in owners)
+        assertTrue("if (leak != null && !losing) return" in owners)
+        val state = java.io.File("src/main/java/org/visadahyu/datapavan/network/TunnelState.kt").readText()
+        assertTrue("internal val leavesNoTrace: Boolean get() = Frozen.on || heldReturn" in state)
+    }
 }

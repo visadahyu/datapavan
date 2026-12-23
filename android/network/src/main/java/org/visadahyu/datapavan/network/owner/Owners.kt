@@ -335,7 +335,7 @@ internal object Owners {
     private fun read(context: Context): OwnerLeak.Found {
         keptReading(context)?.let { return it }
         val found = OwnerLeak.ofPhone()
-        if (!Frozen.on && found.kept) {
+        if (!TunnelState.leavesNoTrace && found.kept) {
             val settings = SealedSettings.of(context)
             settings.afterOpen {
                 settings.section(Stores.NETWORK_STATE).edit {
@@ -354,8 +354,8 @@ internal object Owners {
         private val section get() = settings.section(Stores.NETWORK_STATE)
         override val boot: Int by lazy { TunnelState.boot(context) }
 
-        // While a tunnel runs on after a wipe (Frozen) nothing is written: a count left behind would tell of it.
-        override val opened: Boolean get() = settings.state == SealedSettings.State.OPEN && !Frozen.on
+        // While a tunnel runs on after a wipe, or came back after one, nothing is written: a count left behind would tell of it.
+        override val opened: Boolean get() = settings.state == SealedSettings.State.OPEN && !TunnelState.leavesNoTrace
         override fun read(): OwnerQuestions.Kept? = if (section.contains(COUNT)) {
             OwnerQuestions.Kept(
                 boot = section.getInt(COUNT_BOOT, -1),
@@ -371,15 +371,19 @@ internal object Owners {
             null
         }
 
-        override fun write(kept: OwnerQuestions.Kept) = section.edit {
-            putInt(COUNT_BOOT, kept.boot)
-            putLong(COUNT, kept.upTo)
-            putLong(COUNT_BEGAN, kept.began)
-            putLong(COUNT_UNTIL, kept.until)
-            putLong(COUNT_STARTED, kept.started)
-            putLong(COUNT_MISSED, kept.missedMs)
-            putLong(COUNT_A_DAY, kept.perDay)
-            putInt(COUNT_TOLD, kept.told)
+        override fun write(kept: OwnerQuestions.Kept) {
+            // A phone that is known to lose nothing has no count to keep: a debug build's is in memory alone there.
+            if (leak != null && !losing) return
+            section.edit {
+                putInt(COUNT_BOOT, kept.boot)
+                putLong(COUNT, kept.upTo)
+                putLong(COUNT_BEGAN, kept.began)
+                putLong(COUNT_UNTIL, kept.until)
+                putLong(COUNT_STARTED, kept.started)
+                putLong(COUNT_MISSED, kept.missedMs)
+                putLong(COUNT_A_DAY, kept.perDay)
+                putInt(COUNT_TOLD, kept.told)
+            }
         }
     }
 
