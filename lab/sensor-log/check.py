@@ -112,13 +112,13 @@ CASES = [
     ("two-cam-mic", False, False, "emulator phone fixture", "one app's camera in front, another's recording"),
     # Before any call of the run, so that none is behind what it shows.
     ("net-quiet", False, False, "emulator", "nothing, beside net-taken and net-missed: the phone's own apps' connections (traffic)"),
-    ("gsm-call-voice", False, True, "emulator", "the phone's own call (adb emu gsm), VOICE_COMMUNICATION, screen off"),
-    ("gsm-call-mic", False, True, "emulator", "the phone's own call, MIC, screen off"),
     # The sealed history's cases (its review, 2026-12-23): what a recording is written as that lies on both sides of a call, that
-    # is made in pieces, and that ends just before a call or begins just after one.
+    # is made in pieces, and that ends just before a call or begins just after one. The run waits before each until no call before it can touch it (run.sh, after_calls).
     ("gsm-span", False, True, "emulator", "a recording that begins before the phone's own call and ends after it, screen on"),
     ("gsm-pieces", False, True, "emulator", "a recorder in pieces of five seconds, some of them in the phone's own call"),
     ("gsm-near", False, False, "emulator", "a recording that ends seconds before the phone's own call, and one that begins seconds after it"),
+    ("gsm-call-voice", False, True, "emulator", "the phone's own call (adb emu gsm), VOICE_COMMUNICATION, screen off"),
+    ("gsm-call-mic", False, True, "emulator", "the phone's own call, MIC, screen off"),
     ("net-taken", False, False, "emulator", "a call from an unknown number, taken: the phone's own apps' connections (traffic)"),
     ("net-missed", False, False, "emulator", "a call from an unknown number, not taken: the same (traffic)"),
     ("comm-none-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION and a recording, no traffic, screen off"),
@@ -410,12 +410,14 @@ def verdict(session, timeline, events, exclude, rule=RULE, window=WINDOW_MS):
     return "no-call", "none"
 
 
-def silence_matches(own, observed, near=TOLERANCE_MS, glimpse=300):
+def silence_matches(own, observed, near=TOLERANCE_MS, glimpse=300, sound=None):
     """Whether the log's silenced states are the ones Android gave the fixture's own recording: each state the fixture
     read is the log's within 1 s of when it read it, and each state of the log the fixture could have read is one it
     read within 1 s. The fixture reads its state after each 100 ms chunk, the first a little later still, so a state
     the log holds for less than `glimpse` ms before that first read is one the fixture could not see (two apps at once:
-    Android gives the first app audio until the second's recording starts)."""
+    Android gives the first app audio until the second's recording starts). Android 11 can hold the fixture's first read back for
+    seconds while a call silences it: a silence that the log ends before that read is one the fixture's samples must bear out,
+    none of them having had sound (`sound` False)."""
     own = [(t, s) for t, s in own if s is not None]
     observed = [(t, s) for t, s in observed if s is not None]
     if not own or not observed:
@@ -438,6 +440,8 @@ def silence_matches(own, observed, near=TOLERANCE_MS, glimpse=300):
     for i, (t, s) in enumerate(observed):
         until = observed[i + 1][0] if i + 1 < len(observed) else None
         if t < first_read and until is not None and until - t < glimpse:
+            continue
+        if s is True and sound is False and until is not None and until <= first_read:
             continue
         if s not in around(own, max(t, first_read)):
             return False
@@ -462,12 +466,16 @@ def androids_own(run, uses, sessions):
 
 
 # What the sealed history holds of a use, in this check's own words (ADR 0060, decision 3). A use whose edge lies between ten
-# seconds before the ring and ten after the call's end, or begun within two minutes after it, has no time; SURE_MS is how far the run's
-# own times of a call can be from Android's, over which the check does not say. Uses of one sensor that follow each other
-# within ten seconds and have the same app first are one; between NEAR_CALL_MS less and more a second, either will do.
+# seconds before the ring and ten after the call's end, or begun within two minutes after it, has no time; SURE_MS is how far the
+# run's own times of a call can be from Android's, over which the check does not say. Uses of one sensor that follow each other
+# within ten seconds are one where one app made them; two apps' may be one, since the log cannot know, but then the row names both.
+# A gap within a second of the ten may be read either way.
 NEAR_CALL_MS = 10_000
 AFTER_CALL_MS = 120_000
 SURE_MS = 3_000
+# The cases made for this criterion, and how many recordings each is: the first two one row each, the third none.
+SPAN_CASES = {"gsm-span": 1, "gsm-pieces": 12}
+NEAR_CASE = "gsm-near"
 
 
 def whole_uses(sessions):
@@ -493,24 +501,34 @@ def first_app(use):
     return next((c[0] for c in use["cands"] if c[2] == "granted"), None)
 
 
-def chains(uses):
-    """The uses as the history should have them: each a list of the pieces that follow each other, and whether that is sure."""
-    out = []
-    for use in sorted(uses, key=lambda u: u["start"]):
-        def follows(chain, sure):
-            last = chain["uses"][-1]
-            gap = use["start"] - last["end"]
-            return (last["kind"], last["sensor"]) == (use["kind"], use["sensor"]) and first_app(last) == first_app(use) and \
-                (-900 <= gap <= NEAR_CALL_MS - 1000 if sure else -2000 <= gap <= NEAR_CALL_MS + 1000)
-        before = next((c for c in out if c["uses"][-1]["end"] is not None and follows(c, True)), None)
-        if before is not None:
-            before["uses"].append(use)
-            continue
-        for c in out:
-            if c["uses"][-1]["end"] is not None and follows(c, False):
-                c["sure"] = False
-        out.append({"uses": [use], "sure": not any(c["uses"][-1]["end"] is not None and follows(c, False) for c in out)})
-    return out
+def link(one, then):
+    """Whether `then` goes on from `one` in the history: `must`, `may` or None."""
+    gap = then["start"] - (one["end"] or 0)
+    if (one["kind"], one["sensor"]) != (then["kind"], then["sensor"]) or then["start"] < one["start"] or then["n"] == one["n"] \
+            or (then["end"] or 0) < (one["end"] or 0) or not -2000 <= gap <= NEAR_CALL_MS + 1000:
+        return None
+    same = one["made_by"] == then["made_by"] if one["made_by"] and then["made_by"] else first_app(one) == first_app(then)
+    return "must" if same and -900 <= gap <= NEAR_CALL_MS - 1000 else "may"
+
+
+def paths(uses, start, end):
+    """Every run of uses, each going on from the last, that begins at start and ends at end: the nearest to both first."""
+    found = []
+
+    def walk(path):
+        if abs(path[-1]["end"] - end) <= TOLERANCE_MS:
+            found.append(path)
+        for then in uses:
+            if then["end"] <= end + TOLERANCE_MS and link(path[-1], then):
+                walk(path + [then])
+    for use in uses:
+        if abs(use["start"] - start) <= TOLERANCE_MS:
+            walk([use])
+    # The history has the very moments of the log's sessions, so of two at once the row is the one's whose they are.
+    off = [(abs(p[0]["start"] - start) + abs(p[-1]["end"] - end)) // 20 for p in found]
+    found = [p for p, far in zip(found, off) if far == min(off)]
+    # And then those that one app made, so that a row is taken for two apps' only where it must be.
+    return sorted(found, key=lambda p: (-sum(link(a, b) == "must" for a, b in zip(p, p[1:])), -len(p)))
 
 
 def in_a_call(start, end, calls):
@@ -525,12 +543,12 @@ def in_a_call(start, end, calls):
     return verdict
 
 
-def history_faults(sessions, rows, calls, today, offset):
+def history_faults(sessions, rows, calls, today, offset, made=None):
     """What the history's rows have wrong against the log's own sessions and the run's calls (each from its ring to its end): a
     use with no row that should have one; a row that is no use's, or one's that a call touches; a recorder's pieces in more rows
-    than one; a row's day, edges, silence or apps; and any record of a day, which is not over, nor did the log run for six hours
-    of it."""
-    faults = []
+    than one, or some left out; a row's day, edges, silence or apps; and any record of a day, which is not over, nor did the log
+    run for six hours of it. `made`: which app made a session, by its number, where the fixture says so."""
+    faults, made = [], made or {}
     for row in rows:
         if row.get("what") != "session":
             faults.append(f"a day's record ({row.get('what')}, day {row.get('day')}), though the log ran for less than six hours of a day"
@@ -547,46 +565,109 @@ def history_faults(sessions, rows, calls, today, offset):
             timed.append(row)
         else:
             same.update({k: row[k] for k in ("end", "ended_by", "screen_end", "lock_end")})
-    uses = [dict(u, sensor=u["key"] if u["kind"] == "camera" else u.get("source")) for u in whole_uses(sessions) if u["end"] is not None]
-    left = list(timed)
-    for chain in chains(uses):
-        first, last = chain["uses"][0], chain["uses"][-1]
-        name = f"{first['kind']} {first['sensor']} {first['start']} to {last['end']}" + (f", in {len(chain['uses'])} pieces" if len(chain["uses"]) > 1 else "")
+    uses = [dict(u, sensor=u["key"] if u["kind"] == "camera" else u.get("source"), made_by=made.get(u["n"], (None,))[0])
+            for u in whole_uses(sessions) if u["end"] is not None]
+    uses.sort(key=lambda u: u["start"])
+    row_of = {}
 
-        def like(row):
-            return (row["kind"], row["sensor"]) == (first["kind"], first["sensor"]) and abs(row["start"] - first["start"]) <= TOLERANCE_MS \
-                and abs(row["end"] - last["end"]) <= TOLERANCE_MS
-        row = next((r for r in left if like(r)), None)
-        touched = in_a_call(first["start"], last["end"], calls)
-        if row is None:
-            if touched is False and chain["sure"]:
-                faults.append(f"no row like {name}")
-            continue
-        left.remove(row)
-        if touched:
-            faults.append(f"{name}, which a call touches, is in the history with its times")
-            continue
+    def told(path):
+        return f"{path[0]['kind']} {path[0]['sensor']} {path[0]['start']} to {path[-1]['end']}" + (f", in {len(path)} pieces" if len(path) > 1 else "")
+
+    def wrong(row, path):
+        """What the row says otherwise than the uses it would be of."""
+        first, last, name, out = path[0], path[-1], told(path), []
         for key in ("started_by", "screen_start", "lock_start"):
             if row.get(key) != first.get(key):
-                faults.append(f"{name}: {key} is {row.get(key)}, the log's {first.get(key)}")
+                out.append(f"{name}: {key} is {row.get(key)}, the log's {first.get(key)}")
         for key in ("ended_by", "screen_end", "lock_end"):
             if row.get(key) != last.get(key):
-                faults.append(f"{name}: {key} is {row.get(key)}, the log's {last.get(key)}")
+                out.append(f"{name}: {key} is {row.get(key)}, the log's {last.get(key)}")
         beside = any(rung - NEAR_CALL_MS - SURE_MS <= last["end"] and over + NEAR_CALL_MS + SURE_MS >= first["start"] for rung, over in calls)
-        states = {v for u in chain["uses"] for _, v in u["silenced_list"]}
+        states = {v for u in path for _, v in u["silenced_list"]}
         silence = "-" if first["kind"] == "camera" else "NEVER" if states == {False} else "THROUGHOUT" if states == {True} else "PARTLY"
         if beside:
             # What a call silenced is not said: so none, where the uses had sound away from it, as every one of the run's cases has.
             silence = "NEVER" if first["kind"] == "mic" and False in states else silence
         if row["silence"] != silence:
-            faults.append(f"{name}: its silence is {row['silence']}, the log's {silence}")
-        told = [c[0] for c in parse_candidates(row["candidates"])]
-        if len(chain["uses"]) == 1 and row["candidates"] != first.get("candidates"):
-            faults.append(f"{name}: its apps are {row['candidates']}, the log's {first.get('candidates')}")
-        elif told[:1] != [first_app(first)] and first_app(first) is not None:
-            faults.append(f"{name}: its first app is {told[:1]}, the log's {first_app(first)}")
-    faults += [f"a row is no use's: {row['kind']} {row['sensor']} {row['start']} to {row['end']}" for row in left]
+            out.append(f"{name}: its silence is {row['silence']}, the log's {silence}")
+        apps = [c[0] for c in parse_candidates(row["candidates"])]
+        if len(path) == 1:
+            if row["candidates"] != first.get("candidates"):
+                out.append(f"{name}: its apps are {row['candidates']}, the log's {first.get('candidates')}")
+            return out
+        firsts = {first_app(u) for u in path}
+        if len(firsts) == 1 and firsts != {None} and apps[:1] != list(firsts):
+            out.append(f"{name}: its first app is {apps[:1]}, the log's {first_app(first)}")
+        for u in path:
+            # The app that made a piece away from any call is named, whoever made the others.
+            if u["made_by"] and u["made_by"] not in apps and in_a_call(u["start"], u["start"], calls) is False:
+                out.append(f"{name}: {u['made_by']}, which made a piece of it, is not among its apps")
+        return out
+
+    for row in timed:
+        free = [u for u in uses if (u["kind"], u["sensor"]) == (row["kind"], row["sensor"]) and u["n"] not in row_of]
+        fits = paths(free, row["start"], row["end"])
+        if not fits:
+            faults.append(f"a row is no use's: {row['kind']} {row['sensor']} {row['start']} to {row['end']}")
+            continue
+        path = next((p for p in fits if not wrong(row, p)), fits[0])
+        for u in path:
+            row_of[u["n"]] = row
+        if in_a_call(path[0]["start"], path[-1]["end"], calls):
+            faults.append(f"{told(path)}, which a call touches, is in the history with its times")
+        else:
+            faults += wrong(row, path)
+    # One app's pieces are in one row, or a call touches the whole of them and none is.
+    for one in uses:
+        then = next((u for u in uses if link(one, u) == "must"), None)
+        if then is not None and row_of.get(one["n"]) is not row_of.get(then["n"]):
+            faults.append(f"the pieces of one recorder are apart in the history: {told([one])}, and {told([then])}")
+    left = [u for u in uses if u["n"] not in row_of]
+    while left:
+        path = [left.pop(0)]
+        while True:
+            then = next((u for u in left if link(path[-1], u) == "must"), None)
+            if then is None:
+                break
+            left.remove(then)
+            path.append(then)
+        # With another that may go on from it, or it from that, a call may touch the two.
+        beside = [u for u in uses if u["n"] not in row_of and (link(path[-1], u) or link(u, path[0]))]
+        if in_a_call(path[0]["start"], path[-1]["end"], calls) is False and all(in_a_call(u["start"], u["end"], calls) is False for u in beside):
+            faults.append(f"no row like {told(path)}")
     return faults
+
+
+def cases_that_show(sessions, calls, made):
+    """The cases made for the history that show nothing, since another call lies too near them or too far, each with why; and what
+    each of the others showed. `calls`: each by its case, its ring and its end."""
+    faults, shown = [], []
+    uses = {u["n"]: u for u in whole_uses(sessions) if u["end"] is not None}
+    for case in (*SPAN_CASES, NEAR_CASE):
+        mine = sorted((uses[n] for n, (_, c) in made.items() if c == case and n in uses), key=lambda u: u["start"])
+        own = [(rung, over) for c, rung, over in calls if c == case]
+        others = [(rung, over) for c, rung, over in calls if c != case]
+        if not mine:
+            continue
+        if not own:
+            faults.append(f"{case} shows nothing: its call is not in the run")
+        elif case in SPAN_CASES:
+            start, end = mine[0]["start"], mine[-1]["end"]
+            if len(mine) < SPAN_CASES[case]:
+                shown.append(f"{case} not judged as a whole, {len(mine)} of its {SPAN_CASES[case]} recordings being logged")
+            elif in_a_call(start, end, own + others) is not False:
+                faults.append(f"{case} shows nothing: a call lies at its edge, or ended less than two minutes before it")
+            elif not (start < own[0][0] and own[0][1] < end):
+                faults.append(f"{case} shows nothing: its call is not within it")
+            else:
+                shown.append(f"{case} across its call")
+        else:
+            for u in mine:
+                if in_a_call(u["start"], u["end"], own) is not True or in_a_call(u["start"], u["end"], others) is not False:
+                    faults.append(f"{case} shows nothing of the recording at {u['start']}: its own call alone is to touch it")
+            if not any(f.startswith(case) for f in faults):
+                shown.append(f"{case}, {len(mine)} beside its call")
+    return faults, shown
 
 
 def call_network(out, raw):
@@ -601,6 +682,9 @@ def call_network(out, raw):
                 apps.setdefault(p[2], []).append(p[1])
             elif len(p) == 4 and p[0] == "stretch":
                 stretches.append((p[1], int(p[2]), int(p[3])))
+            elif len(p) == 5 and p[0] == "phone-call":
+                # Each call of the run, whatever its case: what opened within ten seconds of its ring.
+                stretches.append((f"ring:{p[1]}", int(p[2]), int(p[2]) + 10_000))
     for line in raw.splitlines():
         p = line.split()
         flow, at = (next((x.split("=", 1)[1] for x in p if x.startswith(k)), None) for k in ("flow=", "at="))
@@ -609,12 +693,15 @@ def call_network(out, raw):
             if known is None or int(at.split("-")[0]) < known[0]:
                 opened[flow] = (int(at.split("-")[0]), p[2])
     rows = []
+    if opened:
+        # The whole of the log, the control: that an app opened none in a stretch says something only where it opened some in the run.
+        stretches.append(("whole-log", min(at for at, _ in opened.values()), max(at for at, _ in opened.values()) + 1))
     for case, start, end in stretches:
         inside = [(at, uid) for at, uid in opened.values() if start <= at < end]
         for uid, names in sorted(apps.items(), key=lambda a: a[1]):
             seconds = sorted((at - start) / 1000 for at, u in inside if u == uid)
-            rows.append({"stretch": case, "seconds": (end - start) // 1000, "app": "+".join(sorted(names)), "connections": len(seconds),
-                         "opened_at_s": ",".join(f"{s:.1f}" for s in seconds) or "-"})
+            rows.append({"stretch": case, "seconds": (end - start) // 1000, "app": "+".join(sorted(set(names))), "connections": len(seconds),
+                         "opened_at_s": ",".join(f"{s:.1f}" for s in seconds) if seconds and case != "whole-log" else "-"})
         others = [uid for _, uid in inside if uid not in apps]
         rows.append({"stretch": case, "seconds": (end - start) // 1000, "app": f"{len(set(others))} others", "connections": len(others), "opened_at_s": "-"})
     write_tsv(os.path.join(out, "call-network.tsv"), rows, ["stretch", "seconds", "app", "connections", "opened_at_s"])
@@ -651,6 +738,8 @@ def check(out, quiet=False):
                 calls_up[p[1]] = len(p) > 2 and "2" in p[2].split(",")
     rows, rule_rows, problems, notes = [], [], [], []
     matched = set()
+    # Which app made each session, and in which case, by the fixture's own word.
+    made = {}
     counts = {k: [0, 0] for k in ("logged", "times", "silenced", "candidates", "first", "calls", "no_false_call", "refused")}
     # Why a recording was not logged, reported beside criterion 1, which counts it either way: Android's own list held it
     # nowhere where the fixture's reading of its own recording's configuration found none (Android 10's emulator image,
@@ -728,6 +817,7 @@ def check(out, quiet=False):
             continue
         s = min(candidates, key=lambda s: abs(s["start"] - lo))
         matched.add(s["n"])
+        made[s["n"]] = (u["pkg"], case)
         counts["logged"][0] += 1
         row["observer"] = s["n"]
         if excusable and first_listed(u) is not None and first_listed(u) - hi > TOLERANCE_MS:
@@ -754,7 +844,7 @@ def check(out, quiet=False):
             o_first, o_ever = silenced_summary(s["silenced_list"])
             row["observer_silenced"] = s.get("silenced", "")
             counts["silenced"][1] += 1
-            ok = silence_matches(own, s["silenced_list"])
+            ok = silence_matches(own, s["silenced_list"], sound=int(u.get("nonzero") or 0) > 0)
             row["silenced_ok"] = ok
             if ok:
                 counts["silenced"][0] += 1
@@ -949,15 +1039,19 @@ def check(out, quiet=False):
                     p = line.split()
                     # One that nobody took is no call (ADR 0060, decision 8), and has no time of an answer.
                     if len(p) == 5 and p[0] == "phone-call" and p[3] != "0":
-                        calls.append((int(p[2]), int(p[4])))
+                        calls.append((p[1], int(p[2]), int(p[4])))
+            shown = []
             if head is None:
                 faults = ["the history did not open"]
             else:
-                faults = history_faults(parts, rows_read, calls, int(head["today"]), int(head["offset_ms"]))
+                faults = history_faults(parts, rows_read, [(rung, over) for _, rung, over in calls], int(head["today"]), int(head["offset_ms"]), made)
+                nothing, shown = cases_that_show(parts, calls, made)
+                faults += nothing
             for fault in faults:
                 fail("6 history", fault)
             lines.append(f"{'FAIL' if faults else 'PASS'} 6 the history holds the uses no call touched, each once, and no other: "
-                         f"{sum(row.get('what') == 'session' for row in rows_read)} rows with times, {len(calls)} calls of the phone's")
+                         f"{sum(row.get('what') == 'session' for row in rows_read)} rows with times, {len(calls)} calls of the phone's"
+                         + (f"; {'; '.join(shown)}" if shown else ""))
         network = os.path.join(out, "call-network.tsv")
         if os.path.exists(network):
             with open(network, encoding="utf-8") as f:
@@ -1237,6 +1331,7 @@ def self_test():
             assert expected in mutated and "FAIL 1 every session logged: 6 of 7" in mutated, mutated
         # The history against the product's sessions: right as it is, and each way it can be wrong.
         run_text_now = open(os.path.join(out, "run.txt")).read()
+        fixture_text_now = open(os.path.join(out, "fixture.log")).read()
         def logged(n, key, start, end, in_call="NO", use=None, silenced="false", kind="mic", apps=good, by=("SENSOR", "SENSOR"), source="MIC"):
             return (f"sensor-session n={n} kind={kind} key={key} " + (f"source={source} silenced={start}:{silenced} " if kind == "mic" else "") +
                     f"start={start} end={end} screen_start=on lock_start=unlocked screen_end=off lock_end=locked during_call={'false' if in_call == 'NO' else 'true'} "
@@ -1271,7 +1366,7 @@ def self_test():
                 ("a camera's lost", rows_right[:1] + rows_right[2:], "problem 6 history: no row like camera 0"),
                 ("the pieces' lost", rows_right[:3] + rows_right[4:], f"problem 6 history: no row like mic MIC {t0 + 680_000} to {t0 + 730_000}, in 4 pieces"),
                 ("the pieces apart, with a gap where the call was", rows_right[:3] + [sealed("MIC", t0 + 680_000, t0 + 690_000)] + rows_right[4:],
-                 "problem 6 history: a row is no use's: mic MIC"),
+                 "problem 6 history: the pieces of one recorder are apart in the history: mic MIC"),
                 ("one that ends seconds before the call, with its times", rows_right + [sealed("CAMCORDER", t0 + 650_000, t0 + 696_000)],
                  "which a call touches, is in the history with its times"),
                 ("one that begins seconds after it", rows_right + [sealed("CAMCORDER", t0 + 717_000, t0 + 760_000)], "which a call touches, is in the history with its times"),
@@ -1299,9 +1394,88 @@ def self_test():
             mutated = open(os.path.join(out, "summary.txt")).read()
             assert right in mutated and ("FAIL 6" in mutated) == (no_fault not in right), f"{what}:\n{mutated}"
         os.remove(os.path.join(out, "history.txt"))
+        # By who made them, as the fixture says, over run 51299149039's own shapes: gaps of 9.05 and 8.8 s; two apps at once, then one
+        # of them again 9.8 s later, which the log cannot tell from the other's.
+        two = f"{FIX}/fgs-typed/granted;{FIX2}/fgs-typed/granted"
+        back = f"{FIX2}/fgs-typed/granted;{FIX}/in-use/granted"
+
+        def of(lines):
+            with open(os.path.join(out, "observer.txt"), "w") as f:
+                f.write("\n".join(lines) + "\n")
+            return read_observer(os.path.join(out, "observer.txt"))[0]
+
+        def judged(lines, rows_now, made, calls=()):
+            return history_faults(of(lines), [fields(x) for x in rows_now], list(calls), t0 // 86_400_000, 3_600_000, made)
+        three = [logged(1, 11, t0, t0 + 4000), logged(2, 12, t0 + 13_050, t0 + 17_000), logged(3, 13, t0 + 25_800, t0 + 29_800)]
+        one = {n: (FIX, "x") for n in "123"}
+        assert judged(three, [sealed("MIC", t0, t0 + 29_800)], one) == []
+        assert judged(three, [sealed("MIC", t0, t0 + 4000), sealed("MIC", t0 + 13_050, t0 + 29_800)], one) == []
+        assert "apart" in judged(three, [sealed("MIC", t0, t0 + 17_000), sealed("MIC", t0 + 25_800, t0 + 29_800)], one)[0]
+        assert "apart" in judged(three, [sealed("MIC", t0, t0 + 17_000)], one)[0]
+        assert "no row like" in judged(three, [sealed("MIC", t0 + 13_050, t0 + 29_800)], one)[0]
+        far = [logged(1, 11, t0, t0 + 4000), logged(2, 12, t0 + 15_100, t0 + 19_000)]
+        assert "a row is no use's" in judged(far, [sealed("MIC", t0, t0 + 19_000)], one)[0]
+        both = [logged(1, 11, t0, t0 + 6000, apps=back), logged(2, 12, t0 + 80, t0 + 6100, apps=two), logged(3, 13, t0 + 15_850, t0 + 21_800, apps=back)]
+        whose = {"1": (FIX, "x"), "2": (FIX2, "x"), "3": (FIX2, "y")}
+        for joined, alone in ((sealed("MIC", t0, t0 + 21_800, apps=back), sealed("MIC", t0 + 80, t0 + 6100, apps=two)),
+                              (sealed("MIC", t0 + 80, t0 + 21_800, apps=two), sealed("MIC", t0, t0 + 6000, apps=back))):
+            assert judged(both, [joined, alone], whose) == [], judged(both, [joined, alone], whose)
+        lost = judged(both, [sealed("MIC", t0, t0 + 21_800, apps=f"{FIX2}/fgs-typed/granted"), sealed("MIC", t0 + 80, t0 + 6100, apps=two)], whose)
+        assert len(lost) == 1 and f"{FIX}, which made a piece of it, is not among its apps" in lost[0], lost
+        # Two apps' at once, seconds apart, and one app's whose apps are ranked otherwise: the first may be apart, the second not.
+        near = [logged(1, 11, t0, t0 + 6000, apps=two), logged(2, 12, t0 + 8000, t0 + 9000, apps=back)]
+        rows_now = [sealed("MIC", t0, t0 + 6000, apps=two), sealed("MIC", t0 + 8000, t0 + 9000, apps=back)]
+        assert judged(near, rows_now, {"1": (FIX, "x"), "2": (FIX2, "x")}) == []
+        assert "apart" in judged(near, rows_now, {"1": (FIX, "x"), "2": (FIX, "x")})[0]
+        # Where the fixture does not say who, the first of the apps does.
+        assert judged([near[0], logged(2, 12, t0 + 8000, t0 + 9000, apps="x/fgs/granted")], [rows_now[0], sealed("MIC", t0 + 8000, t0 + 9000, apps="x/fgs/granted")], {}) == []
+        assert "apart" in judged([near[0], logged(2, 12, t0 + 8000, t0 + 9000, apps=two)], [rows_now[0], sealed("MIC", t0 + 8000, t0 + 9000, apps=two)], {})[0]
+        # Two of the same moments, whichever row comes first.
+        twins = [logged(1, 11, t0, t0 + 6000, apps=two), logged(2, 12, t0, t0 + 6000, apps=back)]
+        for turned in (1, -1):
+            assert judged(twins, [sealed("MIC", t0, t0 + 6000, apps=apps) for apps in (two, back)[::turned]], {}) == []
+        # A use that another call may touch through one that may go on from it is not missed; without the call it is.
+        assert judged(far[:1] + [logged(2, 12, t0 + 14_500, t0 + 60_000)], [], one, [(t0 + 58_000, t0 + 70_000)]) == []
+        assert len(judged(far[:1] + [logged(2, 12, t0 + 14_500, t0 + 60_000)], [], one)) == 2
+        after = [logged(1, 11, t0 - 15_000, t0 + 150_000), logged(2, 12, t0 + 160_500, t0 + 170_000)]
+        assert judged(after, [], one, [(t0 - 20_000, t0 - 10_000)]) == []
+        assert len(judged(after[1:], [], one, [(t0 - 20_000, t0 - 10_000)])) == 1
+        # The cases made for the history must show something: their own call where it is to be, and no other near.
+        pieces = [logged(i, 100 + i, t0 + 5200 * i, t0 + 5200 * i + 5000) for i in range(1, 13)]
+        mine = {str(i): (FIX, "gsm-pieces") for i in range(1, 13)}
+        call_in = ("gsm-pieces", t0 + 20_000, t0 + 33_000)
+        assert cases_that_show(of(pieces), [call_in], mine) == ([], ["gsm-pieces across its call"])
+        assert "less than two minutes before" in cases_that_show(of(pieces), [("gsm-span", t0 - 60_000, t0 - 40_000), call_in], mine)[0][0]
+        assert "its call is not in the run" in cases_that_show(of(pieces), [], mine)[0][0]
+        assert "not within it" in cases_that_show(of(pieces), [("gsm-pieces", t0 + 90_000, t0 + 100_000)], mine)[0][0]
+        assert cases_that_show(of(pieces[:3]), [call_in], mine)[1] == ["gsm-pieces not judged as a whole, 3 of its 12 recordings being logged"]
+        beside = [logged(1, 11, t0, t0 + 12_000), logged(2, 12, t0 + 30_000, t0 + 42_000)]
+        of_near = {n: (FIX, "gsm-near") for n in "12"}
+        assert cases_that_show(of(beside), [("gsm-near", t0 + 16_000, t0 + 26_000)], of_near) == ([], ["gsm-near, 2 beside its call"])
+        assert len(cases_that_show(of(beside), [("gsm-pieces", t0 - 60_000, t0 - 30_000), ("gsm-near", t0 + 16_000, t0 + 26_000)], of_near)[0]) == 2
+        assert len(cases_that_show(of(beside), [("gsm-near", t0 + 40_000, t0 + 50_000)], of_near)[0]) == 1
+        # And the whole of the check says so, by the fixture's own case.
+        with open(os.path.join(out, "fixture.log"), "w") as f:
+            f.write(fixture_text_now + fx(t0, f"case=gsm-span pkg={FIX} where=fgs-visible kind=mic source=MIC session=90 start={t0 + 200_000} started={t0 + 200_010} "
+                                          f"end={t0 + 260_000} stopped={t0 + 260_010} silenced={t0 + 200_100}:false bytes=1 nonzero=1 result=ok"))
+        for before, right in (("", no_fault + "1 rows with times, 1 calls of the phone's; gsm-span across its call"),
+                              (f"phone-call gsm-near {t0 + 150_000} {t0 + 151_000} {t0 + 160_000}\n", "problem 6 history: gsm-span shows nothing")):
+            for name, text in (("run.txt", run_text_now + before + f"phone-call gsm-span {t0 + 215_000} {t0 + 217_000} {t0 + 230_000}\n"),
+                               ("observer.txt", logged(1, 90, t0 + 200_005, t0 + 260_005) + "\n"),
+                               ("history.txt", f"sensor-history open today={t0 // 86_400_000} offset_ms=3600000\n" +
+                                ("" if before else sealed("MIC", t0 + 200_005, t0 + 260_005) + "\n"))):
+                with open(os.path.join(out, name), "w") as f:
+                    f.write(text)
+            check(out, quiet=True)
+            mutated = open(os.path.join(out, "summary.txt")).read()
+            assert right in mutated, mutated
+        os.remove(os.path.join(out, "history.txt"))
+        with open(os.path.join(out, "fixture.log"), "w") as f:
+            f.write(fixture_text_now)
         # What the phone's own apps connected to around the calls: the app, when and how many, and no address in any file.
         with open(os.path.join(out, "run.txt"), "w") as f:
             f.write(run_text_now + f"stretch net-quiet {t0} {t0 + 80000}\nstretch net-taken {t0 + 100000} {t0 + 180000}\n"
+                    f"phone-call net-taken {t0 + 100_200} {t0 + 105_000} {t0 + 119_000}\n"
                     "phone-app com.example.dialer 10077\nphone-app com.google.android.gms 10066\nphone-app com.google.android.gsf 10066\n")
 
         def record(protocol, uid, flow, at, name="secret.example"):
@@ -1312,6 +1486,8 @@ def self_test():
         kept = open(os.path.join(out, "call-network.tsv")).read()
         assert "net-quiet\t80\tcom.google.android.gms+com.google.android.gsf\t1\t1.0\n" in kept, kept
         assert "net-taken\t80\tcom.example.dialer\t1\t1.2\n" in kept and "net-taken\t80\tcom.google.android.gms+com.google.android.gsf\t1\t3.0\n" in kept, kept
+        assert "ring:net-taken\t10\tcom.example.dialer\t1\t1.0\n" in kept and "ring:net-taken\t10\tcom.google.android.gms+com.google.android.gsf\t1\t2.8\n" in kept, kept
+        assert "whole-log\t103\tcom.google.android.gms+com.google.android.gsf\t3\t-\n" in kept, kept
         assert "net-taken\t80\t1 others\t1\t-\n" in kept and "203.0" not in kept and "secret" not in kept, kept
         check(out, quiet=True)
         summary = open(os.path.join(out, "summary.txt")).read()
@@ -1387,6 +1563,12 @@ def self_test():
         assert not silence_matches([(4773, True)], [(4591, False)])
         assert not silence_matches([(4773, True)], [(4000, False), (4723, True)])
         assert not silence_matches([(1000, False)], [(1000, False), (3000, True)])
+        # Android 11 held the first read back for 5.7 s of a call's silence (run 51299149039): borne out by samples without sound alone.
+        late = ([(5698, False)], [(2, True), (5601, False)])
+        assert silence_matches(*late, sound=False) and not silence_matches(*late, sound=True) and not silence_matches(*late)
+        assert not silence_matches([(5698, False)], [(2, False), (4000, True), (6900, False)], sound=False)
+        assert not silence_matches([(5698, True)], [(2, False), (5601, True)], sound=False), "a sound that the samples do not have"
+        assert not silence_matches([(1000, False)], [(900, False), (3000, True), (6000, False)], sound=False), "a silence while the fixture read"
         # A manual call's session: the screen off, MODE_IN_COMMUNICATION, another app's two-way traffic in its windows.
         with open(os.path.join(out, "run.txt"), "a") as f:
             f.write(f"mark manual-call {t0 + 100000} {t0 + 112000}\n")

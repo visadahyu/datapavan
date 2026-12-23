@@ -662,19 +662,30 @@ case_gsm_call_mic() { gsm_call gsm-call-mic mic; }
 # What the sealed history must not tell (check.py, criterion 6; the review of the history, 2026-12-23): a recording that runs on
 # both sides of a call; a recorder in pieces of five seconds, some of them in the call; and one recording that ends seconds
 # before a call and one that begins seconds after it.
+# Each waits first until the last call lies so far back that it touches nothing of it: two minutes, and the seconds by which the
+# run's times can be off (check.py, SURE_MS). In run 51299149039 they did not, and none of the three showed anything.
+after_calls() {
+    local last
+    last=$(awk '$1 == "phone-call" { print $5 }' "$OUT/run.txt" | tail -n 1)
+    [ -n "$last" ] || return 0
+    while [ $(($(device_ms) - last)) -lt 126000 ]; do sleep 2; done
+}
 case_gsm_span() {
+    after_calls
     fgs gsm-span mic --es seconds 60
-    sleep 14
+    sleep 17
     ring_and_end gsm-span 2 10
     wait_done gsm-span 1 60
 }
 case_gsm_pieces() {
+    after_calls
     fgs gsm-pieces mic --es millis 5000 --es pieces 12
-    sleep 14
+    sleep 17
     ring_and_end gsm-pieces 2 10
     wait_done gsm-pieces 1 70
 }
 case_gsm_near() {
+    after_calls
     fgs gsm-near mic --es seconds 12
     wait_done gsm-near 1 30
     sleep 2
