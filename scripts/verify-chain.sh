@@ -840,7 +840,8 @@ start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
 UDP_SWITCH="Send UDP through Datapavan test tool too"
 screen_says "The proxy of Datapavan test tool asks for a password, so other apps on this phone cannot use it." ||
     fail "the chain screen did not say that the tool's proxy now asks for a password"
-tap_text "$UDP_SWITCH" || fail "the chain screen has no switch for UDP"
+# Until it reads on: a tap can be lost, and the datagram then goes nowhere, as it should (CI run 51351879734, Android 12).
+choose "$UDP_SWITCH" || fail "the switch for UDP did not come on, on the chain screen: it reads \"$(row_state "$UDP_SWITCH")\""
 sleep 2
 log=$(work --es udp "$NAMED:$((PORT + 1))")
 grep -q "^udp $NAMED:$((PORT + 1)) echo$" <<<"$log" || fail "the workload app's UDP did not get through once allowed: $log"
