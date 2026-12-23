@@ -195,8 +195,8 @@ candidates, or the app Android's record names (decision 4). Bounded as the live 
 by BH2 within the network part's memory gate (36 MB of footprint, [docs/network-memory.md](../network-memory.md)).
 
 **In the history,** only with the user's retention, sealed as ADR 0037's records are, under the same day keys (the points on
-calls as amended on 2026-12-23; the text of 2026-12-15 kept a count and minutes for each day, that of 2026-12-22 a row for each use a
-call touched):
+calls as amended on 2026-12-23; the text of 2026-12-15 kept a count and minutes for each day, that of 2026-12-22 a row for
+each use a call touched):
 - **a session with no call up:** its times, its source or camera, silence, the screen and the lock, and its candidates
   (or the named app); the history's whole point is this record; a call through an app is one (amended 2026-12-21);
 - **a use that no call touches** (amended 2026-12-22 and 2026-12-23) is a session with its times, also where it began before a
@@ -226,9 +226,11 @@ call touched):
   "Now", in memory, keeps each session as it was, split where a call began or ended. Under retention "none" and the profile,
   nothing is written.
 
-**What this promises** (amended 2026-12-23): the sensor log never tells when a call of the phone was. The connection log, where
-the user keeps one, can: it holds each app's connections with their times, and the phone app may connect to its maker's servers
-as it calls or is called. No time is taken off the connection log's rows for this, since that would hide traffic.
+**What this promises** (amended 2026-12-23): the sensor log never tells when a call of the phone was: no row of it does, alone or
+with the others, but for the gap that decision 8 names, where a recorder that pauses between its pieces was cut by a call. The
+connection log, where the user keeps one, can tell: it holds each app's connections with their times, and the phone app may
+connect to its maker's servers as it calls or is called. No time is taken off the connection log's rows for this, since that
+would hide traffic.
 
 **Outside the app, two surfaces only, and both opt-in or silent:**
 - **The summary's count line** (ADR 0046's summary, on by default for users without the profile, asked at
@@ -860,7 +862,8 @@ the tunnel was stopped.
    to call, by the app that was on screen before each, so that a row for each call would have stayed: hence the most likely app.
 5. What still ran as a day ended is in that day's record.
 6. The choice of a retention of one day says that recordings during calls are not kept with it.
-7. The promise is the sensor log's: it never tells when a call was. The connection log can show what the phone app itself sends.
+7. The promise is the sensor log's: it never tells when a call was, but for the gap below. The connection log can show what the
+   phone app itself sends.
 8. One measurement of that on the emulators, in BH2's run.
 
 **What the user loses:** the times of a recording that begins within two minutes of a call; the day's record on days with less than
