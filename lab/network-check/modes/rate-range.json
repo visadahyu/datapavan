@@ -1,0 +1,18 @@
+{
+  "mode": "rate-range",
+  "about": "Every connection to one range of addresses is held to 140 kbit/s each way, whatever the name.",
+  "source": "The rate of the mode rate; by a range, [to read] a paper that measures one.",
+  "rules": [
+    {
+      "name": "rate-range",
+      "when": {
+        "address": ["203.0.113.0/24", "2001:db8:3::/64"]
+      },
+      "do": {
+        "action": "rate",
+        "bits_per_second": 140000,
+        "burst_bytes": 10000
+      }
+    }
+  ]
+}

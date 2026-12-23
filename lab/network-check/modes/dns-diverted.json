@@ -1,0 +1,18 @@
+{
+  "mode": "dns-diverted",
+  "about": "Every question to a resolver that is not the network's own is answered by the network's own, as if by the one asked, over UDP and TCP.",
+  "source": "Liu et al., USENIX Security 2018, section 2: request redirection, the more common of the interceptions it finds.",
+  "rules": [
+    {
+      "name": "dns-diverted",
+      "when": {
+        "port": [53],
+        "not_address": ["198.51.100.53/32", "2001:db8:2::53/128"]
+      },
+      "do": {
+        "action": "divert",
+        "to": ["198.51.100.53", "2001:db8:2::53"]
+      }
+    }
+  ]
+}

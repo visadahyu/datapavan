@@ -1,0 +1,18 @@
+{
+  "mode": "dns-forged",
+  "about": "The same, in the path: the question never reaches the resolver and only the forged answer comes.",
+  "source": "The forged records as in dns-forged-race; the in-path form is the lab's own variant, not a published measurement.",
+  "rules": [
+    {
+      "name": "dns-forged",
+      "when": {
+        "dns": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "answer",
+        "addresses": ["203.0.113.80", "2001:db8:3::80"],
+        "ttl": 60
+      }
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "mode": "host-page",
+  "about": "An HTTP request for a listed Host gets a page forged as the server's last, then a reset; the server never answers.",
+  "source": "Yadav et al., IMC 2018, 4.2.1: a page with FIN and PSH set, then a reset, both with the server's address, by the Host alone. The page is the lab's.",
+  "rules": [
+    {
+      "name": "host-page",
+      "when": {
+        "proto": "tcp",
+        "host": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "page",
+        "body": "HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 70\r\nConnection: close\r\n\r\n<html><body>This page is not available on this network.</body></html>\n",
+        "flags": "fin",
+        "then": "reset"
+      }
+    }
+  ]
+}
