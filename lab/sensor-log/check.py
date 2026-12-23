@@ -7,6 +7,8 @@
     lab/sensor-log/check.py --phone-filter OUT < raw-dump                keeps the fixture's sessions of a phone's dump
     lab/sensor-log/check.py --phone-trace OUT [--base N] < raw-trace     adds to OUT/trace.bin the run's traffic of a
                                                                          phone's trace drain (other apps' UIDs from N)
+    lab/sensor-log/check.py --call-network OUT < log-dump                writes OUT/call-network.tsv: when the phone's own apps
+                                                                         opened connections around the run's calls
     lab/sensor-log/check.py --self-test
 
 A run (lab/sensor-log/run.sh) leaves in OUT: `run.txt` (key value lines: run, kind, sdk, the package of the Advanced
@@ -33,8 +35,11 @@ The criteria (DESIGN §13.3, BH2; ADR 0060, decision 7), each over every use the
      is no call, whatever its traffic;
   5. no session of a case without the phone's own call is logged as a call, not even in part (the stalkerware case,
      ADR 0060 decision 8; added after the spike's review), an app's communication mode with two-way traffic included;
-  6. (the product's log) the history holds a row for each session no call touched, with its times, sensor, silence and
-     candidates, and none for any other (ADR 0060 decision 3): `history_faults`.
+  6. (the product's log) the history holds a row for each use no call touched, the pieces of one recorder as one, with its
+     times, day, edges, sensor, silence and candidates, and none for any other, nor a day's record of a run this short (ADR
+     0060 decision 3): `history_faults`.
+What the phone's own apps connect to around a call from an unknown number, beside a quiet stretch as long, is reported and not
+judged (`call-network.tsv`: the app, the time and the number of them, never where to).
 Android 10's own list of recordings, the only word any app has of them, leaves some out while the Google app listens for
 its wake word (the spike's record, "Android 10 fails criterion 1"). Such a one is named and counted apart, never judged,
 only where the run itself shows that it is Android's own (`androids_own`); any other the log lacks is a failure.
@@ -105,8 +110,17 @@ CASES = [
     ("two-mic-on", False, False, "emulator phone fixture", "two apps record at once, one in front"),
     ("two-mic-off", False, False, "emulator phone", "two apps' services record at once, screen off"),
     ("two-cam-mic", False, False, "emulator phone fixture", "one app's camera in front, another's recording"),
+    # Before any call of the run, so that none is behind what it shows.
+    ("net-quiet", False, False, "emulator", "nothing, beside net-taken and net-missed: the phone's own apps' connections (traffic)"),
     ("gsm-call-voice", False, True, "emulator", "the phone's own call (adb emu gsm), VOICE_COMMUNICATION, screen off"),
     ("gsm-call-mic", False, True, "emulator", "the phone's own call, MIC, screen off"),
+    # The sealed history's cases (its review, 2026-12-23): what a recording is written as that lies on both sides of a call, that
+    # is made in pieces, and that ends just before a call or begins just after one.
+    ("gsm-span", False, True, "emulator", "a recording that begins before the phone's own call and ends after it, screen on"),
+    ("gsm-pieces", False, True, "emulator", "a recorder in pieces of five seconds, some of them in the phone's own call"),
+    ("gsm-near", False, False, "emulator", "a recording that ends seconds before the phone's own call, and one that begins seconds after it"),
+    ("net-taken", False, False, "emulator", "a call from an unknown number, taken: the phone's own apps' connections (traffic)"),
+    ("net-missed", False, False, "emulator", "a call from an unknown number, not taken: the same (traffic)"),
     ("comm-none-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION and a recording, no traffic, screen off"),
     ("comm-echo-off", True, False, "emulator phone", "MODE_IN_COMMUNICATION, two-way traffic as a call's, screen off"),
     ("comm-echo-on", True, False, "emulator phone", "the same, screen on"),
@@ -343,7 +357,7 @@ def call_verdict(session, timeline):
     part, else no-call, a session under an app's own communication mode included."""
     if "during_call" in session:
         # The product's log splits a session where the call begins and ends, and each part says which it is.
-        return "call" if session["during_call"] == "true" else "no-call"
+        return {"true": "call", "partly": "split"}.get(session["during_call"], "no-call")
     start = session["start"]
     end = session["end"] if session["end"] is not None else start
     inside = 0
@@ -447,37 +461,164 @@ def androids_own(run, uses, sessions):
         for u in control)
 
 
-# How long after a call a use begun has no time in the history (SensorLog.begin, the call's screen being one just left), and
-# what the run cannot say of a call's own end, which comes seconds after the last recording in it.
+# What the sealed history holds of a use, in this check's own words (ADR 0060, decision 3). A use whose edge lies between ten
+# seconds before the ring and ten after the call's end, or begun within two minutes after it, has no time; SURE_MS is how far the run's
+# own times of a call can be from Android's, over which the check does not say. Uses of one sensor that follow each other
+# within ten seconds and have the same app first are one; between NEAR_CALL_MS less and more a second, either will do.
+NEAR_CALL_MS = 10_000
 AFTER_CALL_MS = 120_000
-CALL_SLACK_MS = 30_000
+SURE_MS = 3_000
 
 
-def history_faults(sessions, rows):
-    """What the history's rows with times (`sensor-row what=session`) have wrong against the log's own sessions: a row that is
-    no session's, or is one's a call touched; and a session with none that no call can have touched."""
-    calls = [s for s in sessions if s.get("in_call", "NO") != "NO"]
-    touched = {s["use"] for s in calls}
-    faults, left = [], list(rows)
-    for s in sessions:
-        if s["end"] is None:
+def whole_uses(sessions):
+    """The product's sessions, a use that a call split into parts whole again: its first part's start, its last one's end."""
+    uses = {}
+    for s in sorted(sessions, key=lambda s: int(s["n"])):
+        first = uses.setdefault(s.get("use", s["n"]), s)
+        if first is s:
+            s["parts"] = [s]
             continue
-        def same(row):
-            silences = {v for _, v in s["silenced_list"]}
-            silence = "-" if s["kind"] == "camera" else "NEVER" if silences == {False} else "THROUGHOUT" if silences == {True} else "PARTLY"
-            return (row["kind"] == s["kind"] and row["sensor"] == (s["key"] if s["kind"] == "camera" else s.get("source"))
-                    and abs(int(row["start"]) - s["start"]) <= TOLERANCE_MS and abs(int(row["end"]) - s["end"]) <= TOLERANCE_MS
-                    and row["silence"] == silence and row["candidates"] == s.get("candidates"))
-        found = next((row for row in left if same(row)), None)
-        near = any(c["start"] - CALL_SLACK_MS <= s["end"] and (c["end"] or s["end"]) + AFTER_CALL_MS + CALL_SLACK_MS >= s["start"] for c in calls)
-        if found is not None:
-            left.remove(found)
-            if s["use"] in touched:
-                faults.append(f"session {s['n']}, which a call touches, is in the history with its times")
-        elif not near:
-            faults.append(f"session {s['n']} ({s['kind']}) has no row in the history like it")
-    faults += [f"a row is no session's: {row['kind']} {row['sensor']} {row['start']} to {row['end']} {row['silence']} {row['candidates']}" for row in left]
+        whole = dict(first, parts=first["parts"] + [s], silenced_list=first["silenced_list"] + s["silenced_list"])
+        for key in ("end", "screen_end", "lock_end", "mode_end", "ended_by"):
+            if key in s or key in whole:
+                whole[key] = s.get(key)
+        if first.get("during_call") != s.get("during_call"):
+            whole["during_call"] = "partly"
+        whole["silenced"] = "|".join(x for x in (first.get("silenced"), s.get("silenced")) if x)
+        uses[s.get("use", s["n"])] = whole
+    return list(uses.values())
+
+
+def first_app(use):
+    return next((c[0] for c in use["cands"] if c[2] == "granted"), None)
+
+
+def chains(uses):
+    """The uses as the history should have them: each a list of the pieces that follow each other, and whether that is sure."""
+    out = []
+    for use in sorted(uses, key=lambda u: u["start"]):
+        def follows(chain, sure):
+            last = chain["uses"][-1]
+            gap = use["start"] - last["end"]
+            return (last["kind"], last["sensor"]) == (use["kind"], use["sensor"]) and first_app(last) == first_app(use) and \
+                (-900 <= gap <= NEAR_CALL_MS - 1000 if sure else -2000 <= gap <= NEAR_CALL_MS + 1000)
+        before = next((c for c in out if c["uses"][-1]["end"] is not None and follows(c, True)), None)
+        if before is not None:
+            before["uses"].append(use)
+            continue
+        for c in out:
+            if c["uses"][-1]["end"] is not None and follows(c, False):
+                c["sure"] = False
+        out.append({"uses": [use], "sure": not any(c["uses"][-1]["end"] is not None and follows(c, False) for c in out)})
+    return out
+
+
+def in_a_call(start, end, calls):
+    """Whether a use from start to end has no time in the history: yes, no, or None where the run's times do not say."""
+    verdict = False
+    for rung, over in calls:
+        for edge, after in ((start, AFTER_CALL_MS), (end, NEAR_CALL_MS)):
+            if rung - NEAR_CALL_MS + SURE_MS <= edge <= over + after - SURE_MS:
+                return True
+            if rung - NEAR_CALL_MS - SURE_MS <= edge <= over + after + SURE_MS:
+                verdict = None
+    return verdict
+
+
+def history_faults(sessions, rows, calls, today, offset):
+    """What the history's rows have wrong against the log's own sessions and the run's calls (each from its ring to its end): a
+    use with no row that should have one; a row that is no use's, or one's that a call touches; a recorder's pieces in more rows
+    than one; a row's day, edges, silence or apps; and any record of a day, which is not over, nor did the log run for six hours
+    of it."""
+    faults = []
+    for row in rows:
+        if row.get("what") != "session":
+            faults.append(f"a day's record ({row.get('what')}, day {row.get('day')}), though the log ran for less than six hours of a day"
+                          + (" and the day is not over" if int(row.get("day", today)) >= today else ""))
+    timed = []
+    for row in sorted((r for r in rows if r.get("what") == "session"), key=lambda r: int(r["start"])):
+        row = dict(row, start=int(row["start"]), end=int(row["end"]))
+        if (row["start"] + offset) // 86_400_000 != int(row["day"]) or (max(row["start"], row["end"] - 1) + offset) // 86_400_000 != int(row["day"]):
+            faults.append(f"a row lies outside its day: {row['day']}, {row['start']} to {row['end']}")
+        # Cut at a midnight: one use still.
+        same = next((r for r in timed if r["ended_by"] == "-" and r["end"] == row["start"] and row["started_by"] == "-"
+                     and all(r[k] == row[k] for k in ("kind", "sensor", "silence", "candidates"))), None)
+        if same is None:
+            timed.append(row)
+        else:
+            same.update({k: row[k] for k in ("end", "ended_by", "screen_end", "lock_end")})
+    uses = [dict(u, sensor=u["key"] if u["kind"] == "camera" else u.get("source")) for u in whole_uses(sessions) if u["end"] is not None]
+    left = list(timed)
+    for chain in chains(uses):
+        first, last = chain["uses"][0], chain["uses"][-1]
+        name = f"{first['kind']} {first['sensor']} {first['start']} to {last['end']}" + (f", in {len(chain['uses'])} pieces" if len(chain["uses"]) > 1 else "")
+
+        def like(row):
+            return (row["kind"], row["sensor"]) == (first["kind"], first["sensor"]) and abs(row["start"] - first["start"]) <= TOLERANCE_MS \
+                and abs(row["end"] - last["end"]) <= TOLERANCE_MS
+        row = next((r for r in left if like(r)), None)
+        touched = in_a_call(first["start"], last["end"], calls)
+        if row is None:
+            if touched is False and chain["sure"]:
+                faults.append(f"no row like {name}")
+            continue
+        left.remove(row)
+        if touched:
+            faults.append(f"{name}, which a call touches, is in the history with its times")
+            continue
+        for key in ("started_by", "screen_start", "lock_start"):
+            if row.get(key) != first.get(key):
+                faults.append(f"{name}: {key} is {row.get(key)}, the log's {first.get(key)}")
+        for key in ("ended_by", "screen_end", "lock_end"):
+            if row.get(key) != last.get(key):
+                faults.append(f"{name}: {key} is {row.get(key)}, the log's {last.get(key)}")
+        beside = any(rung - NEAR_CALL_MS - SURE_MS <= last["end"] and over + NEAR_CALL_MS + SURE_MS >= first["start"] for rung, over in calls)
+        states = {v for u in chain["uses"] for _, v in u["silenced_list"]}
+        silence = "-" if first["kind"] == "camera" else "NEVER" if states == {False} else "THROUGHOUT" if states == {True} else "PARTLY"
+        if beside:
+            # What a call silenced is not said: so none, where the uses had sound away from it, as every one of the run's cases has.
+            silence = "NEVER" if first["kind"] == "mic" and False in states else silence
+        if row["silence"] != silence:
+            faults.append(f"{name}: its silence is {row['silence']}, the log's {silence}")
+        told = [c[0] for c in parse_candidates(row["candidates"])]
+        if len(chain["uses"]) == 1 and row["candidates"] != first.get("candidates"):
+            faults.append(f"{name}: its apps are {row['candidates']}, the log's {first.get('candidates')}")
+        elif told[:1] != [first_app(first)] and first_app(first) is not None:
+            faults.append(f"{name}: its first app is {told[:1]}, the log's {first_app(first)}")
+    faults += [f"a row is no use's: {row['kind']} {row['sensor']} {row['start']} to {row['end']}" for row in left]
     return faults
+
+
+def call_network(out, raw):
+    """The connections the phone's own apps opened in each of the run's stretches (run.txt's `stretch CASE FROM TO`), from the
+    connection log's dump, read and not kept: of each only the app, when, and how many. A flow that a segment goes on with was
+    opened before."""
+    apps, stretches, opened = {}, [], {}
+    with open(os.path.join(out, "run.txt"), encoding="utf-8") as f:
+        for line in f:
+            p = line.split()
+            if len(p) == 3 and p[0] == "phone-app":
+                apps.setdefault(p[2], []).append(p[1])
+            elif len(p) == 4 and p[0] == "stretch":
+                stretches.append((p[1], int(p[2]), int(p[3])))
+    for line in raw.splitlines():
+        p = line.split()
+        flow, at = (next((x.split("=", 1)[1] for x in p if x.startswith(k)), None) for k in ("flow=", "at="))
+        if len(p) > 3 and p[0] == "log-record" and p[1] in ("tcp", "udp") and flow and at:
+            known = opened.get(flow)
+            if known is None or int(at.split("-")[0]) < known[0]:
+                opened[flow] = (int(at.split("-")[0]), p[2])
+    rows = []
+    for case, start, end in stretches:
+        inside = [(at, uid) for at, uid in opened.values() if start <= at < end]
+        for uid, names in sorted(apps.items(), key=lambda a: a[1]):
+            seconds = sorted((at - start) / 1000 for at, u in inside if u == uid)
+            rows.append({"stretch": case, "seconds": (end - start) // 1000, "app": "+".join(sorted(names)), "connections": len(seconds),
+                         "opened_at_s": ",".join(f"{s:.1f}" for s in seconds) or "-"})
+        others = [uid for _, uid in inside if uid not in apps]
+        rows.append({"stretch": case, "seconds": (end - start) // 1000, "app": f"{len(set(others))} others", "connections": len(others), "opened_at_s": "-"})
+    write_tsv(os.path.join(out, "call-network.tsv"), rows, ["stretch", "seconds", "app", "connections", "opened_at_s"])
+    return rows
 
 
 def silenced_summary(pairs):
@@ -492,7 +633,9 @@ def check(out, quiet=False):
     run_id = run.get("run", "")
     kind = run.get("kind", "emulator")
     uses = read_fixture(os.path.join(out, "fixture.log"), run_id)
-    sessions, timeline = read_observer(os.path.join(out, "observer.txt"))
+    parts, timeline = read_observer(os.path.join(out, "observer.txt"))
+    # The product splits a use where a call begins and ends: its parts are one use of the fixture's.
+    sessions = whole_uses(parts)
     events = read_trace(os.path.join(out, "trace.bin"))
     advanced_uid = int(run.get("uid_advanced", "-1") or -1)
     uid_of = {FIX: int(run.get("uid_fixture", "-1") or -1), FIX2: int(run.get("uid_second", "-1") or -1)}
@@ -799,15 +942,27 @@ def check(out, quiet=False):
             with open(history, encoding="utf-8", errors="replace") as f:
                 told = [line.strip() for line in f if line.startswith("sensor-row ") or line.startswith("sensor-history ")]
             rows_read = [fields(line) for line in told if line.startswith("sensor-row ")]
-            timed = [row for row in rows_read if row.get("what") == "session"]
-            if not any(line.startswith("sensor-history open") for line in told):
+            head = next((fields(line) for line in told if line.startswith("sensor-history open")), None)
+            calls = []
+            with open(os.path.join(out, "run.txt"), encoding="utf-8") as f:
+                for line in f:
+                    p = line.split()
+                    if len(p) == 5 and p[0] == "phone-call":
+                        calls.append((int(p[2]), int(p[4])))
+            if head is None:
                 faults = ["the history did not open"]
             else:
-                faults = history_faults(sessions, timed)
+                faults = history_faults(parts, rows_read, calls, int(head["today"]), int(head["offset_ms"]))
             for fault in faults:
                 fail("6 history", fault)
-            lines.append(f"{'FAIL' if faults else 'PASS'} 6 the history holds the sessions no call touched, and no other: "
-                         f"{len(timed)} rows with times, {len(rows_read) - len(timed)} without")
+            lines.append(f"{'FAIL' if faults else 'PASS'} 6 the history holds the uses no call touched, each once, and no other: "
+                         f"{sum(row.get('what') == 'session' for row in rows_read)} rows with times, {len(calls)} calls of the phone's")
+        network = os.path.join(out, "call-network.tsv")
+        if os.path.exists(network):
+            with open(network, encoding="utf-8") as f:
+                for line in f.read().splitlines()[1:]:
+                    stretch, seconds, app, count, at = line.split("\t")
+                    lines.append(f"network {stretch} ({seconds} s, reported and not judged): {app} opened {count} connections" + (f", at {at} s" if at != "-" else ""))
         if apart or late:
             lines.append(f"Android 10's own list, not judged: held nowhere {len(apart)}{' ' + ','.join(apart) if apart else ''}; "
                          f"held late {len(late)}{' ' + ','.join(late) if late else ''}")
@@ -1080,40 +1235,89 @@ def self_test():
             mutated = open(os.path.join(out, "summary.txt")).read()
             assert expected in mutated and "FAIL 1 every session logged: 6 of 7" in mutated, mutated
         # The history against the product's sessions: right as it is, and each way it can be wrong.
-        def logged(n, key, start, end, in_call="NO", use=None, silenced="false", kind="mic", apps=good):
-            return (f"sensor-session n={n} kind={kind} key={key} " + (f"source=MIC silenced={start}:{silenced} " if kind == "mic" else "") +
-                    f"start={start} end={end} during_call={'false' if in_call == 'NO' else 'true'} in_call={in_call} use={use or n} candidates={apps}")
+        run_text_now = open(os.path.join(out, "run.txt")).read()
+        def logged(n, key, start, end, in_call="NO", use=None, silenced="false", kind="mic", apps=good, by=("SENSOR", "SENSOR"), source="MIC"):
+            return (f"sensor-session n={n} kind={kind} key={key} " + (f"source={source} silenced={start}:{silenced} " if kind == "mic" else "") +
+                    f"start={start} end={end} screen_start=on lock_start=unlocked screen_end=off lock_end=locked during_call={'false' if in_call == 'NO' else 'true'} "
+                    f"in_call={in_call} use={use or n} started_by={by[0]} ended_by={by[1]} candidates={apps}")
 
-        def sealed(sensor, start, end, kind="mic", silence="NEVER", apps=good):
-            return f"sensor-row what=session kind={kind} sensor={sensor} start={start} end={end} silence={silence} candidates={apps}"
+        def sealed(sensor, start, end, kind="mic", silence="NEVER", apps=good, **other):
+            row = dict(day=(start + 3_600_000) // 86_400_000, started_by="SENSOR", screen_start="on", lock_start="unlocked", ended_by="SENSOR", screen_end="off",
+                       lock_end="locked", **other)
+            return f"sensor-row what=session kind={kind} sensor={sensor} start={start} end={end} silence={silence} candidates={apps} " + " ".join(
+                f"{k}={v}" for k, v in row.items())
 
+        call = (t0 + 700_000, t0 + 712_000)
         in_log = [logged(1, 11, t0, t0 + 4000), logged(2, 0, t0 + 10000, t0 + 14000, kind="camera"),
-                  logged(3, 13, t0 + 300000, t0 + 310000), logged(4, 13, t0 + 310000, t0 + 320000, "YES", use=3, silenced="true"),
-                  logged(5, 14, t0 + 400000, t0 + 404000), logged(6, 15, t0 + 500000, t0 + 504000, silenced="true"),
-                  logged(7, 16, t0 + 600000, "open")]
-        rows_right = [sealed("MIC", t0 + 3, t0 + 4001), sealed("0", t0 + 10000, t0 + 14000, "camera", "-"),
-                      sealed("MIC", t0 + 500000, t0 + 504000, silence="THROUGHOUT"), "sensor-row what=calls recordings=1"]
-        no_fault = "PASS 6 the history holds the sessions no call touched, and no other: "
+                  logged(3, 15, t0 + 100000, t0 + 104000, silenced="true"), logged(4, 16, t0 + 1_600_000, "open"),
+                  # A recorder in pieces, two of them in the call, one split where it began.
+                  logged(5, 21, t0 + 680_000, t0 + 690_000), logged(6, 22, t0 + 690_200, t0 + 702_000, by=("SENSOR", "CALL")),
+                  logged(7, 22, t0 + 702_000, t0 + 705_000, "YES", use=6, silenced="true", by=("CALL", "SENSOR")),
+                  logged(8, 23, t0 + 705_200, t0 + 712_000, "YES", silenced="true", by=("SENSOR", "CALL")),
+                  logged(9, 23, t0 + 712_000, t0 + 718_000, use=8, by=("CALL", "SENSOR")), logged(10, 24, t0 + 718_200, t0 + 730_000),
+                  # One that ends four seconds before the call, and one that begins five after it.
+                  logged(11, 31, t0 + 650_000, t0 + 696_000, source="CAMCORDER"), logged(12, 32, t0 + 717_000, t0 + 760_000, source="CAMCORDER"),
+                  # Another app's, seconds after the first; and one that starts as the two minutes end.
+                  logged(13, 33, t0 + 6000, t0 + 9000, apps="x/fgs/granted"), logged(14, 34, t0 + 832_000, t0 + 850_000, source="CAMCORDER")]
+        rows_right = [sealed("MIC", t0 + 3, t0 + 4001), sealed("0", t0 + 10000, t0 + 14000, "camera", "-"), sealed("MIC", t0 + 100000, t0 + 104000, silence="THROUGHOUT"),
+                      sealed("MIC", t0 + 680_000, t0 + 730_000), sealed("MIC", t0 + 6000, t0 + 9000, apps="x/fgs/granted")]
+        no_fault = "PASS 6 the history holds the uses no call touched, each once, and no other: "
+        edge = rows_right[0].replace
         for what, rows_now, right in (
-                ("as it is", rows_right, no_fault + "3 rows with times, 1 without"),
-                ("one soon after the call may have its times or not", rows_right + [sealed("MIC", t0 + 400000, t0 + 404000)], no_fault + "4 rows"),
-                ("a row lost", rows_right[1:], "problem 6 history: session 1 (mic) has no row in the history like it"),
-                ("a camera's lost", rows_right[:1] + rows_right[2:], "problem 6 history: session 2 (camera) has no row"),
-                ("one the call touches, with its times", rows_right + [sealed("MIC", t0 + 300000, t0 + 310000)], "problem 6 history: session 3, which a call touches"),
-                ("one that is no session's", rows_right + [sealed("MIC", t0 + 700000, t0 + 710000)], "problem 6 history: a row is no session's: mic MIC"),
-                ("one twice", rows_right + rows_right[:1], "problem 6 history: a row is no session's: mic MIC"),
-                ("a time 2 s off", [sealed("MIC", t0 + 2000, t0 + 4000)] + rows_right[1:], "problem 6 history: session 1 (mic) has no row"),
-                ("another silence", rows_right[:2] + [sealed("MIC", t0 + 500000, t0 + 504000)], "problem 6 history: session 6 (mic) has no row"),
-                ("other apps", [sealed("MIC", t0, t0 + 4000, apps="x/fgs/granted")] + rows_right[1:], "problem 6 history: session 1 (mic) has no row"),
-                ("another source", [sealed("CAMCORDER", t0, t0 + 4000)] + rows_right[1:], "problem 6 history: session 1 (mic) has no row"),
+                ("as it is", rows_right, no_fault + "5 rows with times, 1 calls"),
+                ("one at the two minutes' end may have its times or not", rows_right + [sealed("CAMCORDER", t0 + 832_000, t0 + 850_000)], no_fault + "6 rows"),
+                ("a row lost", rows_right[1:], "problem 6 history: no row like mic MIC"),
+                ("a camera's lost", rows_right[:1] + rows_right[2:], "problem 6 history: no row like camera 0"),
+                ("the pieces' lost", rows_right[:3] + rows_right[4:], f"problem 6 history: no row like mic MIC {t0 + 680_000} to {t0 + 730_000}, in 4 pieces"),
+                ("the pieces apart, with a gap where the call was", rows_right[:3] + [sealed("MIC", t0 + 680_000, t0 + 690_000)] + rows_right[4:],
+                 "problem 6 history: a row is no use's: mic MIC"),
+                ("one that ends seconds before the call, with its times", rows_right + [sealed("CAMCORDER", t0 + 650_000, t0 + 696_000)],
+                 "which a call touches, is in the history with its times"),
+                ("one that begins seconds after it", rows_right + [sealed("CAMCORDER", t0 + 717_000, t0 + 760_000)], "which a call touches, is in the history with its times"),
+                ("one that is no use's", rows_right + [sealed("MIC", t0 + 900_000, t0 + 910_000)], "problem 6 history: a row is no use's: mic MIC"),
+                ("one twice", rows_right + rows_right[:1], "problem 6 history: a row is no use's: mic MIC"),
+                ("a time 2 s off", [sealed("MIC", t0 + 2000, t0 + 4000)] + rows_right[1:], "problem 6 history: no row like mic MIC"),
+                ("another silence", rows_right[:2] + [sealed("MIC", t0 + 100000, t0 + 104000)] + rows_right[3:], "its silence is NEVER, the log's THROUGHOUT"),
+                ("the call's silence", rows_right[:3] + [sealed("MIC", t0 + 680_000, t0 + 730_000, silence="PARTLY")] + rows_right[4:], "its silence is PARTLY, the log's NEVER"),
+                ("other apps", [sealed("MIC", t0, t0 + 4000, apps="x/fgs/granted")] + rows_right[1:], "its apps are x/fgs/granted"),
+                ("another app first, of pieces", rows_right[:3] + [sealed("MIC", t0 + 680_000, t0 + 730_000, apps=f"x/fgs/granted;{good}")] + rows_right[4:], "its first app is ['x']"),
+                ("another source", [sealed("CAMCORDER", t0, t0 + 4000)] + rows_right[1:], "problem 6 history: no row like mic MIC"),
+                ("another start's reason", [edge("started_by=SENSOR", "started_by=LOG")] + rows_right[1:], "started_by is LOG, the log's SENSOR"),
+                ("another screen at its end", [edge("screen_end=off", "screen_end=on")] + rows_right[1:], "screen_end is on, the log's off"),
+                ("another lock at its start", [edge("lock_start=unlocked", "lock_start=locked")] + rows_right[1:], "lock_start is locked, the log's unlocked"),
+                ("another day", [re.sub(r"day=\d+", "day=1", rows_right[0])] + rows_right[1:], "problem 6 history: a row lies outside its day: 1,"),
+                ("a day's record", rows_right + [f"sensor-row what=day day={t0 // 86_400_000} recordings=1"], "problem 6 history: a day's record (day, day"),
+                ("a use without times by itself", rows_right + [f"sensor-row what=touched day={t0 // 86_400_000 - 1} kind=mic"], "problem 6 history: a day's record (touched, day"),
                 ("it did not open", None, "problem 6 history: the history did not open")):
-            for name, text in (("observer.txt", in_log), ("history.txt", ["sensor-history locked"] if rows_now is None else ["sensor-history open"] + rows_now)):
+            for name, text in (("run.txt", run_text_now + f"phone-call gsm-pieces {call[0]} {call[0] + 2000} {call[1]}\n"), ("observer.txt", "\n".join(in_log) + "\n"),
+                               ("history.txt", "\n".join(["sensor-history locked"] if rows_now is None else
+                                                         [f"sensor-history open today={t0 // 86_400_000} offset_ms=3600000"] + rows_now) + "\n")):
                 with open(os.path.join(out, name), "w") as f:
-                    f.write("\n".join(text) + "\n")
+                    f.write(text)
             check(out, quiet=True)
             mutated = open(os.path.join(out, "summary.txt")).read()
-            assert right in mutated and ("FAIL 6" in mutated) == right.startswith("problem"), f"{what}:\n{mutated}"
+            assert right in mutated and ("FAIL 6" in mutated) == (no_fault not in right), f"{what}:\n{mutated}"
         os.remove(os.path.join(out, "history.txt"))
+        # What the phone's own apps connected to around the calls: the app, when and how many, and no address in any file.
+        with open(os.path.join(out, "run.txt"), "w") as f:
+            f.write(run_text_now + f"stretch net-quiet {t0} {t0 + 80000}\nstretch net-taken {t0 + 100000} {t0 + 180000}\n"
+                    "phone-app com.example.dialer 10077\nphone-app com.google.android.gms 10066\nphone-app com.google.android.gsf 10066\n")
+
+        def record(protocol, uid, flow, at, name="secret.example"):
+            return f"log-record {protocol} {uid} 203.0.113.9:443 up=1 down=2 ended wire=3/4 {name} flow={flow} state=in-use at={at}-{at + 500}"
+        call_network(out, "\n".join([
+            record("tcp", 10066, 1, t0 + 1000), record("udp", 10077, 2, t0 + 101_200), record("udp", 10077, 2, t0 + 130_000), record("tcp", 10066, 3, t0 + 103_000),
+            record("tcp", 10099, 4, t0 + 104_000), record("tcp", 10066, 5, t0 + 99_000), record("tcp", 10066, 5, t0 + 105_000), "log-record lookups 10077 3 wire=1/2 state=in-use"]))
+        kept = open(os.path.join(out, "call-network.tsv")).read()
+        assert "net-quiet\t80\tcom.google.android.gms+com.google.android.gsf\t1\t1.0\n" in kept, kept
+        assert "net-taken\t80\tcom.example.dialer\t1\t1.2\n" in kept and "net-taken\t80\tcom.google.android.gms+com.google.android.gsf\t1\t3.0\n" in kept, kept
+        assert "net-taken\t80\t1 others\t1\t-\n" in kept and "203.0" not in kept and "secret" not in kept, kept
+        check(out, quiet=True)
+        summary = open(os.path.join(out, "summary.txt")).read()
+        assert "network net-taken (80 s, reported and not judged): com.example.dialer opened 1 connections, at 1.2 s" in summary, summary
+        os.remove(os.path.join(out, "call-network.tsv"))
+        with open(os.path.join(out, "run.txt"), "w") as f:
+            f.write(run_text_now)
         # Android 10's own list: a recording it held nowhere, and one it held late, are named and not judged where the run
         # shows them to be Android's; each part of what shows it, broken, makes the first a failure again.
         run_text = open(os.path.join(out, "run.txt")).read()
@@ -1281,6 +1485,7 @@ def main():
     parser.add_argument("--cases", choices=["emulator", "phone", "phone-fixture-only", "phone-calls"])
     parser.add_argument("--phone-filter", action="store_true")
     parser.add_argument("--phone-trace", action="store_true")
+    parser.add_argument("--call-network", action="store_true")
     parser.add_argument("--base", type=int, default=1_000_000)
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
@@ -1295,6 +1500,9 @@ def main():
         return 2
     if args.phone_filter:
         phone_filter(args.out, sys.stdin.read())
+        return 0
+    if args.call_network:
+        call_network(args.out, sys.stdin.read())
         return 0
     if args.phone_trace:
         phone_trace(args.out, sys.stdin.buffer.read(), args.base)

@@ -18,6 +18,8 @@ import android.os.Bundle;
  *   same for the case's seconds (SensorOps);
  * - {@code at}: the device's time in milliseconds at which the uses begin, so that two apps' can be set beside each other;
  *   and {@code millis}, a use's length where a second is too long;
+ * - {@code pieces}: how many recordings the case's one is made in, each of the case's length and begun as soon as the last
+ *   is closed, 1 to 60, as a recorder that splits its files makes them;
  * - {@code clip}: the act, {@code copy}, {@code read}, {@code has} or {@code listen}; and {@code field}, true to show a
  *   text field with the keyboard in the activity;
  * - {@code source}: the recording's audio source, {@code mic}, {@code voice} (VOICE_COMMUNICATION) or {@code camcorder};
@@ -44,6 +46,7 @@ final class SensorCase {
     final boolean hold;
     final long at;
     final int millis;
+    final int pieces;
     final int second;
     final int secondMillis;
     final String clip;
@@ -73,6 +76,7 @@ final class SensorCase {
         hold = uses.contains(",hold,");
         at = time(e.getString("at"));
         millis = Math.max(100, Math.min(900_000, number(e.get("millis"), seconds * 1000)));
+        pieces = Math.max(1, Math.min(60, number(e.get("pieces"), 1)));
         second = Math.max(0, Math.min(30_000, number(e.get("second"), 2000)));
         secondMillis = 1000 * Math.max(1, Math.min(60, number(e.get("second_seconds"), 5)));
         delay = Math.max(0, Math.min(30_000, number(e.get("delay"), 0)));

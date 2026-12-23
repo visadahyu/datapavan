@@ -624,8 +624,27 @@ case_two_cam_mic() {
     front "$FIX" two-cam-mic --es do camera --es delay 2000 --es seconds 5
     wait_done two-cam-mic 2 30
 }
+# The phone's own call from the emulator's modem, rung for $2 s, answered and kept for $3 s ($3 0: never answered), and its
+# times noted by the device's clock for the check, to the second: from the ring, or 0 from the answer, to the end.
+ring_and_end() { # $1 case
+    local rung taken=0
+    rung=$(device_ms)
+    ad emu gsm call "$CALLER" >/dev/null
+    sleep "$2"
+    if [ "$3" -gt 0 ]; then
+        ad emu gsm accept "$CALLER" >/dev/null
+        taken=$(device_ms)
+        sleep 1
+        echo "call $1 $(ad shell dumpsys telephony.registry | tr -d '\r' | sed -n 's/.*mCallState=\([0-9]*\).*/\1/p' | sort -u | paste -sd, -)" >>"$OUT/run.txt"
+        sleep "$3"
+    fi
+    ad emu gsm cancel "$CALLER" >/dev/null
+    echo "phone-call $1 $rung $taken $(device_ms)" >>"$OUT/run.txt"
+}
 gsm_call() { # $1 case, $2 source: the phone's own call from the emulator's modem, answered, the screen off
     fgs "$1" mic --es source "$2" --es delay 8000 --es seconds 5
+    local rung
+    rung=$(device_ms)
     ad emu gsm call "$CALLER" >/dev/null
     sleep 2
     ad emu gsm accept "$CALLER" >/dev/null
@@ -635,10 +654,49 @@ gsm_call() { # $1 case, $2 source: the phone's own call from the emulator's mode
     screen_off
     wait_done "$1" 1 30 || true
     ad emu gsm cancel "$CALLER" >/dev/null
+    echo "phone-call $1 $rung $rung $(device_ms)" >>"$OUT/run.txt"
     sleep 2
 }
 case_gsm_call_voice() { gsm_call gsm-call-voice voice; }
 case_gsm_call_mic() { gsm_call gsm-call-mic mic; }
+# What the sealed history must not tell (check.py, criterion 6; the review of the history, 2026-12-23): a recording that runs on
+# both sides of a call; a recorder in pieces of five seconds, some of them in the call; and one recording that ends seconds
+# before a call and one that begins seconds after it.
+case_gsm_span() {
+    fgs gsm-span mic --es seconds 60
+    sleep 14
+    ring_and_end gsm-span 2 10
+    wait_done gsm-span 1 60
+}
+case_gsm_pieces() {
+    fgs gsm-pieces mic --es millis 5000 --es pieces 12
+    sleep 14
+    ring_and_end gsm-pieces 2 10
+    wait_done gsm-pieces 1 70
+}
+case_gsm_near() {
+    fgs gsm-near mic --es seconds 12
+    wait_done gsm-near 1 30
+    sleep 2
+    ring_and_end gsm-near 2 8
+    sleep 3
+    fgs gsm-near mic --es seconds 12
+    wait_done gsm-near 2 30
+}
+# What the phone's own apps connect to around a call from a number that is in no contacts, taken and not taken, beside a quiet
+# stretch as long (ADR 0060, decision 3, amended 2026-12-23; check.py --call-network): no recording, and the home screen.
+NETWORK_STRETCH=80
+network_stretch() { # $1 case, the rest what happens in it
+    local name=$1 from
+    shift
+    from=$(device_ms)
+    "$@"
+    while [ $(($(device_ms) - from)) -lt $((NETWORK_STRETCH * 1000)) ]; do sleep 1; done
+    echo "stretch $name $from $((from + NETWORK_STRETCH * 1000))" >>"$OUT/run.txt"
+}
+case_net_quiet() { network_stretch net-quiet true; }
+case_net_taken() { network_stretch net-taken ring_and_end net-taken 5 14; }
+case_net_missed() { network_stretch net-missed ring_and_end net-missed 20 0; }
 comm() { # $1 case, $2 traffic, $3 mode, $4 screen (on|off), the rest extras
     local name=$1 traffic=$2 mode=$3 screen=$4
     shift 4
@@ -1058,6 +1116,18 @@ drain_trace() {
 # last session's apps are told by a reading of the usage events a few seconds after its start (ADR 0046's rates), and its
 # row is due once ten seconds have shown that no call began beside its end.
 PRODUCT="$OUT/product"
+# Which of the phone's own apps opened connections around the calls, by the connection log: read straight into the check, which
+# keeps the app, the time and the number of them, and never where to.
+call_network() {
+    local pkg uid
+    grep -q '^stretch ' "$OUT/run.txt" || return 0
+    for pkg in $(ad shell cmd package list packages | tr -d '\r' | sed -n 's/^package:\(.*\(dialer\|telecom\|incallui\).*\)$/\1/p') com.google.android.gms com.android.phone; do
+        uid=$(uid_of "$pkg")
+        [ -z "$uid" ] || echo "phone-app $pkg $uid" >>"$OUT/run.txt"
+    done
+    net log-flush >/dev/null
+    net log-today | python3 -I "$HERE/check.py" --call-network "$OUT"
+}
 product_files() { cp "$OUT/run.txt" "$OUT"/fixture*.log "$PRODUCT/"; }
 product_log() {
     sleep 16
@@ -1067,6 +1137,7 @@ product_log() {
         net sensor-log >"$PRODUCT/observer.txt"
         # The same log's sealed history, written and read back (check.py, criterion 6).
         net sensor-history >"$PRODUCT/history.txt"
+        call_network
     else
         net sensor-log | python3 -I "$HERE/check.py" --phone-filter "$PRODUCT"
     fi

@@ -571,9 +571,24 @@ other recording is logged within 1 s. So it is with the product's own log of its
 
 **The sealed history beside the log** (2026-12-23, with BH2's second unit; not run on an emulator yet). On the emulators the
 run now also has the product's log write what is due and read it back (`sensor-history`), and `check.py` holds it to the same
-log's sessions (criterion 6): a row for each session no call touched, with its times, sensor, silence and candidates, and none
-for any other. A session that began within two minutes of a call may have its times or not in this check, since the run does not
-know to the second when the call ended.
+log's sessions (criterion 6): a row for each use no call touched, the pieces of one recorder as one, with its times, its day, why
+it began and ended there, the screen and the lock, its sensor, silence and candidates, and none for any other. The run notes
+each call's ring and end by the device's clock, to the second, so a use whose edge lies within three seconds of where the rule
+changes may be written either way. Its first run (51208744601, at a5f30926, before ADR 0060's amendment of 2026-12-23) was whole on Android 10,
+11, 12, 14, 15 and 16; it judged less then, and let any use near a call pass.
+
+Three cases were added for it (`gsm-span`, `gsm-pieces`, `gsm-near`): a recording that runs on both sides of a call, a recorder in
+twelve pieces of five seconds with a call among them, and one recording that ends seconds before a call and one that begins
+seconds after it. What this run cannot show is a day's record: it needs six hours of a day, which the JVM tests and the log's
+model (`LogModel`, on the emulators with Android's own SQLite and Keystore) stand for.
+
+**What the phone's own apps connect to around a call** (ADR 0060, decision 3, amended 2026-12-23) is noted by the same run, not judged: an
+incoming call from a made-up number that is in no contacts, taken after five seconds and ended fifteen later (`net-taken`), and
+one that rings for twenty and is not taken (`net-missed`), each for 80 s from the ring, beside a quiet stretch of 80 s before
+any call of the run (`net-quiet`). `call-network.tsv` has, for the phone app, the telephony parts and Google Play services, how many
+connections each opened and at which second, by Datapavan's own connection log; the rest is a number, and no address is
+kept. Not run yet. The emulators have no account and no SIM of an operator, so an app that connects to nothing there may
+well do so on a phone.
 
 ## What this means
 
