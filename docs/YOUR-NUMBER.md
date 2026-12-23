@@ -84,6 +84,10 @@ Each row is one string of the page and the sources that carry it, by their keys 
 - **The FCC's help pages** refused a download and were left; the order itself was read, at its part on account locks.
 - **The SIM's lock in Settings** is named in our own words, not by Android's label: the label would need rows in
   `data/android-labels` ([ADR 0054](decisions/0054-android-labels-read-from-the-phone.md)), which a phone has to show first.
+- **Airplane mode and Wi-Fi calling.** Airplane mode turns the mobile radio off, but Android's source keeps the phone
+  registered with the operator over Wi-Fi (IWLAN) while it is on (`ServiceStateTracker.processIwlanRegistrationInfo`), so
+  calls and SMS can go through and the operator sees that the phone is there. The page says so. EFF's page on location says
+  that nothing hides a phone from its operator while it is on, has a SIM and transmits. Read, not run on a phone.
 - The help pages of the services change. `HELP_PAGES_READ` in `NumberScreen.kt` is the date the page shows; whoever reads
   the pages again moves it and the dates above together, and the check fails until they agree.
 

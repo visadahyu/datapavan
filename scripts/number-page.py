@@ -14,7 +14,8 @@ What it holds:
   left of a string that went;
 - every source has an https address and the day it was read, each once, and is used;
 - each messenger's help page in the app is one of the sources of the text before it, read on the day the page shows;
-- none of ADR 0025's words that judge, in any of these strings or the SIM's (sim_*).
+- none of ADR 0025's words that judge, in any of these strings or the SIM's (sim_*);
+- the care a line takes, where losing it can cost someone an account or their safety: its phrases, in their order (KEEPS).
 """
 import datetime
 import re
@@ -33,6 +34,12 @@ CLAIMS_OF_FRAME = {"number_intro"}
 # ADR 0025, decision 4: words that judge or imply intent or content.
 JUDGING = re.compile(
     r"\b(suspicious|unusual|abnormal|excessive|leaks?|spying|secretly|malicious|threats?|risks?|normal|expected|safe|safer)\b", re.I)
+# What a line keeps when its words change, in this order (the unit's one review). The English is held; the translations
+# follow it (ADR 0030).
+KEEPS = {
+    # Airplane mode alone does not end the phone's contact with its operator: Wi-Fi calling goes on.
+    "number_signs_airplane": ["mobile radio", "Wi-Fi can still go through your operator", "turn Wi-Fi off"],
+}
 PART = re.compile(
     r"NumberSection\(\s*R\.string\.(?P<section>\w+)"
     r"|NumberPart\.(?P<kind>Paragraph|Item|ReadOn)\(R\.string\.(?P<text>\w+)"
@@ -133,7 +140,20 @@ def check(page):
     for name, text in sorted(page.words.items()):
         if name.startswith(("number_", "sim_")) and (word := JUDGING.search(text)):
             bad.append(f"{name} says \"{word[0]}\", which ADR 0025 leaves out")
+        bad += keeps(name, text)
+    bad += [f"{name} is held to its words and is no string" for name in sorted(set(KEEPS) - set(page.words))]
     return bad
+
+
+def keeps(name, text):
+    """What of KEEPS the string does not say, or says out of order."""
+    at = 0
+    for phrase in KEEPS.get(name, []):
+        found = text.find(phrase, at)
+        if found < 0:
+            return [f"{name} does not say \"{phrase}\" in its place"]
+        at = found + len(phrase)
+    return []
 
 
 def site(page):
@@ -195,8 +215,14 @@ def self_test():
         "a help page read on another day": ("read on 2027-01-05", swap(screen, 'HELP_PAGES_READ = "2026-12-23"', 'HELP_PAGES_READ = "2027-01-05"'), record, words),
         "a messenger's text under another's name": ("does not begin with Signal", screen, record, {**words, "number_signal": "Another: a lock."}),
         "a word that judges": ('says "risk"', screen, record, {**words, "sim_absent": "No SIM, no risk."}),
+        "airplane mode said to end the contact": ("number_signs_airplane does not say", screen, record,
+                                                  {**words, "number_signs_airplane": "Airplane mode stops the phone's contact with the mobile network."}),
         "no list at all": ("no NUMBER_SECTIONS", swap(screen, "internal val NUMBER_SECTIONS", "internal val OTHER"), record, words),
     }
+    # Each phrase a line has to keep, taken out of it in turn.
+    for name, phrases in KEEPS.items():
+        for phrase in phrases:
+            cases[f"{name} without \"{phrase}\""] = (f"{name} does not say", screen, record, {**words, name: words[name].replace(phrase, "")})
     failed = [f"the page as it is: {check(Page(screen, record, words))}"] if check(Page(screen, record, words)) else []
     for name, (said, *inputs) in cases.items():
         found = check(Page(*inputs))

@@ -137,7 +137,7 @@
     <string name="number_cannot_call">In Android\'s own code, a SIM cannot start a call without asking you. A phone maker can have changed that code.</string>
     <string name="number_signs_title">Signs to know</string>
     <string name="number_signs_signal">If your phone loses its signal and its SMS all at once, someone may have moved your number. Call your operator from another phone at once. Then change the passwords of your accounts.</string>
-    <string name="number_signs_airplane">Airplane mode stops the phone\'s contact with the mobile network, for as long as it is on.</string>
+    <string name="number_signs_airplane">Airplane mode turns off the phone\'s mobile radio, for as long as it is on. If Wi-Fi is on, calls over Wi-Fi can still go through your operator: turn Wi-Fi off too.</string>
     <string name="number_signs_limits">No ordinary app can see what is on your SIM, what the SIM does, or that your number was moved. Datapavan cannot either.</string>
     <!-- The page's last line in the app; %1$s is a web address -->
     <string name="number_sources">The source of each point here is on this page\'s copy on the web: %1$s</string>
