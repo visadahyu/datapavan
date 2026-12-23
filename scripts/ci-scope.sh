@@ -2,7 +2,8 @@
 # What CI must run for a commit: the rule, written once, that ci.yml's scope job applies (ADR 0043).
 #
 # Every changed path needs one of three things:
-#   none      the repository checks only (scripts/check.sh data), which run on every push anyway;
+#   none      the repository checks only (scripts/check.sh data), which run on every push anyway: documents, the
+#             website and its own scripts (SITE_SCRIPTS below);
 #   build     also the build and its gates (scripts/check.sh rust and android);
 #   emulator  also the emulator checks (scripts/emulator-shard.sh), which need the build's APKs.
 # Beside these, the WireGuard checks (W7, part 3a, ADR 0035): the cargo lab against both reference implementations
@@ -55,11 +56,55 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # The branch whose pushes run the versions lane, besides main: the one main follows.
 VERSIONS_BRANCH=${VERSIONS_BRANCH:-gate2}
 
+# The website's and the documents' own scripts, which only the repository checks (scripts/check.sh data, on every push) and a
+# person at a terminal run: neither the build nor an emulator check reads one, so a page of the site does not wait for the
+# emulators because the script that writes or checks it changed (the maintainer, 2026-12-23). Named one by one, never by a
+# pattern: a new script needs everything until someone has looked at who reads it, and `test` below fails if anything else
+# comes to read one of these. scripts/check.sh is not among them: the build runs it too.
+SITE_SCRIPTS=(a11y-site a11y-site.sh check-site.py check-translations.py check-truth-test.py check-truth.py font-fallbacks.mjs
+    genuine-page.py indexnow.py lastmod.py site-images.sh)
+
+site_script() {
+    local name
+    for name in "${SITE_SCRIPTS[@]}"; do
+        case $1 in "scripts/$name" | "scripts/$name/"*) return 0 ;; esac
+    done
+    return 1
+}
+
+# Who else reads them, in the tree at $1: a "<script>: <reader>" line for each file that names one and is not known below.
+# In scripts/check.sh only data_gates may: rust_gates, android_gates and the rest run in the build.
+site_script_readers() {
+    local name reader
+    for name in "${SITE_SCRIPTS[@]}"; do
+        while IFS= read -r reader; do
+            [ -n "$reader" ] || continue
+            ! site_script "$reader" || continue
+            case "$name $reader" in
+                *" scripts/ci-scope.sh" | *" scripts/build-site.sh") continue ;;
+                # Comments that name the check a file is held to.
+                "check-truth.py .github/workflows/ci.yml") continue ;;
+                "check-translations.py android/app/src/main/res/values/strings_untranslated.xml") continue ;;
+                *" scripts/check.sh")
+                    awk '/^data_gates\(\) \{/ { skip = 1 } !skip { print } /^}/ { skip = 0 }' "$1/scripts/check.sh" |
+                        grep -qF "scripts/$name" || continue ;;
+            esac
+            echo "$name: $reader"
+        done < <(git -C "$1" grep -l -F "$name" -- android core lab spikes scripts .github rust-toolchain.toml)
+    done
+}
+
 # The tier of one path.
 tier() {
+    if site_script "$1"; then
+        echo none
+        return
+    fi
     case $1 in
         # CI's definition and this rule: everything.
         .github/* | scripts/ci-scope.sh) echo emulator ;;
+        # The site's builder: the build job reads Hugo's version and hash from it (scripts/ci-fetch.sh), and nothing else.
+        scripts/build-site.sh) echo build ;;
         # What the build and the emulator checks read: the apps, the engine, the toolchain, the scripts and
         # their test tools. A document among them can be bundled or compiled (a crate's README in its
         # documentation tests), so it counts as code here.
@@ -345,6 +390,12 @@ none     brand/logo.svg
 none     site/content/_index.en.md
 none     site/hugo.toml
 none     spikes/notes.md
+none     scripts/check-site.py
+none     scripts/check-truth.py
+none     scripts/genuine-page.py
+none     scripts/a11y-site.sh
+none     scripts/a11y-site/run.mjs
+build    scripts/build-site.sh
 build    lab/gaps/probe/src/Probe.java
 build    data/CORRECTIONS.md
 build    data/exodus/update.py
@@ -388,6 +439,12 @@ emulator scripts/emulator-images.tsv
 emulator scripts/test-tool/src/Tool.java
 emulator scripts/testdata/README.md
 emulator scripts/check.sh
+emulator scripts/number-page.py
+emulator scripts/guides.py
+emulator scripts/check-site.py.sh
+emulator scripts/a11y-check.py
+emulator scripts/a11y-site-next.sh
+emulator scripts/a-new-script.py
 emulator scripts/ci-scope.sh
 emulator .github/workflows/ci.yml
 emulator .github/workflows/fuzz.yml
@@ -397,6 +454,31 @@ emulator LICENSE
 emulator a-new-directory/file
 TABLE
     [ "$failed" = 0 ] && echo "ok: every path in the table has its tier"
+
+    # The site's scripts are read by nothing that the build or an emulator check runs, and a new reader is seen.
+    local readers planted
+    readers=$(site_script_readers "$ROOT")
+    if [ -n "$readers" ]; then
+        echo "a script that this rule lets off the build is read by something else (take it out of SITE_SCRIPTS, or say why its reader does not matter):" >&2
+        echo "$readers" >&2
+        failed=1
+    fi
+    planted=$(mktemp -d)
+    git -C "$planted" init -q
+    mkdir -p "$planted/scripts" "$planted/android"
+    printf 'python3 "$ROOT/scripts/check-site.py"\n' >"$planted/scripts/verify-something.sh"
+    printf 'exec("../scripts/lastmod.py")\n' >"$planted/android/build.gradle.kts"
+    printf 'data_gates() {\n    "$ROOT/scripts/check-truth.py"\n}\nandroid_gates() {\n    "$ROOT/scripts/check-translations.py"\n}\n' >"$planted/scripts/check.sh"
+    git -C "$planted" add -A
+    if [ "$(site_script_readers "$planted")" = "check-site.py: scripts/verify-something.sh
+check-translations.py: scripts/check.sh
+lastmod.py: android/build.gradle.kts" ]; then
+        echo "ok: nothing but the repository checks reads the site's scripts, and a check, a build file or a build gate that came to read one would show"
+    else
+        echo "readers of the site's scripts planted for the test were not all seen, or too many: $(site_script_readers "$planted")" >&2
+        failed=1
+    fi
+    rm -rf "$planted"
 
     # Which paths the WireGuard checks read.
     local wanted said
