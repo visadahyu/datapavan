@@ -114,13 +114,13 @@ class PhoneInstallsTest {
     @Test
     fun `stores, the maker's stores and the phone's package installer do not count`() {
         for (store in Stores.names.keys) assertNull(store, judge(store, store))
-        assertNull(judge("com.heytap.market", "com.heytap.market", makerStores = SystemKeys.makerStores("OPPO")))
-        assertEquals(PhoneInstall.Ran("com.heytap.market"), judge("com.heytap.market", "com.heytap.market", makerStores = SystemKeys.makerStores("samsung")))
+        assertNull(judge("com.heytap.market", "com.heytap.market", makerStores = Stores.ofMaker("OPPO")))
+        assertEquals(PhoneInstall.Ran("com.heytap.market"), judge("com.heytap.market", "com.heytap.market", makerStores = Stores.ofMaker("samsung")))
         // F-Droid's Privileged Extension is a system app that holds INSTALL_PACKAGES, and a store.
         assertTrue("org.fdroid.fdroid.privileged" in Stores.names)
         // Samsung's update center is its installer, not a store.
         val center = "com.samsung.android.app.updatecenter"
-        assertEquals(PhoneInstall.Ran(center), judge(center, center, makerStores = SystemKeys.makerStores("samsung")))
+        assertEquals(PhoneInstall.Ran(center), judge(center, center, makerStores = Stores.ofMaker("samsung")))
         assertNull(judge(installer, installer))
         // Where the package installer was not found, every opened APK would count: nothing is said.
         assertNull(judge("com.example.agent", "com.example.agent", packageInstallers = emptySet()))

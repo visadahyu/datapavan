@@ -23,6 +23,13 @@ own connections and the transparency log of releases among it), is now 0.3.0 ([D
   **Waiting for a SIM made for the lab:** which apps an operator installs or switches on when its SIM goes in, and what the
   SIM's own menu (the SIM Toolkit) is called, so Datapavan says nothing of either yet. The SIM's lines rest on Android's source
   for Android 10 to 17; a phone with two SIMs, an eSIM or a locked SIM has not been tried.
+- Advanced: "Now" and an app's history say when the phone's own software installed the version of an app you have, or when
+  Android's work set-up did (ADR 0050, decision 4), by the same rule as the app's page. It says how the app came, never whose
+  it is or who reads what it sends. Android keeps only the last installer, so an app that a store has updated since has no such
+  line, and Android 10 names nobody. Apps copied from another phone can have the line too. **Not seen yet with an app of a
+  real maker's or operator's.**
+- Advanced: the history of an app that came with the phone says so, on every version of Android, and beside it who installed
+  the version you have now, where it was updated since and Android names who.
 
 ### Changed
 

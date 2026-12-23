@@ -19,6 +19,8 @@ on:
       - ".github/workflows/install-sources.yml"
       - "lab/install-sources/**"
       - "android/app/src/main/**"
+      # The rule, its reads and the stores (InstallReader, PhoneInstalls, Stores).
+      - "android/shared/src/main/**"
       - "lab/sensor-log/emulator-images.tsv"
       - "scripts/emulator-image.sh"
       - "scripts/emulator-stop.sh"
