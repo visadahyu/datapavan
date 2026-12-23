@@ -10,7 +10,8 @@
   through the same grant (ADR 0060); and 2026-12-21, with what the sensor log counts as a call: your phone's own calls
   only (ADR 0060); and 2026-12-22, with what the time of a last use means, when Datapavan Advanced names the app that
   used the microphone or a camera, and what the permission granted over USB can open to an app built for it, which
-  Datapavan is not (ADR 0060)
+  Datapavan is not (ADR 0060); and 2026-12-23, with what the sensor log keeps of a day with calls, and that the
+  connection log can show what your phone app itself sends around a call (ADR 0060)
 - **Responsible:** the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established
 
 **Datapavan collects no data about you.**
@@ -156,11 +157,15 @@ record. Datapavan Basic from Google Play does not ask for it.
   without naming the app; the audio source, whether Android gave the recording silence, whether a call was up, whether
   the screen was on and the phone locked, and the apps that may have recorded, inferred from what was on screen and
   which services ran (or the app Android's record names, with the grant above). In memory for the "Now" view; if you
-  keep a connection log, also in it, encrypted as its records are, for the days you chose: sessions without a call
-  with their times and apps, a call through an app such as WhatsApp among them, and sessions during your phone's own
-  calls (through your mobile carrier, Wi-Fi Calling included) only as each day's count and minutes, with no time and no
-  app, so that the log never becomes a record of your phone calls. With "Keep nothing on this phone", only this screen-on
-  session's, in memory, and nothing while the screen is off.
+  keep a connection log, also in it, encrypted as its records are, for the days you chose: each use of the microphone or a
+  camera with its times and apps, a call through an app such as WhatsApp among them. A use that touches one of your phone's
+  own calls (through your mobile carrier, Wi-Fi Calling included) has no time there. One record for each day says only how
+  many such uses ran during calls and for how many minutes, which apps may have recorded, with their minutes in coarse
+  steps, and what was still in use as the day ended. A day on which Datapavan's VPN ran for less than six hours has no such
+  record, and with a log of one day there is none at all. So the sensor log never shows when you had a phone call. The rest
+  of the connection log can: it keeps when each app connected, and your phone app may connect to its maker as you call or
+  are called. With "Keep nothing on this phone", only this screen-on session's, in memory, and nothing while the screen is
+  off.
 - **A baseline for each app, only if you turn it on** (off until you do; never with "Keep nothing on this phone"): at
   most eleven numbers for each app, the most it sent in one day while you were not using it, in all and to each kind of
   destination, with no time, no destination and only the date you turned it on, encrypted under a key that opens only

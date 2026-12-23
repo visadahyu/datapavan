@@ -3,7 +3,8 @@
 - Status: Accepted (by the maintainer on 2026-11-09; the rules of decisions 2, 3 and 6 found while building it, on 2026-11-10)
 - Date: 2026-11-09
 - Amended on 2026-12-15 by [ADR 0060](0060-sensor-log-and-the-usb-grant.md), accepted by the maintainer that day:
-  decision 7, a second kind of record, the sensor log's.
+  decision 7, a second kind of record, the sensor log's; and on 2026-12-23, by the same ADR's amendment of that day: a day's
+  one record for all of it that has no time.
 
 ## Context
 
@@ -145,20 +146,27 @@ Option 3.
    sequences of writes, reads, the clock moving on and back, changes of time zone, restarts, locking,
    changes of retention, wipes, the expiry job, a full or failing database and a failing Keystore, and
    checks after each what must and must not be read back.
-7. **Sensor records** ([ADR 0060](0060-sensor-log-and-the-usb-grant.md), decision 3). A second kind of record, sealed
-   under the same day keys and tokens, with its own format version, written and read from one fixture both sides
-   share, as decision 1 requires of flows:
-   - **a session with no call up:** its times, its source or camera, whether Android gave it silence, the screen and
-     the lock, and its ranked candidates or the app Android's record named;
-   - **a day record of sessions during calls:** the day's count and minutes for the microphone and for the cameras, with
-     no time and no candidate. It is held in the network part's memory through the day and written once the day is
-     over, at the first write after the day's end, as a late record of an earlier day is, so that neither its place
-     among the rows nor the batches date a call. A stop or a death of the process before the day ends loses that day's
-     counts, an accepted limit, as for any record not yet handed to the log.
+7. **Sensor records** ([ADR 0060](0060-sensor-log-and-the-usb-grant.md), decision 3; as amended on 2026-12-22 and 2026-12-23). A
+   second kind of record, sealed under the same day keys and tokens, with its own format version, written and read from one
+   fixture both sides share, as decision 1 requires of flows. It begins with a byte that no version of the engine's records
+   has, so that neither reader takes the other's.
+   - **A session that no call touches:** its times, cut at each local midnight, its source or camera, whether Android gave it
+     silence away from any call, the screen and the lock at each end, and its ranked candidates or the app Android's record
+     named. It is written with the log's next batch.
+   - **A day's record:** all else of a day the log ran six hours or more of, with no time: the count and minutes of what ran
+     during the phone's own calls, the uses that a call touched, told together for each most likely app, and what still ran as
+     the day ended. One for each such day, whatever is in it, always as long as any other (2,048 bytes; one that needs more
+     has 8,192, 32,768 or 131,072), written in one batch: the first once a quarter of an hour of the next day has passed and
+     Android's usage events of that time were read, or as the tunnel stops. With a retention of one day it is never written.
 
-   Expiry, the wipe and retention "none" cover them as they cover flows. Decision 6's tests and the model-based test
-   include them, and a day written with calls at different times and without calls holds the same rows, in the same
-   order, sizes and batches, but for the day record's values.
+   Both are held in the network part's memory until they are written, and let go of only then: they follow each batch of the
+   engine's on their own, so that a Keystore or a disk that fails takes no flow with it, and what it did not take comes with
+   the next batch. With no traffic the job of decision 3 writes them. A death of the process loses what is held, an accepted
+   limit, as for any record not yet handed to the log.
+
+   Expiry, the wipe and retention "none" cover them as they cover flows: what is held goes at a wipe, and at a retention chosen after
+   none, too. Decision 6's tests and the model-based test include them, and a day written with calls at different times and
+   without calls holds the same rows, in the same order, sizes and batches, but for the day's record's values.
 
 ## With ADR 0047's profile
 
@@ -214,7 +222,10 @@ checks after each step that the stored retention is the model's (review K10 of p
   first.
 - **Accepted limits.**
   - The day being written is readable by anyone who can run code as Advanced while it runs (a root exploit).
-  - The file shows how many rows each day and each app token has, and their sizes, not what they say.
+  - The file shows how many rows each day and each app token has, and their sizes, not what they say. The sensor log's have no
+    app's token, and nothing of them depends on a call (decision 7).
+  - A flow's record has its times, the phone app's too, so the log can show what that app sent around a call (ADR 0060,
+    decision 3, amended 2026-12-23).
   - On a phone without a screen lock, "unlocked" is always true, and the lock protection falls away; Advanced's
     onboarding (W9) says so.
   - Reading the log (W5) works only while the phone is unlocked, which is when someone looks.
