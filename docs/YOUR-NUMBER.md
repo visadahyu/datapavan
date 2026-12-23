@@ -114,7 +114,7 @@ None of these calls carries `@RequiresPermission` at any of the releases, and th
 | `getSimCarrierIdName` | the name in Android's list of operators | null where the list does not know the SIM |
 | `getSimOperator` | the country's and the network's codes, five or six digits | the start of the IMSI, which every SIM of the network shares |
 | `getSimCountryIso` | the country, from the country's code | the operator's configuration can set another |
-| `hasCarrierPrivileges` | whether the SIM gives the calling app carrier privileges | "no" as well while the SIM's rules are not read |
+| `hasCarrierPrivileges` | whether the SIM gives the calling app carrier privileges | of the default SIM alone; "no" as well while the SIM's rules are not read or failed to load, which an app cannot tell apart, so the card says that Android names none |
 
 From Android 15 the calls that ask the telephony service can throw `UnsupportedOperationException` on a device that declares no
 subscriptions; Datapavan asks nothing where the device declares no telephony, and a call that throws counts as no answer.
@@ -126,7 +126,7 @@ subscriptions; Datapavan asks nothing where the device declares no telephony, an
 | Two SIMs | The default one, and a line that says so. On such a phone the plain calls answer for different SIMs: `getSimOperator` takes the one for data first, `getSimOperatorName` the default. The card asks for one SIM by its subscription, so the name and the codes are the same SIM's. |
 | An eSIM in use | The same as a card. Whether it is an eSIM cannot be told without `READ_PHONE_STATE`, and is not claimed. |
 | Airplane mode | The operator, where the phone still reads the SIM with its radio off. Where the radio goes away altogether, Android drops the card: the state is then not "ready", and the line says that airplane mode is on and that no SIM can be read. Which phones do which is not measured. |
-| Waiting for its PIN or PUK | "The SIM is locked." |
+| Waiting for its PIN or PUK | "The SIM is locked.", and whom to ask for the PUK |
 | Off in the settings, blocked for good, locked to a network, in error, or not ready yet | "Android shows no SIM that it can read now. The phone may have none in use, or the SIM may be off or not ready yet." |
 
 The SIM is read when its card comes on the screen and again at each return to it, since the card says "now"; the audit does

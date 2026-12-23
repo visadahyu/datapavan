@@ -40,6 +40,9 @@ KEEPS = {
     # Said of a SIM not ready, and as well of a phone with an eSIM chip and no eSIM in use, whose state Android calls unknown.
     "sim_unreadable": ["shows no SIM that it can read now", "may have none in use"],
     "sim_unreadable_airplane": ["Airplane mode is on", "shows no SIM that it can read now", "may have none in use"],
+    # Of one SIM alone, and with a way out where the PIN is blocked.
+    "sim_privileges_none": ["names none", "default SIM"],
+    "sim_locked": ["once it is unlocked", "PUK", "your operator"],
     # Another way in comes before one is taken away.
     "number_instead_after": ["First save the backup codes", "Then turn off SMS codes", "lock you out, leave SMS codes on"],
     "number_accounts_recovery": ["First set another way back", "Then remove your phone number"],

@@ -87,12 +87,12 @@
     <string name="sim_country">Country of the operator: %1$s</string>
     <string name="sim_no_operator">Android reads the SIM but gives no name or code of its operator.</string>
     <string name="sim_absent">Android shows no SIM, and no eSIM in use.</string>
-    <string name="sim_locked">The SIM is locked. Android shows its operator once you enter its PIN.</string>
+    <string name="sim_locked">The SIM is locked. Android shows its operator once it is unlocked. If the phone asks for a PUK, get that code from your operator.</string>
     <string name="sim_unreadable">Android shows no SIM that it can read now. The phone may have none in use, or the SIM may be off or not ready yet.</string>
     <string name="sim_unreadable_airplane">Airplane mode is on, and Android shows no SIM that it can read now. The phone may have none in use, or read it only with airplane mode off.</string>
     <string name="sim_no_radio">This device has no mobile radio, so it has no SIM.</string>
     <!-- "Carrier privileges" is Android's term for the rights a SIM can give an app. The self-check of Datapavan's own. -->
-    <string name="sim_privileges_none">A SIM can give an app special rights on the phone (carrier privileges). Android says that Datapavan has none, as it should be.</string>
+    <string name="sim_privileges_none">A SIM can give an app special rights on the phone (carrier privileges). Android names none that this phone\'s default SIM gives Datapavan, as it should be.</string>
     <string name="sim_privileges_held">Android says that the SIM gives this copy of Datapavan special rights on the phone (carrier privileges). Datapavan does not ask for them and does not need them. Check in Datapavan\'s settings that this copy is genuine.</string>
     <string name="sim_limits">Android does not record which SIM was in the phone when an app was installed. If the phone has two SIMs, only the one that Android uses by default is shown here. Datapavan does not read your phone number or the numbers of your SIM, and keeps none of this.</string>
     <!-- The page "Your number and your SIM", under "Phone", and on the website. Its button: -->

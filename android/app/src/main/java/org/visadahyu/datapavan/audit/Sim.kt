@@ -52,7 +52,8 @@ data class SimFacts(
  * [SimFacts] from what Android answered, each value null where its call failed. An operator's name and codes are defined
  * for a ready SIM only (TelephonyManager), so they count in no other state. Android answers "no" to the question of carrier
  * privileges both when the SIM gives none and when its rules are not read, so a "no" counts only for a SIM that is ready
- * or absent.
+ * or absent. Even then the rules can have failed to load, or not be loaded yet, which Android does not tell an app: the words
+ * say that Android names none.
  */
 internal fun simFacts(
     mobile: Boolean,
