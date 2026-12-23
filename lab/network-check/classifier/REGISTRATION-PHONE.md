@@ -46,7 +46,7 @@ On a real maker's Android and over a real Wi-Fi radio, does the registered rule 
 All of `REGISTRATION.md`, section 6, holds: three times in all with the same seed, each kept; a network still void after that is in no share; no early stop for a result; nothing scored before all runs are done. On the phone a run is void besides when
 
 - the proof of the way fails: before the plan, a datagram of each IP family must reach the access router from an address of the phone's on the lab's link; or one family did not come;
-- before or after the run, an interface of the phone other than its loopback and its Wi-Fi has an address that is not link-local (Android's own `dummy0` always has a link-local one, which leads nowhere), or a VPN is up;
+- before or after the run, an interface of the phone other than its loopback and its Wi-Fi has an address that is not link-local (a link-local one, as Android's own `dummy0` has on many builds, leads nowhere), or a VPN is up;
 - the phone left the Wi-Fi during the run, or its address changed;
 - a try that got an answer over TCP or UDP is not among what the client-side witness saw. The witness stands before the access router, so before anything the lab does to a packet;
 - a frame was lost between the radio and the lab inside the computer (the counters of the TAP device and of `airlink.py`);
