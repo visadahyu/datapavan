@@ -391,6 +391,9 @@ lab_tests() {
     lab_test_said shapes "$status"
     status=0; wait "$check" || status=$?
     lab_test_said network-check "$status"
+    # The count beside the registered one, called from here and not from the lab's own test.sh, which belongs to the registration.
+    status=0; python3 -B "$ROOT/lab/network-check/classifier/after/test_after.py" >"$said/network-check-after" 2>&1 || status=$?
+    lab_test_said network-check-after "$status"
     status=0; "$ROOT/lab/shapes-app/test.sh" >"$said/shapes-app" 2>&1 || status=$?
     lab_test_said shapes-app "$status"
     rm -r "$said"
