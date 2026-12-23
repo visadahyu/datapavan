@@ -269,10 +269,11 @@ impl Ladder {
     /// the place in it of the first way known to answer, for the lookup to go on to, and the steps asked are held again
     /// at `now`, as after a timeout. A way is known to answer where its rung has answered since any rung above it did.
     /// Without such a way, the place of the first one that has not failed on this network (never asked, or its last answer
-    /// long ago), where a rung above it, other than that of the steps asked, has failed here too, by more than an old key (a 401 is an answer): then it is the network that stops them rather than one relay, and a lookup that waited
-    /// each out would come to that way after its deadline. Without either nothing is held and nothing changes: the lookup waits on, since what is below may answer no
-    /// better, and sees more. So it does where one of the steps asked has no hold any more: it has answered another lookup
-    /// since.
+    /// long ago), where a rung above it, other than that of the steps asked, has failed here too, by more than an old key (a
+    /// 401 is an answer): then it is the network that stops them rather than one relay, and a lookup that waited each out
+    /// would come to that way after its deadline. Without either nothing is held and nothing changes: the lookup waits on,
+    /// since what is below may answer no better, and sees more. So it does where one of the steps asked has no hold any more:
+    /// it has answered another lookup since.
     pub fn overdue(&mut self, asked: &[Step], rest: &[Step], now: Instant) -> Option<usize> {
         if asked.iter().any(|s| self.hold(*s).is_none()) {
             return None;
