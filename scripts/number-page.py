@@ -6,6 +6,9 @@ docs/YOUR-NUMBER.md.
 
   scripts/number-page.py               the check (scripts/check.sh data runs it)
   scripts/number-page.py --site DIR    the check, then the website's page into DIR (scripts/build-site.sh)
+  scripts/number-page.py --screen DUMP...
+                                       the page as uiautomator's dumps show it, one after another down the screen, against the
+                                       app's list: every title, line and button, in order (scripts/verify-sim.sh)
   scripts/number-page.py --self-test   the check's own test, on broken copies
 
 What it holds:
@@ -23,6 +26,7 @@ import datetime
 import re
 import sys
 import xml.etree.ElementTree as ET
+from html import escape
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -240,6 +244,33 @@ def site(page):
     return f'---\ntitle: "{words["number_title"]}"\ndescription: "{DESCRIPTION}"\n---\n\n{body}\n'
 
 
+def on_screen(page, dumps):
+    """What of the page the dumps do not show in its order. A text the screen fills in, a date or an address, is told by the
+    words around it. Each dump is read from its top; one that shows nothing of what the one before showed left a gap."""
+    wanted = [page.words["number_title"], page.words["number_intro"]]
+    for part in page.parts:
+        if part["section"] or part["text"]:
+            wanted.append(page.words[part["section"] or part["text"]])
+        elif part["name"]:
+            wanted.append(page.words["number_help_page"].replace("%1$s", part["name"]))
+        else:
+            wanted.append(page.words["action_security_settings"])
+    wanted.append(page.words["number_sources"])
+    forms = [re.compile(".+".join(re.escape(piece) for piece in re.split(r"%\d\$s", text))) for text in wanted]
+    shown, before, bad = [], [], []
+    for n, dump in enumerate(dumps, 1):
+        texts = [re.sub("[\u2066-\u2069]", "", node.get("text", "")) for node in ET.fromstring(dump).iter("node")]
+        here = [i for text in texts for i, form in enumerate(forms) if form.fullmatch(text)]
+        if before and not set(here) & set(before):
+            bad.append(f"screen {n} shares no line with the one before it")
+        before = here
+        shown += here
+    first = list(dict.fromkeys(shown))
+    if first != sorted(first):
+        bad.append(f"the lines are out of order: {[wanted[i][:40] for i in first]}")
+    return bad + [f"the page does not show \"{wanted[i]}\"" for i in range(len(wanted)) if i not in shown], len(wanted)
+
+
 def self_test():
     """Each thing the check holds, broken once: the check has to say so, and to pass the page as it is."""
     screen, record = SCREEN.read_text(encoding="utf-8"), RECORD.read_text(encoding="utf-8")
@@ -278,6 +309,29 @@ def self_test():
             {**words, "number_instead_after": "Then turn off SMS codes. First save the backup codes, or leave SMS codes on."}),
         "no list at all": ("no NUMBER_SECTIONS", swap(screen, "internal val NUMBER_SECTIONS", "internal val OTHER"), record, words),
     }
+    # The page on a phone's screen: made-up dumps of it, whole and broken.
+    page = Page(screen, record, words)
+
+    def dumps(lines, size=6, step=4):
+        node = "".join
+        return ["<hierarchy>" + node(f'<node text="{escape(t)}" />' for t in ["10:42", *lines[i:i + size]]) + "</hierarchy>"
+                for i in range(0, max(1, len(lines) - size + step), step)]
+
+    lines = [words["number_title"], words["number_intro"]]
+    for part in page.parts:
+        lines.append(words[part["section"] or part["text"]].replace("%1$s", "\u2068Dec 23, 2026\u2069") if part["section"] or part["text"] else
+                     words["number_help_page"].replace("%1$s", f"\u2066{part['name']}\u2069") if part["name"] else words["action_security_settings"])
+    lines.append(words["number_sources"].replace("%1$s", "\u2066datapavan.org/your-number/\u2069"))
+    third = lines.index(words["number_can_cell"])
+    screens = {
+        "a line missing": dumps(lines[:third] + lines[third + 1:]),
+        "a heading missing": dumps([line for line in lines if line != words["number_signs_title"]]),
+        "a button missing": dumps([line for line in lines if line != words["action_security_settings"]]),
+        "a line cut short": dumps([line[:-5] if line == words["number_can_cell"] else line for line in lines]),
+        "two lines the other way round": dumps(lines[:third] + [lines[third + 1], lines[third]] + lines[third + 2:]),
+        "a screen skipped": [d for i, d in enumerate(dumps(lines)) if i != 3],
+        "nothing": dumps([]),
+    }
     # Each phrase a line has to keep, taken out of it in turn.
     for name, phrases in KEEPS.items():
         for phrase in phrases:
@@ -293,15 +347,23 @@ def self_test():
         if not any(said in line for line in found):
             failed.append(f"{name}: not caught ({found})")
     failed += [f"{name}: not caught" for name, texts in links.items() if not address(*texts)]
+    failed += [f"on the screen, {name}: not caught" for name, seen in screens.items() if not on_screen(page, seen)[0]]
+    if on_screen(page, dumps(lines))[0] or on_screen(page, dumps(lines, size=len(lines)))[0]:
+        failed.append(f"the page on the screen as it is: {on_screen(page, dumps(lines))[0]}")
     if failed:
         sys.exit("number-page.py self-test: " + "; ".join(failed))
-    print(f"number-page.py self-test: {len(cases) + len(links)} broken copies caught")
+    print(f"number-page.py self-test: {len(cases) + len(links) + len(screens)} broken copies caught")
 
 
 def main(argv):
     if argv == ["--self-test"]:
         return self_test()
     page = Page.load()
+    if len(argv) > 1 and argv[0] == "--screen":
+        bad, lines = on_screen(page, [Path(f).read_text(encoding="utf-8") for f in argv[1:]])
+        if bad:
+            sys.exit("; ".join(bad))
+        return print(f"the page shows its {lines} lines in order, on {len(argv) - 1} screens")
     bad = check(page) + address(*(f.read_text(encoding="utf-8") for f in (SCREEN, BUILD, RELEASE)))
     if bad:
         sys.exit("\n".join(bad))

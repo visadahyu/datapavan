@@ -224,14 +224,14 @@ class OwnersTest {
         assertTrue(OwnerStages.Line.STOPPED_TOOL in checkNotNull(Owners.view.value).lines)
         Owners.ended()
         assertEquals(
-            listOf(OwnerStages.Line.CURE, OwnerStages.Line.WHY_MAYBE, OwnerStages.Line.STOPPED),
+            listOf(OwnerStages.Line.WHY_MAYBE, OwnerStages.Line.STOPPED, OwnerStages.Line.CURE),
             checkNotNull(Owners.view.value).lines,
         )
         phone(count = 16_000, Rules(tool = true, blocking = true))
         assertTrue(OwnerStages.Line.THEN_TOOL in checkNotNull(Owners.view.value).lines)
         Owners.ended()
         assertEquals(
-            "nor what would change", listOf(OwnerStages.Line.CURE, OwnerStages.Line.WHY_MAYBE, OwnerStages.Line.TODAY),
+            "nor what would change", listOf(OwnerStages.Line.WHY_MAYBE, OwnerStages.Line.TODAY, OwnerStages.Line.CURE),
             checkNotNull(Owners.view.value).lines,
         )
     }

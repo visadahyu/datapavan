@@ -15,7 +15,7 @@ data class InstallerFacts(val isSystem: Boolean, val holdsInstallPackages: Boole
 /**
  * Where the phone's own software stands in Android's record of a user app's install (ADR 0050, decision 1). The record is
  * of the last install or update: Android keeps no earlier one, so [installer] put the present version there, and brought
- * the app itself only where it was never updated since ([neverUpdated]).
+ * the app itself only where it was never updated since.
  */
 sealed interface PhoneInstall {
     val installer: String
@@ -34,10 +34,11 @@ sealed interface PhoneInstall {
 /**
  * The rule of ADR 0050, decision 1: which user apps the phone's own software installed. It is fixed against what the lab
  * measured on Android 10 to 16 (docs/spikes/2026-12-bh10-install-sources.md); its test runs it over every row
- * (src/test/resources/install-sources.tsv).
+ * (android/app, src/test/resources/install-sources.tsv). The audit and Datapavan Advanced's network part judge by it alike,
+ * each in its own process ([InstallReader]).
  *
  * The phone's own software is a system app that holds INSTALL_PACKAGES and is none of these:
- * - a store: one of [Stores], or a store of this phone's maker ([SystemKeys.makerStores]);
+ * - a store: one of [Stores], or a store of this phone's maker ([Stores.ofMaker]);
  * - the phone's package installer, which installs what a person opens;
  * - the shell, in whose name an install over adb is recorded from Android 14 on: it is a system app that holds
  *   INSTALL_PACKAGES too, but the install came from a computer.
@@ -84,10 +85,4 @@ object PhoneInstalls {
             else -> null
         }
     }
-
-    /**
-     * Whether the app is as its first install left it: Android gives both dates the same moment then, on every version the
-     * lab measured, and an update changes the second alone.
-     */
-    fun neverUpdated(app: AppFacts): Boolean = app.firstInstall == app.lastUpdate
 }

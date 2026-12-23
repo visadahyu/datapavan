@@ -208,29 +208,29 @@ class OwnerStagesTest {
         assertFalse("ten minutes with another VPN app", OwnerStages.unseen(OwnerStages.missed(600_000, null, bounds), bounds))
     }
 
-    /** The repair is the first line, always; then the restart; and before the stop what it changes for this user. */
+    /** Why, then the restart, then what the stop changes for this user, and the newer Android last, always. */
     @Test
-    fun theLinesSayTheRepairFirstAndWhatComes() {
+    fun theLinesSayTheRestartFirstAndTheNewerAndroidLast() {
         fun lines(stage: Stage, warned: Boolean, rules: Rules?, left: Long? = 3 * DAY_MS, sure: Boolean = true, unseen: Boolean = false) =
             OwnerStages.lines(sure, stage, warned, left, rules, unseen)
-        assertEquals(listOf(Line.CURE, Line.WHY), lines(Stage.ALL, false, tool))
-        assertEquals(listOf(Line.CURE, Line.WHY_MAYBE, Line.UNSEEN), lines(Stage.ALL, false, none, sure = false, unseen = true))
-        assertEquals(listOf(Line.CURE, Line.WHY, Line.BY, Line.THEN_TOOL, Line.THEN_NO_UDP), lines(Stage.ALL, true, tool))
-        assertEquals("a tool that carries UDP", listOf(Line.CURE, Line.WHY, Line.BY, Line.THEN_TOOL), lines(Stage.ALL, true, tool.copy(udp = true)))
-        assertEquals(listOf(Line.CURE, Line.WHY, Line.TODAY, Line.THEN_TUNNEL), lines(Stage.NEEDED, true, tunnel, DAY_MS - 1))
-        assertEquals("nothing is asked: no day comes", listOf(Line.CURE, Line.WHY, Line.SOON, Line.UNNAMED), lines(Stage.NEEDED, true, none, DAY_MS))
-        assertEquals(listOf(Line.CURE, Line.WHY, Line.BY, Line.THEN, Line.THEN_BLOCKING), lines(Stage.NEEDED, true, blocking))
-        assertEquals(listOf(Line.CURE, Line.WHY, Line.BY, Line.THEN_NOWHERE), lines(Stage.ALL, true, both.copy(blocking = true)))
-        assertEquals("said beforehand", listOf(Line.CURE, Line.WHY, Line.BY, Line.THEN_LOCKED), lines(Stage.ALL, true, locked.copy(blocking = true)))
-        assertEquals(listOf(Line.CURE, Line.WHY, Line.STOPPED), lines(Stage.STOPPED, true, none))
-        val stopped = listOf(Line.CURE, Line.WHY, Line.STOPPED_TOOL, Line.STOPPED_NO_UDP, Line.STOPPED_BLOCKING)
+        assertEquals(listOf(Line.WHY, Line.CURE), lines(Stage.ALL, false, tool))
+        assertEquals(listOf(Line.WHY_MAYBE, Line.UNSEEN, Line.CURE), lines(Stage.ALL, false, none, sure = false, unseen = true))
+        assertEquals(listOf(Line.WHY, Line.BY, Line.THEN_TOOL, Line.THEN_NO_UDP, Line.CURE), lines(Stage.ALL, true, tool))
+        assertEquals("a tool that carries UDP", listOf(Line.WHY, Line.BY, Line.THEN_TOOL, Line.CURE), lines(Stage.ALL, true, tool.copy(udp = true)))
+        assertEquals(listOf(Line.WHY, Line.TODAY, Line.THEN_TUNNEL, Line.CURE), lines(Stage.NEEDED, true, tunnel, DAY_MS - 1))
+        assertEquals("nothing is asked: no day comes", listOf(Line.WHY, Line.SOON, Line.UNNAMED, Line.CURE), lines(Stage.NEEDED, true, none, DAY_MS))
+        assertEquals(listOf(Line.WHY, Line.BY, Line.THEN, Line.THEN_BLOCKING, Line.CURE), lines(Stage.NEEDED, true, blocking))
+        assertEquals(listOf(Line.WHY, Line.BY, Line.THEN_NOWHERE, Line.CURE), lines(Stage.ALL, true, both.copy(blocking = true)))
+        assertEquals("said beforehand", listOf(Line.WHY, Line.BY, Line.THEN_LOCKED, Line.CURE), lines(Stage.ALL, true, locked.copy(blocking = true)))
+        assertEquals(listOf(Line.WHY, Line.STOPPED, Line.CURE), lines(Stage.STOPPED, true, none))
+        val stopped = listOf(Line.WHY, Line.STOPPED_TOOL, Line.STOPPED_NO_UDP, Line.STOPPED_BLOCKING, Line.CURE)
         assertEquals(stopped, lines(Stage.STOPPED, true, tool.copy(blocking = true)))
-        assertEquals(listOf(Line.CURE, Line.WHY, Line.STOPPED_TUNNEL), lines(Stage.STOPPED, true, tunnel))
-        assertEquals(listOf(Line.CURE, Line.WHY, Line.STOPPED_NOWHERE), lines(Stage.STOPPED, true, both))
-        assertEquals(listOf(Line.CURE, Line.WHY, Line.STOPPED_LOCKED), lines(Stage.STOPPED, true, locked))
+        assertEquals(listOf(Line.WHY, Line.STOPPED_TUNNEL, Line.CURE), lines(Stage.STOPPED, true, tunnel))
+        assertEquals(listOf(Line.WHY, Line.STOPPED_NOWHERE, Line.CURE), lines(Stage.STOPPED, true, both))
+        assertEquals(listOf(Line.WHY, Line.STOPPED_LOCKED, Line.CURE), lines(Stage.STOPPED, true, locked))
         // With the tunnel off, nothing the user chose changes, nor is named.
-        assertEquals(listOf(Line.CURE, Line.WHY, Line.BY), lines(Stage.ALL, true, null))
-        assertEquals(listOf(Line.CURE, Line.WHY, Line.STOPPED), lines(Stage.STOPPED, true, null))
+        assertEquals(listOf(Line.WHY, Line.BY, Line.CURE), lines(Stage.ALL, true, null))
+        assertEquals(listOf(Line.WHY, Line.STOPPED, Line.CURE), lines(Stage.STOPPED, true, null))
     }
 
     /** The notification names no tool, configuration or switch of the user's, whatever they chose (the review's major 7). */
@@ -243,7 +243,8 @@ class OwnerStagesTest {
             val rules = Rules(chosen and 1 != 0, chosen and 2 != 0, chosen and 4 != 0, chosen and 8 != 0, chosen and 16 != 0)
             val notice = OwnerStages.notice(OwnerStages.lines(sure, stage, warned = true, DAY_MS, rules, unseen = !sure))
             assertTrue("$stage $rules: $notice", neutral.containsAll(notice))
-            assertEquals(Line.CURE to Line.MORE, notice.first() to notice.last())
+            assertTrue("$notice", notice.first() in setOf(Line.WHY, Line.WHY_MAYBE))
+            assertEquals("what it changes, then the newer Android", listOf(Line.MORE, Line.CURE), notice.takeLast(2))
             assertEquals("said that it stopped", stage == Stage.STOPPED, Line.STOPPED in notice)
             assertEquals("and else when", stage != Stage.STOPPED, notice.any { it in setOf(Line.BY, Line.TODAY, Line.SOON) })
         }

@@ -57,7 +57,7 @@ internal object Notices {
          * before the questions end and once when they have, in words that name nothing the user chose
          * ([org.visadahyu.datapavan.network.owner.OwnerStages.notice]), until the tunnel stops.
          */
-        OWNERS(7_206, R.string.owners_title, R.string.owners_cure),
+        OWNERS(7_206, R.string.owners_title, R.string.owners_soon),
     }
 
     private const val CHANNEL = "network-unlock"

@@ -43,7 +43,6 @@ import java.security.SecureRandom
 import java.security.cert.X509Certificate
 import java.util.Date
 import java.util.Locale
-import java.util.Optional
 import java.util.concurrent.ConcurrentHashMap
 import org.visadahyu.datapavan.safety.capabilitiesOrNull
 
@@ -78,7 +77,7 @@ class AppCollector(private val context: Context) {
     private val appOps = context.getSystemService(AppOpsManager::class.java)
     private val power = context.getSystemService(PowerManager::class.java)
     private val dangerous = ConcurrentHashMap<String, Boolean>()
-    private val installerFacts = ConcurrentHashMap<String, Optional<InstallerFacts>>()
+    private val installs = InstallReader(pm, context.packageName, Build.MANUFACTURER.orEmpty())
 
     /**
      * Collects all apps in parallel, without labels. Nearly all the time goes into blocking calls to
@@ -96,9 +95,8 @@ class AppCollector(private val context: Context) {
         val quiet = quietRoles()
         val vpns = vpnInUse()
         val packages = installedPackages()
-        val installers = packageInstallers()
         val apps = packages.inParallel { info ->
-            facts(info, accessibility, listeners, admins, vpns, installers)?.let { app ->
+            facts(info, accessibility, listeners, admins, vpns)?.let { app ->
                 app.copy(
                     launcherIcon = app.packageName in launchable,
                     worksUnopened = app.packageName in roles || app.isVpnApp || app.special.any { it in BOUND_ACCESS },
@@ -131,7 +129,7 @@ class AppCollector(private val context: Context) {
             return null
         }
         val admins = context.getSystemService(DevicePolicyManager::class.java).activeAdmins.orEmpty().map { it.packageName }.toSet()
-        return facts(info, enabledAccessibilityPackages(), enabledNotificationListenerPackages(), admins, vpnInUse(), packageInstallers())
+        return facts(info, enabledAccessibilityPackages(), enabledNotificationListenerPackages(), admins, vpnInUse())
     }
 
     /**
@@ -146,11 +144,11 @@ class AppCollector(private val context: Context) {
             if (packageName != null && packageName != PLATFORM && packageName !in this) put(packageName, reason)
         }
         protect(context.packageName, FloorReason.DATAPAVAN)
-        protect(defaultActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))?.activityInfo?.packageName, FloorReason.HOME)
+        protect(pm.defaultActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))?.activityInfo?.packageName, FloorReason.HOME)
         protect(context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage, FloorReason.PHONE)
         protect(Telephony.Sms.getDefaultSmsPackage(context), FloorReason.SMS)
         val web = Intent(Intent.ACTION_VIEW, "https://example.org/".toUri()).addCategory(Intent.CATEGORY_BROWSABLE)
-        protect(defaultActivity(web)?.activityInfo?.packageName, FloorReason.BROWSER)
+        protect(pm.defaultActivity(web)?.activityInfo?.packageName, FloorReason.BROWSER)
         context.getSystemService(InputMethodManager::class.java).enabledInputMethodList.forEach { protect(it.packageName, FloorReason.KEYBOARD) }
         val accessibility = context.getSystemService(AccessibilityManager::class.java)
         // Only while a screen reader is on, so that an app cannot hide from the plan by declaring speech.
@@ -166,20 +164,14 @@ class AppCollector(private val context: Context) {
                 admin in system -> protect(admin, FloorReason.PREINSTALLED_ADMIN)
             }
         }
-        packageInstallers().forEach { protect(it, FloorReason.INSTALLER) }
+        installs.packageInstallers.forEach { protect(it, FloorReason.INSTALLER) }
         val permissions = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             Intent(Intent.ACTION_AUTO_REVOKE_PERMISSIONS, Uri.fromParts("package", context.packageName, null))
         } else {
             Intent(ACTION_MANAGE_PERMISSIONS)
         }
-        protect(defaultActivity(permissions)?.activityInfo?.packageName, FloorReason.PERMISSION_CONTROLLER)
+        protect(pm.defaultActivity(permissions)?.activityInfo?.packageName, FloorReason.PERMISSION_CONTROLLER)
     }
-
-    /** The phone's package installer, by what opens an APK and what uninstalls an app ([PhoneInstalls.packageInstallers]). */
-    private fun packageInstallers(): Set<String> = listOf(
-        Intent(Intent.ACTION_VIEW).setDataAndType("content://org.visadahyu.datapavan/app.apk".toUri(), APK_TYPE),
-        Intent(Intent.ACTION_DELETE, Uri.fromParts("package", context.packageName, null)),
-    ).map { defaultActivity(it)?.activityInfo?.packageName }.let(PhoneInstalls::packageInstallers)
 
     private fun packageInfo(packageName: String): PackageInfo =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -196,7 +188,7 @@ class AppCollector(private val context: Context) {
 
     /**
      * One app's facts. [vpns] are the VPN apps that Android still shows to be allowed where it refuses their op
-     * ([vpnInUse], ADR 0059, point 6); [installers] is the phone's package installer ([packageInstallers]).
+     * ([vpnInUse], ADR 0059, point 6).
      */
     private fun facts(
         info: PackageInfo,
@@ -204,11 +196,10 @@ class AppCollector(private val context: Context) {
         listeners: Set<String>,
         admins: Set<String>,
         vpns: Set<String>,
-        installers: Set<String>,
     ): AppFacts? {
         val app = info.applicationInfo ?: return null
         val isSystem = app.flags and ApplicationInfo.FLAG_SYSTEM != 0
-        val source = installSource(info.packageName)
+        val source = installs.source(info.packageName)
         val granted = grantedDangerous(info)
         // Only an access the app requests in its manifest is read, or said unread (ADR 0059, point 1).
         val requested = info.requestedPermissions.orEmpty().toSet()
@@ -247,11 +238,9 @@ class AppCollector(private val context: Context) {
             uid = app.uid,
             unread = unread,
             vpnUnread = vpn.unread,
-            phoneInstall = PhoneInstalls.judge(
-                isSystem, source.installer, source.initiating, installers, SystemKeys.makerStores(Build.MANUFACTURER.orEmpty()), ::installerFacts,
-            ),
+            phoneInstall = installs.phoneInstall(isSystem, source),
             initiating = source.initiating,
-            initiatingProven = source.initiating?.let { Stores.isStore(it, installerFacts(it)?.isSystem == true, source.initiatingSigning) } == true,
+            initiatingProven = source.initiating?.let { Stores.isStore(it, installs.installerFacts(it)?.isSystem == true, source.initiatingSigning) } == true,
             packageSource = source.packageSource,
         )
     }
@@ -292,15 +281,6 @@ class AppCollector(private val context: Context) {
             pm.queryIntentActivities(intent, 0)
         }
 
-    /** The activity that [intent] opens by default, or null when the user has not chosen one. */
-    private fun defaultActivity(intent: Intent): ResolveInfo? =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.resolveActivity(intent, PackageManager.ResolveInfoFlags.of(PackageManager.MATCH_DEFAULT_ONLY.toLong()))
-        } else {
-            @Suppress("DEPRECATION")
-            pm.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)
-        }
-
     /**
      * Apps that work without being opened because of a role the user gave them: the enabled keyboards,
      * the home screen, the default SMS and phone apps, the live wallpaper, and every app that offers a
@@ -308,7 +288,7 @@ class AppCollector(private val context: Context) {
      */
     private fun roleHolders(): Set<String> = buildSet {
         context.getSystemService(InputMethodManager::class.java).enabledInputMethodList.mapTo(this) { it.packageName }
-        defaultActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))?.activityInfo?.packageName?.let(::add)
+        pm.defaultActivity(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME))?.activityInfo?.packageName?.let(::add)
         Telephony.Sms.getDefaultSmsPackage(context)?.let(::add)
         context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage?.let(::add)
         try {
@@ -369,45 +349,6 @@ class AppCollector(private val context: Context) {
     }
 
     /**
-     * The installer of record; the app that ran the install with its signing as Android recorded it then, which Android 10
-     * does not tell; and the package source, from Android 13 on.
-     */
-    private class InstallSourceRead(
-        val installer: String?,
-        val initiating: String? = null,
-        val initiatingSigning: AppSigning? = null,
-        val packageSource: Int? = null,
-    )
-
-    private fun installSource(packageName: String): InstallSourceRead = try {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-            pm.getInstallSourceInfo(packageName).let { source ->
-                InstallSourceRead(
-                    source.installingPackageName, source.initiatingPackageName,
-                    // Read only for a store's name: nothing else is judged by its key.
-                    source.initiatingPackageSigningInfo?.takeIf { source.initiatingPackageName in Stores.names }?.let(::appSigning),
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) source.packageSource else null,
-                )
-            }
-        } else {
-            @Suppress("DEPRECATION")
-            InstallSourceRead(pm.getInstallerPackageName(packageName))
-        }
-    } catch (_: PackageManager.NameNotFoundException) {
-        InstallSourceRead(null)
-    }
-
-    /** An installer's facts, read once each: a few apps install all the others. Null when it is not on the phone. */
-    private fun installerFacts(packageName: String): InstallerFacts? = installerFacts.getOrPut(packageName) {
-        val app = try {
-            pm.getApplicationInfo(packageName, 0)
-        } catch (_: PackageManager.NameNotFoundException) {
-            return@getOrPut Optional.empty()
-        }
-        Optional.of(InstallerFacts.of(app.flags, pm.checkPermission(Manifest.permission.INSTALL_PACKAGES, packageName)))
-    }.orElse(null)
-
-    /**
      * One op of another app, as [OpReads.state] judges its check: allowed by the rule system Settings uses (an explicit
      * allow, or the default mode with the permission granted), not allowed, refused, or not on this phone. Android 10
      * refuses every such check of another app (ADR 0059), and the audit no longer takes the refusal as "not granted".
@@ -446,7 +387,6 @@ class AppCollector(private val context: Context) {
         const val OP_ACTIVATE_VPN = "android:activate_vpn"
         const val PLATFORM = "android"
         const val PACKAGE_FLAGS = PackageManager.GET_PERMISSIONS or PackageManager.GET_SERVICES or PackageManager.GET_SIGNING_CERTIFICATES
-        const val APK_TYPE = "application/vnd.android.package-archive"
 
         /** The permission controller's own action on Android 10, which has no public one. */
         const val ACTION_MANAGE_PERMISSIONS = "android.intent.action.MANAGE_PERMISSIONS"
