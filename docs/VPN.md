@@ -23,7 +23,7 @@ The local VPN, planned for v0.2, is the network part of Datapavan Advanced ([ADR
                                         └─ statistics → encrypted local store
 ```
 
-1. **Tunnel.** `VpnService.Builder` creates a TUN interface. Routes cover all of IPv4 and IPv6, and DNS points to a virtual address inside the tunnel. Datapavan Advanced itself is inside its own tunnel and calls `protect()` on each upstream socket: the system stack needs this, because Android routes the answers of the engine's listener back through the tunnel only for apps inside it ([spike](spikes/2026-11-packet-engine.md), finding 6).
+1. **Tunnel.** `VpnService.Builder` creates a TUN interface. Routes cover all of IPv4 and IPv6, and DNS points to a virtual address inside the tunnel. Datapavan Advanced itself is inside its own tunnel and calls `protect()` on each upstream socket: the system stack needs this, because Android routes the answers of the engine's listener back through the tunnel only for apps inside it ([spike](spikes/2026-11-packet-engine.md), finding 6). Being inside has a cost: below Android 17, Android told of Datapavan's own install while its tunnel is up drops every answer to it until the phone restarts ([CI flakes](ci-flakes.md), "Known failures of Android"). So since 2026-12-22 the tunnel's routes are in two halves of each IP version, which bring no such filter, from when Android tells of an update being installed until a quiet moment some minutes after it ([ADR 0034](decisions/0034-network-permissions.md), amended that day).
 2. **Hand-off.** The TUN file descriptor is passed to the Rust engine over JNI. From then on Kotlin only controls the lifecycle; all packet handling is in Rust.
 3. **Which app?** For every new TCP or UDP flow, the engine asks `ConnectivityManager.getConnectionOwnerUid()` (Android 10+, available only to the active VPN app). That is a Java API, so the engine makes one JNI upcall per new flow; the answer is cached for the lifetime of the flow.
 4. **Which destination?** In order of preference:
@@ -247,6 +247,9 @@ Android does not start a running VPN again when the user turns always-on or lock
 (`Vpn.setAlwaysOnPackageInternal` leaves an app that is already prepared as it is), so the start's reading would go
 stale: the tile's Off, the screen's stop and the checklist read both again from the running tunnel at each decision
 (W9 part 2's review T1).
+Since 2026-12-22 the network part starts its tunnel again by itself after its process died and after an update of
+Advanced, only where the tunnel was meant to run, never after the user's stop, over another VPN or before onboarding, and three times in
+a row at the most ([ADR 0034](decisions/0034-network-permissions.md), amended that day).
 A restart without always-on leaves the tunnel off, and the tile says "Off until you turn it on", from the boot count the
 running tunnel keeps (`network_state`).
 

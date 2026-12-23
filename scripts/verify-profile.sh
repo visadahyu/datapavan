@@ -97,9 +97,11 @@ files_of() {
     adb shell run-as "$1" sh -c "'cd /data/data/$1 && for d in files no_backup cache databases shared_prefs; do [ -d \$d ] && find \$d; done'" </dev/null |
         tr -d '\r' | grep -v '^\(files\|no_backup\|cache\|databases\|shared_prefs\)$' | sort
 }
-# A hash of the app's files, names and bytes, the lock's file left out (a right code rewrites its count).
+# A hash of the app's files, names and bytes, the lock's file left out (a right code rewrites its count). On Android 10 the sealed
+# settings' too: the count of the questions to Android moves in them by itself (ADR 0066; CI run 51209061008).
+[ "$(adb shell getprop ro.build.version.sdk </dev/null | tr -d '\r')" != 29 ] || MOVES="! -name network-settings"
 hash_of() {
-    adb shell run-as "$1" sh -c "'cd /data/data/$1 && find files no_backup databases shared_prefs -type f ! -name lock ! -name lock.new 2>/dev/null | sort | xargs md5sum'" </dev/null | tr -d '\r' | md5sum | cut -d' ' -f1
+    adb shell run-as "$1" sh -c "'cd /data/data/$1 && find files no_backup databases shared_prefs -type f ! -name lock ! -name lock.new ${MOVES:-} 2>/dev/null | sort | xargs md5sum'" </dev/null | tr -d '\r' | md5sum | cut -d' ' -f1
 }
 has_file() { grep -qx "$2" <<<"$(files_of "$1")"; }
 

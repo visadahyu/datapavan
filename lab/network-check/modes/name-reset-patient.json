@@ -1,0 +1,21 @@
+{
+  "mode": "name-reset-patient",
+  "about": "A ClientHello that names a listed server is refused by a reset also when it is not the first thing the client says: up to 3 more packets are read, unless one that is no known message is longer than 100 bytes.",
+  "source": "Xue et al., IMC 2021, 6.2: an unknown packet of more than 100 bytes ends the reading, else 3 to 15 more packets are read.",
+  "hello": {
+    "packets": 4,
+    "gives_up_over": 100
+  },
+  "rules": [
+    {
+      "name": "name-reset",
+      "when": {
+        "proto": "tcp",
+        "name": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "reset"
+      }
+    }
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "mode": "ech",
+  "about": "A ClientHello with the Encrypted Client Hello extension is dropped, and everything after it, whatever name it shows outside.",
+  "source": "Niere et al., FOCI 2025, 5: the ClientHello is dropped. There it also takes one particular outer name and one operator's addresses; this mode is the wider rule.",
+  "rules": [
+    {
+      "name": "ech",
+      "when": {
+        "proto": "tcp",
+        "ech": true
+      },
+      "do": {
+        "action": "silence"
+      }
+    }
+  ]
+}

@@ -1,0 +1,149 @@
+# The shapes lab
+
+For a research question (F2): can a steady small-packet upload be told from other steady uploads on the phone, without
+decrypting, from counts of packets and bytes per second, with a known error? [ADR
+0061](../../docs/decisions/0061-traffic-shapes-and-the-destination-split.md), decision 3, describes the statement; it is not
+built yet, and its release notes are to say that its error is not known.
+
+**Nothing here has measured an error.** The sessions these tools are tested on are made up by a program
+([synthetic.py](synthetic.py)): arithmetic with guessed sizes and pauses, which shows that the tools count and
+score as they should, and nothing about how often a rule is right about real traffic. Tables made from them say so in
+their first line. An error will be stated only from sessions recorded after the rules and their constants are registered.
+
+## From a trace to a table
+
+```
+python3 -I lab/shapes/shapes.py synthetic OUT          made-up sessions of every class
+python3 -I lab/shapes/shapes.py counts OUT/voice-20-0/trace-0.bin
+python3 -I lab/shapes/shapes.py statements OUT/voice-20-0/trace-0.bin
+python3 -I lab/shapes/shapes.py score OUT/*
+python3 -I lab/shapes/shapes.py rules                  each constant, and where its value comes from
+lab/shapes/test.sh                                     the tools' tests, a minute
+lab/shapes/test.sh speech                              and every speech table made again, a minute
+lab/shapes/test.sh smoke                               and the smoke run's ways and ends, without an emulator, five minutes
+lab/shapes/test.sh record                              and the record run's, eight minutes
+lab/shapes/test.sh engine                              and the engine's own code on the shared vectors, a few minutes
+lab/shapes-app/test.sh                                 the sender's tests, and the chain from it to the table, two minutes
+```
+
+| File | What it is |
+|---|---|
+| [tracefile.py](tracefile.py) | The packet trace's format: one record a packet, its time, size, direction, flow and app; no address, name or payload |
+| [counters.py](counters.py) | The counts per app and second that ADR 0061 decision 1 describes, derived from a trace |
+| [rules.py](rules.py) | R1, a steady small-packet upload (ADR 0061, decision 3), and R0, two-way traffic (ADR 0060, decision 1, as accepted on 2026-12-15) |
+| [classes.py](classes.py) | The classes of traffic, each with its two labels: steady and small, and carrying audio |
+| [scoring.py](scoring.py) | A session's label and files, and the score table |
+| [fit.py](fit.py) | Fixes R1's free constants on the training sessions, and says how far the choice rests on one sender |
+| [intervals.py](intervals.py) | The table's 95 % intervals |
+| [plans.py](plans.py) | What each class sends, by moment and size: a plan the sender and its peer play |
+| [peer.py](peer.py) | The sender's other end: gives it the plan, plays its own side, keeps the sender's log |
+| [applog.py](applog.py) | The sender's log, its match with the packets of a trace, and the labels made from it |
+| [external.py](external.py) | The registered rules on a public dataset of real apps' calls and chats, written with the dataset unopened |
+| [capture.py](capture.py) | An emulator's capture turned into a trace, for the first runs |
+| [beside.py](beside.py) | The engine's trace of a session beside the emulator's capture of it, second by second |
+| [link.py](link.py) | Proposed levels of a worse link, and what makes them on an emulator |
+| [emulator.sh](emulator.sh), [smoke.sh](smoke.sh), [record.sh](record.sh) | An emulator of a run's own; the sender alone on it; the sender inside Advanced's tunnel |
+| [../shapes-app/](../shapes-app) | The sender: one Android app for every class |
+| [speech/](speech) | The sizes and moments of Opus packets of conversations nobody had: a new one for each session, spoken by a program |
+
+Python with its own library alone, as the repository's other lab tools: the engine does not count packets per second
+yet, so there is no code of its to call, only accounting to follow.
+
+## One sender for every class
+
+A rule tried on sessions of several apps could learn the apps. So one app, the [sender](../shapes-app/AndroidManifest.xml), sends
+every class: it takes a plan from its peer and sends made-up bytes at the plan's moments, over the same four ports, with
+one TLS. It is not told what the plan stands for, and nothing in it depends on the class. `plans --over tls` moves a
+class to another transport, so that none is told by that either.
+
+**Some classes are there to be mistaken.** ADR 0061's words for the statement are also the lab's definition of the class it should
+be made of, so classes far from its edges would be told apart by any constants. [classes.py](classes.py) has ten that miss it by one word:
+too slow, too uneven, too short or too many large packets. The fit names, for each constant, the classes that hold it where it is. For
+the classes that no constants could state, the table gives no bound: their zero was never at risk.
+
+**A session's plan says what it is for:** training, held out, or trial, to try the chain. Its label has the same, and held-out plans are
+drawn apart from training ones, with other texts and voices.
+
+It talks only to the address it is started with, a literal private or loopback one, and asks for INTERNET, for what a
+foreground service needs, and for a wake lock. The lock is a condition of its own: only a start with `--ez awake true` takes it,
+as an app in a call would, and the label then says so. Without it a phone that sleeps pauses the sender. It records nothing and keeps nothing on the phone: its log goes to the peer when the session is over.
+
+**The label comes from the log,** from what was sent and when, not from the plan. Sends are timed from the session's start,
+so a late one moves none after it. One that is more than 200 ms late, as after a sleep of the phone, is left out and logged so,
+and the label is cut there. The session's two marks, datagrams whose sizes come from the plan's hash, find
+the session in a trace that holds many; then each datagram in the trace must be one the log says was sent, in order and whole, and
+on a connection every byte must be there. How many datagrams the trace lacks is told: the engine counts one sent directly only once
+its socket took it.
+
+**A session on an emulator,** from its capture, before the engine writes a trace of its own ([smoke.sh](smoke.sh) does this for
+every class):
+
+```
+python3 -I lab/shapes/shapes.py plans PLANS voice-20 telemetry --pool trial --seconds 300
+python3 -I lab/shapes/peer.py --plans PLANS --out SESSIONS
+adb shell am start -n org.visadahyu.lab.shapesapp/.ShapesLabActivity --es peer 10.0.2.2:18850 --es session voice-20-1
+python3 -I lab/shapes/shapes.py label SESSIONS/voice-20-1 --capture CAPTURE.pcap
+python3 -I lab/shapes/shapes.py score SESSIONS/voice-20-1
+```
+
+**A session inside Datapavan Advanced's tunnel,** where the engine counts it ([record.sh](record.sh)):
+
+```
+lab/build-advanced.sh --lab-trace                      Advanced's debug build with the lab's traces, some minutes
+lab/shapes/record.sh 34 300 voice-20 telemetry         the sender's traffic goes straight on
+VIA=wireguard lab/shapes/record.sh 34 300 voice-20     through the project's own WireGuard tunnel, to a peer in Docker
+VIA=chain lab/shapes/record.sh 34 300 voice-20         through a tool on the phone, the lab's own
+LINK=uplink-500 lab/shapes/record.sh 34 300 voice-20   on an uplink half as fast as the class sends
+```
+
+The engine's packet trace is started for each session, of the sender's UID alone, and stopped and drained once after it, so that a packet lost to
+a full buffer voids one session and no more. The phone's state and the engine's are read before and after: another network, another
+tunnel, an engine that started afresh or flows that went another way, and the session is played again.
+
+**Is what the engine counted what was sent?** The emulator's capture is a second witness, on the other side of the engine.
+`beside.tsv` has a line for each session: how many packets each counted, in how many seconds the two differ and by how much, and how much longer than the
+soonest the slowest packet took to leave. Directly, each datagram is set beside its own, and connections by their bytes, since the
+engine sends those on in packets of its own. In the WireGuard tunnel each packet is a message there, and only its padded length shows. This is
+asked before any rule is fitted to the engine's counts. The bytes of a connection may differ by a hundredth either way, since each side sends some
+again by itself. Run on 2026-12-22 on emulators of Android 11, 14 and 16: all 44 classes once on 14, some through the tunnel, a tool and worse links. Every
+datagram counted was in the capture and the other way round.
+
+## Speech with nobody's voice
+
+A sender of voice frames needs the sizes a real encoder gives, frame by frame, with its silences. [speech.py](speech/speech.py)
+makes them on the host, with Flite to speak and Opus to encode, in frames of 20, 40 and 60 ms, with and without silence
+suppression. Each session has a conversation of its own ([talk.py](speech/talk.py)): sentences filled from lists written for this lab, with
+turns, pauses and paces drawn from the session's seed. How long people talk and pause is the lab's choice, not measured. One script,
+[script.tsv](speech/script.tsv), is kept with the hashes of its tables and their first minute, which the tests read and which shows
+that a computer still makes the same.
+
+These tables may be public because a program spoke a public text. **Tables of a person's speech would never be:** Opus
+gives each sound its own size, and the sizes of a call's packets have been shown to tell which phrases were said, through
+encryption (Wright et al., "Spot me if you can", IEEE Security and Privacy, 2008). For the same reason the lab records no
+person, and no packet trace is published.
+
+## What to know before reading a number
+
+- **The counts are a copy, tied to the engine.** The engine keeps bytes per second today
+  ([ADR 0046](../../docs/decisions/0046-live-activity.md)), not packets. `test.sh engine` runs its own code on
+  [testdata/engine-seconds.tsv](testdata/engine-seconds.tsv), and the Python tests read the same file: which second a count
+  falls in, and what a clock set back does, are the engine's. When it was set back only the engine can say, which reads the clock for
+  more than packets, so the counts go by the trace's markers. [test_engine_packets.py](test_engine_packets.py) reads a trace
+  file that the engine's own writer makes byte for byte. What counts as a packet has no engine code to be tied to.
+  Once ADR 0061 is built, its code replaces this copy, or a test of its own reads the same vectors with packets added.
+- **R1's constants are not the product's.** ADR 0061 gives a first window (30 seconds) and a first size (300 bytes). How
+  much of it must be small, how much the rate may vary, the least rate and how long a statement outlives a break are
+  marked "training" by `shapes.py rules`: the values here only let the tools run. `fit.py` fixes them, on training sessions
+  alone, before the registration; it refuses made-up sessions for that.
+- **R0 does not ship.** ADR 0060's amendment of 2026-12-21 took the traffic test out of what counts as a call.
+- **A session whose class did not happen is void:** one that sent or received too little, where no steady stretch is there to be cut
+  short. Every session played has a line in the ledger beside its folder, and a table lists those it leaves out.
+- **A row is one class, one condition and one family of senders.** The table has no total: a rate over several classes would
+  be that of the mix the lab chose.
+- **Held-out sessions,** and the external dataset, are read only with a registration's constants (`--registration`), by every command here. One
+  recorded before the registration, or one the constants were fitted on, is refused.
+- **The external check is no error.** Nobody of the lab made that traffic, so where it is steady and small is not known: its table says how
+  often the rule states anything. `external.py` reads nothing without a registration, writes no file, since the dataset's
+  licence lets nobody share what is adapted from it, and stops where a file is not as the public descriptions say.
+- **A trace is never published.** The sizes of speech packets can tell what was said; the counts per second may be
+  published.

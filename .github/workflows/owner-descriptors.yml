@@ -1,0 +1,225 @@
+# What a question whose a connection is costs Android 10's system process (docs/decisions/0003-minimum-android-10.md;
+# lab/owner-descriptors/measure.py): Advanced's debug build is built once, then, a job each,
+#   - Android 10's image with root: system_server's descriptors before and after a counted number of questions, of three
+#     kinds at two rates each, so that one descriptor a question is shown or refuted;
+#   - Android 11's the same way, where Google closes the descriptor: the control;
+#   - Android 10's image as users have it, which refuses root, with a PIN and under Android's always-on VPN: what a user
+#     still can do, by keys and touches alone, before the questions, at three counts on the way, and at the limit, where a
+#     round each has another first touch: the lock screen's emergency button, the held power key, the phone app. Run
+#     51065094649 showed why: the first window that comes to the front there ends Android's system process, and with it the
+#     limit. The emergency dialer's own screen is opened, nothing is typed in it, and no call is ever placed.
+# A job fails where it shows less than it was for (a count, a reading, a process or a step lost, or the limit not reached),
+# never for what it shows. It sends nothing off the emulator but the emulator's own traffic, changes nothing CI runs, and
+# runs only on pushes to its own branch that change what it runs, or by hand.
+#
+# The two images with root are pinned by lab/sensor-log/emulator-images.tsv, whose Android 10 row is CI's. The users' image
+# is the newest revision of google_apis_playstore (9 on 2026-12-22, 1328071660 bytes, SHA-1
+# 96569c901288b5c29f3699c481ac491eadf368d1, by Google's listing): scripts/emulator-image.sh pins google_apis alone, so the
+# job says which revision and build it ran.
+name: What a question to Android costs its system process
+
+on:
+  push:
+    branches: [android10-owner]
+    paths:
+      - ".github/workflows/owner-descriptors.yml"
+      - "lab/owner-descriptors/**"
+      - "android/network/**"
+      - "scripts/emulator-image.sh"
+      - "scripts/emulator-stop.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: owner-descriptors-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    env:
+      CARGO_NDK_VERSION: "4.1.2"
+      CARGO_DENY_VERSION: "0.20.2"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          submodules: true
+
+      # Before the build, so that a judge that is wrong stops the run at once.
+      - name: The measurement against a made-up phone
+        run: python3 -I lab/owner-descriptors/test_measure.py
+
+      - name: Validate the Gradle wrapper jar against the official checksum
+        run: |
+          version=$(sed -n 's/.*gradle-\([0-9.]*\)-bin\.zip.*/\1/p' android/gradle/wrapper/gradle-wrapper.properties)
+          expected=$(curl -fsSL --retry 5 --retry-all-errors --retry-delay 10 "https://services.gradle.org/distributions/gradle-${version}-wrapper.jar.sha256")
+          echo "${expected}  android/gradle/wrapper/gradle-wrapper.jar" | sha256sum -c -
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Android SDK packages
+        run: |
+          ndk=$(sed -n 's/^ *ndkVersion = "\(.*\)"/\1/p' android/app/build.gradle.kts)
+          test -n "$ndk"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
+            "platforms;android-37.0" "build-tools;37.0.0" "ndk;$ndk"
+
+      # The same cache as ci.yml's build job, so that a branch run restores main's tools.
+      - name: Cache cargo tools and registry
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-ndk
+            ~/.cargo/bin/cargo-deny
+            ~/.cargo/registry
+          key: cargo-${{ runner.os }}-ndk${{ env.CARGO_NDK_VERSION }}-deny${{ env.CARGO_DENY_VERSION }}-${{ hashFiles('core/Cargo.lock', 'rust-toolchain.toml') }}
+
+      - name: Rust toolchain and cargo-ndk
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+          command -v cargo-ndk || cargo install cargo-ndk --version "$CARGO_NDK_VERSION" --locked
+
+      - name: Cache Gradle's distribution and Hugo
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/wrapper/dists
+            build/tools
+          key: downloads-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'scripts/build-site.sh') }}
+
+      - name: Fetch Gradle's distribution with the workflow's token
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: scripts/ci-fetch.sh
+
+      - name: Restore Gradle's dependencies
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            !~/.gradle/caches/modules-2/*.lock
+            !~/.gradle/caches/modules-2/gc.properties
+          key: gradle-modules-${{ runner.os }}-${{ hashFiles('android/gradle/wrapper/gradle-wrapper.properties', 'android/gradle/verification-metadata.xml', 'android/gradle/libs.versions.toml', 'android/*.gradle.kts', 'android/*/build.gradle.kts', 'scripts/prepush-resolve.init.gradle.kts') }}
+          restore-keys: |
+            gradle-modules-${{ runner.os }}-
+
+      - name: Gradle's plugins and dependencies
+        timeout-minutes: 15
+        run: scripts/check.sh resolve
+
+      - name: Advanced's debug build
+        run: lab/owner-descriptors/build.sh
+
+      - name: Keep the APK and the held key for the emulators
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: owner-descriptors-apk
+          path: |
+            build/owner-descriptors/advanced.apk
+            build/owner-descriptors/hold-power.jar
+          if-no-files-found: error
+          retention-days: 7
+
+  emulator:
+    name: ${{ matrix.name }}
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: "Android 10, counted", does: count, api: "29", target: google_apis }
+          - { name: "Android 11, counted", does: count, api: "30", target: google_apis }
+          - { name: "Android 10 as users have it, at the limit", does: limit, api: "29", target: google_apis_playstore }
+    env:
+      EMULATOR_IMAGES: ${{ github.workspace }}/lab/sensor-log/emulator-images.tsv
+      OUT: build/owner-descriptors/${{ matrix.does }}-${{ matrix.api }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Fetch the APK
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: owner-descriptors-apk
+          path: build/owner-descriptors
+
+      - name: Free disk space for the emulator
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h / | tail -1
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: The system image
+        if: matrix.target == 'google_apis'
+        timeout-minutes: 8
+        run: scripts/emulator-image.sh install ${{ matrix.api }}
+
+      # With tries of its own, as scripts/emulator-image.sh installs the others: the runner's one try met broken archives
+      # (docs/ci-flakes.md, runs 46476142734 and 50500354366).
+      - name: The users' system image
+        if: matrix.target != 'google_apis'
+        timeout-minutes: 8
+        run: |
+          image="system-images;android-${{ matrix.api }};${{ matrix.target }};x86_64"
+          for try in 1 2 3; do
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "$image" >/dev/null && break
+            [ "$try" != 3 ] || exit 1
+            sleep 20
+          done
+          folder="$ANDROID_HOME/${image//;//}"
+          grep -o '<revision>.*</revision>' "$folder/package.xml" | head -1
+          grep -E '^ro\.(system\.build\.fingerprint|build\.type)=' "$folder/build.prop"
+
+      - name: The measurement
+        timeout-minutes: 22
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          emulator-build: "16970787"
+          pre-emulator-launch-script: ${{ matrix.target == 'google_apis' && format('scripts/emulator-image.sh pin {0}', matrix.api) || 'true' }}
+          profile: pixel_7
+          disable-animations: true
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot
+          # One line, as ci.yml's: the emulator is stopped whatever the run came to, and the step ends with its status.
+          script: |
+            timeout -k 30 19m python3 -I lab/owner-descriptors/measure.py ${{ matrix.does }} --serial emulator-5554 --apk build/owner-descriptors/advanced.apk ${{ matrix.does == 'limit' && '--key build/owner-descriptors/hold-power.jar' || '' }} --out "$OUT"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+
+      - name: What it shows
+        if: always()
+        run: |
+          { echo "### ${{ matrix.name }}"; echo '```'; python3 -I lab/owner-descriptors/measure.py judge "$OUT" || true; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the run's files
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: owner-descriptors-${{ matrix.does }}-${{ matrix.api }}
+          path: ${{ env.OUT }}/
+          if-no-files-found: warn
+          retention-days: 90

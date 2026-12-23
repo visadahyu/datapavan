@@ -1,0 +1,17 @@
+{
+  "mode": "host-reset",
+  "about": "An HTTP request for a listed Host is refused by a reset to both ends, with no page.",
+  "source": "Yadav et al., IMC 2018, 5: boxes that send only a reset, by the Host.",
+  "rules": [
+    {
+      "name": "host-reset",
+      "when": {
+        "proto": "tcp",
+        "host": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "reset"
+      }
+    }
+  ]
+}

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# The fake phone's sleep: a wait of minutes, the guard's, is over when the test puts "ten-minutes" there.
+P=${FAKE_PHONE:?}
+[ "${1%.*}" -ge 60 ] || exec /usr/bin/sleep "$1"
+until [ -e "$P/ten-minutes" ]; do [ -d "$P" ] && /usr/bin/sleep 0.1 || exit 1; done

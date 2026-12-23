@@ -1,0 +1,17 @@
+{
+  "mode": "name-reset",
+  "about": "A ClientHello that names a listed server is dropped and both ends get a reset. The name is read only when the whole record is in the client's first data packet.",
+  "source": "Xue et al., IMC 2022, 5.2: a reset with an acknowledgement after the ClientHello. Xue et al., IMC 2021, 6.2: a ClientHello split over TCP segments is not reassembled, and a changed record length defeats the parser.",
+  "rules": [
+    {
+      "name": "name-reset",
+      "when": {
+        "proto": "tcp",
+        "name": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "reset"
+      }
+    }
+  ]
+}

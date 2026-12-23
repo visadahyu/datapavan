@@ -52,6 +52,24 @@ class TunnelAddressesTest {
         )
     }
 
+    /** ADR 0041, amended on 2026-12-22: a running tunnel changes its addresses only where a network uses them. */
+    @Test
+    fun aRunningTunnelKeepsItsAddressesUntilANetworkUsesThem() {
+        val home = network("192.168.1.23", 24, "192.168.1.1")
+        val usesCommon = network("10.1.10.57", 24, "10.1.10.1")
+        val usesSpare = network("10.215.173.9", 24)
+        fun next(current: TunnelAddresses.Set, vararg networks: TunnelAddresses.Network) = TunnelAddresses.goOn(current, networks.toList())
+        assertSame("no clash", TunnelAddresses.COMMON, next(TunnelAddresses.COMMON, home))
+        assertSame("a network comes that uses the common ones", TunnelAddresses.SPARE, next(TunnelAddresses.COMMON, usesCommon))
+        assertSame("it stays", TunnelAddresses.SPARE, next(TunnelAddresses.SPARE, usesCommon))
+        assertSame("it goes, and the common ones wait for the next start", TunnelAddresses.SPARE, next(TunnelAddresses.SPARE, home))
+        assertSame("with no network at all too", TunnelAddresses.SPARE, next(TunnelAddresses.SPARE))
+        assertSame("the next start", TunnelAddresses.COMMON, TunnelAddresses.choose(listOf(home)))
+        assertSame("a network that uses the spare ones, the common ones free", TunnelAddresses.COMMON, next(TunnelAddresses.SPARE, usesSpare))
+        assertSame("networks that use both: there is nothing better", TunnelAddresses.SPARE, next(TunnelAddresses.SPARE, usesCommon, usesSpare))
+        assertSame("nor from the common ones", TunnelAddresses.COMMON, next(TunnelAddresses.COMMON, usesCommon, usesSpare))
+    }
+
     /** The engine's sets (core/net/src/engine.rs, `Addresses`) and these must be the same addresses. */
     @Test
     fun theSetsAreTheEnginesOwn() {

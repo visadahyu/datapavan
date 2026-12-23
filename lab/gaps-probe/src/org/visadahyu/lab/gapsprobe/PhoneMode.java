@@ -13,7 +13,8 @@ import java.util.Set;
  * phone's is somebody's own. So on a phone, which is any device that is not an emulator by its hardware name, or a
  * start with the extra "phone":
  * <ul>
- *   <li>only M6's behaviours and steps run;</li>
+ *   <li>only M6's behaviours and steps run; those that need a person beside the phone (ADR 0048's amendment of 2026-12-22) only
+ *       with the extra "attended" too;</li>
  *   <li>before every trial and lookup the probe checks that its active network is a VPN, and stops the step if it is not
  *       ("stopped trial=&lt;i&gt; vpn=no"): the lab's observer, which forwards nothing, is the only VPN a run allows;</li>
  *   <li>vpn-seen prints the addresses of tun interfaces only (VpnSeen).</li>
@@ -26,6 +27,12 @@ final class PhoneMode {
             "loopback listen", "loopback connect", "short-lived udp-closed", "short-lived udp-open", "short-lived tcp-closed",
             "short-lived tcp-open", "carried-by-system resolve-opportunistic");
 
+    /** The steps of the sessions with a person beside the phone: no hidden interface opened, no clip, another app's history asked for the
+     * fixture alone. */
+    private static final Set<String> ATTENDED = Set.of("appops-closed watch", "appops-closed self-mic", "appops-closed history-default",
+            "appops-closed self-instrument", "appops-closed history-granted", "indicators control-before", "indicators control-after",
+            "indicators control-end");
+
     private final ConnectivityManager connectivity;
 
     private PhoneMode(Context context) {
@@ -34,12 +41,16 @@ final class PhoneMode {
 
     /** The phone's mode for this start, or null on an emulator. */
     static PhoneMode of(Activity activity) {
-        boolean emulator = Build.HARDWARE.equals("ranchu") || Build.HARDWARE.equals("goldfish");
-        return emulator && !activity.getIntent().getBooleanExtra("phone", false) ? null : new PhoneMode(activity);
+        return !hardware() && !activity.getIntent().getBooleanExtra("phone", false) ? null : new PhoneMode(activity);
     }
 
-    static boolean allows(String behaviour, String step) {
-        return STEPS.contains(behaviour + " " + step);
+    /** Whether the hardware's name is not an emulator's. */
+    static boolean hardware() {
+        return !(Build.HARDWARE.equals("ranchu") || Build.HARDWARE.equals("goldfish"));
+    }
+
+    static boolean allows(String behaviour, String step, boolean attended) {
+        return STEPS.contains(behaviour + " " + step) || attended && ATTENDED.contains(behaviour + " " + step);
     }
 
     /** Whether this app's active network is a VPN now. */

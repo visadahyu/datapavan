@@ -17,7 +17,10 @@ import org.visadahyu.datapavan.safety.Stores
  *   ([freeze]) until the tunnel stops ([thaw]), so that no app sent through the user's tool, a WireGuard configuration
  *   or the user's own network proxy goes out directly once their stores are gone (VPN.md: "Advanced must not become the
  *   leak"), not even for an app installed after the wipe, and blocking does not stop at the next settle (W9, part 1,
- *   review N1). The next start finds the stores empty, and onboarding's start step taken back by the wipe's share
+ *   review N1). The choice of a resolver ([dns]) is kept with them since 2026-12-22: the engine had it, but an engine
+ *   started after the wipe, as for a tunnel set up again, took the default, and a name could go to the network's resolver
+ *   where the user had said never. **If the process dies, the copy comes back** ([restore]) from where [Carried] keeps it, and
+ *   the tunnel goes on as it was; without one every app is held ([Return]). The next start finds the stores empty, and onboarding's start step taken back by the wipe's share
  *   (`Setup.wiped`): a start the user did not make, as Android's always-on VPN after a boot, then holds every app but
  *   Advanced's own until onboarding's start step is passed ([HeldStart]; N5, the maintainer's decision of 2026-11-30, ADR 0047 decision 7), and the user's own
  *   start runs with nothing chained, as without Datapavan, until the user chooses again.
@@ -47,6 +50,11 @@ internal object Frozen {
     /** Blocking's settings (BlockingSettings), as they were at the wipe. */
     @Volatile
     var blocking: SharedPreferences? = null
+        private set
+
+    /** The setting for the names of apps that go directly (DnsSettings), as it was at the wipe. */
+    @Volatile
+    var dns: SharedPreferences? = null
         private set
 
     /**
@@ -104,18 +112,74 @@ internal object Frozen {
             org.visadahyu.datapavan.network.blocking.BlockingFacts.fileScans(context)
         }
         hold(sealed::section)
+        // At once: the process may die at any moment from here on.
+        Carried.again(context)
     }
 
     /**
      * The preferences' part of [freeze], from [disk] (each store's section of the sealed settings by its registry entry):
-     * the apps left out, the proxy choices, blocking, and the chain last, which [on] reads.
+     * the apps left out, the proxy choices, blocking, the names' setting, and the chain last, which [on] reads.
      */
     internal fun hold(disk: (Stores.Store) -> SharedPreferences) {
         leftOut = MemoryPreferences(disk(Stores.LEFT_OUT).all)
         throughProxy = MemoryPreferences(disk(Stores.NETWORK_PROXY).all)
         blocking = MemoryPreferences(disk(Stores.BLOCKING).all)
+        dns = MemoryPreferences(disk(Stores.DNS).all)
         chain = MemoryPreferences(disk(Stores.CHAIN).all)
         shown.value = true
+    }
+
+    /** The preferences the copy holds, by the store each is of. */
+    private val kept: Map<String, SharedPreferences?>
+        get() = mapOf(
+            Stores.CHAIN.name to chain, Stores.LEFT_OUT.name to leftOut, Stores.NETWORK_PROXY.name to throughProxy,
+            Stores.BLOCKING.name to blocking, Stores.DNS.name to dns,
+        )
+
+    /**
+     * The copy as sections of plain values, for [Carried]; null while there is none. Of the WireGuard configurations it has
+     * which app goes to which and their order, by number: never a configuration's text, key, server or name, so that after a
+     * return their apps wait. The tool's password and user name are in it, since the chain does not work without them.
+     */
+    fun copy(): Map<String, Map<String, Any>>? {
+        if (!on) return null
+        return buildMap {
+            for ((name, prefs) in kept) put(name, SealedSettings.typed(prefs?.all.orEmpty()))
+            frozenTool?.let { put(TOOL, mapOf("package" to it.packageName, "host" to it.host, "port" to it.port, "udp" to it.udp)) }
+            put(LOGIN, listOf("password" to password, "user" to user).mapNotNull { (key, value) -> value?.let { key to it } }.toMap())
+            routes?.let {
+                put(ROUTES, it.routes)
+                put(CONFIGURATIONS, mapOf("order" to it.order.joinToString(","), "local" to it.local.joinToString(","), "next" to it.next, "profile" to it.profile))
+            }
+            scans?.let { put(SCANS, it.mapValues { (_, scan) -> "${scan.lastUpdate};${scan.unreadable};${scan.embedded.joinToString(",")}" }) }
+        }
+    }
+
+    /** The copy as it was before the process died, from [sections] ([copy]'s): the tunnel's next run in this process is of it. */
+    fun restore(sections: Map<String, Map<String, Any>>) {
+        fun section(name: String) = MemoryPreferences(sections[name].orEmpty())
+        fun numbers(text: Any?) = (text as? String).orEmpty().split(',').mapNotNull(String::toIntOrNull)
+        frozenTool = sections[TOOL]?.let {
+            ChainSettings.Remembered(it["package"] as? String ?: "", it["host"] as? String ?: "", it["port"] as? Int ?: 0, it["udp"] as? Boolean ?: true)
+        }
+        password = sections[LOGIN]?.get("password") as? String
+        user = sections[LOGIN]?.get("user") as? String
+        // Not there where the state could not be read at the wipe: every app is then held, as it was (applyTunnels).
+        routes = sections[CONFIGURATIONS]?.let { state ->
+            TunnelStore.State(
+                order = numbers(state["order"]),
+                local = numbers(state["local"]).toSet(),
+                next = state["next"] as? Int ?: 1,
+                routes = sections[ROUTES].orEmpty().mapNotNull { (app, slot) -> (slot as? Int)?.let { app to it } }.toMap(),
+                profile = state["profile"] as? Boolean ?: false,
+            )
+        }
+        scans = sections[SCANS]?.mapNotNull { (app, scan) ->
+            val parts = (scan as? String).orEmpty().split(';')
+            val lastUpdate = parts.getOrNull(0)?.toLongOrNull() ?: return@mapNotNull null
+            app to org.visadahyu.datapavan.network.blocking.ScanResults.Scan(lastUpdate, parts.getOrNull(1) == "true", numbers(parts.getOrNull(2)).toSet())
+        }?.toMap()
+        hold { store -> section(store.name) }
     }
 
     /**
@@ -146,11 +210,20 @@ internal object Frozen {
         leftOut = null
         throughProxy = null
         blocking = null
+        dns = null
         routes = null
         password = null
         frozenTool = null
         scans = null
     }
+
+    private const val TOOL = "tool"
+    private const val LOGIN = "login"
+    private const val ROUTES = "routes"
+    private const val CONFIGURATIONS = "configurations"
+
+    /** The audit's scans, the one section [Carried] leaves out where all of it does not fit. */
+    const val SCANS = "scans"
 }
 
 /**

@@ -12,7 +12,9 @@
 - Amends: the audit's finding "Not from a known app store" (`UNKNOWN_SOURCE`), which stops covering
   installs made by the phone's own software (decision 1).
 - Amended by the maintainer on 2026-12-22, on BH10's first measured rows (decision 1's rule and the Consequences; «بله، ادعا
-  نکن», "yes, claim nothing", to the coordinator's proposal; the section "Amended by the maintainer on 2026-12-22").
+  نکن», "yes, claim nothing", to the coordinator's proposal; the section "Amended by the maintainer on 2026-12-22"), and
+  again that day on their review (decision 1's stores, package source, shell and levels; «بله، هر دو», "yes, both"; the
+  section after it).
 
 ## Context
 
@@ -130,16 +132,26 @@ permissions Android gave it.
   installer is a system app that holds `INSTALL_PACKAGES` and is not a store (listed in `audit/Stores.kt`, or this maker's
   own), the phone's package installer (found on the phone, as the safety floor already finds it), or the shell
   (`com.android.shell`), which Android 14 and later record for an install over adb. Where Android names no initiating
-  installer, nothing is claimed: the finding stays "Not from a known app store" and says what is recorded. The lab's first rows (decision 5) record what each field holds after an install from a store,
-  through the package installer, by adb and by a maker's or operator's agent, and the rule is fixed against them
-  before it ships.
+  installer, nothing is claimed: the finding stays "Not from a known app store" and says what is recorded. The lab's first
+  rows (decision 5) record what each field holds after an install from a store, through the package installer, by adb and by a
+  maker's or operator's agent, and the rule is fixed against them before it ships.
+- **A store is believed as itself** (amended 2026-12-22): where Android names it as the initiating installer, and only a
+  system app of that name, or an app signed with the certificate recorded for the store in
+  `data/app-signers/stores.tsv`. An app that took a store's package name reads "Not from a known app store" and says why.
+- **The installer on record that did not run the install** is a finding of its own (amended 2026-12-22): low where the shell
+  ran it, or where the package source of Android 13 and later shows that the app on record did not; information where
+  another app did, or where only the dates say so.
 - **Its own finding, at the information level,** in place of "Not from a known app store". In sense: "Installed by
   {label} ({package}), part of the phone's own software, on {date}, not through a store you used here. Phone makers
   and mobile operators install apps this way, during setup, when a SIM is inserted, or when you move to a new phone.
   It may also be a maker's store that Datapavan does not list yet." It never says "without your consent": Basic
   cannot know whether the user tapped something during setup.
 - **"Not from a known app store" keeps its text** for installs by ordinary apps, such as a browser or a file
-  manager, and with no installer, where it is right.
+  manager, and with no installer, where it is right. Where Android names the shell, the text says that the app was installed
+  through Android's debugging, as from a computer, and that someone who had the phone unlocked may have done it (amended
+  2026-12-22).
+- **What Android's own work set-up installed** (`com.android.managedprovisioning`) has a finding and words of its own, since a
+  person chose that app and it can control the phone (amended 2026-12-22).
 - **A filter in the app list,** "Installed by the phone's software", ordered by install time, with the installer
   and its package on each row.
 - **The SIM, at the time of the audit,** on the same view: the operator's name as the SIM gives it, the carrier
@@ -282,8 +294,8 @@ permissions Android gave it.
   weaker than they look, with steps that work on any phone and need no Datapavan feature.
 - **No new permission.** Basic keeps its permissions and never holds INTERNET; the SIM line needs none.
 - **Limits stay visible:** the installer's name can be hidden once it is uninstalled; Android 10 gives the installer
-  of record only, so there no app is ever said to be installed by the phone's software (amended 2026-12-22); installs made through Google Play on a partner's behalf look like the user's own; a second SIM is
-  not shown; and the SIM at the audit may not be the SIM at the install.
+  of record only, so there no app is ever said to be installed by the phone's software (amended 2026-12-22); installs
+  made through Google Play on a partner's behalf look like the user's own; a second SIM is not shown; and the SIM at the audit may not be the SIM at the install.
 - **More texts to translate and review** in eight languages, care texts among them, and service help pages to read
   again when they change.
 - **Lab costs:** at least one lab SIM, later a programmable SIM and a card reader, and sessions on lab phones under
@@ -309,6 +321,32 @@ images (10 and 15 run again). Drafted with AI help.
 
 **Against the field.** Tools that show an app's installer show the name of record, which adb sets to anything. No frontier
 research is needed: what is missing is a measurement on phones whose maker or operator installs apps.
+
+## Amended by the maintainer on 2026-12-22, a second time: a store by its key, the package source, and the shell
+
+«بله، هر دو» ("yes, both"), to the coordinator's proposal of the levels, after the one review of BH10's first unit. Drafted
+with AI help. The rows are BH10's 112, Android 10 to 16, on Google's emulator images.
+
+- **What the rows and the review showed.**
+  - A store's name on record was believed, and `adb install -i` writes any app's name there. The phone's package installer
+    also passes on the name an app gives it with an APK (AOSP's source, read for the review; a lab case for it is written).
+  - The initiating installer cannot be set, but its package name is free to take on a phone that does not have the store: the
+    project's own check stood an app of its own under F-Droid's name.
+  - On Android 13 the package source tells an install over adb that gives a name: 1, with an installer on record
+    and no initiating one, which no other row has. On 11 and 12 nothing does; the dates may, where the phone already named the apps of three earlier
+    installs. That is reasoned, not run, so it stays information until a phone updated from Android 10 confirms it.
+- **What it costs.** On Android 11 and 12, and on 10, an install over USB that gives a store's name still gets no finding of
+  its own where the dates do not tell it; the page's line says that a computer or another app can write that name. An app
+  from a build of a store that is not recorded, such as Aurora Store's own, reads "Not from a known app store" from Android
+  11 on. People who install through adb's rights on purpose, as Aurora Store's root and Shizuku installers do by the
+  review's reading of their source, get the low finding on each such app.
+- **Not taken:** the finding at the information level for the shell too, which the app list leaves out of "With findings", so
+  that the person it is for would see it only by opening that app's page; and a finding for every store on record that nothing
+  confirms, which would light up every app of an Android 10 phone.
+- **Still to come:** the A40's reading of the dates and of who is on record there, and a real store on a phone.
+
+**Against the field.** Not surveyed: whether another tool checks who signed the app that ran an install, or sets the installer
+of record against it, is not known. No frontier research is needed.
 
 ## Where it lands
 

@@ -78,6 +78,10 @@ internal fun NetworkScreen(
     choices: List<AppChoice>,
     onLoadApps: () -> Unit,
     onLeaveOut: (String, Boolean) -> Unit,
+    /** The apps left out as the running tunnel has them, which [leftOut] may be ahead of; null while it is off. */
+    leftOutNow: org.visadahyu.datapavan.network.LeftOutNow? = null,
+    onLeftOutTurn: (org.visadahyu.datapavan.network.LeftOutTurn) -> Unit = {},
+    onLeftOutListLeft: () -> Unit = {},
     onNow: () -> Unit,
     dns: DnsView,
     dnsActions: DnsActions,
@@ -210,12 +214,15 @@ internal fun NetworkScreen(
                 AndroidLabelsNote("always_on_vpn")
             }
             if (!settingsClosed) {
+                // What the routes say goes by the list the running tunnel has, not one it takes later (ADR 0041, amended on
+                // 2026-12-22): an app taken back and still outside is not said to go through a tool.
+                val outNow = leftOutNow?.apps ?: leftOut
                 // An app's tunnel wins over the chain's choice: the chain's list shows it so (W7, part 2); an app waiting
                 // for a removed configuration is said to wait, never to go through one (fix round, screens review m1).
-                val (through, waiting) = org.visadahyu.datapavan.network.tunnel.Routes.split(tunnels.routes, tunnels.configurations.map { it.slot }, leftOut)
+                val (through, waiting) = org.visadahyu.datapavan.network.tunnel.Routes.split(tunnels.routes, tunnels.configurations.map { it.slot }, outNow)
                 val tunnelled = through.mapValues { (_, slot) -> tunnels.names[slot] ?: stringResource(R.string.tunnel_closed_name) }
                 // The tool left out that holds the chain: the chain's where known, else an installed tool's (K J-3).
-                val toolOut = org.visadahyu.datapavan.network.chain.ChainStart.toolLeftOut(chain.on, chainTool, chain.tools.keys.toList(), leftOut)
+                val toolOut = org.visadahyu.datapavan.network.chain.ChainStart.toolLeftOut(chain.on, chainTool, chain.tools.keys.toList(), outNow)
                 ChainSection(
                     chain, privateDns, chainActions, tunnelled, waiting.keys, logSwitch = at(LogSwitch.Place.CHAIN), chosen = logSwitch.chosen,
                     toolLeftOut = toolOut?.let { chain.tools[it] ?: chain.chainedName ?: it },
@@ -223,23 +230,23 @@ internal fun NetworkScreen(
                 )
                 // One setting, shown alike in every place: the chain's, which every place's change goes through.
                 TunnelsSection(
-                    tunnels.copy(logDestinations = chain.logDestinations), tunnelActions, leftOut, logSwitch = at(LogSwitch.Place.TUNNELS),
+                    tunnels.copy(logDestinations = chain.logDestinations), tunnelActions, outNow, logSwitch = at(LogSwitch.Place.TUNNELS),
                     chosen = logSwitch.chosen,
                 )
                 RoutesSection(
                     view = tunnels,
                     chain = ways,
                     toolName = toolName,
-                    leftOut = leftOut,
+                    leftOut = outNow,
                     choices = choices,
                     actions = tunnelActions,
                 )
                 // ADR 0058, decision 8: where Android does not say which app a lookup is for, while a tunnel or the tool
                 // carries some apps, where every app's lookups go; not while Private DNS is strict, when Android sends
                 // them to its provider itself (the review of 2026-12-09, minor 9).
+                val tunnelCarries = through.isNotEmpty() || waiting.isNotEmpty()
+                val toolCarries = chain.on && (chain.allApps || chain.apps.isNotEmpty())
                 if (running && !held && privateDns !is PrivateDns.Strict) {
-                    val tunnelCarries = through.isNotEmpty() || waiting.isNotEmpty()
-                    val toolCarries = chain.on && (chain.allApps || chain.apps.isNotEmpty())
                     val defaultName = tunnels.configurations.firstOrNull()?.slot?.let { tunnels.names[it] }
                         ?: stringResource(R.string.tunnel_closed_name)
                     UnnamedLookupsLine(
@@ -247,7 +254,14 @@ internal fun NetworkScreen(
                         defaultName,
                     )
                 }
-                LeftOutSection(leftOut, choices, onLoadApps, onLeaveOut, chain.on, chainTool, chain.tools.keys)
+                LeftOutSection(
+                    leftOut, choices, onLoadApps, onLeaveOut, chain.on, chainTool, chain.tools.keys,
+                    // Nothing is taken while every app is held, and nothing waits.
+                    waits = leftOutNow?.takeIf { !held && it.apps != leftOut }?.turn,
+                    routed = tunnelCarries || toolCarries,
+                    onTurn = onLeftOutTurn,
+                    onListLeft = onLeftOutListLeft,
+                )
             }
             LogSettings(retentionDays, deleted, logLock, screenLock, onRetention, onDelete, profile = profile) {
                 if (LogSwitch.Place.ALONE in places && !settingsClosed) {
@@ -408,7 +422,10 @@ private fun ScreenshotSetting() {
 
 /**
  * Every app can tell that a VPN is on, and the network part cannot hide that (ADR 0041): this section says so, and
- * lets the user leave out an app that does not work with the network part. The list of apps opens on request.
+ * lets the user leave out an app that does not work with the network part. The list of apps opens on request. What is changed
+ * in it while the tunnel runs is taken together once the list is left ([LeftOutTurn][org.visadahyu.datapavan.network.LeftOutTurn];
+ * amended on 2026-12-22): [waits] is when, null where the tunnel has the list as it is, and [routed] whether any app goes
+ * through a tool or a tunnel, which has something to lose in that moment.
  */
 @Composable
 private fun LeftOutSection(
@@ -419,6 +436,10 @@ private fun LeftOutSection(
     chainOn: Boolean = false,
     chainTool: String? = null,
     tools: Collection<String> = emptyList(),
+    waits: org.visadahyu.datapavan.network.LeftOutTurn? = null,
+    routed: Boolean = false,
+    onTurn: (org.visadahyu.datapavan.network.LeftOutTurn) -> Unit = {},
+    onListLeft: () -> Unit = {},
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -428,7 +449,8 @@ private fun LeftOutSection(
             modifier = Modifier.semantics { heading() },
         )
         Text(stringResource(R.string.vpn_seen), style = MaterialTheme.typography.bodyMedium)
-        Text(stringResource(R.string.left_out_body), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.left_out_why), style = MaterialTheme.typography.bodyMedium)
+        Text(stringResource(R.string.left_out_does), style = MaterialTheme.typography.bodyMedium)
         Text(
             if (leftOut.isEmpty()) {
                 stringResource(R.string.left_out_none)
@@ -438,11 +460,13 @@ private fun LeftOutSection(
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
+        waits?.let { LeftOutWaits(it, routed, onTurn) }
         OutlinedButton(
             onClick = {
                 open = !open
-                if (open) onLoadApps()
+                if (open) onLoadApps() else onListLeft()
             },
+            modifier = Modifier.testTag("left-out-list"),
         ) { Text(stringResource(if (open) R.string.left_out_done else R.string.left_out_choose)) }
         if (open) {
             for (app in choices) {
@@ -463,6 +487,38 @@ private fun LeftOutSection(
                 }
                 if (kept) Text(stringResource(R.string.left_out_tool_kept), style = MaterialTheme.typography.bodyMedium)
             }
+        }
+    }
+}
+
+/** What a changed list costs, when the running tunnel takes it ([turn]), and the two other moments the user may choose. */
+@Composable
+private fun LeftOutWaits(
+    turn: org.visadahyu.datapavan.network.LeftOutTurn,
+    routed: Boolean,
+    onTurn: (org.visadahyu.datapavan.network.LeftOutTurn) -> Unit,
+) {
+    Column(Modifier.testTag("left-out-waits"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(if (routed) R.string.left_out_moment_routed else R.string.left_out_moment), style = MaterialTheme.typography.bodyMedium)
+        Text(
+            stringResource(
+                when (turn) {
+                    org.visadahyu.datapavan.network.LeftOutTurn.QUIET -> R.string.left_out_waits_quiet
+                    org.visadahyu.datapavan.network.LeftOutTurn.NEXT_START -> R.string.left_out_waits_next
+                    else -> if (routed) R.string.left_out_done_quiet else R.string.left_out_done_now
+                },
+            ),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        )
+        OutlinedButton(onClick = { onTurn(org.visadahyu.datapavan.network.LeftOutTurn.NOW) }, modifier = Modifier.testTag("left-out-now")) {
+            Text(stringResource(R.string.left_out_now))
+        }
+        if (routed && turn != org.visadahyu.datapavan.network.LeftOutTurn.NEXT_START) {
+            OutlinedButton(
+                onClick = { onTurn(org.visadahyu.datapavan.network.LeftOutTurn.NEXT_START) },
+                modifier = Modifier.testTag("left-out-next"),
+            ) { Text(stringResource(R.string.left_out_next)) }
         }
     }
 }

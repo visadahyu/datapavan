@@ -128,8 +128,8 @@ final class GapsCache {
         row.put("part", "resolver-cache-" + kind);
         row.put("result", result);
         row.put("measured", measured);
-        row.put("source", "AOSP's DnsResolver (res_cache.cpp: one cache per network, an answer kept for its time to live), to be read and dated with these rows");
-        row.put("source_read", "-");
+        row.put("source", "AOSP's DnsResolver (res_cache.cpp: one cache per network, an answer kept for its time to live)");
+        row.put("source_read", "2026-12-22 (one cache per network at the release tags of Android 10 to 12 and 14 to 17; the time to live at those of 10 and 17)");
         row.put("advanced", "While a chain or a WireGuard tunnel takes any app, the answers of Advanced's DNS address reach apps with a time to live of 0, "
                 + "so Android's shared cache keeps none of them (W6); otherwise the shared cache answers as Android sets it; the words on Advanced's view: not built");
         row.put("trials", Integer.toString(normal.valid));

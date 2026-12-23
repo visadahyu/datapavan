@@ -1,0 +1,16 @@
+vpn-seen none active transports=wifi not_vpn=true iface=other v4=1 v6=1 routes=3 dns_servers=1
+vpn-seen none network transports=wifi not_vpn=true iface=other v4=1 v6=1 routes=3 dns_servers=1
+vpn-seen none interface other count=2 v4=2 v6=2
+vpn-seen none done
+vpn-seen inside active transports=vpn,wifi not_vpn=false iface=tun0 addresses=10.222.0.1/32 routes=4 dns=10.222.0.53
+vpn-seen inside network transports=wifi not_vpn=true iface=other v4=1 v6=1 routes=3 dns_servers=1
+vpn-seen inside network transports=vpn,wifi not_vpn=false iface=tun0 addresses=10.222.0.1/32 routes=4 dns=10.222.0.53
+vpn-seen inside interface name=tun0 up=true addresses=10.222.0.1/32
+vpn-seen inside interface other count=2 v4=2 v6=2
+vpn-seen inside done
+vpn-seen left-out active transports=wifi not_vpn=true iface=other v4=1 v6=1 routes=3 dns_servers=1
+vpn-seen left-out network transports=wifi not_vpn=true iface=other v4=1 v6=1 routes=3 dns_servers=1
+vpn-seen left-out network transports=vpn,wifi not_vpn=false iface=tun0 addresses=10.222.0.1/32 routes=4 dns=10.222.0.53
+vpn-seen left-out interface name=tun0 up=true addresses=10.222.0.1/32
+vpn-seen left-out interface other count=2 v4=2 v6=2
+vpn-seen left-out done

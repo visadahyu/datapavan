@@ -29,6 +29,11 @@ class SystemKeysTest {
         updated: Boolean = false,
         installer: String? = null,
         uid: Int = 10_100,
+        // The app that ran the install, as Android 11 and later name it: the installer itself, unless a test says otherwise.
+        initiating: String? = installer,
+        proven: Boolean = true,
+        likeSetup: Boolean = false,
+        refuted: Refuted? = null,
     ) = AppFacts(
         packageName = packageName,
         label = packageName,
@@ -45,6 +50,7 @@ class SystemKeysTest {
         vpnAuthorised = false,
         signing = AppSigning(signers, emptyList(), debug = false),
         uid = uid,
+        initiating = initiating, initiatingProven = proven, likeSetup = likeSetup, refuted = refuted,
     )
 
     private val platform = AppSigning(listOf(maker), emptyList(), debug = false)
@@ -88,17 +94,24 @@ class SystemKeysTest {
     }
 
     @Test
-    fun takesAppsThePhonesSetupInstalledWithItsOwnKeyAsTheMakers() {
-        // On the A40, Samsung's setup installed apps with no installer, signed with its leaked system key.
+    fun takesAppsWithNothingOnRecordForTheSetupsOnlyWhereSomethingSupportsIt() {
+        // On the A40, Samsung's setup installed apps with no installer, signed with its leaked system key. An install over adb
+        // before Android 14, and one by an app removed since, leave the same (the lab's rows).
         val leakedPlatform = AppSigning(listOf(leaked), emptyList(), debug = false)
-        fun findings(app: AppFacts) = Rules.forApp(app, keys = keys.facts(app, leakedPlatform, "samsung"))
-        val setup = app(signers = listOf(leaked), installer = null)
+        fun findings(app: AppFacts, platform: AppSigning = leakedPlatform) = Rules.forApp(app, keys = keys.facts(app, platform, "samsung"))
+        val setup = app(signers = listOf(leaked), installer = null, likeSetup = true)
         assertTrue(keys.facts(setup, leakedPlatform, "samsung").fromSetup)
-        assertTrue(FindingKind.LEAKED_KEY_FROM_STORE in findings(setup))
-        assertFalse(FindingKind.UNTRUSTED_SYSTEM_KEY in findings(setup))
-        // The same key from a file still is high; so is another public key with no installer.
+        assertEquals(listOf(FindingKind.LEAKED_KEY_FROM_STORE, FindingKind.UNKNOWN_SOURCE).sortedBy { it }, findings(setup).sortedBy { it })
+        val open = app(signers = listOf(leaked), installer = null)
+        assertFalse(keys.facts(open, leakedPlatform, "samsung").fromSetup)
+        assertTrue(FindingKind.KEY_UNCONFIRMED_OWN in findings(open))
+        assertFalse(FindingKind.LEAKED_KEY_FROM_STORE in findings(open))
+        // An update of an app that came with the phone, by nobody who is named.
+        assertEquals(listOf(FindingKind.KEY_UNCONFIRMED_UPDATE), findings(app(signers = listOf(leaked), isSystem = true, updated = true)))
+        // The same key from a file still is high; so is another public key with no installer, which no setup of this phone's signs.
         assertTrue(FindingKind.UNTRUSTED_SYSTEM_KEY in findings(app(signers = listOf(leaked), installer = "com.google.android.packageinstaller")))
         assertTrue(FindingKind.UNTRUSTED_SYSTEM_KEY in findings(app(signers = listOf(test), installer = null)))
+        assertTrue(FindingKind.UNTRUSTED_SYSTEM_KEY in findings(app(signers = listOf(test), installer = null, likeSetup = true)))
     }
 
     @Test
@@ -116,6 +129,56 @@ class SystemKeysTest {
             assertEquals(installer, listOf(FindingKind.LEAKED_KEY_FROM_STORE), findings(later))
             // Samsung's installers are Samsung's only: on another maker's phone they are a source like any other.
             assertTrue(installer, FindingKind.UNTRUSTED_SYSTEM_KEY in findings(later, manufacturer = "xiaomi"))
+        }
+    }
+
+    @Test
+    fun believesAStoreForAKeyOnlyWhereItRanTheInstall() {
+        val leakedPlatform = AppSigning(listOf(leaked), emptyList(), debug = false)
+        val otherPlatform = AppSigning(listOf(maker), emptyList(), debug = false)
+        val shell = PhoneInstalls.SHELL
+        for (store in listOf("com.android.vending", "com.sec.android.app.samsungapps", "com.samsung.android.app.updatecenter")) {
+            // This phone's own leaked key, another maker's leaked key, and a public test key.
+            for ((key, platform) in listOf(leaked to leakedPlatform, leaked to otherPlatform, test to leakedPlatform)) {
+                fun findings(app: AppFacts) = Rules.forApp(app, keys = keys.facts(app, platform, "samsung"))
+                fun later(initiating: String?, proven: Boolean = true, refuted: Refuted? = null) =
+                    findings(app(signers = listOf(key), installer = store, initiating = initiating, proven = proven, refuted = refuted))
+                fun update(initiating: String?) = findings(app(signers = listOf(key), isSystem = true, updated = true, installer = store, initiating = initiating))
+                val name = "$store $key ${platform.current}"
+                // It ran the install: a note on a leaked key, nothing on the others, as before.
+                val note = if (key == leaked) listOf(FindingKind.LEAKED_KEY_FROM_STORE) else emptyList()
+                assertEquals(name, note, later(store))
+                assertEquals(name, note, update(store))
+                // Over adb with the store's name, any other app that wrote it, one that took the store's, and an install
+                // whose source shows that the store did not run it: the warning, whole.
+                for (other in listOf(shell, "com.example.agent")) {
+                    assertTrue("$name $other", FindingKind.UNTRUSTED_SYSTEM_KEY in later(other))
+                    assertEquals("$name $other", listOf(FindingKind.UNTRUSTED_SYSTEM_KEY), update(other))
+                }
+                assertTrue(name, FindingKind.UNTRUSTED_SYSTEM_KEY in later(store, proven = false))
+                assertTrue(name, FindingKind.UNTRUSTED_SYSTEM_KEY in later(null, refuted = Refuted.BY_SOURCE))
+                // Android names no app that ran it: neither the store's app nor an unknown one, and never the store's note.
+                val open = if (key == leaked && platform == leakedPlatform) FindingKind.KEY_UNCONFIRMED_OWN else FindingKind.KEY_UNCONFIRMED
+                assertEquals(name, listOf(open), later(null))
+                assertEquals(name, listOf(FindingKind.KEY_UNCONFIRMED_UPDATE), update(null))
+                // The dates alone, which no phone has confirmed, do not raise it to the warning.
+                assertTrue(name, open in later(null, refuted = Refuted.BY_DATES))
+                assertFalse(name, FindingKind.UNTRUSTED_SYSTEM_KEY in later(null, refuted = Refuted.BY_DATES))
+            }
+        }
+        // What came in the system image is what the phone shipped with, whatever the record says.
+        val image = app(signers = listOf(leaked), isSystem = true, installer = "com.android.vending", initiating = null)
+        assertEquals(emptyList<FindingKind>(), Rules.forApp(image, keys = keys.facts(image, leakedPlatform, "samsung")))
+    }
+
+    @Test
+    fun takesNoInstallOverAdbForThePhonesSetup() {
+        val leakedPlatform = AppSigning(listOf(leaked), emptyList(), debug = false)
+        // From Android 14 on the shell is named; an installer that cleared its name from the record is too.
+        for (ran in listOf(PhoneInstalls.SHELL, "com.example.files")) {
+            val app = app(signers = listOf(leaked), installer = null, initiating = ran)
+            assertFalse(ran, keys.facts(app, leakedPlatform, "samsung").nothingOnRecord)
+            assertTrue(ran, FindingKind.UNTRUSTED_SYSTEM_KEY in Rules.forApp(app, keys = keys.facts(app, leakedPlatform, "samsung")))
         }
     }
 

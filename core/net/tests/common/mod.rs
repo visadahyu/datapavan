@@ -6,6 +6,9 @@
 //! reach through them.
 #![allow(dead_code)]
 
+#[cfg(feature = "lab-trace")]
+pub mod packets;
+
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};

@@ -1,0 +1,21 @@
+{
+  "mode": "hours",
+  "about": "A ClientHello that names a listed server is dropped for 3 s of every 6 s, and passes in between.",
+  "source": "The lab's own; Zohaib et al., USENIX Security 2025, 3.4 and 4 finds blocking that comes and goes with the time of day.",
+  "rules": [
+    {
+      "name": "hours",
+      "when": {
+        "proto": "tcp",
+        "name": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "silence"
+      },
+      "every": {
+        "seconds": 3,
+        "of": 6
+      }
+    }
+  ]
+}

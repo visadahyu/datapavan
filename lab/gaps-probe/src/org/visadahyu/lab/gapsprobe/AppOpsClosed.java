@@ -43,6 +43,10 @@ import java.util.function.Consumer;
  * am instrument), and the step "self-instrument" has this app start it itself, without adb, through
  * Context.startInstrumentation, as any installed app may try: the step it names ("as") then runs in the
  * instrumented process, and this line records whether Android let it start.
+ *
+ * On a phone (M6, ADR 0048's amendment of 2026-12-22) no question reaches the history of the owner's apps: another app's is asked
+ * for the fixture's UID alone ("scope=fixture" in the place of "scope=all"), a count of UIDs is said as 0, 1 or "more", and the
+ * watcher, open for a minute since a person taps meanwhile, only counts the callbacks of other apps.
  */
 final class AppOpsClosed {
     private static final String FIXTURE = "org.visadahyu.lab.gapsfixture";
@@ -53,33 +57,43 @@ final class AppOpsClosed {
     static final java.util.List<String> INSTRUMENTED_STEPS = java.util.List.of("history-instrumented", "history-self-instrumented",
             "history-self-instrumented-granted");
 
-    static void run(Context context, String step, String as) throws Exception {
-        if (step.equals("self-instrument")) selfInstrument(context, as);
-        else if (step.startsWith("history")) history(context, step);
-        else if (step.equals("watch")) context.startForegroundService(new Intent(context, Watcher.class));
+    static void run(Context context, String step, String as, boolean phone) throws Exception {
+        if (step.equals("self-instrument")) selfInstrument(context, as, phone);
+        else if (step.startsWith("history")) history(context, step, phone);
+        else if (step.equals("watch")) context.startForegroundService(new Intent(context, Watcher.class).putExtra("phone", phone));
         else if (step.equals("self-mic")) GapsProbe.out("appops-closed", step, "recorded bytes=" + recordOneSecond());
     }
 
-    private static void history(Context context, String step) throws Exception {
+    private static void history(Context context, String step, boolean phone) throws Exception {
         int fixture = context.getPackageManager().getPackageUid(FIXTURE, 0);
-        GapsProbe.out("appops-closed", step, "scope=all " + ask(context, -1, fixture));
+        GapsProbe.out("appops-closed", step, phone ? "scope=fixture " + few(ask(context, fixture, fixture)) : "scope=all " + ask(context, -1, fixture));
+        // On a phone, a step that holds GET_APP_OPS_STATS or is instrumented over adb asks for the fixture's history and nothing else.
+        if (phone && !step.equals("history-default") && !step.equals("history-self-instrumented")) return;
         // The control: the same call for this app's own UID only.
-        GapsProbe.out("appops-closed", step, "scope=own " + ask(context, Process.myUid(), Process.myUid()));
+        String own = ask(context, Process.myUid(), Process.myUid());
+        GapsProbe.out("appops-closed", step, "scope=own " + (phone ? few(own) : own));
         if (step.equals("history-default")) {
             // The same, 30 seconds later: a history written with a delay would open now.
             Thread.sleep(30_000);
-            GapsProbe.out("appops-closed", step, "scope=own-later " + ask(context, Process.myUid(), Process.myUid()));
+            own = ask(context, Process.myUid(), Process.myUid());
+            GapsProbe.out("appops-closed", step, "scope=own-later " + (phone ? few(own) : own));
         }
     }
 
+    /** An answer whose count of UIDs, where it is above one, is only "more": how many apps a phone holds is its owner's. */
+    static String few(String answer) {
+        return answer.replaceAll("\\buids=(?![01]\\b)\\S+", "uids=more");
+    }
+
     /** Starts this app's own instrumentation, without adb, for the step "as"; the process is then started again. */
-    private static void selfInstrument(Context context, String as) {
+    private static void selfInstrument(Context context, String as, boolean phone) {
         if (!INSTRUMENTED_STEPS.contains(as)) {
             GapsProbe.out("appops-closed", "self-instrument", "as=" + as + " answer=unknown-step");
             return;
         }
         Bundle arguments = new Bundle();
         arguments.putString("step", as);
+        if (phone) arguments.putString("phone", "true");
         try {
             boolean started = context.startInstrumentation(new ComponentName(context, Instrumented.class), null, arguments);
             GapsProbe.out("appops-closed", "self-instrument", "as=" + as + " answer=" + (started ? "started" : "failed"));
@@ -94,12 +108,15 @@ final class AppOpsClosed {
      */
     public static final class Instrumented extends Instrumentation {
         private String step = "history-instrumented";
+        private boolean phone;
 
         @Override
         public void onCreate(Bundle arguments) {
             super.onCreate(arguments);
             String asked = arguments == null ? null : arguments.getString("step");
             if (asked != null && INSTRUMENTED_STEPS.contains(asked)) step = asked;
+            // A phone is one by its hardware too, whoever started this and whatever they left out.
+            phone = PhoneMode.hardware() || arguments != null && "true".equals(arguments.getString("phone"));
             start();
         }
 
@@ -107,7 +124,7 @@ final class AppOpsClosed {
         public void onStart() {
             try {
                 GapsProbe.out("appops-closed", step, "instrumented uid=" + Process.myUid());
-                history(getTargetContext(), step);
+                history(getTargetContext(), step, phone);
             } catch (Throwable t) {
                 GapsProbe.out("appops-closed", step, "error " + GapsProbe.word(t));
             }
@@ -171,7 +188,7 @@ final class AppOpsClosed {
             else startForeground(1, notification);
             new Thread(() -> {
                 try {
-                    watch(this);
+                    watch(this, intent != null && intent.getBooleanExtra("phone", false));
                 } catch (Exception e) {
                     GapsProbe.out("appops-closed", "watch", "error " + GapsProbe.word(e));
                 }
@@ -182,7 +199,7 @@ final class AppOpsClosed {
         }
     }
 
-    private static void watch(Context context) throws Exception {
+    private static void watch(Context context, boolean phone) throws Exception {
         if (Build.VERSION.SDK_INT < 30) {
             // startWatchingActive came with Android 11 (API 30).
             GapsProbe.out("appops-closed", "watch", "ready");
@@ -198,12 +215,13 @@ final class AppOpsClosed {
         AppOpsManager.OnOpActiveChangedListener listener = (op, uid, packageName, active) -> {
             String who = uid == self ? "own" : uid == fixture ? "fixture" : "other";
             (uid == self ? own : uid == fixture ? theFixture : other).incrementAndGet();
+            if (phone && who.equals("other")) return;
             GapsProbe.out("appops-closed", "watch", "callback op=" + op + " who=" + who + " active=" + active);
         };
         ops.startWatchingActive(new String[] {AppOpsManager.OPSTR_RECORD_AUDIO, AppOpsManager.OPSTR_CAMERA},
                 Runnable::run, listener);
         GapsProbe.out("appops-closed", "watch", "ready");
-        Thread.sleep(40_000);
+        Thread.sleep(phone ? 60_000 : 40_000);
         ops.stopWatchingActive(listener);
         GapsProbe.out("appops-closed", "watch", "end own=" + own + " fixture=" + theFixture + " other=" + other);
     }

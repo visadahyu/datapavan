@@ -80,6 +80,18 @@ kill_app_process() {
     adb shell su 0 kill -9 "$2" </dev/null 2>/dev/null
 }
 
+# Ends the network process of Datapavan Advanced ($1) the same way and waits until it is gone, its tunnel with it. A tunnel that
+# was meant to run is back in a new process a second or two later (ADR 0034, amended on 2026-12-22), so the moment without the
+# VPN may pass between two looks, and is not waited for.
+end_network_process() {
+    local pid
+    pid=$(adb shell pidof "$1:network" </dev/null | tr -d '\r')
+    [ -n "$pid" ] || { echo "end_network_process: no process of the network part's" >&2; return 1; }
+    kill_app_process "$1" "$pid" || { echo "end_network_process: the process $pid could not be killed" >&2; return 1; }
+    within 20 network_process_other "$1" "$pid" || { echo "end_network_process: the process $pid is still there" >&2; return 1; }
+}
+network_process_other() { [ "$(adb shell pidof "$1:network" </dev/null | tr -d '\r')" != "$2" ]; }
+
 # `adb shell am start -W` with the arguments given, bounded at 60 s: on Android 11 a start that drew no window, and so
 # wrote no "Displayed" line, waited for ever (2026-12-09, seen on dp-api30). After 60 s it says so on stderr and returns 0:
 # each caller then waits for what the start was for (a fixture's "done", a screen's id, the tunnel). Otherwise its
@@ -516,6 +528,8 @@ keep_evidence() {
     if evidence_adb 5 shell pm path "$advanced" | grep '^package:' >/dev/null; then
         evidence_adb 6 shell dumpsys activity service "$advanced/org.visadahyu.datapavan.network.NetworkVpnService" |
             tr -d '\r' >"$dir/network.txt"
+        keep_filter "$advanced" "$dir"
+        keep_networks "$dir"
     fi
     {
         echo "device: ${ANDROID_SERIAL:-the only one}, adb says $(evidence_adb 3 get-state || echo nothing)"
@@ -527,6 +541,45 @@ keep_evidence() {
     find "$dir" -mindepth 1 -empty -delete
     find "$dir" -type f ! -name '*.png' ! -name what.txt ! -name focus.txt ! -name device.txt -exec gzip -9 {} +
     echo "evidence kept: $(check_where "$dir")/ ($(du -sk "$dir" | cut -f1) kB: $(cd "$dir" && find . -type f | sed 's|^\./||' | sort | paste -sd ' ' -))" >&2
+}
+
+# Keeps in the folder $1 what Android's networks were, in networks.txt: the kernel's rules, routes and neighbours, as root where
+# the image has "su 0" (the userdebug images), and the connectivity service's own account of each network. On CI run
+# 51033554064 (Android 14), as on 50458609334 (Android 12), every TCP connection the network part made after strict Private
+# DNS began was unreachable, and nothing kept told whether a route was missing or its gateway silent (docs/ci-flakes.md).
+keep_networks() {
+    local asked='for of in "rule" "-6 rule" "route show table all" "-6 route show table all" "neigh"; do echo "== ip $of"; ip $of 2>&1; done'
+    {
+        if [ "$(evidence_adb 3 shell su 0 id -u | tr -d '\r')" = 0 ]; then
+            evidence_adb 4 shell "su 0 sh -c '$asked'"
+        else
+            evidence_adb 4 shell "$asked"
+        fi
+        echo "== dumpsys connectivity --short"
+        evidence_adb 5 shell dumpsys connectivity --short | head -c 200000
+    } | tr -d '\r' >"$1/networks.txt"
+}
+
+# Says in the evidence's what.txt, in the folder $2, whether Android holds the app $1 itself under its VPN's ingress
+# filter (ingress_filter_line), and on stderr where it does: that failure is then Android's and has a name, whatever the
+# check asserted.
+keep_filter() {
+    local uid sdk map line
+    # Android's firewall map by UID: the connectivity service prints it from Android 13, netd before, whom Android's policy
+    # seems to let root alone ask, not the shell ("su 0", which the userdebug images have; lab/handover, run 51034900940).
+    local ask=(dumpsys connectivity trafficcontroller)
+    sdk=$(evidence_adb 3 shell getprop ro.build.version.sdk | tr -d '\r')
+    if [[ $sdk =~ ^[0-9]+$ ]] && [ "$sdk" -lt 33 ]; then ask=(su 0 dumpsys netd trafficcontroller); fi
+    uid=$(evidence_adb 3 shell cmd package list packages -U "$1" | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\).*/\1/p")
+    map=$(evidence_adb 6 shell "${ask[@]}")
+    if [ -z "$uid" ] || ! grep 'UidOwnerMap' <<<"$map" >/dev/null; then
+        echo "Android's ingress filter: its map by UID could not be read" >>"$2/what.txt"
+    elif line=$(ingress_filter_line "$uid" <<<"$map"); then
+        echo "Android's ingress filter HOLDS Datapavan's own UID ($line): no answer from the network reaches the network part (docs/ci-flakes.md, \"Known failures of Android\")" |
+            tee -a "$2/what.txt" >&2
+    else
+        echo "Android's ingress filter does not hold Datapavan's own UID ($uid)" >>"$2/what.txt"
+    fi
 }
 
 # Reads the screen into $DUMP. On a slow emulator Android can put an "isn't responding" dialog over
@@ -931,14 +984,51 @@ open_sections() {
 # it. Right after an install, appops can still know the package under its earlier UID and refuse the
 # change ("Specified package ... under uid ... but it is not", CI and the emulator, 2026-11-13); the
 # consent dialog then stays over every screen. Read whole: under pipefail, a grep -q that stops reading
-# early fails the pipe.
+# early fails the pipe. Then it waits until Android has told of the install (install_told), since every check that
+# starts a tunnel calls this after its installs and before the start.
 allow_vpn() {
     for _ in $(seq 1 10); do
         adb shell appops set "$1" ACTIVATE_VPN allow >/dev/null 2>&1 || true
-        grep -q 'ACTIVATE_VPN: allow' <<<"$(adb shell appops get "$1" ACTIVATE_VPN 2>/dev/null | tr -d '\r')" && return 0
+        if grep -q 'ACTIVATE_VPN: allow' <<<"$(adb shell appops get "$1" ACTIVATE_VPN 2>/dev/null | tr -d '\r')"; then
+            install_told
+            return 0
+        fi
         sleep 1
     done
     return 1
+}
+
+# Waits until Android has delivered the broadcasts sent so far, those of the installs above it among them, at most
+# $1 seconds (60 by default). For a check that starts a tunnel: an app that is told installed while its own VPN is up
+# has its own sockets cut off from every answer (ingress_filter_line), and in the minutes after a boot Android 14 held
+# the "package added" back 6 to 23 s behind BOOT_COMPLETED's receivers, so that it came 2 to 14 s after the tunnel's
+# start (CI runs 49556583015, 50905375817 and 51002815193). On a settled phone it returns at once. Android 14 waits for
+# the broadcasts sent before the call ("wait-for-broadcast-barrier"), an earlier one until none is left
+# ("wait-for-broadcast-idle"). Where Android does not say so in time, the check goes on, and says it: nothing is
+# decided by it, and a check that then fails for it names it (keep_evidence).
+install_told() {
+    local began=$SECONDS wait=wait-for-broadcast-barrier
+    if sdk_below 34; then wait=wait-for-broadcast-idle; fi
+    timeout -k 1 "${1:-60}" adb shell am "$wait" </dev/null >/dev/null 2>&1 ||
+        echo "  Android did not say within ${1:-60} s that it had told the apps and itself of the installs ($wait)" >&2
+    [ $((SECONDS - began)) -lt 5 ] || echo "  waited $((SECONDS - began)) s for Android to deliver the installs' broadcasts" >&2
+}
+
+# Reads Android's firewall map by UID on its input (keep_filter) and prints the UID $1's line where a VPN's ingress
+# filter holds it: "10192 IIF_MATCH 48", the last word the one interface what reaches the app's sockets may come from.
+# Fails where the filter does not hold it. Android puts the apps inside a VPN under the filter, but not the VPN's own
+# app, whose sockets reach the network beneath. Its "package added" puts that app under it too, when it comes while the
+# app's tunnel is up: AOSP's PermissionMonitor.onPackageAdded leaves out no VPN's own app, where onVpnUidRangesAdded does
+# (Android 10, 11, 12, 14 and main, read on 2026-12-22). From then on everything the network part sends leaves and no answer reaches
+# it, for TCP, UDP and its own resolver alike, until the phone restarts: the filter's removal leaves the VPN's own app
+# out again. The interface 0 is none: Android 13 and later give a VPN without a default route such an entry, from which "allowed
+# interface=0 is a wildcard and does not drop packets" (netd.c), and Advanced has it too where Android tells of an update while its
+# routes are in halves (run 51171190050, Android 15, 5 of 5 answered). It stays so as the routes are made whole, since that setup
+# leaves the VPN's own app out.
+ingress_filter_line() {
+    local lines
+    lines=$(tr -d '\r' | grep -E "^ *$1 .*IIF_MATCH" | grep -vE ' 0 *$') || return 1
+    sed 's/^ *//;q' <<<"$lines"
 }
 
 # A VPN's owner with the UID $1 as `dumpsys connectivity` names it, as an extended regular expression: Android 11 and

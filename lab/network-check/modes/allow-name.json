@@ -1,0 +1,21 @@
+{
+  "mode": "allow-name",
+  "about": "On port 443 only connections whose ClientHello names an allowed server go on; the rest go silent at their first data.",
+  "source": "The lab's reading of an allowlist by name; [to read] a paper that measures one (net4people/bbs issue 490 reports exempt names). Bock et al., FOCI 2020 measure an allowlist of protocols, which is another mode.",
+  "hello": {
+    "reassemble": true
+  },
+  "rules": [
+    {
+      "name": "allow-name",
+      "when": {
+        "proto": "tcp",
+        "port": [443],
+        "not_name": ["ordinary.lab.test"]
+      },
+      "do": {
+        "action": "silence"
+      }
+    }
+  ]
+}

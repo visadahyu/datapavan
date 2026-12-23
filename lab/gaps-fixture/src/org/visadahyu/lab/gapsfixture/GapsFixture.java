@@ -12,8 +12,8 @@ import java.io.InputStreamReader;
 
 /**
  * Checks first that it runs on an emulator, from the emulator's own properties (ro.boot.qemu, or
- * ro.kernel.qemu on older images) and its hardware name, and otherwise stops before it reads anything,
- * unless it was built with --lab-phone. Then it shows the device and waits to be confirmed; only then
+ * ro.kernel.qemu on older images) and its hardware name, and otherwise stops before it reads anything (a lab phone has a
+ * fixture of its own: phone/, PhoneFixture). Then it shows the device and waits to be confirmed; only then
  * does it make the reads that the extra "reads" lists, in order: contacts, calllog, sms, media,
  * clipboard, mic, socket; and adb-trace's (M3, FixtureAdbTrace): self, installee, usage (with the extra
  * "minutes"), and install, which opens the package installer. Each result is one line of logcat under the
@@ -33,7 +33,7 @@ public final class GapsFixture extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        if (!FixtureFlags.LAB_PHONE && !emulator()) {
+        if (!emulator()) {
             out("refused not-an-emulator");
             finish();
             return;
@@ -46,7 +46,7 @@ public final class GapsFixture extends Activity {
                 + "read happened and how many items it returned.\n\nDevice: " + Build.MANUFACTURER + " " + Build.MODEL
                 + "\nBuild: " + Build.FINGERPRINT
                 + "\nSerial: apps cannot read it since Android 10; lab/run.sh names the device by its adb serial."
-                + (FixtureFlags.LAB_PHONE ? "\n\nBuilt for a lab phone (--lab-phone)." : "\n\nEmulator: yes."));
+                + "\n\nEmulator: yes.");
         Button confirm = new Button(this);
         confirm.setText("Confirm");
         confirm.setOnClickListener(v -> {

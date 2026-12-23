@@ -11,6 +11,11 @@
 #   2. "Delete everything now" on the network screen while the tunnel runs (Wipe.Kind.FULL, the wipe the connected
 #      PanicKit app's trigger runs too, without the fixture's connection): onboarding's file and the chain's go, the
 #      running tunnel keeps its frozen copy and still holds nothing;
+#   2b. the network process dies after the wipe (the maintainer's decision of 2026-12-22, ADR 0047 decision 7 as amended): the
+#      tunnel comes back by itself with the wipe's copy, kept by a job in Android's own memory; the workload app goes through
+#      the test tool again and nothing of it directly, no file says so, and Android's dump gives the job one size before the
+#      wipe and after;
+#   2c. the same with that job taken away: the tunnel comes back holding every app, and writes no file;
 #   3. the network process ended, Android's always-on VPN set for Advanced through secure settings, without lockdown,
 #      and the emulator restarted, so that Android itself starts the tunnel at the unlock as it starts a user's
 #      always-on VPN, with `android.net.VpnService` (AOSP's Vpn.startAlwaysOnVpn): the tunnel runs, reads always-on,
@@ -186,7 +191,7 @@ printf '%s\n' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" "<map>"
     "<boolean name='all_apps' value='false' />" "<set name='apps'>" "<string>$WORKLOAD</string>" "</set>" "</map>" >"$CHAIN_XML"
 adb exec-in "run-as $PKG sh -c 'mkdir -p /data/data/$PKG/shared_prefs && cat > /data/data/$PKG/shared_prefs/chain.xml'" <"$CHAIN_XML"
 clear_log
-adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" --es user datapavan --es password lab >/dev/null </dev/null
+adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" --es user datapavan --es password lab --ez any true >/dev/null </dev/null
 # The network screen's debug extra starts the tunnel with the user's own action, before the lock (as verify-profile.sh's
 # start_tunnel), bounded: `am start -W` can wait for ever.
 timeout -k 5 60 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null || true
@@ -201,6 +206,14 @@ tap_id lock-set-save || fail "no button to set the code"
 within 20 gone_id lock-set-code || fail "the code was not set"
 within 60 tool_in_memory || fail "the service did not find the test tool for the chained app: $(state_of profile-tool)"
 not_held || fail "the user's own start holds the apps"
+# What Android's dump says of the job that keeps a wipe's copy (Carried.kt): the size of its extras, never what they hold.
+job_size() {
+    adb shell dumpsys jobscheduler "$PKG" </dev/null | tr -d '\r' | grep -A60 CarriedJob |
+        sed -n 's/.*Transient extras: mParcelledData.dataSize=\([0-9]*\).*/\1/p' | head -1 || true
+}
+within 10 sh -c "adb shell dumpsys jobscheduler $PKG </dev/null | grep -q CarriedJob" || fail "no job of the running tunnel's is there"
+size_before=$(job_size)
+[ -n "$size_before" ] || fail "Android's dump gives no size for the job's extras"
 ok "the user's own start holds nothing; the workload app is chained through the test tool, found in memory"
 
 echo "== 2. Delete everything now while the tunnel runs"
@@ -217,6 +230,51 @@ has_file no_backup/network-settings && fail "the wipe left the sealed settings"
 vpn_up || fail "the tunnel stopped at the wipe"
 not_held || fail "the tunnel that runs through the wipe holds the apps: its frozen copy must keep working"
 ok "the wipe took onboarding's file and the chain; the running tunnel keeps its frozen copy and holds nothing"
+
+echo "== 2b. the network process dies after the wipe: the tunnel goes on as it was"
+[ "$(job_size)" = "$size_before" ] || fail "the wipe changed the job's size: $size_before before it, $(job_size) after"
+# No file of a run after the wipe: it would say that the tunnel went on.
+no_trace() { ! grep -qE '^no_backup/(setup|network-settings)$' <<<"$(files_of)"; }
+# The tool takes any user name and password here, and says a hash of what it was given: the ones after the return must be those
+# before it. (With a password of the check's own, which Advanced never had, no session was let in: CI runs 51194020534 and
+# 51199169896, the first in which this step ran.)
+tool_login() { adb logcat -d -s DatapavanTestTool </dev/null | tr -d '\r' | sed -n 's/.*password any \([0-9a-f]*\)$/\1/p' | tail -1; }
+log=$(work --es tcp "$HOST:$PORT")
+grep -q "^tcp $HOST:$PORT pong$" <<<"$log" || fail "after the wipe the chained app did not reach the server through the tool: $log"
+login=$(tool_login)
+[ -n "$login" ] || fail "the tool was given no user name and password"
+end_network_process "$PKG" || fail "the network process could not be ended"
+within 30 vpn_up || fail "the tunnel did not come back after the wipe and its process's death"
+within 20 running || fail "the network part's service does not answer after its return"
+[ "$(state_of profile-frozen)" = true ] || fail "the tunnel came back without the wipe's copy"
+not_held || fail "the tunnel came back with the wipe's copy and holds the apps"
+# The tool is searched for again first, and the app held until its port's owner is confirmed.
+log=""
+for _ in $(seq 1 12); do
+    log=$(work --es tcp "$HOST:$PORT")
+    ! grep -q "^tcp $HOST:$PORT pong$" <<<"$log" || break
+    sleep 3
+done
+grep -q "^tcp $HOST:$PORT pong$" <<<"$log" || fail "after its return the chained app did not reach the server through the tool: $log"
+[ "$(tool_login)" = "$login" ] || fail "after its return the tool was given another user name or password: $(tool_login), $login before"
+[ "$(route_count "$WORKLOAD_UID" tool)" -gt 0 ] || fail "after its return no flow of the chained app went through the tool"
+[ "$(route_count "$WORKLOAD_UID" direct)" = 0 ] || fail "after its return a flow of the chained app went directly"
+no_trace || fail "the return after the wipe left a file: $(files_of | paste -sd ' ' -)"
+[ "$(job_size)" = "$size_before" ] || fail "the return changed the job's size: $size_before, now $(job_size)"
+ok "after the wipe and a death the tunnel came back as it was: the chained app through the tool, nothing directly, no file, the job of one size"
+
+echo "== 2c. the same with the copy gone from Android's memory: every app is held"
+adb shell cmd jobscheduler cancel "$PKG" 7300 </dev/null >/dev/null || fail "Android did not cancel the job"
+end_network_process "$PKG" || fail "the network process could not be ended a second time"
+within 30 vpn_up || fail "without the copy the tunnel did not come back"
+within 20 running || fail "the network part's service does not answer after its second return"
+held || fail "the tunnel came back with no copy and does not hold the apps"
+[ "$(state_of profile-frozen)" = false ] || fail "a copy came back from a job that was cancelled"
+log=$(work --es tcp "$HOST:$PORT")
+! grep -q "^tcp $HOST:$PORT pong$" <<<"$log" || fail "the formerly chained app reached the server while every app is held: $log"
+[ "$(route_count "$WORKLOAD_UID" direct)" = 0 ] || fail "a flow of the formerly chained app went directly while every app is held"
+no_trace || fail "the held return left a file: $(files_of | paste -sd ' ' -)"
+ok "with no copy the tunnel came back holding every app, and left no file"
 
 echo "== 3. Android's always-on VPN starts the tunnel again after a restart"
 adb shell am force-stop "$PKG"

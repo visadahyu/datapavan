@@ -130,7 +130,7 @@ final class GapsBoots {
             Path dir = top.dir.resolve(unit + "-" + i);
             if (!Files.isDirectory(dir)) throw new IllegalStateException("the run names " + count + " " + unit + "s, and " + unit + "-" + i + " is missing");
             GapsRows.GapsRun boot = new GapsRows.GapsRun(dir);
-            for (String key : List.of("behaviour", "api", "purpose", "parts", "trials", "probe_commit", "tools_sha256")) {
+            for (String key : List.of("behaviour", "api", "purpose", "parts", "attended", "trials", "probe_commit", "tools_sha256")) {
                 if (!boot.fact(key).equals(top.fact(key))) throw new IllegalStateException(unit + " " + i + "'s " + key + " is not the run's: one run, one set of tools");
             }
             if (phone != boot.phone() || phone && !boot.fact("device").equals(top.fact("device"))) {
@@ -224,7 +224,7 @@ final class GapsBoots {
                     row.put("observers", observers(behaviour, name, part, ours, theirs, others));
                 }
             }
-            if (phone) row.put("measured", row.get("measured") + "; " + boots.size() + " session" + (boots.size() == 1 ? "" : "s") + " of one phone, not restarted between them"
+            if (phone) row.put("measured", row.get("measured") + "; " + boots.size() + " session" + (boots.size() == 1 ? "" : "s") + " of one phone, not restarted between them" + (top.attended() ? GapsAttended.PERSON : "")
                     // Every row of a phone says it (the amendment), loopback's in its own place.
                     + (boots.get(0).noCapture() && !row.get("measured").contains("; no capture: ") ? "; no capture: the phone gives none" : ""));
             else row.put("measured", row.get("measured") + "; " + boots.size() + " boots, the row from those of "

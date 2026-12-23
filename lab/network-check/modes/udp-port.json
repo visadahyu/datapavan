@@ -1,0 +1,17 @@
+{
+  "mode": "udp-port",
+  "about": "No UDP to port 443 passes.",
+  "source": "Xue et al., IMC 2022, 5.2, blocks UDP to port 443 by the QUIC version and a payload of 1001 bytes or more; this mode is the wider rule, by port alone.",
+  "rules": [
+    {
+      "name": "udp-port",
+      "when": {
+        "proto": "udp",
+        "port": [443]
+      },
+      "do": {
+        "action": "silence"
+      }
+    }
+  ]
+}

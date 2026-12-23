@@ -1,0 +1,17 @@
+{
+  "mode": "port",
+  "about": "No TCP to port 8443 passes, whatever the address.",
+  "source": "The lab's reading of port filtering; OONI's test ts-038 measures it and gives no figure.",
+  "rules": [
+    {
+      "name": "port",
+      "when": {
+        "proto": "tcp",
+        "port": [8443]
+      },
+      "do": {
+        "action": "silence"
+      }
+    }
+  ]
+}

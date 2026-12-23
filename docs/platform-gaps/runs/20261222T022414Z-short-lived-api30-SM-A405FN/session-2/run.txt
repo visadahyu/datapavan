@@ -1,0 +1,25 @@
+behaviour short-lived
+android 11
+api 30
+date 2026-12-22T03:05:41Z
+probe_commit 5e8d48ce681a
+tools_sha256 67b4d448ebdce8de860372abeebc8ce0d22d573374ecd29e2a8b706daaa5d62c
+purpose m6
+trials 20
+device SM-A405FN
+lab_apk_sha256 gaps-probe.apk 7e36692da402a91d380191137e2b6b4b846ec5d5f5cde7883a180706d372a229
+lab_apk_sha256 gaps-probe-peer.apk 4df5f12a70ea4aaa8338902f95032461d55bd55080a2afc50a49b9ffa6b6f148
+lab_apk_sha256 gaps-observer.apk f9ea4b3e9ebf0cb9127d67fe7117dbffcd0a58be79d97bace4a94e950e411f09
+observer_apk_sha256 f9ea4b3e9ebf0cb9127d67fe7117dbffcd0a58be79d97bace4a94e950e411f09
+session 2/5
+observer reference
+observer_routes lab
+observer_apps lab
+capture none
+started 1797908741
+phone_before load1=17.39 battery=100 temperature_c=26.4 screen=off thermal=0
+run runs/20261222T022414Z-short-lived-api30-SM-A405FN/session-2
+phone_after load1=17.75 battery=100 temperature_c=26.4 screen=off thermal=0
+ended yes
+restored yes
+finished 1797908800

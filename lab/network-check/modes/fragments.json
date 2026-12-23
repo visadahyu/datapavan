@@ -1,0 +1,7 @@
+{
+  "mode": "fragments",
+  "about": "No piece of a fragmented IP packet passes.",
+  "source": "The lab's own; [to read]. Xue et al., IMC 2022, 5.3.1 holds up to 45 pieces for 5 s instead, which is not copied.",
+  "fragments": "drop",
+  "rules": []
+}

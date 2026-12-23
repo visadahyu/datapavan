@@ -541,6 +541,11 @@ start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up (on a phone, allow the VPN request on its screen first)"
 echo "ok: the tunnel is up for every app"
+# The network process asked the kernel for no huge pages (SmallPages; docs/network-memory.md, "Huge pages"), and the kernel
+# itself says it holds to it. What comes of it the memory check reads on Android 10 alone, whose image gives them unasked.
+small_pages=$(account | sed -n 's/^ *small-pages //p' || true)
+[ "$small_pages" = true ] || fail "the kernel does not say that the network process takes no huge pages: '${small_pages:-no line}'"
+echo "ok: the kernel gives the network process no huge pages unasked"
 # The JNI bridge's error path (the cold paths' second pass, ADR 0053), which no other check reaches: for each return type
 # an input can make fail, a call with a null throws a RuntimeException whose message starts "Rust error:", and the next
 # call works (JniErrors, in the network part's debug build).
@@ -556,8 +561,9 @@ case "$(addresses_line)" in
     *) fail "the tunnel's addresses are not the common ones: $(addresses_line)" ;;
 esac
 # A network that uses the common addresses gets the spare ones (ADR 0041). The emulator's network cannot
-# be made to clash, so a debug command takes the same path: the tunnel is set up again, traffic passes
-# with the spare addresses, and it comes back to the common ones.
+# be made to clash, so a debug command takes the same path: the tunnel is set up again and traffic passes
+# with the spare addresses. Left to the networks again, it keeps them until its next start, although none clashes (ADR
+# 0041, amended on 2026-12-22): it is not set up again for it. The debug command then takes the common ones back.
 adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" addresses-force spare </dev/null | grep -q '^ *addresses-forced spare' ||
     fail "the debug command to force the spare addresses failed"
 within 20 tunnel_on spare || fail "the tunnel did not run with the spare addresses within 20 s: $(addresses_line)"
@@ -568,10 +574,15 @@ esac
 tunnel_records 30 || fail "with the spare addresses, the tunnel recorded no flow of the shell within 30 s"
 answer=$(timeout 15 adb shell "printf 'GET /ping HTTP/1.0\r\n\r\n' | nc -w 5 $HOST $PORT" | tr -d '\r' || true)
 grep -q '^pong$' <<<"$answer" || fail "no answer over TCP with the spare addresses"
-adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" addresses-force auto </dev/null >/dev/null
+adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" addresses-force auto </dev/null | grep -q '^ *addresses-forced auto' ||
+    fail "the debug command that leaves the addresses to the networks failed"
+sleep 3
+tunnel_on spare || fail "the tunnel gave the spare addresses back while it ran: $(addresses_line)"
+adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" addresses-force common </dev/null | grep -q '^ *addresses-forced common' ||
+    fail "the debug command to force the common addresses failed"
 within 20 tunnel_on common || fail "the tunnel did not run with the common addresses again within 20 s: $(addresses_line)"
 tunnel_records 30 || fail "back on the common addresses, the tunnel recorded no flow of the shell within 30 s"
-echo "ok: with a clashing network the tunnel takes the spare addresses, traffic passes, and it comes back"
+echo "ok: with a clashing network the tunnel takes the spare addresses, traffic passes, and it keeps them until it starts anew"
 
 traffic first
 
@@ -637,9 +648,9 @@ else
     fi
 fi
 
-# The tunnel's MTU follows the network beneath (ADR 0044, the proposal for decision 5): the network part reads the first hop's
-# MTU of each IP version from the kernel and gives the tunnel the smaller, within 1,280 and 1,500; its dump says what it
-# chose and what it read. The interface that holds the tunnel's address must carry that MTU. On the emulator both
+# The tunnel's MTU (ADR 0044, the proposal for decision 5, amended on 2026-12-22): at the tunnel's start the network part reads
+# the first hop's MTU of each IP version from the kernel and gives the tunnel the smaller, or the narrowest met in its latest
+# two runs, within 1,280 and 1,500; its dump says what it chose and what it read last. The interface that holds the tunnel's address must carry that MTU. On the emulator both
 # networks are 1,500. Each output is read whole before it is parsed: under pipefail, a reader that stops early would
 # fail the pipe.
 mtu_line=$(adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" </dev/null | tr -d '\r' | sed -n 's/^ *mtu //p')
@@ -673,8 +684,8 @@ else
     echo "ok: the tunnel's MTU is $chosen, the first hop's (IPv4 $first4, IPv6 $first6)"
 fi
 
-# A tunnel set up again with the same addresses and apps, as for a new MTU, keeps its VPN network on Android and is
-# handed to the running engine, which keeps its flows (ADR 0044, unit 12b). A connection to the test server is opened
+# A tunnel set up again with the same addresses and apps, which only the debug command below asks for, keeps its VPN network
+# on Android and is handed to the running engine, which keeps its flows (ADR 0044, unit 12b). A connection to the test server is opened
 # through the network part and kept open: one nc sends an HTTP request, waits until a marker file is there (at most 60
 # s), then, only if it is there, sends a second on the same connection, kept alive, and writes the answers to a file.
 # Android 15's shell may not make a FIFO in /data/local/tmp, so the requests come from one shell's output. A debug

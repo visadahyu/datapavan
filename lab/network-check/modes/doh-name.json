@@ -1,0 +1,17 @@
+{
+  "mode": "doh-name",
+  "about": "A ClientHello that names the encrypted resolver is dropped, and everything after it.",
+  "source": "As doh-address, by the name.",
+  "rules": [
+    {
+      "name": "doh-name",
+      "when": {
+        "proto": "tcp",
+        "name": ["resolver.lab.test"]
+      },
+      "do": {
+        "action": "silence"
+      }
+    }
+  ]
+}

@@ -44,6 +44,8 @@ DOH="${PRIVATE_DNS_DOH:-}"
 case $EXPECT in names | nothing) ;; *) echo "PRIVATE_DNS_EXPECT is nothing or unset, not $EXPECT" >&2; exit 2 ;; esac
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
+# shellcheck source=scripts/emulator-networks.sh
+. "$ROOT/scripts/emulator-networks.sh"
 
 [ -n "${ANDROID_SERIAL:-}" ] || { echo "set ANDROID_SERIAL to the emulator's serial" >&2; exit 2; }
 is_emulator || { echo "verify-private-dns.sh runs on an emulator only" >&2; exit 2; }
@@ -220,6 +222,12 @@ rooted() { [ "$(adb shell id -u </dev/null | tr -d '\r')" = 0 ]; }
 within 30 rooted || fail "adb's shell is not root after adb root"
 mount_certificates || fail "the lab's test CA could not be put among the system's certificates"
 echo "ok: the lab's test CA is among the system's certificates for this run"
+# Strict mode takes the validation of both networks here, since neither's resolver knows the lab's provider, and Android then
+# prefers Wi-Fi: one without routes leaves the phone no way out, whoever asks (docs/ci-flakes.md, runs 49556583015, 50458609334,
+# 50974600898 and 51033554064). PRIVATE_DNS_WIFI_AS_IS=1 leaves it as it came up, for lab/strict-dns, which measures it.
+if [ -z "${PRIVATE_DNS_WIFI_AS_IS:-}" ]; then
+    wifi_routes_again || fail "the emulator's Wi-Fi has no IPv4 route in the kernel, after it was turned off and on too ($(networks)); this is the emulator, not the network part"
+fi
 fi
 PRIVATE_MODE=$(adb shell settings get global private_dns_mode | tr -d '\r')
 PRIVATE_HOST=$(adb shell settings get global private_dns_specifier | tr -d '\r')
@@ -285,13 +293,17 @@ fi
 # (198.18.0.1 in CI run 50013518656), never a way's answer, so the lookup is the shell's, which no choice routes through
 # the tool, and which the network part answers by its encrypted way (ADR 0058, decision 4). Until CI run 50483287424 it
 # was the routed workload app's, which reaches no way: the count grew only by other apps' lookups, and on Android 14
-# nothing else looked a name up in the 60 s (its dump: odoh 0 doh 0 dot 0, failed 0, nothing asked at all).
+# nothing else looked a name up in the 60 s (its dump: odoh 0 doh 0 dot 0, failed 0, nothing asked at all). From then
+# until 2026-12-22 it was root's, adb's shell being root by now: root is no app the network part was told of, so while any
+# app is routed its lookups are refused, and the count still grew only by other apps' (CI runs 50974600898 and 51033554064:
+# four lookups of UID 0 unreachable, no "ways-" name in the lab's logs, some 20 s of ping's waiting); where no other app
+# looked a name up, the check failed (runs 50782128928 and 51055719753). It is the shell's own UID's now.
 encrypted_answers() {
     sed -n 's/^ *dns-answers odoh \([0-9]*\) doh \([0-9]*\) dot \([0-9]*\) .*/\1 \2 \3/p' <<<"$(dump)" | awk '{ print $1 + $2 + $3 }'
 }
 ways_answer() {
     # The name need not exist: the way's answer that it does not is an answer, and ping only resolves it.
-    adb shell ping -c 1 -W 2 "ways-$RANDOM.dnslab.test" </dev/null >/dev/null 2>&1 || true
+    adb shell su 2000 ping -c 1 -W 2 "ways-$RANDOM.dnslab.test" </dev/null >/dev/null 2>&1 || true
     [ "$(encrypted_answers)" -gt 0 ] 2>/dev/null && return 0
     sleep 4
     return 1

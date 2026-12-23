@@ -606,7 +606,7 @@ private fun bodyText(item: PlanItem, installed: List<String>): String = when (va
     PlanReason.CONTROL_ACCESS -> stringResource(R.string.plan_control_body)
     PlanReason.DOUBTFUL_COPY -> stringResource(R.string.plan_copy_body)
     PlanReason.INSTALLS_APPS -> stringResource(R.string.plan_installs_body)
-    PlanReason.INSTALLED_APPS -> stringResource(R.string.plan_installed_body, installedNames(installed))
+    PlanReason.INSTALLED_APPS -> stringResource(R.string.plan_installed_body, installedNames(installed)) + " " + stringResource(R.string.installer_record_note)
     PlanReason.TRAFFIC_SHARING -> stringResource(R.string.plan_sharing_body)
     PlanReason.NOT_OPENED_SENSITIVE -> if (offersUnusedSwitch(item.screens, Build.VERSION.SDK_INT)) {
         stringResource(R.string.plan_not_opened_sensitive_body_quoted, quotedLabel("unused_app_setting"))

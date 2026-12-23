@@ -76,11 +76,12 @@ vpn_line() {
 }
 
 # The apps inside the tunnel, as Android's routing rules send them to it: the UID ranges of the rules
-# that look up the tunnel's own table (the one with its default route), other than root's, one per
+# that look up the tunnel's own table (the one with its default route, or, for some minutes after an install, its first half:
+# TunnelRoutes.kt), other than root's, one per
 # line. Other tables have rules for other apps, such as per-app network preferences.
 tunnel_uids() {
     local table
-    table=$(adb shell ip route show table all | tr -d '\r' | sed -n 's/^default dev tun[0-9]* table \([0-9a-z_]*\) .*/\1/p' | head -1)
+    table=$(adb shell ip route show table all | tr -d '\r' | sed -nE 's/^(default|0\.0\.0\.0\/1) dev tun[0-9]* table ([0-9a-z_]*) .*/\2/p' | head -1)
     [ -n "$table" ] || return 0
     adb shell ip rule | tr -d '\r' | grep -E "lookup $table( |\$)" | grep -o 'uidrange [0-9]*-[0-9]*' |
         cut -d' ' -f2 | grep -v '^0-0$' | sort -u || true

@@ -37,6 +37,9 @@ import java.util.Map;
  * looked up in the "map" extra (name=address, comma separated) before Android's resolver. Each request
  * goes to logcat under the tag DatapavanTestTool: "connect HOST PORT", "associate", "password refused".
  *
+ * With the "any" extra it asks for a user name and a password and takes whichever is given, and says "password any HASH", the
+ * first 8 digits of their SHA-256: whether two sessions gave the same, for a check that does not know the app's own.
+ *
  * With the "stun" extra it also runs, beside the proxy, a STUN server for the check of ADR 0044's unit
  * 9b: at 127.0.0.1 and 127.0.0.2 on that port, two servers on one port the relay reaches at two
  * addresses, as two names a tool resolves. Each answers a Binding request with a success response
@@ -66,6 +69,8 @@ public final class ToolService extends Service {
     private final Map<String, String> names = new HashMap<>();
     private byte[] user;
     private byte[] password;
+    /** Whether any user name and password is taken, and its hash said. */
+    private volatile boolean any;
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
@@ -88,6 +93,7 @@ public final class ToolService extends Service {
         String p = intent.getStringExtra("password");
         user = u == null ? null : u.getBytes(StandardCharsets.UTF_8);
         password = p == null ? null : p.getBytes(StandardCharsets.UTF_8);
+        any = user != null && intent.getBooleanExtra("any", false);
         String map = intent.getStringExtra("map");
         if (map != null) {
             for (String entry : map.split(",")) {
@@ -200,6 +206,17 @@ public final class ToolService extends Service {
         }
     }
 
+    private static String hash(byte[] user, byte[] password) {
+        try {
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            digest.update(user);
+            digest.update((byte) ':');
+            return String.format("%064x", new java.math.BigInteger(1, digest.digest(password))).substring(0, 8);
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
     private void serve(Socket client) {
         try (Socket c = client) {
             DataInputStream in = new DataInputStream(c.getInputStream());
@@ -218,7 +235,8 @@ public final class ToolService extends Service {
                 in.readFully(u);
                 byte[] p = new byte[in.readUnsignedByte()];
                 in.readFully(p);
-                boolean right = java.util.Arrays.equals(u, user) && java.util.Arrays.equals(p, password);
+                boolean right = any || (java.util.Arrays.equals(u, user) && java.util.Arrays.equals(p, password));
+                if (any) Log.i(TAG, "password any " + hash(u, p));
                 out.write(new byte[] {1, (byte) (right ? 0 : 1)});
                 if (!right) {
                     Log.i(TAG, "password refused");
