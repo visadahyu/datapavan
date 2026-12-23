@@ -6,7 +6,13 @@
 # The script that sources it sets API, SECONDS_EACH, CLASSES and KIND (its folder under build/), then calls prepare, start_emulator,
 # its own set-up and play_all, and exits. What it may write anew: before NAME, during NAME, after NAME and put_back NAME around a try at a session,
 # steady_state and mend, before_stop, clean_up and run_peer; and it must write label_all, which returns whether the run is a pass. A session is started
-# `REACH` away from the phone. HALT, once set to words, ends the run after the session it was set in.
+# `REACH` away from the phone. HALT, once set to words, ends the run after the session it was set in; WHY is why a try failed. For the session being
+# played LASTS, LINK, SCREEN and AWAKE are its own: its seconds, its link's level, "off" for a screen turned off, and a wake lock.
+#
+# The tools run from a copy in the run's folder, so that an edit of the worktree at night changes no session of it; `made.txt` there names the copy
+# and the builds. Free disk is asked for before the run and before each session: FLOOR_GB (50, the machine's rule) must stay free. At the end the
+# emulator's disk is removed, and the capture too once every session was compared with it. STOP_FILE: a file that ends the run after the session it is made in;
+# UNTIL: no session is begun that would end after this second since 1970. NIGHT_LOG: a file that gets a line a session.
 #
 # Every command to the device has a time limit. No command is sent to an emulator this run did not start: before each, its process
 # must live and the device at its port must bear its name.
@@ -16,19 +22,24 @@ R="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}"
 TOOL=$R/lab/shapes
 SENDER=org.visadahyu.lab.shapesapp
+RUNS=${SHAPES_RUNS:-} FROZEN=${SHAPES_FROZEN:-}
 P=${ADB_PORT:-5580} PEER=${PEER_PORT:-18850}
 S=emulator-$P
 REACH=10.0.2.2
 # Only the tests set it (test-smoke.sh, test-record.sh): stand-ins for the SDK, which need no image, no memory and little patience.
 FAKE=${SHAPES_FAKE_SDK:-}
 # How long it waits: seconds for a boot, for the emulator to end, tries at a quiet network at the start and before a session, seconds for a
-# session to begin, seconds before a second try.
-BOOT=900 END=30 AT_FIRST=60 SETTLE=45 BEGIN=60 AGAIN=10
-[ -z "$FAKE" ] || BOOT=8 END=3 AT_FIRST=6 SETTLE=6 BEGIN=5 AGAIN=1
-EMU='' PP='' FINISHED='' HALT=''
+# session to begin, seconds before a second try, seconds that the network, or adb, may be away before the run ends.
+BOOT=900 END=30 AT_FIRST=60 SETTLE=45 BEGIN=60 AGAIN=10 OUTAGE=1800
+[ -z "$FAKE" ] || BOOT=8 END=3 AT_FIRST=6 SETTLE=6 BEGIN=5 AGAIN=1 OUTAGE=${SHAPES_FAKE_OUTAGE:-20}
+EMU='' PP='' FINISHED='' HALT='' WHY='' WHOLE=0
+FLOOR=${FLOOR_GB:-50}
+# GB for the emulator's disk and the capture of a run, more than either took so far.
+TAKES=8
 
 usage() { awk 'NR > 2 && !/^#/ { exit } NR > 2 { sub(/^# ?/, ""); print }' "$0" >&2; exit 2; }
-refuse() { echo "refused: $*" >&2; exit 1; }
+# A folder that a refused start has just made holds nothing yet.
+refuse() { echo "refused: $*" >&2; [ -z "${W:-}" ] || [ -f "$W/how" ] || rm -rf "$W"; exit 1; }
 note() { echo "$*" | tee -a "$W/run.txt"; }
 alive() { [ -n "$EMU" ] && kill -0 "$EMU" 2>/dev/null; }
 bare() { timeout -k 5 "${LIMIT:-90}" "$SDK/platform-tools/adb" -s "$S" "$@" </dev/null; }
@@ -44,6 +55,11 @@ mend() { :; }
 before_stop() { :; }
 clean_up() { :; }
 
+free_disk() { if [ -n "$FAKE" ]; then cat "$FAKE/free" 2>/dev/null || echo 1000; else df --output=avail -BG "$1" | tail -1 | tr -dc 0-9; fi; }
+# This process, so that nobody takes its number for it later: its own and when it began.
+who() { [ -r "/proc/$1/stat" ] && echo "$1 $(sed 's/.*) //' "/proc/$1/stat" | cut -d' ' -f20)"; }
+runs_still() { [ -f "$1/owner" ] && [ "$(cat "$1/owner")" = "$(who "$(cut -d' ' -f1 "$1/owner")")" ]; }
+
 # Refuses what the run could not finish or would take from another; then its folder, the sender and the plans. $@: more ports it needs.
 prepare() {
     local free port
@@ -55,24 +71,43 @@ prepare() {
         [ -z "$(ss -Hltun "sport = :$port")" ] || refuse "port $port is taken"
     done
     ! timeout 20 "$SDK/platform-tools/adb" devices </dev/null 2>/dev/null | grep -q "^$S[[:space:]]" || refuse "adb already knows a device $S"
+    RUNS=${RUNS:-$R/build/$KIND}
+    mkdir -p "$RUNS" || refuse "no folder $RUNS"
+    free=$(free_disk "$RUNS")
+    [ "${free:-0}" -ge $((FLOOR + TAKES)) ] || refuse "$free GB of disk free: $FLOOR must stay free, and a run takes up to $TAKES"
 
+    # The port is in the name: two runs may begin in one second.
     STAMP=$(date -u +%Y%m%dT%H%M%SZ)
-    W=$R/build/$KIND/api$API-$STAMP AVD=$KIND-$API-$STAMP-$$
-    mkdir -p "$R/build/$KIND" && mkdir "$W" && mkdir "$W/avd" "$W/sessions" || refuse "no folder $W"
+    W=$RUNS/api$API-$STAMP-$P AVD=$KIND-$API-$STAMP-$P-$$
+    mkdir "$W" && mkdir "$W/avd" "$W/sessions" || refuse "no folder $W"
+    who $$ >"$W/owner"
     export ANDROID_AVD_HOME=$W/avd
     echo "== this run's folder: $W"
+    mkdir "$W/tools" && (cd "$TOOL" && cp -r ./*.py ./*.sh speech "$W/tools/") && rm -rf "$W"/tools/test* "$W"/tools/standins* "$W/tools/speech/__pycache__" || refuse "no copy of the tools"
+    TOOL=$W/tools
 
-    # The sender, always built anew: one run at a time builds it, whichever its kind, and each keeps its own APK.
-    (
+    # The sender, a set's own (night.py), or built anew: one run at a time builds it, whichever its kind, and each keeps its own APK.
+    if [ -n "$FROZEN" ]; then cp "$FROZEN/shapes-app.apk" "$W/" || refuse "no sender in $FROZEN"; else (
         flock 9
         { [ -n "$FAKE" ] || "$R/lab/shapes-app/build.sh" >/dev/null; } && { [ -n "$FAKE" ] || cp "$R/build/shapes-app/shapes-app.apk" "$W/"; }
-    ) 9>"$R/build/shapes-sender.lock" || refuse "the sender was not built"
-    [ -n "$FAKE" ] || (cd "$W" && sha256sum shapes-app.apk | tee sender.sha256)
-    git -C "$R" rev-parse HEAD >"$W/commit.txt" 2>/dev/null
-    python3 -I "$TOOL/shapes.py" plans "$W/plans" "${CLASSES[@]}" --pool "${POOL:-trial}" --seconds "$SECONDS_EACH" --sessions "${SESSIONS:-1}" \
-        --seed "${SEED:-1}" ${FAKE:+--kept} >"$W/sessions.txt" || refuse "no plans"
+    ) 9>"$R/build/shapes-sender.lock" || refuse "the sender was not built"; fi
+    if [ -n "$FROZEN" ]; then cp "$FROZEN/commit.txt" "$W/"; else git -C "$R" rev-parse HEAD >"$W/commit.txt" 2>/dev/null; fi
+    [ ! -f "$W/shapes-app.apk" ] || echo "sender=$(sha256sum "$W/shapes-app.apk" | cut -c1-16)" >"$W/made.txt"
+    echo "tools=$(python3 -I "$TOOL/shapes.py" digest)" >>"$W/made.txt"
+    if [ -n "${ROWS:-}" ]; then
+        python3 -I "$TOOL/shapes.py" plans "$W/plans" --list "$ROWS" --pool "$POOL" ${FAKE:+--kept} >"$W/sessions.txt" || refuse "no plans"
+    else
+        python3 -I "$TOOL/shapes.py" plans "$W/plans" "${CLASSES[@]}" --pool "${POOL:-trial}" --seconds "$SECONDS_EACH" --sessions "${SESSIONS:-1}" \
+            --seed "${SEED:-1}" ${OVER:+--over "$OVER"} ${FAKE:+--kept} >"$W/names.txt" || refuse "no plans"
+        sed "s/$/\t$SECONDS_EACH\t${LINK:--}\t${SCREEN:-on}\t${AWAKE:+yes}/; s/\t$/\t-/" "$W/names.txt" >"$W/sessions.txt" && rm "$W/names.txt"
+    fi
     PLANNED=$(wc -l <"$W/sessions.txt")
+    [ "$PLANNED" -gt 0 ] || refuse "no sessions"
+    # What a run that broke off is finished by (record.sh --finish).
+    printf '%s\n' "KIND=$KIND" "API=$API" "P=$P" "PEER=$PEER" "AVD=$AVD" "STAMP=$STAMP" >"$W/how"
 }
+# A line of $W/how.
+how() { sed -n "s/^$1=//p" "$W/how" | tail -1; }
 
 stop_emulator() {
     [ -n "$EMU" ] || return 0
@@ -98,10 +133,23 @@ finish() {
     stop_emulator
     [ -z "$PP" ] || { kill "$PP" 2>/dev/null; sleep 1; kill -9 "$PP" 2>/dev/null; wait "$PP" 2>/dev/null; }
     clean_up
-    [ -f "$W/capture.pcap" ] || note "no capture"
-    if label_all; then note "== PASS"; else note "== NOT A PASS: read labels.txt, run.txt and app.txt there"; code=1; fi
+    conclude || code=1
     exit "$code"
 }
+# The labels, and what need not stay: the emulator's disk, and the capture where no session is left to be looked at in it.
+conclude() {
+    local passed=yes
+    [ -f "$W/capture.pcap" ] || note "no capture"
+    label_all || passed=''
+    rm -rf "$W/avd" "$HOME/.android/modem-nv-ram-$P"
+    if [ -f "$W/capture.pcap" ] && no_need_of_capture; then rm -f "$W/capture.pcap"; else [ ! -f "$W/capture.pcap" ] || note "the capture stays: $W/capture.pcap"; fi
+    rm -f "$W/owner"
+    date -u +%FT%TZ >"$W/ended"
+    if [ -n "$passed" ]; then note "== PASS"; else note "== NOT A PASS: read labels.txt, run.txt and app.txt there"; return 1; fi
+}
+no_need_of_capture() { [ "$WHOLE" -eq "$PLANNED" ]; }
+# The sessions planned that have no line in the ledger get one; WHOLE is how many are whole.
+close_ledger() { WHOLE=$(python3 -I "$TOOL/shapes.py" close "$W/sessions" "$W/plans" "${HALT:-the run ended before it}"); }
 
 # The folders of the sessions that have a label, a line each.
 labelled() {
@@ -114,9 +162,10 @@ label_one() {
     shift
     name=$(basename "$folder")
     if ! grep -qx "$name network ok ok" "$W/network.txt" 2>/dev/null; then
+        python3 -I "$TOOL/shapes.py" failed "$W/sessions" "$W/plans/$name.plan" "not labelled: its network, or the run, was not the same after it"
         echo "$name: not labelled: its network was not Wi-Fi off and mobile data up before and after it"
     else
-        timeout -k 5 600 python3 -I "$TOOL/shapes.py" label "$folder" "$@" --condition "android=$API" 2>&1 || echo "$name: not labelled"
+        timeout -k 5 600 python3 -I "$TOOL/shapes.py" label "$folder" "$@" --condition "android=$API" $(sed 's/^/--by /' "$W/made.txt") 2>&1 || echo "$name: not labelled"
     fi
 }
 
@@ -209,49 +258,85 @@ says() {
 # One session: started, begun within a minute, whole within its time and a minute.
 play() {
     local lines
+    WHY="not played: it did not begin"
     kill -0 "$PP" 2>/dev/null || start_peer || return 1
     lines=$(wc -l <"$W/peer.log")
     screen
-    a shell am start -n $SENDER/.ShapesLabActivity --es peer "$REACH:$PEER" --es session "$1" ${AWAKE:+--ez awake true} >>"$W/starts.txt" 2>&1 || return 1
+    a shell am start -n $SENDER/.ShapesLabActivity --es peer "$REACH:$PEER" --es session "$1" ${AWAKE:+--ez awake true} ${SCREEN:+--ei wait 8} >>"$W/starts.txt" 2>&1 || return 1
+    [ -z "$SCREEN" ] || a shell input keyevent KEYCODE_SLEEP
     says "session begun: $1" "$lines" "$BEGIN" || return 1
+    WHY="not kept: it did not come whole"
     during "$1"
-    says "session whole: $1" "$lines" $((SECONDS_EACH + 60))
+    says "session whole: $1" "$lines" $((LASTS + 60))
 }
-# One try at a session, with what the script does around it, and what the network was at both ends.
+# One try at a session, with what the script does around it, and what the network was at both ends. One that failed has a line in the
+# ledger, and what it left is out of the way of the next: every try is told, whatever comes after it.
 try() {
-    local after=ok
-    before "$1" && play "$1" && after "$1" || { put_back "$1"; return 1; }
-    put_back "$1"
-    steady_state || { sleep 2; steady_state; } || after=changed
-    echo "$1 network ok $after" >>"$W/network.txt"
+    local name=$1 good=''
+    WHY="not played: ${HALT:-the phone was not ready}"
+    if before "$name" && play "$name" && after "$name"; then good=yes; fi
+    put_back "$name"
+    if [ -n "$good" ] && ! steady_state && { sleep 2; ! steady_state; }; then
+        good='' WHY="not kept: its network was not the same after it"
+        note "$name: its network was not Wi-Fi off and mobile data up after it"
+    fi
+    if [ -z "$good" ]; then
+        python3 -I "$TOOL/shapes.py" failed "$W/sessions" "$W/plans/$name.plan" "$WHY"
+        mkdir -p "$W/broken"
+        [ ! -d "$W/sessions/$name" ] || mv "$W/sessions/$name" "$W/broken/$name-$(date -u +%H%M%S)"
+        return 1
+    fi
+    echo "$name network ok ok" >>"$W/network.txt"
+}
+# A line on the session for who watches the night.
+line() { [ -z "${NIGHT_LOG:-}" ] || echo "$(date -u +%FT%TZ) $S $*" >>"$NIGHT_LOG"; }
+# Whether the run ends before the session that LASTS so long; HALT says why.
+enough() {
+    [ -z "$HALT" ] || return 0
+    if ! alive; then HALT="the emulator ended"
+    elif [ -n "${STOP_FILE:-}" ] && [ -e "$STOP_FILE" ]; then HALT="stopped by the stop file"
+    elif [ -n "${UNTIL:-}" ] && [ $(($(date +%s) + LASTS + 6)) -gt "$UNTIL" ]; then HALT="the time is up"
+    elif [ "$SECONDS" -ge "$DEADLINE" ]; then HALT="out of time"
+    elif [ "$(free_disk "$W")" -lt "$FLOOR" ]; then HALT="under $FLOOR GB of disk free"
+    else return 1; fi
+}
+# Waits for the network, or for adb, as long as it may be away: a session is not lost to a pause of either.
+reachable() {
+    local since=$SECONDS
+    steady_state && return 0
+    until settle "$SETTLE"; do
+        ! enough || return 1
+        [ $((SECONDS - since)) -lt "$OUTAGE" ] || { HALT="no network to capture for $((OUTAGE / 60)) minutes"; return 1; }
+    done
 }
 
 play_all() {
     # Twice the time the sessions take, and half an hour: whatever is not played by then is not.
-    local name unsettled=0 deadline=$((SECONDS + PLANNED * 2 * (SECONDS_EACH + ${AROUND:-30}) + 1800))
-    while read -r name <&3; do
-        [ -z "$HALT" ] || { note "$HALT; what is left is not played"; break; }
-        alive || { note "the emulator ended; what is left is not played"; break; }
-        [ "$SECONDS" -lt "$deadline" ] || { note "out of time; what is left is not played"; break; }
-        if ! steady_state && ! settle "$SETTLE"; then
-            note "$name: not played: no network to capture"
-            unsettled=$((unsettled + 1))
-            [ "$unsettled" -lt 3 ] || { note "three sessions without a network: what is left is not played"; break; }
-            continue
-        fi
-        unsettled=0
+    local name
+    DEADLINE=$((SECONDS + $(awk -F'\t' -v around="${AROUND:-30}" '{ s += 2 * ($2 + around) } END { print s }' "$W/sessions.txt") + 1800))
+    while IFS=$'\t' read -r name LASTS LINK SCREEN AWAKE <&3; do
+        [ "$LINK" != - ] || LINK=''
+        [ "$SCREEN" = off ] || SCREEN=''
+        [ "$AWAKE" != - ] || AWAKE=''
+        ! enough && reachable || { note "$HALT; what is left is not played"; line "$HALT"; break; }
         if try "$name"; then
             note "$name: played; $(a shell dumpsys power 2>/dev/null | tr -d '\r' | grep -m1 -o 'mWakefulness=[A-Za-z]*')"
+            line "$name played"
         elif [ -z "$HALT" ]; then
             note "$name: did not come whole; once more"
+            line "$name failed: $WHY"
             a shell am force-stop $SENDER >/dev/null 2>&1
             sleep "$AGAIN"
-            if alive && settle "$SETTLE" && try "$name"; then
+            if alive && reachable && try "$name"; then
                 note "$name: played the second time"
+                line "$name played the second time"
             else
                 note "$name: not whole$(alive || echo ': the emulator ended')"
+                line "$name failed again: $WHY"
                 a shell am force-stop $SENDER >/dev/null 2>&1
             fi
+        else
+            line "$name failed: $WHY"
         fi
     done 3<"$W/sessions.txt"
     [ -z "$HALT" ] || grep -qF "$HALT" "$W/run.txt" || note "$HALT"

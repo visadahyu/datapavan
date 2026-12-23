@@ -70,7 +70,9 @@ case "\$*" in
     "shell dumpsys wifi") if [ -e "\$S/wifi-on" ]; then echo "Wi-Fi is enabled"; else echo "Wi-Fi is disabled"; fi ;;
     "shell dumpsys connectivity") echo "  NetworkAgentInfo{network{100} ni{[type: MOBILE[LTE], state: CONNECTED/CONNECTED]} lp{{InterfaceName: eth0 LinkAddresses: [ 10.0.2.15/24 ]}}}"
         [ ! -e "\$S/vpn" ] || echo "  NetworkAgentInfo{network{101} ni{VPN CONNECTED extra: } lp{{InterfaceName: tun0 }} nc{[ Transports: CELLULAR|VPN OwnerUid: 10235 AdminUids: [10235]]}}" ;;
-    "shell dumpsys power") echo "  mWakefulness=Awake" ;;
+    "shell dumpsys power") if [ -e "\$S/asleep" ]; then echo "  mWakefulness=Asleep"; else echo "  mWakefulness=Awake"; fi ;;
+    "shell input keyevent KEYCODE_SLEEP") touch "\$S/asleep" ;;
+    "shell input keyevent KEYCODE_WAKEUP") rm -f "\$S/asleep" ;;
     # Whatever a runner asks beyond the smoke run's words, the test's own stand-in answers.
     "shell am start -n org.visadahyu.datapavan"* | "shell am start-foreground-service"* | "shell am wait"* | "shell pm"* | "shell appops"* | "shell su"* | "shell date"* | \\
         "shell cat"* | "shell dumpsys activity"* | "shell dumpsys deviceidle"* | "shell run-as"* | "exec-out"* | "logcat"*)
@@ -91,22 +93,34 @@ bad() { echo "FAILED: $NAME: $*"; tail -15 "$T/out" | sed 's/^/    /'; failed=1;
 # Runs the runner on two sessions of 3 s in a namespace of its own, for 100 s at the most, with the flags of the case in the stand-ins' folder.
 run() {
     ST=$T/state-$NAME; mkdir "$ST"; rm -rf "$T/root/build/$KIND"
+    export HOME=$T  # what an emulator leaves in it is removed by its port, and must not be another's
     "$@"
     unshare --user --map-root-user --net bash -c "ip link set lo up; ${BEFORE:-:}; ANDROID_HOME=$T/sdk SHAPES_FAKE_SDK=$ST PATH=$T/bin:$PATH ${WITH:-} timeout -k 5 ${LIMIT:-100} bash $T/root/lab/shapes/$SCRIPT 34 3 ${PLAY-game-sync-30 telemetry}" >"$T/out" 2>&1
     CODE=$?
     # A sender or an emulator left by a run would hold nothing else: the namespace goes with its last process.
     [ ! -f "$ST/pid" ] || ! kill -0 "$(cat "$ST/pid")" 2>/dev/null || { [ -n "${KEPT:-}" ] || bad "its emulator still runs"; kill -9 "$(cat "$ST/pid")"; }
     # Nor the peer: it is the run's own to end.
-    ! pgrep -f "^python3 -I $T/root/lab/shapes/peer.py" >/dev/null || { bad "its peer still runs"; pkill -f "^python3 -I $T/root/lab/shapes/peer.py"; }
+    ! pgrep -f "^python3 -I $T/root/.*/peer.py" >/dev/null || { [ -n "${KEPT:-}" ] || bad "its peer still runs"; pkill -f "^python3 -I $T/root/.*/peer.py"; }
     RUN=$(echo "$T"/root/build/$KIND/api34-*)
 }
 put() { while [ $# -gt 0 ]; do echo "${1#*=}" >"$ST/${1%%=*}"; shift; done; }
 code() { [ "$CODE" = "$1" ] || bad "exit $CODE, not $1"; }
 says() { grep -qF -- "$1" "$T/out" || bad "does not say: $1"; }
 labelled() { local got; got=$(cd "$RUN/sessions" 2>/dev/null && ls -d */session.json 2>/dev/null | tr '\n' ' '); [ "$got" = "$1" ] || bad "labelled: $got, not $1"; }
-# Runs the cases named, or all.
+# Runs the cases named, or all: then side by side, in JOBS parts (4), each with stand-ins of its own.
 cases() {
-    [ $# -gt 0 ] || set -- $(declare -F | sed -n 's/^declare -f case_//p')
+    if [ $# -eq 0 ]; then
+        local k part status=0 parts=()
+        set -- $(declare -F | sed -n 's/^declare -f case_//p')
+        for k in $(seq "${JOBS:-4}"); do
+            part=$(for n in $(seq "$k" "${JOBS:-4}" $#); do echo "${!n}"; done)
+            [ -n "$part" ] || continue
+            bash "$HERE/$(basename "$0")" $part & parts+=($!)
+        done
+        for k in "${parts[@]}"; do wait "$k" || status=1; done
+        [ "$status" = 0 ] && echo "$SCRIPT's test passed, all $# cases"
+        exit "$status"
+    fi
     for NAME in "$@"; do
         "case_$NAME"
         echo "$NAME: done"

@@ -208,7 +208,19 @@ def write(folder, pool, rows, facts):
     with open(os.path.join(folder, LIST), "x", encoding="ascii") as f:
         f.write("# shapes-set 1\n" + "".join(f"# {k} {v}\n" for k, v in {"pool": pool, **facts}.items()) + "\t".join(COLUMNS) + "\n")
         for r in rows:
-            f.write("\t".join(map(str, (r.place, r.night, r.emulator, r.session, r.name, r.seed, r.seconds, *r.condition))) + "\n")
+            f.write(text(r) + "\n")
+
+
+def text(r):
+    return "\t".join(map(str, (r.place, r.night, r.emulator, r.session, r.name, r.seed, r.seconds, *r.condition)))
+
+
+def row(line):
+    """The row a line of the list holds."""
+    v = line.split("\t")
+    if len(v) != len(COLUMNS):
+        raise SetError(f"not a row of a set: {line}")
+    return Row(int(v[0]), int(v[1]), int(v[2]), v[3], v[4], int(v[5]), int(v[6]), tuple(v[7:]))
 
 
 def read(folder):
@@ -223,10 +235,7 @@ def read(folder):
             key, value = line[2:].split(" ", 1)
             facts[key] = value
         elif line != "\t".join(COLUMNS):
-            v = line.split("\t")
-            if len(v) != len(COLUMNS):
-                raise SetError(f"not a row of a set: {line}")
-            rows.append(Row(int(v[0]), int(v[1]), int(v[2]), v[3], v[4], int(v[5]), int(v[6]), tuple(v[7:])))
+            rows.append(row(line))
     if facts.get("pool") not in scoring.SPLITS or int(facts.get("sessions", -1)) != len(rows) or len({r.session for r in rows}) != len(rows):
         raise SetError("a set cut short, or of no pool, or with one session twice")
     return facts, rows
@@ -249,7 +258,9 @@ def runs(folder):
     return sorted((os.path.join(at, name) for name in os.listdir(at)), key=lambda path: (os.path.basename(path).split("-", 1)[-1], path)) if os.path.isdir(at) else []
 
 
-NO_TRY = ("not played", "not labelled")
+# What tells of no try of its own: a session never begun, one that a broken run left without a label, and the peer's word on one that the runner's
+# line tells of too.
+NO_TRY = ("not played", "not labelled", "not whole")
 
 
 def became(folder, rows):

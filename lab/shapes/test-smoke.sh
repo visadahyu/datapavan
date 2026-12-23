@@ -18,7 +18,10 @@ case_emulator_dies() {
     LIMIT=100 run eval '(for _ in $(seq 600); do ! grep -q "session whole: game-sync-30-1" "$T"/root/build/shapes-smoke/api34-*/peer.log 2>/dev/null || { sleep 1; touch "$ST/dies"; break; }; sleep 0.1; done) &'
     code 1; says "the emulator ended"; says "== NOT A PASS"; labelled "game-sync-30-1/session.json "
 }
-case_wifi_returns() { run put wifi-returns-in=game-sync-30-1; code 1; says "game-sync-30-1: not labelled: its network"; labelled "telemetry-1/session.json "; }
+case_wifi_returns() {
+    run put wifi-returns-in=game-sync-30-1; code 1; says "game-sync-30-1: its network was not Wi-Fi off"; says "game-sync-30-1: not whole"; labelled "telemetry-1/session.json "
+    [ "$(grep -c "^game-sync-30-1.*not kept: its network was not the same after it" "$RUN/sessions/ledger.tsv")" = 2 ] || bad "the ledger: $(cat "$RUN/sessions/ledger.tsv")"
+}
 case_a_signal() {
     run eval '(for _ in $(seq 600); do ! grep -q "session whole: game-sync-30-1" "$T"/root/build/shapes-smoke/api34-*/peer.log 2>/dev/null || { sleep 2; pkill -TERM -f "^bash $T/root/lab/shapes/smoke.sh"; break; }; sleep 0.1; done) &'
     code 1; says "stopped by a signal"; labelled "game-sync-30-1/session.json "

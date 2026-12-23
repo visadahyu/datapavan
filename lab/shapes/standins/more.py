@@ -6,6 +6,7 @@ Files in the folder STATE make it fail, each in one way:
     trace-absent, room-wrong    how a start is answered       other-uid      the packets are another app's
     restarts, drops, no-file    once: the engine starts afresh, the trace lacks room, its file does not come
     vpn-drops-in, went-direct   the tunnel goes down in the session named; the flows go another way
+    late-file                   once: the trace's file comes only when the state is asked for the next time
     miscounts                   the engine misses a datagram that came
     tc-fails                    the phone's tc refuses
 """
@@ -97,7 +98,8 @@ def packets(words):
         import tracefile
 
         made.dropped = 3 if once("drops") else 0
-        tracefile.write(os.path.join(STATE, f"packets-{state['n']}.bin"), made)
+        name = f"packets-{state['n']}.bin"
+        tracefile.write(os.path.join(STATE, "late." + name if once("late-file") else name), made)
         return f"lab-packets drain-started {state['n']} {len(made.events)} {made.dropped}"
     return "lab-usage"
 
@@ -128,6 +130,9 @@ def service(words):
 def main():
     line = " ".join(WORDS)
     if "pm list packages -U" in line:
+        for name in os.listdir(STATE):
+            if name.startswith("late."):
+                os.rename(os.path.join(STATE, name), os.path.join(STATE, name[5:]))
         print(f"package:{WORDS[-1]} uid:{UIDS[WORDS[-1]]}")
     elif "appops get" in line:
         print("ACTIVATE_VPN: allow")
@@ -147,6 +152,10 @@ def main():
         with open(os.path.join(STATE, "root.log"), "a", encoding="ascii") as f:
             f.write(line.split("su 0 ", 1)[1] + "\n")
         sys.exit(1 if flag("tc-fails") else 0)
+    elif "rm -f no_backup/lab/packets-*.bin" in line:
+        for name in os.listdir(STATE):
+            if name.startswith("packets-"):
+                os.remove(os.path.join(STATE, name))
     elif "run-as" in line:
         name = os.path.join(STATE, os.path.basename(WORDS[-1]))
         if " ls " in line:

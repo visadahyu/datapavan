@@ -44,6 +44,7 @@ public final class ShapesLabService extends Service {
         String peer = intent == null ? null : intent.getStringExtra("peer");
         String session = intent == null ? null : intent.getStringExtra("session");
         boolean awake = intent != null && intent.getBooleanExtra("awake", false);
+        int wait = intent == null ? 0 : Math.max(0, Math.min(60, intent.getIntExtra("wait", 0)));
         // The next session may be asked for as the last one ends, once the peer has its log.
         try {
             if (playing != null) playing.join(3_000);
@@ -61,6 +62,7 @@ public final class ShapesLabService extends Service {
             try {
                 // The bound is for a session that never ends: the longest a plan may ask for, and an hour.
                 if (awake) lock.acquire(25 * 3_600_000L);
+                Thread.sleep(wait * 1_000L);
                 Log.i(TAG, "session=" + session + " result=begun");
                 Log.i(TAG, "session=" + session + " result=ok " + ShapesLabSession.play(ShapesLabAddress.parse(peer), session, "shell", CLOCK,
                         () -> word(lock.isHeld()) + "\t" + word(power.isInteractive()) + "\t" + word(power.isDeviceIdleMode())));

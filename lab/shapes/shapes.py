@@ -11,6 +11,8 @@ a score table. Python alone, no device.
     python3 -I lab/shapes/shapes.py rules                        the rules' constants and where each comes from, as JSON
     python3 -I lab/shapes/shapes.py plans OUT CLASS... --pool training|heldout|trial [--seconds N] [--seed N] [--sessions N]
                                     [--over tcp|tls] [--kept]    plans for the shell app and its peer, one file a session
+    python3 -I lab/shapes/shapes.py plans OUT --list ROWS --pool ...     the same for rows of a set's list (sets.py); prints for each session its
+                                                                 name, seconds, link, screen and wake lock, tab-separated
     python3 -I lab/shapes/shapes.py label SESSION [--capture FILE [--port N] | --trace FILE...] [--condition KEY=VALUE]... [--by KEY=VALUE]...
                                                                  sets a played session's log beside its packets, and writes its
                                                                  session.json and trace-0.bin beside the log, and its line in the
@@ -22,6 +24,10 @@ a score table. Python alone, no device.
                                                                  Of a held-out session that word alone is given
     python3 -I lab/shapes/shapes.py head FILE...                 of one trace's files: records and packets dropped
     python3 -I lab/shapes/shapes.py room PLAN                    the capacity a trace of the plan's session needs
+    python3 -I lab/shapes/shapes.py digest                       of the files here that record and label a session, as one word
+    python3 -I lab/shapes/shapes.py failed SESSIONS PLAN WORDS   a try's line in the ledger of the folder SESSIONS
+    python3 -I lab/shapes/shapes.py close SESSIONS PLANS WORDS   at a run's end: "not played: WORDS" for each session planned that has no line
+                                                                 there; prints how many are whole
     python3 -I lab/shapes/shapes.py synthetic OUT [--seed N] [--sessions N] [--seconds N]
                                                                  made-up sessions of every class, to try the tools
 
@@ -171,21 +177,38 @@ def make(args):
 SPOKEN = {name for name in classes.CLASSES if name.startswith(("voice-", "liveroom-")) or name in ("dictation-opus", "videocall", "push-to-talk")} - {"voice-message"}
 
 
+TRANSPORT = {None: None, "-": None, "tcp": "t", "tls": "s"}
+
+
+def make_plan(args, name, seed, seconds, session, over):
+    voice = None if args.kept or name not in SPOKEN else plans.speech.Conversation(args.pool, f"{name} {seed}", seconds)
+    plan = plans.make(name, seed, seconds, session, over, args.pool, voice)
+    with open(os.path.join(args.out, session + ".plan"), "x", encoding="ascii") as f:
+        f.write(plan.text())
+
+
 def make_plans(args):
     os.makedirs(args.out, exist_ok=True)
-    over = {None: None, "tcp": "t", "tls": "s"}[args.over]
+    if bool(args.classes) == bool(args.list):
+        raise plans.PlanError("classes, or a list's rows")
+    if args.list:
+        with open(args.list, encoding="ascii") as f:
+            rows = [sets.row(line) for line in f.read().splitlines()]
+        for r in rows:
+            c = dict(zip(sets.CONDITION, r.condition))
+            make_plan(args, r.name, r.seed, r.seconds, r.session, TRANSPORT[c["over"]])
+            print(r.session, r.seconds, c["link"], c["screen"], c["awake"], sep="\t")
+        return
+    over = TRANSPORT[args.over]
     for name in classes.CLASSES if args.classes == ["all"] else args.classes:
         if name not in classes.CLASSES:
             raise plans.PlanError(f"unknown class {name}")
         if over and name.startswith("acks-"):
-            print(f"{name}: it has a transport of its own, no plan over {args.over}")
+            print(f"{name}: it has a transport of its own, no plan over {args.over}", file=sys.stderr)
             continue
         for seed in range(args.seed, args.seed + args.sessions):
             session = f"{name}{'-' + args.over if over else ''}-{seed}"
-            voice = None if args.kept or name not in SPOKEN else plans.speech.Conversation(args.pool, f"{name} {seed}", args.seconds)
-            plan = plans.make(name, seed, args.seconds, session, over, args.pool, voice)
-            with open(os.path.join(args.out, session + ".plan"), "x", encoding="ascii") as f:
-                f.write(plan.text())
+            make_plan(args, name, seed, args.seconds, session, over)
             print(session)
 
 
@@ -264,6 +287,35 @@ def compared(folder, words):
         scoring.write_ledger(folder, label["session"], label["class"], label["split"], f"void: the engine's count is not the capture's: {label['beside']}")
 
 
+def digest(args):
+    """The SHA-256 of these files' names and hashes, its first 16 digits: every program here but the tests and their stand-ins."""
+    names = [n for n in os.listdir(HERE) if n.endswith((".py", ".sh")) and not n.startswith(("test", "standins"))]
+    names += [f"speech/{n}" for n in os.listdir(os.path.join(HERE, "speech")) if n.endswith((".py", ".tsv", ".sha256"))]
+    whole = hashlib.sha256()
+    for name in sorted(names):
+        with open(os.path.join(HERE, name), "rb") as f:
+            whole.update(f"{hashlib.sha256(f.read()).hexdigest()} {name}\n".encode("ascii"))
+    print(whole.hexdigest()[:16])
+
+
+def failed(args):
+    with open(args.plan, encoding="ascii") as f:
+        plan = plans.parse(f.read())
+    scoring.write_ledger(os.path.join(args.sessions, plan.session), plan.session, plan.name, plan.made["pool"], " ".join(args.words))
+
+
+def close(args):
+    last = {}
+    for _, name, _, _, what in scoring.ledger([os.path.join(args.sessions, "x")]):
+        last[name] = what
+    for name in sorted(os.listdir(args.plans)):
+        with open(os.path.join(args.plans, name), encoding="ascii") as f:
+            plan = plans.parse(f.read())
+        if plan.session not in last:
+            scoring.write_ledger(os.path.join(args.sessions, plan.session), plan.session, plan.name, plan.made["pool"], "not played: " + " ".join(args.words))
+    print(sum(1 for what in last.values() if what == "whole"))
+
+
 def head(args):
     trace = tracefile.read(args.trace)
     tsv(len(trace.events), trace.dropped)
@@ -311,7 +363,8 @@ def main(argv=None):
     p.set_defaults(run=make)
     p = commands.add_parser("plans")
     p.add_argument("out")
-    p.add_argument("classes", nargs="+")
+    p.add_argument("classes", nargs="*")
+    p.add_argument("--list")
     p.add_argument("--seconds", type=int, default=300)
     p.add_argument("--seed", type=int, default=1)
     p.add_argument("--sessions", type=int, default=1)
@@ -339,6 +392,14 @@ def main(argv=None):
     p = commands.add_parser("head")
     p.add_argument("trace", nargs="+")
     p.set_defaults(run=head)
+    p = commands.add_parser("digest")
+    p.set_defaults(run=digest)
+    for name, run, other in (("failed", failed, "plan"), ("close", close, "plans")):
+        p = commands.add_parser(name)
+        p.add_argument("sessions")
+        p.add_argument(other)
+        p.add_argument("words", nargs="+")
+        p.set_defaults(run=run)
     p = commands.add_parser("room")
     p.add_argument("plan")
     p.set_defaults(run=print_room)

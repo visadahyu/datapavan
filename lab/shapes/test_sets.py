@@ -153,7 +153,7 @@ class Kept(unittest.TestCase):
             self.told(f"api34-2027010{night}T000000Z-5582", c, "no label: cut")
         self.told("api34-20270101T000000Z-5580", d, *["not played: it did not begin"] * 5, label=False)
         self.told("api34-20270101T000000Z-5580", e, "whole", label=False)  # a ledger's word without its label is none
-        self.told("api34-20270102T000000Z-5580", f, "not whole: cut")
+        self.told("api34-20270102T000000Z-5580", f, "not whole: cut", "not kept: it did not come whole")
         again = self.told("api34-20270103T000000Z-5580", f, "fits, but 1.2% left out for lateness")
         state = sets.became(self.set, rows)
         self.assertEqual([state[s] for s in (a, b, c, d, e, f)], [("kept", kept), ("missing", 1), ("given up", "no label: cut"), ("missing", 0), ("missing", 0), ("kept", again)])
