@@ -2692,8 +2692,8 @@ async fn echoing_server(ip: IpAddr) -> io::Result<(SocketAddr, Arc<AtomicU64>)> 
 /// Sets the tunnel up again as Android does when it keeps the VPN network, as for a new MTU, and as
 /// the network part's Kotlin side then does: a second tun device, tun2, Android's in-place update from tun0 to it,
 /// and its descriptor handed to the running engine, which waits off the test's runtime, whose servers
-/// go on meanwhile. Then the engine's descriptor of tun0 is closed, and the test's own, its standard
-/// input, is the one left.
+/// go on meanwhile. The engine keeps its descriptor of tun0 a while longer (`Limits::old_tunnel_kept`); then it
+/// is closed, and the test's own, its standard input, is the one left.
 async fn set_up_again(engine: &Arc<Engine>) -> Outcome {
     assert_eq!(
         descriptors_of("tun0")?,
@@ -2704,6 +2704,11 @@ async fn set_up_again(engine: &Arc<Engine>) -> Outcome {
     move_tunnel("tun0", "tun2")?;
     let swapping = Arc::clone(engine);
     tokio::task::spawn_blocking(move || swapping.swap_tunnel(next)).await??;
+    assert_eq!(
+        descriptors_of("tun0")?,
+        2,
+        "the old tunnel closed at once, and its address with it"
+    );
     until_count("the descriptors of tun0", || descriptors_of("tun0"), 1).await
 }
 
