@@ -4153,6 +4153,44 @@ mod tests {
         Ok(())
     }
 
+    /// A connection that an app opened past the tunnel, in a moment in which it was out of it (ADR 0034): what comes of it into the
+    /// tunnel has the network's address as its source, and gets a reset, which the app's stack takes for its number; a SYN tried
+    /// again is refused; and a reset is never answered. Nothing of it goes on, and it is counted as skipped.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_connection_opened_past_the_tunnel_is_reset() -> io::Result<()> {
+        let (state, app_end, _moving) = a_loop(4_000)?;
+        let app = SocketAddr::from(([10, 0, 2, 15], 40_000));
+        let destination = SocketAddr::from(([198, 51, 100, 9], 443));
+        through(&state, segment(app, destination, packet::ACK)?).await?;
+        let mut buffer = vec![0u8; 2048];
+        let n =
+            tokio::time::timeout(Duration::from_millis(500), app_end.recv(&mut buffer)).await??;
+        let parsed = packet::parse(&buffer[..n]).map_err(|_| io::ErrorKind::InvalidData)?;
+        assert_eq!((parsed.source, parsed.destination), (destination, app));
+        assert_eq!(packet::tcp_flags(&buffer[..n], &parsed), packet::RST);
+        // The segment's own acknowledgement: any other number is one that the app's stack questions or drops.
+        assert_eq!(packet::tcp_sequence(&buffer[..n], &parsed), 9_000);
+
+        through(&state, segment(app, destination, packet::SYN)?).await?;
+        assert_eq!(
+            written(&app_end).await,
+            Some((destination, app, packet::RST | packet::ACK)),
+            "a SYN tried again"
+        );
+        through(
+            &state,
+            segment(app, destination, packet::RST | packet::ACK)?,
+        )
+        .await?;
+        assert_eq!(written(&app_end).await, None, "a reset was answered");
+        assert_eq!(state.shared.counters.snapshot()[8], 3, "skipped");
+        assert!(
+            lock(&state.pending).is_empty(),
+            "a connection was opened for it"
+        );
+        Ok(())
+    }
+
     /// Unit 12b, third round (nit 1): a SYN without ACK from the tunnel's address to the fake peer,
     /// which no listener sends, is dropped and counted, also from the listener's port to a connection
     /// not yet relayed, as another app's socket bound beside the listener could send it. Android's

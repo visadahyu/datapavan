@@ -740,9 +740,17 @@ the outside that looks like any network without an answer. The phone alone is as
   heard of an install.
 
 **A connection that an app opened while the tunnel was off** goes on after it is back (run 51109419413, Android 10, 12, 14 and 15): an
-open UDP socket's datagrams go through Advanced like the app's others. A TCP connection opened in the last moments stalls, since
-the tunnel knows nothing of its beginning; what the app wrote into it waits, and leaves directly where TCP tries again while the
-tunnel is off the next time.
+open UDP socket's datagrams go through Advanced like the app's others. A TCP connection opened in the last moments stalled, since
+the tunnel knows nothing of its beginning; what the app wrote into it waited, and left directly where TCP tried again while the
+tunnel was off the next time.
+- **Since 2026-12-23 the engine resets it at its next segment,** and the app opens a new one, through the tunnel. It is no rare case:
+  Android ends the apps' connections as a tunnel comes up, and an app that opens a new one at once can still find the way past it.
+  *Seen* at the end of 7 of 27 cases on Android 12 (run 51351879651) and of 8 of 30 on 15 (run 51357545187), without an answer for up to
+  105 s, the case's own end. *Not run yet with the reset.*
+- **What else the engine does not know at a start** (read in the engine): the connections of the tunnel before, after a death or for
+  another list, which come from the tunnel's address and were reset already ([ADR 0044](0044-udp-mapping-and-budgets.md), unit 12); and
+  after a change of the tunnel's addresses those of the old ones, where Android has not ended them itself, which are reset now too.
+  None of them could go on: the engine that held them is gone, or their answers never come in by the tunnel.
 
 **The check** (`lab/handover`, always-on off and on): the tunnel comes back by itself after a death, after an update, after Off and
 On at once, and by the job where the second service is gone or Android gave the network part's process up; its routes are in halves

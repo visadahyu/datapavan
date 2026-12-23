@@ -172,8 +172,13 @@ impl Loop {
         {
             return;
         }
+        // Opened past the tunnel, in a moment in which the app was out of it: Android keeps such a connection on the address it began
+        // with and sends the rest of it in here, where nothing knows its beginning. Or from a tunnel before that had other addresses.
+        // A reset, as below for one that the engine does not know, so that the app opens a new one at once: without an answer it
+        // hung until the app gave it up, as until 2026-12-23 (ADR 0034).
         if parsed.source.ip() != tun {
             Counters::add(&self.shared.counters.skipped, 1);
+            self.reset(packet, parsed, flags).await;
             return;
         }
         let syn = flags & SYN != 0 && flags & ACK == 0;
