@@ -5,7 +5,9 @@
 #
 # A job is red where its run is not whole or a control did not hold, never for what the toggled rounds came to: that is the
 # answer looked for, in the job's summary. It changes nothing CI runs, and runs only on pushes to its branch that change what it
-# runs, or by hand. Each version's system image is pinned by lab/sensor-log/emulator-images.tsv.
+# runs, or by hand. By hand with "film", it makes one round on Android 16 alone, with the emulator's screen filmed, and
+# Android's bug report after it (run.sh --film): what a report to Android's makers is asked for. Each version's system image is
+# pinned by lab/sensor-log/emulator-images.tsv.
 name: Strict Private DNS lab
 
 on:
@@ -23,12 +25,17 @@ on:
       - "scripts/emulator-networks.sh"
       - "scripts/emulator-stop.sh"
   workflow_dispatch:
+    inputs:
+      film:
+        description: One round on Android 16, filmed, and a bug report after it
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: private-dns-${{ github.ref }}
+  group: private-dns-${{ github.ref }}-${{ inputs.film && 'film' || 'rounds' }}
   cancel-in-progress: true
 
 jobs:
@@ -39,15 +46,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { android: "12", api: "31" }
-          - { android: "14", api: "34" }
-          - { android: "15", api: "35" }
-          - { android: "16", api: "36" }
+        include: >-
+          ${{ fromJSON(inputs.film && '[{"android": "16", "api": "36"}]' ||
+          '[{"android": "12", "api": "31"}, {"android": "14", "api": "34"}, {"android": "15", "api": "35"}, {"android": "16", "api": "36"}]') }}
     env:
       EMULATOR_IMAGES: ${{ github.workspace }}/lab/sensor-log/emulator-images.tsv
       HOST_DIR: build/private-dns-host
       OUT: build/private-dns/android-${{ matrix.android }}
+      FILM: ${{ inputs.film && '--film' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -102,7 +108,7 @@ jobs:
           # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's stop is
           # on the run's line, and the step ends with the run's status.
           script: |
-            ANDROID_SERIAL=emulator-5554 timeout -k 30 55m lab/private-dns/run.sh --host "$HOST_DIR" --out "$OUT"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+            ANDROID_SERIAL=emulator-5554 timeout -k 30 55m lab/private-dns/run.sh --host "$HOST_DIR" --out "$OUT" $FILM; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
 
       - name: What the rounds came to
         if: always()
@@ -116,7 +122,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: private-dns-android-${{ matrix.android }}
+          name: private-dns-${{ inputs.film && 'film-' || '' }}android-${{ matrix.android }}
           path: build/private-dns/
           if-no-files-found: warn
           retention-days: 30
