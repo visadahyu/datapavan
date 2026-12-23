@@ -46,8 +46,8 @@ own connections and the transparency log of releases among it), is now 0.3.0 ([D
   Samsung.**
 - Advanced: after an update, Android can cut off every app in the VPN until the phone restarts (issue 441315112, fixed in Android
   17). Datapavan has its routes in two halves then, which that fault passes by: from the start of the update until some minutes
-  after it, a quarter of an hour at most, or an hour while an app goes through a tool or a tunnel. In that time an app that waits
-  for connections can be reached from the same network, as with no VPN. Going back can break off a call or a download, so it waits for a
+  after it, a quarter of an hour at most, or an hour while an app goes through a tool or a tunnel, and some minutes more while the
+  phone sleeps. In that time an app that waits for connections can be reached from the same network, as with no VPN. Going back can break off a call or a download, so it waits for a
   quiet moment for as long as it can; and connections that lie idle are no longer lost by it.
 - Advanced on Android 10: most of its releases lose a little of the room they work in each time a VPN app asks whose a
   connection is, and restart by themselves once it is used up. Google repaired it in March 2020, but in its own releases

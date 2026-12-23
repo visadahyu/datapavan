@@ -63,11 +63,25 @@ internal object TunnelRoutes {
      */
     fun most(routed: Boolean, spare: Long = QuietMoment.SPARE_MS): Long = if (routed) MOST_MS - TOLD_MS else spare
 
+    /** How much of the wait a look that Android brought late leaves at the least: for a quiet moment, and the first still second after it. */
+    const val LEFT_MS = QuietMoment.SOON_MS + 10_000L
+
+    /**
+     * From when the wait counts, at the first look, [now], that finds the routes may be whole: from when they might be ([may], as the
+     * looks for it were set; null or later than now where something else brought this one), since on a phone that sleeps Android may
+     * bring the alarm some minutes late, and the halves cost as much meanwhile. But never less than [LEFT_MS] before its end.
+     */
+    fun waitsFrom(may: Long?, now: Long, most: Long): Long = maxOf(may ?: now, now - (most - LEFT_MS).coerceAtLeast(0)).coerceAtMost(now)
+
     /** What is due about routes in halves that [mayBeWhole], and could be for [waited] ms already; null while they may not. */
     fun due(mayBeWhole: Boolean, waited: Long, most: Long): QuietMoment.Due? = if (mayBeWhole) QuietMoment.due(waited, most) else null
 
-    /** In how many ms to look again: as the routes may be whole ([wholeIn]), then at their [most], and after that again and again. */
-    fun nextLook(wholeIn: Long, waited: Long, most: Long): Long = if (wholeIn > 0) wholeIn else (most - waited).coerceAtLeast(AGAIN_MS)
+    /**
+     * In how many ms Android's alarm is to look again: as the routes may be whole ([wholeIn]); then so soon that it comes before their
+     * [most] though Android brings it late, by three quarters of the time it was asked for ahead (`AlarmManagerService.maxTriggerTime`,
+     * read in Android 10 and 16), each look being one for a quiet moment as well; and after that again and again.
+     */
+    fun nextLook(wholeIn: Long, waited: Long, most: Long): Long = if (wholeIn > 0) wholeIn else ((most - waited) * 4 / 7).coerceAtLeast(AGAIN_MS)
 
     /**
      * In how many ms a tunnel in halves may have whole routes, 0 for now: once an update that is [coming] no longer counts, and

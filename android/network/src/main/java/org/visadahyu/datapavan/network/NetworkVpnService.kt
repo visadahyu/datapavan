@@ -587,8 +587,9 @@ class NetworkVpnService : VpnService() {
         LeftOutTurn.most(takesBack = (leftOutTaken - LeftOut.of(this).apps).isNotEmpty(), routed = routed, spare = spareMs)
 
     /**
-     * Routes in halves are made whole at a quiet moment ([TunnelRoutes.due]): asked by an alarm of Android's as they may be, whatever
-     * the screen does ([LookAtHalves]), at each screen-off, as an announced update is given up, and by a last alarm. Main thread only.
+     * Routes in halves are made whole at a quiet moment ([TunnelRoutes.due]): asked as they may be, by the process itself on a phone that
+     * is awake and by an alarm of Android's on one that sleeps ([LookAtHalves]), at each screen-off, as an announced update is given up,
+     * and by later alarms. Main thread only.
      */
     private fun wholeRoutesLater() {
         if (!active || setup?.wholeRoutes != false) return
@@ -613,12 +614,16 @@ class NetworkVpnService : VpnService() {
     /** Since when routes in halves may be whole, by the time since boot; null while they may not, or are. Main thread only. */
     private var wholeSince: Long? = null
 
+    /** When they may be, as the looks for it were set ([lookAtHalves]), by the time since boot. Main thread only. */
+    private var wholeMay: Long? = null
+
     /** What is due about the routes ([TunnelRoutes.due]); null where they are whole, or may not be yet. */
     private fun routesDue(routed: Boolean): QuietMoment.Due? {
         val may = setup?.wholeRoutes == false && mayBeWhole()
         val now = SystemClock.elapsedRealtime()
-        wholeSince = if (may) wholeSince ?: now else null
-        return TunnelRoutes.due(may, now - (wholeSince ?: now), TunnelRoutes.most(routed, spareMs))
+        val most = TunnelRoutes.most(routed, spareMs)
+        wholeSince = if (may) wholeSince ?: TunnelRoutes.waitsFrom(wholeMay, now, most) else null
+        return TunnelRoutes.due(may, now - (wholeSince ?: now), most)
     }
 
     /**
@@ -2205,7 +2210,7 @@ class NetworkVpnService : VpnService() {
      *
      * **What that way still cuts:** the TCP connections in which an app sends just then. Its segment leaves on the network beneath,
      * with the tunnel's address as its source, and a reset from there ends the connection. The emulators' router answers every such
-     * segment (seen in the project's own runs; the numbers wait for lab/handover's); how often a real network does is not measured.
+     * segment (30 of 30 on Android 12 in run 51343215397); how often a real network does is not measured.
      *
      * Until 2026-12-23 it cut all of them at times, the idle ones too, by our own doing: the engine closed the old tunnel at once,
      * the kernel then took its IPv4 address away, and netd destroyed the TCP sockets on that address, since it did not have the new
@@ -2379,7 +2384,9 @@ class NetworkVpnService : VpnService() {
         told = tellingMs,
     )
 
-    /** Android's own alarm for the next look, which also comes while the phone sleeps: one or two after an update, none else. */
+    private val halvesLook = Any()
+
+    /** Android's own alarm for the next look, which also comes while the phone sleeps: some after an update, none else. */
     private val lookAsk by lazy {
         android.app.PendingIntent.getBroadcast(this, 0, Intent(this, LookAtHalves::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
     }
@@ -2398,17 +2405,27 @@ class NetworkVpnService : VpnService() {
         }
     }
 
-    /** After each setup, and each look: sets the alarm for the next one, or takes it away ([TunnelRoutes.nextLook]). */
+    /**
+     * After each setup, and each look: sets the next one, or takes it away ([TunnelRoutes.nextLook]). The alarm is for a phone that
+     * sleeps, and Android may bring it minutes late on one that is awake too, by some three on Android 14 in run 51343215397: there the
+     * main thread's own clock brings the first look on time, which stands still only in sleep.
+     */
     private fun lookAtHalves() {
+        main.removeCallbacksAndMessages(halvesLook)
         val alarms = getSystemService(android.app.AlarmManager::class.java) ?: return
         if (setup?.wholeRoutes != false) {
             wholeSince = null
+            wholeMay = null
             alarms.cancel(lookAsk)
             return
         }
         val now = SystemClock.elapsedRealtime()
         val most = TunnelRoutes.most(routed = goesThroughAnother() != null, spare = spareMs)
         val wholeIn = TunnelRoutes.wholeIn(sinceInstall(), if (active) now - upSince else 0, update.left, tellingMs)
+        if (wholeIn > 0) {
+            wholeMay = now + wholeIn
+            main.postDelayed(::wholeRoutesLater, halvesLook, wholeIn)
+        }
         alarms.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, now + TunnelRoutes.nextLook(wholeIn, wholeSince?.let { now - it } ?: 0, most), lookAsk)
     }
 
@@ -2617,6 +2634,8 @@ class NetworkVpnService : VpnService() {
         main.removeCallbacksAndMessages(settingsRetry)
         main.removeCallbacksAndMessages(soundCheck)
         wholeSince = null
+        wholeMay = null
+        main.removeCallbacksAndMessages(halvesLook)
         getSystemService(android.app.AlarmManager::class.java)?.cancel(lookAsk)
         packageManager.packageInstaller.unregisterSessionCallback(installs)
         gaps.cancel()
