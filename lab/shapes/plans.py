@@ -46,7 +46,7 @@ NAME = re.compile(r"[A-Za-z0-9._-]{1,80}")
 RTP = 30
 LARGEST = 1200  # a datagram that passes any tunnel whole
 POOLS = ("training", "heldout", "trial", "study")  # study: the situations of situations.py, no session of a class
-STUDY = ("none", "file", "text", "place", "mumla", "luanti")  # what an app of a situation sends that is none of the classes
+STUDY = ("none", "file", "text", "place", "signal", "muted", "mumla", "luanti")  # what an app of a situation sends that is none of the classes
 
 
 class PlanError(ValueError):

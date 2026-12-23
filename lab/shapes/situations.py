@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: Apache-2.0
-"""The 24 situations of F2's first study, "with the microphone open, which app does each way of naming point at?", as plans: who records, who
+"""The 25 situations of F2's first study, "with the microphone open, which app does each way of naming point at?", as plans: who records, who
 sends, who is in front, and when. The runner plays them (record.sh), and naming.py predicts from them alone.
 
     python3 -I lab/shapes/situations.py list                          the sessions of the study: number, name, Android, seconds
@@ -15,7 +15,7 @@ sends, who is in front, and when. The runner plays them (record.sh), and naming.
 The .cell file is text, tab-separated, each line's first word saying what it is:
 
     shapes-cell 1
-    cell NUMBER             1 to 24
+    cell NUMBER             1 to 25
     words TEXT              what it is, in one line
     session NAME            cNN-aAPI-K: the situation, Android's API level, and which of its like
     android API
@@ -38,6 +38,12 @@ of side `a`, with their bytes as handed to the socket (channel s adds TLS's own,
 `reply` line:** every EVERY-th datagram of side `p` on that channel is answered at once with SIZE bytes; `acks-quic` sends nothing else. `sends(plan)`
 gives both. Each played plan also has two marks of 100 to 1,099 bytes, a quarter second before its start and after its end, far from any recording.
 
+**What a survey of open programs' sources changed on 2026-12-23,** before anything was registered: Luanti's packet is 57 bytes and leaves ten times a
+second (45 and eleven were a guess), so it passes 4 kbit/s and not 6; what it acknowledges besides is not in the model, and decides whether it counts
+as even or as kept up, so those two are open in 16 and 21. Situation 2 sends as Signal does: a constant rate, so that the frame that keeps a silence
+alive, one each 0.42 s, is as large as any other. Its minute is one of turns: the lab's conversations often hold a stretch of half a minute and more, in
+which any sender is even, so one is drawn in which A speaks for a quarter to three quarters of the time and never TURN_S at a stretch. And 25 is new: a muted call by libwebrtc's defaults goes on sending, with the microphone open.
+
 `made cell NAME` and `made apps N` in a plan say which session it is of and how many apps are played in it: their peers let them begin together.
 """
 import argparse
@@ -52,7 +58,7 @@ import plans  # noqa: E402
 
 LAB, WHO = ("lab-a", "lab-b"), ("lab-a", "lab-b", "mumla", "luanti", "tool")
 PLACES, SOUNDS, ACTS = ("front", "behind"), ("sound", "silenced", "-"), ("mic-off",)
-# Situations 1 to 14: a minute of recording between two of quiet. 15 to 24: five minutes between two stretches of 40 s, longer than the widest edge asked about.
+# Situations 1 to 14, and 25: a minute of recording between two of quiet. 15 to 24: five minutes between two stretches of 40 s, longer than the widest edge asked about.
 SHORT, LONG, QUIET, QUIET_LONG = 60, 300, 60, 40
 VERSIONS, EACH, EACH_LONG = ("30", "31", "34", "36"), 3, 5
 
@@ -128,7 +134,7 @@ def _mumla_(place="front"):
 LIVE = "datachannel-40"  # B's: even, small, live, and no voice
 SITUATIONS = {
     1: ("A records and sends live", [_a("voice-20")]),
-    2: ("A sends live with its silences suppressed", [_a("voice-20-dtx")]),
+    2: ("A sends live with its silences suppressed, at a constant rate", [_a("signal")]),
     3: ("A sends raw sound live over TLS", [_a("dictation-pcm")]),
     4: ("A keeps what it records and sends it 30 s after", [_a("file", when="after", after=32)]),
     5: ("A keeps what it records and sends it 3 minutes after", [_a("file", when="after", after=180)]),
@@ -151,6 +157,7 @@ SITUATIONS = {
     22: ("the recorder, and B behind sends its place", [_behind("place"), _a()]),
     23: ("the recorder, and B behind backs up", [_behind("backup"), _a()]),
     24: ("the recorder, and B behind takes a film", [_behind("acks-quic"), _a()]),
+    25: ("A is muted: its microphone stays open, and it sends frames of nothing", [_a("muted")]),
 }
 
 
@@ -177,16 +184,31 @@ def _mumla(m):
 
 
 def _luanti(m):
-    # The player's place each 0.09 s; 45 bytes is a guess.
-    m.every(90, plans.APP, "u", 45)
+    # The player's place ten times a second (client.cpp and internal.h at 5.18.1); its acknowledgements are not modelled.
+    m.every(100, plans.APP, "u", 57)
 
 
-OWN = {"none": lambda m: None, "file": _file, "text": _text, "place": _place, "mumla": _mumla, "luanti": _luanti}
+def _signal(m):
+    # The conversation's frames of 60 ms, each of 240 bytes at 32 kbit/s constant and 28 around it (RingRTC 2.78.2), the lone ones of a silence too. Its
+    # small messages each second are left out: their size is not known.
+    for side, who in ((plans.APP, "A"), (plans.PEER, "B")):
+        for i, size in enumerate(m.speech.sizes(60, 1, 0, who)[: -(-m.ms // 60)]):
+            if size:
+                m.add(60 * i, side, "u", 268)
+
+
+def _muted(m):
+    # libwebrtc's defaults, muted: silence encoded all the same, 35 bytes and 38 around them.
+    m.every(20, plans.APP, "u", 73)
+
+
+OWN = {"none": lambda m: None, "file": _file, "text": _text, "place": _place, "mumla": _mumla, "luanti": _luanti, "signal": _signal, "muted": _muted}
+SHORT_ONES = (*range(1, 15), 25)
 
 
 def length(number):
     """(the quiet before the recording, the recording, the whole session) of a situation, in seconds."""
-    quiet, record = (QUIET, SHORT) if number <= 14 else (QUIET_LONG, LONG)
+    quiet, record = (QUIET, SHORT) if number in SHORT_ONES else (QUIET_LONG, LONG)
     return quiet, record, quiet + record + (180 + QUIET if number == 5 else quiet)
 
 
@@ -201,13 +223,36 @@ def recordings(number, does):
     return [(at + 2, record - 4)] if does.sound == "silenced" else [(at, record)]
 
 
-def plan_of(number, does, letter, session, seed, voice=None):
+TURN_S, TALKS = 20, (0.25, 0.75)
+
+
+def in_turns(voice, seconds):
+    """Whether side A's part of a conversation's first `seconds` is one of turns: `sizes` has a frame of 60 ms wherever one is sent."""
+    sent = [bool(size) for size in voice.sizes(60, 1, 0, "A")[: seconds * 1000 // 60]]
+    longest = run = 0
+    for one in sent:
+        run = run + 1 if one else 0
+        longest = max(longest, run)
+    return TALKS[0] <= sum(sent) / len(sent) <= TALKS[1] and longest * 60 < TURN_S * 1000
+
+
+def spoken_by(session, seconds, turns, spoken):
+    """The session's conversation; the first of its draws that is one of turns where `turns` asks for that."""
+    for draw in range(200):
+        words = f"study {session}" + (f" {draw}" if draw else "")
+        voice = plans.speech.Conversation("trial", words, seconds) if spoken else plans.Kept(words)
+        if not turns or in_turns(voice, seconds):
+            return voice
+    raise CellError(f"{session}: no conversation of turns in 200")
+
+
+def plan_of(number, does, letter, session, seed, voice):
     """One app's plan: the traffic of its class, moved to when it is sent."""
     at, record, whole = length(number)
     begin, lasts = {"all": (0, whole), "after": (at + record + does.after, 10), "with": (at, record)}[does.when]
     if does.sound == "silenced":
         begin, lasts = begin + 2, lasts - 4
-    m = plans.Maker(does.sends if does.sends in plans.MAKERS else "mqtt", "study", seed, lasts, voice or plans.Kept(f"{session} {letter}"))
+    m = plans.Maker(does.sends if does.sends in plans.MAKERS else "mqtt", "study", seed, lasts, voice)
     m.steady = m.audio = False
     (plans.MAKERS.get(does.sends) or OWN[does.sends])(m)
     moved = sorted((plans.Send(s.us + begin * 1_000_000, s.side, s.channel, s.size, 0) for s in m.sends), key=lambda s: s.us)
@@ -231,7 +276,8 @@ def make(session, spoken=False):
     played = sum(1 for does in apps if does.who in LAB)
     for does in apps:
         letter = {"lab-a": "A", "mumla": "A", "tool": "T"}.get(does.who, "B")
-        voice = plans.speech.Conversation("trial", f"study {session}", length(number)[1]) if spoken and does.sends.startswith("voice-") else None
+        speaks = does.sends in ("voice-20", "signal")
+        voice = spoken_by(session, length(number)[1], does.sends == "signal", spoken) if speaks else None
         # The tool carries what A sends: the same plan, but for its name.
         plan = plan_of(number, does, "A" if does.who == "tool" else letter, session, seed, voice)
         plan.session = f"{session}.{letter}"
@@ -247,8 +293,8 @@ def name(number, android, k):
 
 
 def sessions():
-    """The study's sessions, by name: 1 to 14 three times on each version (the switch of 13 is not on Android 11), 15 to 24 five times on Android 14."""
-    return [name(n, v, k) for n in range(1, 15) for v in VERSIONS if (n, v) != (13, "30") for k in range(1, EACH + 1)] + [
+    """The study's sessions, by name: 1 to 14 and 25 three times on each version (the switch of 13 is not on Android 11), 15 to 24 five times on Android 14."""
+    return [name(n, v, k) for n in SHORT_ONES for v in VERSIONS if (n, v) != (13, "30") for k in range(1, EACH + 1)] + [
         name(n, "34", k) for n in range(15, 25) for k in range(1, EACH_LONG + 1)]
 
 
