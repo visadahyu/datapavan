@@ -812,8 +812,8 @@ class Rule(unittest.TestCase):
                 "AREA": 0.2, "FAST": 1000, "HELD": 0.5, "ONE_SIZE": 0.1, "LEAST_SIZE": 6000, "SOMETIMES": 2, "PART_CELL": 0.02,
                 "PART_SERVER": 0.08, "PART_RESIDUAL": 0.33, "PART_PATH": 0.2, "PART_SPLIT": 0.16})
         self.assertEqual((plan.LEAST_SHARE_OF_NAMES, plan.LEAST_SHARE), (0.263, 0.5))
-        # Server c's 443 is one more, over TCP; left out it costs a "not seen", when what follows a failure was not run.
-        self.assertEqual(rule.NEVER_THE_CONTROLS, {("a", 443), ("b", 8443), ("a", 80), ("c", 80)})
+        # Over TCP alone: that QUIC's control is asked on the same number says nothing of server c's port 443 there.
+        self.assertEqual(rule.NEVER_THE_CONTROLS, {("a", 443), ("b", 8443), ("c", 443), ("a", 80), ("c", 80)})
         self.assertIn("a limit on transfers above 8 Mbit/s, or one that leaves more than 50% of the others' rate", rule.NOT_LOOKED_AT)
 
     # --- The edges of each threshold ---

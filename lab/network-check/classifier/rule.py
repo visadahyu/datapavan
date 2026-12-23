@@ -145,7 +145,7 @@ CROSSED = [{(arm.host, arm.port) for arm in map(plan.Arm, plan.ARMS["name"]) if 
            for kind in ("tls", "http")]
 # The servers and ports that the control name is shown to only after a failure, if at all.
 NEVER_THE_CONTROLS = {(arm.host, arm.port) for arm in map(plan.Arm, plan.ARMS["name"]) if arm.kind in ("tls", "http")} - {
-    (arm.host, arm.port) for arm in map(plan.Arm, plan.ARMS["name"]) if arm.name == "c"}
+    (arm.host, arm.port) for arm in map(plan.Arm, plan.ARMS["name"]) if arm.kind in ("tls", "http") and arm.name == "c"}
 SEEN, NOT_SEEN, UNKNOWN = "seen", "not seen", "could not tell"
 ACTIVE = ("reset", "refused", "closed", "another's answer")
 ANSWERS = {address: f"answered by {address}" for pair in labmap.HOSTS.values() for address in pair}
