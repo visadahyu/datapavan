@@ -3,13 +3,18 @@
 a played session's folder read back."""
 import contextlib
 import io
+import json
 import os
+import shutil
 import tempfile
 import unittest
+from dataclasses import replace
 
 import applog
 import naming
+import sets
 import situations
+import study
 import synthetic
 from naming import ALONE, NOBODY, OTHERS, PHONE, WITH, Heard, named, outcome, sessions
 from tracefile import SET_BACK, TCP, UDP, Marker, Packet, Trace, encode
@@ -227,39 +232,40 @@ class Numbers(unittest.TestCase):
 
 
 class Folder(unittest.TestCase):
-    """A played session's files, written from its plans as a phone would leave them."""
+    """A played session's files, written from its plans as study.sh leaves them, and labelled by study.py."""
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
-        self.study = folder.name
+        self.folder = folder.name
 
-    def play(self, name, study=None, lose=None, shift_ms=0, edit=None):
+    def play(self, name, at=None, lose=None, shift_ms=0, edit=None, marker=False, label=True):
         """Writes the session `name`. `lose`: (letter, from, to) in seconds, packets that the engine did not count; `edit`: {file: a change of its text}."""
-        cell, folder = situations.make(name), os.path.join(study or self.study, name)
+        cell, folder = situations.make(name), os.path.join(at or self.folder, name)
+        shutil.rmtree(folder, ignore_errors=True)
         situations.write(folder, cell)
         sdk, uid_of = int(cell.android), {a.letter: 10_100 + i for i, a in enumerate(cell.apps)}
         ms = lambda us: START + us // 1000
-        phone, events, observer, files = [f"counted\t{START - 300}\t{START + cell.seconds * 1000 + 300}"], [], [f"sensor-ops-grant at={START - 5000} granted=true"], {}
+        events, observer, files = [], [f"sensor-ops-grant at={START - 5000} granted=true"], {}
         off = next((us for us, _ in cell.acts), None)
         for n, a in enumerate(cell.apps):
-            uid, package = uid_of[a.letter], f"lab.{a.who}"
-            phone.append(f"app\t{a.letter}\t{uid}\t{package}")
+            uid, package = uid_of[a.letter], naming.PACKAGES[a.who]
             trace, log = synthetic.play(a.plan)
+            marks = list(zip((-250_000, cell.seconds * 1_000_000 + 250_000), applog.mark_sizes(a.plan.sha256()))) if a.played else []
             packets = [Packet(p.us, ms(p.us) + shift_ms, uid, uid, p.down, p.payload, p.wire, p.protocol) for p in trace.events]
+            packets += [Packet(us, ms(us) + shift_ms, uid, uid, False, size, size + 28) for us, size in marks]
             if lose and lose[0] == a.letter:
                 packets = [p for p in packets if not lose[1] * 1_000_000 <= p.us < lose[2] * 1_000_000]
             events += packets
             lines = ["shapes-log\t1", f"session\t{a.plan.session}", f"plan\t{a.plan.sha256()}", "family\tshell", f"clock\t{START}\t1", "w\t0\t0\t1\t0"]
-            lines += [f"m\t{us}\t{size}" for us, size in zip((-250_000, cell.seconds * 1_000_000 + 250_000), applog.mark_sizes(a.plan.sha256()))]
-            lines += [f"s\t{us}\t{i}" for us, i in log.sent]
+            lines += [f"m\t{us}\t{size}" for us, size in marks] + [f"s\t{us}\t{i}" for us, i in log.sent]
             come = {c: [s.us for s in a.plan.sends if s.side == "p" and s.channel == c] for c, _, _ in a.plan.replies}
             lines += [f"r\t{us}\t{c}\t{size}" for c, every, size in a.plan.replies for us in come[c][every - 1 :: every]]
             for k, (us, lasts) in enumerate(a.plan.records):
                 session, silent, end = 100 * n + k + 1, a.sound != "sound", us + lasts
                 states = [(us, silent)] + ([(off, True)] if off and us < off < end else [])
                 lines += [f"o\t{us}\t{session}", *(f"i\t{at}\t{session}\t{int(s)}" for at, s in states), f"c\t{end}\t{session}", f"n\t{session}\t1"]
-                others = ";".join(f"lab.{x.who}/fgs/granted/3" for x in cell.apps if x.place == "front" or x.who != "luanti")
+                others = ";".join(f"{naming.PACKAGES[x.who]}/fgs/granted/3" for x in cell.apps if x.place == "front" or x.who != "luanti")
                 observer.append(f"sensor-session n={session} kind=mic key={session} source=MIC start={ms(us)} end={ms(end)} silenced="
                                 + "|".join(f"{ms(at)}:{str(s).lower()}" for at, s in states) + f" candidates={others};com.keys/keyboard/denied/6 candidates_end=-")
                 observer += [f"sensor-ops-edge at={ms(at)} kind=mic read={ms(at) + 5} grant=true running=1 took_us=9" for at in (us, end)]
@@ -267,13 +273,20 @@ class Folder(unittest.TestCase):
                 if sdk < 31 or not silent:
                     observer += [entry(ms(us) + 2, "true", 2), entry(ms(end) + 40, "false", lasts // 1000)]
             if a.played:
-                files[a.letter + ".log"] = "\n".join(lines + [f"clock\t{START + cell.seconds * 1000}\t2", f"w\t{cell.seconds * 1_000_000}\t0\t1\t0", f"end\t{len(lines) + 2}"]) + "\n"
-        files.update({"phone.tsv": "\n".join(phone) + "\n", "observer.txt": "\n".join(observer) + "\n"})
+                files[f"{a.letter}/app.log"] = "\n".join(lines + [f"clock\t{START + cell.seconds * 1000}\t2", f"w\t{cell.seconds * 1_000_000}\t0\t1\t0", f"end\t{len(lines) + 2}"]) + "\n"
+        files.update({"uids.txt": "".join(f"{letter} {uid}\n" for letter, uid in uid_of.items()), "observer.txt": "\n".join(observer) + "\n"})
+        if not any(a.played for a in cell.apps):
+            files["zero.txt"] = f"{START}\n"
         for file, text in files.items():
+            os.makedirs(os.path.dirname(os.path.join(folder, file)), exist_ok=True)
             with open(os.path.join(folder, file), "w", encoding="utf-8") as f:
                 f.write((edit or {}).get(file, str)(text))
+        # Microseconds run from the trace's own start, a second before the plans' zero.
+        whole = [replace(p, us=p.us + 1_000_000) for p in sorted(events, key=lambda p: p.us)]
         with open(os.path.join(folder, "engine-0.bin"), "wb") as f:
-            f.write(encode(Trace(START - 300, 0, sorted(events, key=lambda p: p.us))))
+            f.write(encode(Trace(START - 1000, 0, whole + [Marker(whole[-1].us, whole[-1].wall, SET_BACK)] * marker)))
+        if label:
+            study.label(folder, {})
         return folder
 
     def run_(self, *args):
@@ -293,40 +306,49 @@ class Folder(unittest.TestCase):
                 self.assertTrue(least <= counted <= most)
 
     def test_the_instrument(self):
-        # Three seconds uncounted are more than two seconds' traffic; one at an edge, and counts that come 0.9 s late, are not.
-        for more, words in (({"lose": ("A", 80, 83.1)}, "NO"), ({"lose": ("A", 60, 60.9)}, "yes"), ({"shift_ms": 900}, "yes"), ({}, "yes")):
-            with tempfile.TemporaryDirectory() as study:
-                status, out, _ = self.run_("check", self.play("c01-a34-1", study, **more))
-                self.assertEqual((status, out.splitlines()[1].split("\t")[-1]), (0, words), more)
+        # A second's sends at an edge uncounted, and counts that come 0.9 s late, are within two seconds' traffic. Three seconds are more, and study.py keeps no such session.
+        for more in ({"lose": ("A", 60, 60.9)}, {"shift_ms": 900}, {}):
+            status, out, _ = self.run_("check", self.play("c01-a34-1", **more))
+            self.assertEqual((status, out.splitlines()[1].split("\t")[-1]), (0, "yes"), more)
+        with self.assertRaisesRegex(study.StudyError, study.DIFFERS):
+            self.play("c01-a34-1", lose=("A", 80, 83.1))
         # What was sent up to a second before the session may be counted in it, and no more.
         log = lambda us: applog.Log(clocks=[(START, 0)], replies=[(us, "u", 900)])
         for us, most in ((59_100_000, 900), (58_900_000, 0)):
             self.assertEqual(naming.beside(naming.Sent(sent(A, 1000, 900, 60, 61)), log(us), None, (START + 60_000, START + 120_000)), (900, 0, 0, most))
-        # Of an app that sends nothing, one byte is too much.
-        self.assertEqual(naming.beside(naming.Sent(sent(A, 1000, 1, 90, 91)), applog.Log(clocks=[(START, 0)]), None, (START + 60_000, START + 120_000)), (1, 0, 0, 0))
+        # In the middle a second lost is too much where the edges are quiet.
+        many = applog.Log(clocks=[(START, 0)], replies=[(us * 1_000_000, "u", 900) for us in range(70, 100)])
+        counted, said, least, most = naming.beside(naming.Sent(sent(A, 1000, 900, 70, 99)), many, None, (START + 60_000, START + 120_000))
+        self.assertEqual((counted, said, least, most), (26_100, 27_000, 27_000, 27_000))
 
     def test_refused(self):
         over = lambda a, b: lambda text: text.replace(a, b)
         end = START + 120_000
         for file, change, words in (
-            ("observer.txt", lambda t: "\n".join(line for line in t.split("\n") if "sensor-session" not in line), "0 sessions in Android's list"),
-            ("observer.txt", over(f"end={end} ", "end=open "), "still open"),
             ("observer.txt", over("granted=true", "granted=false"), "without the grant"),
-            ("observer.txt", over(f":false candidates", f":false|{START + 80_000}:true|{START + 90_000}:false candidates"), "2 sessions in Android's list"),
-            ("observer.txt", over(f"end={end} ", f"end={end + 1500} "), "more than a second apart"),
-            ("A.log", over("\t0\nc\t", "\t1\nc\t"), "0 apps recorded with sound"),
-            ("phone.tsv", over("app\tA", "app\tB"), "not each app of the session once"),
+            ("observer.txt", over(":false candidates", f":false|{START + 80_000}:true|{START + 90_000}:false candidates"), "2 sessions in Android's list"),
+            ("observer.txt", lambda t: t + f"sensor-session n=9 kind=mic key=9 source=MIC start={end + 9000} end=open silenced={end + 9000}:false candidates=-\n", "still open"),
+            ("A/app.log", over("\t0\nc\t", "\t1\nc\t"), "0 apps recorded with sound"),
         ):
-            with tempfile.TemporaryDirectory() as study, self.assertRaisesRegex(naming.NamingError, words):
-                naming.load(self.play("c01-a34-1", study, edit={file: change}))
-        for trace in (Trace(START, 0, [], 3), Trace(START, 0, [Marker(5, START, SET_BACK)])):
-            folder = self.play("c07-a34-1")
-            with open(os.path.join(folder, "engine-0.bin"), "wb") as f:
-                f.write(encode(trace))
-            with self.assertRaisesRegex(naming.NamingError, "dropped|afresh"):
+            folder = self.play("c01-a34-1", edit={file: change})
+            with self.assertRaisesRegex(naming.NamingError, words):
                 naming.load(folder)
-            for name in os.listdir(folder):
-                os.remove(os.path.join(folder, name))
+        with self.assertRaisesRegex(naming.NamingError, "afresh"):
+            naming.load(self.play("c07-a34-1", marker=True))
+        # The capture has it otherwise; it could not be compared, which is no difference; and a label that is another's.
+        folder = self.play("c01-a34-1")
+        for words, fine in (("A: 40 packets more", False), ("same", True), ("A: cannot be compared: a mark was lost", True)):
+            study.compared(folder, words)
+            if fine:
+                naming.load(folder)
+            else:
+                self.assertRaisesRegex(naming.NamingError, "not the capture's", naming.load, folder)
+        path = os.path.join(folder, "session.json")
+        with open(path, encoding="utf-8") as f:
+            label = json.load(f)
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump({**label, "heard": {"A": [[START, START + 5]]}}, f)
+        self.assertRaisesRegex(naming.NamingError, "not those it was labelled by", naming.load, folder)
 
     def test_a_record_that_comes_late(self):
         # Android's record shows the use only half a second after the session's end: it is read a second after.
@@ -334,23 +356,46 @@ class Folder(unittest.TestCase):
         p = naming.load(self.play("c01-a34-1", edit={"observer.txt": late}))
         self.assertEqual(named(p.heard, p.session)["record"], {"A"})
 
+    def listed(self, of, trial="no"):
+        """A study's list of the sessions `of`, with one run; the run's folder of sessions."""
+        rows = [r for r in sets.make(None, 2, 9, back_pm=50, seed="study", many=sets.study()) if r.session in of]
+        folder = tempfile.mkdtemp(dir=self.folder)
+        sets.write(os.path.join(folder, "set"), "study", rows, {"sessions": len(rows), "trial": trial})
+        at = os.path.join(folder, "set", "runs", "api34-20270101T000000Z-5580", "sessions")
+        os.makedirs(at)
+        return os.path.join(folder, "set"), at
+
     def test_no_table_before_the_last_session(self):
         names = situations.sessions()
-        self.play(names[0])
-        status, out, err = self.run_("table", self.study)
+        for of, trial in ((names[:9], "no"), (names, "yes")):
+            self.assertIn("not the whole study's list", self.run_("table", self.listed(of, trial)[0])[2])
+        study_set, at = self.listed(names)
+        # All but two given up; of those one kept, and the other missing, then in.
+        for name in names[2:]:
+            for _ in range(sets.TRIES):
+                study.tell(at, name, "void: made up")
+        self.play(names[0], at)
+        study.tell(at, names[0], "whole")
+        study.tell(at, names[1], "not played: time is up")
+        status, out, err = self.run_("table", study_set)
         self.assertEqual((status, out), (1, ""))
-        self.assertIn(f"missing: {', '.join(names[1:6])} and {len(names) - 6} more", err)
-        for args, words in ((("--given-up", "c99-a34-1"), "not of the study: c99-a34-1"), (("--given-up", names[0]), f"there, and given up: {names[0]}")):
-            self.assertIn(words, self.run_("table", self.study, *args)[2])
-        all_but = [x for n in names[1:] for x in ("--given-up", n)]
-        status, out, err = self.run_("table", self.study, *all_but)
+        self.assertIn(f"missing: {names[1]}", err)
+        study.tell(at, names[1], f"not kept: A was {study.DIFFERS}: 200 of its datagrams are not in the trace")
+        self.play(names[1], at)
+        study.tell(at, names[1], "whole")
+        status, out, err = self.run_("table", study_set)
         self.assertEqual((status, err), (0, ""))
         self.assertIn("Everything came out as the plans foretold.", out)
-        self.assertIn(f"- given up: {names[-1]}", out)
+        self.assertIn(f"Given up: {len(names) - 2}.", out)
+        self.assertIn(f"- {names[-1]}: void: made up", out)
+        self.assertIn("it was why in 1.", out)
 
     def test_what_a_table_tells(self):
         # Nine as planned; one with B's upload uncounted for its first half, so that no edge is there; and the open cell either way.
-        played = [naming.load(self.play("c09-a30-1")), naming.load(self.play("c09-a30-2", lose=("B", 60, 90))), naming.load(self.play("c21-a34-1"))]
+        played = [naming.load(self.play(name)) for name in ("c09-a30-1", "c09-a30-2", "c21-a34-1")]
+        gone = lambda p: p.uid == 10_101 and START + 60_000 <= p.wall < START + 90_000
+        played[1].heard.events = [p for p in played[1].heard.events if not gone(p)]
+        played[1].counted = {"B": (5, 10, 9, 11)}
         played[2].heard.events = [p for p in played[2].heard.events if (p.us // 90_000) % 5]  # a fifth of Luanti's packets gone: under P's ten a second
         said = []
         naming.tell(played, said.append)
@@ -364,8 +409,8 @@ class Folder(unittest.TestCase):
 
     def test_predict(self):
         for name in ("c09-a30-1", "c21-a34-1", "c02-a30-1", "c02-a30-2"):
-            situations.write(self.study, situations.make(name))
-        status, out, err = self.run_("predict", self.study)
+            situations.write(self.folder, situations.make(name))
+        status, out, err = self.run_("predict", self.folder)
         self.assertEqual((status, err), (0, ""))
         row = next(line for line in out.split("\n") if line.startswith("| 9 |"))
         self.assertEqual(row.split(" | ")[2:], ["**B**"] * 12 + ["A**B+**", "A |"])

@@ -6,8 +6,7 @@
     python3 -I lab/shapes/naming.py predict [FOLDER]      situations by ways, from the plans alone: those that `situations.py make` wrote into FOLDER, or
                                                           else every session's with the kept minute of speech
     python3 -I lab/shapes/naming.py check SESSION...      the instrument alone, while a study goes on: bytes counted against bytes sent. It names no app
-    python3 -I lab/shapes/naming.py table STUDY [--given-up SESSION]...
-                                                          what each way named, beside what its plans foretold; refused before every session is there
+    python3 -I lab/shapes/naming.py table SET             what each way named, beside what its plans foretold; refused while a session is missing
 
 **A session** is a stretch in which Android gave some recording sound. The network part's observer lists every recording there is, without its app's name
 (lab/sensor-log, `sensor-session`); the stretches in which one was silenced are left out, and what then lies less than two seconds apart is one
@@ -28,15 +27,12 @@ others, others alone, nobody. An app that sent is not said to have sent sound, b
 The situations are chosen (situations.py), and in most of them the outcome follows from the plan. So nothing here is a rate, and no number is given over them but
 how many of them there are.
 
-**A played session** is a folder with the session's .cell file and its plans, and
-    phone.tsv       `app LETTER UID PACKAGE`, a line an app; `counted FROM TO`, the wall clock in ms when the engine's trace began and when it was stopped
-    engine-N.bin    the engine's packet trace of all these UIDs, its files in order
-    observer.txt    the network part's `sensor-dump` after the session, started with `sensor-start ops` and with the grant given
-    LETTER.log      the lab app's own log, for each app that plays its plan (applog.py): what it sent, and when it recorded and with sound
-STUDY is a folder of such folders, each under its session's name.
+**A played session** is a folder as study.py's head says it: the session's plans, the apps' own logs, the engine's trace, what the observer kept, and session.json, whose
+`heard` is who recorded with sound. SET is the study's list with its runs (sets.py), which says what became of each session.
 """
 import argparse
 import importlib.util
+import json
 import os
 import sys
 from collections import Counter
@@ -46,8 +42,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import applog  # noqa: E402
 import kept  # noqa: E402
-import plans  # noqa: E402
+import scoring  # noqa: E402
+import sets  # noqa: E402
 import situations  # noqa: E402
+import study  # noqa: E402
 import synthetic  # noqa: E402
 import tracefile  # noqa: E402
 from tracefile import Packet  # noqa: E402
@@ -64,6 +62,8 @@ SHAPE_MARK = "1"
 BASE_S, LEAST_BASE_S = 30, 9  # how long the quiet around a session is looked at, and how much of that must have been counted
 GLIMPSE_MS = 300  # sound that an app had for less in all is no recording of its own: Android may give the first moment before it silences
 WAYS = (*MARKS, *EDGES, *SHAPES, "candidates", "record")
+PACKAGES = {"lab-a": "org.visadahyu.lab.recorder.a", "lab-b": "org.visadahyu.lab.recorder.b", "mumla": "se.lublin.mumla", "luanti": "net.minetest.minetest",
+            "tool": "org.visadahyu.datapavan.testtool"}  # as study.sh starts them
 PHONE = "+"  # every app that is none of the situation's
 ALONE, WITH, OTHERS, NOBODY = "the recorder alone", "the recorder and others", "others alone", "nobody"
 
@@ -274,31 +274,24 @@ class Played:
 
 
 def load(folder):
-    """The played session in `folder`. Refused: what is not whole, a trace that lost packets, and anything but one session in Android's list."""
-    name = os.path.basename(os.path.abspath(folder))
-    at = lambda *part: os.path.join(folder, *part)
-    cell = situations.read(at(name + ".cell"))
-    letter_of, uids, span = {}, {}, None
-    with open(at("phone.tsv"), encoding="utf-8") as f:
-        for line in f:
-            kind, *v = line.rstrip("\n").split("\t")
-            if kind == "app":
-                letter, uid, package = v
-                uids[int(uid)], letter_of[package] = letter, letter
-            elif kind == "counted":
-                span = tuple(map(int, v))
-            else:
-                raise NamingError(f"{name}: phone.tsv: {kind}")
-    if span is None or sorted(uids.values()) != sorted(a.letter for a in cell.apps) or len(letter_of) != len(uids):
-        raise NamingError(f"{name}: phone.tsv has not each app of the session once, and when packets were counted")
-    trace = tracefile.read([at(n) for n in sorted((n for n in os.listdir(folder) if n.startswith("engine-")), key=lambda n: (len(n), n))])
-    if trace.dropped or any(not isinstance(e, Packet) for e in trace.events):
-        raise NamingError(f"{name}: {trace.dropped} packets dropped, or the engine or the clock began afresh")
-    seen, timeline = ops.base.read_observer(at("observer.txt"))
+    """The played session in `folder`. Refused: what study.py finds not whole, one that the capture has otherwise or whose files changed since it was labelled, an
+    engine or a clock that began afresh, anything but one session in Android's list, and one without the grant."""
+    cell, zero, sounded = study.judged(folder)
+    name = cell.session
+    with open(os.path.join(folder, "session.json"), encoding="utf-8") as f:
+        label = json.load(f)
+    if label["format"] != "study 1" or label["session"] != name or (label["heard"], label["zero_ms"]) != (sounded, zero):
+        raise NamingError(f"{name}: its files are not those it was labelled by")
+    if label["beside"] not in (None, "same") and scoring.NOT_COMPARED not in label["beside"]:
+        raise NamingError(f"{name}: the engine's count is not the capture's: {label['beside']}")
+    trace = tracefile.read([os.path.join(folder, "engine-0.bin")])
+    if any(not isinstance(e, Packet) for e in trace.events):
+        raise NamingError(f"{name}: the engine or the clock began afresh")
+    seen, timeline = ops.base.read_observer(os.path.join(folder, "observer.txt"))
     seen = [s for s in seen if s["kind"] == "mic"]
     if any(s["end"] is None for s in seen):
         raise NamingError(f"{name}: a recording still open when the observer was read")
-    heard = Heard(trace.events, uids, [x for s in seen for x in ops.audible(s)], span)
+    heard = Heard(trace.events, {uid: letter for letter, uid in label["uids"].items()}, [x for s in seen for x in ops.audible(s)], (trace.wall_start, zero + cell.seconds * 1000))
     found = sessions(heard.stretches)
     if len(found) != 1:
         raise NamingError(f"{name}: {len(found)} sessions in Android's list, not one")
@@ -306,6 +299,7 @@ def load(folder):
     grants, record = [t for t in timeline if t["what"] == "sensor-ops-grant"], ops.Record(timeline)
     if not grants or grants[-1].get("granted") != "true":
         raise NamingError(f"{name}: without the grant Android's record says nothing")
+    letter_of = {PACKAGES[a.who]: a.letter for a in cell.apps}
     known = lambda apps: {letter_of.get(app, PHONE) for app in apps}
     for s in seen:
         if not ops.audible(s):
@@ -315,34 +309,20 @@ def load(folder):
         opened = None if read is None else (read, ops.fit(record.at(OP, read), lambda e: e["running"]))
         # A second after its end the record holds it (BH3's readings at the close).
         heard.record.append((s["start"], known(by_the_record(s, record.at(OP, s["end"] + ops.TOLERANCE_MS), opened, int(cell.android)))))
-    logs = {}
-    for a in cell.apps:
-        if a.played:
-            with open(at(a.letter + ".log"), encoding="ascii") as f:
-                logs[a.letter] = applog.parse(f.read())
-            applog.check(logs[a.letter], a.plan)
-    for letter, log in logs.items():
-        own = sound_of(log)
-        if own and max(abs(own[0][0] - found[0][0]), abs(own[-1][1] - found[0][1])) > ops.TOLERANCE_MS:
-            raise NamingError(f"{name}: Android's list and the log of {letter} are more than a second apart on when there was sound")
-    # Who recorded: an app of the lab says it itself. Another maker's is known from Android's list, where nothing else in the session could record.
-    recorders = {letter for letter, log in logs.items() if shared(sound_of(log), found[0]) >= GLIMPSE_MS}
-    recorders |= {a.letter for a in cell.apps if a.plan.records and not a.played}
+    recorders = {letter for letter, stretches in sounded.items() if shared(stretches, found[0]) >= GLIMPSE_MS}
     if len(recorders) != 1:
         raise NamingError(f"{name}: {len(recorders)} apps recorded with sound: every situation has one")
-    by_uid = {letter: Sent([e for e in trace.events if e.uid == uid]) for uid, letter in uids.items()}
-    return Played(cell, heard, found[0], recorders, {a.letter: beside(by_uid[a.letter], logs[a.letter], a.plan, found[0]) for a in cell.apps if a.played})
+    counted = {}
+    for a in cell.apps:
+        if a.played:
+            uid = label["uids"][a.letter]
+            counted[a.letter] = beside(Sent([e for e in trace.events if e.uid == uid]), applog.parse(study.text(folder, f"{a.letter}/app.log")), a.plan, found[0])
+    return Played(cell, heard, found[0], recorders, counted)
 
 
 def wall(log):
     """What turns the log's microseconds into ms of the wall clock."""
     return lambda us: log.clocks[0][0] + us / 1000
-
-
-def sound_of(log):
-    """The stretches in which the app's own recordings had sound, ms of the wall clock."""
-    ms = wall(log)
-    return [(ms(a), ms(b)) for one in log.recordings for a, b in one.heard()]
 
 
 def shared(stretches, session):
@@ -364,19 +344,22 @@ def beside(sent, log, plan, session):
     return sent.bytes(a, b), said, sum(size for size, _ in within(a + 1000, b - 1000)), sum(size + more for size, more in within(a - 1000, b + 1000))
 
 
-def whole_study(folder, given_up=()):
-    """The folders of a study's sessions, in order. Refused while one is neither there nor given up by name: no table before the last is in."""
-    names, there = situations.sessions(), set(os.listdir(folder))
-    unknown = sorted((there | set(given_up)) - set(names))
-    both = sorted(there & set(given_up))
-    missing = [n for n in names if n not in there and n not in given_up]
-    if unknown or both or missing:
-        raise NamingError("; ".join(f"{what}: {', '.join(n[:5])}{f' and {len(n) - 5} more' if len(n) > 5 else ''}"
-                                    for what, n in (("missing", missing), ("not of the study", unknown), ("there, and given up", both)) if n))
-    return [os.path.join(folder, n) for n in names if n in there]
+def whole_study(folder):
+    """(the folders of the study's sessions kept, [(session, why)] of those given up, [(session, words)] of every try that was not kept). Refused while a session is
+    missing, and for a list that is not the whole study's: no table before the last is in."""
+    facts, rows = sets.read(folder)
+    if facts["pool"] != "study" or facts.get("trial") != "no" or {r.session for r in rows} != set(situations.sessions()):
+        raise NamingError("not the whole study's list")
+    state = sets.became(folder, rows)
+    missing = [r.session for r in rows if state[r.session][0] == "missing"]
+    if missing:
+        raise NamingError(f"no table before the last session is in; missing: {', '.join(missing[:5])}" + (f" and {len(missing) - 5} more" if len(missing) > 5 else ""))
+    failed = [(name, what) for _, name, _, _, what in scoring.ledger([], [os.path.join(run, "sessions") for run in sets.runs(folder)]) if not scoring.is_kept(what)]
+    inside = lambda which: [(name, state[name][1]) for name in situations.sessions() if state[name][0] == which]
+    return [path for _, path in inside("kept")], inside("given up"), failed
 
 
-def tell(played, say):
+def tell(played, say, given_up=(), failed=()):
     """The study's tables: what each way named, where that is not what the plans foretold, and by way in how many situations a wrong app was named."""
     rows, words, other, wrong, sized = {}, {}, [], {way: {} for way in WAYS}, []
     for p in played:
@@ -399,6 +382,13 @@ def tell(played, say):
     say(f"\nThe instrument: of {len(sized)} counts, {len(off)} differ from what the app sent by more than two seconds' traffic.")
     for session, app, counted, said, _, _ in off:
         say(f"- {session}, {app}: {counted} bytes counted, {said} sent")
+    # One counted otherwise than sent is not kept and is played again, so the line above would be right by construction: those tries belong to it.
+    say(f"Of the tries that were not kept, {len(failed)}, it was why in {sum(study.DIFFERS in what for _, what in failed)}.")
+    for session, what in failed:
+        say(f"- {session}: {what}")
+    say(f"\nGiven up: {len(given_up)}.")
+    for session, why in given_up:
+        say(f"- {session}: {why}")
 
 
 def cells_in(folder):
@@ -417,9 +407,7 @@ def main(argv=None):
     commands.add_parser("ways")
     commands.add_parser("predict").add_argument("folder", nargs="?")
     commands.add_parser("check").add_argument("session", nargs="+")
-    p = commands.add_parser("table")
-    p.add_argument("study")
-    p.add_argument("--given-up", action="append", default=[])
+    commands.add_parser("table").add_argument("set")
     args = parser.parse_args(argv)
     try:
         if args.command == "ways":
@@ -438,10 +426,8 @@ def main(argv=None):
                 for app, (counted, said, least, most) in p.counted.items():
                     print(p.cell.session, app, counted, said, "yes" if least <= counted <= most else "NO", sep="\t")
         else:
-            folders = whole_study(args.study, args.given_up)
-            tell([load(folder) for folder in folders], print)
-            for name in args.given_up:
-                print(f"- given up: {name}")
+            folders, given_up, failed = whole_study(args.set)
+            tell([load(folder) for folder in folders], print, given_up, failed)
     except (OSError, ValueError, KeyError) as e:
         print(f"naming.py: {type(e).__name__}: {e}", file=sys.stderr)
         return 1
