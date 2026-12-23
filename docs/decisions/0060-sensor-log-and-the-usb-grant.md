@@ -18,10 +18,12 @@
   (decisions 3, 7 and 8; «بله، هر دو», "yes, both"); and a phone's call that a mode any app can set holds up has two ends,
   one for the history and one for the minutes and the notice (decisions 1, 3, 7 and 8; «بله، شکل تازه», "yes, the new
   form"; the section "Amended again on 2026-12-22").
-- Amended by the maintainer on 2026-12-23, after the review of the sealed history: one record a day for all that has no time,
-  only for a day the log ran six hours or more of; a recorder's pieces as one use; what still ran as a day ended; and what the
-  history promises about calls, which is the sensor log's alone (decisions 3, 7 and 8; «بله، با تکمیل ها», "yes, with the
-  additions"; the section "Amended by the maintainer on 2026-12-23").
+- Amended by the maintainer on 2026-12-23, after the review of the sealed history: one record a day for all that has no
+  time, only for a day the log ran six hours or more of; a recorder's pieces as one use; what still ran as a day ended;
+  and what the history promises about calls, which is the sensor log's alone (decisions 3, 7 and 8; «بله، با تکمیل ها»,
+  "yes, with the additions"; the section "Amended by the maintainer on 2026-12-23"). And the same day by [ADR
+  0061](0061-traffic-shapes-and-the-destination-split.md)'s amendment, by the maintainer: no screen puts an app's bytes
+  beside a session, and the microphone's page says what Datapavan cannot tell (decisions 3 and 6).
 - Date: 2026-12-15
 - Decided by: the maintainer, 2026-12-13, on 0.2.2's plan (DESIGN §13.3): every recommendation taken, among them the
   two surfaces outside the app with ADR 0025's list amended by name (the plan's decision 1); under the profile, nothing
@@ -192,7 +194,9 @@ candidate: the system or an app Android lets record without these", never "no ap
 **In "Now",** in memory, as ADR 0046's live view is: each session with its start, end, source (or the camera), whether
 Android gave it silence, whether a call was up, the screen's state and the lock at its start and end, and its ranked
 candidates, or the app Android's record names (decision 4). Bounded as the live view's other windows; its bound is set
-by BH2 within the network part's memory gate (36 MB of footprint, [docs/network-memory.md](../network-memory.md)).
+by BH2 within the network part's memory gate (36 MB of footprint, [docs/network-memory.md](../network-memory.md)). **No
+screen puts an app's bytes beside a session** (added 2026-12-23, ADR 0061, decision 3a): each candidate opens that app's
+own page and history, as a tap on an app does, the same for every candidate. The sensor log still reads no traffic.
 
 **In the history,** only with the user's retention, sealed as ADR 0037's records are, under the same day keys (the points on
 calls as amended on 2026-12-23; the text of 2026-12-15 kept a count and minutes for each day, that of 2026-12-22 a row for
@@ -371,10 +375,12 @@ ADR 0047 decision 6 stands as it is.
 ### 6. What the view cannot see, said on the view
 
 "What this view cannot see" (ADR 0046, decision 5) adds, in plain words: which app records is inferred, unless the
-optional mode names it from Android's record; wake-word listening and the system's own recordings are not seen; on
-some phones face unlock and the torch use a camera; a call is the phone's own call, told from Android's audio mode, which
+optional mode names it from Android's record; wake-word listening and the system's own recordings are not seen; on some
+phones face unlock and the torch use a camera; a call is the phone's own call, told from Android's audio mode, which
 only the phone's call stack can set to a call, and a call through an app shows as any other use, with its times and the
-apps that may have recorded (amended 2026-12-21; decision 8's limits).
+apps that may have recorded (amended 2026-12-21; decision 8's limits). And on the microphone's page (added 2026-12-23,
+ADR 0061, decision 3a): "Datapavan cannot tell whether sound was sent. It sees how much an app sends, never what, and a
+recording can be sent later."
 
 ### 7. How it is checked before it ships
 
