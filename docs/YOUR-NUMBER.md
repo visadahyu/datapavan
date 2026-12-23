@@ -131,5 +131,7 @@ subscriptions; Datapavan asks nothing where the device declares no telephony, an
 
 The SIM is read when its card comes on the screen and again at each return to it, since the card says "now"; the audit does
 not read it. An operator's name or code left over from before counts for nothing unless the SIM is ready. Nothing of this is
-kept: it lives in memory while the card is shown. The build refuses the calls that give a phone number, an IMSI or an ICCID
-(`android/app/build.gradle.kts`), and no edition holds the permission they need.
+kept: it lives in memory while the card is shown. The build reads every method that an APK's code calls, allows the nine of `SimCollector` in
+Android's telephony, the seven above among them, and refuses any other (`simCardCalls` in `android/app/build.gradle.kts`): so
+no phone number, IMSI, ICCID or IMEI, whose permissions no edition holds either, and not the network or the country the phone is
+in now, which Android tells to any app.

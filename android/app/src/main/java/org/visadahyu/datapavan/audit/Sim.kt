@@ -28,8 +28,9 @@ enum class SimState {
 
 /**
  * The phone's default SIM when its card is shown (ADR 0050, decision 1): its operator, and whether it gives Datapavan
- * carrier privileges. Held in memory while the card is on the screen, never kept. It never holds a phone number, an IMSI, an ICCID or an
- * IMEI: Android keeps those behind permissions no edition asks for, and the build refuses their calls by name.
+ * carrier privileges. Held in memory while the card is on the screen, never kept. It never holds a phone number, an IMSI, an
+ * ICCID or an IMEI: Android keeps those behind permissions no edition asks for, and the build refuses every call of Android's
+ * telephony but the ones [SimCollector] makes (app/build.gradle.kts, `simCardCalls`).
  */
 data class SimFacts(
     val state: SimState,
