@@ -11,7 +11,7 @@
   only (ADR 0060); and 2026-12-22, with what the time of a last use means, when Datapavan Advanced names the app that
   used the microphone or a camera, and what the permission granted over USB can open to an app built for it, which
   Datapavan is not (ADR 0060); and 2026-12-23, with what the sensor log keeps of a day with calls, and that the
-  connection log can show what your phone app itself sends around a call (ADR 0060)
+  connection log can show what your phone app and Google Play services send around a call (ADR 0060)
 - **Responsible:** the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established
 
 **Datapavan collects no data about you.**
@@ -164,7 +164,8 @@ record. Datapavan Basic from Google Play does not ask for it.
   steps, and what was still in use as the day ended. A day on which Datapavan's VPN ran for less than six hours has no such
   record, and with a log of one day there is none at all. So the sensor log does not show when you had a phone call; only an
   app that records in pieces, with pauses between them, can leave a gap where one was. The rest of the connection log can
-  show it: it keeps when each app connected, and your phone app may connect to its maker as you call or are called. With "Keep nothing on this phone", only this screen-on session's, in memory, and nothing while the screen is
+  show it: it keeps when each app connected, and your phone app or Google Play services may connect as you call or are
+  called. With "Keep nothing on this phone", only this screen-on session's, in memory, and nothing while the screen is
   off.
 - **A baseline for each app, only if you turn it on** (off until you do; never with "Keep nothing on this phone"): at
   most eleven numbers for each app, the most it sent in one day while you were not using it, in all and to each kind of

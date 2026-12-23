@@ -228,8 +228,8 @@ each use a call touched):
 
 **What this promises** (amended 2026-12-23): the sensor log never tells when a call of the phone was: no row of it does, alone or
 with the others, but for the gap that decision 8 names, where a recorder that pauses between its pieces was cut by a call. The
-connection log, where the user keeps one, can tell: it holds each app's connections with their times, and the phone app may
-connect to its maker's servers as it calls or is called. No time is taken off the connection log's rows for this, since that
+connection log, where the user keeps one, can tell: it holds each app's connections with their times, and the phone app or
+Google's services may connect as the phone calls or is called (decision 8 has what was seen). No time is taken off the connection log's rows for this, since that
 would hide traffic.
 
 **Outside the app, two surfaces only, and both opt-in or silent:**
@@ -481,10 +481,13 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
   a gap among their times where a call was, as long as the call and a pause. A call that nobody took is none here, so an app
   that records while the phone rings keeps its times. A day's record says that there was a call that day. And an app whose
   piece lies within another app's run of pieces and within a call has its name in "Now" alone.
-- **The connection log tells more than the sensor log** (amended 2026-12-23). What the phone app sends as it calls or is called has
-  its time there; Google's asks about
-  numbers outside the contacts [doc: support.google.com/phoneapp/answer/3459196, read for this amendment, not measured]. BH2's
-  run looks at it on the emulators, which have no account: nothing seen there is no proof for a phone.
+- **The connection log tells more than the sensor log** (amended 2026-12-23). What the phone app and Google's services send as the
+  phone calls or is called has its time there. Google's phone app asks about numbers outside the contacts [doc:
+  support.google.com/phoneapp/answer/3459196, read for this amendment]. On Android 14's emulator Google Play services opened a
+  connection within 1.3 s of the ring in seven of seven calls, taken or not; on 10, 11, 12, 15 and 16 nothing was seen [lab: the
+  spike's record, run 51299149039]. The emulators have no account, so nothing seen there is no proof for a phone.
+- **Two apps can be in one row** (amended 2026-12-23). Android names no app, so recordings of one source by two apps that both may
+  have made either, within ten seconds of each other, can be one use; its row names both.
 - **A crash can take the record's last half hour,** since Android writes it at most every 30 minutes; a clean restart keeps
   it [lab: BH3's spike; amended 2026-12-22].
 - **The rarely opened Basic:** neither Android's reset of unused apps' permissions (11 to 16) nor hibernation (12 to 16)
@@ -863,7 +866,7 @@ the tunnel was stopped.
 5. What still ran as a day ended is in that day's record.
 6. The choice of a retention of one day says that recordings during calls are not kept with it.
 7. The promise is the sensor log's: it never tells when a call was, but for the gap below. The connection log can show what the
-   phone app itself sends.
+   phone app and Google's services send.
 8. One measurement of that on the emulators, in BH2's run.
 
 **What the user loses:** the times of a recording that begins within two minutes of a call; the day's record on days with less than

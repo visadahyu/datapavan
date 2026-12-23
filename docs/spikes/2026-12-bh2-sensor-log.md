@@ -582,13 +582,34 @@ twelve pieces of five seconds with a call among them, and one recording that end
 seconds after it. What this run cannot show is a day's record: it needs six hours of a day, which the JVM tests and the log's
 model (`LogModel`, on the emulators with Android's own SQLite and Keystore) stand for.
 
+**The run of 2026-12-23** (51299149039, at c09876db) was red on every version but Android 15, all by criterion 6, and none of it was
+the product's: no row of any version has an edge near a call. The faults were the check's. It read pieces 9 to 10 s apart as two uses
+only, where the rule may take them for one; it did not know that two apps' recordings may be one row, which then names both, so on
+Android 12, 14 and 16 it called a row of `two-mic-off` and `two-cam-mic`, 9.7 to 9.9 s apart, no use's; and on Android 11 it held
+against the log a call's silence that the fixture could not read, its first read being held back for 5.7 s, though its samples had
+no sound. The check now takes who made each recording from the fixture. **The green of Android 15 said less than it seemed:** `gsm-span`,
+`gsm-pieces` and `gsm-near` began within two minutes of the call before them, on every version, so they had no times whatever the
+log did, and showed nothing. The run now waits the last call out before each, and the check fails a case that shows nothing.
+So a recording across a call and one in pieces are held by the JVM tests alone until the next run.
+
 **What the phone's own apps connect to around a call** (ADR 0060, decision 3, amended 2026-12-23) is noted by the same run, not judged: an
-incoming call from a made-up number that is in no contacts, taken after five seconds and ended fifteen later (`net-taken`), and
+incoming call from a made-up number that is in no contacts, taken after five seconds and ended fourteen later (`net-taken`), and
 one that rings for twenty and is not taken (`net-missed`), each for 80 s from the ring, beside a quiet stretch of 80 s before
-any call of the run (`net-quiet`). `call-network.tsv` has, for the phone app, the telephony parts and Google Play services, how many
-connections each opened and at which second, by Datapavan's own connection log; the rest is a number, and no address is
-kept. Not run yet. The emulators have no account and no SIM of an operator, so an app that connects to nothing there may
-well do so on a phone.
+any call of the run (`net-quiet`); and for every call of the run, the ten seconds from its ring. `call-network.tsv` has, for the
+phone app, the telephony parts and Google Play services, how many connections each opened and at which second, by Datapavan's own
+connection log; the rest is a number, and no address is kept. In run 51299149039 (the engine's own trace gives the same numbers;
+the ring is by a clock read to the second):
+- Android 10, 11, 12 and 15: none in the quiet stretch, none around either call, while Play services opened 55, 18, 27 and 27 in the
+  run's twenty minutes;
+- **Android 14:** none in the quiet stretch; **Play services opened one within 1.3 s of the ring in all seven calls of the run,** taken or
+  not (0.4 s for `net-taken`, 0.8 s for `net-missed`), and the phone app one, 1.2 s after the first;
+- Android 16: two of Play services' in the quiet stretch, at 71.7 s, none around the call taken, and two at 63.8 s of the one not
+  taken: no sign of the calls;
+- the phone app opened none on any version but that one, nor did the telephony parts;
+- so the connection log can date a call, on an emulator with no account too, and by Play services more than by the phone app.
+
+It is one run, and what the connections were for is not known. The emulators have no account and no SIM of an operator: an app
+that connects to nothing there may well do so on a phone.
 
 ## What this means
 
