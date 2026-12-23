@@ -114,8 +114,7 @@ set_phone_locale() {
     # loads the stored ones (CI, 2026-11-22): so this waits for a new system_server that has finished booting and holds
     # the language.
     [ "$(adb shell getprop ro.build.type | tr -d '\r')" != user ] || return 1
-    adb root >/dev/null
-    timeout 60 adb wait-for-device
+    adb_as_root || { echo "adb could not run as root: ${ADB_ROOT_SAID:-adb root said nothing}" >&2; return 1; }
     local before now config
     before=$(adb shell pidof system_server | tr -d '\r')
     adb shell setprop sys.boot_completed 0

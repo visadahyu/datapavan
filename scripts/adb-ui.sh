@@ -58,6 +58,36 @@ adb_again() {
     adb "$@"
 }
 
+# True when adb's shell answered as root twice, a second apart. On both of the runs below the connection to the new adbd
+# was made, dropped and made again half a second later (its log: "host-14", then "host-20: already offline"), so one
+# answer can come just before a drop.
+adb_root_answers() {
+    [ "$(timeout 10 adb shell id -u </dev/null 2>/dev/null | tr -d '\r')" = 0 ] || return 1
+    sleep 1
+    [ "$(timeout 10 adb shell id -u </dev/null 2>/dev/null | tr -d '\r')" = 0 ]
+}
+
+# Has the device's adbd run as root, on an image that allows it, and returns once its shell answers as root: asked up to
+# three times, 20 s of waiting each. What `adb root` itself returns decides nothing: adbd ends its own connection to
+# start anew, and the client can meet that end as an error while adbd does as asked (CI runs 51237755030 and
+# 51278494701, Android 15: "adbd restarting as root" in the log, and the check ended on the client's status before the
+# new adbd was connected). A build that says it cannot run adbd as root is refused at once. The client's last word is kept
+# in ADB_ROOT_SAID, for the caller's failure.
+ADB_ROOT_SAID=""
+adb_as_root() {
+    local status
+    for _ in 1 2 3; do
+        status=0
+        ADB_ROOT_SAID=$(timeout 30 adb root </dev/null 2>&1 | tr -d '\r' | paste -sd ' ') || status=$?
+        case $ADB_ROOT_SAID in *"cannot run as root in production builds"*) return 1 ;; esac
+        if within 20 adb_root_answers; then
+            [ "$status" = 0 ] || echo "  note: adb root returned $status (\"$ADB_ROOT_SAID\"), and adbd runs as root all the same" >&2
+            return 0
+        fi
+    done
+    return 1
+}
+
 # Runs the command after $1 until it succeeds, once a second for up to $1 seconds, and fails if it never
 # does: a check reads a state only once it has had time to arrive, instead of after a fixed sleep. The
 # caller's failure message names what was waited for. Only for what must become true: a check that

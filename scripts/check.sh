@@ -169,6 +169,9 @@ data_gates() {
     # The WireGuard import check finds a button on the network screen by half screens that do not fling (CI run
     # 51278494701), on a made-up list with adb stubbed: past none, at the gesture bar, at the list's foot, on a lost dump.
     "$ROOT/scripts/tap-tag-test.sh" || failed=1
+    # The emulator checks that need root ask for it in one way (adb-ui.sh's adb_as_root), which reads adb's shell and not
+    # what adb root returned (CI runs 51237755030 and 51278494701): with an adb made up for the test.
+    "$ROOT/scripts/adb-root-test.sh" || failed=1
     # The emulator checks find the ports of this computer their test servers take free before they start.
     "$ROOT/scripts/host-ports.sh" --self-test || failed=1
     # The pre-push check of the lab images' packages reads every Dockerfile: one it cannot read fails here, in CI,

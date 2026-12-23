@@ -1001,9 +1001,7 @@ for pass in ${PASSES:-1 2 3 4}; do
         11)
             say ""
             say "== pass 11: the forwarder's rows on a network that requires its proxy, the recorder refusing CONNECT but to port 443 as squid's default: the Wi-Fi network's own proxy set, the VPN on, every connection out refused ($EGRESS_END) but to the proxy"
-            adb root >/dev/null 2>&1 || true
-            adb wait-for-device
-            [ "$(adb shell id -u | tr -d '\r')" = 0 ] || { echo "pass 11 needs an emulator that adb root takes" >&2; exit 2; }
+            adb_as_root || { echo "pass 11 needs an emulator that adb root takes" >&2; exit 2; }
             say "  set before the VPN: $(set_setting wifi-proxy)"
             vpn_start
             egress_only_proxy
@@ -1018,9 +1016,7 @@ for pass in ${PASSES:-1 2 3 4}; do
         8)
             say ""
             say "== pass 8: the unit S2's rows on a network that requires its proxy: the Wi-Fi network's own proxy set, the VPN on, every connection out refused ($EGRESS_END) but to the proxy"
-            adb root >/dev/null 2>&1 || true
-            adb wait-for-device
-            [ "$(adb shell id -u | tr -d '\r')" = 0 ] || { echo "pass 8 needs an emulator that adb root takes" >&2; exit 2; }
+            adb_as_root || { echo "pass 8 needs an emulator that adb root takes" >&2; exit 2; }
             if [ -n "${CHAIN_SOCKS:-}" ]; then
                 IFS=: read -r CHAIN_HOST CHAIN_PORT CHAIN_USER CHAIN_PASSWORD <<<"$CHAIN_SOCKS"
                 [ "$CHAIN_HOST" = "$HOST" ] || { echo "CHAIN_SOCKS must be on $HOST, this computer" >&2; exit 2; }
@@ -1037,9 +1033,7 @@ for pass in ${PASSES:-1 2 3 4}; do
         5)
             say ""
             say "== pass 5: a network that requires its proxy: the Wi-Fi network's own proxy set, the VPN on, every connection out rejected but to the proxy"
-            adb root >/dev/null 2>&1 || true
-            adb wait-for-device
-            [ "$(adb shell id -u | tr -d '\r')" = 0 ] || { echo "pass 5 needs an emulator that adb root takes" >&2; exit 2; }
+            adb_as_root || { echo "pass 5 needs an emulator that adb root takes" >&2; exit 2; }
             say "  set before the VPN: $(set_setting wifi-proxy)"
             vpn_start
             egress_only_proxy
@@ -1053,9 +1047,7 @@ for pass in ${PASSES:-1 2 3 4}; do
         6)
             say ""
             say "== pass 6: a network that requires its proxy, with the global proxy alone: no proxy of the Wi-Fi network's own, the global proxy set, the VPN on, every connection out rejected but to the proxy"
-            adb root >/dev/null 2>&1 || true
-            adb wait-for-device
-            [ "$(adb shell id -u | tr -d '\r')" = 0 ] || { echo "pass 6 needs an emulator that adb root takes" >&2; exit 2; }
+            adb_as_root || { echo "pass 6 needs an emulator that adb root takes" >&2; exit 2; }
             say "  set before the VPN: $(set_setting global-setting)"
             vpn_start
             egress_only_proxy
@@ -1068,9 +1060,7 @@ for pass in ${PASSES:-1 2 3 4}; do
         7)
             say ""
             say "== pass 7: an open network with the global proxy alone and one server down: the first ODoH pair's relay refused at the connection, every other connection out allowed"
-            adb root >/dev/null 2>&1 || true
-            adb wait-for-device
-            [ "$(adb shell id -u | tr -d '\r')" = 0 ] || { echo "pass 7 needs an emulator that adb root takes" >&2; exit 2; }
+            adb_as_root || { echo "pass 7 needs an emulator that adb root takes" >&2; exit 2; }
             say "  set before the VPN: $(set_setting global-setting)"
             vpn_start
             server_down
