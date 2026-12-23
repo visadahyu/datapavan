@@ -672,9 +672,17 @@ observer_ready() {
     install_apk "$ROOT/build/gaps-observer/gaps-observer.apk" || die "the lab's VPN did not install (lab/gaps-observer/build.sh)"
     ad shell appops set "$OBSERVER" ACTIVATE_VPN allow
 }
+# Android 15 said once that the lab's VPN had not the user's consent, given half a second before, just after its install (run
+# 51357545187): it is given again then, and asked again.
 observer_takes() {
-    ad shell am start -n "$OBSERVER/.GapsObserver" --es routes lab --es apps every >/dev/null
-    within 20 observer_up || die "the lab's VPN did not come up"
+    local try
+    for try in 1 2 3; do
+        ad shell am start -n "$OBSERVER/.GapsObserver" --es routes lab --es apps every >/dev/null
+        ! within 10 observer_up || return 0
+        say "the lab's VPN is not up after its start $try: $(ad shell appops get "$OBSERVER" ACTIVATE_VPN 2>&1 | tr -d '\r' | head -1)"
+        ad shell appops set "$OBSERVER" ACTIVATE_VPN allow
+    done
+    die "the lab's VPN did not come up"
 }
 # The slot must stay the lab's VPN's; then that one stops, and Advanced's tunnel must stay off, since $2.
 observer_keeps() {
