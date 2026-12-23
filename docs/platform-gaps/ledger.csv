@@ -488,3 +488,11 @@ when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail
 2026-12-23T07:13:02Z,20261223T070139Z-indicators-api30-SM-A405FN,indicators,30,-,m6,-,session,session 2 of 2 done
 2026-12-23T07:13:02Z,20261223T070139Z-indicators-api30-SM-A405FN,indicators,30,-,m6,-,done,rows in build
 2026-12-23T07:14:05Z,20261223T063102Z-appops-closed-api30-SM-A405FN,appops-closed,30,-,m6,-,promoted,runs/20261223T063102Z-appops-closed-api30-SM-A405FN
+2026-12-23T09:13:09Z,20261223T091126Z-loopback-api30-SM-A405FN,loopback,30,no-internet,m6,-,session,session 1 of 2 done
+2026-12-23T09:16:18Z,20261223T091309Z-indicators-api30-SM-A405FN,indicators,30,-,m6,-,session,session 1 of 2 done
+2026-12-23T09:19:23Z,20261223T091126Z-loopback-api30-SM-A405FN,loopback,30,no-internet,m6,-,session,session 2 of 2 done
+2026-12-23T09:19:24Z,20261223T091126Z-loopback-api30-SM-A405FN,loopback,30,no-internet,m6,-,done,rows in build
+2026-12-23T09:23:15Z,20261223T091309Z-indicators-api30-SM-A405FN,indicators,30,-,m6,-,session,session 2 of 2 done
+2026-12-23T09:23:16Z,20261223T091309Z-indicators-api30-SM-A405FN,indicators,30,-,m6,-,done,rows in build
+2026-12-23T09:23:59Z,20261223T091126Z-loopback-api30-SM-A405FN,loopback,30,no-internet,m6,-,promoted,runs/20261223T091126Z-loopback-api30-SM-A405FN
+2026-12-23T09:24:13Z,20261223T091309Z-indicators-api30-SM-A405FN,indicators,30,-,m6,-,promoted,runs/20261223T091309Z-indicators-api30-SM-A405FN

@@ -1,0 +1,13 @@
+indicators control-before toast=shown
+indicators control-before done
+fixture waiting confirm
+fixture confirmed t=47621
+fixture read kind=contacts answer=read count=1 t=47647
+fixture read kind=media answer=read count=1 t=47671
+fixture read kind=mic open=yes t=47761
+fixture read kind=mic answer=read bytes=320000 from=47761 to=57859
+fixture done
+indicators control-after toast=shown
+indicators control-after done
+indicators control-end notification=cancelled
+indicators control-end done

@@ -1,0 +1,28 @@
+behaviour loopback
+android 11
+api 30
+date 2026-12-23T09:18:21Z
+probe_commit 627d5a56509c
+tools_sha256 d998b328883d361ca21434c3833be1e8d014fba262e32540301b502b86e0c01d
+purpose m6
+trials 1
+device SM-A405FN
+attended yes
+parts no-internet
+lab_apk_sha256 gaps-probe.apk 36d428d14bdf72cccb32e77d06157e03bde2d492ce3863da5e5610cb0259cb6a
+lab_apk_sha256 gaps-probe-peer.apk 1d294ac89fe801c687466e3a19f851eb138a52f0c831480e11b624b2209f4519
+lab_apk_sha256 gaps-fixture-lab-phone.apk 6ba71b1c39d9f174bed480265ff07f32cb85b22a90e77cf512bda517230b8bcb
+lab_apk_sha256 gaps-observer.apk a93ff49fc9476f46dc9bc66df363736555894a3e2b15cad33449549f5e248ab6
+observer_apk_sha256 a93ff49fc9476f46dc9bc66df363736555894a3e2b15cad33449549f5e248ab6
+session 2/2
+observer reference
+observer_routes all
+observer_apps lab
+capture none
+started 1798017501
+phone_before load1=17.74 battery=100 temperature_c=26.8 screen=on thermal=0
+run runs/20261223T091126Z-loopback-api30-SM-A405FN/session-2
+phone_after load1=19.19 battery=100 temperature_c=26.9 screen=on thermal=0
+ended yes
+restored yes
+finished 1798017563
