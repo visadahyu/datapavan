@@ -316,7 +316,8 @@ paper, never typed on an online computer; no dice and no printed word list (the 
    GitHub Releases under the tag `v<version>`, and under `download/` on the website, where `site/hugo.toml` names the
    current APKs, their hashes, sizes, tag and `release_code`, whose store changelog the download section shows. That
    commit's message names the build it replaces, the `build` line of the live site's `/version.txt` read before the
-   deploy, so that a withdrawal can find it from public sources ("Withdrawing a release"). The
+   deploy, so that a withdrawal can find it from public sources ("Withdrawing a release"). After the deploy, open
+   `https://datapavan.org/your-number/`: the app's page on the number and the SIM names that address for its sources. The
    tag was pushed in step 5. It is not signed, since none of the offline keys can sign a Git tag. The
    signed notes name the commit, so a tag moved later no longer matches them: compare with
    `git rev-parse v<version>^{commit}`. A key for tags can be added later, if `git verify-tag` should work too.

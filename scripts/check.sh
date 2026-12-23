@@ -140,6 +140,12 @@ data_gates() {
     # the check's own test; build-site.sh below writes their pages from the same data.
     python3 -I "$ROOT/scripts/guides.py" || failed=1
     python3 -I "$ROOT/scripts/guides.py" --self-test || failed=1
+    # The page "Your number and your SIM" (ADR 0050): every claim with its source and the day it was read, the same words in
+    # the app and on the website, and the check's own test.
+    python3 -I "$ROOT/scripts/number-page.py" || failed=1
+    python3 -I "$ROOT/scripts/number-page.py" --self-test || failed=1
+    # The judge of the SIM's card on an emulator (scripts/verify-sim.sh): right cards pass, and wrong ones do not.
+    python3 -I "$ROOT/scripts/sim-card.py" --self-test || failed=1
     # The phone makers' battery guides of Advanced's setup checklist (W9, part 2): every step with its source and licence.
     python3 -I "$ROOT/scripts/battery-guides.py" || failed=1
     python3 -I "$ROOT/scripts/battery-guides.py" --self-test || failed=1
