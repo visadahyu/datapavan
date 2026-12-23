@@ -103,9 +103,17 @@ and weakens where names are hidden (ECH, an app's own DNS), and the view says bo
 ### 3. An upload that is kept up: stated by its rate and size only
 
 (Amended 2026-12-23. The text of 2026-12-15 stated a "steady upload", packets at an even rhythm and mostly of at most
-300 bytes. By public code and arithmetic, not by measurement, that would miss a sender that nearly stops while its user
-is silent, as Signal's does, and one that sends about eight larger packets a second, as Telegram's group calls do on
-Android; and it would state the acknowledgements of a long download over QUIC.)
+300 bytes. That would miss these senders, each known in its own way:
+- one that nearly stops while its user is silent: Signal then sends two packets each 420 ms, one full and one all but
+  empty [read in its public code];
+- one whose packets are larger: Telegram's group calls on Android send by default a packet each 60 ms, of about 340 bytes
+  [read in its public code, the size reckoned from it; its server can choose another engine, with packets of 120 ms];
+- one that sends fewer than ten a second: WhatsApp, with two frames of 60 ms in a packet, so about eight a second
+  [reported by the maker of an unofficial client, not checked]; and on the Galaxy A56 the quiet side of a WhatsApp call
+  sent 5.0 to 6.6 packets a second, of about 45 bytes [measured by the project: [BH2's
+  spike](../spikes/2026-12-bh2-sensor-log.md), the real calls of 2026-12-21].
+
+And it would state the acknowledgements of a long download over QUIC [read in public code].)
 
 **Kept up** means that over `WINDOW` an app sends at least `RATE` packets a second on average; at least `FILLED_PACKETS`
 packets in `FILLED_SHARE` of the seconds; three in four of them of at most `SMALL` bytes; at least `MEAN` bytes each on
@@ -113,8 +121,9 @@ average; and at most `MOST_BITS`. Only packets with a payload count, over TCP to
 DNS address. Windows that touch are one statement.
 
 **The constants are open** until real calls are measured. BH6 begins with 30 seconds, 5, 2, 8 in 10, 700 bytes, 50 bytes
-and 128 kbit/s, which rest on public code and arithmetic. The word **"evenly"** is added only where the spread of the
-packets per second is under `SPREAD` as well, open too.
+and 128 kbit/s, which rest on public code, reports and arithmetic. They would miss the quiet sides measured on the A56:
+WhatsApp's by its size (about 45 bytes), IMO's by its size and its rate (about 30 bytes, 4.8 a second). The word
+**"evenly"** is added only where the spread of the packets per second is under `SPREAD` as well, open too.
 
 **Words:** "It kept sending for 6 min, mostly in small packets: about 8 a second, 24 kbit/s." With the spread's test,
 "It kept sending evenly for 6 min, ...". Where the app's state changed meanwhile it stays one statement and says so:
@@ -267,14 +276,14 @@ of decision 3 comes; and a line missing says nothing about the app.
 **BH6's spike,** recorded in `docs/spikes/`, on the emulators and the A40, with lab apps of the project's: one that
 records and uploads voice frames over UDP and over TLS, one that uploads a photo-sized file, one that streams video and
 only acknowledges, one that sends small telemetry every second. Since the amendment of 2026-12-23 also a voice sender
-that falls silent, one of packets of 120 ms, and a long download over QUIC. It passes when decision 3's statement comes
+that falls silent, one of packets of 120 ms (as reported of WhatsApp), and a long download over QUIC. It passes when decision 3's statement comes
 for every voice session of the lab app within the window and five seconds more (a window of 30 whole seconds cannot be
 full sooner), and for none of the telemetry, video, download and idle sessions over a night; the split puts each lab
 upload under the kind its destination's row says; every statement and flag on W3's ten-app session and on the A40's
 sessions is explained in the notes; and the memory and CPU budgets of decision 1 hold on the A40.
 
-**Tests:** the bounds at their edges; the split's kinds against a table of every alternative's kinds; the baseline's file holding at most the
-numbers of decision 4 and no time or destination; the strings against ADR 0025's list.
+**Tests:** the bounds at their edges; the split's kinds against a table of every alternative's kinds; the baseline's
+file holding at most the numbers of decision 4 and no time or destination; the strings against ADR 0025's list.
 
 **Tests added on 2026-12-23,** each with a case that breaks it: a day under a floor makes no mark and no later "first";
 a day without usage access, and one of a minute less than six hours, does not count, and its bytes still count towards
@@ -441,6 +450,7 @@ for that alone,** and is with the research lane.
 ADR 0046 and its "How it is built"; `data/exodus/trackers.tsv` (εxodus, ODbL), counted on 2026-12-15; RFC 6716 (Opus);
 Shabtai et al., Computers & Security 43, 2014 (abstract); Pan et al., "Panoptispy", PoPETs 2018 (abstract); FoxIO's JA4+
 licence FAQ (by search, 2026-12-13); AntMonitor and ReCon as named by 0.2.2's audit, not read. For the amendment of
-2026-12-23, read that day: the calling code of RingRTC (`signalapp/ringrtc`, b1993c2c) and Telegram
-(`TelegramMessenger/tgcalls`, ae05179a), and QUIC's acknowledgements in quiche (`google/quiche`, 75bf985b), by the
-research lane; the tools' pages named in that section.
+2026-12-23, read that day by the research lane: the calling code of Signal (`signalapp/ringrtc`, b1993c2c, and its copy
+of libwebrtc, `signalapp/webrtc`, 9e10ebaa) and of Telegram (`TelegramMessenger/tgcalls`, ae05179a, and the engine the
+app takes, `DrKLO/Telegram`, 4a0740dc); QUIC's acknowledgements in quiche (`google/quiche`, 75bf985b); and, on WhatsApp's
+packets, pull request 309 of the unofficial client `vinikjkkj/zapo` (2026-10-11); the tools' pages named in that section.
