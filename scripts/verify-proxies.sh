@@ -243,11 +243,7 @@ fail() {
     adb logcat -d -b crash 2>/dev/null | tail -30 >&2 || true
     exit 1
 }
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 uid_of() { adb shell cmd package list packages -U "$1" | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\)$/\1/p"; }
 # The fixture under package $1, with the extras given, until it logs "done"; its line for the action $2 must be
 # "$2 ok $3".
@@ -332,8 +328,7 @@ profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell am force-stop "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up"
+within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 
 # The debug builds' way in: the fixtures as the three messengers' clients, and never a real app's package.
 grep -q "messenger-client refused" <<<"$(dump messenger-client telegram org.telegram.messenger)" ||

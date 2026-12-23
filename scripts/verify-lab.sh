@@ -107,11 +107,7 @@ fail() {
 }
 ok() { echo "ok: $*"; }
 uid_of() { adb shell cmd package list packages -U "$1" | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\)$/\1/p"; }
-vpn_up() {
-    local uid
-    uid=$(uid_of "$PKG")
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 uptime_ms() { adb shell cat /proc/uptime | tr -d '\r' | awk '{ printf "%d\n", $1 * 1000 }'; }
 fixture_log() { tag_log "$1"; }
 
@@ -181,7 +177,7 @@ allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-within 20 vpn_up || fail "the network part's tunnel did not come up"
+within 20 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 status=$(dump lab-trace status | grep '^lab-trace ' | head -1)
 case $status in "lab-trace on"* | "lab-trace off"*) ;; *) fail "the build is not the lab build: '$status'" ;; esac
 ok "the lab build runs ($status)"
