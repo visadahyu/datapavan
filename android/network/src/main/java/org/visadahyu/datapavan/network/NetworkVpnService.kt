@@ -2900,11 +2900,9 @@ class NetworkVpnService : VpnService() {
         val shown = (getSystemService(android.app.NotificationManager::class.java)?.activeNotifications.orEmpty())
             .any { it.id == org.visadahyu.datapavan.network.summary.SummaryNotice.ID }
         writer.println("summary ${org.visadahyu.datapavan.setup.Setup.read(this).summary.name.lowercase()} shown $shown")
-        // The encrypted resolver's way now (W8, part 1); release builds only its kind, never which resolver.
-        Engine.nativeDnsStatus().lineSequence().filter { it.isNotBlank() }.forEach { line ->
-            val shown = if (debuggable || !line.startsWith("way ")) line else "way " + line.removePrefix("way ").substringBefore(' ')
-            writer.println("dns-$shown")
-        }
+        // The encrypted resolver's state (W8, part 1), which names its ways: debug builds alone come here, a release build
+        // returned above with [ServiceDump.releaseLines].
+        Engine.nativeDnsStatus().lineSequence().filter { it.isNotBlank() }.forEach { writer.println("dns-$it") }
         writer.println("dns-notify ${if (org.visadahyu.datapavan.network.dns.DnsSettings.of(this).notify) "on" else "off"}")
         writer.println("addresses ${addresses.name} ${addresses.tun4} ${addresses.dns4} ${addresses.tun6} ${addresses.dns6}")
         writer.println("mtu $mtu first-hop ${firstHops.first ?: "-"} ${firstHops.second ?: "-"}")
