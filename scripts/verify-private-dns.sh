@@ -215,11 +215,8 @@ adb push "$WORK/data/." /data/local/tmp/dnslab >/dev/null
 adb shell run-as "$PKG" sh -c "'mkdir -p files/dnslab && cp /data/local/tmp/dnslab/* files/dnslab/'"
 adb shell rm -rf /data/local/tmp/dnslab
 # As root only now: what adb pushes as root, the app's run-as cannot read (seen on dp-api35-ci, 2026-12-09).
-adb root >/dev/null 2>&1 || fail "adb could not run as root on this emulator, which the lab's CA needs"
 ROOTED=1
-timeout 60 adb wait-for-device >/dev/null || fail "the emulator did not come back after adb root"
-rooted() { [ "$(adb shell id -u </dev/null | tr -d '\r')" = 0 ]; }
-within 30 rooted || fail "adb's shell is not root after adb root"
+adb_as_root || fail "adb could not run as root on this emulator, which the lab's CA needs: ${ADB_ROOT_SAID:-adb root said nothing}"
 mount_certificates || fail "the lab's test CA could not be put among the system's certificates"
 echo "ok: the lab's test CA is among the system's certificates for this run"
 # Strict mode takes the validation of both networks here, since neither's resolver knows the lab's provider, and Android then
