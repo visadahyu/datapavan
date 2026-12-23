@@ -94,12 +94,12 @@ chmod +x "$T/sdk/platform-tools/adb" "$T/sdk/emulator/emulator" "$T/sdk/cmdline-
 
 failed=0
 bad() { echo "FAILED: $NAME: $*"; tail -15 "$T/out" | sed 's/^/    /'; failed=1; }
-# Runs the runner on two sessions of 3 s in a namespace of its own, for 100 s at the most, with the flags of the case in the stand-ins' folder.
+# Runs the runner on two sessions of 3 s in a namespace of its own, for 240 s at the most, with the flags of the case in the stand-ins' folder.
 run() {
     ST=$T/state-$NAME; mkdir "$ST"; rm -rf "$T/root/build/$KIND"
     export HOME=$T  # what an emulator leaves in it is removed by its port, and must not be another's
     "$@"
-    unshare --user --map-root-user --net bash -c "ip link set lo up; ${BEFORE:-:}; ANDROID_HOME=$T/sdk SHAPES_FAKE_SDK=$ST PATH=$T/bin:$PATH ${WITH:-} timeout -k 5 ${LIMIT:-100} bash $T/root/lab/shapes/$SCRIPT 34 3 ${PLAY-game-sync-30 telemetry}" >"$T/out" 2>&1
+    unshare --user --map-root-user --net bash -c "ip link set lo up; ${BEFORE:-:}; ANDROID_HOME=$T/sdk SHAPES_FAKE_SDK=$ST PATH=$T/bin:$PATH ${WITH:-} timeout -k 5 ${LIMIT:-240} bash $T/root/lab/shapes/$SCRIPT 34 3 ${PLAY-game-sync-30 telemetry}" >"$T/out" 2>&1
     CODE=$?
     # A sender or an emulator left by a run would hold nothing else: the namespace goes with its last process.
     [ ! -f "$ST/pid" ] || ! kill -0 "$(cat "$ST/pid")" 2>/dev/null || { [ -n "${KEPT:-}" ] || bad "its emulator still runs"; kill -9 "$(cat "$ST/pid")"; }

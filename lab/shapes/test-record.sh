@@ -73,7 +73,7 @@ case_a_late_file() { run put late-file; code 0; says "the trace's file did not c
 # adb away for a while costs no session; away for long, it ends the run.
 away() { (for _ in $(seq 900); do ! grep -q "session whole: $FIRST" "$T"/root/build/$KIND/api34-*/peer.log 2>/dev/null || { sleep "$1"; echo another >"$ST/other-name"; sleep "$2"; rm -f "$ST/other-name"; break; }; sleep 0.1; done) & }
 case_an_outage() { WITH="SESSIONS=2 SHAPES_FAKE_OUTAGE=60" LIMIT=200 run away 0 25; labelled "game-sync-30-1/session.json game-sync-30-2/session.json telemetry-1/session.json telemetry-2/session.json "; }
-case_a_long_outage() { WITH="SHAPES_FAKE_OUTAGE=5" LIMIT=200 KEPT=yes run away 0 60; code 1; says "no network to capture for 0 minutes"; told "telemetry-1\ttelemetry\ttrial\tnot played: no network"; }
+case_a_long_outage() { WITH="SHAPES_FAKE_OUTAGE=5" LIMIT=200 KEPT=yes run away 0 60; code 1; says "no network to capture for 0 minutes"; ! grep -q "tunnel is down" "$T/out" || bad "a tunnel mended that nobody could ask of"; told "telemetry-1\ttelemetry\ttrial\tnot played: no network"; }
 
 # The disk, the clock and the stop file end a run between two sessions, and what is left is told.
 case_little_disk() { run put free=57; code 1; says "refused: 57 GB of disk free: 50 must stay free"; [ ! -f "$ST/adb.log" ] || ! grep -q install "$ST/adb.log" || bad "it began"; [ -z "$(ls "$T/root/build/$KIND" 2>/dev/null)" ] || bad "a folder left"; }

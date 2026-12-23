@@ -189,7 +189,8 @@ chain_on() {
 # the chain is not.
 MENDS=0
 mend_tunnel() {
-    [ "$MENDS" -lt 3 ] && ! tunnel_up || return 0
+    # A phone that does not answer says nothing of its tunnel.
+    a shell true >/dev/null 2>&1 && [ "$MENDS" -lt 3 ] && ! tunnel_up || return 0
     MENDS=$((MENDS + 1))
     note "Advanced's tunnel is down: started again"
     start_tunnel && { [ "$VIA" != chain ] || chain_on; }
