@@ -44,8 +44,7 @@ import scoring  # noqa: E402
 import situations  # noqa: E402
 import tracefile  # noqa: E402
 
-# In the words of a try that failed, for sets.py: two of them end a situation.
-UNLISTED = "not in Android's list of recordings"
+UNLISTED = scoring.UNLISTED
 DIFFERS = "counted otherwise than sent"
 APART_MS = 500  # how far the zeros of two apps of one session may be apart
 

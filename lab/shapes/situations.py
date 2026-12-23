@@ -296,6 +296,11 @@ def name(number, android, k):
     return f"c{number:02}-a{android}-{k}"
 
 
+def others(cell):
+    """Whether a program of another maker takes part in the situation, given as its sessions' first word (c16)."""
+    return any(does.who in ("mumla", "luanti") for does in SITUATIONS[int(cell[1:])][1])
+
+
 def sessions():
     """The study's sessions, by name: 1 to 14 and 25 three times on each version (the switch of 13 is not on Android 11), 15 to 24 five times on Android 14."""
     return [name(n, v, k) for n in SHORT_ONES for v in VERSIONS if (n, v) != (13, "30") for k in range(1, EACH + 1)] + [

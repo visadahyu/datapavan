@@ -69,7 +69,7 @@ def play(folder, classes, plan):
     recording = Capture()
     recording.start()
     said = []
-    peer = peers.Peer(os.path.join(folder, "plans"), os.path.join(folder, "out"), say=said.append)
+    peer = peers.Peer(os.path.join(folder, "plans"), os.path.join(folder, "out"), say=lambda words: words.startswith("session goes") or said.append(words))
     running = threading.Thread(target=peer.run, args=(1,))
     running.start()
     try:

@@ -4,8 +4,9 @@
 
     python3 -I lab/shapes/night.py freeze SET             once: the set's own copy of the tools, the sender and Advanced, from commits alone
     python3 -I lab/shapes/night.py run SET --cores 0-3 --cores 4-7 ...  [--hours 9] [--port 5580] [--peer 18850] [--apart 180] [--block 180]
-                                   [--registration FILE] [--new-night]
-    python3 -I lab/shapes/night.py stop SET               each emulator ends after the session it plays; `run` takes the file away again
+                                   [--registration FILE] [--with-programs] [--new-night]
+    python3 -I lab/shapes/night.py stop SET               each emulator ends after the session it plays; `run` takes the file away again, but not
+                                                          one with words in it: a study that had to stop goes on once somebody has read why
 
 One emulator for each --cores, on those CPUs, started --apart seconds after one another. Emulator k has the ports --port + 2k and the one after it, and
 --peer + 10k and the four after it. An emulator plays in blocks of at most --block minutes, each a run of record.sh with a folder of its own
@@ -16,11 +17,15 @@ rest, which the next block takes up again.
 what is missing is played: a night whose time is not over keeps its number and its end, and else a new one begins. --new-night begins one all the same.
 Two drivers of one set refuse each other.
 
+**--with-programs:** the maintainer's word that the study may install its two programs of other makers, by their hash, on these emulators (programs.sh).
+Without it the situations that need them are left out of the night, which says so, and stay missing.
+
 **What it tells.** SET/night.log has a line for each session as it was played, and for each block's begin and end. `sets.py status SET` says what is kept,
 void and missing. An emulator whose blocks kept nothing three times in a row ends its night, and says so: nothing that would fail all night runs all
 night. A start that is refused (too little memory or disk, a port taken by another lane) costs nothing, and is tried again every ten minutes.
 """
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -34,6 +39,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import scoring  # noqa: E402
 import sets  # noqa: E402
+import situations  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(HERE))
 APK = os.path.join(ROOT, "android/app/build-advanced/outputs/apk/debug/app-debug.apk")
@@ -66,24 +72,28 @@ def freeze(folder, apk=APK, root=ROOT):
     if os.path.exists(at):
         raise NightError(f"{at} is there already: one set, one make")
     git = lambda *words: said("git", "-C", root, *words).strip()
-    if facts["pool"] != "trial" and git("status", "--porcelain", "--", "lab/shapes", "lab/shapes-app"):
-        raise NightError("lab/shapes or lab/shapes-app has changes that no commit holds")
+    tried = facts["pool"] == "trial" or facts.get("trial") == "yes"
+    if not tried and git("status", "--porcelain", "--", "lab/shapes", "lab/shapes-app", "lab/shapes-recorder"):
+        raise NightError("lab/shapes, lab/shapes-app or lab/shapes-recorder has changes that no commit holds")
     with open(apk + ".built-from", encoding="ascii") as f:
         built = dict(line.split(" ", 1) for line in f.read().splitlines())
-    if built.get("lab_trace") != "yes" or (facts["pool"] != "trial" and built.get("dirty") != "no"):
+    if built.get("lab_trace") != "yes" or (not tried and built.get("dirty") != "no"):
         raise NightError(f"{apk} is not built from a commit with the lab's traces: lab/build-advanced.sh --lab-trace")
     made = at + ".new"
     shutil.rmtree(made, ignore_errors=True)
     shutil.copytree(HERE, os.path.join(made, "shapes"), ignore=shutil.ignore_patterns("test*", "standins*", "__pycache__", "engine-tie"))
     with open(os.path.join(made, "commit.txt"), "w", encoding="ascii") as f:
         f.write(git("rev-parse", "HEAD") + "\n")
+    app, apks = ("shapes-recorder", ("recorder-a.apk", "recorder-b.apk")) if facts["pool"] == "study" else ("shapes-app", ("shapes-app.apk",))
     if FAKE:
-        with open(os.path.join(made, "shapes-app.apk"), "w", encoding="ascii") as f:
-            f.write("a sender\n")
+        for name in (*apks, "test-tool.apk"):
+            with open(os.path.join(made, name), "w", encoding="ascii") as f:
+                f.write(f"{name}\n")
     else:
-        said(os.path.join(root, "lab/shapes-app/build.sh"))
-        shutil.copy(os.path.join(root, "build/shapes-app/shapes-app.apk"), made)
-        if any(r.setup[1] == "chain" for r in rows):
+        said(os.path.join(root, f"lab/{app}/build.sh"))
+        for name in apks:
+            shutil.copy(os.path.join(root, f"build/{app}", name), made)
+        if any(r.setup[1] == "chain" or r.name == "c14" for r in rows):
             said(os.path.join(root, "scripts/test-tool/build.sh"))
             shutil.copy(os.path.join(root, "build/test-tool/test-tool.apk"), made)
     shutil.copy(apk, os.path.join(made, "advanced.apk"))
@@ -124,12 +134,14 @@ def owner(run):
 class Night:
     """One night of one set. `folder` the set's; `slots` the CPUs of each emulator."""
 
-    def __init__(self, folder, slots, hours, port, peer, apart, block, registration=None, new=False):
+    def __init__(self, folder, slots, hours, port, peer, apart, block, registration=None, new=False, programs=False):
         self.folder, self.slots, self.port, self.peer, self.apart, self.block, self.registration = os.path.abspath(folder), slots, port, peer, apart, block, registration
         self.facts, self.rows = sets.read(folder)
         self.frozen = is_frozen(self.folder)
+        self.programs = programs
+        self.left_out = set() if programs else {r.session for r in self.rows if self.facts["pool"] == "study" and situations.others(r.name)}
         self.log, self.stop_file = os.path.join(self.folder, "night.log"), os.path.join(self.folder, "stop")
-        self.lock, self.taken, self.running, self.ending = threading.Lock(), set(), {}, False
+        self.lock, self.taken, self.running, self.ending = threading.Lock(), set(self.left_out), {}, False
         self.number, self.until = self.begin(hours, new)
 
     def begin(self, hours, new):
@@ -210,7 +222,7 @@ class Night:
             api, via = block[0].setup
             self.say(f"emulator {slot}: {len(block)} sessions, Android API {api}, {via}, {sum(sets.cost(r.seconds) for r in block) // 60} minutes")
             env = {"SHAPES_FROZEN": self.frozen, "SHAPES_RUNS": os.path.join(self.folder, "runs"), "ADVANCED_APK": os.path.join(self.frozen, "advanced.apk"), "POOL": self.facts["pool"],
-                   "ROWS": rows, "VIA": via, "ADB_PORT": str(self.port + 2 * slot), "PEER_PORT": str(self.peer + 10 * slot), "CORES": self.slots[slot], "UNTIL": str(self.until),
+                   "WITH_PROGRAMS": "yes" if self.programs else "", "ROWS": rows, "VIA": via, "ADB_PORT": str(self.port + 2 * slot), "PEER_PORT": str(self.peer + 10 * slot), "CORES": self.slots[slot], "UNTIL": str(self.until),
                    "STOP_FILE": self.stop_file, "NIGHT_LOG": self.log, **({"REGISTRATION": os.path.abspath(self.registration)} if self.registration else {})}
             code = self.record(api, env=env, slot=slot)
             state = sets.became(self.folder, block)
@@ -235,11 +247,19 @@ class Night:
             child.terminate()
 
     def run(self):
+        if os.path.exists(self.stop_file) and os.path.getsize(self.stop_file):
+            with open(self.stop_file, encoding="utf-8") as f:
+                raise NightError(f"it stopped, and not by hand: {f.read().strip()}. Remove {self.stop_file} once that is read and settled")
         if os.path.exists(self.stop_file):
             os.remove(self.stop_file)
         for number in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
             signal.signal(number, self.end)
+        if self.registration:
+            with open(self.registration, "rb") as f:
+                self.say(f"registration {hashlib.sha256(f.read()).hexdigest()}")
         self.say(f"night {self.number}, {len(self.slots)} emulators, until {time.strftime('%Y-%m-%dT%H:%M:%SZ', time.gmtime(self.until))}")
+        if self.left_out:
+            self.say(f"{len(self.left_out)} sessions with programs of other makers are left out: no --with-programs")
         self.finish_the_broken()
         slots = [threading.Thread(target=self.play, args=(k,)) for k in range(len(self.slots))]
         for s in slots:
@@ -282,6 +302,7 @@ def main(argv=None):
     p.add_argument("--apart", type=int, default=180)
     p.add_argument("--block", type=int, default=sets.BLOCK_MIN)
     p.add_argument("--registration")
+    p.add_argument("--with-programs", action="store_true")
     p.add_argument("--new-night", action="store_true")
     args = parser.parse_args(argv)
     try:
@@ -296,10 +317,13 @@ def main(argv=None):
                 raise NightError("two emulators on one CPU: each --cores has its own")
             if args.port % 2 or args.apart < 0 or args.block < 1 or args.hours <= 0:
                 raise NightError("--port is even, and --apart, --block and --hours are times")
-            if sets.read(args.set)[0]["pool"] == "heldout":
+            facts, _ = sets.read(args.set)
+            if facts["pool"] == "heldout":
                 scoring.registration(args.registration or "none")
+            if facts["pool"] == "study" and facts["trial"] != "yes" and not os.path.isfile(args.registration or ""):
+                raise NightError("the study is registered before its night: --registration FILE")
             held = alone(args.set)
-            left = Night(args.set, args.cores, args.hours, args.port, args.peer, args.apart, args.block, args.registration, args.new_night).run()
+            left = Night(args.set, args.cores, args.hours, args.port, args.peer, args.apart, args.block, args.registration, args.new_night, args.with_programs).run()
             held.close()
             return 0 if not left else 3
     except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as e:

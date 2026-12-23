@@ -431,6 +431,7 @@ def after(session, registered):
 
 
 LEDGER = "ledger.tsv"
+UNLISTED = "not in Android's list of recordings"  # a word of the microphone's study (study.py) that ends a situation when it comes twice (sets.py)
 
 
 def write_ledger(folder, *cells):

@@ -52,6 +52,8 @@ during() { :; }
 after() { :; }
 put_back() { :; }
 mend() { :; }
+# Whether the session $1 is no longer to be played; says why.
+skip() { return 1; }
 before_stop() { :; }
 clean_up() { :; }
 # What a study of another kind does its own way (study.sh): the app that sends, the plans, and a word in the ledger.
@@ -324,12 +326,13 @@ reachable() {
 
 play_all() {
     # Twice the time the sessions take, and half an hour: whatever is not played by then is not.
-    local name
+    local name why
     DEADLINE=$((SECONDS + $(awk -F'\t' -v around="${AROUND:-30}" '{ s += 2 * ($2 + around) } END { print s }' "$W/sessions.txt") + 1800))
     while IFS=$'\t' read -r name LASTS LINK SCREEN AWAKE <&3; do
         [ "$LINK" != - ] || LINK=''
         [ "$SCREEN" = off ] || SCREEN=''
         [ "$AWAKE" != - ] || AWAKE=''
+        if why=$(skip "$name"); then tell "$name" "not played: $why"; note "$name: not played: $why"; line "$name not played: $why"; continue; fi
         ! enough && reachable || { note "$HALT; what is left is not played"; line "$HALT"; break; }
         if try "$name"; then
             note "$name: played; $(a shell dumpsys power 2>/dev/null | tr -d '\r' | grep -m1 -o 'mWakefulness=[A-Za-z]*')"

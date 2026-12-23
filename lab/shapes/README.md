@@ -24,6 +24,7 @@ lab/shapes/test.sh speech                              and every speech table ma
 lab/shapes/test.sh smoke                               and the smoke run's ways and ends, without an emulator, a minute
 lab/shapes/test.sh record                              and the record run's, four minutes
 lab/shapes/test.sh night                               and the night's driver with two emulators that are none, two minutes
+lab/shapes/test.sh study                               and the microphone's study with stand-ins, three minutes
 lab/shapes/test.sh engine                              and the engine's own code on the shared vectors, a few minutes
 lab/shapes-app/test.sh                                 the sender's tests, and the chain from it to the table, two minutes
 ```
@@ -151,6 +152,24 @@ python3 -I lab/shapes/situations.py list               the 227 sessions
 python3 -I lab/shapes/situations.py make OUT --kept    their files, with the kept minute of speech
 python3 -I lab/shapes/situations.py show OUT/c10-a34-1.cell
 ```
+
+The app is a second build of the sender's code with a microphone beside it ([../shapes-recorder/](../shapes-recorder)), twice, under two names. What it hears is dropped as
+it is read; the class that records can name nothing that sends, stores or prints, and the build reads its compiled code for that. The sender of the
+classes stays without a microphone, and refuses a plan that asks for one.
+
+```
+POOL=study lab/shapes/record.sh 34 1 c01-a34-1 c10-a34-1                             a session or two, to try
+python3 -I lab/shapes/sets.py study build/shapes-sets/study --emulators 2 --hours 9  the list of the whole study: one night
+python3 -I lab/shapes/night.py freeze build/shapes-sets/study
+python3 -I lab/shapes/night.py run build/shapes-sets/study --cores 0-3 --cores 4-7 --registration FILE --with-programs
+```
+
+**The emulator hears no room, and its apps reach nobody** ([study.sh](study.sh)): its sound is off, the one word that would let it hear this computer is refused, and while it
+runs this computer's list of recording streams and the emulator's open sound devices are read every few seconds. The phone's firewall refuses each packet of
+these apps for any address but this computer's. One sign of either ends the study, until somebody has read why. **Who recorded is Android's own word**
+for each recording, whether it was given sound or silence, never what the samples hold. Situations 15 to 19 and 21 need two programs of other makers,
+[Mumla and Luanti](programs.sh), known by their hash and installed only with the maintainer's word, `--with-programs`; how they are driven is not tried on Android yet. No session
+of the study has been recorded.
 
 A plan of a situation may have a line `record US FOR`; no other plan may. Of what a recording holds nothing is kept, and nothing of it is sent: what an app
 sends is made up, at the plan's moments, whether it records or not.

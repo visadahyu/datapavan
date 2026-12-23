@@ -2,7 +2,7 @@
 # The two programs of other makers in the microphone's study, Mumla and Luanti, and their servers: how each is checked, set and played. Sourced by study.sh.
 #
 # Nothing is fetched here: PROGRAMS (~/.cache/datapavan/study1) holds the files, and programs.tsv the SHA-256 each must have. The two APKs are
-# installed on the run's own emulator alone, which is removed at the end. The servers are Debian's packages, unpacked into the run's folder and run from there as the
+# installed only where the maintainer gave their word for these two files (WITH_PROGRAMS=yes, night.py --with-programs), on the run's own emulator alone, which is removed at the end. The servers are Debian's packages, unpacked into the run's folder and run from there as the
 # ordinary user, on this computer's loopback; the unpacked folder goes at the run's end.
 MUMLA=se.lublin.mumla LUANTI=net.minetest.minetest
 PROGRAMS=${PROGRAMS:-$HOME/.cache/datapavan/study1}

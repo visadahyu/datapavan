@@ -45,8 +45,12 @@ case_the_wrong_word() { MORE="EMULATOR_ARGS=-allow-host-audio" PLAY="c07-a34-1" 
 case_no_fence() { PLAY="c07-a34-1" study put no-fence; code 1; told '^c07-a34-1\tc07\tstudy\tnot played: the fence could not be read'; }
 
 case_unlisted() { PLAY="c01-a34-1" study put unlisted; code 1; [ "$(grep -c "not in Android's list of recordings" "$RUN/sessions/ledger.tsv")" = 2 ] || bad "$(cat "$RUN/sessions/ledger.tsv")"; }
+# Its third session is told, and not played.
+case_a_situation_ends() { PLAY="c01-a34-1 c01-a34-2 c07-a34-1" study put unlisted; told '^c01-a34-2\tc01\tstudy\tnot played: its situation ended'; ! grep -q "session c01-a34-2" "$ST/adb.log" || bad "it was played"; }
 case_refused() {
     PLAY="c01-a30-1" study put; code 1; says "c01-a30-1 is not of API 34"
+    [ ! -f "$ST/adb.log" ] || bad "sent a command"
+    rm -rf "$ST"; PLAY="c07-a34-1 c15-a34-1" study put; code 1; says "only by the maintainer's word"; [ ! -f "$ST/adb.log" ] || bad "sent a command"
     rm -rf "$ST"; PLAY="c01-a34-1" MORE="SCREEN=off" study put; code 1; says "says its own way"
 }
 # A hard end within a session: it is finished as any run is.

@@ -109,6 +109,9 @@ class Made(unittest.TestCase):
             for a in cell.apps:
                 self.assertEqual((a.plan.made["cell"], a.plan.made["apps"]), (cell.session, str(sum(x.played for x in cell.apps))))
 
+    def test_which_need_other_makers_programs(self):
+        self.assertEqual({n for n in situations.SITUATIONS if situations.others(f"c{n:02}")}, {15, 16, 17, 18, 19, 21})
+
     def test_answers_and_tls_count_as_sent(self):
         plan = self.app(24, "B").plan
         self.assertEqual([s for s in plan.sends if s.side == "a"], [])
