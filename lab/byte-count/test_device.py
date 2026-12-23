@@ -5,7 +5,7 @@ from the real server.py, and counts them as run 50966200597 showed that Android 
 it does when it is made to and when a tunnel changes; an inside app's bytes are repeated beneath; a new list of the apps left
 out takes the VPN away from every app for a moment; and a new tunnel is the apps' network before its engine runs.
 
-    lab/byte-count/test_device.py serve SOCKET POLL    the device; POLL says who may force a poll: shell, root or nobody
+    lab/byte-count/test_device.py serve SOCKET POLL    the device; POLL says who may force a poll: shell or root
     lab/byte-count/test_device.py adb ARGS...          one adb command, to the device at $TEST_DEVICE
 """
 import collections
@@ -18,7 +18,8 @@ import threading
 import time
 
 IN, OUT = "org.visadahyu.lab.bytefixture", "org.visadahyu.lab.bytefixture.out"
-UIDS = {IN: 10201, OUT: 10202, "org.visadahyu.lab.bytefixture.reader": 10203, "org.visadahyu.datapavan.advanced": 10204,
+UIDS = {IN: 10201, OUT: 10202, "org.visadahyu.lab.bytefixture.reader": 10203, "org.visadahyu.lab.bytefixture.updated": 10205,
+        "org.visadahyu.datapavan.advanced": 10204,
         "com.android.providers.downloads": 10050, "com.google.android.gms": 10060}
 FRESH = float(os.environ.get("BYTE_COUNT_FRESH", "16"))
 LIMIT = FRESH - 0.5
@@ -32,23 +33,27 @@ class Device:
         self.android, self.engine = collections.Counter(), collections.Counter()
         self.shown, self.log = {}, []
         self.tunnel, self.left_out, self.setups, self.engine_from, self.query = False, set(), {"kept": 0, "anew": 0}, 0.0, -100.0
-        self.gap_until, self.halted, self.settings, self.locked = 0.0, set(), {}, False
+        self.gap_until, self.halted, self.whole, self.version = 0.0, set(), False, 1
+        # The name of the VPN's interface, what was sent on each, and the first hop's MTU as last measured, which the next start takes.
+        self.name, self.tuns, self.mtu, self.narrowest = 0, collections.Counter(), 1500, 1500
 
     def inside(self, package):
         return self.tunnel and package not in self.left_out and time.time() >= self.gap_until
 
     def way(self, package):
-        return "inside" if self.inside(package) else "none" if self.locked else "direct"
+        return "inside" if self.inside(package) else "direct"
 
-    def carry(self, package, received, sent, tag=0, socket_of=None, inside=None):
+    def carry(self, package, received, sent, socket_of=None, inside=None, proto="tcp"):
+        """IP bytes of [package]; the tunnel sees them as [socket_of]'s, and reads what TCP received once more, from its listener."""
         inside = self.inside(package) if inside is None else inside
         with self.lock:
             places = [("vpn", 1), ("wifi", 0.996)] if inside else [("wifi", 1)]
-            for (network, share), t, (way, n) in ((p, t, w) for p in places for t in {0, tag} for w in ((0, received), (1, sent))):
-                self.android[network, UIDS[package], t, way] += int(n * share)
+            for (network, share), (way, n) in ((p, w) for p in places for w in ((0, received), (1, sent))):
+                self.android[network, UIDS[package], way] += int(n * share)
             if inside:
-                self.engine[UIDS[socket_of or package], 0] += int(received)
-                self.engine[UIDS[socket_of or package], 1] += int(sent)
+                for way, n in ((0, received), (1, sent)):
+                    self.engine[proto, UIDS[socket_of or package], way] += int(n)
+                self.tuns[f"tun{self.name}"] += int(sent) + (int(received) if proto == "tcp" else 0)
 
     def count(self):
         with self.lock:
@@ -61,6 +66,7 @@ class Device:
             self.setups[how] += 1
 
         self.count()
+        self.name = 1 - self.name
         if how == "anew":
             self.gap_until, self.engine_from = time.time() + GAP, time.time() + 1
             threading.Timer(GAP, self.count).start()
@@ -69,12 +75,8 @@ class Device:
     def set_tunnel(self, up):
         if up != self.tunnel:
             self.count()
+            self.name, self.mtu = 1 - self.name, self.narrowest if up else self.mtu
         self.tunnel = up
-
-    def restart(self):
-        self.tunnel = False
-        self.locked = self.settings.get("always_on_vpn_lockdown") == "1"
-        threading.Timer(1, lambda: self.set_tunnel(True)).start()
 
     def goes_on(self, package, x, op, at, head):
         """An operation that goes on until its case is halted: what it handed to each way, how often its way changed."""
@@ -105,7 +107,7 @@ class Device:
                 moved[way] += n
             else:
                 udp.send(f"stream {x['case']} {way} ".encode().ljust(1200, b"."))
-                self.carry(package, 0, 1228, inside=way == "inside")
+                self.carry(package, 0, 1228, inside=way == "inside", proto="udp")
                 moved[way] += 1200
             time.sleep(0.005)
         if stream:
@@ -156,12 +158,12 @@ class Device:
                         s.send(f"fin {x['case']}".encode())
                         s.recv(64)
                 moved = datagrams * 1200
-                self.carry(package, *((datagrams * 1228, 100) if op == "udp-down" else (100, datagrams * 1228)))
+                self.carry(package, *((datagrams * 1228, 100) if op == "udp-down" else (100, datagrams * 1228)), proto="udp")
             elif op == "download":
                 with socket.create_connection(at) as s:
-                    s.sendall(f"GET /down/{asked}/{x['case']} HTTP/1.1\r\n\r\n".encode())
+                    s.sendall(f"GET /down/{asked}/{x['case']}/{x.get('pace', 0)} HTTP/1.1\r\n\r\n".encode())
                     moved = len(b"".join(iter(lambda: s.recv(65536), b"")).partition(b"\r\n\r\n")[2])
-                self.carry(package, moved * 1.03, moved * 0.015, 0xFFFFFF01, "com.android.providers.downloads")
+                self.carry(package, moved * 1.03, moved * 0.015, "com.android.providers.downloads")
             self.log.append(f"{time.time():.3f}  1  2 I ByteFixture: {head} kind=op op={op} asked={asked} moved={moved} datagrams={datagrams} "
                             f"vpn={str(vpn).lower()} beneath=wifi{more} start={start} end={int(time.time() * 1000)} "
                             + (f"result=failed error={error}" if error else "result=ok"))
@@ -169,9 +171,9 @@ class Device:
 
     def netstats(self):
         lines = ["UID stats:"]
-        for network, uid, tag in sorted({k[:3] for k in self.shown}):
-            received, sent = (self.shown.get((network, uid, tag, way), 0) for way in (0, 1))
-            lines += [f"  ident=[{{type={17 if network == 'vpn' else 1}, metered=false, defaultNetwork=true}}] uid={uid} set=DEFAULT tag={tag:#x}",
+        for network, uid in sorted({k[:2] for k in self.shown}):
+            received, sent = (self.shown.get((network, uid, way), 0) for way in (0, 1))
+            lines += [f"  ident=[{{type={17 if network == 'vpn' else 1}, metered=false, defaultNetwork=true}}] uid={uid} set=DEFAULT tag=0x0",
                       f"      st=1797494400 rb={received} rp=1 tb={sent} tp=1 op=0"]
         return "\n".join(lines)
 
@@ -181,14 +183,19 @@ class Device:
         return int((now - BOOT) * 1000 * 16 / FRESH)
 
     def read(self, asked):
-        now = time.time()
-        if now - self.query > LIMIT:
-            self.count()
-        self.query = now
-        lines = ["me 10203 34", f"at {int(now * 1000)} {self.since_boot(now)}", "totals 1 2 3 4"]
-        lines += [f"q 0 wifi {uid} 2 {self.shown.get(('wifi', uid, 0, 0), 0)} {self.shown.get(('wifi', uid, 0, 1), 0)} 1 1"
-                  for uid in sorted({k[1] for k in self.shown})]
-        lines += ["tags refused-SecurityException:x", "vpn null", *(["service 10050", "service 10060"] if asked.get("services") == "true" else []), "took 5"]
+        now, lines = time.time(), []
+        if asked["what"] == "counts":
+            if now - self.query > LIMIT:
+                self.count()
+            self.query = now
+            lines = [f"q wifi {uid} 2 {self.shown.get(('wifi', uid, 0), 0)} {self.shown.get(('wifi', uid, 1), 0)} 1 1"
+                     for uid in sorted({k[1] for k in self.shown})]
+        elif asked["what"] == "tuns":
+            with self.lock:
+                lines = [f"tun {name} 7 {sent} 1 {sent // 1000}" for name, sent in sorted(self.tuns.items())]
+        elif asked["what"] == "services":
+            lines = ["service 10050", "service 10060"]
+        lines = ["me 10203 31", f"at {int(now * 1000)} {self.since_boot(now)}", *lines, "took 5"]
         return 'Broadcast completed: result=0, data="' + "\n".join(lines) + '\n"'
 
     def service(self, words):
@@ -199,14 +206,26 @@ class Device:
             (self.left_out.add if on == "on" else self.left_out.discard)(package)
             self.set_up("anew")
             return f"  left-out-set {package} {on}"
-        said = [f"  setups kept {self.setups['kept']} anew {self.setups['anew']}", f"  always-on {str(self.locked).lower()} lockdown {str(self.locked).lower()} -"]
+        said = [f"  setups kept {self.setups['kept']} anew {self.setups['anew']}", f"  routes {'whole' if self.whole else 'halves'}",
+                f"  mtu {self.mtu} first-hop 1500 -", f"  mtu-narrowest {self.narrowest if self.narrowest < 1500 else '-'}", "  counters " + " ".join(["1"] * 89)]
         if "setup-again" in words:
             self.set_up("kept")
             said.append("  setup-again")
+        if "routes-whole" in words:
+            self.whole = True
+            self.set_up("kept")
+            said.append("  routes-whole asked")
+        if "first-hop-measure" in words:
+            self.narrowest = int(words[words.index("first-hop-measure") + 1])
+            said.append(f"  first-hop-measure {self.narrowest}")
         said += ["  log-retention 30 set"] if "log-retention" in words else ["  log-flushed"] if "log-flush" in words else []
         if "log-today" in words:
-            said += [f"  log-record tcp {uid} 10.0.2.2:1 up=1 down=1 ended wire={self.engine[uid, 1]}/{self.engine[uid, 0]} - flow=1"
-                     for uid in sorted({k[0] for k in self.engine})]
+            with self.lock:
+                for proto, uid in sorted({k[:2] for k in self.engine}):
+                    received, sent = (self.engine[proto, uid, way] for way in (0, 1))
+                    # Payload, but where a way carries acknowledgements alone.
+                    down, up = (int(n / 1.036) if n > 0.05 * other else 0 for n, other in ((received, sent), (sent, received)))
+                    said.append(f"  log-record {proto} {uid} 10.0.2.2:1 up={up} down={down} ended wire={sent}/{received} - flow=1")
         return "\n".join(said)
 
     def answer(self, words):
@@ -214,12 +233,15 @@ class Device:
         said = " ".join(words)
         x = {words[i + 1]: words[i + 2] for i, w in enumerate(words) if w in ("--es", "--el", "--ez")}
         name = words[words.index("-n") + 1] if "-n" in words else ""
-        properties = {"sys.boot_completed": "1", "ro.kernel.qemu": "1", "ro.boot.qemu": "1", "ro.build.version.sdk": "31"}
+        properties = {"ro.kernel.qemu": "1", "ro.boot.qemu": "1", "ro.build.version.sdk": "31"}
         root = said.startswith("shell su 0 ")
         said = said.replace("shell su 0 ", "shell ", 1)
         for pattern, reply in (
                 (r"get-state", lambda: "device"),
+                (r"install .*updated-2", lambda: (setattr(self, "version", 2), "Success")[1]),
                 (r"install ", lambda: "Success"),
+                (r"shell am wait-for-broadcast", lambda: ""),
+                (r"shell dumpsys package .*updated$", lambda: f"    versionCode={self.version} minSdk=29 targetSdk=35"),
                 (r"logcat .*-s ", lambda: "\n".join(self.log)),
                 (r"shell getprop ", lambda: properties.get(words[-1], "test")),
                 (r"shell date \+%s$", lambda: str(int(time.time()))),
@@ -234,8 +256,6 @@ class Device:
                 (r"shell dumpsys netstats --poll", lambda: (self.count(), "Forced poll")[1] if self.may_poll == "shell" or (root and self.may_poll == "root")
                     else "Security exception: Requires one of the following permissions: android.permission.NETWORK_STACK"),
                 (r"shell dumpsys netstats", lambda: self.netstats() + "\nend-of-dump" * ("&& echo end-of-dump" in said)),
-                (r"shell settings put secure ", lambda: self.settings.update({words[-2]: words[-1]})),
-                (r"reboot", self.restart),
                 (r"shell dumpsys activity service", lambda: self.service(words)),
                 (r"shell am broadcast", lambda: self.read(x)),
                 (r"shell am start .*network\.MainActivity", lambda: self.set_tunnel(x.get("start") == "true")),
