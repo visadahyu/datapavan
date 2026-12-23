@@ -151,7 +151,13 @@ runner plays and the prediction reads:
 python3 -I lab/shapes/situations.py list               the 227 sessions
 python3 -I lab/shapes/situations.py make OUT --kept    their files, with the kept minute of speech
 python3 -I lab/shapes/situations.py show OUT/c10-a34-1.cell
+python3 -I lab/shapes/naming.py predict OUT            which app each of thirteen ways would name, from the plans alone
+python3 -I lab/shapes/naming.py check SESSION...       bytes counted against bytes sent; it names no app
+python3 -I lab/shapes/naming.py table SET              what each way named; refused before every session is in
 ```
+
+[naming.py](naming.py) says what the ways are and when one is wrong; [kept.py](kept.py) has the two ways to say that an
+upload is one of small packets beside R1. **The table is no rate:** the situations are chosen, and most outcomes follow from their plans.
 
 The app is a second build of the sender's code with a microphone beside it ([../shapes-recorder/](../shapes-recorder)), twice, under two names. What it hears is dropped as
 it is read; the class that records can name nothing that sends, stores or prints, and the build reads its compiled code for that. The sender of the

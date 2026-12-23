@@ -51,10 +51,10 @@ class Made(unittest.TestCase):
             self.assertEqual([a.letter for a in heard], ["A"], n)
             first, last = heard[0].plan.records[0][0], sum(heard[0].plan.records[-1])
             self.assertEqual((first, last), (at * S, (at + record) * S), n)
-            self.assertGreaterEqual(min(first, whole * S - last), 40 * S)  # longer than the widest edge, at both ends
+            self.assertGreaterEqual(min(first, whole * S - last), 60 * S)  # the widest edge, and the 30 s beyond it, at both ends
             self.assertEqual(cell.apps[-1].place, "front")
         self.assertEqual(self.app(12).plan.records, [(60 * S, 29_500_000), (90_500_000, 29_500_000)])
-        self.assertEqual((self.app(10, "B").sound, self.app(10, "B").plan.records), ("silenced", [(62 * S, 56 * S)]))
+        self.assertEqual((self.app(10, "B").sound, self.app(10, "B").plan.records), ("silenced", self.app(10).plan.records))
         self.assertEqual({n: c.acts for n, c in self.cells.items() if c.acts}, {13: [(90 * S, "mic-off")]})
 
     def test_who_sends_and_when(self):
