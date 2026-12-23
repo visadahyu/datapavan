@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The fake phone's timeout, as toybox's of Android 11: it signals the one process that it started, not what that one started, waits for its
+# end, and ends with 124. "no-timeout": a phone that has none.
+P=${FAKE_PHONE:?}
+[ ! -f "$P/no-timeout" ] || { echo "timeout: inaccessible or not found" >&2; exit 127; }
+[ "$1 $2 $3" = "-k 2 8" ] || { echo "unknown: timeout $*" >>"$P/unknown"; exit 125; }
+exec /usr/bin/timeout --foreground "$@"

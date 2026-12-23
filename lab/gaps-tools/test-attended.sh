@@ -15,6 +15,7 @@
 # - a session cut off: no tap, a permission not taken back, a contact that stays, a script killed at each point where something is on
 #   the phone; each leaves nothing, or an open session that --recover closes and that lab/run-phone.sh leaves alone;
 # - what tells of a read, to a reader or to the person: held, with nothing in the public ledger; a blind reader: in part;
+# - a dump of the status bar that never comes back: one is cut and the session goes on to its controls; when each is, in part;
 # - the guard on the phone: what it would remove, by its own script;
 # - the dry run of a visit on an emulator, dry-visit.sh, all four steps of it;
 # - lab/promote.sh's rules for these runs;
@@ -42,7 +43,10 @@ stop_fakes() {
     end_fake "$P/guard-pid" gaps-m6b-guard
     end_fake "$P/guard-shell" gaps-m6b-guard
     for pid in $(cat "$P/loops" 2>/dev/null); do ! grep -qs 'SECONDS + 180' "/proc/$pid/cmdline" || kill "$pid" 2>/dev/null || true; done
+    for pid in $(cat "$P/hung" 2>/dev/null); do ! hangs "$pid" || kill "$pid" 2>/dev/null || true; done
 }
+# Whether the dump that never comes back, whose PID is $1, is there still.
+hangs() { [ "$(tr '\0' ' ' 2>/dev/null <"/proc/$1/cmdline")" = "/usr/bin/sleep 900 " ]; }
 trap stop_fakes EXIT
 stop_fakes
 rm -rf "${H:?}"
@@ -93,7 +97,8 @@ echo 20000 >"$P/port"
 # The phone at rest, as every test finds it.
 STATES="contact picture picture-bytes icon toast-until chat-toast maker-toast maker-chip named reading blind no-toast no-guard guard-script guard-pid
     guard-shell ten-minutes tmp sdcard ui.lock no-pipe provider-gone self-refused fixture-pid slowed loops sound
-    fixture-waits grants used told-fixture uids-named sticky no-revoke no-grant hook cut other-vpn vpn list late flows started adb-server"
+    fixture-waits grants used told-fixture uids-named sticky no-revoke no-grant hook cut other-vpn vpn list late flows started adb-server
+    hang hung no-timeout"
 phone() {
     local file
     stop_fakes
@@ -175,11 +180,12 @@ clean() {
     ! grep -q '^org\.visadahyu\.lab' "$P/packages" || fail "$1: an app of the lab was left on the phone"
     [ ! -e "$P/vpn" ] && [ ! -e "$P/contact" ] && [ ! -e "$P/picture" ] || fail "$1: the observer's tunnel, the contact or the picture was left"
     for left in guard-pid guard-shell; do ! kill -0 "$(cat "$P/$left" 2>/dev/null || echo none)" 2>/dev/null || fail "$1: the guard was left"; done
-    # A reader on the phone ends by itself once nobody takes its words.
+    # A reader on the phone ends by itself once nobody takes its words: after its last dump, which may have to be cut.
     for left in $(cat "$P/loops" 2>/dev/null); do
-        for _ in $(seq 1 50); do kill -0 "$left" 2>/dev/null || break; /usr/bin/sleep 0.1; done
+        for _ in $(seq 1 150); do kill -0 "$left" 2>/dev/null || break; /usr/bin/sleep 0.1; done
         ! kill -0 "$left" 2>/dev/null || fail "$1: a reader goes on on the phone"
     done
+    for left in $(cat "$P/hung" 2>/dev/null); do ! hangs "$left" || fail "$1: a dump of the screen goes on on the phone"; done
     [ -z "$(find "$P/tmp" "$P/sdcard" -type f 2>/dev/null)" ] || fail "$1: a file was left on the phone"
     ok
 }
@@ -521,6 +527,35 @@ phone; echo '[ ! -f "$P/reading" ] || echo on >"$P/keyguard"' >"$P/hook"
 smoke indicators 1 "a phone locked during the reads"
 contains "$(last_line)" "the screen was locked during the reads" "a phone locked during the reads, in the ledger"
 clean "a phone locked during the reads"
+fi
+
+# --- a dump of the status bar that never comes back ------------------------------------------------------------------------------------
+if part hangs; then
+bars() { grep "^reading kind=bar .* read=$1 " "$(made)/session-1/observed.txt" || true; }
+for way in pipe file; do
+    phone; echo after >"$P/hang"
+    [ "$way" = pipe ] || touch "$P/no-pipe"
+    smoke indicators 0 "one dump that hangs after the reads, by a $way"
+    expect over "$(cat "$P/hang")" "one dump that hangs after the reads, by a $way"
+    contains "$(cat "$(made)/rows.csv")" ",held," "one dump that hangs after the reads, by a $way"
+    contains "$(cat "$(made)/rows.csv")" "the controls before and after the reads: met" "one dump that hangs after the reads, by a $way"
+    # What it had written holds the lab's icon, and it is no reading all the same; it took the 8 seconds and no more than the 2 after them.
+    expect "1 1" "$(bars no | grep -c " lab=1 ") $(bars no | sed 's/.* from=\([0-9]*\) to=\([0-9]*\) .*/\1 \2/' | awk '$2 - $1 >= 8000 && $2 - $1 < 12000 { n++ } END { print n + 0 }')" "the reading that was cut, by a $way"
+    clean "one dump that hangs after the reads, by a $way"
+done
+# Two before the tap by the one way, two by the other, and all after it: none is a reading in which nothing showed.
+phone; echo always >"$P/hang"
+smoke indicators 0 "a phone whose every dump hangs"
+contains "$(cat "$(made)/rows.csv")" ",in part," "a phone whose every dump hangs"
+contains "$(cat "$(made)/rows.csv")" "the probe's own icon was not read in the status bar before or after the reads" "a phone whose every dump hangs"
+expect "" "$(bars yes)" "a phone whose every dump hangs has no reading of the bar"
+[ "$(bars no | wc -l)" -ge 6 ] || fail "a phone whose every dump hangs: the reader did not go on after a cut one"
+clean "a phone whose every dump hangs"
+# A phone without "timeout" is read as before.
+phone; touch "$P/no-timeout"
+smoke indicators 0 "a phone without timeout"
+contains "$(cat "$(made)/rows.csv")" ",held," "a phone without timeout"
+clean "a phone without timeout"
 fi
 
 # --- lab/promote.sh -----------------------------------------------------------------------------------------------------
