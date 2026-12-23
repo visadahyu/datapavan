@@ -334,6 +334,7 @@ adb shell am force-stop "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
+routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 
 # The debug builds' way in: the fixtures as the three messengers' clients, and never a real app's package.
 grep -q "messenger-client refused" <<<"$(dump messenger-client telegram org.telegram.messenger)" ||

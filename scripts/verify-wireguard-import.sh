@@ -262,6 +262,7 @@ adb shell cmd locale set-app-locales "$PKG" --locales en >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 within 20 vpn_up || fail "the network part's tunnel did not come up"
+routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 
 # 1. A file, through Android's documents screen: the confirmation says what it does and proposes the app it names.
 config "$WGLAB_PLAIN" 10.77.0.2 fd77::2 "$WGLAB_PORT" "$WGLAB_PEER_PUBLIC" "IncludedApplications = $WORKLOAD" >"$WORK/wg-import-one.conf"
@@ -579,6 +580,7 @@ start_network_part() {
 end_network_process "$PKG" || fail "the network process could not be ended"
 start_network_part
 within 20 vpn_up || fail "the network part's tunnel did not come up again"
+routes_settled "$PKG" || fail "the tunnel's routes were not made whole after the process died"
 within 10 store_has 1 " set routes 1$" && within 10 store_has 2 " set " ||
     fail "the configurations did not come back from the store: $(store_line 1); $(store_line 2)"
 workload --es tcp 10.77.0.1:80

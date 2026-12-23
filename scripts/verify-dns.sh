@@ -249,6 +249,7 @@ profile_off "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
+routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 STARTED_PID=$(network_process)
 [ -n "$STARTED_PID" ] || fail "the network part's tunnel came up with no process $PKG:network"
 applied=$(sed -n 's/^ *dns-applied //p' <<<"$(dump dns-apply)")

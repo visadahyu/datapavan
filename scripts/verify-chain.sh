@@ -174,6 +174,7 @@ adb shell am force-stop "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up"
+routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 echo "ok: the tunnel is up for every app"
 
 expected="tool answering $TOOL 127.0.0.1:$TOOL_PORT uid $TOOL_UID password yes owner yes"
@@ -1021,7 +1022,14 @@ left_out_done() {
     # The button that opened the list, above it.
     scroll_to_top
     scroll_to "Done" && tap_text "Done" || fail "the list of apps to leave out has no Done"
-    within 30 left_out_made || fail "the change of the apps left out was not made"
+    # No app goes through the tool here, so the change waits until every app has been quiet for some seconds, the emulator's own
+    # among them: where they are not, by the user's own word on the screen.
+    if ! within 30 left_out_made; then
+        echo "  no quiet moment within 30 s: \"Change it now\""
+        scroll_to_top
+        scroll_to "Change it now" && tap_text "Change it now" || left_out_made || fail "the screen offers no \"Change it now\" while the change waits"
+        within 10 left_out_made || fail "the change of the apps left out was not made"
+    fi
 }
 start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
 seen=$(workload_flows_now)

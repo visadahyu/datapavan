@@ -540,6 +540,7 @@ clear_log
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
 vpn_up || fail "the network part's tunnel did not come up (on a phone, allow the VPN request on its screen first)"
+routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 echo "ok: the tunnel is up for every app"
 # The network process asked the kernel for no huge pages (SmallPages; docs/network-memory.md, "Huge pages"), and the kernel
 # itself says it holds to it. What comes of it the memory check reads on Android 10 alone, whose image gives them unasked.
