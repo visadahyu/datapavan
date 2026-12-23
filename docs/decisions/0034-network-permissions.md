@@ -765,6 +765,7 @@ own alarm. Since 2026-12-23 it shows too that this setup waits while an app send
 the end of its time all the same, and that a connection that rests lives through it, once by the network part's own five minutes.
 In run 51343215397, on Android 10, 12, 14 and 15, such a session halved nothing, and the tunnel stayed off after a "Force stop",
 Advanced's launcher alone and an update; the routes came to be whole by themselves on 10, 14 and 15, and on 12 not in the lab's
-time, since an app of the case before had gone on sending. And it brings Android's fault on purpose, by the broadcast of an install that root sends: the network part's own test must say no before and yes after,
+time, since an app of the case before had gone on sending; with the wait counted anew they did on all four, some five minutes after
+the update (run 51357545187). And it brings Android's fault on purpose, by the broadcast of an install that root sends: the network part's own test must say no before and yes after,
 the notice must show, after each update the test must say what Android's own map says, and none of its datagrams may leave the
 phone. *Not run yet:* that last.
