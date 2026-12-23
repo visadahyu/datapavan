@@ -371,6 +371,13 @@ lab_gates() {
     python3 -I "$ROOT/lab/own-connection/check.py" --self-test
     "$ROOT/lab/own-connection/test-run.sh"
     bash -n "$ROOT/lab/own-connection/build.sh"
+    # Strict Private DNS turned off and on, on Android alone (lab/private-dns): the lab's provider on this computer's loopback,
+    # the reader of a run on made-up runs, each thing it rests on broken once, and the run script on a made-up device.
+    echo "== Lab: the strict Private DNS lab's tools pass their self-tests"
+    python3 -I "$ROOT/lab/private-dns/provider.py" --self-test >/dev/null
+    python3 -I "$ROOT/lab/private-dns/read.py" --self-test
+    "$ROOT/lab/private-dns/test-run.sh"
+    bash -n "$ROOT/lab/private-dns/host.sh"
 }
 
 # The labs' tests that no other gate ran until 2026-12-23. The two that only wait and count run side by side; the sender's comes

@@ -1,0 +1,122 @@
+# Strict Private DNS turned off and on again with the same provider, before Android had an answer to its test name from it: do
+# names resolve afterwards, on Android alone? The lab (lab/private-dns, read.py says the question and the rounds) on an emulator
+# of Android 12, 14, 15 and 16, a job each, with none of this project's apps on it: the emulator's own Wi-Fi, a provider of the
+# lab's on the runner, Android's own lookups.
+#
+# A job is red where its run is not whole or a control did not hold, never for what the toggled rounds came to: that is the
+# answer looked for, in the job's summary. It changes nothing CI runs, and runs only on pushes to its branch that change what it
+# runs, or by hand. Each version's system image is pinned by lab/sensor-log/emulator-images.tsv.
+name: Strict Private DNS lab
+
+on:
+  push:
+    branches: [private-dns-lab]
+    paths:
+      - ".github/workflows/private-dns.yml"
+      - "lab/private-dns/**"
+      - "lab/sensor-log/emulator-images.tsv"
+      - "scripts/adb-ui.sh"
+      - "scripts/dnslab/certs/**"
+      - "scripts/dnslab/dnsclient.py"
+      - "scripts/dnslab/py/dnsserver.py"
+      - "scripts/emulator-image.sh"
+      - "scripts/emulator-networks.sh"
+      - "scripts/emulator-stop.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: private-dns-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulator:
+    name: Android ${{ matrix.android }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 85
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { android: "12", api: "31" }
+          - { android: "14", api: "34" }
+          - { android: "15", api: "35" }
+          - { android: "16", api: "36" }
+    env:
+      EMULATOR_IMAGES: ${{ github.workspace }}/lab/sensor-log/emulator-images.tsv
+      HOST_DIR: build/private-dns-host
+      OUT: build/private-dns/android-${{ matrix.android }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: The lab's self-tests
+        run: |
+          python3 -I lab/private-dns/provider.py --self-test
+          python3 -I lab/private-dns/read.py --self-test
+
+      - name: Free disk space for the emulator
+        run: |
+          df -h / | tail -1
+          sudo rm -rf /usr/share/dotnet /usr/local/.ghcup /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h / | tail -1
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # As ci.yml's step: the image the runner will ask for, installed first with tries of its own; which revision boots is
+      # the pin's.
+      - name: The system image
+        timeout-minutes: 15
+        run: scripts/emulator-image.sh install ${{ matrix.api }}
+
+      # Before the emulator, whose network asks it for every name.
+      - name: The provider and the network's resolver
+        run: lab/private-dns/host.sh "$HOST_DIR"
+
+      - name: The rounds
+        timeout-minutes: 65
+        uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          emulator-build: "16970787"
+          pre-emulator-launch-script: scripts/emulator-image.sh pin ${{ matrix.api }}
+          profile: pixel_7
+          disable-animations: true
+          cores: 4
+          ram-size: 4096M
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none -no-snapshot -dns-server 10.153.53.1
+          # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's stop is
+          # on the run's line, and the step ends with the run's status.
+          script: |
+            ANDROID_SERIAL=emulator-5554 timeout -k 30 55m lab/private-dns/run.sh --host "$HOST_DIR" --out "$OUT"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+
+      - name: What the rounds came to
+        if: always()
+        run: |
+          # A run cut short is read as far as it went.
+          [ -e "$OUT/summary.txt" ] || python3 -I lab/private-dns/read.py run "$OUT" || true
+          { echo '```'; cat "$OUT/summary.txt" || echo "no summary: the run did not begin"; echo '```'; } >>"$GITHUB_STEP_SUMMARY"
+          cat "$HOST_DIR/provider.err" || true
+
+      - name: Keep the run's files
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: private-dns-android-${{ matrix.android }}
+          path: build/private-dns/
+          if-no-files-found: warn
+          retention-days: 30
