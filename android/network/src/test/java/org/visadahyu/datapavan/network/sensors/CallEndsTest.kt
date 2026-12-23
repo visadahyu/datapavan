@@ -411,9 +411,9 @@ class CallEndsTest {
         phone.recordings(sound(17))
         phone.pass(10_000)
         phone.recordings()
-        phone.pass(10_000)
+        phone.pass(11_000)
         phone.snapshot()
-        assertEquals("a call may still begin beside its end", emptyList<SensorUse>(), phone.uses)
+        assertEquals("a call may still begin beside its end, or a piece that follows it be over as another begins", emptyList<SensorUse>(), phone.uses)
         phone.pass(1)
         phone.snapshot()
         val days = phone.uses.single().days

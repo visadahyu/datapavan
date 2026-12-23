@@ -227,6 +227,53 @@ class SensorHistoryTest {
         }
     }
 
+    /**
+     * A recorder's pieces are one use whatever their audio sessions. Android 11 counts these from the beginning each time its audio
+     * server starts again, so that a piece has the number of the one before the last: the last of twelve was then a use of its own,
+     * without its times (run 51315879941, the first list).
+     */
+    @Test
+    fun aRecordersPiecesAreOneUseWhateverTheirAudioSessions() {
+        val c = calls[1]
+        val call = listOf(Step(c - 2_000) { mode(RINGTONE) }, Step(c) { mode(IN_CALL) }, Step(c + 11_000) { mode(NORMAL) })
+        val sessions = mapOf(
+            "as Android 11 gave them" to listOf(241, 249, 9, 17, 65, 9, 9, 25, 9, 17, 9, 17),
+            "two by turns" to List(12) { if (it % 2 == 0) 17 else 25 },
+            "three by turns" to List(12) { 17 + it % 3 },
+            "each its own" to List(12) { 100 + it },
+            "one" to List(12) { 17 },
+        )
+        for ((way, numbers) in sessions) for (gap in listOf(20L, 1_500L, -500L)) for (chunk in listOf(5_000L, 3_000L)) {
+            // Two of one number at once are told apart by nothing (SensorLog.recordings).
+            if (gap < 0 && numbers.zipWithNext().any { (one, next) -> one == next }) continue
+            val from = c - 21_000
+            val count = if (chunk == 5_000L) 1 else 2
+            val all = List(count) { numbers }.flatten()
+            val file = day(call + all.flatMapIndexed { i, session -> recorder(from + i * (chunk + gap), from + i * (chunk + gap) + chunk, session) })
+            listed.clear()
+            val whole = file.sensors.filterIsInstance<SensorRecord.Session>().map { it.start.wall - from to it.end.wall - from }
+            assertEquals("$way, $gap ms between pieces of $chunk", listOf(0L to all.lastIndex * (chunk + gap) + chunk), whole)
+            assertEquals("$way, $gap: no piece is told of as a call's", nothing, file.sensors.last())
+        }
+    }
+
+    /** Of two recordings at once the audio session tells which goes on: the call's own, begun as one piece ends, does not end a recorder's use. */
+    @Test
+    fun aCallsOwnRecordingBegunBetweenTwoPiecesIsNoneOfThem() {
+        val c = calls[1]
+        for (before in listOf(-100L, 100L, 900L)) {
+            // The call's own recording begins, at four seconds, so long before one of the pieces ends, or after it.
+            val first = c + 4_000 + before - 59_800 - 30 * 60_000
+            val pieces = (0 until 120).flatMap { i ->
+                (first + i * 60_000L).let { recorder(it, it + 59_800, session = 17, source = VOICE_COMMUNICATION) }
+            }
+            // It ends well away from any piece's beginning.
+            val file = day(call(c, length = 630_000) + pieces).also { listed.clear() }
+            val whole = file.sensors.filterIsInstance<SensorRecord.Session>().map { it.start.wall to it.end.wall }
+            assertEquals("$before ms", listOf(first to first + 119 * 60_000L + 59_800), whole)
+        }
+    }
+
     /** On a phone like the A56 the day's calls are told together, whatever other app ran beside each (the review's M3). */
     @Test
     fun aDaysCallsAreToldTogether() {

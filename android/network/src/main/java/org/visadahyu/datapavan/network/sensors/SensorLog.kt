@@ -619,12 +619,14 @@ internal class SensorLog(
         // its place in the file would tell of the ring.
         val open = ringsSince(at.elapsed) ?: at.elapsed
         for (use in over.toList()) {
-            if (!all && (near(use.ended?.elapsed, open) || use.asked?.keptWaits == true)) continue
+            // A second more, by when it is told which of those that may follow it were over as another began.
+            val soon = near(use.ended?.elapsed, open) || near(use.ended?.elapsed, at.elapsed, NEAR_CALL_MS + OVERLAP_MS)
+            if (!all && (soon || use.asked?.keptWaits == true)) continue
             val following = next(use)
             // Whether it goes on is told by the apps of what follows it, which a reading may still have to tell.
             if (!all && following.any { it.asked?.ranked?.basis == Basis.NOT_YET }) continue
             over.remove(use)
-            val goesOn = following.firstOrNull { Candidates.mayBeOneApp(apps(use), apps(it), anyReason = it.startInCall) }
+            val goesOn = nearest(use, following.filter { Candidates.mayBeOneApp(apps(use), apps(it), anyReason = it.startInCall) })
             if (goesOn != null) join(use, goesOn) else hand(use)
         }
     }
@@ -632,10 +634,9 @@ internal class SensorLog(
     private fun apps(use: Use): Inferred = use.asked?.kept ?: Inferred(Basis.NOT_TOLD)
 
     /**
-     * The uses that [use], which ended, may go on in: of the same source or camera, begun no later than [NEAR_CALL_MS] after its
-     * end, nor long before it, over no sooner than it, and going on from no other; first one of the same audio session, then in
-     * the order they began. A recorder that writes its recording in pieces is so one use, and the pieces a call touched are no
-     * gap among the others' times.
+     * The uses that [use], which ended, may go on in, in the order they began: of the same source or camera, begun no later than
+     * [NEAR_CALL_MS] after its end, nor long before it, over no sooner than it, and going on from no other. A recorder that
+     * writes its recording in pieces is so one use, and the pieces a call touched are no gap among the others' times.
      */
     private fun next(use: Use): List<Use> {
         val end = use.ended?.elapsed ?: return emptyList()
@@ -644,7 +645,19 @@ internal class SensorLog(
             it.kind == use.kind && it.source == use.source && it.camera == use.camera && it.session != null && it.before == null &&
                 it.number > use.number && begun != null && begun >= end - OVERLAP_MS && begun <= end + NEAR_CALL_MS &&
                 (it.ended?.elapsed ?: Long.MAX_VALUE) >= end
-        }.sortedWith(compareBy({ it.audioSession != use.audioSession }, { it.number }))
+        }.sortedBy { it.number }
+    }
+
+    /**
+     * The one of [following] that [use] goes on in: of two that ran at once the one of its own audio session, but never past one
+     * that was over as that began, which lies between the two. An audio session's number comes back: with two recordings an app
+     * makes by turns, and on Android 11 each time its audio server starts again, so that a short piece has the number of the one
+     * before the last; led by it, a recorder would be two uses, and the second, begun in a call, would lose its times.
+     */
+    private fun nearest(use: Use, following: List<Use>): Use? {
+        val same = following.firstOrNull { it.audioSession == use.audioSession } ?: return following.firstOrNull()
+        val begun = same.begun?.elapsed ?: return same
+        return following.firstOrNull { it.number < same.number && (it.ended?.elapsed ?: Long.MAX_VALUE) <= begun + OVERLAP_MS } ?: same
     }
 
     /** [use] goes on in [next], which is from here on both. */

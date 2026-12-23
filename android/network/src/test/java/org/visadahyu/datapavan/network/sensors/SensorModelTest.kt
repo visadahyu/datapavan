@@ -72,14 +72,19 @@ class SensorModelTest {
             }
         }
 
-        /** Each use whole, in its pieces: one goes on in the next of its source begun within ten seconds of its end. */
+        /**
+         * Each use whole, in its pieces: one goes on in the next of its source begun within ten seconds of its end; of two at
+         * once, in the one of its audio session.
+         */
         fun whole(): List<List<Used>> {
             for (one in over) {
                 val next = over.filter {
                     it.sensor == one.sensor && it.order > one.order && it.from == null && it.end >= one.end &&
                         it.start - one.end in -1_000L..SensorLog.NEAR_CALL_MS
-                }
-                (next.filter { it.session == one.session }.ifEmpty { next }).minByOrNull { it.order }?.from = one
+                }.sortedBy { it.order }
+                val own = next.find { it.session == one.session }
+                val between = next.takeWhile { it !== own }.find { own == null || it.end - own.start <= 1_000 }
+                (between ?: own)?.from = one
             }
             val gone = over.mapNotNull { it.from }.toSet()
             return over.filter { it !in gone }.map { last -> generateSequence(last) { it.from }.toList().reversed() }
