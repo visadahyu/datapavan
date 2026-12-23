@@ -112,7 +112,7 @@
     <!-- "Two-step verification" is the name in Telegram and WhatsApp, and "registration lock" in Signal: use each app's own words in your language. -->
     <string name="number_telegram">Telegram: two-step verification. It asks for a password of your own after the code. You find it in Telegram\'s settings, under privacy and security. A passkey in Telegram does not replace it, since a login by SMS stays possible.</string>
     <string name="number_whatsapp">WhatsApp: two-step verification. You find it in WhatsApp\'s settings, under your account. It was a PIN of six digits, and WhatsApp is changing it to a password. It does not hold for ever: someone who has your code but not the password can reset the account after seven days.</string>
-    <string name="number_signal">Signal: registration lock. It asks for your Signal PIN when someone registers your number again. You find it in Signal\'s settings, under your account, and you have to turn it on. It ends after seven days in which you do not use Signal.</string>
+    <string name="number_signal">Signal: registration lock. It asks for your Signal PIN when someone registers your number again. You find it in Signal\'s settings, under your account, and you have to turn it on. It ends after seven days in which you do not use Signal. If someone else registers your number, get it back within seven days.</string>
     <!-- A button that opens a messenger's help page in the browser: %1$s is Telegram, WhatsApp or Signal -->
     <string name="number_help_page">%1$s\'s help page, in your browser</string>
     <string name="number_messengers_other">Another messenger may have such a step too. Look in its settings, under account, privacy or security.</string>

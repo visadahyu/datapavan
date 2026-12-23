@@ -82,7 +82,8 @@ Each row is one string of the page and the sources that carry it, by their keys 
   not its text. The way to the setting, the change from a PIN to a password and the reset after seven days are as it gave
   them. A person reads the three pages in a browser before the release.
 - **Signal's page** says that the registration lock ends after seven days "of inactivity", and that turning it on starts that
-  count once the number is registered elsewhere. The page says "in which you do not use Signal".
+  count once the number is registered elsewhere. The page says "in which you do not use Signal", and to get a number that
+  someone else registered back within seven days. It refused the unit's reviewer, so a person reads it with WhatsApp's three.
 - **The FCC's help pages** refused a download and were left; the order itself was read, at its part on account locks.
 - **The SIM's lock in Settings** is named in our own words, not by Android's label: the label would need rows in
   `data/android-labels` ([ADR 0054](decisions/0054-android-labels-read-from-the-phone.md)), which a phone has to show first.
