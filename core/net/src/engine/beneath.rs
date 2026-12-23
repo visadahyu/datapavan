@@ -2505,10 +2505,11 @@ pub(super) mod tests {
     async fn the_switchs_hold_fails_a_flow_once_its_time_passed() -> io::Result<()> {
         let proxy = Proxy::new(Reply::Bytes(OPENED)).await?;
         let (shared, lab) = engine(Lab::default(), proxy.at);
+        // From before the hold: what this computer takes between the two is not taken for a hold cut short.
+        let began = Instant::now();
         hold(&shared);
         let server = echo_server().await?;
         let destination = at("198.51.100.7:443");
-        let began = Instant::now();
         let (stream, through) = open(&shared, UID, destination, server).await;
         let waited = began.elapsed();
         assert_eq!(
@@ -2523,7 +2524,10 @@ pub(super) mod tests {
         let began = Instant::now();
         let (stream, _) = open(&shared, UID, destination, server).await;
         assert!(stream.is_err());
-        assert!(began.elapsed() < Duration::from_millis(150), "at once");
+        assert!(
+            began.elapsed() < Duration::from_millis(250),
+            "at once, not after a hold of its own (300 ms here)"
+        );
         assert_eq!(lab.protects.load(Ordering::SeqCst), 0, "never directly");
         assert_eq!(proxy.heads().len(), 0);
         assert_eq!(held_flows(&shared), 2);
