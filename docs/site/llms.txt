@@ -93,6 +93,7 @@ Datapavan is a free, open-source privacy app for Android phones, under the Apach
 - [Privacy policy](https://datapavan.org/privacy/)
 - [Site map](https://datapavan.org/map/)
 - [What a bot or mini app can see](https://datapavan.org/bots/)
+- [Your number and your SIM](https://datapavan.org/your-number/)
 
 ## Other languages
 
