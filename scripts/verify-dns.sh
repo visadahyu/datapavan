@@ -98,6 +98,17 @@ check_evidence_on cleanup
 dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" "$@" | tr -d '\r'; }
 way() { sed -n 's/^ *dns-way //p' <<<"$(dump)"; }
 held() { sed -n 's/^ *dns-held //p' <<<"$(dump)"; }
+# Each step held, one a line: its way, "key" for a 401's hold or "failed" for any other, and the seconds left of it, 0 for
+# a step on trial (its hold has ended, and it has not answered since).
+holds() { sed -n 's/^ *dns-holds //p' <<<"$(dump)" | tr ';' '\n' | sed '/^$/d'; }
+# Whether target-a's pair is held, and by its target's 401: not by a timeout or a refusal, which any app's lookup can meet.
+held_by_401() { grep -q '^odoh lab-relay lab-target-a key [1-9]' <<<"$(holds)"; }
+# Whether that hold has ended, read from a dump that lists the holds: one cut short says nothing.
+no_401_hold() {
+    local now
+    now=$(dump)
+    grep -q '^ *dns-holds' <<<"$now" && ! grep -q '^ *dns-holds.*odoh lab-relay lab-target-a key [1-9]' <<<"$now"
+}
 workload_log() { tag_log DatapavanWorkload; }
 # Clears what the workload app logged before: the main buffer alone (adb-ui.sh's clear_log). logcat -c with no buffer
 # named clears the crash buffer too, which took the stack of the network part's crash in CI run 47075547223 from its
@@ -634,12 +645,13 @@ ok "once the network was validated, the holds made before went ($made held befor
 # steps above the presets take longer than one lookup's deadline (4.5 s) to wait out, the pairs together and then each
 # target's own DoH. Until 2026-12-11 no failure counted on a network Android had not validated, so every lookup waited
 # them out again and failed, in strict as here (0 of 9 on an emulator started with -dns-server). Now the first
-# lookups hold them, and the lookups after the first are answered by a preset. The first few, until each dropped
-# step was held once, may still meet one coming due and fail a try; Android asks again, and the steps that try held
-# are passed by then. Android's own state where it cannot validate the network here; else the debug commands. First
-# the control: the same lookups, each with the ways started afresh before it, so that none is held, as on every
-# unvalidated network before: none is answered within its deadline (Android's later tries may be, by what the first
-# try's failures held), so that what answers the lookups after within theirs is the holds.
+# lookup holds them, and every lookup after it is answered by a preset, one that meets steps whose holds have ended
+# too: they have a second before the lookup goes on to the preset, known to answer by then (Ladder::overdue). Until
+# 2026-12-23 such a lookup waited them all out, and one or two of the six were let fail for it; on CI run 51251202579
+# the four came due at once at the last, which took 11.5 s. Android's own state where it cannot validate the network
+# here; else the debug commands. First the control: the same lookups, each with the ways started afresh before it, so
+# that none is held, as on every unvalidated network before: none is answered within its deadline (Android's later tries
+# may be, by what the first try's failures held), so that what answers the lookups after within theirs is the holds.
 if [ "$validated_again" = android ]; then
     dump dns-validated off dns-portal off >/dev/null
     state="told by the debug commands, Android having validated the network"
@@ -655,22 +667,36 @@ fresh_resolver
 dump dns-strict on >/dev/null
 for front in relay target-a target-b; do "$LAB" censor "$front" drop >/dev/null; done
 # Names that every way answers (name-N.dnslab.test: 10.53.0.(N mod 256)), new to every cache; fresh's names are known
-# to none. A lookup's time, in tenths of a second, from the workload app's start to its answer or failure, as the
-# script sees it; each result is the address or "failed", and its time.
+# to none. Each result is the address or "failed", and how long Android's resolver took, in tenths of a second, as the
+# workload app timed it (its line resolve-ms): the lookup's own time, which the deadline is of. Until 2026-12-23 the
+# script timed it from the app's start, some 0.4 to 1.8 s more by the emulator. "-" where the app did not say.
 stamp=$RANDOM$RANDOM
 timed() {
-    local started got took
-    started=$(date +%s%N)
+    local got took
     got=$(lookup "$1")
-    took=$((($(date +%s%N) - started) / 100000000))
-    echo "$got/$((took / 10)).$((took % 10))s"
+    took=$(sed -n "s/^resolve-ms $1 \([0-9][0-9]*\)$/\1/p" <<<"$(workload_log)" | tail -1)
+    [ -n "$took" ] || { echo "$got/-"; return; }
+    echo "$got/$((took / 1000)).$((took % 1000 / 100))s"
 }
 # Whether a timed result came within one lookup's deadline, 4.5 s: Android asks again after a lookup fails, and a
 # later try can be answered by what the first one's failures held, so only the time tells the first try's answer.
 in_time() {
     local tenths=${1#*/}
     tenths=${tenths%s}
-    [ "${tenths/./}" -lt 45 ]
+    [ "$tenths" != - ] && [ "$((10#${tenths/./}))" -lt 45 ]
+}
+# Whether a timed result took from a second to under 2.5 s.
+a_trial() {
+    local tenths=${1#*/}
+    tenths=${tenths%s}
+    [ "$tenths" != - ] && [ "$((10#${tenths/./}))" -ge 10 ] && [ "$((10#${tenths/./}))" -lt 25 ]
+}
+# Whether both pairs and a target's own DoH are on trial together: their holds have ended, and nothing asked them since.
+dropped_on_trial() {
+    local now
+    now=$(holds)
+    grep -qx 'odoh lab-relay lab-target-a failed 0' <<<"$now" && grep -qx 'odoh lab-relay lab-target-b failed 0' <<<"$now" &&
+        grep -qx 'doh-target lab-target-[ab] failed 0' <<<"$now"
 }
 control=""
 for i in 1 2 3; do
@@ -678,6 +704,7 @@ for i in 1 2 3; do
     control="$control $(timed "name-${stamp}1$i.dnslab.test")"
 done
 for got in $control; do
+    [ "${got#*/}" != - ] || fail "the control: the workload app did not say how long a lookup took ($control)"
     if [[ "$got" == 10.53.* ]] && in_time "$got"; then
         fail "the control, the ways afresh before each lookup with ODoH dropped: a lookup was answered within its deadline, so the case below would not tell the holds' work ($control)"
     fi
@@ -687,25 +714,49 @@ first=$(timed "name-${stamp}20.dnslab.test")
 ANSWERED_AFTER=6
 answered=0
 results=""
-last_failed=""
+found=""
 for i in $(seq 1 "$ANSWERED_AFTER"); do
     name="name-${stamp}2$i.dnslab.test"
+    # What the lookup finds held, and on trial, for a failure: run 51251202579's logs could not say which came due.
+    found="$found; before $i: $(holds | paste -sd, -)"
     doh_mark=$(mark doh)
     dot_mark=$(mark dot)
     got=$(timed "$name")
     if [[ "$got" == 10.53.0.* ]] && in_time "$got" && { asked doh "$name" "$doh_mark" || asked dot "$name" "$dot_mark"; }; then
         answered=$((answered + 1))
         results="$results ok/${got#*/}"
-        last_failed=""
     else
         results="$results $got"
-        last_failed=$i
     fi
 done
 said="the control, the ways afresh before each:$control; then the first lookup $first, then$results; held $(held), way $(way); $state"
-[ "$answered" -ge $((ANSWERED_AFTER - 2)) ] && [ -z "$last_failed" ] ||
-    fail "not validated and not behind a portal, ODoH dropped: $answered of the $ANSWERED_AFTER lookups after the first answered by a preset, the last one ${last_failed:+not }included ($said)"
+[ "$answered" -eq "$ANSWERED_AFTER" ] ||
+    fail "not validated and not behind a portal, ODoH dropped: $answered of the $ANSWERED_AFTER lookups after the first answered by a preset within their deadline ($said; the holds$found)"
 [[ "$(way)" == preset* ]] || fail "not validated and not behind a portal, ODoH dropped: the way is not a preset ($said)"
+# And a lookup that finds the dropped ways' holds ended, waited for here: whether one of the six does is chance, and
+# without the repair (Ladder::overdue) the six passed in three of five runs. On trial, the dropped ways have a second
+# before the lookup goes on to the preset; Android 10 asks for AAAA and then A, so two seconds there. Without the repair no
+# lookup that finds one takes under 2.5 s, since a dropped way fails no sooner, and one that finds these three is past its
+# deadline. So only a time from 1 to 2.5 s shows the repair. A quicker one found them held again by another app's lookup,
+# and shows nothing, as does a slower one within the deadline: waited for again, three times in all.
+shown=""
+due=""
+for i in 1 2 3; do
+    if ! within 75 dropped_on_trial; then
+        due="$due; $i: not on trial together within 75 s ($(holds | paste -sd, -))"
+        continue
+    fi
+    name="name-${stamp}3$i.dnslab.test"
+    doh_mark=$(mark doh)
+    dot_mark=$(mark dot)
+    got=$(timed "$name")
+    due="$due; $i: $got"
+    [[ "$got" == 10.53.0.* ]] && in_time "$got" && { asked doh "$name" "$doh_mark" || asked dot "$name" "$dot_mark"; } ||
+        fail "ODoH dropped: a lookup that found the dropped ways' holds ended was not answered by a preset within its deadline (${due#; }; $said)"
+    a_trial "$got" && { shown=yes; break; }
+done
+[ -n "$shown" ] || fail "ODoH dropped: no lookup of three found the dropped ways' holds ended and was answered after their second (${due#; }; $said)"
+ok "ODoH dropped, the dropped ways' holds ended: a preset answered once they had had their second (${due#; })"
 ok "not validated and not behind a portal, ODoH dropped: $answered of the $ANSWERED_AFTER lookups after the first answered by a preset within their deadline, none in the control ($said)"
 all_pass
 dump dns-strict off dns-validated "$validated_again" dns-portal android >/dev/null
@@ -774,8 +825,9 @@ dump dns-refresh 8 10 >/dev/null
 # behind the relay, and holds the pair as refused, for 5 to 10 s. By all signs one did on CI runs 51237755030 (Android 14)
 # and 51278494701 (Android 10), before the step's own lookup: that one never asked target-a, the check took the refusal's
 # hold for the 401's and its end for the new key's fetch, and the lookup it then expected by target-a's pair was the first
-# to meet the 401. Set again once target-a answers, the pair keeps no hold of the restart. The relay's log says what the
-# target answered each time (scripts/dnslab/odoh-server-go/lab.patch), and CI keeps it.
+# to meet the 401. Set again once target-a answers, the pair keeps no hold of the restart; and the step reads the hold's
+# kind (held_by_401) and waits for the end of the 401's alone. The relay's log says what the target answered each time
+# (scripts/dnslab/odoh-server-go/lab.patch), and CI keeps it.
 for _ in 1 2 3; do
     dump dns-pairs "'lab-relay>lab-target-a'" >/dev/null
     dump dns-pairs default >/dev/null
@@ -790,16 +842,16 @@ for _ in 1 2 3; do
     target_b_mark=$(mark target-b)
     name=$(fresh)
     lookup "$name" >/dev/null
-    [ "$(held)" -ge 1 ] && break
+    held_by_401 && break
 done
-[ "$(held)" -ge 1 ] || fail "target-a's pair was not held after its 401"
+held_by_401 || fail "target-a's pair was not held by its 401; the holds: $(holds | paste -sd, -)"
 asked target-b "$name" "$target_b_mark" || fail "after target-a's new key, the other pair did not carry $name"
-ok "target-a's key rotated: the other pair carried the name ($(way)), held $(held)"
+ok "target-a's key rotated: the other pair carried the name ($(way)), target-a's held by its 401 ($(holds | paste -sd, -))"
 # The fetch, eight to ten seconds after the 401: the hold ends once the new key is in.
 released=""
 for _ in $(seq 1 30); do
     sleep 1
-    [ "$(held)" = 0 ] && { released=yes; break; }
+    no_401_hold && { released=yes; break; }
 done
 dump dns-refresh off >/dev/null
 [ -n "$released" ] || fail "target-a's pair stayed held: its new key was not fetched"

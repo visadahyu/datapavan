@@ -8,7 +8,14 @@
 //! nothing; the network's resolver last, and never in the strict setting. With "only this resolver" the user's
 //! resolver is the only step, and the network's resolver is never asked either. The network part learns only within a
 //! rung (which pair or endpoint answered last on this network, tried first next), never across rungs, and climbs back
-//! up as soon as a higher rung answers: a rung below is used only while every step above is held.
+//! up as soon as a higher rung answers: a rung below is used only while every step above is held, or on trial.
+//!
+//! **On trial.** A step whose hold has ended is on trial until it answers: it is asked in its place, before the rungs
+//! below, but where a way below is known to answer (its rung has answered since any rung above did, and the step has not
+//! failed since), the lookup goes on to that way once the steps on trial have had [`TRIAL`] together and holds them again
+//! ([`Ladder::overdue`]). What they still say counts: a late answer ends the hold ([`Ladder::release`]). Until 2026-12-23 a lookup waited out every
+//! step whose hold had ended, on a network that still dropped them 4.5 s three times over, 11.5 s in all, before the way
+//! that had answered the lookup before (CI run 51251202579).
 //!
 //! **Holds.** A step that timed out, or was refused, or answered with an error, is held for a short back-off,
 //! doubling from [`BACKOFF_FIRST`] to [`BACKOFF_MOST`]; one whose connection was reset or whose answer was
@@ -33,6 +40,10 @@ use std::time::{Duration, Instant};
 pub const BACKOFF_FIRST: Duration = Duration::from_secs(5);
 /// The longest back-off.
 pub const BACKOFF_MOST: Duration = Duration::from_secs(60);
+/// How long the steps on trial have, together, before a lookup goes on to a way below that is known to answer: well past
+/// an ODoH exchange's 250 to 300 ms on a cold connection (ADR 0042, point 4), and as long as a lookup of no app waits
+/// before the tool's path (ADR 0058, decision 4).
+pub const TRIAL: Duration = Duration::from_secs(1);
 /// How long a step whose connection was reset, or whose answer was tampered with, is held.
 pub const HOLD_TAMPERED: Duration = Duration::from_secs(360);
 /// How long a pair whose target answered 401 is held while its key is fetched again, at most: the fetch, minutes
@@ -177,6 +188,9 @@ pub struct Ladder {
     holds: Vec<(Step, Hold)>,
     /// Within each rung, the step that answered last, by the rung's place.
     learned: [Option<Step>; 5],
+    /// Whether each rung, by its place, has answered since any rung above it last did: what a rung answered before that
+    /// says nothing of it now ([`Ladder::overdue`]).
+    carried: [bool; 5],
     /// Android says the network beneath is behind a captive portal: a reset or a certificate that does not check holds
     /// a step as a refusal does.
     portal: bool,
@@ -195,6 +209,7 @@ impl Default for Ladder {
         Self {
             holds: Vec::new(),
             learned: [None; 5],
+            carried: [false; 5],
             portal: false,
             validated: true,
             clears_at_validation: true,
@@ -241,6 +256,30 @@ impl Ladder {
         steps
     }
 
+    /// Whether `step` is on trial at `now`: its hold has ended, and it has not answered since.
+    #[must_use]
+    pub fn on_trial(&self, step: Step, now: Instant) -> bool {
+        self.hold(step).is_some_and(|h| h.until <= now)
+    }
+
+    /// The steps `asked`, on trial, have not answered this lookup within [`TRIAL`], and `rest` is what is left of its plan:
+    /// the place in it of the first way known to answer, for the lookup to go on to, and the steps asked are held again
+    /// at `now`, as after a timeout. A way is known to answer where its rung has answered since any rung above it did.
+    /// Without such a way nothing is held and nothing changes: the lookup waits on, since what is below may answer no
+    /// better. So it does where one of the steps asked has no hold any more: it has answered another lookup since.
+    pub fn overdue(&mut self, asked: &[Step], rest: &[Step], now: Instant) -> Option<usize> {
+        if asked.iter().any(|s| self.hold(*s).is_none()) {
+            return None;
+        }
+        let known = rest
+            .iter()
+            .position(|s| self.carried[s.rung() as usize] && self.learned(s.rung()) == Some(*s))?;
+        for &step in asked {
+            self.failed(step, Failure::Timeout, now);
+        }
+        Some(known)
+    }
+
     /// Whether the network's resolver may answer a name of the internet now: outside the strict setting and
     /// "only this resolver" only.
     #[must_use]
@@ -251,9 +290,11 @@ impl Ladder {
     /// `step` failed by `failure` at `now`. Behind a captive portal, a reset or a certificate that does not check holds
     /// the step as a refusal does, from [`BACKOFF_FIRST`] doubling to [`BACKOFF_MOST`], not [`HOLD_TAMPERED`]: a
     /// portal does that to every connection, and the network is the one that says it is behind one. A 401 holds as
-    /// anywhere: it is the target's own answer, inside TLS, which no portal can give. A hold still running that would
-    /// end later than this failure's stays as it is: the failure is of an attempt already on its way when the step was
-    /// held, and says nothing new (a 401's hold is never cut to a timeout's).
+    /// anywhere: it is the target's own answer, inside TLS, which no portal can give. A hold still running stays as it
+    /// is, but for a reset or a 401 that holds longer: the failure is of an attempt already on its way when the step was
+    /// held, and says nothing new. It neither cuts the hold short (a 401's to a timeout's) nor doubles it: until
+    /// 2026-12-23 an app's A and AAAA lookups that failed together held a step 10 s for one outage, and five lookups at
+    /// once a minute (CI run 51237755030).
     pub fn failed(&mut self, step: Step, failure: Failure, now: Instant) {
         let failure = if self.portal && failure == Failure::Tampered {
             Failure::Refused
@@ -262,7 +303,8 @@ impl Ladder {
         };
         let running = self.hold(step).filter(|h| h.until > now).map(|h| h.until);
         let before = self.hold(step).map(|h| h.backoff);
-        let hold = if failure == Failure::Tampered || failure == Failure::Key {
+        let longer = failure == Failure::Tampered || failure == Failure::Key;
+        let hold = if longer {
             Hold {
                 until: now
                     + if failure == Failure::Key {
@@ -281,7 +323,7 @@ impl Ladder {
                 key: false,
             }
         };
-        if running.is_some_and(|until| until >= hold.until) {
+        if running.is_some_and(|until| !longer || until >= hold.until) {
             return;
         }
         self.holds.retain(|(s, _)| *s != step);
@@ -310,10 +352,14 @@ impl Ladder {
         }
     }
 
-    /// `step` answered: it is no longer held, it is tried first within its rung, and it is the way now.
+    /// `step` answered: it is no longer held, it is tried first within its rung, and it is the way now. What the rungs
+    /// below answered before is old from here on.
     pub fn answered(&mut self, step: Step) {
         self.holds.retain(|(s, _)| *s != step);
-        self.learned[step.rung() as usize] = Some(step);
+        let rung = step.rung() as usize;
+        self.learned[rung] = Some(step);
+        self.carried[rung] = true;
+        self.carried[rung + 1..].fill(false);
         self.now = Now::Way(step);
     }
 
@@ -381,6 +427,7 @@ impl Ladder {
         self.holds.clear();
         self.clears_at_validation = true;
         self.learned = [None; 5];
+        self.carried = [false; 5];
         self.now = Now::Unknown;
         self.epoch = self.epoch.wrapping_add(1);
     }
@@ -405,6 +452,14 @@ impl Ladder {
     #[must_use]
     pub fn held(&self, now: Instant) -> usize {
         self.holds.iter().filter(|(_, h)| h.until > now).count()
+    }
+
+    /// Every hold at `now`, for the status: its step, whether it is a 401's, and how long it still lasts, none for a step
+    /// on trial.
+    pub fn holds(&self, now: Instant) -> impl Iterator<Item = (Step, bool, Duration)> {
+        self.holds
+            .iter()
+            .map(move |(s, h)| (*s, h.key, h.until.saturating_duration_since(now)))
     }
 }
 
@@ -522,11 +577,20 @@ mod tests {
             Step::Pair(0),
             "back after 5 s"
         );
-        let mut last = at;
-        for i in 0..10 {
-            last = at + Duration::from_secs(i);
+        // Again each time its hold ends: 10, 20, 40 and 60 s, then 60 s each time.
+        let mut last = at + BACKOFF_FIRST;
+        for hold in [10, 20, 40, 60, 60, 60] {
             ladder.failed(Step::Pair(0), Failure::Timeout, last);
+            let ends = last + Duration::from_secs(hold);
+            assert_ne!(
+                ladder.plan(&setup(), last + Duration::from_secs(hold - 1))[0],
+                Step::Pair(0),
+                "held {hold} s"
+            );
+            assert_eq!(ladder.plan(&setup(), ends)[0], Step::Pair(0));
+            last = ends;
         }
+        ladder.failed(Step::Pair(0), Failure::Timeout, last);
         assert_ne!(
             ladder.plan(&setup(), last + Duration::from_secs(59))[0],
             Step::Pair(0)
@@ -599,12 +663,13 @@ mod tests {
             ],
             "the reset held 5 s, not six minutes; the 401 holds on"
         );
-        // Resets again double as refusals do, never past a minute.
+        // Resets again, each once the hold before has ended, double as refusals do, never past a minute.
         let mut last = after;
-        for i in 0..10 {
-            last = after + Duration::from_secs(i);
+        for hold in [10, 20, 40, 60] {
             ladder.failed(Step::Pair(0), Failure::Tampered, last);
+            last += Duration::from_secs(hold);
         }
+        ladder.failed(Step::Pair(0), Failure::Tampered, last);
         assert_ne!(
             ladder.plan(&setup(), last + Duration::from_secs(59))[0],
             Step::Pair(0)
@@ -666,6 +731,140 @@ mod tests {
                 .plan(&setup(), at + BACKOFF_MOST)
                 .contains(&Step::TargetDoh(0))
         );
+    }
+
+    /// CI run 51237755030: one outage met by several lookups at once is one failure. The failures of attempts already on
+    /// their way when the step was held leave its hold as it is, neither shorter nor doubled.
+    #[test]
+    fn lookups_that_fail_together_hold_a_step_as_one_failure() {
+        let mut ladder = Ladder::default();
+        let at = Instant::now();
+        for (i, failure) in [Failure::Refused, Failure::Refused, Failure::Timeout]
+            .into_iter()
+            .enumerate()
+        {
+            let soon = at + Duration::from_millis(40) * u32::try_from(i).unwrap_or(0);
+            ladder.failed(Step::Pair(0), failure, soon);
+        }
+        assert_eq!(
+            ladder.plan(&setup(), at + BACKOFF_FIRST)[0],
+            Step::Pair(0),
+            "5 s, not 10 or 20"
+        );
+        // A failure once the hold has ended is new, and doubles it.
+        let again = at + BACKOFF_FIRST;
+        ladder.failed(Step::Pair(0), Failure::Refused, again);
+        assert_ne!(
+            ladder.plan(&setup(), again + Duration::from_secs(9))[0],
+            Step::Pair(0)
+        );
+        assert_eq!(
+            ladder.plan(&setup(), again + Duration::from_secs(10))[0],
+            Step::Pair(0)
+        );
+    }
+
+    /// CI run 51251202579: a step is on trial from its hold's end until it answers. Overdue, the lookup goes on to the
+    /// first way known to answer, over steps on trial or never asked, and the steps asked are held again, doubled.
+    #[test]
+    fn steps_on_trial_give_way_to_a_way_known_to_answer_and_are_held_again() {
+        let mut ladder = Ladder::default();
+        let at = Instant::now();
+        assert!(!ladder.on_trial(Step::Pair(0), at), "never held");
+        for step in [Step::Pair(0), Step::Pair(1), Step::TargetDoh(0)] {
+            ladder.failed(step, Failure::Timeout, at);
+            assert!(!ladder.on_trial(step, at), "held");
+        }
+        ladder.answered(Step::Preset(5));
+        let after = at + BACKOFF_FIRST;
+        let plan = ladder.plan(&setup(), after);
+        assert_eq!(
+            plan,
+            [
+                Step::Pair(0),
+                Step::Pair(1),
+                Step::TargetDoh(0),
+                Step::TargetDoh(1),
+                Step::Preset(5),
+                Step::Preset(3)
+            ],
+            "asked in their place"
+        );
+        assert!(ladder.on_trial(Step::Pair(0), after));
+        assert!(!ladder.on_trial(Step::TargetDoh(1), after), "never held");
+        assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), Some(2));
+        assert_eq!(ladder.held(after), 2, "those asked, not those passed over");
+        assert!(ladder.on_trial(Step::TargetDoh(0), after));
+        assert!(
+            !ladder
+                .plan(&setup(), after + Duration::from_secs(9))
+                .contains(&Step::Pair(0)),
+            "doubled"
+        );
+        // A late answer ends the hold: the pair comes first again, no longer on trial.
+        ladder.release(Step::Pair(0));
+        assert!(!ladder.on_trial(Step::Pair(0), after));
+        assert_eq!(ladder.plan(&setup(), after)[0], Step::Pair(0));
+    }
+
+    /// A step without a hold has answered another lookup since this one asked it: the lookup waits on for it, and nothing
+    /// is held.
+    #[test]
+    fn a_step_that_answered_another_lookup_is_not_held_again() {
+        let mut ladder = Ladder::default();
+        let at = Instant::now();
+        for step in [Step::Pair(0), Step::Pair(1)] {
+            ladder.failed(step, Failure::Timeout, at);
+        }
+        ladder.answered(Step::Preset(5));
+        let after = at + BACKOFF_FIRST;
+        let plan = ladder.plan(&setup(), after);
+        ladder.release(Step::Pair(1));
+        assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), None);
+        assert_eq!(ladder.held(after), 0);
+        // With each of them still on trial, the lookup goes on.
+        ladder.failed(Step::Pair(1), Failure::Timeout, at);
+        assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), Some(2));
+        assert_eq!(ladder.held(after), 2);
+    }
+
+    /// A way below that answered before the pairs last did is not known to answer now: it counts again once it has.
+    #[test]
+    fn a_way_below_is_known_only_by_what_it_answered_since_the_way_above() {
+        let mut ladder = Ladder::default();
+        let at = Instant::now();
+        ladder.answered(Step::Preset(5));
+        ladder.answered(Step::Pair(0));
+        ladder.failed(Step::Pair(0), Failure::Timeout, at);
+        ladder.failed(Step::Pair(1), Failure::Timeout, at);
+        let after = at + BACKOFF_FIRST;
+        let plan = ladder.plan(&setup(), after);
+        assert_eq!(plan[4], Step::Preset(5), "still tried first in its rung");
+        assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), None);
+        ladder.answered(Step::Preset(5));
+        assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), Some(2));
+        // An answer lower down leaves a rung above it as it was; a change of network forgets both.
+        ladder.answered(Step::TargetDoh(1));
+        ladder.answered(Step::Preset(3));
+        assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), Some(1));
+        ladder.reset();
+        ladder.failed(Step::Pair(0), Failure::Timeout, at);
+        assert_eq!(ladder.overdue(&plan[..1], &plan[2..], after), None);
+    }
+
+    /// With no way below known to answer, as after an outage of everything, nothing is held and the lookup waits on.
+    #[test]
+    fn steps_on_trial_are_waited_for_where_no_way_below_is_known_to_answer() {
+        let mut ladder = Ladder::default();
+        let at = Instant::now();
+        ladder.answered(Step::Preset(5));
+        ladder.failed(Step::Preset(5), Failure::Timeout, at);
+        ladder.failed(Step::Pair(0), Failure::Timeout, at);
+        let after = at + BACKOFF_FIRST;
+        let plan = ladder.plan(&setup(), after);
+        assert_eq!(ladder.overdue(&plan[..1], &plan[1..], after), None);
+        assert_eq!(ladder.held(after), 0);
+        assert!(ladder.on_trial(Step::Pair(0), after), "still on trial");
     }
 
     /// 2026-12-11: on a network Android never validated, a censor that dropped ODoH had every lookup wait out the

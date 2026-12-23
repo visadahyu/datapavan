@@ -28,7 +28,7 @@ use crate::Number;
 use crate::catalogue::{Catalogue, Endpoint, Protocol, Url, dot_url};
 use crate::dnscache::DnsCache;
 use crate::hygiene::{self, Asked};
-use crate::ladder::{Choose, Failure, Ladder, Now, Setup, Step};
+use crate::ladder::{Choose, Failure, Ladder, Now, Setup, Step, TRIAL};
 use crate::odoh::{self, TargetKey};
 use crate::packet;
 use crate::socks5::Credentials;
@@ -566,7 +566,7 @@ impl Resolver {
     pub(super) fn status(&self) -> String {
         let config = self.config();
         let now = Instant::now();
-        let (way, portal, validated, held) = {
+        let (way, portal, validated, held, holds) = {
             let ladder = lock(&self.ladder);
             let way = match (ladder.now(), &config) {
                 (_, None) => "off".to_owned(),
@@ -579,7 +579,27 @@ impl Resolver {
                     format!("failing {}", now.duration_since(since).as_secs())
                 }
             };
-            (way, ladder.portal(), ladder.validated(), ladder.held(now))
+            // Each step held, the hold's kind and what is left of it, 0 for a step on trial: why a lookup went by the way
+            // it did, for the checks and their evidence (CI run 51237755030's hold was not the 401 its check took it for).
+            let mut holds = String::new();
+            if let Some(config) = &config {
+                for (step, key, left) in ladder.holds(now) {
+                    let _ = write!(
+                        holds,
+                        "{} {} {};",
+                        config.name(step),
+                        if key { "key" } else { "failed" },
+                        left.as_secs() + u64::from(left.subsec_nanos() > 0)
+                    );
+                }
+            }
+            (
+                way,
+                ladder.portal(),
+                ladder.validated(),
+                ladder.held(now),
+                holds,
+            )
         };
         let c = &self.counts;
         let n = |a: &AtomicU64| a.load(Ordering::Relaxed);
@@ -604,13 +624,14 @@ impl Resolver {
             );
         }
         format!(
-            "way {way}\nstrict {}\nvalidated {}\nportal {}\nheld {}\nanswers odoh {} doh {} dot {} network {} failed {} \
+            "way {way}\nstrict {}\nvalidated {}\nportal {}\nheld {}\nholds {}\nanswers odoh {} doh {} dot {} network {} failed {} \
              local {} stale {} cached {}\nunnamed encrypted {} tool {} plain {} failed {}\nunnamed-tunnel {}\nsearch {}\n\
              {latency}",
             u8::from(config.as_ref().is_some_and(|c| c.strict)),
             u8::from(validated),
             u8::from(portal),
             held,
+            holds,
             n(&c.odoh),
             n(&c.doh),
             n(&c.dot),
@@ -1110,8 +1131,9 @@ impl Counters {
 /// Asks the encrypted ways for `asked` by the ladder, directly or (with `tool`) every step through the user's
 /// tool: the resolver's answer (ID 0) and the step that gave it, or `None` when none answered by the deadline.
 /// The two pairs of ODoH are hedged: the second is asked [`HEDGE`] after the first, unless the first failed
-/// sooner. Any other step is asked once the one before it failed. Directly, the ladder holds the pairs through the
-/// tool while a chain is on.
+/// sooner. Steps on trial (their hold has ended, and they have not answered since) that have not answered within
+/// [`TRIAL`] give way to the first way below that is known to answer, if any ([`Ladder::overdue`]). Any other step is
+/// asked once the one before it failed. Directly, the ladder holds the pairs through the tool while a chain is on.
 async fn resolve(
     shared: &Arc<Shared>,
     config: &Arc<DnsConfig>,
@@ -1133,12 +1155,16 @@ async fn resolve_with(
     // Through the tool: every step, in order, none held (the tool's network is not the network beneath), and
     // nothing recorded. Directly, the ladder's epoch with its plan: what each step gives is recorded only while the
     // network is the one it was planned on (Ladder::epoch), and while `config` is still the resolver's (current).
-    let (plan, epoch) = if tool.is_some() {
-        (config.setup(false).steps_through_tool(), None)
+    let (mut plan, trial, epoch) = if tool.is_some() {
+        (config.setup(false).steps_through_tool(), Vec::new(), None)
     } else {
         let setup = config.setup(tool_pairs);
         let ladder = lock(&shared.resolver.ladder);
-        (ladder.plan(&setup, Instant::now()), Some(ladder.epoch()))
+        let now = Instant::now();
+        let plan = ladder.plan(&setup, now);
+        let mut trial = plan.clone();
+        trial.retain(|step| ladder.on_trial(*step, now));
+        (plan, trial, Some(ladder.epoch()))
     };
     let through = tool.map(|chain| Through {
         proxy: chain.proxy,
@@ -1151,25 +1177,32 @@ async fn resolve_with(
         LOOKUP_DEADLINE
     });
     tokio::pin!(deadline);
-    let mut running = JoinSet::new();
+    let mut attempts = Attempts::default();
     let mut next = 0;
-    let start = |running: &mut JoinSet<_>, step: Step| {
+    let start = |attempts: &mut Attempts, step: Step| {
         let (shared, config, asked) = (Arc::clone(shared), Arc::clone(config), asked.clone());
         let through = through.clone();
-        running.spawn(async move {
+        if trial.contains(&step) {
+            attempts.tries(step);
+        }
+        attempts.running.spawn(async move {
             let got = attempt(&shared, &config, step, &asked, through).await;
+            learn(&shared, &config, epoch, |ladder| match &got {
+                Ok(_) => ladder.release(step),
+                Err(failure) => ladder.failed(step, *failure, Instant::now()),
+            });
             (step, got)
         });
     };
     if let Some(&first) = plan.first() {
-        start(&mut running, first);
+        start(&mut attempts, first);
         next = 1;
     }
-    while !running.is_empty() {
+    while !attempts.running.is_empty() {
         let hedgeable = next < plan.len()
             && matches!(plan[next - 1], Step::Pair(_))
             && matches!(plan[next], Step::Pair(_))
-            && running.len() == 1;
+            && attempts.running.len() == 1;
         let hedge = async {
             if hedgeable {
                 tokio::time::sleep(HEDGE).await;
@@ -1177,50 +1210,125 @@ async fn resolve_with(
                 std::future::pending::<()>().await;
             }
         };
+        let overdue = attempts.overdue().filter(|_| next < plan.len());
+        let overdue = async {
+            match overdue {
+                Some(at) => tokio::time::sleep_until(at).await,
+                None => std::future::pending().await,
+            }
+        };
         tokio::select! {
-            () = &mut deadline => return None,
+            () = &mut deadline => {
+                // What the deadline cuts off runs on and is held once it fails ([`Attempts`]): until 2026-12-23 it never
+                // was, and the next try waited it out again (CI run 51251202579).
+                return None;
+            }
             () = hedge => {
-                start(&mut running, plan[next]);
+                start(&mut attempts, plan[next]);
                 next += 1;
             }
-            Some(done) = running.join_next() => {
+            () = overdue => {
+                let known = learn(shared, config, epoch, |ladder| {
+                    ladder.overdue(&attempts.on_trial, &plan[next..], Instant::now())
+                });
+                if let Some(known) = known.flatten() {
+                    plan[next..=next + known].rotate_right(1);
+                    start(&mut attempts, plan[next]);
+                    next += 1;
+                } else {
+                    // No way below is known to answer: the steps on trial are waited for.
+                    attempts.overdue = None;
+                }
+            }
+            Some(done) = attempts.running.join_next() => {
                 let Ok((step, got)) = done else { continue };
-                match got {
-                    Ok(answer) => {
-                        if let Some(epoch) = epoch.filter(|_| current(shared, config)) {
-                            told(shared, |l| {
-                                if l.epoch() == epoch {
-                                    l.answered(step);
-                                }
-                            });
-                        }
-                        let counter = match step {
-                            Step::Pair(_) | Step::PairThroughTool(_) => &shared.resolver.counts.odoh,
-                            _ => match config.endpoint(step).map(|e| e.protocol) {
-                                Some(Protocol::Dot) => &shared.resolver.counts.dot,
-                                _ => &shared.resolver.counts.doh,
-                            },
-                        };
-                        Counters::add(counter);
-                        return Some((answer, step));
-                    }
-                    Err(failure) => {
-                        if let Some(epoch) = epoch.filter(|_| current(shared, config)) {
-                            let mut ladder = lock(&shared.resolver.ladder);
-                            if ladder.epoch() == epoch {
-                                ladder.failed(step, failure, Instant::now());
-                            }
-                        }
-                        if running.is_empty() && next < plan.len() {
-                            start(&mut running, plan[next]);
-                            next += 1;
-                        }
-                    }
+                attempts.on_trial.retain(|s| *s != step);
+                if let Ok(answer) = got {
+                    attempts.answered = true;
+                    answered(shared, config, epoch, step);
+                    return Some((answer, step));
+                }
+                if attempts.running.is_empty() && next < plan.len() {
+                    start(&mut attempts, plan[next]);
+                    next += 1;
                 }
             }
         }
     }
     None
+}
+
+/// `step` answered a lookup planned at `epoch` with `config` ([`learn`] says when that counts): it is the way now, and
+/// the answer is counted by its kind.
+fn answered(shared: &Shared, config: &Arc<DnsConfig>, epoch: Option<u64>, step: Step) {
+    if let Some(epoch) = epoch.filter(|_| current(shared, config)) {
+        told(shared, |l| {
+            if l.epoch() == epoch {
+                l.answered(step);
+            }
+        });
+    }
+    let counter = match step {
+        Step::Pair(_) | Step::PairThroughTool(_) => &shared.resolver.counts.odoh,
+        _ => match config.endpoint(step).map(|e| e.protocol) {
+            Some(Protocol::Dot) => &shared.resolver.counts.dot,
+            _ => &shared.resolver.counts.doh,
+        },
+    };
+    Counters::add(counter);
+}
+
+/// The attempts of one lookup under way. Each records what it says of its step as it ends ([`learn`]). Those still running
+/// when the lookup ends run on and record it too, but where another step's answer ended the lookup with no step on trial
+/// under way: a pair the hedge outran is then dropped, and records nothing. So a step on trial is held again, or freed by
+/// a late answer; and a lookup that ran out of its deadline, or that a tool's path answered first, still holds the ways
+/// that say nothing.
+#[derive(Default)]
+struct Attempts {
+    running: JoinSet<(Step, Result<Vec<u8>, Failure>)>,
+    /// The steps on trial among them.
+    on_trial: Vec<Step>,
+    /// When the steps on trial asked so far have had [`TRIAL`], from the first of them on.
+    overdue: Option<tokio::time::Instant>,
+    /// Whether one of them gave the lookup its answer.
+    answered: bool,
+}
+
+impl Attempts {
+    /// `step`, on trial, is asked now: its time runs with that of the steps on trial asked before it.
+    fn tries(&mut self, step: Step) {
+        self.on_trial.push(step);
+        let overdue = tokio::time::Instant::now() + TRIAL;
+        self.overdue.get_or_insert(overdue);
+    }
+
+    /// When the lookup should go on without the steps on trial: only while nothing else is under way.
+    fn overdue(&self) -> Option<tokio::time::Instant> {
+        self.overdue
+            .filter(|_| !self.on_trial.is_empty() && self.running.len() == self.on_trial.len())
+    }
+}
+
+impl Drop for Attempts {
+    fn drop(&mut self) {
+        if !self.answered || !self.on_trial.is_empty() {
+            self.running.detach_all();
+        }
+    }
+}
+
+/// Changes the ladder by what a lookup planned at `epoch` with `config` found, while the network is the one it was
+/// planned on ([`Ladder::epoch`]) and `config` is still the resolver's ([`current`]); `None`, and nothing changed,
+/// otherwise and for a lookup through the tool, which has no epoch.
+fn learn<T>(
+    shared: &Shared,
+    config: &Arc<DnsConfig>,
+    epoch: Option<u64>,
+    change: impl FnOnce(&mut Ladder) -> T,
+) -> Option<T> {
+    let epoch = epoch.filter(|_| current(shared, config))?;
+    let mut ladder = lock(&shared.resolver.ladder);
+    (ladder.epoch() == epoch).then(|| change(&mut ladder))
 }
 
 /// Whether `config` is still the resolver's. A lookup can read it before the user chooses another resolver and plan
@@ -1713,6 +1821,7 @@ async fn serve_connection(
 mod tests {
     use super::*;
     use crate::catalogue;
+    use crate::ladder::BACKOFF_FIRST;
     use crate::odoh::tests::{answer_as_target, target};
     use std::collections::HashMap;
     use std::net::Ipv4Addr;
@@ -1739,6 +1848,8 @@ mod tests {
         /// The relay that answers late, by host, and the target key pairs, by target host.
         keys: HashMap<String, ([u8; 32], Vec<u8>)>,
         late_relay: Mutex<Option<(String, u64)>>,
+        /// The servers whose packets the network drops: no direct connection opens, as the Kotlin side says after 2.5 s.
+        dropped: Mutex<Vec<&'static str>>,
         /// What every exchange through the tool does, whatever its carry, where set (ADR 0058's rungs).
         through: Mutex<Option<Does>>,
         /// How late every direct exchange answers, in milliseconds, where set.
@@ -1801,6 +1912,7 @@ mod tests {
                     .map(|(host, ikm)| ((*host).to_owned(), target(ikm)))
                     .collect(),
                 late_relay: Mutex::default(),
+                dropped: Mutex::default(),
                 through: Mutex::default(),
                 direct_late: Mutex::default(),
                 through_late: Mutex::default(),
@@ -1899,6 +2011,13 @@ mod tests {
                 return false;
             };
             let reply = self.reply(request);
+            if request.through.is_none() && lock(&self.dropped).contains(&request.host.as_str()) {
+                std::thread::spawn(move || {
+                    std::thread::sleep(Duration::from_millis(2_500));
+                    exchanges.complete(ticket, Reply::Failed(Failure::Timeout));
+                });
+                return true;
+            }
             let late = lock(&self.late_relay)
                 .clone()
                 .filter(|(host, _)| *host == request.host)
@@ -2617,6 +2736,15 @@ mod tests {
             .filter(|e| e.url.contains("targethost=target-a.test"))
             .count();
         assert_eq!(to_a, 1, "one 401, then the second pair alone");
+        // The status names the hold as a 401's: a check that takes any hold for one is wrong (CI run 51237755030).
+        assert!(
+            shared
+                .resolver
+                .status()
+                .contains("\nheld 2\nholds odoh-tool ra ta key 21600;odoh ra ta key 21600;\n"),
+            "{}",
+            shared.resolver.status()
+        );
         wait_for(|| lock(&shared.resolver.keys).iter().any(|(t, _)| *t == 0)).await;
         let fetched = fake.seen(Carry::Fetch);
         assert_eq!(fetched.len(), 1);
@@ -2631,7 +2759,7 @@ mod tests {
         );
         assert!(fetched[0].through.is_none());
         assert!(
-            shared.resolver.status().contains("\nheld 0\n"),
+            shared.resolver.status().contains("\nheld 0\nholds \n"),
             "the pair released"
         );
         shared.resolver.network_moved();
@@ -3308,5 +3436,279 @@ mod tests {
         );
         let _ = answer(&shared, &app_query("third.example.com", 1), false, None).await;
         assert!(fake.seen(Carry::Odoh).len() > asked);
+    }
+
+    /// The holds of `steps` ended a moment ago, after a timeout each: the steps are on trial.
+    fn put_on_trial(shared: &Shared, steps: &[Step]) {
+        let mut ladder = lock(&shared.resolver.ladder);
+        for &step in steps {
+            let before = Instant::now().checked_sub(BACKOFF_FIRST);
+            ladder.failed(
+                step,
+                Failure::Timeout,
+                before.unwrap_or_else(|| unreachable!("up for 5 s")),
+            );
+        }
+    }
+
+    const PAIRS_AND_TARGETS: [Step; 4] = [
+        Step::Pair(0),
+        Step::Pair(1),
+        Step::TargetDoh(0),
+        Step::TargetDoh(1),
+    ];
+
+    const DROPPED: [&str; 4] = ["relay-a.test", "relay-b.test", "doh-a.test", "doh-b.test"];
+
+    /// CI run 51251202579, Android 10: on a network that drops ODoH and the targets' own DoH, whose holds had all ended
+    /// at once, the lookup after five answered at once by a preset failed twice at its deadline and was answered after
+    /// 11.5 s. The preset is known to answer: each lookup that finds steps on trial is answered within about a second,
+    /// and holds what it asked again, so that no later one waits for the same step.
+    #[tokio::test(flavor = "current_thread")]
+    async fn dropped_ways_whose_holds_end_cost_a_lookup_a_second_not_its_deadline() {
+        let (shared, fake) = resolving("strict 1");
+        *lock(&fake.dropped) = DROPPED.to_vec();
+        put_on_trial(&shared, &PAIRS_AND_TARGETS);
+        lock(&shared.resolver.ladder).answered(Step::Preset(0));
+        let mut took = Vec::new();
+        for name in ["one", "two", "three", "four"] {
+            let started = Instant::now();
+            let query = app_query(&format!("{name}.example.com"), 1);
+            let (address, _) = read(answer(&shared, &query, false, None).await);
+            assert_eq!(address, Some(v4(10, 53, 3, 3)), "{name}, by the preset");
+            took.push(started.elapsed());
+        }
+        // The pairs; then the first target's own DoH; then the second's; then none is left to try.
+        for (i, took) in took.iter().enumerate().take(3) {
+            assert!(
+                (TRIAL..TRIAL * 2).contains(took),
+                "lookup {i} waited {took:?}"
+            );
+        }
+        assert!(
+            took[3] < TRIAL / 2,
+            "nothing on trial, and it waited {:?}",
+            took[3]
+        );
+        assert!(shared.resolver.status().contains("\nheld 4\n"));
+        // The attempts' own timeouts, after the lookups went on, are no second failure: 10 s from the first, not 20.
+        tokio::time::sleep(Duration::from_millis(1_700)).await;
+        let longest = lock(&shared.resolver.ladder)
+            .holds(Instant::now())
+            .map(|(_, _, left)| left)
+            .max();
+        assert!(
+            longest.is_some_and(|left| left < Duration::from_secs(10)),
+            "{longest:?}"
+        );
+        assert_eq!(fake.seen(Carry::Network).len(), 0);
+    }
+
+    /// A pair on trial that answers within its second carries the name, and nothing below is asked.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_pair_on_trial_that_answers_in_time_carries_the_name_alone() {
+        let (shared, fake) = resolving("pairs ra>ta");
+        *lock(&fake.late_relay) = Some(("relay-a.test".into(), 600));
+        put_on_trial(&shared, &[Step::Pair(0), Step::TargetDoh(0)]);
+        lock(&shared.resolver.ladder).answered(Step::Preset(0));
+        let query = app_query("www.example.com", 1);
+        let (address, _) = read(answer(&shared, &query, false, None).await);
+        assert_eq!(address, Some(v4(10, 53, 1, 1)));
+        assert_eq!(fake.seen(Carry::Doh).len(), 0, "no way below was asked");
+        let status = shared.resolver.status();
+        assert!(status.starts_with("way odoh ra ta\n"), "{status}");
+        assert!(
+            status.contains("\nheld 0\nholds doh-target ta failed 0;\n"),
+            "{status}"
+        );
+    }
+
+    /// What a pair on trial says after the lookup has ended counts: a late answer ends its hold, and it carries the next
+    /// name.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_late_answer_of_a_pair_on_trial_frees_it() {
+        let (shared, fake) = resolving("pairs ra>ta");
+        *lock(&fake.late_relay) = Some(("relay-a.test".into(), 1_400));
+        put_on_trial(&shared, &[Step::Pair(0)]);
+        lock(&shared.resolver.ladder).answered(Step::Preset(0));
+        let (address, _) =
+            read(answer(&shared, &app_query("one.example.com", 1), false, None).await);
+        assert_eq!(address, Some(v4(10, 53, 3, 3)));
+        assert!(
+            shared
+                .resolver
+                .status()
+                .contains("\nholds odoh ra ta failed 10;\n"),
+            "held meanwhile"
+        );
+        wait_for(|| shared.resolver.status().contains("\nholds \n")).await;
+        let (address, _) =
+            read(answer(&shared, &app_query("two.example.com", 1), false, None).await);
+        assert_eq!(address, Some(v4(10, 53, 1, 1)), "the pair again");
+        assert_eq!(fake.seen(Carry::Doh).len(), 1);
+    }
+
+    /// Likewise a reset that comes after the lookup has ended holds the pair for the reset's six minutes.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_late_reset_of_a_pair_on_trial_holds_it_as_a_reset() {
+        let (shared, fake) = resolving("pairs ra>ta");
+        fake.does(Carry::Odoh, Does::Fail(Failure::Tampered));
+        *lock(&fake.late_relay) = Some(("relay-a.test".into(), 1_300));
+        put_on_trial(&shared, &[Step::Pair(0)]);
+        lock(&shared.resolver.ladder).answered(Step::Preset(0));
+        let (address, _) =
+            read(answer(&shared, &app_query("one.example.com", 1), false, None).await);
+        assert_eq!(address, Some(v4(10, 53, 3, 3)));
+        let reset = "\nholds odoh ra ta failed 360;\n";
+        wait_for(|| shared.resolver.status().contains(reset)).await;
+        assert!(shared.resolver.status().contains(reset));
+    }
+
+    /// With no way below known to answer (after an outage of everything, all is on trial), the pair is waited for.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_slow_pair_on_trial_is_waited_for_where_no_way_below_is_known() {
+        let (shared, fake) = resolving("pairs ra>ta");
+        *lock(&fake.late_relay) = Some(("relay-a.test".into(), 1_600));
+        put_on_trial(
+            &shared,
+            &[Step::Pair(0), Step::TargetDoh(0), Step::Preset(0)],
+        );
+        let query = app_query("www.example.com", 1);
+        let (address, _) = read(answer(&shared, &query, false, None).await);
+        assert_eq!(address, Some(v4(10, 53, 1, 1)));
+        assert_eq!(fake.seen(Carry::Doh).len(), 0);
+        assert!(!shared.resolver.status().contains("odoh ra ta failed"));
+    }
+
+    /// Two names, the second begun while the first waits for a pair on trial. The pair's late answer to the first ends its
+    /// hold; when the second's own second is up the pair is no longer on trial, so it is waited for, and carries it.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_pair_freed_by_another_lookups_late_answer_is_waited_for() {
+        let (shared, fake) = resolving("pairs ra>ta");
+        *lock(&fake.late_relay) = Some(("relay-a.test".into(), 1_200));
+        put_on_trial(&shared, &[Step::Pair(0)]);
+        lock(&shared.resolver.ladder).answered(Step::Preset(0));
+        let (one, two) = (
+            app_query("one.example.com", 1),
+            app_query("two.example.com", 1),
+        );
+        let second = async {
+            tokio::time::sleep(Duration::from_millis(300)).await;
+            answer(&shared, &two, false, None).await
+        };
+        let (first, second) = tokio::join!(answer(&shared, &one, false, None), second);
+        assert_eq!(read(first).0, Some(v4(10, 53, 3, 3)));
+        assert_eq!(read(second).0, Some(v4(10, 53, 1, 1)), "by the pair");
+        assert_eq!(fake.seen(Carry::Doh).len(), 1, "for the first name alone");
+        assert!(shared.resolver.status().contains("\nholds \n"));
+    }
+
+    /// Likewise where the pair answers the first name within its second and the second name takes longer.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_pair_that_answered_another_lookup_in_time_is_waited_for() {
+        let (shared, fake) = resolving("pairs ra>ta");
+        *lock(&fake.late_relay) = Some(("relay-a.test".into(), 300));
+        put_on_trial(&shared, &[Step::Pair(0)]);
+        lock(&shared.resolver.ladder).answered(Step::Preset(0));
+        let (one, two) = (
+            app_query("one.example.com", 1),
+            app_query("two.example.com", 1),
+        );
+        let second = async {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            *lock(&fake.late_relay) = Some(("relay-a.test".into(), 1_400));
+            answer(&shared, &two, false, None).await
+        };
+        let (first, second) = tokio::join!(answer(&shared, &one, false, None), second);
+        assert_eq!(read(first).0, Some(v4(10, 53, 1, 1)));
+        assert_eq!(read(second).0, Some(v4(10, 53, 1, 1)));
+        assert_eq!(fake.seen(Carry::Doh).len(), 0);
+        assert!(shared.resolver.status().contains("\nholds \n"));
+    }
+
+    /// A preset that answered before the pair last did is not known to answer now: the pair on trial is waited for.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_way_below_that_answered_long_ago_does_not_end_a_trial() {
+        let (shared, fake) = resolving("pairs ra>ta");
+        *lock(&fake.late_relay) = Some(("relay-a.test".into(), 1_300));
+        lock(&shared.resolver.ladder).answered(Step::Preset(0));
+        lock(&shared.resolver.ladder).answered(Step::Pair(0));
+        put_on_trial(&shared, &[Step::Pair(0)]);
+        let query = app_query("www.example.com", 1);
+        let (address, _) = read(answer(&shared, &query, false, None).await);
+        assert_eq!(address, Some(v4(10, 53, 1, 1)));
+        assert_eq!(fake.seen(Carry::Doh).len(), 0);
+    }
+
+    /// A lookup of no app that the tool's path answers, while every encrypted way is silent, still holds the ways it asked
+    /// once they fail: the next one does not ask them again.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_lookup_the_tools_path_answers_holds_the_silent_ways() {
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        *lock(&fake.dropped) = [&DROPPED[..], &["p.test", "ta-dns.test"]].concat();
+        let direct_pairs = || {
+            let seen = fake.seen(Carry::Odoh);
+            seen.iter().filter(|e| e.through.is_none()).count()
+        };
+        let route = LookupRoute::Encrypted(Some(tool_chain()));
+        let one = app_query("one.example", 1);
+        let (address, _) = read(answer_unnamed(&shared, &one, false, &route).await);
+        assert!(address.is_some(), "by the tool");
+        assert_eq!(direct_pairs(), 2);
+        let both = || {
+            let status = shared.resolver.status();
+            status.contains("odoh ra ta failed 5;") && status.contains("odoh rb tb failed 5;")
+        };
+        // Their own 2.5 s: past the lookup's end, which came at about one.
+        wait_for(both).await;
+        assert!(both(), "{}", shared.resolver.status());
+        let two = app_query("two.example", 1);
+        let (address, _) = read(answer_unnamed(&shared, &two, false, &route).await);
+        assert!(address.is_some());
+        assert_eq!(direct_pairs(), 2, "held, not asked again");
+    }
+
+    /// A pair the hedge outran, not on trial, is dropped with the lookup and records nothing.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_pair_the_hedge_outran_is_not_held() {
+        let (shared, fake) = resolving("");
+        *lock(&fake.dropped) = vec!["relay-a.test"];
+        let query = app_query("www.example.com", 1);
+        let (address, _) = read(answer(&shared, &query, false, None).await);
+        assert_eq!(address, Some(v4(10, 53, 1, 2)));
+        tokio::time::sleep(Duration::from_millis(2_600)).await;
+        assert!(shared.resolver.status().contains("\nholds \n"));
+    }
+
+    /// The second is the trial's alone: while a pair that is not on trial is under way, however slow, the lookup waits for
+    /// it, and no way below is asked.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_pair_not_on_trial_keeps_its_time_beside_one_that_is() {
+        let (shared, fake) = resolving("");
+        *lock(&fake.dropped) = vec!["relay-a.test"];
+        *lock(&fake.late_relay) = Some(("relay-b.test".into(), 1_200));
+        put_on_trial(&shared, &[Step::Pair(0)]);
+        lock(&shared.resolver.ladder).answered(Step::Preset(0));
+        let query = app_query("www.example.com", 1);
+        let (address, _) = read(answer(&shared, &query, false, None).await);
+        assert_eq!(address, Some(v4(10, 53, 1, 2)), "the second pair");
+        assert_eq!(fake.seen(Carry::Doh).len(), 0);
+    }
+
+    /// CI run 51251202579: the step the deadline cuts off is held once its own time is out, so that the next try of
+    /// Android's, five seconds after the first, does not wait it out again from the start.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_step_the_deadline_cuts_off_is_held_when_it_fails() {
+        let (shared, fake) = resolving("strict 1");
+        *lock(&fake.dropped) = DROPPED.to_vec();
+        let started = Instant::now();
+        let (address, rcode) =
+            read(answer(&shared, &app_query("one.example.com", 1), false, None).await);
+        assert_eq!((address, rcode), (None, 2), "server failure");
+        assert!(started.elapsed() >= LOOKUP_DEADLINE);
+        assert!(!shared.resolver.status().contains("doh-target ta failed"));
+        wait_for(|| shared.resolver.status().contains("doh-target ta failed 5;")).await;
+        assert!(shared.resolver.status().contains("doh-target ta failed 5;"));
     }
 }
