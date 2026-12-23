@@ -41,6 +41,9 @@ KEEPS = {
     "number_instead_after": ["First save the backup codes", "leave SMS codes on", "Then turn off SMS codes"],
     "number_accounts_recovery": ["First set another way back", "Then remove your phone number"],
     "number_messengers_body": ["recovery e-mail address", "keep you out for days"],
+    # The PIN and the PUK in hand before the lock, and the operator's PIN not kept.
+    "number_pin_care": ["get the PIN and the PUK", "write both down", "Do not guess it", "three wrong tries"],
+    "number_pin_after": ["change the PIN to one of your own", "each time it starts", "no calls and no SMS until you enter it"],
     # Airplane mode alone does not end the phone's contact with its operator: Wi-Fi calling goes on.
     "number_signs_airplane": ["mobile radio", "Wi-Fi can still go through your operator", "turn Wi-Fi off"],
 }

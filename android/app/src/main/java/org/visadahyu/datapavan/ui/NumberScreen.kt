@@ -102,6 +102,7 @@ internal val NUMBER_SECTIONS = listOf(
             NumberPart.Paragraph(R.string.number_pin_body),
             NumberPart.Paragraph(R.string.number_pin_where),
             NumberPart.Paragraph(R.string.number_pin_care),
+            NumberPart.Paragraph(R.string.number_pin_after),
             NumberPart.SecuritySettings,
         ),
     ),

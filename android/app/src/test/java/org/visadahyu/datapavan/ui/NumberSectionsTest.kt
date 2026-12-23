@@ -44,8 +44,9 @@ class NumberSectionsTest {
     }
 
     @Test
-    fun `the way to set the SIM's PIN comes after the warning about wrong tries`() {
+    fun `the way to set the SIM's PIN comes after the warning about wrong tries and what to do next`() {
         val section = NUMBER_SECTIONS.single { it.title == R.string.number_pin_title }
-        assertTrue(section.parts.indexOf(NumberPart.SecuritySettings) > section.parts.indexOf(NumberPart.Paragraph(R.string.number_pin_care)))
+        val care = listOf(R.string.number_pin_care, R.string.number_pin_after).map { NumberPart.Paragraph(it) }
+        assertEquals(care + NumberPart.SecuritySettings, section.parts.takeLast(3))
     }
 }

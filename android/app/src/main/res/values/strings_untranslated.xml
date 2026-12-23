@@ -125,7 +125,8 @@
     <string name="number_pin_title">A PIN for your SIM</string>
     <string name="number_pin_body">With a PIN, a SIM that is taken out of your phone gets no codes in another phone until the PIN is entered. It does not stop a SIM swap, since that uses a new SIM, without your PIN.</string>
     <string name="number_pin_where">You turn it on in Android\'s security settings, where the lock of the SIM is. It can be under a page with more settings.</string>
-    <string name="number_pin_care">Android first asks for the PIN that the SIM has now, which comes from your operator. Do not guess it. After three wrong tries the SIM is locked until you enter its PUK, a longer code that you get from your operator. After too many wrong tries of the PUK, the SIM cannot be used again.</string>
+    <string name="number_pin_care">Before you turn it on, get the PIN and the PUK from your operator and write both down. The PUK is a longer code. Android asks for the PIN that the SIM has now. Do not guess it: after three wrong tries the SIM is locked until you enter the PUK. After too many wrong tries of the PUK, the SIM cannot be used again.</string>
+    <string name="number_pin_after">After you turn it on, change the PIN to one of your own, in the same place. Some operators give every SIM the same PIN, and anyone can look it up. From then on the phone asks for the PIN each time it starts, and gets no calls and no SMS until you enter it.</string>
     <string name="number_can_title">What an operator and a SIM can do</string>
     <string name="number_can_cell">The operator can tell roughly where your phone is, by its cells, whenever the phone is on its network.</string>
     <string name="number_can_sms">It can read your SMS, and see whom you call and when.</string>

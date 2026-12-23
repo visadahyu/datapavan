@@ -30,6 +30,7 @@ Each row is one string of the page and the sources that carry it, by their keys 
 | `number_pin_body` | etsi-102221 |
 | `number_pin_where` | aosp-settings |
 | `number_pin_care` | etsi-102221, aosp-settings, aosp-keyguard |
+| `number_pin_after` | google-sim, aosp-settings, etsi-102221 |
 | `number_can_cell` | eff-location |
 | `number_can_sms` | eff-others, cisa-2024 |
 | `number_can_copy` | fbi-2022, blackhat-2016 |
@@ -66,6 +67,7 @@ Each row is one string of the page and the sources that carry it, by their keys 
 | fcc-2023 | FCC, Report and Order FCC 23-95, 2023 | https://www.govinfo.gov/content/pkg/FR-2023-12-08/html/2023-26338.htm | 2026-12-23 |
 | google-2sv | Google, Turn on 2-Step Verification | https://support.google.com/accounts/answer/185839 | 2026-12-23 |
 | google-authenticator | Google, Get verification codes with Google Authenticator | https://support.google.com/accounts/answer/1066447 | 2026-12-23 |
+| google-sim | Google, Protect your SIM with a PIN | https://support.google.com/android/answer/15146908 | 2026-12-23 |
 | nist-63b | NIST SP 800-63B-4, section 3.1.3.3 | https://pages.nist.gov/800-63-4/sp800-63b.html | 2026-12-23 |
 | signal-pin | Signal, Signal PIN | https://support.signal.org/hc/en-us/articles/360007059792-Signal-PIN | 2026-12-23 |
 | soups-2020 | Lee, Kaiser, Mayer and Narayanan, SOUPS 2020 (the abstract) | https://www.usenix.org/conference/soups2020/presentation/lee | 2026-11-14 |
@@ -88,6 +90,9 @@ Each row is one string of the page and the sources that carry it, by their keys 
   registered with the operator over Wi-Fi (IWLAN) while it is on (`ServiceStateTracker.processIwlanRegistrationInfo`), so
   calls and SMS can go through and the operator sees that the phone is there. The page says so. EFF's page on location says
   that nothing hides a phone from its operator while it is on, has a SIM and transmits. Read, not run on a phone.
+- **A PIN that the phone keeps itself.** Android 17's source has a mode in which the phone sets the SIM's PIN and enters it
+  (`sim_pin_protection_mode_automatic` in Settings' strings). Whether a phone shows it is not known, so the page does not
+  speak of it.
 - The help pages of the services change. `HELP_PAGES_READ` in `NumberScreen.kt` is the date the page shows; whoever reads
   the pages again moves it and the dates above together, and the check fails until they agree.
 
