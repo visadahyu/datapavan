@@ -580,8 +580,9 @@ by a second reading). The network part asked Android for no start either (`START
     (`AppErrors`, read in 15); here it showed one and said nothing of the kind. That rule forgets the first crash at each start that is not
     marked as the background's (`FLAG_FROM_BACKGROUND`), and a service's restart is not: it is met where a broadcast starts the process.
     From Android 12 on twelve crashes in twelve hours give a process up as well. Nor was a restart put off by 30 minutes, as after a second
-    crash: Android writes down each one that it plans, and wrote none. *Inferred, not shown:* the process ended before its service had
-    begun in it, so that Android had none to make again.
+    crash: Android writes down each one that it plans, and wrote none. What it had done: the second process ended before its service had
+    begun in it, and the service went on waiting for a process that nobody started. As the lab opened the network screen 65 s later,
+    Android made it in that new process, a second after it began, and it asked for the tunnel.
   - *Read,* the same: **in a process given up Android runs no job, on any version** (`JobSchedulerService`, which asks `isAppBad`; 10 to 17). So
     the job, then the network part's own, would not come in one, though in that run it was not given up.
   - So the job runs in a process of its own, `:returns`, which holds nothing else and lives for the job alone; a binding by the app
