@@ -1087,6 +1087,52 @@ vpn_owned_by() {
     grep -qE -- "$(vpn_owner_pattern "$1")" <<<"$2"
 }
 
+# Whether Android lists a VPN of the package $1's, from one look at the phone: 0 where it does; 1 where it was read and
+# lists none; 2 where it could not be read, for want of the package's UID or of a dump that says its default network.
+# Only the lines of the VPNs' own networks are looked at. What was read stays in $VPN_READ, for the failure to say.
+# One look decides: a wait is `within SECONDS vpn_up || fail "...: $VPN_READ"`, never a loop that ends on one look and a
+# second look straight after it. On CI run 51326479041 (Android 14) the loop had seen the tunnel, the look after it had
+# not, and nothing said what either had read. scripts/vpn-up-test.sh holds every script to this.
+VPN_READ="nothing yet"
+vpn_is_up() {
+    local listed uid dumped vpns
+    listed=$(adb shell cmd package list packages -U "$1" </dev/null 2>&1 | tr -d '\r') || true
+    uid=$(sed -n "s/^package:$1 uid:\([0-9]*\)$/\1/p" <<<"$listed")
+    dumped=$(adb shell dumpsys connectivity </dev/null 2>&1 | tr -d '\r') || true
+    vpns=$(grep -E 'ni\{(VPN |\[type: VPN)' <<<"$dumped" || true)
+    VPN_READ="$1 has the UID ${uid:-none, from \"$(head -c 200 <<<"$listed" | tr '\n' ' ')\"}; dumpsys connectivity gave $(grep -c . <<<"$dumped" || true) lines"
+    if grep -q '^Active default network: ' <<<"$dumped"; then
+        VPN_READ+=", the default network $(sed -n 's/^Active default network: //p' <<<"$dumped" | sed -n 1p), VPNs: "
+        VPN_READ+=$(grep -oE 'network\{[0-9]+\}|ni\{[^}]{0,80}\}?|(OwnerUid|EstablishingAppUid): [0-9]+' <<<"$vpns" | paste -sd ' ' || true)
+        [ -n "$vpns" ] || VPN_READ+=none
+    else
+        VPN_READ+=" and no default network's, the last \"$(tail -n 1 <<<"$dumped" | cut -c1-200)\""
+    fi
+    if vpn_owned_by "$uid" "$vpns"; then return 0; fi
+    if [ -n "$uid" ] && grep -q '^Active default network: ' <<<"$dumped"; then return 1; fi
+    return 2
+}
+
+# True when the phone was read and lists no VPN of the package $1's: a look that read nothing is not one that saw it gone.
+vpn_is_down() {
+    local status=0
+    vpn_is_up "$1" || status=$?
+    [ "$status" = 1 ]
+}
+
+# True when the VPN of the package $1, seen up before, still is: for a check that wants the tunnel to stay. The first look
+# that was read decides, so a tunnel that went is not waited for; a look that read nothing is made again, twice at most.
+vpn_still_up() {
+    local status
+    for _ in 1 2 3; do
+        status=0
+        vpn_is_up "$1" || status=$?
+        [ "$status" = 2 ] || return "$status"
+        sleep 1
+    done
+    return 2
+}
+
 # What `adb shell cmd wifi status` prints. Android 10 has no `cmd wifi status` (2026-12-09, seen on dp-api29): there the
 # two lines the checks read are made from `dumpsys wifi`, "Wifi is enabled" (or disabled) from its first line, and
 # 'Wifi is connected to "SSID"' from mWifiInfo's SSID once its supplicant state is COMPLETED.
@@ -1413,16 +1459,52 @@ screen_has_holding() {
     grep -q "text=\"[^\"]*$1" <<<"$screen"
 }
 
-# Taps the element of a new dump whose text holds $1, as a row of the network part's "Now", whose texts the screen may
-# read as one; the isolates around a package name are dropped first.
+# Taps the element whose text holds $1, as a row of the network part's "Now", whose texts the screen may read as one; the
+# isolates around a package name are dropped first. scripts/tap-holding-test.sh holds it to what follows.
+# - Where the screen does not show it, it is looked for from the list's top down, by drag_up's half screens, which do not
+#   fling: what "Now" says above its rows pushes them below the first screen (CI run 51326479041, Android 12: the section
+#   "Without the VPN" and the line on usage access), and network_now leaves the list at its top.
+# - No step is made on a dump that was not written, and the search ends where two half screens in a row changed nothing,
+#   the list's foot, or after 40.
+# - An element in the screen's lowest eighth, where the gesture bar takes a tap, is moved up first, once; one that the
+#   list's edge cuts is tapped where it shows (shown_part); one listed with empty bounds is scrolled to.
 tap_holding() {
-    local bounds
-    dump_screen || return 1
-    bounds=$(adb shell cat "$DUMP" | LC_ALL=C sed 's/\xe2\x81[\xa6-\xa9]//g' | grep -o "text=\"[^\"]*$1[^\"]*\"[^>]*bounds=\"[^\"]*\"" | sed -n 1p |
-        grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ') || return 1
-    [ -n "$bounds" ] || return 1
-    set -- $bounds
-    adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+    local bounds height screen last="" same=0 raised="" top="" read=0
+    height=$(adb shell wm size </dev/null | tr -d '\r' | sed -n 's/.*x\([0-9]*\)$/\1/p' | tail -1)
+    for _ in $(seq 1 40); do
+        if ! dump_screen || ! screen=$(adb shell cat "$DUMP" </dev/null 2>/dev/null) || [ -z "$screen" ]; then
+            sleep 1
+            continue
+        fi
+        read=$((read + 1))
+        bounds=$(LC_ALL=C sed 's/\xe2\x81[\xa6-\xa9]//g' <<<"$screen" | grep -o "text=\"[^\"]*$1[^\"]*\"[^>]*bounds=\"[^\"]*\"" | sed -n 1p |
+            grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | paste -sd ' ') || bounds=""
+        # shellcheck disable=SC2086 # the bounds are four words
+        [ -z "$bounds" ] || bounds=$(shown_part $bounds) || bounds=""
+        if [ -n "$bounds" ]; then
+            if [ -z "$raised" ] && [ "${bounds##* }" -gt $((height * 7 / 8)) ]; then
+                raised=1
+                drag_up
+                continue
+            fi
+            # shellcheck disable=SC2086 # as above
+            set -- $bounds
+            adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )) </dev/null
+            return
+        fi
+        if [ -z "$top" ]; then
+            top=1
+            scroll_to_top
+            sleep 1
+            continue
+        fi
+        if [ "$screen" = "$last" ]; then same=$((same + 1)); else same=0; fi
+        [ "$same" -lt 2 ] || break
+        last=$screen
+        drag_up
+    done
+    echo "tap_holding: nothing that holds $1 to tap in $read dumps, from the list's top down$([ "$same" -lt 2 ] || echo " to its foot")" >&2
+    return 1
 }
 
 # Waits until the audit overview shows, in any language, past its loading screen.

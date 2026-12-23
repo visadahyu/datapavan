@@ -322,12 +322,8 @@ uid_of() { adb shell cmd package list packages -U "$1" | tr -d '\r' | sed -n "s/
 # Android 10 (API 29) lists networks in a dump of another shape, which names a VPN's owner as EstablishingAppUid, not
 # OwnerUid (vpn_owner_pattern; 2026-12-09, seen on dp-api29), and does not let the shell ask `cmd wifi`: there, Wi-Fi's
 # state is read from the same dump (the unit S2's run there, once).
-vpn_up() {
-    local uid
-    uid=$(uid_of "$PKG")
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
-}
-vpn_down() { ! vpn_up; }
+vpn_up() { vpn_is_up "$PKG"; }
+vpn_down() { vpn_is_down "$PKG"; }
 wifi_connected() {
     if [ "$SDK_INT" -lt 30 ]; then
         grep -qE 'ni\{\[type: WIFI\[\], state: CONNECTED/CONNECTED.*InterfaceName: wlan0 ' <<<"$(adb shell dumpsys connectivity | tr -d '\r')"
@@ -570,14 +566,14 @@ vpn_start() {
     allow_vpn "$PKG" || { echo "Android did not take the VPN consent for $PKG" >&2; exit 1; }
     adb shell am force-stop "$PKG"
     start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-    within 30 vpn_up || { echo "the network part's tunnel did not come up" >&2; exit 1; }
+    within 30 vpn_up || { echo "the network part's tunnel did not come up: $VPN_READ" >&2; exit 1; }
     adb shell input keyevent KEYCODE_HOME
     VPN=on
     sleep 3
 }
 vpn_stop() {
     adb shell am force-stop "$PKG"
-    within 20 vpn_down || { echo "the network part's tunnel did not go down" >&2; exit 1; }
+    within 20 vpn_down || { echo "the network part's tunnel did not go down: $VPN_READ" >&2; exit 1; }
     VPN=off
     sleep 2
 }

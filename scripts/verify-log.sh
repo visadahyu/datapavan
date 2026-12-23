@@ -98,20 +98,14 @@ lock_sentence() {
 # its last reading, between the two, found none.
 start_network() {
     if [ -z "$(adb shell pidof "$PKG:network" </dev/null | tr -d '\r')" ]; then
-        within 10 vpn_down || fail "Android still lists the VPN of $PKG 10 s after its network process ended"
+        within 10 vpn_down || fail "Android still lists the VPN of $PKG 10 s after its network process ended: $VPN_READ"
     fi
     start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-    within 20 vpn_up || fail "the network part's tunnel did not come up"
+    within 20 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 }
-vpn_down() { ! vpn_up; }
+vpn_down() { vpn_is_down "$PKG"; }
 
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    local vpns
-    vpns=$(adb shell dumpsys connectivity | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' || true)
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$vpns"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 
 # Android's own count of the shell's traffic through the VPN, as "up down": the entries of the VPN's
 # network for UID 2000 (printed "type=17" from Android 12, "type=VPN" before), every bucket, all tags
@@ -181,8 +175,7 @@ else
 fi
 clear_log
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up"
+within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 echo "ok: the tunnel is up"
 # The network part's debug commands need its service running; the test starts from an empty log.
 network_dump log-wipe | grep -q '^log-wiped true$' || fail "the log could not be wiped before the test"
@@ -253,11 +246,10 @@ timeout 20 adb shell "sleep 8 | nc -w 10 $HOST $PORT" </dev/null >/dev/null 2>&1
 talking=$!
 within 6 more_tcp_flows || fail "the network part did not list the shell's open connection within 6 s, before the tunnel was to stop"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez stop true >/dev/null
-for _ in $(seq 1 20); do vpn_up || break; sleep 1; done
+within 25 vpn_down || fail "the tunnel did not stop: $VPN_READ"
 wait "$talking" 2>/dev/null || true
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up again"
+within 25 vpn_up || fail "the network part's tunnel did not come up again: $VPN_READ"
 stopped_flow_logged() { grep -qE "^log-record tcp $SHELL_UID $HOST:$PORT up=0 down=0 ended " <<<"$(network_dump log-today)"; }
 within 15 stopped_flow_logged || fail "a flow open when the tunnel stopped did not reach the log within 15 s"
 echo "ok: a flow open when the tunnel stops reaches the log"

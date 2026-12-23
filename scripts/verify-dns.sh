@@ -150,11 +150,7 @@ fail() {
     adb logcat -d -b crash 2>/dev/null | tail -30 >&2 || true
     exit 1
 }
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 # The network part's process when the tunnel first came up: from then on a step's result is said only while that same
 # process runs, with its engine (running).
 STARTED_PID=""
@@ -247,8 +243,7 @@ allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up"
+within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 STARTED_PID=$(network_process)
 [ -n "$STARTED_PID" ] || fail "the network part's tunnel came up with no process $PKG:network"
@@ -410,7 +405,7 @@ pid_after=$(adb shell pidof "$PKG:network" | tr -d '\r' || true)
 [ "$changed" = 1 ] && [ -n "$pid_after" ] && [ "$pid_after" = "$pid_before" ] ||
     fail "the network part did not survive a change of the network beneath with a DoT connection open (process $pid_before, now ${pid_after:-none})"
 no_crash_since "$change_mark" || fail "$(crash_said $? verify-dns.sh "$PKG"), at the change of the network beneath"
-vpn_up || fail "the tunnel went down at the change of the network beneath"
+vpn_still_up "$PKG" || fail "the tunnel went down at the change of the network beneath: $VPN_READ"
 [ "$open_after" = 0 ] ||
     fail "the DoT connections of the network before still took queries right after the change: '$(grep dot-connections <<<"$after_change")'"
 dot_mark=$(mark dot)

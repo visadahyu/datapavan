@@ -189,7 +189,7 @@ now_screens() {
             passed=1
             sleep 3
             capture now
-            for _ in 1 2 3 4; do screen_has_holding com.android.shell && break; swipe_up; done
+            for _ in 1 2 3 4 5 6 7 8; do screen_has_holding com.android.shell && break; drag_up; done
             screen_has_holding com.android.shell || { echo "SCREENSHOTS FAILED: no row in \"Now\" in $locale" >&2; exit 1; }
             capture now-row
             tap_holding com.android.shell || { echo "SCREENSHOTS FAILED: no row to open in $locale" >&2; exit 1; }
