@@ -77,6 +77,8 @@ final class HandoverTraffic {
     private final int gap;
     private final long until = SystemClock.elapsedRealtime() + MOST_MS;
     private volatile boolean halted;
+    /** The connection that {@code tcp-open} writes into now. */
+    private volatile Socket open;
     private volatile boolean resting;
     /** Since when, by the time since boot, the app has been without the VPN, as {@code udp-new} last found; 0 inside it. */
     private volatile long outside;
@@ -163,7 +165,18 @@ final class HandoverTraffic {
 
     static void halt(String name) {
         HandoverTraffic traffic = RUNNING.remove(name);
-        if (traffic != null) traffic.halted = true;
+        if (traffic == null) return;
+        traffic.halted = true;
+        // A write into a connection that nobody answers any more waits for minutes, and its case would never say what it did (run
+        // 51351879651, Android 12): closed from here, it ends. Not on the main thread, whose sockets Android refuses.
+        Socket open = traffic.open;
+        if (open != null) new Thread(() -> {
+            try {
+                open.close();
+            } catch (IOException e) {
+                // It is gone already.
+            }
+        }).start();
     }
 
     /** The case's traffic rests, or goes on again. */
@@ -431,6 +444,7 @@ final class HandoverTraffic {
     private void tcpOpen(Sum sum) {
         while (going()) {
             try (Socket socket = new Socket()) {
+                open = socket;
                 socket.setTcpNoDelay(true);
                 socket.connect(server, 1_000);
                 String way = way(socket.getLocalAddress());
