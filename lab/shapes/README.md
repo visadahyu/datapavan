@@ -104,7 +104,9 @@ tunnel, an engine that started afresh or flows that went another way, and the se
 `beside.tsv` has a line for each session: how many packets each counted, in how many seconds the two differ and by how much, and how much longer than the
 soonest the slowest packet took to leave. Directly, each datagram is set beside its own, and connections by their bytes, since the
 engine sends those on in packets of its own. In the WireGuard tunnel each packet is a message there, and only its padded length shows. This is
-asked before any rule is fitted to the engine's counts. No emulator has run it yet: its ways and ends are tried with stand-ins.
+asked before any rule is fitted to the engine's counts. The bytes of a connection may differ by a hundredth either way, since each side sends some
+again by itself. Run on 2026-12-22 on emulators of Android 11, 14 and 16: all 44 classes once on 14, some through the tunnel, a tool and worse links. Every
+datagram counted was in the capture and the other way round.
 
 ## Speech with nobody's voice
 
