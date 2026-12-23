@@ -1,16 +1,20 @@
 # Spike: Android's own count of an app's bytes, inside and outside the tunnel (BH4, December 2026)
 
-DESIGN §13.3's BH4 asks, before Advanced states a surplus, for a spike: does Android's own count of an app's bytes, read
-between two readings by [ADR 0025](../decisions/0025-guided-check-and-traffic-facts.md)'s method, let the product say that
-traffic went around its tunnel, on each Android version; and where it does not, that no surplus is stated there.
+DESIGN §13.3's BH4 asks whether Android's own count of an app's bytes, read between two readings by
+[ADR 0025](../decisions/0025-guided-check-and-traffic-facts.md)'s method, lets Advanced say what went outside its tunnel.
 
-**Status: the spike fails on the six versions it judged, and no surplus may be stated on any** (run 51009439922, 2026-12-22,
-Google's emulator images, no phone). Android 14 has no verdict, since its runner stopped answering, and so does not pass.
+**Status, 2026-12-23: Advanced says it in three parts, each as sure as it is** (the maintainer's decision of 2026-12-22):
 
-- **Why:** an app that sends faster than the tunnel takes in has packets dropped that Android has already counted. Android
-  then gives the app a share of another app's bytes, and the rule states 14 to 20 MB that never went around.
-- **What else the run found:** when Advanced sets its tunnel up again, apps inside send outside it, on all six versions. With
-  "Block connections without VPN" on, nothing of the lab's app did (below, "The gap when the tunnel is set up again").
+| | What is said | How sure |
+|---|---|---|
+| **1. Apps the user left out** | All of their traffic, on every version | Measured on Android 10 to 16: within 2.1 % of the server's count |
+| **2. The stretches without the tunnel** | How long, always; how much, where Android's count was read at both ends | Measured on Android 10 to 16 for a stop and a start by the user; not after a process's death or an update |
+| **3. While the tunnel runs** | "At least N went around the tunnel", from Android 12 on | **Not yet: its rule is fixed and has had no run.** On Android 10 and 11 it cannot be said |
+
+No part ever says that nothing went around. All of it is measured on Google's emulator images; no phone has run.
+
+The rule that part 3 began with failed on every version it was judged on (run 51009439922, "What the first rule did"). The new
+one was fixed on 2026-12-23, before the run that is to judge it.
 
 ## The questions
 
@@ -25,41 +29,140 @@ Google's emulator images, no phone). Android 14 has no verdict, since its runner
 
 ## Method
 
-### Three counts of the same traffic (`lab/byte-count/run.sh`)
+Advanced's debug build, unchanged, runs on an emulator with the lab's own apps (`lab/byte-count/fixture`): one stays inside the
+tunnel, one is left out of it, one reads the counts and is a second app inside, and one is updated in the run. They move made-up
+bytes to and from `lab/byte-count/server.py`, whose count is the truth. Beside it stand Android's count by the shell (`dumpsys
+netstats`, split into the VPN's network and those beneath, "outside"), Android's by the calls an app may make, and the tunnel's
+own, the IP bytes of each app in Advanced's connection log.
 
-Android's count by the shell (`dumpsys netstats`), split into the VPN's network and those beneath, "outside"; Android's by the
-call the product makes (`querySummary` for Wi-Fi and mobile data, ADR 0022, over one long period, ADR 0025), which has the
-outside alone; and the tunnel's own, the IP bytes of each app in Advanced's connection log, read before and after each reading
-of Android's. The truth is the lab server's own count. Advanced is its debug build, unchanged; no released APK changes.
+`lab/byte-count/run.sh` runs the cases and `lab/byte-count/check.py` judges them. Each expectation has a test that breaks it
+in each case it is judged in. A part of a run that is lost, cut or never judged makes it "not judged", and so does an error of
+the check's.
 
-`lab/byte-count/fixture` is one source under three packages: one app stays inside the tunnel, one is left out of it, and one
-only reads. They move made-up bytes to and from `lab/byte-count/server.py`. An operation that goes on says of each connection
-and datagram, by its local address, whether it left by the VPN or beside it, and the server counts the bytes by that.
+**Where:** `.github/workflows/bytes-spike.yml`, one job a version, each image pinned by `lab/byte-count/emulator-images.tsv`.
+A push starts nothing by itself. Android 17 is not run: its image does not hold up on GitHub's runners ([BH2's
+record](2026-12-bh2-sensor-log.md), "Where").
 
-### The rule (`lab/byte-count/check.py`, `Run.surplus`)
+## Part 1: the apps the user left out
 
-What went around the tunnel, received and sent apart, is at least: Android's count of the app outside, between two readings; less
-the tunnel's own count of the app, over a window that holds Android's at both ends; less what the tunnel carried for Android's
-services, and for each app that may have Android count its traffic under another (`UPDATE_DEVICE_STATS`), and Android does not
-count as theirs; less what the tunnel could name no app for. It is stated from 64 KB on, the design's own floor.
+Such an app is outside the tunnel for good, so Android's count of it is all there is, and it is whole. How far it was from the
+server's count with headers, the worse of received and sent:
 
-- **A window starts only at a reading that Android is known to have counted anew,** which an app can tell by its difference from
-  an earlier one. So roughly the first 16 seconds of each tunnel are never stated.
-- **Android's own UIDs and its download provider are named,** and never have a surplus.
+| Android | Over Wi-Fi, alone | Over Wi-Fi, beside an app inside | Over mobile data |
+|---|---|---|---|
+| 10 | +1.8 % | +1.8 % | -0.5 % |
+| 11 | +1.7 % | +1.7 % | +2.1 % |
+| 12 | +1.7 % | +1.7 % | +2.1 % |
+| 13 | +1.7 % | +1.6 % | +2.1 % |
+| 14 (run 50966200597) | +1.7 % | +1.7 % | +2.1 % |
+| 15 | +1.7 % | +1.7 % | +2.1 % |
+| 16 | +1.7 % | +1.7 % | +2.1 % |
 
-The rule was fixed before the run. Each expectation has a test that breaks it, in each case it is judged in; a part of a run
-that is lost, cut or never judged makes it "not judged", and so does an error of the check's own.
+The cases are `left-out`, `together` and `mobile` of run 51009439922. By the arithmetic, most of the difference is what the
+server's figure leaves out: acknowledgements, and the time stamps in TCP's headers. **Not known:** a maker's old kernel. The
+lab's Galaxy A40 counts sent bytes 10 to 29 % high ([the guided check's spike](2026-11-guided-check.md)), so there the words
+must be "about".
 
-### Where
+## Part 2: the stretches without the tunnel
 
-`.github/workflows/bytes-spike.yml`, one job per version, each image pinned by `lab/byte-count/emulator-images.tsv`. Android 17 is
-not run: its image does not hold up on GitHub's runners ([BH2's record](2026-12-bh2-sensor-log.md), "Where"). The A40's commands
-are in this page's history (06c5a64d); with this result there is no reason to run them.
+Advanced knows when its tunnel stopped and when it came back. How much an app moved between is Android's count at the end less
+that at the start. In the cases `restart-slow` and `restart-quick` a reading was taken before the stop, 16 s after the last
+query, and one as soon as the new tunnel was up; between them an app fetched 1,027 kB by the server's count with headers:
 
-## Results
+| Android | Held by a reading 17 to 18 s after the last query | By one 2 to 4 s after it |
+|---|---|---|
+| 10 | 1,028 kB, and 19 kB sent | 1,028 kB, and 21 kB sent |
+| 11 | 1,028 kB, and 17 kB sent | 1,028 kB, and 18 kB sent |
+| 12 | 1,028 kB, and 17 kB sent | 1,028 kB, and 11 kB sent |
+| 13 | 1,028 kB, and 18 kB sent | 1,028 kB, and 21 kB sent |
+| 14 (run 50966200597) | 1,028 kB, and 12 kB sent | 1,028 kB, and 20 kB sent |
+| 15 | 1,030 kB, and 18 kB sent | 1,028 kB, and 19 kB sent |
+| 16 | 1,028 kB, and 19 kB sent | 1,028 kB, and 21 kB sent |
 
-Run 51009439922, at 06c5a64d. "Stated" is what the rule finds of 2,055 kB that did go around; "before services" is the same
-before what the tunnel carried for Android's services is taken off.
+- **The end's reading needs no wait:** a tunnel that comes up makes Android count.
+- **The start's does.** In the lab it waited for Android's 15 seconds, which a user's tap on Off will not. A reading that is
+  behind leaves bytes of the tunnel's to be counted in the stretch, and they would be stated as outside. So the tunnel's own
+  count from before that reading to the stop is to be taken off, as part 3's rule does. That is read from how Android counts,
+  and not run.
+- **After the network process died, or Advanced was updated,** nothing was read as the tunnel went. The length is known. The
+  amount is not: Android's growth since the last reading before holds what went through the tunnel as well, and what the
+  tunnel had counted by then is known only as far as the log had written it. What can be said is what was counted from the
+  first reading after on. No case here has measured a death or an update.
+- **A set-up again,** 2 to 309 ms, is too short to be read at both ends within Android's limit of one count in 15 seconds. Its
+  length can be said; what left in it is part 3's to say, whose windows may span one.
+
+## Part 3: while the tunnel runs
+
+### The rule, fixed on 2026-12-23 before its run
+
+`Run.surplus` in `lab/byte-count/check.py`, whose head says it in full. No figure of a run may change it, nor its floor, nor the
+order of its readings. What went around the tunnel of an app's, received and sent apart, is at least:
+
+1. Android's count of the app on Wi-Fi and mobile data, between two readings;
+2. less the most that Android can have counted for it of what the tunnel carried for it;
+3. less the same of all that the tunnel carried for Android's own services, and for each app that may have Android count its
+   traffic under another (`UPDATE_DEVICE_STATS`): whose it was, Android does not say;
+4. less the same of what the tunnel carried and could name no app for;
+5. less, of the sent bytes, all that the VPN's interfaces dropped, whoever sent it: Android's count of what was sent on them,
+   less the least it can have counted of what the tunnel read.
+
+- **Why it cannot say too much.** Outside the VPN, Android gives an app no more of what Advanced sent on than its kernel
+  counted for the app on the VPN's network. That is what points 2 to 5 take off, all of it. What is left went around.
+- **What is new in it** is point 5, and that points 2 to 5 take the most or the least instead of the tunnel's plain figure.
+  Android counts what an app hands over in one large piece as if it were cut at 1,500 bytes, with 52 or 72 bytes of headers a
+  piece (`netd.c`, which says so itself); the tunnel sees the real packets. Point 3 takes a service's own traffic off as well,
+  since what it sent around itself would else be stated as another app's.
+- **From Android 12 on:** before it, no app may ask for an interface's count. So on 10 and 11 this part is never said.
+- **The floor:** 64 KB, or 1 % of what the tunnel carried for the app, whichever is larger: the design's own two bars.
+- **The order of a reading:** the interfaces, a second, the tunnel, Android, the tunnel, two seconds, the interfaces. A window
+  takes the first two at its start and the last two at its end, so what moves meanwhile makes the statement smaller. The two
+  seconds are for Android 15 and later, where an app's reading of an interface may be a second old (`NetworkStatsService`'s
+  cache).
+- **A window starts** only at a reading that Android is known to have counted anew by, which an app can tell by its difference
+  from an earlier one. It may span a replacement of the tunnel, never a stop.
+
+### What its run asks
+
+Android 12, 13, 14, 15 and 16, one emulator each. **Judged: never more is stated than went around,** by the server's count and
+by what the lab's apps say they handed over outside. **Told: how much of it is stated.**
+
+- **Nothing went around:** apps that are idle or moving at the readings, on Wi-Fi, on mobile data, and as one becomes the
+  other; across a start and a restart; behind readings; Android's downloads and lookups; an app that floods beside another's
+  upload; and a tunnel with the smallest MTU, 1,280.
+- **Something did:** 2 MB between two replacements of the tunnel, with readings beside them and without; the same while
+  Android fetches a 30 MB update of another app, which is then installed; 3.5 MB while another app floods; and an app that
+  sends without pause over six replacements, with a new list of apps and with the list kept.
+- **Every other app of the image,** in every window between two snapshots.
+- **What the rule rests on:** the interfaces' count holds all that was counted for the apps, and all that the tunnel read.
+
+No case has "Block connections without VPN" on.
+
+### What it costs, before any run
+
+- What the tunnel carries for Android's services in a window hides as much. While an app update downloads, little or nothing is
+  stated.
+- So does what any app moves in the three seconds or so between the tunnel's count and the interfaces', of the sent bytes alone.
+- Roughly a tunnel's first 16 seconds are never stated.
+- Many short windows lose less than one long one, and their statements add up.
+
+### What the run will not say
+
+- Any phone, IPv6 end to end, an IPv6-only mobile network, whose IPv4 Android counts with other headers, and other users and
+  profiles.
+- An app that sends through a tool, a proxy or WireGuard: the log's figures then do not say what the engine's own listener
+  sent over the tunnel. **The product needs one counter more,** the bytes the engine read from the tunnel, beside its count of
+  packets.
+- An app that cuts what it sends into very small pieces on purpose. By the arithmetic above the rule holds; no case does it.
+- **The minutes around an update of Advanced itself,** where its routes are in halves ([ADR
+  0034](../decisions/0034-network-permissions.md), amended on 2026-12-22). An app that listens can then be reached from the
+  network beneath, and its answers leave past the tunnel. The rule would state them, and rightly: they went around. The runs
+  are made with whole routes, and the check refuses a reading taken otherwise.
+
+## What the first rule did (run 51009439922, 2026-12-22)
+
+The first rule had points 1 to 4 alone, with the tunnel's plain figures, and of a service's bytes took off only those that
+Android did not count as the service's. "Stated" is what it found of 2,055 kB that did go around; "before services" is the
+same before point 3.
 
 | Android | Verdict | Fails | `flood`: stated, all false | `around`: stated (before services) | An app left out, at most off the server's count |
 |---|---|---|---|---|---|
@@ -73,11 +176,10 @@ before what the tunnel carried for Android's services is taken off.
 
 Everything else held on the six: an app inside that is idle when read, on mobile data and across a network's change; one that
 moves at both readings, and across the tunnel's start; readings that are behind; restarts; downloads and lookups by Android.
-`moving` fails in its part `flood` alone. `others`, which holds the rule against Android's own split in 25,344 windows, was
-furthest off in windows that hold the flood; the run's logs do not say whether any other window failed (below, "What is
-proven").
+`moving` fails in its part `flood` alone. `others`, which holds the rule against Android's own split in 25,344 windows, fails in
+windows that hold the flood; in all others, read again from the run's files, the rule went at most 55 kB beyond that split.
 
-### `flood`, and why no rule here passes it
+### `flood`: why it failed
 
 One app sent datagrams as fast as it could for four seconds, beside another app's upload at 4 MB/s at most.
 
@@ -95,19 +197,8 @@ Advanced sent on beneath by what the kernel counted for each app, never more to 
 android10- and android14-release). So the app whose packets were dropped is given more than the tunnel carried for it, out of
 what it carried for others. The two last columns agree with that on every version.
 
-**Can a rule with what an app may read tell a dropped packet from one that went around?**
-
-- **For one app, no.** Nothing an app may read says whose packets were dropped, and Android's count of the app holds both.
-- **In total, yes, from Android 12 on.** `TrafficStats.getTxBytes` gives any app the count of the VPN's interface. In this run it
-  was the sum of all apps' counts on the VPN's network to 0.1 kB, on 12, 13, 15 and 16. Less the tunnel's own total, that is what
-  was dropped; taken off every app's sent bytes, it leaves nothing stated in `flood` on those four. By Android's code such a rule
-  cannot state a dropped packet. **It is not a passed rule:** it was found in this run, by arithmetic on it, and has had no run of
-  its own. The check tells its result beside the verdict and does not judge by it.
-- **On Android 10 and 11, not for sent bytes.** That call is not open to apps there.
-- **Received bytes do not have the fault:** the kernel counts one when the app's socket takes it, after the tunnel wrote it. In
-  the six runs' windows of the lab's apps where nothing went around, received bytes alone gave 0.1 kB at most. A rule on them
-  alone has had no run either, and hides an upload: of the gap's 1.5 to 3.5 MB sent it would have found 35 to 82 kB on 11 to
-  16, and nothing on 10.
+Nothing an app may read says whose packets were dropped. How many were, all together, an app may tell from Android 12 on: the
+interface's count was the sum of all apps' counts on the VPN's network to 0.1 kB, on 12, 13, 15 and 16. That gave point 5.
 
 ### The gap when the tunnel is set up again
 
@@ -136,8 +227,8 @@ millisecond, while the tunnel was set up again six times. The app's own place in
 | 15 | 9 to 94 ms | 113 kB | 126 kB |
 | 16 | 5 to 19 ms | 48 kB | 48 kB |
 
-**With "Block connections without VPN" on,** the app had no network at those moments (43 to 821 ms with a new list, 0 to 21 ms with
-the list kept), and nothing of it left outside, by either kind, on any of the six.
+**With "Block connections without VPN" on,** the app had no network at those moments (43 to 821 ms with a new list, 0 to 21 ms
+with the list kept), and nothing of it left outside, by either kind, on any of the six.
 
 - **What an app hands to a TCP socket is not what leaves.** The check also tells what the app gave to connections it had opened
   outside: 2.9 to 6.0 MB with a new list. Much of that stayed in the phone's own buffers. On Android 15 with the list kept it
@@ -152,9 +243,9 @@ the list kept), and nothing of it left outside, by either kind, on any of the si
 
 ### What else the runs say of Android's count
 
-- **An inside app's bytes are repeated beneath** on every version run, so Wi-Fi and mobile totals (ADR 0022) hold its traffic, and
-  a sum over every network counts it twice. On the VPN's network Android and the tunnel agree to 0.01 % on 11 to 16; on 10 the
-  sent bytes are 2 % below.
+- **An inside app's bytes are repeated beneath** on every version run, so Wi-Fi and mobile totals (ADR 0022) hold its traffic,
+  and a sum over every network counts it twice. On the VPN's network Android and the tunnel agree to 0.01 % on 11 to 16; on 10
+  the sent bytes are 2 % below.
 - **Bytes stay on Advanced's own count** when Android counts at the wrong moment: up to 24 % of what an app sent (1.3 of 5.2 MB
   on 16). As much going around would not show.
 - **Android 10 loses the app's bytes at a replacement:** 4.1 MB in `around`. A reading before each replacement saves them.
@@ -163,8 +254,9 @@ the list kept), and nothing of it left outside, by either kind, on any of the si
 - **A tunnel that comes up makes Android count:** the first reading of a new tunnel held the 1 MB moved before it, on all six.
 - **An edge of Android's two-hour records** loses nothing between two readings of one long period (13: +0.45 % for the app left
   out); one reading from the session's start holds 61 %. On the others Android's records did not cross one.
-- **Google Play services moves bytes for other apps,** and Android counts them under those. A rule that names the download provider
-  and the resolver alone stated up to 336 kB of an app that went nowhere but through the tunnel (Android 14, the first run).
+- **Google Play services moves bytes for other apps,** and Android counts them under those. A rule that names the download
+  provider and the resolver alone stated up to 336 kB of an app that went nowhere but through the tunnel (Android 14, the
+  first run).
 - **A download by DownloadManager** counts under the app that asked, tagged; the tunnel sees the provider's. An app may put that
   tag on its own traffic, so the tag proves nothing. Lookups count under the app from Android 11 on, under the resolver on 10.
 
@@ -172,56 +264,24 @@ the list kept), and nothing of it left outside, by either kind, on any of the si
 
 | | |
 |---|---|
-| **Measured** | The verdicts; that the kernel counted for the flooding app what the tunnel never had; how long the app had no VPN, by the address Android gave its sockets, asked each millisecond; what reached the server, by that address; that with a new list Android's own count agrees with the server's to within 6 % on 11 to 16; that nothing of this app left with the block on |
-| **Read in Android's code** | How the bytes beneath are shared out; that a new list of apps brings a new VPN network, and that the old one is dropped without waiting for the new one's rules (`Vpn.startNewNetworkAgent`, android14-release). The first runs' logs show the old rules removed 0.04 to 0.5 s before the new ones are set, on 10 and 12 to 16 |
-| **Inferred** | That the tunnel's queue is where the flood's packets were dropped; that with the list kept the datagrams left by the other network: their address was that network's and they arrived, but Android's count is too coarse to confirm so few; why the kept network has a gap at all; why some connections stood still; that Android 16's 41 MB had no owner rather than another |
-| **Not known** | Android 14, 17 and every phone; whether `others` failed in any window without the flood, which the run's files can say and its logs do not; lookups in the gap, which the lab's app did not make; IPv6; apps sent through a tool or WireGuard, which run the same set-up; other users and profiles |
+| **Measured** | Parts 1 and 2 as their tables say; the first rule's failure; that the kernel counted for the flooding app what the tunnel never had; how long the app had no VPN at a set-up again, by the address Android gave its sockets, asked each millisecond; what reached the server, by that address; that with a new list Android's own count agrees with the server's to within 6 % on 11 to 16; that nothing of this app left with the block on |
+| **Read in Android's code** | How the bytes beneath are shared out; how a large piece is counted; the cache of an interface's count; that a new list of apps brings a new VPN network, and that the old one is dropped without waiting for the new one's rules (`Vpn.startNewNetworkAgent`, android14-release). The first runs' logs show the old rules removed 0.04 to 0.5 s before the new ones are set, on 10 and 12 to 16 |
+| **Inferred** | That part 3's rule cannot say too much: it follows from that code, and its run is to test it; that the tunnel's queue is where the flood's packets were dropped; that with the list kept the datagrams left by the other network: their address was that network's and they arrived, but Android's count is too coarse to confirm so few; why the kept network has a gap at all; why some connections stood still; that Android 16's 41 MB had no owner rather than another |
+| **Not known** | Part 3's result; Android 17 and every phone; what part 2 can say of an amount after a death or an update; lookups in the gap, which the lab's app did not make |
 
-## What it means
-
-- **No surplus is stated,** by the design's own sentence: "A version where the spike fails gets no surplus stated". What the view
-  says instead is the maintainer's to decide.
-- **What guards an app inside is "Block connections without VPN".** It is not a guard against everything: Android sends some
-  traffic outside any VPN even then ([platform gaps](../platform-gaps/README.md), `lockdown`), and an app left out has no network
-  under it.
-- **DESIGN and ADR 0044 say that nothing leaves while the tunnel is set up again.** That is untrue for both kinds, in the released
-  0.2.1 too.
-
-### For the fix of the gap
-
-- **The measure is ready:** `lab/byte-count/run.sh --cases gap-list,gap-kept,gap-list-locked,gap-kept-locked`, on an emulator. The
-  check then says "not judged", since the other cases did not run; the facts of the four are in its summary. `left_out` and
-  `set_up_again` are the two ways it replaces the tunnel.
-- **What to hold it to:** the fixture's `turn` lines (when the app's way out changed) and the server's count by way. Not the rule,
-  which is blind on Android 10 and loose by tens of kB elsewhere, and not what the app handed to TCP.
-- **What it does not cover:** a lookup in the gap, a chained or tunnelled app, an address clash, a first start.
-
-## Part 3's rule (unfinished: a design, not in the check yet, and with no run)
-
-The maintainer decided on 2026-12-22 that Advanced says what went outside the tunnel in three parts. The third, "at least N went
-around the tunnel" while it runs, from Android 12 on, needs a rule fixed before a run of its own. What it is to be:
-
-- **The rule above, less, from the sent side, all that the VPN's interface dropped in the window,** whoever sent it. An app is given
-  beneath at most what the kernel counted for it on the VPN's network: what the tunnel had of it, what was charged to it, what the
-  tunnel could not name, and what was dropped. So with all four taken off, what is left went around.
-- **What was dropped:** the growth of `TrafficStats`' sent count, over every `tun` interface by name, less the growth of all that the
-  tunnel read. By name, since a replacement brings the other of two names, and a name's count goes on when it comes back.
-- **All that the tunnel read,** from the log: every flow's sent bytes, and TCP's received ones once more, which the engine's own
-  listener sends over the tunnel to be handed to the app. In run 51009439922 that left 0 to 2 kB unaccounted for in most windows
-  whose apps were idle at both ends, and all of the flood's drops (`flood-b`). It is short by megabytes across a replacement,
-  where the reader read one interface's name alone.
-- **The order of a reading:** the interface, the tunnel, Android, the tunnel, the interface. A window takes the first two at its
-  start and the last two at its end, so that what moves meanwhile makes the statement smaller and never larger.
-- **The floor stays 64 KB,** from the design. No figure of a run may change the rule once it is fixed.
+What guards an app inside is Android's "Block connections without VPN". It is not a guard against everything: Android sends some
+traffic outside any VPN even then ([platform gaps](../platform-gaps/README.md), `lockdown`), and an app left out has no network
+under it. What Advanced itself does about the gap at a set-up again is
+[ADR 0044](../decisions/0044-udp-mapping-and-budgets.md)'s.
 
 ## Where the evidence is
 
 - **In the repository:** the check's summary of each of the six versions of run 51009439922, from its logs, in
   [2026-12-bh4-byte-count/](2026-12-bh4-byte-count/). They were written before the check said "handed" of TCP.
 - **At GitHub until 2027-01-21:** that run's files, the artifacts `byte-log-android-N` (15 MB). Android 14 has none.
-- **On the maintainer's computer alone:** the files of the three runs before (50966200597, 50974600878, 50986632501; 91 MB),
-  `build/bytes-ci/` of the worktree `datapavan-bh4`. They are not in git, and go with that folder.
+- **In the project's private repository:** the files of all four runs (50966200597, 50974600878, 50986632501 and 51009439922),
+  as `bh4-spike-runs.tar.xz`, SHA-256 `456e6a0181db8a324c84c192c737f146b5fc79f2ecb0600ecef06f45a4dbca6d`. The check at
+  06c5a64d reads them; today's reads only runs made since.
 
-The three earlier runs were read by an earlier rule, whose verdicts ("11 to 16 pass") were withdrawn on 2026-12-22 after a review;
-this page's history has them. Read again with the rule above, none of them is whole; in their 19,219 windows, none of which holds
-a flood, the rule goes at most 1.7 kB beyond Android's own split.
+The three runs before 51009439922 were first read by an earlier rule still, whose verdicts ("11 to 16 pass") were withdrawn on
+2026-12-22 after a review; this page's history has them.
