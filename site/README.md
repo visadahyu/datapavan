@@ -15,6 +15,14 @@ size and fingerprint; Datapavan Advanced's download shows once `advanced_apk` is
 - `content/your-number/`: "Your number and your SIM" (ADR 0050, decision 3), written by the build
   (`scripts/number-page.py`) from the app's strings and the table of sources in `docs/YOUR-NUMBER.md`, so that the app and
   the site say the same. In English only until those strings are translated.
+- `content/genuine-vpn/`: "Is this VPN app genuine?" (ADR 0018, amended 2026-12-23), written by the build
+  (`scripts/genuine-page.py`) from `data/app-signers/`, the data the app compares with; its rows go to
+  `data/signers.json`, its words are `genuine` in `data/text`, its layout `layouts/genuine.html`.
+- `content/compare/` and `content/what-apps-send/`: two pages for questions people ask, written by hand in each language.
+  The comparison names other makers' tools, so each of its cells rests on that maker's own source, linked, and the page
+  gives the day they were read: read them again when a tool changes, and at least every six months. **Both pages are brought
+  to each new release of Datapavan, always** (the maintainer, 2026-12-23): `docs/RELEASE.md`, step 8, says what to read, and
+  `scripts/check-truth.py` fails while the comparison's last row names another version than the website offers.
 - `layouts/`, `assets/style.css`: the pages. The drawing is `layouts/_partials/drawing-*.html`.
 - `static/`: fonts under the SIL Open Font License 1.1 (`static/fonts/LICENSES.txt`), images, `security.txt`. Chinese uses
   the phone's own fonts. `static/images` comes from `scripts/store-images.sh`, except the link-preview card
