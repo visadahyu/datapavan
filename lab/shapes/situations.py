@@ -39,9 +39,11 @@ of side `a`, with their bytes as handed to the socket (channel s adds TLS's own,
 gives both. Each played plan also has two marks of 100 to 1,099 bytes, a quarter second before its start and after its end, far from any recording.
 
 **What a survey of open programs' sources changed on 2026-12-23,** before anything was registered: Luanti's packet is 57 bytes and leaves ten times a
-second (45 and eleven were a guess), so it passes 4 kbit/s and not 6; what it acknowledges besides is not in the model, and decides whether it counts
-as even or as kept up, so those two are open in 16 and 21. Situation 2 sends as Signal does: a constant rate, so that the frame that keeps a silence
-alive, one each 0.42 s, is as large as any other. Its minute is one of turns: the lab's conversations often hold a stretch of half a minute and more, in
+second (45 and eleven were a guess), so it passes 4 kbit/s and not 6. It sends by the picture's frames, so ten a second only at some rates of them, and
+programs.sh fixes that rate and a walk within blocks of the map already sent; what it acknowledges besides is not in the model, and decides whether it
+counts as even or as kept up: whatever hangs on that is open in 16 and 21, either way. Situation 2 sends as Signal does: a constant rate, so that the frame that keeps a silence
+alive, one each 0.42 s or so, is as large as any other, 268 bytes with what is around it; and after it, as after the last frame of speech, goes one packet with a
+frame of 1 or 2 bytes, for libwebrtc drops such a frame only where the one before it was one too (opus_interface.cc, 180 to 195; the survey's second reading). Its minute is one of turns: the lab's conversations often hold a stretch of half a minute and more, in
 which any sender is even, so one is drawn in which A speaks for a quarter to three quarters of the time and never TURN_S at a stretch. And 25 is new: a muted call by libwebrtc's defaults goes on sending, with the microphone open.
 
 `made cell NAME` and `made apps N` in a plan say which session it is of and how many apps are played in it: their peers let them begin together.
@@ -59,7 +61,7 @@ import plans  # noqa: E402
 LAB, WHO = ("lab-a", "lab-b"), ("lab-a", "lab-b", "mumla", "luanti", "tool")
 PLACES, SOUNDS, ACTS = ("front", "behind"), ("sound", "silenced", "-"), ("mic-off",)
 # Situations 1 to 14, and 25: a minute of recording between two of quiet. 15 to 24: five minutes between two stretches of 40 s, longer than the widest edge asked about.
-SHORT, LONG, QUIET, QUIET_LONG = 60, 300, 60, 40
+SHORT, LONG, QUIET, QUIET_LONG, LATER = 60, 300, 60, 40, 180
 VERSIONS, EACH, EACH_LONG = ("30", "31", "34", "36"), 3, 5
 
 
@@ -137,7 +139,7 @@ SITUATIONS = {
     2: ("A sends live with its silences suppressed, at a constant rate", [_a("signal")]),
     3: ("A sends raw sound live over TLS", [_a("dictation-pcm")]),
     4: ("A keeps what it records and sends it 30 s after", [_a("file", when="after", after=32)]),
-    5: ("A keeps what it records and sends it 3 minutes after", [_a("file", when="after", after=180)]),
+    5: ("A keeps what it records and sends it 3 minutes after", [_a("file", when="after", after=LATER)]),
     6: ("A sends 15 bytes a second, as the text of speech", [_a("text")]),
     7: ("A records and sends nothing", [_a()]),
     8: ("A records and sends nothing; B, in front, sends all along", [_a(place="behind"), Does("lab-b", LIVE, "all")]),
@@ -189,12 +191,14 @@ def _luanti(m):
 
 
 def _signal(m):
-    # The conversation's frames of 60 ms, each of 240 bytes at 32 kbit/s constant and 28 around it (RingRTC 2.78.2), the lone ones of a silence too. Its
-    # small messages each second are left out: their size is not known.
+    # The conversation's frames of 60 ms, each of 240 bytes at 32 kbit/s constant and 28 around it (RingRTC 2.78.2), the lone ones of a silence too; and
+    # after each the first of those the encoder leaves empty, 2 bytes. Its small messages each second are left out: their size is not known.
     for side, who in ((plans.APP, "A"), (plans.PEER, "B")):
+        before = 0
         for i, size in enumerate(m.speech.sizes(60, 1, 0, who)[: -(-m.ms // 60)]):
-            if size:
-                m.add(60 * i, side, "u", 268)
+            if size or before:
+                m.add(60 * i, side, "u", 268 if size else 30)
+            before = size
 
 
 def _muted(m):
@@ -209,7 +213,7 @@ SHORT_ONES = (*range(1, 15), 25)
 def length(number):
     """(the quiet before the recording, the recording, the whole session) of a situation, in seconds."""
     quiet, record = (QUIET, SHORT) if number in SHORT_ONES else (QUIET_LONG, LONG)
-    return quiet, record, quiet + record + (180 + QUIET if number == 5 else quiet)
+    return quiet, record, quiet + record + (LATER + QUIET if number == 5 else quiet)
 
 
 def recordings(number, does):
@@ -355,8 +359,12 @@ def main(argv=None):
     p.add_argument("out")
     p.add_argument("session", nargs="*")
     p.add_argument("--kept", action="store_true", help="the kept minute of speech, where the encoder is missing")
+    p.add_argument("--short", action="store_true", help="recordings of 6 s between two stretches of 2, to try a runner")
     commands.add_parser("show").add_argument("file")
     args = parser.parse_args(argv)
+    if args.command == "make" and args.short:
+        global SHORT, LONG, QUIET, QUIET_LONG
+        SHORT, LONG, QUIET, QUIET_LONG = 6, 6, 2, 2
     try:
         if args.command == "list":
             for s in sessions():
