@@ -20,7 +20,7 @@ set -uo pipefail
 
 R="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}"
-TOOL=$R/lab/shapes
+TOOL=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 SENDER=org.visadahyu.lab.shapesapp
 RUNS=${SHAPES_RUNS:-} FROZEN=${SHAPES_FROZEN:-}
 P=${ADB_PORT:-5580} PEER=${PEER_PORT:-18850}

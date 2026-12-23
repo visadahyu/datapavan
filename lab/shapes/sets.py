@@ -289,10 +289,12 @@ def next_block(rows, state, taken, night, emulator, seconds, longest):
     """The next sessions for one emulator, all of one setup, that fit in so many seconds, `longest` of them at the most: its own of this night and
     of the nights before, then what the others have of them, then what the nights after have. Left out: what is `taken`, kept or given up."""
     due = [r for r in rows if r.session not in taken and state[r.session][0] == "missing"]
-    due.sort(key=lambda r: (r.night > night, r.night <= night and r.emulator != emulator, r.place))
+    turn = lambda r: (r.night > night, r.night <= night and r.emulator != emulator)
+    due.sort(key=lambda r: (turn(r), r.place))
     out, used, room = [], START, min(seconds, longest)
     for r in due:
-        if out and (r.setup != out[0].setup or (r.night > night) != (out[0].night > night)):
+        # Never its own and another's in one block: the other may be about to take them.
+        if out and (r.setup != out[0].setup or turn(r) != turn(out[0])):
             continue
         if used + cost(r.seconds) <= room:
             out.append(r)

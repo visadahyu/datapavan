@@ -17,7 +17,7 @@ javac --release 17 -XDsuppressNotes -d "$T/classes" $(find "$ROOT/lab/shapes-app
 
 cat >"$T/sdk/cmdline-tools/latest/bin/avdmanager" <<'E2'
 #!/usr/bin/env bash
-mkdir -p "$ANDROID_AVD_HOME/$4.avd"; printf 'hw.ramSize=1\nhw.cpu.ncore=1\n' >"$ANDROID_AVD_HOME/$4.avd/config.ini"; echo "$4" >"$SHAPES_FAKE_SDK/avd"
+mkdir -p "$ANDROID_AVD_HOME/$4.avd"; printf 'hw.ramSize=1\nhw.cpu.ncore=1\n' >"$ANDROID_AVD_HOME/$4.avd/config.ini"; S=$SHAPES_FAKE_SDK; port=$(cut -d- -f5 <<<"$4"); [ ! -d "$S/$port" ] || S=$S/$port; echo "$4" >"$S/avd"
 E2
 # The emulator: a capture of the loopback, written as it comes.
 cat >"$T/sdk/emulator/emulator" <<E2
@@ -26,6 +26,8 @@ import os, signal, sys, time
 sys.dont_write_bytecode = True
 sys.path[:0] = ["$ROOT/lab/shapes-app", "$HERE", "$T"]
 state = os.environ["SHAPES_FAKE_SDK"]
+own = os.path.join(state, sys.argv[sys.argv.index("-port") + 1])
+state = own if os.path.isdir(own) else state
 path = sys.argv[sys.argv.index("-tcpdump") + 1]
 if os.path.exists(state + "/ends-at-once"):
     sys.exit("the port is in use")
@@ -59,6 +61,8 @@ cat >"$T/sdk/platform-tools/adb" <<E2
 #!/usr/bin/env bash
 S=\$SHAPES_FAKE_SDK
 [ "\$1" != devices ] || { echo "List of devices attached"; [ ! -e "\$S/known" ] || printf 'emulator-5580\tdevice\n'; exit 0; }
+# Several emulators at once: each has a folder of its own there, named by its port.
+[ ! -d "\$S/\${2#emulator-}" ] || S=\$S/\${2#emulator-}
 shift 2; echo "\$*" >>"\$S/adb.log"
 once() { [ -e "\$S/\$1" ] && rm "\$S/\$1"; }
 case "\$*" in

@@ -18,10 +18,11 @@ python3 -I lab/shapes/shapes.py counts OUT/voice-20-0/trace-0.bin
 python3 -I lab/shapes/shapes.py statements OUT/voice-20-0/trace-0.bin
 python3 -I lab/shapes/shapes.py score OUT/*
 python3 -I lab/shapes/shapes.py rules                  each constant, and where its value comes from
-lab/shapes/test.sh                                     the tools' tests, a minute
+lab/shapes/test.sh                                     the tools' tests, side by side, two minutes
 lab/shapes/test.sh speech                              and every speech table made again, a minute
-lab/shapes/test.sh smoke                               and the smoke run's ways and ends, without an emulator, five minutes
-lab/shapes/test.sh record                              and the record run's, eight minutes
+lab/shapes/test.sh smoke                               and the smoke run's ways and ends, without an emulator, a minute
+lab/shapes/test.sh record                              and the record run's, four minutes
+lab/shapes/test.sh night                               and the night's driver with two emulators that are none, two minutes
 lab/shapes/test.sh engine                              and the engine's own code on the shared vectors, a few minutes
 lab/shapes-app/test.sh                                 the sender's tests, and the chain from it to the table, two minutes
 ```
@@ -42,6 +43,8 @@ lab/shapes-app/test.sh                                 the sender's tests, and t
 | [capture.py](capture.py) | An emulator's capture turned into a trace, for the first runs |
 | [beside.py](beside.py) | The engine's trace of a session beside the emulator's capture of it, second by second |
 | [link.py](link.py) | Proposed levels of a worse link, and what makes them on an emulator |
+| [sets.py](sets.py) | One list of a whole set of sessions, made before the first; what became of each |
+| [night.py](night.py) | A night of recording: several emulators side by side, each taking what the list still lacks |
 | [emulator.sh](emulator.sh), [smoke.sh](smoke.sh), [record.sh](record.sh) | An emulator of a run's own; the sender alone on it; the sender inside Advanced's tunnel |
 | [../shapes-app/](../shapes-app) | The sender: one Android app for every class |
 | [speech/](speech) | The sizes and moments of Opus packets of conversations nobody had: a new one for each session, spoken by a program |
@@ -108,6 +111,33 @@ asked before any rule is fitted to the engine's counts. The bytes of a connectio
 again by itself. Run on 2026-12-22 on emulators of Android 11, 14 and 16: all 44 classes once on 14, some through the tunnel, a tool and worse links. Every
 datagram counted was in the capture and the other way round.
 
+## Nights of recording
+
+Training and held-out sessions are recorded from a list of the whole set, made once ([sets.py](sets.py)), and never by a class and a seed typed at night:
+
+```
+python3 -I lab/shapes/sets.py sizes training > SIZES.json          the sizes as proposed, to be changed and accepted
+python3 -I lab/shapes/sets.py reckon SIZES.json --hours 9 --emulators 4
+python3 -I lab/shapes/sets.py make build/shapes-sets/training SIZES.json --pool training --hours 9 --emulators 4
+lab/build-advanced.sh --lab-trace                                  from a commit, with nothing changed
+python3 -I lab/shapes/night.py freeze build/shapes-sets/training   the set's own copy of the tools and the builds
+
+python3 -I lab/shapes/night.py run build/shapes-sets/training --cores 0-3 --cores 4-7 --cores 12-15 --cores 16-19
+```
+
+The last line is a night, and every night's: it takes what is missing, and goes on after a stop, a crash or a loss of power. It is started with `setsid nohup`
+where it must outlive its terminal. `night.py stop SET` ends it after the sessions being played; `sets.py status SET` says what is kept, void and
+missing, and `night.log` in the set has a line for each session.
+
+- **No plan twice.** Each class counts its own seeds through the whole set, over every condition, and goes on from the sets beside it.
+- **A night cut short leaves a fair part of each class.** The sessions of a class are spread evenly over the set and over the emulators.
+- **One make.** The tools, the sender and Advanced are copied once for the set; each label names them, and sessions of two makes are not read together unsaid.
+- **Nothing is missing unsaid.** Each run's ledger has a line for every session it meant to play. A session that failed is made again twice at the most.
+- **The disk.** 50 GB stay free, asked before each session. The emulator's disk goes at each block's end, and the capture once every session agrees with it.
+
+Then `fit.py --set SET --out FILE --least 20`, and for held-out sets, once none is missing, `shapes.py score --set SET --registration FILE`, whose sizes
+`sets.py registered SET` gives.
+
 ## Speech with nobody's voice
 
 A sender of voice frames needs the sizes a real encoder gives, frame by frame, with its silences. [speech.py](speech/speech.py)
@@ -137,11 +167,12 @@ person, and no packet trace is published.
   alone, before the registration; it refuses made-up sessions for that.
 - **R0 does not ship.** ADR 0060's amendment of 2026-12-21 took the traffic test out of what counts as a call.
 - **A session whose class did not happen is void:** one that sent or received too little, where no steady stretch is there to be cut
-  short. Every session played has a line in the ledger beside its folder, and a table lists those it leaves out.
+  short. So is one whose capture has other packets than the engine counted, on a link nobody made worse. Every session planned has a line in the ledger
+  beside its folder, and a table lists those it leaves out and the tries that failed.
 - **A row is one class, one condition and one family of senders.** The table has no total: a rate over several classes would
   be that of the mix the lab chose.
 - **Held-out sessions,** and the external dataset, are read only with a registration's constants (`--registration`), by every command here. One
-  recorded before the registration, or one the constants were fitted on, is refused.
+  recorded before the registration, or one the constants were fitted on, is refused. They are read as whole sets, of the sizes registered, with none missing.
 - **The external check is no error.** Nobody of the lab made that traffic, so where it is steady and small is not known: its table says how
   often the rule states anything. `external.py` reads nothing without a registration, writes no file, since the dataset's
   licence lets nobody share what is adapted from it, and stops where a file is not as the public descriptions say.

@@ -231,18 +231,25 @@ class Commands(unittest.TestCase):
             self.assertIn("datagrams came", scoring.load_label(one)["beside"])
             self.assertIn("void: the engine's count is not the capture's", scoring.ledger([one])[-1][-1])
 
-            # Of a held-out one nothing but that word is told.
+            # Of a held-out one nothing but that word is told: the same session, but for its pool and so its marks.
             held = os.path.join(folder, "held")
             os.mkdir(held)
+            old = applog.mark_sizes(plan.sha256())
             plan.made["pool"] = "heldout"
+            new = dict(zip(old, applog.mark_sizes(plan.sha256())))
             lines[2] = f"plan\t{plan.sha256()}"
+            lines = [f"m\t{line.split(chr(9))[1]}\t{new[int(line.split(chr(9))[2])]}" if line.startswith("m\t") else line for line in lines]
+            ends_ = (next(i for i, p in enumerate(trace.events) if p.payload == old[0]), max(i for i, p in enumerate(trace.events) if p.payload == old[1]))
+            marked = [dataclasses.replace(p, payload=new[p.payload], wire=new[p.payload] + 28) if i in ends_ else p for i, p in enumerate(trace.events)]
             for name, text in (("session.plan", plan.text()), ("app.log", "\n".join(lines + [f"end\t{len(lines)}"]) + "\n")):
                 with open(os.path.join(held, name), "w", encoding="ascii") as f:
                     f.write(text)
-            shutil.copy(os.path.join(one, "engine-0.bin"), held)
+            tracefile.write(os.path.join(held, "engine-0.bin"), Trace(trace.wall_start, trace.boot_us, marked))
+            with open(everything, "wb") as f:
+                f.write(pcap(*((trace.wall_start * 1000 + p.us, ethernet(ends[p.down][0], ends[p.down][1], UDP, ends[p.down][2], p.payload)) for p in marked)))
             row = dict(zip(beside.COLUMNS, self.said("beside", held, "--capture", everything, "--uid", APP)[1][1].split("\t")))
             self.assertEqual({v for k, v in row.items() if k not in ("session", "class", "in_all")}, {"-"})
-            self.assertNotEqual(row["in_all"], "-")
+            self.assertEqual(row["in_all"], "same")
             self.assertFalse(os.path.exists(os.path.join(held, "seconds.tsv")))
 
 

@@ -178,6 +178,8 @@ class Kept(unittest.TestCase):
                 state[r.session] = ("kept", "")
         self.assertEqual({(r.night, r.emulator) for r in block()}, {(1, 0)})
         self.assertFalse({r.session for r in block()} & {r.session for r in block([r.session for r in block()])})
+        # Never another's beside its own, though there is time for more.
+        self.assertEqual({(r.night, r.emulator) for r in block(longest=9 * 3600)}, {(1, 0)})
         # Its own done, it helps the other; then the nights after.
         own = [r.session for r in rows if (r.night, r.emulator) == (1, 0)]
         self.assertEqual({(r.night, r.emulator) for r in block(own)}, {(1, 1)})

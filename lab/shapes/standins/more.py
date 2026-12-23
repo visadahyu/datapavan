@@ -19,6 +19,10 @@ import time
 UIDS = {"org.visadahyu.lab.shapesapp": 10234, "org.visadahyu.datapavan.advanced": 10235, "org.visadahyu.datapavan.testtool": 10236}
 STATE, WORDS = sys.argv[1], sys.argv[2:]
 AT = os.path.join(STATE, "engine.json")
+PEER = 18850
+if os.path.exists(os.path.join(STATE, "peer")):  # where several run at once
+    with open(os.path.join(STATE, "peer"), encoding="ascii") as f:
+        PEER = int(f.read())
 
 
 def flag(name):
@@ -53,7 +57,7 @@ def trace(state):
     with open(os.path.join(STATE, "plain.pcap"), "rb") as f:
         blob = f.read()
     try:
-        whole = capture.trace(blob, 18850, UIDS["org.visadahyu.lab.shapesapp"])
+        whole = capture.trace(blob, PEER, UIDS["org.visadahyu.lab.shapesapp"])
     except TraceError:
         return Trace(state["since"] // 1000, 1)
     base = whole.wall_start * 1000

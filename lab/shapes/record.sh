@@ -344,15 +344,16 @@ label_all() {
     whole=$WHOLE
     # On a worse link the two may differ, and be compared all the same.
     same=$(awk -F'\t' 'NR == FNR { any[$1] = $3 != "-"; next } FNR > 1 && ($NF == "same" || any[$1] && $NF !~ /^cannot be compared/)' "$W/sessions.txt" "$W/beside.tsv" 2>/dev/null | wc -l)
-    SAME=$same DONE=${#done[@]}
+    SAME=$same
     [ ! -f "$W/beside.tsv" ] || awk -F'\t' 'NR > 1 { print $1 ": beside the capture: " $NF }' "$W/beside.tsv" | tee -a "$W/labels.txt"
     note "== ${#done[@]} of $PLANNED sessions fit the engine's trace, $whole of them whole, $same as the capture has them$(cut -f3 "$W/sessions.txt" | grep -qvx -- - && echo ' or told apart from it'); $W"
     [ "$whole" -eq "$PLANNED" ] && [ "$same" -eq "$PLANNED" ]
 }
 
-# Of the capture the numbers stay, in beside.tsv and each session's seconds.tsv; where one could not be compared, or was told void by it, someone may look.
-SAME=0 DONE=0
-no_need_of_capture() { [ "$DONE" -gt 0 ] && [ "$SAME" -eq "$DONE" ]; }
+# Of the capture the numbers stay, in beside.tsv and each session's seconds.tsv; where one with its engine's trace has no label, could not be compared, or was told
+# void by it, someone may look. A session without its engine's trace, cut by the run's end, has nothing to be compared.
+SAME=0
+no_need_of_capture() { [ "$SAME" -eq "$(find "$W/sessions" -name engine-0.bin | wc -l)" ]; }
 
 if [ -n "$FINISH" ]; then
     W=$FINISH API=$(how API) AVD=$(how AVD) STAMP=$(how STAMP) SENDER_UID=$(how SENDER_UID) WGLAB=$(how WGLAB) TOOL=$W/tools
