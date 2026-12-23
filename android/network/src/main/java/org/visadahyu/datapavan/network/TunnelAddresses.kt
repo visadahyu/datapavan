@@ -13,7 +13,8 @@ import java.net.InetAddress
  * not tell other apps which tool its user chose.
  *
  * A network that uses those addresses itself, as Comcast Business gateways do with 10.1.10.1, would lose
- * its router and resolver to the tunnel, so there the network part takes its earlier, rarer addresses ([SPARE]).
+ * its router and resolver to the tunnel, so there the network part takes its earlier, rarer addresses ([SPARE]), and
+ * keeps them until its next start ([goOn]).
  */
 object TunnelAddresses {
     /** One set: the tunnel's own address (a /32 or a /128), the engine's fake peer, and its DNS server. */
@@ -53,8 +54,22 @@ object TunnelAddresses {
     /** What a network beneath the tunnel uses: its own addresses with their prefixes, its gateways and DNS servers. */
     class Network(val addresses: List<Pair<InetAddress, Int>>, val others: List<InetAddress>)
 
-    /** The set for the networks beneath: [COMMON], unless one of them uses one of its addresses and [SPARE] is free. */
-    fun choose(networks: List<Network>): Set = if (clashes(COMMON, networks) && !clashes(SPARE, networks)) SPARE else COMMON
+    /**
+     * The set a tunnel starts with, for the networks beneath: [COMMON], unless one of them uses one of its addresses and
+     * [SPARE] is free.
+     */
+    fun choose(networks: List<Network>): Set = goOn(COMMON, networks)
+
+    /**
+     * The set a running tunnel with [current] goes on with: its own, unless a network beneath uses one of its addresses
+     * and the other set is free. So the common addresses come back at the next start, not when the network that used them
+     * goes (ADR 0041, amended on 2026-12-22): each setup again is a moment in which Android lets the apps inside go out
+     * directly, and the rarer addresses shown a while longer cost less than that.
+     */
+    fun goOn(current: Set, networks: List<Network>): Set {
+        val other = if (current === COMMON) SPARE else COMMON
+        return if (clashes(current, networks) && !clashes(other, networks)) other else current
+    }
 
     /** Whether any address of [set] lies in a network's own subnet, or is its gateway or DNS server. */
     fun clashes(set: Set, networks: List<Network>): Boolean = set.all.map(::address).any { ours ->

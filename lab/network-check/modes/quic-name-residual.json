@@ -1,0 +1,26 @@
+{
+  "mode": "quic-name-residual",
+  "about": "The published act: the first datagram passes, and from 0.06 s on, for 180 s, every datagram of this client to the same address and port is dropped, whatever it says.",
+  "source": "Zohaib et al., USENIX Security 2025, 3.1: 180 s on client, server address and port, the client's datagrams only, the first one passes; from 60 ms to 7.5 s before it begins, over 90 % within a second.",
+  "rules": [
+    {
+      "name": "quic-name",
+      "when": {
+        "proto": "udp",
+        "quic_name": ["listed.lab.test"],
+        "client_port_above": true
+      },
+      "do": {
+        "action": "silence",
+        "direction": "to-server",
+        "trigger_passes": true
+      },
+      "residual": {
+        "seconds": 180,
+        "tuple": 3,
+        "refresh": false,
+        "after": 0.06
+      }
+    }
+  ]
+}

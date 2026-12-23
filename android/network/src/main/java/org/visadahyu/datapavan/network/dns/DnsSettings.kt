@@ -47,11 +47,6 @@ class DnsSettings private constructor(private val prefs: SharedPreferences) {
         set(value) = prefs.edit { putBoolean(NOTIFY, value) }
 
     /** The setting as the engine reads it (`DnsConfig::read`). */
-    /** ADR 0047's wipe (decision 7): the user's choices, through the preferences, a resolver of the user's own included. */
-    fun wipe() {
-        if (prefs.all.isNotEmpty()) prefs.edit(commit = true) { clear() }
-    }
-
     fun engineSetting(): String = buildString {
         append("strict ").append(if (strict) 1 else 0).append('\n')
         append("only ").append(if (only && choice != Choice.Odoh) 1 else 0).append('\n')
@@ -185,12 +180,23 @@ class DnsSettings private constructor(private val prefs: SharedPreferences) {
          */
         val LAB_DIR = Stores.DNS_LAB.name
 
-        @Volatile
-        private var instance: DnsSettings? = null
+        /**
+         * The setting, in its section of the network part's settings sealed under key A (W9, part 3b); after a wipe while the
+         * tunnel runs, as it was ([Frozen][org.visadahyu.datapavan.network.Frozen]) until it stops.
+         */
+        fun of(context: Context): DnsSettings = over(org.visadahyu.datapavan.network.SealedSettings.of(context).section(Stores.DNS))
 
-        /** The setting, in its section of the network part's settings sealed under key A (W9, part 3b). */
-        fun of(context: Context): DnsSettings = instance ?: synchronized(this) {
-            instance ?: DnsSettings(org.visadahyu.datapavan.network.SealedSettings.of(context).section(Stores.DNS)).also { instance = it }
+        /** The same over [disk], for the JVM tests too. */
+        internal fun over(disk: SharedPreferences) = DnsSettings(org.visadahyu.datapavan.network.Frozen.dns ?: disk)
+
+        /**
+         * ADR 0047's wipe (decision 7): the user's choices on the disk, a resolver of the user's own included; a copy
+         * [Frozen][org.visadahyu.datapavan.network.Frozen] took for the running tunnel stays until it stops.
+         */
+        fun wipeDisk(context: Context) = wipeDisk(org.visadahyu.datapavan.network.SealedSettings.of(context).section(Stores.DNS))
+
+        internal fun wipeDisk(disk: SharedPreferences) {
+            if (disk.all.isNotEmpty()) disk.edit(commit = true) { clear() }
         }
 
         /** The four tables: the DNS lab's in a debug build that has them, else the data pack's. */

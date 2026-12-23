@@ -783,7 +783,6 @@
     <string name="now_proxy_network_pac">这个网络的设置提供了一个 PAC 文件。在 Datapavan 的 VPN 内启动的应用不会使用它。</string>
     <string name="proxy_pac_handler">这是 Android 的 PAC 代理，它代替其他应用进行连接，包括您排除的应用。</string>
     <string name="proxy_tool">%1$s 是一款绕过网络限制的工具。这是它自己通过代理建立的连接。</string>
-    <string name="left_out_body">如果某个应用在 Datapavan 的 VPN 下无法正常使用，请将它排除。之后它会不经过 Datapavan 访问互联网：Datapavan 看不到也不会记录它的连接，它也不会通过您用来绕过网络限制的工具。一个例外：当 Android 设置中指定了 PAC 文件时，该应用通过 Android 的 PAC 代理发送的内容可能会回到 VPN 中，Datapavan 随后会看到并记录这些内容，将其算作该代理的连接。Android 不再告诉该应用它的网络是 VPN，但该应用仍可能发现这部手机有 VPN 接口。VPN 开启时，更改需要片刻才能生效，因为 Datapavan 要重新建立它的隧道。</string>
     <string name="proxy_app_log">记录 %1$s 通过代理连接到哪里</string>
     <string name="proxy_app_log_link">记录此应用通过代理连接到哪里</string>
     <string name="proxy_app_log_title">要记录 %1$s 通过代理连接到哪里吗？</string>
@@ -936,7 +935,6 @@
     <string name="setup_always_on_restarted">手机已重启，由于当时“%1$s”处于关闭状态，Datapavan 的 VPN 保持关闭。在您将其开启之前，它会一直保持关闭。</string>
     <string name="setup_always_on_other_vpn">另一个 VPN 现已开启。为 Datapavan 开启“%1$s”，适用于 Datapavan 是这部手机上唯一的 VPN 的情况。</string>
     <string name="setup_always_on_last_run">依据 Datapavan 的 VPN 上次运行时读取的结果。</string>
-    <string name="setup_always_on_how_quoted">当 Datapavan 是这部手机上唯一的 VPN 时，请打开“%1$s”，点按 Datapavan Advanced 的设置，开启“%2$s”，再开启其下方的“%3$s”。这样，在 Datapavan 的 VPN 未运行时，任何应用的数据都不会发出。您排除在它之外的应用将完全无法访问互联网。</string>
     <plurals name="setup_always_on_left_out">
         <item quantity="other">您已将 %1$d 个应用排除在 Datapavan 的 VPN 之外。“%2$s”开启时，被排除的应用无法访问互联网。不开启它，被排除的应用可以正常工作，但在 Datapavan 的 VPN 未运行时，应用的数据可能会在未被看到的情况下发出。</item>
     </plurals>

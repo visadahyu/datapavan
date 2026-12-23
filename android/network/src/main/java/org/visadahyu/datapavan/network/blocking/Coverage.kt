@@ -12,6 +12,15 @@ object Coverage {
     /** `android.os.Process.FIRST_APPLICATION_UID`: UIDs below it are Android's own. */
     const val FIRST_APP_UID = 10_000
 
+    /**
+     * Every flow of which Android named no app, as one app (the engine's `blocks::UNNAMED`): covered once Datapavan no
+     * longer asks Android whose a flow is, so that no tracker's connection passes for want of a name (ADR 0066, decision 4).
+     */
+    const val UNNAMED = -1
+
+    /** The [apps] covered, with every flow without a name where [unnamed]. */
+    fun with(apps: Set<Int>, unnamed: Boolean): Set<Int> = if (unnamed) apps + UNNAMED else apps
+
     /** Google Play services, whose UID is never covered (Firebase may send through it: a limit the lab measures). */
     const val PLAY_SERVICES = "com.google.android.gms"
 

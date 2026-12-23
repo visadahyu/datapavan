@@ -27,7 +27,6 @@
     <string name="detail_installer">Instalada por %1$s</string>
     <string name="detail_installed_from">Instalada desde %1$s</string>
     <string name="detail_installed_by_app">Instalada por %1$s (%2$s)</string>
-    <string name="detail_system_app_source">App del sistema preinstalada · origen de la instalación: %1$s</string>
     <string name="detail_installer_unknown">Origen de la instalación desconocido</string>
     <string name="detail_dates">Instalada: %1$s · última actualización: %2$s</string>
     <string name="detail_findings">Lo que encontramos</string>

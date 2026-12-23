@@ -28,7 +28,8 @@ import java.util.concurrent.Callable;
 
 /**
  * The identity lab's probe: what an ordinary app is told of the phone's identity, one line per result under the tag
- * DatapavanIdentityProbe, then "done", and the activity finishes. The extra "label" names the run in its first line;
+ * DatapavanIdentityProbe, then "lines=N done" with how many came before it, since Android's log may lose one without a
+ * word, and the activity finishes. The extra "label" names the run in its first line;
  * the extra "chain" ("true") also logs each attestation certificate as base64 DER in parts, for a reading off the
  * device. Lines:
  *
@@ -74,7 +75,7 @@ public class ProbeActivity extends Activity {
             } catch (Throwable t) {
                 line("probe failed " + describe(t));
             }
-            line("done");
+            line("lines=" + said + " done");
             runOnUiThread(this::finish);
         }).start();
     }
@@ -328,8 +329,12 @@ public class ProbeActivity extends Activity {
 
     // ---- helpers ----
 
-    private static void line(String s) {
+    /** The lines since the activity's start, all from its one thread. */
+    private int said;
+
+    private void line(String s) {
         Log.i(TAG, s);
+        said++;
     }
 
     private static long ms(long began) {

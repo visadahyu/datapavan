@@ -1,0 +1,17 @@
+{
+  "mode": "address-reset",
+  "about": "A TCP connection to one address is refused by a reset to its first packet.",
+  "source": "The lab's own variant: a refusal instead of silence; [to read] a paper that measures it.",
+  "rules": [
+    {
+      "name": "address-reset",
+      "when": {
+        "proto": "tcp",
+        "address": ["203.0.113.10/32", "2001:db8:3::10/128"]
+      },
+      "do": {
+        "action": "reset"
+      }
+    }
+  ]
+}

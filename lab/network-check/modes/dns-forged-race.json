@@ -1,0 +1,20 @@
+{
+  "mode": "dns-forged-race",
+  "about": "A question for a listed name gets a forged answer at once; the question goes on, so the real answer follows. Any resolver, UDP only.",
+  "source": "Hoang et al., USENIX Security 2021, 2 and 3.2: an on-path injector that cannot stop the real answer, forged A and AAAA records. Anonymous et al., FOCI 2020, table 3: one of three injectors answers with a TTL of 60 and the authoritative flag. The forged addresses are the lab's.",
+  "rules": [
+    {
+      "name": "dns-forged",
+      "when": {
+        "dns": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "answer",
+        "addresses": ["203.0.113.80", "2001:db8:3::80"],
+        "ttl": 60,
+        "authoritative": true,
+        "race": true
+      }
+    }
+  ]
+}

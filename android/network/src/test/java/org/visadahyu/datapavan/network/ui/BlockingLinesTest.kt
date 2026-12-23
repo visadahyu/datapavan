@@ -10,6 +10,7 @@ import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.activity.History
 import org.visadahyu.datapavan.network.blocking.BlockingFacts
 import org.visadahyu.datapavan.network.blocking.BlockingTable
+import org.visadahyu.datapavan.network.blocking.Coverage
 import org.visadahyu.datapavan.network.blocking.Grades.Decided
 import org.visadahyu.datapavan.network.blocking.Tallies.Tally
 import org.visadahyu.datapavan.network.blocking.TrackerCode
@@ -105,7 +106,7 @@ class BlockingLinesTest {
         assertNull(appBlocking(view(on = false), game, packages, { name(it) }, company, false))
         assertNull(appBlocking(view(facts(covered = emptySet())), game, packages, { name(it) }, company, false))
         assertNull(appBlocking(view(), game, emptyList(), { name(it) }, company, false))
-        assertNull(appBlocking(view(), null, packages, { name(it) }, company, false))
+        assertNull(appBlocking(view(), null, emptyList(), { name(it) }, company, false))
         assertNull(appBlocking(view(BlockingFacts.NONE), game, packages, { name(it) }, company, false))
         // Covered, nothing counted yet: the undo is offered, not allowed.
         assertEquals(AppBlocking(null, emptyList()), appBlocking(view(), game, packages, { name(it) }, company, false))
@@ -115,6 +116,23 @@ class BlockingLinesTest {
         // Allowed: until when, the latest of its packages'.
         val allowed = appBlocking(view(apps = mapOf("com.example.game" to 7_000L)), game, packages, { name(it) }, company, false)
         assertEquals(7_000L, allowed?.allowedUntil)
+    }
+
+    /**
+     * What was blocked in flows Android named no app for shows in their own row (ADR 0066, decision 4; the review's minor), in
+     * "Now" and on top of their history, with no undo, since no app of the user's is known to be allowed.
+     */
+    @Test
+    fun whatWasBlockedInFlowsWithoutANameShows() {
+        val company = { _: BlockingTable.Row -> null as String? }
+        val tallies = listOf(Tally(Coverage.UNNAMED, "app.adjust.com", 2, 3, 5), Tally(game, "app.adjust.com", 9, 9, 5))
+        val said = checkNotNull(appBlocking(view(tallies = tallies), null, emptyList(), { name(it) }, company, false))
+        assertEquals(listOf(2L to 3L), said.units.map { it.lookups to it.connections })
+        assertTrue(!said.undo && said.allowedUntil == null)
+        assertNull("nor while blocking is off", appBlocking(view(tallies = tallies, on = false), null, emptyList(), { name(it) }, company, false))
+        val history = historyBlocking(view(tallies = tallies), null, emptyList(), emptyList(), { row, _ -> name(row) }, company, false)
+        assertEquals(listOf(listOf("app.adjust.com")), history.units.map { it.hosts })
+        assertTrue(checkNotNull(appBlocking(view(tallies = tallies), game, packages, { name(it) }, company, false)).undo)
     }
 
     /** Why a host the app reached is not blocked in it: the table's, its code's, an unread code's, or an exception's. */

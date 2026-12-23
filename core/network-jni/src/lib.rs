@@ -1014,9 +1014,7 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeChain<'
                 } else {
                     let mut uids = vec![0; apps.len(env)?];
                     apps.get_region(env, 0, &mut uids)?;
-                    let mut chosen = datapavan_net::set();
-                    chosen.extend(uids.into_iter().filter_map(|u| u32::try_from(u).ok()));
-                    Some(chosen)
+                    Some(chained_uids(&uids))
                 };
                 Some(Chain {
                     proxy: SocketAddr::new(ip, port),
@@ -1936,6 +1934,19 @@ fn proxy_setting(families: &[i32], uids: &[i32], android: &str) -> ProxySetting 
     }
 }
 
+/// The UIDs of `nativeChain`'s apps. Kotlin's -1 sends flows of no named app through the tool and its -2 nowhere (ADR 0066,
+/// decision 5), as `u32::MAX` and `u32::MAX - 1` ([`Chain::apps`]); no other below 0 is one.
+fn chained_uids(values: &[i32]) -> std::collections::HashSet<u32> {
+    let mut chosen = datapavan_net::set();
+    chosen.extend(
+        values
+            .iter()
+            .filter(|&&uid| uid >= -2)
+            .map(|uid| uid.cast_unsigned()),
+    );
+    chosen
+}
+
 /// The UIDs of `nativeProxies`' chosen apps, tools or chosen tools (the proxy record's units C and D): those that do
 /// not fit a UID are left out, and for the chosen apps and chosen tools all but application UIDs too (10,000 to 19,999
 /// in each user's range), before at most `most` are kept, so that no other UID takes a chosen app's place.
@@ -2201,6 +2212,23 @@ mod tests {
     #[test]
     fn the_purge_claims_nothing_off_android() {
         assert_eq!(purge_allocator(), 0);
+    }
+
+    /// ADR 0066: Kotlin's marks for flows of no named app reach the engine as the UIDs it reads them by, and blocking's as
+    /// the text says it, unsigned; another number below 0 is no app's.
+    #[test]
+    fn the_marks_for_unnamed_flows_reach_the_engine() {
+        assert_eq!(
+            chained_uids(&[-3, i32::MIN, -2, -1, 0, 10_300]),
+            HashSet::from([u32::MAX - 1, u32::MAX, 0, 10_300])
+        );
+        assert_eq!(chained_uids(&[]), HashSet::new());
+        let set = blocking_setting(
+            "on 1\ncovered 10300 4294967295 -1",
+            None,
+            std::time::Duration::ZERO,
+        );
+        assert_eq!(set.covered, [10_300, u32::MAX]);
     }
 
     /// K J-4: a line marked `route` is one of the network's directly connected routes: Android 17's set takes it on a

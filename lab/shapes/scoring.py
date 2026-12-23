@@ -231,9 +231,7 @@ def score(session, r1, r0):
     label, start = session.label, session.trace.wall_start
     whole, steady = times(label, start)
     out = Scored(outside=len(whole) - sum(len(s) for s in steady), sends=label["sends"])
-    said = []
-    for run in counters.derive(session.trace.events, r1.small_max, r1.counting):
-        said += [s for s in rules.statements(run, r1) if s.uid == label["uid"] and raised_within(s.stated, whole)]
+    said = [s for s in r1.said(session.trace.events) if s.uid == label["uid"] and raised_within(s.stated, whole)]
     out.statements = len(said)
     out.false = sum(1 for s in said if is_false(s.first, s.stated, steady, r1.window_s))
     # From the end of the window that raised it to the check that ends it, a second after the last that held it, and its hold.

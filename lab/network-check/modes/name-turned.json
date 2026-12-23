@@ -1,0 +1,17 @@
+{
+  "mode": "name-turned",
+  "about": "After a ClientHello that names a listed server, every packet of the server's becomes a reset without its payload.",
+  "source": "Xue et al., IMC 2022, 5.2: the payload cut off and the flags changed to RST/ACK, the rest unchanged.",
+  "rules": [
+    {
+      "name": "name-turned",
+      "when": {
+        "proto": "tcp",
+        "name": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "turn"
+      }
+    }
+  ]
+}

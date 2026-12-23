@@ -3,7 +3,7 @@
 A lab app of this project's own for the identity unit ("The IMEI names another model", and the model as the hardware
 confirms it): the tampered-IMEI research's decision 2, a lab session on the project's own phones and emulators first.
 It reads, as an ordinary app, what Android tells it of the phone's identity, logs one line per result under the tag
-`DatapavanIdentityProbe`, then `done`, and finishes. No network permission; it sends nothing and keeps nothing.
+`DatapavanIdentityProbe`, then `lines=N done` with how many came before it, and finishes. No network permission; it sends nothing and keeps nothing.
 
 What it reads (each line's format is in `ProbeActivity.java`'s header):
 

@@ -19,6 +19,7 @@ python3 -I lab/shapes/shapes.py statements OUT/voice-20-0/trace-0.bin
 python3 -I lab/shapes/shapes.py score OUT/*
 python3 -I lab/shapes/shapes.py rules                  each constant, and where its value comes from
 lab/shapes/test.sh                                     the tools' tests, side by side, two minutes
+python3 -I lab/shapes/compare2.py OUT/*                R1 beside R2, a rule on single packets, for research
 lab/shapes/test.sh speech                              and every speech table made again, a minute
 lab/shapes/test.sh smoke                               and the smoke run's ways and ends, without an emulator, a minute
 lab/shapes/test.sh record                              and the record run's, four minutes
@@ -35,6 +36,7 @@ lab/shapes-app/test.sh                                 the sender's tests, and t
 | [classes.py](classes.py) | The classes of traffic, each with its two labels: steady and small, and carrying audio |
 | [scoring.py](scoring.py) | A session's label and files, and the score table |
 | [fit.py](fit.py) | Fixes R1's free constants on the training sessions, and says how far the choice rests on one sender |
+| [rule2.py](rule2.py), [fit2.py](fit2.py), [compare2.py](compare2.py) | R2, a research rule on single packets, its fit on the sessions R1's constants came from, and the two rules beside each other |
 | [intervals.py](intervals.py) | The table's 95 % intervals |
 | [plans.py](plans.py) | What each class sends, by moment and size: a plan the sender and its peer play |
 | [peer.py](peer.py) | The sender's other end: gives it the plan, plays its own side, keeps the sender's log |
@@ -165,6 +167,10 @@ person, and no packet trace is published.
   much of it must be small, how much the rate may vary, the least rate and how long a statement outlives a break are
   marked "training" by `shapes.py rules`: the values here only let the tools run. `fit.py` fixes them, on training sessions
   alone, before the registration; it refuses made-up sessions for that.
+- **R2 is research only.** It is R1 with steadiness read from the gaps between packets, to say what counts per second lose; no product cites its
+  figures. `fit2.py` adds its constants to R1's fit, from the same sessions or not at all, and `compare2.py` scores both by one code. It
+  has no term for audio, and could not earn one here: the steady senders with audio and those without never send at the same rate in these classes, and
+  the others' sizes are random numbers, so a rule that used either would be right by the choice of the classes.
 - **R0 does not ship.** ADR 0060's amendment of 2026-12-21 took the traffic test out of what counts as a call.
 - **A session whose class did not happen is void:** one that sent or received too little, where no steady stretch is there to be cut
   short. So is one whose capture has other packets than the engine counted, on a link nobody made worse. Every session planned has a line in the ledger

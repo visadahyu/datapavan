@@ -163,5 +163,10 @@ class BlockingSettingsTest {
         val read = Tallies.parse("10123\tapp-measurement.com\t4\t2\t1800000000000\nbad\n10123\t\t1\t1\t1\n10456\tgraph.facebook.com\tx\t1\t1")
         assertEquals(listOf(Tallies.Tally(10_123, "app-measurement.com", 4, 2, 1_800_000_000_000)), read)
         assertEquals(emptyList<Tallies.Tally>(), Tallies.parse(""))
+        // Flows Android named no app for, which the engine writes unsigned (ADR 0066, decision 4).
+        assertEquals(
+            listOf(Tallies.Tally(Coverage.UNNAMED, "app-measurement.com", 0, 3, 5)),
+            Tallies.parse("4294967295\tapp-measurement.com\t0\t3\t5\n4294967296\tapp-measurement.com\t0\t4\t5\n-1\tapp-measurement.com\t0\t7\t5"),
+        )
     }
 }

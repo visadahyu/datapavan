@@ -1,6 +1,10 @@
 # 0041. What other apps see of Datapavan Advanced, and working beside every app
 
 - Status: Accepted (by the maintainer on 2026-11-12)
+- Amended by the maintainer on 2026-12-22: once a network that used the tunnel's common addresses is gone, they come back at
+  the tunnel's next start, not at once (how decision 3 is built); and the changes of the list of apps left out are taken
+  together, at a quiet moment, at once or at the next start (decision 2) («بله، با تکمیل ها», "yes, with the additions", to
+  the coordinator's proposal; the section "Amended by the maintainer on 2026-12-22").
 - Date: 2026-11-12
 - See also: [ADR 0048](0048-lab-probe-of-android-gaps.md), which builds decision 2's probe app and runs it;
   [ADR 0054](0054-android-labels-read-from-the-phone.md), which reads Android's own labels the way point 6 of "How the
@@ -81,11 +85,14 @@ in core/net/src/engine.rs, `TunnelAddresses` in the network part), and a unit te
 router's address would cut the phone off from its router and resolver. Before it sets up the tunnel, the network
 part reads every network beneath it: their addresses with their prefixes, their gateways and their DNS servers. If
 one of them uses an address of the common set, the network part takes a rarer set of its own (10.215.173.1 and
-fd7a:6470:7761::1, shared only with PCAPdroid's IPv4 address). When a network changes to clash, or stops
-clashing, the network part sets the tunnel up again with the other set.
+fd7a:6470:7761::1, shared only with PCAPdroid's IPv4 address). When a network changes to clash, the network part sets the
+tunnel up again with the other set, and the tunnel keeps that set until its next start (amended on 2026-12-22; as first
+built, the common set came back as soon as no network clashed).
 
-**What still differs.** The tunnel's DNS server (10.1.10.3) and its MTU (1500, where NetGuard uses 10000) are
-Datapavan's own. An app that can list installed packages can still see that Advanced is installed. Hiding that a VPN
+**What still differs.** The tunnel's DNS server (10.1.10.3) and its MTU (1500, or the narrowest met of late, ADR 0044 as
+amended on 2026-12-22, where NetGuard uses 10000) are Datapavan's own. Around an update of Advanced its routes are in halves for some
+minutes, below Android 17 (ADR 0034, amended on 2026-12-22), which any app in the VPN can read, and which tells it from other
+firewalls and that it was just updated. An app that can list installed packages can still see that Advanced is installed. Hiding that a VPN
 runs is not possible on stock Android. The probe app of decision 2 is to measure what an app outside the tunnel still
 sees. This decision narrows what the address alone says; it does not make Advanced invisible.
 
@@ -220,3 +227,34 @@ the four the run tried waits for the maintainer's word for a device check.
 - **Hiding Advanced's VPN completely is not possible** on stock Android without root. What can be reduced, and by how
   much, is research at the frontier. The probe app gives it numbers.
 - **Some fixes depend on others.** The relay's password and the tools' defaults are their makers' to change.
+
+## Amended by the maintainer on 2026-12-22: when the common addresses come back, and when the list of apps is changed
+
+«بله، با تکمیل ها» ("yes, with the additions"), to the coordinator's proposal. This amendment was drafted with AI help.
+
+Each time the tunnel is set up again there is a moment in which Android lets the apps inside go out directly
+([ADR 0044](0044-udp-mapping-and-budgets.md), amended the same day). A network that uses the common addresses asked for
+two such moments: one as the phone came to it, and one as it left. The second is not made any more:
+- **While the tunnel runs** it keeps the addresses it has, unless a network beneath uses one of them and the other set is
+  free (`TunnelAddresses.goOn`). So the first moment stays: without it the phone would lose its router and resolver.
+- **At its next start** it takes the common ones, unless a network beneath uses them then (`TunnelAddresses.choose`).
+- **The cost:** after such a network the rarer set shows for longer, until the tunnel's next start, which with Android's
+  always-on VPN may be the phone's next restart. An app that reads it then can tell Datapavan Advanced, or PCAPdroid by
+  the IPv4 address, from other firewalls. An app that can list the installed packages can tell that anyway.
+- **Not measured:** how often phones meet such a network. The set-up with other addresses is measured by `lab/handover`.
+
+**The list of apps left out** (decision 2) asked for such a moment at every tap, one for each app: the longest there is, 57 to
+309 ms in BH4's run and measured again by `lab/handover`. As built now (`LeftOutTurn`):
+- **Whether to leave an app out at all.** The screen says first that Datapavan already lets an app go straight to the internet
+  unless the user sends it through a tool or a tunnel, so that leaving it out is for an app that refuses to work beside a VPN.
+- **One moment for all changes.** Nothing is done while the user is at the list. When it is left, by its button or with the
+  screen, all that was changed is taken in one setup, and the screen says before what happens in it.
+- **A quiet moment.** That setup waits until no app that goes through a tool or a WireGuard configuration moved a byte for five
+  seconds, as the engine counts it for "Now"; with no such app it is made at once. An app that never rests keeps it waiting,
+  and the screen says so.
+- **The user's own word:** "Change it now", at once; and, where an app goes through a tool or a tunnel, "At the next start". A
+  setup made for something else, such as a network that uses the tunnel's addresses, takes the list too.
+- **Until the tunnel has the list, each app goes as it went:** the routes, the chain and what the screen says of them follow
+  the list the tunnel has, not the one it takes later. An app taken back is never said to go through a tool while it is still
+  outside.
+- **Not kept:** when the change is made. A process that dies before takes the list at its return, which is a start.

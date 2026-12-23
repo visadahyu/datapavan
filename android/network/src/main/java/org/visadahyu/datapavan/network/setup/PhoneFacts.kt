@@ -32,6 +32,7 @@ internal object PhoneFacts {
         // Read again from the running tunnel, which Android does not restart when they change (review O5).
         val (alwaysOn, lockdown) = TunnelState.read(context)
         return Checklist.Facts(
+            losesDescriptors = org.visadahyu.datapavan.network.owner.Owners.view.value?.let { it.warned || it.unseen },
             sdk = Build.VERSION.SDK_INT,
             running = running,
             profile = Profile.on(context),

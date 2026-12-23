@@ -1,0 +1,21 @@
+{
+  "mode": "name-reset-records",
+  "about": "A ClientHello that names a listed server is refused by a reset, by a box that joins segments and TLS records.",
+  "source": "Sheffey and Houmansadr's testbed, its project page: hellos joined across segments and records.",
+  "hello": {
+    "reassemble": true,
+    "records": true
+  },
+  "rules": [
+    {
+      "name": "name-reset",
+      "when": {
+        "proto": "tcp",
+        "name": ["listed.lab.test"]
+      },
+      "do": {
+        "action": "reset"
+      }
+    }
+  ]
+}

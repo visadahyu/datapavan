@@ -437,6 +437,10 @@ private fun ItemTitle(id: Int, state: Checklist.State, tag: String) {
 private fun Item(item: Checklist.Item, facts: Checklist.Facts, battery: List<BatteryGuides.Step>, actions: ChecklistActions) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         when (item.kind) {
+            Checklist.Kind.OWNERS -> {
+                ItemTitle(R.string.owners_title, item.state, "owners")
+                org.visadahyu.datapavan.network.ui.OwnerLines(always = true, titled = false)
+            }
             Checklist.Kind.RETENTION -> {
                 ItemTitle(R.string.setup_item_retention, item.state, "retention")
                 Note(stringResource(R.string.setup_retention_again))
@@ -514,9 +518,13 @@ private fun AlwaysOn(state: Checklist.State, facts: Checklist.Facts, actions: Ch
     val now = Checklist.alwaysOnWords(facts)
     Text(stringResource(now, quotedLabel("always_on_vpn")), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.testTag("setup-always-on-state"))
     if (!facts.running && facts.alwaysOn != null && !facts.offSinceRestart) Note(stringResource(R.string.setup_always_on_last_run))
-    Note(stringResource(R.string.setup_always_on_how_quoted, quotedLabel("vpn"), quotedLabel("always_on_vpn"), quotedLabel("lockdown_vpn")))
-    // The apps left out lose the internet under the block (review K2).
-    if (facts.leftOut > 0) {
+    // The block is advised only where no app is left out, with what it costs and what it may not stop (the maintainer,
+    // 2026-12-22; ADR 0044, amended that day). The apps left out lose the internet under it (review K2).
+    if (facts.leftOut == 0) {
+        Note(stringResource(R.string.setup_block_how_quoted, quotedLabel("vpn"), quotedLabel("always_on_vpn"), quotedLabel("lockdown_vpn")))
+        Note(stringResource(R.string.setup_block_price))
+    } else {
+        Note(stringResource(R.string.setup_always_on_how_alone_quoted, quotedLabel("vpn"), quotedLabel("always_on_vpn")))
         Text(
             pluralStringResource(R.plurals.setup_always_on_left_out, facts.leftOut, facts.leftOut, quotedLabel("lockdown_vpn")),
             style = MaterialTheme.typography.bodyMedium,

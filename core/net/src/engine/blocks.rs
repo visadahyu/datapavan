@@ -47,6 +47,11 @@ const TIES: usize = 8_192;
 /// The most apps and rows counted at once for "Now": far above a phone's apps times the rows they reach.
 const TALLIES: usize = 4_096;
 
+/// The UID blocking takes for every flow of which Android named no app, where the network part covers it: Kotlin's -1
+/// (`Coverage.UNNAMED`), which no app has. It does once it no longer asks Android whose a flow is (ADR 0066, decision 4),
+/// so that a tracker's connection does not pass for want of a name; otherwise such a flow is no app's, and not blocked.
+pub(super) const UNNAMED: u32 = u32::MAX;
+
 /// What the network part's Kotlin side sets for tracker blocking, whole each time (ADR 0053), and keeps for the engines
 /// to come, as the chain is.
 #[derive(Clone, Debug, Default)]
@@ -232,6 +237,17 @@ impl Shared {
         blocks.setting.on && blocks.setting.table.is_some()
     }
 
+    /// Whom blocking decides a flow of `uid` for: its app; for one Android named none for, all such flows as one where
+    /// the network part covers them ([`UNNAMED`]), else nobody.
+    fn blocked_as(&self, uid: Option<u32>) -> Option<u32> {
+        uid.or_else(|| {
+            lock(&self.blocks)
+                .covered
+                .contains(&UNNAMED)
+                .then_some(UNNAMED)
+        })
+    }
+
     /// The user's tool's UID, while a chain is on.
     fn tool_uid(&self) -> Option<u32> {
         self.chain().map(|chain| chain.tool)
@@ -239,7 +255,7 @@ impl Shared {
 
     /// The row that blocks `name` for the app `uid` on `path` now, if one does (the module's comment).
     pub(super) fn verdict(&self, uid: Option<u32>, name: &str, path: Path) -> Option<usize> {
-        let uid = uid?;
+        let uid = self.blocked_as(uid)?;
         let tool = self.tool_uid();
         let now = self.clock.since_boot();
         let blocks = lock(&self.blocks);
@@ -264,7 +280,7 @@ impl Shared {
             },
             1,
         );
-        if let Some(uid) = uid {
+        if let Some(uid) = self.blocked_as(uid) {
             let wall = self.clock.wall_ms();
             lock(&self.blocks).tally(uid, entry, lookup, wall);
         }
@@ -288,6 +304,7 @@ impl Shared {
             return;
         };
         let (tool, now) = (self.tool_uid(), self.clock.since_boot());
+        let uid = self.blocked_as(uid);
         let (blocked, blockable) = {
             let blocks = lock(&self.blocks);
             let blocked = uid.and_then(|uid| {
@@ -380,7 +397,7 @@ impl Shared {
     /// ADR 0036). The connection is then asked of Android first, and refused before anything leaves.
     pub(super) fn address_verdict(&self, uid: Option<u32>, address: IpAddr) -> Option<usize> {
         let tie = self.address_tie(address)?;
-        let uid = uid?;
+        let uid = self.blocked_as(uid)?;
         let (tool, now) = (self.tool_uid(), self.clock.since_boot());
         lock(&self.blocks)
             .blocks(uid, tie, Path::Connection, tool, now)
@@ -471,7 +488,7 @@ impl Shared {
     /// A gate for a connection of `uid` (the module's comment), the user's tool's excepted, whose flows are never
     /// read for a block: none for a flow of no app. Whether it holds is decided at its first bytes.
     pub(super) fn gate(&self, uid: Option<u32>) -> Option<Gate> {
-        let uid = uid?;
+        let uid = self.blocked_as(uid)?;
         if self.tool_uid() == Some(uid) || !self.blocking_on() {
             return None;
         }
@@ -654,7 +671,7 @@ impl Shared {
         address: std::net::SocketAddr,
         name: Option<&str>,
     ) -> Option<Box<QuicGate>> {
-        let id = uid?;
+        let id = self.blocked_as(uid)?;
         if self.tool_uid() == Some(id) || !self.blocking_on() {
             return None;
         }
@@ -674,7 +691,7 @@ impl Shared {
 
     /// The row that names a QUIC hello's `name`, and whether it blocks the flow of `uid` now.
     pub(super) fn quic_verdict(&self, uid: Option<u32>, name: &str) -> Option<(usize, bool)> {
-        let uid = uid?;
+        let uid = self.blocked_as(uid)?;
         let tool = self.tool_uid();
         let now = self.clock.since_boot();
         let blocks = lock(&self.blocks);
@@ -740,6 +757,114 @@ mod tests {
         q.extend_from_slice(&kind.to_be_bytes());
         q.extend_from_slice(&[0, 1]);
         q
+    }
+
+    /// Flows Android named no app for are blocked as one more covered app where the network part covers them, once it no
+    /// longer asks Android (ADR 0066, decision 4), by lookup, by name, by address and by QUIC's hello alike; else none is.
+    /// A `code` row, which blocks in some apps alone, stays; the pause holds for them too, and the tool stays excepted.
+    #[test]
+    fn unnamed_flows_are_blocked_only_where_they_are_covered() {
+        let (shared, _) = blocking(ROWS);
+        let named = |name: &str| {
+            shared.verdict(None, name, Path::Connection).is_some()
+                || shared.verdict(None, name, Path::Lookup).is_some()
+        };
+        let read = || {
+            shared.gate(None).is_some()
+                || shared
+                    .quic_gate(
+                        None,
+                        std::net::SocketAddr::from(([192, 0, 2, 1], 443)),
+                        None,
+                    )
+                    .is_some()
+        };
+        assert!(!named("app-measurement.com") && !read());
+        let covered = shared.blocking().covered;
+        set(&shared, |s| s.covered.push(UNNAMED));
+        assert!(named("app-measurement.com") && read());
+        assert!(!named("firebaseinstallations.googleapis.com"));
+        assert!(!named("graph.facebook.com"), "a code row is no app's");
+        assert!(
+            shared.still_blocks(
+                UNNAMED,
+                table(ROWS)
+                    .find("app-measurement.com")
+                    .unwrap_or(usize::MAX)
+            )
+        );
+        shared.count_block(None, 0, false);
+        assert!(
+            shared
+                .blocked_tallies()
+                .iter()
+                .any(|(uid, ..)| *uid == UNNAMED),
+            "counted, for Now"
+        );
+        set(&shared, |s| s.paused_until = Duration::MAX);
+        assert!(!named("app-measurement.com"), "the pause holds for them");
+        set(&shared, |s| {
+            s.paused_until = Duration::ZERO;
+            s.covered = covered;
+        });
+        assert!(
+            !named("app-measurement.com"),
+            "covered no more, once Android is asked again"
+        );
+    }
+
+    /// Each path on which a block is decided takes a flow of no named app as the one covered app by itself (the review's
+    /// major 8): a connection's gate, a QUIC flow's, its hello's name, an address tied to blocked names alone, and an
+    /// answer whose names lead to a blocked host. Uncovered, none of them does.
+    #[test]
+    fn each_path_blocks_an_unnamed_flow_by_itself() {
+        let rows = &[
+            ("app-measurement.com", "block"),
+            ("graph.facebook.com", "block"),
+        ];
+        let named = table(rows).find("app-measurement.com");
+        let (mut shared, _) = blocking(rows);
+        shared.organisations = crate::organisations::Organisations::open(Box::new(
+            crate::organisations::tests::sample(),
+        ))
+        .ok();
+        shared.owners = crate::owners::Owners::bundled();
+        shared.learn(&dns_answer("graph.facebook.com", [157, 240, 1, 35]), None);
+        let tied = std::net::SocketAddr::from(([157, 240, 1, 35], 443));
+        let untied = std::net::SocketAddr::from(([192, 0, 2, 1], 443));
+        let answered = |shared: &Shared| {
+            let mut answer = dns_answer("app-measurement.com", [142, 250, 1, 1]);
+            shared.answer_blocked(None, &[], &mut answer);
+            crate::dns::response(&answer).is_some_and(|r| r.addresses.is_empty())
+        };
+        // Uncovered, as while Android is asked, and covered: the same five questions.
+        for covered in [false, true] {
+            if covered {
+                set(&shared, |s| s.covered.push(UNNAMED));
+            }
+            let gate = shared.gate(None);
+            assert_eq!(gate.is_some(), covered, "a connection's gate");
+            assert_eq!(gate.is_some_and(|gate| gate.uid == UNNAMED), covered);
+            let quic = shared.quic_gate(None, untied, None);
+            assert_eq!(quic.is_some(), covered, "a QUIC flow's gate");
+            assert!(
+                quic.is_none_or(|quic| !quic.refused),
+                "an address no answer tied is read for its name"
+            );
+            let refused = shared.quic_gate(None, tied, None);
+            assert_eq!(refused.is_some_and(|quic| quic.refused), covered);
+            assert_eq!(
+                shared.quic_verdict(None, "app-measurement.com"),
+                named.filter(|_| covered).map(|entry| (entry, true)),
+                "a QUIC hello's name"
+            );
+            assert_eq!(
+                shared.address_verdict(None, tied.ip()).is_some(),
+                covered,
+                "an address"
+            );
+            assert_eq!(answered(&shared), covered, "an answer");
+        }
     }
 
     /// A `block` row is blocked in every app blocking covers, whoever made the app (decision 2: the engine never

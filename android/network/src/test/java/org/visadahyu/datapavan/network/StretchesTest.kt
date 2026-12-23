@@ -1,0 +1,160 @@
+package org.visadahyu.datapavan.network
+
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.visadahyu.datapavan.network.Stretches.Stretch
+import org.visadahyu.datapavan.network.Stretches.Why
+import org.visadahyu.datapavan.network.ui.stretchWords
+import org.visadahyu.datapavan.network.ui.stretchWordsUnknown
+
+/** What "Now" says of each stretch without the tunnel (ADR 0044, amended on 2026-12-22). */
+class StretchesTest {
+    @After
+    fun closed() {
+        Stretches.began(0)
+        Stretches.forget()
+    }
+
+    private val told get() = Stretches.told.value.stretches
+
+    @Test
+    fun aStretchLastsFromTheTunnelsEndToItsNextStart() {
+        Stretches.ended(Why.USER, 1_000)
+        assertEquals("nothing is said of one that has not ended", emptyList<Stretch>(), told)
+        Stretches.began(61_000)
+        assertEquals(listOf(Stretch(Why.USER, 1_000, 60_000)), told)
+        Stretches.began(70_000)
+        assertEquals("a start with no end before it is no stretch", 1, told.size)
+    }
+
+    @Test
+    fun severalEndsWithNoTunnelBetweenAreOneStretch() {
+        Stretches.ended(Why.ITSELF, 1_000)
+        Stretches.ended(Why.ITSELF, 5_000)
+        Stretches.began(9_000)
+        assertEquals("from the first of them", listOf(Stretch(Why.ITSELF, 1_000, 8_000)), told)
+    }
+
+    @Test
+    fun whatNothingSaysIsNotGuessed() {
+        Stretches.ended(Why.ITSELF, null)
+        Stretches.began(9_000)
+        assertEquals("Android 10 keeps no time of a process's end", listOf(Stretch(Why.ITSELF, null, null)), told)
+        Stretches.ended(Why.UPDATE, 20_000)
+        Stretches.began(19_000)
+        assertEquals("the phone's clock was set back", Stretch(Why.UPDATE, 20_000, null), told.first())
+    }
+
+    @Test
+    fun theNewestComeFirstAndTheOldestAreCounted() {
+        for (i in 1..Stretches.KEPT + 3) Stretches.gap(Why.LIST, i * 1_000L, 100)
+        Stretches.gap(Why.LIST, 99_000, 0)
+        assertEquals("a setup in which no moment was seen is none", Stretches.KEPT + 3L, told.first().at!! / 1_000)
+        assertEquals(Stretches.KEPT, told.size)
+        assertEquals(3, Stretches.told.value.dropped)
+        Stretches.forget()
+        assertEquals(Stretches.Told(), Stretches.told.value)
+    }
+
+    @Test
+    fun aStretchStillOpenOutlivesAForgetting() {
+        Stretches.ended(Why.ITSELF, 1_000)
+        Stretches.forget()
+        Stretches.began(3_000)
+        assertEquals("the VPN went off before the screen did, and came back after", listOf(Stretch(Why.ITSELF, 1_000, 2_000)), told)
+    }
+
+    @Test
+    fun eachStretchHasWordsOfItsOwn() {
+        assertEquals("one text for two causes", Why.entries.size, Why.entries.map(::stretchWords).toSet().size)
+        assertFalse(stretchWordsUnknown(Why.UPDATE) == stretchWordsUnknown(Why.ITSELF))
+    }
+
+    /** Looks at 0, 2, 4... ms, outside from [from] until [until], the setup made at [made]: the watch, and when it was over. */
+    private fun watched(from: Long, until: Long, made: Long, settled: Long = 100, most: Long = 10_000): Pair<GapWatch, Long> {
+        val watch = GapWatch(settled, most)
+        var now = 0L
+        while (!watch.look(now, inside = now < from || now >= until, done = now >= made)) now += 2
+        return watch to now
+    }
+
+    @Test
+    fun aGapIsAsLongAsNewSocketsWentOutside() {
+        val (watch, over) = watched(from = 40, until = 240, made = 30)
+        assertEquals(200, watch.outside)
+        assertEquals(40L, watch.since)
+        assertEquals("over once the tunnel held for a while", 340, over)
+    }
+
+    @Test
+    fun theTimeBetweenTwoLooksCountsByHowItWasAtTheFirst() {
+        val watch = GapWatch(settledMs = 100)
+        // Outside from 10 on, and not looked at again before 110, as on a busy phone.
+        watch.look(0, inside = true, done = true)
+        watch.look(10, inside = false, done = true)
+        watch.look(110, inside = true, done = true)
+        assertEquals(100, watch.outside)
+    }
+
+    @Test
+    fun aGapThatComesAfterTheSetupReturnedIsSeen() {
+        assertEquals("the old tunnel answered a while longer", 50L, watched(from = 90, until = 140, made = 10).first.outside)
+        val none = watched(from = 5_000, until = 5_100, made = 10).first
+        assertNull(none.since)
+        assertEquals(0, none.outside)
+    }
+
+    @Test
+    fun aWatchThatIsNotDoneGoesOnAndNoneGoesOnForEver() {
+        assertEquals("the setup takes longer than the tunnel must hold", 500, watched(from = 10, until = 20, made = 500).second)
+        assertEquals("a tunnel that never comes back", 2_000, watched(from = 10, until = Long.MAX_VALUE, made = 20, most = 2_000).second)
+    }
+
+    @Test
+    fun twoGapsInOneSetupCountTogetherFromTheFirst() {
+        val watch = GapWatch(settledMs = 100)
+        val outside = (10L..29L) + (50L..79L)
+        var now = 0L
+        while (!watch.look(now, inside = now !in outside, done = true)) now++
+        assertEquals(50, watch.outside)
+        assertEquals(10L, watch.since)
+    }
+
+    @Test
+    fun aSetupIsWatchedOnAThreadOfItsOwnAndAnEndedTunnelIsNoGap() {
+        val inside = AtomicBoolean(true)
+        val clock = AtomicLong()
+        val said = java.util.concurrent.LinkedBlockingQueue<Triple<Why, Long, Long>>()
+        val gaps = GapThread(inside::get, { clock.addAndGet(100) }) { why, since, lasted -> said.put(Triple(why, since, lasted)) }
+        gaps.begin(Why.LIST)
+        inside.set(false)
+        Thread.sleep(30)
+        // A second setup before the first was over: one stretch, not two.
+        gaps.begin(Why.ADDRESSES)
+        gaps.made()
+        inside.set(true)
+        gaps.made()
+        val one = said.poll(5, TimeUnit.SECONDS)
+        assertTrue("a gap was seen: $one", one != null && one.first == Why.LIST && one.third > 0)
+        assertNull("and said once", said.poll(200, TimeUnit.MILLISECONDS))
+
+        val looked = CountDownLatch(3)
+        val back = AtomicBoolean(false)
+        val ended = GapThread({ looked.countDown(); back.get() }, { clock.addAndGet(100) }) { why, since, lasted -> said.put(Triple(why, since, lasted)) }
+        ended.begin(Why.LIST)
+        assertTrue(looked.await(5, TimeUnit.SECONDS))
+        ended.cancel()
+        ended.made()
+        // Another tunnel, as after the user's stop and start: the watch of the one before says nothing of it.
+        back.set(true)
+        assertNull("the tunnel ended meanwhile", said.poll(200, TimeUnit.MILLISECONDS))
+    }
+}

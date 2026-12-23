@@ -19,6 +19,7 @@
 #   lab/gaps-tools/snapshots.sh . build/gaps-tools/classes      (the snapshots against their tags)
 #   lab/gaps-tools/test-shell.sh                                (lab/run.sh's and lab/promote.sh's shell paths)
 #   lab/gaps-tools/test-phone.sh                                (lab/run-phone.sh's, on a fake phone)
+#   lab/gaps-tools/test-attended.sh                             (lab/run-phone-attended.sh's, with a person played)
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -26,11 +27,12 @@ ROOT="$(cd "$HERE/../.." && pwd)"
 OUT="$ROOT/build/gaps-tools"
 
 rm -rf "$OUT" && mkdir -p "$OUT/classes"
-# With the reference observer's packet code and the probe's rule for a VPN's interface name, which have nothing of Android's, so
-# that their tests run here too.
+# With the reference observer's packet code, the probe's rule for a VPN's interface name and the phone's fixture's reading of a failed
+# socket, which have nothing of Android's, so that their tests run here too.
 javac --release 17 -XDsuppressNotes -d "$OUT/classes" $(find "$HERE/src" "$HERE/test" -name '*.java') \
     "$ROOT/lab/gaps-observer/src/org/visadahyu/lab/gapsobserver/ObserverPackets.java" \
-    "$ROOT/lab/gaps-probe/src/org/visadahyu/lab/gapsprobe/TunnelName.java"
+    "$ROOT/lab/gaps-probe/src/org/visadahyu/lab/gapsprobe/TunnelName.java" \
+    "$ROOT/lab/gaps-fixture/phone/src/org/visadahyu/lab/gapsfixture/SocketAnswer.java"
 # What the tests write goes into one folder of this run's own, under build/, which goes when the script ends, however it
 # ends (Java's own is /tmp, which nothing empties: hundreds of folders a run). The tests run in the background, so that a signal
 # is acted on at once: it ends them before their folder goes. What a kill leaves goes with the next build.

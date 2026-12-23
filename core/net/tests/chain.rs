@@ -29,6 +29,8 @@ const CHAINED: u32 = 10_300;
 const DIRECT: u32 = 10_400;
 /// The app's ports inside the tunnel: the chained app's, then the direct app's.
 const CHAINED_PORT: u16 = 40_000;
+/// A port Android names no app for.
+const NOBODYS_PORT: u16 = 41_999;
 const DIRECT_PORT: u16 = 40_001;
 /// The places of counters in `Engine::counters`.
 const UDP_FLOWS: usize = 1;
@@ -213,6 +215,63 @@ async fn chained_udp_goes_through_the_tool_and_the_rest_directly() -> Outcome {
     let answer = receive(&tunnel).await?.ok_or("a datagram")?;
     assert_eq!(answer, (echo, b"direct".to_vec()));
     assert_eq!(tool.commands(), [3], "the direct app did not use the tool");
+    Ok(())
+}
+
+/// Once Android is no longer asked whose a flow is (ADR 0066, decision 5), the network part hands the chain with `u32::MAX`
+/// among its apps: a flow of no named app goes through the tool as a chained app's, its lookup gets a stand-in, and while the
+/// tool does not answer, or carries no UDP, it gets an error and nothing of it leaves directly. Without that entry it goes
+/// nowhere, as before.
+#[tokio::test(flavor = "current_thread")]
+async fn unnamed_flows_go_through_the_tool_or_nowhere() -> Outcome {
+    let unnamed = |mut chain: Chain| {
+        chain.apps = Some(HashSet::from([CHAINED, u32::MAX]));
+        chain
+    };
+    let echo = udp_echo().await?;
+    let mut settings = Settings::default();
+    settings.names.insert("echo.test".into(), echo.ip());
+    let tool = proxy(settings).await?;
+    let (_engine, tunnel) = engine(unnamed(chain(tool.address)))?;
+    send(&tunnel, app(NOBODYS_PORT), echo, b"nobody's").await?;
+    let answer = receive(&tunnel).await?.ok_or("a datagram")?;
+    assert_eq!(answer, (echo, b"nobody's".to_vec()));
+    assert_eq!(tool.commands(), [3], "through the tool");
+    let dns = SocketAddr::from((Addresses::COMMON.dns4, 53));
+    let asked = query(b"\x04echo\x04test\x00", 1);
+    send(&tunnel, app(NOBODYS_PORT), dns, &asked).await?;
+    let (_, answer) = receive(&tunnel).await?.ok_or("an answer")?;
+    let read = dns::response(&answer).ok_or("a response")?;
+    assert_eq!(
+        read.addresses[..],
+        [(IpAddr::V4(Ipv4Addr::new(198, 18, 0, 1)), 0)]
+    );
+
+    let nothing_more = async |tunnel: &UnixDatagram| {
+        let mut buffer = [0u8; 2048];
+        tokio::time::timeout(Duration::from_millis(500), tunnel.recv(&mut buffer))
+            .await
+            .is_err()
+    };
+    // A tool that stopped, one that carries no UDP, and a chain that does not take them.
+    let held = tokio::net::TcpSocket::new_v4()?;
+    held.bind(SocketAddr::from((Ipv4Addr::LOCALHOST, 0)))?;
+    let mut without_udp = unnamed(chain(tool.address));
+    without_udp.udp = false;
+    for (chain, why) in [
+        (unnamed(chain(held.local_addr()?)), "the tool stopped"),
+        (without_udp, "the tool carries no UDP"),
+        (chain(tool.address), "not handed to the tool"),
+    ] {
+        let (_engine, tunnel) = engine(chain)?;
+        send(&tunnel, app(NOBODYS_PORT), echo, b"waits").await?;
+        assert_eq!(
+            receive(&tunnel).await?,
+            None,
+            "{why}: an ICMP error, no echo"
+        );
+        assert!(nothing_more(&tunnel).await, "{why}: nothing directly");
+    }
     Ok(())
 }
 

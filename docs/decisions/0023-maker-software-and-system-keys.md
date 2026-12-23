@@ -3,6 +3,9 @@
 - Status: Accepted
 - Date: 2026-10-31
 - Decided by: mehdashti
+- Amended by the maintainer on 2026-12-22, on BH10's measured rows and their review (decision 6, the Consequences and the
+  accepted limits; «بله، هر دو», "yes, both", to the coordinator's proposal of the levels; the section "Amended by the
+  maintainer on 2026-12-22").
 
 ## Context
 Every Android phone has a *platform key*: the certificate that signs the package `android`, the
@@ -79,11 +82,21 @@ The research behind this record is kept in the maintainer's private repository.
    - an app signed with a leaked or public test key, of this phone or another, that was installed
      later or updated from a source other than the maker's store or Google Play: high;
    - the same from the maker's store or its own installers or Google Play, or put there by the phone's own setup
-     (no installer, and signed with this phone's own system key): a note, because the maker still signs
-     its apps with that key. Samsung's own installers are its Galaxy Store, its update center
+     (signed with this phone's own system key, with nothing on record of its install, and something that supports the
+     setup): a note, because the maker still signs its apps with that key. A store is believed as the app that ran the
+     install, where Android names it (Android 11 and later), never as the installer of record, which is only a name
+     (amended 2026-12-22);
+   - the same where the source is open: Android names no app that ran the install and the record names one of these stores,
+     or nothing is on record and nothing supports the setup (amended 2026-12-22). The page says what is recorded and what
+     cannot be told, and on Android 11 and later that an update from the store settles it. By whose key it is: medium for a
+     public test key or another maker's leaked key, which this phone's store has no reason to carry; low for this phone's
+     own leaked key on an app installed later; a note on an update of an app that came with the phone, counted in one line
+     on the phone's own finding. None of them makes a card in the plan. Samsung's own installers are its Galaxy Store, its update center
      (`com.samsung.android.app.updatecenter`) and its OMC agent (`com.samsung.android.app.omcagent`), the last two
-     added on 2026-12-01 (see Consequences); an app from them is no unknown source either. (The setup case comes from the build, which found three such Samsung apps
-     on the A40 on 2026-10-31; an app installed from a file always has an installer.)
+     added on 2026-12-01 (see Consequences); an app from them is no unknown source either. (The setup case comes from the
+     build, which found three such Samsung apps on the A40 on 2026-10-31. Until 2026-12-22 this record said that an app
+     installed from a file always has an installer. The lab's rows disprove it: an install over adb leaves none on Android
+     10 to 13, and an app whose installer was uninstalled has none on any version.)
    - an app installed later and signed with this phone's system key, which is not leaked: a note.
 7. **Nothing of the maker's is to be removed by default.** Where research shows what a maker's
    software sends, the page cites it with the vendor, model and year, and the remediation plan
@@ -98,7 +111,9 @@ The research behind this record is kept in the maintainer's private repository.
   called each "different from the official app" (high), and Calendar and Clock an unknown source; both installers now
   count as Samsung's own, on Samsung phones only.
 - On the A40, the overview reports the leaked system key, and Samsung's six store apps signed with it
-  get a note, not a warning. The emulator gets the development-key note.
+  get a note, not a warning. The emulator gets the development-key note. (Amended 2026-12-22: a note where Android names the
+  store as the app that ran the install; low where it names nobody, as for an app Android 10 installed and no store has
+  updated since. Which of the six are so is not read yet.)
 - Before it is built:
   - the nine AOSP certificate files (about 2 KB each) and Google's development-key files from the
     compatibility tests (about 1 KB each) are downloaded, with the maintainer's approval;
@@ -108,6 +123,31 @@ The research behind this record is kept in the maintainer's private repository.
 - Accepted limits:
   - an ordinary app cannot read privileged status, the partition an app came from, or the factory
     version of an updated app;
-  - the installer is what the installing app reported;
+  - the installer of record is only a name, which an install over adb sets to any app; the app that ran the install is
+    known from Android 11 on, and on Android 10 nothing tells it (amended 2026-12-22);
   - a key match is evidence about the signer, never proof of what the app does.
 - Makers' own keys and statements about their software grow in `data/owners` and in later research.
+
+## Amended by the maintainer on 2026-12-22: a store that is only on record does not settle a leaked key
+
+«بله، هر دو» ("yes, both"), to the coordinator's proposal of the levels here and in [ADR
+0050](0050-operators-and-sim-cards.md), on BH10's 112 rows of what Android 10 to 16 record of an install
+([the spike's record](../spikes/2026-12-bh10-install-sources.md)) and the review of the code built on them. Drafted with AI
+help.
+
+- **What the rows showed.** `adb install -i` puts any app's name on record as the installer. Google Play's or the maker's
+  store's name there turned this record's high finding into a note, so an app put on the phone over USB and signed with the
+  phone's leaked key could silence it. And "no installer" is not the setup's mark: an install over adb leaves none on 10 to
+  13, and so does any install whose installer was uninstalled since.
+- **What supports the phone's own setup:** the app was never updated, it came within an hour of the first of the phone's
+  other apps that are not system apps, and on Android 13 and later no package source is kept for it. An install over adb
+  within that hour passes for it. Whether Samsung's own setup leaves this is reasoned from the A40's three apps and not read
+  on a phone.
+- **What it costs.** Genuine apps of the maker's get a low finding, where 0.2.1 gave a note, on every phone of Android 10
+  whose maker's key leaked, and after an update from 10 until a store updates each app. **The limit that stays:** on Android
+  10 nothing tells who ran an install, so malware under the phone's own leaked key is low there, not high.
+- **Not taken:** medium for all of them, which warns of many genuine apps on every such Samsung phone; a note for all, which
+  leaves the disguised install as quiet as before.
+- **A condition of the release:** a reading of a Samsung phone of Android 14 or later. If one of the maker's own installers
+  that is not listed here ran an install, its app with the leaked key gets the high finding, which says to uninstall it,
+  beside "Installed by the phone's own software".
