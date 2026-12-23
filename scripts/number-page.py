@@ -12,8 +12,9 @@ What it holds:
 - every number_* string is on the page, once, and every string the page names exists;
 - every paragraph and line of the page has a row in the record with its sources, or says that it claims nothing; no row is
   left of a string that went;
-- every source has an https address and the day it was read, each once, and is used;
+- every source has an https address and the day it was read, none still to come, each once, and is used;
 - each messenger's help page in the app is one of the sources of the text before it, read on the day the page shows;
+- no country in any of the page's strings or its sources' names and addresses;
 - none of ADR 0025's words that judge, in any of these strings or the SIM's (sim_*);
 - the care a line takes, where losing it can cost someone an account or their safety: its phrases, in their order (KEEPS).
 """
@@ -27,6 +28,22 @@ ROOT = Path(__file__).resolve().parent.parent
 SCREEN = ROOT / "android/app/src/main/java/org/visadahyu/datapavan/ui/NumberScreen.kt"
 RECORD = ROOT / "docs/YOUR-NUMBER.md"
 VALUES = ROOT / "android/app/src/main/res/values"
+
+# Countries by their English names: on a phone that may be searched, no line or link of the page names one (ADR 0047).
+COUNTRIES = re.compile(r"(?<![a-z])(" + "|".join("""
+    afghanistan albania algeria andorra angola argentina armenia australia austria azerbaijan bahamas bahrain bangladesh barbados
+    belarus belgium belize benin bhutan bolivia bosnia botswana brazil britain brunei bulgaria burkina burma burundi cambodia
+    cameroon canada chad chile china colombia comoros congo croatia cuba cyprus czechia denmark djibouti dominica ecuador egypt
+    eritrea estonia eswatini ethiopia fiji finland france gabon gambia georgia germany ghana greece grenada guatemala guinea guyana
+    haiti honduras hungary iceland india indonesia iran iraq ireland israel italy jamaica japan jordan kazakhstan kenya kiribati
+    korea kosovo kuwait kyrgyzstan laos latvia lebanon lesotho liberia libya liechtenstein lithuania luxembourg madagascar malawi
+    malaysia maldives mali malta mauritania mauritius mexico micronesia moldova monaco mongolia montenegro morocco mozambique
+    myanmar namibia nauru nepal netherlands nicaragua niger nigeria norway oman pakistan palau palestine panama paraguay peru
+    philippines poland portugal qatar romania russia rwanda samoa senegal serbia seychelles singapore slovakia slovenia somalia
+    spain sudan suriname sweden switzerland syria taiwan tajikistan tanzania thailand togo tonga tunisia turkey turkmenistan tuvalu
+    uganda ukraine uruguay uzbekistan vanuatu vatican venezuela vietnam yemen zambia zimbabwe""".split()) +
+    r"|côte d.ivoire|türkiye|united states|united kingdom|emirates|saudi arabia|south africa|sri lanka|new zealand|costa rica"
+    r"|el salvador|sierra leone|hong kong)(?![a-z])", re.I)
 
 # The strings the page shows outside its sections, and those that name a button or a date: no claim of their own.
 FRAME = {"number_open", "number_title", "number_intro", "number_help_page", "number_sources"}
@@ -140,6 +157,10 @@ def check(page):
             bad.append(f"docs/YOUR-NUMBER.md: the source {key} has no title or no https address")
         if day(read) is None:
             bad.append(f"docs/YOUR-NUMBER.md: the source {key} has no day it was read")
+        elif day(read) > datetime.date.today() + datetime.timedelta(days=1):
+            bad.append(f"docs/YOUR-NUMBER.md: the source {key} is read on {read}, which is still to come")
+        if country := COUNTRIES.search(f"{title} {address}"):
+            bad.append(f"docs/YOUR-NUMBER.md: the source {key} names {country[0]}")
     if day(page.read) is None:
         bad.append("NumberScreen.kt: HELP_PAGES_READ is no day")
     before = None
@@ -154,6 +175,8 @@ def check(page):
     for name, text in sorted(page.words.items()):
         if name.startswith(("number_", "sim_")) and (word := JUDGING.search(text)):
             bad.append(f"{name} says \"{word[0]}\", which ADR 0025 leaves out")
+        if name.startswith("number_") and (country := COUNTRIES.search(text)):
+            bad.append(f"{name} names {country[0]}")
         bad += keeps(name, text)
     bad += [f"{name} is held to its words and is no string" for name in sorted(set(KEEPS) - set(page.words))]
     return bad
@@ -225,6 +248,9 @@ def self_test():
         "a source no claim uses": ("no claim uses the source eff-location", screen, swap(record, row, "| `number_can_cell` | eff-others |\n"), words),
         "a source over http": ("no https address", screen, swap(record, "| https://ssd.eff.org/module/mobile", "| http://ssd.eff.org/module/mobile"), words),
         "a source with no day": ("no day it was read", screen, swap(record, "location-tracking | 2026-12-23", "location-tracking | lately"), words),
+        "a source read on a day to come": ("still to come", screen, swap(record, "location-tracking | 2026-12-23", "location-tracking | 2999-01-01"), words),
+        "a country in a source's address": ("names Iran", screen, swap(record, "module/communicating-others", "module/The-Iran-Papers"), words),
+        "a country in a line": ("number_can_cell names Germany", screen, record, {**words, "number_can_cell": "In Germany the operator can tell."}),
         "a help page that is no source": ("Signal's help page", swap(screen, "360007059792-Signal-PIN", "360007059792"), record, words),
         "a help page read on another day": ("read on 2027-01-05", swap(screen, 'HELP_PAGES_READ = "2026-12-23"', 'HELP_PAGES_READ = "2027-01-05"'), record, words),
         "a messenger's text under another's name": ("does not begin with Signal", screen, record, {**words, "number_signal": "Another: a lock."}),

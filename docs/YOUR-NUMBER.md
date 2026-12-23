@@ -33,7 +33,7 @@ Each row is one string of the page and the sources that carry it, by their keys 
 | `number_pin_after` | google-sim, aosp-settings, etsi-102221 |
 | `number_can_cell` | eff-location |
 | `number_can_sms` | eff-others, cisa-2024 |
-| `number_can_copy` | fbi-2022, blackhat-2016 |
+| `number_can_copy` | fbi-2022, eff-others, telegram-faq |
 | `number_can_update` | etsi-102225, etsi-102226 |
 | `number_can_commands` | etsi-102223, aosp-stk |
 | `number_cannot_read` | eff-others, eff-encryption |
@@ -53,7 +53,6 @@ Each row is one string of the page and the sources that carry it, by their keys 
 | aosp-keyguard | Android's source, Android 17: the lock screen's words on the PIN and the PUK | https://android.googlesource.com/platform/frameworks/base/+/android-17.0.0_r2/packages/SystemUI/res-keyguard/values/strings.xml | 2026-12-23 |
 | aosp-settings | Android's source, Android 10 and 17: the settings' words on the lock of the SIM | https://android.googlesource.com/platform/packages/apps/Settings/+/android-17.0.0_r2/res/values/strings.xml | 2026-12-23 |
 | aosp-stk | Android's source: the SIM Toolkit | https://android.googlesource.com/platform/packages/apps/Stk/+/android-17.0.0_r2/src/com/android/stk/StkAppService.java | 2026-11-14 |
-| blackhat-2016 | Guarnieri and Anderson, Black Hat USA 2016, page 30 | https://www.blackhat.com/docs/us-16/materials/us-16-Guarnieri-Iran-And-The-Soft-War-For-Internet-Dominance-wp.pdf | 2026-11-14 |
 | cisa-2024 | CISA, Mobile Communications Best Practice Guidance, December 2024 | https://www.cisa.gov/sites/default/files/2024-12/guidance-mobile-communications-best-practices.pdf | 2026-12-23 |
 | eff-2fa | EFF, How to: Enable Two-factor Authentication | https://ssd.eff.org/module/how-enable-two-factor-authentication | 2026-12-23 |
 | eff-encryption | EFF, What Should I Know About Encryption? | https://ssd.eff.org/module/what-should-i-know-about-encryption | 2026-12-23 |
@@ -75,6 +74,10 @@ Each row is one string of the page and the sources that carry it, by their keys 
 | whatsapp-manage | WhatsApp, How to manage two-step verification settings | https://faq.whatsapp.com/1920866721452534 | 2026-12-23 |
 | whatsapp-recover | WhatsApp, How to recover a compromised account | https://faq.whatsapp.com/1131652977717250 | 2026-12-23 |
 | whatsapp-reset | WhatsApp, Can't remember password | https://faq.whatsapp.com/2183055648554771 | 2026-12-23 |
+
+No name or address of a source, and no line of the page, names a country, so that the page can stand on the phone or in the
+browser of someone whose phone may be searched. ADR 0050 cites one more paper on copies of a SIM given by order, whose address
+does; the page does not make that claim.
 
 **What the readings leave open:**
 

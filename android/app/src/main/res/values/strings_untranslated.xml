@@ -130,7 +130,7 @@
     <string name="number_can_title">What an operator and a SIM can do</string>
     <string name="number_can_cell">The operator can tell roughly where your phone is, by its cells, whenever the phone is on its network.</string>
     <string name="number_can_sms">It can read your SMS, and see whom you call and when.</string>
-    <string name="number_can_copy">It can give out a copy of your SIM or move your number: by order, or because someone lied to its staff or paid them. Your login codes then go to the new SIM.</string>
+    <string name="number_can_copy">It can give out a copy of your SIM or move your number, because someone lied to its staff or paid them. Your login codes then go to the new SIM. A government with power over it can also have your SMS.</string>
     <string name="number_can_update">It can change the software on your SIM over the network.</string>
     <string name="number_can_commands">Through that software, the SIM can have the phone send a message, open a data connection or a web page, and give its place and its IMEI. The phone often shows you nothing of this.</string>
     <string name="number_cannot_title">What they cannot do</string>
