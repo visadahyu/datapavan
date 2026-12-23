@@ -10,6 +10,10 @@
 #                             tools, the fixture's missing INTERNET permission, the tools' unit tests, the
 #                             README's tables against results.csv, and the published runs' privacy; seconds,
 #                             so CI runs it on every push too
+#   scripts/check.sh labtests the tests of the labs whose tools build nothing for Android: the shapes lab's offline tools
+#                             (lab/shapes), its sender and the chain to the table (lab/shapes-app), and the network check's lab,
+#                             quick (lab/network-check); in five minutes; needs a user and network namespace,
+#                             nftables, tcpdump, a JDK and Cargo. lab-tests.yml runs them where a push touches one of the three
 #   scripts/check.sh wglab    W7's interoperation lab: the engine's WireGuard tunnels against peers of both
 #                             reference implementations, the Linux kernel's WireGuard and wireguard-go, in the
 #                             Compose project datapavan-wglab (scripts/wglab.sh); needs Docker, the wireguard module
@@ -361,6 +365,39 @@ lab_gates() {
     python3 -I "$ROOT/lab/own-connection/check.py" --self-test
     "$ROOT/lab/own-connection/test-run.sh"
     bash -n "$ROOT/lab/own-connection/build.sh"
+}
+
+# The labs' tests that no other gate ran until 2026-12-23. The two that only wait and count run side by side; the sender's comes
+# after them, alone, since its chain fails where one packet left late, and beside the others on a busy computer one did. Each
+# one's words are printed once it ended, and a test that says it was not run fails here.
+lab_tests() {
+    local said failed=0
+    said=$(mktemp -d)
+    lab_test_said() {
+        if [ "$2" -eq 0 ] && ! grep -q 'NOT RUN' "$said/$1"; then
+            echo "ok: lab/$1: $(tail -1 "$said/$1")"
+        else
+            echo "lab/$1 failed, or did not run whole:" >&2
+            tail -60 "$said/$1" >&2
+            failed=1
+        fi
+    }
+    echo "== Lab: the shapes lab's tools and the network check's lab (quick), side by side, then the shapes lab's sender and its chain"
+    "$ROOT/lab/shapes/test.sh" >"$said/shapes" 2>&1 &
+    local shapes=$! check status
+    "$ROOT/lab/network-check/test.sh" quick >"$said/network-check" 2>&1 &
+    check=$!
+    status=0; wait "$shapes" || status=$?
+    lab_test_said shapes "$status"
+    status=0; wait "$check" || status=$?
+    lab_test_said network-check "$status"
+    # The count beside the registered one, called from here and not from the lab's own test.sh, which belongs to the registration.
+    status=0; python3 -B "$ROOT/lab/network-check/classifier/after/test_after.py" >"$said/network-check-after" 2>&1 || status=$?
+    lab_test_said network-check-after "$status"
+    status=0; "$ROOT/lab/shapes-app/test.sh" >"$said/shapes-app" 2>&1 || status=$?
+    lab_test_said shapes-app "$status"
+    rm -r "$said"
+    [ "$failed" -eq 0 ]
 }
 
 # A lab app's manifest $1, and the APK $2 its build made, name no INTERNET permission: the fixture never uploads
@@ -748,14 +785,15 @@ case "$WHAT" in
     android) android_gates ;;
     data) data_gates ;;
     lab) lab_gates ;;
+    labtests) lab_tests ;;
     wglab)
         echo "== Rust: the engine's WireGuard against the kernel's and wireguard-go (scripts/wglab.sh)"
         "$ROOT/scripts/wglab.sh"
         ;;
     resolve) resolve_gate ;;
     prepush) prepush_gates ;;
-    all) data_gates; lab_gates; rust_gates; android_gates ;;
-    *) echo "usage: $0 [all|rust|android|data|lab|wglab|resolve|prepush]" >&2; exit 2 ;;
+    all) data_gates; lab_gates; lab_tests; rust_gates; android_gates ;;
+    *) echo "usage: $0 [all|rust|android|data|lab|labtests|wglab|resolve|prepush]" >&2; exit 2 ;;
 esac
 
 echo "== all requested gates passed"
