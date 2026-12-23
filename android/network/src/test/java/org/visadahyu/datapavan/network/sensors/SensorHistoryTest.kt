@@ -1006,7 +1006,44 @@ class SensorHistoryTest {
             part(hours)
             if (written) history.written()
             assertEquals("$hours $written", if (!written) listOf(2) else if (hours == 6) listOf(1) else emptyList(), due().map { it.leftOut })
+            // And two parts more, too short each and long enough together.
+            if (hours == 6) {
+                repeat(2) {
+                    history.turn(day)
+                    part(5)
+                }
+                history.written()
+                assertEquals(listOf(2), due().map { it.leftOut })
+            }
         }
+    }
+
+    /** The minutes in calls are those that anything ran, however the uses overlap and whichever ends first; and a day tells of so many apps at most. */
+    @Test
+    fun aDaysMinutesAreCountedOnceAndItsAppsHaveABound() {
+        val day = at("2026-12-22T00:00:00") / 86_400_000
+        val history = SensorHistory(object : LogClock {
+            override fun now() = 0L
+            override fun zone() = ZoneOffset.UTC
+        })
+        fun app(n: Int) = Inferred(Basis.EVENTS, listOf(Candidate("app%03d".format(n), setOf(Reason.SERVICE), true)))
+        history.begin(day)
+        history.ran(6 * hour)
+        val spans = listOf(100L to 110L, 0L to 30L, 20L to 40L, 105L to 108L, 40L to 41L, 60L to 60L)
+        for ((from, until) in spans) history.use(
+            SensorUse(SensorKind.CAMERA, null, "0", app(0), null, null, true, true, day, emptyList(), listOf(SensorUse.Span(from * 60_000, until * 60_000))),
+        )
+        for (n in 1..SensorHistory.MOST_APPS + 5) {
+            history.running(day, SensorKind.MICROPHONE) { app(n) }
+            repeat(2) { history.use(SensorUse(SensorKind.MICROPHONE, 1, null, app(n), null, null, true, true, day, listOf(UseDay(day, outsideMs = 1)))) }
+        }
+        history.turn(day + 1)
+        val told = SensorRecord.parse(history.due(at("2026-12-23T00:15:00"), at("2026-12-23T00:15:00"), closing = false).single().bytes) as SensorRecord.Day
+        assertEquals(6 to 51, told.cameras to told.cameraMinutes)
+        assertEquals("one wholly in calls is counted and names no app", 0, told.touched.count { it.kind == SensorKind.CAMERA })
+        assertEquals(List(SensorHistory.MOST_APPS) { "app%03d".format(it + 1) }, told.touched.map { it.inferred.candidates.single().app })
+        assertEquals(List(SensorHistory.MOST_APPS) { "app%03d".format(it + 1) }, told.running.map { it.inferred.candidates.single().app })
+        assertEquals("two uses of each of five apps, and five that ran on", 15, told.leftOut)
     }
 
     /** A day past retention is not written: of a use that ran into today, today's part alone. */
