@@ -52,7 +52,7 @@ ledger() {
     local parts detail
     parts=$(fact parts)
     parts=${parts:--}
-    detail=$(printf '%s' "$2" | tr ',"\n' ';  ' | cut -c1-200)
+    detail=$(printf '%s' "${2//"$ROOT"\//}" | tr ',"\n' ';  ' | cut -c1-200)
     (
         flock 8
         [ -s "$LEDGER" ] || echo "when,attempt,behaviour,api,parts,purpose,network_apk_sha256,event,detail" >"$LEDGER"

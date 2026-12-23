@@ -290,7 +290,7 @@ STAGE=start
 NETWORK_SHA=-
 ledger() {
     local file=${3:-$LEDGER} detail
-    detail=$(printf '%s' "$2" | tr ',"\n' ';  ' | cut -c1-200)
+    detail=$(printf '%s' "${2//"$ROOT"\//}" | tr ',"\n' ';  ' | cut -c1-200)
     mkdir -p "$ROOT/build" "$(dirname "$file")"
     (
         flock 8

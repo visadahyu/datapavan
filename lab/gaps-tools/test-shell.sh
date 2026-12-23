@@ -778,6 +778,8 @@ refused() {
     out=$("$R/lab/promote.sh" "$1" 2>&1) && fail "promoted: $1"
     contains "$out" "$2" "promote's refusal"
     contains "$(tail -1 "$LEDGER")" ",not-promoted," "promote's ledger line"
+    # The ledger is public: a path in a refusal's words is written from the repository's root, never the computer's folders.
+    ! grep -qF "$R/" "$LEDGER" || fail "the ledger names a folder of this computer: $(tail -1 "$LEDGER")"
 }
 refused "$(synthetic dirty "" "$(git -C "$R" rev-parse --short=12 HEAD)-dirty")" "its tools had changes not committed"
 refused "$(synthetic unknown "" 0123456789ab)" "is not in this repository"
