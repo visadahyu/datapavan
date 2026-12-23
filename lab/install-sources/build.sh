@@ -5,6 +5,7 @@
 #   lab/install-sources/build.sh
 #
 #   build/install-sources/app-1.apk, app-2.apk   org.visadahyu.lab.installsource.app, versions 1 and 2: what is installed
+#   build/install-sources/app-3.apk              the same package with a screen that sends datagrams (talker), for "Now"
 #   build/install-sources/store.apk              org.visadahyu.lab.installsource.store: an ordinary app that installs it
 #   build/install-sources/system.apk             org.visadahyu.lab.installsource.system: the same code, for system-app.sh
 #   build/install-sources/preinstalled.apk       org.visadahyu.lab.installsource.preinstalled: the same code, a system app
@@ -22,7 +23,7 @@ PLATFORM="$SDK/platforms/android-37.0/android.jar"
 OUT="$ROOT/build/install-sources"
 PACKAGE=org.visadahyu.lab.installsource
 
-rm -rf "$OUT" && mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/assets"
+rm -rf "$OUT" && mkdir -p "$OUT/classes" "$OUT/dex" "$OUT/assets" "$OUT/assets-system"
 javac --release 17 -XDsuppressNotes -cp "$PLATFORM" -d "$OUT/classes" $(find "$HERE/src" -name '*.java')
 "$TOOLS/d8" --min-api 29 --lib "$PLATFORM" --output "$OUT/dex" $(find "$OUT/classes" -name '*.class')
 # A throwaway key: the fixtures are never distributed, and no build of them is published.
@@ -38,7 +39,7 @@ apk() {
     asked=$("$TOOLS/aapt2" dump permissions "$OUT/unsigned.apk" | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p" | sort | paste -sd' ' -)
     [ "$asked" = "$allowed" ] || { echo "$name asks for '$asked', not '$allowed'" >&2; exit 1; }
     got=$("$TOOLS/aapt2" dump packagename "$OUT/unsigned.apk")
-    [ "$got" = "$PACKAGE.$folder" ] || { echo "$name is $got, not $PACKAGE.$folder" >&2; exit 1; }
+    [ "$got" = "$PACKAGE.${folder/talker/app}" ] || { echo "$name is $got, not $PACKAGE.${folder/talker/app}" >&2; exit 1; }
     [ "$folder" = app ] || (cd "$OUT/dex" && zip -q "$OUT/unsigned.apk" classes.dex)
     "$TOOLS/zipalign" -f 4 "$OUT/unsigned.apk" "$OUT/aligned.apk"
     "$TOOLS/apksigner" sign 2>/dev/null --ks "$OUT/lab.keystore" --ks-pass pass:installsource --out "$OUT/$name.apk" "$OUT/aligned.apk"
@@ -47,10 +48,13 @@ apk() {
 }
 apk app-1 app 1 ""
 apk app-2 app 2 ""
+apk app-3 talker 3 "android.permission.INTERNET"
 cp "$OUT/app-1.apk" "$OUT/app-2.apk" "$OUT/assets/"
+# The system fixture alone carries version 3.
+cp "$OUT/app-1.apk" "$OUT/app-2.apk" "$OUT/app-3.apk" "$OUT/assets-system/"
 apk store store 1 "android.permission.REQUEST_INSTALL_PACKAGES" -A "$OUT/assets"
-apk system system 1 "android.permission.INSTALL_PACKAGES android.permission.QUERY_ALL_PACKAGES" -A "$OUT/assets"
+apk system system 1 "android.permission.INSTALL_PACKAGES android.permission.QUERY_ALL_PACKAGES" -A "$OUT/assets-system"
 apk preinstalled preinstalled 1 "android.permission.REQUEST_INSTALL_PACKAGES" -A "$OUT/assets"
 apk reader reader 1 "android.permission.QUERY_ALL_PACKAGES"
 rm -f "$OUT/lab.keystore"
-rm -rf "$OUT/classes" "$OUT/dex" "$OUT/assets"
+rm -rf "$OUT/classes" "$OUT/dex" "$OUT/assets" "$OUT/assets-system"

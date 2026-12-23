@@ -3,9 +3,10 @@
 # lab's fixtures (lab/install-sources: an installer, the app it installs, a reader) are built once, then run.sh installs
 # the app in each way on an emulator of each Android version, 10 to 16, a job each, and keeps each run's files as an
 # artifact. The record is read by the lab's own reader; Datapavan Basic's debug build is installed beside it, so that its
-# page is read too: which finding it gives of each install (run.sh --basic, check.py's PAGES). It changes nothing CI runs,
-# and runs on pushes to BH10's branch that change what it runs, by hand, and once a week on main: the cards of what the
-# phone's own software installed need a system app that installs, which no check of CI's has.
+# page is read too: which finding it gives of each install (run.sh --basic, check.py's PAGES). On the same boot now.sh then
+# reads Datapavan Advanced's "Now" and an app's history on how the app came (decision 4; check.py --now). It changes nothing
+# CI runs, and runs on pushes to BH10's branches that change what it runs, by hand, and once a week on main: the cards and
+# the lines of what the phone's own software installed need a system app that installs, which no check of CI's has.
 #
 # Each version's system image is pinned by lab/sensor-log/emulator-images.tsv, as BH2's and BH3's spikes pin theirs.
 # Android 17 is not run: its image aborted SurfaceFlinger on GitHub's runners in each of BH2's spike's ways of running it
@@ -14,13 +15,18 @@ name: Install sources (BH10)
 
 on:
   push:
-    branches: [bh10-phone-software]
+    branches: [bh10-phone-software, bh10-seen]
     paths:
       - ".github/workflows/install-sources.yml"
       - "lab/install-sources/**"
       - "android/app/src/main/**"
       # The rule, its reads and the stores (InstallReader, PhoneInstalls, Stores).
       - "android/shared/src/main/**"
+      # "Now", the history and their words, and what now.sh reads them with.
+      - "android/network/src/main/**"
+      - "scripts/adb-ui.sh"
+      - "scripts/host-ports.sh"
+      - "scripts/now-screen.py"
       - "lab/sensor-log/emulator-images.tsv"
       - "scripts/emulator-image.sh"
       - "scripts/emulator-stop.sh"
@@ -121,11 +127,19 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-debug.apk build/install-sources/basic-debug.apk
           sha256sum build/install-sources/*.apk
 
+      - name: Datapavan Advanced's debug build
+        run: |
+          (cd android && ./gradlew --no-daemon -Pdatapavan.edition=advanced --project-cache-dir .gradle-advanced :app:assembleDebug)
+          sha256sum android/app/build-advanced/outputs/apk/debug/app-debug.apk
+
       - name: Keep the APKs for the emulators
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: install-sources-apks
-          path: build/install-sources/*.apk
+          # Kept, and fetched below, by their paths from the repository's root, which both folders share.
+          path: |
+            build/install-sources/*.apk
+            android/app/build-advanced/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
 
@@ -133,7 +147,7 @@ jobs:
     name: Android ${{ matrix.android }}
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
@@ -161,7 +175,6 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: install-sources-apks
-          path: build/install-sources
 
       - name: Free disk space for the emulator
         run: |
@@ -181,8 +194,8 @@ jobs:
         timeout-minutes: 15
         run: scripts/emulator-image.sh install ${{ matrix.api }}
 
-      - name: The installs
-        timeout-minutes: 40
+      - name: The installs, and what "Now" and a history say of them
+        timeout-minutes: 50
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -196,9 +209,10 @@ jobs:
           ram-size: 4096M
           emulator-options: -no-window -gpu swiftshader_indirect -audio none -no-boot-anim -camera-back none -camera-front none -no-snapshot
           # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's
-          # stop is on the run's line, and the step ends with the run's status.
+          # stop is on the run's line, and the step ends with the first status that is not 0. now.sh runs whatever run.sh
+          # found, on the same boot, whose system fixture it needs.
           script: |
-            timeout -k 30 32m lab/install-sources/run.sh --serial emulator-5554 --basic build/install-sources/basic-debug.apk --out "build/install-sources-run/android-${{ matrix.android }}"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+            timeout -k 30 32m lab/install-sources/run.sh --serial emulator-5554 --basic build/install-sources/basic-debug.apk --out "build/install-sources-run/android-${{ matrix.android }}"; run=$?; timeout -k 30 12m lab/install-sources/now.sh --serial emulator-5554 --out "build/install-sources-run/android-${{ matrix.android }}/now"; now=$?; scripts/emulator-stop.sh emulator-5554; [ $run != 0 ] || run=$now; exit $run
 
       - name: Keep the run's files
         if: always()

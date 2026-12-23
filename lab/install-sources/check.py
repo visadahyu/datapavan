@@ -12,6 +12,8 @@
     lab/install-sources/check.py --line UI.XML            who that page's line says installed the app (LINES); fails
                                                           where the line is not on the screen
     lab/install-sources/check.py OUT                      checks the run in OUT, writes rows.tsv and summary.txt
+    lab/install-sources/check.py --now DIR                checks now.sh's run in DIR, what Datapavan Advanced's "Now" and
+                                                          an app's history say of how the app came; writes summary.txt
     lab/install-sources/check.py --markdown ROWS...       the rows.tsv files given as one table, the versions that
                                                           recorded the same on one line
     lab/install-sources/check.py --self-test
@@ -34,6 +36,11 @@ against the rows afterwards. What is judged is whether each row is what it says 
      names as the installer only the app that ran the install (PAGE_LINES), and the card of an app the phone's software
      installed has its button. The rules themselves are tested against the rows by android/app's PhoneInstallsTest and
      StoresTest; this is the same on a screen.
+
+Of now.sh's run (--now) it is judged that each case of NOW is whole and what it says it is (the lab's app sent, as the
+version with a screen, and Android names the installer the case has), that the app has its row in "Now" and its history
+opened, and that each says the sentences of NOW and no other on how an app came: under the app's name, where they can be
+seen, and nowhere else on that screen. The sentences are read from the network part's own strings.
 
 Exit status: 0 when all of it holds, 3 when something does not, 2 when files are missing.
 """
@@ -116,6 +123,26 @@ PAGE_LINES = {
     "system-names-store": lambda sdk: "by-system" if sdk >= 30 else "on-record",
     "store-then-system": lambda sdk: "by-system" if sdk >= 30 else "on-record",
 }
+# What "Now"'s row and the app's history say of how the app came, for each of now.sh's cases (ADR 0050, decision 4, amended on
+# 2026-12-23): the version that names no app that ran an install, Android 10, has no line on one.
+NOW = {
+    "adb": lambda sdk: (set(), set()),
+    "system": lambda sdk: ({"by-phone"}, {"by-phone", "record"}) if sdk >= 30 else (set(), set()),
+    "shell": lambda sdk: (set(), {"came"}),
+}
+# Each case's package, and the start of its history's title: the lab's app by its label, the shell by whatever Android calls it.
+NOW_APPS = {"adb": (APP, APP_LABEL), "system": (APP, APP_LABEL), "shell": ("com.android.shell", "")}
+# The network part's strings for them. "by-app" is any other app's name before the same words as "by-phone"'s.
+NOW_STRINGS = {
+    "by-phone": "now_installed_by_phone",
+    "by-work-setup": "now_installed_by_work_setup",
+    "by-debugging": "history_installed_by_debugging",
+    "by-app": "history_installed_by",
+    "came": "history_came_with_phone",
+    "all-came": "history_apps_came_with_phone",
+    "record": "now_installed_record",
+}
+NETWORK_STRINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "android/network/src/main/res/values")
 COLUMNS = ["android", "sdk", "case", "steps", "installing", "installing_system", "installing_holds", "initiating",
            "initiating_system", "initiating_holds", "initiating_key_platform", "originating", "package_source", "owner",
            "reason", "first", "last", "package_installer", "run"]
@@ -175,6 +202,8 @@ def read_case(text):
             case["end"] = True
         elif head in ("page", "line", "button"):
             case[head] = rest
+        elif head == "now":
+            case.setdefault("now", []).append(rest)
         elif head == "step":
             number, _, facts = rest.partition(" ")
             case["steps"][int(number)] = words(facts)
@@ -349,6 +378,115 @@ def check(folder):
     return 3 if problems else 0
 
 
+def plain(text):
+    """A text without the marks that isolate a name's direction, with a plain apostrophe and single spaces."""
+    return " ".join(re.sub("[\u2066-\u2069]", "", text).replace("\u2019", "'").split())
+
+
+def network_strings(folder=NETWORK_STRINGS):
+    """The network part's English strings by name, as a screen shows them."""
+    found = {}
+    for name in sorted(os.listdir(folder)):
+        if name.startswith("strings") and name.endswith(".xml"):
+            for node in ET.parse(os.path.join(folder, name)).getroot().iter("string"):
+                found[node.get("name")] = plain("".join(node.itertext()).replace("\\'", "'").replace('\\"', '"'))
+    return found
+
+
+def sentences(text, strings):
+    """Which of NOW_STRINGS' sentences the text holds."""
+    found = set()
+    for name in ("by-phone", "by-work-setup", "by-debugging", "came", "all-came", "record"):
+        said = strings[NOW_STRINGS[name]]
+        if said in text:
+            found.add(name)
+            text = text.replace(said, " ")
+    if strings[NOW_STRINGS["by-app"]].partition("%1$s")[2].strip() in text:
+        found.add("by-app")
+    return found
+
+
+def seen_texts(dump):
+    """The texts of a screen's dump, in order, that have a place on it: a node with no area shows nothing."""
+    out = []
+    for node in ET.fromstring(dump).iter("node"):
+        bounds = [int(n) for n in re.findall(r"-?\d+", node.get("bounds", ""))]
+        if node.get("text") and len(bounds) == 4 and bounds[2] > bounds[0] and bounds[3] > bounds[1]:
+            out.append(plain(node.get("text")))
+    return "\n".join(out)
+
+
+def judge_screen(where, dumps, begins, ends, planned, strings):
+    """What is wrong with what a screen says of how the app came: the sentences between its name (begins, a pattern) and the
+    words that follow them there (ends) are the planned ones, and no other place on the screen has any. Of a screen read twice,
+    the second time scrolled, a dump that the edge cuts there tells nothing, and one of the two holds it whole."""
+    head = re.compile(begins + ".*?" + re.escape(ends), re.S)
+    try:
+        texts = [text for text in map(seen_texts, dumps) if head.search(text)]
+    except ET.ParseError:
+        texts = []
+    if not texts:
+        return [f"{where} is not on the screen"]
+    said, outside = (set().union(*(sentences(part(text), strings) for text in texts))
+                     for part in (lambda text: "\n".join(head.findall(text)), lambda text: head.sub(" ", text)))
+    out = [f"{where} does not say {name}" for name in sorted(planned - said)]
+    out += [f"{where} says {name}" for name in sorted(said - planned)]
+    return out + [f"{name} is on the screen outside {where}" for name in sorted(outside)]
+
+
+def judge_now(name, case, row, history, sdk, strings):
+    """What is wrong with one of now.sh's cases: its file, read, and the dumps of its two screens."""
+    package, label = NOW_APPS[name]
+    in_row, in_history = NOW[name](sdk)
+    out = [] if case["end"] else ["the file has no end"]
+    if package == APP:
+        if not any("talk answer=sent " in line for line in case["log"].get(1, [])):
+            out.append(f"the lab's app did not send: {case['log'].get(1, [])}")
+        reader = case["reader"]
+        if reader.get("app", {}).get("version") != "3":
+            out.append(f"the lab's app is version {reader.get('app', {}).get('version')}, not 3")
+        # Who ran the install, or on Android 10 who is on record; over adb nobody, or from Android 14 on the shell.
+        by = reader.get("source", {}).get("initiating") if sdk >= 30 else reader.get("record", {}).get("installer")
+        wanted = SYSTEM if name == "system" else "com.android.shell" if sdk >= 34 else "null"
+        if by != wanted:
+            out.append(f"Android names {by} for the install, not {wanted}")
+    read = case.get("now", [])
+    if "row" not in read or not any(line.startswith("bytes ") for line in read):
+        out.append(f"\"Now\" has no row of the app with its bytes: {read}")
+    named = r"(?<![\w.])" + re.escape(package) + r"(?!\w|\.\w)"
+    title = re.escape(strings["history_title"].partition("%1$s")[0] + label)
+    return out + judge_screen("the row", row, named, strings["now_state_now"].partition("%1$s")[0].strip(), in_row, strings) \
+        + judge_screen("the history", history, title, strings["history_intro"], in_history, strings)
+
+
+def check_now(folder):
+    def text(name):
+        with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
+            return f.read()
+
+    run = dict(line.partition(" ")[::2] for line in text("now.txt").splitlines())
+    sdk, strings, problems = int(run["sdk"]), network_strings(), []
+    lines = [f"Android {run['android']} (API {sdk}), {run['fingerprint']}: how an app came, in \"Now\" and in its history"]
+    for name, planned in NOW.items():
+        files = {}
+        for key in (f"now-{name}.txt", f"row-{name}.xml", f"row-{name}.xml.more", f"history-{name}.xml"):
+            if os.path.exists(os.path.join(folder, key)):
+                files[key] = text(key)
+        # A row that ran below the screen's edge was read from a second dump, further down (adb-ui.sh's network_now).
+        row = [files[key] for key in (f"row-{name}.xml", f"row-{name}.xml.more") if key in files]
+        history = [files[key] for key in (f"history-{name}.xml",) if key in files]
+        wrong = judge_now(name, read_case(files.get(f"now-{name}.txt", "")), row, history, sdk, strings)
+        problems += [f"{name}: {w}" for w in wrong]
+        said = " / ".join(", ".join(sorted(part)) or "nothing" for part in planned(sdk))
+        lines += [] if wrong else [f"{name}: the row and the history say what they should: {said}"]
+    lines += [f"NOT AS PLANNED {p}" for p in problems] or ["every case is what it says it is"]
+    summary = "\n".join(lines) + "\n"
+    with open(os.path.join(folder, "summary.txt"), "w", encoding="utf-8") as f:
+        f.write(summary)
+    print(summary, end="")
+    return 3 if problems else 0
+
+
 def short(value):
     value = str(value).replace(P, "lab:").replace("com.google.android.packageinstaller", "g:packageinstaller")
     return value.replace("|", "/")
@@ -439,7 +577,127 @@ def run_made_up(files):
             return code, summary, {r["case"]: r for r in csv.DictReader(f, delimiter="\t")}
 
 
+def made_up_now(sdk):
+    """The files of now.sh's run on a made-up phone of that version, the screens' words from the network part's strings."""
+    strings = network_strings()
+    say = {name: strings[key] for name, key in NOW_STRINGS.items()}
+
+    def screen(*texts):
+        nodes = "".join(f'<node text="{t}" bounds="[42,{100 * i}][1038,{100 * i + 60}]"/>' for i, t in enumerate(texts, 1))
+        return f"<hierarchy>{nodes}</hierarchy>"
+
+    files = {"now.txt": f"sdk {sdk}\nandroid 0\nfingerprint made/up\n"}
+    for name in NOW:
+        package, label = NOW_APPS[name]
+        label = label or "Shell"
+        in_row, in_history = ([say[s] for s in ("came", "by-phone", "record") if s in part] for part in NOW[name](sdk))
+        by = SYSTEM if name == "system" else "com.android.shell" if sdk >= 34 else "null"
+        lines = [] if package != APP else [
+            "reader app answer=read version=3 system=false first=1 last=1",
+            f"reader source answer=read installing=null initiating={by}" if sdk >= 30 else "reader source answer=unavailable",
+            f"reader record installer={by if sdk < 30 else 'null'}", "log 1 talk answer=sent count=10"]
+        files[f"now-{name}.txt"] = "\n".join([*lines, "now row", "now now in use", "now bytes in-use 2000 0", "end"]) + "\n"
+        files[f"row-{name}.xml"] = screen("Now", "Showing one app.", label, f"\u2066{package}\u2069", *in_row, "Now: in use",
+                                          "Sent 2 kB and received 0 B while you were using it.", "What this view cannot see",
+                                          strings["cannot_see_installed"].replace('"', "&quot;"))
+        files[f"history-{name}.xml"] = screen("Back to Now", f"History of {label}", *in_history, strings["history_intro"], "Today")
+    return files
+
+
+def self_test_now():
+    def run(files):
+        with tempfile.TemporaryDirectory() as folder:
+            for name, content in files.items():
+                with open(os.path.join(folder, name), "w", encoding="utf-8") as f:
+                    f.write(content)
+            stdout, sys.stdout = sys.stdout, open(os.devnull, "w", encoding="utf-8")
+            try:
+                code = check_now(folder)
+            finally:
+                sys.stdout.close()
+                sys.stdout = stdout
+            with open(os.path.join(folder, "summary.txt"), encoding="utf-8") as f:
+                return code, f.read()
+
+    for sdk in (29, 30, 33, 34, 36):
+        code, summary = run(made_up_now(sdk))
+        assert code == 0 and "every case is what it says it is" in summary, summary
+
+    def broken(sdk, name, old, new, *expected):
+        files = made_up_now(sdk)
+        assert old in files[name], f"self-test: {old!r} is not in {name}"
+        files[name] = files[name].replace(old, new, 1)
+        code, said = run(files)
+        got = [line for line in said.splitlines() if line.startswith("NOT AS PLANNED ")]
+        assert code == 3 and got == [f"NOT AS PLANNED {e}" for e in expected], f"self-test: {code}, {expected} is not what is said:\n{said}"
+
+    strings = network_strings()
+    say = {name: strings[key] for name, key in NOW_STRINGS.items()}
+    assert all(len(s) > 20 for s in say.values()), say
+
+    def node(text):
+        """The sentence as made_up_now's screens have it, its place apart."""
+        return f'text="{text}"'
+
+    # The line left out by the product, on each screen, for each app; the control's screens are such a product's.
+    for sdk in (30, 34):
+        broken(sdk, "row-system.xml", node(say["by-phone"]), node(""), "system: the row does not say by-phone")
+        broken(sdk, "history-system.xml", node(say["by-phone"]), node(""), "system: the history does not say by-phone")
+        broken(sdk, "history-system.xml", node(say["record"]), node(""), "system: the history does not say record")
+        files = made_up_now(sdk)
+        for screen in ("row", "history"):
+            files[f"{screen}-system.xml"] = files[f"{screen}-adb.xml"]
+        code, said = run(files)
+        assert code == 3 and "system: the row does not say by-phone" in said and "system: the history does not say by-phone" in said, said
+    for sdk in (29, 34):
+        broken(sdk, "history-shell.xml", node(say["came"]), node(""), "shell: the history does not say came")
+    # A line that says something else, that has no place on the screen, or that is not under the app's name.
+    broken(34, "row-system.xml", node(say["by-phone"]), node(say["by-work-setup"]),
+           "system: the row does not say by-phone", "system: the row says by-work-setup")
+    broken(34, "row-system.xml", node(say["by-phone"]), node(say["by-app"].replace("%1$s", "Some store")),
+           "system: the row does not say by-phone", "system: the row says by-app")
+    broken(34, "row-system.xml", node(say["by-phone"]) + ' bounds="[42,500][1038,560]"', node(say["by-phone"]) + ' bounds="[42,500][1038,500]"',
+           "system: the row does not say by-phone")
+    broken(34, "row-system.xml", node("Now: in use"), node("Now: in use") + ' bounds="[0,0][9,9]"/><node ' + node(say["by-phone"]),
+           "system: by-phone is on the screen outside the row")
+    broken(34, "history-system.xml", node("Today"), node(say["record"]), "system: record is on the screen outside the history")
+    # The control, and Android 10, of which nothing is said; "came" never in a row, nor of an app the user has.
+    for sdk, name in ((30, "adb"), (34, "adb"), (29, "adb"), (29, "system")):
+        broken(sdk, f"row-{name}.xml", node("Now: in use"), node(say["by-phone"]) + ' bounds="[0,0][9,9]"/><node ' + node("Now: in use"),
+               f"{name}: the row says by-phone")
+        for wrong in ("by-phone", "by-debugging", "came", "all-came"):
+            broken(sdk, f"history-{name}.xml", node(strings["history_intro"]), node(say[wrong]) + ' bounds="[0,0][9,9]"/><node ' + node(strings["history_intro"]),
+                   f"{name}: the history says {wrong}")
+    broken(34, "row-shell.xml", node("Now: in use"), node(say["came"]) + ' bounds="[0,0][9,9]"/><node ' + node("Now: in use"), "shell: the row says came")
+    # The screens and the rows are there, of the app the case is of.
+    broken(34, "row-adb.xml", f"\u2066{APP}\u2069", f"\u2066{APP}.other\u2069", "adb: the row is not on the screen")
+    broken(34, "history-adb.xml", "History of Install", "History of Another", "adb: the history is not on the screen")
+    broken(34, "row-adb.xml", "<hierarchy>", "", "adb: the row is not on the screen")
+    broken(34, "now-shell.txt", "now row\n", "", "shell: \"Now\" has no row of the app with its bytes: ['now in use', 'bytes in-use 2000 0']")
+    broken(34, "now-shell.txt", "now bytes in-use 2000 0\n", "", "shell: \"Now\" has no row of the app with its bytes: ['row', 'now in use']")
+    broken(34, "now-shell.txt", "end\n", "", "shell: the file has no end")
+    files = made_up_now(34)
+    del files["history-shell.xml"]
+    code, said = run(files)
+    assert code == 3 and "shell: the history is not on the screen" in said, said
+    # A row at the screen's edge, read further down too: cut before its state in the one dump, after its name in the other.
+    whole = made_up_now(34)["row-system.xml"]
+    upper = whole.partition('<node text="Now: in use"')[0] + "</hierarchy>"
+    lower = "<hierarchy><node " + node(say["by-phone"]) + whole.partition(node(say["by-phone"]))[2]
+    for first, more, right in ((upper, whole, 0), (whole, lower, 0), (upper, lower, 3)):
+        code, said = run({**made_up_now(34), "row-system.xml": first, "row-system.xml.more": more})
+        assert code == right and ("system: the row is not on the screen" in said) == (right == 3), said
+    # The cases are what they say they are.
+    broken(34, "now-adb.txt", "talk answer=sent count=10", "talk answer=failed count=0", "adb: the lab's app did not send: ['talk answer=failed count=0']")
+    broken(34, "now-adb.txt", "version=3", "version=1", "adb: the lab's app is version 1, not 3")
+    broken(34, "now-system.txt", f"initiating={SYSTEM}", "initiating=null", f"system: Android names null for the install, not {SYSTEM}")
+    broken(34, "now-adb.txt", "initiating=com.android.shell", f"initiating={SYSTEM}", f"adb: Android names {SYSTEM} for the install, not com.android.shell")
+    broken(33, "now-adb.txt", "initiating=null", f"initiating={SYSTEM}", f"adb: Android names {SYSTEM} for the install, not null")
+    broken(29, "now-system.txt", f"installer={SYSTEM}", "installer=null", f"system: Android names null for the install, not {SYSTEM}")
+
+
 def self_test():
+    self_test_now()
     code, summary, rows = run_made_up(made_up())
     assert code == 0 and "every case is what it says it is" in summary, summary
     assert list(rows) == [c[0] for c in CASES if c[0] in MADE], list(rows)
@@ -579,6 +837,7 @@ def main():
     parser.add_argument("--pages", action="store_true")
     parser.add_argument("--page")
     parser.add_argument("--line")
+    parser.add_argument("--now")
     parser.add_argument("--markdown", nargs="+")
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
@@ -598,6 +857,11 @@ def main():
         if found:
             print(found)
         return 0 if found else 1
+    if args.now:
+        if not os.path.exists(os.path.join(args.now, "now.txt")):
+            print("no now.txt in the run's folder", file=sys.stderr)
+            return 2
+        return check_now(args.now)
     if args.button:
         with open(args.button, encoding="utf-8", errors="replace") as f:
             found = button(f.read())
