@@ -60,6 +60,7 @@ def advance(state):
     if state["wifi"] and state["due"] is not None and time.time() >= state["due"]:
         if state["mode"] != "hostname" or evaluate(state):
             state.update(due=None, validated=True, kept=False)
+            write("ConnectivityService", f"[{state['network']} WIFI] validation passed")
         else:
             state.update(due=time.time() + state["wait"], wait=state["wait"] * 2, validated=False)
 

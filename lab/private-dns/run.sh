@@ -18,10 +18,10 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
 PROVIDER=resolver.dnslab.test ADDRESS=10.153.53.1
 IMAGES=${EMULATOR_IMAGES:-$ROOT/lab/sensor-log/emulator-images.tsv}
-# How long a round is watched after the provider answers, in seconds, where no name resolves; the long round's; how many of
-# Android's tests are refused before strict mode is turned off (the next try is then 8 s away: 1, 2, 4, 8, ...); how long it
+# How long a round is watched after the provider answers, in seconds, where no name resolves; the long round's; how long Android
+# waited between two refused tests before strict mode is turned off (its next wait is then 8 s: 1, 2, 4, 8, ...); how long it
 # stays off; when the run begins no more rounds.
-WATCH=${PRIVATE_DNS_WATCH:-45} LONG=${PRIVATE_DNS_LONG:-480} REFUSED=4 OFF=${PRIVATE_DNS_OFF:-2} UNTIL=${PRIVATE_DNS_UNTIL:-2280}
+WATCH=${PRIVATE_DNS_WATCH:-45} LONG=${PRIVATE_DNS_LONG:-480} WAITED=${PRIVATE_DNS_WAITED:-4} OFF=${PRIVATE_DNS_OFF:-2} UNTIL=${PRIVATE_DNS_UNTIL:-2280}
 
 HOST="" OUT="" KINDS=""
 usage() { sed -n '5,9p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
@@ -77,7 +77,7 @@ lookup() {
     [ "$LOOKED_UP" = "10.53.0.$((NAMES % 256))" ]
 }
 name() { if lookup; then event name "$1" ok "$LOOKED_UP"; else event name "$1" none "${LOOKED_UP:--}"; return 1; fi; }
-refused() { [ "$(python3 -I "$HERE/read.py" refusals "$OUT/logcat.txt" "$ROUND")" -ge "$REFUSED" ]; }
+refused() { [ "$(python3 -I "$HERE/read.py" waited "$OUT/logcat.txt" "$ROUND" "$NETWORK")" -ge "$WAITED" ]; }
 
 no_wifi() { ! up WIFI; }
 wifi_up() { up WIFI; }
@@ -92,6 +92,8 @@ wifi_off_on() {
 # Strict mode off, and the network validated without it: where each round starts.
 footing() {
     ad shell "$PLAIN"
+    # The modem's network can come after mobile data was turned off (run 51318186767, Android 15).
+    ! up MOBILE || { event note "mobile data turned off again"; ad shell svc data disable; }
     within 90 validated && return 0
     event note "Wi-Fi turned off and on before the round"
     wifi_off_on && within 60 validated
@@ -110,6 +112,7 @@ watch() {
 keep_state() {
     local said
     said=$(now_state)
+    NETWORK=${said#network=} NETWORK=${NETWORK%%$'\t'*}
     event state "$1" "$said"
     mv "$OUT/account.txt" "$ROUND_OUT/$1-connectivity.txt"
     ad shell dumpsys dnsresolver 2>/dev/null | tr -d '\r' | gzip -9 >"$ROUND_OUT/$1-dnsresolver.txt.gz" || true
@@ -127,8 +130,8 @@ round() {
     else
         name before || true
         keep_state before
-        # From here to strict mode's return nothing may wait: Android tries again 8 s after the fourth refusal.
-        within 90 refused || { event not-made "Android did not try its test name $REFUSED times"; return 0; }
+        # From here to strict mode's return nothing may wait: Android tries again twice as long after its last refusal.
+        within 90 refused || { event not-made "Android never waited $WAITED s between two refused tests"; return 0; }
         provider answer
     fi
     if [ "$kind" = untouched ]; then
@@ -175,7 +178,7 @@ certificates() {
     done
 }
 
-ROUND=0
+ROUND=0 NETWORK=none
 SDK_INT=$(prop ro.build.version.sdk)
 if [ "${GITHUB_ACTIONS:-}" = true ]; then
     # On CI, the image is the one pinned for its version, as scripts/emulator-shard.sh requires of the shards.
@@ -205,7 +208,7 @@ flag() { ad shell device_config get connectivity networkmonitor_async_privdns_re
     echo "network-stack $stack"
     echo "async $(flag)"
     echo "kinds $KINDS"
-    echo "watch $WATCH s, long $LONG s, off $OFF s, after $REFUSED refusals"
+    echo "watch $WATCH s, long $LONG s, off $OFF s, after a wait of $WAITED s"
     [ -z "${GITHUB_RUN_ID:-}" ] || echo "github-run $GITHUB_RUN_ID ${GITHUB_SHA:-}"
 } >"$OUT/run.txt"
 

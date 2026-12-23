@@ -4,7 +4,8 @@
 The question: strict Private DNS (a provider by its name) is turned off and on again with the same provider while Android has
 not yet had an answer to its test name from it. Do names resolve afterwards, on Android alone, with no app of ours on the
 emulator? In every round the provider itself answers the lab's names all along; only Android's test name is refused at first and
-answered later. The rounds' kinds:
+answered later. A toggled round asks this only where strict mode came back before Android's next try of the provider: one that
+fell while strict mode was off found nothing to try, and Android began afresh. Such a round is set aside, and said. The kinds:
 
     answered       control: the provider answers the test name from the start; strict mode off and on after Android validated it
     untouched      control: refused at first, then answered; strict mode is not touched
@@ -15,11 +16,14 @@ answered later. The rounds' kinds:
     async          toggled-wifi with Android's networkmonitor_async_privdns_resolution on (Android 15 and later)
 
     read.py run DIR          reads the run, writes DIR/summary.txt and prints it. Exit status: 0 where the run is whole and its
-                             controls held, 1 where a control did not, 2 where the run is not whole. What the toggled rounds
+                             controls held, 1 where a control did not, 2 where the run is not whole, or no toggled round
+                             was what it was to be. What the toggled rounds
                              came to is the answer looked for, and never changes the status.
     read.py state FILE       the default network of one `dumpsys connectivity`: its id, whether Android validated it, whether
                              it says Private DNS is broken, the provider's validated addresses
-    read.py refusals FILE N  how many of Android's tests of the provider failed since round N turned strict mode on
+    read.py waited FILE N NETWORK
+                             how long Android waited, in whole seconds, between its last two refused tests of the provider on that
+                             network since round N turned strict mode on: its next wait is twice that
     read.py --self-test
 """
 import os
@@ -29,6 +33,7 @@ import sys
 import tempfile
 
 CONTROLS = ("answered", "untouched")
+TEST_ADDRESS = "10.53.9.9"  # provider.py's answer to Android's test names
 MARK = re.compile(r"private-dns-lab\s*: round (\d+) (\S+)")
 # One line a lookup: beside the line of its two questions together, "OK: " or "FAIL: ", the older code writes one for each question.
 LOOKUP = re.compile(r"NetworkMonitor/(\d+)\s*: Strict mode hostname resolution (?:OK: |FAIL: |\d+[nm]s OK .* for |\d+ns FAIL )")
@@ -80,9 +85,18 @@ def log_after(lines, number, first, last=None):
     return kept if found else None
 
 
-def refusals(lines, number):
-    tests = [TEST.search(line) for line in log_after(lines, number, "on") or []]
-    return sum(1 for test in tests if test and not test_passed(test[3]))
+def clock(line):
+    return float(re.match(r"\s*(\d+\.\d+)", line)[1])
+
+
+def refused_at(lines, network):
+    """When Android's tests of the provider failed on the network. Each network has a monitor of its own, with its own waits."""
+    return [clock(line) for line in lines if (test := TEST.search(line)) and test[1] == network and not test_passed(test[3])]
+
+
+def waited(lines, number, network):
+    times = refused_at(log_after(lines, number, "on") or [], network)
+    return int(times[-1] - times[-2]) if len(times) > 1 else 0
 
 
 class Round:
@@ -140,14 +154,18 @@ def facts(one, log, provider):
         return "Android's log does not say what the resolver was handed"
     tests = [test for test in map(TEST.search, lines) if test and test[1] == network]
     came = [words for time, service, words in provider if service == "provider" and began <= time <= ended]
-    # How long after the last refusal strict mode came back: Android's next try is 8 s after the fourth.
-    clock = lambda line: float(re.match(r"\s*(\d+\.\d+)", line)[1])
-    last = [clock(line) for line in before if (test := TEST.search(line)) and not test_passed(test[3])]
+    # How long after the last refusal strict mode came back.
+    last = refused_at(before, network)
     back = [clock(line) for line in log if (mark := MARK.search(line)) and int(mark[1]) == one.number and mark[2] == "on-again"]
-    if one.kind not in CONTROLS and any(test_passed(test[3]) for test in map(TEST.search, before) if test):
+    if one.kind not in CONTROLS and any(test[1] == network and test_passed(test[3]) for test in map(TEST.search, before) if test):
         return "Android's test passed before strict mode was turned off: not the round that was asked for"
     first = next((time - began for time, ok in asked if ok), None)
+    # With strict mode off a try that comes due finds nothing to try and lets the network pass.
+    off = log_after(log, one.number, "off", "on-again") or []
     fact = {
+        "aside": one.kind.startswith("toggled") and any(f"[{network} " in line and "validation passed" in line for line in off),
+        "elsewhere": sum(TEST_ADDRESS not in test[3] for test in tests if test_passed(test[3])),
+        "in-plain": sum(service == "plain" and words[0].startswith("name-") and began <= time <= ended for time, service, words in provider),
         "first": first, "asked": len(asked), "resolved": sum(ok for _, ok in asked), "watched": ended - began,
         "off": (began - one.at("off")) if one.at("off") is not None else None,
         "refused": len(last), "since": back[0] - last[-1] if back and last else None,
@@ -189,13 +207,16 @@ def describe(one, fact):
     said.append(f"provider's name looked up {fact['looked-up']} times (asked of the network's resolver {fact['asked-for']} times)")
     if fact["handed"] is not None:
         said.append(f"resolver handed [{', '.join(fact['handed'])}]")
-    said.append(f"Android's tests {fact['tests-passed']} passed, {fact['tests-failed']} failed")
-    said.append(f"provider saw {fact['connections']} connections, {fact['questions']} questions")
+    said.append(f"Android's tests {fact['tests-passed']} passed, {fact['tests-failed']} failed" +
+                (f" ({fact['elsewhere']} of the passed with an address that is not the provider's answer)" if fact["elsewhere"] else ""))
+    said.append(f"provider saw {fact['connections']} connections, {fact['questions']} questions, the network's resolver {fact['in-plain']} of the lab's names")
     said.append(("validated" if fact["validated"] else "not validated") + (", Private DNS broken" if fact["broken"] else ""))
     if fact["ending"]:
         way, after = fact["ending"]
         ways = {"off": "strict mode off until Android validated the network, then on", "wifi": "Wi-Fi off and on"}
         said.append(f"then {ways[way]}: a name after {seconds(after)}")
+    if fact["aside"]:
+        said[0] = "SET ASIDE, Android's next try fell while strict mode was off: " + said[0]
     return "; ".join([f"{head} {said[0]}"] + said[1:] + one.notes)
 
 
@@ -224,9 +245,11 @@ def judge(directory):
     lines.append("")
     status = 0
     for kind in dict.fromkeys(planned):
-        told = [fact for one, fact in read if one.kind == kind and not isinstance(fact, str)]
+        told = [fact for one, fact in read if one.kind == kind and not isinstance(fact, str) and not fact["aside"]]
+        aside = sum(1 for one, fact in read if one.kind == kind and not isinstance(fact, str) and fact["aside"])
         came = [fact["first"] for fact in told if fact["first"] is not None]
-        line = f"{kind}: {planned.count(kind)} planned, {len(told)} read; names resolved in {len(came)}"
+        line = f"{kind}: {planned.count(kind)} planned, {len(told)} read" + (f", {aside} set aside" if aside else "")
+        line += f"; names resolved in {len(came)}"
         if came:
             line += f", first after {min(came):.0f} to {max(came):.0f} s (median {statistics.median(came):.0f})"
         lines.append(line)
@@ -234,6 +257,10 @@ def judge(directory):
             status = 1
     # The ways out are part of the answer: said, and never counted against the run.
     if not planned or [one.kind for one in rounds] != planned or any(isinstance(fact, str) for _, fact in read):
+        status = 2
+    toggled = [fact for one, fact in read if one.kind.startswith("toggled") and not isinstance(fact, str)]
+    if toggled and all(fact["aside"] for fact in toggled):
+        lines.append("No toggled round was what it was to be: the run does not answer the question.")
         status = 2
     lines.append({0: "The run is whole and its controls held.", 1: "A control round had no names: the rounds beside it say nothing of Android alone.",
                   2: "The run is not whole."}[status])
@@ -324,11 +351,12 @@ def self_test():
         text = run(by_name=by_name)
         for wanted in ("round  2 toggled-off   no name resolved in 25 s; 0 of 5 lookups; before: 4 tests refused, 1 of 1 lookups resolved; "
                        "off for 3.0 s, on again 3.0 s after the last refusal; provider's name looked up 0 times (asked of the network's resolver 0 times); resolver handed []; Android's tests 0 passed, 2 failed; "
-                       "provider saw 0 connections, 0 questions; not validated; then strict mode off until Android validated the "
+                       "provider saw 0 connections, 0 questions, the network's resolver 0 of the lab's names; not validated; then strict mode off until Android validated the "
                        "network, then on: a name after 9 s",
                        "then Wi-Fi off and on: a name after 9 s",
                        "round  1 answered      a name first resolved after 5 s; 1 of 1 lookups; off for 3.0 s; provider's name looked up 1 "
-                       "times (asked of the network's resolver 1 times); resolver handed [10.153.53.1]; Android's tests 2 passed, 0 failed; provider saw 1 connections, 1 questions; validated",
+                       "times (asked of the network's resolver 1 times); resolver handed [10.153.53.1]; Android's tests 2 passed, 0 failed; provider saw 1 connections, 1 questions, the network's resolver 0 of the "
+                       "lab's names; validated",
                        "toggled-off: 1 planned, 1 read; names resolved in 0", "answered: 1 planned, 1 read; names resolved in 1, first after 5 to 5 s",
                        "The run is whole and its controls held."):
             assert wanted in text, f"not said: {wanted}\n{text}"
@@ -345,13 +373,24 @@ def self_test():
                    ("logcat.txt", r"round 2 on\n", "round 2 lost\n"),
                    ("logcat.txt", r"(round 2 on-again\n.*?)sendDnsConfigurationForNetwork\(", r"\1sendSomethingElse(")):
         run(change, wanted=2)
+    # A round whose next try came while strict mode was off is set aside; a run of nothing else answers nothing.
+    passed = r"\1  1798000000.000  900  950 D ConnectivityService: [100 WIFI] validation passed\n"
+    text = run(("logcat.txt", r"(round 2 off\n)", passed))
+    assert "toggled-off: 1 planned, 0 read, 1 set aside; names resolved in 0" in text and "SET ASIDE" in text, text
+    assert "SET ASIDE" not in run(("logcat.txt", r"(round 2 off\n)", passed.replace("[100", "[101"))), "another network's try"
+    assert "does not answer the question" in run(("logcat.txt", r"(round 2 off\n)(.*?round 4 off\n)", passed + r"\2" + passed[2:]), wanted=2)
+    # A test that passed by another answer than the provider's, and a name of the lab's asked in plain, are said.
+    assert "1 of the passed with an address that is not" in run(("logcat.txt", r"(round 1 on-again\n.*?)/10\.53\.9\.9\]", r"\1/192.0.2.1]"))
+    assert "resolver 1 of the lab's names" in run(("provider.log", r"^(\d+) provider name-1\.dnslab", r"\1 plain name-9.dnslab.test A NXDOMAIN:nxdomain\n\g<0>"))
     # An ending that brought nothing back is said, and is no fault of the run's.
     assert "Wi-Fi off and on: a name after never" in run(("events.tsv", r"(\t4\tname\tafter\t)ok", r"\1none"))
 
     lines = made_up_log(3, "toggled-off", "", False, False)
-    # Refusals are counted from the round's own "on", a passed test not among them, nor an async test's empty answer missed.
-    assert refusals(lines[:10], 3) == 4 and refusals(lines, 2) == 0
-    assert refusals(lines[:1] + ["D NetworkMonitor/100: PROBE_PRIVDNS x 12ms: []", "D NetworkMonitor/100: PROBE_PRIVDNS x 12ms: [/10.53.9.9]"], 3) == 1
+    # The wait is of the round's own refusals on the one network: no other round's, no other network's, no passed test's; an
+    # async test's empty answer is a refusal.
+    tests = lines[:1] + [f" {at}.5 1 1 D NetworkMonitor/{network}: PROBE_PRIVDNS x 12ms: [{answer}]" for at, network, answer in (
+        (10, 100, ""), (12, 101, ""), (14, 100, ""), (15, 101, ""), (16, 100, "x/10.53.9.9"))]
+    assert (waited(tests, 3, "100"), waited(tests, 3, "101"), waited(tests, 2, "100"), waited(tests[:2], 3, "100")) == (4, 3, 0, 0)
     for line, lookup in (("OK: a.test 10.1.1.1", True), ("FAIL: a.test", True), ("3ms OK 10.1.1.1", False), ("3ms FAIL in type AAAA", False),
                          ("1200ns OK [/10.1.1.1] for a.test", True), ("3ms OK [/10.1.1.1] for a.test", True), ("9ns FAIL lastRCode 3 for a.test", True)):
         assert bool(LOOKUP.search("D NetworkMonitor/100: Strict mode hostname resolution " + line)) is lookup, line
@@ -382,9 +421,9 @@ def main():
             now = state(file.read())
         print("\t".join(f"{name}={','.join(value) if isinstance(value, list) else str(value).lower()}" for name, value in now.items()))
         return 0
-    if len(words) == 3 and words[0] == "refusals":
+    if len(words) == 4 and words[0] == "waited":
         with open(words[1], encoding="utf-8", errors="replace") as file:
-            print(refusals(file, int(words[2])))
+            print(waited(file, int(words[2]), words[3]))
         return 0
     print(__doc__, file=sys.stderr)
     return 2

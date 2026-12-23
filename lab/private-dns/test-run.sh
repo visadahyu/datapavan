@@ -20,7 +20,7 @@ run() { # the device, the kinds, the status the run must end with
     echo "0 ready made-up" >"$out/host/provider.log"
     echo answer >"$out/host/mode"
     python3 -I "$HERE/test_device.py" make
-    PATH="$WORK/bin:$PATH" GITHUB_ACTIONS="" ANDROID_SERIAL=emulator-5554 PRIVATE_DNS_WATCH=4 PRIVATE_DNS_OFF=0 PRIVATE_DNS_LONG=6 \
+    PATH="$WORK/bin:$PATH" GITHUB_ACTIONS="" ANDROID_SERIAL=emulator-5554 PRIVATE_DNS_WATCH=4 PRIVATE_DNS_OFF=0 PRIVATE_DNS_LONG=6 PRIVATE_DNS_WAITED=2 \
         timeout 300 "$HERE/run.sh" --host "$out/host" --out "$out/run" --kinds "$2" >"$out/said.txt" 2>&1 || code=$?
     [ "$code" = "$3" ] || { echo "ended with $code, not $3" >>"$out/said.txt"; return 1; }
 }
@@ -38,7 +38,7 @@ run no-names "untouched" 1 & none=$!
 wait $keeps || failed="$failed keeps"
 wait $afresh || failed="$failed afresh"
 wait $none || failed="$failed no-names"
-stuck="no name resolved in .*before: 4 tests refused, 1 of 1 lookups resolved; .*looked up 0 times \(asked of the network's resolver 0 times\); resolver handed \[\]; .*0 connections, 0 questions; not validated"
+stuck="no name resolved in .*before: 4 tests refused, 1 of 1 lookups resolved; .*looked up 0 times \(asked of the network's resolver 0 times\); resolver handed \[\]; .*0 connections, 0 questions, .* 0 of the lab's names; not validated"
 holds keeps "^round  1 answered +a name first .*looked up 1 times.*handed \[10.153.53.1\].*; validated" \
     "^round  2 toggled-off +$stuck; then strict mode off until Android validated the network, then on: a name after [0-9]+ s" \
     "^round  3 untouched +a name first .*; validated" "^round  4 toggled-wifi +$stuck; then Wi-Fi off and on: a name after [0-9]+ s" \
