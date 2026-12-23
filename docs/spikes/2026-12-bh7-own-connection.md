@@ -512,7 +512,15 @@ of it needs one line, a random delay, and pays nothing for it.
 
 **A stall starts the time anew.** A silence of more than two and a half beats ends a stretch, and only the newest is told. In
 a forced night on an emulator no network changes; on a phone that moves between networks, a night may be told as its last
-part. The A40's night will show how often.
+part. The A40's night will show how often. What is told then is true, and less than the whole: the connection was open for
+that time, up to that moment. So the view must not say that it counts from when the app was last used, without the third
+beginning: "or from when data last passed again after a longer pause".
+
+**It cannot end the network part.** The release build ends the process on a panic and on a sum past its type. In the rule's
+file every sum saturates and no index is taken unchecked, and the lints that refuse the others are errors there. `cargo test`
+feeds the rule arbitrary histories, and the engine arbitrary marks, readings, clears and clocks, set back, ahead, to nought and to
+the end of time, with lists that fill. (While it was built, three of the engine's model tests ended in such a sum: their wall
+clock is set at every step, so a second came to be told after a later one. Such a second is now told as of the later one.)
 
 ### The runs that will judge it
 
@@ -523,6 +531,9 @@ minutes and for a moment.
 - **The schedules are drawn anew for each run** from a seed that the run says and keeps: when each client asks and how late
   its server is, when a messenger's server speaks, every beat's gap. A run that makes us change the rule is a trial, and the
   next, with other schedules, counts.
+- **A run can be red by chance alone:** a client that asks at random is stated, or a rhythm is found where none was set, in 9 of
+  3,000 made-up runs (`check.py --chance 0 3000`), so in about one set of eight jobs in forty. It is red all the same, and
+  counted as the rule's error; the next run, of other schedules, tells it from a fault, which comes again.
 - **The product's own statements are judged,** a reading each five minutes, which the engine's lab build writes down itself,
   since a question over the dump lifts Android's freezer. They are held to the lab server's log, to the bytes its kernel
   counted, to the apps' own lines of when they were on the screen and what they heard, and to rule.py fed from the engine's

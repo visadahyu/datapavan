@@ -16,6 +16,8 @@ look like it (DESIGN §13.3, BH7; docs/spikes/2026-12-bh7-own-connection.md).
                                                 these UIDs ("A/B/C") alone
     lab/own-connection/check.py --own-trace UIDS   the same for one of the trace's files, bytes in and bytes out
     lab/own-connection/check.py --own-kept UIDS    the same for what the engine stated (lab-kept)
+    lab/own-connection/check.py --chance FIRST LAST   how many made-up runs, one for each seed from FIRST to before LAST, are red by the
+                                                rule's own chance alone, and by which app
     lab/own-connection/check.py --self-test     a made-up run of each plan passes, and each expectation below, broken once, fails
                                                 by its own name
 
@@ -52,6 +54,12 @@ Judged, each by its name; a run passes only if all of its plan's hold:
     push      an app's call finds the app that declares Google's components, and each other push service's, and no other
     exempt    an app's call tells which of the lab's apps the run exempted from battery optimisation, before and after
     service   an app with usage access reads which of the lab's apps ran a foreground service
+
+A RUN CAN BE RED BY CHANCE ALONE. Six apps speak at times drawn at random, and the rule finds a rhythm in such times now and then: a
+client of `never` is then stated, or the messenger or the server's heartbeat is given a rhythm that is not its own. By --chance that
+is 9 of 3,000 runs, so one job in some three hundred, and of a set of eight jobs about one set in forty. Such a run is red all the
+same, since the rule was wrong in it, and `alike` holds in it. It is no reason to change the rule or an expectation: the next run, of
+other schedules, tells it from a fault, which comes again. Two such runs in one set are no chance.
 
 Told and not judged: a poller whose server keeps its connection, data every three seconds, what a bound of five minutes would have
 stated, and every other app of the device.
@@ -175,6 +183,9 @@ OTHERS = {("service", a) for a in ("com.huawei.push.action.MESSAGING_EVENT", "co
           ("receiver", a) for a in ("org.unifiedpush.android.connector.MESSAGE", "com.xiaomi.mipush.RECEIVE_MESSAGE",
                                     "com.vivo.pushclient.action.RECEIVE", "com.amazon.device.messaging.intent.RECEIVE")}
 
+CHANCE, CHANCE_OF = 9, 3_000  # Runs red by chance alone, of so many made-up ones: --chance 0 3000.
+RED = 686  # The seed of one of them, by a client that the rule states.
+AT_RANDOM = ("pool", "pool2", "pool3", "late", "irregular", "heart")  # The apps whose times are drawn at random.
 GRACE = 30  # ADR 0046's "in use" grace after an app left the screen, in seconds.
 LINGER = 30  # The engine writes a TCP flow's last record 30 s after its relay ended (Limits::close_linger).
 LAB_FULL = 64  # The signs of life a list of the engine's lab build holds (standing.rs, `bounds`).
@@ -856,7 +867,8 @@ def summary(run, v):
             lines.append(f"{'ok  ' if ok else 'FAIL'} {name}: {detail}")
     failed = [name for name in judged if any(not ok for ok, _ in v.judged.get(name, []))]
     unread = [] if v.missing else [name for name in judged if not v.judged.get(name)]
-    lines += [""] + [f"fact {f}" for f in v.facts] + [""]
+    lines += [""] + [f"fact {f}" for f in v.facts]
+    lines += [f"fact chance alone makes {CHANCE} of {CHANCE_OF:,} runs red, by {', '.join(AT_RANDOM)}, whose times are drawn at random (--chance)", ""]
     lines += [f"missing: {m}" for m in v.missing] + [f"missing: nothing judged for {name}" for name in unread]
     if v.missing or unread:
         lines.append("NOT JUDGED: the run is not whole")
@@ -1190,6 +1202,35 @@ class Night:
         return out
 
 
+def by_chance(seed):
+    """The apps with random times that the rule reads wrongly in the made-up night of `seed`, though nothing is wrong with the run: a
+    client stated, a rhythm where there is none, or another than the server's. By rule.py on the schedule itself, a reading each five
+    minutes."""
+    night, wrong = Night(NIGHT, seed), set()
+    for r in (r for r in night.roles if r.name in AT_RANDOM):
+        place, base, happens = rule.Place(full=LAB_FULL), 10_000, []
+        for line, c in enumerate(night.conns[r.name]):
+            happens.append((c["opened"], 0, place.opened, (line, int(base + c["opened"]))))
+            for at, who, up, down, _ in c["said"]:
+                first = rule.APP if who == "a" else rule.SERVER
+                last = rule.APP if first == rule.SERVER and up or not down else rule.SERVER
+                happens.append((at, 1, place.second, (line, int(base + at), up, down, first, last, True, False)))
+            if c["closed"]:
+                happens.append((c["closed"], 2, place.closed, (line, int(base + c["closed"]))))
+        left = night.left[r.name]
+        happens.append((left - 5, -1, place.used, (int(base + left - 5), int(base + left + GRACE))))
+        happens += [(at, 3, None, (int(base + at),)) for at in range(-95, int(night.end), 300)]
+        for _, _, do, what in sorted(happens, key=lambda h: h[:2]):
+            if do:
+                do(*what)
+                continue
+            said = place.read(*what)
+            if said and (r.kind == "never" or (said.rhythm is not None if r.name == "irregular" else
+                                               said.by != rule.SERVER or abs(said.rhythm - r.asked["ticks"]) > max(2, 0.05 * r.asked["ticks"]))):
+                wrong.add(r.name)
+    return wrong
+
+
 class Made(Run):
     """A made-up run read before the engine's statements of it are written."""
 
@@ -1209,11 +1250,16 @@ def self_test():
     def failed(text):
         return {line.split()[1].rstrip(":") for line in text.splitlines() if line.startswith("FAIL ")}
 
-    # Schedules drawn anew: a client that asks at random is stated by chance at one run in some hundreds, and none of these is.
+    # Schedules drawn anew: a client that asks at random is stated by chance at one run in some hundreds, and none of these is, as
+    # --chance says of the same seeds. One that it names is red, by that app and by nothing else.
     for plan in PHASES:
         for seed in range(1, 9):
             text, code = run(plan=plan, seed=seed)
             assert code == 0, text
+    assert not any(by_chance(seed) for seed in range(1, 9))
+    text, code = run(seed=RED)
+    assert code == 1 and by_chance(RED) and failed(text) <= {"never", "rhythm", "whose"}, text
+    assert {line.split()[2].rstrip(":") for line in text.splitlines() if line.startswith("FAIL ")} == by_chance(RED), text
     text, _ = run()
     assert re.search(r"^ok   rhythm: fgsx: open for [45]\d\.\d min in 1 connection\(s\), \d+ signs of life, the app about every \d\d s", text, re.M), text
     assert re.search(r"^ok   first: irregular: .* no steady rhythm, \d+ begun by the server", text, re.M), text
@@ -1377,11 +1423,17 @@ def main():
     parser.add_argument("--own-log")
     parser.add_argument("--own-trace")
     parser.add_argument("--own-kept")
+    parser.add_argument("--chance", nargs=2, type=int, metavar=("FIRST", "LAST"))
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     uids = {int(u) for u in (args.own_log or args.own_trace or args.own_kept or "").split("/") if u}
     if args.self_test:
         self_test()
+    elif args.chance:
+        red = {seed: wrong for seed in range(*args.chance) if (wrong := by_chance(seed))}
+        print(f"{len(red)} of {args.chance[1] - args.chance[0]} runs red by chance alone")
+        for seed, wrong in red.items():
+            print(f"seed {seed}: {', '.join(sorted(wrong))}")
     elif args.roles:
         for r in roles(int(args.roles[1]), None if args.roles[0] == "all" else args.roles[0]):
             print(r.name, r.hold, "exempt" if r.exempt else "-", "notify" if r.notify else "-", *(f"{k}={w}" for k, w in r.asked.items()))
