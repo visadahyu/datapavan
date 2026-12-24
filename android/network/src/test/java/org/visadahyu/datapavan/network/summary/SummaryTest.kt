@@ -1,7 +1,11 @@
 package org.visadahyu.datapavan.network.summary
 
+import java.io.File
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
+import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.log.AppState
 
@@ -15,14 +19,25 @@ class SummaryTest {
         return Snapshot.App(uid, AppState.BACKGROUND, isTool = tool, throughTool = false, bytes = bytes, destinations = emptyList())
     }
 
+    /** What flows Android named no app for sent: in no state, as the engine hands it. */
+    private fun unnamed(ten: Long, off: Long): Snapshot.App {
+        val bytes = LongArray(Snapshot.WINDOWS * Snapshot.COLUMNS * 2)
+        for ((window, sent) in listOf(Snapshot.TEN_MINUTES to ten, Snapshot.WHILE_OFF to off)) {
+            for (column in listOf(AppState.NONE, Snapshot.reasonColumn(AppState.NO_APP))) bytes[(window * Snapshot.COLUMNS + column) * 2] = sent
+        }
+        return Snapshot.App(null, AppState.NO_APP, isTool = false, throughTool = false, bytes = bytes, destinations = emptyList())
+    }
+
+    private fun tenMinutes(apps: Int, bytes: Long, unnamed: Long = 0) = Summary.Line.TenMinutes(NowRows.Senders(apps, bytes, unnamed))
+
     private fun snapshot(apps: List<Snapshot.App>, offFrom: Long = 0, offUntil: Long = 0) =
         Snapshot(taken = NOW, known = Snapshot.STATES, toldUntil = NOW, screen = Snapshot.SCREEN_ON, screenOnSince = offUntil, offFrom = offFrom, offUntil = offUntil, apps = apps)
 
     @Test
     fun ten_minutes_counts_apps_not_in_use_and_never_the_tool() {
         val apps = listOf(app(1, background = 1_000), app(2, background = 500, inUse = 9_000), app(3, background = 0, inUse = 5_000), app(4, background = 7_000, tool = true))
-        assertEquals(Summary.Line.TenMinutes(apps = 2, bytes = 1_500), Summary.line(snapshot(apps), NOW))
-        assertEquals(Summary.Line.TenMinutes(apps = 0, bytes = 0), Summary.line(snapshot(listOf(app(3, background = 0, inUse = 5))), NOW))
+        assertEquals(tenMinutes(apps = 2, bytes = 1_500), Summary.line(snapshot(apps), NOW, asks = true))
+        assertEquals(tenMinutes(apps = 0, bytes = 0), Summary.line(snapshot(listOf(app(3, background = 0, inUse = 5))), NOW, asks = true))
     }
 
     @Test
@@ -30,11 +45,124 @@ class SummaryTest {
         val offFrom = NOW - 130 * 60_000L
         val offUntil = NOW - 60_000L
         val apps = listOf(app(1, background = 10, offBackground = 6_300_000), app(2, background = 0, offBackground = 0), app(4, background = 0, offBackground = 9, tool = true))
-        assertEquals(Summary.Line.WhileOff(minutes = 129, apps = 1, bytes = 6_300_000), Summary.line(snapshot(apps, offFrom, offUntil), NOW))
+        assertEquals(Summary.Line.WhileOff(minutes = 129, NowRows.Senders(apps = 1, bytes = 6_300_000)), Summary.line(snapshot(apps, offFrom, offUntil), NOW, asks = true))
         // Past the few minutes, the ten minutes return.
-        assertEquals(Summary.Line.TenMinutes(1, 10), Summary.line(snapshot(apps, offFrom, offUntil), offUntil + Summary.WHILE_OFF_SHOWN_MS))
+        assertEquals(tenMinutes(1, 10), Summary.line(snapshot(apps, offFrom, offUntil), offUntil + Summary.WHILE_OFF_SHOWN_MS, asks = true))
         // Still off (no end), or no window: the ten minutes.
-        assertEquals(Summary.Line.TenMinutes(1, 10), Summary.line(snapshot(apps, offFrom, 0), NOW))
+        assertEquals(tenMinutes(1, 10), Summary.line(snapshot(apps, offFrom, 0), NOW, asks = true))
+    }
+
+    /** What was sent under no app's name comes with each line, of its own time, and changes what the line says only where no app sent. */
+    @Test
+    fun traffic_with_no_name_is_said_where_no_app_sent() {
+        val offFrom = NOW - 130 * 60_000L
+        val offUntil = NOW - 60_000L
+        val quiet = listOf(app(3, background = 0, inUse = 5_000), unnamed(ten = 40, off = 900))
+        val ten = Summary.line(snapshot(quiet), NOW, asks = true)
+        assertEquals(tenMinutes(0, 0, unnamed = 40), ten)
+        assertEquals(NowRows.Says.UNNAMED, ten?.sent?.says)
+        assertEquals(NowRows.Says.UNASKED, Summary.line(snapshot(quiet), NOW, asks = false)?.sent?.says)
+        val off = Summary.line(snapshot(quiet, offFrom, offUntil), NOW, asks = true)
+        assertEquals(Summary.Line.WhileOff(minutes = 129, NowRows.Senders(0, 0, unnamed = 900)), off)
+        assertEquals(NowRows.Says.UNNAMED, off?.sent?.says)
+        assertEquals(NowRows.Says.UNASKED, Summary.line(snapshot(quiet, offFrom, offUntil), NOW, asks = false)?.sent?.says)
+        assertEquals(NowRows.Says.APPS, Summary.line(snapshot(quiet + app(1, background = 7)), NOW, asks = true)?.sent?.says)
+        assertEquals(NowRows.Says.NONE, Summary.line(snapshot(listOf(unnamed(ten = 0, off = 900))), NOW, asks = true)?.sent?.says)
+    }
+
+    /** Nothing is said without the apps' states; where those of the time the screen was off are not known, the ten minutes are said. */
+    @Test
+    fun nothing_is_said_without_the_states() {
+        val offFrom = NOW - 130 * 60_000L
+        val offUntil = NOW - 60_000L
+        val apps = listOf(app(1, background = 10, offBackground = 20), unnamed(ten = 40, off = 900))
+        for (known in listOf(Snapshot.NOTHING_YET, Snapshot.NO_ACCESS, Snapshot.LOCKED)) {
+            assertNull(Summary.line(snapshot(apps).copy(known = known), NOW, asks = true))
+            assertNull(Summary.line(snapshot(apps, offFrom, offUntil).copy(known = known), NOW, asks = true))
+        }
+        val untold = LongArray(Snapshot.WINDOWS * Snapshot.COLUMNS * 2)
+        untold[(Snapshot.WHILE_OFF * Snapshot.COLUMNS + Snapshot.reasonColumn(AppState.NO_ACCESS)) * 2] = 5
+        val before = Snapshot.App(2, AppState.BACKGROUND, isTool = false, throughTool = false, bytes = untold, destinations = emptyList())
+        assertEquals(tenMinutes(1, 10, unnamed = 40), Summary.line(snapshot(apps + before, offFrom, offUntil), NOW, asks = true))
+    }
+
+    /**
+     * The notification, the tile and "Now" each say it by the one rule ([NowRows.Senders.says]) and with words of their own
+     * for it, read in the sources, since the three draw on a phone alone; each asks whether Android is still asked.
+     */
+    @Test
+    fun the_three_places_agree() {
+        fun source(name: String) = File("src/main/java/org/visadahyu/datapavan/network/$name").readText().replace(Regex("\\s+"), " ")
+        fun String.has(vararg parts: String) = parts.fold(0) { from, part ->
+            val at = indexOf(part, from)
+            assertTrue("\"$part\" is not there, or not in its place", at >= 0)
+            at + part.length
+        }
+        source("summary/SummaryNotice.kt").has(
+            "val unnamed = Formatter.formatShortFileSize(context, line.sent.unnamed)",
+            "is Summary.Line.TenMinutes -> when (line.sent.says)", "Says.UNNAMED -> context.getString(R.string.summary_ten_minutes_unnamed, unnamed)",
+            "Says.UNASKED -> context.getString(R.string.summary_ten_minutes_unasked, unnamed)",
+            "Says.NOT_SEEN -> context.getString(R.string.summary_ten_minutes_not_seen)",
+            "Says.NONE -> context.getString(R.string.summary_ten_minutes_none)",
+            "when (line.sent.says)", "Says.UNNAMED -> context.getString(R.string.while_off_unnamed, span, unnamed)",
+            "Says.UNASKED -> context.getString(R.string.while_off_unasked, span, unnamed)",
+            "Says.NOT_SEEN -> context.getString(R.string.while_off_not_seen, span)",
+            "Says.NONE -> context.getString(R.string.summary_while_off_none, span)",
+            "return if (line.sent.also > 0) context.getString(R.string.sent_and_unnamed, said, unnamed) else said",
+        )
+        source("summary/SummaryNotice.kt").has(
+            "Summary.line(snapshot, System.currentTimeMillis(), Owners.asks)", "if (line == null) {", "cancel(context)", "posted = false", "return", "words(context, line)",
+        )
+        source("tiles/Tiles.kt").has("Summary.line(it, now, Owners.asks)")
+        source("tiles/Tiles.kt").has(
+            "val off = line is Summary.Line.WhileOff", "when (line.sent.says)",
+            "Says.UNNAMED, NowRows.Says.UNASKED -> context.getString( if (off) R.string.tile_counts_while_off_unnamed else R.string.tile_counts_unnamed, " +
+                "Formatter.formatShortFileSize(context, line.sent.unnamed), )",
+            "Says.NOT_SEEN -> context.getString(if (off) R.string.tile_counts_while_off_not_seen else R.string.tile_counts_none)",
+            "Says.NONE -> context.getString(if (off) R.string.tile_counts_while_off_none else R.string.tile_counts_none)",
+            "return if (also > 0) context.getString(R.string.tile_counts_and_unnamed, said, Formatter.formatShortFileSize(context, also)) else said",
+        )
+        source("ui/NowScreen.kt").has(
+            "snapshot?.let { NowRows.offLine(it, Owners.asks) }", "when (off.says)",
+            "Says.UNNAMED -> stringResource(R.string.while_off_unnamed, length, size(context, off.unnamed))",
+            "Says.UNASKED -> stringResource(R.string.while_off_unasked, length, size(context, off.unnamed))",
+            "Says.NOT_SEEN -> stringResource(R.string.while_off_not_seen, length)",
+            "Says.NONE -> stringResource(R.string.now_off_none, length)",
+            "if (off.also > 0) stringResource(R.string.sent_and_unnamed, said, size(context, off.also)) else said",
+        )
+    }
+
+    /**
+     * The words are facts, by ADR 0025's list, and say no more than what was counted: how much was sent with no app's name,
+     * right after the time it is said of, and why, which on an Android 10 that is no longer asked is not Android's doing; and
+     * that no app was seen to send in the background, with what is not counted there. None says that no app sent.
+     */
+    @Test
+    fun the_words_say_what_was_counted() {
+        val strings = Regex("<string name=\"([a-z_]+)\">(.*?)</string>")
+            .findAll(listOf("strings.xml", "strings_untranslated.xml").map { File("src/main/res/values/$it") }.filter(File::isFile).joinToString("") { it.readText() })
+            .associate { it.groupValues[1] to it.groupValues[2] }
+        val times = mapOf("summary_ten_minutes" to "In the last 10 minutes, %1\$s", "while_off" to "While the screen was off (%1\$s), %2\$s")
+        for ((name, start) in times) {
+            assertEquals("$start was sent for which Android named no app. Short connections often have no name.", strings["${name}_unnamed"])
+            val unasked = strings.getValue("${name}_unasked")
+            assertTrue(unasked, unasked.startsWith("$start was sent with no app name. Until the phone restarts, Datapavan does not ask Android"))
+            val notSeen = strings.getValue("${name}_not_seen")
+            assertTrue(notSeen, "Datapavan saw no app send data in the background." in notSeen)
+            assertTrue(notSeen, notSeen.endsWith("Apps whose notification could show are not counted."))
+        }
+        assertEquals("%1\$s Another %2\$s was sent with no app name.", strings["sent_and_unnamed"])
+        assertEquals("%1\$s, %2\$s with no app name", strings["tile_counts_and_unnamed"])
+        val names = times.keys.flatMap { listOf("${it}_unnamed", "${it}_unasked", "${it}_not_seen") }
+        val tile = listOf("tile_counts_unnamed", "tile_counts_while_off_unnamed")
+        for (name in tile) assertTrue(name, strings.getValue(name).startsWith("%1\$s sent with no app name"))
+        val judging = listOf(
+            "suspicious", "unusual", "abnormal", "excessive", "leak", "spying", "secretly", "malicious", "threat", "risk", "normal", "expected",
+            "safe", "dangerous", "bad", "harmful", "only", "just", "hidden", "unknown", "nothing to",
+        )
+        for (name in names + tile + "tile_counts_while_off_not_seen") for (word in judging + "you were not using") {
+            assertTrue("$name: $word", !Regex("\\b$word\\b", RegexOption.IGNORE_CASE).containsMatchIn(strings.getValue(name)))
+        }
     }
 
     private companion object {

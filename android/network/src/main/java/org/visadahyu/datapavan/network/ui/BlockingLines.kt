@@ -142,7 +142,7 @@ internal data class AppBlocking(val allowedUntil: Long?, val units: List<BlockUn
  * The blocking of the app [uid] of the [packages], for its row in "Now" and the top of its history, or null where it
  * says nothing: blocking off, no table, an app Android named no package for, or one blocking does not cover and that
  * has no count. The rows it reached are those the engine counted for it. Of the flows Android named no app for ([uid]
- * null) it says what was blocked, once Android is asked no more whose a connection is (ADR 0066, decision 4).
+ * null), which blocking always covers ([Coverage.UNNAMED]), it says what was blocked, and offers no undo.
  */
 internal fun appBlocking(
     view: BlockingView,
@@ -176,12 +176,14 @@ private fun talliesOf(view: BlockingView, uid: Int?): List<Tallies.Tally> = view
 /**
  * Why a row the app reached is not blocked in it, as a string, or null for one blocked: the table keeps it (it also
  * serves the app itself); the app's code keeps a code-dependent row (sign-in or sharing), or the audit has not read its
- * code; or an exception keeps it for the vendor's own app. Never the word the table uses for it (ADR 0025).
+ * code, or, for flows Android named no app for ([named] false), there is no app whose code could decide it; or an
+ * exception keeps it for the vendor's own app. Never the word the table uses for it (ADR 0025).
  */
-internal fun keptFact(row: BlockingTable.Row, decided: Grades.Decided?): Int? = when {
+internal fun keptFact(row: BlockingTable.Row, decided: Grades.Decided?, named: Boolean = true): Int? = when {
     decided == Grades.Decided.EXCEPTED -> R.string.blocking_kept_own
     decided == Grades.Decided.BLOCK -> null
     row.grade == BlockingTable.Grade.KEEP -> R.string.blocking_kept
+    row.grade == BlockingTable.Grade.CODE && !named -> R.string.blocking_kept_unnamed
     row.grade == BlockingTable.Grade.CODE && decided == Grades.Decided.KEEP -> R.string.blocking_kept_code
     row.grade == BlockingTable.Grade.CODE -> R.string.blocking_kept_unread
     else -> null
@@ -254,7 +256,7 @@ internal fun historyBlocking(
     val blocks = { row: BlockingTable.Row -> if (uid == null) row.host in counted else facts.blocks(uid, row) }
     val blocked = reached.filter(blocks)
     val kept = reached.filter { !blocks(it) && it in logged }
-        .mapNotNull { row -> keptFact(row, facts.decided[uid]?.get(row.host))?.let { name(row, hideHost) to it } }
+        .mapNotNull { row -> keptFact(row, facts.decided[uid]?.get(row.host), named = uid != null)?.let { name(row, hideHost) to it } }
         .distinct()
     return HistoryBlocking(app, units(blocked, tallies, { name(it, hidden) }, company, allowed, hidden), kept)
 }

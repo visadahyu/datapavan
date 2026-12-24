@@ -18,6 +18,7 @@ import org.visadahyu.datapavan.audit.appSigning
 import org.visadahyu.datapavan.datapack.DataPackStore
 import org.visadahyu.datapavan.network.NetworkPacks
 import org.visadahyu.datapavan.network.chain.ChainSettings
+import org.visadahyu.datapavan.network.chain.Tools
 
 /**
  * What the network part worked out for tracker blocking from the phone and the data pack (W8, part 3a; ADR 0053), for
@@ -49,7 +50,7 @@ internal class BlockingFacts(
         /**
          * Reads the facts on the calling thread, which must not be the main one: the data pack the audit verifies (its
          * `blocking/hosts.tsv`, with [LabRow] after it, `blocking/exceptions.tsv` and `exodus/trackers.tsv`), the apps
-         * installed and the browsers among them, the user's tool, the audit's scan of each app's code, and the signing
+         * installed, the browsers and the circumvention tools among them, the audit's scan of each app's code, and the signing
          * certificates of the apps an exception names. [hand] hands the table's bytes to the engine and returns its
          * counts, or is null for a screen that only reads; [covering] is false while blocking is off, when nothing is
          * covered and only the table is read.
@@ -76,12 +77,13 @@ internal class BlockingFacts(
             val installed = installed(packageManager)
             val uids = installed.associate { it.packageName to it.uid }
             val browsers = Coverage.browsers(browserAnswers(packageManager))
-            val tool = ChainSettings.of(context).lastTool?.packageName?.let(uids::get)
+            // The tool apps were last sent through, and those known by their signing key, as the engine has them (R10).
+            val tools = Tools.read(context).carriers.keys + setOfNotNull(ChainSettings.of(context).lastTool?.packageName?.let(uids::get))
             val covered = Coverage.covered(
                 installed.map { Coverage.App(it.uid, it.packageName, it.system) },
                 self = context.applicationInfo.uid,
                 playServices = uids[Coverage.PLAY_SERVICES],
-                tool = tool,
+                tools = tools,
                 browsers = browsers,
                 includeBrowsers = browsersIncluded,
             )

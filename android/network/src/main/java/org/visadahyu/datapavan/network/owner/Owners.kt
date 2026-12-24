@@ -108,7 +108,10 @@ internal object Owners {
     @Volatile
     var handed = Unnamed.AS_BEFORE
 
-    /** Whether the engine's blocking was last handed over with flows without a name covered. */
+    /**
+     * Whether the engine was handed blocking in this run, which always covers flows without a name
+     * ([org.visadahyu.datapavan.network.blocking.Coverage.handed]): until it was, the questions go on past the stop ([told]).
+     */
     @Volatile
     var covered = false
 
@@ -145,6 +148,15 @@ internal object Owners {
      * then the questions go on past the stop, within the reserve, so that no flow meets a rule the engine has not.
      */
     private val told: Boolean get() = setting.rules.let { (!it.tool || handed != Unnamed.AS_BEFORE) && (!it.blocking || covered) }
+
+    /** The stage the questions go by: as [stage], but past the stop, within the reserve, until the engine was [told]. */
+    private val asking: Stage get() = stage.let { if (it == Stage.STOPPED && !told && count() < bounds.reserve) Stage.NEEDED else it }
+
+    /**
+     * Whether Android is asked whose a new flow is, a lookup aside: else none has a name, not for want of Android's, and the
+     * screens say so ([org.visadahyu.datapavan.network.activity.NowRows.Says.UNASKED]).
+     */
+    val asks: Boolean get() = !losing || OwnerStages.answer(asking, lookup = false, setting.rules) == Answer.ASK
 
     /** The questions as the bounds take them: those counted, and what stands for the time nobody counted. */
     private fun count(): Long = questions?.let { (it.sinceStart() ?: it.sinceProcess) + missed(it) } ?: 0
@@ -247,8 +259,7 @@ internal object Owners {
             search && count() < bounds.reserve -> ask()
             else -> {
                 val lookup = remote.port == DNS_PORT && remote.address in given.dns
-                val stage = stage.let { if (it == Stage.STOPPED && !told && count() < bounds.reserve) Stage.NEEDED else it }
-                when (OwnerStages.answer(stage, lookup, given.rules)) {
+                when (OwnerStages.answer(asking, lookup, given.rules)) {
                     Answer.ASK -> ask()
                     Answer.RESOLVER -> RESOLVER_UID
                     Answer.NONE -> NOBODY

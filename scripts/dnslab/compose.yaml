@@ -130,7 +130,9 @@ services:
       TARGET_INSTANCE_NAME: target-b
       # The lab's target key, fixed so that its configs stay the same from one start to the next: a test key,
       # public on purpose.
+      # `scripts/dnslab.sh rotate both` puts another into /seed in the container and restarts it.
       SEED_SECRET_KEY: 70344f8922d749d90ff9f15b9bf3b5aa8718787ad2f8fd1b4c173c10ba159437
+    entrypoint: ["sh", "-c", "[ ! -s /seed ] || export SEED_SECRET_KEY=$$(cat /seed); exec odoh-server"]
   relay:
     image: datapavan-dnslab-odoh-server-go
     # Built by `target-b`; never pulled.

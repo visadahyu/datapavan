@@ -67,6 +67,7 @@ const TCP_REFUSED: usize = 23;
 const UDP_MAPPINGS: usize = 24;
 const UDP_FILTERED: usize = 25;
 const UDP_RELAY_ELSEWHERE: usize = 28;
+const UDP_AMBIGUOUS: usize = 29;
 const UDP_REFUSED: usize = 31;
 const UDP_EVICTED: usize = 32;
 const ECHO_CARRIED: usize = 33;
@@ -7196,6 +7197,925 @@ fn a_flood_of_lookups_holds_up_no_other_connection_nor_lookup() -> Outcome {
             drop(flood);
             Ok(())
         })
+}
+
+// A port an app lets go, and Android hands to another (ADR 0044, "A port an app lets go"): whatever the app before did with
+// it, the next one's traffic goes its own way. Every packet passes the kernel's sockets and the tunnel.
+
+/// Android as it is asked in these tests: it names whoever holds the port at the moment it answers, after a time a test may
+/// set.
+#[derive(Default)]
+struct Holders {
+    held: Mutex<HashMap<(u8, u16), u32>>,
+    /// Each question about an app's socket, by its protocol and when it came.
+    asked: Mutex<Vec<(u8, Instant)>>,
+    /// How long an answer takes, in milliseconds.
+    takes: AtomicU64,
+}
+
+/// The app that lets its port go, and the app that is given it next.
+const GIVES: u32 = 10_700;
+const TAKES: u32 = 10_800;
+const UDP: u8 = 17;
+const TCP: u8 = 6;
+const NEXT: &[u8] = b"the next app";
+
+fn locked<T>(mutex: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Holders {
+    fn hold(&self, protocol: u8, port: u16, uid: Option<u32>) {
+        let mut held = locked(&self.held);
+        match uid {
+            Some(uid) => held.insert((protocol, port), uid),
+            None => held.remove(&(protocol, port)),
+        };
+    }
+
+    /// When each question about a UDP socket came.
+    fn questions(&self) -> Vec<Instant> {
+        let asked = locked(&self.asked);
+        let udp = asked.iter().filter(|(protocol, _)| *protocol == UDP);
+        udp.map(|(_, at)| *at).collect()
+    }
+}
+
+impl Platform for Holders {
+    fn owner(&self, protocol: u8, local: SocketAddr, _: SocketAddr) -> Option<u32> {
+        if local.ip().is_loopback() {
+            // The tool is as far as the server is: it is asked about before each session with it.
+            std::thread::sleep(Duration::from_millis(PROTECT_DELAY.load(Ordering::Relaxed)));
+            return Some(LAB_TOOL.load(Ordering::Relaxed));
+        }
+        locked(&self.asked).push((protocol, Instant::now()));
+        std::thread::sleep(Duration::from_millis(self.takes.load(Ordering::Relaxed)));
+        locked(&self.held).get(&(protocol, local.port())).copied()
+    }
+
+    fn protect(&self, fd: RawFd) -> bool {
+        Lab.protect(fd)
+    }
+
+    fn log(&self, _: &[u8]) {}
+}
+
+/// The tunnel's address and the server's, of one IP version.
+fn lab_ends(v4: bool) -> (IpAddr, IpAddr) {
+    if v4 {
+        (Addresses::COMMON.tun4.into(), SERVER.into())
+    } else {
+        (Addresses::COMMON.tun6.into(), SERVER6.into())
+    }
+}
+
+/// A TCP segment that came through a session: when, its flags, and its payload.
+type Segments = Arc<Mutex<Vec<(Instant, u8, Vec<u8>)>>>;
+/// What each UDP datagram that came through one says.
+type Datagrams = Arc<Mutex<Vec<Vec<u8>>>>;
+
+/// What the servers behind a provider do with a TCP connection.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Behind {
+    /// Nothing comes back.
+    Silent,
+    /// It is refused, with a reset.
+    Refuses,
+    /// It is answered, and what comes on it is acknowledged.
+    Answers,
+}
+
+/// A provider's `WireGuard` server on the loopback: `GotaTun`'s own core, its peer the phone.
+struct Provider {
+    at: SocketAddr,
+    behind: Arc<Mutex<Behind>>,
+    segments: Segments,
+    datagrams: Datagrams,
+}
+
+const PHONE_KEY: [u8; 32] = [0x21; 32];
+const PROVIDER_KEY: [u8; 32] = [0x31; 32];
+
+fn wg_key(bytes: &[u8]) -> String {
+    const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let mut out = String::new();
+    for chunk in bytes.chunks(3) {
+        let at = |i: usize| u32::from(*chunk.get(i).unwrap_or(&0));
+        let n = at(0) << 16 | at(1) << 8 | at(2);
+        for i in 0..=chunk.len() {
+            out.push(char::from(ALPHABET[(n >> (18 - 6 * i) & 63) as usize]));
+        }
+    }
+    out.push('=');
+    out
+}
+
+fn wg_public(private: [u8; 32]) -> String {
+    let secret = gotatun::x25519::StaticSecret::from(private);
+    wg_key(&gotatun::x25519::PublicKey::from(&secret).to_bytes())
+}
+
+fn wg_config(
+    text: &str,
+) -> Result<Arc<datapavan_net::wireguard::config::Config>, Box<dyn std::error::Error>> {
+    Ok(Arc::new(
+        datapavan_net::wireguard::config::Config::parse(text.as_bytes())
+            .map_err(|refused| refused.to_string())?,
+    ))
+}
+
+/// What a server answers the segment `packet` with, if it answers it.
+fn answer_to(packet: &[u8], parsed: &packet::Packet, behind: Behind) -> Option<Vec<u8>> {
+    let flags = packet::tcp_flags(packet, parsed);
+    let offset = usize::from(packet.get(parsed.transport + 12)? >> 4) * 4;
+    let payload = parsed.length - parsed.transport - offset;
+    let syn = flags & packet::SYN != 0;
+    let past = packet::tcp_sequence(packet, parsed)
+        .wrapping_add(u32::try_from(payload).ok()?)
+        .wrapping_add(u32::from(syn));
+    let (from, to) = (parsed.destination, parsed.source);
+    if behind == Behind::Refuses && syn {
+        return packet::tcp_reset(from, to, 0, Some(past));
+    }
+    if behind != Behind::Answers || (!syn && payload == 0) {
+        return None;
+    }
+    let builder = match (from.ip(), to.ip()) {
+        (IpAddr::V4(f), IpAddr::V4(t)) => {
+            etherparse::PacketBuilder::ipv4(f.octets(), t.octets(), 64)
+        }
+        (IpAddr::V6(f), IpAddr::V6(t)) => {
+            etherparse::PacketBuilder::ipv6(f.octets(), t.octets(), 64)
+        }
+        _ => return None,
+    };
+    let sequence = if syn { 9_000 } else { 9_001 };
+    let mut tcp = builder
+        .tcp(from.port(), to.port(), sequence, 65_535)
+        .ack(past);
+    if syn {
+        tcp = tcp.syn();
+    }
+    let mut out = Vec::new();
+    tcp.write(&mut out, &[]).ok()?;
+    Some(out)
+}
+
+impl Provider {
+    async fn start() -> Result<Self, Box<dyn std::error::Error>> {
+        use datapavan_net::wireguard::core::{Core as _, GotaTun, Received, Sent};
+        let config = wg_config(&format!(
+            "[Interface]\nPrivateKey = {}\nAddress = 10.77.0.1/24\nDNS = 10.77.0.1\n[Peer]\nPublicKey = {}\n\
+             AllowedIPs = 10.77.0.0/24, fd77::2/128\nEndpoint = 192.0.2.1:51820\n",
+            wg_key(&PROVIDER_KEY),
+            wg_public(PHONE_KEY),
+        ))?;
+        let mut core = GotaTun::new(&config);
+        let socket = UdpSocket::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+        let provider = Self {
+            at: socket.local_addr()?,
+            behind: Arc::new(Mutex::new(Behind::Silent)),
+            segments: Segments::default(),
+            datagrams: Datagrams::default(),
+        };
+        let behind = Arc::clone(&provider.behind);
+        let segments = Arc::clone(&provider.segments);
+        let datagrams = Arc::clone(&provider.datagrams);
+        tokio::spawn(async move {
+            let mut buffer = vec![0u8; 65_535];
+            while let Ok((n, from)) = socket.recv_from(&mut buffer).await {
+                match core.receive(from, &buffer[..n]) {
+                    Received::Send { datagrams, .. } => {
+                        for datagram in datagrams {
+                            let _ = socket.send_to(&datagram, from).await;
+                        }
+                    }
+                    Received::Packet(packet) => {
+                        let Ok(parsed) = packet::parse(&packet) else {
+                            continue;
+                        };
+                        let now = Instant::now();
+                        if let Some(payload) = packet::udp_payload(&packet, &parsed)
+                            && parsed.protocol == UDP
+                        {
+                            locked(&datagrams).push(payload.to_vec());
+                            continue;
+                        }
+                        let flags = packet::tcp_flags(&packet, &parsed);
+                        let offset = usize::from(packet[parsed.transport + 12] >> 4) * 4;
+                        let payload = packet[parsed.transport + offset..parsed.length].to_vec();
+                        locked(&segments).push((now, flags, payload));
+                        let answer = answer_to(&packet, &parsed, *locked(&behind));
+                        if let Some(Sent::Data(datagram)) = answer.map(|answer| core.send(&answer))
+                        {
+                            let _ = socket.send_to(&datagram, from).await;
+                        }
+                    }
+                    Received::Keepalive | Received::Refused(_) => {}
+                }
+            }
+        });
+        Ok(provider)
+    }
+
+    /// The phone's setting that sends the apps `uids` through this provider.
+    fn setting(
+        &self,
+        uids: &[u32],
+    ) -> Result<datapavan_net::engine::TunnelSetting, Box<dyn std::error::Error>> {
+        let config = wg_config(&format!(
+            "[Interface]\nPrivateKey = {}\nAddress = 10.77.0.2/32, fd77::2/128\nDNS = 10.77.0.1\n[Peer]\n\
+             PublicKey = {}\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = {}\n",
+            wg_key(&PHONE_KEY),
+            wg_public(PROVIDER_KEY),
+            self.at,
+        ))?;
+        Ok(datapavan_net::engine::TunnelSetting {
+            tunnels: vec![datapavan_net::engine::Configured {
+                id: 1,
+                config,
+                local_network: false,
+            }],
+            routes: uids.iter().map(|&uid| (uid, 1)).collect(),
+            log_destinations: true,
+            default: None,
+            known: None,
+            held: false,
+        })
+    }
+
+    /// What each datagram that came through the session says.
+    fn heard(&self) -> Vec<Vec<u8>> {
+        locked(&self.datagrams).clone()
+    }
+
+    /// Whether a connection began, or sent anything, through the session since `began`.
+    fn carried_since(&self, began: Instant) -> bool {
+        locked(&self.segments).iter().any(|(at, flags, payload)| {
+            *at >= began && (flags & packet::SYN != 0 || !payload.is_empty())
+        })
+    }
+}
+
+/// How an app of these tests goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Goes {
+    Directly,
+    ByTheTool,
+    ByWireGuard,
+    /// Through the tool, whose UDP is off, as it is until the user turns it on: a datagram goes nowhere.
+    Nowhere,
+}
+
+/// The lab of these tests: the engine, its Android, the user's tool and a provider, and the way of each of the two apps.
+struct Taking {
+    engine: Arc<Engine>,
+    android: Arc<Holders>,
+    tool: common::Proxy,
+    provider: Provider,
+}
+
+/// Runs `body` in the namespace, the app that lets its port go sent `first`, and the next one `next`.
+fn taking<F, Fut>(name: &str, ways: (Goes, Goes), body: F) -> Outcome
+where
+    F: FnOnce(Arc<Taking>) -> Fut,
+    Fut: Future<Output = Outcome>,
+{
+    taking_with(name, &Limits::default(), ways, body)
+}
+
+/// [`taking`], the engine with these limits.
+fn taking_with<F, Fut>(name: &str, limits: &Limits, (first, next): (Goes, Goes), body: F) -> Outcome
+where
+    F: FnOnce(Arc<Taking>) -> Fut,
+    Fut: Future<Output = Outcome>,
+{
+    if let Some(outcome) = in_namespace(name, &[]) {
+        return outcome;
+    }
+    let android = Arc::new(Holders::default());
+    let engine = Arc::new(Engine::start(
+        io::stdin().as_fd().try_clone_to_owned()?,
+        lab_config(limits),
+        Arc::clone(&android) as Arc<dyn Platform>,
+        None,
+    )?);
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(async {
+            let tool = proxy(Settings {
+                from_loopback: true,
+                ..Settings::default()
+            })
+            .await?;
+            let provider = Provider::start().await?;
+            let going = |ways: &[Goes]| -> Vec<u32> {
+                let apps = [(first, GIVES), (next, TAKES)].into_iter();
+                apps.filter(|(goes, _)| ways.contains(goes))
+                    .map(|(_, uid)| uid)
+                    .collect()
+            };
+            let chained = going(&[Goes::ByTheTool, Goes::Nowhere]);
+            engine.chain((!chained.is_empty()).then(|| Chain {
+                apps: Some(chained.into_iter().collect()),
+                udp: going(&[Goes::Nowhere]).is_empty(),
+                ..lab_chain(tool.address)
+            }));
+            engine.tunnels(&provider.setting(&going(&[Goes::ByWireGuard]))?);
+            // Kept here until the body is done, whichever parts of it the body uses: an engine dropped stops.
+            let lab = Arc::new(Taking {
+                engine,
+                android,
+                tool,
+                provider,
+            });
+            body(Arc::clone(&lab)).await
+        })
+}
+
+/// A server on the "internet" that notes each datagram and from where, and answers it.
+type Seen = Arc<Mutex<Vec<(SocketAddr, Vec<u8>)>>>;
+async fn watching(at: IpAddr) -> io::Result<(SocketAddr, Seen)> {
+    let socket = UdpSocket::bind((at, 0)).await?;
+    let at = socket.local_addr()?;
+    let seen = Seen::default();
+    let noted = Arc::clone(&seen);
+    tokio::spawn(async move {
+        let mut buffer = [0u8; 2048];
+        while let Ok((n, from)) = socket.recv_from(&mut buffer).await {
+            locked(&noted).push((from, buffer[..n].to_vec()));
+            let _ = socket.send_to(&buffer[..n], from).await;
+        }
+    });
+    Ok((at, seen))
+}
+
+/// What became of the datagrams of the app that was given the port; printed whole, for the record. Each is judged by when
+/// it was sent, not by when it arrived, so that a busy machine moves nothing over a bound.
+#[derive(Debug)]
+#[allow(dead_code)]
+struct Taken {
+    sent: usize,
+    directly: usize,
+    by_the_tool: usize,
+    by_wireguard: usize,
+    /// How long after Android was last asked before it had the port it sent the last datagram that left by the app
+    /// before's way, if one did.
+    wrong_until: Option<Duration>,
+    /// How many it sent from a second after the thirty on, and how many of them left by its own way.
+    late: usize,
+    late_right: usize,
+    questions: usize,
+    /// How often it paused for half a second or more, which this machine makes it do when it is busy: each may cost a
+    /// question.
+    pauses: usize,
+}
+
+/// How a port is taken: how long after it was let go, how long the next app then sends, every 20 ms, whether it sends to
+/// another server first, and over which IP version.
+#[derive(Clone, Copy)]
+struct Take {
+    gap: u64,
+    lasts: u64,
+    elsewhere: bool,
+    v4: bool,
+}
+
+const TAKE: Take = Take {
+    gap: 100,
+    lasts: 45,
+    elsewhere: false,
+    v4: true,
+};
+
+/// How long an app's stream lasts by the rule (`Limits::udp_reask`, thirty times).
+const WINDOW: Duration = Duration::from_secs(30);
+
+/// The next app's datagram of this number.
+fn numbered(number: usize) -> Vec<u8> {
+    [NEXT, number.to_string().as_bytes()].concat()
+}
+
+/// The number of a datagram of the next app's.
+fn number_of(said: &[u8]) -> Option<usize> {
+    std::str::from_utf8(said.strip_prefix(NEXT)?)
+        .ok()?
+        .parse()
+        .ok()
+}
+
+/// One app sends one datagram and closes its socket; another is given that very port, and sends to the same destination.
+async fn port_taken(
+    lab: &Taking,
+    (first, next): (Goes, Goes),
+    take: Take,
+) -> Result<Taken, Box<dyn std::error::Error>> {
+    let (tun, server) = lab_ends(take.v4);
+    let (server, seen) = watching(server).await?;
+    let one = UdpSocket::bind((tun, 0)).await?;
+    let port = one.local_addr()?.port();
+    lab.android.hold(UDP, port, Some(GIVES));
+    one.send_to(b"the first app", server).await?;
+    // Its datagram arrived by its own way, so its way is open.
+    let arrived = async {
+        while locked(&seen).is_empty() && lab.provider.heard().is_empty() {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        Ok(())
+    };
+    within("the first app's datagram", arrived).await?;
+    drop(one);
+    lab.android.hold(UDP, port, None);
+
+    tokio::time::sleep(Duration::from_millis(take.gap)).await;
+    let two = UdpSocket::bind((tun, port)).await?;
+    lab.android.hold(UDP, port, Some(TAKES));
+    let asked = lab.android.questions();
+    // A new destination of the socket: Android is asked whose it is, and names the next app. The engine has that answer
+    // once the datagram arrived there, or was dropped: the answer before, less than a second old, names another app.
+    if take.elsewhere {
+        let (other, there) = watching(OTHER.into()).await?;
+        two.send_to(b"elsewhere", other).await?;
+        let answered = async {
+            while locked(&there).is_empty() && lab.engine.counters()[UDP_AMBIGUOUS] == 0 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            Ok(())
+        };
+        within("Android's answer about the datagram elsewhere", answered).await?;
+    }
+    let began = Instant::now();
+    let mut sent = Vec::new();
+    while began.elapsed() < Duration::from_secs(take.lasts) {
+        let datagram = numbered(sent.len());
+        sent.push(Instant::now());
+        two.send_to(&datagram, server).await?;
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+
+    // The numbers of those that arrived: directly, by the tool, by WireGuard.
+    let arrived = || {
+        let (mut directly, mut by_the_tool) = (Vec::new(), Vec::new());
+        for (from, said) in locked(&seen).iter() {
+            let way = if from.ip().is_loopback() {
+                &mut by_the_tool
+            } else {
+                &mut directly
+            };
+            way.extend(number_of(said));
+        }
+        let heard = lab.provider.heard();
+        let by_wireguard: Vec<usize> = heard.iter().filter_map(|said| number_of(said)).collect();
+        (directly, by_the_tool, by_wireguard)
+    };
+    // Until no more come.
+    let mut last = arrived();
+    let (directly, by_the_tool, by_wireguard) = loop {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        let now = arrived();
+        if now == last {
+            break now;
+        }
+        last = now;
+    };
+    let by = |goes| match goes {
+        Goes::Directly => directly.as_slice(),
+        Goes::ByTheTool => &by_the_tool,
+        Goes::ByWireGuard => &by_wireguard,
+        Goes::Nowhere => &[],
+    };
+    let question = *asked.last().ok_or("Android was asked")?;
+    let after = |number: usize| sent[number].saturating_duration_since(question);
+    let is_late = |number: &usize| after(*number) > WINDOW + Duration::from_secs(1);
+    Ok(Taken {
+        sent: sent.len(),
+        directly: directly.len(),
+        by_the_tool: by_the_tool.len(),
+        by_wireguard: by_wireguard.len(),
+        wrong_until: by(first).iter().map(|&number| after(number)).max(),
+        late: (0..sent.len()).filter(is_late).count(),
+        late_right: by(next).iter().copied().filter(is_late).count(),
+        questions: lab.android.questions().len() - asked.len(),
+        pauses: sent
+            .windows(2)
+            .filter(|two| two[1].duration_since(two[0]) >= Duration::from_millis(500))
+            .count(),
+    })
+}
+
+/// None of the next app's datagrams goes the way of the app before.
+fn taken_port_goes_its_own_way(name: &str, (first, next): (Goes, Goes), take: Take) -> Outcome {
+    taking(name, (first, next), |lab| async move {
+        let taken = port_taken(&lab, (first, next), take).await?;
+        println!(
+            "PORT-TAKEN udp {first:?} then {next:?}, {} ms: {taken:?}",
+            take.gap
+        );
+        assert_eq!(taken.wrong_until, None, "left {first:?}: {taken:?}");
+        Ok(())
+    })
+}
+
+/// The window ADR 0044 states: the next app's datagrams may go the way of the app before while they come without a pause of
+/// a second from its last one on, up to thirty seconds after the question that named that app, and never after. That some
+/// do is asserted too, so that this test fails once none does.
+fn taken_port_goes_the_way_before_for_at_most_30_s(
+    name: &str,
+    (first, next): (Goes, Goes),
+    take: Take,
+) -> Outcome {
+    taking(name, (first, next), |lab| async move {
+        let taken = port_taken(&lab, (first, next), take).await?;
+        println!(
+            "PORT-TAKEN udp {first:?} then {next:?}, {} ms: {taken:?}",
+            take.gap
+        );
+        let until = taken.wrong_until.ok_or("no datagram went the way before")?;
+        // It was sent before the engine had it, and Android was asked after the engine put the question.
+        assert!(until < WINDOW, "still {first:?} after {until:?}: {taken:?}");
+        assert!(taken.late > 0, "it sent for too short a time: {taken:?}");
+        if next == Goes::Nowhere {
+            return Ok(());
+        }
+        assert!(
+            taken.late_right * 2 > taken.late,
+            "not {next:?} once Android was asked: {taken:?}"
+        );
+        // One when the window ends; the next app's own way may ask one more.
+        assert!(taken.questions <= 2 + taken.pauses, "{taken:?}");
+        Ok(())
+    })
+}
+
+macro_rules! taken_ports {
+    ($check:ident; $($name:ident: $first:ident, $next:ident, $take:expr;)*) => {$(
+        #[test]
+        #[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+        fn $name() -> Outcome {
+            $check(stringify!($name), (Goes::$first, Goes::$next), $take)
+        }
+    )*};
+}
+
+taken_ports! {
+    taken_port_goes_the_way_before_for_at_most_30_s;
+    a_taken_port_goes_directly_for_at_most_30_s_then_by_the_tool: Directly, ByTheTool, TAKE;
+    a_taken_port_goes_directly_for_at_most_30_s_then_by_wireguard: Directly, ByWireGuard, TAKE;
+    a_taken_port_goes_directly_for_at_most_30_s_then_nowhere: Directly, Nowhere, TAKE;
+    a_taken_port_goes_by_the_tool_for_at_most_30_s_then_directly: ByTheTool, Directly, TAKE;
+    a_taken_port_goes_by_wireguard_for_at_most_30_s_then_directly: ByWireGuard, Directly, TAKE;
+    a_taken_port_goes_by_wireguard_for_at_most_30_s_then_by_the_tool: ByWireGuard, ByTheTool, TAKE;
+    a_taken_ipv6_port_goes_directly_for_at_most_30_s_then_by_wireguard: Directly, ByWireGuard, Take { v4: false, ..TAKE };
+    a_taken_ipv6_port_goes_by_wireguard_for_at_most_30_s_then_directly: ByWireGuard, Directly, Take { v4: false, ..TAKE };
+}
+
+taken_ports! {
+    taken_port_goes_its_own_way;
+    // Past a pause of a second Android is asked, and the lab tells the ways apart.
+    a_port_taken_after_a_pause_goes_by_the_tool_after_a_direct_app: Directly, ByTheTool, Take { gap: 1_200, lasts: 5, ..TAKE };
+    a_port_taken_after_a_pause_goes_by_wireguard_after_a_direct_app: Directly, ByWireGuard, Take { gap: 1_200, lasts: 5, ..TAKE };
+    a_port_taken_after_a_pause_goes_directly_after_an_app_by_wireguard: ByWireGuard, Directly, Take { gap: 1_200, lasts: 5, ..TAKE };
+    // An answer about another destination of the socket ends every way of the app before, one through `WireGuard` too.
+    a_taken_ports_question_ends_the_direct_way_of_the_app_before: Directly, ByTheTool, Take { gap: 300, lasts: 5, elsewhere: true, ..TAKE };
+    a_taken_ports_question_ends_the_wireguard_way_of_the_app_before: ByWireGuard, Directly, Take { gap: 300, lasts: 5, elsewhere: true, ..TAKE };
+}
+
+/// One socket with a hundred peers, a datagram to one of them every 20 ms, so that each peer is sent to every 2 s and the
+/// socket never pauses: Android is asked once each thirty seconds, not once for each peer's pause, through `WireGuard` as
+/// directly.
+fn a_socket_with_a_hundred_peers_asks_once_in_thirty_seconds(name: &str, goes: Goes) -> Outcome {
+    taking(name, (goes, goes), |lab| async move {
+        let app = app_socket().await?;
+        let port = app.local_addr()?.port();
+        lab.android.hold(UDP, port, Some(GIVES));
+        let peers: Vec<SocketAddr> = (0..100)
+            .map(|i| SocketAddr::from((SERVER, 30_000 + i)))
+            .collect();
+        for _ in 0..2 {
+            for peer in &peers {
+                app.send_to(NEXT, peer).await?;
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }
+        // Every peer's way is open, by a question for each: a new destination takes no older answer.
+        let before = lab.android.questions().len();
+        let began = Instant::now();
+        while began.elapsed() < Duration::from_secs(35) {
+            for peer in &peers {
+                app.send_to(NEXT, peer).await?;
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }
+        let asked = lab.android.questions();
+        let questions = asked.len() - before;
+        let last = asked.last().map(|at| at.duration_since(began));
+        println!(
+            "PORT-TAKEN a hundred peers {goes:?}: {before} questions, then {questions} in {:?}, the last at {last:?}",
+            began.elapsed()
+        );
+        assert!((1..=2).contains(&questions), "{questions} questions");
+        Ok(())
+    })
+}
+
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn a_hundred_peers_by_wireguard_cost_one_question_in_thirty_seconds() -> Outcome {
+    a_socket_with_a_hundred_peers_asks_once_in_thirty_seconds(
+        "a_hundred_peers_by_wireguard_cost_one_question_in_thirty_seconds",
+        Goes::ByWireGuard,
+    )
+}
+
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn a_hundred_direct_peers_cost_one_question_in_thirty_seconds() -> Outcome {
+    a_socket_with_a_hundred_peers_asks_once_in_thirty_seconds(
+        "a_hundred_direct_peers_cost_one_question_in_thirty_seconds",
+        Goes::Directly,
+    )
+}
+
+/// How the first app's connection on the port ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Ended {
+    /// There was none: the control.
+    Never,
+    /// Its socket closed while the server had not answered yet, which sends nothing.
+    Unanswered,
+    /// The server refused it with a reset.
+    Refused,
+    /// It opened, and its socket closed with a reset.
+    Reset,
+    /// It opened, and closed in good order, the server first: the app's kernel lets the port go at once.
+    Closed,
+    /// It opened and its app closed it, but the server keeps its own side open: the app's kernel lets the socket go after
+    /// a while (`tcp_fin_timeout`, one second here), without a word.
+    HalfClosed,
+}
+
+/// What the first app says on a connection its server is to close.
+const CLOSE: &[u8] = b"close, please";
+
+/// What a server read first on each connection it accepted, and from where; it answers, and keeps its side open, unless it
+/// was asked to close.
+type Accepted = Arc<Mutex<Vec<(IpAddr, Vec<u8>)>>>;
+async fn hearing(at: IpAddr) -> io::Result<(SocketAddr, Accepted)> {
+    let listener = TcpListener::bind((at, 0)).await?;
+    let server = listener.local_addr()?;
+    let accepted = Accepted::default();
+    let noted = Arc::clone(&accepted);
+    tokio::spawn(async move {
+        while let Ok((mut connection, from)) = listener.accept().await {
+            let noted = Arc::clone(&noted);
+            tokio::spawn(async move {
+                let mut said = vec![0u8; 64];
+                let n = connection.read(&mut said).await.unwrap_or(0);
+                said.truncate(n);
+                let closes = said == CLOSE;
+                locked(&noted).push((from.ip(), said));
+                let _ = connection.write_all(b"heard").await;
+                if !closes {
+                    std::future::pending::<()>().await;
+                }
+            });
+        }
+    });
+    Ok((server, accepted))
+}
+
+/// An app's TCP socket on the tunnel's address and `port`, any if 0.
+fn app_tcp(at: IpAddr, port: u16) -> io::Result<TcpSocket> {
+    let socket = if at.is_ipv4() {
+        TcpSocket::new_v4()?
+    } else {
+        TcpSocket::new_v6()?
+    };
+    socket.bind(SocketAddr::new(at, port))?;
+    Ok(socket)
+}
+
+/// How a TCP port is taken: how the connection before ended, how long after it the next one comes, how long Android takes
+/// to answer, and over which IP version.
+#[derive(Clone, Copy)]
+struct TakeTcp {
+    ended: Ended,
+    gap: u64,
+    answers_after: u64,
+    v4: bool,
+}
+
+const fn after(ended: Ended, gap: u64) -> TakeTcp {
+    TakeTcp {
+        ended,
+        gap,
+        answers_after: 0,
+        v4: true,
+    }
+}
+
+/// The first app's connection on the port of `one` to `server`, and its end as `take` says.
+async fn first_ends(lab: &Taking, take: TakeTcp, one: TcpSocket, server: SocketAddr) -> Outcome {
+    let (tun, port) = (one.local_addr()?.ip(), one.local_addr()?.port());
+    // The first app's kernel lets the port go once its connection is over there.
+    let free = || async move {
+        let free = async {
+            while app_tcp(tun, port).is_err() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        timeout(Duration::from_secs(20), free).await
+    };
+    match take.ended {
+        Ended::Never => drop(one),
+        // Its SYN leaves, and its socket closes while the server, and Android where it is slow, are still awaited.
+        Ended::Unanswered => {
+            let wait = if take.answers_after == 0 { 50 } else { 1 };
+            let _ = timeout(Duration::from_millis(wait), one.connect(server)).await;
+        }
+        Ended::Refused => {
+            *locked(&lab.provider.behind) = Behind::Refuses;
+            let refused = timeout(STEP, one.connect(server)).await?;
+            assert!(refused.is_err(), "{refused:?}");
+            *locked(&lab.provider.behind) = Behind::Silent;
+        }
+        Ended::Reset => {
+            let opened = timeout(STEP, one.connect(server)).await??;
+            opened.set_zero_linger()?;
+        }
+        Ended::HalfClosed => {
+            let mut opened = timeout(STEP, one.connect(server)).await??;
+            opened.write_all(b"the first app").await?;
+            let mut heard = [0u8; 16];
+            let n = timeout(STEP, opened.read(&mut heard)).await??;
+            assert_eq!(&heard[..n], b"heard");
+            drop(opened);
+            // After a second, or three and a half times the time it waits for an answer.
+            free().await?;
+        }
+        Ended::Closed => {
+            let mut opened = timeout(STEP, one.connect(server)).await??;
+            opened.write_all(CLOSE).await?;
+            let mut heard = Vec::new();
+            timeout(STEP, opened.read_to_end(&mut heard)).await??;
+            assert_eq!(heard, b"heard");
+            drop(opened);
+            free().await?;
+        }
+    }
+    Ok(())
+}
+
+/// One app, which goes `first`, connects, and its connection ends as `take` says; another, which goes `next`, is given
+/// that very port and connects to the same server. Its connection goes `next`, and the log has it so: under its own app
+/// and way once, and nothing else under it.
+fn taken_tcp_port_goes_its_own_way(
+    name: &str,
+    (first, next): (Goes, Goes),
+    take: TakeTcp,
+) -> Outcome {
+    taking(name, (first, next), |lab| async move {
+        let (tun, server) = lab_ends(take.v4);
+        let (server, accepted) = hearing(server).await?;
+        // A server 300 ms away, as the engine meets it: it takes that long to have a connection to it.
+        PROTECT_DELAY.store(300, Ordering::Relaxed);
+        lab.android
+            .takes
+            .store(take.answers_after, Ordering::Relaxed);
+        if take.ended == Ended::HalfClosed {
+            std::fs::write("/proc/sys/net/ipv4/tcp_fin_timeout", "1")?;
+        }
+        let one = app_tcp(tun, 0)?;
+        let port = one.local_addr()?.port();
+        lab.android.hold(TCP, port, Some(GIVES));
+        first_ends(&lab, take, one, server).await?;
+        lab.android.hold(TCP, port, None);
+        tokio::time::sleep(Duration::from_millis(take.gap)).await;
+        let began = Instant::now();
+        let mut told = String::new();
+        let two = app_tcp(tun, port)?;
+        lab.android.hold(TCP, port, Some(TAKES));
+        let connected = timeout(STEP, two.connect(server)).await;
+        write!(told, "connected: {}", matches!(connected, Ok(Ok(_))))?;
+        if let Ok(Ok(mut app)) = connected {
+            app.write_all(NEXT).await?;
+            let mut heard = [0u8; 16];
+            let read = timeout(STEP, app.read(&mut heard)).await;
+            write!(told, ", heard {read:?}")?;
+        }
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        // By where the server heard it from, or by what the provider got since: never by how many connections the tool
+        // made, since one of the app before may come late.
+        let from = locked(&accepted)
+            .iter()
+            .find(|(_, said)| said == NEXT)
+            .map(|(from, _)| *from);
+        let went = match from {
+            Some(from) if from.is_loopback() => Some(Goes::ByTheTool),
+            Some(_) => Some(Goes::Directly),
+            None if lab.provider.carried_since(began) => Some(Goes::ByWireGuard),
+            None => None,
+        };
+        let flows: Vec<(Option<u32>, Via)> = lab
+            .engine
+            .flows()
+            .into_iter()
+            .filter(|flow| flow.protocol == TCP && flow.destination == server)
+            .map(|flow| (flow.uid, flow.via))
+            .collect();
+        println!(
+            "PORT-TAKEN tcp {first:?} ({:?}) then {next:?}, {} ms: went {went:?}; {told}; the log: {flows:?}; {} by the tool",
+            take.ended,
+            take.gap,
+            lab.tool.commands().len()
+        );
+        assert_eq!(went, Some(next), "the way of the next app's connection");
+        let via = |goes| match goes {
+            Goes::Directly => Via::Direct,
+            Goes::ByWireGuard => Via::Tunnel(1),
+            Goes::ByTheTool | Goes::Nowhere => Via::Tool,
+        };
+        let of = |uid| flows.iter().filter(move |(app, _)| *app == uid);
+        assert_eq!(of(Some(TAKES)).count(), 1, "the next app's: {flows:?}");
+        assert!(
+            of(Some(TAKES)).all(|(_, went)| *went == via(next)),
+            "{flows:?}"
+        );
+        assert!(
+            of(Some(GIVES)).all(|(_, went)| *went == via(first)),
+            "{flows:?}"
+        );
+        Ok(())
+    })
+}
+
+macro_rules! taken_tcp_ports {
+    ($($name:ident: $first:ident, $next:ident, $take:expr;)*) => {$(
+        #[test]
+        #[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+        fn $name() -> Outcome {
+            taken_tcp_port_goes_its_own_way(stringify!($name), (Goes::$first, Goes::$next), $take)
+        }
+    )*};
+}
+
+taken_tcp_ports! {
+    a_taken_tcp_port_goes_by_the_tool_after_a_direct_app: Directly, ByTheTool, after(Ended::Unanswered, 50);
+    a_taken_tcp_port_goes_by_the_tool_ten_seconds_after_a_direct_app: Directly, ByTheTool, after(Ended::Unanswered, 10_000);
+    a_taken_tcp_port_goes_by_the_tool_a_minute_after_a_direct_app: Directly, ByTheTool, after(Ended::Unanswered, 60_000);
+    a_taken_tcp_port_goes_by_wireguard_after_a_direct_app: Directly, ByWireGuard, after(Ended::Unanswered, 50);
+    a_taken_tcp_port_goes_by_wireguard_a_minute_after_a_direct_app: Directly, ByWireGuard, after(Ended::Unanswered, 60_000);
+    a_taken_tcp_port_goes_directly_after_an_app_by_the_tool: ByTheTool, Directly, after(Ended::Unanswered, 50);
+    a_taken_tcp_port_goes_directly_after_an_app_by_wireguard: ByWireGuard, Directly, after(Ended::Unanswered, 50);
+    a_taken_tcp_port_goes_directly_a_minute_after_an_app_by_wireguard: ByWireGuard, Directly, after(Ended::Unanswered, 60_000);
+    a_taken_tcp_port_goes_directly_after_wireguards_server_refused_the_app_before: ByWireGuard, Directly, after(Ended::Refused, 50);
+    a_taken_tcp_port_goes_by_the_tool_after_a_direct_connection_was_reset: Directly, ByTheTool, after(Ended::Reset, 50);
+    a_taken_tcp_port_goes_directly_after_a_connection_by_the_tool_was_reset: ByTheTool, Directly, after(Ended::Reset, 50);
+    a_taken_tcp_port_goes_by_the_tool_though_the_server_before_keeps_its_side: Directly, ByTheTool, after(Ended::HalfClosed, 50);
+    a_taken_tcp_port_goes_by_the_tool_after_a_direct_connection_both_closed: Directly, ByTheTool, after(Ended::Closed, 50);
+    a_taken_ipv6_tcp_port_goes_by_the_tool_after_a_direct_app: Directly, ByTheTool, TakeTcp { v4: false, ..after(Ended::Unanswered, 50) };
+    a_taken_ipv6_tcp_port_goes_by_wireguard_after_a_direct_app: Directly, ByWireGuard, TakeTcp { v4: false, ..after(Ended::Unanswered, 50) };
+    a_taken_ipv6_tcp_port_goes_directly_after_wireguards_server_refused_the_app_before: ByWireGuard, Directly, TakeTcp { v4: false, ..after(Ended::Refused, 50) };
+    // Android answers about the app before once the next one holds the port: it names the next one.
+    a_late_answer_names_no_next_app_for_the_connection_before: Directly, ByTheTool, TakeTcp { answers_after: 100, ..after(Ended::Unanswered, 1) };
+    a_late_answer_beside_a_direct_try_names_no_next_app: Directly, Directly, TakeTcp { answers_after: 100, ..after(Ended::Unanswered, 1) };
+    // The controls: a port nobody held before, and the lab tells the three ways apart.
+    a_free_tcp_port_goes_directly: ByTheTool, Directly, after(Ended::Never, 50);
+    a_free_tcp_port_goes_by_the_tool: Directly, ByTheTool, after(Ended::Never, 50);
+    a_free_tcp_port_goes_by_wireguard: Directly, ByWireGuard, after(Ended::Never, 50);
+}
+
+/// What an app sent before it closed with a reset of its own reaches the server, though the reset comes before the relay
+/// has the connection: only the kernel's answer to the listener's SYN-ACK, which says that no socket is left, ends a
+/// connection there. A few are lost on any road, the engine's too: a reset overtakes what a kernel still holds.
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn what_an_app_sent_before_its_own_reset_reaches_the_server() -> Outcome {
+    const TIMES: usize = 300;
+    let ways = (Goes::Directly, Goes::ByTheTool);
+    let name = "what_an_app_sent_before_its_own_reset_reaches_the_server";
+    taking(name, ways, |lab| async move {
+        let (tun, server) = lab_ends(true);
+        let (server, accepted) = hearing(server).await?;
+        for time in 0..TIMES {
+            let socket = app_tcp(tun, 0)?;
+            lab.android
+                .hold(TCP, socket.local_addr()?.port(), Some(GIVES));
+            let what = format!("connection {time} from {:?}", socket.local_addr());
+            let mut app = within(&what, socket.connect(server)).await?;
+            app.write_all(b"five!").await?;
+            app.set_zero_linger()?;
+        }
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let heard = locked(&accepted)
+            .iter()
+            .filter(|(_, said)| said == b"five!")
+            .count();
+        println!("PORT-TAKEN {heard} of {TIMES} heard before their own reset");
+        assert!(heard * 10 >= TIMES * 9, "{heard} of {TIMES}");
+        Ok(())
+    })
 }
 
 /// The lab's Android ([`Lab`]), with how often it was asked about an app's socket.

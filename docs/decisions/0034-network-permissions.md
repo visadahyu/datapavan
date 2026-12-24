@@ -700,7 +700,8 @@ A restart of the phone changes nothing: without always-on the tunnel stays off, 
 
 **At most three starts in a row,** each about a second after the death. A row ends when the user or
 Android's always-on VPN starts the tunnel, or when it ran for ten minutes. After the third the tunnel stays off, and one
-notification says that Datapavan's VPN is off and that no app's traffic goes through it until the user turns it on.
+notification says that Datapavan's VPN is off and that every app goes to the internet directly meanwhile, unless Android blocks
+connections without a VPN.
 
 **Whatever happens, a tunnel that was meant to run and is off is said.** The same notification is the first thing a process does
 that Android makes again after a death, before it opens anything that could end it once more. Before the first start in a row it

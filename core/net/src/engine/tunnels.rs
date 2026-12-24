@@ -37,15 +37,19 @@
 //! and the tunnel's state says it does not answer. No code path here leads to a direct socket.
 
 use super::logbook::FlowBytes;
-use super::upstream::protect;
+use super::tcp::{Parts, Waiting, way_now};
+use super::udp::UdpFlows;
+use super::upstream::{owner, protect};
+use super::whose::{Named, Record, Step, Verdict, Waiter};
 use super::{Counters, Flow, Outcome, Shared, Via, lock, send_to_app};
 use crate::dnscache::DnsCache;
+use crate::nat::Way;
 use crate::packet::{self, ACK, Echo, FIN, Packet, RST, SYN, Skip, TCP, UDP, Unreachable};
 use crate::tun::Tun;
 use crate::wireguard::config::{Config, Endpoint};
 use crate::wireguard::core::{Core, GotaTun, Received, Sent, Timers};
 use crate::wireguard::swap::{self, Back};
-use std::collections::{HashMap, HashSet};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::io;
 use std::net::{IpAddr, SocketAddr};
 use std::os::fd::AsFd;
@@ -249,18 +253,117 @@ struct Tflow {
     /// Lookups to the network part's own DNS address.
     lookups: bool,
     last: Instant,
-    /// UDP: when the app last sent, after which Android is asked again whose the socket is (the
-    /// maintainer's answer 5 of 2026-11-19, as the direct path's `udp_reask`), and the datagrams that wait
-    /// for that answer, each with whether the engine put it together from the app's fragments.
-    last_up: Instant,
-    asking: bool,
-    held: Vec<(Vec<u8>, bool)>,
+    /// UDP: how many of its datagrams wait at its socket for Android's answer ([`Tsocket::held`]), and for a flow of
+    /// lookups when the first of them came: only an answer asked since may stand for them.
+    waiting: usize,
+    floor: Option<Instant>,
+    /// TCP: the first sequence number of the SYN that began it: a SYN on the same ends with another one is another
+    /// socket's (ADR 0044, "A port an app lets go").
+    first: u32,
+    /// TCP: whether the server answered that SYN. Until then nothing the app's kernel resets is this connection: it
+    /// answers what comes late for the socket that held the ends before.
+    answered: bool,
+    /// TCP: the last number the server acknowledged: an app's segment behind it is another socket's, or sent again.
+    acknowledged: u32,
+    /// TCP: whether Android is asked about another socket's SYN on its ends now.
+    judging: bool,
     /// TCP: a FIN each way, or a reset, seen.
     fin_up: bool,
     fin_down: bool,
     reset: bool,
-    /// When it closed, for the last segments' linger.
+    /// TCP: whether that reset came from the app's side.
+    reset_up: bool,
+    /// When it closed, or its app last sent since, for the last segments' linger.
     closed: Option<Instant>,
+}
+
+impl Tflow {
+    /// A flow just opened, its first packet still to go. `first` is a TCP SYN's first sequence number.
+    fn new(
+        (tunnel, uid): (u32, Option<u32>),
+        (id, bytes): (u64, Option<Arc<FlowBytes>>),
+        (from, to): Admitted,
+        lookups: bool,
+        first: u32,
+    ) -> Self {
+        Self {
+            tunnel,
+            uid,
+            id,
+            bytes,
+            from,
+            to,
+            lookups,
+            last: Instant::now(),
+            waiting: 0,
+            floor: None,
+            first,
+            answered: false,
+            acknowledged: first,
+            judging: false,
+            fin_up: false,
+            fin_down: false,
+            reset: false,
+            reset_up: false,
+            closed: None,
+        }
+    }
+}
+
+/// A datagram that waits for Android's answer: its flow, when it came, and it, with whether the engine put it together from
+/// the app's fragments.
+type HeldDatagram = (FlowKey, Waiter<(Vec<u8>, bool)>);
+
+/// An app socket with tunnelled UDP flows: whose it is, by the one rule every UDP path asks ([`Record`], ADR 0044, "Whose a
+/// datagram is"), for all its flows together. So a pause of the socket asks Android, not a pause of each flow, one answer
+/// serves them all, and an answer that names another app ends them all.
+#[derive(Default)]
+struct Tsocket {
+    record: Record,
+    /// The question out, by its number, and when it was asked.
+    out: Option<(u64, Instant)>,
+    /// The datagrams that wait for an answer, of every flow, in the order the app sent them; at most
+    /// `Limits::udp_waiting` of a flow.
+    held: VecDeque<HeldDatagram>,
+    /// How many flows it has.
+    flows: usize,
+}
+
+/// A question to Android about an app socket with tunnelled UDP flows, for [`ask_again`] to put.
+pub(super) struct Question {
+    app: SocketAddr,
+    /// The other end Android is told of.
+    remote: SocketAddr,
+    id: u64,
+    asked: Instant,
+}
+
+#[cfg(test)]
+impl Question {
+    /// One about an app socket no tunnel knows, for the direct path's tests.
+    pub(super) fn about((app, remote): (SocketAddr, SocketAddr), asked: Instant) -> Self {
+        Self {
+            app,
+            remote,
+            id: 1,
+            asked,
+        }
+    }
+}
+
+/// What an answer about an app socket let go, and what is left to do once the table's lock is let go.
+#[derive(Default)]
+struct Released {
+    /// For the app: errors, and lookups answered from the tunnel's cache.
+    answers: Vec<Vec<u8>>,
+    /// For the log, flows that ended among it.
+    effects: Vec<Later>,
+    /// A tunnel whose task must start.
+    start: Option<u32>,
+    /// The next question, for what no answer decides yet.
+    ask: Option<Question>,
+    /// How many datagrams were dropped: as ambiguous, and as late.
+    dropped: (u64, u64),
 }
 
 /// An app's echo identifier sent through the default tunnel.
@@ -443,6 +546,10 @@ struct Table {
     log_destinations: bool,
     flows: HashMap<FlowKey, Tflow>,
     back: HashMap<BackKey, FlowKey>,
+    /// Each app socket with UDP flows here.
+    sockets: HashMap<SocketAddr, Tsocket>,
+    /// The number of the last question to Android about one of them, or of the last answer noted.
+    questions: u64,
     echoes: HashMap<EchoKey, Eflow>,
     echo_back: HashMap<(u32, u16, IpAddr), EchoKey>,
     /// The number of the last generation handed out.
@@ -469,6 +576,8 @@ impl Default for Table {
             log_destinations: false,
             flows: crate::map(),
             back: crate::map(),
+            sockets: crate::map(),
+            questions: 0,
             echoes: crate::map(),
             echo_back: crate::map(),
             generations: 0,
@@ -502,8 +611,14 @@ pub(super) enum Forwarded {
     Sent(Option<u32>),
     /// Answered for the app: an error, or a lookup from the tunnel's cache.
     Answer(Vec<u8>),
-    /// Held: its app paused, and Android is asked again whose its socket is (`ask_again`, when `true`).
-    Held(bool),
+    /// Held, or dropped where as many as may wait do: no answer of Android's says whose its socket is now. With the
+    /// question to put ([`ask_again`]), if none that is out can say.
+    Held(Option<Question>),
+    /// Another socket's SYN on the ends of a live connection: Android is asked whose they are ([`judge`]).
+    Judge,
+    /// Another socket's SYN on the ends of a flow that was not answered yet, or had closed: that flow is gone, and the
+    /// SYN is routed anew.
+    Anew,
 }
 
 /// What the log is told of a packet once the table's lock is let go: the table is a leaf lock, taken after
@@ -842,6 +957,14 @@ impl Tunnels {
         }
     }
 
+    /// Whether a TCP connection on these ends goes through a tunnel now.
+    pub(super) fn carries(&self, app: SocketAddr, destination: SocketAddr) -> bool {
+        self.carrying()
+            && lock(&self.table)
+                .flows
+                .contains_key(&(TCP, app, destination))
+    }
+
     /// Whether any app is sent through any tunnel.
     pub(super) fn any(&self) -> bool {
         self.any.load(Ordering::Acquire)
@@ -890,7 +1013,7 @@ impl Tunnels {
     /// configuration's own, its DNS servers', or the network part's own addresses, which go through the tunnel.
     /// A destination inside an `AllowedIPs` entry at least as narrow as its local range (a company's
     /// 10.0.0.0/8 behind its server) goes through the tunnel: the more specific wins, as in `WireGuard`'s own
-    /// routing (fix round, finding 5).
+    /// routing (fix round, finding 5). Not for a TCP connection Android names no app for ([`Shared::tcp_route`]).
     pub(super) fn local_directly(&self, t: u32, destination: IpAddr, shared: &Shared) -> bool {
         let table = lock(&self.table);
         let Some(tunnel) = table.tunnels.get(&t) else {
@@ -984,9 +1107,24 @@ impl Tunnels {
     /// Notes a new tunnelled flow, admitted, and gives back the tunnel whose task must start, if one.
     /// [`Full`] when as many flows as allowed are open: the caller drops what it carries.
     /// The log's number of a flow it takes the place of on the same ends (a new SYN after a closed
-    /// connection) comes back too, for the caller to end in the log (fix round, finding 6).
-    fn open(&self, key: FlowKey, flow: Tflow) -> Result<(Option<u32>, Option<u64>), Full> {
+    /// connection) comes back too, for the caller to end in the log (fix round, finding 6). `asked` is when Android was
+    /// asked the question whose answer named the flow's app; a UDP flow does not open where a later answer about its
+    /// socket named another.
+    fn open(
+        &self,
+        key: FlowKey,
+        flow: Tflow,
+        asked: Instant,
+    ) -> Result<(Option<u32>, Option<u64>), Full> {
         let mut table = lock(&self.table);
+        if key.0 == UDP
+            && table
+                .sockets
+                .get(&key.1)
+                .is_some_and(|socket| !socket.record.keeps(flow.uid))
+        {
+            return Err(Full);
+        }
         let back = (flow.tunnel, key.0, flow.to, flow.from.port());
         // The same back key for another flow: two app sockets of the same port, IPv4 and IPv6, to the same
         // DNS server through the version they share. The second is refused.
@@ -996,13 +1134,18 @@ impl Tunnels {
         if !table.flows.contains_key(&key) && table.flows.len() >= FLOWS {
             return Err(Full);
         }
-        let replaced = table.flows.remove(&key).map(|old| {
-            table
-                .back
-                .remove(&(old.tunnel, key.0, old.to, old.from.port()));
-            old.id
-        });
+        let replaced = table.take(key).map(|old| old.id);
         let tunnel = flow.tunnel;
+        if key.0 == UDP {
+            table.questions += 1;
+            let id = table.questions;
+            let socket = table.sockets.entry(key.1).or_default();
+            socket.flows += 1;
+            if socket.record.newest().is_none() {
+                let uid = flow.uid;
+                socket.record.note(id, Named { uid, asked });
+            }
+        }
         table.back.insert(back, key);
         table.flows.insert(key, flow);
         drop(table);
@@ -1031,6 +1174,115 @@ impl Table {
         })
     }
 
+    /// Takes the flow `key` out, with its way back and what waits of it, and its app socket if it was the last.
+    fn take(&mut self, key: FlowKey) -> Option<Tflow> {
+        let flow = self.flows.remove(&key)?;
+        self.back
+            .remove(&(flow.tunnel, key.0, flow.to, flow.from.port()));
+        if key.0 == UDP
+            && let Some(socket) = self.sockets.get_mut(&key.1)
+        {
+            socket.flows = socket.flows.saturating_sub(1);
+            if socket.flows == 0 {
+                self.sockets.remove(&key.1);
+            } else if flow.waiting > 0 {
+                socket.held.retain(|(held, _)| *held != key);
+            }
+        }
+        Some(flow)
+    }
+
+    /// Puts out a question to Android about `app`'s socket, which has a flow to `remote`, asked `now`.
+    fn ask(&mut self, (app, remote): (SocketAddr, SocketAddr), now: Instant) -> Option<Question> {
+        self.questions += 1;
+        let id = self.questions;
+        self.sockets.get_mut(&app)?.out = Some((id, now));
+        Some(Question {
+            app,
+            remote,
+            id,
+            asked: now,
+        })
+    }
+
+    /// Android named `named.uid` the app of `app`'s socket, by the question `id`, whichever flow asked, or the direct
+    /// path. If it is now the newest answer and names another app, every UDP flow of the socket ends, and what waited is
+    /// dropped, counted as late: the port was handed to another app, whose next datagram is routed for itself. Else what
+    /// waited is decided again.
+    fn answered(
+        &mut self,
+        app: SocketAddr,
+        (id, named): (u64, Named),
+        shared: &Shared,
+    ) -> Released {
+        let mut released = Released::default();
+        let Some(socket) = self.sockets.get_mut(&app) else {
+            return released;
+        };
+        if socket.out.is_some_and(|(out, _)| out == id) {
+            socket.out = None;
+        }
+        if socket.record.note(id, named) {
+            released.dropped.1 = socket.held.len() as u64;
+            let ended = self.end_where(|(key, _, protocol)| protocol == UDP && key.1 == app);
+            released.effects.push(Later {
+                ended,
+                ..Later::default()
+            });
+            return released;
+        }
+        self.release(app, shared, &mut released);
+        released
+    }
+
+    /// Decides what waits at `app`'s socket, in the order it came, by the rule ([`Record::step`]): what its flow's app
+    /// sent goes into its tunnel, what no answer can tell is dropped, and from the first that needs a question on, all
+    /// waits, with the question to put if none that is out can say.
+    fn release(&mut self, app: SocketAddr, shared: &Shared, released: &mut Released) {
+        let reask = shared.limits.udp_reask;
+        while let Some(socket) = self.sockets.get_mut(&app) {
+            let Some((key, waiter)) = socket.held.front() else {
+                break;
+            };
+            let key = *key;
+            let Some(flow) = self.flows.get_mut(&key) else {
+                socket.held.pop_front();
+                continue;
+            };
+            let held = (waiter.came, flow.floor, waiter.then);
+            let now = Instant::now();
+            let out = socket.out.map(|(_, asked)| asked);
+            let verdict = match socket.record.step(held, out, now, reask) {
+                Step::Join => break,
+                Step::Ask => {
+                    released.ask = self.ask((app, key.2), now);
+                    break;
+                }
+                Step::Decided(verdict) => verdict,
+            };
+            flow.waiting = flow.waiting.saturating_sub(1);
+            let uid = flow.uid;
+            let Some((_, waiter)) = socket.held.pop_front() else {
+                break;
+            };
+            if verdict != Verdict::Owner(uid) {
+                if verdict == Verdict::Ambiguous {
+                    released.dropped.0 += 1;
+                } else {
+                    released.dropped.1 += 1;
+                }
+                continue;
+            }
+            socket.record.left(waiter.came);
+            let (mut packet, reassembled) = waiter.item;
+            released.carry(self, shared, key, (&mut packet, reassembled));
+        }
+        if let Some(socket) = self.sockets.get_mut(&app) {
+            let earliest = socket.held.front().map(|(_, waiter)| waiter.came);
+            socket.record.keep_from(earliest, reask);
+        }
+    }
+
     /// Ends the flows `ended` says, and gives back their numbers in the log.
     fn end_where(&mut self, ended: impl Fn((&FlowKey, &Tflow, u8)) -> bool) -> Vec<u64> {
         let gone: Vec<FlowKey> = self
@@ -1043,13 +1295,7 @@ impl Table {
             .collect();
         let mut ids = Vec::new();
         for key in gone {
-            if let Some(flow) = self.flows.remove(&key) {
-                self.back
-                    .remove(&(flow.tunnel, key.0, flow.to, flow.from.port()));
-                if flow.id != 0 {
-                    ids.push(flow.id);
-                }
-            }
+            ids.extend(self.take(key).map(|flow| flow.id).filter(|&id| id != 0));
         }
         let tunnels = &self.tunnels;
         self.echoes
@@ -1159,6 +1405,11 @@ pub(super) fn tcp_payload(packet: &[u8], parsed: &Packet) -> usize {
     parsed.length.saturating_sub(parsed.transport + offset)
 }
 
+/// Whether the TCP sequence number `number` is at `mark` or past it, in half the circle the numbers go round in.
+fn reaches(number: u32, mark: u32) -> bool {
+    number.wrapping_sub(mark) < 1 << 31
+}
+
 /// A packet into the tunnel `t` that is larger than its MTU and may not be fragmented gets the app an
 /// error that says what passes, as from its destination, as a router would answer: IPv4's "fragmentation
 /// needed", `ICMPv6`'s "packet too big". A datagram the engine put together from the app's own fragments
@@ -1184,9 +1435,64 @@ impl Shared {
     }
 }
 
+impl Released {
+    /// A datagram of `key`'s flow, decided to be its app's, goes into its tunnel, and what comes of it is kept.
+    fn carry(
+        &mut self,
+        table: &mut Table,
+        shared: &Shared,
+        key: FlowKey,
+        (packet, reassembled): (&mut [u8], bool),
+    ) {
+        let Ok(parsed) = packet::parse(packet) else {
+            return;
+        };
+        let Some((forwarded, effects)) =
+            carry_up(table, shared, key, (packet, &parsed), reassembled)
+        else {
+            return;
+        };
+        self.effects.push(effects);
+        match forwarded {
+            Forwarded::Answer(answer) => self.answers.push(answer),
+            Forwarded::Sent(start) => self.start = self.start.or(start),
+            Forwarded::Held(_) | Forwarded::Judge | Forwarded::Anew => {}
+        }
+    }
+
+    /// Does what is left, with the table's lock let go: the log told, the drops counted, a tunnel's task started, the next
+    /// question put, and the app answered.
+    async fn settle(self, shared: &Arc<Shared>, flows: &UdpFlows) {
+        for effects in self.effects {
+            effects.run(shared);
+        }
+        shared.tunnels.update_carrying();
+        Counters::add(&shared.counters.udp_ambiguous, self.dropped.0);
+        Counters::add(&shared.counters.udp_late, self.dropped.1);
+        if let Some(t) = self.start {
+            start_task(shared, t);
+        }
+        if let Some(question) = self.ask {
+            put(shared, flows, question);
+        }
+        if self.answers.is_empty() {
+            return;
+        }
+        let tun = lock(&shared.tunnels.table).tun.clone();
+        if let Some((tun, _)) = tun {
+            for answer in self.answers {
+                send_to_app(&tun, shared, &answer).await;
+            }
+        }
+    }
+}
+
 /// What the app's packet of an open tunnelled flow becomes: into the tunnel, answered, held, or not one;
 /// and what the log is told once the table's lock is let go.
-#[allow(clippy::too_many_lines)]
+///
+/// Whose a UDP datagram is, the socket's record says ([`Tsocket`]). A TCP connection is its app's until its ends are another
+/// socket's: a SYN with another first number than the one that began it says so ([`crate::nat::Nat::lookup`] says why).
+/// A flow the server has not answered yet, or that closed, gives way at once; a live one stays until Android has answered.
 fn forward(
     table: &mut Table,
     shared: &Shared,
@@ -1194,44 +1500,103 @@ fn forward(
     (packet, parsed): (&mut [u8], &Packet),
     reassembled: bool,
 ) -> Option<(Forwarded, Later)> {
-    let counters = &shared.counters;
     let now = Instant::now();
+    let flow = table.flows.get_mut(&key)?;
+    if parsed.protocol == TCP {
+        let flags = packet::tcp_flags(packet, parsed);
+        if flags & SYN != 0 && flags & ACK == 0 {
+            let other = packet::tcp_sequence(packet, parsed) != flow.first;
+            if flow.closed.is_some() || (other && !flow.answered) {
+                let ended = table.take(key).map(|flow| flow.id).filter(|&id| id != 0);
+                let later = Later {
+                    ended: ended.into_iter().collect(),
+                    ..Later::default()
+                };
+                return Some((Forwarded::Anew, later));
+            }
+            if other {
+                // One question at a time: a SYN dropped meanwhile is sent again.
+                let judging = std::mem::replace(&mut flow.judging, true);
+                let forwarded = if judging {
+                    Forwarded::Held(None)
+                } else {
+                    Forwarded::Judge
+                };
+                return Some((forwarded, Later::default()));
+            }
+        }
+        // The end of another socket on the same ends is not this connection's: the kernel's reset of what came late for the
+        // one before, or another socket's reset or FIN since. Its number is behind what the server has acknowledged, but
+        // for chance. And an app that sends on was not reset: the reset is taken back, and where a FIN came each way, or the
+        // server's reset, the linger begins anew.
+        let end = packet::tcp_sequence(packet, parsed)
+            .wrapping_add(u32::try_from(tcp_payload(packet, parsed)).unwrap_or(0));
+        if flow.answered && reaches(end, flow.acknowledged) {
+            flow.fin_up |= flags & FIN != 0;
+            if flags & RST != 0 {
+                flow.reset_up |= !flow.reset;
+                flow.reset = true;
+            } else if flow.reset_up {
+                (flow.reset, flow.reset_up, flow.closed) = (false, false, None);
+            } else if flow.closed.is_some() {
+                flow.closed = Some(now);
+            }
+        }
+        if flow.closed.is_none() && (flow.reset || (flow.fin_up && flow.fin_down)) {
+            flow.closed = Some(now);
+        }
+        return carry_up(table, shared, key, (packet, parsed), reassembled);
+    }
+    let socket = table.sockets.get_mut(&key.1)?;
+    let reask = shared.limits.udp_reask;
+    let queued = flow.waiting > 0;
+    // A lookup takes only an answer asked since it came, or the first that waits before it (ADR 0044).
+    let floor = if queued { flow.floor } else { Some(now) }.filter(|_| flow.lookups);
+    if !queued && socket.record.whose(now, floor, reask) == Verdict::Owner(flow.uid) {
+        socket.record.left(now);
+        return carry_up(table, shared, key, (packet, parsed), reassembled);
+    }
+    if flow.waiting >= shared.limits.udp_waiting {
+        Counters::add(&shared.counters.skipped, 1);
+        return Some((Forwarded::Held(None), Later::default()));
+    }
+    flow.waiting += 1;
+    flow.floor = floor;
+    let then = socket.record.presume(now, floor, reask);
+    let out = socket.out.map(|(_, asked)| asked);
+    let asks = socket.record.step((now, floor, then), out, now, reask) == Step::Ask;
+    let item = (packet[..parsed.length].to_vec(), reassembled);
+    socket.held.push_back((
+        key,
+        Waiter {
+            came: now,
+            then,
+            item,
+        },
+    ));
+    let question = if asks {
+        table.ask((key.1, key.2), now)
+    } else {
+        None
+    };
+    Some((Forwarded::Held(question), Later::default()))
+}
+
+/// The packet of an open flow that is its app's goes into its tunnel, or is answered.
+#[allow(clippy::too_many_lines)]
+fn carry_up(
+    table: &mut Table,
+    shared: &Shared,
+    key: FlowKey,
+    (packet, parsed): (&mut [u8], &Packet),
+    reassembled: bool,
+) -> Option<(Forwarded, Later)> {
+    let counters = &shared.counters;
     let boot = shared.clock.since_boot();
     let mut later = Later::default();
     let flow = table.flows.get_mut(&key)?;
     let t = flow.tunnel;
-    if parsed.protocol == TCP {
-        let flags = packet::tcp_flags(packet, parsed);
-        // A new connection on the ends of one that closed: routed anew.
-        if flags & SYN != 0 && flags & ACK == 0 && (flow.reset || (flow.fin_up && flow.fin_down)) {
-            return None;
-        }
-        flow.fin_up |= flags & FIN != 0;
-        flow.reset |= flags & RST != 0;
-        if flow.closed.is_none() && (flow.reset || (flow.fin_up && flow.fin_down)) {
-            flow.closed = Some(now);
-        }
-    } else {
-        // UDP: while Android is asked whose the socket is, what the app sends waits; after a pause, Android
-        // is asked again, as the direct path asks (ADR 0044's `udp_reask`; the maintainer's answer 5).
-        if flow.asking {
-            if flow.held.len() < shared.limits.udp_waiting {
-                flow.held
-                    .push((packet[..parsed.length].to_vec(), reassembled));
-            } else {
-                Counters::add(&counters.skipped, 1);
-            }
-            return Some((Forwarded::Held(false), later));
-        }
-        if now.saturating_duration_since(flow.last_up) >= shared.limits.udp_reask {
-            flow.asking = true;
-            flow.held
-                .push((packet[..parsed.length].to_vec(), reassembled));
-            return Some((Forwarded::Held(true), later));
-        }
-        flow.last_up = now;
-    }
-    flow.last = now;
+    flow.last = Instant::now();
     let (from, to, lookups, uid, bytes) = (
         flow.from,
         flow.to,
@@ -1390,8 +1755,17 @@ fn back(
             }
             if parsed.protocol == TCP {
                 let flags = packet::tcp_flags(&packet, &parsed);
-                flow.fin_down |= flags & FIN != 0;
-                flow.reset |= flags & RST != 0;
+                // The server's answer to this connection's SYN acknowledges it, and at most the data that came with it;
+                // what comes late for the socket that held the ends before acknowledges another number.
+                let acknowledged = packet::tcp_acknowledgement(&packet, &parsed);
+                let past = acknowledged.wrapping_sub(flow.first).wrapping_sub(1);
+                let ours = flow.answered || (flags & ACK != 0 && past < 65_536);
+                flow.answered |= ours && flags & SYN != 0;
+                if flow.answered && flags & ACK != 0 && reaches(acknowledged, flow.acknowledged) {
+                    flow.acknowledged = acknowledged;
+                }
+                flow.fin_down |= ours && flags & FIN != 0;
+                flow.reset |= ours && flags & RST != 0;
                 if flow.closed.is_none() && (flow.reset || (flow.fin_up && flow.fin_down)) {
                     flow.closed = Some(now);
                 }
@@ -1508,10 +1882,25 @@ impl super::Loop {
                 }
             }
             Forwarded::Answer(answer) => self.send(&answer).await,
-            Forwarded::Held(ask) => {
-                if ask {
-                    super::spawn_task(ask_again(Arc::clone(&self.shared), key));
+            Forwarded::Held(None) => {}
+            Forwarded::Held(Some(question)) => {
+                put(&self.shared, &self.udp, question);
+            }
+            // With as many waiting as allowed, the SYN is dropped, as `tcp` drops one, and its app sends it again.
+            Forwarded::Judge => {
+                if let Some(waiting) = Waiting::take(&self.shared) {
+                    let syn = (packet.to_vec(), *parsed);
+                    super::spawn_task(judge(self.tcp_parts(), waiting, syn));
+                } else {
+                    if let Some(flow) = lock(&tunnels.table).flows.get_mut(&key) {
+                        flow.judging = false;
+                    }
+                    Counters::add(&self.shared.counters.tcp_refused, 1);
                 }
+            }
+            Forwarded::Anew => {
+                tunnels.update_carrying();
+                return false;
             }
         }
         true
@@ -1640,66 +2029,85 @@ impl super::Loop {
     }
 }
 
-/// Asks Android again whose the app socket of the tunnelled UDP flow `key` is, off the event loop, after a
-/// pause of its app (the maintainer's answer 5, 2026-11-19, as the direct path's `udp_reask`): the same app,
-/// and what waited goes into the tunnel; another, or none, and the flow ends, in the log too, what waited is
-/// dropped and counted, and the socket's next datagram is routed anew, for its new app. Never directly by
-/// this flow.
-async fn ask_again(shared: Arc<Shared>, key: FlowKey) {
-    let named = super::upstream::owner(&shared, UDP, key.1, key.2).await;
-    let (held, later, start) = {
+/// Asks Android again whose an app socket with tunnelled UDP flows is, off the event loop, by `question`
+/// (the maintainer's answer 5, 2026-11-19, as the direct path's `udp_reask`), and notes the answer for all its flows
+/// ([`Table::answered`]) and for the direct path, where the same socket may have a mapping ("Local network directly"). What
+/// waited goes into its tunnel, or is dropped and counted; never directly by these flows.
+pub(super) async fn ask_again(shared: Arc<Shared>, flows: UdpFlows, question: Question) {
+    let Question {
+        app,
+        remote,
+        id,
+        asked,
+    } = question;
+    let uid = owner(&shared, UDP, app, remote).await;
+    let named = Named { uid, asked };
+    super::udp::told(&flows, app, named, &shared);
+    let released = lock(&shared.tunnels.table).answered(app, (id, named), &shared);
+    released.settle(&shared, &flows).await;
+}
+
+/// Puts `question` in a task of its own.
+fn put(shared: &Arc<Shared>, flows: &UdpFlows, question: Question) {
+    super::spawn_task(ask_again(Arc::clone(shared), Arc::clone(flows), question));
+}
+
+/// The direct path asked Android whose `app`'s socket is, and `named` is the answer: the socket's tunnelled flows
+/// take it too, or end by it.
+pub(super) async fn named(shared: &Arc<Shared>, flows: &UdpFlows, app: SocketAddr, named: Named) {
+    if !shared.tunnels.carrying() {
+        return;
+    }
+    let released = {
         let mut table = lock(&shared.tunnels.table);
-        let Some(flow) = table.flows.get_mut(&key) else {
-            return;
-        };
-        let held = std::mem::take(&mut flow.held);
-        flow.asking = false;
-        if named != flow.uid {
-            let ids = table.end_where(|(k, _, _)| *k == key);
-            Counters::add(&shared.counters.udp_late, held.len() as u64);
-            drop(table);
-            shared.tunnels.update_carrying();
-            for id in ids {
-                shared.finish(id);
-            }
-            return;
-        }
-        flow.last_up = Instant::now();
-        let mut later = Vec::new();
-        let mut answers = Vec::new();
-        let mut start = None;
-        for (mut packet, reassembled) in held {
-            let Ok(parsed) = packet::parse(&packet) else {
-                continue;
-            };
-            if let Some((forwarded, effects)) = forward(
-                &mut table,
-                &shared,
-                key,
-                (&mut packet, &parsed),
-                reassembled,
-            ) {
-                later.push(effects);
-                match forwarded {
-                    Forwarded::Answer(answer) => answers.push(answer),
-                    Forwarded::Sent(Some(t)) => start = Some(t),
-                    Forwarded::Sent(None) | Forwarded::Held(_) => {}
+        table.questions += 1;
+        let id = table.questions;
+        table.answered(app, (id, named), shared)
+    };
+    released.settle(shared, flows).await;
+}
+
+/// Another socket's SYN, `packet`, on the ends of a live connection through a tunnel: Android is asked whose the ends are
+/// now, off the event loop, while the connection goes on (`tcp::judge` does the same for the others). Where they are its
+/// app's still, by the same tunnel, the SYN goes on in it; else the connection ends, and the SYN is routed anew.
+async fn judge(parts: Parts, waiting: Waiting, (mut packet, parsed): (Vec<u8>, Packet)) {
+    let shared = &parts.shared;
+    let key = (TCP, parsed.source, parsed.destination);
+    let first = lock(&shared.tunnels.table)
+        .flows
+        .get(&key)
+        .map(|flow| flow.first);
+    let uid = owner(shared, TCP, key.1, key.2).await;
+    drop(waiting);
+    let way = way_now(shared, uid, key.2);
+    let (forwarded, ended) = {
+        let mut table = lock(&shared.tunnels.table);
+        match table.flows.get_mut(&key) {
+            Some(flow) if Some(flow.first) == first => {
+                flow.judging = false;
+                if flow.uid == uid && way == Way::Tunnel(flow.tunnel) {
+                    let sent = carry_up(&mut table, shared, key, (&mut packet, &parsed), false);
+                    (sent, None)
+                } else {
+                    (None, table.take(key).map(|flow| flow.id))
                 }
             }
+            // It ended meanwhile, or gave way to another.
+            _ => (None, None),
         }
-        ((answers, table.tun.clone()), later, start)
     };
-    for effects in later {
-        effects.run(&shared);
+    if let Some(id) = ended.filter(|&id| id != 0) {
+        shared.finish_closed(id);
     }
-    if let Some(t) = start {
-        start_task(&shared, t);
-    }
-    let (answers, tun) = held;
-    if let Some((tun, _)) = tun {
-        for answer in answers {
-            send_to_app(&tun, &shared, &answer).await;
-        }
+    let Some((forwarded, later)) = forwarded else {
+        shared.tunnels.update_carrying();
+        return super::tcp::anew(parts, (packet, parsed));
+    };
+    later.run(shared);
+    match forwarded {
+        Forwarded::Answer(answer) => send_to_app(&parts.tun, shared, &answer).await,
+        Forwarded::Sent(Some(t)) => start_task(shared, t),
+        Forwarded::Sent(None) | Forwarded::Held(_) | Forwarded::Judge | Forwarded::Anew => {}
     }
 }
 
@@ -1724,26 +2132,11 @@ pub(super) fn open_tcp(
     // Counted as any flow; the log keeps none of the network part's own DNS address.
     let id = flow.id;
     let bytes = shared.record_tunnelled(flow, t);
-    let now = Instant::now();
+    let first = packet::tcp_sequence(&held, &parsed);
     let opened = shared.tunnels.open(
         (TCP, app, destination),
-        Tflow {
-            tunnel: t,
-            uid,
-            id,
-            bytes,
-            from,
-            to,
-            lookups,
-            last: now,
-            last_up: now,
-            asking: false,
-            held: Vec::new(),
-            fin_up: false,
-            fin_down: false,
-            reset: false,
-            closed: None,
-        },
+        Tflow::new((t, uid), (id, bytes), (from, to), lookups, first),
+        Instant::now(),
     );
     let Ok((start, replaced)) = opened else {
         Counters::add(&counters.tcp_refused, 1);
@@ -1769,7 +2162,7 @@ pub(super) fn open_tcp(
         later.run(shared);
         match forwarded {
             Forwarded::Answer(answer) => Some(answer),
-            Forwarded::Sent(_) | Forwarded::Held(_) => None,
+            Forwarded::Sent(_) | Forwarded::Held(_) | Forwarded::Judge | Forwarded::Anew => None,
         }
     });
     if let Some(t) = start {
@@ -1838,19 +2231,20 @@ pub(super) async fn refuse_udp(
 }
 
 /// The datagrams that waited for a new UDP destination whose app goes through the tunnel `t`
-/// (`udp::open_mapped`, `udp::open_lookups`): the flow is noted, recorded unless it is lookups, which the
-/// log counts by app, and each datagram goes into the tunnel. An error goes back to the app where the
-/// tunnel cannot carry it, or has no configuration yet.
+/// (`udp::open_mapped`, `udp::open_lookups`), each with when it came, `asked` being when Android was asked who sent them:
+/// the flow is noted, recorded unless it is lookups, which the log counts by app, and each datagram goes into the tunnel.
+/// An error goes back to the app where the tunnel cannot carry it, or has no configuration yet.
 pub(super) async fn open_udp(
     shared: &Arc<Shared>,
     tun: &Arc<Tun>,
-    (key, uid, t): ((SocketAddr, SocketAddr), Option<u32>, u32),
-    waiting: Vec<Vec<u8>>,
+    (key, uid, t, asked): ((SocketAddr, SocketAddr), Option<u32>, u32, Instant),
+    waiting: Vec<Waiter<Vec<u8>>>,
+    flows: &UdpFlows,
 ) {
     let (app, destination) = key;
     let counters = &shared.counters;
     let lookups = shared.is_tunnel_dns(destination.ip());
-    let Some(first) = waiting.first() else {
+    let Some(first) = waiting.first().map(|waiter| &waiter.item) else {
         return;
     };
     let Some((from, to)) = shared.tunnels.admit(t, app, destination, shared, false) else {
@@ -1859,26 +2253,10 @@ pub(super) async fn open_udp(
     let flow = new_flow(shared, UDP, key, uid);
     let id = flow.id;
     let bytes = shared.record_tunnelled(flow, t);
-    let now = Instant::now();
     let opened = shared.tunnels.open(
         (UDP, app, destination),
-        Tflow {
-            tunnel: t,
-            uid,
-            id,
-            bytes,
-            from,
-            to,
-            lookups,
-            last: now,
-            last_up: now,
-            asking: false,
-            held: Vec::new(),
-            fin_up: false,
-            fin_down: false,
-            reset: false,
-            closed: None,
-        },
+        Tflow::new((t, uid), (id, bytes), (from, to), lookups, 0),
+        asked,
     );
     let Ok((start, replaced)) = opened else {
         Counters::add(&counters.udp_refused, waiting.len() as u64);
@@ -1890,37 +2268,23 @@ pub(super) async fn open_udp(
     if let Some(old) = replaced {
         shared.finish(old);
     }
-    let mut answers = Vec::new();
-    let mut effects = Vec::new();
+    // Whose they are is decided already, by the direct path's record: they go as they are, and the socket's record here
+    // takes them for the stream since that answer.
+    let mut released = Released {
+        start,
+        ..Released::default()
+    };
     {
         let mut table = lock(&shared.tunnels.table);
-        for mut packet in waiting {
-            let Ok(parsed) = packet::parse(&packet) else {
-                continue;
-            };
-            if let Some((forwarded, later)) = forward(
-                &mut table,
-                shared,
-                (UDP, app, destination),
-                (&mut packet, &parsed),
-                false,
-            ) {
-                effects.push(later);
-                if let Forwarded::Answer(answer) = forwarded {
-                    answers.push(answer);
-                }
+        for Waiter { came, mut item, .. } in waiting {
+            if let Some(socket) = table.sockets.get_mut(&app) {
+                socket.record.left(came);
             }
+            let key = (UDP, app, destination);
+            released.carry(&mut table, shared, key, (&mut item, false));
         }
     }
-    for later in effects {
-        later.run(shared);
-    }
-    if let Some(t) = start {
-        start_task(shared, t);
-    }
-    for answer in answers {
-        send_to_app(tun, shared, &answer).await;
-    }
+    released.settle(shared, flows).await;
 }
 
 /// Starts the task of the tunnel `t`, which the caller marked as carried; with no engine's tunnel attached
@@ -3312,34 +3676,28 @@ pub(super) mod tests {
             false,
         ));
         let at = shared.addresses;
-        let flow = |app: SocketAddr| Tflow {
-            tunnel: 1,
-            uid: Some(10_300),
-            id: 0,
-            bytes: None,
-            from: SocketAddr::from(([10, 77, 0, 2], app.port())),
-            to: SocketAddr::from(([10, 77, 0, 1], 53)),
-            lookups: true,
-            last: Instant::now(),
-            last_up: Instant::now(),
-            asking: false,
-            held: Vec::new(),
-            fin_up: false,
-            fin_down: false,
-            reset: false,
-            closed: None,
+        let flow = |app: SocketAddr| {
+            let ends = (
+                SocketAddr::from(([10, 77, 0, 2], app.port())),
+                SocketAddr::from(([10, 77, 0, 1], 53)),
+            );
+            Tflow::new((1, Some(10_300)), (0, None), ends, true, 0)
         };
         let (four, six) = (
             SocketAddr::from((at.tun4, 5_000)),
             SocketAddr::from((at.tun6, 5_000)),
         );
-        let opened = shared
-            .tunnels
-            .open((UDP, four, SocketAddr::from((at.dns4, 53))), flow(four));
+        let opened = shared.tunnels.open(
+            (UDP, four, SocketAddr::from((at.dns4, 53))),
+            flow(four),
+            Instant::now(),
+        );
         assert!(opened.is_ok());
-        let second = shared
-            .tunnels
-            .open((UDP, six, SocketAddr::from((at.dns6, 53))), flow(six));
+        let second = shared.tunnels.open(
+            (UDP, six, SocketAddr::from((at.dns6, 53))),
+            flow(six),
+            Instant::now(),
+        );
         assert!(second.is_err());
     }
 
@@ -3369,6 +3727,588 @@ pub(super) mod tests {
         fn keeps_alive(&self) -> bool {
             false
         }
+    }
+
+    /// The app of the tests of a taken port, the one that is given its port, and their ends.
+    const GIVES: Option<u32> = Some(10_300);
+    const TAKES: Option<u32> = Some(10_400);
+    const SERVER: SocketAddr =
+        SocketAddr::new(IpAddr::V4(std::net::Ipv4Addr::new(93, 184, 216, 34)), 443);
+
+    /// The engine with one tunnel, whose core keeps what it is given, and that app's end.
+    struct Lab {
+        shared: Arc<Shared>,
+        sent: Arc<Mutex<Vec<Vec<u8>>>>,
+        app: SocketAddr,
+    }
+
+    impl Lab {
+        fn new() -> Self {
+            let shared = Arc::new(shared());
+            let one = || configured(1, "0.0.0.0/0", false);
+            shared
+                .tunnels
+                .set(&setting(vec![one()], &[(10_300, 1)], false));
+            let sent = Arc::new(Mutex::new(Vec::new()));
+            let core = Box::new(Kept(Arc::clone(&sent)));
+            let tunnel = Tunnel::with_core(&one(), core, 9);
+            lock(&shared.tunnels.table).tunnels.insert(1, tunnel);
+            let app = SocketAddr::from((shared.addresses.tun4, 40_000));
+            Self { shared, sent, app }
+        }
+
+        /// What [`forward`] makes of a packet of the app's to `to`, by name, with the question it asks.
+        fn up(&self, mut packet: Vec<u8>) -> (&'static str, Option<Question>) {
+            let Ok(parsed) = packet::parse(&packet) else {
+                unreachable!("unparsed")
+            };
+            let key = (parsed.protocol, parsed.source, parsed.destination);
+            let mut table = lock(&self.shared.tunnels.table);
+            let forwarded = forward(&mut table, &self.shared, key, (&mut packet, &parsed), false);
+            match forwarded.map(|(forwarded, _)| forwarded) {
+                None => ("no flow", None),
+                Some(Forwarded::Sent(_)) => ("sent", None),
+                Some(Forwarded::Answer(_)) => ("answered", None),
+                Some(Forwarded::Held(question)) => ("held", question),
+                Some(Forwarded::Judge) => ("judge", None),
+                Some(Forwarded::Anew) => ("anew", None),
+            }
+        }
+
+        /// A TCP segment between two ends, with these flags, sequence and acknowledgement numbers.
+        fn segment(
+            (from, to): (SocketAddr, SocketAddr),
+            flags: u8,
+            (sequence, acknowledges): (u32, Option<u32>),
+        ) -> Vec<u8> {
+            let Some(mut segment) = packet::tcp_reset(from, to, sequence, acknowledges) else {
+                unreachable!("a segment")
+            };
+            // Its checksum still holds a reset's flags: nothing here reads it.
+            segment[20 + 13] = flags;
+            segment
+        }
+
+        /// What the app sends to the server.
+        fn tcp(&self, flags: u8, sequence: u32) -> (&'static str, Option<Question>) {
+            self.up(Self::segment((self.app, SERVER), flags, (sequence, None)))
+        }
+
+        /// The server's segment, through the tunnel: whether it reached the app.
+        fn down(&self, flags: u8, acknowledges: u32) -> bool {
+            let inside = SocketAddr::from(([10, 77, 0, 2], self.app.port()));
+            let numbers = (9_000, Some(acknowledges));
+            let segment = Self::segment((SERVER, inside), flags, numbers);
+            let mut table = lock(&self.shared.tunnels.table);
+            back(&mut table, &self.shared, 1, segment).0.is_some()
+        }
+
+        /// A connection whose SYN had the sequence number `first`, just gone into the tunnel.
+        fn open_tcp(&self, first: u32) {
+            let syn = Self::segment((self.app, SERVER), SYN, (first, None));
+            let Ok(parsed) = packet::parse(&syn) else {
+                unreachable!("unparsed")
+            };
+            assert!(open_tcp(&self.shared, (GIVES, 1), (syn, parsed)).is_none());
+        }
+
+        /// Whether the connection is there, and whether it closed.
+        fn connection(&self) -> Option<bool> {
+            let table = lock(&self.shared.tunnels.table);
+            let flow = table.flows.get(&(TCP, self.app, SERVER));
+            flow.map(|flow| flow.closed.is_some())
+        }
+
+        /// A UDP flow of `uid` on the app's port to `to`, Android having been asked at `asked`.
+        fn open_udp(&self, uid: Option<u32>, to: SocketAddr, asked: Instant) -> bool {
+            let lookups = self.shared.is_tunnel_dns(to.ip());
+            let inside = if lookups {
+                SocketAddr::from(([10, 77, 0, 1], 53))
+            } else {
+                to
+            };
+            let ends = (SocketAddr::from(([10, 77, 0, 2], self.app.port())), inside);
+            let flow = Tflow::new((1, uid), (0, None), ends, lookups, 0);
+            self.shared
+                .tunnels
+                .open((UDP, self.app, to), flow, asked)
+                .is_ok()
+        }
+
+        fn udp(&self, to: SocketAddr, payload: &[u8]) -> (&'static str, Option<Question>) {
+            let Some(datagram) = packet::udp(self.app, to, payload) else {
+                unreachable!("a datagram")
+            };
+            self.up(datagram)
+        }
+
+        /// The app sent a datagram at `came`, as the socket's record has it.
+        fn sent_at(&self, came: Instant) {
+            if let Some(socket) = lock(&self.shared.tunnels.table).sockets.get_mut(&self.app) {
+                socket.record.left(came);
+            }
+        }
+
+        /// Android's answer to a question asked at `asked`, and how many datagrams it dropped: as ambiguous, and as late.
+        fn answered(&self, (id, asked): (u64, Instant), uid: Option<u32>) -> (u64, u64) {
+            let mut table = lock(&self.shared.tunnels.table);
+            let named = Named { uid, asked };
+            table.answered(self.app, (id, named), &self.shared).dropped
+        }
+
+        /// The payloads that went into the tunnel since this was last asked.
+        fn carried(&self) -> Vec<Vec<u8>> {
+            let sent = std::mem::take(&mut *lock(&self.sent));
+            let payload = |packet: &Vec<u8>| {
+                let parsed = packet::parse(packet).ok()?;
+                packet::udp_payload(packet, &parsed).map(<[u8]>::to_vec)
+            };
+            sent.iter().filter_map(payload).collect()
+        }
+
+        fn udp_flows(&self) -> usize {
+            let table = lock(&self.shared.tunnels.table);
+            let flows = table.flows.keys().filter(|key| key.0 == UDP).count();
+            let sockets: usize = table.sockets.values().map(|socket| socket.flows).sum();
+            assert_eq!(flows, sockets, "the sockets' own count");
+            flows
+        }
+    }
+
+    fn ago(milliseconds: u64) -> Instant {
+        Instant::now()
+            .checked_sub(Duration::from_millis(milliseconds))
+            .unwrap_or_else(Instant::now)
+    }
+
+    fn peer(port: u16) -> SocketAddr {
+        SocketAddr::new(SERVER.ip(), port)
+    }
+
+    /// A SYN sent again carries the first one's number and stays in its flow. One with another number before the server
+    /// answered is another socket's: the flow is gone with its way back, its record ended, and nothing more of the new
+    /// connection goes into it, whichever way that one is sent.
+    #[test]
+    fn another_sockets_syn_takes_an_unanswered_flow_out_of_the_tunnel() {
+        let lab = Lab::new();
+        lab.open_tcp(7_000);
+        assert_eq!(lab.tcp(SYN, 7_000).0, "sent");
+        assert_eq!(lab.connection(), Some(false));
+        let live = lock(&lab.shared.live).len();
+        assert_eq!(live, 1);
+        let syn = Lab::segment((lab.app, SERVER), SYN, (8_000, None));
+        let Ok(parsed) = packet::parse(&syn) else {
+            unreachable!("unparsed")
+        };
+        let anew = {
+            let mut table = lock(&lab.shared.tunnels.table);
+            let key = (TCP, lab.app, SERVER);
+            forward(
+                &mut table,
+                &lab.shared,
+                key,
+                (&mut syn.clone(), &parsed),
+                false,
+            )
+        };
+        let Some((Forwarded::Anew, later)) = anew else {
+            unreachable!("it went on in the flow")
+        };
+        later.run(&lab.shared);
+        assert_eq!(lab.connection(), None);
+        assert!(
+            lock(&lab.shared.live).is_empty(),
+            "the old record still live"
+        );
+        assert_eq!(lab.tcp(ACK, 8_001).0, "no flow");
+        assert!(!lab.down(SYN | ACK, 7_001), "the old server's answer");
+    }
+
+    /// Once its server answered, a flow stays at another socket's SYN until Android has said whose the ends are, one
+    /// question at a time, and carries its app's segments on meanwhile. One that closed gives way to any SYN at once, and
+    /// takes nothing that comes after.
+    #[test]
+    fn an_answered_flow_waits_for_androids_answer_and_a_closed_one_gives_way() {
+        let lab = Lab::new();
+        lab.open_tcp(7_000);
+        assert!(lab.down(SYN | ACK, 7_001));
+        assert_eq!(lab.tcp(SYN, 8_000).0, "judge");
+        let (again, question) = lab.tcp(SYN, 8_000);
+        assert_eq!((again, question.is_none()), ("held", true));
+        assert_eq!(lab.tcp(ACK, 7_001).0, "sent");
+        assert_eq!(lab.tcp(SYN, 7_000).0, "sent", "its own SYN sent again");
+        assert_eq!(lab.connection(), Some(false));
+
+        for (closes, first) in [(RST | ACK, 7_000), (RST | ACK, 8_000)] {
+            let lab = Lab::new();
+            lab.open_tcp(7_000);
+            // Refused by its server.
+            assert!(lab.down(closes, 7_001));
+            assert_eq!(lab.connection(), Some(true));
+            assert_eq!(lab.tcp(SYN, first).0, "anew");
+            assert_eq!(lab.tcp(ACK, first + 1).0, "no flow");
+        }
+    }
+
+    /// Until the server answered this connection's SYN, by its number, no reset closes the flow: the app's kernel resets
+    /// what comes late for the socket that held the ends before, and the server may reset that one too. After it, the
+    /// app's own reset does.
+    #[test]
+    fn what_is_meant_for_the_socket_before_closes_no_new_flow() {
+        let lab = Lab::new();
+        lab.open_tcp(8_000);
+        assert!(
+            lab.down(SYN | ACK, 7_001),
+            "it passes, for the kernel to reset"
+        );
+        assert_eq!(lab.tcp(RST, 7_001).0, "sent");
+        assert!(lab.down(RST | ACK, 7_001));
+        assert_eq!(lab.connection(), Some(false), "closed by the other's");
+        assert_eq!(lab.tcp(SYN, 9_000).0, "anew", "and answered by none");
+
+        // The other's end, a FIN of either side, is not half of this connection's.
+        for (up, down) in [(true, false), (false, true)] {
+            let lab = Lab::new();
+            lab.open_tcp(8_000);
+            if up {
+                assert_eq!(lab.tcp(FIN | ACK, 8_001).0, "sent");
+            } else {
+                assert!(lab.down(FIN | ACK, 7_001));
+            }
+            assert!(lab.down(SYN | ACK, 8_001));
+            if down {
+                assert_eq!(lab.tcp(FIN | ACK, 8_001).0, "sent");
+            } else {
+                assert!(lab.down(FIN | ACK, 8_001));
+            }
+            assert_eq!(lab.connection(), Some(false), "closed by one FIN");
+        }
+
+        lab.open_tcp(8_000);
+        assert!(lab.down(SYN | ACK, 8_001));
+        assert_eq!(lab.tcp(RST | ACK, 8_001).0, "sent");
+        assert_eq!(lab.connection(), Some(true));
+    }
+
+    /// Once the server answered, too, the end of another socket on the same ends ends nothing of the live connection: the
+    /// kernel's reset of what came for the socket before, read only after this connection's answer, is behind what the
+    /// server acknowledged; and one ahead of it is taken back by the app's next segment.
+    #[test]
+    fn the_end_of_another_socket_ends_no_live_flow() {
+        let lab = Lab::new();
+        lab.open_tcp(8_000);
+        // Both answers come at once, and the kernel's reset of the first is read behind them.
+        assert!(lab.down(SYN | ACK, 7_001));
+        assert!(lab.down(SYN | ACK, 8_001));
+        for flags in [RST, RST | ACK, FIN | ACK] {
+            assert_eq!(lab.tcp(flags, 7_001).0, "sent");
+        }
+        assert!(lab.down(FIN | ACK, 8_001));
+        assert_eq!(lab.connection(), Some(false), "by a number behind");
+
+        let lab = Lab::new();
+        lab.open_tcp(8_000);
+        assert!(lab.down(SYN | ACK, 8_001));
+        assert_eq!(lab.tcp(RST | ACK, 900_000).0, "sent");
+        assert_eq!(lab.connection(), Some(true));
+        assert_eq!(lab.tcp(ACK, 7_001).0, "sent");
+        assert_eq!(lab.connection(), Some(true), "taken back by the other's");
+        assert_eq!(lab.tcp(ACK, 8_001).0, "sent");
+        assert_eq!(lab.connection(), Some(false), "the app sends on");
+        // Its own reset still ends it, and its number is what the server acknowledged last, or past it.
+        assert!(lab.down(ACK, 9_000));
+        assert_eq!(lab.tcp(RST, 8_999).0, "sent");
+        assert_eq!(lab.connection(), Some(false));
+        assert_eq!(lab.tcp(RST, 9_000).0, "sent");
+        assert_eq!(lab.connection(), Some(true));
+    }
+
+    /// A flow that closed by a FIN each way, the app's another socket's, or by a reset from the server's side lingers for as
+    /// long as its app sends: thirty seconds from its last segment, and no longer.
+    #[test]
+    fn a_closed_flow_lingers_from_its_apps_last_segment() {
+        for closes in [FIN | ACK, RST | ACK] {
+            for sends_on in [true, false] {
+                let lab = Lab::new();
+                let linger = lab.shared.limits.close_linger;
+                lab.open_tcp(8_000);
+                assert!(lab.down(SYN | ACK, 8_001));
+                assert_eq!(lab.tcp(FIN | ACK, 900_000).0, "sent");
+                assert!(lab.down(closes, 8_001));
+                assert_eq!(lab.connection(), Some(true));
+                let key = (TCP, lab.app, SERVER);
+                let early = Instant::now().checked_sub(linger / 2);
+                if let Some(flow) = lock(&lab.shared.tunnels.table).flows.get_mut(&key) {
+                    flow.closed = early;
+                }
+                if sends_on {
+                    assert_eq!(lab.tcp(ACK, 8_001).0, "sent");
+                }
+                let swept = |after: Duration| {
+                    let mut table = lock(&lab.shared.tunnels.table);
+                    table.sweep(Instant::now() + after, &lab.shared).len()
+                };
+                assert_eq!(swept(linger * 3 / 4), usize::from(!sends_on));
+                assert_eq!(swept(linger), usize::from(sends_on));
+            }
+        }
+    }
+
+    /// A SYN whose question was answered late, and on whose ends another connection goes through a tunnel by then, begins
+    /// none: that connection stays as it is, with its record.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_late_answer_begins_nothing_beside_a_flow_in_a_tunnel() -> io::Result<()> {
+        let (mut state, _app_end, _moving) = super::super::tests::a_loop(4_000)?;
+        let lab = Lab::new();
+        state.shared = Arc::clone(&lab.shared);
+        let syn = Lab::segment((lab.app, SERVER), SYN, (8_000, None));
+        let Ok(parsed) = packet::parse(&syn) else {
+            unreachable!("unparsed")
+        };
+        lab.open_tcp(9_000);
+        super::super::tcp::anew(state.tcp_parts(), (syn.clone(), parsed));
+        assert!(lock(&state.nat).is_empty());
+        assert_eq!(lab.connection(), Some(false));
+        // With the ends free it does.
+        lock(&lab.shared.tunnels.table).take((TCP, lab.app, SERVER));
+        super::super::tcp::anew(state.tcp_parts(), (syn, parsed));
+        assert_eq!(lock(&state.nat).len(), 1);
+        Ok(())
+    }
+
+    /// A question about another socket's SYN takes a place among the connections that wait: with none left the SYN is
+    /// dropped, and the next one there is asked about once there is room.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_question_about_a_live_flow_takes_a_place() -> io::Result<()> {
+        let (mut state, _app_end, _moving) = super::super::tests::a_loop(4_000)?;
+        let lab = Lab::new();
+        state.shared = Arc::clone(&lab.shared);
+        lab.open_tcp(7_000);
+        assert!(lab.down(SYN | ACK, 7_001));
+        let judging = || {
+            let table = lock(&lab.shared.tunnels.table);
+            let flow = table.flows.get(&(TCP, lab.app, SERVER));
+            flow.map(|flow| flow.judging)
+        };
+        let waiting = &lab.shared.tcp_waiting;
+        let cap = lab.shared.limits.tcp_waiting;
+        for (held, asks) in [(cap, false), (cap - 1, true)] {
+            waiting.store(held, Ordering::Release);
+            let mut syn = Lab::segment((lab.app, SERVER), SYN, (8_000, None));
+            let Ok(parsed) = packet::parse(&syn) else {
+                unreachable!("unparsed")
+            };
+            assert!(state.tunnelled(&mut syn, &parsed, false).await);
+            assert_eq!(judging(), Some(asks), "{held} of {cap}");
+            assert_eq!(waiting.load(Ordering::Acquire), cap);
+        }
+        Ok(())
+    }
+
+    /// Android's answer about another socket's SYN on the ends of a live connection: the same app by the same tunnel keeps
+    /// it, and the SYN goes on in it; any other answer ends it, with its record.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_live_flow_gives_way_only_to_another_app_or_way() -> io::Result<()> {
+        struct Names(Option<u32>);
+        impl super::super::Platform for Names {
+            fn owner(&self, _: u8, _: SocketAddr, _: SocketAddr) -> Option<u32> {
+                self.0
+            }
+            fn protect(&self, _: std::os::fd::RawFd) -> bool {
+                true
+            }
+            fn log(&self, _: &[u8]) {}
+        }
+        for (named, moved, stays) in [
+            (GIVES, false, true),
+            (TAKES, false, false),
+            (None, false, false),
+            (GIVES, true, false),
+        ] {
+            let (state, _app_end, _moving) = super::super::tests::a_loop(4_000)?;
+            let mut shared = super::super::tests::shared_with(Arc::new(Names(named)));
+            shared.addresses = state.shared.addresses;
+            let mut lab = Lab::new();
+            // The lab's tunnel, under an Android that answers so.
+            shared.tunnels = std::mem::take(
+                &mut Arc::get_mut(&mut lab.shared)
+                    .unwrap_or_else(|| unreachable!("held twice"))
+                    .tunnels,
+            );
+            lab.shared = Arc::new(shared);
+            lab.open_tcp(7_000);
+            assert!(lab.down(SYN | ACK, 7_001));
+            assert_eq!(lab.tcp(SYN, 8_000).0, "judge");
+            if moved {
+                let one = configured(1, "0.0.0.0/0", false);
+                let mut table = lock(&lab.shared.tunnels.table);
+                table.routes.insert(10_300, 2);
+                table.tunnels.insert(2, Tunnel::new(&one, 10));
+            }
+            let mut parts = state.tcp_parts();
+            parts.shared = Arc::clone(&lab.shared);
+            let syn = Lab::segment((lab.app, SERVER), SYN, (8_000, None));
+            let Ok(parsed) = packet::parse(&syn) else {
+                unreachable!("unparsed")
+            };
+            let before = lock(&lab.sent).len();
+            let Some(waiting) = Waiting::take(&parts.shared) else {
+                unreachable!("no place")
+            };
+            judge(parts, waiting, (syn, parsed)).await;
+            if stays {
+                assert_eq!(lab.connection(), Some(false));
+                assert_eq!(lock(&lab.sent).len(), before + 1, "the SYN goes on");
+                assert_eq!(lab.tcp(SYN, 9_000).0, "judge", "asked again for the next");
+            } else {
+                assert_eq!(lab.connection(), None, "{named:?}, moved: {moved}");
+                assert!(lock(&lab.shared.live).is_empty());
+                assert_eq!(lock(&lab.sent).len(), before);
+            }
+        }
+        Ok(())
+    }
+
+    /// The pause that asks is the socket's, and one answer serves all its flows: after a pause, the first datagram asks,
+    /// those of nine other flows wait for the same answer, and all go in the order they came. While the socket sends
+    /// without a pause, a flow that was silent for longer asks nothing.
+    #[test]
+    fn one_question_serves_every_flow_of_a_socket() {
+        let lab = Lab::new();
+        for port in 1..=10 {
+            assert!(lab.open_udp(GIVES, peer(port), ago(5_000)));
+        }
+        lab.sent_at(ago(10));
+        assert_eq!(lab.udp(peer(1), b"in the stream").0, "sent");
+        assert_eq!(lab.carried().len(), 1);
+
+        let lab = Lab::new();
+        for port in 1..=10 {
+            assert!(lab.open_udp(GIVES, peer(port), ago(5_000)));
+        }
+        lab.sent_at(ago(1_500));
+        let mut asked = None;
+        for port in 1..=10u8 {
+            let (what, question) = lab.udp(peer(u16::from(port)), &[port]);
+            assert_eq!(what, "held");
+            assert_eq!(question.is_some(), port == 1, "flow {port}");
+            asked = asked.or(question);
+        }
+        let Some(question) = asked else {
+            unreachable!("nothing asked")
+        };
+        assert_eq!(lab.carried(), Vec::<Vec<u8>>::new());
+        let dropped = lab.answered((question.id, question.asked), GIVES);
+        assert_eq!(dropped, (0, 0));
+        assert_eq!(lab.carried(), (1..=10).map(|n| vec![n]).collect::<Vec<_>>());
+        assert_eq!(lab.udp(peer(3), b"and on").0, "sent");
+    }
+
+    /// The window a stream carries: a datagram less than thirty times `Limits::udp_reask` after the question whose answer
+    /// named the app goes, one after it asks, however short the pauses between. (The edges to the nanosecond are the
+    /// rule's own tests', `whose`: this path asks that rule.)
+    #[test]
+    fn a_tunnelled_stream_asks_again_after_thirty_times_the_pause() {
+        for (asked, goes) in [(29_000, true), (30_001, false)] {
+            let lab = Lab::new();
+            assert!(lab.open_udp(GIVES, SERVER, ago(asked)));
+            lab.sent_at(ago(10));
+            let (what, question) = lab.udp(SERVER, b"still?");
+            assert_eq!(what == "sent", goes, "{asked} ms after the question");
+            assert_eq!(question.is_some(), !goes);
+        }
+    }
+
+    /// Two questions about one socket answered in the wrong order. The same app: the later question's answer lets go what
+    /// the earlier one held, and that one's own changes nothing. Another app: its answer ends every flow of the socket,
+    /// what waited dropped, and the late answer that names the app before ends nothing of the new app's.
+    #[test]
+    fn answers_in_the_wrong_order_hold_nothing_up_and_end_nothing_newer() {
+        for named in [GIVES, TAKES] {
+            let lab = Lab::new();
+            assert!(lab.open_udp(GIVES, peer(1), ago(5_000)));
+            assert!(lab.open_udp(GIVES, peer(2), ago(5_000)));
+            lab.sent_at(ago(1_500));
+            let (_, Some(first)) = lab.udp(peer(1), b"waits") else {
+                unreachable!("nothing asked")
+            };
+            // The direct path asked for a new destination of the same socket, and is answered first.
+            std::thread::sleep(Duration::from_millis(2));
+            let later = (first.id + 100, Instant::now());
+            let dropped = lab.answered(later, named);
+            if named == GIVES {
+                assert_eq!(dropped, (0, 0));
+                assert_eq!(lab.carried(), [b"waits"]);
+                assert_eq!(lab.answered((first.id, first.asked), GIVES), (0, 0));
+                assert_eq!(lab.udp_flows(), 2);
+                assert_eq!(lab.udp(peer(2), b"on").0, "sent");
+            } else {
+                assert_eq!(dropped, (0, 1), "the one that waited");
+                assert_eq!(lab.udp_flows(), 0);
+                assert_eq!(lab.carried(), Vec::<Vec<u8>>::new());
+                assert!(lab.open_udp(TAKES, peer(1), later.1));
+                assert_eq!(lab.answered((first.id, first.asked), GIVES), (0, 0));
+                assert_eq!(lab.udp_flows(), 1, "the new app's flow ended");
+                assert_eq!(lab.udp(peer(1), b"its own").0, "sent");
+                // And no flow of the app before opens again by its older answer.
+                assert!(!lab.open_udp(GIVES, peer(2), first.asked));
+                assert_eq!(lab.udp_flows(), 1);
+            }
+        }
+    }
+
+    /// A lookup on a socket used before takes no answer asked before it came, though a datagram may: it asks. A second one
+    /// that comes while the first waits is served by the same answer.
+    #[test]
+    fn a_tunnelled_lookup_takes_only_an_answer_asked_since_it_came() {
+        let lab = Lab::new();
+        let dns = SocketAddr::from((lab.shared.addresses.dns4, 53));
+        assert!(lab.open_udp(GIVES, dns, ago(20)));
+        assert!(lab.open_udp(GIVES, SERVER, ago(20)));
+        lab.sent_at(ago(10));
+        assert_eq!(lab.udp(SERVER, b"a datagram").0, "sent");
+        let query = |id: u8| {
+            [
+                &[0, id, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0][..],
+                b"\x01a\x00\x00\x01\x00\x01",
+            ]
+            .concat()
+        };
+        let (what, Some(question)) = lab.udp(dns, &query(1)) else {
+            unreachable!("nothing asked")
+        };
+        assert_eq!(what, "held");
+        let (what, second) = lab.udp(dns, &query(2));
+        assert_eq!((what, second.is_none()), ("held", true));
+        assert_eq!(lab.carried().len(), 1);
+        assert_eq!(lab.answered((question.id, question.asked), GIVES), (0, 0));
+        assert_eq!(lab.carried(), [query(1), query(2)]);
+    }
+
+    /// At most `Limits::udp_waiting` datagrams of a flow wait for Android's answer; the next are dropped and counted, and
+    /// once every flow of a socket is gone, so is what the table knew of it.
+    #[test]
+    fn what_waits_at_a_socket_is_bounded_and_goes_with_its_flows() {
+        let lab = Lab::new();
+        assert!(lab.open_udp(GIVES, peer(1), ago(5_000)));
+        assert!(lab.open_udp(GIVES, peer(2), ago(5_000)));
+        let most = lab.shared.limits.udp_waiting;
+        for _ in 0..most + 3 {
+            assert_eq!(lab.udp(peer(1), b"waits").0, "held");
+        }
+        assert_eq!(lab.udp(peer(2), b"has its own room").0, "held");
+        let mut table = lock(&lab.shared.tunnels.table);
+        assert_eq!(
+            table.sockets.values().map(|s| s.held.len()).sum::<usize>(),
+            most + 1
+        );
+        table.take((UDP, lab.app, peer(1)));
+        assert_eq!(
+            table.sockets.values().map(|s| s.held.len()).sum::<usize>(),
+            1
+        );
+        table.take((UDP, lab.app, peer(2)));
+        assert!(table.sockets.is_empty() && table.back.is_empty());
     }
 
     /// The lab's packet trace holds each packet of a tunnelled flow once, both ways, with its own payload and IP bytes:
@@ -3403,24 +4343,14 @@ pub(super) mod tests {
         let _ = open_tcp(&shared, (Some(10_300), 1), (syn, parsed));
         let flow = new_flow(&shared, UDP, (app, server), Some(10_300));
         let id = flow.id;
-        let udp = Tflow {
-            tunnel: 1,
-            uid: Some(10_300),
-            id,
-            bytes: shared.record_tunnelled(flow, 1),
-            from: inside,
-            to: server,
-            lookups: false,
-            last: Instant::now(),
-            last_up: Instant::now(),
-            asking: false,
-            held: Vec::new(),
-            fin_up: false,
-            fin_down: false,
-            reset: false,
-            closed: None,
-        };
-        assert!(shared.tunnels.open((UDP, app, server), udp).is_ok());
+        let bytes = shared.record_tunnelled(flow, 1);
+        let udp = Tflow::new((1, Some(10_300)), (id, bytes), (inside, server), false, 0);
+        assert!(
+            shared
+                .tunnels
+                .open((UDP, app, server), udp, Instant::now())
+                .is_ok()
+        );
 
         let segment = |from: SocketAddr, to: SocketAddr, flags: u8, payload: &[u8]| {
             let (SocketAddr::V4(from), SocketAddr::V4(to)) = (from, to) else {
@@ -3632,27 +4562,19 @@ pub(super) mod tests {
         let at = shared.addresses;
         let open = |port: u16, uid: Option<u32>| {
             let app = SocketAddr::from((at.tun4, port));
-            let flow = Tflow {
-                tunnel: 1,
-                uid,
-                id: 0,
-                bytes: None,
-                from: SocketAddr::from(([10, 77, 0, 2], port)),
-                to: SocketAddr::from(([10, 77, 0, 1], 53)),
-                lookups: true,
-                last: Instant::now(),
-                last_up: Instant::now(),
-                asking: false,
-                held: Vec::new(),
-                fin_up: false,
-                fin_down: false,
-                reset: false,
-                closed: None,
-            };
+            let ends = (
+                SocketAddr::from(([10, 77, 0, 2], port)),
+                SocketAddr::from(([10, 77, 0, 1], 53)),
+            );
+            let flow = Tflow::new((1, uid), (0, None), ends, true, 0);
             assert!(
                 shared
                     .tunnels
-                    .open((UDP, app, SocketAddr::from((at.dns4, 53))), flow)
+                    .open(
+                        (UDP, app, SocketAddr::from((at.dns4, 53))),
+                        flow,
+                        Instant::now()
+                    )
                     .is_ok()
             );
         };

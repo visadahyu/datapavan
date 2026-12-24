@@ -18,6 +18,9 @@
 # open and none refused, and none of them reached the network part's own address. Where no Docker answers the check is
 # skipped, and says so, unless DNSLAB_REQUIRED=1.
 #
+# Before it, with Private DNS off, a case of the network part's own ladder, here since this check has the lab and a tool:
+# Oblivious DoH through the user's tool, for an app that goes directly, where the network resets the relay.
+#
 #   scripts/verify-private-dns.sh [path/to/Datapavan-Advanced-debug.apk]
 #
 #   PRIVATE_DNS_DOH=1            the provider is dns.google instead of the lab: Android 13 and later ask it by DNS over
@@ -54,8 +57,11 @@ PRIVATE_MODE=""
 PRIVATE_HOST=""
 MOUNTED=""
 ROOTED=""
+# The forwarder that leads the test tool to the lab's relay past its censor.
+BESIDE=""
 
 cleanup() {
+    [ -z "$BESIDE" ] || kill "$BESIDE" 2>/dev/null || true
     if [ -n "$PRIVATE_MODE" ]; then
         adb shell settings put global private_dns_mode "${PRIVATE_MODE/null/off}" >/dev/null 2>&1 || true
         if [ "$PRIVATE_HOST" = null ]; then
@@ -227,7 +233,20 @@ PRIVATE_HOST=$(adb shell settings get global private_dns_specifier | tr -d '\r')
 adb shell settings put global private_dns_mode off
 
 clear_log
-adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" >/dev/null </dev/null
+# What the tool is asked for on this computer (10.0.2.2) it asks for on the lab's bridge instead: there a forwarder on the
+# relay's port leads to the relay itself, past the censor's front, as a user's tool passes the network's block.
+to_bridge=()
+if [ -z "$DOH" ]; then
+    relay_port=${FRONT_relay##*:}
+    relay_at=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' datapavan-dnslab-relay-1)
+    [ -n "$relay_at" ] || fail "the lab's relay has no address on the lab's bridge"
+    python3 -I "$ROOT/scripts/dnslab/beside.py" "$PROVIDER" "$relay_port" "$relay_at" 443 >"$WORK/beside" 2>&1 &
+    BESIDE=$!
+    beside_listens() { grep -q '^listening' "$WORK/beside"; }
+    within 10 beside_listens || fail "the forwarder beside the censor does not listen: $(cat "$WORK/beside")"
+    to_bridge=(--es map "10.0.2.2=$PROVIDER")
+fi
+adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" "${to_bridge[@]}" >/dev/null </dev/null
 listening() { grep -q "^listening $TOOL_PORT" <<<"$(tool_log)"; }
 within 10 listening || fail "the test tool does not listen"
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
@@ -239,6 +258,38 @@ if [ -z "$DOH" ]; then
     applied=$(sed -n 's/^ *dns-applied //p' <<<"$(dump dns-apply)")
     [ "$applied" = "1 2 2 2" ] || fail "the network part did not read the lab's tables: '$applied'"
     dump dns-network-resolver "10.0.2.2:${FRONT_resolver_alt##*:}" >/dev/null
+fi
+
+# Oblivious DoH through the user's tool, for an app that goes directly (ADR 0042, point 6): the network resets the relay,
+# and the tool reaches it. First with no tool on, the control: ODoH is not the way. Then with the chain on for the shell's
+# UID alone, so that the workload app still goes directly: the way is ODoH through the tool, and the tool's own log says
+# that it was asked for the relay, which the network part asked for directly until this case was written.
+if [ -z "$DOH" ]; then
+    way() { sed -n 's/^ *dns-way //p' <<<"$(dump)"; }
+    # A change of pairs starts the ways afresh, no hold left.
+    ways_afresh() {
+        dump dns-pairs "'lab-relay>lab-target-b'" >/dev/null
+        dump dns-pairs default >/dev/null
+    }
+    tool_uid=$(adb shell cmd package list packages -U "$TOOL" </dev/null | tr -d '\r' | sed -n "s/^package:$TOOL uid:\([0-9]*\)$/\1/p")
+    [ -n "$tool_uid" ] || fail "the test tool has no UID"
+    "$LAB" censor relay reset >/dev/null
+    ways_afresh
+    lookup "tool-$RANDOM.dnslab.test" >/dev/null
+    without=$(way)
+    case $without in doh-target* | preset*) ;; *) fail "the relay reset and no tool on, a direct app's name did not go by a way below ODoH: '$without'" ;; esac
+    grep -q "chain on" <<<"$(dump chain 127.0.0.1 "$TOOL_PORT" "$tool_uid" udp 2000)" || fail "the chain through the test tool was not set"
+    ways_afresh
+    lookup "tool-$RANDOM.dnslab.test" >/dev/null
+    with=$(way)
+    # The tool's lines since the lookup began, which clears the log first.
+    asked_tool=$(grep -c "^connect 10\.0\.2\.2 $relay_port$" <<<"$(tool_log)" || true)
+    [[ "$with" == "odoh-tool lab-relay lab-target-"[ab] ]] || fail "the relay reset and the tool on, a direct app's name did not go by ODoH through the tool: '$with'; the tool was asked for the relay $asked_tool times"
+    [ "$asked_tool" -ge 1 ] || fail "the way is '$with', but the tool was never asked for the relay: $(tool_log | tail -5 | tr '\n' ';')"
+    dump unchain >/dev/null
+    "$LAB" censor relay pass >/dev/null
+    ways_afresh
+    echo "ok: the relay reset, a direct app's names go by '$without' without the tool, and with it by '$with', the tool asked for the relay $asked_tool times"
 fi
 
 # The workload app through the tool, the user's way: the chain's stored setting for that app, handed with every

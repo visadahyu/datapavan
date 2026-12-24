@@ -242,9 +242,10 @@ async fn unnamed_flows_go_through_the_tool_or_nowhere() -> Outcome {
     send(&tunnel, app(NOBODYS_PORT), dns, &asked).await?;
     let (_, answer) = receive(&tunnel).await?.ok_or("an answer")?;
     let read = dns::response(&answer).ok_or("a response")?;
-    assert_eq!(
-        read.addresses[..],
-        [(IpAddr::V4(Ipv4Addr::new(198, 18, 0, 1)), 0)]
+    assert!(
+        matches!(read.addresses[..], [(ip, 0)] if datapavan_net::standins::is_stand_in(ip)),
+        "not one stand-in: {:?}",
+        read.addresses
     );
 
     let nothing_more = async |tunnel: &UnixDatagram| {
@@ -301,7 +302,7 @@ async fn a_chained_lookup_gets_a_stand_in_whose_name_goes_to_the_tool() -> Outco
         )
         .into());
     };
-    assert_eq!(stand_in, Ipv4Addr::new(198, 18, 0, 1));
+    assert!(datapavan_net::standins::is_stand_in(stand_in.into()));
 
     send(
         &tunnel,
@@ -326,6 +327,74 @@ async fn a_chained_lookup_gets_a_stand_in_whose_name_goes_to_the_tool() -> Outco
     )
     .await?;
     assert_eq!(receive(&tunnel).await?, None, "an ICMP error");
+    Ok(())
+}
+
+/// Two apps sent through the tool, end to end: the name one looked up is no other's. The other's reverse lookup of its
+/// stand-in is answered as that of one never given, and its datagram there is refused and asks the tool for nothing; when it
+/// looks the name up itself, it gets a stand-in of its own, which tells it nothing of the first, its name and its server's
+/// answer.
+#[tokio::test(flavor = "current_thread")]
+async fn a_name_one_chained_app_looked_up_is_not_told_to_another() -> Outcome {
+    const PRYING_PORT: u16 = 50_100;
+    let echo = udp_echo().await?;
+    let mut settings = Settings::default();
+    settings.names.insert("echo.test".into(), echo.ip());
+    let tool = proxy(settings).await?;
+    let owners = Arc::new(Owners::default());
+    owners.set(CHAINED_PORT, Some(CHAINED));
+    owners.set(PRYING_PORT, Some(CHAINED + 1));
+    let mut both = chain(tool.address);
+    both.apps = Some(HashSet::from([CHAINED, CHAINED + 1]));
+    let (engine, tunnel) = engine_with(both, &Limits::default(), owners)?;
+    let given = stand_in(&tunnel, b"\x04echo\x04test\x00").await?;
+    let at = SocketAddr::from((given, echo.port()));
+
+    let dns = SocketAddr::from((Addresses::COMMON.dns4, 53));
+    let answered =
+        async |port: u16, address: Ipv4Addr| -> Result<Vec<u8>, Box<dyn std::error::Error>> {
+            let mut name = Vec::new();
+            for octet in address.octets().iter().rev() {
+                let label = octet.to_string();
+                name.push(u8::try_from(label.len())?);
+                name.extend_from_slice(label.as_bytes());
+            }
+            name.extend_from_slice(b"\x07in-addr\x04arpa\x00");
+            let asked = query(&name, 12);
+            send(&tunnel, app(port), dns, &asked).await?;
+            let (_, answer) = receive(&tunnel).await?.ok_or("an answer")?;
+            // The code and the counts, then the records after the question.
+            Ok([&answer[2..12], &answer[asked.len()..]].concat())
+        };
+    let name = b"\x04echo\x04test\x00";
+    assert!(answered(CHAINED_PORT, given).await?.ends_with(name));
+    let never = answered(PRYING_PORT, Ipv4Addr::new(198, 18, 0, 0)).await?;
+    assert_eq!(answered(PRYING_PORT, given).await?, never);
+
+    send(&tunnel, app(PRYING_PORT), at, b"whose?").await?;
+    assert_eq!(receive(&tunnel).await?, None, "an ICMP error");
+    assert_eq!(tool.commands(), [], "nothing asked of the tool");
+
+    let asked = query(name, 1);
+    send(&tunnel, app(PRYING_PORT), dns, &asked).await?;
+    let (_, answer) = receive(&tunnel).await?.ok_or("an answer")?;
+    let read = dns::response(&answer).ok_or("a response")?;
+    let [(IpAddr::V4(own), 0)] = read.addresses[..] else {
+        return Err(format!("not one stand-in: {:?}", read.addresses).into());
+    };
+    assert_ne!(own, given);
+    assert!(answered(PRYING_PORT, own).await?.ends_with(name));
+    assert_eq!(
+        answered(PRYING_PORT, given).await?,
+        never,
+        "still another's"
+    );
+    let at = SocketAddr::from((own, echo.port()));
+    send(&tunnel, app(PRYING_PORT), at, b"its own").await?;
+    let echoed = receive(&tunnel).await?.ok_or("a datagram")?;
+    assert_eq!(echoed, (at, b"its own".to_vec()));
+    let refused = datapavan_net::engine::STAND_INS_ANOTHERS;
+    assert_eq!(engine.counters()[refused..=refused + 1], [1, 0]);
     Ok(())
 }
 
@@ -1749,6 +1818,15 @@ fn quick_reask() -> Limits {
     }
 }
 
+/// A silence before Android is asked again that no test comes near, however busy the computer: what comes after an answer
+/// is always near it.
+fn no_silence() -> Limits {
+    Limits {
+        udp_reask: Duration::from_mins(10),
+        ..Limits::default()
+    }
+}
+
 /// A direct app's port, which Android hands to a chained app after a silence, to the same destination:
 /// the chained app's datagram goes through the tool, not out of the direct app's mapping (second review
 /// of unit 9, finding 3).
@@ -2691,18 +2769,18 @@ async fn new_credentials_for_the_tool_move_a_mapping() -> Outcome {
 #[tokio::test(flavor = "current_thread")]
 async fn a_stand_in_answered_from_its_own_address_waits_no_more() -> Outcome {
     let (echo, stranger) = udp_echo_beside().await?;
-    // The first stand-in an engine gives (the chain's lookup test checks it).
-    let own = SocketAddr::from(([198, 18, 0, 1], echo.port()));
-    let mut settings = Settings::default();
-    settings.names.insert("echo.test".into(), echo.ip());
-    settings.remap.insert(own, echo);
-    let tool = proxy(settings).await?;
-    let (engine, tunnel) = engine(chain(tool.address))?;
+    // The stand-in first, since it is another in each run; then the tool that uses the same address.
+    let before = proxy(Settings::default()).await?;
+    let (engine, tunnel) = engine(chain(before.address))?;
     let at = SocketAddr::from((
         stand_in(&tunnel, b"\x04echo\x04test\x00").await?,
         echo.port(),
     ));
-    assert_eq!(at, own);
+    let mut settings = Settings::default();
+    settings.names.insert("echo.test".into(), echo.ip());
+    settings.remap.insert(at, echo);
+    let tool = proxy(settings).await?;
+    engine.chain(Some(chain(tool.address)));
     echoed(&tunnel, at, b"by name").await?;
     let relay = *tool.relays().first().ok_or("a relay")?;
     stranger.send_to(b"from a stranger", relay).await?;
@@ -3764,21 +3842,27 @@ async fn a_lookup_that_names_a_new_app_ends_the_old_apps_mapping() -> Outcome {
     let tool = proxy(Settings::default()).await?;
     let owners = Arc::new(Owners::default());
     owners.set(PORT, Some(DIRECT));
-    let (engine, tunnel) = engine_with(chain(tool.address), &quick_reask(), owners.clone())?;
+    let (engine, tunnel) = engine_with(chain(tool.address), &no_silence(), owners.clone())?;
     let (dns, dns_heard) = deaf_resolver(&engine).await?;
     send(&tunnel, app(PORT), at, b"x").await?;
     until_a_flow_to(&engine, at).await?;
     owners.set(PORT, Some(CHAINED));
     let private = query(b"\x07private\x04test\x00", 1);
     send(&tunnel, app(PORT), dns, &private).await?;
-    // The lookup came less than `udp_reask` after the answer naming the direct app: it is dropped,
-    // once its own answer, naming the chained app, ended the old mapping.
+    // The lookup came less than `udp_reask` after the answer naming the direct app: it is dropped, once its own answer,
+    // naming the chained app, ended the old mapping.
     until_dropped(&engine, 1).await?;
     for _ in 0..5 {
         send(&tunnel, app(PORT), at, b"y").await?;
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    let until = tokio::time::Instant::now() + Duration::from_secs(20);
+    while heard_from(&heard, b"y").len() < 5 {
+        if tokio::time::Instant::now() > until {
+            return Err("not all of the chained app's datagrams came".into());
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
     assert!(!heard_private(&dns_heard), "the lookup went to the network");
     let from = heard_from(&heard, b"y");
     let relays = tool.relays();
@@ -3797,18 +3881,25 @@ async fn a_datagram_that_names_a_new_app_ends_the_old_apps_flow_of_lookups() -> 
     let tool = proxy(Settings::default()).await?;
     let owners = Arc::new(Owners::default());
     owners.set(PORT, Some(DIRECT));
-    let (engine, tunnel) = engine_with(chain(tool.address), &quick_reask(), owners.clone())?;
+    let (engine, tunnel) = engine_with(chain(tool.address), &no_silence(), owners.clone())?;
     let (dns, heard) = deaf_resolver(&engine).await?;
     let public = query(b"\x06public\x04test\x00", 1);
     send(&tunnel, app(PORT), dns, &public).await?;
     until_a_flow_to(&engine, dns).await?;
     owners.set(PORT, Some(CHAINED));
     send(&tunnel, app(PORT), at, b"x").await?;
-    // Dropped, as the lookup's answer is near it, once its own answer ended the old flow.
+    // Dropped, as the lookup's answer is near it (within `udp_reask`), once its own answer ended the old flow.
     until_dropped(&engine, 1).await?;
     let private = query(b"\x07private\x04test\x00", 1);
     send(&tunnel, app(PORT), dns, &private).await?;
-    tokio::time::sleep(Duration::from_millis(300)).await;
+    // The engine's own answer, as the chained app's lookup gets: nothing of the lookup is under way any more.
+    let (_, answer) = receive(&tunnel).await?.ok_or("an answer")?;
+    let read = dns::response(&answer).ok_or("a response")?;
+    assert!(
+        matches!(read.addresses[..], [(ip, 0)] if datapavan_net::standins::is_stand_in(ip)),
+        "{:?}",
+        read.addresses
+    );
     assert!(
         !heard_private(&heard),
         "the chained app's lookup reached the network's resolver"

@@ -256,20 +256,21 @@ class ProxyFactsTest {
     /**
      * A release's dump writes the proxies' twenty-one counters as "-", in their places, unit U's two, the network's
      * own proxy's eight (S2, its hold's included) and the forwarder's five included; a debuggable build's, all (S-m5,
-     * review U-engine M2).
+     * review U-engine M2); and the two of connections refused at an address given to another app's name.
      */
     @Test
     fun aReleaseDumpLeavesTheProxiesCountersOut() {
-        val counters = LongArray(86) { it.toLong() }
+        val counters = LongArray(91) { it.toLong() }
         val release = ProxyFacts.dumpedCounters(counters, debuggable = false)
-        assertEquals(86, release.size)
+        assertEquals(91, release.size)
         assertEquals(List(6) { "-" }, release.subList(61, 67))
         assertEquals(listOf("67", "68", "69", "70"), release.subList(67, 71))
         assertEquals(List(15) { "-" }, release.subList(71, 86))
+        assertEquals(listOf("86", "87", "88", "-", "-"), release.subList(86, 91))
         assertEquals("60", release[60])
         // And nothing else: every other counter, the engine's flow counters 0 to 60 included, stays a number (the
         // forwarder's review, m8).
-        assertEquals(List(86) { if (it in 61..66 || it in 71..85) "-" else "$it" }, release)
+        assertEquals(List(91) { if (it in 61..66 || it in 71..85 || it >= 89) "-" else "$it" }, release)
         assertEquals(counters.map { it.toString() }, ProxyFacts.dumpedCounters(counters, debuggable = true))
     }
 }

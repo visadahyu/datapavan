@@ -88,15 +88,71 @@ object NowRows {
     /** Bytes in no state, and why ([AppState.NO_ACCESS] to [AppState.NOT_TOLD]). */
     data class Reason(val why: Int, val sent: Long, val received: Long)
 
+    /** What a line on the apps the user was not using says ([Senders.says]). */
+    enum class Says {
+        /** So many apps sent so much. */
+        APPS,
+
+        /** No app was seen to, and so much was sent for which Android named no app. */
+        UNNAMED,
+
+        /** As [UNNAMED], where Datapavan no longer asks Android whose a connection is (ADR 0066). */
+        UNASKED,
+
+        /** No app was seen to send in the background, though some sent while its notification could show or in no state. */
+        NOT_SEEN,
+
+        /** No app did: all that was sent, an app in use sent. */
+        NONE,
+    }
+
     /**
-     * The line of the window while the screen was off, once it came on again: how many apps sent more than
-     * [SENT_FLOOR] in the background then, and how much. The user's tool is not counted: its bytes hold the
-     * chained apps' (decision 5; review c1 of W5's third part, screens, m2). Null for no window that ended.
+     * What was sent in a window while the user was not using the app: by [apps] apps in the background, [bytes] in all;
+     * [unnamed], what was sent, in any state, by flows Android named no app for, which it is asked of where [asks]; and
+     * [others], what apps it named sent while their notification could show, or in a state not told.
      */
-    fun offLine(snapshot: Snapshot): Pair<Int, Long>? {
+    data class Senders(val apps: Int, val bytes: Long, val unnamed: Long = 0, val others: Long = 0, val asks: Boolean = true) {
+        /**
+         * What the notification, the tile and "Now" say of it, each by this alone, so that the three agree. That no app sent
+         * is said where nothing above [SENT_FLOOR] was sent but by apps in use: not over what went under no app's name, since
+         * it could be such an app's (the maintainer, 2026-12-23), nor over what is not counted among the [apps].
+         */
+        val says: Says
+            get() = when {
+                apps > 0 -> Says.APPS
+                unnamed > SENT_FLOOR -> if (asks) Says.UNNAMED else Says.UNASKED
+                others > SENT_FLOOR -> Says.NOT_SEEN
+                else -> Says.NONE
+            }
+
+        /** What the line of the [apps] that sent says beside them: how much was sent with no app's name; 0 where it says nothing. */
+        val also: Long get() = if (says == Says.APPS && unnamed > SENT_FLOOR) unnamed else 0
+    }
+
+    /** Why bytes have no state where Android gives none: no line counts apps over them. */
+    private val NOT_GIVEN = listOf(AppState.NO_ACCESS, AppState.LOCKED)
+
+    /**
+     * How many apps sent more than [SENT_FLOOR] in the background in [window], and how much, with what was sent under no
+     * app's name and what other apps sent, not in use; [asks], whether Android is asked whose a flow is. The user's tool is
+     * not counted: its bytes hold the chained apps' (decision 5; review c1 of W5's third part, screens, m2). Flows Android
+     * named no app for have no state ([AppState.NO_APP]), so that theirs are never among the background's: every column of
+     * theirs counts. Null where the states are not known, now or while an app sent in the window, without usage access or
+     * before the first unlock: then nothing true can be said of it (ADR 0046, check 6).
+     */
+    fun senders(snapshot: Snapshot, window: Int, asks: Boolean): Senders? {
+        val named = snapshot.apps.filter { it.uid != null && !it.isTool }
+        if (snapshot.known != Snapshot.STATES || named.any { app -> NOT_GIVEN.any { sent(app, window, Snapshot.reasonColumn(it)) > 0 } }) return null
+        val senders = named.filter { sent(it, window, AppState.BACKGROUND) > SENT_FLOOR }
+        val unnamed = snapshot.apps.filter { it.uid == null }.sumOf { app -> (AppState.NONE..AppState.NOT_YET).sumOf { sent(app, window, it) } }
+        val others = named.sumOf { app -> listOf(AppState.NONE, AppState.NOTIFICATION, AppState.NOT_YET).sumOf { sent(app, window, it) } }
+        return Senders(senders.size, senders.sumOf { sent(it, window, AppState.BACKGROUND) }, unnamed, others, asks)
+    }
+
+    /** The line of the window while the screen was off, once it came on again ([senders]). Null for no window that ended. */
+    fun offLine(snapshot: Snapshot, asks: Boolean): Senders? {
         if (snapshot.offFrom == 0L || snapshot.offUntil == 0L || snapshot.offUntil < snapshot.offFrom) return null
-        val senders = snapshot.apps.filter { !it.isTool && sent(it, Snapshot.WHILE_OFF, AppState.BACKGROUND) > SENT_FLOOR }
-        return senders.size to senders.sumOf { sent(it, Snapshot.WHILE_OFF, AppState.BACKGROUND) }
+        return senders(snapshot, Snapshot.WHILE_OFF, asks)
     }
 
     /**

@@ -63,6 +63,7 @@ use std::io;
 use std::net::{Ipv4Addr, SocketAddr};
 use std::pin::Pin;
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::tcp::{ReadHalf, WriteHalf};
@@ -77,8 +78,12 @@ pub(super) struct Rescue {
     pub(super) beneath: Arc<Beneath>,
     /// Where the direct way goes.
     pub(super) target: SocketAddr,
-    /// The app's end and the destination it connected to.
-    pub(super) ends: (SocketAddr, SocketAddr),
+    /// The destination the app connected to.
+    pub(super) destination: SocketAddr,
+    /// The flow's number, once `tcp::open` gave it one: before its SYN is answered, so before its first byte comes. Never
+    /// the flow found by its ends: another socket's may hold them by the time a stage ends (ADR 0044, "A port an app lets
+    /// go").
+    pub(super) flow: super::tcp::FlowNumber,
     pub(super) uid: u32,
     /// When the flow's first try began: its first head is awaited until `Limits::connect_timeout` from here.
     pub(super) began: Instant,
@@ -95,6 +100,13 @@ pub(super) struct Rescue {
     pub(super) direct: bool,
     /// The probe the flow holds, kept to its end and given back then (the review's m1).
     pub(super) probe: Option<beneath::Probe>,
+}
+
+impl Rescue {
+    /// Its flow's number in the log, if it has one yet.
+    fn flow(&self) -> Option<u64> {
+        Some(self.flow.load(Ordering::Acquire)).filter(|&id| id != 0)
+    }
 }
 
 /// What [`rescue`] gives where the proxy cannot be reached now: the error, and the flow's probe, back to S2's tail.
@@ -244,12 +256,12 @@ fn way(
     end: Result<usize, Why>,
     out: &mut Zeroizing<Vec<u8>>,
 ) -> Way {
-    let (_, destination) = rescue.ends;
+    let destination = rescue.destination;
     let first = end.and_then(|end| Ok((end, forward::first(&held[..end], destination, out)?)));
     let Ok((end, first)) = first else {
         return Way::Connect;
     };
-    let id = shared.tcp_flow_of(rescue.ends.0, destination);
+    let id = rescue.flow();
     let forward::First {
         forward: mut framer,
         name,
@@ -302,7 +314,6 @@ async fn other_way(
     way: Way,
     proxy: TcpStream,
 ) -> Option<TcpStream> {
-    let (from, destination) = rescue.ends;
     let id = if let Way::Directly(id) = way {
         drop(proxy);
         if rescue.failed.is_none() && !rescue.beneath.always {
@@ -330,7 +341,7 @@ async fn other_way(
                 shared,
                 &rescue.beneath,
                 Some(rescue.uid),
-                destination,
+                rescue.destination,
                 rescue.began,
                 &mut steps,
             )
@@ -339,7 +350,7 @@ async fn other_way(
             Counters::add(&shared.counters.beneath.forward_connect, 1);
             return Some(tunnel);
         }
-        shared.tcp_flow_of(from, destination)
+        rescue.flow()
     };
     refuse(shared, app, rescue, id);
     None
@@ -365,8 +376,7 @@ fn settle(shared: &Shared, rescue: &Rescue, id: Option<u64>) {
 /// The flow `rescue` names, its app gone before its head: recorded as no way carried it, with no reset for a close
 /// (the review's m5).
 fn unopened(shared: &Shared, rescue: &Rescue) {
-    let (from, destination) = rescue.ends;
-    settle(shared, rescue, shared.tcp_flow_of(from, destination));
+    settle(shared, rescue, rescue.flow());
 }
 
 /// A flow no way can carry: reset, recorded as such.
@@ -455,6 +465,47 @@ async fn carry(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A stage whose app closed before its head ends after its flow did, and another connection of the same app holds the
+    /// same two ends by then (ADR 0044, "A port an app lets go"): the stage settles its own flow and leaves that one as it
+    /// is, and settles nothing before its flow has a number.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_stage_settles_its_own_flow_and_no_other_on_the_same_ends() {
+        use super::super::beneath::tests::{Lab, UID, engine, held};
+        use super::super::tests::open_flow;
+        let (shared, _) = engine(Lab::default(), SocketAddr::from(([127, 0, 0, 1], 9)));
+        let destination = SocketAddr::from(([198, 51, 100, 7], 80));
+        let rescue = |flow: u64| Rescue {
+            beneath: held(&shared),
+            target: destination,
+            destination,
+            flow: Arc::new(flow.into()),
+            uid: UID,
+            began: Instant::now(),
+            failed: None,
+            remembered: false,
+            named: None,
+            direct: false,
+            probe: None,
+        };
+        let outcome = |id: u64| {
+            let flows = lock(&shared.flows);
+            flows.iter().find(|flow| flow.id == id).map(|f| f.outcome)
+        };
+        let before = open_flow(&shared, destination).id;
+        shared.finish_closed(before);
+        let next = open_flow(&shared, destination).id;
+        for flow in [before, 0] {
+            unopened(&shared, &rescue(flow));
+            assert_eq!(
+                outcome(next),
+                Some(Outcome::Opened),
+                "by the stage of {flow}"
+            );
+        }
+        unopened(&shared, &rescue(next));
+        assert_eq!(outcome(next), Some(Outcome::Refused));
+    }
 
     /// A rescued flow no way carried is recorded by the direct way's failure, and `Refused` where the direct way ran out
     /// or was not tried, proxy first or the user's choice (the review's m6, the lab's chance kill made a test).

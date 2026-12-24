@@ -75,19 +75,17 @@ internal class BlockingHandover(private val context: Context) {
         val entries = settings.entriesAllowed().mapNotNull { (name, host) -> read.uids[name]?.let { it to host } }
             .filter { read.table.row(it.second) != null }
         val paused = settings.pausedUntil(now)?.let { Allowances.left(it, now, BlockingSettings.PAUSE_MS) } ?: 0L
-        // Every flow without a name as one covered app, from just before Android is asked no more (ADR 0066, decision 4).
-        val unnamed = org.visadahyu.datapavan.network.owner.Owners.near
         val text = Handover.text(
             on = settings.on && read.table.rows.isNotEmpty(),
             toolDns = settings.toolDns,
             pausedMs = paused,
-            covered = Coverage.with(read.covered, unnamed),
+            covered = Coverage.handed(read.covered),
             decided = read.decided,
             apps = apps,
             entries = entries,
         )
         Engine.nativeBlocking(text)
-        org.visadahyu.datapavan.network.owner.Owners.covered = unnamed
+        org.visadahyu.datapavan.network.owner.Owners.covered = true
         BlockingState.publish(read)
     }
 

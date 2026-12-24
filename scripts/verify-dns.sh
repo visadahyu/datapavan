@@ -98,16 +98,18 @@ check_evidence_on cleanup
 dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" "$@" | tr -d '\r'; }
 way() { sed -n 's/^ *dns-way //p' <<<"$(dump)"; }
 held() { sed -n 's/^ *dns-held //p' <<<"$(dump)"; }
-# Each step held, one a line: its way, "key" for a 401's hold or "failed" for any other, and the seconds left of it, 0 for
-# a step on trial (its hold has ended, and it has not answered since).
+# Each step held, one a line: its way, "failed", and the seconds left of it, 0 for a step on trial (its hold has ended, and
+# it has not answered since); then each pair whose target's key is missing, "key", and the seconds until it is fetched.
 holds() { sed -n 's/^ *dns-holds //p' <<<"$(dump)" | tr ';' '\n' | sed '/^$/d'; }
 # Whether target-a's pair is held, and by its target's 401: not by a timeout or a refusal, which any app's lookup can meet.
 held_by_401() { grep -q '^odoh lab-relay lab-target-a key [1-9]' <<<"$(holds)"; }
-# Whether that hold has ended, read from a dump that lists the holds: one cut short says nothing.
-no_401_hold() {
-    local now
+# Whether the time has come to fetch target-a's key, or it is here already ($1 empty); with "here", only the latter. Read
+# from a dump that lists the holds: one cut short says nothing.
+target_a_key() {
+    local now left='[1-9]'
+    [ "${1:-}" != here ] || left=''
     now=$(dump)
-    grep -q '^ *dns-holds' <<<"$now" && ! grep -q '^ *dns-holds.*odoh lab-relay lab-target-a key [1-9]' <<<"$now"
+    grep -q '^ *dns-holds' <<<"$now" && ! grep -q "^ *dns-holds.*odoh lab-relay lab-target-a key $left" <<<"$now"
 }
 workload_log() { tag_log DatapavanWorkload; }
 # Clears what the workload app logged before: the main buffer alone (adb-ui.sh's clear_log). logcat -c with no buffer
@@ -226,6 +228,9 @@ command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 || skip "no Doc
 "$LAB" up >"$WORK/fronts" || fail "the DNS lab did not start"
 . <(sed -n 's/^\([a-z-]*\)=\(.*\)$/FRONT_\1=\2/p' "$WORK/fronts" | tr '-' '_')
 "$LAB" data "$WORK/data" >/dev/null || fail "the lab's datasets were not written"
+# Then both targets change their keys, as every target does about once a day: the tables the app starts with hold old keys,
+# as a data pack does a day after it is made. Written after the change, they hid what a start does with them.
+"$LAB" rotate both >/dev/null || fail "the lab's targets did not change their keys, or do not answer through the relay with them"
 ok "the DNS lab runs; fronts $(tr '\n' ' ' <"$WORK/fronts")"
 
 "$ROOT/scripts/workload-app/build.sh" >/dev/null
@@ -258,12 +263,31 @@ within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 STARTED_PID=$(network_process)
 [ -n "$STARTED_PID" ] || fail "the network part's tunnel came up with no process $PKG:network"
-applied=$(sed -n 's/^ *dns-applied //p' <<<"$(dump dns-apply)")
+applied_dump=$(dump dns-apply; dump)
+applied=$(sed -n 's/^ *dns-applied //p' <<<"$applied_dump")
 expect "the network part read the lab's tables (relays targets pairs presets)" "$applied" "1 2 2 2"
 # The network's resolver is the lab's from here on, through its censor's front on this computer's loopback, as the
 # emulator reaches it (10.0.2.2).
 set_resolver=$(sed -n 's/^ *dns-network-resolver-set //p' <<<"$(dump dns-network-resolver "10.0.2.2:${FRONT_resolver_alt##*:}")")
 expect "the network part asks the lab's resolver as the network's" "$set_resolver" "/10.0.2.2:${FRONT_resolver_alt##*:}"
+# A start with old keys: the first names wait for a target's key, two seconds at most for each, and go by Oblivious DoH, and
+# none by a target's own DoH, whose operator would see the phone's address and every name. The count is of every app's
+# lookups since the tables were read, the way each lookup's of the check. The times are said, for what the wait costs on this
+# Android.
+own_doh() { sed -n 's/^ *dns-answers odoh [0-9]* doh \([0-9]*\) .*/\1/p' <<<"$(dump)"; }
+started_with=$(sed -n 's/^ *dns-answers odoh [0-9]* doh \([0-9]*\) .*/\1/p' <<<"$applied_dump")
+[ -n "$started_with" ] || started_with=0
+took=""
+for i in 1 2 3 4 5; do
+    name="name-$i-$RANDOM.dnslab.test"
+    lookup "$name" >/dev/null
+    took="$took $(sed -n "s/^resolve-ms $name \([0-9]*\)$/\1/p" <<<"$(workload_log)" | tail -1) ms"
+    [[ "$(way)" == "odoh lab-relay lab-target-"[ab] ]] ||
+        fail "a start with old keys: name $i went by '$(way)', not by Oblivious DoH; what is held or missing: $(holds | paste -sd, -)"
+done
+[ "$(own_doh)" -le "$started_with" ] ||
+    fail "a start with old keys: $(($(own_doh) - started_with)) names went by a target's own DoH or a preset"
+ok "a start with old keys: the first names went by Oblivious DoH, none by a target's own DoH (they took$took)"
 # The precheck, once the lab is up: a failure, never a skip.
 expect "a local name through the network part reaches the lab's resolver" "$(lookup printer.home.arpa)" 192.168.1.50
 # Android's own check of the network: where the emulator reaches the internet, its "validated" reaches the engine
@@ -849,14 +873,15 @@ done
 held_by_401 || fail "target-a's pair was not held by its 401; the holds: $(holds | paste -sd, -)"
 asked target-b "$name" "$target_b_mark" || fail "after target-a's new key, the other pair did not carry $name"
 ok "target-a's key rotated: the other pair carried the name ($(way)), target-a's held by its 401 ($(holds | paste -sd, -))"
-# The fetch, eight to ten seconds after the 401: the hold ends once the new key is in.
-released=""
-for _ in $(seq 1 30); do
-    sleep 1
-    no_401_hold && { released=yes; break; }
-done
+# The fetch, eight to ten seconds after the 401: the next lookup after that time has it made aside, and still goes by the
+# other pair, so that target-a sees the phone's address apart from any name it is asked.
+within 30 target_a_key || fail "the time to fetch target-a's new key did not come: $(holds | paste -sd, -)"
+target_b_mark=$(mark target-b)
+name=$(fresh)
+lookup "$name" >/dev/null
+asked target-b "$name" "$target_b_mark" || fail "the lookup that had target-a's key fetched did not go by the other pair"
+within 10 target_a_key here || fail "target-a's new key was not fetched: $(holds | paste -sd, -)"
 dump dns-refresh off >/dev/null
-[ -n "$released" ] || fail "target-a's pair stayed held: its new key was not fetched"
 # The first pair alone, its key kept across the change: it answers with the new key.
 dump dns-pairs "'lab-relay>lab-target-a'" >/dev/null
 target_mark=$(mark target-a)

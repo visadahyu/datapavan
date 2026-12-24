@@ -127,9 +127,10 @@ object ProxyFacts {
      * elsewhere; (unit S2) the network's own proxy's: its tries, opened, refused, password, unreachable, by name,
      * stale and the flows its switch's hold kept waiting (S2's review, m2); and (the forwarder) the flows sent to that
      * proxy in absolute form, sent by `CONNECT` after all, reset, whose first byte came late, and sent at once by a
-     * refusal remembered. The last two groups say that this phone's network names a proxy.
+     * refusal remembered. The last two groups say that this phone's network names a proxy. And the connections refused at
+     * the address given to another app's name, and at one no longer known, which only apps sent through a tool make.
      */
-    val COUNTERS: Set<Int> = (61..66).toSet() + (71..85)
+    val COUNTERS: Set<Int> = (61..66).toSet() + (71..85) + (89..90)
 
     /**
      * The engine's counters as the network part's dump writes them: all of them in a debuggable build; in a release,

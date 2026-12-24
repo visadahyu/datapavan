@@ -57,7 +57,7 @@ as many questions about the tool's port where the tool answers but refuses UDP (
    What comes with the stop is made ready from 23,000 on, and the questions go on past 24,000 until the engine was told of it,
    so that no flow meets a rule the engine does not have yet.
 4. **After the stop no rule is loosened silently.** Flows without a name are blocked as one covered app where tracker
-   blocking is on, and "Now" shows what was blocked in them. Where apps are sent through a WireGuard configuration, they go
+   blocking is on, as at every stage since 2026-12-23 (ADR 0053, 5 (b)), and "Now" shows what was blocked in them. Where apps are sent through a WireGuard configuration, they go
    through the default one, as ADR 0035's question 7 has it.
 5. **After the stop, with a tool, they go through the tool** (the maintainer, 2026-12-22), as a chained app's do: held or
    refused while it does not answer or carries no UDP, never directly, their lookups with them.
@@ -105,6 +105,8 @@ as many questions about the tool's port where the tool answers but refuses UDP (
 - **After the stop, apps the user left out** still go directly: they are outside the tunnel, as before.
 - **After the stop, with a tool:**
   - apps that went directly go through the tool;
+  - an app sent through it can learn the names that the others look up from then on (ADR 0038, "What remains"), and a
+    connection to a stand-in given before the stop is refused, so that the app looks the name up again;
   - what apps send over UDP, as many calls do, has no connection in any app, unless the user turned the tool's UDP on,
     which is off until then (ADR 0041, decision 5);
   - at the one set-up that leaves the tool out, the moment every set-up for another list has, in which Android lets apps
@@ -126,4 +128,4 @@ as many questions about the tool's port where the tool answers but refuses UDP (
   sources, that the service does each at its place. The engine's hold each path of blocking for unnamed flows, and their way
   through the tool or nowhere, with a tool that stopped, one without UDP and a configuration beside it.
 - `scripts/verify-owner-stages.sh` walks every stage on an emulator with lowered bounds, with the lab's test tool, and has a
-  shard of its own on Android 10, in the versions lane. It has not run yet.
+  shard of its own on Android 10, in the versions lane. It first ran, and passed, on 2026-12-23 (CI run 51209061008).
