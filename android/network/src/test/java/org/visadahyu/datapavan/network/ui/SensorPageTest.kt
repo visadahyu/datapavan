@@ -184,6 +184,8 @@ class SensorPageTest {
             ),
             lines,
         )
+        val one = card(use(side("2026-12-23T08:00:00"), side("2026-12-23T08:10:00"), events(app(recorder, Reason.IN_USE), more = 3)))
+        assertTrue("one listed of several is not the one", "Datapavan cannot tell which app it was. It may be one of these, which were active then, or one that is not listed." in one)
         assertTrue("no order is claimed anywhere", lines.none { "likely" in it || "first" in it || "robably" in it })
     }
 
@@ -402,6 +404,14 @@ class SensorPageTest {
         assertTrue("none is shown yet, and it does not say that there was none", "[Show 1 new use]" in none && none.none { "seen no use" in it })
         assertEquals(2, page(view(log(one, two)), asked.copy(upTo = 5)).count { it is Part.Use })
         assertNull("one of the cameras is none of this page's", page(view(log(one, two.copy(kind = SensorKind.CAMERA, camera = "0"))), asked).find { it is Part.Aloud })
+    }
+
+    /** Each page has the uses of its own sensor alone. */
+    @Test
+    fun eachPageHasItsOwnUses() {
+        val log = log(use(side("2026-12-23T08:00:00"), side("2026-12-23T08:10:00")), use(side("2026-12-23T09:00:00"), side("2026-12-23T09:20:00"), number = 2, camera = "0"))
+        fun headings(asked: SensorsAsked) = page(view(log), asked).filterIsInstance<Part.Use>().map { english(it.card.heading) }
+        assertEquals(listOf("Today, 08:00 to 08:10 (10 min)") to listOf("Today, 09:00 to 09:20 (20 min)"), headings(microphone) to headings(cameras))
     }
 
     /** The bound says of which it dropped, and only what it dropped of this page's. */

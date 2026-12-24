@@ -103,8 +103,9 @@ class SensorsHeldTest {
         assertNull("read before the clear, it came after", held.view.now)
         assertEquals(emptyMap<String, SensorUses.OnPhone>(), held.view.phone.apps)
         assertEquals(SensorKind.MICROPHONE, held.view.asked?.kind)
+        bench.recordings(sound(18), sound(19, SensorBench.VOICE_COMMUNICATION))
         assertTrue(held.second(bench))
-        assertEquals("what runs on, from the clear", listOf(1L), held.uses())
+        assertEquals("what runs on, from the clear, and what began before the page was drawn again: none waits", listOf(2L, 1L), held.uses())
     }
 
     /** A kept day that is read as a wipe lands is thrown away, and read again; so is one no longer asked for. */
@@ -124,6 +125,8 @@ class SensorsHeldTest {
         assertNull(held.view.day)
         assertEquals("it is asked for again", 0, held.missingDay())
         assertEquals(20_000L, held.askDay(0))
+        held.tookDay(before, 20_000, records, phone(bench, FIXTURE))
+        assertTrue("what was read before the clear comes only now, for the same day", held.view.day!!.reading)
         assertNull("and once is enough", held.missingDay())
         assertEquals(1, held.press(Press.EARLIER))
         assertEquals(19_999L, held.askDay(1))
