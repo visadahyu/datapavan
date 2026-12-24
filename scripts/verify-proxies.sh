@@ -243,11 +243,7 @@ fail() {
     adb logcat -d -b crash 2>/dev/null | tail -30 >&2 || true
     exit 1
 }
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 uid_of() { adb shell cmd package list packages -U "$1" | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\)$/\1/p"; }
 # The fixture under package $1, with the extras given, until it logs "done"; its line for the action $2 must be
 # "$2 ok $3".
@@ -332,8 +328,8 @@ profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell am force-stop "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up"
+within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
+routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 
 # The debug builds' way in: the fixtures as the three messengers' clients, and never a real app's package.
 grep -q "messenger-client refused" <<<"$(dump messenger-client telegram org.telegram.messenger)" ||
@@ -635,12 +631,7 @@ echo "ok: the choice for one app never covers a proxy on the local network, live
 build_type=$(adb shell getprop ro.build.type | tr -d '\r')
 if [ "$build_type" != user ]; then
     UNROOT=1
-    adb root >/dev/null 2>&1 || true
-    timeout 60 adb wait-for-device || true
-    for _ in $(seq 1 10); do
-        [ "$(adb shell id -u 2>/dev/null | tr -d '\r')" = 0 ] && ROOTED=1 && break
-        sleep 1
-    done
+    if adb_as_root; then ROOTED=1; fi
 fi
 if [ -n "$ROOTED" ]; then
     ADV_UID=$(uid_of "$PKG")
@@ -807,12 +798,7 @@ beneath_row() {
         echo "SKIPPED: the network's own proxy's row: this computer cannot reach $unreachable, the runner's outage, not the engine's"
         return 0
     fi
-    adb root >/dev/null 2>&1 || true
-    timeout 60 adb wait-for-device || true
-    for _ in $(seq 1 10); do
-        [ "$(adb shell id -u 2>/dev/null | tr -d '\r')" = 0 ] && BENEATH_ROOTED=1 && break
-        sleep 1
-    done
+    if adb_as_root; then BENEATH_ROOTED=1; fi
     [ -n "$BENEATH_ROOTED" ] || { BENEATH_ROOTED=1; not_run "this $(adb shell getprop ro.build.type | tr -d '\r') build refuses adb root"; return 0; }
     # Three free ports in a row on this computer's loopback, from 18300, for the recorder's proxy, PAC and direct target.
     base=$(python3 -I - <<'PY'
@@ -1049,12 +1035,7 @@ grep -q "proxy-log $FIXTURE on" <<<"$(dump proxy-log "$FIXTURE" on)" || fail "th
 within 5 names_uid "$APP_UID" || fail "under the profile the network part did not hand the fixture as chosen: $(logged_uids)"
 if [ "$(adb shell getprop ro.build.type | tr -d '\r')" != user ]; then
     UNROOT=1
-    adb root >/dev/null 2>&1 || true
-    timeout 60 adb wait-for-device || true
-    for _ in $(seq 1 10); do
-        [ "$(adb shell id -u 2>/dev/null | tr -d '\r')" = 0 ] && ROOTED=1 && break
-        sleep 1
-    done
+    if adb_as_root; then ROOTED=1; fi
 fi
 if [ -n "$ROOTED" ]; then
     ADV_UID=$(uid_of "$PKG")

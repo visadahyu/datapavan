@@ -9,8 +9,8 @@
 #    property meanwhile, the card shows that name when Datapavan comes back, in the same process.
 # 3. The same with airplane mode on (Android 11 and later, where adb can set it), and off again: the card follows the state
 #    the SIM is in then, which is printed, since it is the maker's to say whether a phone reads its SIM with the radio off.
-# 4. "About your number and your SIM" on the phone's page opens the page, with its title and its eight sections, and Back
-#    returns.
+# 4. "About your number and your SIM" on the phone's page opens the page, every line of it on the screen in its order, read
+#    once from its top to its end (scripts/number-page.py judges it by the app's own list), and Back returns.
 #
 # It taps no link of the page, so no browser opens. Only for emulators of a userdebug image: it changes airplane mode and,
 # as root, one property of the SIM, and puts both back. Run scripts/smoke.sh first, which installs the debug APK.
@@ -70,29 +70,36 @@ list_names() {
     sed 's/,/\\,/g' <<<"$names" | paste -sd,
 }
 
-# The filter's chip, in a row that scrolls sideways: tapped once it is on the screen.
-tap_filter() {
-    local x y
-    for _ in $(seq 1 10); do
+# The filter whose chip is $1, in a row that scrolls sideways, tapped until the chip itself says that it is chosen: a touch at
+# the screen's edge is Android's Back gesture's, and a tap there can choose nothing (scripts/sim-card.py --filter).
+choose_filter() {
+    local step what x y to
+    for _ in $(seq 1 15); do
         dump_screen || return 1
         adb shell cat "$DUMP" </dev/null >"$SCREENS/filters.xml" || return 1
-        if grep "resource-id=\"$1\"" "$SCREENS/filters.xml" >/dev/null; then
-            tap_dumped_id "$1"
-            return
-        fi
-        read -r x y < <(python3 -I "$ROOT/scripts/sim-card.py" --swipe "$WIDTH" "$SCREENS/filters.xml") || return 1
-        adb shell input swipe "$x" "$y" $((WIDTH / 5)) "$y" 400 </dev/null
+        step=$(python3 -I "$ROOT/scripts/sim-card.py" --filter "$1" "$WIDTH" "$SCREENS/filters.xml") || return 1
+        read -r what x y to <<<"$step"
+        case $what in
+            chosen) return 0 ;;
+            tap) adb shell input tap "$x" "$y" </dev/null ;;
+            swipe) adb shell input swipe "$x" "$y" "$to" "$y" 400 </dev/null ;;
+            *) return 1 ;;
+        esac
         sleep 1
     done
     return 1
 }
 
-# The card on the screen, from its top to its last line, against Android's own account of the SIM, read again each time.
+# The card on the screen, from its top to its last line, against Android's own account of the SIM, read again each time. The
+# list stands at its top when the filter was tapped, and is left there by a reading that fitted one screen; any other
+# reading scrolls to the top first.
 CARD_SAYS=""
+AT_TOP=1
 card_right() {
     local states n airplane=0
     rm -f "$SCREENS"/card-?.xml
-    scroll_to_top
+    [ -n "$AT_TOP" ] || scroll_to_top
+    AT_TOP=""
     for n in $(seq 1 8); do
         dump_screen || return 1
         adb shell cat "$DUMP" </dev/null >"$SCREENS/card-$n.xml" || return 1
@@ -103,7 +110,8 @@ card_right() {
     [ "$(adb shell settings get global airplane_mode_on </dev/null | tr -d '\r')" != 1 ] || airplane=1
     CARD_SAYS=$(python3 -I "$ROOT/scripts/sim-card.py" --states "$states" --names "$(prop "$NAMES")" \
         --codes "$(prop gsm.sim.operator.numeric)" --countries "$(prop gsm.sim.operator.iso-country)" --default "$(default_slot)" \
-        --lists "$(list_names "$(tr ',' '\n' <<<"$states" | grep -c .)")" --airplane "$airplane" "$SCREENS"/card-?.xml 2>&1)
+        --lists "$(list_names "$(tr ',' '\n' <<<"$states" | grep -c .)")" --airplane "$airplane" "$SCREENS"/card-?.xml 2>&1) || return 1
+    [ "$n" != 1 ] || AT_TOP=1
 }
 check_card() {
     within 90 card_right || fail "$1: the SIM is '$(prop gsm.sim.state)': ${CARD_SAYS:-the card could not be read}"
@@ -122,10 +130,15 @@ while_away() {
     [ "$(adb shell pidof "$DATAPAVAN" </dev/null | tr -d '\r')" = "$process" ] || fail "Datapavan started anew, so the return was not checked"
 }
 name_all_slots() { adb shell su 0 setprop "$NAMES" "'$1'" </dev/null; }
+sim_is() { [ "$(prop gsm.sim.state)" = "$1" ]; }
+sim_is_not() { ! sim_is "$1"; }
+# The radio takes some seconds to go off or on, and the SIM's state to follow. Off, the wait ends once the state has changed,
+# or after the 10 s in which a phone that reads its SIM with the radio off changes nothing; on again, once the state is what
+# it was. Two seconds more, for the names and codes that come with it.
 airplane_mode() {
     adb shell cmd connectivity airplane-mode "$1" </dev/null >/dev/null
-    # The radio takes some seconds to go off or on, and the SIM's state to follow.
-    sleep 10
+    if [ "$1" = enable ]; then within 10 sim_is_not "$SIM_BEFORE" || true; else within 40 sim_is "$SIM_BEFORE" || fail "the SIM did not come back to $SIM_BEFORE"; fi
+    sleep 2
 }
 
 sdk=$(prop ro.build.version.sdk)
@@ -136,7 +149,7 @@ run_mark=$(log_mark)
 WIDTH=$(adb shell wm size </dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x[0-9]*$/\1/p' | tail -1)
 start_audit || fail "the audit overview did not appear"
 open_tab apps || fail "no apps destination"
-tap_filter filter-phone_installed || fail "no filter \"Installed by the phone's software\""
+choose_filter filter-phone_installed || fail "the filter \"Installed by the phone's software\" could not be chosen"
 check_card "opened"
 
 # 2. Read again at a return: another name for the operator, in every slot.
@@ -153,6 +166,7 @@ check_card "back, with the first name again"
 # 3. Airplane mode on, and off again.
 if [ "$sdk" -ge 30 ]; then
     AIRPLANE=1
+    SIM_BEFORE=$(prop gsm.sim.state)
     while_away airplane_mode enable
     [ "$(adb shell settings get global airplane_mode_on </dev/null | tr -d '\r')" = 1 ] || fail "airplane mode did not go on"
     check_card "back, in airplane mode"
@@ -164,16 +178,20 @@ else
 fi
 
 # 4. The page, from the phone's page.
-start_audit || fail "the audit overview did not appear"
 open_tab phone || fail "no phone destination"
 scroll_to_id number-open || fail "no \"About your number and your SIM\" on the phone's page"
 tap_id number-open || fail "\"About your number and your SIM\" could not be tapped"
 within 10 has_id number-page || fail "the page on the number and the SIM did not open"
-for section in "Your number and your SIM" "Codes sent by SMS" "What to use in place of SMS codes" "Each messenger" "Your accounts and your operator" \
-    "A PIN for your SIM" "What an operator and a SIM can do" "What they cannot do" "Signs to know"; do
-    scroll_to "$section" || fail "expected \"$section\" on the page"
-    echo "ok: $section"
+page_end=""
+for n in $(seq 10 40); do
+    dump_screen || fail "no screen dump of the page"
+    adb shell cat "$DUMP" </dev/null >"$SCREENS/page-$n.xml" || fail "the page's dump could not be read"
+    if grep "text=\"[^\"]*datapavan.org/your-number/" "$SCREENS/page-$n.xml" >/dev/null; then page_end=1; break; fi
+    drag_up
 done
+[ -n "$page_end" ] || fail "the page has no end after 31 half screens"
+page_says=$(python3 -I "$ROOT/scripts/number-page.py" --screen "$SCREENS"/page-??.xml 2>&1) || fail "the page: $page_says"
+echo "ok: $page_says"
 adb shell input keyevent KEYCODE_BACK </dev/null
 within 10 has_id nav-phone || fail "Back did not return to the phone's page"
 

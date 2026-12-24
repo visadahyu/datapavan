@@ -110,14 +110,24 @@ the maintainer; built on `watch-w8a` on 2026-11-20. Each point as built:
    the targets' own operators; then the presets that filter nothing; the network's resolver last, never in strict.
    With "only this resolver" the user's resolver is the only step and the network's resolver is never asked for a
    name of the internet either. The engine learns only within a rung (the step that answered last is tried first there)
-   and climbs back as soon as a higher step's hold ends. Holds: 5 s after a timeout, a refusal or an error,
+   and climbs back as soon as a higher step answers again. Holds: 5 s after a timeout, a refusal or an error,
    doubling to 60 s; 360 s after a reset once the TLS hello was out or a certificate that does not check; 6 hours
    after a 401, until the key's fetch (point 5); behind a captive portal, a reset or a certificate that does not check
    holds as a refusal does; the holds go, but a 401's, when the network becomes validated after a portal or for the
    first time (until 2026-12-11, none while the network was not validated: "A network Android does not validate",
-   below); a failure never cuts a running hold short; all cleared, with everything learned and the answers kept, on a change
+   below); all cleared, with everything learned and the answers kept, on a change
    of network, but kept when only strict, "only" or the choice changed (review R-m1). Nothing of it is stored or keyed
-   by a network's name.
+   by a network's name. Since 2026-12-23: a step whose hold has ended is on trial until it answers. Where a way below is
+   known to answer (its rung has answered since any rung above it did), the steps on trial have one second together; then
+   they are held again and the lookup goes to that way, over steps never asked. Where none is known to answer, but a second
+   rung has failed on this network too, it goes in the same way to the first step that has not failed there: it is then the
+   network that stops them, not one relay, and the lookup that waited them out failed after nine seconds without coming to
+   the presets (Android 14, CI run 51393811789). With one rung failed alone it waits, since what is below sees more. A late
+   answer frees them. A step the
+   lookup's deadline cuts off, or that a tool's path outran (ADR 0058), is held once it fails. A failure while a hold runs
+   neither shortens nor doubles it, but a reset or a 401 that holds longer replaces it. Until then a lookup waited out each
+   step whose hold had ended: up to 11.5 s, measured on Android 10 with ODoH and the targets' own DoH dropped, though a
+   preset had answered the lookup before.
 7. **Strict:** with no encrypted way answering, "server failure" at once, and the screen says why. Local names
    (single labels, `home.arpa`, `ipv4only.arpa`, `resolver.arpa`, `localhost`, `local`, the zones of RFC 6303 and
    RFC 7793) go to the network's resolver in either setting, and the screen says so. A name under one of the
@@ -380,7 +390,8 @@ it:
    no portal can give a 401.
 3. **A failure never cuts a running hold short** (the review's finding 3): a failure of an attempt already on its way
    when its step was held says nothing new, so a hold that would end later stays as it is, a 401's not cut to a
-   timeout's, nor a reset's to a refusal's.
+   timeout's, nor a reset's to a refusal's. Nor does it double the hold, since 2026-12-23 (point 6 above): lookups that
+   failed together had each doubled it.
 
 **The fix's review (2026-12-11).** As first written, point 1 counted no failure behind a portal. One independent
 review (an engine and security reviewer, Opus) found no critical issue and one major one: the network can make Android

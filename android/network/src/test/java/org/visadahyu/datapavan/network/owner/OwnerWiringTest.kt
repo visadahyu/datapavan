@@ -93,9 +93,10 @@ class OwnerWiringTest {
         )
         // The tool goes out at a quiet moment while Android is still asked, and all else at once; the user's own list waits on.
         body("ownersSetUp").has(
-            "OwnerStages.waits(owners.leaves, owners.stage) && goesThroughAnother() != null", "if (waits && quiet == null)",
+            "val waits = ownersWait()", "if (waits && quiet == null)",
             "lookForQuiet(it, forRoutes = true)", "if (!waits) setUpAgain(forRoutes = true)",
         )
+        body("ownersWait").has("OwnerStages.waits(owners.leaves, owners.stage) && goesThroughAnother() != null")
         body("lookForQuiet").has("setUpAgain(forRoutes = forRoutes)", "ownersTurn()")
         // The routes first: an app moved from the tool to a configuration never goes directly in between.
         body("ownersHand").has("applyTunnels()", "applyChain()")

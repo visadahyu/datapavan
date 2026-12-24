@@ -58,6 +58,36 @@ adb_again() {
     adb "$@"
 }
 
+# True when adb's shell answered as root twice, a second apart. On both of the runs below the connection to the new adbd
+# was made, dropped and made again half a second later (its log: "host-14", then "host-20: already offline"), so one
+# answer can come just before a drop.
+adb_root_answers() {
+    [ "$(timeout 10 adb shell id -u </dev/null 2>/dev/null | tr -d '\r')" = 0 ] || return 1
+    sleep 1
+    [ "$(timeout 10 adb shell id -u </dev/null 2>/dev/null | tr -d '\r')" = 0 ]
+}
+
+# Has the device's adbd run as root, on an image that allows it, and returns once its shell answers as root: asked up to
+# three times, 20 s of waiting each. What `adb root` itself returns decides nothing: adbd ends its own connection to
+# start anew, and the client can meet that end as an error while adbd does as asked (CI runs 51237755030 and
+# 51278494701, Android 15: "adbd restarting as root" in the log, and the check ended on the client's status before the
+# new adbd was connected). A build that says it cannot run adbd as root is refused at once. The client's last word is kept
+# in ADB_ROOT_SAID, for the caller's failure.
+ADB_ROOT_SAID=""
+adb_as_root() {
+    local status
+    for _ in 1 2 3; do
+        status=0
+        ADB_ROOT_SAID=$(timeout 30 adb root </dev/null 2>&1 | tr -d '\r' | paste -sd ' ') || status=$?
+        case $ADB_ROOT_SAID in *"cannot run as root in production builds"*) return 1 ;; esac
+        if within 20 adb_root_answers; then
+            [ "$status" = 0 ] || echo "  note: adb root returned $status (\"$ADB_ROOT_SAID\"), and adbd runs as root all the same" >&2
+            return 0
+        fi
+    done
+    return 1
+}
+
 # Runs the command after $1 until it succeeds, once a second for up to $1 seconds, and fails if it never
 # does: a check reads a state only once it has had time to arrive, instead of after a fixed sleep. The
 # caller's failure message names what was waited for. Only for what must become true: a check that
@@ -237,8 +267,8 @@ no_crash_since() {
 # Whether Android ended no process of the package $2 ($PKG by default), itself or one of its own as $2:network, for a
 # synchronous binder call that reached it while Android's freezer held it, since the mark $1 (log_mark). AOSP's
 # CachedAppOptimizer ends such a process at its next thaw from Android 12, where the freezer runs, with the reason
-# "Sync transaction while in frozen state" (android12-release to android14-release; android15-release at the thaw too),
-# and "Sync transaction while frozen" in android15-release's second path and at once on Android 17: either is the
+# "Sync transaction while in frozen state", and, by default in Android 14's newest release and in 15, 16 and 17, also while
+# it is still frozen, looked for every ten seconds at most, with "Sync transaction while frozen": either is the
 # events buffer's am_kill. The network part once read the audit's scan by such a call (ScanShare, BH1 unit 3); it asks
 # one way now. Returns 1 naming each end and the binder errors Android logged with the caller's name, 2 saying so where
 # the events buffer could not be read, which says nothing either way (BH1 unit 3's review, major 2).
@@ -566,7 +596,7 @@ keep_networks() {
 keep_filter() {
     local uid sdk map line
     # Android's firewall map by UID: the connectivity service prints it from Android 13, netd before, whom Android's policy
-    # seems to let root alone ask, not the shell ("su 0", which the userdebug images have; lab/handover, run 51034900940).
+    # seems to let root alone ask, not the shell ("su 0", which the userdebug images have; seen with lab/handover).
     local ask=(dumpsys connectivity trafficcontroller)
     sdk=$(evidence_adb 3 shell getprop ro.build.version.sdk | tr -d '\r')
     if [[ $sdk =~ ^[0-9]+$ ]] && [ "$sdk" -lt 33 ]; then ask=(su 0 dumpsys netd trafficcontroller); fi
@@ -1014,6 +1044,20 @@ install_told() {
     [ $((SECONDS - began)) -lt 5 ] || echo "  waited $((SECONDS - began)) s for Android to deliver the installs' broadcasts" >&2
 }
 
+# Has the network part of the debug build $1 make its tunnel's routes whole now, and waits for it, at most 20 s. Below Android 17
+# a tunnel started within five minutes of an install has them in halves, and makes them whole by a setup of its own some minutes
+# later (ADR 0034). That can cut an app's open connection, in whatever step of a check is under way then: verify-activity.sh on
+# Android 14 and 15, CI runs 51209061008 and 51237755030. So a check that goes on for that long calls this once its tunnel is up,
+# before it opens a connection that it keeps. Android has told of the installs by then (allow_vpn), which is all that the network
+# part waits for. What such a setup costs an app is lab/handover's to measure. A release build takes no such word.
+routes_settled() {
+    grep -q '^ *routes-whole asked$' <<<"$(network_service_says "$1" routes-whole)" && within 20 routes_whole "$1"
+}
+routes_whole() { grep -q '^ *routes whole$' <<<"$(network_service_says "$1")"; }
+network_service_says() {
+    adb shell dumpsys activity service "$1/org.visadahyu.datapavan.network.NetworkVpnService" "${@:2}" </dev/null | tr -d '\r'
+}
+
 # Reads Android's firewall map by UID on its input (keep_filter) and prints the UID $1's line where a VPN's ingress
 # filter holds it: "10192 IIF_MATCH 48", the last word the one interface what reaches the app's sockets may come from.
 # Fails where the filter does not hold it. Android puts the apps inside a VPN under the filter, but not the VPN's own
@@ -1041,6 +1085,52 @@ vpn_owner_pattern() { printf '(OwnerUid|EstablishingAppUid): %s[] ]\n' "$1"; }
 vpn_owned_by() {
     [[ ${1:-} =~ ^[0-9]+$ ]] || return 1
     grep -qE -- "$(vpn_owner_pattern "$1")" <<<"$2"
+}
+
+# Whether Android lists a VPN of the package $1's, from one look at the phone: 0 where it does; 1 where it was read and
+# lists none; 2 where it could not be read, for want of the package's UID or of a dump that says its default network.
+# Only the lines of the VPNs' own networks are looked at. What was read stays in $VPN_READ, for the failure to say.
+# One look decides: a wait is `within SECONDS vpn_up || fail "...: $VPN_READ"`, never a loop that ends on one look and a
+# second look straight after it. On CI run 51326479041 (Android 14) the loop had seen the tunnel, the look after it had
+# not, and nothing said what either had read. scripts/vpn-up-test.sh holds every script to this.
+VPN_READ="nothing yet"
+vpn_is_up() {
+    local listed uid dumped vpns
+    listed=$(adb shell cmd package list packages -U "$1" </dev/null 2>&1 | tr -d '\r') || true
+    uid=$(sed -n "s/^package:$1 uid:\([0-9]*\)$/\1/p" <<<"$listed")
+    dumped=$(adb shell dumpsys connectivity </dev/null 2>&1 | tr -d '\r') || true
+    vpns=$(grep -E 'ni\{(VPN |\[type: VPN)' <<<"$dumped" || true)
+    VPN_READ="$1 has the UID ${uid:-none, from \"$(head -c 200 <<<"$listed" | tr '\n' ' ')\"}; dumpsys connectivity gave $(grep -c . <<<"$dumped" || true) lines"
+    if grep -q '^Active default network: ' <<<"$dumped"; then
+        VPN_READ+=", the default network $(sed -n 's/^Active default network: //p' <<<"$dumped" | sed -n 1p), VPNs: "
+        VPN_READ+=$(grep -oE 'network\{[0-9]+\}|ni\{[^}]{0,80}\}?|(OwnerUid|EstablishingAppUid): [0-9]+' <<<"$vpns" | paste -sd ' ' || true)
+        [ -n "$vpns" ] || VPN_READ+=none
+    else
+        VPN_READ+=" and no default network's, the last \"$(tail -n 1 <<<"$dumped" | cut -c1-200)\""
+    fi
+    if vpn_owned_by "$uid" "$vpns"; then return 0; fi
+    if [ -n "$uid" ] && grep -q '^Active default network: ' <<<"$dumped"; then return 1; fi
+    return 2
+}
+
+# True when the phone was read and lists no VPN of the package $1's: a look that read nothing is not one that saw it gone.
+vpn_is_down() {
+    local status=0
+    vpn_is_up "$1" || status=$?
+    [ "$status" = 1 ]
+}
+
+# True when the VPN of the package $1, seen up before, still is: for a check that wants the tunnel to stay. The first look
+# that was read decides, so a tunnel that went is not waited for; a look that read nothing is made again, twice at most.
+vpn_still_up() {
+    local status
+    for _ in 1 2 3; do
+        status=0
+        vpn_is_up "$1" || status=$?
+        [ "$status" = 2 ] || return "$status"
+        sleep 1
+    done
+    return 2
 }
 
 # What `adb shell cmd wifi status` prints. Android 10 has no `cmd wifi status` (2026-12-09, seen on dp-api29): there the
@@ -1084,6 +1174,55 @@ setup_done() {
 profile_while_running() {
     adb shell run-as "$1" sh -c "'mkdir -p /data/data/$1/no_backup && printf $2 > /data/data/$1/no_backup/profile'" </dev/null
     grep -q "profile-applied true" <<<"$(adb shell dumpsys activity service "$1/org.visadahyu.datapavan.network.NetworkVpnService" profile-apply </dev/null | tr -d '\r')"
+}
+
+# Android's own keyguard, as its activity manager says: whether it shows and whether it is on its way out, "true false" and
+# the like; "unsaid" for a line the release does not have.
+keyguard_state() {
+    adb shell dumpsys activity activities </dev/null | tr -d '\r' | awk '
+        match($0, /mKeyguardShowing=(true|false)/) && !shows { shows = substr($0, RSTART + 17, RLENGTH - 17) }
+        match($0, /mKeyguardGoingAway=(true|false)/) && !leaves { leaves = substr($0, RSTART + 19, RLENGTH - 19) }
+        END { print (shows ? shows : "unsaid"), (leaves ? leaves : "unsaid") }'
+}
+
+# Unlocks the phone with its PIN $1, and sees it unlocked: up to three tries, nothing typed once the keyguard is gone.
+# - A PIN typed before the bouncer is up reaches nothing, on a slow runner a second after the wake (docs/ci-flakes.md,
+#   2026-12-01): each try waits longer for it, and types again.
+# - Android can take the PIN and never finish its keyguard's leaving: on CI run 51297487823 (Android 15) it folded the
+#   leaving into a transition of the launcher's that was under way, which the launcher played, so that nothing ended it.
+#   mKeyguardGoingAway then stays true with the keyguard still up, no PIN typed after it is read, and Android has no
+#   timeout for it: the screen is turned off, at which Android shows its keyguard anew, and the next try begins.
+# A release that does not say whether its keyguard shows keeps one try, unseen. Each further try is said on stderr. Fails
+# where the keyguard stays; what it last said is keyguard_state's.
+unlock_by_pin() {
+    local try state
+    for try in 1 2 3; do
+        adb shell input keyevent KEYCODE_WAKEUP </dev/null
+        sleep 1
+        adb shell wm dismiss-keyguard </dev/null >/dev/null 2>&1 || true
+        sleep "$try"
+        state=$(keyguard_state) || state="unsaid unsaid"
+        case $state in false*) return 0 ;; esac
+        adb shell input text "$1" </dev/null
+        adb shell input keyevent KEYCODE_ENTER </dev/null
+        for _ in 1 2 3 4 5; do
+            sleep 2
+            state=$(keyguard_state) || state="unsaid unsaid"
+            case $state in false* | unsaid*) return 0 ;; esac
+        done
+        if [ "$state" = "true true" ]; then
+            echo "  note: Android's keyguard is still on its way out 10 s after its PIN (try $try of 3)" >&2
+            # Not after the last try: the failure's evidence is to show the phone as it was left.
+            if [ "$try" -lt 3 ]; then
+                echo "  the screen is turned off and on" >&2
+                adb shell input keyevent KEYCODE_SLEEP </dev/null
+                sleep 2
+            fi
+        else
+            echo "  note: the phone's keyguard still shows 10 s after its PIN (try $try of 3)" >&2
+        fi
+    done
+    return 1
 }
 
 # The phone's screen turned off and on again, the keyguard dismissed where it has no PIN: under ADR 0047's profile the
@@ -1320,16 +1459,52 @@ screen_has_holding() {
     grep -q "text=\"[^\"]*$1" <<<"$screen"
 }
 
-# Taps the element of a new dump whose text holds $1, as a row of the network part's "Now", whose texts the screen may
-# read as one; the isolates around a package name are dropped first.
+# Taps the element whose text holds $1, as a row of the network part's "Now", whose texts the screen may read as one; the
+# isolates around a package name are dropped first. scripts/tap-holding-test.sh holds it to what follows.
+# - Where the screen does not show it, it is looked for from the list's top down, by drag_up's half screens, which do not
+#   fling: what "Now" says above its rows pushes them below the first screen (CI run 51326479041, Android 12: the section
+#   "Without the VPN" and the line on usage access), and network_now leaves the list at its top.
+# - No step is made on a dump that was not written, and the search ends where two half screens in a row changed nothing,
+#   the list's foot, or after 40.
+# - An element in the screen's lowest eighth, where the gesture bar takes a tap, is moved up first, once; one that the
+#   list's edge cuts is tapped where it shows (shown_part); one listed with empty bounds is scrolled to.
 tap_holding() {
-    local bounds
-    dump_screen || return 1
-    bounds=$(adb shell cat "$DUMP" | LC_ALL=C sed 's/\xe2\x81[\xa6-\xa9]//g' | grep -o "text=\"[^\"]*$1[^\"]*\"[^>]*bounds=\"[^\"]*\"" | sed -n 1p |
-        grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ') || return 1
-    [ -n "$bounds" ] || return 1
-    set -- $bounds
-    adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+    local bounds height screen last="" same=0 raised="" top="" read=0
+    height=$(adb shell wm size </dev/null | tr -d '\r' | sed -n 's/.*x\([0-9]*\)$/\1/p' | tail -1)
+    for _ in $(seq 1 40); do
+        if ! dump_screen || ! screen=$(adb shell cat "$DUMP" </dev/null 2>/dev/null) || [ -z "$screen" ]; then
+            sleep 1
+            continue
+        fi
+        read=$((read + 1))
+        bounds=$(LC_ALL=C sed 's/\xe2\x81[\xa6-\xa9]//g' <<<"$screen" | grep -o "text=\"[^\"]*$1[^\"]*\"[^>]*bounds=\"[^\"]*\"" | sed -n 1p |
+            grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | paste -sd ' ') || bounds=""
+        # shellcheck disable=SC2086 # the bounds are four words
+        [ -z "$bounds" ] || bounds=$(shown_part $bounds) || bounds=""
+        if [ -n "$bounds" ]; then
+            if [ -z "$raised" ] && [ "${bounds##* }" -gt $((height * 7 / 8)) ]; then
+                raised=1
+                drag_up
+                continue
+            fi
+            # shellcheck disable=SC2086 # as above
+            set -- $bounds
+            adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )) </dev/null
+            return
+        fi
+        if [ -z "$top" ]; then
+            top=1
+            scroll_to_top
+            sleep 1
+            continue
+        fi
+        if [ "$screen" = "$last" ]; then same=$((same + 1)); else same=0; fi
+        [ "$same" -lt 2 ] || break
+        last=$screen
+        drag_up
+    done
+    echo "tap_holding: nothing that holds $1 to tap in $read dumps, from the list's top down$([ "$same" -lt 2 ] || echo " to its foot")" >&2
+    return 1
 }
 
 # Waits until the audit overview shows, in any language, past its loading screen.

@@ -93,11 +93,7 @@ fail() {
     adb logcat -d -b crash 2>/dev/null | tail -30 >&2 || true
     exit 1
 }
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 # What Android's connectivity service says of Private DNS on its networks: the provider's name and its validation.
 android_private_dns() {
     adb shell dumpsys connectivity </dev/null 2>/dev/null | tr -d '\r' | grep -oE 'PrivateDnsServerName: [^ ]*|ValidatedPrivateDnsServers: \[[^]]*\]|Private DNS [^,]*' |
@@ -215,11 +211,8 @@ adb push "$WORK/data/." /data/local/tmp/dnslab >/dev/null
 adb shell run-as "$PKG" sh -c "'mkdir -p files/dnslab && cp /data/local/tmp/dnslab/* files/dnslab/'"
 adb shell rm -rf /data/local/tmp/dnslab
 # As root only now: what adb pushes as root, the app's run-as cannot read (seen on dp-api35-ci, 2026-12-09).
-adb root >/dev/null 2>&1 || fail "adb could not run as root on this emulator, which the lab's CA needs"
 ROOTED=1
-timeout 60 adb wait-for-device >/dev/null || fail "the emulator did not come back after adb root"
-rooted() { [ "$(adb shell id -u </dev/null | tr -d '\r')" = 0 ]; }
-within 30 rooted || fail "adb's shell is not root after adb root"
+adb_as_root || fail "adb could not run as root on this emulator, which the lab's CA needs: ${ADB_ROOT_SAID:-adb root said nothing}"
 mount_certificates || fail "the lab's test CA could not be put among the system's certificates"
 echo "ok: the lab's test CA is among the system's certificates for this run"
 # Strict mode takes the validation of both networks here, since neither's resolver knows the lab's provider, and Android then
@@ -241,8 +234,7 @@ allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up"
+within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 if [ -z "$DOH" ]; then
     applied=$(sed -n 's/^ *dns-applied //p' <<<"$(dump dns-apply)")
     [ "$applied" = "1 2 2 2" ] || fail "the network part did not read the lab's tables: '$applied'"

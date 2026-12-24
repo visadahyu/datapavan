@@ -1,5 +1,11 @@
 package org.visadahyu.datapavan.audit
 
+/**
+ * Whether the app is as its first install left it: Android gives both dates the same moment then, on every version the
+ * lab measured, and an update changes the second alone.
+ */
+fun PhoneInstalls.neverUpdated(app: AppFacts): Boolean = app.firstInstall == app.lastUpdate
+
 /** Why the installer of record did not run an install that Android names no app for ([InstallRecords.refuted]). */
 enum class Refuted {
     /**

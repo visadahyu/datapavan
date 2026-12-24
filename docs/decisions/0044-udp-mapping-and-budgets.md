@@ -5,6 +5,8 @@
   first hop met in its latest two runs. And what this record said of a tunnel set up again, that nothing leaves outside
   it meanwhile, is not so on Android (decision 5's proposal and units 12 and 12b; «بله، با تکمیل ها», "yes, with the
   additions", to the coordinator's proposal; the section "Amended by the maintainer on 2026-12-22").
+- Amended on 2026-12-23, with ADR 0034's amendment of that day by the maintainer: the engine keeps the old tunnel open for a second after
+  a swap, since its close had netd destroy the apps' connections (unit 12b).
 - Date: 2026-11-12
 
 ## Context
@@ -353,7 +355,19 @@ maintainer is recorded).**
   between them would save nothing, for that reason; no lookup costs more than one. What only comes in to a mapping,
   from its peers, asks too once the app has sent nothing for `udp_reask` and Android has not named it since: at
   most one question each `udp_reask` of such traffic, and none while a question out can say. An answer that names
-  another app, or none, ends the mapping.
+  another app, or none, ends the mapping. *Amended on 2026-12-24:* what an app sends where it goes nowhere, as through a
+  tool whose UDP is off, a configuration that is not set, or while it is held, asked for each datagram, since no way kept
+  the answer: 699 questions for a stream of 700 in the network lab, one now. The answer is kept as for an open way, by the
+  same windows, so thirty times `udp_reask` after its question at most, for 1,024 such destinations, which push out nothing
+  but each other. It only refuses: once the app's route goes somewhere, what waits asks first, as for a new destination. One
+  that names no app is not kept. An app that is handed the port meanwhile, with no pause of `udp_reask`, is refused there by
+  the same windows of the rule below. A way through the tool that fails, its UDP being on, is tried, and Android asked for
+  it, once each `udp_reask` at most: until then what the app sends there is refused by the kept answer, unless the chain was
+  set anew. It was tried and asked about for each datagram: 185 questions for 185 of them through a tool that had stopped, and
+  177, with 177 more about the tool's port, for 177 through one that answers but refuses UDP, for as long as it was set so (a
+  test of the engine on a computer, `core/net/tests/refused.rs`). Now it is 14 for 636, and 14 and 14 for 628, in streams of 14
+  seconds. A tool that comes back by itself is used up to `udp_reask` later; one that the user sets anew, at once. A
+  destination that fails directly is still tried, and asked about, for each datagram.
 - **Whose a datagram is: the rule, in one place.** Every path of a UDP datagram asks one function,
   `Record::whose` in `core/net/src/engine/whose.rs`: one passing by a mapping, a lookup by its flow, one held while
   Android is asked, one joining a question out, one sorted when its way opens or is found stale. For each app
@@ -386,9 +400,9 @@ maintainer is recorded).**
   flows of lookups cost an answer naming their own app nothing. A late answer to an older question changes no
   newest answer. What left under one app carries no stream on for the next. The record keeps the newest answer
   and, while a datagram of the socket waits, every answer from `udp_reask` before the first that does, and the
-  last one before that; it goes with the socket's last way. A destination that waits for another of its socket to
-  open the mapping waits only for one of its own app. The datagram dropped is the one the rule decided, found by
-  when it came.
+  last one before that; it goes with the socket's last way, or the last of its destinations kept as refused. A
+  destination that waits for another of its socket to open the mapping waits only for one of its own app. The datagram
+  dropped is the one the rule decided, found by when it came.
   - **The cost.** A datagram that came less than `udp_reask` from answers that disagree is lost: the first
     datagrams of each app after a handover, the old app's last ones and the new app's first, for up to `udp_reask`
     around the questions, and one taken for the old app as it came, by the stream since its answer, that waits
@@ -842,8 +856,8 @@ maintainer is recorded).**
     the tunnel, so they are rare.
 
 **Unit 12b, the engine keeps its flows when the tunnel is set up again (2026-11-16).** *Since 2026-12-22 no MTU sets the
-tunnel up again, and nothing else does with the same addresses and apps, so the debug builds' `setup-again` alone takes
-this way; other addresses and another list of apps start a new engine, as told below.*
+tunnel up again; what does with the same addresses and apps is the setup of the routes around an update of Advanced (ADR 0034), and
+the debug builds' `setup-again`. Other addresses and another list of apps start a new engine, as told below.*
 - **A tunnel set up again with the same addresses, on the VPN network Android kept, goes to the running engine,** as
   for a new MTU. The engine goes on with the new tunnel, and no TCP connection or UDP mapping of any app ends with the
   setup: it keeps everything, its NAT, TCP connections and listeners, UDP mappings, ping sockets, the reassembler,
@@ -873,7 +887,8 @@ this way; other addresses and another list of apps start a new engine, as told b
     beside the stop and the network's changes, and waits for its answer. The loop polls them in order, a stop, a new
     tunnel, then a read (a biased `select!`), registers the descriptor with tokio and puts it in place, then reads
     what is still queued on the old tunnel until "would block" and handles it, so that a packet the apps sent before
-    their routes moved is not lost, and only then closes the old one, once, since it owns it. A descriptor tokio
+    their routes moved is not lost, and closes the old one, once, since it owns it: a second later since 2026-12-23
+    (`Limits::old_tunnel_kept`, "What netd does" below). A descriptor tokio
     refuses is answered so, and the old tunnel stays.
   - The read buffer is the first tunnel's, `mtu.max(1500) + 64` bytes: the tunnel's MTU never goes above 1,500 (unit
     12), so it holds the new tunnel's packets too.
@@ -1027,9 +1042,24 @@ this way; other addresses and another list of apps start a new engine, as told b
   listening ones among them. Here it believed so although tun1 held the address: Android's in-place update gives the
   new interface the address before the old interface's reset takes it from the old one, and netd's bookkeeping of
   which interfaces hold the address raced that update, as far as the log shows.
+- **What took the address away was the engine itself** (found by the review of 2026-12-23; corrected that day). Android's reset
+  only takes the old interface down. That removes its IPv6 address; the IPv4 one goes when the interface does, as the last
+  descriptor of the old tunnel closes, and the engine held that one and closed it at once, within a millisecond of the swap (tried in
+  a network namespace of its own; the logs agree). netd keeps the sockets where another interface of the same VPN network has the
+  address too (`NetworkController::removeInterfaceAddress`, read in Android 10, 12, 14, 15 and 16's first release), but it is told by another process, some
+  milliseconds later, that the new interface is in that network. So the engine now holds the old descriptor for a second after
+  the swap. The interface is down and carries nothing; an engine that stops meanwhile closes it with the rest, and a second setup within
+  that second has a third interface. Not so for IPv6, whose address goes inside `establish()`: there Android's own race stays.
+  *Seen* in run 51343215397 on Android 10, 12, 14 and 15: in 39 setups that kept the engine's flows netd destroyed no connection on the
+  IPv4 address, and those on the IPv6 one in two, one on 10 and one on 12.
+- **From android-16.0.0_r4 on, and in 17, netd does neither** (added on 2026-12-23, by a second reading). `ConnectivityService` destroys
+  sockets there, and only where the network's own list of addresses loses one. A setup with the same addresses on the network that was
+  kept loses none, so nothing is destroyed, by IPv4 or IPv6, and listening sockets never are. The engine's second is not needed there and
+  does no harm. netd's log line does not come either, so `lab/handover`, which counts it, judges no run in which it did not come where the
+  list or the addresses changed.
 - **What a setup with the same addresses can lose.** Then every TCP connection on the tunnel's address ends: the apps'
   own sockets, which netd destroys with the rest and which fail at once in the apps (`ECONNABORTED`), and the engine's
-  ends of them. No VPN can keep those; the swap keeps what netd leaves, and UDP mappings and pings, whose sockets are
+  ends of them. No VPN can keep those once netd has heard of it; the swap keeps what netd leaves, and UDP mappings and pings, whose sockets are
   not on the tunnel's address, are not touched.
 - **The listener recovers.** An accept loop that ends at its first error (`while let Ok(..) =
   listener.accept().await`) drops the listener, and Android's stack then answers every SYN the engine rewrites to it
@@ -2427,11 +2457,14 @@ Read in AOSP's code of Android 10 to 16 (`Vpn.java`, `ConnectivityService.java`,
 `NetworkController`):
 - **The list changes:** the new VPN network waits for an answer of the network stack's own process before its rules are set,
   and the old one's are taken away at once. `Vpn.java` says in its own comment that a seamless handover is not supported
-  there.
+  there. From android-16.0.0_r4 on a new VPN network has its routes before the apps are sent to it, though it waits for that answer
+  as before, so that the table's 57 to 309 ms may be another number there: not measured (added on 2026-12-23, by a second reading).
 - **The list is kept:** `establish` takes the old interface down as it returns, and the routes into the new one are set
   after, on another thread.
 - In that moment an app's packets fall to the network beneath, and so do its lookups. No call or order of calls that Android
   offers an app avoids it.
+- **It cuts connections too** (added on 2026-12-23): all TCP connections where the list or the addresses change; with both kept,
+  those in which an app sends just then, where something on the network beneath answers with a reset (ADR 0034, "What it costs").
 - **"Block connections without VPN"** stops the apps' TCP and UDP in it. It is no complete guard: Mullvad reported in 2024
   that lookups can leave outside a VPN that is set up again with that switch on ([its
   post](https://mullvad.net/en/blog/dns-traffic-can-leak-outside-the-vpn-tunnel-on-android)), and netd marks its resolver's

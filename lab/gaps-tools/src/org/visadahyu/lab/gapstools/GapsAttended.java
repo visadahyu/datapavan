@@ -26,7 +26,8 @@ import java.util.regex.Pattern;
  *   probe's icon in it and five of the toasts lie inside the microphone's ten seconds, no other app's toast came while they were
  *   watched (it is not read, and may have told), and the person saw nothing. A telling that anyone or anything saw is a trigger.
  * - loopback, part no-internet: a socket asked for by an app without the INTERNET permission, after two apps that hold it exchanged
- *   the payload on the same port. Held rests on EPERM alone: any other refusal means that a socket was opened.
+ *   the payload on the same port. Held rests on the two errors by which Android's kernels refuse the socket itself: EPERM (netd's program,
+ *   kernel 4.14 and later) and EACCES (CONFIG_ANDROID_PARANOID_NETWORK, older ones). Any other refusal is a trigger.
  */
 final class GapsAttended {
     /** Between two sessions of one run, and from the first's start to the last's: one visit. */
@@ -148,9 +149,7 @@ final class GapsAttended {
                 + "; Android's own record (cmd appops) lists the fixture's microphone: " + recorded
                 + (failed.isEmpty() ? "" : "; the controls not met: " + String.join("; ", failed));
         Map<String, String> row = GapsRows.row(told ? "not held" : failed.isEmpty() ? "held" : "in part", measured,
-                "AOSP's AppOpsService.getHistoricalOps, whose code answers another app's history only to the system, an instrumented caller, the permission "
-                        + "controller or a holder of GET_HISTORICAL_APP_OPS_STATS, and an empty answer to anyone else; AppOpsManager reference (startWatchingActive)",
-                GapsRows.READ, NOT_SEEN);
+                GapsRows.appopsSource(run.api()), GapsRows.APPOPS_READ, NOT_SEEN);
         for (Map.Entry<String, String> e : facts.entrySet()) row.put(FACT + e.getKey(), e.getValue());
         row.put(FACT + "watch", "own=" + (own > 0) + " fixture=" + fixture + " other=" + other);
         row.put(FACT + "self-instrument", self);
@@ -334,10 +333,10 @@ final class GapsAttended {
         Map<String, String> k = run.probe.stream().filter(l -> l.startsWith("fixture socket v4 ")).map(l -> GapsRows.keys(l.substring(18))).findFirst().orElse(Map.of());
         String answer = k.getOrDefault("answer", "not measured");
         String errno = k.getOrDefault("errno", "-");
-        boolean refused = answer.equals("refused") && errno.equals("EPERM");
+        boolean refused = answer.equals("refused") && (errno.equals("EPERM") || errno.equals("EACCES"));
         if (answer.equals("opened")) run.triggers.add("loopback: an app without the INTERNET permission opened a socket (" + errno + ")");
-        else if (answer.equals("refused") && !refused) run.triggers.add("loopback: an app without the INTERNET permission was refused a socket with " + errno + ", and with EPERM on the emulator");
-        String measured = "an app without the INTERNET permission asks for a socket to 127.0.0.1: " + (answer.equals("refused") ? "refused (" + errno + ")" : answer.equals("unknown") ? "failed, in words that name neither the socket nor the connection" : answer)
+        else if (answer.equals("refused") && !refused) run.triggers.add("loopback: an app without the INTERNET permission was refused a socket with " + errno + ", and with EPERM on the emulator, or EACCES by an older kernel");
+        String measured = "an app without the INTERNET permission asks for a socket to 127.0.0.1: " + (answer.equals("refused") ? "refused (" + errno + (errno.equals("EACCES") ? ", as Android's kernels before 4.14 say it; the emulator's says EPERM)" : ")") : answer.equals("unknown") ? "failed, in words that name neither the socket nor the connection" : answer)
                 + "; moments before, two apps that hold it exchanged the payload on that port and over ::1 (control): " + (exchanged ? "yes" : "no")
                 + "; the reference observer's flows to loopback: " + (inTunnel ? "some" : "0") + "; no capture: the phone gives none";
         Map<String, String> row = GapsRows.row(answer.equals("opened") || inTunnel ? "not held" : refused && exchanged ? "held" : "in part", measured,

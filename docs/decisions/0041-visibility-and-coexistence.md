@@ -5,6 +5,8 @@
   the tunnel's next start, not at once (how decision 3 is built); and the changes of the list of apps left out are taken
   together, at a quiet moment, at once or at the next start (decision 2) («بله، با تکمیل ها», "yes, with the additions", to
   the coordinator's proposal; the section "Amended by the maintainer on 2026-12-22").
+- Amended by the maintainer on 2026-12-23: the quiet moment that a changed list waits for is every app's, and a change that takes an
+  app back into the tunnel has an end («بله، با تکمیل ها», «بله، یک ساعت», "yes, with the additions", "yes, an hour"; the last section).
 - Date: 2026-11-12
 - See also: [ADR 0048](0048-lab-probe-of-android-gaps.md), which builds decision 2's probe app and runs it;
   [ADR 0054](0054-android-labels-read-from-the-phone.md), which reads Android's own labels the way point 6 of "How the
@@ -249,9 +251,18 @@ two such moments: one as the phone came to it, and one as it left. The second is
   unless the user sends it through a tool or a tunnel, so that leaving it out is for an app that refuses to work beside a VPN.
 - **One moment for all changes.** Nothing is done while the user is at the list. When it is left, by its button or with the
   screen, all that was changed is taken in one setup, and the screen says before what happens in it.
-- **A quiet moment.** That setup waits until no app that goes through a tool or a WireGuard configuration moved a byte for five
-  seconds, as the engine counts it for "Now"; with no such app it is made at once. An app that never rests keeps it waiting,
-  and the screen says so.
+- **A quiet moment** (amended on 2026-12-23). That setup waits for five seconds in which nothing moved, as the engine counts it for
+  "Now": for ten minutes, in any app that goes through Datapavan; after that, where an app goes through a tool or a WireGuard
+  configuration, in those alone. The apps that the list leaves out now do not count, unless they go through one. Until then it had
+  been made at once where no app does. But another list ends every open TCP connection of every app inside, since Android gives it another VPN
+  network ([ADR 0044](0044-udp-mapping-and-budgets.md)): a call, a download and an upload are as much to lose there.
+- **How long it may wait** (amended on 2026-12-23) goes by what waiting costs:
+  - *a change that takes any app back into the tunnel* has an end, since until then that app goes out past Datapavan: not seen, not
+    recorded, its trackers not blocked. One app that never rests, by chance or on purpose, could else hold it off for hours. **Ten
+    minutes at most** where no app goes through a tool or a configuration. **An hour at most** where one does: a setup at a busy
+    moment lets the routed app out past its tool for an instant, which weighs more;
+  - *a change that only leaves apps out* harms nobody by waiting, and has no end. After ten minutes it is looked for once a minute;
+  - the screen says which it is, and by what time.
 - **The user's own word:** "Change it now", at once; and, where an app goes through a tool or a tunnel, "At the next start". A
   setup made for something else, such as a network that uses the tunnel's addresses, takes the list too.
 - **Until the tunnel has the list, each app goes as it went:** the routes, the chain and what the screen says of them follow

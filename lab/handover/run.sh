@@ -25,6 +25,13 @@
 # reads both when its user starts. In the two phases before that one the network part's process is killed, as Android's
 # low-memory killer ends one, and Advanced is updated with the same build; the run waits to see whether the tunnel comes back
 # by itself. The last two of the second phase wipe Advanced while its tunnel runs, then kill the process, and set it up again after.
+# In four cases no app goes through a tool, and the straight app alone sends. "spared" and "busy": the setup that makes the routes
+# whole after an update must spare it while it sends, and come at the end of its time all the same. "list-quiet": so must a changed
+# list of apps left out, which has an end where it takes an app back. "real-time": the network part's own five minutes, with none of
+# the lab's words, while the app's connection lies idle.
+# In "cut-off", the last of the second phase, Android's own fault is brought on purpose, which cuts Advanced off from every answer
+# (docs/ci-flakes.md, "Known failures of Android"): the network part's own test must say no before and yes after, and its notice
+# must show. After each update that test is set beside Android's own map. Only a start of the emulator ends the fault.
 # While connections without a VPN are blocked the tunnel is left alone: that switch with the tunnel gone, or away for
 # a moment, is lane 2's (ADR 0051), and the run refuses a case of it.
 #
@@ -143,7 +150,7 @@ cleanup() {
 }
 trap cleanup EXIT
 # The fixtures' lines, followed as they come, from before the first case to the last, across the restarts: read only at a
-# case's end, its first lines were gone from Android's log on Android 12 (run 51034900940), whose log the emulator makes small
+# case's end, its first lines were gone from Android's log on Android 12, whose log the emulator makes small
 # again at each boot. A line read twice is one to the check.
 : >"$OUT/fixture.log"
 follow_fixtures() {
@@ -214,7 +221,7 @@ start_tunnel() {
     done
     die "the network part's tunnel did not come up"
 }
-# Android 10 answered "Error dumping service info: (Unknown error -2147483646)" at times (run 51034900940), a transaction that
+# Android 10 answered "Error dumping service info: (Unknown error -2147483646)" at times, a transaction that
 # failed and so asked nothing of the service: it is asked again.
 net() {
     local said
@@ -259,7 +266,13 @@ fixture_said() { # whether the fixtures' log holds $2 lines or more of the case 
 }
 begin() {
     note "begin $1"
-    SAID=$(stretches_said) SAID_BY=$(network_pid)
+    SAID=$(stretches_said) SAID_BY=$(network_pid) BEGAN=$(phone_time)
+    if alone "$1"; then
+        fixture "$STRAIGHT" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS#*,}" --es do udp-new,tcp-open,udp-open --ei gap 150
+        within 90 fixture_said "$1" 3 'kind=(turn|opened)' || die "the fixture did not begin"
+        pause 2
+        return
+    fi
     # The straight app begins first and ends last: its open socket's datagrams tell the check the case's time.
     fixture "$STRAIGHT" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS#*,}" --es do tcp-open,udp-open
     fixture "$ROUTED" --es run "$RUN" --es case "$1" --es server "10.0.2.2:${PORTS%,*}" --es do tcp-new,udp-new,name-c,name-api --ei gap "$GAP"
@@ -268,16 +281,34 @@ begin() {
     pause 2
 }
 end() {
-    local pkg
+    local destroyed
     pause 1
     # The check looks from a second and a half after the tunnel is back on, on a made-up device too.
     [ -z "${HANDOVER_QUICK:-}" ] || sleep 2
-    for pkg in "$ROUTED" "$STRAIGHT"; do fixture "$pkg" --es halt "$1"; done
-    # The last lookups end once Android gives them up.
-    within 90 fixture_said "$1" 6 ' total ' || say "$1: the fixtures did not say all they did"
+    halt "$1"
+    # The last lookups end once Android gives them up. A halt can be lost: on Android 12 one app went on sending through the whole next
+    # case, whose quiet moment then never came (run 51343215397).
+    within 45 all_said "$1" || { say "$1: the fixtures are halted once more"; halt "$1"; within 60 all_said "$1"; } ||
+        say "$1: the fixtures did not say all they did"
     note "said $1$(said_since)"
+    destroyed=$(destroyed_since "$BEGAN") || die "Android's log could not be read for the connections it destroyed"
+    note "destroyed $1 $destroyed"
     note "end $1"
     TOOK=$((TOOK + $(flows "$1")))
+}
+halt() { local pkg; for pkg in "$ROUTED" "$STRAIGHT"; do fixture "$pkg" --es halt "$1"; done; }
+all_said() { fixture_said "$1" "$(if alone "$1"; then echo 3; else echo 6; fi)" ' total '; }
+# Whether the straight app alone sends in the case $1, no app going through a tool.
+alone() { case ${DOES[$1]} in spared | busy | quietly | itself) ;; *) return 1 ;; esac; }
+# How often Android's netd destroyed the TCP sockets on an IPv4 address and on an IPv6 one since " @$1", the phone's time in ms: at
+# a setup again it does so where it hears that the old interface lost the tunnel's address before it has the new one in the VPN's
+# network. The IPv4 one goes as the engine closes the old tunnel, the IPv6 one as Android takes the old interface down. From
+# android-16.0.0_r4 on netd does not, and says nothing: check.py judges no run in which this line never came.
+BEGAN=""
+destroyed_since() {
+    ad logcat -d -v epoch -s Netd:I 2>/dev/null | tr -d '\r' |
+        awk -v since="${1# @}" '$1 * 1000 >= since + 0 && /Destroyed [1-9][0-9]* sockets on [0-9]+\./ { four++ }
+            $1 * 1000 >= since + 0 && /Destroyed [1-9][0-9]* sockets on [0-9a-f]*:/ { six++ } END { print four + 0, six + 0 }'
 }
 # What the network part itself says of the stretches without the tunnel in the case, for "Now": each one's cause and length, the
 # newest first; all it holds where its process is another since the case began. Nothing where it was not there to ask.
@@ -326,9 +357,11 @@ do_same() {
 do_together() {
     local before one waited also=com.android.settings
     before=$(setups)
+    # The straight app sends all the while, and is spared for ten minutes, here eight seconds; then the routed one alone, which rests.
+    takes 'quiet-spare 8000$' quiet-spare 8000
     takes "left-out-set $OTHER on$" left-out-set "$OTHER" on quiet
     takes "left-out-set $also on$" left-out-set "$also" on quiet
-    within 25 set_up_since "$before" || say "$1: no quiet moment came: $(net | grep '^left-out-turn' || true)"
+    within 40 set_up_since "$before" || say "$1: no quiet moment came: $(net | grep '^left-out-turn' || true)"
     pause 3
     one=$(($(setups) - before))
     takes "left-out-set $OTHER off$" left-out-set "$OTHER" off next
@@ -352,21 +385,126 @@ do_kept() {
     done
 }
 # The setup that makes the routes whole, after an update, as the network part comes to it itself: five minutes after the update on a
-# phone, here some seconds after Android has told of it, with the screen on all the while. The user's list of apps left out, which
-# waits for the next start, waits on.
+# phone, here some seconds after Android has told of it, with the screen on all the while. The straight app goes on sending, and the
+# routed one lies idle to the engine, whose flows Advanced refuses: for ten minutes, here seconds, every app is spared, then the
+# routed one alone. The user's list of apps left out, which waits for the next start, waits on.
 do_whole() {
-    local before
+    local before at took most=90 least=17000
+    [ -z "${HANDOVER_QUICK:-}" ] || least=2000
     routes_are halves || die "a tunnel set up just after an update has not its routes in halves ($(routes))"
     install_told 60 2>>"$OUT/run.log"
     takes "left-out-set $OTHER on$" left-out-set "$OTHER" on next
     before=$(setups)
+    takes 'quiet-spare 10000$' quiet-spare 10000
     takes 'routes-told 8000$' routes-told 8000
-    within 90 routes_are whole || die "the tunnel's routes were not made whole by themselves"
+    at=$(now_ms)
+    within "$most" routes_are whole || die "the tunnel's routes were not made whole by themselves"
+    took=$(($(now_ms) - at))
+    [ "$took" -ge "$least" ] || die "with an app routed, the tunnel was set up again $took ms after, while another app sent"
     set_up_since "$before" || die "the routes are said to be whole, and the tunnel was not set up again"
     note "event $1 whole"
     grep -q '^left-out-turn next waits true$' <<<"$(net)" || die "the setup for the routes took the list of apps left out with it: $(net | grep '^left-out-turn' || true)"
     pause 2
     takes "left-out-set $OTHER off$" left-out-set "$OTHER" off next
+}
+# No app goes through a tool, and the tunnel's routes are in halves, as the case before left them by an update; else by one more.
+halves_alone() {
+    takes 'chain-stored off$' chain-stored off
+    install_told 60 2>>"$OUT/run.log"
+    ! routes_are halves || return 0
+    say "$1: the routes are whole already: Advanced is updated once more"
+    before_update
+    find_network
+    commit_update
+    within "$BACK_PLAIN" tunnel_anew "$PID" || start_tunnel
+    install_told 60 2>>"$OUT/run.log"
+    routes_are halves || die "a tunnel set up just after an update has not its routes in halves ($(routes))"
+    in_sight
+}
+before_spared() { halves_alone spared; }
+before_busy() { halves_alone busy; }
+before_itself() { halves_alone real-time; }
+before_quietly() { takes 'chain-stored off$' chain-stored off; }
+after_spared() { chained; }
+after_busy() { chained; }
+after_itself() { chained; }
+after_quietly() { chained; }
+quiet_looked() { grep -q '^quiet-moment looked-for$' <<<"$(net)"; }
+# The apps whose bytes the network part counted in five seconds, by UID: who keeps a quiet moment away.
+moving() {
+    local before
+    before=$(net | grep '^activity-app ' || true)
+    pause 5
+    { diff <(echo "$before") <(net | grep '^activity-app ' || true) || true; } | sed -n 's/^> activity-app \([^ ]*\) .*/\1/p' | sort -u | paste -sd' '
+}
+# The setup that makes the routes whole, Android having told of the update in three seconds from now: not while the app sends, which
+# goes on for a while after that; then the app rests, with a connection and a UDP socket open, and goes on once it is over.
+do_spared() {
+    local before at
+    before=$(setups)
+    takes 'quiet-spare 600000$' quiet-spare 600000
+    takes 'routes-told 3000$' routes-told 3000
+    within 60 quiet_looked || die "the network part looks for no quiet moment: $(net | grep -E '^(routes|quiet-moment) ' | paste -sd';' || true)"
+    pause 15
+    ! set_up_since "$before" || die "the tunnel was set up again while an app sent"
+    fixture "$STRAIGHT" --es rest "$1"
+    at=$(now_ms)
+    within 150 routes_are whole || die "no quiet moment came while the app rested; what moved in five seconds: $(moving || true)"
+    note "event $1 spared $(($(now_ms) - at))"
+    fixture "$STRAIGHT" --es resume "$1"
+    pause 3
+}
+# The same with an app that never rests, twenty seconds more being all that the setup waits for it: it comes then, and no sooner.
+do_busy() {
+    local at took most=90 least=20000
+    [ -z "${HANDOVER_QUICK:-}" ] || most=10 least=4000
+    takes 'quiet-spare 20000$' quiet-spare 20000
+    takes 'routes-told 3000$' routes-told 3000
+    at=$(now_ms)
+    within "$most" routes_are whole || die "an app that goes on sending keeps the tunnel's routes in halves"
+    took=$(($(now_ms) - at))
+    [ "$took" -ge "$least" ] || die "the tunnel was set up again while an app sent, $took ms after, before its time"
+    note "event $1 busy $took"
+    pause 3
+}
+# The list of apps left out, changed as the network screen changes it, while no app goes through a tool: one that leaves an app out
+# waits while another sends, and comes once it rests; one that takes the app back, which goes out past Datapavan until then, comes
+# at the end of its time, here fifteen seconds, though the other never rests.
+do_quietly() {
+    local before at rested took most=60 least=14000
+    [ -z "${HANDOVER_QUICK:-}" ] || most=10 least=3000
+    before=$(setups)
+    takes 'quiet-spare 600000$' quiet-spare 600000
+    takes "left-out-set $OTHER on$" left-out-set "$OTHER" on quiet
+    pause 12
+    ! set_up_since "$before" || die "the list was changed while an app sent"
+    fixture "$STRAIGHT" --es rest "$1"
+    at=$(now_ms)
+    within 150 set_up_since "$before" || die "no quiet moment came while the app rested; what moved in five seconds: $(moving || true)"
+    rested=$(($(now_ms) - at))
+    fixture "$STRAIGHT" --es resume "$1"
+    pause 3
+    before=$(setups)
+    takes 'quiet-spare 15000$' quiet-spare 15000
+    takes "left-out-set $OTHER off$" left-out-set "$OTHER" off quiet
+    at=$(now_ms)
+    within "$most" set_up_since "$before" || die "an app that goes on sending keeps one that was taken back outside the tunnel"
+    took=$(($(now_ms) - at))
+    [ "$took" -ge "$least" ] || die "the list was changed while an app sent, $took ms after, before its time"
+    note "event $1 quietly $rested $took"
+    pause 3
+}
+# None of the lab's words: the tunnel of an update makes its routes whole by itself, some five minutes after it, while the app has a
+# connection open and sends nothing. Android may hold the alarm back for some minutes more.
+do_itself() {
+    local at n
+    fixture "$STRAIGHT" --es rest "$1"
+    at=$(now_ms)
+    for n in $(seq 1 90); do ! routes_are whole || break; pause 10; done
+    routes_are whole || die "the tunnel's routes were not made whole by themselves in $(($(now_ms) - at)) ms"
+    note "event $1 itself $(($(now_ms) - at))"
+    fixture "$STRAIGHT" --es resume "$1"
+    pause 3
 }
 # An app with no permission makes a session in which Advanced would be installed, and keeps it open: it must halve no routes, which
 # would let the network beneath reach every app in the VPN (the review of 2026-12-23, C1).
@@ -472,7 +610,7 @@ back() {
 }
 # The one notification that says the VPN is off (Notices.STOPPED), among those shown now: Android's list of the last ones that
 # went holds it too, as another kind of record.
-notified() { grep -qE 'id=7205( |$)' <<<"$(ad shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' | grep "NotificationRecord(.*pkg=$ADVANCED " || true)"; }
+notified() { grep -qE "id=${1:-7205}( |$)" <<<"$(ad shell dumpsys notification --noredact 2>/dev/null | tr -d '\r' | grep "NotificationRecord(.*pkg=$ADVANCED " || true)"; }
 not_notified() { ! notified; }
 # Whether it goes once the tunnel is on again: after a second start in a row it stays for ten seconds.
 notice_goes() { if within 15 not_notified; then note "event $1 notice gone"; else note "event $1 notice left"; fi; }
@@ -534,9 +672,17 @@ observer_ready() {
     install_apk "$ROOT/build/gaps-observer/gaps-observer.apk" || die "the lab's VPN did not install (lab/gaps-observer/build.sh)"
     ad shell appops set "$OBSERVER" ACTIVATE_VPN allow
 }
+# Android 15 said once that the lab's VPN had not the user's consent, given half a second before, just after its install (run
+# 51357545187): it is given again then, and asked again.
 observer_takes() {
-    ad shell am start -n "$OBSERVER/.GapsObserver" --es routes lab --es apps every >/dev/null
-    within 20 observer_up || die "the lab's VPN did not come up"
+    local try
+    for try in 1 2 3; do
+        ad shell am start -n "$OBSERVER/.GapsObserver" --es routes lab --es apps every >/dev/null
+        ! within 10 observer_up || return 0
+        say "the lab's VPN is not up after its start $try: $(ad shell appops get "$OBSERVER" ACTIVATE_VPN 2>&1 | tr -d '\r' | head -1)"
+        ad shell appops set "$OBSERVER" ACTIVATE_VPN allow
+    done
+    die "the lab's VPN did not come up"
 }
 # The slot must stay the lab's VPN's; then that one stops, and Advanced's tunnel must stay off, since $2.
 observer_keeps() {
@@ -599,7 +745,7 @@ do_offon() {
     notice_goes "$1"
 }
 # The network part crashed, and each new process of it in its first moments, by a loop on the emulator, until Android makes none
-# for 12 s: from Android 14 on it then runs no job in that process either. The job that it holds is run, here at once.
+# for 12 s: where it gave the process up for its crashes it runs no job in it either (ADR 0034). The job that it holds is run, here at once.
 EARLY='old=%s; z=" $(pidof zygote64 zygote) "; SECONDS=0; last=0; while [ $((SECONDS - last)) -lt 12 ] && [ $SECONDS -lt 70 ]; do for p in $(pidof %s:network); do case " $old " in *" $p "*) continue;; esac; case "$z" in *" $(($(ps -o PPID= -p $p))) "*) kill -6 $p && echo crashed $p; last=$SECONDS;; esac; old="$old $p"; done; done'
 do_early() {
     local at loop
@@ -641,7 +787,7 @@ crash_network() {
 }
 not_observer() { ! observer_up; }
 # A crash each time the tunnel is up, as a fault that comes back does. Android makes the process again about a second after each,
-# later while memory is short.
+# from Android 13 on later while memory is short.
 do_loop() {
     local at returns=0 wait=45
     [ -z "${HANDOVER_QUICK:-}" ] || wait=4
@@ -720,12 +866,15 @@ before_update() {
     grep -q '^Success' <<<"$(ad shell cmd package install-write -S "$(stat -c %s "$APK")" "$SESSION" base.apk "$UPDATE")" || die "the update could not be written"
     [ "$SDK_INT" -ge 37 ] || within 15 routes_are halves || die "an update is being installed, and the tunnel's routes are not in halves"
 }
+commit_update() {
+    grep -q '^Success' <<<"$(ad shell cmd package install-commit "$SESSION")" || die "Advanced could not be updated"
+    ad shell rm -f "$UPDATE" || true
+}
 do_update() {
     local at
     at=$(now_ms)
     find_network
-    grep -q '^Success' <<<"$(ad shell cmd package install-commit "$SESSION")" || die "Advanced could not be updated"
-    ad shell rm -f "$UPDATE" || true
+    commit_update
     note "event $1 update"
     back "$1" "$at" "$PID"
 }
@@ -739,6 +888,51 @@ ask() {
     within 40 fixture_said "$1" 1 'kind=answers' || say "$1: the fixture did not say whether it was answered"
     ad shell dumpsys activity service "$NETWORK_SERVICE" dns-strict on dns-only on >/dev/null
     note "filter $1 $(filter_of)"
+    # After an update the network part asks by itself, ten seconds after its tunnel's start.
+    case $1 in update | update-on) if within 40 own_filter_since 0; then note "own-asked $1 itself"; else note "own-asked $1 never"; fi ;; esac
+    note "own-filter $1 $(own_filter)"
+}
+# The network part's own test of whether Android's filter holds Advanced (OwnFilter.kt), asked now: what it says, "silent" where it
+# has not answered. A yes is asked for again two seconds later, before it is said to the user.
+own_filter_asked() { net | sed -n 's/^own-filter asked \([0-9]*\) .*/\1/p'; }
+own_filter_since() { [ "$(own_filter_asked)" -gt "$1" ]; }
+own_filter() {
+    local before
+    before=$(own_filter_asked)
+    takes 'own-filter-ask asked$' own-filter-ask
+    within 20 own_filter_since "$before" || { echo silent; return; }
+    pause 5
+    net | sed -n 's/^own-filter asked [0-9]* said \([a-z-]*\) .*/\1/p'
+}
+# Android's fault, as an install that is told late brings it by chance (run 51109419413): its connectivity service hears of Advanced's
+# install while the tunnel is up. It hears of installs by a broadcast of Android's, which root may send too (`PermissionMonitor` from
+# 12 on, `ConnectivityService` itself on 10 and 11). Where that brings nothing on Android 10, netd is given what the service would
+# give it (INetd.firewallAddUidInterfaceRules, the 91st call of that version's INetd.aidl), and the run says so.
+filter_holds() { [ "$(filter_of)" = held ]; }
+cut_off() {
+    local tun told wait=15
+    # A made-up device that tells nothing is not waited for: the fixtures' flows of those seconds are too many for Android 10.
+    [ -z "${HANDOVER_QUICK:-}" ] || wait=2
+    told=$(ad shell su 0 am broadcast -a android.intent.action.PACKAGE_ADDED -d "package:$ADVANCED" --ei android.intent.extra.UID "$UID_ADVANCED" \
+        -p android 2>&1 | tr -d '\r' | tail -1) || true
+    ! within "$wait" filter_holds || return 0
+    [ "$SDK_INT" = 29 ] || return 1
+    say "the broadcast brought no filter on Android 10 (${told:-no answer}): netd is given its rule"
+    # Its shell may not ask the kernel for the links (run 51343887079).
+    tun=$(ad shell su 0 ip -o link show | sed -n 's/^[0-9]*: \(tun[0-9]*\): <[^>]*UP.*/\1/p' | head -1)
+    ad shell su 0 service call netd 91 s16 "$tun" i32 1 i32 "$UID_ADVANCED" >>"$OUT/run.log" 2>&1 || true
+    within 15 filter_holds
+}
+do_cut() {
+    local before after shown=nothing
+    before=$(own_filter)
+    cut_off || die "the fault was not brought: Android's filter does not hold Advanced ($(filter_of))"
+    after=$(own_filter)
+    ! notified 7207 || shown=notice
+    note "event $1 cut $before $after $shown"
+    # What run.sh does after a case that leaves the filter held: the emulator is started anew.
+    note "filter $1 held"
+    pause 3
 }
 # As scripts/adb-ui.sh's keep_filter reads it: the connectivity service prints the map by UID from Android 13, netd before,
 # whom Android's policy lets root alone ask, not the shell. An image whose kernel gives Android no BPF has no such filter.
@@ -777,7 +971,7 @@ install_settled() {
 }
 
 # What a case needs before it begins, with the tunnel as a user or Android starts it: the tunnel up, and its routes whole, which an
-# install of the case before left in halves; the case that makes them whole needs them so.
+# install of the case before left in halves; the cases that make them whole need them so.
 ready() {
     if ! tunnel_up; then
         say "$1: the tunnel is off before it: it is started by hand"
@@ -785,7 +979,7 @@ ready() {
         in_sight
     fi
     case ${DOES[$1]} in death | offon | loop | unkept | early | wiped | held) [ "$1" = death-again ] || install_settled "$1" ;; esac
-    [ "${DOES[$1]}" = whole ] || routes_are whole || make_whole
+    case ${DOES[$1]} in whole | spared | busy | itself) ;; *) routes_are whole || make_whole ;; esac
 }
 the_case() {
     case ${PHASE[$1]} in plain | always-on) ready "$1" ;; esac
@@ -826,7 +1020,7 @@ one() {
     if [ "$code" != 0 ]; then
         grep -q "^broke $1 " "$OUT/run.txt" || note "broke $1 a command of the run failed (run.log)"
         sound_again "$1"
-    elif [ "${PHASE[$1]}" = plain ] && grep -qx "filter $1 held" "$OUT/run.txt"; then
+    elif [ "${PHASE[$1]}" = plain ] && grep -qx "filter $1 held" "$OUT/run.txt" && ! { [ "$1" = cut-off ] && wanted always-on; }; then
         say "Android holds Advanced under its ingress filter after $1: the emulator is started anew"
         # shellcheck disable=SC2086
         restart $STARTED

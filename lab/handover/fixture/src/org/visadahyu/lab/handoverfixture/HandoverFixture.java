@@ -37,6 +37,13 @@ public final class HandoverFixture extends Activity {
             HandoverTraffic.halt(halt);
             return;
         }
+        for (String word : new String[] {"rest", "resume"}) {
+            String of = intent.getStringExtra(word);
+            if (of != null) {
+                HandoverTraffic.rest(of, word.equals("rest"));
+                return;
+            }
+        }
         String run = intent.getStringExtra("run");
         String ask = intent.getStringExtra("ask");
         if (run != null && ask != null) {

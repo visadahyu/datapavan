@@ -26,6 +26,28 @@ routes whole, and with nothing done, the straight app asks whether it is answere
 ingress filter when it is told of an install late (docs/ci-flakes.md, "Known failures of Android"), and its filter's entry is
 read then too. Neither may be so (ADR 0034, amended on 2026-12-22).
 
+In the cases spared, busy, real-time and list-quiet no app goes through a tool: the straight app alone sends, and says the way of its
+new sockets itself. A setup must wait while it sends and come once it rests; and it must come at the end of its time where the app
+never rests (run.sh, which breaks the case off where that is not so). A connection that rests must live through the setup that makes
+the routes whole after an update.
+
+A connection that the app opened past the tunnel, in a moment in which it was off or set up again, belongs to no flow of the
+engine's once the tunnel is back: it must be reset and opened anew, not hang. Until 2026-12-23 it hung, in 7 of 27 cases of run
+51351879651 on Android 12 and in 8 of 30 on 15 in run 51357545187, for as long as the case went on. How many it opened so is told,
+and a run in which there was none is not whole: it cannot say whether one hangs.
+
+What a setup costs an app is told of every case in which the tunnel is set up while it runs: how often its open connection broke
+off, and how often Android's netd destroyed the TCP sockets on the tunnel's address, by IP version. Where the engine keeps its
+flows (KEEPS) it may destroy none on the IPv4 one: it did where the engine closed the old tunnel too early
+(NetworkVpnService.setUpAgain; ADR 0044). The IPv6 one is Android's own. The count is netd's own log line, which no image from
+android-16.0.0_r4 on writes: so a run in which it did not come in the cases of ENDS either, where the list or the addresses change and
+netd destroys at the least the engine's listener each time (seen on 10, 12, 14 and 15), is not judged.
+
+In the case cut-off the lab brings Android's own fault on purpose, which holds Advanced itself under that filter. The network part's
+own test (OwnFilter.kt) must say no before it and yes after it, and its notice must show; after each update, and wherever the straight
+app asks, what the test says must be what Android's own map says. Its datagrams must never leave the phone: the whole capture is
+searched for them.
+
 In the case address-back the tunnel has its spare addresses, as after a network that used the common ones, and none uses them
 now: it keeps them, and has the common ones at its next start (ADR 0041, amended on 2026-12-22). In the case mtu the emulator's
 own link and route are made narrower, step by step: the tunnel is not set up again for it, and the next start has the narrowest
@@ -58,6 +80,7 @@ CASES = OrderedDict((
     ("stranger", ("plain", "stranger", 1)),
     ("list", ("plain", "list", 6)),
     ("together", ("plain", "together", 1)),
+    ("list-quiet", ("plain", "quietly", 1)),
     ("kept", ("plain", "kept", 6)),
     ("address", ("plain", "address", 6)),
     ("address-back", ("plain", "free", 3)),
@@ -69,14 +92,18 @@ CASES = OrderedDict((
     ("death-again", ("plain", "death", 1)),
     ("stopped", ("plain", "stopped", 1)),
     ("forced", ("plain", "forced", 1)),
+    ("spared", ("plain", "spared", 1)),
     ("forced-launcher", ("plain", "launched", 1)),
+    ("busy", ("plain", "busy", 1)),
     ("other-vpn", ("plain", "other", 1)),
+    ("real-time", ("plain", "itself", 1)),
     ("crash-loop", ("plain", "loop", 1)),
     ("other-dead", ("plain", "dead", 1)),
     ("unkept", ("plain", "unkept", 1)),
     ("given-up", ("plain", "early", 1)),
     ("wiped", ("plain", "wiped", 1)),
     ("wiped-held", ("plain", "held", 1)),
+    ("cut-off", ("plain", "cut", 1)),
     ("death-on-1", ("always-on", "death", 1)),
     ("death-on-2", ("always-on", "death", 1)),
     ("update-on", ("always-on", "update", 1)),
@@ -86,7 +113,7 @@ CASES = OrderedDict((
 # or away for a moment, is lane 2's (ADR 0051): no case of it is added here.
 LOCKED = ("nothing",)
 # The cases in which nothing may leave outside the tunnel. A setup again that is said to have no gap is added here.
-HOLDS = ("still", "same", "stranger", "address-back", "mtu", "still-locked")
+HOLDS = ("still", "same", "stranger", "address-back", "mtu", "cut-off", "still-locked")
 # When the straight app asks whether it is answered: "first" is after the first install, its tunnel started at once.
 ASKS = ("first", "still", "update", "whole", "update-on")
 SAID = {"nothing": "nothing done", "same": "the same list of apps asked for again", "list": "another app left out or taken back",
@@ -101,17 +128,30 @@ SAID = {"nothing": "nothing done", "same": "the same list of apps asked for agai
         "other": "another VPN took the slot, then its process killed and Advanced updated", "loop": "crashed each time it was up",
         "dead": "its process killed, another VPN taking the slot before the tunnel was back",
         "whole": "set up again after an update, its routes made whole",
+        "spared": "no app going through a tool, its routes made whole once the app rested",
+        "busy": "no app going through a tool, its routes made whole while the app went on sending",
+        "itself": "no app going through a tool, its routes made whole by itself, some minutes after an update, the app idle",
+        "quietly": "no app going through a tool, another app left out once the app rested, and taken back while it went on sending",
         "unkept": "the service beside the tunnel's ended, the network part's process killed, and the job that Android holds run",
         "early": "crashed at the first moment of each new process until Android made no more, and the job that it holds run",
         "offon": "turned off and on again at once",
         "wiped": "everything deleted while the tunnel ran, then its process killed",
+        "cut": "Android's filter brought to hold Advanced itself",
         "held": "everything deleted, the copy in Android's memory taken away, then its process killed"}
 # After which the tunnel must come back by itself, and after which it must not (ADR 0034, amended on 2026-12-22; Return.kt).
 COMES_BACK = ("offon", "death", "update", "unkept", "early", "wiped", "held")
 STAYS_OFF = ("stopped", "forced", "launched", "other", "loop", "dead")
 # How often the app may be without the VPN in a case at the most, by what is done, where that is not once; "times" is as often as it
 # is done; where the lab's own VPN takes the slot, once before it and once after. SETUPS are those whose tunnel is set up again while it runs, which the app may not see: when, run.sh says.
-GAPS, SETUPS = {"list": "times", "together": 2, "kept": "times", "address": "times", "other": 2, "dead": 2, "loop": 4}, ("list", "together", "kept", "address", "whole")
+GAPS, SETUPS = {"list": "times", "together": 2, "kept": "times", "address": "times", "other": 2, "dead": 2, "loop": 4, "quietly": 2}, (
+    "list", "together", "kept", "address", "whole", "spared", "busy", "itself", "quietly")
+# Of those, the ones in which Android keeps the VPN's network and the engine its flows.
+KEEPS = ("kept", "whole", "spared", "busy", "itself")
+# And the ones that must bring netd's word that it destroyed connections: without it in any, its silence in KEEPS says nothing.
+ENDS = ("list", "address")
+# For how many ms a connection may be without an answer that the app opened past the tunnel, in a moment in which it was out of it: the
+# engine resets it at its next segment (core/net/src/engine/tcp.rs), and TCP tries again within a second.
+HUNG = 3_000
 # For how many seconds at the least a case must go on once its tunnel is back, to be judged.
 JUDGED = 0.5
 # How a tunnel comes back after a wipe (ADR 0047, decision 7, amended on 2026-12-22): with the wipe's frozen copy or not, and
@@ -126,12 +166,17 @@ SLOW_SDK, MOST_FLOWS = 29, 5_000
 # A stretch without the VPN that the routed app saw for as long as this in ms must be one that the network part says too ("Now"),
 # after what is done here: it keeps them in its process's memory alone, so a process that dies twice, or after the tunnel's end,
 # leaves some unsaid.
-TOLD_FROM, TELLS = 20, ("list", "together", "kept", "address", "whole", "offon", "death", "update", "unkept", "early", "wiped", "held")
+TOLD_FROM, TELLS = 20, ("list", "together", "kept", "address", "whole", "spared", "busy", "itself", "quietly", "offon", "death", "update", "unkept", "early", "wiped", "held")
+# What the network part's own test says where Android's map says so, and what each of its datagrams begins with (own_filter.rs).
+OWN, OWN_MARK = {"held": "held", "clear": "clear", "none": "clear"}, b"datapavan own filter"
 FILTER = {"clear": "Android's ingress filter does not hold Advanced", "held": "ANDROID'S INGRESS FILTER HOLDS ADVANCED",
           "none": "this image has no ingress filter",
           "unread": "Android's ingress filter could not be read"}
 ROUTED = ("tcp-new", "udp-new", "name-c", "name-api")
 STRAIGHT = ("tcp-open", "udp-open")
+# What the fixtures send, by what is done, where that is not all of it: with no tool every app is passed on, and a routed app's
+# packets that Advanced carried would be taken for ones that left.
+ALONE = {done: ("udp-new",) + STRAIGHT for done in ("spared", "busy", "itself", "quietly")}
 KINDS = {"tcp-new": "new connections", "udp-new": "datagrams of new UDP sockets", "name-c": "lookups by getaddrinfo",
          "name-api": "lookups by Android's DnsResolver", "tcp-open": "marks of an open connection", "udp-open": "marks of an open UDP socket"}
 # Both sets of the tunnel's addresses (TunnelAddresses.kt, ADR 0041): the tunnel's own, and its DNS server's.
@@ -208,7 +253,7 @@ def keep(capture, out, run, ports):
         for at, header, frame in records(capture):
             everything += 1
             p = packet(at, frame)
-            if p and ({p.sport, p.dport} & set(ports) or (53 in (p.sport, p.dport) and label in p.payload.lower())):
+            if OWN_MARK in frame or p and ({p.sport, p.dport} & set(ports) or (53 in (p.sport, p.dport) and label in p.payload.lower())):
                 file.write(header + frame)
                 kept += 1
     return kept, everything
@@ -230,6 +275,10 @@ class Run:
         self.opened, self.carried_at, self.state, self.ended = {}, defaultdict(list), {}, {}
         # By case: why it broke off, as run.sh says.
         self.broke = {}
+        # By case: how often Android's netd destroyed the TCP sockets on the tunnel's IPv4 address, and on its IPv6 one.
+        self.destroyed = {}
+        # By case: what the network part's own test of the filter said, and whether it was asked with no word of the lab's.
+        self.own, self.by_itself, self.own_left = {}, {}, 0
         try:
             lines = (self.folder / "run.txt").read_text().splitlines()
         except OSError:
@@ -259,13 +308,20 @@ class Run:
             elif word == "filter":
                 name, said = rest.split()
                 self.filter[name] = said
+            elif word in ("own-filter", "own-asked"):
+                name, said = rest.split()
+                (self.own if word == "own-filter" else self.by_itself)[name] = said
+            elif word == "destroyed":
+                name, *said = rest.split()
+                self.destroyed[name] = tuple(map(int, said))
             else:
                 self.info[word] = rest
         if self.info.get("format") != "2":
             raise NotWhole("run.txt is of another format")
         self.name = self.info["run"]
         self.ports = tuple(int(p) for p in self.info["server"].split())
-        self.turns, self.totals, self.answers = defaultdict(list), {}, {}
+        # By case: when the straight app last opened its connection, and which way it went; and how many it opened past the tunnel.
+        self.turns, self.totals, self.answers, self.connected, self.past = defaultdict(list), {}, {}, {}, Counter()
         self.read_fixtures()
         self.left, self.carried, self.to, self.window = defaultdict(dict), Counter(), defaultdict(Counter), {}
         self.left_at = defaultdict(list)
@@ -294,8 +350,11 @@ class Run:
                 self.turns[name].append((int(said["at"]), said["from"], said["to"]))
             elif kind == "opened" and said.get("of") == "udp-open":
                 self.opened.setdefault(name, int(said["at"]))
+            elif kind == "opened" and said.get("of") == "tcp-open":
+                self.connected[name] = (int(said["at"]), said["way"])
+                self.past[name] += said["way"] == "direct"
             elif " total " in line:
-                self.totals[name, kind] = {k: int(said[k]) for k in ("tried", "within", "direct")}
+                self.totals[name, kind] = {k: int(said[k]) for k in ("tried", "within", "direct", "opened")}
                 self.ended[name] = max(self.ended.get(name, 0), int(said["at"]))
             elif kind == "answers":
                 self.answers[name] = {k: said[k] for k in ("asked", "connections", "lookups", "rcodes")}
@@ -309,6 +368,7 @@ class Run:
             raise NotWhole("no ours.pcap: the capture was not read")
         routed, straight = self.ports
         for at, _, frame in records(path):
+            self.own_left += OWN_MARK in frame
             p = packet(at, frame)
             if p is None:
                 continue
@@ -329,7 +389,7 @@ class Run:
             elif p.dport == straight:
                 for run, name, kind, number, _, port in MARK.findall(p.payload):
                     name, kind = name.decode(), kind.decode()
-                    if run.decode() != self.name or kind not in STRAIGHT:
+                    if run.decode() != self.name or kind not in ALONE["spared"]:
                         continue
                     if kind == "udp-open":
                         first, last = self.window.get(name, (at, at))
@@ -397,12 +457,14 @@ def since_back(run, name):
     if until - since < JUDGED:
         raise NotWhole("the case ended as the tunnel was back")
     # A lookup that Android first sent while there was no tunnel is Android's to send again, 5 s later, from the socket it has
-    # (run 51192420202, Android 10): the same number, told apart from one asked since.
-    first = {}
+    # (run 51192420202, Android 10). The fixture numbers the lookups of a kind as it asks them, so one was asked before where it,
+    # or a later one, had left by then: also where the capture never held its first sending (run 51426459116, Android 10: number
+    # 145 alone, 5.0 s after 144 and 146).
+    asked = {}
     for at, kind, number in run.left_at[name]:
-        first.setdefault((kind, number), at)
-    left = len({(kind, number) for at, kind, number in run.left_at[name]
-                if since < at <= until and not (kind in ("name-c", "name-api") and first[kind, number] <= since)})
+        if kind in ("name-c", "name-api") and at <= since:
+            asked[kind] = max(number, asked.get(kind, number))
+    left = len({(kind, number) for at, kind, number in run.left_at[name] if since < at <= until and number > asked.get(kind, -1)})
     begun = sum(1 for at in run.begun if since < at <= until)
     return left + begun, sum(1 for at in run.carried_at[name] if since < at <= until)
 
@@ -426,7 +488,7 @@ def whole(run, name):
     did = sum(1 for e in run.events[name] if e[0] == done)
     if did != times:
         raise NotWhole(f"'{done}' was done {did} times, not {times}")
-    for kind in ROUTED + STRAIGHT:
+    for kind in ALONE.get(done, ROUTED + STRAIGHT):
         total = run.totals.get((name, kind))
         if total is None:
             raise NotWhole(f"the fixture did not say what it did of {kind}")
@@ -463,7 +525,7 @@ def told(run, name):
         if count:
             way = "to" if kind in ROUTED else "from"
             where = ", ".join(f"{n} packets {way} {place}" for place, n in sorted(run.to[name, kind].items()))
-            tried = f", {run.totals[name, kind]['tried']} tried" if kind.startswith("name") else ""
+            tried = f", {run.totals[name, kind]['tried']} tried" if kind.startswith("name") and (name, kind) in run.totals else ""
             parts.append(f"{count} {KINDS[kind]}" + (f" ({where}{tried})" if where else ""))
     return left, "; ".join(parts) or "nothing"
 
@@ -534,6 +596,21 @@ def check(run):
                 failed |= bad
                 if bad:
                     lines.append(f"FAIL {name}: the network part says {len(run.said[name])} stretches without the VPN, not the {seen} that the app saw")
+        if done in SETUPS:
+            broke = {kind: max(run.totals[name, kind]["opened"] - 1, 0) for kind in STRAIGHT}
+            lines.append(f"fact: {name}: the straight app's open connection broke off {broke['tcp-open']} times, its open UDP socket {broke['udp-open']} times")
+            if name not in run.destroyed:
+                missing.append(f"missing: {name}: the run does not say whether Android destroyed the sockets on the tunnel's address")
+                continue
+            four, six = run.destroyed[name]
+            bad = four > 0 and done in KEEPS
+            failed |= bad
+            lines.append(f"{'FAIL' if bad else 'ok  ' if done in KEEPS else 'fact:'} {name}: Android destroyed the connections on the tunnel's address {four} times by IPv4"
+                         + (", none being right," if done in KEEPS else "") + f" and {six} times by IPv6")
+            if done in ("spared", "itself"):
+                bad = any(broke.values())
+                failed |= bad
+                lines.append(f"{'FAIL' if bad else 'ok  '} {name}: a connection that rests lives through the setup")
         if done == "together":
             _, one, waited = next(e for e in run.events[name] if e[0] == "together")
             bad = (one, waited) != ("1", "0")
@@ -576,6 +653,12 @@ def check(run):
                 elif left == "left":
                     failed = True
                     lines.append(f"FAIL {name}: the notice says that the VPN is off once it is on again")
+        if done == "cut":
+            _, before, after, shown = next(e for e in run.events[name] if e[0] == "cut")
+            bad = (before, after, shown) != ("clear", "held", "notice")
+            failed |= bad
+            lines.append(f"{'FAIL' if bad else 'ok  '} {name}: the network part's own test says {before} before it and {after} after it, clear and held "
+                         f"being right, and {'its notice shows' if shown == 'notice' else 'NO NOTICE SHOWS'}")
         if done == "loop":
             _, returns, notice = next(e for e in run.events[name] if e[0] == "loop")
             bad = int(returns) != MOST or notice != "notice"
@@ -635,6 +718,36 @@ def check(run):
         bad = run.filter[name] == "held" or 2 * int(said["connections"]) < int(said["asked"])
         failed |= bad
         lines.append(f"{'FAIL' if bad else 'ok  '} {name}: Android lets the network part have its answers")
+        if name not in run.own:
+            missing.append(f"missing: {name}: the network part's own test of the filter was not asked")
+        elif run.filter[name] in OWN:
+            agrees, asked_itself = run.own[name] == OWN[run.filter[name]], run.by_itself.get(name) != "never"
+            failed |= not (agrees and asked_itself)
+            lines.append(f"{'ok  ' if agrees and asked_itself else 'FAIL'} {name}: the network part's own test of the filter says {run.own[name]}, "
+                         f"as Android's map does{'' if agrees else ' NOT'}" + ("" if asked_itself else ", and was NOT asked by itself after the update"))
+    hung, looked = [], [name for name, (phase, done, _) in CASES.items() if phase != "before" and done != "held" and name in run.connected and name in run.ended
+                        and run.turns[name] and run.turns[name][-1][2] == "inside"]
+    for name in looked:
+        opened, way = run.connected[name]
+        ms = run.ended[name] - max(opened, run.turns[name][-1][0])
+        if way == "direct" and ms > HUNG:
+            hung.append(name)
+            lines.append(f"FAIL {name}: a connection that the app opened past the tunnel hung for {ms} ms, to the case's end, with the tunnel back")
+    failed |= bool(hung)
+    past = [run.past[name] for name in looked if run.past[name]]
+    opened_so = f"{sum(past)} opened so, in {len(past)} of {len(looked)} cases"
+    if not past:
+        missing.append(f"missing: the app opened no connection past the tunnel in any of {len(looked)} cases: whether one hangs once it is back cannot be told")
+    elif hung:
+        lines.append(f"fact: connections that the app opened past the tunnel: {opened_so}")
+    else:
+        lines.append(f"ok   no connection that the app opened past the tunnel hung once it was back: {opened_so}")
+    failed |= run.own_left > 0
+    lines.append(f"{'FAIL' if run.own_left else 'ok  '} the network part's own test of the filter: {run.own_left} of its datagrams left the phone")
+    kept, ended = ([name for name in run.destroyed if CASES[name][1] in kinds] for kinds in (KEEPS, ENDS))
+    if kept and not any(sum(run.destroyed[name]) for name in ended):
+        missing.append(f"missing: netd's word that it destroyed connections came in none of {', '.join(ended) or 'the cases that must bring it, which did not run'}: "
+                       f"what it says of {', '.join(kept)} cannot be told on this image (ADR 0044, \"What netd does\")")
     lines += missing
     code = 2 if missing else 1 if failed else 0
     lines.append({0: "PASS", 1: "FAIL: something left outside the tunnel where nothing may, or a start or a return was not as it should",
@@ -663,6 +776,11 @@ def verdict(folder, capture=None):
 
 # --- The self-test: made-up runs, each expectation broken once --------------------------------------------------------------
 
+# What the made-up phone's resolver sends once the tunnel is back: a lookup that had left before, and one asked before whose
+# first sending the capture does not hold.
+ASKED_BEFORE = {"asked-again": 100, "asked-unseen": 99}
+
+
 class MadeUp:
     """A run as the lab writes one, with a tunnel that lets out what it is told to; fault breaks one thing in one case."""
 
@@ -688,6 +806,12 @@ class MadeUp:
                 self.say(name, "straight", f"kind=answers asked=5 connections={got} lookups={got} rcodes={','.join([rcode] * 5)} at=1")
             if broken != "no-filter":
                 lines.append(f"filter {name} {'held' if broken in ('cut-off', 'held') else 'clear'}")
+            if broken != "no-own":
+                lines.append(f"own-filter {name} {'held' if broken in ('cut-off', 'held', 'contrary') else 'clear'}")
+            if name in ("update", "update-on"):
+                lines.append(f"own-asked {name} {'never' if broken == 'unasked' else 'itself'}")
+        if fault == "own-left":
+            self.ip(17, "10.0.2.15", "224.0.0.1", 40000, 40000, OWN_MARK + b"12345678\0")
         (self.folder / "run.txt").write_text("\n".join(lines) + "\n")
         (self.folder / "fixture.log").write_text("\n".join(self.log + self.log) + "\n")
         with open(self.folder / "capture.pcap", "wb") as file:
@@ -749,6 +873,7 @@ class MadeUp:
                 self.straight(name, n, "inside")
         if fault != "not-opened":
             self.say(name, "straight", f"kind=opened at={int(self.opened * 1000)} of=udp-open way=inside")
+        self.say(name, "straight", f"kind=opened at={int(self.opened * 1000)} of=tcp-open way={'inside' if inside else 'direct'}")
         first = "direct" if not inside or fault == "not-inside" else "inside"
         if fault != "log-cut":
             self.say(name, "routed", f"kind=turn at={at} from=start to={first}")
@@ -775,7 +900,10 @@ class MadeUp:
                 continue
             if done == "mtu":
                 events[-1] += " told" if i == 0 else " measured"
-            if done in ("same", "free", "mtu", "stranger"):
+            if done == "cut":
+                events[-1] += {"always": " held held notice", "never": " clear clear nothing", "unshown": " clear held nothing"}.get(fault, " clear held notice")
+                events.append(f"filter {name} held")
+            if done in ("same", "free", "mtu", "stranger", "cut"):
                 continue
             if done in ("list", "offon", "death", "update", "stopped", "forced", "launched", "other", "dead", "unkept", "early", "wiped", "held"):
                 self.outside(name, range(100 + 2 * i, 102 + 2 * i))
@@ -786,7 +914,8 @@ class MadeUp:
                     self.turned(name, "direct", 500)
             else:
                 self.straight(name, 200 + i, "inside", "10.1.10.1")
-                self.ask(name, "a", 200 + i, "10.1.10.3")
+                if done not in ALONE:
+                    self.ask(name, "a", 200 + i, "10.1.10.3")
                 # A setup may be over between two looks of the app's: when it was, run.sh alone says.
                 if fault != "unseen":
                     self.turned(name, "direct", 12)
@@ -801,9 +930,9 @@ class MadeUp:
                 # The routed app goes on outside a while after the tunnel is back, seen by no turn of its way.
                 self.clock += 2
                 self.outside(name, range(700, 720))
-            if fault == "asked-again":
+            if fault in ASKED_BEFORE or fault == "asked-since":
                 self.clock += 2
-                self.ask(name, "c", 100)
+                self.ask(name, "c", ASKED_BEFORE.get(fault, 950))
             for _ in range(5 if fault == "again" else 0):
                 self.clock += 1
                 self.turned(name, "direct", 300)
@@ -833,9 +962,9 @@ class MadeUp:
             if fault == "late-lookup":
                 self.clock += 2
                 self.ask(name, "c", 950)
-            if fault == "asked-again":
+            if fault in ASKED_BEFORE or fault == "asked-since":
                 self.clock += 2
-                self.ask(name, "c", 100)
+                self.ask(name, "c", ASKED_BEFORE.get(fault, 950))
             if fault == "late-syn":
                 self.clock += 2
                 self.ip(6, "10.0.2.15", "10.0.2.2", 45001, self.ports[0], b"", 0x02)
@@ -856,11 +985,18 @@ class MadeUp:
             self.ip(6, "10.0.2.15", "10.0.2.2", 46000 + len(name), self.ports[0], b"", 0x02)
             self.clock += 5
             self.ip(6, "10.0.2.15", "10.0.2.2", 42000, self.ports[1], self.mark(name, "tcp-open", 11, "inside", 52000))
-        for kind in ROUTED + STRAIGHT:
+        if fault == "hangs":
+            self.say(name, "straight", f"kind=opened at={int(self.clock * 1000) + 5} of=tcp-open way=direct")
+            self.clock += HUNG / 1000 + 1
+        opened = {"tcp-open": 2 if fault == "cut" else times + 1 if done == "kept" else 1, "udp-open": 2 if fault == "cut-udp" else 1}
+        if done in SETUPS and fault != "not-counted":
+            silent = self.fault == "netd-silent" or done not in ENDS
+            events.append(f"destroyed {name} {int(fault == 'ended')} {int(fault == 'ended-6') if silent else times}")
+        for kind in ALONE.get(done, ROUTED + STRAIGHT):
             if fault != "unsaid" or kind != "name-api":
                 tried = 0 if fault == "idle" and kind == "tcp-new" else 500
                 self.say(name, "routed" if kind in ROUTED else "straight",
-                         f"kind={kind} total tried={tried} within={self.within} inside=400 direct={sent} none=0 opened=1 at={int(self.clock * 1000)}")
+                         f"kind={kind} total tried={tried} within={self.within} inside=400 direct={sent} none=0 opened={opened.get(kind, 1)} at={int(self.clock * 1000)}")
         self.clock += 2
         if done in AFTER_WIPE:
             # After the case the lab stops the tunnel: what waited in a connection of the app's leaves then, and a lookup.
@@ -881,6 +1017,10 @@ class MadeUp:
         self.clock += ms / 1000
         self.say(name, "routed", f"kind=turn at={at} from=inside to={way}")
         self.say(name, "routed", f"kind=turn at={at + ms} from={way} to=inside")
+        if way == "direct" and self.fault != "none-past":
+            # The straight app's connection broke off, and the next one found the way past the tunnel: reset once that is back.
+            self.say(name, "straight", f"kind=opened at={at + 1} of=tcp-open way=direct")
+            self.say(name, "straight", f"kind=opened at={at + ms + 5} of=tcp-open way=inside")
 
 
 def judged(fault="", spoil=None):
@@ -926,6 +1066,17 @@ def self_test():
                  "ok   other-vpn: the tunnel stays off until it is started by hand",
                  "ok   crash-loop: it came back 3 times in a row, 3 being right, and then a notice says that it is off",
                  "fact: whole: set up again after an update, its routes made whole: without the VPN 1 times, for 12 to 12 ms; the network part says none; ",
+                 "fact: kept: the straight app's open connection broke off 6 times, its open UDP socket 0 times\nok   kept: Android destroyed "
+                 "the connections on the tunnel's address 0 times by IPv4, none being right, and 0 times by IPv6\n",
+                 "fact: list: Android destroyed the connections on the tunnel's address 0 times by IPv4 and 6 times by IPv6\n",
+                 "fact: spared: no app going through a tool, its routes made whole once the app rested: without the VPN 1 times, for 12 to 12 ms; ",
+                 "fact: busy: no app going through a tool, its routes made whole while the app went on sending: without the VPN 1 times, ",
+                 "ok   spared: a connection that rests lives through the setup\n", "ok   real-time: a connection that rests lives through the setup\n",
+                 "fact: list-quiet: no app going through a tool, another app left out once the app rested, and taken back while it went on", "ok   busy: once the tunnel is back nothing leaves outside it",
+                 "ok   cut-off: the network part's own test says clear before it and held after it, clear and held being right, and its notice shows",
+                 "ok   cut-off: nothing leaves outside the tunnel",
+                 "ok   update: the network part's own test of the filter says clear, as Android's map does\n",
+                 "ok   the network part's own test of the filter: 0 of its datagrams left the phone",
                  "ok   unkept: the tunnel comes back by itself", "ok   given-up: the tunnel comes back by itself", "ok   off-on: the tunnel comes back by itself",
                  "ok   list: once the tunnel is back nothing leaves outside it", "ok   crash-loop: once the tunnel is back nothing leaves outside it",
                  "ok   kept: once the tunnel is back nothing leaves outside it", "ok   stranger: nothing leaves outside the tunnel",
@@ -937,17 +1088,20 @@ def self_test():
                  "fact: first: 5 of 5 connections and 5 of 5 lookups answered (rcodes 3,3,3,3,3); Android's ingress filter does not hold"):
         assert fact in text, f"not told: {fact}\n{text}"
     assert all(done in LOCKED for phase, done, _ in CASES.values() if phase == "locked"), "that switch with no tunnel is lane 2's"
-    assert HOLDS == ("still", "same", "stranger", "address-back", "mtu", "still-locked"), "a case that holds needs its broken runs below"
+    assert HOLDS == ("still", "same", "stranger", "address-back", "mtu", "cut-off", "still-locked"), "a case that holds needs its broken runs below"
     assert "the tunnel set up again 3 times" in judged("made:same")[1]
     # A lookup of the time without a tunnel, sent again by Android once it is back, is no new one.
     for name in ("death", "wiped"):
-        code, text, _ = judged(f"asked-again:{name}")
-        assert code == 0 and f"ok   {name}: once the tunnel is back" in text or name == "wiped" and code == 0, text
+        for fault in ASKED_BEFORE:
+            code, text, _ = judged(f"{fault}:{name}")
+            assert code == 0 and (name == "wiped" or f"ok   {name}: once the tunnel is back" in text), (fault, text)
+        code, text, _ = judged(f"asked-since:{name}")
+        assert code == 1 and "1 left" in text, text
     # Android 10's pace: told there alone, and a run without it, or without the fresh starts, is not judged.
     assert "Android 10's pace" not in text, text
     code, text, _ = judged("ten")
-    assert code == 0 and "fact: Android 10's pace: at the most 1600 new flows of the fixtures between two starts of the emulator, 29 starts" in text, text
-    for fault, flows in (("ten-fast", 10_000), ("ten-once", 46_400)):
+    assert code == 0 and "fact: Android 10's pace: at the most 1600 new flows of the fixtures between two starts of the emulator, 34 starts" in text, text
+    for fault, flows in (("ten-fast", 10_000), ("ten-once", 49_600)):
         code, text, _ = judged(fault)
         assert code == 2 and f"missing: Android 10 had taken {flows} new flows since its start, more than 5000" in text, (fault, text)
     for name in ASKS:
@@ -967,6 +1121,41 @@ def self_test():
                            ("again", "the app was without the VPN"), ("stays", "the app was without the VPN to the case's end")):
             code, text, _ = judged(f"{fault}:{name}")
             assert code == 1 and f"FAIL {name}: {why}" in text, (fault, name, text)
+    # A connection opened past the tunnel, as the app was out of it: reset once it is back, not left to hang; and how many there were.
+    out = [name for name, (phase, done, _) in CASES.items() if phase != "before" and done != "held" and name not in HOLDS]
+    told_so = re.search(r"^ok   no connection that the app opened past the tunnel hung once it was back: (\d+) opened so, in (\d+) of (\d+) cases$",
+                        judged()[1], re.M)
+    assert told_so and tuple(map(int, told_so.groups()[1:])) == (len(out), len(CASES) - 2) and int(told_so[1]) > len(out), judged()[1]
+    for name in ("list", "kept", "address", "death", "forced", "update-on"):
+        code, text, _ = judged(f"hangs:{name}")
+        assert code == 1 and f"FAIL {name}: a connection that the app opened past the tunnel hung for 39" in text, (name, text)
+        assert f"fact: connections that the app opened past the tunnel: {int(told_so[1]) + 1} opened so, in {len(out)} of " in text, (name, text)
+    # The network part's own test of the filter: one that never says yes, always says it, or says nothing to the user.
+    for fault, why in (("never", "says clear before it and clear after it"), ("always", "says held before it and held after it"),
+                       ("unshown", "says clear before it and held after it, clear and held being right, and NO NOTICE")):
+        code, text, _ = judged(f"{fault}:cut-off")
+        assert code == 1 and f"FAIL cut-off: the network part's own test {why}" in text, (fault, text)
+    for name in ASKS:
+        code, text, _ = judged(f"contrary:{name}")
+        assert code == 1 and f"FAIL {name}: the network part's own test of the filter says held, as Android's map does NOT" in text, (name, text)
+    code, text, _ = judged("unasked:update")
+    assert code == 1 and "FAIL update: the network part's own test of the filter says clear, as Android's map does, and was NOT asked by itself" in text, text
+    code, text, _ = judged("own-left")
+    assert code == 1 and "FAIL the network part's own test of the filter: 1 of its datagrams left the phone" in text, text
+    # A connection that rested and broke off is a failure; one that sent is a fact. netd's destruction is a failure by IPv4, where the
+    # engine keeps its flows.
+    for name in ("spared", "real-time"):
+        for fault in ("cut", "cut-udp"):
+            code, text, _ = judged(f"{fault}:{name}")
+            assert code == 1 and f"FAIL {name}: a connection that rests lives through the setup" in text, (fault, name, text)
+    for name, (_, done, _) in CASES.items():
+        if done in SETUPS:
+            code, text, _ = judged(f"ended:{name}")
+            assert (code, f"FAIL {name}: Android destroyed the connections on the tunnel's address 1 times by IPv4" in text) == ((1, True) if done in KEEPS else (0, False)), (name, text)
+    code, text, _ = judged("ended-6:kept")
+    assert code == 0 and "0 times by IPv4, none being right, and 1 times by IPv6" in text, text
+    code, text, _ = judged("cut:busy")
+    assert code == 0 and "fact: busy: the straight app's open connection broke off 1 times" in text, text
     code, text, _ = judged("unseen:whole")
     assert code == 0 and "ok   whole: once the tunnel is back nothing leaves outside it" in text and "routes made whole: never without the VPN" in text, text
     code, text, _ = judged("short:list")
@@ -1029,6 +1218,10 @@ def self_test():
                        ("missed:none", "none: the capture holds 20 of the 40 datagrams that the app sent"),
                        ("fewer:list", "list: 'list' was done 5 times, not 6"),
                        ("fewer:death-on-1", "death-on-1: 'death' was done 0 times, not 1"),
+                       ("no-own:first", "first: the network part's own test of the filter was not asked"),
+                       ("not-counted:spared", "spared: the run does not say whether Android destroyed the sockets"),
+                       ("none-past", f"the app opened no connection past the tunnel in any of {len(CASES) - 2} cases: "),
+                       ("netd-silent", "netd's word that it destroyed connections came in none of list, address: what it says of kept, "),
                        ("unsaid:kept", "kept: the fixture did not say what it did of name-api"),
                        ("idle:kept", "kept: the fixture did nothing of tcp-new"),
                        ("unended:still-locked", "still-locked: it did not run to its end"),

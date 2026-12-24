@@ -314,7 +314,7 @@ ATTEMPT=""
 # One line of the ledger, as lab/run.sh's: the event $1, its detail $2, the file $3.
 ledger() {
     local file=${3:-$(run_ledger)} detail
-    detail=$(printf '%s' "$2" | tr ',"\n' ';  ' | cut -c1-200)
+    detail=$(printf '%s' "${2//"$ROOT"\//}" | tr ',"\n' ';  ' | cut -c1-200)
     mkdir -p "$ROOT/build" "$(dirname "$file")"
     (
         flock 8

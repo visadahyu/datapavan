@@ -34,10 +34,17 @@ import java.nio.charset.StandardCharsets;
  * its configuration, with the state it saved, does nothing more: the first creation's threads go on and finish it, as
  * the screen's record is the same. On CI run 50500354366 (Android 14) Android relaunched this screen a second after its
  * start for new asset paths (a relaunch with 0x80000000, CONFIG_ASSETS_PATHS, as its overlay manager took the apps just
- * installed), the extras were done twice, and the app sent its background bytes twice on two connections.
+ * installed), the extras were done twice, and the app sent its background bytes twice on two connections. A screen that
+ * was already finishing has no state saved: AOSP's ActivityThread.callActivityOnStop saves none for it. So the start's
+ * intent, which a relaunch hands to the new screen as the old one held it, carries a mark of its own ({@link #BEGUN}): on
+ * CI run 51393811789 (Android 14) the app of the foreground service, whose screen finishes at once, was relaunched 0.45 s
+ * after its start and began its service twice.
  */
 public final class WorkActivity extends Activity {
     static final String TAG = "DatapavanWorkload";
+
+    /** The mark on a start's intent that its extras have been begun. */
+    private static final String BEGUN = "begun";
 
     /** When this screen last stopped being visible, in milliseconds since 1970; 0 while it has not. */
     static volatile long stoppedAt;
@@ -56,10 +63,11 @@ public final class WorkActivity extends Activity {
         String service = getIntent().getStringExtra("service");
         // Visible again, also after a relaunch, whose stop of the screen before was no leaving.
         stoppedAt = 0;
-        if (state != null) {
-            Log.i(TAG, getPackageName() + " created again, the extras not done again");
+        if (state != null || getIntent().getBooleanExtra(BEGUN, false)) {
+            Log.i(TAG, getPackageName() + " created again, the extras not done again" + (state == null ? ", no state saved" : ""));
             return;
         }
+        getIntent().putExtra(BEGUN, true);
         if (background != null) SendJob.begin(this, background);
         if (service != null) {
             startForegroundService(new android.content.Intent(this, NoticeService.class).putExtra("service", service));

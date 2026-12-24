@@ -135,12 +135,7 @@ fail() {
 # The steps of the network part's searches for the tool, which a debug build logs (Tools.search).
 search_log() { tag_log NetworkChain; }
 
-vpn_up() {
-    local uid vpns
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    vpns=$(adb shell dumpsys connectivity | tr -d '\r')
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$vpns"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 
 "$ROOT/scripts/test-tool/build.sh" >/dev/null
 "$ROOT/scripts/workload-app/build.sh" >/dev/null
@@ -172,8 +167,8 @@ profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell am force-stop "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up"
+within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
+routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 echo "ok: the tunnel is up for every app"
 
 expected="tool answering $TOOL 127.0.0.1:$TOOL_PORT uid $TOOL_UID password yes owner yes"
@@ -846,7 +841,8 @@ start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
 UDP_SWITCH="Send UDP through Datapavan test tool too"
 screen_says "The proxy of Datapavan test tool asks for a password, so other apps on this phone cannot use it." ||
     fail "the chain screen did not say that the tool's proxy now asks for a password"
-tap_text "$UDP_SWITCH" || fail "the chain screen has no switch for UDP"
+# Until it reads on: a tap can be lost, and the datagram then goes nowhere, as it should (CI run 51351879734, Android 12).
+choose "$UDP_SWITCH" || fail "the switch for UDP did not come on, on the chain screen: it reads \"$(row_state "$UDP_SWITCH")\""
 sleep 2
 log=$(work --es udp "$NAMED:$((PORT + 1))")
 grep -q "^udp $NAMED:$((PORT + 1)) echo$" <<<"$log" || fail "the workload app's UDP did not get through once allowed: $log"
@@ -1021,15 +1017,21 @@ left_out_done() {
     # The button that opened the list, above it.
     scroll_to_top
     scroll_to "Done" && tap_text "Done" || fail "the list of apps to leave out has no Done"
-    within 30 left_out_made || fail "the change of the apps left out was not made"
+    # No app goes through the tool here, so the change waits until every app has been quiet for some seconds, the emulator's own
+    # among them: where they are not, by the user's own word on the screen.
+    if ! within 30 left_out_made; then
+        echo "  no quiet moment within 30 s: \"Change it now\""
+        scroll_to_top
+        scroll_to "Change it now" && tap_text "Change it now" || left_out_made || fail "the screen offers no \"Change it now\" while the change waits"
+        within 10 left_out_made || fail "the change of the apps left out was not made"
+    fi
 }
 start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
 seen=$(workload_flows_now)
 tap_text "Choose apps to leave out" || fail "the screen has no button to leave apps out"
 tap_text "Datapavan workload" || fail "the workload app is not in the list of apps to leave out"
 left_out_done
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come back after an app was left out"
+within 25 vpn_up || fail "the network part's tunnel did not come back after an app was left out: $VPN_READ"
 scroll_to_top
 scroll_to "1 app is left out." || fail "the screen does not say that one app is left out"
 workload_reaches || fail "the app left out did not reach the server"
@@ -1041,8 +1043,7 @@ scroll_to_top
 scroll_to "Choose apps to leave out" && tap_text "Choose apps to leave out" || fail "the screen has no button to open the list again"
 tap_text "Datapavan workload" || fail "the workload app could not be taken back"
 left_out_done
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come back after the app was taken back"
+within 25 vpn_up || fail "the network part's tunnel did not come back after the app was taken back: $VPN_READ"
 scroll_to_top
 scroll_to "No app is left out." || fail "the screen does not say that no app is left out"
 workload_reaches || fail "the app taken back did not reach the server"

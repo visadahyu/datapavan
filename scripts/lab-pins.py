@@ -91,6 +91,10 @@ done
 # Each container's bound, its image's pull and all its stage's steps: an index fetch of a few megabytes and a
 # resolution take seconds.
 STEP_SECONDS = 180
+# A stage that ran out of that time says nothing about its pins: on 2026-12-23, at a load of 100 to 150, the same stage was
+# over it twice with every package already simulated. Such a stage runs again when the others have ended, alone and with
+# this much time, and only that run decides.
+ALONE_SECONDS = 900
 
 
 @dataclasses.dataclass
@@ -243,8 +247,8 @@ def everything():
     return stages, problems, unsaved
 
 
-def run(stage, number):
-    """Runs `stage`'s install steps in a container of its base image: (ok, what it printed)."""
+def run(stage, number, seconds=STEP_SECONDS):
+    """Runs `stage`'s install steps in a container of its base image: (ok, what it printed); ok is None where the time ran out."""
     name = f"datapavan-prepush-{os.getpid()}-{number}"
     env = dict(stage.env)
     env["LAB_PINS_STEPS"] = str(len(stage.steps))
@@ -255,12 +259,28 @@ def run(stage, number):
         command += ["--env", f"{key}={value}"]
     command += ["--entrypoint", "/bin/sh", stage.image, "-c", SETUP]
     try:
-        done = subprocess.run(command, capture_output=True, text=True, timeout=STEP_SECONDS)
+        done = subprocess.run(command, capture_output=True, text=True, timeout=seconds)
     except subprocess.TimeoutExpired as late:
         subprocess.run(["docker", "rm", "-f", name], capture_output=True)
         said = "".join(part.decode(errors="replace") if isinstance(part, bytes) else part or "" for part in (late.stdout, late.stderr))
-        return False, f"{said}\nover {STEP_SECONDS} s"
+        return None, f"{said}\nover {seconds} s"
     return done.returncode == 0, done.stdout + done.stderr
+
+
+def outcomes(stages, run_one, pool):
+    """Each stage with (ok, what it printed), as they end: four at a time, then those whose time ran out, alone one by one."""
+    late = []
+    futures = {pool.submit(run_one, stage, n): (stage, n) for n, stage in enumerate(stages, 1)}
+    for future in concurrent.futures.as_completed(futures):
+        ok, output = future.result()
+        if ok is None:
+            late.append(futures[future])
+        else:
+            yield futures[future][0], ok, output
+    for stage, n in late:
+        print(f"  {stage.path}:{stage.line} ran out of its {STEP_SECONDS} s; again, alone, with {ALONE_SECONDS} s")
+        ok, output = run_one(stage, n, ALONE_SECONDS)
+        yield stage, bool(ok), output
 
 
 def check():
@@ -279,10 +299,7 @@ def check():
     names = [f"datapavan-prepush-{os.getpid()}-{n}" for n in range(1, len(stages) + 1)]
     pool = concurrent.futures.ThreadPoolExecutor(max_workers=4)
     try:
-        futures = {pool.submit(run, stage, n): stage for n, stage in enumerate(stages, 1)}
-        for future in concurrent.futures.as_completed(futures):
-            stage = futures[future]
-            ok, output = future.result()
+        for stage, ok, output in outcomes(stages, run, pool):
             label = f"{stage.path}:{stage.line} ({stage.image.split('@')[0]})"
             simulated = [l.removeprefix("simulated: ") for l in output.splitlines() if l.startswith("simulated: ")]
             if ok and simulated:
@@ -371,6 +388,17 @@ def self_test():
     assert not INSTALL.search("apt-get update && echo install"), "an install after another command"
     assert INSTALL.search("apt-get -o A=b install -y x") and INSTALL.search("apk --no-cache add x")
     assert INSTALL.search("apt install -y x"), "apt's own form"
+    # Time that ran out is asked again, alone, and that run decides; a failure is not asked again.
+    asked = []
+    answers = {5: [(None, "late"), (True, "simulated: x")], 19: [(None, "late"), (None, "late")], 33: [(False, "no such version")]}
+    def made_up(stage, number, seconds=STEP_SECONDS):
+        asked.append((stage.line, seconds))
+        return answers[stage.line].pop(0)
+    third = Stage("sample", 33, "debian", {})
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        told = {stage.line: ok for stage, ok, _ in outcomes([*stages, third], made_up, pool)}
+    assert told == {5: True, 19: False, 33: False}, told
+    assert sorted(asked) == [(5, STEP_SECONDS), (5, ALONE_SECONDS), (19, STEP_SECONDS), (19, ALONE_SECONDS), (33, STEP_SECONDS)], asked
     real, wrong, _ = everything()
     assert not wrong, wrong
     assert real, "no install step in any tracked Dockerfile"

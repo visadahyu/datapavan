@@ -15,12 +15,17 @@ Datapavan is a free, open-source privacy app for Android phones, under the Apach
   - [VPNs and circumvention tools](https://datapavan.org/news/category/vpns/): News about VPN apps and circumvention tools: what they do with the traffic and data they carry, and the flaws found in them.
   - [Laws, rulings and fines](https://datapavan.org/news/category/law/): News about laws, court rulings and fines that change what companies may do with the data on a phone.
   - [Datapavan's own findings](https://datapavan.org/news/category/own-findings/): What Datapavan itself found in other makers' apps, in its lab on its own phones and in the apps' public source code.
+  - [iOS 27.3.1 fixes a backup flaw that may have been used in targeted attacks on iPhones](https://datapavan.org/news/apple-ios-27-3-1-zero-day/) (2026-12-21)
+  - [Google Messages could run an attacker's code through RCS, with no tap; Google has closed the way in](https://datapavan.org/news/google-messages-rcs-zero-click/) (2026-12-21)
   - [v2rayNG's code still lets any app on the phone stop or start its VPN, after its maker declined a proposed fix](https://datapavan.org/news/v2rayng-tasker-receiver/) (2026-12-19)
   - [v2rayNG, NekoBox, FlClash and Clash Mi are set by default to use Alibaba's or Tencent's resolvers for some lookups](https://datapavan.org/news/vpn-clients-default-dns/) (2026-12-19)
   - [Datapavan's lab: the Blu bank app read the clipboard when opened and contacted two marketing services](https://datapavan.org/news/blu-bank-app/) (2026-12-19)
   - [Datapavan's lab: Pars VPN ran an open proxy on the phone, without a password, while connected](https://datapavan.org/news/pars-vpn-open-proxy/) (2026-12-19)
+  - [GhostBroker, Android malware from a fake investment site, can root the phone without asking](https://datapavan.org/news/ghostbroker-android-rooting/) (2026-12-17)
   - [European Parliament debates spyware delivered through targeted ads, after Citizen Lab's AdFection report](https://datapavan.org/news/adfection-targeted-ads/) (2026-12-17)
+  - [Coruna and DarkSword iPhone attack kits spread through ads and website code, iVerify says](https://datapavan.org/news/iphone-exploit-kits-ads/) (2026-12-17)
   - [Citizen Lab finds a zero-click exploit for WeChat on Android that Candiru appears to have produced; fixed in 8.0.80](https://datapavan.org/news/candiru-wechat-zero-click/) (2026-12-17)
+  - [Windscribe to leave Canada over a law that could make online services keep metadata for up to six months](https://datapavan.org/news/canada-lawful-access-vpns/) (2026-12-16)
   - [Germany's BSI warns owners of Keenadu-infected Android devices with a pop-up sent through the malware itself](https://datapavan.org/news/keenadu-bsi-device-notice/) (2026-12-16)
   - [Amnesty ties zero-day exploits used with Predator spyware to a US firm, Kryptos Logic](https://datapavan.org/news/kryptos-logic-intellexa-exploits/) (2026-12-14)
   - [Citizen Lab finds Paragon spyware on the iPhone of Thailand's opposition leader](https://datapavan.org/news/paragon-thai-opposition-leader/) (2026-12-10)
@@ -90,9 +95,12 @@ Datapavan is a free, open-source privacy app for Android phones, under the Apach
   - [ZedSecure in proxy mode](https://datapavan.org/guides/zedsecure/)
 - [Accessibility](https://datapavan.org/accessibility/)
 - [If someone may look through your phone](https://datapavan.org/phone-search/)
+- [Is this VPN app genuine?](https://datapavan.org/genuine-vpn/)
 - [Privacy policy](https://datapavan.org/privacy/)
 - [Site map](https://datapavan.org/map/)
 - [What a bot or mini app can see](https://datapavan.org/bots/)
+- [What do the apps on my phone send, and to whom?](https://datapavan.org/what-apps-send/)
+- [Which Android privacy tool does what?](https://datapavan.org/compare/)
 - [Your number and your SIM](https://datapavan.org/your-number/)
 
 ## Other languages

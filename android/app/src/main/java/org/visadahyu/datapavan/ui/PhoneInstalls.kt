@@ -7,6 +7,7 @@ import org.visadahyu.datapavan.R
 import org.visadahyu.datapavan.audit.AppFacts
 import org.visadahyu.datapavan.audit.PhoneInstall
 import org.visadahyu.datapavan.audit.PhoneInstalls
+import org.visadahyu.datapavan.audit.neverUpdated
 import java.text.DateFormat
 import java.util.Date
 

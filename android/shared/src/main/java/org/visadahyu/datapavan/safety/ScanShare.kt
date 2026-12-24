@@ -28,8 +28,8 @@ object ScanShare {
      * The one call, one way: the asker's binder, which the audit answers with [ANSWER], one way too. Never a synchronous
      * call: the audit's process may be frozen by Android's freezer while it sits in the background, and from Android 12,
      * where the freezer runs, Android ends a frozen process that a synchronous call reached (at its next thaw, "Sync
-     * transaction while in frozen state", and at once on Android 17, "Sync transaction while frozen"), so a synchronous
-     * read took the audit's memory and its held screen-off with it
+     * transaction while in frozen state"; from Android 14's later releases on also while it is still frozen, "Sync
+     * transaction while frozen"), so a synchronous read took the audit's memory and its held screen-off with it
      * (BH1, unit 3: seen on the Android 17 emulator, the network part's call code 1 into the frozen audit). A one-way
      * call waits in the frozen process's queue and is answered once it runs again; the read gives up before that.
      */

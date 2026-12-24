@@ -397,11 +397,11 @@ jobs:
   #   app, the log, its memory budget, scripts/verify-network-release.sh), out of the network shard so that each fits
   #   the emulator step's 35 minutes;
   # - audit: the audit app's smoke test (overview shown, no INTERNET permission, no crash), then the audit
-  #   verification, which gives a test fixture app risky access and checks that the audit reports it, the
-  #   remediation plan's hand-off, journal and undo with the same fixture, and the launcher shortcuts as Android hands
-  #   them to the launcher (scripts/smoke.sh, scripts/verify-audit.sh, scripts/verify-plan.sh,
-  #   scripts/verify-shortcuts.sh);
-  # - audit-data: the smoke test again, then the data pack import with its trust warning, and Android's own labels read
+  #   verification, which gives a test fixture app risky access and checks that the audit reports it
+  #   (scripts/smoke.sh, scripts/verify-audit.sh);
+  # - audit-data: the smoke test again, then the remediation plan's hand-off, journal and undo with the audit's fixture,
+  #   and the launcher shortcuts as Android hands them to the launcher (scripts/verify-plan.sh,
+  #   scripts/verify-shortcuts.sh), then the data pack import with its trust warning, and Android's own labels read
   #   from the phone in eight languages against AOSP's text, with the screens that quote them, a skip failing (ADR
   #   0054), and the phone's identity against the identity lab's probe: no card of another build, developer options,
   #   the identity page, and the lab record of the second key holding only its numeric code, with the app's whole log

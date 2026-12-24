@@ -112,3 +112,25 @@ The research behind this record is kept in the maintainer's private repository.
   data turns red verdicts grey.
 - The list names products, not companies, and judges only whether a copy carries its developer's key,
   not whether the product is trustworthy. Disputes go through `data/CORRECTIONS.md` (ADR 0015).
+
+## Amendments
+
+**Amended 2026-12-23, at the maintainer's request** for pages that answer what people ask, in search engines and of AI
+assistants. **The list is a page of the website too,** `/genuine-vpn/`, "Is this VPN app genuine?", for people who do not
+have the app: each app's name and package, the SHA-256 of each certificate, the places its copies come from, how it is
+known (decision 3's grades, in words) and the day it was read. A program writes it from `data/app-signers/` at each build
+(`scripts/genuine-page.py`); the app carries the list of its own release, so the two can differ by what was read since.
+
+The page gives no verdict, and its words keep to decision 6. A certificate that is not on it is "not a warning by itself",
+since for most packages not every key is known; only for a package whose key set is closed does it say that another key
+most likely means a changed copy. A match shows who signed a copy, and not that the app deserves trust. Before it speaks of
+removing an app, it says what that deletes. Apps known from a single reading (grade 5) stand in a table of their own.
+Where the app softens its verdict after six months, the page names the day after which it is not to be relied on, and the
+check fails from thirty days before it. Left out by name, with the reason in the script: an app signed with a build's debug
+key, and an app whose developer also gives out disguised builds, since a page that search engines read would name such a
+build by its certificate, which decision 7 keeps behind a tap. No row has an anchor, and the page says that its address stays
+in the browser's history.
+
+The list was already public, in the repository and in every release since 0.1.0; the page adds readers and advice, not
+data. ADR 0015's decision 12, a lawyer's review, is still open for the list, on the page as in the app. This amendment was
+drafted with AI help and audited once by a second model before the page was built.

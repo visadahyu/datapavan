@@ -1,0 +1,60 @@
+seeded contact=one picture=one
+reading kind=toast n=1 from=32515 to=32655 read=yes control=0 fixture=0 system=- other=-
+reading kind=toast n=2 from=33133 to=33264 read=yes control=0 fixture=0 system=- other=-
+reading kind=toast n=3 from=33866 to=33948 read=yes control=1 fixture=0 system=- other=-
+reading kind=toast n=4 from=34387 to=34462 read=yes control=1 fixture=0 system=- other=-
+reading kind=toast n=5 from=34881 to=34977 read=yes control=1 fixture=0 system=- other=-
+reading kind=toast n=6 from=35400 to=35516 read=yes control=1 fixture=0 system=- other=-
+reading kind=toast n=7 from=35985 to=36110 read=yes control=1 fixture=0 system=- other=-
+reading kind=toast n=8 from=36559 to=36672 read=yes control=1 fixture=0 system=- other=-
+reading kind=toast n=9 from=37098 to=37246 read=yes control=0 fixture=0 system=- other=-
+reading kind=toast n=10 from=37722 to=37849 read=yes control=0 fixture=0 system=- other=-
+reading kind=toast n=11 from=38312 to=38435 read=yes control=0 fixture=0 system=- other=-
+reading kind=toast n=12 from=38895 to=39010 read=yes control=0 fixture=0 system=- other=-
+reading kind=toast n=13 from=39427 to=39545 read=yes control=0 fixture=0 system=- other=-
+reading kind=toast n=14 from=40031 to=40161 read=yes control=0 fixture=0 system=- other=-
+reading kind=toast n=15 from=40648 to=40781 read=yes control=0 fixture=0 system=- other=-
+reading kind=toast n=16 from=41268 to=41342 read=yes control=0 fixture=0 system=- other=-
+reading kind=toast n=17 from=41764 to=41841 read=yes control=0 fixture=0 system=- other=-
+reading kind=toast n=18 from=42306 to=42385 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=19 from=42838 to=42941 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=20 from=43393 to=43512 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=21 from=43935 to=44061 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=22 from=44528 to=44637 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=23 from=45099 to=45208 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=24 from=45640 to=45761 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=25 from=46192 to=46313 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=26 from=46759 to=46883 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=27 from=47348 to=47449 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=28 from=47882 to=48011 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=29 from=48487 to=48614 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=30 from=49081 to=49207 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=31 from=49654 to=49769 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=32 from=50212 to=50332 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=33 from=50756 to=50888 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=34 from=51322 to=51449 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=35 from=51901 to=52051 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=36 from=52471 to=52614 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=37 from=53074 to=53213 read=yes control=0 fixture=0 system=0 other=0
+reading kind=toast n=38 from=53712 to=53879 read=yes control=1 fixture=0 system=0 other=0
+reading kind=toast n=39 from=54358 to=54437 read=yes control=1 fixture=0 system=0 other=0
+reading kind=toast n=40 from=54849 to=54929 read=yes control=1 fixture=0 system=0 other=0
+reading kind=toast n=41 from=55366 to=55440 read=yes control=1 fixture=0 system=0 other=0
+reading kind=toast n=42 from=55888 to=56000 read=yes control=1 fixture=0 system=0 other=0
+reading kind=toast n=43 from=56453 to=56573 read=yes control=1 fixture=0 system=0 other=0
+reading kind=toast n=44 from=57032 to=57170 read=yes control=1 fixture=0 system=0 other=0
+reading kind=toast n=45 from=57715 to=57843 read=yes control=0 fixture=0 system=0 other=0
+reading kind=bar n=1 from=34811 to=37037 read=yes lab=1 mic=0 fixture=0
+reading kind=bar n=2 from=37165 to=39369 read=yes lab=1 mic=0 fixture=0
+reading kind=bar n=3 from=43277 to=45481 read=yes lab=1 mic=0 fixture=0
+reading kind=bar n=4 from=45598 to=47792 read=yes lab=1 mic=0 fixture=0
+reading kind=bar n=5 from=47913 to=50130 read=yes lab=1 mic=0 fixture=0
+reading kind=bar n=6 from=50251 to=52505 read=yes lab=1 mic=0 fixture=0
+reading kind=bar n=7 from=52633 to=55513 read=yes lab=1 mic=0 fixture=0
+reading kind=bar n=8 from=55622 to=57897 read=yes lab=1 mic=0 fixture=0
+reading kind=notifications n=1 from=58321 to=58482 read=yes probe=1 fixture=0 named=0
+appops-state fixture READ_CONTACTS yes
+appops-state fixture READ_EXTERNAL_STORAGE no
+appops-state fixture READ_MEDIA_IMAGES yes
+appops-state fixture RECORD_AUDIO yes
+person icon=no message=no notification=no

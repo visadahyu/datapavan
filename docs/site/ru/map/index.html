@@ -147,6 +147,19 @@ h2{font:var(--h1w) clamp(2.1rem,4.6vw,4rem)/var(--h2lh) var(--f-disp);font-stret
 .cmp thead td,.cmp thead th{border-top:.62rem solid var(--lab);font:800 1rem/1.2 var(--f-sub);vertical-align:bottom}
 .cmp tbody th{font-weight:500}
 .cmp .us{background:var(--band);font-weight:700}
+/* The comparison of named tools (/compare/): many columns, wider than the text where the window has room, and never wider
+than the window, whatever the size of the text (WCAG 1.4.4). */
+.wide .cmp{min-width:72rem;font-size:.94rem}.wide .cmp th[scope=row]{position:sticky;inset-inline-start:0;background:var(--paper);min-width:9rem;font-weight:700}
+.wide .cmp :is(th,td):is(:nth-child(2),:nth-child(3)){background:var(--band)}
+@media (max-width:760px){.wide .cmp th[scope=row]{min-width:7rem;max-width:7rem}}
+@media (min-width:1180px){.wide{--wide:max(100%,min(72rem,100vw - 8rem));width:var(--wide);margin-inline-start:calc((100% - var(--wide))/2)}}
+/* The signing certificates (/genuine-vpn/): the app's name over its package, and a fingerprint in lines of 32 or, on a narrow
+screen, 16 characters, so that it can be compared line by line; the text itself has no break in it. */
+.sig{min-width:58rem}.sig th[scope=row]{max-width:20rem}.sig th[scope=row]>*{display:block}.sig th[scope=row] bdi{font-weight:700}
+[dir=rtl] .sig th[scope=row]>*{text-align:right}.sig .fp{font-size:.86rem;overflow-wrap:anywhere}.sig .hash{display:block;width:32ch;word-break:break-all}.sig .all{font-size:.86rem;color:var(--mute)}
+.sig-h{font-size:clamp(1.5rem,2.8vw,2.2rem);margin:2rem 0 .5rem}.sig time{white-space:nowrap}
+@media (max-width:760px){.sig{min-width:44rem}.sig .hash{width:16ch}}
+.means dt{font-weight:700}.means dd{margin:0 0 .8rem}
 .faq details{border-top:1px solid var(--lab)}.faq details:last-child{border-bottom:.3rem solid var(--lab)}
 .faq summary{cursor:pointer;font:700 clamp(1.1rem,1.6vw,1.3rem)/1.3 var(--f-sub);padding-block:.85rem}
 .faq p{margin:0 0 1.1rem;max-width:46em}
@@ -284,13 +297,18 @@ its width; one column below 68rem, the side column after the text. */
 <li><a href="../../ru/news/category/vpns/">VPN и инструменты обхода блокировок</a></li>
 <li><a href="../../ru/news/category/law/">Законы, решения судов и штрафы</a></li>
 <li><a href="../../ru/news/category/own-findings/">Собственные находки Datapavan</a></li>
+<li><a href="../../ru/news/apple-ios-27-3-1-zero-day/">iOS 27.3.1 исправляет уязвимость резервного копирования, которую, возможно, применяли в целевых атаках на iPhone</a></li>
+<li><a href="../../ru/news/google-messages-rcs-zero-click/">Google Messages мог выполнить код злоумышленника через RCS без единого нажатия; Google закрыла точку входа</a></li>
 <li><a href="../../ru/news/blu-bank-app/">Лаборатория Datapavan: банковское приложение Blu читало буфер обмена при открытии и обращалось к двум маркетинговым сервисам</a></li>
 <li><a href="../../ru/news/pars-vpn-open-proxy/">Лаборатория Datapavan: Pars VPN во время подключения держал на телефоне открытый прокси без пароля</a></li>
 <li><a href="../../ru/news/v2rayng-tasker-receiver/">Код v2rayNG по-прежнему позволяет любому приложению на телефоне выключить или включить его VPN, после того как автор отклонил предложенное исправление</a></li>
 <li><a href="../../ru/news/vpn-clients-default-dns/">v2rayNG, NekoBox, FlClash и Clash Mi по умолчанию настроены использовать для части DNS-запросов серверы Alibaba или Tencent</a></li>
 <li><a href="../../ru/news/adfection-targeted-ads/">Европарламент обсудил шпионские программы, доставляемые через таргетированную рекламу, после доклада Citizen Lab об AdFection</a></li>
+<li><a href="../../ru/news/ghostbroker-android-rooting/">GhostBroker, вредоносная программа для Android с поддельного инвестиционного сайта, может без спроса получить root на телефоне</a></li>
+<li><a href="../../ru/news/iphone-exploit-kits-ads/">Coruna и DarkSword, наборы для атак на iPhone, распространяются через рекламу и код сайтов, сообщает iVerify</a></li>
 <li><a href="../../ru/news/candiru-wechat-zero-click/">Citizen Lab нашла эксплойт без нажатий для WeChat на Android, который, по-видимому, создала Candiru; исправлено в 8.0.80</a></li>
 <li><a href="../../ru/news/keenadu-bsi-device-notice/">Немецкое ведомство BSI предупреждает владельцев заражённых Keenadu устройств на Android всплывающим окном, отправленным через саму вредоносную программу</a></li>
+<li><a href="../../ru/news/canada-lawful-access-vpns/">Windscribe уходит из Канады из-за закона, который может обязать онлайн-сервисы хранить метаданные до шести месяцев</a></li>
 <li><a href="../../ru/news/kryptos-logic-intellexa-exploits/">Amnesty связывает эксплойты нулевого дня, использованные со шпионской программой Predator, с американской фирмой Kryptos Logic</a></li>
 <li><a href="../../ru/news/paragon-thai-opposition-leader/">Citizen Lab нашла шпионскую программу Paragon на iPhone лидера оппозиции Таиланда</a></li>
 <li><a href="../../ru/news/tzrat-android-rat/">ESET обнаружила TZRat — вредоносную программу для Android, которая выдаёт себя за Chrome и транслирует экран без обычного согласия</a></li>
@@ -321,8 +339,11 @@ its width; one column below 68rem, the side column after the text. */
 <li><a href="../../ru/news/mozilla-data-safety-labels/">По данным Mozilla, метки безопасности большинства популярных приложений в Google Play ложны или вводят в заблуждение</a></li>
 <li><a href="../../ru/news/android-platform-keys/">Найдены вредоносные программы для Android, подписанные системными ключами производителей телефонов</a></li>
 <li><a href="../../ru/news/measurement-systems-sdk/">Google удалила приложения с собирающим данные SDK, установленным, по оценкам, на 60 млн устройств</a></li></ul></li>
+<li><a href="../../ru/genuine-vpn/">Подлинное ли это VPN-приложение?</a></li>
 <li><a href="../../ru/privacy/">Политика конфиденциальности</a></li>
+<li><a href="../../ru/compare/">Что делает каждый инструмент конфиденциальности для Android?</a></li>
 <li><a href="../../ru/bots/">Что может видеть бот или мини-приложение</a></li>
+<li><a href="../../ru/what-apps-send/">Что отправляют приложения на моём телефоне и кому?</a></li>
 <li><a href="../../your-number/" hreflang="en" lang="en" dir="ltr">Your number and your SIM</a></li>
 <li><a href="../../guides/" hreflang="en" lang="en" dir="ltr">Your tool beside Datapavan Advanced</a><ul>
 <li><a href="../../guides/warp/" hreflang="en" lang="en" dir="ltr">1.1.1.1 &#43; WARP and Datapavan</a></li>

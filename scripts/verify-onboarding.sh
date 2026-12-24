@@ -137,11 +137,7 @@ back_to_window() {
 # Whether the VPN that runs is the package $1's: Android names a VPN's owner in its network's dump, as OwnerUid from
 # Android 11 on and as EstablishingAppUid on Android 10 (vpn_owner_pattern; 2026-12-09, seen on dp-api29); Android 12 and
 # later also in dumpsys vpn_management, which Android 11 has not.
-vpn_owner_is() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$1" </dev/null | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity </dev/null | tr -d '\r')"
-}
+vpn_owner_is() { vpn_is_up "$1"; }
 summary_posted() { grep -q "id=7301" <<<"$(adb shell dumpsys notification --noredact </dev/null | tr -d '\r' | grep "pkg=$PKG")"; }
 
 # Types the code into the field tagged $1, as verify-profile.sh does.
@@ -172,12 +168,12 @@ home_and_back() {
 observer_up() {
     adb shell appops set "$OBSERVER" ACTIVATE_VPN allow </dev/null
     adb shell am start -n "$OBSERVER/.GapsObserver" --es routes lab --es apps every >/dev/null </dev/null
-    within 20 vpn_owner_is "$OBSERVER" || fail "the lab's VPN did not come up"
+    within 20 vpn_owner_is "$OBSERVER" || fail "the lab's VPN did not come up: $VPN_READ"
 }
-observer_gone() { ! vpn_owner_is "$OBSERVER"; }
+observer_gone() { vpn_is_down "$OBSERVER"; }
 observer_down() {
     adb shell am force-stop "$OBSERVER" </dev/null
-    within 20 observer_gone || fail "the lab's VPN did not go"
+    within 20 observer_gone || fail "the lab's VPN did not go: $VPN_READ"
 }
 tile_said() { grep -q "$1" <<<"$(tile_log)"; }
 # SystemUI's own drawing of "Datapavan" in the open panel, read from its node ("Datapavan, On, ..."): 0 where it shows a
@@ -237,17 +233,23 @@ datapavan_tile_node() {
 # past SystemUI's unbind delay (TileServiceManager.UNBIND_DELAY, 30 s), the service goes, and the next opening binds a
 # new one with the shown tile's token. A user taps the tile once it shows its state, and so does the check: while
 # SystemUI shows the tile "Unavailable" for 10 s, the panel closes for 35 s and opens again, at most three times, and the
-# check fails as that otherwise.
+# check fails as that otherwise. A look that finds no such node says nothing yet: the panel may not be drawn. Only an
+# opening whose every look found none ends the wait, for the panel's other pages and for an Android that names the tile
+# otherwise. On CI run 51376831548 the first look after the boot found none, and the click went out at once, half a second
+# after SystemUI had created the tile for the second time.
 panel_shows_tile() {
-    local round state
+    local round state unavailable
     for round in 1 2 3; do
         panel
+        unavailable=""
         for _ in $(seq 1 10); do
             state=0
             tile_in_panel || state=$?
-            [ "$state" = 1 ] || return 0
+            [ "$state" != 0 ] || return 0
+            [ "$state" != 1 ] || unavailable=yes
             sleep 1
         done
+        [ -n "$unavailable" ] || return 0
         echo "  note: SystemUI shows the Datapavan tile Unavailable (opening $round of the panel); it closes for 35 s" >&2
         adb shell cmd statusbar collapse </dev/null >/dev/null
         sleep 35
@@ -367,16 +369,6 @@ click() {
     clear_tile_log
     adb shell cmd statusbar click-tile "$1" </dev/null >/dev/null
     sleep 4
-}
-# Unlocks the phone's keyguard (the PIN set for step 8).
-phone_unlock() {
-    adb shell input keyevent KEYCODE_WAKEUP
-    sleep 1
-    adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-    sleep 1
-    adb shell input text "$PIN"
-    adb shell input keyevent KEYCODE_ENTER
-    sleep 3
 }
 reboot_and_unlock() {
     # A restart empties the crash buffer: a crash before it is read now.
@@ -517,7 +509,7 @@ observer_up
 tap_id setup-start-button || fail "no start button"
 within 15 has_id other-vpn-confirm || fail "the start step with the lab's VPN up did not ask before taking its slot"
 has_id other-vpn-up || fail "the start step's ask does not say that another VPN is on"
-vpn_owner_is "$OBSERVER" || fail "the start step's first tap took the lab's VPN's slot"
+vpn_still_up "$OBSERVER" || fail "the start step's first tap took the lab's VPN's slot: $VPN_READ"
 adb shell input keyevent KEYCODE_BACK
 # The dialog is a window of its own; the step's words under it are read once it is gone.
 within 15 has_id setup-other-vpn || fail "the start step does not say that another VPN is on"
@@ -564,7 +556,7 @@ if [ "$SDK" -ge 33 ]; then
     fi
     sleep 5
     stopped || fail "the checklist's notifications button started Datapavan"
-    vpn_owner_is "$OBSERVER" || fail "the checklist's notifications button took the lab's VPN's slot"
+    vpn_still_up "$OBSERVER" || fail "the checklist's notifications button took the lab's VPN's slot: $VPN_READ"
     observer_down
     adb shell input keyevent KEYCODE_HOME
     ok "the checklist's notifications button took no slot"
@@ -763,14 +755,14 @@ within 20 stopped || fail "the lab's VPN did not take the slot from Datapavan's"
 click "$TILE"
 tile_said '^tile network click OTHER_VPN' || fail "the tile did not see the other VPN: $(tile_log | tail -2)"
 within 20 has_id other-vpn-up || fail "the network screen did not say that another VPN is on"
-vpn_owner_is "$OBSERVER" || fail "the tile's tap took the lab's VPN's slot"
+vpn_still_up "$OBSERVER" || fail "the tile's tap took the lab's VPN's slot: $VPN_READ"
 stopped || fail "the tunnel started beside the lab's VPN"
 adb shell input keyevent KEYCODE_BACK
 # The network screen's own switch with the lab's VPN up (the claims review's minor).
 adb shell am start -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
 tap_text "Turn on" || fail "the network screen has no Turn on"
 within 15 has_id other-vpn-up || fail "the network screen's switch with the lab's VPN up did not ask first"
-vpn_owner_is "$OBSERVER" || fail "the network screen's first tap took the lab's VPN's slot"
+vpn_still_up "$OBSERVER" || fail "the network screen's first tap took the lab's VPN's slot: $VPN_READ"
 stopped || fail "the network screen's first tap started the tunnel beside the lab's VPN"
 adb shell input keyevent KEYCODE_BACK
 observer_down

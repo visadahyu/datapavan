@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+This is what Datapavan Basic and Datapavan Advanced 0.2.2, a small update that comes next, will hold, with what is merged
+before its cut. The larger release planned until 2026-12-23 as 0.2.2, "behaviour" (the sensor log, traffic shapes, apps'
+own connections and the transparency log of releases among it), is now 0.3.0 ([DESIGN.md §13.3](docs/DESIGN.md#133-v030-behaviour)).
+
 ### Added
 
 - "Your number and your SIM", a page under "Phone" in both editions and on the website (ADR 0050, decision 3): what a code by
@@ -19,26 +23,41 @@ All notable changes to this project are documented here. The format follows
   **Waiting for a SIM made for the lab:** which apps an operator installs or switches on when its SIM goes in, and what the
   SIM's own menu (the SIM Toolkit) is called, so Datapavan says nothing of either yet. The SIM's lines rest on Android's source
   for Android 10 to 17; a phone with two SIMs, an eSIM or a locked SIM has not been tried.
+- Advanced: "Now" and an app's history say when the phone's own software installed the version of an app you have, or when
+  Android's work set-up did (ADR 0050, decision 4), by the same rule as the app's page. It says how the app came, never whose
+  it is or who reads what it sends. Android keeps only the last installer, so an app that a store has updated since has no such
+  line, and Android 10 names nobody. Apps copied from another phone can have the line too. **Not seen yet with an app of a
+  real maker's or operator's.**
+- Advanced: the history of an app that came with the phone says so, on every version of Android, and beside it who installed
+  the version you have now, where it was updated since and Android names who.
 
 ### Changed
 
 - Advanced: apps are without the VPN far less often, and are told of it (ADRs 0034, 0041 and 0044, amended on 2026-12-22).
   Android lets every app out directly for a moment whenever a VPN is set up again. Datapavan no longer sets its own up
   again for a network with a narrower limit or with the same addresses, but at the next start; the list of apps left out
-  changes once, on leaving it, when the apps that go through a tool or a tunnel are quiet. "Now" says each time apps were
+  changes once, on leaving it, when the apps that go through Datapavan have been quiet for some seconds; a change that takes an app
+  back waits ten minutes at most, or an hour while another goes through a tool or a tunnel. "Now" says each time apps were
   without the VPN, for how long and why.
+- Advanced: an app that opened a connection at the moment the VPN came up could wait without an answer, for up to a minute and more,
+  in 0.2.0 and 0.2.1 too. That connection is ended now as soon as the app sends in it again, and the app opens another (ADR 0034).
 - Advanced: after its process died, or an update, the tunnel starts again by itself, in one to three seconds on emulators of
   Android 10, 12, 14 and 15; until now it stayed off until Datapavan was opened, with no word of it. It never does after the user
   turned it off, nor over another VPN. After three times in a row it stays off, and a notification says so. After a wipe
   under the profile for phones that may be searched, it goes on as it was until the tunnel stops. **Not seen yet on a
   Samsung.**
 - Advanced: after an update, Android can cut off every app in the VPN until the phone restarts (issue 441315112, fixed in Android
-  17). Datapavan has its routes in two halves then, for some minutes and an hour at most, which that fault passes by; in
-  that time an app that waits for connections can be reached from the same network, as with no VPN.
-- Advanced on Android 10: some of its first releases lose a little of the room they work in each time a VPN app asks whose a
-  connection is, and restart by themselves once it is used up (Google repaired it in March 2020). Datapavan reads in the
-  phone's own code whether it does, counts its questions, says in time that an update or a restart is needed, and stops asking
-  before the limit; with a tool in use, connections without a name go through it from then on (ADR 0066, proposed). 0.2.1 asks
+  17). Datapavan has its routes in two halves then, which that fault passes by: from the start of the update until some minutes
+  after it, a quarter of an hour at most, or an hour while an app goes through a tool or a tunnel, and some minutes more while the
+  phone sleeps. In that time an app that waits for connections can be reached from the same network, as with no VPN. Going back can
+  break off a call or a download, so it waits for a quiet moment for as long as it can; and connections that lie idle are no longer
+  lost by it. Where the fault comes all the same, Datapavan finds it by a test that never leaves the phone, and one notification says
+  that the phone needs a restart.
+- Advanced on Android 10: most of its releases lose a little of the room they work in each time a VPN app asks whose a
+  connection is, and restart by themselves once it is used up. Google repaired it in March 2020, but in its own releases
+  alone: the line of the monthly security updates does not have the repair; Android 11 and later do. Datapavan reads in the
+  phone's own code whether it does, counts its questions, says in time that a restart is needed, or a newer Android, and
+  stops asking before the limit; with a tool in use, connections without a name go through it from then on (ADR 0066). 0.2.1 asks
   without counting.
 - An app that the phone's own software installed is no longer "Not from a known app store", whose text hints at a modified
   copy (ADR 0050, decision 1). Its page now says which of the phone's own apps installed it, which app Android records as
@@ -54,6 +73,17 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
+- Advanced: what an app sent over UDP where it goes nowhere, as through a tool whose UDP is off, had Datapavan ask Android
+  whose it was for every packet: 699 times for 700 packets in the project's network lab, on a computer. Now it asks once for
+  each place the app sends to, and again about every thirty seconds while the app sends there more often than once a second;
+  one that sends less often is asked about each time, as where its packets are carried. The same held with the tool's UDP on
+  while the tool was stopped or refused UDP, and one that refuses cost a second question for every packet, about its own port:
+  177 and 177 for 177 packets, in a test on a computer. Now both are asked about once a second at most: 14 and 14 for 628
+  packets in 14 seconds. On Android 10, where each question can use up a little of the phone's room (above), such an app could
+  bring a restart much sooner. 0.2.1 has this fault (ADR 0044).
+- Advanced: on a network that blocks Oblivious DoH and its operators' own DoH, names could wait up to 13 seconds, at least once
+  a minute, while Datapavan tried those ways again. They wait about a second now (ADR 0042, point 6). 0.2.1 has this fault. The first
+  name after a change of network still waits, about nine seconds or more, until each of those ways has failed there once.
 - Advanced, with the profile for phones that may be searched: a clear, at each time the screen goes off or on, left in memory the
   names that apps sent through a WireGuard configuration had looked up, for their time to live. They are forgotten with the
   others now (ADR 0047). 0.2.1 has this fault; nothing of it was ever written to storage.

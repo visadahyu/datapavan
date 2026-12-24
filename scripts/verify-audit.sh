@@ -165,9 +165,7 @@ ANDROID_10=""
 if sdk_below 30; then ANDROID_10=1; fi
 
 # A user-installed certificate authority needs root to place; Google APIs emulator images allow it.
-adb root >/dev/null 2>&1 || true
-adb wait-for-device
-if [ "$(adb shell id -u | tr -d '\r')" = "0" ]; then
+if adb_as_root; then
     ROOTED=1
     work=$(mktemp -d)
     openssl req -x509 -newkey rsa:2048 -nodes -keyout "$work/ca.key" -out "$work/ca.pem" \

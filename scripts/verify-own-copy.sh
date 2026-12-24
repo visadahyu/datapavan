@@ -162,7 +162,7 @@ section_has own-host-audit "^None of these signs was found" 10 || fail "the debu
 echo "ok: a Java debugger is shown while it is attached, and only then"
 
 # A native tracer, as root: only the emulator's userdebug image lets adb trace an app.
-if adb root >/dev/null 2>&1 && sleep 2 && adb wait-for-device && [ "$(adb shell id -u </dev/null | tr -d '\r')" = 0 ]; then
+if adb_as_root; then
     rooted=1
     pid=$(adb shell pidof "$PKG" </dev/null | tr -d '\r')
     adb shell "setsid strace -e trace=none -p $pid >/dev/null 2>&1 </dev/null &" </dev/null

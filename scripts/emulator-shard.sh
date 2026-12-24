@@ -19,7 +19,7 @@
 #                                        runs only those checks of the shard, in the shard's order, as the
 #                                        shard runs them: one check measured alone, as network:verify-activity.sh;
 #                                        a check that relies on an earlier one is named with it, as
-#                                        audit:smoke.sh,verify-plan.sh
+#                                        audit-data:smoke.sh,verify-plan.sh
 #
 # Each check's time is logged. A check that fails keeps its evidence (scripts/adb-ui.sh's keep_evidence: the screen,
 # the task stack, the windows, the log) in build/emulator-shards/evidence/<run>/<shard>/, the run named by
@@ -68,16 +68,17 @@ checks_of() {
         # it: out of the network shard since W9 parts 3 and 3b, whose CI run (46591677927) reached the emulator step's 35
         # minutes in it with every check passing (the chain's check alone takes 18).
         activity) echo verify-activity.sh verify-log.sh verify-network-release.sh ;;
-        # Basic: its smoke test, which installs it, then the audit with its fixture, the remediation plan and the
-        # launcher shortcuts.
-        audit) echo smoke.sh verify-audit.sh verify-plan.sh verify-shortcuts.sh ;;
-        # Basic again from its smoke test, then the data pack import, and Android's own labels with the screens that
+        # Basic: its smoke test, which installs it, then the audit with its fixture, which alone takes 32 to 37 minutes of the
+        # shard's 44 on CI's Android 10.
+        audit) echo smoke.sh verify-audit.sh ;;
+        # Basic again from its smoke test, then the remediation plan and the launcher shortcuts (out of the audit shard since CI
+        # run 51473170970 cut it at its 44 minutes with every check passing), the data pack import, and Android's own labels with the screens that
         # quote them (ADR 0054), which also installs Advanced for its names' section; each skip there fails the shard
         # where LABELS_REQUIRED=1, as on CI. Then the phone's identity against the identity lab's probe (ADR 0056), and the
         # SIM's lines against Android's own properties, with airplane mode off and on (ADR 0050). Out of the audit shard
         # since the threat model's fixes: it took 34 min 21 s as a CI job on e2420480, the emulator step's bound being
         # 35, and the data pack's trust warning added to it.
-        audit-data) echo smoke.sh verify-datapack.sh verify-labels.sh verify-identity.sh verify-sim.sh ;;
+        audit-data) echo smoke.sh verify-plan.sh verify-shortcuts.sh verify-datapack.sh verify-labels.sh verify-identity.sh verify-sim.sh ;;
         # Basic's screens in every language with the accessibility check.
         screens) echo screenshots.sh ;;
         # The network part's WireGuard upstream against the lab's peers of the kernel's WireGuard, and the import of its

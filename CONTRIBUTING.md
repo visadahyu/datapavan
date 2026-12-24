@@ -23,7 +23,8 @@ This runs rustfmt, Clippy (pedantic, warnings as errors, for the host and both A
 Rust tests, cargo-deny, Android Lint for debug and release (warnings as errors), the unit tests, APK and
 bundle builds, the forbidden-permission guard, and a check that every APK carries the Rust library.
 CI runs the same script, and then the emulator checks in parallel shards (`scripts/emulator-shard.sh`), when a
-change touches what they test (`scripts/ci-scope.sh`). `scripts/emulator-shards.sh` runs the same shards on
+change touches what they test (`scripts/ci-scope.sh`): the documents, the website and the scripts that only they use need
+the repository checks alone (`scripts/check.sh data`). `scripts/emulator-shards.sh` runs the same shards on
 local emulators before a push, or one check of a shard alone (`network:verify-activity.sh`); a check that fails keeps
 the emulator's state for reading (docs/ci-flakes.md, "What a failed check keeps"), and `scripts/batch-merge.sh` brings several approved branches into one branch
 for one CI run before main moves to it.
