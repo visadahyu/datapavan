@@ -391,6 +391,7 @@ adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_P
     --es user "$user" --es password "$password" --ei stun "$STUN_PORT" \
     --es map "network.test=$HOST,stun-a.test=127.0.0.1,stun-b.test=127.0.0.2" >/dev/null
 for _ in $(seq 1 10); do [ "$(tool_log | grep -c "^listening")" -gt "$listening" ] && break; sleep 1; done
+[ "$(tool_log | grep -c "^listening")" -gt "$listening" ] || fail "the test tool did not listen again with the password the screen offered"
 # The STUN server for unit 9b's step starts with the tool here, the only start that asks for it. Its two
 # lines are read now, not at the step near the end of the run, by when logcat's ring may have turned past
 # them (unit 9b, fix round 2), and counted from before this start, so that lines of an earlier run cannot
