@@ -14,7 +14,7 @@ size and fingerprint; Datapavan Advanced's download shows once `advanced_apk` is
 - `content/privacy/`: written by the build from `PRIVACY.md`, which stays the one source.
 - `content/your-number/`: "Your number and your SIM" (ADR 0050, decision 3), written by the build
   (`scripts/number-page.py`) from the app's strings and the table of sources in `docs/YOUR-NUMBER.md`, so that the app and
-  the site say the same. In English only until those strings are translated.
+  the site say the same, in each language. Its description and "Sources:" are `number` in `data/text`.
 - `content/genuine-vpn/`: "Is this VPN app genuine?" (ADR 0018, amended 2026-12-23), written by the build
   (`scripts/genuine-page.py`) from `data/app-signers/`, the data the app compares with; its rows go to
   `data/signers.json`, its words are `genuine` in `data/text`, its layout `layouts/genuine.html`.

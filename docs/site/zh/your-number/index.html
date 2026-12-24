@@ -1,0 +1,346 @@
+<!doctype html>
+
+<html lang="zh" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<title>您的号码和 SIM 卡 · 达塔帕万 · Datapavan</title>
+<link rel="icon" href="../../favicon.ico" sizes="16x16 32x32 48x48">
+<link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+<link rel="icon" href="../../favicon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="../../apple-touch-icon.png">
+<meta name="theme-color" content="#FBF7F0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#14161C" media="(prefers-color-scheme: dark)">
+<meta name="description" content="短信验证码能证明什么、可以用什么代替它、各个即时通讯应用自己的第二步验证、为 SIM 卡设置 PIN 码，以及运营商和 SIM 卡能做什么、不能做什么。">
+<link rel="canonical" href="https://datapavan.org/zh/your-number/">
+<link rel="alternate" hreflang="en" href="https://datapavan.org/your-number/">
+<link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/your-number/">
+<link rel="alternate" hreflang="de" href="https://datapavan.org/de/your-number/">
+<link rel="alternate" hreflang="es" href="https://datapavan.org/es/your-number/">
+<link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/your-number/">
+<link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/your-number/">
+<link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/your-number/">
+<link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/your-number/">
+<link rel="alternate" hreflang="x-default" href="https://datapavan.org/your-number/">
+<meta property="og:site_name" content="Datapavan">
+<meta property="og:title" content="您的号码和 SIM 卡 · 达塔帕万 · Datapavan">
+<meta property="og:description" content="短信验证码能证明什么、可以用什么代替它、各个即时通讯应用自己的第二步验证、为 SIM 卡设置 PIN 码，以及运营商和 SIM 卡能做什么、不能做什么。">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://datapavan.org/zh/your-number/">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:locale:alternate" content="fr_FR">
+<meta property="og:locale:alternate" content="de_DE">
+<meta property="og:locale:alternate" content="es_ES">
+<meta property="og:locale:alternate" content="ru_RU">
+<meta property="og:locale:alternate" content="ar_AR">
+<meta property="og:locale:alternate" content="fa_IR">
+<meta property="og:image" content="https://datapavan.org/images/card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Datapavan">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image:alt" content="Datapavan">
+<style>
+/* No web font for Chinese: one would weigh megabytes, and every phone already has a good one. */
+:root{--f-disp:"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,sans-serif;--f-sub:"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,sans-serif;--f-body:"PingFang SC","Hiragino Sans GB","Noto Sans CJK SC","Source Han Sans SC","Microsoft YaHei",system-ui,sans-serif;--h1w:800;--h1lh:1.14;--h2lh:1.2;--h1ls:0;--blh:1.8;--notlh:1.7;--big:clamp(6rem,28vw,24rem);--biglh:1.2}
+
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+#verify{scroll-margin-top:1rem}
+body{margin:0}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{animation:none!important;transition:none!important}}
+a{color:inherit}
+a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:3px solid currentColor;outline-offset:3px}
+/* A button's own colour is the paper's, which would draw its ring invisible on the paper around it. */
+.btn:focus-visible{outline-color:var(--lab)}
+/* The link past the header to the page's content: off screen until it has the keyboard's focus (WCAG 2.4.1). */
+.skip{position:absolute;inset-inline-start:1rem;top:-20rem;z-index:10;background:var(--lab);color:var(--paper);padding:.7rem 1rem;font-weight:700}
+.skip:focus{top:1rem}.skip:focus-visible{outline-color:var(--lab)}
+h1,h2,h3{text-wrap:balance;hyphens:auto}
+p{text-wrap:pretty}
+table{border-collapse:collapse;width:100%}
+.w{max-width:84rem;margin-inline:auto;padding-left:max(clamp(16px,4vw,48px),env(safe-area-inset-left,0px));padding-right:max(clamp(16px,4vw,48px),env(safe-area-inset-right,0px))}
+.scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.fp{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;direction:ltr;text-align:left;unicode-bidi:isolate}
+.ltr{direction:ltr;unicode-bidi:isolate}
+.phones{display:grid;grid-template-columns:repeat(3,minmax(0,19rem));justify-content:space-between;gap:clamp(1rem,3vw,2.5rem);align-items:start}
+.phones img{display:block;width:100%;height:auto;border-radius:1.6rem;border:.42rem solid #101114;box-shadow:0 1.2rem 2.4rem -1.2rem rgb(0 0 0/.45);background:var(--paper)}
+@media (max-width:760px){.phones{grid-template-columns:repeat(3,min(72vw,19rem));justify-content:start;overflow-x:auto;padding-bottom:1rem;scroll-snap-type:x mandatory}.phones img{scroll-snap-align:center}}
+
+/* Layout: one object, a facts label, set against big type; the page repeats its heavy bars as structure. */
+:root{--paper:#FBF7F0;--panel:#FFFDF9;--ink:#1D1B17;--mute:#4A4436;--lab:#1F4E8C;--rule:#CEC5B3;--band:#F3EBDC;--deep:#1F4E8C;--on-deep:#F3EBDC;--tag:#7A5212;--mk-b:#1F4E8C;--mk-f:#F3EBDC}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--paper:#14161C;--panel:#1D2026;--ink:#E4E2DC;--mute:#C4C6D0;--lab:#8DB0E6;--rule:#44474F;--band:#1D2026;--deep:#1F4E8C;--on-deep:#F3EBDC;--tag:#D9A54A;--mk-b:#8DB0E6;--mk-f:#14161C;color-scheme:dark}}
+:root[data-theme="dark"]{--paper:#14161C;--panel:#1D2026;--ink:#E4E2DC;--mute:#C4C6D0;--lab:#8DB0E6;--rule:#44474F;--band:#1D2026;--deep:#1F4E8C;--on-deep:#F3EBDC;--tag:#D9A54A;--mk-b:#8DB0E6;--mk-f:#14161C;color-scheme:dark}
+body{background:var(--paper);color:var(--ink);font:400 1.0625rem/var(--blh) var(--f-body);overflow-wrap:break-word}
+.mk-b{fill:var(--mk-b)}.mk-f{fill:var(--mk-f)}
+.top{display:flex;align-items:center;gap:1.5rem;padding-block:1.1rem;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:.6rem;text-decoration:none;font:800 1.3rem/1 var(--f-sub);font-stretch:88%;color:var(--lab)}
+.mark{width:2rem;height:2rem}
+.top nav{display:flex;gap:1.15rem;margin-inline-start:auto;flex-wrap:wrap;font-size:.95rem}
+.top nav a{text-decoration:none}.top nav a:hover{text-decoration:underline}
+.lng{position:relative;font-weight:600}
+.lng summary{cursor:pointer;list-style-position:inside}
+.lng ul{position:absolute;inset-inline-end:0;z-index:5;list-style:none;margin:.4rem 0 0;padding:.35rem 0;background:var(--panel);border:2px solid var(--lab);min-width:9.5rem}
+.lng li a{display:block;padding:.3rem .8rem;text-decoration:none;font-weight:500}
+.lng li a:hover,.lng li a[aria-current]{background:var(--band)}
+.hero{display:grid;grid-template-columns:minmax(0,1.32fr) minmax(19rem,1fr);gap:clamp(1.5rem,5vw,5rem);align-items:start;padding-block:clamp(1.25rem,4vw,3.5rem) 0}
+.status{display:inline-block;font:700 .92rem/1.2 var(--f-sub);border:2px solid var(--lab);color:var(--lab);padding:.4rem .65rem;margin:0 0 1.5rem}
+h1{font:var(--h1w) clamp(3rem,7.7vw,7.25rem)/var(--h1lh) var(--f-disp);font-stretch:74%;margin:0 0 1.5rem;letter-spacing:var(--h1ls);color:var(--lab)}
+.lead{font-size:clamp(1.25rem,2.1vw,1.625rem);line-height:1.4;margin:0 0 .75rem;max-width:34em}
+.lead2{color:var(--mute);margin:0 0 1.75rem;max-width:36em}
+.cta{display:flex;flex-wrap:wrap;gap:.75rem 1.5rem;align-items:center;margin:0}
+.btn{background:var(--lab);color:var(--paper);font:700 1.05rem/1 var(--f-sub);padding:.95rem 1.3rem;text-decoration:none;display:inline-block}
+.btn:hover{background:var(--ink)}
+.label{background:var(--panel);border:3px solid var(--lab);padding:.75rem .9rem .85rem;color:var(--ink);position:relative}
+.l-title{font:900 clamp(2.9rem,5.1vw,4.6rem)/.92 var(--f-disp);font-stretch:62%;color:var(--lab);margin:0;letter-spacing:var(--h1ls)}
+.l-name{display:flex;justify-content:space-between;align-items:baseline;gap:.75rem;flex-wrap:wrap;margin:.5rem 0 .55rem;font-weight:700}
+.l-tag{font:700 .78rem/1 var(--f-sub);text-transform:uppercase;letter-spacing:.06em;color:var(--tag);border:1.5px dashed var(--tag);padding:.25rem .4rem}
+.l-g{border-top:.62rem solid var(--lab)}
+.l-g h3{font:800 1.02rem/1.3 var(--f-sub);margin:.3rem 0;font-stretch:90%}
+.l-g dl{margin:0}
+.l-g dl div{display:flex;justify-content:space-between;gap:1rem;border-top:1px solid var(--lab);padding-block:.2rem}
+.l-g dt{font-weight:400}.l-g dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;text-align:end}
+.fine{font-size:.82rem;line-height:1.4;margin:.6rem 0 0;border-top:.3rem solid var(--lab);padding-top:.45rem}
+section{padding-block:clamp(3rem,7vw,6rem)}
+h2{font:var(--h1w) clamp(2.1rem,4.6vw,4rem)/var(--h2lh) var(--f-disp);font-stretch:78%;margin:0 0 .75rem;letter-spacing:var(--h1ls);color:var(--lab)}
+.sub{color:var(--mute);margin:0 0 2rem;max-width:40em}
+.rows{border-top:.62rem solid var(--lab);border-bottom:.3rem solid var(--lab)}
+.rw{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr) minmax(0,3fr);gap:.75rem clamp(1rem,3vw,3rem);padding-block:1.1rem;border-top:1px solid var(--lab)}
+.rw:first-child{border-top:0}
+.rw h3{font:800 clamp(1.25rem,2vw,1.6rem)/1.15 var(--f-sub);font-stretch:82%;margin:0}
+.rw p{margin:0}
+.need{font-size:.92rem;color:var(--mute)}.need b{display:block;font:700 .72rem/1.4 var(--f-sub);text-transform:uppercase;letter-spacing:.06em;color:var(--tag)}
+.band{background:var(--band)}
+.note{font-size:.92rem;color:var(--mute);margin:1.25rem 0 0;max-width:46em}
+.off{border:2px dashed var(--lab);padding:clamp(1rem,2.5vw,2rem);display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1.5rem clamp(1.5rem,4vw,3.5rem)}
+.off h3{font:800 1.2rem/1.2 var(--f-sub);font-stretch:85%;margin:0 0 .3rem}.off p{margin:0}
+.lvls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(1rem,3vw,2.5rem);margin-block:2rem 2.25rem}
+.lvl{display:flex;flex-direction:column;gap:.5rem}
+.bars{display:flex;flex-direction:column;gap:.22rem}.bars i{display:block;height:.62rem;background:var(--lab)}
+.lvl h3{font:800 1.6rem/1.1 var(--f-sub);font-stretch:80%;margin:.3rem 0 0}.lvl p{margin:0}
+.more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(1rem,3vw,2.5rem);border-top:1px solid var(--lab);padding-top:1.1rem}
+.more h3{font:800 1.1rem/1.3 var(--f-sub);margin:0}.more p{margin:0}
+.own{background:var(--deep);color:var(--on-deep)}
+.own .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(19rem,30rem);gap:clamp(2rem,5vw,5rem);align-items:start}
+.own h2{color:var(--on-deep)}.own .wrap>div>p{max-width:32em;font-size:1.15rem;margin:0}
+.own .label{--lab:var(--own-ink);background:var(--own-p);color:var(--own-t);border-color:var(--own-p)}
+:root{--own-ink:#1F4E8C;--own-p:#FBF7F0;--own-t:#1D1B17}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--own-ink:#8DB0E6;--own-p:#14161C;--own-t:#E4E2DC}}
+:root[data-theme="dark"]{--own-ink:#8DB0E6;--own-p:#14161C;--own-t:#E4E2DC}
+.own .ltr-t{direction:ltr;unicode-bidi:isolate;text-align:start}
+.cmp{font-size:.98rem;min-width:44rem}
+.cmp th,.cmp td{padding:.65rem .7rem;text-align:start;border-top:1px solid var(--lab);vertical-align:top}
+.cmp thead td,.cmp thead th{border-top:.62rem solid var(--lab);font:800 1rem/1.2 var(--f-sub);vertical-align:bottom}
+.cmp tbody th{font-weight:500}
+.cmp .us{background:var(--band);font-weight:700}
+/* The comparison of named tools (/compare/): many columns, wider than the text where the window has room, and never wider
+than the window, whatever the size of the text (WCAG 1.4.4). */
+.wide .cmp{min-width:72rem;font-size:.94rem}.wide .cmp th[scope=row]{position:sticky;inset-inline-start:0;background:var(--paper);min-width:9rem;font-weight:700}
+.wide .cmp :is(th,td):is(:nth-child(2),:nth-child(3)){background:var(--band)}
+@media (max-width:760px){.wide .cmp th[scope=row]{min-width:7rem;max-width:7rem}}
+@media (min-width:1180px){.wide{--wide:max(100%,min(72rem,100vw - 8rem));width:var(--wide);margin-inline-start:calc((100% - var(--wide))/2)}}
+/* The signing certificates (/genuine-vpn/): the app's name over its package, and a fingerprint in lines of 32 or, on a narrow
+screen, 16 characters, so that it can be compared line by line; the text itself has no break in it. */
+.sig{min-width:58rem}.sig th[scope=row]{max-width:20rem}.sig th[scope=row]>*{display:block}.sig th[scope=row] bdi{font-weight:700}
+[dir=rtl] .sig th[scope=row]>*{text-align:right}.sig .fp{font-size:.86rem;overflow-wrap:anywhere}.sig .hash{display:block;width:32ch;word-break:break-all}.sig .all{font-size:.86rem;color:var(--mute)}
+.sig-h{font-size:clamp(1.5rem,2.8vw,2.2rem);margin:2rem 0 .5rem}.sig time{white-space:nowrap}
+@media (max-width:760px){.sig{min-width:44rem}.sig .hash{width:16ch}}
+.means dt{font-weight:700}.means dd{margin:0 0 .8rem}
+.faq details{border-top:1px solid var(--lab)}.faq details:last-child{border-bottom:.3rem solid var(--lab)}
+.faq summary{cursor:pointer;font:700 clamp(1.1rem,1.6vw,1.3rem)/1.3 var(--f-sub);padding-block:.85rem}
+.faq p{margin:0 0 1.1rem;max-width:46em}
+.get{display:grid;grid-template-columns:minmax(0,1fr) minmax(19rem,1fr);gap:clamp(2rem,5vw,5rem);align-items:start}
+.chan{list-style:none;padding:0;margin:0}.chan li{border-top:1px solid var(--lab);padding-block:.75rem}
+.chan .cn{display:block;font:800 1.1rem/1.3 var(--f-sub)}
+.fpv{font-size:clamp(1.05rem,2vw,1.4rem);line-height:1.5;margin:.5rem 0 .75rem;font-weight:400;overflow-wrap:anywhere}
+.label p{margin:0 0 .5rem}
+footer{border-top:.62rem solid var(--lab);padding-block:1.5rem 2.5rem}
+.fl{display:flex;flex-wrap:wrap;gap:.5rem 1.5rem;margin-bottom:.75rem}
+footer p{margin:.2rem 0;color:var(--mute);font-size:.95rem}
+@media (max-width:860px){
+.hero,.own .wrap,.get{grid-template-columns:minmax(0,1fr)}
+.rw{grid-template-columns:minmax(0,1fr)}
+.lvls,.more,.off{grid-template-columns:minmax(0,1fr)}
+/* The navigation stays on narrow screens and at high zoom (WCAG 1.4.10): a row of its own under the name. */
+.top nav{order:3;flex-basis:100%;margin-inline-start:0;gap:.35rem 1.1rem}.lng{margin-inline-start:auto}
+.lvl h3{margin-top:.15rem}
+}
+
+/* The drawing, in the label's ink on the page's paper. It opens as it scrolls into view where the browser can do that without script. */
+.seen{--bg:var(--paper);--ln:var(--lab);--fg:var(--ink);--f-sans:var(--f-body);--f-mono:ui-monospace,Menlo,Consolas,monospace;display:grid;grid-template-columns:minmax(0,7fr) minmax(0,5fr);gap:clamp(1.5rem,4vw,4rem);align-items:start;margin-top:1.5rem}
+.dwg{display:block;width:100%;height:auto;max-width:44rem}
+.dwg path,.dwg ellipse,.dwg circle,.dwg rect{vector-effect:non-scaling-stroke}
+.dwg .tp{fill:var(--bg);stroke:var(--ln);stroke-width:1.6}
+.dwg .sd{fill:var(--bg);stroke:var(--ln);stroke-width:1}
+.dwg .pd .tp,.dwg .pd .sd{stroke-dasharray:6 5}
+.dwg .ln,.dwg .bar{fill:none;stroke:var(--ln);stroke-width:1.05;stroke-linejoin:round}
+.dwg .bar{fill:var(--bg)}
+.dwg .ds{stroke-dasharray:4 4}
+.dwg .hv{fill:none;stroke:var(--ln);stroke-width:3;stroke-linecap:round}
+.dwg .fl{fill:var(--ln);stroke:var(--ln);stroke-width:1}
+.dwg .ld path{fill:none;stroke:var(--ln);stroke-width:1}
+.dwg .ld circle{fill:var(--bg);stroke:var(--ln);stroke-width:1.3}
+.dwg .ldd path,.dwg .ldd circle{stroke-dasharray:4 3.4}
+.dwg text{fill:var(--fg);font:600 15px var(--f-sans);text-anchor:middle;dominant-baseline:central}
+.dwg .ncb{fill:var(--ln)}.dwg .mkf{fill:var(--bg)}
+.dwg .nct{font:600 18px var(--f-mono);fill:var(--fg)}
+@keyframes open{from{transform:translateY(var(--d))}to{transform:none}}
+@keyframes lead{from{opacity:0}to{opacity:1}}
+@supports (animation-timeline:view()){
+.dwg .pl{animation:open linear both;animation-timeline:view();animation-range:entry 15% cover 48%}
+.dwg .lds,.dwg .nc{animation:lead linear both;animation-timeline:view();animation-range:cover 30% cover 48%}
+}
+.seen-l h3{font:800 1.3rem/1.2 var(--f-sub);font-stretch:85%;color:var(--lab);margin:0 0 .5rem}
+.reads{list-style:none;margin:0 0 1.5rem;padding:0;border-top:.62rem solid var(--lab)}
+.reads li{display:grid;grid-template-columns:1.9rem minmax(0,1fr);gap:.5rem;align-items:center;padding-block:.32rem;border-bottom:1px solid var(--lab)}
+.num{width:1.6rem;height:1.6rem;border:1.4px solid var(--lab);border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:600;font-size:.84rem;font-variant-numeric:tabular-nums}
+.not{border:2px dashed var(--lab);padding:.9rem 1rem;display:grid;gap:.9rem}
+.not .row{display:grid;grid-template-columns:1.9rem minmax(0,1fr);gap:.5rem}
+.not .num{border-style:dashed}
+.not h4{font:800 1.08rem/1.25 var(--f-sub);font-stretch:88%;margin:.1rem 0 .15rem}
+.not p{margin:0;font-size:.98rem;line-height:var(--notlh)}
+.nc-line{margin:1rem 0 0;font-weight:600}
+.own-q{font:800 clamp(1.5rem,3.4vw,3rem)/1.15 var(--f-disp);font-stretch:80%;margin:0;color:var(--on-deep);letter-spacing:var(--h1ls)}
+.nothing{font:900 var(--big)/var(--biglh) var(--f-disp);font-stretch:62%;margin:0 0 clamp(1.5rem,4vw,3rem);color:var(--on-deep);letter-spacing:-.01em;overflow-wrap:anywhere}
+.own{overflow:hidden}
+@media (max-width:860px){.seen{grid-template-columns:minmax(0,1fr)}.dwg text{font-size:27px}.dwg .ld circle{r:23px}.dwg .nct{font-size:30px}}
+.news{list-style:none;margin:1.5rem 0 0;padding:0;border-top:.62rem solid var(--lab)}
+.news li{padding-block:1.15rem;border-bottom:1px solid var(--lab);display:grid;grid-template-columns:minmax(0,3fr) minmax(0,9fr);gap:.4rem clamp(1rem,3vw,2.5rem)}
+.news time{color:var(--mute);font-variant-numeric:tabular-nums;font-size:.95rem}
+.news h2{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem;color:inherit;letter-spacing:normal}
+.news p{margin:0 0 .4rem;max-width:44em}
+.news .src{font-size:.95rem;color:var(--mute);margin:0}
+.prose{max-width:46em}.prose h1{font-size:clamp(2.2rem,5vw,4rem);margin-bottom:1rem}.prose h2{font-size:clamp(1.5rem,2.8vw,2.2rem);margin:2rem 0 .5rem}
+@media (max-width:760px){.news li{grid-template-columns:minmax(0,1fr)}}
+.lat2{font-weight:500;font-size:.8em;opacity:.85}
+.brand{flex-wrap:wrap}
+.names{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(1.5rem,4vw,4rem);margin-top:.5rem}
+.names article{min-width:0}
+.names .mark,.nm{width:3.4rem;height:3.4rem;display:block;margin-bottom:.7rem}
+.names h3{font:var(--h1w) clamp(2rem,4.2vw,3.4rem)/1.1 var(--f-disp);font-stretch:74%;color:var(--lab);margin:0 0 .3rem;letter-spacing:var(--h1ls)}
+.names .nat{font-weight:700;font-size:.62em;color:var(--ink);white-space:nowrap}
+.names p{margin:0 0 .6rem;max-width:40em}
+.names .say{color:var(--mute);font-size:.95rem}
+.names .parts{font-weight:600}.names .parts i{font-style:italic;font-weight:700}
+.names .mean{font:800 1.2rem/1.3 var(--f-sub);margin-bottom:.5rem}
+@media (max-width:860px){.names{grid-template-columns:minmax(0,1fr)}}
+/* The news (ADR 0063, amendment 1): the filter's links, the search box beside it, each item's categories, and the
+item's own page. What the script shows stays hidden until it runs, whatever display a rule gives it. */
+[hidden]{display:none!important}
+.nbar{display:flex;flex-wrap:wrap;align-items:flex-end;gap:1rem 2rem}
+.cats{flex:1 1 30rem}
+.cats ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:.5rem}
+.cats a{display:inline-block;padding:.3rem .8rem;border:2px solid var(--lab);border-radius:2rem;text-decoration:none;font-weight:600;font-size:.95rem}
+.cats a:hover{text-decoration:underline}
+.cats a[aria-current]{background:var(--lab);color:var(--paper)}
+.cats a:focus-visible{outline-color:var(--lab)}
+.find{flex:0 1 20rem;display:flex;flex-direction:column;gap:.3rem;margin-inline-start:auto}
+.find label{font-weight:600;font-size:.95rem}
+.find input{font:inherit;color:var(--ink);background:var(--panel);border:2px solid var(--mute);border-radius:0;padding:.45rem .7rem;width:100%}
+.find input:focus-visible{outline:3px solid var(--lab);outline-offset:2px}
+.found{margin:0;font-size:.95rem;color:var(--mute);min-height:1.5em}
+.news .hit{font:800 clamp(1.2rem,2vw,1.5rem)/1.25 var(--f-sub);font-stretch:88%;margin:0 0 .35rem}
+.tags{font-size:.95rem;color:var(--mute)}
+.item h1{font-size:clamp(1.8rem,3.6vw,2.8rem)}
+/* A news item's page (2026-12-21): its text at about seventy characters a line (35em; the news sites read that day
+set theirs at 540 to 770 px), and on a wide screen the side column at the far side of the page, so that the two fill
+its width; one column below 68rem, the side column after the text. */
+.item-grid{display:grid;grid-template-columns:minmax(0,1fr);row-gap:2.5rem}
+.item-grid .item{max-width:35em}
+@media (min-width:68rem){.item-grid{grid-template-columns:minmax(0,35em) minmax(15rem,24rem);column-gap:clamp(2.5rem,5vw,5rem);justify-content:space-between}}
+.side{font-size:.95rem}
+.side .blk{border-top:2px solid var(--rule);padding-top:1rem;margin:0 0 2rem}
+.side h2{font:800 1.05rem/1.3 var(--f-sub);font-stretch:88%;margin:0 0 .6rem;color:var(--ink);letter-spacing:normal}
+.side ul{list-style:none;margin:0;padding:0}
+.side li{margin:0 0 .8rem}
+.side li li{margin:.4rem 0 0;padding-inline-start:1rem}
+.side .d{display:block;color:var(--mute);font-size:.88rem;margin:0 0 .6rem}
+.side li .d{margin:.15rem 0 0}
+
+.back{margin:0 0 1rem;font-weight:600}
+.back.end{margin:2rem 0 0}
+.meta{color:var(--mute);margin:0 0 .3rem}
+.lede{font-size:1.1rem}
+/* The open language list makes room for itself below the header, so that it hides no link under it from the keyboard
+(WCAG 2.4.11): eight languages, each a line and its padding, the list's margin, padding and border. */
+.top:has(.lng[open]){padding-bottom:calc(1.1rem + 1.1rem + 4px + 8 * (.6rem + 1.0625rem * var(--blh)))}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">跳至内容</a>
+<div class="w"><header class="top"><a class="brand" href="../"><span><svg class="mark" viewBox="0 0 240 240" aria-hidden="true"><rect width="240" height="240" rx="52" class="mk-b"/><path class="mk-f" d="M62.58,72.28 Q63.23,66.59 63.67,61.12 Q64.11,55.65 64.11,49.95 Q64.11,44.04 63.56,37.91 Q63.01,31.79 61.7,25.0 Q70.24,28.72 87.97,32.22 Q105.7,35.73 129.23,38.46 Q152.76,41.2 178.37,43.17 L178.37,48.2 Q136.78,53.68 106.57,59.48 Q76.37,65.28 62.58,72.28 Z M146.63,215.0 Q144.44,189.83 142.47,171.33 Q140.5,152.83 138.64,139.37 Q136.78,125.91 134.59,115.62 Q132.4,105.33 129.67,96.36 Q126.93,87.38 123.21,77.97 Q135.03,79.94 146.85,79.94 Q157.79,79.94 170.49,77.97 Q166.77,88.04 163.92,99.53 Q161.08,111.03 158.89,126.57 Q156.7,142.11 155.06,163.56 Q153.42,185.01 152.32,215.0 L146.63,215.0 Z M92.56,215.0 Q90.38,189.83 88.41,171.33 Q86.44,152.83 84.57,139.37 Q82.71,125.91 80.52,115.62 Q78.34,105.33 75.6,96.36 Q72.86,87.38 69.14,77.97 Q80.96,79.94 92.78,79.94 Q103.73,79.94 116.42,77.97 Q112.7,88.04 109.86,99.53 Q107.01,111.03 104.82,126.57 Q102.63,142.11 100.99,163.56 Q99.35,185.01 98.26,215.0 L92.56,215.0 Z"/></svg></span><span>达塔帕万</span><span class="lat2 ltr">Datapavan</span></a><nav><a href="../#checks">检查内容</a><a href="../#limits">看不到什么</a><a href="../#plan">您能做什么</a><a href="../#advanced">Datapavan Advanced</a><a href="../#faq">常见问题</a><a href="../#get">获取</a><a href="../#names">名称的由来</a><a href="../news/">新闻</a><a href="https://github.com/visadahyu/datapavan" class="ltr">GitHub</a></nav>
+<details class="lng"><summary aria-label="语言: 简体中文">简体中文</summary><ul><li><a href="../../your-number/" hreflang="en" lang="en">English</a></li><li><a href="../../fr/your-number/" hreflang="fr" lang="fr">Français</a></li><li><a href="../../de/your-number/" hreflang="de" lang="de">Deutsch</a></li><li><a href="../../es/your-number/" hreflang="es" lang="es">Español</a></li><li><a href="../../ru/your-number/" hreflang="ru" lang="ru">Русский</a></li><li><a href="../../zh/your-number/" hreflang="zh" lang="zh" aria-current="true">简体中文</a></li><li><a href="../../ar/your-number/" hreflang="ar" lang="ar">العربية</a></li><li><a href="../../fa/your-number/" hreflang="fa" lang="fa">فارسی</a></li></ul></details></header></div>
+<main id="main"><section><div class="w prose"><h1>您的号码和 SIM 卡</h1><p>您的电话号码由您的移动运营商管理，您的 SIM 卡也来自它。本页说明这对您的账号意味着什么，以及您可以怎么做。</p>
+<p>来源：<a href="https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/18.04.00_60/ts_102221v180400p.pdf">ETSI TS 102 221 V18.4.0, clauses 11.1.9 and 11.1.13</a>、<a href="https://www.ic3.gov/PSA/2022/PSA220208">FBI, PSA I-020822-PSA, 2022</a>。</p>
+<h2 id="通过短信发送的验证码">通过短信发送的验证码</h2>
+<p>通过短信发送的验证码说明有人控制着某个电话号码，但不能说明那个人就是您。运营商可以读取短信。任何人拿到您 SIM 卡的副本，或把您的号码转移到另一张 SIM 卡上，都会收到您的验证码。这称为 SIM 卡调换 (SIM swap)。此外，您在虚假页面上输入的验证码会落到制作该页面的人手中。</p>
+<p>来源：<a href="https://www.cisa.gov/sites/default/files/2024-12/guidance-mobile-communications-best-practices.pdf">CISA, Mobile Communications Best Practice Guidance, December 2024</a>、<a href="https://ssd.eff.org/module/communicating-others">EFF, Communicating with Others</a>、<a href="https://www.ic3.gov/PSA/2022/PSA220208">FBI, PSA I-020822-PSA, 2022</a>、<a href="https://ssd.eff.org/module/how-enable-two-factor-authentication">EFF, How to: Enable Two-factor Authentication</a>。</p>
+<h2 id="用什么代替短信验证码">用什么代替短信验证码</h2>
+<p>请使用服务所提供的以下方式中排在最前的一种：</p>
+<ul>
+<li>通行密钥 (passkey) 或安全密钥。它只能用于为其创建的那个服务，因此虚假页面无法从中得到任何东西。</li>
+<li>身份验证器应用。它在您的手机上生成验证码，不需要短信，也不需要移动网络。虚假页面仍可能向您索要这种验证码。</li>
+<li>短信验证码，如果没有其他方式的话。它比只用密码要好。</li>
+</ul>
+<p>首先把服务提供给您的备用验证码保存在纸上，如果可以，再添加第二个密钥或应用。然后，如果服务允许，请为该账号关闭短信验证码。有些服务会将其保留为第二种登录方式。如果丢失手机会使您无法登录，请保持短信验证码开启。</p>
+<p>来源：<a href="https://www.cisa.gov/sites/default/files/2024-12/guidance-mobile-communications-best-practices.pdf">CISA, Mobile Communications Best Practice Guidance, December 2024</a>、<a href="https://ssd.eff.org/module/how-enable-two-factor-authentication">EFF, How to: Enable Two-factor Authentication</a>、<a href="https://support.google.com/accounts/answer/1066447">Google, Get verification codes with Google Authenticator</a>、<a href="https://pages.nist.gov/800-63-4/sp800-63b.html">NIST SP 800-63B-4, section 3.1.3.3</a>、<a href="https://support.google.com/accounts/answer/185839">Google, Turn on 2-Step Verification</a>。</p>
+<h2 id="各个即时通讯应用自己的第二步验证">各个即时通讯应用自己的第二步验证</h2>
+<p>许多即时通讯应用通过您的号码来识别您。别人有了短信中的验证码，就可以以您的身份登录。第二步验证会要求提供该验证码无法给出的东西。请在需要之前就开启它，并把密码或 PIN 码保存在您能找到的地方。如果应用提供恢复用的电子邮件地址选项，请添加一个。没有它，忘记密码可能会让您好几天无法登录。</p>
+<ul>
+<li><a href="https://telegram.org/faq#q-how-does-2-step-verification-work">Telegram</a>：两步验证。在验证码之后，它会要求输入您自己设置的密码。您可以在 Telegram 的设置中，在隐私和安全部分找到它。Telegram 中的通行密钥 (passkey) 不能代替它，因为仍然可以通过短信登录。</li>
+<li><a href="https://faq.whatsapp.com/1920866721452534">WhatsApp</a>：双步验证。您可以在 WhatsApp 的设置中，在您的账号部分找到它。它原本是六位数的 PIN 码，WhatsApp 正在将其改为密码。它的保护并非永久：有您的验证码但没有密码的人，可以在七天后重置账号。</li>
+<li><a href="https://support.signal.org/hc/en-us/articles/360007059792-Signal-PIN">Signal</a>：为您号码的注册加上的一道锁。当有人重新注册您的号码时，它会要求输入您的 Signal PIN 码。您可以在 Signal 的设置中，在您的账号部分找到它，并且需要您自己开启。如果您连续七天不使用 Signal，它就会失效。如果别人注册了您的号码，请在七天内把它取回。</li>
+</ul>
+<p>其他即时通讯应用可能也有这样的步骤。请在其设置中的账号、隐私或安全部分查找。</p>
+<p>这些服务随时可能更改这些设置。它们的帮助页面查阅于 2026年12月23日。</p>
+<p>来源：<a href="https://telegram.org/faq#q-how-does-2-step-verification-work">Telegram, FAQ: How does 2-Step Verification work?</a>、<a href="https://faq.whatsapp.com/1920866721452534">WhatsApp, How to manage two-step verification settings</a>、<a href="https://faq.whatsapp.com/1131652977717250">WhatsApp, How to recover a compromised account</a>、<a href="https://faq.whatsapp.com/2183055648554771">WhatsApp, Can&rsquo;t remember password</a>、<a href="https://support.signal.org/hc/en-us/articles/360007059792-Signal-PIN">Signal, Signal PIN</a>。</p>
+<h2 id="您的账号与运营商">您的账号与运营商</h2>
+<ul>
+<li>如果仅凭您的号码就能重置密码，那么谁掌握了您的号码，谁就掌握了账号。请先设置另一种找回方式，例如备用验证码，或本身带有第二步验证的电子邮件地址。然后，如果服务允许，请把您的电话号码从账号的找回方式中移除。</li>
+<li>无论谁索要，都绝不要把验证码给任何人。这也包括朋友和家人，以及自称是该服务或您的运营商工作人员的人。</li>
+<li>请向您的运营商申请为您的账户设置锁定或 PIN 码，以防止他人补办新 SIM 卡或转移您的号码。有些运营商提供这项服务。</li>
+</ul>
+<p>来源：<a href="https://www.usenix.org/conference/soups2020/presentation/lee">Lee, Kaiser, Mayer and Narayanan, SOUPS 2020 (the abstract)</a>、<a href="https://www.ic3.gov/PSA/2022/PSA220208">FBI, PSA I-020822-PSA, 2022</a>、<a href="https://ssd.eff.org/module/how-enable-two-factor-authentication">EFF, How to: Enable Two-factor Authentication</a>、<a href="https://faq.whatsapp.com/1131652977717250">WhatsApp, How to recover a compromised account</a>、<a href="https://www.cisa.gov/sites/default/files/2024-12/guidance-mobile-communications-best-practices.pdf">CISA, Mobile Communications Best Practice Guidance, December 2024</a>、<a href="https://www.govinfo.gov/content/pkg/FR-2023-12-08/html/2023-26338.htm">FCC, Report and Order FCC 23-95, 2023</a>。</p>
+<h2 id="为您的-sim-卡设置-pin-码">为您的 SIM 卡设置 PIN 码</h2>
+<p>设置 PIN 码后，从您手机中取出的 SIM 卡在另一部手机上要等输入 PIN 码后才能收到验证码。它不能阻止 SIM 卡调换 (SIM swap)，因为那使用的是一张没有您的 PIN 码的新 SIM 卡。</p>
+<p>您可以在 Android 的安全设置中 SIM 卡锁定的位置开启它。它可能在包含更多设置的页面下。</p>
+<p>开启之前，请向您的运营商获取 PIN 码和 PUK 码，并把两者都写下来。PUK 码是一个较长的代码。Android 会要求输入 SIM 卡现在的 PIN 码。不要猜：输错三次后，SIM 卡会被锁定，直到您输入 PUK 码。PUK 码输错次数过多后，SIM 卡将无法再使用。</p>
+<p>开启之后，请在同一位置把 PIN 码改成您自己的。有些运营商给每张 SIM 卡设置相同的 PIN 码，任何人都能查到。此后，手机每次启动时都会要求输入 PIN 码，在您输入之前收不到来电和短信。</p>
+<p>来源：<a href="https://www.etsi.org/deliver/etsi_ts/102200_102299/102221/18.04.00_60/ts_102221v180400p.pdf">ETSI TS 102 221 V18.4.0, clauses 11.1.9 and 11.1.13</a>、<a href="https://android.googlesource.com/platform/packages/apps/Settings/+/android-17.0.0_r2/res/values/strings.xml">Android&rsquo;s source, Android 10 and 17: the settings&rsquo; words on the lock of the SIM</a>、<a href="https://android.googlesource.com/platform/frameworks/base/+/android-17.0.0_r2/packages/SystemUI/res-keyguard/values/strings.xml">Android&rsquo;s source, Android 17: the lock screen&rsquo;s words on the PIN and the PUK</a>、<a href="https://support.google.com/android/answer/15146908">Google, Protect your SIM with a PIN</a>。</p>
+<h2 id="运营商和-sim-卡能做什么">运营商和 SIM 卡能做什么</h2>
+<ul>
+<li>只要手机连接到运营商的网络，运营商就能通过其基站大致知道您的手机在哪里。</li>
+<li>它可以读取您的短信，并看到您给谁打电话以及何时打的。</li>
+<li>它可能因为有人欺骗或买通了它的员工，而发出您 SIM 卡的副本或转移您的号码。这样，您的登录验证码就会发到新的 SIM 卡上。对它有管辖权力的政府也能获得您的短信。</li>
+<li>它可以通过网络更改您 SIM 卡上的软件。</li>
+<li>通过这些软件，SIM 卡可以让手机发送消息、打开数据连接或网页，并提供手机的位置和 IMEI。手机往往不会向您显示这些情况。</li>
+</ul>
+<p>来源：<a href="https://ssd.eff.org/module/mobile-phones-location-tracking">EFF, Mobile Phones: Location Tracking</a>、<a href="https://ssd.eff.org/module/communicating-others">EFF, Communicating with Others</a>、<a href="https://www.cisa.gov/sites/default/files/2024-12/guidance-mobile-communications-best-practices.pdf">CISA, Mobile Communications Best Practice Guidance, December 2024</a>、<a href="https://www.ic3.gov/PSA/2022/PSA220208">FBI, PSA I-020822-PSA, 2022</a>、<a href="https://telegram.org/faq#q-how-does-2-step-verification-work">Telegram, FAQ: How does 2-Step Verification work?</a>、<a href="https://www.etsi.org/deliver/etsi_ts/102200_102299/102225/19.00.00_60/ts_102225v190000p.pdf">ETSI TS 102 225 V19.0.0</a>、<a href="https://www.etsi.org/deliver/etsi_ts/102200_102299/102226/19.00.00_60/ts_102226v190000p.pdf">ETSI TS 102 226 V19.0.0</a>、<a href="https://www.etsi.org/deliver/etsi_ts/102200_102299/102223/18.03.00_60/ts_102223v180300p.pdf">ETSI TS 102 223 V18.3.0, clause 6.4</a>、<a href="https://android.googlesource.com/platform/packages/apps/Stk/+/android-17.0.0_r2/src/com/android/stk/StkAppService.java">Android&rsquo;s source, Android 17: the SIM Toolkit</a>。</p>
+<h2 id="它们不能做什么">它们不能做什么</h2>
+<ul>
+<li>它们无法读取端到端加密的消息，也无法读取其他加密连接中的内容。但它们仍能看到存在某个连接，而且往往能看到该连接去往哪个网站或服务。</li>
+<li>在 Android 自身的代码中，SIM 卡不能在不询问您的情况下拨打电话。手机厂商可能更改过这部分代码。</li>
+</ul>
+<p>来源：<a href="https://ssd.eff.org/module/communicating-others">EFF, Communicating with Others</a>、<a href="https://ssd.eff.org/module/what-should-i-know-about-encryption">EFF, What Should I Know About Encryption?</a>、<a href="https://android.googlesource.com/platform/packages/apps/Stk/+/android-17.0.0_r2/src/com/android/stk/StkAppService.java">Android&rsquo;s source, Android 17: the SIM Toolkit</a>。</p>
+<h2 id="应当了解的迹象">应当了解的迹象</h2>
+<ul>
+<li>如果您的手机突然同时失去信号和短信，可能是有人转移了您的号码。请立即用另一部手机致电您的运营商。然后更改您各个账号的密码。</li>
+<li>飞行模式开启期间，会关闭手机的移动网络信号。如果 WLAN 处于开启状态，通过 WLAN 的通话仍可能经过您的运营商：请同时关闭 WLAN。</li>
+</ul>
+<p>任何普通应用都看不到您的 SIM 卡上有什么、SIM 卡在做什么，或您的号码是否已被转移。Datapavan 也看不到。</p>
+<p>来源：<a href="https://www.ic3.gov/PSA/2022/PSA220208">FBI, PSA I-020822-PSA, 2022</a>、<a href="https://android.googlesource.com/platform/frameworks/opt/telephony/+/android-17.0.0_r2/src/java/com/android/internal/telephony/ServiceStateTracker.java">Android&rsquo;s source, Android 17: ServiceStateTracker</a>、<a href="https://github.com/visadahyu/datapavan/blob/main/docs/decisions/0050-operators-and-sim-cards.md">Datapavan, ADR 0050: what an app without system privileges can see</a>。</p>
+</div></section></main>
+<div class="w"><footer><div class="fl"><a href="../news/">新闻</a>
+<a href="../bots/">机器人能看到什么</a>
+<a href="../../guides/" hreflang="en">您的工具与 Datapavan Advanced 并用（英文）</a>
+<a href="../privacy/">隐私说明</a>
+<a href="../accessibility/">无障碍</a>
+<a href="../map/">网站地图</a>
+<a href="https://github.com/visadahyu/datapavan/security/advisories/new">私下报告漏洞</a>
+<a href="https://github.com/visadahyu/datapavan/blob/main/SECURITY.md">安全策略</a><a href="https://github.com/visadahyu/datapavan/blob/main/docs/REVIEW.md">如何审查 Datapavan</a>
+<a href="https://github.com/visadahyu/datapavan">源代码</a></div><p>依据 Apache License 2.0 发布的自由软件。</p><p>此页面不设置 Cookie，也不从其他服务器加载任何内容。</p></footer></div>
+</body>
+</html>
