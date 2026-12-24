@@ -419,8 +419,20 @@ set -- $all
 adb_again shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )) || fail "the emulator stopped answering adb in the audit's list"
 sleep 1
 tap_text "Search apps" || fail "no search in the audit's list"
-adb_again shell input text workload || fail "the emulator stopped answering adb in the audit's search"
-sleep 2
+# The keys go by way of the keyboard on the screen, which the tap has only just called up: on CI run 51585185826 (Android
+# 12) Google's was still starting, its main thread stuck for a second, and the search held "owrkload"
+# (docs/ci-flakes.md). So the field is read, and what it holds is taken out and typed again.
+searched=""
+for _ in 1 2 3; do
+    adb_again shell input text workload || fail "the emulator stopped answering adb in the audit's search"
+    sleep 2
+    screen_has 'workload"' && { searched=yes; break; }
+    echo "  note: the audit's search does not hold what was typed; typed again" >&2
+    adb_again shell input keyevent KEYCODE_MOVE_END KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL \
+        KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL || fail "the emulator stopped answering adb in the audit's search"
+    sleep 1
+done
+[ -n "$searched" ] || fail "the audit's search does not hold \"workload\", typed three times"
 # The keyboard, if it shows, goes, so that the list and then the page are read whole.
 if grep -q 'mInputShown=true' <<<"$(adb shell dumpsys input_method | tr -d '\r')"; then adb shell input keyevent KEYCODE_BACK; sleep 1; fi
 tap_text "Datapavan workload" || fail "the workload app is not in the audit's list"

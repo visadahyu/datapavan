@@ -110,7 +110,10 @@ the maintainer; built on `watch-w8a` on 2026-11-20. Each point as built:
      began; in strict the two failed. 0.2.1 does the same. It stays open.
    - **The tool's own lookup is never asked through the tool** (2026-12-24): it may be of the server that the tool is to connect
      to, which it cannot carry. It goes on from the pairs to the target's own DoH after their 3.4 s, in strict too. Until then
-     that name was among those that went in plain.
+     that name was among those that went in plain. **On Android 10,** which names no app for a lookup, the engine knows the
+     tool's own only by a name that the tool connected to before in this run. That one waits for no pair through the tool,
+     but can still go in plain, outside strict, after three seconds with no answer; any other lookup waits for those pairs
+     for two seconds at most (ADR 0058, decision 4).
    - **While another pair carries the names, the fetch waits** a random 2 to 10 minutes, and by a 401 is made at most once
      in 4 hours, also where the pair was asked beside a slow one: what it shows the target, the phone's address, then comes
      apart in time from the name that it refused (review S-C2). The next lookup after that time has it made, and does not
@@ -152,7 +155,8 @@ the maintainer; built on `watch-w8a` on 2026-11-20. Each point as built:
    and climbs back as soon as a higher step answers again. Holds: 5 s after a timeout, a refusal or an error,
    doubling to 60 s; 360 s after a reset once the TLS hello was out or a certificate that does not check; a missing key holds
    nothing (point 5); behind a captive portal, a reset or a certificate that does not check
-   holds as a refusal does; the holds go when the network becomes validated after a portal or for the
+   holds as a refusal does, and so, since 2026-12-24, through the tool, since the network beneath cannot reach into the
+   tool's own connection and a tool that lost its server closes what it took; the holds go when the network becomes validated after a portal or for the
    first time (until 2026-12-11, none while the network was not validated: "A network Android does not validate",
    below); all cleared, with everything learned and the answers kept, on a change
    of network, but kept when only strict, "only" or the choice changed (review R-m1). Nothing of it is stored or keyed
