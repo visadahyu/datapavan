@@ -52,7 +52,7 @@ internal object Outside {
     private val clears = Clears()
 
     // The worker's alone.
-    private var counts: AndroidCounts? = null
+    private val counts = AndroidCounts { Counted.parse(Engine.nativeCounted()) }
     private var ledger: Ledger? = null
     private var services: Set<Int>? = null
     private var waiting: ScheduledFuture<*>? = null
@@ -68,7 +68,6 @@ internal object Outside {
         val app = context.applicationContext
         used = true
         worker.execute {
-            if (counts == null) counts = AndroidCounts(app) { Counted.parse(Engine.nativeCounted()) }
             val here = ledger ?: Ledger(Process.myUid(), ::tell).also { ledger = it }
             val of = clears.now()
             task(here)
@@ -91,7 +90,6 @@ internal object Outside {
     }
 
     private fun read(context: Context, ledger: Ledger) {
-        val counts = counts ?: return
         if (ledger.isShown && looks.left(now())) {
             ledger.shown(null)
             return pump(context, ledger)
@@ -109,11 +107,11 @@ internal object Outside {
         }
         // Said before it too: Android may answer the guided check with the count that this one is having made.
         lastAsked = now()
-        val reading = counts.read(period, ledger.wantsInterfaces, settled = ledger.closes)
+        val reading = counts.read(context, period, ledger.wantsInterfaces, settled = ledger.closes)
         lastAsked = now()
         if (ledger.hasLines) {
-            ledger.services = services ?: counts.services().also { services = it }
-            ledger.check(counts::uidOf)
+            ledger.services = services ?: counts.services(context).also { services = it }
+            ledger.check { counts.uidOf(context, it) }
         }
         // What was read before a clear is not for after it: the clear's own turn comes next.
         clears.since(of) {

@@ -18,22 +18,20 @@ import org.visadahyu.datapavan.audit.hasUsageAccess
  * Android's own count of each app's traffic, by the calls an app may make with usage access (ADR 0022's, and ADR 0025's method):
  * each reading asks for one same period, so that the difference of two is what moved between them. Never on the main thread.
  */
-internal class AndroidCounts(private val context: Context, private val engine: () -> Counted) {
-    private val stats = context.getSystemService(NetworkStatsManager::class.java)
-    private val connectivity = context.getSystemService(ConnectivityManager::class.java)
-
+internal class AndroidCounts(private val engine: () -> Counted) {
     /**
      * One reading of [period]; null without usage access, asked before and after: without it Android answers with Datapavan's own count
      * alone, as if every other app had gone. With [interfaces], what Android counted as sent on the VPN's interfaces too, no older
      * than the engine's own count where [settled].
      */
-    fun read(period: Period, interfaces: Boolean, settled: Boolean): Reading? {
+    fun read(context: Context, period: Period, interfaces: Boolean, settled: Boolean): Reading? {
+        val stats = context.getSystemService(NetworkStatsManager::class.java)
         if (stats == null || !hasUsageAccess(context)) return null
-        val mobileFirst = onMobile()
+        val mobileFirst = onMobile(context)
         val before = engine()
         val began = SystemClock.elapsedRealtime()
         val order = if (mobileFirst) listOf(MOBILE, WIFI) else listOf(WIFI, MOBILE)
-        val counts = order.associateWith { summary(it, period) ?: return null }
+        val counts = order.associateWith { summary(stats, it, period) ?: return null }
         val ended = SystemClock.elapsedRealtime()
         val after = engine()
         if (!hasUsageAccess(context)) return null
@@ -42,15 +40,16 @@ internal class AndroidCounts(private val context: Context, private val engine: (
     }
 
     /** Whether the phone is on mobile data alone, so that its count is the one that grows. */
-    private fun onMobile(): Boolean {
-        val on = connectivity?.getNetworkCapabilities(connectivity.activeNetwork) ?: return false
+    private fun onMobile(context: Context): Boolean {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return false
+        val on = connectivity.getNetworkCapabilities(connectivity.activeNetwork) ?: return false
         return on.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) && !on.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)
     }
 
     /** Each UID's bytes over one kind of network; a null subscriber ID asks for all SIMs together. Null where Android gave none. */
-    private fun summary(type: Int, period: Period): Map<Int, Ways>? = try {
+    private fun summary(stats: NetworkStatsManager, type: Int, period: Period): Map<Int, Ways>? = try {
         @Suppress("DEPRECATION") // The network types are the documented arguments of querySummary.
-        stats?.querySummary(type, null, period.from, period.to)?.use { buckets ->
+        stats.querySummary(type, null, period.from, period.to)?.use { buckets ->
             val totals = HashMap<Int, Ways>()
             val bucket = NetworkStats.Bucket()
             while (buckets.getNextBucket(bucket)) {
@@ -84,11 +83,11 @@ internal class AndroidCounts(private val context: Context, private val engine: (
      * The UIDs of the apps that may have Android count their traffic under another app's (`UPDATE_DEVICE_STATS`): its download
      * provider, Google Play services and the like.
      */
-    fun services(): Set<Int> = context.packageManager
+    fun services(context: Context): Set<Int> = context.packageManager
         .getPackagesHoldingPermissions(arrayOf(Manifest.permission.UPDATE_DEVICE_STATS), 0)
         .mapNotNullTo(HashSet()) { it.applicationInfo?.uid }
 
-    fun uidOf(app: String): Int? = try {
+    fun uidOf(context: Context, app: String): Int? = try {
         context.packageManager.getApplicationInfo(app, 0).uid
     } catch (e: PackageManager.NameNotFoundException) {
         null
