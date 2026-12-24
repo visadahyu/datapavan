@@ -395,6 +395,23 @@ def activities():
         time.sleep(0.005)
 
 
+def android_log():
+    """What `logcat -b main,system,crash,events -v epoch` has, in the words of the logs that this project's checks kept from real emulators in December 2026
+    (scripts/adb-ui.sh, `logcat.txt`): lines on our apps among those on others, and an older one that is there only where nobody says from when (-T)."""
+    since = float(WORDS[WORDS.index("-T") + 1]) if "-T" in WORDS else 0
+    now, app = time.time(), "org.visadahyu.lab.recorder.a"
+    for at, tag, words in ((since - 5 if since else now, "I ActivityManager", f"Killing 1971:{app}/u0a240 (adj 200): stop {app} due to from pid 4001"),
+                           (now, "I DownloadManager", f"DownloadManager.downloadInternal():385 Download for {app} scheduled"),
+                           (now, "I ActivityManager", "Process WebViewLoader-x86_64 (pid 782) has died: psvc PER "),
+                           (now, "I am_proc_died", "[0,782,WebViewLoader-x86_64,-700,0]"),
+                           (now, "I wm_set_resumed_activity", f"[0,{app}/org.visadahyu.lab.shapesapp.ShapesRecorderActivity,minimalResumeActivityLocked - onActivityStateChanged]"),
+                           (now, "I ActivityManager", f"Process {app} (pid 4713) has died: fore TOP "),
+                           (now, "I am_kill ", f"[0,4713,{app},200,stop {app} due to from pid 4528]"),
+                           (now, "I ShapesLab", "session=c07-a34-1.A result=begun"), (now, "E AndroidRuntime", "FATAL EXCEPTION: main")):
+        if at >= since:
+            print(f"{at:23.3f}   546  1244 {tag}: {words}")
+
+
 def main():
     line = " ".join(WORDS)
     if "pm list packages -U" in line:
@@ -429,6 +446,8 @@ def main():
             sys.stdout.write(f.read())
     elif "wmem_default" in line:
         print(212992)
+    elif WORDS[0] == "logcat" and "events" in line:
+        android_log()
     elif WORDS[0] == "logcat":
         # The log keeps what the tool said at each of its starts.
         if flag("tool.log"):

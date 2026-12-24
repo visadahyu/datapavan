@@ -30,7 +30,7 @@ case_whole() {
     grep -q "cmd sensor_privacy enable 0 microphone" "$ST/adb.log" && [ "$(grep "cmd sensor_privacy" "$ST/adb.log" | tail -1 | cut -d' ' -f4)" = disable ] || bad "the microphones' switch"
     [ "$(grep -c "activity service .* chain 127.0.0.1" "$ST/adb.log")" = 1 ] || bad "the tool was not on for its one session alone"
     grep -q "^iptables -A shapes_lab -m owner --uid-owner 10241 -j REJECT" "$ST/root.log" && grep -q "^ip6tables -A shapes_lab -m owner --uid-owner 10240 -j REJECT" "$ST/root.log" || bad "no fence"
-    [ ! -e "$RUN/capture.pcap" ] && [ ! -e "$STOP" ] || bad "a capture or a stop left"
+    [ ! -e "$RUN/capture.pcap" ] && [ ! -e "$STOP" ] && [ ! -e "$RUN/logs" ] || bad "a capture, a stop, or a log of a try that failed"
 }
 # What must never be: each ends the run, and the study with it.
 ends() { code 1; says "$1"; grep -qF -- "$1" "$STOP" || bad "the study was not stopped"; [ -z "$(ls "$RUN"/sessions/*/session.json 2>/dev/null)" ] || bad "a session was kept"; }
@@ -82,6 +82,9 @@ case_a_program_fails() {
 # Android's and in pieces as adb gives it, every other case here asks (more.py, `activities`): on the code of the trial of 2026-12-24 each of them failed.
 case_not_in_front() {
     PLAY="c07-a34-1" study put covered; code 1; told '^c07-a34-1\tc07\tstudy\tnot played: lab-a is not in front; in front: com.android.settings/.Settings$'
+    # And Android's own log of it, of our apps alone and since the try began.
+    local log; log=$(ls "$RUN"/logs/c07-a34-1-*.txt | head -1)
+    [ "$(sed -E 's/^ *[0-9.]+ +546 +1244 //; s/ *:.*//' "$log" | paste -sd,)" = "I wm_set_resumed_activity,I ActivityManager,I am_kill,I ShapesLab,E AndroidRuntime" ] && grep -q "has died: fore TOP" "$log" || bad "not what was asked of Android's log: $(cat "$log")"
     rm -rf "$ST"; PLAY="c07-a34-1" study put locked; code 1; told '^c07-a34-1\tc07\tstudy\tnot played: lab-a is not in front; in front: none$'
 }
 

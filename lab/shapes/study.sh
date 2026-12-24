@@ -21,6 +21,7 @@
 
 RECORDER=org.visadahyu.lab.recorder
 declare -A PKG=([lab-a]=$RECORDER.a [lab-b]=$RECORDER.b [tool]=$TESTTOOL [mumla]=$MUMLA [luanti]=$LUANTI) UID_OF=()
+OURS+="|${MUMLA//./[.]}|${LUANTI//./[.]}"
 SENDER=${PKG[lab-a]} SOUND=(-audio none) KIND=shapes-record AROUND=60
 HOST=10.0.2.2 LISTEN_EVERY=5 HEARD=''
 [ -z "${EMULATOR_ARGS:-}" ] || refuse "the study's emulator gets no words but the study's own (EMULATOR_ARGS)"

@@ -26,8 +26,8 @@
 #
 # Each run makes a folder of its own, build/shapes-record/apiAPI-TIME-PORT, which its first line names. A session counts only where the phone's state and
 # the engine's were the same at both ends, its flows went the way asked, and its trace holds every packet; else it is played once more, and
-# what the first try left stays in broken/. A build without the trace, or packets that are not under the sender's UID, end the run. Whatever breaks, what was
-# played is labelled. The last line says PASS or not: PASS means that every session was whole, and that what the engine counted is what left the
+# what the first try left stays in broken/, and what Android's own log said of the lab's apps meanwhile in logs/. A build without the trace, or packets
+# that are not under the sender's UID, end the run. Whatever breaks, what was played is labelled. The last line says PASS or not: PASS means that every session was whole, and that what the engine counted is what left the
 # phone and came to it (with LINK, that the two could be compared).
 . "$(dirname "${BASH_SOURCE[0]}")/emulator.sh" || exit 1
 FINISH=''

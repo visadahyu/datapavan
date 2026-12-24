@@ -176,7 +176,8 @@ python3 -I lab/shapes/night.py run build/shapes-sets/study --cores 0-3 --cores 4
 sessions that are played are those that were registered, byte for byte. A trial (`sets.py study ... --trial`) needs none and is no part of the study.
 
 **Whether a session stands** is said by one function, `stands` in [study.py](study.py): the runner asks it after each session, and `naming.py table` before its table. One that does not is played
-again, at most twice.
+again, at most twice. A try that failed leaves in its run's `logs/` what Android's own log said of the lab's apps meanwhile: started, brought to the front, refused,
+killed, crashed; and where another screen was in front of the app, the ledger names it.
 
 **The emulator hears no room, and the study's apps reach nobody** ([study.sh](study.sh)): its sound is off, no word of anybody's is added to its command, and while it
 runs this computer's list of recording streams and the emulator's open sound devices are read every few seconds. The phone's firewall refuses each packet of
