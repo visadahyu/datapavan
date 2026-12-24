@@ -47,12 +47,14 @@ there is nothing to change.
   lasted.
 - Advanced, with a circumvention tool on, on a network that blocks Oblivious DoH: the names of apps that go directly were
   to go by Oblivious DoH through the tool, and did not. Datapavan asked the relay directly a second time, and then used an
-  encrypted resolver that sees your address and the names. They go through the tool now. 0.2.1 has this fault, and its
+  encrypted resolver that sees your address and the names. They go through the tool now. On Android 10, which does not say
+  which app a lookup is for, this concerned every app's names. There a name waits for your tool about two seconds at most,
+  since it may be of the tool's own server, which the tool needs before it can carry anything. 0.2.1 has this fault, and its
   screen could say "through your tool" where it was not so. **A part stays open, unless "Strict" is on:** at a start or
   after a change of network, while the network drops the relays and the tool has no connection yet, names can go to the
   network's own resolver without encryption for about nine seconds, two lookups one after the other in our tests. In 0.2.1
-  the name that the tool itself looks up, as of its server, could be among them; it no longer is (ADR 0042, points 5 and
-  6).
+  the name that the tool itself looks up, as of its server, could be among them; it no longer is, but on Android 10, where
+  Datapavan's screen says so (ADR 0042, points 5 and 6, and ADR 0058).
 
 ### Added
 

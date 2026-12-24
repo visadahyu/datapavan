@@ -282,11 +282,14 @@ encrypted way after 3.4 seconds at most. Other keys, and keys changed since, are
 where names need them.
 
 When you send apps through your circumvention tool, their lookups go to the tool, and their other DNS questions go
-through the tool by the same encrypted ways, so the resolver sees the tool's address, not yours. On an Android 10 that
-Datapavan can no longer ask which app a connection belongs to, every app's new connections go through your tool until
-the phone restarts, and the tool's own lookups go to your network's resolver. If a WireGuard configuration is in use
-too, or Android blocks connections without a VPN, the apps in Datapavan's VPN have no connection until then. Apps you
-left out of it still go directly, unless Android blocks that. Datapavan says so before.
+through the tool by the same encrypted ways, so the resolver sees the tool's address, not yours. Android 10 does not
+say which app a lookup is for, so every app's lookups go by Datapavan's encrypted way, and through your tool when it
+does not answer. Only your tool's own server names may go to the network unencrypted, when nothing else answers. On an
+Android 10 that Datapavan can no longer ask which app a connection belongs to, every app's new connections go through
+your tool until the phone restarts, and the tool's own lookups go to your network's resolver. If a WireGuard
+configuration is in use too, or Android blocks connections without a VPN, the apps in Datapavan's VPN have no
+connection until then. Apps you left out of it still go directly, unless Android blocks that. Datapavan says so
+before.
 
 Where the network you are on names a proxy in its own settings (a Wi-Fi network's, or a mobile network's APN proxy)
 and an app that goes directly cannot connect directly, Datapavan Advanced connects it through that proxy, as Android

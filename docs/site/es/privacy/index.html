@@ -602,12 +602,14 @@ vía cifrada después de 3,4 segundos como máximo. Las demás claves, y las que
 obtienen unos minutos después, o de inmediato si los nombres las necesitan.</p>
 <p>Cuando envías apps a través de tu herramienta para eludir bloqueos, sus búsquedas de nombres van a la herramienta, y
 sus demás consultas DNS van a través de la herramienta por las mismas vías cifradas, así que el servidor DNS ve la
-dirección de la herramienta, no la tuya. En un Android 10 al que Datapavan ya no puede preguntar a qué app pertenece
-una conexión, las conexiones nuevas de todas las apps van a través de tu herramienta hasta que el teléfono se
-reinicie, y las búsquedas propias de la herramienta van al servidor DNS de tu red. Si también se usa una configuración
-de WireGuard, o si Android bloquea las conexiones sin VPN, las apps que están en la VPN de Datapavan no tienen
-conexión hasta entonces. Las apps que dejaste fuera siguen yendo directamente, salvo que Android lo bloquee. Datapavan
-lo indica antes.</p>
+dirección de la herramienta, no la tuya. Android 10 no indica para qué app es una búsqueda, así que las búsquedas de
+todas las apps van por la vía cifrada de Datapavan, y a través de tu herramienta cuando esa vía no responde. Solo los
+nombres de los propios servidores de tu herramienta pueden ir a la red sin cifrar, cuando nada más responde. En un
+Android 10 al que Datapavan ya no puede preguntar a qué app pertenece una conexión, las conexiones nuevas de todas las
+apps van a través de tu herramienta hasta que el teléfono se reinicie, y las búsquedas propias de la herramienta van
+al servidor DNS de tu red. Si también se usa una configuración de WireGuard, o si Android bloquea las conexiones sin
+VPN, las apps que están en la VPN de Datapavan no tienen conexión hasta entonces. Las apps que dejaste fuera siguen
+yendo directamente, salvo que Android lo bloquee. Datapavan lo indica antes.</p>
 <p>Cuando la red en la que estás indica un proxy en sus propios ajustes (el de una red Wi-Fi, o el proxy del APN de una red
 móvil) y una app que va directamente no puede conectarse directamente, Datapavan Advanced la conecta a través de ese
 proxy, como haría Android con las apps sin Datapavan. Ese proxy es un ajuste guardado en este teléfono para esa red,
