@@ -1392,6 +1392,11 @@ impl Flood {
     }
 }
 
+/// How often the engine tries for a cookie reply while the peer may lapse out of load next to its initiations. Three until
+/// 2026-12-25: twice in CI (runs 50004168131 and 51682625292) the kernel lapsed next to all three on GitHub's runner, which
+/// says nothing of the engine.
+const COOKIE_ATTEMPTS: u32 = 6;
+
 #[tokio::test(flavor = "current_thread")]
 #[ignore = "takes minutes: scripts/wglab.sh with WGLAB_LONG=1"]
 async fn long_a_cookie_reply_under_a_flood_of_initiations_with_each_reference() -> Outcome {
@@ -1428,9 +1433,9 @@ async fn long_a_cookie_reply_under_a_flood_of_initiations_with_each_reference() 
         };
         // The engine's first initiation comes now, the peer under load: a cookie reply answers it, and only the next,
         // 5 s later, carrying the cookie's MAC, makes the session. Where the peer lapsed out of load next to either
-        // initiation the attempt shows nothing either way, and the engine tries again, three times at most.
+        // initiation the attempt shows nothing either way, and the engine tries again, `COOKIE_ATTEMPTS` times at most.
         let mut shown = None;
-        for attempt in 1..=3 {
+        for attempt in 1..=COOKIE_ATTEMPTS {
             let outcome = cookie_attempt(reference, &endpoint, &public, &flood).await;
             match outcome {
                 Ok(Some(found)) => {
@@ -1447,7 +1452,7 @@ async fn long_a_cookie_reply_under_a_flood_of_initiations_with_each_reference() 
         let (probes, unanswered, replies) = flood.stop(started)?;
         let Some((attempt, (up, handshakes))) = shown else {
             return Err(format!(
-                "{name}: in three attempts the peer lapsed out of load next to the engine's initiations ({unanswered} of {probes} probes unanswered)"
+                "{name}: in {COOKIE_ATTEMPTS} attempts the peer lapsed out of load next to the engine's initiations ({unanswered} of {probes} probes unanswered)"
             )
             .into());
         };
