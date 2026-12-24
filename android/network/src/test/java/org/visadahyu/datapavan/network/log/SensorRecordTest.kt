@@ -172,6 +172,20 @@ class SensorRecordTest {
                 assertEquals("$reason", read.getOrNull() == null, read.exceptionOrNull() is IllegalArgumentException)
             }
         }
+        // Nor is one read that says so, for an app of either list: its reasons are the byte before its name's length.
+        val keyboard = Inferred(Basis.EVENTS, listOf(Candidate("a.recorder", setOf(Reason.KEYBOARD), true)))
+        for (day in listOf(
+            SensorRecord.Day(0, 0, 0, 0, 0, listOf(SensorRecord.Touched(SensorKind.CAMERA, 1, 0, 0, keyboard)), emptyList()),
+            SensorRecord.Day(0, 0, 0, 0, 0, emptyList(), listOf(SensorRecord.Running(SensorKind.CAMERA, keyboard))),
+        )) {
+            val bytes = day.bytes()
+            val reasons = String(bytes, Charsets.ISO_8859_1).indexOf("a.recorder") - 2
+            assertEquals("the keyboard, with the permission", 0xc0.toByte(), bytes[reasons])
+            for (active in listOf(0x01, 0x02, 0x04, 0x08)) {
+                assertNull("$active", SensorRecord.parse(bytes.copyOf().also { it[reasons] = (0xc0 or active).toByte() }))
+            }
+            assertNotNull("the assistant too", SensorRecord.parse(bytes.copyOf().also { it[reasons] = 0xe0.toByte() }))
+        }
     }
 
     /** The longest Android could make one is written and read whole. */

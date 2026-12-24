@@ -315,6 +315,22 @@ class SensorHistoryTest {
         }
     }
 
+    /**
+     * A recorder begun in a call goes on in its next piece, though another app's recording ends beside it: left to that, which cannot go
+     * on in it, the piece would begin a use of its own, and its time tell of the call before.
+     */
+    @Test
+    fun aRecorderBegunInACallKeepsItsPiecesBesideAnotherApps() {
+        val c = calls[1]
+        val other = "another.recorder"
+        val steps = listOf(Step(c) { mode(IN_CALL) }, Step(c + 600_000) { mode(NORMAL) }, Step(c + 60_000) { service(other, microphone) }) +
+            // It ends between two of the pieces: three seconds after the one, two before the other.
+            recorder(c - 1_800_000, c + 903_000) + Step(c + 903_000) { serviceStops(FIXTURE) } +
+            (0 until 31).flatMap { (c + 65_000 + it * 60_000L).let { from -> recorder(from, from + 55_000, session = 21) } }
+        val times = day(steps).also { listed.clear() }.sensors.filterIsInstance<SensorRecord.Session>().map { it.start.wall - c to it.end.wall - c }
+        assertEquals("the other app's alone, across the call", listOf(-1_800_000L to 903_000L), times)
+    }
+
     /** On a phone like the A56 the day's calls are told together, whatever other app ran beside each (the review's M3). */
     @Test
     fun aDaysCallsAreToldTogether() {
