@@ -28,6 +28,22 @@ class ProofTest {
         assertNull(take(200, 5, 6))
         assertEquals(100L, take(300, 5, 6))
         assertEquals("asked first, mobile data proves its own reading", 300L, take(400, 5, 7, mobileFirst = true))
+        // And Wi-Fi, asked second, the next one.
+        proof.forget()
+        take(100, 5, 5, mobileFirst = true)
+        assertNull(take(200, 6, 5, mobileFirst = true))
+        assertEquals(100L, take(300, 6, 5, mobileFirst = true))
+    }
+
+    /** What was proven later stands, whichever of the two ways proved it. */
+    @Test
+    fun theLatestThatIsProvenStands() {
+        take(100, 5, 5)
+        take(200, 5, 6)
+        assertEquals(200L, take(300, 6, 6))
+        assertEquals("the older proof for the next reading does not take it back", 200L, take(400, 6, 6))
+        assertEquals(200L, take(500, 6, 7))
+        assertEquals("the newer one does", 400L, take(600, 6, 7))
     }
 
     @Test

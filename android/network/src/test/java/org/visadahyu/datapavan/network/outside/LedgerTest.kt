@@ -44,6 +44,60 @@ class LedgerTest {
         val ways = stretch(60_000) { phone.move(VIDEO, 1_000_000, 50_000) }!!
         // 61 MB, less what the tunnel carried beside the first reading: what moved before the second reading, 2 s after the stop, may be missing.
         assertTrue("$ways", ways.received in 57_000_000..61_000_000 && ways.sent in 2_850_000..3_050_000)
+        assertFalse("no reading is kept once nothing waits for the next", ledger.begun)
+    }
+
+    /** As after a clear under the profile: "Now" has no such stretch any more. */
+    @Test
+    fun aStartWithNoStretchOfItsOwnLeavesNothingWaiting() {
+        phone.start()
+        phone.pass(5_000, life)
+        phone.stop()
+        phone.pass(60_000, life)
+        phone.start()
+        assertFalse(ledger.waits)
+        val asked = phone.readings
+        phone.pass(3_600_000, life)
+        assertEquals("nothing is to be proven", asked, phone.readings)
+    }
+
+    /** The end-to-end test's list of the apps inside: every other app is outside, and nothing is said. */
+    @Test
+    fun aStretchBeforeATunnelWhoseListIsNotKnownHasNoSum() {
+        phone.start()
+        phone.pass(5_000, life)
+        phone.stop()
+        phone.pass(60_000) { phone.move(VIDEO, 1_000_000, 0) }
+        phone.start(null, "started")
+        assertEquals(mapOf<Any, Ways?>("started" to null), phone.told)
+        // Or one that becomes unknown before the sum is there.
+        phone.countsAtChanges = false
+        phone.stop()
+        phone.pass(60_000) { phone.move(VIDEO, 1_000_000, 0) }
+        phone.start(stretch = "changed")
+        assertFalse("changed" in phone.told)
+        ledger.changed(phone.now, null)
+        assertTrue("changed" in phone.told)
+        assertNull(phone.told["changed"])
+    }
+
+    /** Android's old count holds what the tunnel carried until the stop, and it is not known to be old. */
+    @Test
+    fun whatIsKnownOfAnEarlierTimeIsNoBeginning() {
+        phone.countsAtChanges = false
+        phone.start(VIDEO_OUT)
+        ledger.shown(phone.now)
+        phone.pass(100_000) { phone.move(MAIL, 1_000_000, 0) }
+        phone.askedByAnother()
+        phone.pass(5_000) {
+            phone.move(MAIL, 1_000_000, 0)
+            phone.askedByAnother()
+        }
+        phone.stop()
+        phone.pass(10_000)
+        phone.start(VIDEO_OUT, "stretch")
+        phone.pass(60_000, life)
+        assertEquals("the mail app moved nothing in it", mapOf<Any, Ways?>("stretch" to null), phone.told)
     }
 
     @Test
@@ -90,6 +144,9 @@ class LedgerTest {
         phone.start()
         phone.pass(20_000) { phone.move(VIDEO, 1_000_000, 0) }
         assertNull("its second reading was made with the start under way", stretch(1_000) { phone.move(VIDEO, 1_000_000, 0) })
+        val asked = phone.readings
+        phone.pass(3_600_000, life)
+        assertEquals(asked, phone.readings)
     }
 
     @Test
@@ -151,9 +208,10 @@ class LedgerTest {
         phone.pass(60_000) { phone.move(CHAT, 1_000_000, 1_000_000) }
         phone.start(stretch = "stretch")
         phone.flood(VIDEO, bytes = 20_000_000, from = CHAT, share = 0)
-        phone.pass(40_000, life)
+        // What the tunnel carries meanwhile was not dropped: it is taken off once.
+        phone.pass(40_000) { phone.move(MAIL, 40, 4_000_000) }
         val ways = phone.told["stretch"]!!
-        assertTrue("$ways", ways.sent in 36_000_000..41_000_000 && ways.received in 56_000_000..61_000_000)
+        assertTrue("$ways", ways.sent in 32_000_000..41_000_000 && ways.received in 56_000_000..61_000_000)
     }
 
     @Test
@@ -166,6 +224,12 @@ class LedgerTest {
         }
         val ways = stretch(60_000, after = streams, each = streams)!!
         assertTrue("the video app is outside before, in and after it: $ways", ways.received <= 2_400)
+        // Left out only before it: taken back with the start.
+        phone.stop()
+        phone.pass(60_000, streams)
+        phone.start(LeftOutside(), "taken back")
+        phone.pass(40_000, streams)
+        assertTrue("${phone.told["taken back"]}", (phone.told["taken back"]?.received ?: 0) <= 2_400)
         // Left out only since the start after the stretch.
         phone.stop()
         phone.pass(60_000) { phone.move(CHAT, 1_000_000, 0) }
@@ -228,6 +292,16 @@ class LedgerTest {
             phone.move(CHAT, -80_000, 0)
         }
         assertNull(ways)
+        // Its sent bytes alone, and the whole of it.
+        for (goes in listOf({ phone.move(CHAT, 0, -1) }, { phone.removed(CHAT) })) {
+            phone.move(CHAT, 5_000_000, 5_000_000)
+            phone.pass(20_000, life)
+            phone.told.clear()
+            assertNull(stretch(60_000) {
+                phone.move(VIDEO, 1_000_000, 0)
+                goes()
+            })
+        }
     }
 
     @Test
@@ -259,6 +333,41 @@ class LedgerTest {
         // 3,600 s and what moved until it was read, less what moved before its beginning was.
         val moved = (told.to!! - told.from) / 1_000 * 1_000
         assertTrue("$told", most.received in moved - 2_000..moved + 19_000 && most.sent in moved / 10 - 200..moved / 10 + 1_900)
+        phone.stop()
+        assertEquals("with the tunnel off every app is outside", emptyList<LeftOutLine>(), ledger.told())
+    }
+
+    @Test
+    fun overMobileDataItIsTheSame() {
+        phone.mobile = true
+        phone.start(VIDEO_OUT)
+        ledger.shown(phone.now)
+        phone.pass(60_000) { phone.move(VIDEO, 1_000, 100) }
+        assertTrue("$line", line.most!!.received in 30_000..42_000 && line.most!!.sent in 3_000..4_200)
+        phone.stop()
+        phone.pass(60_000) { phone.move(CHAT, 1_000_000, 0) }
+        phone.start(stretch = "stretch")
+        phone.pass(40_000, life)
+        assertTrue("${phone.told}", phone.told["stretch"]!!.received in 56_000_000..61_000_000)
+    }
+
+    /** The engine's count from before a reading goes with what that reading's beginning proves, not the one from after it. */
+    @Test
+    fun whatTheTunnelCarriedWithinAReadingIsTakenOff() {
+        phone.countsAtChanges = false
+        phone.start()
+        phone.pass(20_000) { phone.move(VIDEO, 1_000, 0) }
+        // As the first reading is answered, Android counts by itself, and the tunnel then carries 5 MB more for the app.
+        phone.within = {
+            phone.within = {}
+            phone.move(MAIL, 40, 10)
+            phone.count()
+            phone.move(VIDEO, 5_000_000, 0)
+        }
+        phone.change(VIDEO_OUT)
+        ledger.shown(phone.now)
+        phone.pass(120_000, life)
+        assertEquals("${line}", 0L, line.most!!.received)
     }
 
     @Test
@@ -383,8 +492,17 @@ class LedgerTest {
         val told = line
         assertFalse("$told", told.one)
         assertTrue("$told", told.least.received in 0..6_000_000 && told.most!!.received >= 6_000_000)
+        // What a service moved before its line began is no part of it.
+        val later = MadeUpPhone()
+        later.start()
+        later.pass(30_000) { later.move(MAIL, 1_000_000, 0, by = DOWNLOADS) }
+        later.pass(5_000) { later.move(MAIL, 40, 10) }
+        later.change(VIDEO_OUT)
+        later.ledger.shown(later.now)
+        later.pass(60_000) { later.move(VIDEO, 1_000, 0) }
+        assertTrue("${later.ledger.told()}", later.ledger.told().single().let { it.one && it.most!!.received > 20_000 })
         // A little of it is not worth two numbers.
-        assertTrue(LeftOutLine(VIDEO, listOf(VIDEO_APP), 0, 1, Ways(96, 50), Ways(100, 50)).one)
+        assertTrue(LeftOutLine(VIDEO, listOf(VIDEO_APP), 0, 1, Ways(95, 50), Ways(100, 50)).one)
         assertFalse(LeftOutLine(VIDEO, listOf(VIDEO_APP), 0, 1, Ways(100, 40), Ways(100, 50)).one)
         assertFalse(LeftOutLine(VIDEO, listOf(VIDEO_APP), 0, 1, Ways(94, 50), Ways(100, 50)).one)
     }
@@ -424,10 +542,22 @@ class LedgerTest {
         ledger.shown(phone.now)
         phone.pass(40_000) { phone.move(VIDEO, 1_000, 0) }
         assertEquals(listOf("player", VIDEO_APP), line.packages)
-        phone.installed["player"] = 10_300
+        phone.pass(20_000) { phone.move(VIDEO, 1_000, 0) }
+        val most = line.most
+        assertNotNull(most)
+        ledger.check { app -> if (app == "player") 10_300 else VIDEO }
+        assertEquals("the other's name goes, and the amount stays", listOf(VIDEO_APP) to most, line.packages to line.most)
+        // Both named by a new list, it is a line of both.
+        phone.change(VIDEO_OUT)
+        phone.change(LeftOutside(mapOf(VIDEO_APP to VIDEO, "player" to VIDEO), setOf(VIDEO)))
+        assertEquals(listOf("player", VIDEO_APP), line.packages)
         phone.pass(60_000) { phone.move(VIDEO, 1_000, 0) }
+        val told = line
+        phone.installed["player"] = 10_300
+        phone.pass(125_000) { phone.move(VIDEO, 1_000, 0) }
         assertEquals(listOf(VIDEO_APP), line.packages)
-        assertNotNull(line.most)
+        assertEquals("its window goes on", told.from, line.from)
+        assertTrue("$told, $line", line.most!!.received >= told.most!!.received + 60_000)
     }
 
     @Test
@@ -443,13 +573,14 @@ class LedgerTest {
     fun aCountThatFallsBeginsAnew() {
         phone.start(VIDEO_OUT)
         ledger.shown(phone.now)
-        phone.pass(40_000) { phone.move(VIDEO, 1_000, 0) }
-        val from = line.from
-        phone.move(VIDEO, -50_000, 0)
-        phone.pass(61_000, life)
-        assertTrue("${line.from}", line.most == null && line.from > from)
-        phone.pass(200_000) { phone.move(VIDEO, 1_000, 0) }
-        assertTrue("$line", line.most!!.received in 1_000..200_000)
+        for (less in listOf(Ways(1_000_000, 0), Ways(0, 1_000_000))) {
+            phone.pass(200_000) { phone.move(VIDEO, 1_000, 1_000) }
+            assertTrue("$line", line.most!!.received in 1_000..200_000 && line.most!!.sent in 1_000..200_000)
+            val from = line.from
+            phone.move(VIDEO, -less.received, -less.sent)
+            phone.pass(61_000, life)
+            assertTrue("$less: ${line.from}", line.most == null && line.from > from)
+        }
     }
 
     // --- What is lost, and what is forgotten --------------------------------------------------------------------------
@@ -489,6 +620,7 @@ class LedgerTest {
         phone.pass(60_000) { phone.move(VIDEO, 1_000_000, 1_000_000) }
         ledger.clear(phone.now, goesOn = false)
         assertNull(line.most)
+        assertFalse("a reading of before it is still held", ledger.begun)
         // "Now" was on the screen as it went off, and nobody says that it left.
         val asked = phone.readings
         phone.pass(3_600_000) { phone.move(VIDEO, 1_000_000, 0) }
@@ -502,6 +634,28 @@ class LedgerTest {
         assertTrue("$told", told.from >= on && told.most!!.received <= 60_000 && told.most.sent <= 600)
     }
 
+    /** At a screen-on the beginning of the new session is read, "Now" open or not, and nothing where no app is left out. */
+    @Test
+    fun aClearAtAScreenOnBeginsAnewByItself() {
+        phone.start(VIDEO_OUT)
+        phone.pass(60_000, life)
+        val on = phone.now
+        ledger.clear(on, goesOn = true)
+        phone.pass(3_600_000) { phone.move(VIDEO, 1_000, 0) }
+        ledger.shown(phone.now)
+        phone.pass(40_000) { phone.move(VIDEO, 1_000, 0) }
+        assertTrue("$line", line.from in on..on + 40_000 && line.most!!.received >= 3_500_000)
+        // With "Now" open meanwhile, it goes on showing.
+        ledger.clear(phone.now, goesOn = true)
+        phone.pass(60_000) { phone.move(VIDEO, 1_000, 0) }
+        assertNotNull(line.most)
+        val nobody = MadeUpPhone()
+        nobody.start()
+        nobody.ledger.clear(nobody.now, goesOn = true)
+        nobody.pass(60_000) { nobody.move(MAIL, 40, 10) }
+        assertEquals(0, nobody.readings)
+    }
+
     @Test
     fun aClearWithinAStretchLeavesItsSumUnknown() {
         phone.start()
@@ -509,6 +663,7 @@ class LedgerTest {
         phone.stop()
         phone.pass(60_000) { phone.move(VIDEO, 1_000_000, 0) }
         ledger.clear(phone.now, goesOn = false)
+        assertFalse(ledger.waits)
         phone.start(stretch = "stretch")
         phone.pass(40_000, life)
         assertEquals(mapOf<Any, Ways?>("stretch" to null), phone.told)

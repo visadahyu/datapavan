@@ -39,6 +39,8 @@ class OutsideWordsTest {
     fun anOldKernelsCountOfSentBytesIsAbout() {
         assertTrue("the lab's A40", OutsideWords.countsHigh(30, "4.4.177-25902526"))
         assertTrue("a phone of Android 8 with Android 10", OutsideWords.countsHigh(29, "4.9.112-perf+"))
+        assertTrue("and Android 11 with a kernel of 4.9", OutsideWords.countsHigh(30, "4.9.190"))
+        assertTrue("any kernel before 4", OutsideWords.countsHigh(31, "3.18.140"))
         assertFalse(OutsideWords.countsHigh(31, "4.9.227"))
         assertTrue(OutsideWords.countsHigh(31, "4.4.302"))
         assertFalse(OutsideWords.countsHigh(29, "4.14.117"))

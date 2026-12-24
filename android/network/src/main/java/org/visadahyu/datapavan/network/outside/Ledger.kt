@@ -187,9 +187,8 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
      * told after is of the time after; the first reading of it is made only where [goesOn], once the screen is on.
      */
     fun clear(at: Long, goesOn: Boolean) {
-        stop?.let { open -> open.stretch?.let { tell(it, null) } }
-        // One that has not ended yet has no beginning any more, which its end will find.
-        stop = stop?.takeIf { it.until == null }?.let { Stop(it.at, it.carried, it.outside) }
+        // A stretch keeps its length and has no sum, whether it has ended or not.
+        giveUp()
         proof.forget()
         shownTries = 0
         // The screen is off, or shows nothing more: "Now" says anew when it is back ([Looks.gone]).
@@ -273,7 +272,7 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
         if (held != null && held.through >= until) {
             stop = null
             tell(stretch, sum(open, reading))
-        } else if (proving == null || reading.began > until + END_MS) {
+        } else if (proving == null) {
             stop = null
             tell(stretch, null)
         }
@@ -338,9 +337,8 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
         /** While "Now" shows the apps left out, once their count is proven. */
         const val EACH_MS = 60_000L
 
-        /** A stretch's beginning read later than this after it is none, and an end later than this after the start. */
+        /** A stretch's beginning read later than this after it is none. */
         const val BEGIN_MS = 30_000L
-        const val END_MS = 45_000L
 
         private const val TRIES = 4
         private const val SHOWN_TRIES = 4

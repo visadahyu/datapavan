@@ -17,6 +17,9 @@ internal class MadeUpPhone(var countsAtChanges: Boolean = true) {
     var mobile = false
     var lateBy = 0L
 
+    /** What happens between Android's answer to a reading and the engine's own count after it. */
+    var within: () -> Unit = {}
+
     /** Android counts by itself once as the tunnel ends or changes, before the last of what goes through it. */
     var countsWithin = false
     var interfacesCount = true
@@ -50,6 +53,11 @@ internal class MadeUpPhone(var countsAtChanges: Boolean = true) {
         kernel.merge(mobile to from, Ways(0, -share), Ways::plus)
     }
 
+    /** An app that is gone has no count of its own any more. */
+    fun removed(uid: Int) {
+        kernel.keys.removeAll { it.second == uid }
+    }
+
     fun count() {
         shown = kernel.toMap()
     }
@@ -68,11 +76,10 @@ internal class MadeUpPhone(var countsAtChanges: Boolean = true) {
         val before = counted()
         askedByAnother()
         val began = now
+        val (wifi, onMobile) = listOf(false, true).map { network -> shown.filterKeys { it.first == network }.mapKeys { it.key.second } }
+        within()
         now += 20
-        return Reading(
-            began, now, shown.filterKeys { !it.first }.mapKeys { it.key.second }, shown.filterKeys { it.first }.mapKeys { it.key.second },
-            mobile, before, counted(), interfaces.takeIf { ledger.wantsInterfaces },
-        )
+        return Reading(began, now, wifi, onMobile, mobile, before, counted(), interfaces.takeIf { ledger.wantsInterfaces })
     }
 
     /** The time passes, [each] once a second, and the ledger's readings are made as they fall due. */

@@ -33,7 +33,7 @@ internal object OutsideWords {
 
     /** Which words an app left out has; [high] whether this phone's Android counts sent bytes too high ([countsHigh]). */
     fun app(line: LeftOutLine, high: Boolean): App = when {
-        line.most == null || line.to == null -> App.WAITS
+        line.most == null -> App.WAITS
         line.most == Ways() -> App.NONE
         !line.one -> App.BETWEEN
         high -> App.ABOUT
