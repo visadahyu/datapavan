@@ -24,7 +24,9 @@ toasts=""
 if [ -f "$P/toast-until" ] && [ "$(date +%s%3N)" -lt "$(cat "$P/toast-until")" ]; then toast 1a2b3c 4242:org.visadahyu.lab.gapsprobe/u0a310 gaps-lab-control 1; fi
 if [ -f "$P/chat-toast" ]; then
     case $(cat "$P/chat-toast") in
-        before) grep -q gapsfixture "$P/used" 2>/dev/null || toast 1a2b3d 5252:com.example.chat/u0a199 "$OWNERS" 0 ;;
+        # Gone once the fixture asks for its tap: the reads count from that tap on, and the fixture's first use comes a while after it, so
+        # that a toast shown until the use would stand in a reading that counts, on a slow computer.
+        before) grep -q "fixture waiting confirm" "$P/logcat" 2>/dev/null || { toast 1a2b3d 5252:com.example.chat/u0a199 "$OWNERS" 0; touch "$P/chat-shown"; } ;;
         reading) [ ! -f "$P/reading" ] || toast 1a2b3d 5252:com.example.chat/u0a199 "$OWNERS com.android.systemui/ \\c" 0 ;;
         *) toast 1a2b3d 5252:com.example.chat/u0a199 "$OWNERS" 0 ;;
     esac

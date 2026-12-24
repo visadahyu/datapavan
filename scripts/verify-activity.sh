@@ -20,6 +20,12 @@
 # history from the log with its states, the audit's page of an app opening "Now" for that app, and item 4 for
 # what this part adds: no notification of Advanced names an app or a destination of the run.
 #
+# ADR 0050, decision 4: of the workload apps, which come through Android's debugging and not from the phone's own software,
+# neither "Now" nor the history says how they came. That the line shows for an app that the phone's own software installed
+# is not checked here: no app of the emulator's installs one in this run. lab/install-sources/now.sh, in a workflow of its
+# own (install-sources.yml), reads it on a screen; InstallMarksTest and PhoneInstallsTest hold the rule.
+# Of the shell, which came with the emulator, the history says so, on every version, and its row in "Now" does not.
+#
 # Before the first unlock after a restart, item 6's other half, needs a phone restarted with a screen lock,
 # which an emulator check cannot unlock again on its own: the engine's and the tracker's tests cover it.
 #
@@ -88,14 +94,7 @@ now_screen() { network_now "$PKG" "$1" "$SCREENS/now.xml"; }
 # From now-screen.py's output $1: bytes sent (field 3) or received (4) in the state $2, or 0.
 screen_bytes() { awk -v state="$2" -v field="${3:-3}" '$1 == "bytes" && $2 == state { print $field; found = 1 } END { if (!found) print 0 }' <<<"$1"; }
 
-vpn_up() {
-    local uid vpns
-    uid=$(uid_of "$PKG")
-    vpns=$(adb shell dumpsys connectivity | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' || true)
-    [ -n "$uid" ] || return 1
-    # Android 10 names the owner as EstablishingAppUid, not OwnerUid (vpn_owner_pattern; 2026-12-09, seen on dp-api29).
-    vpn_owned_by "$uid" "$vpns"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 
 workload_log() { tag_log DatapavanWorkload; }
 
@@ -149,8 +148,8 @@ adb shell input keyevent KEYCODE_WAKEUP
 adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
 adb shell am force-stop "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up"
+within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
+routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 echo "ok: the tunnel is up, with usage access"
 # The table of trackers "Now" marks with (ADR 0046, decision 2 (d)): the εxodus network signatures of the data
 # pack the audit verifies, read in the network process by the network part's own library, one alternative outside the
@@ -179,7 +178,8 @@ within 150 sent || fail "the workload apps did not all log what they sent: $(wor
 # One start, one run of what it asks: each count below is of one run, which the workload app logs once. On CI run
 # 50500354366 (Android 14) Android relaunched the app in the background a second after its start, the app then did its
 # extras again, and the engine rightly counted both runs' bytes against the one the check read; the app now does them
-# once a start, and says when Android created its screen again.
+# once a start, also where its screen was finishing as Android relaunched it (run 51393811789), and says when Android
+# created its screen again.
 for each in "$BACKGROUND_APP background-sent" "$NOTICE_APP service-sent" "$SCREEN_APP stay-sent"; do
     runs=$(workload_log | grep -c "^$each " || true)
     [ "$runs" = 1 ] || fail "${each% *} logged $runs runs of what one start asked (${each#* }): $(workload_log | tr '\n' ';')"
@@ -222,6 +222,25 @@ within_5 "$(up "$notice" 10m 2)" "$notice_sent" ||
 [ "$(up "$notice" 10m 3)" = 0 ] || fail "the foreground service's app has bytes in the background: $notice"
 echo "ok: a foreground service's bytes are with its notification"
 # The same from the screen: "Now" names each app with its state and its bytes (W5's third part).
+# The network part's own strings $@ in English, one a line, so that a change of words finds this check too.
+strings_of() {
+    python3 -I - "$ROOT/android/network/src/main/res/values" "$@" <<'PY'
+import pathlib, sys, xml.etree.ElementTree as ET
+files = pathlib.Path(sys.argv[1]).glob("strings*.xml")
+words = {e.get("name"): "".join(e.itertext()).replace("\\'", "'") for f in files for e in ET.parse(f).getroot() if e.tag == "string"}
+for name in sys.argv[2:]:
+    print(words[name])
+PY
+}
+# The sentences on how an app came.
+MARKS=$(strings_of now_installed_by_phone now_installed_by_work_setup) || fail "the sentences on how an app came are not in the network part's strings"
+# Whether "Now"'s row or the history's head $1 (now-screen.py's output) was read and says nothing of how the app came.
+no_mark() {
+    local texts
+    texts=$(grep '^texts ' <<<"$1") || return 1
+    ! grep -qF -e "$MARKS" <<<"$texts"
+}
+record_of() { adb shell dumpsys package "$1" </dev/null | tr -d '\r' | grep -iE 'installerPackageName|initiatingPackageName' | tr -s ' \n' ' ' || true; }
 background_screen=$(now_screen "$BACKGROUND_APP")
 grep -qx 'now in the background' <<<"$background_screen" ||
     fail "\"Now\" does not show the app in the background now: $(tr '\n' ';' <<<"$background_screen" | cut -c1-800)"
@@ -235,6 +254,9 @@ within_5 "$(screen_bytes "$screen_screen" in-use)" "$screen_sent" ||
 notice_screen=$(now_screen "$NOTICE_APP")
 within_5 "$(screen_bytes "$notice_screen" notification)" "$notice_sent" ||
     fail "\"Now\" shows $(screen_bytes "$notice_screen" notification) bytes with its notification, not within 5 % of the $notice_sent sent"
+no_mark "$background_screen" && no_mark "$screen_screen" && no_mark "$notice_screen" ||
+    fail "\"Now\" says how an app came that the phone's own software did not install; Android's record: $(record_of "$BACKGROUND_APP")"
+echo "ok: \"Now\" says of none of the three that the phone's own software installed it"
 echo "ok: on the screen, \"Now\" shows the app in the background within 5 %, the app on screen in use, the service with its notification"
 # From Android 13 an app's notifications are off until the user allows them, and its foreground service then
 # shows no notification: the same service, its notifications refused, is in the background (ADR 0046).
@@ -293,6 +315,8 @@ tap_text "The last hour" || fail "no window of an hour in \"Now\""
 within 10 window_chosen "The last hour" || fail "the window of an hour is not chosen"
 tap_holding "$BACKGROUND_APP" || fail "no row of the app to tap in \"Now\""
 within 15 screen_has "History of" || fail "the app's history did not open"
+adb shell cat "$DUMP" >"$SCREENS/history.xml"
+no_mark "$(python3 -I "$ROOT/scripts/now-screen.py" "$SCREENS/history.xml" -)" || fail "the app's history says how it came, and the phone's own software did not install it"
 scroll_to "State: in the background" || fail "the history holds no segment in the background"
 adb shell cat "$DUMP" >"$SCREENS/history.xml"
 grep -q '^place 10\.0\.2\.2$' <<<"$(python3 -I "$ROOT/scripts/now-screen.py" "$SCREENS/history.xml" -)" ||
@@ -438,6 +462,15 @@ grep -qx 'why Datapavan had no usage access.' <<<"$shell_screen" || fail "\"Now\
 grep -q 'Allow usage access' <<<"$(grep '^texts ' <<<"$shell_screen")" || fail "\"Now\" does not offer usage access without it"
 [ "$(screen_bytes "$shell_screen" none)" -gt 0 ] || fail "\"Now\" shows no bytes in no state for the shell"
 echo "ok: on the screen, without usage access, the app's row has no state and says why"
+# An app of the emulator's own (ADR 0050, amended on 2026-12-23).
+CAME=$(strings_of history_came_with_phone history_apps_came_with_phone) || fail "the words of an app that came with the phone are not in the strings"
+! grep -qF -e "$CAME" <<<"$shell_screen" || fail "\"Now\" says in the shell's row that it came with the phone"
+tap_holding com.android.shell || fail "no row of the shell to tap in \"Now\""
+within 15 screen_has "History of" || fail "the shell's history did not open"
+adb shell cat "$DUMP" >"$SCREENS/history.xml"
+shell_history=$(python3 -I "$ROOT/scripts/now-screen.py" "$SCREENS/history.xml" - | grep '^texts ') || fail "the shell's history could not be read"
+grep -qF -e "$CAME" <<<"$shell_history" || fail "the shell's history does not say that it came with the phone: $(cut -c1-600 <<<"$shell_history")"
+echo "ok: the shell's history says that it came with the phone, and its row in \"Now\" does not"
 
 # Item 4, for what this part adds: no notification of Advanced names an app or a destination of the run
 # (dumpsys notification, against every package and destination of the run). The network part posts none yet; W9's

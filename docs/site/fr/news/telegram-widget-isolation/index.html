@@ -151,6 +151,19 @@ h2{font:var(--h1w) clamp(2.1rem,4.6vw,4rem)/var(--h2lh) var(--f-disp);font-stret
 .cmp thead td,.cmp thead th{border-top:.62rem solid var(--lab);font:800 1rem/1.2 var(--f-sub);vertical-align:bottom}
 .cmp tbody th{font-weight:500}
 .cmp .us{background:var(--band);font-weight:700}
+/* The comparison of named tools (/compare/): many columns, wider than the text where the window has room, and never wider
+than the window, whatever the size of the text (WCAG 1.4.4). */
+.wide .cmp{min-width:72rem;font-size:.94rem}.wide .cmp th[scope=row]{position:sticky;inset-inline-start:0;background:var(--paper);min-width:9rem;font-weight:700}
+.wide .cmp :is(th,td):is(:nth-child(2),:nth-child(3)){background:var(--band)}
+@media (max-width:760px){.wide .cmp th[scope=row]{min-width:7rem;max-width:7rem}}
+@media (min-width:1180px){.wide{--wide:max(100%,min(72rem,100vw - 8rem));width:var(--wide);margin-inline-start:calc((100% - var(--wide))/2)}}
+/* The signing certificates (/genuine-vpn/): the app's name over its package, and a fingerprint in lines of 32 or, on a narrow
+screen, 16 characters, so that it can be compared line by line; the text itself has no break in it. */
+.sig{min-width:58rem}.sig th[scope=row]{max-width:20rem}.sig th[scope=row]>*{display:block}.sig th[scope=row] bdi{font-weight:700}
+[dir=rtl] .sig th[scope=row]>*{text-align:right}.sig .fp{font-size:.86rem;overflow-wrap:anywhere}.sig .hash{display:block;width:32ch;word-break:break-all}.sig .all{font-size:.86rem;color:var(--mute)}
+.sig-h{font-size:clamp(1.5rem,2.8vw,2.2rem);margin:2rem 0 .5rem}.sig time{white-space:nowrap}
+@media (max-width:760px){.sig{min-width:44rem}.sig .hash{width:16ch}}
+.means dt{font-weight:700}.means dd{margin:0 0 .8rem}
 .faq details{border-top:1px solid var(--lab)}.faq details:last-child{border-bottom:.3rem solid var(--lab)}
 .faq summary{cursor:pointer;font:700 clamp(1.1rem,1.6vw,1.3rem)/1.3 var(--f-sub);padding-block:.85rem}
 .faq p{margin:0 0 1.1rem;max-width:46em}
@@ -315,7 +328,7 @@ its width; one column below 68rem, the side column after the text. */
     <li><a href="#sources">Sources</a></li>
   </ul>
 </nav></div>
-<div class="blk"><h2>Plus dans cette catégorie</h2><p class="d"><a href="../../../fr/news/category/flaws/">Failles et mises à jour</a></p><ul><li><a href="../../../fr/news/pars-vpn-open-proxy/">Laboratoire de Datapavan : Pars VPN faisait tourner sur le téléphone un proxy ouvert, sans mot de passe, pendant la connexion</a><span class="d">19 décembre 2026</span></li><li><a href="../../../fr/news/v2rayng-tasker-receiver/">Le code de v2rayNG laisse toujours n’importe quelle appli du téléphone arrêter ou lancer son VPN, après que son auteur a refusé un correctif proposé</a><span class="d">19 décembre 2026</span></li><li><a href="../../../fr/news/candiru-wechat-zero-click/">Citizen Lab trouve un exploit zéro clic pour WeChat sur Android que Candiru semble avoir produit ; corrigé dans la version 8.0.80</a><span class="d">17 décembre 2026</span></li><li><a href="../../../fr/news/kryptos-logic-intellexa-exploits/">Amnesty attribue à une société américaine, Kryptos Logic, des exploits zero-day utilisés avec le logiciel espion Predator</a><span class="d">14 décembre 2026</span></li><li><a href="../../../fr/news/whatsapp-november-flaws/">WhatsApp corrige trois failles ; l’une, dans l’appli Android, a pu servir avec des messages d’arnaque</a><span class="d">20 novembre 2026</span></li></ul></div>
+<div class="blk"><h2>Plus dans cette catégorie</h2><p class="d"><a href="../../../fr/news/category/flaws/">Failles et mises à jour</a></p><ul><li><a href="../../../fr/news/google-messages-rcs-zero-click/">Google Messages pouvait exécuter le code d’un attaquant par RCS, sans aucun toucher ; Google a fermé la porte d’entrée</a><span class="d">21 décembre 2026</span></li><li><a href="../../../fr/news/apple-ios-27-3-1-zero-day/">iOS 27.3.1 corrige une faille de la sauvegarde peut-être utilisée dans des attaques ciblées contre des iPhone</a><span class="d">21 décembre 2026</span></li><li><a href="../../../fr/news/pars-vpn-open-proxy/">Laboratoire de Datapavan : Pars VPN faisait tourner sur le téléphone un proxy ouvert, sans mot de passe, pendant la connexion</a><span class="d">19 décembre 2026</span></li><li><a href="../../../fr/news/v2rayng-tasker-receiver/">Le code de v2rayNG laisse toujours n’importe quelle appli du téléphone arrêter ou lancer son VPN, après que son auteur a refusé un correctif proposé</a><span class="d">19 décembre 2026</span></li><li><a href="../../../fr/news/candiru-wechat-zero-click/">Citizen Lab trouve un exploit zéro clic pour WeChat sur Android que Candiru semble avoir produit ; corrigé dans la version 8.0.80</a><span class="d">17 décembre 2026</span></li></ul></div>
 <div class="blk"><h2>Catégories d’actualités</h2><ul><li><a href="../../../fr/news/category/spyware/">Logiciels espions et surveillance d’État</a></li><li><a href="../../../fr/news/category/malware/">Logiciels malveillants</a></li><li><a href="../../../fr/news/category/flaws/">Failles et mises à jour</a></li><li><a href="../../../fr/news/category/data/">Données, publicité et traqueurs</a></li><li><a href="../../../fr/news/category/vpns/">VPN et outils de contournement</a></li><li><a href="../../../fr/news/category/law/">Lois, décisions de justice et amendes</a></li><li><a href="../../../fr/news/category/own-findings/">Découvertes de Datapavan</a></li></ul></div>
 </aside>
 

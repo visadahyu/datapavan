@@ -2692,8 +2692,8 @@ async fn echoing_server(ip: IpAddr) -> io::Result<(SocketAddr, Arc<AtomicU64>)> 
 /// Sets the tunnel up again as Android does when it keeps the VPN network, as for a new MTU, and as
 /// the network part's Kotlin side then does: a second tun device, tun2, Android's in-place update from tun0 to it,
 /// and its descriptor handed to the running engine, which waits off the test's runtime, whose servers
-/// go on meanwhile. Then the engine's descriptor of tun0 is closed, and the test's own, its standard
-/// input, is the one left.
+/// go on meanwhile. The engine keeps its descriptor of tun0 a while longer (`Limits::old_tunnel_kept`); then it
+/// is closed, and the test's own, its standard input, is the one left.
 async fn set_up_again(engine: &Arc<Engine>) -> Outcome {
     assert_eq!(
         descriptors_of("tun0")?,
@@ -2704,6 +2704,11 @@ async fn set_up_again(engine: &Arc<Engine>) -> Outcome {
     move_tunnel("tun0", "tun2")?;
     let swapping = Arc::clone(engine);
     tokio::task::spawn_blocking(move || swapping.swap_tunnel(next)).await??;
+    assert_eq!(
+        descriptors_of("tun0")?,
+        2,
+        "the old tunnel closed at once, and its address with it"
+    );
     until_count("the descriptors of tun0", || descriptors_of("tun0"), 1).await
 }
 
@@ -7191,4 +7196,191 @@ fn a_flood_of_lookups_holds_up_no_other_connection_nor_lookup() -> Outcome {
             drop(flood);
             Ok(())
         })
+}
+
+/// The lab's Android ([`Lab`]), with how often it was asked about an app's socket.
+#[derive(Default)]
+struct CountingLab(AtomicU64);
+
+impl Platform for CountingLab {
+    fn owner(&self, protocol: u8, local: SocketAddr, remote: SocketAddr) -> Option<u32> {
+        if !local.ip().is_loopback() {
+            self.0.fetch_add(1, Ordering::Relaxed);
+        }
+        Lab.owner(protocol, local, remote)
+    }
+
+    fn protect(&self, fd: RawFd) -> bool {
+        Lab.protect(fd)
+    }
+
+    fn log(&self, _: &[u8]) {}
+}
+
+/// An app sent through a tool whose UDP is off sends a datagram every 20 ms, as a call does: each goes nowhere, with a
+/// record of its own, and Android is asked whose they are as often as for a stream that is carried, not for each one.
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn a_stream_the_tool_does_not_carry_asks_once_in_thirty_seconds() -> Outcome {
+    const DATAGRAMS: usize = 700;
+    let name = "a_stream_the_tool_does_not_carry_asks_once_in_thirty_seconds";
+    if let Some(outcome) = in_namespace(name, &[]) {
+        return outcome;
+    }
+    let android = Arc::new(CountingLab::default());
+    let engine = Engine::start(
+        io::stdin().as_fd().try_clone_to_owned()?,
+        lab_config(&Limits::default()),
+        Arc::clone(&android) as Arc<dyn Platform>,
+        None,
+    )?;
+    engine.chain(Some(Chain {
+        udp: false,
+        ..lab_chain(SocketAddr::from(([127, 0, 0, 1], 9)))
+    }));
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(async {
+            let server = UdpSocket::bind((SERVER, 0)).await?;
+            let app = app_socket().await?;
+            app.connect(server.local_addr()?).await?;
+            let mut pauses = 0;
+            let mut last = Instant::now();
+            for _ in 0..DATAGRAMS {
+                pauses += u64::from(last.elapsed() >= Duration::from_millis(500));
+                last = Instant::now();
+                let _ = app.send(b"a call").await;
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            let asked = android.0.load(Ordering::Relaxed);
+            let records = engine.counters()[UDP_FLOWS];
+            println!("{asked} questions for {DATAGRAMS} datagrams, {records} records");
+            assert!((1..=1 + pauses).contains(&asked), "{asked} questions");
+            assert!(records * 10 > 9 * DATAGRAMS as u64, "{records} records");
+            let mut buffer = [0u8; 64];
+            assert!(server.try_recv_from(&mut buffer).is_err(), "one left");
+            Ok(())
+        })
+}
+
+/// How many packets the namespace's "near" has sent (/proc/net/dev).
+fn sent_by_near() -> Result<u64, Box<dyn std::error::Error>> {
+    let text = std::fs::read_to_string("/proc/net/dev")?;
+    let line = text
+        .lines()
+        .find_map(|line| line.trim_start().strip_prefix("near:"))
+        .ok_or("no near in /proc/net/dev")?;
+    Ok(line
+        .split_whitespace()
+        .nth(9)
+        .ok_or("no count of sent packets")?
+        .parse()?)
+}
+
+/// The loopback's index, in every namespace.
+const LOOPBACK: u32 = 1;
+
+/// What Android's filter for the apps inside a VPN does to a socket, as a filter of its own: what comes in passes by the
+/// interfaces `open` alone, by none where that is empty. Both run in the kernel's one place for a socket's filters
+/// (`sk_filter_trim_cap`).
+fn filtered(socket: &Socket, open: &[u32]) -> Outcome {
+    /// `SKF_AD_OFF + SKF_AD_IFINDEX` (linux/filter.h): the index of the interface a packet came in by.
+    const INTERFACE: u32 = 0xffff_f008;
+    let mut filter = vec![socket2::SockFilter::new(0x20, 0, 0, INTERFACE)];
+    // Each one that is open jumps over those after it and the drop.
+    for (at, &interface) in open.iter().enumerate() {
+        let over = u8::try_from(open.len() - at)?;
+        filter.push(socket2::SockFilter::new(0x15, over, 0, interface));
+    }
+    filter.push(socket2::SockFilter::new(0x06, 0, 0, 0));
+    filter.push(socket2::SockFilter::new(0x06, 0, 0, u32::MAX));
+    Ok(socket.attach_filter(&filter)?)
+}
+
+/// The network part asks the phone alone whether Android's filter holds it (`own_filter`): yes and no are told apart, by IPv4 and
+/// by IPv6, a socket that hears nothing at all says neither, by IPv6 the interface that was named is the one that is asked, and
+/// not one of the datagrams leaves by the interface.
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn the_filter_that_holds_the_network_part_is_told_by_no_packet_that_leaves() -> Outcome {
+    if let Some(outcome) = in_namespace(
+        "the_filter_that_holds_the_network_part_is_told_by_no_packet_that_leaves",
+        &[],
+    ) {
+        return outcome;
+    }
+    let ip = |args: &[&str]| -> Outcome {
+        let done = Command::new("ip").args(args).status()?;
+        if done.success() {
+            Ok(())
+        } else {
+            Err(format!("ip {args:?}").into())
+        }
+    };
+    ip(&["route", "add", "224.0.0.0/4", "dev", "near"])?;
+    let near = nix::net::if_::if_nametoindex("near")?;
+    let socket = |v4: bool| {
+        Socket::new(
+            if v4 { Domain::IPV4 } else { Domain::IPV6 },
+            Type::DGRAM,
+            Some(Protocol::UDP),
+        )
+    };
+    // The kernel's own packets for IPv6's groups go first; and it asks for no router, as it would again some 4 s after the first
+    // time, while the packets are counted.
+    std::fs::write("/proc/sys/net/ipv6/conf/near/router_solicitations", "0")?;
+    std::thread::sleep(Duration::from_secs(3));
+    let before = sent_by_near()?;
+    for v4 in [true, false] {
+        let free = socket(v4)?;
+        assert_eq!(
+            datapavan_net::own_filter::holds(&free, v4, near),
+            Some(false),
+            "no filter, v4 {v4}"
+        );
+        let held = socket(v4)?;
+        filtered(&held, &[LOOPBACK])?;
+        assert_eq!(
+            datapavan_net::own_filter::holds(&held, v4, near),
+            Some(true),
+            "the filter, v4 {v4}"
+        );
+        let deaf = socket(v4)?;
+        filtered(&deaf, &[])?;
+        assert_eq!(
+            datapavan_net::own_filter::holds(&deaf, v4, near),
+            None,
+            "nothing at all comes, v4 {v4}"
+        );
+    }
+    // Asked by the interface that is named, not by one that the kernel picks, which can be only one of the two.
+    for name in ["near", "far"] {
+        let interface = nix::net::if_::if_nametoindex(name)?;
+        let open = socket(false)?;
+        filtered(&open, &[LOOPBACK, interface])?;
+        assert_eq!(
+            datapavan_net::own_filter::holds(&open, false, interface),
+            Some(false),
+            "asked by {name}, where it is open"
+        );
+    }
+    assert_eq!(
+        sent_by_near()?,
+        before,
+        "a datagram of the test left by the interface"
+    );
+    // The count sees one that does leave.
+    let leaves = socket(true)?;
+    leaves.set_multicast_ttl_v4(1)?;
+    leaves.send_to(b"x", &SocketAddr::from(([224, 0, 0, 1], 9)).into())?;
+    assert_eq!(sent_by_near()?, before + 1);
+    // With no way to the group, as on a network without the IP version, it says nothing.
+    ip(&["route", "del", "224.0.0.0/4", "dev", "near"])?;
+    ip(&["route", "add", "unreachable", "224.0.0.0/4"])?;
+    assert_eq!(
+        datapavan_net::own_filter::holds(&socket(true)?, true, near),
+        None
+    );
+    Ok(())
 }

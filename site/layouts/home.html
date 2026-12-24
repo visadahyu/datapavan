@@ -47,7 +47,8 @@ search engines, fix 3). */}}
 <p class="fine">{{ $t.label_fine }}</p></aside>
 </div></div>
 <section id="checks"><div class="w"><h2>{{ $t.checks_title }}</h2><p class="sub">{{ $t.checks_lead }}</p><div class="rows">
-{{- range $t.checks }}<div class="rw"><h3>{{ index . 0 }}</h3><p>{{ index . 1 }}</p><p class="need"><b>{{ $t.needs_label }}</b>{{ if index . 2 }}{{ $t.needs_usage }}{{ else }}{{ $t.needs_nothing }}{{ end }}</p></div>{{ end -}}
+{{- /* The card on genuine copies and the card on data per app each link the page that says more. */ -}}
+{{- range $i, $c := $t.checks }}<div class="rw"><h3>{{ index . 0 }}</h3><p>{{ index . 1 }}{{ with index (dict "2" (slice "genuine-vpn/" $t.genuine_link) "4" (slice "what-apps-send/" $t.send_link)) (string $i) }} <a href="{{ index . 0 }}">{{ index . 1 }}</a>{{ end }}</p><p class="need"><b>{{ $t.needs_label }}</b>{{ if index . 2 }}{{ $t.needs_usage }}{{ else }}{{ $t.needs_nothing }}{{ end }}</p></div>{{ end -}}
 </div></div></section>
 <section class="band"><div class="w"><h2>{{ $t.screens_title }}</h2><div class="phones" tabindex="0" role="region" aria-label="{{ $t.screens_title }}">
 {{- range $shots }}{{ $src := printf "%simages/%s-%s.webp" $toSite site.Language.Lang (index . 0) }}<img src="{{ $src | safeURL }}" width="540" height="1200" loading="lazy" alt="{{ index . 1 }}">{{ end -}}
@@ -65,7 +66,7 @@ search engines, fix 3). */}}
 </div><div class="more">{{ range $t.plan_more }}<div><h3>{{ index . 0 }}</h3><p>{{ index . 1 }}</p></div>{{ end }}</div></div></section>
 <section class="own"><div class="w"><p class="own-q">{{ $t.never_q }}</p><p class="nothing">{{ $t.never_a }}</p><div class="wrap"><div><h2>{{ $t.never_title }}</h2><p>{{ $t.never_body }}</p>{{ with $t.never_changed }}<p>{{ . }}</p>{{ end }}{{ with $t.never_connections }}<p><a href="{{ $toSite }}privacy/#what-datapavan-advanced-connects-to">{{ . }}</a></p>{{ end }}</div>
 <aside class="label" aria-label="{{ $t.never_title }}"><p class="l-title ltr-t">Datapavan Basic</p><div class="l-g" style="margin-top:.5rem"><dl style="padding-top:.2rem">{{ range $t.never_rows }}<div><dt>{{ index . 0 }}</dt><dd>{{ index . 1 }}</dd></div>{{ end }}</dl></div><p class="fine" style="margin-bottom:0">{{ $t.foot_licence }}</p></aside></div></div></section>
-<section><div class="w"><h2>{{ $t.compare_title }}</h2><p class="sub">{{ $t.compare_note }}</p><div class="scroll" tabindex="0" role="region" aria-label="{{ $t.compare_title }}"><table class="cmp"><thead><tr><td></td>
+<section><div class="w"><h2>{{ $t.compare_title }}</h2><p class="sub">{{ $t.compare_note }} <a href="compare/">{{ $t.compare_link }}</a></p><div class="scroll" tabindex="0" role="region" aria-label="{{ $t.compare_title }}"><table class="cmp"><thead><tr><td></td>
 {{- /* The first two columns are Datapavan's editions. */ -}}
 {{- range $i, $c := $t.compare_cols }}<th scope="col"{{ if lt $i 2 }} class="us"{{ end }}>{{ $c }}</th>{{ end -}}
 </tr></thead><tbody>

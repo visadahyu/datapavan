@@ -57,7 +57,13 @@ internal object Notices {
          * before the questions end and once when they have, in words that name nothing the user chose
          * ([org.visadahyu.datapavan.network.owner.OwnerStages.notice]), until the tunnel stops.
          */
-        OWNERS(7_206, R.string.owners_title, R.string.owners_cure),
+        OWNERS(7_206, R.string.owners_title, R.string.owners_soon),
+
+        /**
+         * Android holds Advanced itself under the filter for the apps inside its VPN, so that none of them gets an answer
+         * ([OwnFilter]): until the phone restarts, or the tunnel stops.
+         */
+        CUT_OFF(7_207, R.string.cut_off_title, R.string.cut_off_text),
     }
 
     private const val CHANNEL = "network-unlock"
@@ -117,7 +123,10 @@ internal object Notices {
         manager.notify(kind.id, notice.build())
     }
 
-    /** Whether [kind] shows now, for the debug builds' dump. */
+    /** Whether Android shows Advanced's notifications: the user's leave from Android 13 on, their switch in its settings before. */
+    fun reach(context: Context): Boolean = context.getSystemService(NotificationManager::class.java)?.areNotificationsEnabled() == true
+
+    /** Whether [kind] shows now, for the debug builds' dump and for what a run before left ([OwnFilter]). */
     fun shown(context: Context, kind: Kind): Boolean =
         context.getSystemService(NotificationManager::class.java)?.activeNotifications?.any { it.id == kind.id } == true
 }

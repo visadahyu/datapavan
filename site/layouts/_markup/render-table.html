@@ -1,8 +1,11 @@
 {{- /* A table in a page's text scrolls inside a box of its own on a narrow screen, not the whole page (WCAG 1.4.10), and
-the box takes the keyboard's focus so that it can be scrolled without a pointer (site/README.md, "Accessibility"). */ -}}
-<div class="scroll" tabindex="0" role="region" aria-label="{{ .Page.Title }}"><table
+the box takes the keyboard's focus so that it can be scrolled without a pointer (site/README.md, "Accessibility"). A page with
+`wide: true` in its front matter (the comparison) has tables of many columns: drawn as the main page's comparison, wider than
+the text, each row's first cell its heading, which stays in sight while the rest scrolls. */ -}}
+{{- $wide := .Page.Params.wide -}}
+<div class="scroll{{ if $wide }} wide{{ end }}" tabindex="0" role="region" aria-label="{{ .Page.Title }}"><table{{ if $wide }} class="cmp"{{ end }}
   {{- range $k, $v := .Attributes }}{{ if $v }} {{ printf "%s=%q" $k $v | safeHTMLAttr }}{{ end }}{{ end }}>
-<thead>{{ range .THead }}<tr>{{ range . }}<th{{ with .Alignment }} style="text-align:{{ . }}"{{ end }}>{{ .Text }}</th>{{ end }}</tr>{{ end }}</thead>
-<tbody>{{ range .TBody }}<tr>{{ range . }}<td{{ with .Alignment }} style="text-align:{{ . }}"{{ end }}>{{ .Text }}</td>{{ end }}</tr>{{ end }}</tbody>
+<thead>{{ range .THead }}<tr>{{ range . }}{{ if and $wide (not .Text) }}<td></td>{{ else }}<th{{ if $wide }} scope="col"{{ end }}{{ with .Alignment }} style="text-align:{{ . }}"{{ end }}>{{ .Text }}</th>{{ end }}{{ end }}</tr>{{ end }}</thead>
+<tbody>{{ range .TBody }}<tr>{{ range $i, $c := . }}{{ if and $wide (eq $i 0) }}<th scope="row">{{ .Text }}</th>{{ else }}<td{{ with .Alignment }} style="text-align:{{ . }}"{{ end }}>{{ .Text }}</td>{{ end }}{{ end }}</tr>{{ end }}</tbody>
 </table></div>
 {{- /**/ -}}

@@ -1,0 +1,17 @@
+behaviour indicators
+android 11
+api 30
+date 2026-12-23T09:13:09Z
+probe_commit 627d5a56509c
+tools_sha256 d998b328883d361ca21434c3833be1e8d014fba262e32540301b502b86e0c01d
+purpose m6
+trials 1
+device SM-A405FN
+attended yes
+sessions 2
+observers none,none
+lab_apk_sha256 gaps-probe.apk 6792521cb8b860c4f82148d4ee9e4750a7fe85a443d060e59c1da843a009100e
+lab_apk_sha256 gaps-probe-peer.apk 4b9292ad6b2e863fde4a08155556b458205ecbc3a759ef14bf4fe2c74173dce2
+lab_apk_sha256 gaps-fixture-lab-phone.apk a78371809afea97fc3364dd9aab7b4914b3dd57dabb9c75b62ce1e1db5fc238e
+lab_apk_sha256 gaps-observer.apk d050527838a2b34097365fe92b4380d8c0d25fb0880de9f031491005191d0926
+run runs/20261223T091309Z-indicators-api30-SM-A405FN

@@ -3,7 +3,7 @@
 - Status: Accepted (by the maintainer on 2026-11-12)
 - Date: 2026-11-12
 - Amended on 2026-12-15 by [ADR 0062](0062-transparency-log-of-releases.md), accepted by the maintainer that day:
-  decision 2 as built in 0.2.2, and decision 6's list.
+  decision 2 as built in 0.3.0 (called 0.2.2 until 2026-12-23), and decision 6's list.
 
 ## Context
 

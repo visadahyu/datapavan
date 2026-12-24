@@ -173,8 +173,13 @@ impl Loop {
         {
             return;
         }
+        // Opened past the tunnel, in a moment in which the app was out of it: Android keeps such a connection on the address it began
+        // with and sends the rest of it in here, where nothing knows its beginning. A reset, as below for one that the engine does
+        // not know, so that the app opens a new one as soon as it sends again: without an answer it hung until the app gave it up,
+        // as until 2026-12-23 (ADR 0034).
         if parsed.source.ip() != tun {
             Counters::add(&self.shared.counters.skipped, 1);
+            self.reset(packet, parsed, flags).await;
             return;
         }
         let syn = flags & SYN != 0 && flags & ACK == 0;
@@ -318,11 +323,14 @@ impl Loop {
     }
 
     /// Resets the app's end of a connection the engine cannot carry, as a real stack answers a
-    /// segment of a connection it does not have (RFC 9293 3.10.7.1): a SYN with a reset that
-    /// acknowledges it, so that the app reads "refused", and any other segment but a reset with one
-    /// whose sequence number is the segment's acknowledgement, which the app takes.
+    /// segment of a connection it does not have (RFC 9293 3.10.7.1): a reset with nothing, whatever
+    /// else it carries; a SYN with a reset that acknowledges it, so that the app reads "refused"; and
+    /// any other segment with one whose sequence number is the segment's acknowledgement, which the
+    /// app takes.
     async fn reset(&self, packet: &[u8], parsed: &Packet, flags: u8) {
-        let reset = if flags & SYN != 0 && flags & ACK == 0 {
+        let reset = if flags & RST != 0 {
+            None
+        } else if flags & SYN != 0 && flags & ACK == 0 {
             let sequence = packet::tcp_sequence(packet, parsed);
             packet::tcp_reset(
                 parsed.destination,
@@ -330,7 +338,7 @@ impl Loop {
                 0,
                 Some(sequence.wrapping_add(1)),
             )
-        } else if flags & RST == 0 && flags & ACK != 0 {
+        } else if flags & ACK != 0 {
             let ack = packet::tcp_acknowledgement(packet, parsed);
             packet::tcp_reset(parsed.destination, parsed.source, ack, None)
         } else {

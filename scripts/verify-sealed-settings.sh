@@ -85,11 +85,7 @@ same_file() {
     [ "$(adb shell run-as "$PKG" md5sum "shared_prefs/$1.xml" </dev/null 2>/dev/null | tr -d '\r' | cut -d' ' -f1)" = \
         "$(md5sum <"$WORK/$1.xml" | cut -d' ' -f1)" ]
 }
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" </dev/null | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity </dev/null | tr -d '\r')"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 # The network screen's debug extra starts the tunnel with the user's own action, bounded: `am start -W` can wait for ever.
 start_tunnel() { timeout -k 5 60 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null </dev/null || true; }
 # Kills the network process, as Android ends it. Its tunnel comes back by itself, or by the start that follows, whichever is first.
@@ -151,7 +147,7 @@ for section in $SECTIONS; do
     within 10 same_file "$section" || fail "the plain file $section.xml could not be put in place"
 done
 start_tunnel
-within 20 vpn_up || fail "the tunnel did not come up"
+within 20 vpn_up || fail "the tunnel did not come up: $VPN_READ"
 within 20 running || fail "the network part's service does not answer"
 for section in $SECTIONS; do
     within 10 sh -c "! adb shell run-as $PKG ls shared_prefs </dev/null 2>/dev/null | tr -d '\r' | grep -qx '$section.xml'" ||
@@ -196,7 +192,7 @@ echo "== 2. the settings survive the network process's end"
 before=$(remembered "$state")
 kill_network
 start_tunnel
-within 20 vpn_up || fail "the tunnel did not come up again"
+within 20 vpn_up || fail "the tunnel did not come up again: $VPN_READ"
 within 20 running || fail "the network part's service does not answer after the restart"
 state=$(settings)
 grep -qx "settings-store open lost false" <<<"$state" || fail "the store did not open after the restart: $(grep '^settings-store' <<<"$state")"
@@ -215,7 +211,7 @@ old_sum=$(sealed_sum)
 grep -qE "^ *tunnel-key-deleted a$" <<<"$(dump tunnel-key-delete a)" || fail "key A could not be deleted"
 kill_network
 start_tunnel
-within 20 vpn_up || fail "the tunnel did not come up with key A gone"
+within 20 vpn_up || fail "the tunnel did not come up with key A gone: $VPN_READ"
 within 20 running || fail "the network part's service does not answer with key A gone: the process did not live"
 state=$(settings)
 grep -qx "settings-store open lost true" <<<"$state" || fail "with key A gone the store is not lost: $(grep '^settings-store' <<<"$state")"

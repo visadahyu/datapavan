@@ -131,6 +131,7 @@ profile_off_by_taps "$PKG" || fail "the switch could not be turned off by taps i
 # their English text.
 # On CI the tap once did not start the tunnel, with no crash and the service never started (2026-11-11):
 # a second tap, if the first did nothing.
+up=""
 for attempt in 1 2; do
     start_audit "$PKG" || fail "the audit of the release build did not show its summary"
     open_tab network || fail "no network page in the release build's audit"
@@ -141,14 +142,13 @@ for attempt in 1 2; do
         [ "$attempt" = 2 ] || fail "no \"Turn on\" button on the network screen"
         echo "  no \"Turn on\" button the second time"
     fi
-    for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-    vpn_up && break
+    within 25 vpn_up && { up=1; break; }
     if [ "$attempt" = 1 ]; then
-        echo "  the tunnel was not up 20 s after \"Turn on\": once more"
+        echo "  the tunnel was not up 25 s after \"Turn on\": once more"
         what_happened | sed 's/^/    /'
     fi
 done
-vpn_up || fail "the network part's tunnel did not come up"
+[ -n "$up" ] || fail "the network part's tunnel did not come up: $VPN_READ"
 echo "ok: the release build's tunnel is up, turned on from its screen"
 
 # The log keeps nothing until the user chooses (ADR 0040); the user then chooses 30 days on the screen,

@@ -1,3 +1,5 @@
 # The maintainer's word for the sessions on the lab's phone (ADR 0048's amendment of 2026-12-21; M6-PREREGISTRATION.md): a line
 # for each batch, with the phone's model, its first and last day (UTC), and the day the word was given.
 consent SM-A405FN 2026-12-22 2026-12-24 given 2026-12-21
+# "attended": the word for a visit with the maintainer beside the phone, with its behaviours (ADR 0048's amendment of 2026-12-22).
+attended SM-A405FN 2026-12-23 2026-12-23 given 2026-12-23 loopback,appops-closed,indicators

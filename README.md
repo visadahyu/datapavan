@@ -4,7 +4,7 @@ Website: <https://datapavan.org>
 
 **Datapavan shows what the apps on your Android phone can reach and how much they send, and guides you
 to the Android settings that limit it.** Datapavan Advanced also shows where each app connects, and can block known
-trackers; fuller blocking is planned for v0.3. Everything runs on the device. It needs no root and no cloud service of the project's,
+trackers; fuller blocking is planned for after 0.3.0. Everything runs on the device. It needs no root and no cloud service of the project's,
 and Datapavan Basic does not even have permission to use the internet.
 
 It comes as editions of one app ([ADR 0045](docs/decisions/0045-three-editions-of-one-app.md)): **Datapavan
@@ -156,19 +156,21 @@ Datapavan Advanced adds, from 0.2.0:
 ## What comes next
 
 Each item is designed in [docs/DESIGN.md](docs/DESIGN.md) and [docs/VPN.md](docs/VPN.md), but not built
-yet. They land in Datapavan Advanced; what needs no network comes to Datapavan Basic as well.
+yet. They land in Datapavan Advanced; what needs no network comes to Datapavan Basic as well. Before them comes 0.2.2, a
+small update; what it holds is in the [changelog](CHANGELOG.md), under Unreleased.
 
-- **Sensor activity log** (0.2.2). When the microphone recorded or the camera was on, with an alert for
+- **Sensor activity log** (0.3.0). When the microphone recorded or the camera was on, with an alert for
   use while the screen is off. *Why:* Android does not tell other apps which app is recording, so without
   a record nobody can check this afterwards.
-- **Cross-checks** (0.2.2). Datapavan's own records against Android's: sensor use, and Android's per-app
+- **Cross-checks** (0.3.0). Datapavan's own records against Android's: sensor use, and Android's per-app
   data accounting against what the VPN saw. *Why:* a contradiction between two records is evidence, for
   example of traffic that went around the VPN.
-- **Unusual behaviour** (0.2.2). The shape of each app's traffic: a steady, audio-like upload, or large
-  uploads while the user only scrolled. Datapavan never decrypts what apps send. *Why:* content stays encrypted,
-  but its shape does not. A baseline learned on the phone only detects change, so uploads are also split
-  by destination and compared with the project's lab measurements.
-- **Fuller blocking** (v0.3): network access per app, and "notifications yes, hidden uploads no", which allows
+- **Traffic shapes** (0.3.0). What each app sends in the background, compared with what it sent on the other days
+  Datapavan keeps, and a steady upload stated by its rhythm and size only, for example many small packets a second for some
+  minutes, never by what it may carry. Datapavan never decrypts what apps send. *Why:* content stays encrypted, but its
+  shape does not. A baseline learned on the phone only detects change, so uploads are also split by kind of destination.
+  Comparing with the project's lab measurements comes later.
+- **Fuller blocking** (the milestone v0.3, not the release 0.3.0): network access per app, and "notifications yes, hidden uploads no", which allows
   an app the network only while it is on screen. *Why:* notifications arrive through the system's push service,
   so most apps need no connection of their own in the background.
 - **Reports** (v0.4): a weekly report, a GDPR Article 15 data-access request for each company whose

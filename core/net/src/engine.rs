@@ -289,6 +289,11 @@ pub struct Limits {
     /// down refuses writes. The network part's Kotlin side hands it over as soon as `establish()` returns, within
     /// milliseconds; without a new tunnel by then, the packet is dropped, as before.
     pub tunnel_wait: Duration,
+    /// The old tunnel stays open this long after another took its place, though nothing is read from it or written to it any more:
+    /// the kernel takes its IPv4 address away as it closes, and Android's netd destroys every TCP connection on the tunnel's
+    /// address where it hears of that before it has the new interface in the VPN's network, some milliseconds after the swap
+    /// ([`Loop::take_tunnel`]).
+    pub old_tunnel_kept: Duration,
     /// The first of the fake ports handed out, `first_port..=last_port`.
     pub first_port: u16,
     /// The last of them.
@@ -363,6 +368,7 @@ impl Default for Limits {
             fragment_bytes: 1 << 20,
             fragment_wait: Duration::from_secs(5),
             tunnel_wait: Duration::from_millis(200),
+            old_tunnel_kept: Duration::from_secs(1),
             first_port: nat::FIRST_PORT,
             last_port: nat::LAST_PORT,
         }
@@ -1547,8 +1553,8 @@ impl Engine {
     /// on the same VPN network, which must be non-blocking (ADR 0044, unit 12b). The engine goes on with
     /// it in place of the tunnel it reads, keeping everything: its NAT, TCP connections and listeners,
     /// UDP mappings, ping sockets, fragments, chain, names, stand-ins, counters and log. It first handles
-    /// what is still queued on the old tunnel, which it then closes. Waits until the engine's thread has
-    /// done so.
+    /// what is still queued on the old tunnel, which it closes a while later ([`Limits::old_tunnel_kept`]).
+    /// Waits until the engine's thread has the new one and has read the old one empty.
     ///
     /// Only for the same addresses on the same network. The apps' connections are bound to the tunnel's
     /// addresses, and the engine's listeners and rewriting to them. And Android's netd marks each packet
@@ -1989,6 +1995,8 @@ async fn run(
                 if swept.elapsed() > state.shared.limits.sweep_every {
                     state.sweep();
                     state.sweep_tunnels();
+                    lock(&state.udp)
+                        .sweep_nowhere(Instant::now(), state.shared.limits.udp_reask);
                     // An app's own tables of names, once every name in them has expired.
                     lock(&state.shared.names).forget_expired(Instant::now());
                     let dropped = lock(&state.fragments).sweep(Instant::now());
@@ -2022,8 +2030,16 @@ impl Loop {
     /// Puts the tunnel set up again in the place of the old one, for reading and for every task that
     /// writes to the apps (ADR 0044, unit 12b). Android has moved the apps' routes to the new tunnel and
     /// reset the old one by then; what the apps sent before, still queued on the old tunnel, is read and
-    /// handled first, and only then is the old tunnel closed, so that no packet in flight is lost. The
-    /// buffer is the first tunnel's, which holds the new one's packets too (`run`).
+    /// handled first, so that no packet in flight is lost. The buffer is the first tunnel's, which holds the
+    /// new one's packets too (`run`).
+    ///
+    /// The old tunnel then stays open for [`Limits::old_tunnel_kept`]. Android's reset takes its interface down, which
+    /// removes the IPv6 address alone; the IPv4 one goes as the last descriptor closes, and that is this one. netd then
+    /// destroys the TCP sockets on that address, unless another interface of the same VPN network has it too (AOSP,
+    /// `NetworkController::removeInterfaceAddress`, Android 10 to 16's first release; later ones destroy none here), and it
+    /// learns that the new interface is in that network only from another process, after `establish()` returned. Closed at
+    /// once, as until 2026-12-23, the old tunnel took every app's connections along in some setups, the idle ones too. An
+    /// engine that stops meanwhile closes it with the rest: its tasks end with its thread.
     async fn take_tunnel(&self, (fd, done): Swap, buffer: &mut [u8]) {
         let old = match self.tun.replace(fd) {
             Ok(old) => old,
@@ -2046,7 +2062,11 @@ impl Loop {
             }
             self.handle(&mut buffer[..n]).await;
         }
-        drop(old);
+        let kept = self.shared.limits.old_tunnel_kept;
+        tokio::spawn(async move {
+            tokio::time::sleep(kept).await;
+            drop(old);
+        });
         let _ = done.send(Ok(()));
     }
 
@@ -3164,7 +3184,8 @@ mod tests {
     /// Unit 12b: a tunnel handed to the running engine takes the old one's place for reading and for
     /// the tasks that write to the apps, here a mapping's, which began before; a datagram still queued
     /// on the old tunnel when the new one comes is handled first, on the mapping it had, and its answer
-    /// comes through the new one; and the old tunnel is closed. The engine's tasks run on this thread,
+    /// comes through the new one; and the old tunnel is closed, but not at once: its address would go from
+    /// under every connection (`Limits::old_tunnel_kept`). The engine's tasks run on this thread,
     /// so none of them runs between the datagram queued and the tunnel handed over: the event loop
     /// finds both at once, as when Android moved the routes while it was busy.
     #[tokio::test(flavor = "current_thread")]
@@ -3177,7 +3198,9 @@ mod tests {
                 let _ = server.send_to(&buffer[..n], from).await;
             }
         });
-        let shared = Arc::new(shared());
+        let mut shared = shared();
+        shared.limits.old_tunnel_kept = Duration::from_millis(300);
+        let shared = Arc::new(shared);
         // Two pairs of datagram sockets stand in for the old tunnel and the new one.
         let (old_engine, old_app) = std::os::unix::net::UnixDatagram::pair()?;
         let (new_engine, new_app) = std::os::unix::net::UnixDatagram::pair()?;
@@ -3223,11 +3246,23 @@ mod tests {
             said = taken.try_recv();
         }
         assert!(matches!(said, Ok(Ok(()))), "the engine said {said:?}");
-        let late = old_app.try_send(&datagram(b"late")?).map_err(|e| e.kind());
-        assert_eq!(
-            late,
-            Err(io::ErrorKind::ConnectionRefused),
-            "the old tunnel is still open"
+        let swapped_at = Instant::now();
+        old_app
+            .try_send(&datagram(b"late")?)
+            .map_err(|e| io::Error::other(format!("the old tunnel closed at once: {e}")))?;
+        // Open as long as it takes a datagram, or has no room for one, since nobody reads it.
+        let closed = |sent: io::Result<usize>| matches!(sent, Err(e) if e.kind() == io::ErrorKind::ConnectionRefused);
+        while !closed(old_app.try_send(b"")) {
+            assert!(
+                swapped_at.elapsed() < Duration::from_secs(5),
+                "the old tunnel is still open"
+            );
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert!(
+            swapped_at.elapsed() >= Duration::from_millis(290),
+            "closed after {:?}",
+            swapped_at.elapsed()
         );
 
         new_app.send(&datagram(b"after")?).await?;
@@ -3236,7 +3271,7 @@ mod tests {
         assert_eq!(
             (counters[9], counters[24]),
             (3, 1),
-            "packets in, and mappings"
+            "packets in, and mappings: what came late on the old tunnel is none"
         );
         Ok(())
     }
@@ -3256,7 +3291,9 @@ mod tests {
                 let _ = server.send_to(&buffer[..n], from).await;
             }
         });
-        let shared = Arc::new(shared());
+        let mut shared = shared();
+        shared.limits.old_tunnel_kept = Duration::ZERO;
+        let shared = Arc::new(shared);
         let (old_engine, old_app) = std::os::unix::net::UnixDatagram::pair()?;
         let (new_engine, new_app) = std::os::unix::net::UnixDatagram::pair()?;
         for end in [&old_engine, &old_app, &new_engine, &new_app] {
@@ -3313,6 +3350,8 @@ mod tests {
                 "the answers after the old tunnel's {taken}"
             );
         }
+        // The task that closes it has its turn first.
+        tokio::time::sleep(Duration::from_millis(20)).await;
         let late = old_app.try_send(&datagram(b"late")?).map_err(|e| e.kind());
         assert_eq!(
             late,
@@ -3844,11 +3883,16 @@ mod tests {
     /// A TCP segment from `from` to `to` with `flags` (`packet::SYN`, `packet::RST`, `packet::ACK`),
     /// as the tunnel carries it; its sequence number is 7,000.
     fn segment(from: SocketAddr, to: SocketAddr, flags: u8) -> io::Result<Vec<u8>> {
-        let (SocketAddr::V4(from), SocketAddr::V4(to)) = (from, to) else {
-            return Err(io::ErrorKind::InvalidInput.into());
+        let ends = match (from, to) {
+            (SocketAddr::V4(from), SocketAddr::V4(to)) => {
+                etherparse::PacketBuilder::ipv4(from.ip().octets(), to.ip().octets(), 64)
+            }
+            (SocketAddr::V6(from), SocketAddr::V6(to)) => {
+                etherparse::PacketBuilder::ipv6(from.ip().octets(), to.ip().octets(), 64)
+            }
+            _ => return Err(io::ErrorKind::InvalidInput.into()),
         };
-        let mut builder = etherparse::PacketBuilder::ipv4(from.ip().octets(), to.ip().octets(), 64)
-            .tcp(from.port(), to.port(), 7_000, 65_535);
+        let mut builder = ends.tcp(from.port(), to.port(), 7_000, 65_535);
         if flags & packet::ACK != 0 {
             builder = builder.ack(9_000);
         }
@@ -4133,6 +4177,54 @@ mod tests {
         assert_eq!(seen()?, passed, "a segment dropped marked it as seen");
         let later = passed + nat::TCP_IDLE + Duration::from_millis(1);
         assert_eq!(lock(&state.nat).sweep(later), vec![port]);
+        Ok(())
+    }
+
+    /// A connection that an app opened past the tunnel, in a moment in which it was out of it (ADR 0034): what comes of it into the
+    /// tunnel has the network's address as its source, and gets a reset, which the app's stack takes for its number; a SYN tried
+    /// again is refused; and a reset is never answered, whatever else it carries. By IPv4 and by IPv6. Nothing of it goes on, and it
+    /// is counted as skipped.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_connection_opened_past_the_tunnel_is_reset() -> io::Result<()> {
+        let (state, app_end, _moving) = a_loop(4_000)?;
+        let v6 = |last| Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, last);
+        for (app, destination) in [
+            (
+                SocketAddr::from(([10, 0, 2, 15], 40_000)),
+                SocketAddr::from(([198, 51, 100, 9], 443)),
+            ),
+            ((v6(0x15), 40_000).into(), (v6(9), 443).into()),
+        ] {
+            through(&state, segment(app, destination, packet::ACK)?).await?;
+            let mut buffer = vec![0u8; 2048];
+            let n = tokio::time::timeout(Duration::from_millis(500), app_end.recv(&mut buffer))
+                .await??;
+            let parsed = packet::parse(&buffer[..n]).map_err(|_| io::ErrorKind::InvalidData)?;
+            assert_eq!((parsed.source, parsed.destination), (destination, app));
+            assert_eq!(packet::tcp_flags(&buffer[..n], &parsed), packet::RST);
+            // The segment's own acknowledgement: any other number is one that the app's stack questions or drops.
+            assert_eq!(packet::tcp_sequence(&buffer[..n], &parsed), 9_000);
+
+            through(&state, segment(app, destination, packet::SYN)?).await?;
+            assert_eq!(
+                written(&app_end).await,
+                Some((destination, app, packet::RST | packet::ACK)),
+                "a SYN tried again, from {app}"
+            );
+            for with in [packet::ACK, packet::SYN] {
+                through(&state, segment(app, destination, packet::RST | with)?).await?;
+                assert_eq!(
+                    written(&app_end).await,
+                    None,
+                    "a reset was answered, with {with:#x}, from {app}"
+                );
+            }
+        }
+        assert_eq!(state.shared.counters.snapshot()[8], 8, "skipped");
+        assert!(
+            lock(&state.pending).is_empty(),
+            "a connection was opened for it"
+        );
         Ok(())
     }
 

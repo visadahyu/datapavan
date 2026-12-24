@@ -1,0 +1,25 @@
+# How to cite the platform gaps' dataset (docs/platform-gaps), not Datapavan itself: so this file is here and not at the repository's root.
+# lab/gaps-tools/release.sh prepare fills the version, the date and the tag.
+cff-version: 1.2.0
+message: "If you use this dataset, please cite it with the version (its date) and, for a single result, the row's run."
+type: dataset
+title: "Android's platform gaps, measured: what stock Android hides from privacy tools, and what it exposes of them"
+authors:
+  - family-names: Dashti
+    given-names: Mehdi
+    orcid: "https://orcid.org/0009-0000-7303-754X"
+version: "YYYY-MM-DD"
+date-released: "YYYY-MM-DD"
+license: CC0-1.0
+repository-code: "https://github.com/visadahyu/datapavan"
+url: "https://github.com/visadahyu/datapavan/tree/platform-gaps-YYYY-MM-DD/docs/platform-gaps"
+abstract: >-
+  Measurements, version by version, of where stock Android 10 to 17 (without 13) leaves a privacy tool without root blind to what
+  apps do, or exposed to them. Each row gives one behaviour on one system image or phone, with its public source, the values
+  measured, and the raw output of its run.
+keywords:
+  - Android
+  - privacy
+  - VPN
+  - measurement
+  - reproducibility

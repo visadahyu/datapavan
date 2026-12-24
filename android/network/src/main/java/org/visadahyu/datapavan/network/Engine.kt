@@ -35,8 +35,8 @@ internal object Engine {
      * ([TunnelSetup]), the descriptor [fd], which it takes over as [nativeStart] does (from
      * `ParcelFileDescriptor.detachFd()`): the engine goes
      * on with it in place of the old tunnel, keeping its connections, mappings, ping sockets, chain,
-     * names, stand-ins and counters, and closes the old one once it has handled what was still queued
-     * on it (ADR 0044, unit 12b). Returns whether it took it; false, with [fd] closed, when no engine
+     * names, stand-ins and counters. It handles what was still queued on the old one, and closes it a second
+     * later (ADR 0044, unit 12b). Returns whether it took it; false, with [fd] closed, when no engine
      * runs or it could not take it.
      */
     external fun nativeSwapTunnel(fd: Int): Boolean
@@ -50,6 +50,13 @@ internal object Engine {
      * `getsockoptInt`. The caller keeps [fd] open for the call; no engine needs to run.
      */
     external fun nativeRouteMtu(fd: Int): Int
+
+    /**
+     * Whether Android's filter for the apps inside a VPN holds the network part itself ([OwnFilter]): 1 where it does, 0 where not,
+     * -1 where that cannot be told. [fd] is a new UDP socket, of IPv4 where [v4], bound to the network beneath, whose interface is
+     * [network]; the caller keeps it open for the call, half a second at the most. Nothing leaves the phone; no engine needs to run.
+     */
+    external fun nativeOwnFilter(fd: Int, v4: Boolean, network: Int): Int
 
     /** The release month of the organisation table the engine reads, such as "2026-11", or "" for none. */
     external fun nativeOrganisations(): String

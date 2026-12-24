@@ -10,6 +10,10 @@
 #                             tools, the fixture's missing INTERNET permission, the tools' unit tests, the
 #                             README's tables against results.csv, and the published runs' privacy; seconds,
 #                             so CI runs it on every push too
+#   scripts/check.sh labtests the tests of the labs whose tools build nothing for Android: the shapes lab's offline tools
+#                             (lab/shapes), its sender and the chain to the table (lab/shapes-app), and the network check's lab,
+#                             quick (lab/network-check); in five minutes; needs a user and network namespace,
+#                             nftables, tcpdump, a JDK and Cargo. lab-tests.yml runs them where a push touches one of the three
 #   scripts/check.sh wglab    W7's interoperation lab: the engine's WireGuard tunnels against peers of both
 #                             reference implementations, the Linux kernel's WireGuard and wireguard-go, in the
 #                             Compose project datapavan-wglab (scripts/wglab.sh); needs Docker, the wireguard module
@@ -136,6 +140,15 @@ data_gates() {
     # the check's own test; build-site.sh below writes their pages from the same data.
     python3 -I "$ROOT/scripts/guides.py" || failed=1
     python3 -I "$ROOT/scripts/guides.py" --self-test || failed=1
+    # The page "Your number and your SIM" (ADR 0050): every claim with its source and the day it was read, the same words in
+    # the app and on the website, and the check's own test.
+    python3 -I "$ROOT/scripts/number-page.py" || failed=1
+    python3 -I "$ROOT/scripts/number-page.py" --self-test || failed=1
+    # The page "Is this VPN app genuine?" (ADR 0018): its rows from data/app-signers, and the words each needs.
+    python3 -I "$ROOT/scripts/genuine-page.py" || failed=1
+    python3 -I "$ROOT/scripts/genuine-page.py" --self-test || failed=1
+    # The judge of the SIM's card on an emulator (scripts/verify-sim.sh): right cards pass, and wrong ones do not.
+    python3 -I "$ROOT/scripts/sim-card.py" --self-test || failed=1
     # The phone makers' battery guides of Advanced's setup checklist (W9, part 2): every step with its source and licence.
     python3 -I "$ROOT/scripts/battery-guides.py" || failed=1
     python3 -I "$ROOT/scripts/battery-guides.py" --self-test || failed=1
@@ -156,6 +169,23 @@ data_gates() {
     # The A40 real-apps lab's tools (scripts/real-apps): PREREG-2b's features on synthetic traces, the lane-2 gate, the
     # call check on synthetic dumps, the pool, the cover, the crossing, the split and the aggregate; no device.
     python3 -I -B -m unittest discover -s "$ROOT/scripts/real-apps" -p 'test_*.py' || failed=1
+    # The WireGuard import check finds a button on the network screen by half screens that do not fling (CI run
+    # 51278494701), on a made-up list with adb stubbed: past none, at the gesture bar, at the list's foot, on a lost dump.
+    "$ROOT/scripts/tap-tag-test.sh" || failed=1
+    # A row of "Now" is found and tapped the same way (adb-ui.sh's tap_holding; CI run 51326479041), on the same list.
+    "$ROOT/scripts/tap-holding-test.sh" || failed=1
+    # The emulator checks ask in one way whether a tunnel is up (adb-ui.sh's vpn_is_up), where one look decides and the
+    # failure says what it read (CI run 51326479041): with an adb made up for the test, and no script asking its own way.
+    "$ROOT/scripts/vpn-up-test.sh" || failed=1
+    # The onboarding check taps the "Datapavan" tile once SystemUI shows it as its service drew it (CI run 51376831548), on
+    # looks at the panel made up for the test.
+    "$ROOT/scripts/tile-shown-test.sh" || failed=1
+    # The emulator checks that need root ask for it in one way (adb-ui.sh's adb_as_root), which reads adb's shell and not
+    # what adb root returned (CI runs 51237755030 and 51278494701): with an adb made up for the test.
+    "$ROOT/scripts/adb-root-test.sh" || failed=1
+    # The emulator checks unlock a phone by its PIN in one way (adb-ui.sh's unlock_by_pin), which sees it unlocked and gets
+    # past a keyguard Android left on its way out (CI run 51297487823): with a phone made up for the test.
+    "$ROOT/scripts/unlock-test.sh" || failed=1
     # The emulator checks find the ports of this computer their test servers take free before they start.
     "$ROOT/scripts/host-ports.sh" --self-test || failed=1
     # The pre-push check of the lab images' packages reads every Dockerfile: one it cannot read fails here, in CI,
@@ -279,6 +309,8 @@ lab_gates() {
     fi
     echo "== Lab: the platform gaps' snapshots: published runs unchanged, each tag's sums file and results.csv as the tag holds them"
     "$ROOT/lab/gaps-tools/snapshots.sh" "$ROOT" "$ROOT/build/gaps-tools/classes"
+    echo "== Lab: a snapshot's release: the same bundle twice, what it refuses, and the dataset's own check (on a throwaway clone)"
+    "$ROOT/lab/gaps-tools/test-release.sh"
     echo "== Lab: lab/run.sh's and lab/promote.sh's shell paths, on a fake SDK and a throwaway repository (no emulator)"
     "$ROOT/lab/gaps-tools/test-shell.sh"
     echo "== Lab: lab/run-phone.sh's paths, a phone's run through lab/promote.sh, and what neither ever writes, on a fake phone (M6)"
@@ -322,6 +354,7 @@ lab_gates() {
         "$ROOT"/build/handover-fixture/handover-fixture-straight.apk "$ROOT"/build/handover-fixture/handover-fixture-other.apk
     python3 -I "$ROOT/lab/handover/check.py" --self-test
     python3 -I "$ROOT/lab/handover/server.py" --self-test
+    python3 -I "$ROOT/lab/handover/phone_setups.py" --self-test
     "$ROOT/lab/handover/test-run.sh"
     bash -n "$ROOT/lab/handover/build.sh"
     # BH2's spike of the sensor log (docs/spikes/2026-12-bh2-sensor-log.md): its fixture, built both ways, asks for nothing
@@ -349,9 +382,11 @@ lab_gates() {
     echo "== Lab: BH10's install-source fixtures build with the SDK's tools alone, and the check of a run passes its self-test"
     "$ROOT/lab/install-sources/build.sh" >/dev/null
     python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/install-sources/store.apk \
-        "$ROOT"/build/install-sources/system.apk "$ROOT"/build/install-sources/reader.apk
+        "$ROOT"/build/install-sources/system.apk "$ROOT"/build/install-sources/reader.apk \
+        "$ROOT"/build/install-sources/app-3.apk
     python3 -I "$ROOT/lab/install-sources/check.py" --self-test
     bash -n "$ROOT/lab/install-sources/run.sh"
+    bash -n "$ROOT/lab/install-sources/now.sh"
     sh -n "$ROOT/lab/install-sources/device.sh"
     # BH7's spike of apps that keep a connection of their own (docs/spikes/2026-12-bh7-own-connection.md): its fixtures, built
     # both ways, ask for nothing beyond their lists (their build refuses more); their roles on this computer against the
@@ -366,6 +401,39 @@ lab_gates() {
     python3 -I "$ROOT/lab/own-connection/check.py" --self-test
     "$ROOT/lab/own-connection/test-run.sh"
     bash -n "$ROOT/lab/own-connection/build.sh"
+}
+
+# The labs' tests that no other gate ran until 2026-12-23. The two that only wait and count run side by side; the sender's comes
+# after them, alone, since its chain fails where one packet left late, and beside the others on a busy computer one did. Each
+# one's words are printed once it ended, and a test that says it was not run fails here.
+lab_tests() {
+    local said failed=0
+    said=$(mktemp -d)
+    lab_test_said() {
+        if [ "$2" -eq 0 ] && ! grep -q 'NOT RUN' "$said/$1"; then
+            echo "ok: lab/$1: $(tail -1 "$said/$1")"
+        else
+            echo "lab/$1 failed, or did not run whole:" >&2
+            tail -60 "$said/$1" >&2
+            failed=1
+        fi
+    }
+    echo "== Lab: the shapes lab's tools and the network check's lab (quick), side by side, then the shapes lab's sender and its chain"
+    "$ROOT/lab/shapes/test.sh" >"$said/shapes" 2>&1 &
+    local shapes=$! check status
+    "$ROOT/lab/network-check/test.sh" quick >"$said/network-check" 2>&1 &
+    check=$!
+    status=0; wait "$shapes" || status=$?
+    lab_test_said shapes "$status"
+    status=0; wait "$check" || status=$?
+    lab_test_said network-check "$status"
+    # The count beside the registered one, called from here and not from the lab's own test.sh, which belongs to the registration.
+    status=0; python3 -B "$ROOT/lab/network-check/classifier/after/test_after.py" >"$said/network-check-after" 2>&1 || status=$?
+    lab_test_said network-check-after "$status"
+    status=0; "$ROOT/lab/shapes-app/test.sh" >"$said/shapes-app" 2>&1 || status=$?
+    lab_test_said shapes-app "$status"
+    rm -r "$said"
+    [ "$failed" -eq 0 ]
 }
 
 # A lab app's manifest $1, and the APK $2 its build made, name no INTERNET permission: the fixture never uploads
@@ -753,14 +821,15 @@ case "$WHAT" in
     android) android_gates ;;
     data) data_gates ;;
     lab) lab_gates ;;
+    labtests) lab_tests ;;
     wglab)
         echo "== Rust: the engine's WireGuard against the kernel's and wireguard-go (scripts/wglab.sh)"
         "$ROOT/scripts/wglab.sh"
         ;;
     resolve) resolve_gate ;;
     prepush) prepush_gates ;;
-    all) data_gates; lab_gates; rust_gates; android_gates ;;
-    *) echo "usage: $0 [all|rust|android|data|lab|wglab|resolve|prepush]" >&2; exit 2 ;;
+    all) data_gates; lab_gates; lab_tests; rust_gates; android_gates ;;
+    *) echo "usage: $0 [all|rust|android|data|lab|labtests|wglab|resolve|prepush]" >&2; exit 2 ;;
 esac
 
 echo "== all requested gates passed"

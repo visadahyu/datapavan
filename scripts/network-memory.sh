@@ -101,12 +101,7 @@ nm_focus() {
 nm_front_is() { [ "$(nm_focus)" = "$1" ]; }
 
 # Whether Android holds a VPN owned by the network part.
-vpn_up() {
-    local uid vpns
-    uid=$(adb shell cmd package list packages -U "$NM_PKG" </dev/null | tr -d '\r' | sed -n "s/^package:$NM_PKG uid:\([0-9]*\)$/\1/p")
-    vpns=$(adb shell dumpsys connectivity </dev/null | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' || true)
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$vpns"
-}
+vpn_up() { vpn_is_up "$NM_PKG"; }
 
 # The network screen opened as users open it, from the audit's network page, and the tunnel turned on there, with a
 # second try if the first tap did nothing (CI, 2026-11-11). The screen stays open.
@@ -119,6 +114,7 @@ nm_turn_on() {
         within 15 screen_has "Turn on" || true
         tap_text "Turn on" || [ "$attempt" = 1 ] || return 1
         within 20 vpn_up && return 0
+        echo "the tunnel was not up 20 s after \"Turn on\": $VPN_READ" >&2
     done
     return 1
 }

@@ -37,6 +37,23 @@ class OwnerWordsTest {
     }
 
     /**
+     * The words the maintainer accepted on 2026-12-23: the restart first, which every such phone can have, then a newer
+     * Android, and no word that a system update brings the repair: Google's own releases of Android 10 alone have it, not the
+     * line of the monthly security updates (ADR 0066).
+     */
+    @Test
+    fun theWordsPromiseNoRepairByASystemUpdate() {
+        assertEquals("This phone needs a restart, or a newer Android", strings.getValue("owners_title"))
+        assertEquals(
+            "Google repaired an error in Android 10 in March 2020, but many phones may never get that repair. " +
+                "Android 11 and later have it: if this phone's settings offer a newer Android, take it.",
+            said(Line.CURE),
+        )
+        for (line in listOf(Line.WHY, Line.WHY_MAYBE)) assertTrue("the first line tells of the restart: $line", "the phone restarts" in said(line))
+        for ((name, text) in strings) assertTrue("$name: $text", "system update" !in text.lowercase())
+    }
+
+    /**
      * What the notification may say names nothing the user chose (the review's major 7), and what the screens say of a tool
      * says of UDP and of the apps left out what is so (its minor).
      */

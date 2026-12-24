@@ -816,9 +816,9 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeStart<'
 /// runs, which goes on with
 /// it in place of the old tunnel and keeps its flows: its NAT, connections, mappings, ping sockets,
 /// chain, names, stand-ins and counters (ADR 0044, unit 12b). The engine handles what is still queued
-/// on the old tunnel, then closes it, before this returns. Returns whether the engine took it; false,
-/// with `fd` closed, when no engine runs or it could not take it, and then `nativeStart` starts one on
-/// another descriptor of the new tunnel.
+/// on the old tunnel before this returns, and closes it a second later (`Limits::old_tunnel_kept`).
+/// Returns whether the engine took it; false, with `fd` closed, when no engine runs or it could not take
+/// it, and then `nativeStart` starts one on another descriptor of the new tunnel.
 // SAFETY: exported under the JNI name of the Kotlin method `external fun nativeSwapTunnel(fd: Int):
 // Boolean`, unique in this library.
 #[unsafe(no_mangle)]
@@ -894,6 +894,31 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeRouteMt
         Ok(datapavan_net::engine::route_mtu(&socket)
             .and_then(|mtu| jint::try_from(mtu).ok())
             .unwrap_or(-1))
+    })
+}
+
+/// `Engine.nativeOwnFilter(fd, v4, network)`: whether Android's filter for the apps inside a VPN holds the network part itself
+/// (`datapavan_net::own_filter`): 1 where it does, 0 where not, -1 where that cannot be told. Kotlin makes the UDP socket `fd`,
+/// binds it to the network beneath, whose interface is `network`, and closes it after this returns, half a second later at the
+/// most. No engine needs to run.
+// SAFETY: exported under the JNI name of the Kotlin method `external fun nativeOwnFilter(fd: Int, v4: Boolean, network: Int): Int`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeOwnFilter<'caller>(
+    unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    fd: jint,
+    v4: jboolean,
+    network: jint,
+) -> jint {
+    entry(unowned_env, &mut |_env| -> Result<jint, Error> {
+        if fd < 0 {
+            return Ok(-1);
+        }
+        // SAFETY: Kotlin holds `fd` open for the whole call and closes it only after this returns;
+        // the borrow ends with the call, and nothing here closes or keeps it.
+        let socket = unsafe { BorrowedFd::borrow_raw(fd) };
+        let network = u32::try_from(network).unwrap_or(0);
+        Ok(datapavan_net::own_filter::holds(&socket, v4, network).map_or(-1, jint::from))
     })
 }
 
@@ -2228,6 +2253,7 @@ mod tests {
     use std::collections::HashSet;
     use std::io::Read;
     use std::os::unix::net::{UnixDatagram, UnixStream};
+    use std::time::{Duration, Instant};
 
     /// The process's engine and chain ([`ENGINE`], [`SET`]): each test that uses them holds this, so
     /// that tests running side by side do not change them under each other.
@@ -2804,7 +2830,7 @@ mod tests {
     /// nothing holds the new tunnel open behind Kotlin, which starts an engine on its own descriptor of
     /// it instead. With an engine running, one it cannot take, here `/dev/null`, which epoll refuses, is
     /// refused too, once the engine has said so, and the old tunnel stays; a tunnel it can take, it
-    /// takes, keeps open, and closes the old one.
+    /// takes and keeps open, and closes the old one, but not at once (`Limits::old_tunnel_kept`).
     #[test]
     fn a_tunnel_is_swapped_in_only_where_an_engine_takes_it() -> io::Result<()> {
         let _process = process();
@@ -2817,8 +2843,12 @@ mod tests {
 
         let (old, old_peer) = UnixDatagram::pair()?;
         old.set_nonblocking(true)?;
+        let kept = Duration::from_millis(500);
         let config = Config {
-            limits: Limits::default(),
+            limits: Limits {
+                old_tunnel_kept: kept,
+                ..Limits::default()
+            },
             mtu: 1500,
             keep_flows: 0,
             addresses: Addresses::COMMON,
@@ -2834,13 +2864,22 @@ mod tests {
         assert!(!swap_tunnel(null), "the engine took /dev/null");
         assert_eq!(old_peer.send(b"still")?, 5, "the old tunnel is closed");
         let (new, new_peer) = UnixDatagram::pair()?;
+        old_peer.set_nonblocking(true)?;
+        let asked = Instant::now();
         assert!(swap_tunnel(OwnedFd::from(new)), "the engine took it");
         let sent = old_peer.send(b"after").map_err(|e| e.kind());
-        assert_eq!(
-            sent,
-            Err(io::ErrorKind::ConnectionRefused),
-            "the old tunnel is still open"
-        );
+        // On a computer so busy that the time is over by now, this says nothing.
+        if asked.elapsed() < kept {
+            assert_eq!(sent, Ok(5), "the old tunnel went at once");
+        }
+        while old_peer.send(b"later").map_err(|e| e.kind()) != Err(io::ErrorKind::ConnectionRefused)
+        {
+            assert!(
+                asked.elapsed() < kept + Duration::from_secs(10),
+                "the old tunnel is still open"
+            );
+            std::thread::sleep(Duration::from_millis(50));
+        }
         assert_eq!(new_peer.send(b"after")?, 5, "the new tunnel is closed");
         stop_running();
         Ok(())
