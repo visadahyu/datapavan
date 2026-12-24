@@ -506,7 +506,7 @@ impl Loop {
                     let request = (request.sequence, sent);
                     lock(&self.echoes.table).left(key, number, request, Instant::now());
                 }
-                count_sent(&self.shared, &left);
+                count_sent(&self.shared, &left, request.destination);
             }
             Next::Open(number, ended) => {
                 tokio::spawn(carry(
@@ -527,11 +527,14 @@ impl Loop {
 /// Counts a request that left, with its bytes up (ADR 0044, unit 11b), or one whose socket could not
 /// send it, as when its buffer is full. Its bytes are what the ping socket sent, the ICMP message,
 /// header and data, as UDP's are what its sockets send: Android counts them, with their IP headers, to
-/// the network part, whose own counters left them out before.
-fn count_sent(shared: &Shared, sent: &io::Result<usize>) {
+/// the network part, whose own counters left them out before. What the tunnel carried of it is the app's packet, to the
+/// address `pinged`, whose IP headers are of the size of the version.
+fn count_sent(shared: &Shared, sent: &io::Result<usize>, pinged: IpAddr) {
     let counters = &shared.counters;
     match sent {
         Ok(n) => {
+            let headers = if pinged.is_ipv6() { 40 } else { 20 };
+            shared.counted.pinged(pinged.is_ipv6(), *n, n + headers);
             Counters::add(&counters.echo_carried, 1);
             Counters::add(&counters.bytes_up, *n as u64);
         }
@@ -588,7 +591,7 @@ async fn carry(
             let sequence = packet::u16_at(&message, 6).unwrap_or(0);
             lock(&table).left(key, number, (sequence, sent), Instant::now());
         }
-        count_sent(&shared, &left);
+        count_sent(&shared, &left, key.2);
     }
     let idle = shared.limits.echo_idle;
     loop {

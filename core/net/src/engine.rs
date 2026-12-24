@@ -102,7 +102,7 @@ pub use clock::{Clock, SystemClock};
 use counted::Counted;
 pub use counted::CountedNow;
 use echo::Echoes;
-use logbook::{FlowBytes, Live, Lookups, logger};
+use logbook::{Live, Lookups, Segments, logger};
 #[cfg(test)]
 use naming::Begun;
 pub use proxied::{MAX_TRACKERS, Proxied, ProxySetting};
@@ -1147,8 +1147,8 @@ struct Shared {
     live: Mutex<HashMap<u64, Live>>,
     /// Lookups each app sent to the network part's own DNS address since the last segment.
     lookups: Mutex<HashMap<Option<u32>, Lookups>>,
-    /// The bytes of open TCP flows by fake port, for the packets the tunnel carries.
-    wire: Mutex<HashMap<u16, Arc<FlowBytes>>>,
+    /// The open TCP connections by fake port, for the packets of theirs that the tunnel carries.
+    wire: Mutex<HashMap<u16, Segments>>,
     /// Records waiting to go to the network part's log.
     pending_log: Mutex<Vec<Record>>,
     /// Whether the network part's Kotlin side tells the apps' states ([`Platform::tells_states`]).
@@ -3971,6 +3971,29 @@ mod tests {
         matches!(read, Ok(Err(e)) if e.kind() == io::ErrorKind::ConnectionReset)
     }
 
+    /// BH4: a SYN that an app sends again while its server is asked is read and given to nothing: it is not placed. The connection's
+    /// packets after are, the app's and the listener's, each once.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_syn_sent_again_is_not_placed() -> io::Result<()> {
+        let (state, app_end, _moving) = a_loop(4_000)?;
+        let at = state.shared.addresses;
+        let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+        let destination = server.local_addr()?;
+        let app = SocketAddr::from((at.tun4, 40_000));
+        for _ in 0..3 {
+            through(&state, segment(app, destination, packet::SYN)?).await?;
+        }
+        let Some((fake, listener, packet::SYN)) = written(&app_end).await else {
+            return Err(io::Error::other("the SYN never reached the listener"));
+        };
+        let counted = state.shared.counted.now();
+        assert_eq!((counted.placed, counted.apps), (40, vec![(None, 0, 40)]));
+        through(&state, segment(listener, fake, packet::SYN | packet::ACK)?).await?;
+        let counted = state.shared.counted.now();
+        assert_eq!((counted.placed, counted.apps), (80, vec![(None, 40, 40)]));
+        Ok(())
+    }
+
     /// Unit 12b, second round: once the listener stopped listening and another was bound, here on
     /// another port, only a connection the relay holds keeps the old port, both ways, since the engine's
     /// own socket holds its ends there; a segment from the new port to it is dropped. One rewritten to
@@ -4221,6 +4244,11 @@ mod tests {
             }
         }
         assert_eq!(state.shared.counters.snapshot()[8], 8, "skipped");
+        // The two resets of each version, which Android's kernel counts for an app the engine cannot name; and none of what was
+        // read is placed (BH4).
+        let counted = state.shared.counted.now();
+        let resets = 2 * (40 + 60);
+        assert_eq!((counted.placed, counted.apps), (0, vec![(None, resets, 0)]));
         assert!(
             lock(&state.pending).is_empty(),
             "a connection was opened for it"
@@ -4546,6 +4574,53 @@ mod tests {
             expected,
             "the noughts crossed the hand-over"
         );
+        Ok(())
+    }
+
+    /// BH4: what the tunnel carried for each app goes on in the next engine, whose flows add to the same count, and the one before may
+    /// still add to it while its last flows end; the clear of the live view sets all of it to nought.
+    #[test]
+    fn the_count_of_what_the_tunnel_carried_goes_on_in_the_next_engine_and_is_cleared()
+    -> io::Result<()> {
+        let config = || Config {
+            limits: Limits::default(),
+            mtu: 1500,
+            keep_flows: 0,
+            addresses: Addresses::COMMON,
+        };
+        let (end, _app) = std::os::unix::net::UnixDatagram::pair()?;
+        end.set_nonblocking(true)?;
+        let engine = Engine::start(OwnedFd::from(end), config(), Arc::new(NoPlatform), None)?;
+        engine.shared.lookup(Some(UID), 70);
+        engine.shared.lookup_answered(Some(UID), 300);
+        let before = engine.counted();
+        assert_eq!(before.apps, vec![(Some(UID), 300, 70)]);
+        let late = Arc::clone(&engine.shared.counted);
+        let handover = engine.hand_over();
+        let (end, _app) = std::os::unix::net::UnixDatagram::pair()?;
+        end.set_nonblocking(true)?;
+        let next = Engine::start_with(
+            OwnedFd::from(end),
+            config(),
+            Arc::new(NoPlatform),
+            None,
+            (Some(handover), None),
+        )?;
+        assert_eq!(next.counted(), before, "the count crossed the hand-over");
+        late.answered_nobody(84);
+        next.shared.lookup_answered(Some(UID), 100);
+        assert_eq!(
+            next.counted().apps,
+            vec![(None, 84, 0), (Some(UID), 400, 70)]
+        );
+        next.clear_activity();
+        assert!(
+            next.counted()
+                .apps
+                .iter()
+                .all(|app| (app.1, app.2) == (0, 0))
+        );
+        assert_eq!(next.counted().placed, 0);
         Ok(())
     }
 

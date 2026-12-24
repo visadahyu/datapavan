@@ -7384,3 +7384,139 @@ fn the_filter_that_holds_the_network_part_is_told_by_no_packet_that_leaves() -> 
     );
     Ok(())
 }
+
+/// The kernel's own count of the tunnel's interface: the bytes the engine wrote into it, and those it was given to read.
+fn on_the_tunnel() -> Result<(u64, u64), Box<dyn std::error::Error>> {
+    let table = std::fs::read_to_string("/proc/net/dev")?;
+    let line = table
+        .lines()
+        .find_map(|line| line.trim_start().strip_prefix("tun0:"))
+        .ok_or("no tun0")?;
+    let of = |place: usize| line.split_whitespace().nth(place).map(str::parse);
+    match (of(0), of(8)) {
+        (Some(Ok(written)), Some(Ok(read))) => Ok((written, read)),
+        _ => Err(format!("a line that cannot be read: {line}").into()),
+    }
+}
+
+/// [`on_the_tunnel`] once nothing has moved there for a fifth of a second.
+async fn quiet_tunnel() -> Result<(u64, u64), Box<dyn std::error::Error>> {
+    let mut last = on_the_tunnel()?;
+    for _ in 0..50 {
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        let now = on_the_tunnel()?;
+        if now == last {
+            return Ok(now);
+        }
+        last = now;
+    }
+    Err("the tunnel is never quiet".into())
+}
+
+/// What the engine counts of each app (BH4, `engine/counted.rs`) against the kernel's own count of the tunnel's interface, for each
+/// kind of traffic an app can have there. The network part takes that count off what Android says an app moved, and what
+/// is left it calls outside the tunnel: so no byte the kernel counted for an app may be missing from it, a refused
+/// connection's reset, a lookup over TCP and a ping among them. And no more is placed than the kernel gave the engine to read,
+/// since the rest is taken for dropped. A connection's packets are on the interface twice, the app's and the engine's own
+/// listener's.
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn no_byte_an_app_moved_in_the_tunnel_is_missing_from_its_count() -> Outcome {
+    lab(
+        "no_byte_an_app_moved_in_the_tunnel_is_missing_from_its_count",
+        &Limits::default(),
+        |engine| async move {
+            let server = echo_server().await?;
+            let echo = udp_echo(SERVER_IP).await?;
+            // A port of the server's that refuses.
+            let closed = std::net::TcpListener::bind((SERVER, 0))?.local_addr()?;
+            // The network's resolver, which a lookup over TCP is relayed to.
+            let resolver = TcpListener::bind((SERVER, 53)).await?;
+            tokio::spawn(async move {
+                while let Ok((mut connection, _)) = resolver.accept().await {
+                    let mut query = [0u8; 256];
+                    let _ = connection.read(&mut query).await;
+                }
+            });
+            engine.network_changed(Some(SERVER_IP), false);
+            let mut missing = Vec::new();
+            for what in [
+                "datagrams",
+                "a connection",
+                "refused",
+                "a lookup over TCP",
+                "a ping",
+            ] {
+                let (was, before) = (quiet_tunnel().await?, engine.counted());
+                match what {
+                    "datagrams" => {
+                        let app = app_socket().await?;
+                        for length in [0, 1, 700, 1_472] {
+                            app.send_to(&vec![7; length], echo).await?;
+                            let mut buffer = [0u8; 2_048];
+                            within("an echo", app.recv_from(&mut buffer)).await?;
+                        }
+                    }
+                    "a connection" => {
+                        let mut connection = app_connect(server).await?;
+                        exchange(&mut connection, &[7; 200]).await?;
+                        drop(connection);
+                    }
+                    "refused" => {
+                        let socket = TcpSocket::new_v4()?;
+                        socket.bind(SocketAddr::from((Addresses::COMMON.tun4, 0)))?;
+                        let refused = timeout(STEP, socket.connect(closed)).await?;
+                        assert_eq!(
+                            refused.err().map(|error| error.kind()),
+                            Some(io::ErrorKind::ConnectionRefused)
+                        );
+                    }
+                    "a lookup over TCP" => {
+                        let dns = SocketAddr::from((Addresses::COMMON.dns4, 53));
+                        let mut connection = app_connect(dns).await?;
+                        let query = query_example();
+                        connection
+                            .write_all(&u16::try_from(query.len())?.to_be_bytes())
+                            .await?;
+                        connection.write_all(&query).await?;
+                        drop(connection);
+                    }
+                    _ => {
+                        let app = app_pinger(4_242)?;
+                        ping(&app, SERVER, 1, b"how far?").await?;
+                        pong(&app).await?;
+                    }
+                }
+                let (now, after) = (quiet_tunnel().await?, engine.counted());
+                let sum = |counted: &datapavan_net::engine::CountedNow| {
+                    counted
+                        .apps
+                        .iter()
+                        .fold((0, 0), |(down, up), app| (down + app.1, up + app.2))
+                };
+                let (down, up) = (
+                    sum(&after).0 - sum(&before).0,
+                    sum(&after).1 - sum(&before).1,
+                );
+                let (written, read) = (now.0 - was.0, now.1 - was.1);
+                let placed = after.placed - before.placed;
+                // What the engine rewrote to its listener, and what the listener answered, for the connections it relays.
+                let relayed = matches!(what, "a connection" | "a lookup over TCP");
+                let (into, out) = if relayed { (up, down) } else { (0, 0) };
+                let whole = down + into >= written && up + out >= read && placed <= read;
+                // Nothing here is dropped: what is placed is short of what was read by the headers' arithmetic alone.
+                if !whole || placed + 60 * 8 < read {
+                    missing.push(format!(
+                        "{what}: the kernel counted {written} written and {read} read; of the apps {down} received and {up} \
+                         sent, {placed} placed"
+                    ));
+                }
+            }
+            if missing.is_empty() {
+                Ok(())
+            } else {
+                Err(missing.join("\n").into())
+            }
+        },
+    )
+}

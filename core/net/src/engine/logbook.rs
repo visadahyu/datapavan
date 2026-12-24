@@ -161,6 +161,53 @@ impl Default for FlowBytes {
     }
 }
 
+/// The packets of one TCP connection at the tunnel: for its app's count (`counted`), and for its flow's bytes, where the log keeps the
+/// flow. It keeps none to the network part's own DNS address, nor of a connection that did not open.
+#[derive(Clone, Debug)]
+pub(super) struct Segments {
+    counted: Arc<AppCount>,
+    packets: Kind,
+    pub(super) bytes: Option<Arc<FlowBytes>>,
+}
+
+impl Segments {
+    pub(super) fn new(
+        log: &Shared,
+        (uid, v6): (Option<u32>, bool),
+        bytes: Option<Arc<FlowBytes>>,
+    ) -> Self {
+        Self {
+            counted: log.counted.of(uid),
+            packets: Kind { v6, tcp: true },
+            bytes,
+        }
+    }
+
+    /// Counts a packet the app sent into the tunnel, `wire` IP bytes with `payload` in them: the app's bytes are counted as the
+    /// relay reads them ([`FlowBytes::up`]).
+    pub(super) fn up(&self, log: &Shared, payload: usize, wire: usize) {
+        log.counted
+            .sent(&self.counted, self.packets, (payload, wire));
+        if let Some(bytes) = &self.bytes {
+            bytes.count_up(log, 0, wire);
+        }
+    }
+
+    /// Counts a packet for the app that the engine's own listener sent into the tunnel, as [`Segments::up`] counts one of the app's.
+    pub(super) fn down(&self, log: &Shared, payload: usize, wire: usize) {
+        log.counted.from_listener(self.packets, (payload, wire));
+        self.answered(wire);
+        if let Some(bytes) = &self.bytes {
+            bytes.count_down(log, 0, wire);
+        }
+    }
+
+    /// Counts a packet of `wire` bytes that the engine itself wrote for the app, and the log keeps none of.
+    pub(super) fn answered(&self, wire: usize) {
+        self.counted.received(wire);
+    }
+}
+
 impl FlowBytes {
     /// Counts what the app sent: `app` bytes as the app sent them, and `wire` bytes of the tunnel's IP
     /// packets, 0 for none. The log reads the time first ([`Shared::log_now`]), which cuts the flow's
@@ -171,14 +218,6 @@ impl FlowBytes {
             log.counted.sent(&self.counted, self.packets, (app, wire));
         }
         self.count_up(log, app, wire);
-    }
-
-    /// Counts a TCP packet the app sent into the tunnel, `wire` IP bytes with `payload` in them: the app's bytes are
-    /// counted as the relay reads them ([`FlowBytes::up`]).
-    pub(super) fn segment_up(&self, log: &Shared, payload: usize, wire: usize) {
-        log.counted
-            .sent(&self.counted, self.packets, (payload, wire));
-        self.count_up(log, 0, wire);
     }
 
     fn count_up(&self, log: &Shared, app: usize, wire: usize) {
@@ -197,6 +236,10 @@ impl FlowBytes {
         if wire > 0 {
             self.counted.received(wire);
         }
+        self.count_down(log, app, wire);
+    }
+
+    fn count_down(&self, log: &Shared, app: usize, wire: usize) {
         #[cfg(feature = "lab-trace")]
         super::labtrace::count(&*log.clock, self.id, self.uid, true, app);
         let now = log.log_now();
@@ -205,13 +248,6 @@ impl FlowBytes {
         self.mark(log, now, app + wire);
         Self::add(&self.down, app);
         self.wire(&self.wire_down, wire, now);
-    }
-
-    /// Counts a TCP packet for the app that the engine's own listener sent into the tunnel, `wire` IP bytes with `payload`
-    /// in them, as [`FlowBytes::segment_up`] counts one of the app's.
-    pub(super) fn segment_down(&self, log: &Shared, payload: usize, wire: usize) {
-        log.counted.from_listener(self.packets, (payload, wire));
-        self.down(log, 0, wire);
     }
 
     /// Counts an ICMP error about the flow given to its app, `wire` IP bytes with none of the app's: as

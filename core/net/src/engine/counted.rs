@@ -13,6 +13,10 @@
 //! long to send, a SYN sent again. The kernel counted them for their app, and Android shares out what the network part sent
 //! on by those counts. Counted here as if they had been carried, they would be missing from no app and taken off nowhere.
 //!
+//! **Every packet the kernel counts for an app is in it,** also of what has no flow or no log: a lookup over TCP to the network part's
+//! own DNS address, a connection that was refused, with the reset the app was sent, and a ping, which is nobody's. An ICMP error is not:
+//! the kernel counts what a socket receives, and an error is none.
+//!
 //! **By packet, for each app at once.** The flows of an app share its count, so that nothing is added up as a flow ends and
 //! a packet counted after that end is in both counts alike. The next engine goes on with the same count
 //! ([`super::Handover`]); a clear of the live view sets it to nought where it stands.
@@ -135,6 +139,12 @@ impl Counted {
         self.of(None).received(length);
     }
 
+    /// A ping that left, a packet of `length` bytes with `message` of them ICMP's: nobody's, since Android cannot say whose it is.
+    pub(super) fn pinged(&self, v6: bool, message: usize, length: usize) {
+        let kind = Kind { v6, tcp: false };
+        self.sent(&self.of(None), kind, (message.saturating_sub(8), length));
+    }
+
     /// Sets every count to nought, and forgets the apps with no flow open.
     pub(super) fn clear(&self) {
         let mut apps = lock(&self.apps);
@@ -193,13 +203,14 @@ mod tests {
         tcp: false,
     };
 
-    /// What Android counts of one piece of `length` bytes, as netd's `update_*_stats` does.
+    /// What Android counts of one piece of `length` bytes, as netd's `update_*_stats` does, by its own numbers.
     fn android(kind: Kind, length: u64) -> u64 {
-        if length <= CUT {
+        if length <= 1_500 {
             return length;
         }
-        let payload = length - kind.headers();
-        payload + kind.headers() * payload.div_ceil(CUT - kind.headers())
+        let headers = if kind.v6 { 72 } else { 52 };
+        let payload = length - headers;
+        payload + headers * payload.div_ceil(1_500 - headers)
     }
 
     #[test]
@@ -242,6 +253,20 @@ mod tests {
         }
     }
 
+    /// The two of one packet are no further apart than they have to be: a full datagram's most is what Android counts of many in one
+    /// piece, and a full segment's two are its length.
+    #[test]
+    fn the_two_counts_of_a_packet_are_close() {
+        assert_eq!(DATAGRAM.most(1_472, 1_500), 1_553);
+        assert_eq!(DATAGRAM_V6.most(1_452, 1_500), 1_573);
+        assert_eq!(DATAGRAM.least(1_472, 1_500), 1_500);
+        assert_eq!(DATAGRAM.least(1_000, 1_028), 1_023);
+        for (kind, payload) in [(V4, 1_448), (V6, 1_428)] {
+            assert_eq!(kind.most(payload, 1_500), 1_500);
+            assert_eq!(kind.least(payload, 1_500), 1_500);
+        }
+    }
+
     /// A datagram larger than the tunnel's packets comes in fragments and is counted whole, by Android too.
     #[test]
     fn a_datagram_in_fragments_lies_between_them_too() {
@@ -259,15 +284,42 @@ mod tests {
         let counted = Counted::default();
         let (one, two) = (counted.of(Some(10_001)), counted.of(Some(10_001)));
         counted.sent(&one, V4, (0, 52));
+        one.received(20);
         drop(one);
-        // The second flow's, after the first ended.
-        counted.sent(&two, V4, (1_448, 1_500));
+        // The second flow's, after the first ended: a datagram, whose least and most differ.
+        counted.sent(&two, DATAGRAM, (1_000, 1_028));
         two.received(100);
-        counted.from_listener(V4, (0, 40));
+        let other = counted.of(Some(10_002));
+        other.received(1);
+        // The listener's packet of 100 bytes, with fewer headers than Android adds.
+        counted.from_listener(V4, (100, 140));
         counted.answered_nobody(84);
         let now = counted.now();
-        assert_eq!(now.placed, 52 + 1_500 + 40);
-        assert_eq!(now.apps, vec![(None, 84, 0), (Some(10_001), 100, 1_552)]);
+        assert_eq!(now.placed, 52 + 1_023 + V4.least(100, 140));
+        assert!(V4.least(100, 140) < 140);
+        assert_eq!(
+            now.apps,
+            vec![
+                (None, 84, 0),
+                (Some(10_001), 120, 52 + 1_055),
+                (Some(10_002), 1, 0)
+            ]
+        );
+    }
+
+    /// A ping of 56 bytes, as ping programs send: ICMP's eight of header are none of its payload.
+    #[test]
+    fn a_ping_is_nobodys_and_counts_as_a_datagram() {
+        for (v6, length, least) in [(false, 84, 45), (true, 104, 46)] {
+            let counted = Counted::default();
+            counted.pinged(v6, 64, length);
+            let up = u64::try_from(length).unwrap_or(0);
+            let expected = CountedNow {
+                placed: least,
+                apps: vec![(None, 0, up)],
+            };
+            assert_eq!(counted.now(), expected);
+        }
     }
 
     #[test]
@@ -275,6 +327,7 @@ mod tests {
         let counted = Counted::default();
         let open = counted.of(Some(10_001));
         counted.sent(&open, V4, (0, 52));
+        open.received(8);
         counted.of(Some(10_002)).received(9);
         counted.clear();
         assert_eq!(

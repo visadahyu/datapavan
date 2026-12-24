@@ -8620,6 +8620,71 @@ mod tests {
         assert!(network_moved(&changes), "the engine stopping");
     }
 
+    /// BH4: a datagram that was read and did not leave, its socket full, the network's queue full or itself too long, is in no count of
+    /// what the tunnel carried: it stays among what is taken for dropped (`counted`). One that left is its app's, by the headers of its
+    /// IP version; what the relay reads of a connection, with no packet of its own, is counted nowhere twice.
+    #[test]
+    fn a_datagram_that_did_not_leave_is_not_placed() {
+        use super::super::counted::CountedNow;
+        let v6 = |last| {
+            let address = std::net::Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, last);
+            SocketAddr::from((address, 9_000))
+        };
+        for (at, server, headers, most) in [
+            (APP, SocketAddr::from(([198, 51, 100, 9], 9_000)), 28, 1_055),
+            (v6(1), v6(9), 48, 1_083),
+        ] {
+            let shared = shared();
+            let packet = packet::udp(at, server, &[7; 1_000]).unwrap_or_default();
+            let Ok(parsed) = packet::parse(&packet) else {
+                unreachable!("not parsed")
+            };
+            let Some(bytes) = shared.record(Flow {
+                id: 1,
+                protocol: packet::UDP,
+                app: at,
+                destination: server,
+                uid: Some(10_123),
+                outcome: Outcome::Opened,
+                name: None,
+                named_by: NamedBy::Unknown,
+                dns_name: None,
+                came_in: false,
+                ech: Ech::Absent,
+                dns: crate::DnsUse::None,
+                resolver: None,
+                network: None,
+                via: crate::engine::Via::Direct,
+                proxy: None,
+                blocked: None,
+            }) else {
+                unreachable!("an open flow is live")
+            };
+            for error in [
+                io::ErrorKind::WouldBlock.into(),
+                io::Error::from_raw_os_error(nix::libc::ENOBUFS),
+                io::Error::from_raw_os_error(nix::libc::EMSGSIZE),
+                io::ErrorKind::HostUnreachable.into(),
+            ] {
+                let _ = count_sent(&shared, Some(&bytes), &packet, &parsed, Err(error));
+            }
+            bytes.up(&shared, 500, 0);
+            bytes.down(&shared, 500, 0);
+            let app = |up| vec![(Some(10_123), 0, up)];
+            assert_eq!(
+                shared.counted.now(),
+                CountedNow {
+                    placed: 0,
+                    apps: app(0)
+                }
+            );
+            let _ = count_sent(&shared, Some(&bytes), &packet, &parsed, Ok(1_000));
+            let counted = shared.counted.now();
+            assert!(counted.placed > 1_000 && counted.placed <= 1_000 + headers);
+            assert_eq!(counted.apps, app(most));
+        }
+    }
+
     /// A send the engine's kernel refused as too long (`EMSGSIZE`) is dropped and counted, never
     /// answered "host unreachable" (ADR 0044, the proposal for decision 5); another failure still is.
     #[test]
