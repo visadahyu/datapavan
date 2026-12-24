@@ -427,7 +427,7 @@
   ],
   [
    "Blockiert es etwas?",
-   "Datapavan Basic nicht: Jede Änderung nehmen Sie selbst in den Einstellungen von Android vor. Datapavan Advanced kann die Hosts bekannter Tracker blockieren; das ist aus, bis Sie es einschalten, und lässt sich mit einem Tippen rückgängig machen. Umfassenderes Blockieren ist für v0.3 geplant."
+   "Datapavan Basic nicht: Jede Änderung nehmen Sie selbst in den Einstellungen von Android vor. Datapavan Advanced kann die Hosts bekannter Tracker blockieren; das ist aus, bis Sie es einschalten, und lässt sich mit einem Tippen rückgängig machen. Umfassenderes Blockieren ist für die Zeit nach 0.3.0 geplant."
   ],
   [
    "Warum fragt es nach Zugriff auf Nutzungsdaten?",
@@ -572,5 +572,87 @@
    "Aller Länder",
    "Das Wort stammt aus der Inschrift von Xerxes I. am Tor aller Länder in Persepolis, die von „diesem Tor aller Länder“ spricht. Die Inschrift ist dreisprachig, und an den Durchgängen des Tores stehen Wächter. Wir haben den Namen für eine geplante Stiftung gewählt, die keinem einzelnen Volk und keinem Unternehmen gehört. Dass der Name mit Visa beginnt, ist ebenfalls ein Wortspiel und keine gemeinsame Herkunft: Dieses Tor aller Länder verlangt von niemandem ein Visum."
   ]
- ]
+ ],
+ "genuine": {
+  "title": "Ist diese VPN-App echt?",
+  "desc": "Die Signaturzertifikate (SHA-256) bekannter VPN-, Proxy- und Messenger-Apps für Android, woher jedes bekannt ist und wie Sie Ihre Kopie sicher vergleichen.",
+  "lead": [
+   "Jede Android-App ist mit einem Schlüssel signiert, den nur ihr Entwickler hat oder der Store, der für ihn signiert. Wer die App verändert, muss sie mit einem anderen Schlüssel neu signieren. Am Zertifikat des Schlüssels lässt sich daher eine veränderte Kopie von der echten unterscheiden, selbst wenn Name, Symbol und Bildschirme gleich sind.",
+   "Unten stehen die Zertifikate von {apps} Apps: VPN-, Proxy- und Messenger-Apps sowie Datapavan selbst. Sie wurden auf den eigenen Seiten der Entwickler, in den Verzeichnissen von App-Repositorys und in offiziellen Kopien gelesen. Datapavan vergleicht mit denselben Daten auf dem Telefon, auf dem Stand, den sie beim Erscheinen Ihrer Version von Datapavan hatten. Manche Apps, die Datapavan kennt, stehen hier nicht."
+  ],
+  "how_title": "So vergleichen Sie Ihre Kopie",
+  "how": [
+   "**Mit Datapavan.** [Datapavan Basic](../) vergleicht jede installierte App, die es kennt, und sagt, was es gefunden hat, ohne Internetzugriff. Vergewissern Sie sich zuerst auf einem der beiden anderen Wege, dass Datapavan selbst echt ist: Eine veränderte Kopie kann jeden beliebigen Text anzeigen.",
+   "**Mit einer anderen App.** [Verified Apps](https://github.com/privacyguides/verified-apps-android) von Privacy Guides und [AppVerifier](https://github.com/soupslurpr/AppVerifier) zeigen das Zertifikat einer installierten App.",
+   "**Auf einem Computer.** `apksigner verify --print-certs app.apk` aus den Build-Tools des Android SDK gibt den Fingerabdruck des Zertifikats als „certificate SHA-256 digest“ aus. Nehmen Sie die Zeile, in der „Signer“ steht, nicht die, in der „Source Stamp Signer“ steht."
+  ],
+  "how_note": "Vergleichen Sie alle 64 Zeichen, nicht nur die ersten und die letzten. Großbuchstaben und Doppelpunkte spielen keine Rolle. Vergleichen Sie mit jeder Zeile der App: Ist der Fingerabdruck der gleiche wie in irgendeiner davon, stimmt er überein. Haben mehrere Unterzeichner Ihre Kopie signiert, muss jeder von ihnen in einer Zeile stehen.",
+  "means_title": "Was das Ergebnis bedeutet",
+  "means": [
+   [
+    "Das Zertifikat Ihrer Kopie steht in einer Zeile der App",
+    "Ihre Kopie wurde mit dem Schlüssel dieses Zertifikats signiert. Das sagt, wer sie signiert hat. Es sagt nicht, dass die App Ihr Vertrauen verdient, dass diese Version die neueste ist oder dass sie keine Schwachstellen hat."
+   ],
+   [
+    "Es steht in keiner Zeile der App",
+    "Das ist für sich genommen keine Warnung. Bei den meisten Apps kennen wir nicht jeden Schlüssel: Stores signieren mit eigenen Schlüsseln, Entwickler wechseln ihre, und die meisten Kopien von Google Play haben wir nur unter einer einzigen Android-Version gelesen. Fragen Sie den Entwickler, auf einer Seite oder über einen Kanal, der wirklich ihm gehört. Solange Sie es nicht wissen, seien Sie vorsichtig mit dem, was Sie in die App eingeben und was Sie über sie senden."
+   ],
+   [
+    "Es steht in keiner der Zeilen, und die App trägt den Vermerk „Alle offiziellen Schlüssel stehen hier“",
+    "Dann hat sehr wahrscheinlich jemand Ihre Kopie verändert. Nutzen Sie sie nicht weiter und holen Sie sich die App von ihrem Entwickler."
+   ],
+   [
+    "Bevor Sie eine App entfernen",
+    "Android installiert eine Kopie mit einem anderen Schlüssel erst, nachdem Sie die vorhandene Kopie entfernt haben, und das löscht, was in ihr steckt: Nachrichten, Kontakte, Servereinstellungen. Sichern Sie diese zuerst, und halten Sie einen anderen Weg bereit, sich zu verbinden."
+   ],
+   [
+    "Die App steht nicht auf dieser Seite",
+    "Dann sagt diese Seite nichts über sie. Eine Fälschung kann auch einen eigenen Namen und ein eigenes Paket verwenden, und das erkennt keine Zertifikatsliste."
+   ]
+  ],
+  "table_title": "Die Zertifikate",
+  "table_note": "Eine Zeile pro Zertifikat. Verlassen Sie sich nach dem {until} nicht mehr auf diese Liste: Schlüssel ändern sich, und ihre älteste Zeile wurde am {oldest} gelesen.",
+  "once_title": "Nur einmal gelesen",
+  "once_note": "Jedes Zertifikat dieser Apps wurde in einer einzigen offiziellen Kopie gelesen, an einem einzigen Tag, und nichts anderes bestätigt es bisher. Derselbe Schlüssel bedeutet nur, dass Ihre Kopie so signiert wurde wie die Kopie, die wir gelesen haben.",
+  "cols": [
+   "App",
+   "Herkunft der Kopien",
+   "SHA-256 des Zertifikats",
+   "Woher es bekannt ist",
+   "Gelesen am"
+  ],
+  "closed": "Alle offiziellen Schlüssel stehen hier",
+  "channels": {
+   "website": "Website des Entwicklers",
+   "flclash": "eigenes Repository des Projekts"
+  },
+  "grades": {
+   "1": "Vom Entwickler veröffentlicht",
+   "2": "Im geprüften oder signierten Verzeichnis eines App-Repositorys",
+   "3": "Von einem App-Repository geprüft oder mit der eigenen Signatur des Entwicklers",
+   "4": "Gleich in offiziellen Kopien von zwei Stellen oder zwei Telefonen",
+   "5": "Einmal gelesen, in einer offiziellen Kopie"
+  },
+  "notes": {
+   "org.bepass.oblivion": "Die Versionen 1 bis 7 auf GitHub tragen einen anderen echten Schlüssel: {key}",
+   "moe.nb4a": "Ab Mai 2024 wurde ihre Seite bei Google Play von jemand anderem betrieben, nicht von ihrem Entwickler.",
+   "com.v2ray.ang": "Sie ist nicht bei Google Play. Kopien in anderen Stores stammen von anderen Leuten.",
+   "app.slipnet": "Ihr Entwickler gibt sie auf GitHub und Telegram heraus und sagt, dass Kopien in Stores nicht von ihm stammen. Die Telegram-Kopien wurden nicht gelesen."
+  },
+  "limits_title": "Gut zu wissen",
+  "limits": [
+   "Die Adresse dieser Seite bleibt im Verlauf Ihres Browsers. Wenn jemand Ihr Telefon durchsehen könnte, lesen Sie sie in einem privaten Tab oder auf einem anderen Gerät.",
+   "Dass eine App auf dieser Seite steht, heißt nicht, dass sie gut ist, und dass sie fehlt, heißt nicht, dass sie schlecht ist.",
+   "Die Liste, die Quelle jeder Zeile und das Programm, das sie liest, stehen [im Repository]({data}). Die Liste darf von allen frei genutzt werden (CC0).",
+   "Wenn eine Zeile falsch oder veraltet ist oder wenn Sie eine dieser Apps entwickeln, [sagen Sie es uns]({repo}/blob/main/data/CORRECTIONS.md)."
+  ],
+  "comma": ","
+ },
+ "number": {
+  "desc": "Was ein Code per SMS beweist und was Sie stattdessen nutzen können, der zweite Schritt jedes Messengers, eine PIN für Ihre SIM und was Mobilfunkanbieter und SIM können und was nicht.",
+  "sources": "Quellen:"
+ },
+ "genuine_link": "Die Zertifikate, mit denen es sie vergleicht, App für App",
+ "compare_link": "Tool für Tool: Datapavan neben fünf anderen",
+ "send_link": "Was senden die Apps auf meinem Telefon, und an wen?"
 }

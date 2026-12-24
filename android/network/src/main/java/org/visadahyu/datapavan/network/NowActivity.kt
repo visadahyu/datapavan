@@ -214,7 +214,7 @@ class NowActivity : ComponentActivity() {
 
     /** The screen's set-up, once the lock is open. */
     private fun opened(savedInstanceState: Bundle?) {
-        appNames = AppNames.of(packageManager)
+        appNames = AppNames.of(packageManager, packageName)
         // Only a package name crosses from the audit's page; anything else in the intent is not read.
         only.value = if (savedInstanceState != null) {
             savedInstanceState.getString(SAVED_ONLY)
@@ -298,6 +298,9 @@ class NowActivity : ComponentActivity() {
                 org.visadahyu.datapavan.network.lock.AppLock.gate.first { it == org.visadahyu.datapavan.network.lock.AppLock.Gate.OPEN }
                 // Back from Android's page for Datapavan, where the local-network grant may have been given (S2).
                 if (nowPrefs.getBoolean(ASKED_LOCAL, false)) settleProxyAgain()
+                launch { followPackages() }
+                // What changed while the view was off the screen, once the first rows are drawn: nothing on the first start.
+                var renew = names.isNotEmpty() || history.value != null
                 // A history shown when the view left the screen is read again as it comes back.
                 history.value?.takeIf { it.day == null && !it.reading }?.let { showDay(it.index) }
                 while (true) {
@@ -307,6 +310,8 @@ class NowActivity : ComponentActivity() {
                     val open = org.visadahyu.datapavan.network.lock.AppLock.gate.value == org.visadahyu.datapavan.network.lock.AppLock.Gate.OPEN &&
                         org.visadahyu.datapavan.network.lock.LockGate.screenCleared(this@NowActivity, NetworkProcess.screen.value)
                     if (open && history.value == null && (!paused.value || snapshot.value == null)) refresh()
+                    if (renew) renewNames(names.keys + setOfNotNull(history.value?.app).map { it.uid })
+                    renew = false
                     delay(REFRESH_MS)
                 }
             }
@@ -354,6 +359,42 @@ class NowActivity : ComponentActivity() {
     override fun onDestroy() {
         super.onDestroy()
         worker.close()
+    }
+
+    /**
+     * The apps of [uids] shown here that were updated or removed since they were read, the history's too: an update can come
+     * from another app than the one a mark speaks of (ADR 0050, decision 4).
+     */
+    private suspend fun renewNames(uids: Collection<Int?>) {
+        val read = withContext(worker) { appNames.renewed(uids) }
+        names.putAll(read.filterKeys { it in names })
+        history.value = history.value?.let { it.copy(app = read[it.app.uid] ?: it.app) }
+    }
+
+    /** An app installed, updated or removed while the view is on the screen: its row says at once what holds of it now. */
+    private val packages = object : android.content.BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            // The first half of an update, whose other half follows.
+            if (intent.action == Intent.ACTION_PACKAGE_REMOVED && intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
+            val uid = intent.getIntExtra(Intent.EXTRA_UID, -1)
+            lifecycleScope.launch { renewNames(listOf(uid)) }
+        }
+    }
+
+    /** Takes the packages' changes in [packages] until it is cancelled, as the view leaves the screen. */
+    private suspend fun followPackages() {
+        val filter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addDataScheme("package")
+        }
+        org.visadahyu.datapavan.safety.SystemBroadcasts.register(this, packages, filter)
+        try {
+            kotlinx.coroutines.awaitCancellation()
+        } finally {
+            unregisterReceiver(packages)
+        }
     }
 
     /** One second's snapshot, the names and companies of new UIDs and the trackers of new destinations, off the main thread. */
@@ -619,7 +660,7 @@ class NowActivity : ComponentActivity() {
                 ).distinct().filter { it !in seen }
             keep(withContext(worker) { matchTrackers(hosts) })
             val now = history.value
-            if (now != null && now.index == index && now.app == shown.app) {
+            if (now != null && now.index == index && now.app.uid == shown.app.uid) {
                 // Once any day read holds a proxy record of the app, its switch for the choice stays (audit-C 25).
                 val seen = now.proxiesSeen || read?.entries.orEmpty().any { it.proxy != null }
                 history.value = now.copy(day = read, reading = false, closed = read == null, proxiesSeen = seen)

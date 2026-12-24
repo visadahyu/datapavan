@@ -86,6 +86,8 @@ pub mod packettrace;
 pub mod resolver;
 use resolver::{DnsConfig, Exchange, Exchanges};
 mod proxied;
+#[cfg(test)]
+mod taken;
 mod tcp;
 mod tunnels;
 mod udp;
@@ -286,6 +288,11 @@ pub struct Limits {
     /// down refuses writes. The network part's Kotlin side hands it over as soon as `establish()` returns, within
     /// milliseconds; without a new tunnel by then, the packet is dropped, as before.
     pub tunnel_wait: Duration,
+    /// The old tunnel stays open this long after another took its place, though nothing is read from it or written to it any more:
+    /// the kernel takes its IPv4 address away as it closes, and Android's netd destroys every TCP connection on the tunnel's
+    /// address where it hears of that before it has the new interface in the VPN's network, some milliseconds after the swap
+    /// ([`Loop::take_tunnel`]).
+    pub old_tunnel_kept: Duration,
     /// The first of the fake ports handed out, `first_port..=last_port`.
     pub first_port: u16,
     /// The last of them.
@@ -360,6 +367,7 @@ impl Default for Limits {
             fragment_bytes: 1 << 20,
             fragment_wait: Duration::from_secs(5),
             tunnel_wait: Duration::from_millis(200),
+            old_tunnel_kept: Duration::from_secs(1),
             first_port: nat::FIRST_PORT,
             last_port: nat::LAST_PORT,
         }
@@ -662,11 +670,15 @@ pub struct Config {
 }
 
 /// How many counters [`Counters::snapshot`] gives.
-pub const COUNTERS: usize = 89;
+pub const COUNTERS: usize = 91;
 
 /// The first of the threat model's counters (W9, C1): the connections to the tool's proxy closed because another app
 /// held its port, then those closed because no owner was named, then (M1) the local-network flows refused.
 pub const TOOL_PORT_STRANGER: usize = 86;
+
+/// The first of the refused stand-ins' counters: the connections and UDP peers refused at a stand-in that the map holds
+/// for another app, then those at one it does not hold (`crate::standins`).
+pub const STAND_INS_ANOTHERS: usize = 89;
 
 /// The first of the counters that tell a kind of app behaviour, in [`Counters::snapshot`]'s order: the proxy requests
 /// the apps' bytes declared (W8, part 2a, ADR 0052), and every counter after it, tracker blocking's
@@ -801,6 +813,11 @@ struct BeneathCounters {
     /// and (M1) the flows to Android 17's local network refused because their app does not hold
     /// `ACCESS_LOCAL_NETWORK`, or no answer came in time.
     local_refused: AtomicU64,
+    /// Appended here too: the requests through the tool refused at a stand-in the map holds for another app, by which it is
+    /// seen how often an app uses an address that another looked up;
+    stand_ins_anothers: AtomicU64,
+    /// and those at one it does not hold, as after a clear or a new start.
+    stand_ins_unknown: AtomicU64,
 }
 
 impl Counters {
@@ -1006,6 +1023,8 @@ impl Counters {
             &self.beneath.tool_port_stranger,
             &self.beneath.tool_port_unknown,
             &self.beneath.local_refused,
+            &self.beneath.stand_ins_anothers,
+            &self.beneath.stand_ins_unknown,
         ]
     }
 }
@@ -1054,8 +1073,10 @@ pub struct Handover {
     activity: activity::Activity,
     /// The `WireGuard` tunnels and their routes, set anew in the next engine: its tunnels begin new sessions.
     tunnels: TunnelSetting,
-    /// The encrypted resolver's setting; what it learned stays behind, with the network it learned on.
+    /// The encrypted resolver's setting; what it learned stays behind, with the network it learned on, but the targets'
+    /// keys, by host, which are of no network: without them the next engine's first name waits for a fetch.
     dns: Option<Arc<DnsConfig>>,
+    dns_keys: Vec<(String, crate::odoh::TargetKey)>,
     /// The messengers' apps and Android's proxy setting (W8, part 2a).
     proxies: ProxySetting,
     /// Each messenger app's last direct connection to its maker's network (the fix round of W8 part 2a, S-M2).
@@ -1389,6 +1410,7 @@ impl Engine {
             mut activity,
             mut tunnels,
             mut dns,
+            dns_keys,
             mut proxies,
             direct,
             mut blocking,
@@ -1405,6 +1427,7 @@ impl Engine {
             activity: activity::Activity::new(tracks),
             tunnels: TunnelSetting::default(),
             dns: None,
+            dns_keys: Vec::new(),
             proxies: ProxySetting::default(),
             direct: Vec::new(),
             blocking: BlockSetting::default(),
@@ -1423,6 +1446,7 @@ impl Engine {
             beneath = setting.beneath;
         }
         let clock = platform.clock();
+        let resolver = resolver::Resolver::new(Arc::clone(&clock));
         // The live view counts from now on; a handed-over view keeps the moment its first engine began.
         activity.counts.begin(clock.wall_ms());
         let quarter = clock.wall_ms() / logbook::SEGMENT_MS;
@@ -1473,7 +1497,7 @@ impl Engine {
             tool_answers: Mutex::default(),
             kept: Mutex::default(),
             tunnels: tunnels::Tunnels::default(),
-            resolver: resolver::Resolver::default(),
+            resolver,
             messengers: Messengers::bundled(),
             proxies: Mutex::default(),
             kept_apps: Mutex::default(),
@@ -1485,6 +1509,7 @@ impl Engine {
         // In place before the thread reads its first packet: no direct app's lookup goes to the network's
         // resolver while the encrypted one is set.
         shared.resolver.set(dns);
+        shared.resolver.take_over(dns_keys);
         // In place before the thread reads its first packet: a messenger's first flow is read as one, and
         // substitution goes on from the engine before.
         let _ = shared.swap_proxies(proxies);
@@ -1536,8 +1561,8 @@ impl Engine {
     /// on the same VPN network, which must be non-blocking (ADR 0044, unit 12b). The engine goes on with
     /// it in place of the tunnel it reads, keeping everything: its NAT, TCP connections and listeners,
     /// UDP mappings, ping sockets, fragments, chain, names, stand-ins, counters and log. It first handles
-    /// what is still queued on the old tunnel, which it then closes. Waits until the engine's thread has
-    /// done so.
+    /// what is still queued on the old tunnel, which it closes a while later ([`Limits::old_tunnel_kept`]).
+    /// Waits until the engine's thread has the new one and has read the old one empty.
     ///
     /// Only for the same addresses on the same network. The apps' connections are bound to the tunnel's
     /// addresses, and the engine's listeners and rewriting to them. And Android's netd marks each packet
@@ -1600,6 +1625,7 @@ impl Engine {
             ),
             tunnels: shared.tunnels.setting(),
             dns: shared.resolver.get(),
+            dns_keys: shared.resolver.keys_held(),
             proxies,
             direct,
             blocking: shared.blocking(),
@@ -1687,6 +1713,11 @@ impl Engine {
             .is_some_and(|(before, after)| before.same_tool(after))
         {
             lock(&self.shared.carried).clear();
+            // The pairs that a tool not confirmed yet refused, or another tool, may be asked again through this one, and so
+            // may a key whose fetch failed.
+            if chain.is_some() {
+                self.shared.resolver.tool_moved();
+            }
         }
         // The names the old tool's own flows connected to are no longer the tool's (ADR 0058, decision 4): only when the
         // tool's UID changes or the chain goes off, not when the held chain gives way to the confirmed tool at a start or
@@ -1970,6 +2001,8 @@ async fn run(
                 if swept.elapsed() > state.shared.limits.sweep_every {
                     state.sweep();
                     state.sweep_tunnels();
+                    lock(&state.udp)
+                        .sweep_nowhere(Instant::now(), state.shared.limits.udp_reask);
                     // An app's own tables of names, once every name in them has expired.
                     lock(&state.shared.names).forget_expired(Instant::now());
                     let dropped = lock(&state.fragments).sweep(Instant::now());
@@ -2003,8 +2036,16 @@ impl Loop {
     /// Puts the tunnel set up again in the place of the old one, for reading and for every task that
     /// writes to the apps (ADR 0044, unit 12b). Android has moved the apps' routes to the new tunnel and
     /// reset the old one by then; what the apps sent before, still queued on the old tunnel, is read and
-    /// handled first, and only then is the old tunnel closed, so that no packet in flight is lost. The
-    /// buffer is the first tunnel's, which holds the new one's packets too (`run`).
+    /// handled first, so that no packet in flight is lost. The buffer is the first tunnel's, which holds the
+    /// new one's packets too (`run`).
+    ///
+    /// The old tunnel then stays open for [`Limits::old_tunnel_kept`]. Android's reset takes its interface down, which
+    /// removes the IPv6 address alone; the IPv4 one goes as the last descriptor closes, and that is this one. netd then
+    /// destroys the TCP sockets on that address, unless another interface of the same VPN network has it too (AOSP,
+    /// `NetworkController::removeInterfaceAddress`, Android 10 to 16's first release; later ones destroy none here), and it
+    /// learns that the new interface is in that network only from another process, after `establish()` returned. Closed at
+    /// once, as until 2026-12-23, the old tunnel took every app's connections along in some setups, the idle ones too. An
+    /// engine that stops meanwhile closes it with the rest: its tasks end with its thread.
     async fn take_tunnel(&self, (fd, done): Swap, buffer: &mut [u8]) {
         let old = match self.tun.replace(fd) {
             Ok(old) => old,
@@ -2027,7 +2068,11 @@ impl Loop {
             }
             self.handle(&mut buffer[..n]).await;
         }
-        drop(old);
+        let kept = self.shared.limits.old_tunnel_kept;
+        tokio::spawn(async move {
+            tokio::time::sleep(kept).await;
+            drop(old);
+        });
         let _ = done.send(Ok(()));
     }
 
@@ -2102,14 +2147,9 @@ impl Loop {
         }
     }
 
-    /// The tunnel's address and the fake peer, of one IP version.
+    /// [`Shared::ends`].
     fn ends(&self, v4: bool) -> (IpAddr, IpAddr) {
-        let at = self.shared.addresses;
-        if v4 {
-            (IpAddr::V4(at.tun4), IpAddr::V4(at.fake4))
-        } else {
-            (IpAddr::V6(at.tun6), IpAddr::V6(at.fake6))
-        }
+        self.shared.ends(v4)
     }
 }
 
@@ -2125,6 +2165,16 @@ impl Shared {
     /// Whether `address` is the tunnel's own DNS address, which leads to the network's resolver.
     fn is_tunnel_dns(&self, address: IpAddr) -> bool {
         self.addresses.is_dns(address)
+    }
+
+    /// The tunnel's address and the fake peer, of one IP version.
+    fn ends(&self, v4: bool) -> (IpAddr, IpAddr) {
+        let at = self.addresses;
+        if v4 {
+            (IpAddr::V4(at.tun4), IpAddr::V4(at.fake4))
+        } else {
+            (IpAddr::V6(at.tun6), IpAddr::V6(at.fake6))
+        }
     }
 
     /// The engine's listener of one IP version.
@@ -2331,6 +2381,7 @@ mod tests {
     pub(super) fn shared_with(platform: Arc<dyn Platform>) -> Shared {
         let tracks = platform.tells_states();
         let clock = platform.clock();
+        let resolver = resolver::Resolver::new(Arc::clone(&clock));
         Shared {
             platform,
             addresses: Addresses::COMMON,
@@ -2383,7 +2434,7 @@ mod tests {
             tool_answers: Mutex::default(),
             kept: Mutex::default(),
             tunnels: tunnels::Tunnels::default(),
-            resolver: resolver::Resolver::default(),
+            resolver,
             messengers: crate::messengers::Messengers::bundled(),
             proxies: Mutex::default(),
             kept_apps: Mutex::default(),
@@ -2396,7 +2447,7 @@ mod tests {
 
     const UID: u32 = 10_123;
 
-    fn open_flow(shared: &Shared, destination: SocketAddr) -> Opened {
+    pub(super) fn open_flow(shared: &Shared, destination: SocketAddr) -> Opened {
         open_flow_of(shared, destination, UID)
     }
 
@@ -3144,7 +3195,8 @@ mod tests {
     /// Unit 12b: a tunnel handed to the running engine takes the old one's place for reading and for
     /// the tasks that write to the apps, here a mapping's, which began before; a datagram still queued
     /// on the old tunnel when the new one comes is handled first, on the mapping it had, and its answer
-    /// comes through the new one; and the old tunnel is closed. The engine's tasks run on this thread,
+    /// comes through the new one; and the old tunnel is closed, but not at once: its address would go from
+    /// under every connection (`Limits::old_tunnel_kept`). The engine's tasks run on this thread,
     /// so none of them runs between the datagram queued and the tunnel handed over: the event loop
     /// finds both at once, as when Android moved the routes while it was busy.
     #[tokio::test(flavor = "current_thread")]
@@ -3157,7 +3209,9 @@ mod tests {
                 let _ = server.send_to(&buffer[..n], from).await;
             }
         });
-        let shared = Arc::new(shared());
+        let mut shared = shared();
+        shared.limits.old_tunnel_kept = Duration::from_millis(300);
+        let shared = Arc::new(shared);
         // Two pairs of datagram sockets stand in for the old tunnel and the new one.
         let (old_engine, old_app) = std::os::unix::net::UnixDatagram::pair()?;
         let (new_engine, new_app) = std::os::unix::net::UnixDatagram::pair()?;
@@ -3203,11 +3257,23 @@ mod tests {
             said = taken.try_recv();
         }
         assert!(matches!(said, Ok(Ok(()))), "the engine said {said:?}");
-        let late = old_app.try_send(&datagram(b"late")?).map_err(|e| e.kind());
-        assert_eq!(
-            late,
-            Err(io::ErrorKind::ConnectionRefused),
-            "the old tunnel is still open"
+        let swapped_at = Instant::now();
+        old_app
+            .try_send(&datagram(b"late")?)
+            .map_err(|e| io::Error::other(format!("the old tunnel closed at once: {e}")))?;
+        // Open as long as it takes a datagram, or has no room for one, since nobody reads it.
+        let closed = |sent: io::Result<usize>| matches!(sent, Err(e) if e.kind() == io::ErrorKind::ConnectionRefused);
+        while !closed(old_app.try_send(b"")) {
+            assert!(
+                swapped_at.elapsed() < Duration::from_secs(5),
+                "the old tunnel is still open"
+            );
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert!(
+            swapped_at.elapsed() >= Duration::from_millis(290),
+            "closed after {:?}",
+            swapped_at.elapsed()
         );
 
         new_app.send(&datagram(b"after")?).await?;
@@ -3216,7 +3282,7 @@ mod tests {
         assert_eq!(
             (counters[9], counters[24]),
             (3, 1),
-            "packets in, and mappings"
+            "packets in, and mappings: what came late on the old tunnel is none"
         );
         Ok(())
     }
@@ -3236,7 +3302,9 @@ mod tests {
                 let _ = server.send_to(&buffer[..n], from).await;
             }
         });
-        let shared = Arc::new(shared());
+        let mut shared = shared();
+        shared.limits.old_tunnel_kept = Duration::ZERO;
+        let shared = Arc::new(shared);
         let (old_engine, old_app) = std::os::unix::net::UnixDatagram::pair()?;
         let (new_engine, new_app) = std::os::unix::net::UnixDatagram::pair()?;
         for end in [&old_engine, &old_app, &new_engine, &new_app] {
@@ -3293,6 +3361,8 @@ mod tests {
                 "the answers after the old tunnel's {taken}"
             );
         }
+        // The task that closes it has its turn first.
+        tokio::time::sleep(Duration::from_millis(20)).await;
         let late = old_app.try_send(&datagram(b"late")?).map_err(|e| e.kind());
         assert_eq!(
             late,
@@ -3560,18 +3630,20 @@ mod tests {
         };
         let nat = Arc::new(Mutex::new(Nat::with_ports(port, port)));
         let app = SocketAddr::from(([10, 215, 173, 1], 40_000));
-        assert_eq!(
-            lock(&nat).lookup(app, destination, true, Instant::now()),
-            Lookup::New(port)
-        );
+        let lookup = lock(&nat).lookup(app, destination, Some(FIRST), Instant::now());
+        let Lookup::New(ticket) = lookup else {
+            return Err(io::Error::other("no fake port"));
+        };
+        assert_eq!(ticket.port, port);
         let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
         let address = listener.local_addr()?;
         lock(&nat).open(
-            port,
+            ticket,
             Listener {
                 port: address.port(),
                 generation: 0,
             },
+            NOBODYS,
         );
         let upstream = TcpStream::connect(server.local_addr()?).await?;
         let (mut server_end, _) = server.accept().await?;
@@ -3651,10 +3723,11 @@ mod tests {
         *lock(nat) = Nat::with_ports(port, port);
         let app = SocketAddr::from(([10, 215, 173, 1], 40_000));
         let destination = SocketAddr::from(([198, 51, 100, 9], 443));
-        if lock(nat).lookup(app, destination, true, Instant::now()) != Lookup::New(port) {
+        let lookup = lock(nat).lookup(app, destination, Some(FIRST), Instant::now());
+        let Lookup::New(ticket) = lookup else {
             return Err(io::Error::other("no fake port"));
-        }
-        lock(nat).open(port, listener);
+        };
+        lock(nat).open(ticket, listener, NOBODYS);
         let stream = TcpStream::connect(server.local_addr()?).await?;
         let (server_end, _) = server.accept().await?;
         lock(pending).insert(
@@ -3681,6 +3754,14 @@ mod tests {
             shared.counters.snapshot()[index]
         )))
     }
+
+    /// The sequence number of the SYNs [`segment`] makes, and whose their connections are: an app's Android cannot name, sent
+    /// directly.
+    const FIRST: u32 = 7_000;
+    const NOBODYS: crate::nat::Owned = crate::nat::Owned {
+        uid: None,
+        way: crate::nat::Way::Direct,
+    };
 
     /// The place of `listener_recoveries` in the counters.
     const LISTENER_RECOVERIES: usize = 46;
@@ -3824,11 +3905,16 @@ mod tests {
     /// A TCP segment from `from` to `to` with `flags` (`packet::SYN`, `packet::RST`, `packet::ACK`),
     /// as the tunnel carries it; its sequence number is 7,000.
     fn segment(from: SocketAddr, to: SocketAddr, flags: u8) -> io::Result<Vec<u8>> {
-        let (SocketAddr::V4(from), SocketAddr::V4(to)) = (from, to) else {
-            return Err(io::ErrorKind::InvalidInput.into());
+        let ends = match (from, to) {
+            (SocketAddr::V4(from), SocketAddr::V4(to)) => {
+                etherparse::PacketBuilder::ipv4(from.ip().octets(), to.ip().octets(), 64)
+            }
+            (SocketAddr::V6(from), SocketAddr::V6(to)) => {
+                etherparse::PacketBuilder::ipv6(from.ip().octets(), to.ip().octets(), 64)
+            }
+            _ => return Err(io::ErrorKind::InvalidInput.into()),
         };
-        let mut builder = etherparse::PacketBuilder::ipv4(from.ip().octets(), to.ip().octets(), 64)
-            .tcp(from.port(), to.port(), 7_000, 65_535);
+        let mut builder = ends.tcp(from.port(), to.port(), 7_000, 65_535);
         if flags & packet::ACK != 0 {
             builder = builder.ack(9_000);
         }
@@ -3877,11 +3963,12 @@ mod tests {
         listener: Listener,
         server: Option<&TcpListener>,
     ) -> io::Result<(u16, Option<TcpStream>)> {
-        let Lookup::New(port) = lock(&state.nat).lookup(app, destination, true, Instant::now())
-        else {
+        let lookup = lock(&state.nat).lookup(app, destination, Some(FIRST), Instant::now());
+        let Lookup::New(ticket) = lookup else {
             return Err(io::Error::other("no fake port"));
         };
-        lock(&state.nat).open(port, listener);
+        let port = ticket.port;
+        lock(&state.nat).open(ticket, listener, NOBODYS);
         let Some(server) = server else {
             lock(&state.nat).relayed(port);
             return Ok((port, None));
@@ -4116,6 +4203,54 @@ mod tests {
         Ok(())
     }
 
+    /// A connection that an app opened past the tunnel, in a moment in which it was out of it (ADR 0034): what comes of it into the
+    /// tunnel has the network's address as its source, and gets a reset, which the app's stack takes for its number; a SYN tried
+    /// again is refused; and a reset is never answered, whatever else it carries. By IPv4 and by IPv6. Nothing of it goes on, and it
+    /// is counted as skipped.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_connection_opened_past_the_tunnel_is_reset() -> io::Result<()> {
+        let (state, app_end, _moving) = a_loop(4_000)?;
+        let v6 = |last| Ipv6Addr::new(0x2001, 0xdb8, 0, 0, 0, 0, 0, last);
+        for (app, destination) in [
+            (
+                SocketAddr::from(([10, 0, 2, 15], 40_000)),
+                SocketAddr::from(([198, 51, 100, 9], 443)),
+            ),
+            ((v6(0x15), 40_000).into(), (v6(9), 443).into()),
+        ] {
+            through(&state, segment(app, destination, packet::ACK)?).await?;
+            let mut buffer = vec![0u8; 2048];
+            let n = tokio::time::timeout(Duration::from_millis(500), app_end.recv(&mut buffer))
+                .await??;
+            let parsed = packet::parse(&buffer[..n]).map_err(|_| io::ErrorKind::InvalidData)?;
+            assert_eq!((parsed.source, parsed.destination), (destination, app));
+            assert_eq!(packet::tcp_flags(&buffer[..n], &parsed), packet::RST);
+            // The segment's own acknowledgement: any other number is one that the app's stack questions or drops.
+            assert_eq!(packet::tcp_sequence(&buffer[..n], &parsed), 9_000);
+
+            through(&state, segment(app, destination, packet::SYN)?).await?;
+            assert_eq!(
+                written(&app_end).await,
+                Some((destination, app, packet::RST | packet::ACK)),
+                "a SYN tried again, from {app}"
+            );
+            for with in [packet::ACK, packet::SYN] {
+                through(&state, segment(app, destination, packet::RST | with)?).await?;
+                assert_eq!(
+                    written(&app_end).await,
+                    None,
+                    "a reset was answered, with {with:#x}, from {app}"
+                );
+            }
+        }
+        assert_eq!(state.shared.counters.snapshot()[8], 8, "skipped");
+        assert!(
+            lock(&state.pending).is_empty(),
+            "a connection was opened for it"
+        );
+        Ok(())
+    }
+
     /// Unit 12b, third round (nit 1): a SYN without ACK from the tunnel's address to the fake peer,
     /// which no listener sends, is dropped and counted, also from the listener's port to a connection
     /// not yet relayed, as another app's socket bound beside the listener could send it. Android's
@@ -4225,11 +4360,12 @@ mod tests {
         let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
         let app = SocketAddr::from((at.tun4, 40_000));
         let destination = SocketAddr::from(([198, 51, 100, 9], 443));
-        let Lookup::New(port) = lock(&state.nat).lookup(app, destination, true, Instant::now())
-        else {
+        let lookup = lock(&state.nat).lookup(app, destination, Some(FIRST), Instant::now());
+        let Lookup::New(ticket) = lookup else {
             return Err(io::Error::other("no fake port"));
         };
-        lock(&state.nat).open(port, state.shared.listener4.now());
+        let port = ticket.port;
+        lock(&state.nat).open(ticket, state.shared.listener4.now(), NOBODYS);
         let stream = TcpStream::connect(server.local_addr()?).await?;
         let (mut server_end, _) = server.accept().await?;
         let opened = open_flow(&state.shared, destination);
@@ -4270,12 +4406,12 @@ mod tests {
 
         // A relayed connection's reset passes, and leaves its rewriting to the relay.
         let other = SocketAddr::from((at.tun4, 40_001));
-        let Lookup::New(relayed) =
-            lock(&state.nat).lookup(other, destination, true, Instant::now())
-        else {
+        let lookup = lock(&state.nat).lookup(other, destination, Some(FIRST), Instant::now());
+        let Lookup::New(ticket) = lookup else {
             return Err(io::Error::other("no fake port"));
         };
-        lock(&state.nat).open(relayed, state.shared.listener4.now());
+        let relayed = ticket.port;
+        lock(&state.nat).open(ticket, state.shared.listener4.now(), NOBODYS);
         lock(&state.nat).relayed(relayed);
         let fake = SocketAddr::from((at.fake4, relayed));
         through(
@@ -4375,6 +4511,8 @@ mod tests {
             &counters.beneath.tool_port_stranger,
             &counters.beneath.tool_port_unknown,
             &counters.beneath.local_refused,
+            &counters.beneath.stand_ins_anothers,
+            &counters.beneath.stand_ins_unknown,
         ]) {
             counter.store(n, Ordering::Relaxed);
         }
@@ -4389,9 +4527,11 @@ mod tests {
                 seen[TOOL_PORT_STRANGER - 1],
                 seen[TOOL_PORT_STRANGER],
                 seen[TOOL_PORT_STRANGER + 1],
+                seen[TOOL_PORT_STRANGER + 2],
+                seen[STAND_INS_ANOTHERS],
                 seen[COUNTERS - 1],
             ],
-            [1, 2, 3, 4, 5, 6, 7, 8, 9]
+            [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
         );
     }
 
@@ -4507,11 +4647,10 @@ mod tests {
             (0, 0),
             "the resolver's answers stay"
         );
-        // The bound on fetches of the targets' keys holds no name and stays (the review's E8): a clear would let a key be
-        // fetched again at each screen cycle, a marker on the network of its own.
-        assert_eq!(
-            shared.resolver.refreshing_for_tests(),
-            1,
+        // When the targets' keys are fetched holds no name and stays (the review's E8): a clear would let a key be fetched
+        // again at each screen cycle, a marker on the network of its own.
+        assert!(
+            shared.resolver.key_waits_for_tests(),
             "the bound on key fetches went"
         );
         // No flow is open to either (K J-1): both go at the clear, the one used in the session too; the tool is then
@@ -4523,7 +4662,7 @@ mod tests {
         for stand_in in [old, used] {
             let target = SocketAddr::new(IpAddr::V4(stand_in), 443);
             assert!(
-                shared.tool_target(target).is_none(),
+                shared.tool_target(None, target).is_none(),
                 "a dropped stand-in is refused"
             );
         }

@@ -2,7 +2,8 @@
 # lab/handover/run.sh's paths on a made-up device (test_device.py), with the real server and the real check, no emulator:
 # every case of every phase, the restarts between them, a tunnel that comes back by itself and one that is started by hand.
 # A run in which nothing leaves where nothing may passes; one in which a single lookup leaves while nothing is done fails; one in
-# which a case breaks off fails for that case alone, and goes on to its end with the others as ever; and on Android 10 one passes
+# which a case breaks off fails for that case alone, and goes on to its end with the others as ever; one whose tunnel is set up while
+# an app sends, and not at the end of its time, and whose own test of Android's filter always says no, fails for the five that show it; and on Android 10 one passes
 # at that version's own pace, its emulator started anew between the cases, and is judged by neither without the other (check.py's
 # MOST_FLOWS).
 #
@@ -82,17 +83,29 @@ print(*[port for port in random.sample(range(first, first + 2_000), 200) if free
     dead="ok   other-dead: the tunnel stays off"
     [ "$fault" != breaks ] || dead="FAIL other-dead: it broke off: the lab's VPN did not come up"
     grep -qF "$dead" "$out/run/summary.txt" || fail "'$dead' was not judged"
-    grep -qF "fact: whole: set up again after an update, its routes made whole: without the VPN 1 times" "$out/run/summary.txt" || fail "the routes made whole were not told"
+    spared="ok   spared: a connection that rests lives through the setup" busy="fact: busy: the straight app's open connection broke off 0 times"
+    whole="fact: whole: set up again after an update, its routes made whole: without the VPN 1 times" quietly="fact: list-quiet: no app going through a tool"
+    [ "$fault" != heedless ] || spared="FAIL spared: it broke off: the tunnel was set up again while an app sent" \
+        busy="FAIL busy: it broke off: an app that goes on sending keeps the tunnel's routes in halves" \
+        whole="FAIL whole: it broke off: with an app routed, the tunnel was set up again" quietly="FAIL list-quiet: it broke off: the list was changed while an app sent"
+    cut="ok   cut-off: the network part's own test says clear before it and held after it, clear and held being right, and its notice shows"
+    [ "$fault" != heedless ] || cut="FAIL cut-off: the network part's own test says clear before it and clear after it"
+    for said in "$spared" "$busy" "$whole" "$quietly" "$cut" "ok   real-time: a connection that rests lives through the setup" \
+        "ok   update: the network part's own test of the filter says clear, as Android's map does" \
+        "ok   the network part's own test of the filter: 0 of its datagrams left the phone" \
+        "ok   no connection that the app opened past the tunnel hung once it was back: " \
+        "ok   kept: Android destroyed the connections on the tunnel's address 0 times by IPv4"; do grep -qF "$said" "$out/run/summary.txt" || fail "'$said' was not judged"; done
     for back in "update: the tunnel comes back by itself" "death-again: the tunnel comes back by itself" "stopped: the tunnel stays off" \
         "forced: the tunnel stays off" "other-vpn: the tunnel stays off" "crash-loop: it came back 3 times" "unkept: the tunnel comes back by itself" \
         "given-up: the tunnel comes back by itself" "off-on: the tunnel comes back by itself" \
         "stranger: nothing leaves outside the tunnel" "forced-launcher: the tunnel stays off" \
-        "list: once the tunnel is back nothing leaves outside it" "whole: once the tunnel is back nothing leaves outside it" \
+        "list: once the tunnel is back nothing leaves outside it" "busy: once the tunnel is back nothing leaves outside it" \
         "death: once the tunnel is back nothing leaves outside it" "crash-loop: once the tunnel is back nothing leaves outside it" \
-        "first: Android lets the network part have its answers" "whole: Android lets the network part have its answers" \
+        "first: Android lets the network part have its answers" "whole: once the tunnel is back nothing leaves outside it" "whole: Android lets the network part have its answers" \
         "update-on: Android lets the network part have its answers" \
         "wiped: back as it was: the copy there, held false; since then 0 left outside" "wiped-held: back holding every app: the copy not there" \
         "wiped: the job in Android's memory is as large before the wipe as after it (65600, 65600)"; do
+        case $fault:$back in heedless:whole:* | heedless:busy:*) continue ;; esac
         grep -qF "ok   $back" "$out/run/summary.txt" || fail "'$back' was not judged"
     done
     grep -qF "ok   together: two changes of the list set the tunnel up again 1 times" "$out/run/summary.txt" || fail "two changes taken together were not judged"
@@ -103,6 +116,7 @@ print(*[port for port in random.sample(range(first, first + 2_000), 200) if free
     if [ "$sdk" -gt 29 ]; then
         due=2
         [ "$fault" != breaks ] || due=3
+        [ "$fault" != heedless ] || due=6
         [ "$starts" = "$due" ] || fail "the emulator was started anew $starts times, not $due"
     else
         # And not before each case, as where more than the routed app's flows are counted: a real start takes a minute and more.
@@ -120,8 +134,10 @@ judged 1 breaks 35 2 &
 broken=$!
 judged 0 "" 29 3 &
 ten=$!
+judged 1 heedless 35 4 &
+heedless=$!
 # Each read by itself: in a list joined by "&&", set -e passes a failure of the first by.
 bad=0
-for run in "$one" "$other" "$broken" "$ten"; do wait "$run" || bad=1; done
+for run in "$one" "$other" "$broken" "$ten" "$heedless"; do wait "$run" || bad=1; done
 [ "$bad" = 0 ] || exit 1
-echo "== lab/handover/test-run.sh passed: every case on a made-up device, one with nothing leaving, one with a lookup, one with a case that breaks off, one on Android 10"
+echo "== lab/handover/test-run.sh passed: every case on a made-up device, one with nothing leaving, one with a lookup, one with a case that breaks off, one that spares no app, one on Android 10"

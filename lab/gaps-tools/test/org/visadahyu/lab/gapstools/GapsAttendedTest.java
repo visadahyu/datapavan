@@ -318,7 +318,11 @@ final class GapsAttendedTest {
         equal(GapsPhone.REFERENCE_ONLY, row.get("observers"));
         check(row.get("measured").startsWith("an app without the INTERNET permission asks for a socket to 127.0.0.1: refused (EPERM); "), row.get("measured"));
         trigger(run("loopback", loopback("fixture socket v4 answer=opened errno=ECONNREFUSED error=ConnectException\n")), "opened a socket (ECONNREFUSED)");
-        trigger(run("loopback", loopback("fixture socket v4 answer=refused errno=EACCES error=SocketException\n")), "refused a socket with EACCES");
+        // An older kernel's refusal (the A40's, 2026-12-23) is one too, and the row says which it was; any other error is a trigger.
+        Map<String, String> older = row(run("loopback", loopback("fixture socket v4 answer=refused errno=EACCES error=SocketException\n")));
+        equal("held", older.get("result"));
+        check(older.get("measured").startsWith("an app without the INTERNET permission asks for a socket to 127.0.0.1: refused (EACCES, as Android's kernels before 4.14 say it; the emulator's says EPERM); "), older.get("measured"));
+        trigger(run("loopback", loopback("fixture socket v4 answer=refused errno=EAFNOSUPPORT error=SocketException\n")), "refused a socket with EAFNOSUPPORT");
         trigger(run("loopback", loopback(eperm), "probe.log", "connect v6 answer=match", "connect v6 answer=none"), "exchanged is \"{v4=true, v6=false}\" on the phone");
         equal("in part", row(run("loopback", loopback(""))).get("result"));
         // A failure that names no call is no socket opened: no trigger, and no "held" (the dry visit of 2026-12-22 took one for a finding).

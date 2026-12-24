@@ -322,6 +322,7 @@ class NetworkVpnService : VpnService() {
                 tellDnsNetwork(null, null, "")
                 // A tool not found yet may answer on this network (review N4).
                 main.post { chainHeld() }
+                if (ownFilterWaits) main.postDelayed(::askOwnFilter, ownFilterLook, OwnFilter.AGAIN_MS)
             }
             setUnderlyingNetworks(arrayOf(network))
         }
@@ -472,8 +473,6 @@ class NetworkVpnService : VpnService() {
             // quiet moment says so (ADR 0041, amended on 2026-12-22).
             ACTION_APPLY_LEFT_OUT -> if (active) changeLeftOut(LeftOutTurn.of(intent.getStringExtra(EXTRA_TURN)))
             ACTION_RETURN -> startReturned(intent)
-            // An alarm of a tunnel that is gone starts nothing.
-            ACTION_LOOK_AT_HALVES -> if (meant) wholeRoutesLater() else stopSelf(startId)
             else -> {
                 // The user's own start, or Android's always-on VPN's: a row of returns ends with it, and one under way.
                 if (!active) {
@@ -520,6 +519,9 @@ class NetworkVpnService : VpnService() {
     private var quiet: QuietMoment? = null
     private val quietLook = Any()
 
+    /** When the user left the list that waits for a quiet moment, by the phone's clock, for the screen's word of its end. */
+    private var leftOutAsked = 0L
+
     /**
      * Takes the user's list of apps left out as it stands: for the routes, handed before the tunnel is set up with it, so
      * that an app taken back has its tunnel's or the chain's route in the engine before its packets come into the tunnel
@@ -539,7 +541,8 @@ class NetworkVpnService : VpnService() {
     }
 
     private fun publishLeftOut() {
-        leftOutState.value = LeftOutNow(leftOutTaken, leftOutTurn)
+        val most = if (leftOutTurn == LeftOutTurn.QUIET) mostForTheList(routed = goesThroughAnother() != null) else null
+        leftOutState.value = LeftOutNow(leftOutTaken, leftOutTurn, by = most?.let { leftOutAsked + it })
     }
 
     /**
@@ -549,39 +552,62 @@ class NetworkVpnService : VpnService() {
     private fun changeLeftOut(asked: LeftOutTurn) {
         quiet = null
         val differs = LeftOut.of(this).apps != leftOutTaken
-        // At once also where no app goes through a tool or a tunnel: nothing is to be waited for.
-        val now = asked == LeftOutTurn.NOW || (asked == LeftOutTurn.QUIET && differs && goesThroughAnother() == null)
+        val now = asked == LeftOutTurn.NOW
         leftOutTurn = if (differs && !now) asked else LeftOutTurn.NONE
         if (now) {
             setUpAgain()
             ownersTurn()
         }
-        if (leftOutTurn == LeftOutTurn.QUIET) QuietMoment().let {
-            quiet = it
-            lookForQuiet(it)
+        if (leftOutTurn == LeftOutTurn.QUIET) {
+            leftOutAsked = System.currentTimeMillis()
+            QuietMoment(since = SystemClock.elapsedRealtime()).let {
+                quiet = it
+                lookForQuiet(it)
+            }
         }
         publishLeftOut()
-    }
-
-    /** The user changed the list while a quiet moment was looked for, or back to what the tunnel has: asked anew at the list's end. */
-    private fun leftOutChangedAgain() {
-        if (leftOutTurn != LeftOutTurn.QUIET && LeftOut.of(this).apps != leftOutTaken) return
-        quiet = null
-        leftOutTurn = LeftOutTurn.NONE
-        publishLeftOut()
+        // A quiet moment that was looked for for the routes alone ended above.
+        wholeRoutesLater()
     }
 
     /**
-     * Routes in halves are made whole ([TunnelRoutes.look]): asked by an alarm of Android's as they may be, whatever the screen
-     * does, at each screen-off, as an announced update is given up, and by a last alarm. Main thread only.
+     * The user changed the list while a quiet moment was looked for, or back to what the tunnel has: asked anew at the list's end. The
+     * routes' own look waits until then too ([atTheList]): one setup for both.
+     */
+    private fun leftOutChangedAgain() {
+        val differs = LeftOut.of(this).apps != leftOutTaken
+        if (leftOutTurn == LeftOutTurn.NEXT_START && differs) return
+        if (leftOutTurn == LeftOutTurn.QUIET || !ownersWait()) quiet = null
+        leftOutTurn = LeftOutTurn.NONE
+        publishLeftOut()
+        wholeRoutesLater()
+    }
+
+    /** Whether the user changed the list and has not left it yet, nor said when it is taken. */
+    private fun atTheList(): Boolean = leftOutTurn == LeftOutTurn.NONE && LeftOut.of(this).apps != leftOutTaken
+
+    /** For how long at the most the user's list waits for a quiet moment, by what it changes ([LeftOutTurn.most]). */
+    private fun mostForTheList(routed: Boolean): Long? =
+        LeftOutTurn.most(takesBack = (leftOutTaken - LeftOut.of(this).apps).isNotEmpty(), routed = routed, spare = spareMs)
+
+    /**
+     * Routes in halves are made whole at a quiet moment ([TunnelRoutes.due]): asked as they may be, by the process itself on a phone that
+     * is awake and by an alarm of Android's on one that sleeps ([LookAtHalves]), at each screen-off, as an announced update is given up,
+     * and by later alarms. Main thread only.
      */
     private fun wholeRoutesLater() {
         if (!active || setup?.wholeRoutes != false) return
-        when (TunnelRoutes.look(wantedSetup().wholeRoutes, routed = goesThroughAnother() != null, halvedFor())) {
-            TunnelRoutes.Look.WAIT -> Unit
-            TunnelRoutes.Look.NOW -> setUpAgain(forRoutes = true)
+        when (routesDue(routed = goesThroughAnother() != null)) {
+            null -> Unit
+            // The user's list, where it waits for a quiet moment too, goes with it: one moment for both.
+            QuietMoment.Due.NOW -> {
+                val listWaits = leftOutTurn == LeftOutTurn.QUIET
+                quiet = null
+                setUpAgain(forRoutes = !listWaits)
+                ownersTurn()
+            }
             // One that is looked for already, for the user's list too, takes the routes with it.
-            TunnelRoutes.Look.QUIET -> if (quiet == null) QuietMoment().let {
+            else -> if (quiet == null && !atTheList()) QuietMoment(since = wholeSince ?: SystemClock.elapsedRealtime()).let {
                 quiet = it
                 lookForQuiet(it, forRoutes = true)
             }
@@ -589,45 +615,76 @@ class NetworkVpnService : VpnService() {
         lookAtHalves()
     }
 
+    /** Since when routes in halves may be whole, by the time since boot; null while they may not, or are. Main thread only. */
+    private var wholeSince: Long? = null
+
+    /** When they may be, as the looks for it were set ([lookAtHalves]), by the time since boot. Main thread only. */
+    private var wholeMay: Long? = null
+
+    /** What is due about the routes ([TunnelRoutes.due]); null where they are whole, or may not be yet. */
+    private fun routesDue(routed: Boolean): QuietMoment.Due? {
+        val may = setup?.wholeRoutes == false && mayBeWhole()
+        val now = SystemClock.elapsedRealtime()
+        val most = TunnelRoutes.most(routed, spareMs)
+        wholeSince = if (may) wholeSince ?: TunnelRoutes.waitsFrom(wholeMay, now, most) else null
+        return TunnelRoutes.due(may, now - (wholeSince ?: now), most)
+    }
+
     /**
-     * Looks once a second whether an app that goes through a tool or a tunnel moved anything, for as long as [quiet] is [moment],
-     * and sets the tunnel up again once none did, for the list of apps left out or [forRoutes].
+     * Looks whether an app that a setup is to spare ([QuietMoment.spares]) moved anything, for as long as [quiet] is [moment], and sets
+     * the tunnel up again once none did, for the list of apps left out or [forRoutes]; and as the wait of either ends
+     * ([QuietMoment.due]), which Android's alarm may say some minutes late.
      */
-    private fun lookForQuiet(moment: QuietMoment, forRoutes: Boolean = false) {
+    private fun lookForQuiet(moment: QuietMoment, forRoutes: Boolean = false, inMs: Long = QuietMoment.EVERY_MS) {
         main.postDelayed({
             if (quiet !== moment) return@postDelayed
+            // Another setup made the routes whole meanwhile.
+            if (forRoutes && setup?.wholeRoutes != false && !ownersWait()) {
+                quiet = null
+                return@postDelayed
+            }
             measuring.execute {
                 // The engine's counts cost about a millisecond, off the main thread as "Now" reads them.
                 val snapshot = org.visadahyu.datapavan.network.activity.Snapshot.parse(Engine.nativeActivity())
                 main.post {
                     if (quiet !== moment) return@post
-                    val routed = goesThroughAnother()
+                    val through = goesThroughAnother()
+                    val waited = SystemClock.elapsedRealtime() - moment.since
+                    val most = if (forRoutes) null else mostForTheList(routed = through != null)
+                    val due = maxOf(QuietMoment.due(waited, most), routesDue(routed = through != null) ?: QuietMoment.Due.QUIET)
+                    val leaving = if (forRoutes) emptySet() else (LeftOut.of(this).apps - leftOutTaken).mapNotNull(::uidOfApp).toSet()
+                    val spares = QuietMoment.spares(through, everyApp = waited < spareMs, leaving)
                     // No answer of the engine is no quiet moment.
-                    val now = routed == null || (snapshot != null && moment.next(QuietMoment.moved(snapshot, routed)))
-                    if (!now) return@post lookForQuiet(moment, forRoutes)
+                    val isQuiet = snapshot != null && moment.next(QuietMoment.moved(snapshot, spares))
+                    val now = isQuiet || due == QuietMoment.Due.NOW || (due == QuietMoment.Due.SOON && moment.isStill)
+                    if (!now) {
+                        publishLeftOut()
+                        return@post lookForQuiet(moment, forRoutes, moment.again(waited, bounded = forRoutes || most != null))
+                    }
                     quiet = null
                     setUpAgain(forRoutes = forRoutes)
                     ownersTurn()
                 }
             }
-        }, quietLook, QuietMoment.EVERY_MS)
+        }, quietLook, inMs)
     }
 
     /** Which apps go through a tool or a WireGuard configuration now, by UID; null where none does. */
     private fun goesThroughAnother(): ((Int) -> Boolean)? {
-        fun uidOf(app: String): Int? = try {
-            @Suppress("DEPRECATION")
-            packageManager.getApplicationInfo(app, 0).uid
-        } catch (e: PackageManager.NameNotFoundException) {
-            null
-        }
         val chain = org.visadahyu.datapavan.network.chain.ChainSettings.of(this)
         if (chain.on && chain.allApps) {
-            val direct = setOf(chain.lastTool?.packageName?.let(::uidOf), android.os.Process.myUid())
+            val direct = setOf(chain.lastTool?.packageName?.let(::uidOfApp), android.os.Process.myUid())
             return { it !in direct }
         }
-        val through = routesSet.map { it.first }.toSet() + if (chain.on) chain.apps.mapNotNull(::uidOf) else emptyList()
+        val through = routesSet.map { it.first }.toSet() + if (chain.on) chain.apps.mapNotNull(::uidOfApp) else emptyList()
         return if (through.isEmpty()) null else { uid -> uid in through }
+    }
+
+    private fun uidOfApp(app: String): Int? = try {
+        @Suppress("DEPRECATION")
+        packageManager.getApplicationInfo(app, 0).uid
+    } catch (e: PackageManager.NameNotFoundException) {
+        null
     }
 
     /**
@@ -1466,7 +1523,8 @@ class NetworkVpnService : VpnService() {
         if (!active) return
         val owners = org.visadahyu.datapavan.network.owner.Owners
         ownersTurn()
-        if (owners.near != owners.covered) blocking.apply(full = false)
+        // The start's handover did not reach the engine: again, before the questions stop.
+        if (owners.near && !owners.covered) blocking.apply(full = false)
         owners.news()?.let { Notices.show(this, Notices.Kind.OWNERS, true, words = org.visadahyu.datapavan.network.owner.OwnerWords.notice(this, it)) }
     }
 
@@ -1514,14 +1572,19 @@ class NetworkVpnService : VpnService() {
      * next start waits on. Main thread only.
      */
     private fun ownersSetUp() {
-        val owners = org.visadahyu.datapavan.network.owner.Owners
-        val waits = org.visadahyu.datapavan.network.owner.OwnerStages.waits(owners.leaves, owners.stage) && goesThroughAnother() != null
+        val waits = ownersWait()
         // One that is looked for already, for the user's list or for the routes, takes the tool out with it.
-        if (waits && quiet == null) QuietMoment().let {
+        if (waits && quiet == null) QuietMoment(since = SystemClock.elapsedRealtime()).let {
             quiet = it
             lookForQuiet(it, forRoutes = true)
         }
         if (!waits) setUpAgain(forRoutes = true)
+    }
+
+    /** Whether the tool's leaving the tunnel for Android 10's stop waits for a quiet moment. */
+    private fun ownersWait(): Boolean {
+        val owners = org.visadahyu.datapavan.network.owner.Owners
+        return org.visadahyu.datapavan.network.owner.OwnerStages.waits(owners.leaves, owners.stage) && goesThroughAnother() != null
     }
 
     /** The app to be left out for the stop, by UID, as [wantedSetup] last took it. Main thread only. */
@@ -2070,6 +2133,7 @@ class NetworkVpnService : VpnService() {
             Carried.ranSound()
         }, soundCheck, Return.SOUND_MS)
         lookAtHalves()
+        askOwnFilterLater()
         Carried.begin(this, goesOn = returning)
         carryAgain()
         keepProcess()
@@ -2152,9 +2216,21 @@ class NetworkVpnService : VpnService() {
      * listeners and rewriting. The old engine hands the new one, before its first packet, its chain as the network part
      * last set it, the network's resolver, its stand-ins, names and counters (`Engine::hand_over`, re-review of unit 12,
      * major 1), so that a chained app's packets go its way from the new tunnel's first on; its flows begin anew. Where
-     * neither differs, which only the debug `setup-again` asks for ([TunnelSetup.canSwap]), the running engine takes the new
-     * tunnel and keeps everything, its connections, mappings, ping sockets, chain and counters among them, and closes the
-     * old tunnel once it has read what was still queued there ([swapTunnel], ADR 0044, unit 12b).
+     * neither differs, as for the routes alone ([TunnelRoutes]) and the debug `setup-again` ([TunnelSetup.canSwap]), the running
+     * engine takes the new tunnel and keeps everything, its connections, mappings, ping sockets, chain and counters among them, and
+     * closes the old tunnel a second after it has read what was still queued there ([swapTunnel], ADR 0044, unit 12b).
+     *
+     * **What that way still cuts:** the TCP connections in which an app sends just then. Its segment leaves on the network beneath,
+     * with the tunnel's address as its source, and a reset from there ends the connection. The emulators' router answers every such
+     * segment (30 of 30 on Android 12 in run 51343215397); how often a real network does is not measured.
+     *
+     * Until 2026-12-23 it cut all of them at times, the idle ones too, by our own doing: the engine closed the old tunnel at once,
+     * the kernel then took its IPv4 address away, and netd destroyed the TCP sockets on that address, since it did not have the new
+     * interface in the VPN's network yet (`Loop::take_tunnel` in the engine). IPv6's address goes as Android itself takes the old
+     * interface down, so that a connection over IPv6 can still end so, by a race inside Android. From android-16.0.0_r4 on nothing is
+     * destroyed by either way, since the network keeps its addresses (ADR 0044, "What netd does").
+     *
+     * An app's UDP sockets live on, less what they send in that moment.
      *
      * Either way nothing is set on the engine again after, so that no chain read from older settings
      * replaces a newer one. Android leaves the network callbacks as they are, so they are not registered
@@ -2306,47 +2382,70 @@ class NetworkVpnService : VpnService() {
                 org.visadahyu.datapavan.network.owner.OwnerStages.leftOut(held, leftOutTaken, owners.setting.toolPackage.takeIf { leavesWanted != NO_OWNER })
                     .sorted()
             },
-            wholeRoutes = TunnelRoutes.whole(
-                sdk = Build.VERSION.SDK_INT,
-                had = setup?.wholeRoutes == true || installTold,
-                sinceInstall = sinceInstall(),
-                up = if (active) SystemClock.elapsedRealtime() - upSince else 0,
-                coming = update.left,
-                told = tellingMs,
-            ),
+            wholeRoutes = mayBeWhole(),
         )
     }
 
-    /** Since when the tunnel's routes are in halves, by the time since boot; null while they are whole. */
-    private var halvedAt: Long? = null
+    /** Whether a tunnel set up now has whole routes ([TunnelRoutes.whole]). */
+    private fun mayBeWhole(): Boolean = TunnelRoutes.whole(
+        sdk = Build.VERSION.SDK_INT,
+        had = setup?.wholeRoutes == true || installTold,
+        sinceInstall = sinceInstall(),
+        up = if (active) SystemClock.elapsedRealtime() - upSince else 0,
+        coming = update.left,
+        told = tellingMs,
+    )
 
-    private fun halvedFor(): Long = halvedAt?.let { SystemClock.elapsedRealtime() - it } ?: 0
+    private val halvesLook = Any()
 
-    /** Android's own alarm for the next look, which also comes while the phone sleeps: one or two after an update, none else. */
+    /** Android's own alarm for the next look, which also comes while the phone sleeps: some after an update, none else. */
     private val lookAsk by lazy {
-        android.app.PendingIntent.getService(
-            this, 0, Intent(this, NetworkVpnService::class.java).setAction(ACTION_LOOK_AT_HALVES), android.app.PendingIntent.FLAG_IMMUTABLE,
-        )
+        android.app.PendingIntent.getBroadcast(this, 0, Intent(this, LookAtHalves::class.java), android.app.PendingIntent.FLAG_IMMUTABLE)
     }
 
-    /** After each setup, and each look: sets the alarm for the next one, or takes it away ([TunnelRoutes.nextLook]). */
+    /**
+     * That alarm. A broadcast, not a start of the service: Android holds the phone awake until an alarm's broadcast is over
+     * (`AlarmManagerService`'s `DeliveryTracker`, read in Android 10 and 16), which is made to last for as long as a quiet moment takes ([AWAKE_MS]); on a phone that
+     * sleeps on, the looks would stand still, though nothing is quieter. Not exported. An alarm of a tunnel that is gone does nothing.
+     */
+    class LookAtHalves : android.content.BroadcastReceiver() {
+        override fun onReceive(context: android.content.Context, intent: Intent) {
+            val service = instance?.takeIf { it.active } ?: return
+            val pending = goAsync()
+            service.wholeRoutesLater()
+            mainThread.postDelayed(pending::finish, AWAKE_MS)
+        }
+    }
+
+    /**
+     * After each setup, and each look: sets the next one, or takes it away ([TunnelRoutes.nextLook]). The alarm is for a phone that
+     * sleeps, and Android may bring it minutes late on one that is awake too, by some three on Android 14 in run 51343215397: there the
+     * main thread's own clock brings the first look on time, which stands still only in sleep.
+     */
     private fun lookAtHalves() {
+        main.removeCallbacksAndMessages(halvesLook)
         val alarms = getSystemService(android.app.AlarmManager::class.java) ?: return
         if (setup?.wholeRoutes != false) {
-            halvedAt = null
+            wholeSince = null
+            wholeMay = null
             alarms.cancel(lookAsk)
             return
         }
         val now = SystemClock.elapsedRealtime()
-        if (halvedAt == null) halvedAt = now
+        val most = TunnelRoutes.most(routed = goesThroughAnother() != null, spare = spareMs)
         val wholeIn = TunnelRoutes.wholeIn(sinceInstall(), if (active) now - upSince else 0, update.left, tellingMs)
-        alarms.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, now + TunnelRoutes.nextLook(wholeIn, halvedFor()), lookAsk)
+        if (wholeIn > 0) {
+            wholeMay = now + wholeIn
+            main.postDelayed(::wholeRoutesLater, halvesLook, wholeIn)
+        }
+        alarms.setAndAllowWhileIdle(android.app.AlarmManager.ELAPSED_REALTIME_WAKEUP, now + TunnelRoutes.nextLook(wholeIn, wholeSince?.let { now - it } ?: 0, most), lookAsk)
     }
 
     private fun sinceInstall(): Long = System.currentTimeMillis() - TunnelState.installed(this)
 
-    /** [TunnelRoutes.TOLD_MS], but for the lab, which does not wait as long. */
+    /** [TunnelRoutes.TOLD_MS] and [QuietMoment.SPARE_MS], but for the lab, which does not wait as long. */
     private var tellingMs = TunnelRoutes.TOLD_MS
+    private var spareMs = QuietMoment.SPARE_MS
 
     /** An update of Advanced, told by Android while the tunnel runs, has the routes halved before it ends this process ([TunnelRoutes]). */
     private val update by lazy { UpdateComing(::sessionOf, SystemClock::elapsedRealtime) }
@@ -2405,6 +2504,71 @@ class NetworkVpnService : VpnService() {
         } catch (e: RuntimeException) {
             Log.w(TAG, "Android tells of no installs here", e)
         }
+    }
+
+    /**
+     * The looks at whether Android's filter holds Advanced itself ([OwnFilter]); whether one waits for a network; whether the last
+     * said that it does; whether the user was told in this run; how many were answered in it, and the last answer, for the dump. Main
+     * thread only.
+     */
+    private val ownFilterLook = Any()
+    private var ownFilterWaits = false
+    private var ownFilterHeld = false
+    private var ownFilterTold = false
+    private var ownFilterAsked = 0
+    private var ownFilterSaid: OwnFilter.Said? = null
+
+    private fun askOwnFilterLater() {
+        ownFilterAsked = 0
+        ownFilterSaid = null
+        val stands = Notices.shown(this, Notices.Kind.CUT_OFF)
+        if (!OwnFilter.asks(Build.VERSION.SDK_INT, sinceInstall(), SystemClock.elapsedRealtime(), stands)) return
+        for (at in OwnFilter.AT_MS) main.postDelayed(::askOwnFilter, ownFilterLook, at)
+    }
+
+    private fun askOwnFilter() {
+        if (!active) return
+        val network = current
+        ownFilterWaits = network == null
+        if (network == null) return
+        measuring.execute {
+            val said = ownFilterOn(network)
+            main.post { if (active) ownFilterSays(said) }
+        }
+    }
+
+    private fun ownFilterSays(said: OwnFilter.Said) {
+        ownFilterAsked++
+        ownFilterSaid = said
+        val again = ownFilterHeld
+        ownFilterHeld = said == OwnFilter.Said.HELD
+        val shown = OwnFilter.notice(said, again, ownFilterTold, silent = TunnelState.leavesNoTrace)
+        shown?.let { Notices.show(this, Notices.Kind.CUT_OFF, it) }
+        ownFilterTold = OwnFilter.told(ownFilterTold, shown, reaches = Notices.reach(this))
+        if (ownFilterHeld && !again) main.postDelayed(::askOwnFilter, ownFilterLook, OwnFilter.AGAIN_MS)
+    }
+
+    /** What the phone says of it on [network], by IPv4, or by IPv6 where that cannot tell, as on a network without IPv4. */
+    private fun ownFilterOn(network: Network): OwnFilter.Said {
+        val beneath = connectivity.getLinkProperties(network)?.interfaceName?.let(Os::if_nametoindex) ?: 0
+        for (v4 in listOf(true, false)) {
+            val said = try {
+                val socket = Os.socket(if (v4) OsConstants.AF_INET else OsConstants.AF_INET6, OsConstants.SOCK_DGRAM, OsConstants.IPPROTO_UDP)
+                try {
+                    // Into the tunnel it would come back by the one interface that the filter lets in.
+                    network.bindSocket(socket)
+                    ParcelFileDescriptor.dup(socket).use { OwnFilter.Said.of(Engine.nativeOwnFilter(it.fd, v4, beneath)) }
+                } finally {
+                    Os.close(socket)
+                }
+            } catch (e: ErrnoException) {
+                OwnFilter.Said.UNKNOWN
+            } catch (e: IOException) {
+                OwnFilter.Said.UNKNOWN
+            }
+            if (said != OwnFilter.Said.UNKNOWN) return said
+        }
+        return OwnFilter.Said.UNKNOWN
     }
 
     /** When this run's tunnel came up, by the time since boot. */
@@ -2546,7 +2710,14 @@ class NetworkVpnService : VpnService() {
         settingsReleasing = false
         main.removeCallbacksAndMessages(settingsRetry)
         main.removeCallbacksAndMessages(soundCheck)
-        halvedAt = null
+        main.removeCallbacksAndMessages(ownFilterLook)
+        ownFilterWaits = false
+        ownFilterHeld = false
+        ownFilterTold = false
+        Notices.show(this, Notices.Kind.CUT_OFF, false)
+        wholeSince = null
+        wholeMay = null
+        main.removeCallbacksAndMessages(halvesLook)
         getSystemService(android.app.AlarmManager::class.java)?.cancel(lookAsk)
         packageManager.packageInstaller.unregisterSessionCallback(installs)
         gaps.cancel()
@@ -2915,11 +3086,9 @@ class NetworkVpnService : VpnService() {
         val shown = (getSystemService(android.app.NotificationManager::class.java)?.activeNotifications.orEmpty())
             .any { it.id == org.visadahyu.datapavan.network.summary.SummaryNotice.ID }
         writer.println("summary ${org.visadahyu.datapavan.setup.Setup.read(this).summary.name.lowercase()} shown $shown")
-        // The encrypted resolver's way now (W8, part 1); release builds only its kind, never which resolver.
-        Engine.nativeDnsStatus().lineSequence().filter { it.isNotBlank() }.forEach { line ->
-            val shown = if (debuggable || !line.startsWith("way ")) line else "way " + line.removePrefix("way ").substringBefore(' ')
-            writer.println("dns-$shown")
-        }
+        // The encrypted resolver's state (W8, part 1), which names its ways: debug builds alone come here, a release build
+        // returned above with [ServiceDump.releaseLines].
+        Engine.nativeDnsStatus().lineSequence().filter { it.isNotBlank() }.forEach { writer.println("dns-$it") }
         writer.println("dns-notify ${if (org.visadahyu.datapavan.network.dns.DnsSettings.of(this).notify) "on" else "off"}")
         writer.println("addresses ${addresses.name} ${addresses.tun4} ${addresses.dns4} ${addresses.tun6} ${addresses.dns6}")
         writer.println("mtu $mtu first-hop ${firstHops.first ?: "-"} ${firstHops.second ?: "-"}")
@@ -2942,6 +3111,13 @@ class NetworkVpnService : VpnService() {
             // asked below changes them.
             writer.println("left-out-turn ${leftOutTurn.word} waits ${LeftOut.of(this).apps != leftOutTaken}")
             writer.println("routes ${if (setup?.wholeRoutes == false) "halves" else "whole"}")
+            writer.println("quiet-moment ${if (quiet == null) "none" else "looked-for"}")
+            // Whether Android's filter holds Advanced itself, as its own test last said; `own-filter-ask` has it asked now.
+            writer.println("own-filter asked $ownFilterAsked said ${ownFilterSaid?.word ?: "-"} notice ${Notices.shown(this, Notices.Kind.CUT_OFF)}")
+            if ("own-filter-ask" in args.orEmpty()) {
+                main.post(::askOwnFilter)
+                writer.println("own-filter-ask asked")
+            }
             val stretches = Stretches.told.value
             writer.println("stretches ${stretches.stretches.size + stretches.dropped}")
             for (one in stretches.stretches) writer.println("stretch ${one.why.name.lowercase()} ${one.lasted ?: "-"}")
@@ -2988,6 +3164,12 @@ class NetworkVpnService : VpnService() {
                     lookAtHalves()
                 }
                 writer.println("routes-told $ms")
+            }
+            // For how many ms every app is spared, in place of ten minutes, from the next wait on.
+            args.orEmpty().indexOf("quiet-spare").takeIf { it >= 0 }?.let { at ->
+                val ms = args?.getOrNull(at + 1)?.toLongOrNull() ?: QuietMoment.SPARE_MS
+                main.post { spareMs = ms }
+                writer.println("quiet-spare $ms")
             }
             if ("routes-whole" in args.orEmpty()) {
                 main.post {
@@ -4258,8 +4440,8 @@ class NetworkVpnService : VpnService() {
         /** The tunnel's return by itself ([Return]). */
         const val ACTION_RETURN = "org.visadahyu.datapavan.network.RETURN"
 
-        /** Android's alarm for the routes in halves ([wholeRoutesLater]). */
-        private const val ACTION_LOOK_AT_HALVES = "org.visadahyu.datapavan.network.LOOK_AT_HALVES"
+        /** For how long the alarm for the routes in halves holds the phone awake ([LookAtHalves]): a quiet moment, and the look before it. */
+        private const val AWAKE_MS = (QuietMoment.SECONDS + 3) * 1_000L
 
         /** From this share of a session's progress on Android itself installs it (`PackageInstallerSession`, Android 10 to 16). */
         private const val INSTALLING = 0.8f

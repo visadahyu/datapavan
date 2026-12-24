@@ -48,11 +48,7 @@ adb shell appops set "$PKG" ACTIVATE_VPN allow
 adb shell am force-stop "$PKG"
 # A new tunnel is a new network, with a cache of its own: names looked up before do not count.
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do
-    vpns=$(adb shell dumpsys connectivity | tr -d '\r')
-    vpn_owned_by "$NETWORK_UID" "$vpns" && break
-    sleep 1
-done
+within 25 vpn_is_up "$PKG" || { echo "the network part's tunnel did not come up: $VPN_READ" >&2; exit 1; }
 sleep 2
 echo "android sdk $SDK, resolver module ${RESOLV:-none}, network uid $NETWORK_UID"
 

@@ -58,14 +58,15 @@ The steps stay here for the day a key must be replaced. Step 4 was done on the s
 
 ## Once, before 0.2.0: Advanced's key, the backups and Play's keys
 
-From 0.2.0 each edition has a signing key of its own, every key is copied onto encrypted backup sticks (step 8; backup 1
-is not made yet on 2026-12-11, and 0.2.1 is signed before it at the maintainer's word of 2026-12-11, as 0.2.0 was to be,
-so until then each key has one copy), a rotation is rehearsed before it is needed ([ADR 0049](decisions/0049-signing-keys-of-the-editions.md)), and
-Basic's bundle for Google Play carries a code transparency file
-([ADR 0057](decisions/0057-code-transparency-on-google-play.md)). These steps need the maintainer in person and the
-offline system, in the strategy repository's start files, one command each. Bundletool's jars go to stick A beside the
-JDK (`scripts/bundletool.sh --copy`), with their hashes. Every new passphrase is six random words or more, written on
-paper, never typed on an online computer; no dice and no printed word list (the maintainer, 2026-12-05).
+From 0.2.0 each edition has a signing key of its own, every key is copied onto encrypted backup sticks (step 8; backup
+1 is not made yet on 2026-12-24; 0.2.1 was signed before it, at the maintainer's word of 2026-12-11, and it is planned
+for the offline session that signs 0.2.2, so until then each key has one copy), a rotation is rehearsed before it is
+needed ([ADR 0049](decisions/0049-signing-keys-of-the-editions.md)), and Basic's bundle for Google Play carries a code
+transparency file ([ADR 0057](decisions/0057-code-transparency-on-google-play.md)). These steps need the maintainer in
+person and the offline system, in the strategy repository's start files, one command each. Bundletool's jars go to
+stick A beside the JDK (`scripts/bundletool.sh --copy`), with their hashes. Every new passphrase is six random words
+or more, written on paper, never typed on an online computer; no dice and no printed word list (the maintainer,
+2026-12-05).
 
 5. **Play's upload key and the code transparency key** (ADR 0031, ADR 0057), in one session, on Basic's key stick
    beside Basic's other keys, each with its own passphrase:
@@ -131,7 +132,7 @@ paper, never typed on an online computer; no dice and no printed word list (the 
 10. **The rotation rehearsal**, a gate of 0.2.0 and of every release after a change to these procedures:
     `scripts/release-rehearsal.sh --rotate`, with throwaway keys, both editions, on the Android 10, 12 and 13
     emulators and the newest one. Its result and date go into "The rotation rehearsal" below.
-11. **Before 0.2.2: the Sigsum submit key** ([ADR 0062](decisions/0062-transparency-log-of-releases.md), decision 2,
+11. **Before 0.3.0: the Sigsum submit key** ([ADR 0062](decisions/0062-transparency-log-of-releases.md), decision 2,
     to be built in DESIGN §13.3's BH9). An Ed25519 key of its own, made offline on Basic's key stick in a signing
     session, never an APK key, the data key or the code transparency key, its public key published and pinned in both
     editions' code in the release commit, and the backups written again with it (`ceremony.sh --backup --reformat`).
@@ -300,7 +301,7 @@ paper, never typed on an online computer; no dice and no printed word list (the 
 
    On `dp-api30`, put Basic's signed APK through `INSTALL_ABI=armeabi-v7a scripts/smoke.sh <apk>` and
    `verify-shortcuts.sh`.
-8. **Publish.** From 0.2.2 (ADR 0062, BH9), first the transparency log: the requests signed offline in step 5, after
+8. **Publish.** From 0.3.0 (ADR 0062, BH9), first the transparency log: the requests signed offline in step 5, after
    the APKs (`sigsum-submit -k`, one for each signed APK, the data pack and `notes.txt`), leave with the signed files;
    on the main system `transparency/published.tsv` gains their rows in a commit before the submission, so that the
    monitor never meets the project's own entry first; then the requests are submitted from an online computer, each
@@ -314,9 +315,16 @@ paper, never typed on an online computer; no dice and no printed word list (the 
    both signed APKs, the data pack, the notes, their signature, `SHA256SUMS`, and the two editions' SBOMs from the
    tag run (`datapavan-basic-<version>.cdx.json`, `datapavan-advanced-<version>.cdx.json`; ADR 0039, gate 5) on
    GitHub Releases under the tag `v<version>`, and under `download/` on the website, where `site/hugo.toml` names the
-   current APKs, their hashes, sizes, tag and `release_code`, whose store changelog the download section shows. That
+   current APKs, their hashes, sizes, tag and `release_code`, whose store changelog the download section shows. In the
+   same commit the pages that say what Datapavan does beside others are brought to the new release, in all eight languages
+   (the maintainer, 2026-12-23: always, with every release): `site/content/compare/` (each cell of the two Datapavan columns,
+   "Where Datapavan is behind", and the version in the table's last row) and `site/content/what-apps-send/`; the page
+   `/genuine-vpn/` follows `data/app-signers/` by itself. `scripts/check-truth.py` fails while the comparison names another
+   version than the website offers. The other makers' columns are read again when their tools changed much, and at least every
+   six months. That
    commit's message names the build it replaces, the `build` line of the live site's `/version.txt` read before the
-   deploy, so that a withdrawal can find it from public sources ("Withdrawing a release"). The
+   deploy, so that a withdrawal can find it from public sources ("Withdrawing a release"). After the deploy, open
+   `https://datapavan.org/your-number/`: the app's page on the number and the SIM names that address for its sources. The
    tag was pushed in step 5. It is not signed, since none of the offline keys can sign a Git tag. The
    signed notes name the commit, so a tag moved later no longer matches them: compare with
    `git rev-parse v<version>^{commit}`. A key for tags can be added later, if `git verify-tag` should work too.
@@ -371,8 +379,9 @@ made as "Every release" says. A key that leaked is "Rotating a key", step 6, not
   maintainer's own, as their accounts are.
 - **The notice,** written in advance in [withdrawal-notice.md](withdrawal-notice.md): a copy filled in with the
   edition, the version, the date, the reason in plain words and what to do, before any step below, so that every
-  channel says the same. For an edition with no earlier release, such as Datapavan Advanced 0.2.1, there is nothing to
-  go back to: the notice says to uninstall it, and what that deletes. It is not signed, since the notes key needs an
+  channel says the same. For an edition with no earlier release, as Datapavan Advanced 0.2.1 was, there is nothing to
+  go back to, and for Datapavan Advanced 0.2.2 the release before it has the weaknesses that 0.2.2 repairs: the notice
+  says to uninstall it, and what that deletes. It is not signed, since the notes key needs an
   offline boot and the notice must not wait for one; it names the version, whose signed notes stay published.
 - **GitHub Releases:** the notice goes at the top of the release's text, and the withdrawn edition's APK is taken off
   it; the signed notes, their signature and `SHA256SUMS` stay, so that an installed copy can still be checked. When

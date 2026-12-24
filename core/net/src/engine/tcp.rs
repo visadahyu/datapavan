@@ -12,7 +12,7 @@ use super::resolver::{TcpLookups, connect_lookups};
 use super::unnamed::LookupRoute;
 use super::upstream::{connect_tcp, local_refused, owner};
 use super::{Counters, Ech, Flow, Loop, NamedBy, Opened, Outcome, Shared, is_unreachable, lock};
-use crate::nat::{Listener, Lookup, Nat};
+use crate::nat::{Judged, Listener, Lookup, Nat, Owned, Ticket, Way};
 use crate::packet;
 use crate::packet::{ACK, Packet, RST, SYN, TCP, Unreachable};
 use crate::standins::is_stand_in;
@@ -26,7 +26,8 @@ use std::os::fd::AsFd;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::io::{AsyncReadExt, AsyncWriteExt, Interest};
+use tokio::net::tcp::ReadHalf;
 use tokio::net::{TcpListener, TcpSocket, TcpStream};
 use tokio::sync::Notify;
 use zeroize::Zeroizing;
@@ -172,12 +173,18 @@ impl Loop {
         {
             return;
         }
+        // Opened past the tunnel, in a moment in which the app was out of it: Android keeps such a connection on the address it began
+        // with and sends the rest of it in here, where nothing knows its beginning. A reset, as below for one that the engine does
+        // not know, so that the app opens a new one as soon as it sends again: without an answer it hung until the app gave it up,
+        // as until 2026-12-23 (ADR 0034).
         if parsed.source.ip() != tun {
             Counters::add(&self.shared.counters.skipped, 1);
+            self.reset(packet, parsed, flags).await;
             return;
         }
         let syn = flags & SYN != 0 && flags & ACK == 0;
-        let lookup = lock(&self.nat).lookup(parsed.source, parsed.destination, syn, now);
+        let first = syn.then(|| packet::tcp_sequence(packet, parsed));
+        let lookup = lock(&self.nat).lookup(parsed.source, parsed.destination, first, now);
         match lookup {
             Lookup::Open { port, to, relayed } if relayed || to == listener => {
                 let bytes = lock(&self.shared.wire).get(&port).cloned();
@@ -186,6 +193,11 @@ impl Loop {
                     let _segment = super::packettrace::Segment::of(packet, parsed);
                     bytes.up(&self.shared, 0, packet.len());
                 }
+                // The kernel's own answer to the listener's SYN-ACK: the app closed its socket before its server
+                // answered, and no packet said so then. Read before the rewriting, and passed on, so that the
+                // listener forgets the connection too.
+                let left = flags & (RST | ACK) == RST
+                    && lock(&self.nat).left_unopened(port, packet::tcp_sequence(packet, parsed));
                 // To the listener the connection was rewritten to: a relayed one stays on its port
                 // when a listener is bound anew.
                 if packet::set_ends(
@@ -197,6 +209,11 @@ impl Loop {
                 .is_some()
                 {
                     self.send(packet).await;
+                }
+                if left {
+                    self.tcp_parts().reset_before_the_relay(port, now, None);
+                } else if flags & RST != 0 {
+                    lock(&self.nat).reset_by_app(port);
                 }
             }
             // Rewritten to a listener that is gone, and never handed to the relay: never rewritten to
@@ -210,39 +227,32 @@ impl Loop {
                 } else {
                     Outcome::Failed
                 };
-                self.reset_before_the_relay(port, now, Some(saw));
+                self.tcp_parts()
+                    .reset_before_the_relay(port, now, Some(saw));
                 self.reset(packet, parsed, flags).await;
             }
             // No listener now: refused at once, as Android's stack refuses a SYN no listener takes,
             // and a listener bound again at once rather than at the end of its pause. While any app goes
             // through a WireGuard tunnel, whose connections need no listener, the route decides first
             // (`open` refuses a direct one there the same way).
-            Lookup::New(port) if listener.port == 0 && !self.shared.tunnels.any() => {
-                lock(&self.nat).release(port);
+            Lookup::New(ticket) if listener.port == 0 && !self.shared.tunnels.any() => {
+                lock(&self.nat).release(ticket);
                 listening.want();
                 self.reset(packet, parsed, flags).await;
             }
-            Lookup::New(port) => {
-                // As many connections as allowed wait for their servers: this SYN is dropped, as by a
-                // full queue, and its port freed at once, since it never reached Android's stack. The
-                // app's stack sends it again, by then perhaps with room (ADR 0044, decision 3).
+            Lookup::New(ticket) => begin(self.tcp_parts(), (packet.to_vec(), *parsed), ticket),
+            // Another socket's SYN on the ends of an open connection: Android is asked whose they are now.
+            // With as many questions and connections waiting as allowed, the SYN is dropped, and its app sends it again.
+            Lookup::Another(ticket) => {
                 let Some(waiting) = Waiting::take(&self.shared) else {
-                    lock(&self.nat).release(port);
+                    lock(&self.nat).unasked(ticket);
                     Counters::add(&self.shared.counters.tcp_refused, 1);
                     return;
                 };
-                let held = Held {
-                    packet: packet.to_vec(),
-                    parsed: *parsed,
-                    port,
-                };
-                super::spawn_task(open(
-                    held,
+                super::spawn_task(judge(
+                    Held::new((packet.to_vec(), *parsed), ticket),
                     waiting,
-                    Arc::clone(&self.tun),
-                    Arc::clone(&self.shared),
-                    Arc::clone(&self.nat),
-                    Arc::clone(&self.pending),
+                    self.tcp_parts(),
                 ));
             }
             // A SYN sent again while the server has not answered: the held one goes on.
@@ -307,7 +317,7 @@ impl Loop {
                 bytes.down(&self.shared, 0, packet.len());
             }
             if reset && !entry.relayed {
-                self.reset_before_the_relay(port, now, None);
+                self.tcp_parts().reset_before_the_relay(port, now, None);
             }
             self.send(packet).await;
         }
@@ -315,11 +325,14 @@ impl Loop {
     }
 
     /// Resets the app's end of a connection the engine cannot carry, as a real stack answers a
-    /// segment of a connection it does not have (RFC 9293 3.10.7.1): a SYN with a reset that
-    /// acknowledges it, so that the app reads "refused", and any other segment but a reset with one
-    /// whose sequence number is the segment's acknowledgement, which the app takes.
+    /// segment of a connection it does not have (RFC 9293 3.10.7.1): a reset with nothing, whatever
+    /// else it carries; a SYN with a reset that acknowledges it, so that the app reads "refused"; and
+    /// any other segment with one whose sequence number is the segment's acknowledgement, which the
+    /// app takes.
     async fn reset(&self, packet: &[u8], parsed: &Packet, flags: u8) {
-        let reset = if flags & SYN != 0 && flags & ACK == 0 {
+        let reset = if flags & RST != 0 {
+            None
+        } else if flags & SYN != 0 && flags & ACK == 0 {
             let sequence = packet::tcp_sequence(packet, parsed);
             packet::tcp_reset(
                 parsed.destination,
@@ -327,7 +340,7 @@ impl Loop {
                 0,
                 Some(sequence.wrapping_add(1)),
             )
-        } else if flags & RST == 0 && flags & ACK != 0 {
+        } else if flags & ACK != 0 {
             let ack = packet::tcp_acknowledgement(packet, parsed);
             packet::tcp_reset(parsed.destination, parsed.source, ack, None)
         } else {
@@ -338,6 +351,27 @@ impl Loop {
         }
     }
 
+    /// What the tasks of its connections work with.
+    pub(super) fn tcp_parts(&self) -> Parts {
+        Parts {
+            tun: Arc::clone(&self.tun),
+            shared: Arc::clone(&self.shared),
+            nat: Arc::clone(&self.nat),
+            pending: Arc::clone(&self.pending),
+        }
+    }
+}
+
+/// What a task of an app's connection works with: the tunnel, the engine's state, the table of connections, and those
+/// whose server has accepted.
+pub(super) struct Parts {
+    pub(super) tun: Arc<Tun>,
+    pub(super) shared: Arc<Shared>,
+    nat: Arc<Mutex<Nat>>,
+    pending: Pending,
+}
+
+impl Parts {
     /// A connection its listener never handed to the relay ended: Android's stack reset it, as when
     /// the listener it waited in stopped listening, as Android's netd makes it when it destroys the
     /// sockets on the tunnel's address (ADR 0044, unit 12b), or when no listener took its SYN; or the
@@ -347,7 +381,9 @@ impl Loop {
     /// forgotten, and the flow ended in the log: as opened when Android's stack reset it, as a relayed
     /// connection a peer resets is, and with `saw`, what the app saw, when the engine reset it itself
     /// (third round, nit 2). One the accept loop has taken already is the relay's to end, as any
-    /// connection that fails.
+    /// connection that fails. Also a connection whose app closed its socket before its server answered, and one that
+    /// gives way to another socket's on its ends (ADR 0044, "A port an app lets go"): until the sweep it would else take
+    /// the next app's SYN on those ends.
     fn reset_before_the_relay(&self, port: u16, now: Instant, saw: Option<Outcome>) {
         let Some(upstream) = lock(&self.pending).remove(&port) else {
             return;
@@ -366,15 +402,128 @@ impl Loop {
 struct Held {
     packet: Vec<u8>,
     parsed: Packet,
-    port: u16,
+    /// Its entry in the table, which another socket's SYN on the same ends takes the place of.
+    ticket: Ticket,
+    /// Its flow's number in the log, for what is begun for it before it has one.
+    flow: FlowNumber,
 }
 
-/// One of the places for a connection waiting for its server, given back when it is dropped.
-struct Waiting(Arc<Shared>);
+/// A flow's number in the log once it has one, 0 until then: shared with what is begun for the flow before, as the
+/// forwarder's stage, which must never find the flow by its ends alone: another may hold them by then.
+pub(super) type FlowNumber = Arc<AtomicU64>;
+
+impl Held {
+    fn new((packet, parsed): (Vec<u8>, Packet), ticket: Ticket) -> Self {
+        Self {
+            packet,
+            parsed,
+            ticket,
+            flow: FlowNumber::default(),
+        }
+    }
+}
+
+/// Opens the connection of a SYN the table did not know, in a task of its own. With as many connections as allowed
+/// waiting for their servers, the SYN is dropped, as by a full queue, and its port freed at once, since it never reached
+/// Android's stack. The app's stack sends it again, by then perhaps with room (ADR 0044, decision 3).
+fn begin(parts: Parts, syn: (Vec<u8>, Packet), ticket: Ticket) {
+    let Some(waiting) = Waiting::take(&parts.shared) else {
+        lock(&parts.nat).release(ticket);
+        Counters::add(&parts.shared.counters.tcp_refused, 1);
+        return;
+    };
+    super::spawn_task(open(Held::new(syn, ticket), waiting, parts));
+}
+
+/// The way a connection of the app `uid` to `destination` goes now, as [`upstream`] sends it.
+pub(super) fn way_now(shared: &Shared, uid: Option<u32>, destination: SocketAddr) -> Way {
+    let route = match shared.lookup_route(uid, TCP, destination) {
+        // The engine's own answers to lookups go out as a direct connection does.
+        Some(LookupRoute::Encrypted(_) | LookupRoute::Tunnel(_)) => return Way::Direct,
+        // As `upstream` has it: a lookup of no app is refused where its way would be the tool.
+        Some(LookupRoute::Route(Route::Tool(_))) => return Way::Nowhere,
+        Some(LookupRoute::Route(route)) => route,
+        None => shared.tcp_route(uid, destination),
+    };
+    match route {
+        Route::Direct => Way::Direct,
+        Route::Tool(_) => Way::Tool,
+        Route::Tunnel(t) => Way::Tunnel(t),
+        Route::Refused => Way::Nowhere,
+    }
+}
+
+/// Another socket's SYN, `held`, on the ends of a connection whose server has accepted, or whose relay is over: Android
+/// is asked whose the ends are now, off the event loop, while that connection goes on. Where they are its app's still, by
+/// the same way, the SYN goes on in it, as it always did: that app may be alive, and the SYN another socket's. Else its app
+/// is gone: it ends, and the SYN begins a connection of its own, by its own app's way.
+///
+/// `waiting` is its place among the connections that wait, held for the question alone: the connection it may begin takes
+/// one of its own ([`begin`]).
+async fn judge(mut held: Held, waiting: Waiting, parts: Parts) {
+    let (app, destination) = (held.parsed.source, held.parsed.destination);
+    let uid = owner(&parts.shared, TCP, app, destination).await;
+    drop(waiting);
+    let way = way_now(&parts.shared, uid, destination);
+    let port = held.ticket.port;
+    let now = Instant::now();
+    let judged = lock(&parts.nat).judged(held.ticket, Owned { uid, way });
+    let listener = parts.shared.listener(app.is_ipv4()).now();
+    let relayed = match judged {
+        Judged::Same { to, .. } if to == listener => {
+            let (tun, fake) = parts.shared.ends(app.is_ipv4());
+            if packet::set_ends(
+                &mut held.packet,
+                &held.parsed,
+                SocketAddr::new(fake, port),
+                SocketAddr::new(tun, to.port),
+            )
+            .is_some()
+                && parts.tun.send(&held.packet).await.is_ok()
+            {
+                Counters::add(&parts.shared.counters.packets_out, 1);
+            }
+            return;
+        }
+        // Its app's still, but rewritten to a listener that is gone, whose port another app may hold (`Listening`): the SYN
+        // never goes there, and begins a connection of its own.
+        Judged::Same { relayed, .. } | Judged::Another { relayed } => Some(relayed),
+        Judged::Gone => None,
+    };
+    match relayed {
+        Some(false) => parts.reset_before_the_relay(port, now, None),
+        // Its flow ends in the log once its linger is over, as any relayed one's.
+        Some(true) => {
+            lock(&parts.nat).remove(port, now);
+            lock(&parts.shared.wire).remove(&port);
+        }
+        None => {}
+    }
+    anew(parts, (held.packet, held.parsed));
+}
+
+/// Another socket's SYN whose ends are free now begins its connection. Where the table gives it none, it is dropped, and its
+/// app sends it again. So it is where a third socket's connection began on the ends while Android was asked: this SYN is
+/// older than that one, and most likely its socket is gone.
+pub(super) fn anew(parts: Parts, (packet, parsed): (Vec<u8>, Packet)) {
+    let (app, destination) = (parsed.source, parsed.destination);
+    if lock(&parts.nat).taken(app, destination) || parts.shared.tunnels.carries(app, destination) {
+        return;
+    }
+    let first = packet::tcp_sequence(&packet, &parsed);
+    let lookup = lock(&parts.nat).lookup(app, destination, Some(first), Instant::now());
+    if let Lookup::New(ticket) = lookup {
+        begin(parts, (packet, parsed), ticket);
+    }
+}
+
+/// One of the places for a connection waiting for its server, or for a question about another socket's SYN, given back when
+/// it is dropped.
+pub(super) struct Waiting(Arc<Shared>);
 
 impl Waiting {
-    /// A place, if fewer than `Limits::tcp_waiting` connections wait now.
-    fn take(shared: &Arc<Shared>) -> Option<Self> {
+    /// A place, if fewer than `Limits::tcp_waiting` wait now.
+    pub(super) fn take(shared: &Arc<Shared>) -> Option<Self> {
         let cap = shared.limits.tcp_waiting;
         shared
             .tcp_waiting
@@ -395,24 +544,31 @@ impl Drop for Waiting {
 #[allow(clippy::too_many_lines)]
 /// Opens the upstream connection for a held SYN; `_waiting` holds its place until the server has
 /// answered or failed, and so does its place in its app's share.
-async fn open(
-    mut held: Held,
-    _waiting: Waiting,
-    tun: Arc<Tun>,
-    shared: Arc<Shared>,
-    nat: Arc<Mutex<Nat>>,
-    pending: Pending,
-) {
+///
+/// Another socket's SYN on the same ends may take its place meanwhile (ADR 0044, "A port an app lets go"): its app had
+/// closed its socket. Then it is an orphan. What left the phone for it is recorded under its own app, its server's
+/// connection is reset, and it does nothing else: no answer to ends that are another socket's now, no flow in a tunnel
+/// there, and no port freed that is another connection's. It keeps its places until its server answered or failed, so
+/// that an app that opens and closes in a loop fills its own share alone.
+async fn open(mut held: Held, _waiting: Waiting, parts: Parts) {
+    let Parts {
+        tun,
+        shared,
+        nat,
+        pending,
+    } = parts;
     let (app, destination) = (held.parsed.source, held.parsed.destination);
-    let Some((uid, upstream, _share, via, tunnel, proxied)) =
-        upstream(&shared, app, destination).await
-    else {
-        return refused(&held, &shared, &nat);
+    let (uid, upstream, _share, via, tunnel, proxied) = match upstream(&shared, &held, &nat).await {
+        Ok(upstreamed) => upstreamed,
+        Err(Unopened::Share) => return refused(&held, &shared, &nat),
+        Err(Unopened::Replaced) => return,
     };
     // Through a WireGuard tunnel (W7): no upstream connection, and the SYN never reaches Android's stack.
     // Its packets go into the tunnel, its own TCP end to end with the server.
     if let Some(t) = tunnel {
-        lock(&nat).release(held.port);
+        if !lock(&nat).release(held.ticket) {
+            return;
+        }
         if let Some(answer) =
             super::tunnels::open_tcp(&shared, (uid, t), (held.packet, held.parsed))
             && tun.send(&answer).await.is_ok()
@@ -459,6 +615,7 @@ async fn open(
         uid,
         dns_held_until: held_until,
     };
+    held.flow.store(id, Ordering::Release);
     // Recorded the way it was routed, not by the chain as it is now (review b3 of W5's second part, R2).
     let bytes = shared.record_via(
         Flow {
@@ -495,6 +652,22 @@ async fn open(
     if sniffs {
         shared.proxies_opened(&opened, dns_name.as_deref());
     }
+    if !lock(&nat).holds(held.ticket) {
+        if let Ok(stream) = upstream {
+            let _ = stream.set_zero_linger();
+            drop(stream);
+            shared.finish_closed(id);
+        }
+        return;
+    }
+    let owned = Owned {
+        uid,
+        way: if via.is_some() {
+            Way::Tool
+        } else {
+            Way::Direct
+        },
+    };
     let answer = match upstream {
         Ok(stream) if listener.port == 0 => {
             // No listener now, as when its port was taken and none can be bound: the app is refused,
@@ -502,7 +675,7 @@ async fn open(
             // may hold (`Listening`). A listener is bound again at once.
             let _ = stream.set_zero_linger();
             drop(stream);
-            lock(&nat).release(held.port);
+            lock(&nat).release(held.ticket);
             listening.want();
             let sequence = packet::tcp_sequence(&held.packet, &held.parsed);
             packet::tcp_reset(destination, app, 0, Some(sequence.wrapping_add(1)))
@@ -511,12 +684,12 @@ async fn open(
             &mut held,
             stream,
             (opened, bytes),
-            listener,
+            (listener, owned),
             (&shared, &nat, &pending),
         ),
         Err(_) => {
             // The SYN never reached Android's stack, so no old connection can linger on the port.
-            lock(&nat).release(held.port);
+            lock(&nat).release(held.ticket);
             if matches!(outcome, Outcome::Refused | Outcome::Blocked) {
                 let sequence = packet::tcp_sequence(&held.packet, &held.parsed);
                 packet::tcp_reset(destination, app, 0, Some(sequence.wrapping_add(1)))
@@ -538,35 +711,31 @@ fn rewritten(
     held: &mut Held,
     stream: TcpStream,
     (opened, bytes): (Opened, Option<Arc<FlowBytes>>),
-    listener: Listener,
+    (listener, owned): (Listener, Owned),
     (shared, nat, pending): (&Shared, &Mutex<Nat>, &Pending),
 ) -> Option<Vec<u8>> {
+    let port = held.ticket.port;
     if let Some(bytes) = &bytes {
         #[cfg(feature = "lab-trace")]
         let _segment = super::packettrace::Segment::of(&held.packet, &held.parsed);
         bytes.up(shared, 0, held.packet.len());
-        lock(&shared.wire).insert(held.port, Arc::clone(bytes));
+        lock(&shared.wire).insert(port, Arc::clone(bytes));
     }
     lock(pending).insert(
-        held.port,
+        port,
         Upstream {
             stream,
             opened,
             bytes,
         },
     );
-    lock(nat).open(held.port, listener);
-    let at = shared.addresses;
-    let (fake, tun_ip) = if held.parsed.source.is_ipv4() {
-        (IpAddr::V4(at.fake4), IpAddr::V4(at.tun4))
-    } else {
-        (IpAddr::V6(at.fake6), IpAddr::V6(at.tun6))
-    };
+    lock(nat).open(held.ticket, listener, owned);
+    let (tun_ip, fake) = shared.ends(held.parsed.source.is_ipv4());
     let parsed = held.parsed;
     packet::set_ends(
         &mut held.packet,
         &parsed,
-        SocketAddr::new(fake, held.port),
+        SocketAddr::new(fake, port),
         SocketAddr::new(tun_ip, listener.port),
     )
     .map(|()| std::mem::take(&mut held.packet))
@@ -575,7 +744,11 @@ fn rewritten(
 /// The app of a held SYN, as Android names it, and the connection to its server, with the place it
 /// took in its app's share of the waiting connections (ADR 0044, decision 3): a connection still
 /// waiting for its server once Android has named its app takes one, held until the server answered or
-/// failed. `None` when the app holds its whole share: then nothing of it has left the phone.
+/// failed. [`Unopened`] when the app holds its whole share, or another socket took the connection's place before Android
+/// answered: then nothing of it has left the phone.
+///
+/// Android says who holds the ends when it is *asked*. Once another socket's SYN took the connection's place, that answer
+/// is the other's app: a connection of which something left the phone is then recorded under no app, never under that one.
 ///
 /// Android is asked first, and the place taken before anything leaves, wherever the app could hold its
 /// whole share: through the chain, to a stand-in, and once more than a share's worth of connections
@@ -593,9 +766,11 @@ fn rewritten(
 #[allow(clippy::too_many_lines)]
 async fn upstream(
     shared: &Arc<Shared>,
-    app: SocketAddr,
-    destination: SocketAddr,
-) -> Option<Upstreamed> {
+    held: &Held,
+    nat: &Mutex<Nat>,
+) -> Result<Upstreamed, Unopened> {
+    let (app, destination) = (held.parsed.source, held.parsed.destination);
+    let replaced = || !lock(nat).holds(held.ticket);
     // DNS over TCP to the network part's address goes the way the app's lookups go, once the network part's encrypted
     // resolver is set: at port 53 to the engine's own listener of it, at any other port (853, Android's opportunistic
     // DNS over TLS, among them) refused, so that Android asks on port 53 (W8, part 1, point 9).
@@ -636,9 +811,12 @@ async fn upstream(
         // directly, nor one its app's share may refuse, nor one of an app the network part did not name, which may be
         // a routed app installed again, nor one tracker blocking may refuse.
         let uid = owner(shared, TCP, app, destination).await;
-        let share = shared.tcp_shares.take(uid).ok()?;
+        if replaced() {
+            return Err(Unopened::Replaced);
+        }
+        let share = shared.tcp_shares.take(uid).map_err(|_| Unopened::Share)?;
         if let Some(entry) = blocked_before(shared, uid, destination) {
-            return Some((
+            return Ok((
                 uid,
                 Err(Blocked::error(entry)),
                 Some(share),
@@ -679,16 +857,17 @@ async fn upstream(
                 // the encrypted resolver (decision 5).
                 LookupRoute::Route(Route::Direct) => {
                     let (upstream, proxied) =
-                        beneath::finish(shared, direct(uid).await, uid, (app, destination)).await;
+                        beneath::finish(shared, direct(uid).await, uid, (&held.flow, destination))
+                            .await;
                     (upstream, None, proxied)
                 }
             };
-            return Some((uid, upstream, Some(share), None, tunnel, proxied));
+            return Ok((uid, upstream, Some(share), None, tunnel, proxied));
         }
         if shared.is_tunnel_dns(destination.ip()) && destination.port() == 53 {
             shared.lookup_asked(uid);
         }
-        let (upstream, via, proxied) = match shared.route(uid, destination) {
+        let (upstream, via, proxied) = match shared.tcp_route(uid, destination) {
             // Android 17's local network (M1), directly or through the tool, which would reach it under its own grant
             // (E7): an app without its own grant is refused before anything leaves.
             route @ (Route::Direct | Route::Tool(_))
@@ -703,7 +882,8 @@ async fn upstream(
             }
             Route::Direct => {
                 let (upstream, proxied) =
-                    beneath::finish(shared, direct(uid).await, uid, (app, destination)).await;
+                    beneath::finish(shared, direct(uid).await, uid, (&held.flow, destination))
+                        .await;
                 (upstream, None, proxied)
             }
             Route::Tool(chain) if lookups => {
@@ -715,12 +895,12 @@ async fn upstream(
                 (stream, Some(chain), false)
             }
             Route::Tool(chain) => (
-                connect_through(shared, &chain, destination).await,
+                connect_through(shared, &chain, uid, destination).await,
                 Some(chain),
                 false,
             ),
             Route::Tunnel(t) => {
-                return Some((
+                return Ok((
                     uid,
                     Err(io::ErrorKind::Other.into()),
                     Some(share),
@@ -731,11 +911,14 @@ async fn upstream(
             }
             Route::Refused => (Err(io::ErrorKind::ConnectionRefused.into()), None, false),
         };
-        return Some((uid, upstream, Some(share), via, None, proxied));
+        return Ok((uid, upstream, Some(share), via, None, proxied));
     }
     // The server is asked at once, beside Android. One that answered first leaves nothing waiting.
     let mut direct = std::pin::pin!(direct(None));
-    let mut asked = std::pin::pin!(owner(shared, TCP, app, destination));
+    let mut asked = std::pin::pin!(async {
+        let uid = owner(shared, TCP, app, destination).await;
+        uid.filter(|_| !replaced())
+    });
     let first = tokio::select! {
         biased;
         upstream = &mut direct => Ok(upstream),
@@ -745,6 +928,11 @@ async fn upstream(
         // A flow the network's proxy is still to carry waits for its server on: it takes its app's place too.
         Ok(tried @ Tried::Onward(_)) => {
             let uid = asked.await;
+            if replaced() {
+                // Nobody waits for the proxy's steps: the direct try is what left the phone.
+                let gone = Err(io::ErrorKind::ConnectionAborted.into());
+                return Ok((uid, gone, None, None, None, false));
+            }
             (uid, tried, Some(shared.tcp_shares.force(uid)))
         }
         Ok(tried) => (asked.await, tried, None),
@@ -753,8 +941,17 @@ async fn upstream(
             (uid, direct.await, Some(share))
         }
     };
-    let (upstream, proxied) = beneath::finish(shared, tried, uid, (app, destination)).await;
-    Some((uid, upstream, share, None, None, proxied))
+    let (upstream, proxied) = beneath::finish(shared, tried, uid, (&held.flow, destination)).await;
+    Ok((uid, upstream, share, None, None, proxied))
+}
+
+/// Why [`upstream`] opened nothing, and nothing left the phone.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Unopened {
+    /// The app holds its whole share of the connections that wait for their servers.
+    Share,
+    /// Another socket's SYN took the connection's place before Android had named its app.
+    Replaced,
 }
 
 /// What [`upstream`] gives a held SYN: the app, the connection or its error, the place in its app's share, the chain
@@ -769,7 +966,8 @@ type Upstreamed = (
 );
 
 /// The row that refuses a connection of `uid` to `destination` before anything leaves (ADR 0053, decision 4): a
-/// stand-in's name, which a chained app's SOCKS request to the tool would carry, or an address an answer the network
+/// stand-in's name, which a chained app's SOCKS request to the tool would carry (none for another app's stand-in, a
+/// connection to which is refused as one to a stand-in the map does not hold), or an address an answer the network
 /// part passed tied to blocked names alone.
 pub(super) fn blocked_before(
     shared: &Shared,
@@ -777,7 +975,7 @@ pub(super) fn blocked_before(
     destination: SocketAddr,
 ) -> Option<usize> {
     if is_stand_in(destination.ip()) {
-        let name = lock(&shared.stand_ins).name(destination.ip())?;
+        let name = lock(&shared.stand_ins).name_for(destination.ip(), uid)?;
         return shared.verdict(uid, &name, super::blocks::Path::Connection);
     }
     let entry = shared.address_verdict(uid, destination.ip())?;
@@ -817,7 +1015,7 @@ impl std::error::Error for Blocked {}
 /// stack. The app's stack sends it again, by then perhaps with room. A connection to the server, if one
 /// was being made, is given up with it.
 fn refused(held: &Held, shared: &Shared, nat: &Mutex<Nat>) {
-    lock(nat).release(held.port);
+    lock(nat).release(held.ticket);
     Counters::add(&shared.counters.tcp_refused, 1);
 }
 
@@ -900,10 +1098,15 @@ pub(super) async fn accept(
         };
         // From now on the relay alone ends the connection, and its rewriting with it.
         lock(&nat).relayed(port);
+        let ticket = Ticket {
+            port,
+            serial: entry.serial,
+        };
         let (shared, nat) = (Arc::clone(&shared), Arc::clone(&nat));
         let id = upstream.opened.id;
         tokio::spawn(async move {
-            if let Some(entry) = relay(app, upstream, &shared).await {
+            let over = || lock(&nat).ended(ticket);
+            if let Some(entry) = relay(app, upstream, &shared, over).await {
                 shared.blocked_flow(id, entry);
             }
             // What Android's stack still holds for the app, then its last FIN and ACK, still pass the
@@ -911,7 +1114,7 @@ pub(super) async fn accept(
             // segment written: earlier, the packets of that while were counted after it, and missing
             // from the log (up to a socket's send buffer on each download).
             tokio::time::sleep(shared.limits.close_linger).await;
-            lock(&nat).remove_if(port, entry.app, entry.destination, Instant::now());
+            lock(&nat).remove_if(ticket, Instant::now());
             shared.finish_closed(id);
         });
     }
@@ -1021,97 +1224,117 @@ enum End {
 /// Tracker blocking (W8, part 3a; ADR 0053, decision 4) holds the app's first bytes while they read as an
 /// unfinished TLS hello or plain HTTP request head, at most [`super::blocks::HOLD`], and writes nothing of them
 /// upstream, or to the user's tool, until their name is decided ([`Gate`]); a flow it refuses, then or at a later
-/// byte either way, ends with a reset on both sides, and its row is returned. The user's tool's own flows and the
-/// flows of no app are never held.
+/// byte either way, ends with a reset on both sides, and its row is returned. The user's tool's own flows are never held,
+/// nor are those of no named app that are not covered or may be a tool's ([`Shared::gate`]).
+///
+/// Once the app has closed its side, nothing reads its socket any more, and its kernel lets the socket go after
+/// `tcp_fin_timeout` (60 s) without a word, while the server may keep its own side open. The next app given the port then
+/// has its SYN answered by the engine's socket, whose kernel its own resets: the relay watches for that reset, and ends,
+/// so that the app's next SYN begins a connection of its own.
+///
+/// `over` is told as soon as no byte is relayed any more, before a reset waits for what a side was already given.
 #[allow(clippy::too_many_lines)]
-async fn relay(mut app: TcpStream, mut upstream: Upstream, shared: &Arc<Shared>) -> Option<usize> {
+async fn relay(
+    mut app: TcpStream,
+    mut upstream: Upstream,
+    shared: &Arc<Shared>,
+    over: impl FnOnce(),
+) -> Option<usize> {
     let _ = app.set_nodelay(true);
     let _ = upstream.stream.set_nodelay(true);
     // The row that names the flow, once its first bytes named it: the server's side is decided by it again too.
     let named = std::sync::atomic::AtomicUsize::new(usize::MAX);
     let (failed, blocked) = {
-        let (mut app_read, mut app_write) = app.split();
+        let (app_read, mut app_write) = app.split();
         let (mut up_read, mut up_write) = upstream.stream.split();
         let opened = upstream.opened;
         let bytes = upstream.bytes.as_ref();
         // A declared proxy's request waits here for the server's reply, which confirms it or not (ADR 0052).
         let handshake = std::sync::Mutex::new(Handshake::default());
         let up = async {
-            // Zeroed when dropped: a proxy's credentials may have passed through it (ADR 0052).
-            let mut buffer = Zeroizing::new(vec![0u8; 16 * 1024]);
-            let messenger = opened.sniffs && shared.family(opened.uid).is_some();
-            let mut sniff = Some(Sniff::new(opened.sniffs, messenger));
-            let mut gate = shared.gate(opened.uid);
-            loop {
-                let read = match gate.as_ref().and_then(Gate::until) {
-                    Some(until) => tokio::time::timeout_at(until, app_read.read(&mut buffer)).await,
-                    None => Ok(app_read.read(&mut buffer).await),
-                };
-                let n = match read {
-                    // The hold ran out: what it held goes on unread (`blocks::HOLD`).
-                    Err(_) => {
-                        let held = gate.as_mut().map(Gate::ran_out).unwrap_or_default();
-                        if up_write.write_all(&held).await.is_err() {
-                            return End::Failed;
+            let mut app_read = app_read;
+            let end = async {
+                // Zeroed when dropped: a proxy's credentials may have passed through it (ADR 0052).
+                let mut buffer = Zeroizing::new(vec![0u8; 16 * 1024]);
+                let messenger = opened.sniffs && shared.family(opened.uid).is_some();
+                let mut sniff = Some(Sniff::new(opened.sniffs, messenger));
+                let mut gate = shared.gate(opened.uid, opened.destination.ip());
+                loop {
+                    let read = match gate.as_ref().and_then(Gate::until) {
+                        Some(until) => {
+                            tokio::time::timeout_at(until, app_read.read(&mut buffer)).await
                         }
-                        #[cfg(feature = "lab-trace")]
-                        let _held = super::labtrace::Held::now();
-                        counted_up(shared, bytes, held.len());
-                        continue;
+                        None => Ok(app_read.read(&mut buffer).await),
+                    };
+                    let n = match read {
+                        // The hold ran out: what it held goes on unread (`blocks::HOLD`).
+                        Err(_) => {
+                            let held = gate.as_mut().map(Gate::ran_out).unwrap_or_default();
+                            if up_write.write_all(&held).await.is_err() {
+                                return End::Failed;
+                            }
+                            #[cfg(feature = "lab-trace")]
+                            let _held = super::labtrace::Held::now();
+                            counted_up(shared, bytes, held.len());
+                            continue;
+                        }
+                        Ok(Ok(0)) => break,
+                        Ok(Ok(n)) => n,
+                        Ok(Err(_)) => return End::Failed,
+                    };
+                    if let Some(reading) = sniff.as_mut() {
+                        for found in reading.feed(&buffer[..n]) {
+                            shared.found(opened, found, &handshake);
+                        }
+                        if reading.done() {
+                            sniff = None;
+                        }
                     }
-                    Ok(Ok(0)) => break,
-                    Ok(Ok(n)) => n,
-                    Ok(Err(_)) => return End::Failed,
-                };
-                if let Some(reading) = sniff.as_mut() {
-                    for found in reading.feed(&buffer[..n]) {
-                        shared.found(opened, found, &handshake);
+                    let step = gate.as_mut().map(|g| {
+                        let step = g.feed(shared, &buffer[..n]);
+                        if let Some(entry) = g.entry() {
+                            named.store(entry, Ordering::Relaxed);
+                        }
+                        step
+                    });
+                    #[cfg(feature = "lab-trace")]
+                    let release = matches!(step, Some(Step::Release(_)));
+                    let released;
+                    let out: &[u8] = match step {
+                        None | Some(Step::Through) => &buffer[..n],
+                        Some(Step::Hold) => {
+                            Counters::add(&shared.counters.blocking_holds, 1);
+                            continue;
+                        }
+                        Some(Step::Release(held)) => {
+                            released = held;
+                            &released
+                        }
+                        Some(Step::Block(entry)) => return End::Blocked(entry),
+                    };
+                    if up_write.write_all(out).await.is_err() {
+                        return End::Failed;
                     }
-                    if reading.done() {
-                        sniff = None;
-                    }
+                    #[cfg(feature = "lab-trace")]
+                    let _held = super::labtrace::Held::when(release);
+                    counted_up(shared, bytes, out.len());
                 }
-                let step = gate.as_mut().map(|g| {
-                    let step = g.feed(shared, &buffer[..n]);
-                    if let Some(entry) = g.entry() {
-                        named.store(entry, Ordering::Relaxed);
+                // The app closed its side while its start was held: what it sent goes on, then its FIN.
+                let held = gate.as_mut().map(Gate::ran_out).unwrap_or_default();
+                if !held.is_empty() {
+                    if up_write.write_all(&held).await.is_err() {
+                        return End::Failed;
                     }
-                    step
-                });
-                #[cfg(feature = "lab-trace")]
-                let release = matches!(step, Some(Step::Release(_)));
-                let released;
-                let out: &[u8] = match step {
-                    None | Some(Step::Through) => &buffer[..n],
-                    Some(Step::Hold) => {
-                        Counters::add(&shared.counters.blocking_holds, 1);
-                        continue;
-                    }
-                    Some(Step::Release(held)) => {
-                        released = held;
-                        &released
-                    }
-                    Some(Step::Block(entry)) => return End::Blocked(entry),
-                };
-                if up_write.write_all(out).await.is_err() {
-                    return End::Failed;
+                    #[cfg(feature = "lab-trace")]
+                    let _held = super::labtrace::Held::now();
+                    counted_up(shared, bytes, held.len());
                 }
-                #[cfg(feature = "lab-trace")]
-                let _held = super::labtrace::Held::when(release);
-                counted_up(shared, bytes, out.len());
+                let _ = up_write.shutdown().await;
+                End::Clean
             }
-            // The app closed its side while its start was held: what it sent goes on, then its FIN.
-            let held = gate.as_mut().map(Gate::ran_out).unwrap_or_default();
-            if !held.is_empty() {
-                if up_write.write_all(&held).await.is_err() {
-                    return End::Failed;
-                }
-                #[cfg(feature = "lab-trace")]
-                let _held = super::labtrace::Held::now();
-                counted_up(shared, bytes, held.len());
-            }
-            let _ = up_write.shutdown().await;
-            End::Clean
+            .await;
+            // Given back once the app closed its side: its socket is watched from then on.
+            (end, app_read)
         };
         let down = async {
             let mut buffer = vec![0u8; 16 * 1024];
@@ -1129,10 +1352,11 @@ async fn relay(mut app: TcpStream, mut upstream: Upstream, shared: &Arc<Shared>)
                     replying = shared.replied(opened, &buffer[..n], &handshake);
                 }
                 // A flow whose row blocks it again, as after the user blocked its app again, ends at its next
-                // byte either way (ADR 0053, decision 4: an HTTP/2 connection pools many requests).
+                // byte either way (ADR 0053, decision 4: an HTTP/2 connection pools many requests); one of no named app
+                // too, as after a pause.
                 let entry = named.load(Ordering::Relaxed);
                 if entry != usize::MAX
-                    && let Some(uid) = opened.uid
+                    && let Some(uid) = shared.blocked_as(opened.uid)
                     && shared.still_blocks(uid, entry)
                 {
                     return End::Blocked(entry);
@@ -1152,10 +1376,15 @@ async fn relay(mut app: TcpStream, mut upstream: Upstream, shared: &Arc<Shared>)
         };
         tokio::pin!(up, down);
         let (mut up_end, mut down_end) = (None, None);
+        let mut closed: Option<ReadHalf<'_>> = None;
         'ends: loop {
             tokio::select! {
-                end = &mut up, if up_end.is_none() => up_end = Some(end),
+                (end, half) = &mut up, if up_end.is_none() => {
+                    up_end = Some(end);
+                    closed = Some(half);
+                }
                 end = &mut down, if down_end.is_none() => down_end = Some(end),
+                () = gone(closed.as_ref()), if closed.is_some() => up_end = Some(End::Failed),
             }
             for end in [up_end, down_end] {
                 if let Some(End::Blocked(entry)) = end {
@@ -1170,6 +1399,7 @@ async fn relay(mut app: TcpStream, mut upstream: Upstream, shared: &Arc<Shared>)
             }
         }
     };
+    over();
     if blocked.is_some() {
         // Nothing to drain: what the app sent of a blocked flow never went upstream.
         let _ = app.set_zero_linger();
@@ -1187,6 +1417,15 @@ async fn relay(mut app: TcpStream, mut upstream: Upstream, shared: &Arc<Shared>)
         let _ = upstream.stream.set_zero_linger();
     }
     None
+}
+
+/// Returns once the socket of an app that has closed its side, `closed`, is reset: its kernel holds it no more.
+async fn gone(closed: Option<&ReadHalf<'_>>) {
+    match closed {
+        // An error the descriptor reports, or one of asking it: the socket is of no more use either way.
+        Some(half) => drop(half.ready(Interest::ERROR).await),
+        None => std::future::pending().await,
+    }
 }
 
 /// Counts `n` of the app's bytes written upstream.
@@ -1232,7 +1471,7 @@ pub(super) fn spawn_relay(
     shared: &Arc<Shared>,
 ) -> tokio::task::JoinHandle<Option<usize>> {
     let shared = Arc::clone(shared);
-    tokio::spawn(async move { relay(app, upstream, &shared).await })
+    tokio::spawn(async move { relay(app, upstream, &shared, || {}).await })
 }
 
 #[cfg(test)]
@@ -1259,11 +1498,23 @@ mod tests {
         };
         let (app, app_end) = pair().await?;
         let (upstream, server) = pair().await?;
-        let destination = server.local_addr()?;
+        let (upstream, bytes) =
+            recorded(shared, (app.local_addr()?, server.local_addr()?), upstream);
+        let shared = Arc::clone(shared);
+        tokio::spawn(async move { relay(app_end, upstream, &shared, || {}).await });
+        Ok((app, server, bytes))
+    }
+
+    /// The upstream connection `stream` of a flow between two ends, recorded as the engine records one, with its bytes.
+    fn recorded(
+        shared: &Shared,
+        (app, destination): (SocketAddr, SocketAddr),
+        stream: TcpStream,
+    ) -> (Upstream, Arc<FlowBytes>) {
         let Some(bytes) = shared.record(Flow {
             id: 1,
             protocol: TCP,
-            app: app.local_addr()?,
+            app,
             destination,
             uid: Some(10_123),
             outcome: Outcome::Opened,
@@ -1281,22 +1532,106 @@ mod tests {
         }) else {
             unreachable!("an open flow is live")
         };
+        let opened = Opened {
+            id: 1,
+            port: destination.port(),
+            destination,
+            sniffs: true,
+            dns: DnsUse::None,
+            uid: Some(10_123),
+            dns_held_until: Duration::ZERO,
+        };
         let upstream = Upstream {
-            stream: upstream,
-            opened: Opened {
-                id: 1,
-                port: destination.port(),
-                destination,
-                sniffs: true,
-                dns: DnsUse::None,
-                uid: Some(10_123),
-                dns_held_until: Duration::ZERO,
-            },
+            stream,
+            opened,
             bytes: Some(Arc::clone(&bytes)),
         };
-        let shared = Arc::clone(shared);
-        tokio::spawn(async move { relay(app_end, upstream, &shared).await });
-        Ok((app, server, bytes))
+        (upstream, bytes)
+    }
+
+    /// An app closed its side and the server keeps its own open: once the app's kernel resets the app's socket, as it does
+    /// where it has none left on those ends, the relay is over, and says so at once, though the server sends nothing. Until
+    /// then the server may still answer an app that only closed its side.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_relay_whose_app_is_gone_ends_though_its_server_keeps_its_side() -> io::Result<()> {
+        let pair = || async {
+            let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
+            let near = TcpStream::connect(listener.local_addr()?).await?;
+            let (far, _) = listener.accept().await?;
+            io::Result::Ok((near, far))
+        };
+        let shared = Arc::new(shared());
+        let (mut app, app_end) = pair().await?;
+        let (upstream, mut server) = pair().await?;
+        let (upstream, _) = recorded(&shared, (app.local_addr()?, server.local_addr()?), upstream);
+        let over = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let task = {
+            let (shared, over) = (Arc::clone(&shared), Arc::clone(&over));
+            tokio::spawn(async move {
+                relay(app_end, upstream, &shared, || {
+                    over.store(true, Ordering::Release);
+                })
+                .await
+            })
+        };
+        app.write_all(b"asks").await?;
+        app.shutdown().await?;
+        let mut got = [0u8; 4];
+        server.read_exact(&mut got).await?;
+        assert_eq!(server.read(&mut got).await?, 0, "the app's close passed on");
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        assert!(
+            !over.load(Ordering::Acquire),
+            "over while the server may answer"
+        );
+        server.write_all(b"said").await?;
+        app.read_exact(&mut got).await?;
+        assert_eq!(&got, b"said");
+        app.set_zero_linger()?;
+        drop(app);
+        let ended = tokio::time::timeout(Duration::from_secs(2), task).await;
+        assert!(ended.is_ok(), "the relay stayed with an app that is gone");
+        assert!(over.load(Ordering::Acquire));
+        drop(server);
+        Ok(())
+    }
+
+    /// A relay an app reset says that it is over before it waits for the server to take what it was given: the next app
+    /// on those ends need not wait for that.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_relay_is_over_before_its_reset_waits_for_what_a_side_was_given() -> io::Result<()> {
+        let shared = Arc::new(shared());
+        let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
+        let mut app = TcpStream::connect(listener.local_addr()?).await?;
+        let (app_end, _) = listener.accept().await?;
+        // A server that reads nothing, with little room, and an engine's socket with much.
+        let small = TcpSocket::new_v4()?;
+        small.set_recv_buffer_size(4_096)?;
+        small.bind(SocketAddr::from(([127, 0, 0, 1], 0)))?;
+        let slow = small.listen(1)?;
+        let near = TcpSocket::new_v4()?;
+        near.set_send_buffer_size(1 << 20)?;
+        let upstream = near.connect(slow.local_addr()?).await?;
+        let (_server, _) = slow.accept().await?;
+        let ends = (app.local_addr()?, slow.local_addr()?);
+        let (upstream, _) = recorded(&shared, ends, upstream);
+        let (told, over) = tokio::sync::oneshot::channel();
+        let relaying = Arc::clone(&shared);
+        let task = tokio::spawn(async move {
+            relay(app_end, upstream, &relaying, || {
+                let _ = told.send(());
+            })
+            .await
+        });
+        app.write_all(&vec![0x5a; 100_000]).await?;
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        app.set_zero_linger()?;
+        drop(app);
+        let over = tokio::time::timeout(Duration::from_secs(1), over).await;
+        assert!(matches!(over, Ok(Ok(()))), "not over: {over:?}");
+        assert!(!task.is_finished(), "nothing was left to wait for");
+        let _ = task.await;
+        Ok(())
     }
 
     /// The log's segments written so far, as (start, end, bytes), and where the open one starts.
@@ -1382,22 +1717,27 @@ mod tests {
         Ok(())
     }
 
-    /// A relayed connection of `uid` as [`relayed`] makes one, with tracker blocking on for the row
-    /// `tracker.example` and covering `uid`: the app's end, the server's, and the relay's task, which says the row
-    /// that refused the flow, if one did.
-    async fn relayed_blocking(
-        uid: u32,
-    ) -> io::Result<(TcpStream, TcpStream, tokio::task::JoinHandle<Option<usize>>)> {
-        let shared = Arc::new(shared());
-        shared.set_blocking(super::super::BlockSetting {
+    /// Tracker blocking on for the row `tracker.example`, covering the app 10123 and the flows of no named app, and paused
+    /// until `paused_until`.
+    fn tracker_blocked(paused_until: Duration) -> super::super::BlockSetting {
+        super::super::BlockSetting {
             on: true,
             table: Some(Arc::new(crate::blocking::tests::table(&[(
                 "tracker.example",
                 "block",
             )]))),
-            covered: vec![10_123],
+            covered: vec![10_123, super::super::blocks::UNNAMED],
+            paused_until,
             ..super::super::BlockSetting::default()
-        });
+        }
+    }
+
+    /// A relayed connection of `uid` as [`relayed`] makes one, with tracker blocking as `shared` has it: the app's end, the
+    /// server's, and the relay's task, which says the row that refused the flow, if one did.
+    async fn relayed_of(
+        shared: &Arc<Shared>,
+        uid: Option<u32>,
+    ) -> io::Result<(TcpStream, TcpStream, tokio::task::JoinHandle<Option<usize>>)> {
         let pair = || async {
             let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
             let near = TcpStream::connect(listener.local_addr()?).await?;
@@ -1415,13 +1755,56 @@ mod tests {
                 destination,
                 sniffs: true,
                 dns: DnsUse::None,
-                uid: Some(uid),
+                uid,
                 dns_held_until: Duration::ZERO,
             },
             bytes: None,
         };
-        let task = tokio::spawn(async move { relay(app_end, upstream, &shared).await });
+        let shared = Arc::clone(shared);
+        let task = tokio::spawn(async move { relay(app_end, upstream, &shared, || {}).await });
         Ok((app, server, task))
+    }
+
+    /// [`relayed_of`] with tracker blocking on and not paused.
+    async fn relayed_blocking(
+        uid: u32,
+    ) -> io::Result<(TcpStream, TcpStream, tokio::task::JoinHandle<Option<usize>>)> {
+        let shared = Arc::new(shared());
+        shared.set_blocking(tracker_blocked(Duration::ZERO));
+        relayed_of(&shared, Some(uid)).await
+    }
+
+    /// A flow named while blocking was paused goes on, and once the pause ended it stops at its next byte from either side:
+    /// one of no named app (ADR 0053, 5 (b), as amended on 2026-12-23) as an app's.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_flow_named_in_the_pause_ends_at_its_next_byte_from_either_side() -> io::Result<()> {
+        for uid in [Some(10_123), None] {
+            for from_the_server in [true, false] {
+                let shared = Arc::new(shared());
+                shared.set_blocking(tracker_blocked(Duration::MAX));
+                let (mut app, mut server, task) = relayed_of(&shared, uid).await?;
+                let hello = crate::tls::tests::hello("tracker.example", 16 * 1024);
+                app.write_all(&hello).await?;
+                assert_eq!(read_all(&mut server).await, hello, "in the pause: {uid:?}");
+                server.write_all(b"an answer").await?;
+                assert_eq!(read_all(&mut app).await, b"an answer", "{uid:?}");
+                shared.set_blocking(tracker_blocked(Duration::ZERO));
+                let (one, other) = if from_the_server {
+                    (&mut server, &mut app)
+                } else {
+                    (&mut app, &mut server)
+                };
+                one.write_all(b"after it").await?;
+                let which = format!("{uid:?}, from the server: {from_the_server}");
+                assert_eq!(read_all(other).await, Vec::<u8>::new(), "{which}");
+                let ended = tokio::time::timeout(Duration::from_secs(5), task).await?;
+                assert!(
+                    ended.ok().flatten().is_some(),
+                    "refused by its row: {which}"
+                );
+            }
+        }
+        Ok(())
     }
 
     /// What the server read of the connection within a while: its bytes, until the relay closed or reset it.
@@ -1495,23 +1878,35 @@ mod tests {
         Ok(())
     }
 
+    /// A SYN between `ends`, numbered `first`, that the table does not know, as `Loop::tcp` holds it.
+    fn held_syn(
+        nat: &Mutex<Nat>,
+        (app, destination): (SocketAddr, SocketAddr),
+        first: u32,
+    ) -> io::Result<Held> {
+        let Some(mut syn) = packet::tcp_reset(app, destination, first, None) else {
+            unreachable!("a segment")
+        };
+        let at = if app.is_ipv4() { 20 } else { 40 };
+        syn[at + 13] = SYN;
+        let parsed =
+            packet::parse(&syn).map_err(|_| io::Error::from(io::ErrorKind::InvalidData))?;
+        let lookup = lock(nat).lookup(app, destination, Some(first), Instant::now());
+        let Lookup::New(ticket) = lookup else {
+            unreachable!("a new connection")
+        };
+        Ok(Held::new((syn, parsed), ticket))
+    }
+
     /// A held SYN of the app 10.1.10.1:40001 to `destination`, opened as `Loop::tcp` opens it, with a listener said
     /// to be bound at 40000: the flow kept, and the packet the app was sent back.
     async fn opened_through(
         shared: &Arc<Shared>,
         destination: SocketAddr,
     ) -> io::Result<(Flow, Vec<u8>)> {
-        let app = SocketAddr::from(([10, 1, 10, 1], 40_001));
-        let Some(mut syn) = packet::tcp_reset(app, destination, 7_000, None) else {
-            unreachable!("a segment")
-        };
-        syn[20 + 13] = SYN;
-        let parsed =
-            packet::parse(&syn).map_err(|_| io::Error::from(io::ErrorKind::InvalidData))?;
         let nat = Arc::new(Mutex::new(Nat::with_limits(&shared.limits)));
-        let Lookup::New(port) = lock(&nat).lookup(app, destination, true, Instant::now()) else {
-            unreachable!("a new connection")
-        };
+        let app = SocketAddr::from(([10, 1, 10, 1], 40_001));
+        let held = held_syn(&nat, (app, destination), 7_000)?;
         shared.listener4.bound(40_000);
         let (engine_end, app_end) = std::os::unix::net::UnixDatagram::pair()?;
         engine_end.set_nonblocking(true)?;
@@ -1521,23 +1916,16 @@ mod tests {
         let Some(waiting) = Waiting::take(shared) else {
             unreachable!("room to wait")
         };
-        let held = Held {
-            packet: syn,
-            parsed,
-            port,
-        };
         let pending: Pending = Arc::new(Mutex::new(crate::map()));
         // Kept, as the listener's accept keeps it, so that the upstream lives on while the flow is read: a rescued
         // flow's stage records a flow whose app went before its head as no way carried it (the review's m5).
-        open(
-            held,
-            waiting,
+        let parts = Parts {
             tun,
-            Arc::clone(shared),
+            shared: Arc::clone(shared),
             nat,
-            Arc::clone(&pending),
-        )
-        .await;
+            pending: Arc::clone(&pending),
+        };
+        open(held, waiting, parts).await;
         let mut answer = vec![0u8; 2_048];
         let n = tokio::time::timeout(Duration::from_secs(2), tunnel.recv(&mut answer)).await??;
         answer.truncate(n);
@@ -1635,7 +2023,7 @@ mod tests {
             &shared,
             tried,
             Some(UID),
-            (SocketAddr::from(([10, 0, 0, 2], 40_000)), destination),
+            (&FlowNumber::default(), destination),
         )
         .await;
         assert!(through);
@@ -1656,7 +2044,7 @@ mod tests {
         let mut app = TcpStream::connect(listener.local_addr()?).await?;
         let (app_end, _) = listener.accept().await?;
         let relaying = Arc::clone(&shared);
-        let task = tokio::spawn(async move { relay(app_end, upstream, &relaying).await });
+        let task = tokio::spawn(async move { relay(app_end, upstream, &relaying, || {}).await });
         app.write_all(&crate::tls::tests::hello("tracker.example", 16 * 1024))
             .await?;
         assert!(task.await.ok().flatten().is_some(), "refused");
@@ -1730,6 +2118,41 @@ mod tests {
         (shared, platform)
     }
 
+    /// A chained app's SYN to a stand-in asks the tool for its name only where it is that app's own: the tool's port hears of
+    /// no other app's, which is refused as one to a stand-in the map does not hold is, and its flow names nothing.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_syn_to_another_apps_stand_in_asks_the_tool_nothing() -> io::Result<()> {
+        const APP: u32 = 10_077;
+        let port = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
+        let app = SocketAddr::from(([10, 1, 10, 1], 40_000));
+        for (asker, reaches) in [(Some(APP), true), (None, true), (Some(APP + 1), false)] {
+            let (shared, _) = owned(APP);
+            let chain = super::super::Chain {
+                proxy: port.local_addr()?,
+                credentials: None,
+                apps: Some([APP].into_iter().collect()),
+                ..*shared.chain().ok_or(io::ErrorKind::NotFound)?
+            };
+            *lock(&shared.chain) = Some(Arc::new(chain));
+            let stand_in = lock(&shared.stand_ins).address_for("clinic.example", asker);
+            let to = SocketAddr::new(IpAddr::V4(stand_in), 443);
+            let nat = Mutex::new(Nat::default());
+            let held = held_syn(&nat, (app, to), 7_000)?;
+            let settled = upstream(&shared, &held, &nat).await;
+            let Ok((Some(APP), Err(error), _, Some(_), None, false)) = settled else {
+                unreachable!("{asker:?}: by the tool's way, whose port is no tool's here")
+            };
+            // The engine's try is over: a connection it made is there already.
+            let wait = Duration::from_millis(if reaches { 5_000 } else { 100 });
+            let heard = tokio::time::timeout(wait, port.accept()).await;
+            assert_eq!(heard.is_ok(), reaches, "{asker:?}");
+            assert!(reaches || error.kind() == io::ErrorKind::ConnectionRefused);
+            let begun = shared.begin(to, Some(APP));
+            assert_eq!(begun.name.is_some(), reaches, "{asker:?}");
+        }
+        Ok(())
+    }
+
     /// ADR 0058 end to end on TCP, with the network part's known apps set: Android's resolver's DNS over TLS (UID 1051 or
     /// root) and its DNS over HTTPS (UID 1051) go out directly, the network part never asked; its DNS over TCP to the
     /// network part's address is answered by the engine's own listener; root's 443 goes by the rule for apps the network
@@ -1743,7 +2166,9 @@ mod tests {
         for (uid, port) in [(AID_DNS, 853), (0, 853), (AID_DNS, 443)] {
             let (shared, platform) = owned(uid);
             let provider = SocketAddr::from(([127, 0, 0, 1], port));
-            let Some((named, _, _, via, tunnel, _)) = upstream(&shared, app, provider).await else {
+            let nat = Mutex::new(Nat::default());
+            let held = held_syn(&nat, (app, provider), 7_000)?;
+            let Ok((named, _, _, via, tunnel, _)) = upstream(&shared, &held, &nat).await else {
                 unreachable!("decided")
             };
             assert_eq!(named, Some(uid));
@@ -1762,9 +2187,10 @@ mod tests {
             );
         }
         let (shared, platform) = owned(0);
-        let Some((_, refused, ..)) =
-            upstream(&shared, app, SocketAddr::from(([127, 0, 0, 1], 443))).await
-        else {
+        let nat = Mutex::new(Nat::default());
+        let to = SocketAddr::from(([127, 0, 0, 1], 443));
+        let held = held_syn(&nat, (app, to), 7_000)?;
+        let Ok((_, refused, ..)) = upstream(&shared, &held, &nat).await else {
             unreachable!("decided")
         };
         assert_eq!(
@@ -1784,7 +2210,8 @@ mod tests {
         // DNS over TCP to the network part's address: the engine's own listener answers, by the encrypted way.
         let (shared, platform) = owned(AID_DNS);
         let dns = SocketAddr::new(IpAddr::V4(shared.addresses.dns4), 53);
-        let Some((_, stream, ..)) = upstream(&shared, app, dns).await else {
+        let held = held_syn(&nat, (app, dns), 7_000)?;
+        let Ok((_, stream, ..)) = upstream(&shared, &held, &nat).await else {
             unreachable!("decided")
         };
         let mut stream = stream?;
@@ -1908,8 +2335,10 @@ mod tests {
         }));
         let app = SocketAddr::from(([10, 1, 10, 1], 40_000));
         let printer = SocketAddr::from(([10, 0, 2, 2], 631));
+        let nat = Mutex::new(Nat::default());
+        let held = held_syn(&nat, (app, printer), 7_000)?;
         let (went, asked) = tokio::join!(
-            tokio::time::timeout(Duration::from_secs(2), upstream(&shared, app, printer)),
+            tokio::time::timeout(Duration::from_secs(2), upstream(&shared, &held, &nat)),
             tokio::time::timeout(Duration::from_millis(500), tool.accept()),
         );
         assert!(
@@ -1917,13 +2346,47 @@ mod tests {
             "the tool was asked for the app's local flow"
         );
         assert!(
-            matches!(went, Ok(Some((Some(CHAINED), Err(ref e), ..))) if e.kind() == io::ErrorKind::ConnectionRefused),
+            matches!(went, Ok(Ok((Some(CHAINED), Err(ref e), ..))) if e.kind() == io::ErrorKind::ConnectionRefused),
             "the chained app's local flow was not refused"
         );
         assert_eq!(
             shared.counters.snapshot()[super::super::TOOL_PORT_STRANGER + 2],
             1
         );
+        Ok(())
+    }
+
+    /// A TCP connection Android names no app for goes into the default tunnel to the local network too, its "Local network
+    /// directly" on ([`Shared::tcp_route`]): nothing is asked of the printer.
+    #[tokio::test]
+    async fn an_unnamed_connection_to_the_local_network_goes_into_the_tunnel() -> io::Result<()> {
+        let shared = Arc::new(shared());
+        shared.tunnels.set(&super::super::TunnelSetting {
+            tunnels: vec![super::super::tunnels::tests::configured(
+                1,
+                "0.0.0.0/0, ::/0",
+                true,
+            )],
+            routes: std::iter::once((CHAINED, 1)).collect(),
+            ..Default::default()
+        });
+        let app = SocketAddr::from(([10, 1, 10, 1], 40_000));
+        let printer = SocketAddr::from(([192, 168, 77, 2], 631));
+        let nat = Mutex::new(Nat::default());
+        let held = held_syn(&nat, (app, printer), 7_000)?;
+        let went =
+            tokio::time::timeout(Duration::from_secs(2), upstream(&shared, &held, &nat)).await;
+        assert!(
+            matches!(went, Ok(Ok((None, Err(_), _, None, Some(1), false)))),
+            "not into the tunnel"
+        );
+        // Another socket's SYN on its ends finds it going the way it was opened by ([`way_now`]), and leaves it as it is.
+        assert_eq!(way_now(&shared, None, printer), Way::Tunnel(1));
+        assert_eq!(way_now(&shared, Some(CHAINED), printer), Way::Direct);
+        let server = SocketAddr::from(([93, 184, 216, 34], 443));
+        for uid in [None, Some(CHAINED)] {
+            assert_eq!(way_now(&shared, uid, server), Way::Tunnel(1), "{uid:?}");
+        }
         Ok(())
     }
 }

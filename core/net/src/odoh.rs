@@ -18,9 +18,6 @@ use crate::hpke::{self, NK, NN, NPK};
 /// The media type of a sealed query and its answer (RFC 9230 4.1).
 pub const MEDIA_TYPE: &str = "application/oblivious-dns-message";
 
-/// The `odohconfig` key of an HTTPS record's parameters (RFC 9230 6).
-pub const KEY_ODOHCONFIG: u16 = 32769;
-
 /// The one version of a configuration (RFC 9230 6).
 const VERSION: u16 = 0x0001;
 /// The message types (RFC 9230 4.1).
@@ -61,8 +58,8 @@ pub struct TargetKey {
 }
 
 impl TargetKey {
-    /// The first configuration of `configs` (an `ObliviousDoHConfigs`, as `/.well-known/odohconfigs` serves it and an
-    /// HTTPS record's `odohconfig` holds it) that this client supports: version 1 with the mandatory suite and an
+    /// The first configuration of `configs` (an `ObliviousDoHConfigs`, as `/.well-known/odohconfigs` serves it)
+    /// that this client supports: version 1 with the mandatory suite and an
     /// X25519 key. `None` when there is none, or the bytes are not configurations.
     #[must_use]
     pub fn parse(configs: &[u8]) -> Option<Self> {
@@ -210,14 +207,6 @@ pub fn open(sealed: &Sealed, body: &[u8]) -> Option<Vec<u8>> {
     let mut aad = vec![RESPONSE];
     put_lengthed(&mut aad, nonce)?;
     read_plaintext(&hpke::open_aead(&key, iv, &aad, ciphertext)?)
-}
-
-/// The value of the `odohconfig` parameter of the HTTPS records for `host` in the DNS answer `answer`
-/// (RFC 9230 6, RFC 9460): the first record that has one, in the answer's order. `None` when no record of the
-/// answer carries one, or the answer is not one.
-#[must_use]
-pub fn configs_in_https(answer: &[u8], host: &str) -> Option<Vec<u8>> {
-    crate::dns::svc_param(answer, host, KEY_ODOHCONFIG)
 }
 
 /// A target, for the tests and the fuzzer: its private key and its configurations.

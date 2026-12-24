@@ -190,21 +190,27 @@ internal object OwnerStages {
 
     /** What the screens and the notification say, in this order. */
     enum class Line {
-        CURE, WHY, WHY_MAYBE, UNSEEN, BY, TODAY, SOON, UNNAMED,
+        WHY, WHY_MAYBE, UNSEEN, BY, TODAY, SOON, UNNAMED,
         THEN, THEN_TOOL, THEN_TUNNEL, THEN_NOWHERE, THEN_LOCKED, THEN_NO_UDP, THEN_BLOCKING,
         STOPPED, STOPPED_TOOL, STOPPED_TUNNEL, STOPPED_NOWHERE, STOPPED_LOCKED, STOPPED_NO_UDP, STOPPED_BLOCKING,
 
         /** In the notification alone: where to read what it changes ([notice]). */
         MORE,
+
+        /** What repairs it for good, a newer Android: always the last, since a restart is what every such phone can have. */
+        CURE,
     }
 
     /**
-     * The lines for a phone that loses descriptors, or may ([sure] false), [warned] or not yet: the repair first, then why,
-     * then the restart, by when, and what the stop changes for this user's own choices, before it comes and once it has.
+     * The lines for a phone that loses descriptors, or may ([sure] false), [warned] or not yet: why, and that a restart gives
+     * the room back; then the restart, by when, and what the stop changes for this user's own choices, before it comes and once
+     * it has; and last the newer Android that repairs it.
      * [rules] is null while the tunnel is off, when nothing changes for any of them.
      */
-    fun lines(sure: Boolean, stage: Stage, warned: Boolean, leftMs: Long?, rules: Rules?, unseen: Boolean): List<Line> = buildList {
-        add(Line.CURE)
+    fun lines(sure: Boolean, stage: Stage, warned: Boolean, leftMs: Long?, rules: Rules?, unseen: Boolean): List<Line> =
+        untilRestart(sure, stage, warned, leftMs, rules, unseen) + Line.CURE
+
+    private fun untilRestart(sure: Boolean, stage: Stage, warned: Boolean, leftMs: Long?, rules: Rules?, unseen: Boolean): List<Line> = buildList {
         add(if (sure) Line.WHY else Line.WHY_MAYBE)
         if (unseen) add(Line.UNSEEN)
         val stopped = stage == Stage.STOPPED
@@ -243,9 +249,10 @@ internal object OwnerStages {
         addAll(lines.filter { it in NEUTRAL })
         if (Line.STOPPED !in lines && lines.any { it in STOPPED }) add(Line.STOPPED)
         add(Line.MORE)
+        add(Line.CURE)
     }
 
-    private val NEUTRAL = setOf(Line.CURE, Line.WHY, Line.WHY_MAYBE, Line.UNSEEN, Line.BY, Line.TODAY, Line.SOON, Line.STOPPED)
+    private val NEUTRAL = setOf(Line.WHY, Line.WHY_MAYBE, Line.UNSEEN, Line.BY, Line.TODAY, Line.SOON, Line.STOPPED)
     private val STOPPED = setOf(Line.STOPPED_TOOL, Line.STOPPED_TUNNEL, Line.STOPPED_NOWHERE, Line.STOPPED_LOCKED)
 
     private const val ANDROID_10 = 29

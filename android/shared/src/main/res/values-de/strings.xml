@@ -46,7 +46,7 @@
     <string name="wipe_now">Jetzt alles löschen</string>
     <string name="wipe_title">Alles löschen?</string>
     <string name="wipe_body">Datapavan löscht alles, was es auf diesem Telefon speichert, bis auf diesen Schalter, die Darstellung, die Sprache, die Datenpakete und die Panik-App, die Sie verbunden haben. Das lässt sich nicht rückgängig machen.</string>
-    <string name="wipe_body_advanced">Auch der eigene Code von Datapavan Advanced bleibt. Apps, die Sie über Ihr Tool oder eine WireGuard-Konfiguration leiten, gehen weiter diesen Weg, bis der Netzwerkteil stoppt. Startet Android den Netzwerkteil danach von selbst wieder, wird jede App zurückgehalten, bis Sie sie in der Einrichtung erneut auswählen.</string>
+    <string name="wipe_body_advanced">Auch der eigene Code von Datapavan Advanced bleibt. Solange sein VPN läuft, gehen Apps, die Sie über Ihr Tool oder eine WireGuard-Konfiguration leiten, weiter diesen Weg. Was dafür nötig ist, etwa das Passwort Ihres Tools, bleibt im Arbeitsspeicher, bis das VPN stoppt: Schalten Sie das VPN aus, um auch das zu löschen. Startet Android das VPN nach einem Neustart des Telefons, wird jede App zurückgehalten, bis Sie sie in der Einrichtung erneut auswählen.</string>
     <string name="wipe_confirm">Alles löschen</string>
     <string name="panic_title">Panik-App</string>
     <string name="panic_what">Eine Panik-App wie Ripple sendet ein einziges Signal an die Apps, die Sie mit ihr verbinden.</string>

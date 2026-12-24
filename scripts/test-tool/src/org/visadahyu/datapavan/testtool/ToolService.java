@@ -192,9 +192,26 @@ public final class ToolService extends Service {
         return null;
     }
 
+    /**
+     * A socket on the port. A check that stops the tool and starts it at once can find the port still held by the process that
+     * Android is ending (CI run 51631735068, Android 10: the new one began 35 ms after): asked again for five seconds.
+     */
+    private static ServerSocket bound(int port) throws IOException {
+        for (int left = 25; ; left--) {
+            ServerSocket s = new ServerSocket();
+            try {
+                s.bind(new InetSocketAddress(LOOPBACK, port));
+                return s;
+            } catch (IOException e) {
+                s.close();
+                if (left == 0) throw e;
+                SystemClock.sleep(200);
+            }
+        }
+    }
+
     private void listen(int port) {
-        try (ServerSocket s = new ServerSocket()) {
-            s.bind(new InetSocketAddress(LOOPBACK, port));
+        try (ServerSocket s = bound(port)) {
             server = s;
             Log.i(TAG, "listening " + port);
             while (true) {

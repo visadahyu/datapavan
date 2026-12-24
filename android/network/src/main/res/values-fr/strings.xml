@@ -427,7 +427,7 @@
     <string name="dns_party">%1$s (%2$s)</string>
     <string name="dns_choice">Où vont les noms :</string>
     <string name="dns_odoh">Oblivious DoH (recommandé)</string>
-    <string name="dns_odoh_detail">Deux opérateurs dans des pays différents voient chacun une moitié : l\'un voit votre adresse, l\'autre voit les noms.</string>
+    <string name="dns_odoh_detail">Deux opérateurs dans des pays différents voient chacun une moitié : l\'un voit votre adresse, l\'autre voit les noms. S\'ils ne répondent pas, les noms vont, chiffrés, à un résolveur qui voit les deux, et cet écran dit lequel.</string>
     <!-- A resolver's row: %1$s its operator; %2$s one of the service's names below. -->
     <string name="dns_preset">%1$s, %2$s</string>
     <string name="dns_service_blocking">bloque les sites dangereux</string>
@@ -674,7 +674,6 @@
     <string name="blocking_browsers_note">Les navigateurs ne sont pas bloqués, sauf si vous les incluez : ils ouvrent n\'importe quel site web.</string>
     <!-- Only while the apps go through the user's circumvention tool. -->
     <string name="blocking_tool_dns">Bloquer aussi les recherches d\'hôtes de traceurs faites par votre outil lui-même</string>
-    <string name="blocking_tool_dns_note">Désactivé, sauf si vous l\'activez. Datapavan répond alors sans adresse aux recherches d\'hôtes de traceurs faites par votre outil lui-même. Il ne refuse jamais les connexions de l\'outil : les noms qu\'elles affichent peuvent être ceux de n\'importe quel site web populaire.</string>
     <string name="blocking_pause">Suspendre le blocage pendant 10 minutes</string>
     <!-- %1$s: when the pause ends, as the phone writes the time. -->
     <string name="blocking_paused">Suspendu jusqu\'à %1$s</string>
@@ -1119,6 +1118,100 @@
     <string name="signature_compromised">Cette copie de l\'appli %1$s est signée avec une clé que son développeur a signalée comme divulguée depuis le %2$s. Cette copie ne peut donc pas être confirmée. Mettez à jour %1$s, ou réinstallez-la depuis son site officiel ou sa boutique officielle.</string>
     <string name="signature_compromised_other_name">Cette appli n\'est pas %1$s, mais elle est signée avec une clé du développeur de %1$s, que ce développeur a signalée comme divulguée depuis le %2$s. Il peut s\'agir d\'une version de %1$s sous un autre nom, ou d\'une appli créée par quiconque détient cette clé : la clé de cette appli n\'indique donc rien sur son auteur.</string>
     <string name="setup_what_preview">Datapavan Advanced est une préversion. Personne en dehors du projet n\'a encore examiné son code ni sa sécurité.</string>
+    <string name="stopped_title">Le VPN de Datapavan est désactivé</string>
+    <string name="stopped_text">Il s\'est arrêté sans que vous l\'ayez désactivé. Tant qu\'il est désactivé, toutes les applis vont directement sur Internet, sauf si Android bloque les connexions sans VPN.</string>
+    <string name="cut_off_title">Ce téléphone doit être redémarré</string>
+    <string name="cut_off_text">Android a coupé Datapavan du réseau lors de son installation ou de sa mise à jour. C\'est une erreur d\'Android. Jusqu\'au redémarrage du téléphone, les applis ne reçoivent aucune réponse tant que le VPN de Datapavan est activé.</string>
+    <string name="left_out_why">Vous en avez rarement besoin. Datapavan laisse déjà une appli aller directement sur Internet, sauf si vous la faites passer par votre outil ou un tunnel WireGuard : il transmet son trafic et peut vous montrer où elle se connecte. Ne laissez une appli de côté que si elle refuse de fonctionner tant qu\'un VPN est activé.</string>
+    <string name="left_out_does">Une appli laissée de côté accède à Internet sans passer par Datapavan : Datapavan ne voit pas ses connexions et ne les enregistre pas, et elle ne passe ni par votre outil ni par un tunnel. Une exception : lorsque les paramètres d\'Android indiquent un fichier PAC, ce que l\'appli envoie par le proxy PAC d\'Android peut revenir dans le VPN, et Datapavan le voit et l\'enregistre alors comme le trafic de ce proxy. Android n\'indique plus à cette appli que son réseau est un VPN, mais elle peut encore découvrir que le téléphone a une interface VPN.</string>
+    <string name="left_out_moment">Pour modifier la liste, Datapavan reconfigure son VPN. Cela met fin aux connexions ouvertes des applis : un appel ou un téléchargement peut donc être interrompu. Pendant un instant, toutes les applis vont alors sur Internet sans Datapavan, sauf si Android bloque les connexions sans VPN.</string>
+    <string name="left_out_moment_routed">Pour modifier la liste, Datapavan reconfigure son VPN. Cela met fin aux connexions ouvertes des applis : un appel ou un téléchargement peut donc être interrompu. Pendant un instant, toutes les applis vont alors directement sur Internet, y compris celles que vous faites passer par votre outil ou un tunnel WireGuard, sauf si Android bloque les connexions sans VPN.</string>
+    <string name="left_out_done_quiet">Appuyez sur « Terminé », et Datapavan fait tous vos changements en une fois, quand les applis qui passent par lui sont restées silencieuses quelques secondes.</string>
+    <plurals name="left_out_done_by">
+        <item quantity="one">Il attend au plus %d minute : d\'ici là, une appli que vous réintégrez va sur Internet sans Datapavan.</item>
+        <item quantity="many">Il attend au plus %d minutes : d\'ici là, une appli que vous réintégrez va sur Internet sans Datapavan.</item>
+        <item quantity="other">Il attend au plus %d minutes : d\'ici là, une appli que vous réintégrez va sur Internet sans Datapavan.</item>
+    </plurals>
+    <string name="left_out_waits_quiet">Pas encore modifié. Datapavan attend que les applis qui passent par lui soient restées silencieuses quelques secondes.</string>
+    <string name="left_out_waits_by">Il attend jusqu\'à %1$s au plus tard : d\'ici là, une appli que vous réintégrez va sur Internet sans Datapavan.</string>
+    <string name="left_out_waits_next">Pas encore modifié. Vos changements prendront effet au prochain démarrage du VPN de Datapavan, ou avant si un nouveau réseau amène Datapavan à le reconfigurer. D\'ici là, chaque appli passe comme avant.</string>
+    <string name="left_out_now">Modifier maintenant</string>
+    <string name="left_out_next">Au prochain démarrage</string>
+    <string name="now_stretches_title">Sans le VPN</string>
+    <string name="now_stretch_list">%1$s : les applis ont été sans le VPN de Datapavan pendant %2$s, le temps de modifier la liste des applis laissées de côté.</string>
+    <string name="now_stretch_addresses">%1$s : les applis ont été sans le VPN de Datapavan pendant %2$s, car un réseau utilisait les mêmes adresses.</string>
+    <string name="now_stretch_set_up">%1$s : les applis ont été sans le VPN de Datapavan pendant %2$s, le temps de le reconfigurer.</string>
+    <string name="now_stretch_itself">%1$s : le VPN de Datapavan s\'est arrêté de lui-même. Il est resté désactivé pendant %2$s.</string>
+    <string name="now_stretch_update">%1$s : Datapavan a été mis à jour. Son VPN est resté désactivé pendant %2$s.</string>
+    <string name="now_stretch_you">%1$s : vous avez désactivé le VPN de Datapavan. Il est resté désactivé pendant %2$s.</string>
+    <string name="now_stretch_taken">%1$s : un autre VPN a pris sa place, ou vous l\'avez désactivé dans les paramètres d\'Android. Il est resté désactivé pendant %2$s.</string>
+    <string name="now_stretch_itself_unknown">Le VPN de Datapavan s\'est arrêté de lui-même, puis a redémarré. Ce téléphone n\'indique pas combien de temps il est resté désactivé.</string>
+    <string name="now_stretch_update_unknown">Datapavan a été mis à jour, puis son VPN a redémarré. Ce téléphone n\'indique pas combien de temps il est resté désactivé.</string>
+    <plurals name="now_stretches_before">
+        <item quantity="one">%d autre fois avant cela.</item>
+        <item quantity="many">%d autres fois avant cela.</item>
+        <item quantity="other">%d autres fois avant cela.</item>
+    </plurals>
+    <string name="now_stretches_meaning">Pendant ce temps, toutes les applis sont allées directement sur Internet, y compris celles que vous faites passer par votre outil ou un tunnel WireGuard, sauf si elles passaient par un autre VPN ou si Android bloque les connexions sans VPN. Datapavan n\'en a rien vu.</string>
+    <string name="now_seconds_least">moins de 0,1 s</string>
+    <string name="now_seconds_tenths">%1$s s</string>
+    <plurals name="now_seconds">
+        <item quantity="one">%d s</item>
+        <item quantity="many">%d s</item>
+        <item quantity="other">%d s</item>
+    </plurals>
+    <string name="setup_block_how_quoted">Quand Datapavan est le seul VPN du téléphone, ouvrez « %1$s » et appuyez sur les paramètres de Datapavan Advanced. Activez « %2$s », puis « %3$s » en dessous. Android bloque alors les connexions des applis tant que le VPN de Datapavan ne fonctionne pas, et pendant qu\'il est reconfiguré.</string>
+    <string name="setup_block_price">Certaines recherches de noms peuvent encore sortir pendant que le VPN est désactivé ou reconfiguré. Pendant qu\'il est reconfiguré, le téléphone n\'a pas Internet durant un instant. Une appli que vous laissez plus tard hors du VPN ne peut plus du tout atteindre Internet.</string>
+    <string name="setup_always_on_how_alone_quoted">Quand Datapavan est le seul VPN du téléphone, ouvrez « %1$s », appuyez sur les paramètres de Datapavan Advanced et activez « %2$s ». Android relance alors le VPN de Datapavan quand le téléphone redémarre.</string>
+    <string name="owners_channel">Un redémarrage dont Android 10 a besoin</string>
+    <string name="owners_title">Ce téléphone a besoin d\'un redémarrage, ou d\'une version plus récente d\'Android</string>
+    <string name="owners_cure">Google a corrigé une erreur d\'Android 10 en mars 2020, mais beaucoup de téléphones ne recevront peut-être jamais cette correction. Android 11 et les versions suivantes l\'ont : si les paramètres de ce téléphone proposent une version plus récente d\'Android, installez-la.</string>
+    <string name="owners_why">Chaque fois que Datapavan demande à quelle appli appartient une connexion, l\'Android de ce téléphone perd un peu de l\'espace dont il a besoin pour travailler (pas de votre espace de stockage), et le récupère quand le téléphone redémarre. Quand il n\'en reste plus, Android redémarre de lui-même.</string>
+    <string name="owners_why_maybe">Certaines versions d\'Android 10 ont une erreur, et Datapavan ne peut pas savoir si celle de ce téléphone l\'a. Si c\'est le cas, chaque question sur l\'appli à laquelle appartient une connexion coûte à Android un peu de l\'espace dont il a besoin pour travailler (pas de votre espace de stockage), jusqu\'au redémarrage du téléphone. Quand il n\'en reste plus, Android redémarre de lui-même.</string>
+    <string name="owners_by">Redémarrez le téléphone d\'ici au %1$s. S\'il n\'est pas redémarré d\'ici là, Datapavan cesse de demander, pour qu\'Android garde son espace.</string>
+    <string name="owners_today">Redémarrez le téléphone aujourd\'hui. S\'il n\'est pas redémarré dans un délai d\'un jour, Datapavan cesse de demander, pour qu\'Android garde son espace.</string>
+    <string name="owners_soon">Redémarrez le téléphone dès que vous le pouvez, pour qu\'Android récupère cet espace.</string>
+    <string name="owners_unseen">Datapavan ne peut pas savoir combien de ces questions ont été posées à l\'Android de ce téléphone depuis son démarrage, par Datapavan ou par une autre appli VPN. Il suppose un nombre plus élevé que ce qu\'il a vu. Redémarrez le téléphone une fois, pour que le compte soit complet.</string>
+    <string name="owners_unnamed">Jusqu\'au redémarrage, les nouvelles connexions n\'ont pas de nom d\'appli. Rien d\'autre ne change : aucun de vos choix n\'en a besoin.</string>
+    <string name="owners_then">À partir de là et jusqu\'à un redémarrage, les nouvelles connexions n\'ont pas de nom d\'appli.</string>
+    <string name="owners_then_tool">À partir de là et jusqu\'à un redémarrage, les nouvelles connexions de toutes les applis passent par votre outil, y compris celles des applis qui passaient directement. Les applis que vous avez laissées hors du VPN de Datapavan passent toujours directement. L\'outil lui-même est laissé hors du VPN pendant ce temps, et ses propres recherches de noms vont au réseau.</string>
+    <string name="owners_then_tunnel">À partir de là et jusqu\'à un redémarrage, les nouvelles connexions de toutes les applis passent par votre configuration WireGuard par défaut. Celles des applis qui passaient directement aussi. Les applis que vous avez laissées hors du VPN de Datapavan passent toujours directement.</string>
+    <string name="owners_then_nowhere">À partir de là et jusqu\'à un redémarrage, les applis n\'ont pas de connexion : Datapavan ne peut pas savoir lesquelles doivent passer par votre outil et lesquelles par une configuration WireGuard. Les applis que vous avez laissées hors du VPN de Datapavan passent toujours directement.</string>
+    <string name="owners_then_locked">À partir de là et jusqu\'à un redémarrage, les applis n\'ont pas de connexion. L\'interrupteur « %1$s » d\'Android est activé et ne laisse sortir aucune appli laissée hors du VPN de Datapavan. À l\'intérieur du VPN, Datapavan ne peut pas distinguer les connexions de votre outil lui-même de celles des applis.</string>
+    <string name="owners_then_no_udp">Ce que les applis envoient en UDP, comme beaucoup d\'appels, n\'a alors de connexion dans aucune appli : Datapavan ne fait pas passer l\'UDP par votre outil.</string>
+    <string name="owners_then_blocking">Les traceurs sont alors bloqués dans toutes les applis, y compris dans les navigateurs et là où vous les avez autorisés.</string>
+    <string name="owners_stopped">Datapavan ne demande plus à Android à quelle appli appartient une connexion. Jusqu\'au redémarrage du téléphone, les nouvelles connexions n\'ont pas de nom d\'appli.</string>
+    <string name="owners_stopped_tool">Datapavan ne demande plus à Android à quelle appli appartient une connexion. Jusqu\'au redémarrage du téléphone, les nouvelles connexions de toutes les applis passent par votre outil. Les applis que vous avez laissées hors du VPN de Datapavan passent toujours directement. L\'outil lui-même est laissé hors du VPN, et ses propres recherches de noms vont au réseau.</string>
+    <string name="owners_stopped_tunnel">Datapavan ne demande plus à Android à quelle appli appartient une connexion. Jusqu\'au redémarrage du téléphone, les nouvelles connexions de toutes les applis passent par votre configuration WireGuard par défaut. Les applis que vous avez laissées hors du VPN de Datapavan passent toujours directement.</string>
+    <string name="owners_stopped_nowhere">Datapavan ne demande plus à Android à quelle appli appartient une connexion. Jusqu\'au redémarrage du téléphone, les applis n\'ont pas de connexion : Datapavan ne peut pas savoir lesquelles doivent passer par votre outil et lesquelles par une configuration WireGuard. Les applis que vous avez laissées hors du VPN de Datapavan passent toujours directement.</string>
+    <string name="owners_stopped_locked">Datapavan ne demande plus à Android à quelle appli appartient une connexion. Jusqu\'au redémarrage du téléphone, les applis n\'ont pas de connexion. L\'interrupteur « %1$s » d\'Android est activé et ne laisse sortir aucune appli laissée hors du VPN de Datapavan. À l\'intérieur du VPN, Datapavan ne peut pas distinguer les connexions de votre outil lui-même de celles des applis.</string>
+    <string name="owners_stopped_no_udp">Ce que les applis envoient en UDP, comme beaucoup d\'appels, n\'a jusque-là de connexion dans aucune appli : Datapavan ne fait pas passer l\'UDP par votre outil.</string>
+    <string name="owners_stopped_blocking">Jusque-là, les traceurs sont bloqués dans toutes les applis, y compris dans les navigateurs et là où vous les avez autorisés.</string>
+    <string name="owners_more">L\'écran Réseau de Datapavan indique ce que cela change.</string>
+    <string name="now_installed_by_phone">C\'est le logiciel du téléphone lui-même qui a installé la version que vous avez maintenant.</string>
+    <string name="now_installed_by_work_setup">C\'est la configuration professionnelle d\'Android qui a installé la version que vous avez maintenant.</string>
+    <string name="now_installed_of">%1$s : %2$s</string>
+    <string name="history_came_with_phone">Cette appli était préinstallée sur le téléphone.</string>
+    <string name="history_apps_came_with_phone">Ces applis étaient préinstallées sur le téléphone.</string>
+    <string name="history_installed_by">%1$s a installé la version que vous avez maintenant.</string>
+    <string name="history_installed_by_debugging">La version que vous avez maintenant a été installée par le débogage d\'Android (adb).</string>
+    <string name="history_installer_named">%1$s (%2$s)</string>
+    <string name="now_installed_record">C\'est ce qu\'Android a enregistré de la dernière installation ou mise à jour. Cela ne dit rien du trafic ci-dessous.</string>
+    <string name="cannot_see_installed">Quand Android dit que le logiciel du téléphone lui-même a installé une appli, « Now » et l\'historique de l\'appli l\'indiquent. Les fabricants de téléphones et les opérateurs mobiles installent des applis de cette façon, et une personne qui a configuré le téléphone, ou qui y a copié des applis depuis un autre téléphone ou un ordinateur, le peut aussi. Cette ligne ne dit pas à qui est l\'appli ni qui lit ce qu\'elle envoie. Une appli sans cette ligne peut aussi être arrivée ainsi : Android ne garde que le dernier installateur, et Android 10 ne nomme pas l\'appli qui a effectué une installation. Pour une appli préinstallée sur le téléphone, seul son historique l\'indique.</string>
+    <string name="summary_ten_minutes_unnamed">Au cours des 10 dernières minutes, %1$s ont été envoyés sans qu\'Android nomme une appli. Les connexions courtes n\'ont souvent pas de nom.</string>
+    <string name="while_off_unnamed">Pendant que l\'écran était éteint (%1$s), %2$s ont été envoyés sans qu\'Android nomme une appli. Les connexions courtes n\'ont souvent pas de nom.</string>
+    <string name="summary_ten_minutes_unasked">Au cours des 10 dernières minutes, %1$s ont été envoyés sans nom d\'appli. Jusqu\'au redémarrage du téléphone, Datapavan ne demande pas à Android à quelle appli appartient une connexion.</string>
+    <string name="while_off_unasked">Pendant que l\'écran était éteint (%1$s), %2$s ont été envoyés sans nom d\'appli. Jusqu\'au redémarrage du téléphone, Datapavan ne demande pas à Android à quelle appli appartient une connexion.</string>
+    <string name="tile_counts_unnamed">%1$s envoyés sans nom d\'appli</string>
+    <string name="tile_counts_while_off_unnamed">%1$s envoyés sans nom d\'appli, écran éteint</string>
+    <string name="sent_and_unnamed">%1$s En plus, %2$s ont été envoyés sans nom d\'appli.</string>
+    <string name="tile_counts_and_unnamed">%1$s, %2$s sans nom d\'appli</string>
+    <string name="summary_ten_minutes_not_seen">Au cours des 10 dernières minutes, Datapavan n\'a vu aucune appli envoyer de données en arrière-plan. Les applis dont la notification pouvait s\'afficher ne sont pas comptées.</string>
+    <string name="while_off_not_seen">Pendant que l\'écran était éteint (%1$s), Datapavan n\'a vu aucune appli envoyer de données en arrière-plan. Les applis dont la notification pouvait s\'afficher ne sont pas comptées.</string>
+    <string name="tile_counts_while_off_not_seen">aucune appli n\'a envoyé de données en arrière-plan, écran éteint</string>
+    <string name="blocking_unnamed">Le trafic pour lequel Android ne nomme aucune appli est aussi couvert. Il peut venir de n\'importe quelle appli : aussi d\'un navigateur, d\'un outil de contournement, ou d\'une appli où vous avez autorisé les traceurs. La suspension du blocage le laisse passer. Tant qu\'au moins une appli passe par une configuration WireGuard, ce trafic y passe aussi. Ce qui passe par une configuration est bloqué au moment où le nom d\'un traceur est recherché. Datapavan n\'y lit pas à quel hôte une connexion est destinée : une appli peut donc atteindre un traceur sans cette recherche.</string>
+    <string name="blocking_tool_dns_note">Désactivé, sauf si vous l\'activez. Datapavan répond alors sans adresse aux recherches d\'hôtes de traceurs faites par votre outil lui-même. Il ne bloque jamais une connexion qui, selon Android, est celle de votre outil : les noms qu\'elle affiche peuvent être ceux de n\'importe quel site web populaire. Quand Android ne nomme aucune appli, Datapavan ne peut reconnaître votre outil que par le serveur dont il a recherché le nom. Il ne le peut pas si votre outil trouve son serveur sans l\'aide d\'Android, ni sur Android 10. Une connexion qui affiche le nom d\'un traceur est alors refusée, jusqu\'à ce que vous suspendiez le blocage.</string>
+    <string name="blocking_kept_unnamed">Non bloqué : cet hôte peut aussi servir à la connexion au compte ou au partage, et Android n\'a pas indiqué de quelle appli il s\'agissait.</string>
     <!-- Android's own label: SettingsLib's select_private_dns_configuration_title at android-15.0.0_r36. -->
     <string name="android_label_private_dns">DNS privé</string>
     <!-- Android's own label: SettingsLib's private_dns_mode_off at android-15.0.0_r36. -->

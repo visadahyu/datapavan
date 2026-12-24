@@ -187,13 +187,7 @@ android_private_dns() {
         paste -sd' '
 }
 
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    local vpns
-    vpns=$(adb shell dumpsys connectivity | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' || true)
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$vpns"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 
 # True when the network part says its tunnel runs with the address set $1 (common or spare) and Android lists its
 # VPN. The network part names the new set as it starts setting the tunnel up again, before its engine runs: the set
@@ -538,8 +532,8 @@ done
 direct || fail "the device does not reach the test server at $HOST:$PORT even without the network part"
 clear_log
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up (on a phone, allow the VPN request on its screen first)"
+within 25 vpn_up || fail "the network part's tunnel did not come up (on a phone, allow the VPN request on its screen first): $VPN_READ"
+routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 echo "ok: the tunnel is up for every app"
 # The network process asked the kernel for no huge pages (SmallPages; docs/network-memory.md, "Huge pages"), and the kernel
 # itself says it holds to it. What comes of it the memory check reads on Android 10 alone, whose image gives them unasked.
@@ -694,10 +688,11 @@ fi
 # connection, and the tunnel keep the MTU the network part chose (the first-hop values beside it may change with a
 # measure). Each output is read whole before it is parsed.
 #
-# Android's netd destroys every TCP socket on an address it believes was removed. The old interface's reset removes
-# the tunnel's address there while the new interface holds it, and netd's count of the interfaces that hold it can
-# race (the Android 15 emulator, 2026-11-16: "Destroyed 5 sockets on 10.1.10.1" right after the new tunnel was
-# established): the kept connection's sockets go then, the shell's own among them, and no VPN could keep it. The network
+# Android's netd destroys every TCP socket on an address it believes was removed. The tunnel's address goes with the old
+# interface while the new one holds it, and netd may not have the new one in the VPN's network yet (the Android 15
+# emulator, 2026-11-16: "Destroyed 5 sockets on 10.1.10.1" right after the new tunnel was
+# established): the kept connection's sockets go then, the shell's own among them. Until 2026-12-23 the engine brought
+# that on itself, by closing the old tunnel at once (ADR 0044). The network
 # part's engine lost its listener with them, and refused every connection after, until it bound its listener anew (ADR
 # 0044, unit 12b). So when the kept connection carries no second answer, a new connection through the network part must
 # pass right after, and Android's log tells a destroy by netd, which is reported and passes, from a stall, which fails.
@@ -894,7 +889,7 @@ if is_emulator; then
     [[ "$now" =~ ^[0-9]+$ && "$now" != "$wifi" ]] ||
         fail "Android had no network but Wi-Fi 60 s after Wi-Fi went off, so nothing could pass, with the network part or without"
     sleep 3
-    vpn_up || fail "the tunnel went down when the network beneath switched"
+    vpn_still_up "$PKG" || fail "the tunnel went down when the network beneath switched: $VPN_READ"
     # As without a VPN, a connection during the switch may fail (ADR 0012); the next ones must pass.
     for _ in $(seq 1 15); do
         timeout 8 adb shell "printf 'GET /ping HTTP/1.0\r\n\r\n' | nc -w 5 $HOST $PORT" 2>/dev/null | tr -d '\r' | grep -q '^pong$' && break

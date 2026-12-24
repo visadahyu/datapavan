@@ -17,7 +17,10 @@ script checks the statements that a machine can read against their single source
   translated resources;
 - datasets: the counts in each data/*/SOURCE, the README's count of known signing keys and the
   changelog's size of the table of tools, against the rows of the data files;
-- milestones: the README's status, against the roadmap's table.
+- milestones: the README's status, against the roadmap's table;
+- the website's comparison (/compare/), in every language: the version of Datapavan it was read against, against the release
+  the website offers, so that no release goes out beside a comparison written for the one before (the maintainer,
+  2026-12-23).
 
 Statements a machine cannot read (mirrors, backups, what a screen shows) are checked by a reviewer at
 each release (docs/RELEASE.md). Part of scripts/check.sh; scripts/check-truth-test.py checks that each
@@ -28,6 +31,7 @@ import pathlib
 import re
 import subprocess
 import sys
+import unicodedata
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -48,6 +52,8 @@ DATASET_COUNTS = {
     "data/app-signers": {"apps": "apps.tsv", "certificates": "signers.tsv"},
     "data/tools": {"apps": "tools.tsv", "evidence": "sources.tsv"},
 }
+
+SITE_LANGUAGES = ("en", "fr", "de", "es", "ru", "zh", "ar", "fa")
 
 DATE = r"\d{4}-\d{2}-\d{2}"
 
@@ -306,6 +312,23 @@ def check_milestones(readme, roadmap):
     return problems
 
 
+def check_comparison(pages, hugo):
+    """pages: {language: text of site/content/compare/index.<language>.md}. The table's last row says which version of each
+    tool was read, Datapavan's two editions first, in the digits of the language."""
+    button = re.search(r'^release_tag = "v([\d.]+)"$', hugo, re.M)
+    offered = button.group(1) if button else None
+    problems = []
+    for language, text in pages.items():
+        table = [line for line in text.splitlines() if line.startswith("|")]
+        row = re.sub(r"\d", lambda digit: str(unicodedata.digit(digit[0])), table[-1]) if table else ""
+        cells = [cell.strip() for cell in row.strip("|").split("|")]
+        if len(cells) < 3 or cells[1:3] != [offered, offered]:
+            problems.append(f"site/content/compare/index.{language}.md compares Datapavan {' and '.join(cells[1:3]) or 'without a version'}, "
+                            f"but the website offers {offered}: read the page against the release in every language, with "
+                            "what-apps-send, then set the version (docs/RELEASE.md, step 8)")
+    return problems
+
+
 def release_tags():
     out = subprocess.run(
         ["git", "-C", str(ROOT), "for-each-ref", "--format=%(refname:short) %(creatordate:iso-strict)", "refs/tags/v*"],
@@ -358,6 +381,8 @@ def main():
             read("README.md"), read("CHANGELOG.md"), read("site/data/text/en.json"),
         ),
         "milestones": check_milestones(read("README.md"), read("ROADMAP.md")),
+        "the website's comparison": check_comparison(
+            {language: read(f"site/content/compare/index.{language}.md") for language in SITE_LANGUAGES}, read("site/hugo.toml")),
     }
     problems = [problem for found in checks.values() for problem in found]
     for problem in problems:

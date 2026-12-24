@@ -1,12 +1,15 @@
 SPDX-License-Identifier: MIT (the license of odoh-server-go, which this patch changes)
-The DNS lab's change to odoh-server-go at 5a9bf1f5b7b3f676558e8a4e50f94abd032ceb4a (scripts/dnslab, W8): the
-backend DNS server it forwards to comes from DNSLAB_NAMESERVER (host:port) instead of three public resolvers.
+The DNS lab's changes to odoh-server-go at 5a9bf1f5b7b3f676558e8a4e50f94abd032ceb4a (scripts/dnslab, W8): the
+backend DNS server it forwards to comes from DNSLAB_NAMESERVER (host:port) instead of three public resolvers; and as a
+relay it logs, for each request, the target and its status or why it gave none ("relayed to target-a.dnslab.test: 401"),
+never the name asked, which it cannot read: the CI runs that failed in the check of a rotated key
+(docs/ci-flakes.md, runs 51237755030 and 51278494701) kept no word of what the target had answered.
 
 diff --git a/odoh_server.go b/odoh_server.go
-index cbc54af..418a8b4 100644
+index cbc54af..388153a 100644
 --- a/odoh_server.go
 +++ b/odoh_server.go
-@@ -150,6 +150,12 @@ func main() {
+@@ -150,6 +150,14 @@ func main() {
  	endpoints["Health"] = healthEndpoint
  	endpoints["Config"] = configEndpoint
  
@@ -15,7 +18,29 @@ index cbc54af..418a8b4 100644
 +	if nameServer := os.Getenv("DNSLAB_NAMESERVER"); nameServer != "" {
 +		nameServers = []string{nameServer}
 +	}
++	// And the log's times to the microsecond, to be read beside the phone's.
++	log.SetFlags(log.LstdFlags | log.Lmicroseconds)
 +
  	resolversInUse := make([]resolver, len(nameServers))
  
  	for index := 0; index < len(nameServers); index++ {
+diff --git a/proxy.go b/proxy.go
+index 449f0ec..7f85df4 100644
+--- a/proxy.go
++++ b/proxy.go
+@@ -52,7 +52,14 @@ func forwardProxyRequest(client *http.Client, targetName string, targetPath stri
+ 	}
+ 	req.Header.Set("Content-Type", headerContentType)
+ 
+-	return client.Do(req)
++	// The DNS lab (Datapavan's scripts/dnslab): what the target answered, or why it did not, for a check that failed.
++	response, err := client.Do(req)
++	if err != nil {
++		log.Printf("relayed to %s: %v\n", targetName, err)
++	} else {
++		log.Printf("relayed to %s: %d\n", targetName, response.StatusCode)
++	}
++	return response, err
+ }
+ 
+ func (p *proxyServer) proxyQueryHandler(w http.ResponseWriter, r *http.Request) {

@@ -162,9 +162,19 @@ section_has own-host-audit "^None of these signs was found" 10 || fail "the debu
 echo "ok: a Java debugger is shown while it is attached, and only then"
 
 # A native tracer, as root: only the emulator's userdebug image lets adb trace an app.
-if adb root >/dev/null 2>&1 && sleep 2 && adb wait-for-device && [ "$(adb shell id -u </dev/null | tr -d '\r')" = 0 ]; then
+if adb_as_root; then
     rooted=1
-    pid=$(adb shell pidof "$PKG" </dev/null | tr -d '\r')
+    # adbd starts anew as root. On Android 10 a process whose debugger has just left ends itself then: ART's JDWP transport asks
+    # the new adbd for a connection, gets none and exits (CI run 51585185826, "Failed to receive fds", "exited cleanly (0)").
+    # A user's app has no debugger and no such adbd; the page is opened again.
+    pid=$(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true)
+    sleep 1
+    [ -n "$pid" ] && [ "$(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true)" = "$pid" ] || {
+        echo "  note: Basic's process ended as adbd started anew; its page is opened again"
+        open_own_copy "$PKG"
+        pid=$(adb shell pidof "$PKG" </dev/null | tr -d '\r' || true)
+    }
+    [ -n "$pid" ] || fail "Basic does not run"
     adb shell "setsid strace -e trace=none -p $pid >/dev/null 2>&1 </dev/null &" </dev/null
     for _ in $(seq 1 10); do
         # pidof fails while strace has not started yet, which pipefail would make the check's own stop.

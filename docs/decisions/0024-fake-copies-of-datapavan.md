@@ -5,7 +5,7 @@
 - Decided by: mehdashti
 - Amended on 2026-12-03: point 8 quotes ADR 0045 decision 4's sentence as amended that day.
 - Amended on 2026-12-15, with [ADR 0060](0060-sensor-log-and-the-usb-grant.md)'s acceptance: point 8's sentence gains
-  its clause on the grant over USB, which the app, the README and the website take with 0.2.2.
+  its clause on the grant over USB, which the app, the README and the website take with 0.3.0 (called 0.2.2 until 2026-12-23).
 
 ## Context
 Datapavan checks whether other apps are genuine (ADR 0018) and whether the phone's system key can be
@@ -45,7 +45,7 @@ The defence is layered, from the first public release:
    Advanced uses it only for your apps' traffic and to look up names. It sends nothing to the project. It never asks
    for your camera, microphone, location, contacts, messages or call log. Datapavan asks for a grant over USB only
    through its own guide, for one permission. No Datapavan app ever asks you for money." The clause on the grant comes
-   with 0.2.2, which brings the grant (ADR 0060). So a copy of Basic that asks for
+   with 0.3.0, which brings the grant (ADR 0060). So a copy of Basic that asks for
    internet access, or a copy of Advanced that asks for one of those permissions, is not genuine (ADR 0045,
    decision 4, and the build's check of each edition, ADR 0045, decision 9). Basic's page
    "Is this copy genuine?" takes this sentence with the release of Advanced's 0.2.0; until then it teaches

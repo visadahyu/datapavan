@@ -165,7 +165,6 @@ final class GapsAdbTrace {
     static final String CLOSED = "closed to an ordinary app, listed and not measured: getPermissionFlags, permission-change listeners, "
             + "the originating package (null without INSTALL_PACKAGES), the system's logs, getInstallReason";
     private static final String FACT = "fact:";
-    private static final String UNDATED = "-";
     private static final String SOURCE = "the adb page (developer.android.com/tools/adb), which documents pm grant and pm install and "
             + "names neither appops set nor cmd notification allow_listener; "
             + "ADR 0048's amendment of 2026-12-12 (route 1 for a row in which nothing tells the two ways apart: a missing feature)";
@@ -176,6 +175,8 @@ final class GapsAdbTrace {
     /** When every source of SOURCE and INSTALL_SOURCE was read. */
     private static final String SOURCE_READ = "2026-12-22";
     private static final String ADVANCED_SOURCE = "ADR 0048, decision 3, as amended on 2026-12-12 (what Advanced shows)";
+    /** The project's own decision, read again whole on that day: what it says that Advanced shows is what the rows of "advanced" ask. */
+    private static final String ADVANCED_READ = "2026-12-23";
 
     private GapsAdbTrace() {}
 
@@ -1477,7 +1478,7 @@ final class GapsAdbTrace {
                         + (listed.equals("yes") ? (installer.equals("none") ? ", and lists the installee with no installer of record" : ", and lists the installee with an installer")
                                 : ", and does not list the installee")
                         + "; never says which grant, access or install came over adb";
-        Map<String, String> row = row(result, measured, ADVANCED_SOURCE, UNDATED, shown);
+        Map<String, String> row = row(result, measured, ADVANCED_SOURCE, ADVANCED_READ, shown);
         row.put("part", "advanced");
         // Advanced's audit that does not say is Advanced's own screen (route 3), not an exposure: no trigger.
         if (control && !says) row.put(GapsRows.NO_STOP, "Advanced's audit does not say what ADR 0048's amendment says it shows");

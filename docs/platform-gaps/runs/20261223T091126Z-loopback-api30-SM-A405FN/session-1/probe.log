@@ -1,0 +1,11 @@
+loopback listen ready
+loopback listen v4 accepted=yes ask=match
+loopback connect v4 answer=match
+loopback listen v6 accepted=yes ask=match
+loopback connect v6 answer=match
+loopback connect done
+loopback listen done
+fixture waiting confirm
+fixture confirmed t=9541
+fixture socket v4 answer=refused errno=EACCES error=SocketException
+fixture done

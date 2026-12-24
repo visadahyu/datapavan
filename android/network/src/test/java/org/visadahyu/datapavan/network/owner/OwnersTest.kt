@@ -48,7 +48,7 @@ class OwnersTest {
         Owners.setting = Owners.Setting(rules, setOf(dns.address), port, TOOL, "tool")
         // The engine as the service tells it, first with the tool inside the tunnel.
         Owners.handed = Owners.unnamed
-        Owners.covered = Owners.near
+        Owners.covered = true
         return memory
     }
 
@@ -164,6 +164,28 @@ class OwnersTest {
         assertEquals("not past the reserve", 0, cost { assertEquals(NOBODY, owner(says = TOOL, search = true)) })
     }
 
+    /**
+     * The screens say that Android is asked where a new flow is asked about, at each bound: to the first stage's end without a
+     * rule that needs it, to the stop with one, and on past it until the engine was told; always on a phone that loses nothing.
+     */
+    @Test
+    fun whetherAndroidIsAskedIsSaidAsItIs() {
+        val blocking = Rules(blocking = true)
+        for ((count, rules, wanted) in listOf(
+            Triple(15_999L, Rules(), true), Triple(16_000L, Rules(), false), Triple(16_000L, blocking, true),
+            Triple(23_999L, blocking, true), Triple(24_000L, blocking, false),
+        )) {
+            phone(count, rules)
+            assertEquals("$count, $rules", wanted, Owners.asks)
+            assertEquals("$count, $rules", if (wanted) 1 else 0, cost { uid() })
+        }
+        phone(24_000, blocking)
+        Owners.covered = false
+        assertTrue("the engine was not told", Owners.asks)
+        phone(24_000, Rules(), losing = false)
+        assertTrue("a phone that loses nothing", Owners.asks)
+    }
+
     /** What comes with the stop is made ready 1,000 questions before it, blocking's cover too, and [Owners.changed] says when. */
     @Test
     fun whatComesWithTheStopIsReadyBeforeIt() {
@@ -224,14 +246,14 @@ class OwnersTest {
         assertTrue(OwnerStages.Line.STOPPED_TOOL in checkNotNull(Owners.view.value).lines)
         Owners.ended()
         assertEquals(
-            listOf(OwnerStages.Line.CURE, OwnerStages.Line.WHY_MAYBE, OwnerStages.Line.STOPPED),
+            listOf(OwnerStages.Line.WHY_MAYBE, OwnerStages.Line.STOPPED, OwnerStages.Line.CURE),
             checkNotNull(Owners.view.value).lines,
         )
         phone(count = 16_000, Rules(tool = true, blocking = true))
         assertTrue(OwnerStages.Line.THEN_TOOL in checkNotNull(Owners.view.value).lines)
         Owners.ended()
         assertEquals(
-            "nor what would change", listOf(OwnerStages.Line.CURE, OwnerStages.Line.WHY_MAYBE, OwnerStages.Line.TODAY),
+            "nor what would change", listOf(OwnerStages.Line.WHY_MAYBE, OwnerStages.Line.TODAY, OwnerStages.Line.CURE),
             checkNotNull(Owners.view.value).lines,
         )
     }

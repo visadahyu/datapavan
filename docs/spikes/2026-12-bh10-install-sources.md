@@ -50,7 +50,8 @@ They hold no store, no Android 13, no update and no dates, and Android's own dum
 the app that is installed, in two versions, with no code and no permission; a store that is an ordinary app and holds
 "Install unknown apps" alone; the same store as an app of the system's, which holds `INSTALL_PACKAGES`; and a reader,
 which holds the one permission Datapavan's audit has for this (`QUERY_ALL_PACKAGES`) and asks what the audit can ask.
-None holds the INTERNET permission, and only the shell may start them. From the second run on, Datapavan Basic's debug build
+None holds the INTERNET permission, and only the shell may start them. The one exception, added on 2026-12-23 for the case below ("The
+line on a screen"): version 3 of the installed app, which the system's store alone carries, holds it and sends a few datagrams. From the second run on, Datapavan Basic's debug build
 is installed beside them (`run.sh --basic`), and after six of the cases its page of the lab's app is read: which finding
 its card gives and, from the third, whom its line names as the installer and whether the card has its button.
 
@@ -169,9 +170,34 @@ app that ran the install; where Android names none it gives the record as a reco
 through Android's debugging (adb)". The third run's check read the line and the card's button, which lay below the screens
 kept before, on every page: each was as it should be.
 
+### The line on a screen, in Advanced
+
+**Run once, on 2026-12-23 ([51358823698](https://github.com/visadahyu/datapavan/actions/runs/51358823698), at b2898e58), and whole
+on all seven versions, 10 to 16: each screen said what the table below has, and nothing else on how an app came.** The 19 cases of
+`run.sh` were whole in it too. The screens were read from Android's dumps of them, on the emulators, with the lab's apps; the
+pictures the run keeps beside them were not looked at. No phone's own installer has been seen yet.
+
+Advanced's "Now" and an app's history say when the phone's own software installed an
+app, and the history when an app came with the phone (ADR 0050, decision 4). `verify-activity.sh` sees that the line is absent
+where it should be, and that the shell's history says it came with the phone; that the line on an install shows had been
+tested without a screen only. `now.sh` runs after `run.sh` on the same boot, on every version of the workflow, and reads the
+app's row and the history a tap on it opens, for three cases:
+
+| Case | The row | The history |
+|---|---|---|
+| the lab's app, version 3, over adb: the control | nothing on how it came | nothing on how it came |
+| the same APK, installed by the system's store | on 11 to 16, "The phone's own software installed the version you have now."; on 10 nothing | the same, with "This is Android's record of the last install or update. It says nothing about the traffic below." |
+| Android's shell | nothing on how it came | "This app came with the phone." |
+
+`check.py --now` judges the screens' dumps by the network part's own strings: each sentence that should be there stands under the
+app's name with a place on the screen, and no other sentence on how an app came is anywhere on it. Whom Android names for the
+install is read first, so a case that is not what it says cannot pass. The control shows what the check does where the
+product leaves the line out: the two apps differ only in who installed them, and the control's screens, put in the place of the
+other's, fail the check (its self-test).
+
 ## The rule
 
-`PhoneInstalls` (android/app, `audit/PhoneInstalls.kt`), a pure function, tested over all 133 rows:
+`PhoneInstalls` (android/shared, `audit/PhoneInstalls.kt`; in android/app until the network part judged by it too), a pure function, tested over all 133 rows:
 
 - A user app was installed by the phone's own software when the app that ran the install, **the initiating package**, is a
   system app that holds `INSTALL_PACKAGES` and is not a store (`audit/Stores.kt`, or this maker's own), not the phone's
@@ -204,7 +230,7 @@ list of such apps: an app the phone's software installed and a store has updated
 Until these rows, the audit took the installer of record for the source: a store on record gave no finding, and Google Play
 or the maker's store on record turned the warning about a leaked or public system key into a note. Whoever installs over
 adb writes that name (`adb-names-store`), so an app put on a phone over USB could silence both. `StoreRecord`
-(`audit/Stores.kt`) now believes a store only as the initiating package. Its test runs over all 133 rows, with the lab's
+(android/app, `audit/StoreRecord.kt`; the stores are android/shared's `audit/Stores.kt`) now believes a store only as the initiating package. Its test runs over all 133 rows, with the lab's
 ordinary store as the one store known:
 
 | Android's record | Which rows | What the app says |

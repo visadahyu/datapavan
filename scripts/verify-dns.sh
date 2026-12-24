@@ -98,6 +98,19 @@ check_evidence_on cleanup
 dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" "$@" | tr -d '\r'; }
 way() { sed -n 's/^ *dns-way //p' <<<"$(dump)"; }
 held() { sed -n 's/^ *dns-held //p' <<<"$(dump)"; }
+# Each step held, one a line: its way, "failed", and the seconds left of it, 0 for a step on trial (its hold has ended, and
+# it has not answered since); then each pair whose target's key is missing, "key", and the seconds until it is fetched.
+holds() { sed -n 's/^ *dns-holds //p' <<<"$(dump)" | tr ';' '\n' | sed '/^$/d'; }
+# Whether target-a's pair is held, and by its target's 401: not by a timeout or a refusal, which any app's lookup can meet.
+held_by_401() { grep -q '^odoh lab-relay lab-target-a key [1-9]' <<<"$(holds)"; }
+# Whether the time has come to fetch target-a's key, or it is here already ($1 empty); with "here", only the latter. Read
+# from a dump that lists the holds: one cut short says nothing.
+target_a_key() {
+    local now left='[1-9]'
+    [ "${1:-}" != here ] || left=''
+    now=$(dump)
+    grep -q '^ *dns-holds' <<<"$now" && ! grep -q "^ *dns-holds.*odoh lab-relay lab-target-a key $left" <<<"$now"
+}
 workload_log() { tag_log DatapavanWorkload; }
 # Clears what the workload app logged before: the main buffer alone (adb-ui.sh's clear_log). logcat -c with no buffer
 # named clears the crash buffer too, which took the stack of the network part's crash in CI run 47075547223 from its
@@ -150,11 +163,7 @@ fail() {
     adb logcat -d -b crash 2>/dev/null | tail -30 >&2 || true
     exit 1
 }
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 # The network part's process when the tunnel first came up: from then on a step's result is said only while that same
 # process runs, with its engine (running).
 STARTED_PID=""
@@ -219,6 +228,9 @@ command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1 || skip "no Doc
 "$LAB" up >"$WORK/fronts" || fail "the DNS lab did not start"
 . <(sed -n 's/^\([a-z-]*\)=\(.*\)$/FRONT_\1=\2/p' "$WORK/fronts" | tr '-' '_')
 "$LAB" data "$WORK/data" >/dev/null || fail "the lab's datasets were not written"
+# Then both targets change their keys, as every target does about once a day: the tables the app starts with hold old keys,
+# as a data pack does a day after it is made. Written after the change, they hid what a start does with them.
+"$LAB" rotate both >/dev/null || fail "the lab's targets did not change their keys, or do not answer through the relay with them"
 ok "the DNS lab runs; fronts $(tr '\n' ' ' <"$WORK/fronts")"
 
 "$ROOT/scripts/workload-app/build.sh" >/dev/null
@@ -238,6 +250,23 @@ else
     ok "the emulator's own resolver is not the lab's; the network part is pointed at the lab's resolver below"
 fi
 
+# The phone reaches the lab before any tunnel is up: every way failing below then tells of the network part. On CI run
+# 51555118924 Android 15's emulator had no network of its own a minute after its boot (no route in "ip rule" but the
+# tunnel's), and the first name went to the network's resolver, as it must where every way fails.
+lab_reached() {
+    local rc
+    # nc ends with 0 once the front closed, or is ended by timeout (124, or 143 as toybox says it) with the connection open.
+    rc=$(adb shell "timeout 6 toybox nc -w 3 10.0.2.2 ${FRONT_relay##*:} </dev/null >/dev/null 2>&1; echo \$?" </dev/null | tr -d '\r')
+    [ "$rc" = 0 ] || [ "$rc" = 124 ] || [ "$rc" = 143 ]
+}
+if ! within 60 lab_reached; then
+    echo "  note: the emulator does not reach the lab; its Wi-Fi is turned off and on" >&2
+    adb shell svc wifi disable </dev/null
+    sleep 2
+    adb shell svc wifi enable </dev/null
+    within 60 lab_reached || fail "the phone does not reach the lab at 10.0.2.2:${FRONT_relay##*:} with no tunnel up: its own network, not the network part: $(adb shell ip rule </dev/null | tr -d '\r' | grep -cE 'lookup (wlan|eth|radio|rmnet)') rules of a network"
+fi
+
 # The lab's tables and root in the network part's files, in place of the pack's (debug builds only).
 adb push "$WORK/data/." /data/local/tmp/dnslab >/dev/null
 adb shell run-as "$PKG" sh -c "'mkdir -p files/dnslab && cp /data/local/tmp/dnslab/* files/dnslab/'"
@@ -247,16 +276,39 @@ allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up"
+within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
+routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 STARTED_PID=$(network_process)
 [ -n "$STARTED_PID" ] || fail "the network part's tunnel came up with no process $PKG:network"
-applied=$(sed -n 's/^ *dns-applied //p' <<<"$(dump dns-apply)")
+applied_dump=$(dump dns-apply; dump)
+applied=$(sed -n 's/^ *dns-applied //p' <<<"$applied_dump")
 expect "the network part read the lab's tables (relays targets pairs presets)" "$applied" "1 2 2 2"
 # The network's resolver is the lab's from here on, through its censor's front on this computer's loopback, as the
 # emulator reaches it (10.0.2.2).
 set_resolver=$(sed -n 's/^ *dns-network-resolver-set //p' <<<"$(dump dns-network-resolver "10.0.2.2:${FRONT_resolver_alt##*:}")")
 expect "the network part asks the lab's resolver as the network's" "$set_resolver" "/10.0.2.2:${FRONT_resolver_alt##*:}"
+# A start with old keys: the first names wait for a target's key, two seconds at most for each, and go by Oblivious DoH, and
+# none by a target's own DoH, whose operator would see the phone's address and every name. The count is of every app's
+# lookups since the tables were read, the way each lookup's of the check. The times are said, for what the wait costs on this
+# Android.
+# The last such line of a dump, or of two in one text: with two numbers in it the comparison below failed as a command, and the
+# check said "ok" without having compared (CI run 51555118924).
+own_doh_in() { sed -n 's/^ *dns-answers odoh [0-9]* doh \([0-9]*\) .*/\1/p' <<<"$1" | tail -1; }
+started_with=$(own_doh_in "$applied_dump")
+[ -n "$started_with" ] || started_with=0
+took=""
+for i in 1 2 3 4 5; do
+    name="name-$i-$RANDOM.dnslab.test"
+    lookup "$name" >/dev/null
+    took="$took $(sed -n "s/^resolve-ms $name \([0-9]*\)$/\1/p" <<<"$(workload_log)" | tail -1) ms"
+    [[ "$(way)" == "odoh lab-relay lab-target-"[ab] ]] ||
+        fail "a start with old keys: name $i went by '$(way)', not by Oblivious DoH; what is held or missing: $(holds | paste -sd, -)"
+done
+own_doh=$(own_doh_in "$(dump)")
+[[ "$own_doh" =~ ^[0-9]+$ ]] || fail "a start with old keys: the dump does not say how many names went by a target's own DoH ('$own_doh')"
+[ "$own_doh" -eq "$started_with" ] ||
+    fail "a start with old keys: $((own_doh - started_with)) names went by a target's own DoH or a preset"
+ok "a start with old keys: the first names went by Oblivious DoH, none by a target's own DoH (they took$took)"
 # The precheck, once the lab is up: a failure, never a skip.
 expect "a local name through the network part reaches the lab's resolver" "$(lookup printer.home.arpa)" 192.168.1.50
 # Android's own check of the network: where the emulator reaches the internet, its "validated" reaches the engine
@@ -409,7 +461,7 @@ pid_after=$(adb shell pidof "$PKG:network" | tr -d '\r' || true)
 [ "$changed" = 1 ] && [ -n "$pid_after" ] && [ "$pid_after" = "$pid_before" ] ||
     fail "the network part did not survive a change of the network beneath with a DoT connection open (process $pid_before, now ${pid_after:-none})"
 no_crash_since "$change_mark" || fail "$(crash_said $? verify-dns.sh "$PKG"), at the change of the network beneath"
-vpn_up || fail "the tunnel went down at the change of the network beneath"
+vpn_still_up "$PKG" || fail "the tunnel went down at the change of the network beneath: $VPN_READ"
 [ "$open_after" = 0 ] ||
     fail "the DoT connections of the network before still took queries right after the change: '$(grep dot-connections <<<"$after_change")'"
 dot_mark=$(mark dot)
@@ -639,12 +691,14 @@ ok "once the network was validated, the holds made before went ($made held befor
 # steps above the presets take longer than one lookup's deadline (4.5 s) to wait out, the pairs together and then each
 # target's own DoH. Until 2026-12-11 no failure counted on a network Android had not validated, so every lookup waited
 # them out again and failed, in strict as here (0 of 9 on an emulator started with -dns-server). Now the first
-# lookups hold them, and the lookups after the first are answered by a preset. The first few, until each dropped
-# step was held once, may still meet one coming due and fail a try; Android asks again, and the steps that try held
-# are passed by then. Android's own state where it cannot validate the network here; else the debug commands. First
-# the control: the same lookups, each with the ways started afresh before it, so that none is held, as on every
-# unvalidated network before: none is answered within its deadline (Android's later tries may be, by what the first
-# try's failures held), so that what answers the lookups after within theirs is the holds.
+# lookup holds them, and every lookup after it is answered by a preset, one that meets steps whose holds have ended
+# too: they have a second before the lookup goes on to the preset, known to answer by then, or not failed where two rungs
+# have (Ladder::overdue). Until 2026-12-23 such a lookup waited them all out, and one or two of the six were let fail
+# for it; on CI run 51251202579 the four came due at once at the last, which took 11.5 s. On run 51393811789 they came due
+# at the first of the six, before any preset had been asked, and it failed after nine seconds. Android's own state where it cannot validate the network
+# here; else the debug commands. First the control: the same lookups, each with the ways started afresh before it, so
+# that none is held, as on every unvalidated network before: none is answered within its deadline (Android's later tries
+# may be, by what the first try's failures held), so that what answers the lookups after within theirs is the holds.
 if [ "$validated_again" = android ]; then
     dump dns-validated off dns-portal off >/dev/null
     state="told by the debug commands, Android having validated the network"
@@ -660,22 +714,40 @@ fresh_resolver
 dump dns-strict on >/dev/null
 for front in relay target-a target-b; do "$LAB" censor "$front" drop >/dev/null; done
 # Names that every way answers (name-N.dnslab.test: 10.53.0.(N mod 256)), new to every cache; fresh's names are known
-# to none. A lookup's time, in tenths of a second, from the workload app's start to its answer or failure, as the
-# script sees it; each result is the address or "failed", and its time.
+# to none. Each result is the address or "failed", and how long Android's resolver took, in tenths of a second, as the
+# workload app timed it (its line resolve-ms): the lookup's own time, which the deadline is of. Until 2026-12-23 the
+# script timed it from the app's start, some 0.4 to 1.8 s more by the emulator. "-" where the app did not say.
 stamp=$RANDOM$RANDOM
 timed() {
-    local started got took
-    started=$(date +%s%N)
+    local got took
     got=$(lookup "$1")
-    took=$((($(date +%s%N) - started) / 100000000))
-    echo "$got/$((took / 10)).$((took % 10))s"
+    took=$(sed -n "s/^resolve-ms $1 \([0-9][0-9]*\)$/\1/p" <<<"$(workload_log)" | tail -1)
+    [ -n "$took" ] || { echo "$got/-"; return; }
+    echo "$got/$((took / 1000)).$((took % 1000 / 100))s"
 }
 # Whether a timed result came within one lookup's deadline, 4.5 s: Android asks again after a lookup fails, and a
 # later try can be answered by what the first one's failures held, so only the time tells the first try's answer.
 in_time() {
     local tenths=${1#*/}
     tenths=${tenths%s}
-    [ "${tenths/./}" -lt 45 ]
+    [ "$tenths" != - ] && [ "$((10#${tenths/./}))" -lt 45 ]
+}
+# Whether a timed result took from a second to under 2.5 s.
+a_trial() {
+    local tenths=${1#*/}
+    tenths=${tenths%s}
+    [ "$tenths" != - ] && [ "$((10#${tenths/./}))" -ge 10 ] && [ "$((10#${tenths/./}))" -lt 25 ]
+}
+# Whether the first pair and a target's own DoH are on trial together: their holds have ended, and nothing asked them since. The
+# other pair is on trial with them, or has no key and none is due: since 0.2.2 a target's key is one fetched in this run
+# (core/net/src/targetkeys.rs), target-b's cannot be fetched while its front drops everything, and a pair without a key is asked
+# nothing (CI run 51555118924, where this waited for a trial of it that could not come).
+dropped_on_trial() {
+    local now
+    now=$(holds)
+    grep -qx 'odoh lab-relay lab-target-a failed 0' <<<"$now" &&
+        grep -qxE 'odoh lab-relay lab-target-b (failed 0|key [1-9][0-9]*)' <<<"$now" &&
+        grep -qx 'doh-target lab-target-[ab] failed 0' <<<"$now"
 }
 control=""
 for i in 1 2 3; do
@@ -683,6 +755,7 @@ for i in 1 2 3; do
     control="$control $(timed "name-${stamp}1$i.dnslab.test")"
 done
 for got in $control; do
+    [ "${got#*/}" != - ] || fail "the control: the workload app did not say how long a lookup took ($control)"
     if [[ "$got" == 10.53.* ]] && in_time "$got"; then
         fail "the control, the ways afresh before each lookup with ODoH dropped: a lookup was answered within its deadline, so the case below would not tell the holds' work ($control)"
     fi
@@ -692,25 +765,49 @@ first=$(timed "name-${stamp}20.dnslab.test")
 ANSWERED_AFTER=6
 answered=0
 results=""
-last_failed=""
+found=""
 for i in $(seq 1 "$ANSWERED_AFTER"); do
     name="name-${stamp}2$i.dnslab.test"
+    # What the lookup finds held, and on trial, for a failure: run 51251202579's logs could not say which came due.
+    found="$found; before $i: $(holds | paste -sd, -)"
     doh_mark=$(mark doh)
     dot_mark=$(mark dot)
     got=$(timed "$name")
     if [[ "$got" == 10.53.0.* ]] && in_time "$got" && { asked doh "$name" "$doh_mark" || asked dot "$name" "$dot_mark"; }; then
         answered=$((answered + 1))
         results="$results ok/${got#*/}"
-        last_failed=""
     else
         results="$results $got"
-        last_failed=$i
     fi
 done
 said="the control, the ways afresh before each:$control; then the first lookup $first, then$results; held $(held), way $(way); $state"
-[ "$answered" -ge $((ANSWERED_AFTER - 2)) ] && [ -z "$last_failed" ] ||
-    fail "not validated and not behind a portal, ODoH dropped: $answered of the $ANSWERED_AFTER lookups after the first answered by a preset, the last one ${last_failed:+not }included ($said)"
+[ "$answered" -eq "$ANSWERED_AFTER" ] ||
+    fail "not validated and not behind a portal, ODoH dropped: $answered of the $ANSWERED_AFTER lookups after the first answered by a preset within their deadline ($said; the holds$found)"
 [[ "$(way)" == preset* ]] || fail "not validated and not behind a portal, ODoH dropped: the way is not a preset ($said)"
+# And a lookup that finds the dropped ways' holds ended, waited for here: whether one of the six does is chance, and
+# without the repair (Ladder::overdue) the six passed in three of five runs. On trial, the dropped ways have a second
+# before the lookup goes on to the preset; Android 10 asks for AAAA and then A, so two seconds there. Without the repair no
+# lookup that finds one takes under 2.5 s, since a dropped way fails no sooner, and one that finds these three is past its
+# deadline. So only a time from 1 to 2.5 s shows the repair. A quicker one found them held again by another app's lookup,
+# and shows nothing, as does a slower one within the deadline: waited for again, three times in all.
+shown=""
+due=""
+for i in 1 2 3; do
+    if ! within 75 dropped_on_trial; then
+        due="$due; $i: not on trial together within 75 s ($(holds | paste -sd, -))"
+        continue
+    fi
+    name="name-${stamp}3$i.dnslab.test"
+    doh_mark=$(mark doh)
+    dot_mark=$(mark dot)
+    got=$(timed "$name")
+    due="$due; $i: $got"
+    [[ "$got" == 10.53.0.* ]] && in_time "$got" && { asked doh "$name" "$doh_mark" || asked dot "$name" "$dot_mark"; } ||
+        fail "ODoH dropped: a lookup that found the dropped ways' holds ended was not answered by a preset within its deadline (${due#; }; $said)"
+    a_trial "$got" && { shown=yes; break; }
+done
+[ -n "$shown" ] || fail "ODoH dropped: no lookup of three found the dropped ways' holds ended and was answered after their second (${due#; }; $said)"
+ok "ODoH dropped, the dropped ways' holds ended: a preset answered once they had had their second (${due#; })"
 ok "not validated and not behind a portal, ODoH dropped: $answered of the $ANSWERED_AFTER lookups after the first answered by a preset within their deadline, none in the control ($said)"
 all_pass
 dump dns-strict off dns-validated "$validated_again" dns-portal android >/dev/null
@@ -775,6 +872,13 @@ dump dns-refresh 8 10 >/dev/null
 # again, which resets what the ladder learned and keeps the keys (Resolver::set: the ways are the same), and a lookup
 # makes target-a's pair the way with its key of before, tried three times at most; and the lab's rotation ends only
 # once target-a answers through the relay with its new key (scripts/dnslab.sh rotate), as it did before its restart.
+# And the pairs are set once more after the rotation: another app's lookup during target-a's restart finds no target
+# behind the relay, and holds the pair as refused, for 5 to 10 s. By all signs one did on CI runs 51237755030 (Android 14)
+# and 51278494701 (Android 10), before the step's own lookup: that one never asked target-a, the check took the refusal's
+# hold for the 401's and its end for the new key's fetch, and the lookup it then expected by target-a's pair was the first
+# to meet the 401. Set again once target-a answers, the pair keeps no hold of the restart; and the step reads the hold's
+# kind (held_by_401) and waits for the end of the 401's alone. The relay's log says what the target answered each time
+# (scripts/dnslab/odoh-server-go/lab.patch), and CI keeps it.
 for _ in 1 2 3; do
     dump dns-pairs "'lab-relay>lab-target-a'" >/dev/null
     dump dns-pairs default >/dev/null
@@ -783,20 +887,26 @@ for _ in 1 2 3; do
 done
 expect "target-a's pair is the way before its key rotates" "$(way)" "odoh lab-relay lab-target-a"
 "$LAB" rotate >/dev/null || fail "the lab's target-a did not rotate its key, or does not answer through the relay with its new key"
+for _ in 1 2 3; do
+    dump dns-pairs "'lab-relay>lab-target-a'" >/dev/null
+    dump dns-pairs default >/dev/null
+    target_b_mark=$(mark target-b)
+    name=$(fresh)
+    lookup "$name" >/dev/null
+    held_by_401 && break
+done
+held_by_401 || fail "target-a's pair was not held by its 401; the holds: $(holds | paste -sd, -)"
+asked target-b "$name" "$target_b_mark" || fail "after target-a's new key, the other pair did not carry $name"
+ok "target-a's key rotated: the other pair carried the name ($(way)), target-a's held by its 401 ($(holds | paste -sd, -))"
+# The fetch, eight to ten seconds after the 401: the next lookup after that time has it made aside, and still goes by the
+# other pair, so that target-a sees the phone's address apart from any name it is asked.
+within 30 target_a_key || fail "the time to fetch target-a's new key did not come: $(holds | paste -sd, -)"
 target_b_mark=$(mark target-b)
 name=$(fresh)
 lookup "$name" >/dev/null
-asked target-b "$name" "$target_b_mark" || fail "after target-a's new key, the other pair did not carry $name"
-[ "$(held)" -ge 1 ] || fail "target-a's pair was not held after its 401"
-ok "target-a's key rotated: the other pair carried the name ($(way)), held $(held)"
-# The fetch, eight to ten seconds after the 401: the hold ends once the new key is in.
-released=""
-for _ in $(seq 1 30); do
-    sleep 1
-    [ "$(held)" = 0 ] && { released=yes; break; }
-done
+asked target-b "$name" "$target_b_mark" || fail "the lookup that had target-a's key fetched did not go by the other pair"
+within 10 target_a_key here || fail "target-a's new key was not fetched: $(holds | paste -sd, -)"
 dump dns-refresh off >/dev/null
-[ -n "$released" ] || fail "target-a's pair stayed held: its new key was not fetched"
 # The first pair alone, its key kept across the change: it answers with the new key.
 dump dns-pairs "'lab-relay>lab-target-a'" >/dev/null
 target_mark=$(mark target-a)

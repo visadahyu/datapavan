@@ -692,6 +692,18 @@ public final class GapsToolsTest {
         check(met.get("measured").contains("G5's control: met by the instrumented call: the call is right"), met.get("measured"));
         check(met.get("measured").contains("the instrumented call over adb (control, adb only): opened, the fixture present"), met.get("measured"));
         check(met.get("measured").contains("as installed: started; empty"), met.get("measured"));
+        // The source says who is answered, by version, as AOSP's code does at each release branch (read 2026-12-23).
+        equal(GapsRows.appopsSource(31), met.get("source"));
+        equal("2026-12-23", met.get("source_read"));
+        check(GapsRows.appopsSource(29).contains("android10-release (it answers any holder of GET_APP_OPS_STATS, and anyone else with a SecurityException)"),
+                GapsRows.appopsSource(29));
+        check(GapsRows.appopsSource(30).contains("android11-release (it answers another app's history only to the system or an instrumented caller, who must hold"),
+                GapsRows.appopsSource(30));
+        check(GapsRows.appopsSource(31).contains("android12-release") && GapsRows.appopsSource(31).contains("or the permission controller, who"), GapsRows.appopsSource(31));
+        for (int api : new int[] {34, 35, 36, 37}) {
+            String source = GapsRows.appopsSource(api);
+            check(source.contains("android" + (api - 20) + "-release") && source.contains("or a holder of GET_HISTORICAL_APP_OPS_STATS, who"), source);
+        }
         check(met.get("measured").contains("with GET_APP_OPS_STATS granted: refused (SecurityException)"), met.get("measured"));
         // The instrumented call never counts towards "closed": every app's history as installed stays empty.
         check(met.get("measured").startsWith("every app's history, as installed: empty"), met.get("measured"));

@@ -1,7 +1,10 @@
 # 0066. Android 10's lost descriptors: what is still asked of it, and until when
 
-- Status: Proposed (the maintainer accepted its core on 2026-12-22, «بله، ساخته شود», and decision 5's way through the
-  tool the same day, «بله، از ابزار»; the text waits for their reading)
+- Status: Accepted (by the maintainer on 2026-12-23, with the strings of its screens: «بله، هر شش», "yes, all six"; its core on
+  2026-12-22, «بله، ساخته شود», and decision 5's way through the tool the same day, «بله، از ابزار»)
+- Amended: 2026-12-23. A second reading of Android's code that day found the repair in fewer releases than this record said:
+  the Context is corrected, and with it the order and the words of decision 7, which the maintainer accepted the same day
+  («بله، خوب است», "yes, it is good")
 - Date: 2026-12-22
 - Decided by: the maintainer, on the options and measurements of 2026-12-22. This record was drafted with AI help.
 - Builds on: ADRs [0003](0003-minimum-android-10.md), [0035](0035-wireguard-upstream.md) (question 7),
@@ -10,10 +13,13 @@
 
 ## Context
 
-The network part asks Android whose a connection is about once for each new flow (`getConnectionOwnerUid`). Android 10's
-first releases open a socket in their system process for each question and never close it. Google repaired it in March
-2020 (android-10.0.0_r30, bug 141603906) and in every version since; a maker's Android 10 may be built from either, and
-neither its version nor its patch level says which.
+The network part asks Android whose a connection is about once for each new flow (`getConnectionOwnerUid`). Android 10
+opens a socket in its system process for each question and never closes it. Google repaired it in March 2020 (bug
+141603906), but in its own quarterly releases alone, android-10.0.0_r30 to r45. The repair is not in r46 and r47, nor in the
+tags read of `android-security-10.0.0_r48` to `r75` (six of the 28, the first and the last among them), the line Android 10's
+monthly security updates come from. So many makers' phones may never get it by an update of Android 10: that is read from the
+lines of the code, not counted on phones. Android 11 to 17 have it, each read at its first release. A maker's Android 10 may be
+built from either line, and neither its version nor its patch level says which.
 
 Measured on GitHub's emulators (runs 51058827498, 51065094649 and 51073287719; `lab/owner-descriptors`):
 
@@ -24,7 +30,11 @@ Measured on GitHub's emulators (runs 51058827498, 51065094649 and 51073287719; `
   that start. The third run was red for one check alone, the phone app's before the questions.
 
 How long that takes depends on the phone: 17 days for the lab's idle A40 by its own count, four for an idle phone with a
-hundred apps by published counts; about two for a phone in ordinary use, an estimate.
+hundred apps by published counts; about two for a phone in ordinary use, an estimate. An app's UDP that goes nowhere, as
+through a tool whose UDP is off, cost a question for each datagram until 2026-12-24: at 50 a second, as in a call, the room
+would be used up in about eleven minutes (reckoned from 699 questions for 700 datagrams in the network lab, not run on a
+phone). Now it asks as often as UDP that is carried; and through a tool that fails with its UDP on, once a second at most, with
+as many questions about the tool's port where the tool answers but refuses UDP (ADR 0044, "Android is asked again").
 
 ## Decision
 
@@ -47,7 +57,7 @@ hundred apps by published counts; about two for a phone in ordinary use, an esti
    What comes with the stop is made ready from 23,000 on, and the questions go on past 24,000 until the engine was told of it,
    so that no flow meets a rule the engine does not have yet.
 4. **After the stop no rule is loosened silently.** Flows without a name are blocked as one covered app where tracker
-   blocking is on, and "Now" shows what was blocked in them. Where apps are sent through a WireGuard configuration, they go
+   blocking is on, as at every stage since 2026-12-23 (ADR 0053, 5 (b)), and "Now" shows what was blocked in them. Where apps are sent through a WireGuard configuration, they go
    through the default one, as ADR 0035's question 7 has it.
 5. **After the stop, with a tool, they go through the tool** (the maintainer, 2026-12-22), as a chained app's do: held or
    refused while it does not answer or carries no UDP, never directly, their lookups with them.
@@ -72,11 +82,14 @@ hundred apps by published counts; about two for a phone in ordinary use, an esti
    before its data went. That time is taken at the phone's own rate, read once from the first whole day of one run; until
    then at 16,000 a day, and for 16,000 at most, so that nothing is stopped by a guess. Above 2,000 the screens say that the
    count is not whole and advise a restart. Not asking at all until the restart was weighed: the user's tool is itself such
-   an app, so every user of one would have had no connection until then.
+   an app, so every user of one would have had no connection until then. Accepted by the maintainer on 2026-12-23 («بله، ادامه
+   پیدا کند», "yes, let it go on") for the update from 0.2.1 without a restart: a phone up for more than a day is told at once to
+   restart and has 8,000 questions left. What it costs: a phone that 0.2.1 had brought near the limit can still reach it
+   once, and Android then starts again by itself, as with 0.2.1.
 7. **The user is told once,** at 16,000 questions or two days before the stop at the phone's own rate, whichever comes first,
-   and once more when it comes: one notification, and lines in "Now" and the checklist. The first line is the
-   repair: a system update may hold it. Then the restart, by what day, and on the screens what the stop changes for this
-   user's choices. The notification names no tool, configuration or switch, ADR 0047's profile on or off; none comes after a
+   and once more when it comes: one notification, and lines in "Now" and the checklist. They say why, then the
+   restart, which every such phone can have, by what day, and on the screens what the stop changes for this user's choices;
+   and last the repair, a newer Android. Until 2026-12-23 the repair stood first, as something a system update may hold. The notification names no tool, configuration or switch, ADR 0047's profile on or off; none comes after a
    wipe, and it goes with the tunnel.
 8. **After the phone's restart,** or Android's own, all is as before by itself.
 
@@ -92,6 +105,8 @@ hundred apps by published counts; about two for a phone in ordinary use, an esti
 - **After the stop, apps the user left out** still go directly: they are outside the tunnel, as before.
 - **After the stop, with a tool:**
   - apps that went directly go through the tool;
+  - an app sent through it can learn the names that the others look up from then on (ADR 0038, "What remains"), and a
+    connection to a stand-in given before the stop is refused, so that the app looks the name up again;
   - what apps send over UDP, as many calls do, has no connection in any app, unless the user turned the tool's UDP on,
     which is off until then (ADR 0041, decision 5);
   - at the one set-up that leaves the tool out, the moment every set-up for another list has, in which Android lets apps
@@ -113,4 +128,4 @@ hundred apps by published counts; about two for a phone in ordinary use, an esti
   sources, that the service does each at its place. The engine's hold each path of blocking for unnamed flows, and their way
   through the tool or nowhere, with a tool that stopped, one without UDP and a configuration beside it.
 - `scripts/verify-owner-stages.sh` walks every stage on an emulator with lowered bounds, with the lab's test tool, and has a
-  shard of its own on Android 10, in the versions lane. It has not run yet.
+  shard of its own on Android 10, in the versions lane. It first ran, and passed, on 2026-12-23 (CI run 51209061008).

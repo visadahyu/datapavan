@@ -189,7 +189,7 @@ now_screens() {
             passed=1
             sleep 3
             capture now
-            for _ in 1 2 3 4; do screen_has_holding com.android.shell && break; swipe_up; done
+            for _ in 1 2 3 4 5 6 7 8; do screen_has_holding com.android.shell && break; drag_up; done
             screen_has_holding com.android.shell || { echo "SCREENSHOTS FAILED: no row in \"Now\" in $locale" >&2; exit 1; }
             capture now-row
             tap_holding com.android.shell || { echo "SCREENSHOTS FAILED: no row to open in $locale" >&2; exit 1; }
@@ -279,10 +279,20 @@ min_px=$((48 * density / 160))
 # The keyboard: from the top of a screen, Tab after Tab, a dump after each, until the focus has gone round (it is back
 # on the element of the second step, the first after the one leaving touch mode focused) or KEYS_MAX keys (60).
 key_walk() {
-    local name=$1 rtl=0 steps=() i focused second=""
+    local name=$1 rtl=0 steps=() i focused second="" places="" before=""
     case $locale in ar | fa | ar-XB) rtl=1 ;; esac
-    dump_screen || { echo "SCREENSHOTS FAILED: no UI dump of $name before the keyboard walk in $locale" >&2; exit 1; }
-    adb shell cat "$DUMP" >"$OUT/keys-$name-$locale-0.xml"
+    # The walk is judged by the places of this first dump, so it counts once two, a second apart, give the same: on CI's
+    # Android 12 (run 51440615682) it came before the screen had made room for the status bar, everything 63 pixels too high,
+    # and the walk, which reached all of it, was said to reach nothing.
+    for i in $(seq 1 10); do
+        dump_screen || { echo "SCREENSHOTS FAILED: no UI dump of $name before the keyboard walk in $locale" >&2; exit 1; }
+        adb shell cat "$DUMP" >"$OUT/keys-$name-$locale-0.xml"
+        before=$places
+        places=$(grep -o 'bounds="[^"]*"' "$OUT/keys-$name-$locale-0.xml" | cksum)
+        [ "$places" != "$before" ] || break
+        sleep 1
+    done
+    [ "$places" = "$before" ] || { echo "SCREENSHOTS FAILED: $name did not stand still in 10 dumps before the keyboard walk in $locale" >&2; exit 1; }
     for i in $(seq 1 "${KEYS_MAX:-60}"); do
         adb shell input keyevent KEYCODE_TAB
         dump_screen || continue

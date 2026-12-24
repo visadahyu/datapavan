@@ -98,20 +98,14 @@ lock_sentence() {
 # its last reading, between the two, found none.
 start_network() {
     if [ -z "$(adb shell pidof "$PKG:network" </dev/null | tr -d '\r')" ]; then
-        within 10 vpn_down || fail "Android still lists the VPN of $PKG 10 s after its network process ended"
+        within 10 vpn_down || fail "Android still lists the VPN of $PKG 10 s after its network process ended: $VPN_READ"
     fi
     start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-    within 20 vpn_up || fail "the network part's tunnel did not come up"
+    within 20 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 }
-vpn_down() { ! vpn_up; }
+vpn_down() { vpn_is_down "$PKG"; }
 
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    local vpns
-    vpns=$(adb shell dumpsys connectivity | tr -d '\r' | grep -E 'ni\{(VPN |\[type: VPN)' || true)
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$vpns"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 
 # Android's own count of the shell's traffic through the VPN, as "up down": the entries of the VPN's
 # network for UID 2000 (printed "type=17" from Android 12, "type=VPN" before), every bucket, all tags
@@ -181,8 +175,7 @@ else
 fi
 clear_log
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up"
+within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 echo "ok: the tunnel is up"
 # The network part's debug commands need its service running; the test starts from an empty log.
 network_dump log-wipe | grep -q '^log-wiped true$' || fail "the log could not be wiped before the test"
@@ -253,11 +246,10 @@ timeout 20 adb shell "sleep 8 | nc -w 10 $HOST $PORT" </dev/null >/dev/null 2>&1
 talking=$!
 within 6 more_tcp_flows || fail "the network part did not list the shell's open connection within 6 s, before the tunnel was to stop"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez stop true >/dev/null
-for _ in $(seq 1 20); do vpn_up || break; sleep 1; done
+within 25 vpn_down || fail "the tunnel did not stop: $VPN_READ"
 wait "$talking" 2>/dev/null || true
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up again"
+within 25 vpn_up || fail "the network part's tunnel did not come up again: $VPN_READ"
 stopped_flow_logged() { grep -qE "^log-record tcp $SHELL_UID $HOST:$PORT up=0 down=0 ended " <<<"$(network_dump log-today)"; }
 within 15 stopped_flow_logged || fail "a flow open when the tunnel stopped did not reach the log within 15 s"
 echo "ok: a flow open when the tunnel stops reaches the log"
@@ -362,28 +354,8 @@ if log_key_refused; then
 else
     within 15 earlier_is locked || fail "the earlier day was '$result' 15 s after the phone was locked"
 fi
-# The PIN is typed once Android shows its keyguard's PIN entry, and typed again only while Android still
-# shows its keyguard 10 s later, up to three times. The earlier day must then open within 2 s of the
-# unlock, as before.
-pin_entry_shown() { has_id "com.android.systemui:id/pinEntry"; }
-keyguard_is() {
-    local activities
-    activities=$(adb shell dumpsys activity activities </dev/null | tr -d '\r') || return 1
-    grep -q "mKeyguardShowing=$1" <<<"$activities"
-}
-for try in 1 2 3; do
-    if [ "$try" -gt 1 ]; then
-        keyguard_is true || break
-        echo "  try $try: the phone was still locked 10 s after the PIN was typed: typing it again" >&2
-    fi
-    adb shell input keyevent KEYCODE_WAKEUP
-    adb shell wm dismiss-keyguard
-    within 5 pin_entry_shown || true
-    adb shell input text "$PIN"
-    adb shell input keyevent KEYCODE_ENTER
-    within 10 keyguard_is false && break
-done
-keyguard_is false || fail "the phone stayed locked after its PIN was typed"
+# The earlier day must open within 2 s of the phone's being seen unlocked.
+unlock_by_pin "$PIN" || fail "the phone stayed locked after its PIN was typed (its keyguard shows, is on its way out: $(keyguard_state))"
 sleep 2
 result=$(earlier_day)
 [ "$result" = "open 1" ] || fail "the earlier day was '$result' once the phone was unlocked"

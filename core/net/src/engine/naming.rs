@@ -26,9 +26,10 @@ impl Shared {
     /// names it. A TLS or QUIC server name read later names it instead ([`NamedBy`]).
     pub(super) fn begin(&self, destination: SocketAddr, uid: Option<u32>) -> Begun {
         let id = self.next_id.fetch_add(1, Ordering::Relaxed) + 1;
-        // A stand-in is named by the lookup it answered (ADR 0038), and has no network of its own.
+        // A stand-in is named by the lookup it answered (ADR 0038), and has no network of its own. One of another
+        // app's is not reached, and does not name the flow.
         if is_stand_in(destination.ip()) {
-            let name = lock(&self.stand_ins).name(destination.ip());
+            let name = lock(&self.stand_ins).name_for(destination.ip(), uid);
             let named_by = if name.is_some() {
                 NamedBy::Dns
             } else {

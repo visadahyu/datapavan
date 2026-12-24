@@ -18,6 +18,9 @@
 # open and none refused, and none of them reached the network part's own address. Where no Docker answers the check is
 # skipped, and says so, unless DNSLAB_REQUIRED=1.
 #
+# Before it, with Private DNS off, a case of the network part's own ladder, here since this check has the lab and a tool:
+# Oblivious DoH through the user's tool, for an app that goes directly, where the network resets the relay.
+#
 #   scripts/verify-private-dns.sh [path/to/Datapavan-Advanced-debug.apk]
 #
 #   PRIVATE_DNS_DOH=1            the provider is dns.google instead of the lab: Android 13 and later ask it by DNS over
@@ -54,8 +57,11 @@ PRIVATE_MODE=""
 PRIVATE_HOST=""
 MOUNTED=""
 ROOTED=""
+# The forwarder that leads the test tool to the lab's relay past its censor.
+BESIDE=""
 
 cleanup() {
+    [ -z "$BESIDE" ] || kill "$BESIDE" 2>/dev/null || true
     if [ -n "$PRIVATE_MODE" ]; then
         adb shell settings put global private_dns_mode "${PRIVATE_MODE/null/off}" >/dev/null 2>&1 || true
         if [ "$PRIVATE_HOST" = null ]; then
@@ -93,11 +99,7 @@ fail() {
     adb logcat -d -b crash 2>/dev/null | tail -30 >&2 || true
     exit 1
 }
-vpn_up() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity | tr -d '\r')"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 # What Android's connectivity service says of Private DNS on its networks: the provider's name and its validation.
 android_private_dns() {
     adb shell dumpsys connectivity </dev/null 2>/dev/null | tr -d '\r' | grep -oE 'PrivateDnsServerName: [^ ]*|ValidatedPrivateDnsServers: \[[^]]*\]|Private DNS [^,]*' |
@@ -215,11 +217,8 @@ adb push "$WORK/data/." /data/local/tmp/dnslab >/dev/null
 adb shell run-as "$PKG" sh -c "'mkdir -p files/dnslab && cp /data/local/tmp/dnslab/* files/dnslab/'"
 adb shell rm -rf /data/local/tmp/dnslab
 # As root only now: what adb pushes as root, the app's run-as cannot read (seen on dp-api35-ci, 2026-12-09).
-adb root >/dev/null 2>&1 || fail "adb could not run as root on this emulator, which the lab's CA needs"
 ROOTED=1
-timeout 60 adb wait-for-device >/dev/null || fail "the emulator did not come back after adb root"
-rooted() { [ "$(adb shell id -u </dev/null | tr -d '\r')" = 0 ]; }
-within 30 rooted || fail "adb's shell is not root after adb root"
+adb_as_root || fail "adb could not run as root on this emulator, which the lab's CA needs: ${ADB_ROOT_SAID:-adb root said nothing}"
 mount_certificates || fail "the lab's test CA could not be put among the system's certificates"
 echo "ok: the lab's test CA is among the system's certificates for this run"
 # Strict mode takes the validation of both networks here, since neither's resolver knows the lab's provider, and Android then
@@ -234,25 +233,79 @@ PRIVATE_HOST=$(adb shell settings get global private_dns_specifier | tr -d '\r')
 adb shell settings put global private_dns_mode off
 
 clear_log
-adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" >/dev/null </dev/null
+# What the tool is asked for on this computer (10.0.2.2) it asks for on the lab's bridge instead: there a forwarder on the
+# relay's port leads to the relay itself, past the censor's front, as a user's tool passes the network's block.
+to_bridge=()
+if [ -z "$DOH" ]; then
+    relay_port=${FRONT_relay##*:}
+    relay_at=$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' datapavan-dnslab-relay-1)
+    [ -n "$relay_at" ] || fail "the lab's relay has no address on the lab's bridge"
+    python3 -I "$ROOT/scripts/dnslab/beside.py" "$PROVIDER" "$relay_port" "$relay_at" 443 >"$WORK/beside" 2>&1 &
+    BESIDE=$!
+    beside_listens() { grep -q '^listening' "$WORK/beside"; }
+    within 10 beside_listens || fail "the forwarder beside the censor does not listen: $(cat "$WORK/beside")"
+    to_bridge=(--es map "10.0.2.2=$PROVIDER")
+fi
+adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" "${to_bridge[@]}" >/dev/null </dev/null
 listening() { grep -q "^listening $TOOL_PORT" <<<"$(tool_log)"; }
 within 10 listening || fail "the test tool does not listen"
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up"
+within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 if [ -z "$DOH" ]; then
     applied=$(sed -n 's/^ *dns-applied //p' <<<"$(dump dns-apply)")
     [ "$applied" = "1 2 2 2" ] || fail "the network part did not read the lab's tables: '$applied'"
     dump dns-network-resolver "10.0.2.2:${FRONT_resolver_alt##*:}" >/dev/null
 fi
 
+# Whether the service's own search chained through the test tool.
+chained() { [ "$(dump chain-tool | sed -n 's/^ *chain-tool //p')" = "$TOOL_PORT" ]; }
+
+# Oblivious DoH through the user's tool, for an app that goes directly (ADR 0042, point 6): the network resets the relay,
+# and the tool reaches it. First with no tool on, the control: ODoH is not the way. Then with adb's shell sent through the tool,
+# the user's way (the chain's stored setting and the service's own search), so that the workload app still goes directly: the way is ODoH through the tool, and the tool's own log says
+# that it was asked for the relay, which the network part asked for directly until this case was written.
+if [ -z "$DOH" ]; then
+    way() { sed -n 's/^ *dns-way //p' <<<"$(dump)"; }
+    # A change of pairs starts the ways afresh, no hold left.
+    ways_afresh() {
+        dump dns-pairs "'lab-relay>lab-target-b'" >/dev/null
+        dump dns-pairs default >/dev/null
+    }
+    "$LAB" censor relay reset >/dev/null
+    ways_afresh
+    lookup "tool-$RANDOM.dnslab.test" >/dev/null
+    without=$(way)
+    case $without in doh-target* | preset*) ;; *) fail "the relay reset and no tool on, a direct app's name did not go by a way below ODoH: '$without'" ;; esac
+    # Not handed to the engine past the setting, as until CI run 51571135198: the service hands the engine its chain again from
+    # the setting at each install it hears of, the workload app's and the tool's own of seconds before among them, and a chain
+    # that the setting does not hold is gone with it. On Android 10 and 12 the engine then planned no way through the tool.
+    grep -q "chain-stored on" <<<"$(dump chain-stored on com.android.shell)" || fail "the chain's stored setting could not be turned on for the shell"
+    within 40 chained || fail "the service's search did not chain the shell through the tool: $(dump chain-tool | grep chain-tool)"
+    ways_afresh
+    # The lookup clears the log first. On Android 10 every app's names go this way, Android's own too, and one of them can have
+    # had the tool open its connection to the relay before, which ODoH keeps and the lookup then goes over (CI run
+    # 51631735068). So what the tool said since the chain came on is counted with it, and its connection that stands open: the
+    # network part's own to the relay never are among the tunnel's flows.
+    before=$(grep -c "^connect 10\.0\.2\.2 $relay_port$" <<<"$(tool_log)" || true)
+    lookup "tool-$RANDOM.dnslab.test" >/dev/null
+    with=$(way)
+    asked_tool=$(grep -c "^connect 10\.0\.2\.2 $relay_port$" <<<"$(tool_log)" || true)
+    held_open=$(grep -cE "^tcp [^ ]+ [^ ]+:$relay_port [0-9]+ opened " <<<"$(flows)" || true)
+    asked_tool=$((before + asked_tool + held_open))
+    [[ "$with" == "odoh-tool lab-relay lab-target-"[ab] ]] || fail "the relay reset and the tool on, a direct app's name did not go by ODoH through the tool: '$with'; the tool was asked for the relay $asked_tool times; $(dump chain-tool | grep -E '^ *(chain-tool|dns-holds|known-apps) ' | tr '\n' ';')"
+    [ "$asked_tool" -ge 1 ] || fail "the way is '$with', but the tool was never asked for the relay: $(tool_log | tail -5 | tr '\n' ';')"
+    grep -q "chain-stored off" <<<"$(dump chain-stored off)" || fail "the chain's stored setting could not be turned off again"
+    "$LAB" censor relay pass >/dev/null
+    ways_afresh
+    echo "ok: the relay reset, a direct app's names go by '$without' without the tool, and with it by '$with', the tool asked for the relay $asked_tool times"
+fi
+
 # The workload app through the tool, the user's way: the chain's stored setting for that app, handed with every
 # installed app's UID.
 grep -q "chain-stored on" <<<"$(dump chain-stored on "$WORKLOAD")" || fail "the chain's stored setting could not be turned on"
-chained() { [ "$(dump chain-tool | sed -n 's/^ *chain-tool //p')" = "$TOOL_PORT" ]; }
 within 40 chained || fail "the service's search did not chain through the tool: $(dump chain-tool | grep chain-tool)"
 known=$(dump | sed -n 's/^ *known-apps //p')
 [[ $known =~ ^[0-9]+$ ]] && [ "$known" -gt 0 ] || fail "the engine was handed no known apps with the route: '$known'"

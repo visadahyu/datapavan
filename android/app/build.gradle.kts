@@ -186,21 +186,21 @@ android {
         minSdk = 29
         targetSdk = 37
         // Basic's version, on lines of their own: docs/RELEASE.md and the release scripts read them.
-        versionCode = 5
-        versionName = "0.2.1"
+        versionCode = 6
+        versionName = "0.2.2"
         // Advanced's version, on one line that the release scripts read as it is. Basic and Advanced share one
-        // version line: Datapavan Advanced 0.2.1, its first release, comes from the same commit as Datapavan
-        // Basic 0.2.1, and scripts/prepare-signing.sh refuses Advanced at another versionName (ADR 0045; the
-        // maintainer, 2026-11-14). 0.2.0, at codes 4 and 1, was tagged and never released (CHANGELOG.md).
-        if (advanced) { versionCode = 2; versionName = "0.2.1" }
+        // version line: Datapavan Advanced 0.2.2 comes from the same commit as Datapavan Basic 0.2.2, and
+        // scripts/prepare-signing.sh refuses Advanced at another versionName (ADR 0045; the maintainer, 2026-11-14).
+        // 0.2.0, at codes 4 and 1, was tagged and never released (CHANGELOG.md).
+        if (advanced) { versionCode = 3; versionName = "0.2.2" }
         // Basic on Google Play (ADR 0031; the maintainer, 2026-11-29): a code line of its own, since the closed test's
         // uploads took codes ahead of the open channels' (0.1.3-ct1 at 4, 0.2.0-ct2 at 5); each upload takes the next
         // code, and a release carries the release's versionName (scripts/prepare-signing.sh). Code 6 went to 0.2.0,
-        // tagged and never uploaded.
-        if (play) { versionCode = 7; versionName = "0.2.1" }
+        // tagged and never uploaded, and 7 to 0.2.1.
+        if (play) { versionCode = 8; versionName = "0.2.2" }
         // The release's date, set with the version (docs/RELEASE.md, step 1). The app has no internet
         // access, so this date is all it knows of how old it is (Release.kt).
-        buildConfigField("String", "RELEASE_DATE", "\"2026-12-11\"")
+        buildConfigField("String", "RELEASE_DATE", "\"2026-12-26\"")
         // Basic on Google Play ("play"): Google Play updates it, so it says nothing of newer versions; About
         // names both editions.
         buildConfigField("boolean", "PLAY", play.toString())
@@ -744,7 +744,8 @@ abstract class ManifestAllowlistCheck : DefaultTask() {
  * carries any other native library than these and its Java and Kotlin libraries' own (a library no one named ships
  * unchecked: until the size pass of 2026-11-24, ADR 0053, every Advanced APK carried GotaTun's own cdylib beside the
  * engine), or if the APK's code lacks a method a library calls back by name: R8 would have removed or renamed it, and
- * the engine would fail at run time without a word.
+ * the engine would fail at run time without a word. Fails too if the code calls any of Android's telephony but what the
+ * card of the SIM reads (ADR 0050).
  */
 abstract class ApkNativeLibraryCheck : DefaultTask() {
     @get:InputFiles
@@ -798,12 +799,38 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
     abstract val absentNames: ListProperty<String>
 
     /**
-     * Names the code of no APK may hold, debug or release: the calls that would read Android's history of use with
-     * GET_APP_OPS_STATS, which Datapavan says it does not do (ADR 0060, amended 2026-12-22). [ManifestAllowlistCheck]
-     * refuses the declaration they need.
+     * Names the code of no APK may hold, debug or release, each with why: the calls that would read Android's history of
+     * use with GET_APP_OPS_STATS, which Datapavan says it does not do (ADR 0060, amended 2026-12-22), and those that give
+     * a phone number, an IMSI or an ICCID (ADR 0050). [ManifestAllowlistCheck] refuses the declaration they need.
      */
     @get:Input
-    abstract val neverNames: ListProperty<String>
+    abstract val neverNames: MapProperty<String, String>
+
+    /**
+     * The methods of Android's telephony (`android.telephony` and all under it) that the APK's code calls, each as
+     * `Lclass;->name(parameters)return`: every one must be there, which shows that this check reads them, and any other is
+     * refused. So neither a number of the phone or the SIM, nor the network or the country the phone is in now, comes in
+     * with a call that needs no permission (ADR 0050).
+     */
+    @get:Input
+    abstract val telephonyMethods: SetProperty<String>
+
+    /** Calls the check of [telephonyMethods] has to refuse, tried at every run before the APK's own. */
+    @get:Input
+    abstract val telephonyPlanted: SetProperty<String>
+
+    /** What a debug APK holds of Android's telephony beside those: calls in libraries' code that R8 takes out of a release. */
+    @get:Input
+    abstract val telephonyOfLibraries: SetProperty<String>
+
+    /**
+     * The methods of Android's telephony among [methods] that neither set names. A class's own initialiser is no call: D8
+     * writes one into a debug APK for each class newer than the oldest Android the app runs on.
+     */
+    private fun telephonyRefused(methods: Set<String>): List<String> = methods.filter {
+        it.trimStart('[').startsWith("Landroid/telephony/") && !it.endsWith("-><clinit>()V") &&
+            it !in telephonyMethods.get() && it !in telephonyOfLibraries.get()
+    }.sorted()
 
     /**
      * Names the APK's code must hold: the positive control of [absentNames] for the words only a debug build has, so that
@@ -820,6 +847,10 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
         val artifacts = loader.get().load(apkDirectory.get())
             ?: throw GradleException("No APK found in ${apkDirectory.get().asFile}")
         val lines = mutableListOf<String>()
+        val planted = telephonyPlanted.get() - telephonyOfLibraries.get()
+        if (telephonyRefused(telephonyMethods.get() + planted) != planted.sorted()) {
+            throw GradleException("The check of Android's telephony does not refuse each of $planted, and nothing else")
+        }
         artifacts.elements.forEach { element ->
             val apk = File(element.outputFile).name
             ZipFile(element.outputFile).use { zip ->
@@ -853,8 +884,15 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
                 val code = dexes.joinToString("") { String(it, Charsets.ISO_8859_1) }
                 // Each method the library calls back, by its name and its signature, among the methods the dex files
                 // declare or call: one R8 removed or renamed is in none.
+                val methods = dexes.flatMapTo(HashSet()) { dexMethods(it) }
+                val refused = telephonyRefused(methods)
+                if (refused.isNotEmpty()) {
+                    throw GradleException("${element.outputFile}: its code calls Android's telephony beyond what ADR 0050's card of the SIM reads: $refused")
+                }
+                val missing = telephonyMethods.get() - methods
+                if (missing.isNotEmpty()) throw GradleException("${element.outputFile}: its code does not call $missing, so this check may not see its telephony")
+                lines += "OK $apk calls ${telephonyMethods.get().size} methods of Android's telephony and no other"
                 if (callbackSource.isPresent) {
-                    val methods = dexes.flatMapTo(HashSet()) { dexMethods(it) }
                     jniCallbacks(callbackSource.get().asFile.readText()).forEach { (name, signature) ->
                         val method = "${callbackClass.get()}->$name$signature"
                         if (method !in methods) {
@@ -886,8 +924,8 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
                     if (code.contains(name)) throw GradleException("${element.outputFile}: its code names $name, which only the lab's debug build may")
                     lines += "OK $apk names no $name"
                 }
-                neverNames.get().forEach { name ->
-                    if (code.contains(name)) throw GradleException("${element.outputFile}: its code names $name, which no edition may: it reads Android's history of use (ADR 0060)")
+                neverNames.get().forEach { (name, why) ->
+                    if (code.contains(name)) throw GradleException("${element.outputFile}: its code names $name, which no edition may: it reads $why")
                     lines += "OK $apk never names $name"
                 }
                 presentNames.get().forEach { name ->
@@ -955,6 +993,45 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
     }
 }
 
+// Every call of Android's telephony that either edition makes: the card of the SIM's (audit/Sim.kt, SimCollector;
+// docs/YOUR-NUMBER.md). None needs a permission. A new one is a decision of ADR 0050's kind, and is added here.
+val simCardCalls = setOf(
+    "Landroid/telephony/SubscriptionManager;->getDefaultSubscriptionId()I",
+    "Landroid/telephony/SubscriptionManager;->isUsableSubscriptionId(I)Z",
+    "Landroid/telephony/TelephonyManager;->createForSubscriptionId(I)Landroid/telephony/TelephonyManager;",
+    "Landroid/telephony/TelephonyManager;->getSimState()I",
+    "Landroid/telephony/TelephonyManager;->getSimOperatorName()Ljava/lang/String;",
+    "Landroid/telephony/TelephonyManager;->getSimCarrierIdName()Ljava/lang/CharSequence;",
+    "Landroid/telephony/TelephonyManager;->getSimOperator()Ljava/lang/String;",
+    "Landroid/telephony/TelephonyManager;->getSimCountryIso()Ljava/lang/String;",
+    "Landroid/telephony/TelephonyManager;->hasCarrierPrivileges()Z",
+)
+
+// AndroidX Core's own helpers for telephony (androidx.core.telephony), which nothing here calls: in debug APKs alone, since R8
+// takes them out of a release, where the check allows none of them.
+val androidxTelephonyCalls = setOf(
+    "Landroid/telephony/SubscriptionManager;->getSlotIndex(I)I",
+    "Landroid/telephony/TelephonyManager;->getImei()Ljava/lang/String;",
+    "Landroid/telephony/TelephonyManager;->getSubscriptionId()I",
+    "Landroid/telephony/mbms/ServiceInfo;->getNameForLocale(Ljava/util/Locale;)Ljava/lang/CharSequence;",
+    "Landroid/telephony/mbms/ServiceInfo;->getNamedContentLocales()Ljava/util/Set;",
+)
+
+// What the check above must refuse, among it the calls that the review of ADR 0050's card found passing: numbers, the
+// network and the country the phone is in now, another SIM's state, and a class of a package below.
+val refusedTelephonyCalls = setOf(
+    "Landroid/telephony/SubscriptionManager;->getPhoneNumber(I)Ljava/lang/String;",
+    "Landroid/telephony/TelephonyManager;->getImei()Ljava/lang/String;",
+    "Landroid/telephony/TelephonyManager;->getVoiceMailNumber()Ljava/lang/String;",
+    "Landroid/telephony/TelephonyManager;->getNetworkCountryIso()Ljava/lang/String;",
+    "Landroid/telephony/TelephonyManager;->getNetworkOperator()Ljava/lang/String;",
+    "Landroid/telephony/TelephonyManager;->getSimState(I)I",
+    "Landroid/telephony/TelephonyManager;->getAllCellInfo()Ljava/util/List;",
+    "Landroid/telephony/SubscriptionInfo;->getIccId()Ljava/lang/String;",
+    "[Landroid/telephony/SubscriptionInfo;->clone()Ljava/lang/Object;",
+    "Landroid/telephony/euicc/EuiccManager;->getEid()Ljava/lang/String;",
+)
+
 val repositoryRoot = rootProject.layout.projectDirectory.dir("..")
 val rustWorkspace = rootProject.layout.projectDirectory.dir("../core")
 val cargoHome = providers.environmentVariable("CARGO_HOME")
@@ -989,6 +1066,11 @@ tasks.withType<Test>().configureEach {
     inputs.dir(repositoryRoot.dir("licences")).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("licenceTexts")
     inputs.files(repositoryRoot.file("NOTICE"), repositoryRoot.file("LICENSE")).withPathSensitivity(PathSensitivity.NAME_ONLY)
         .withPropertyName("noticeAndLicence")
+    // The app's strings, and the website's pages on the number and the SIM that the app names (ui/NumberSectionsTest.kt).
+    inputs.files(fileTree("src/main/res") { include("values*/strings.xml") }).withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("appStrings")
+    inputs.files(fileTree(repositoryRoot.dir("docs/site")) { include("your-number/index.html", "*/your-number/index.html") })
+        .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("numberPages")
 }
 
 // The data-signing test key (scripts/testdata), whose secret half is public: debug builds trust it so
@@ -1083,7 +1165,13 @@ androidComponents {
             // dump's words, and the record of use's permission and call, which BH3's build takes off this list.
             val spikes = listOf("sensor-session", "sensor-row", "sensor-started", "sensor-ops-read", "GET_APP_OPS_STATS", "getPackagesForOps")
             absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace") + spikes)
-            neverNames.set(listOf("getHistoricalOps", "startInstrumentation"))
+            neverNames.set(
+                listOf("getHistoricalOps", "startInstrumentation").associateWith { "Android's history of use (ADR 0060)" } +
+                    listOf("getLine1Number", "getSubscriberId", "getSimSerialNumber", "getIccId").associateWith { "a number of the user's SIM (ADR 0050)" },
+            )
+            telephonyMethods.set(simCardCalls)
+            telephonyPlanted.set(refusedTelephonyCalls)
+            telephonyOfLibraries.set(if (variant.buildType == "debug") androidxTelephonyCalls else emptySet())
             // Their positive control: Advanced's debug APK holds the spikes' words (Basic carries no network part).
             presentNames.set(if (variant.buildType == "debug" && advanced) spikes else emptyList())
             report.set(layout.buildDirectory.file("reports/apk-native/${variant.name}.txt"))

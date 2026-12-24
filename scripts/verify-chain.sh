@@ -135,12 +135,7 @@ fail() {
 # The steps of the network part's searches for the tool, which a debug build logs (Tools.search).
 search_log() { tag_log NetworkChain; }
 
-vpn_up() {
-    local uid vpns
-    uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
-    vpns=$(adb shell dumpsys connectivity | tr -d '\r')
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$vpns"
-}
+vpn_up() { vpn_is_up "$PKG"; }
 
 "$ROOT/scripts/test-tool/build.sh" >/dev/null
 "$ROOT/scripts/workload-app/build.sh" >/dev/null
@@ -172,8 +167,8 @@ profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
 adb shell am force-stop "$PKG"
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come up"
+within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
+routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 echo "ok: the tunnel is up for every app"
 
 expected="tool answering $TOOL 127.0.0.1:$TOOL_PORT uid $TOOL_UID password yes owner yes"
@@ -279,10 +274,16 @@ adb shell cmd locale set-app-locales "$PKG" --locales en-US >/dev/null 2>&1 || t
 listening=$(tool_log | grep -c "^listening")
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" --es map "network.test=$HOST" >/dev/null
 for _ in $(seq 1 10); do [ "$(tool_log | grep -c "^listening")" -gt "$listening" ] && break; sleep 1; done
+# The screen in front again, as a user brings it back: its search runs again. The search belongs to the screen's start, so
+# the screen is opened again only once Android has stopped it, as in verify-tool-port.sh: on CI run 51647120277 (Android
+# 10) the screen, brought back one second after Home, was still paused, so it resumed with no new start and never searched.
+reopen_screen() {
+    adb shell input keyevent KEYCODE_HOME </dev/null
+    within 15 activity_stopped "$PKG/$NETWORK_SCREEN" || fail "the network screen did not stop within 15 s of Home"
+    start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
+}
 # Back to the network part as a user comes back to it, which makes it look for the tool again.
-adb shell input keyevent KEYCODE_HOME
-sleep 1
-start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
+reopen_screen
 SWITCH="Send apps through Datapavan test tool"
 # A search that missed the listening tool is a defect of the network part's, which a user sees as "not answering"
 # (docs/ci-flakes.md, "Defects found by flakes"): the check looks once more, so that the rest of the screen
@@ -309,12 +310,6 @@ search_offers_tool() {
     tap_text "Look again" || true
     scroll_to_top
     within 30 screen_has "$SWITCH"
-}
-# The screen in front again, as a user brings it back: its search runs again.
-reopen_screen() {
-    adb shell input keyevent KEYCODE_HOME
-    sleep 1
-    start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
 }
 # True once the screen shows the text $1 from the tool's section, after at most one more search.
 screen_says() {
@@ -396,6 +391,7 @@ adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_P
     --es user "$user" --es password "$password" --ei stun "$STUN_PORT" \
     --es map "network.test=$HOST,stun-a.test=127.0.0.1,stun-b.test=127.0.0.2" >/dev/null
 for _ in $(seq 1 10); do [ "$(tool_log | grep -c "^listening")" -gt "$listening" ] && break; sleep 1; done
+[ "$(tool_log | grep -c "^listening")" -gt "$listening" ] || fail "the test tool did not listen again with the password the screen offered"
 # The STUN server for unit 9b's step starts with the tool here, the only start that asks for it. Its two
 # lines are read now, not at the step near the end of the run, by when logcat's ring may have turned past
 # them (unit 9b, fix round 2), and counted from before this start, so that lines of an earlier run cannot
@@ -846,7 +842,8 @@ start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
 UDP_SWITCH="Send UDP through Datapavan test tool too"
 screen_says "The proxy of Datapavan test tool asks for a password, so other apps on this phone cannot use it." ||
     fail "the chain screen did not say that the tool's proxy now asks for a password"
-tap_text "$UDP_SWITCH" || fail "the chain screen has no switch for UDP"
+# Until it reads on: a tap can be lost, and the datagram then goes nowhere, as it should (CI run 51351879734, Android 12).
+choose "$UDP_SWITCH" || fail "the switch for UDP did not come on, on the chain screen: it reads \"$(row_state "$UDP_SWITCH")\""
 sleep 2
 log=$(work --es udp "$NAMED:$((PORT + 1))")
 grep -q "^udp $NAMED:$((PORT + 1)) echo$" <<<"$log" || fail "the workload app's UDP did not get through once allowed: $log"
@@ -927,9 +924,7 @@ screen_not_answering() {
     grep -qwF "$TOOL" <<<"$log"
 }
 adb shell am force-stop "$TOOL"
-adb shell input keyevent KEYCODE_HOME
-sleep 1
-timeout 30 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" </dev/null >/dev/null || true
+reopen_screen
 within 30 screen_not_answering ||
     fail "with the tool stopped and the chain on, the screen's search did not say within 30 s that the tool does not answer: $(search_log | grep '^screen: ' | tail -3 | tr '\n' ' ')"
 if ! screen_has "$WAITING"; then
@@ -1021,15 +1016,21 @@ left_out_done() {
     # The button that opened the list, above it.
     scroll_to_top
     scroll_to "Done" && tap_text "Done" || fail "the list of apps to leave out has no Done"
-    within 30 left_out_made || fail "the change of the apps left out was not made"
+    # No app goes through the tool here, so the change waits until every app has been quiet for some seconds, the emulator's own
+    # among them: where they are not, by the user's own word on the screen.
+    if ! within 30 left_out_made; then
+        echo "  no quiet moment within 30 s: \"Change it now\""
+        scroll_to_top
+        scroll_to "Change it now" && tap_text "Change it now" || left_out_made || fail "the screen offers no \"Change it now\" while the change waits"
+        within 10 left_out_made || fail "the change of the apps left out was not made"
+    fi
 }
 start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
 seen=$(workload_flows_now)
 tap_text "Choose apps to leave out" || fail "the screen has no button to leave apps out"
 tap_text "Datapavan workload" || fail "the workload app is not in the list of apps to leave out"
 left_out_done
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come back after an app was left out"
+within 25 vpn_up || fail "the network part's tunnel did not come back after an app was left out: $VPN_READ"
 scroll_to_top
 scroll_to "1 app is left out." || fail "the screen does not say that one app is left out"
 workload_reaches || fail "the app left out did not reach the server"
@@ -1041,8 +1042,7 @@ scroll_to_top
 scroll_to "Choose apps to leave out" && tap_text "Choose apps to leave out" || fail "the screen has no button to open the list again"
 tap_text "Datapavan workload" || fail "the workload app could not be taken back"
 left_out_done
-for _ in $(seq 1 20); do vpn_up && break; sleep 1; done
-vpn_up || fail "the network part's tunnel did not come back after the app was taken back"
+within 25 vpn_up || fail "the network part's tunnel did not come back after the app was taken back: $VPN_READ"
 scroll_to_top
 scroll_to "No app is left out." || fail "the screen does not say that no app is left out"
 workload_reaches || fail "the app taken back did not reach the server"

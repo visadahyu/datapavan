@@ -7,12 +7,16 @@ Recorded in ADR 0015 and ADR 0018.
 apps.tsv, sources.tsv, compromised.tsv
     Written by the project.
 
+stores.tsv
+    Written by the project, by hand: the app stores the audit believes, and the fingerprints of their signing
+    certificates, facts from the source each row names.
+
 signers.tsv
     Written by update.py from the sources each row names: fingerprints that developers publish,
     F-Droid's metadata, the indexes of F-Droid, IzzyOnDroid, the Guardian Project and FlClash, and APKs
     from official channels. Only certificate fingerprints are taken, which are facts about published
     files. ADR 0015's decision 12 asks for a legal review of this use before the first public release.
-    That review has not happened yet: the list shipped in 0.1.0 to 0.2.0 without it, and the review is
+    That review has not happened yet: the list shipped in 0.1.0 to 0.2.2 without it, and the review is
     still open.
 
 play.tsv

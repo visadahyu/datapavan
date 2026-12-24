@@ -22,6 +22,9 @@
   only for a day the log ran six hours or more of; a recorder's pieces as one use; what still ran as a day ended; and what the
   history promises about calls, which is the sensor log's alone (decisions 3, 7 and 8; «بله، با تکمیل ها», "yes, with the
   additions"; the section "Amended by the maintainer on 2026-12-23").
+- The release's number: what this record calls 0.2.2 is **0.3.0** since 2026-12-23 (the maintainer); 0.2.2 is now a small
+  update that comes first and holds none of this ([DESIGN §13.3](../DESIGN.md#133-v030-behaviour)). The text below keeps the
+  number of its day.
 - Date: 2026-12-15
 - Decided by: the maintainer, 2026-12-13, on 0.2.2's plan (DESIGN §13.3): every recommendation taken, among them the
   two surfaces outside the app with ADR 0025's list amended by name (the plan's decision 1); under the profile, nothing

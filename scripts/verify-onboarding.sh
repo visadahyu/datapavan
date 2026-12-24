@@ -72,6 +72,7 @@ cleanup() {
     adb shell device_config set_sync_disabled_for_tests none >/dev/null 2>&1 ||
         adb shell device_config set_sync_disabled_for_tests false >/dev/null 2>&1 || true
     adb shell appops set "$PKG" AUTO_REVOKE_PERMISSIONS_IF_UNUSED default >/dev/null 2>&1 || true
+    adb shell appops set "$PKG" GET_USAGE_STATS default >/dev/null 2>&1 || true
     remove_tiles "$TILE" "$PAUSE" || echo "note: Quick Settings still list a tile of $PKG after the check: $(adb shell settings get secure sysui_qs_tiles </dev/null | tr -d '\r')" >&2
     adb uninstall "$OBSERVER" >/dev/null 2>&1 || true
     adb shell pm clear "$PKG" >/dev/null 2>&1 || true
@@ -137,11 +138,7 @@ back_to_window() {
 # Whether the VPN that runs is the package $1's: Android names a VPN's owner in its network's dump, as OwnerUid from
 # Android 11 on and as EstablishingAppUid on Android 10 (vpn_owner_pattern; 2026-12-09, seen on dp-api29); Android 12 and
 # later also in dumpsys vpn_management, which Android 11 has not.
-vpn_owner_is() {
-    local uid
-    uid=$(adb shell cmd package list packages -U "$1" </dev/null | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\)$/\1/p")
-    [ -n "$uid" ] && vpn_owned_by "$uid" "$(adb shell dumpsys connectivity </dev/null | tr -d '\r')"
-}
+vpn_owner_is() { vpn_is_up "$1"; }
 summary_posted() { grep -q "id=7301" <<<"$(adb shell dumpsys notification --noredact </dev/null | tr -d '\r' | grep "pkg=$PKG")"; }
 
 # Types the code into the field tagged $1, as verify-profile.sh does.
@@ -172,12 +169,12 @@ home_and_back() {
 observer_up() {
     adb shell appops set "$OBSERVER" ACTIVATE_VPN allow </dev/null
     adb shell am start -n "$OBSERVER/.GapsObserver" --es routes lab --es apps every >/dev/null </dev/null
-    within 20 vpn_owner_is "$OBSERVER" || fail "the lab's VPN did not come up"
+    within 20 vpn_owner_is "$OBSERVER" || fail "the lab's VPN did not come up: $VPN_READ"
 }
-observer_gone() { ! vpn_owner_is "$OBSERVER"; }
+observer_gone() { vpn_is_down "$OBSERVER"; }
 observer_down() {
     adb shell am force-stop "$OBSERVER" </dev/null
-    within 20 observer_gone || fail "the lab's VPN did not go"
+    within 20 observer_gone || fail "the lab's VPN did not go: $VPN_READ"
 }
 tile_said() { grep -q "$1" <<<"$(tile_log)"; }
 # SystemUI's own drawing of "Datapavan" in the open panel, read from its node ("Datapavan, On, ..."): 0 where it shows a
@@ -194,19 +191,31 @@ tile_in_panel() {
 # The page of the open panel SystemUI shows, as its page indicator says it ("Page 3 of 3"), or nothing where it shows one
 # page alone or none can be read; from the last dump.
 panel_page() { adb shell cat "$DUMP" </dev/null 2>/dev/null | grep -oE 'content-desc="Page [0-9]+ of [0-9]+"' | head -1 | sed 's/content-desc="//; s/"$//' || true; }
-# The "Datapavan" tile's node on the open panel, from a dump of it: on the page SystemUI shows, else on the page it is
-# on, the panel's pager swiped a page at a time, first back to the first page and then on to the last, at most twice the
-# pages, each page read once it shows. SystemUI opens the panel on the page it showed last: on CI's Android 14 (run
-# 50533802716) the locked panel opened on "Page 3 of 3" while the two tiles of Datapavan stood at the panel's first
-# places (SystemUI's own record of the panel, positions 0 and 1), and a reading of the page shown alone found none.
+# The "Datapavan" tile's node on the open panel, from a dump of it: on the page SystemUI shows, else on the panel's first
+# page, the panel closed and opened again at most twice, else on the page it is on, the panel's pager swiped a page at a
+# time, first back to the first page and then on to the last, each page read once it shows, twelve readings in all.
+# Datapavan's two tiles stand at the panel's first places (SystemUI's own record of the panel, positions 0 and 1), and
+# yet on CI's Android 14 the locked panel showed "Page 3 of 3" (run 50533802716) and "Page 2 of 3" (run 51647120277).
+# SystemUI scrolls it there by itself: half a second after the panel opened with a tile in it that is new to SystemUI, it
+# scrolls to the last page in 750 ms and stays there (AOSP's QSTileRevealController and PagedTileLayout.startTileReveal,
+# android14-release; in the second run's log the scroll runs from 0.53 to 1.33 s after the panel opened, before any
+# swipe). It does so once for a new tile, and closing the panel puts it back to its first page (QSPanel.setExpanded).
+# Twelve swipes back did not reach the first page in that run, so swiping is the last resort, and each page read is said.
 datapavan_tile_node() {
-    local xml node page pages pager y left right back=1 _
-    for _ in $(seq 1 12); do
+    local xml node page pages pager y left right back=1 look
+    for look in $(seq 1 12); do
         xml=$(adb shell cat "$DUMP" </dev/null 2>/dev/null | tr '>' '\n')
         node=$(grep -E 'text="Datapavan, |content-desc="Datapavan"' <<<"$xml" | head -1 || true)
         [ -n "$node" ] && { echo "$node"; return 0; }
-        read -r page pages < <(grep -oE 'content-desc="Page [0-9]+ of [0-9]+"' <<<"$xml" | head -1 | grep -oE '[0-9]+' | tr '\n' ' ')
-        [ -n "${pages:-}" ] && [ "$pages" -gt 1 ] || return 1
+        page="" pages=""
+        read -r page pages < <(grep -oE 'content-desc="Page [0-9]+ of [0-9]+"' <<<"$xml" | head -1 | grep -oE '[0-9]+' | tr '\n' ' ') || true
+        [ -n "$pages" ] && [ "$pages" -gt 1 ] || return 1
+        echo "  note: the panel shows page $page of $pages, with no Datapavan tile on it (look $look)" >&2
+        if [ "$look" -le 2 ]; then
+            panel
+            dump_screen >/dev/null || return 1
+            continue
+        fi
         [ "$page" -gt 1 ] || back=""
         [ -n "$back" ] || [ "$page" -lt "$pages" ] || return 1
         pager=$(grep 'resource-id="com.android.systemui:id/qs_pager"' <<<"$xml" | grep -o 'bounds="[^"]*"' | grep -o '[0-9]\+' | tr '\n' ' ')
@@ -237,17 +246,23 @@ datapavan_tile_node() {
 # past SystemUI's unbind delay (TileServiceManager.UNBIND_DELAY, 30 s), the service goes, and the next opening binds a
 # new one with the shown tile's token. A user taps the tile once it shows its state, and so does the check: while
 # SystemUI shows the tile "Unavailable" for 10 s, the panel closes for 35 s and opens again, at most three times, and the
-# check fails as that otherwise.
+# check fails as that otherwise. A look that finds no such node says nothing yet: the panel may not be drawn. Only an
+# opening whose every look found none ends the wait, for the panel's other pages and for an Android that names the tile
+# otherwise. On CI run 51376831548 the first look after the boot found none, and the click went out at once, half a second
+# after SystemUI had created the tile for the second time.
 panel_shows_tile() {
-    local round state
+    local round state unavailable
     for round in 1 2 3; do
         panel
+        unavailable=""
         for _ in $(seq 1 10); do
             state=0
             tile_in_panel || state=$?
-            [ "$state" = 1 ] || return 0
+            [ "$state" != 0 ] || return 0
+            [ "$state" != 1 ] || unavailable=yes
             sleep 1
         done
+        [ -n "$unavailable" ] || return 0
         echo "  note: SystemUI shows the Datapavan tile Unavailable (opening $round of the panel); it closes for 35 s" >&2
         adb shell cmd statusbar collapse </dev/null >/dev/null
         sleep 35
@@ -367,16 +382,6 @@ click() {
     clear_tile_log
     adb shell cmd statusbar click-tile "$1" </dev/null >/dev/null
     sleep 4
-}
-# Unlocks the phone's keyguard (the PIN set for step 8).
-phone_unlock() {
-    adb shell input keyevent KEYCODE_WAKEUP
-    sleep 1
-    adb shell wm dismiss-keyguard >/dev/null 2>&1 || true
-    sleep 1
-    adb shell input text "$PIN"
-    adb shell input keyevent KEYCODE_ENTER
-    sleep 3
 }
 reboot_and_unlock() {
     # A restart empties the crash buffer: a crash before it is read now.
@@ -517,7 +522,7 @@ observer_up
 tap_id setup-start-button || fail "no start button"
 within 15 has_id other-vpn-confirm || fail "the start step with the lab's VPN up did not ask before taking its slot"
 has_id other-vpn-up || fail "the start step's ask does not say that another VPN is on"
-vpn_owner_is "$OBSERVER" || fail "the start step's first tap took the lab's VPN's slot"
+vpn_still_up "$OBSERVER" || fail "the start step's first tap took the lab's VPN's slot: $VPN_READ"
 adb shell input keyevent KEYCODE_BACK
 # The dialog is a window of its own; the step's words under it are read once it is gone.
 within 15 has_id setup-other-vpn || fail "the start step does not say that another VPN is on"
@@ -564,7 +569,7 @@ if [ "$SDK" -ge 33 ]; then
     fi
     sleep 5
     stopped || fail "the checklist's notifications button started Datapavan"
-    vpn_owner_is "$OBSERVER" || fail "the checklist's notifications button took the lab's VPN's slot"
+    vpn_still_up "$OBSERVER" || fail "the checklist's notifications button took the lab's VPN's slot: $VPN_READ"
     observer_down
     adb shell input keyevent KEYCODE_HOME
     ok "the checklist's notifications button took no slot"
@@ -592,8 +597,13 @@ echo "== 5. the VPN settings, the battery list and Pause app activity if unused 
 for item in setup-vpn-settings setup-battery-list setup-unused; do
     # "Pause app activity if unused" is offered from Android 12: Android 11's takes back only runtime permissions.
     if [ "$item" = setup-unused ] && [ "$SDK" -lt 31 ]; then continue; fi
-    scroll_to_id "$item" && tap_id "$item" || fail "the checklist has no $item"
-    sleep 3
+    # The checklist grows while it reads the phone and the tunnel, and can move an item from under the tap (CI run 51631735068,
+    # Android 10: nothing was opened): where the checklist still stands, the item is looked for and tapped again.
+    for try in 1 2 3; do
+        scroll_to_id "$item" && tap_id "$item" || fail "the checklist has no $item"
+        sleep 3
+        case $(focused) in "$PKG"/*) echo "  note: $item opened nothing on try $try" >&2 ;; *) break ;; esac
+    done
     case $(focused) in
         com.android.settings/* | com.google.android.permissioncontroller/* | com.android.permissioncontroller/*) ;;
         *) fail "$item opened $(focused), not Android's settings" ;;
@@ -684,6 +694,15 @@ adb shell am start -a android.service.quicksettings.action.QS_TILE_PREFERENCES \
     -n "$PKG/org.visadahyu.datapavan.network.tiles.TilePreferencesActivity" >/dev/null </dev/null
 within 15 top_is "$PKG/org.visadahyu.datapavan.network.NowActivity" || fail "a long press's activity did not open Now: $(focused)"
 adb shell input keyevent KEYCODE_BACK
+# Without usage access the apps' states are not known, and no summary says anything (ADR 0046, check 6). With it, as the user
+# grants it in Settings (ADR 0022), the summary comes.
+summary_posted && fail "a summary was posted without usage access"
+adb shell appops set "$PKG" GET_USAGE_STATS allow </dev/null
+states_known() { dump activity-read >/dev/null && grep -q '^ *activity-states states ' <<<"$(dump)"; }
+within 60 states_known || fail "the apps' states are not known with usage access: $(grep 'activity-states' <<<"$(dump)")"
+# What an app sent before the access has no state, and while it stands in the ten minutes nothing is said (NowRows.senders), as
+# on Android 10 in CI run 51555118924, where a system app had sent 976 bytes: it is forgotten here, not waited out.
+grep -q '^ *activity-cleared' <<<"$(dump activity-clear)" || fail "the live view's memory was not cleared"
 within 90 summary_posted || fail "no summary was posted after No with the summary on"
 notice=$(adb shell dumpsys notification --noredact </dev/null | tr -d '\r' | awk -v pkg="pkg=$PKG" 'index($0, "NotificationRecord(") { inside = index($0, pkg) > 0 && index($0, "id=7301") > 0 } inside')
 grep -q 'importance=2' <<<"$notice" || fail "the summary is not of low importance"
@@ -763,14 +782,14 @@ within 20 stopped || fail "the lab's VPN did not take the slot from Datapavan's"
 click "$TILE"
 tile_said '^tile network click OTHER_VPN' || fail "the tile did not see the other VPN: $(tile_log | tail -2)"
 within 20 has_id other-vpn-up || fail "the network screen did not say that another VPN is on"
-vpn_owner_is "$OBSERVER" || fail "the tile's tap took the lab's VPN's slot"
+vpn_still_up "$OBSERVER" || fail "the tile's tap took the lab's VPN's slot: $VPN_READ"
 stopped || fail "the tunnel started beside the lab's VPN"
 adb shell input keyevent KEYCODE_BACK
 # The network screen's own switch with the lab's VPN up (the claims review's minor).
 adb shell am start -n "$PKG/$NETWORK_SCREEN" >/dev/null </dev/null
 tap_text "Turn on" || fail "the network screen has no Turn on"
 within 15 has_id other-vpn-up || fail "the network screen's switch with the lab's VPN up did not ask first"
-vpn_owner_is "$OBSERVER" || fail "the network screen's first tap took the lab's VPN's slot"
+vpn_still_up "$OBSERVER" || fail "the network screen's first tap took the lab's VPN's slot: $VPN_READ"
 stopped || fail "the network screen's first tap started the tunnel beside the lab's VPN"
 adb shell input keyevent KEYCODE_BACK
 observer_down

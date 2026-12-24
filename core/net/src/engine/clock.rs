@@ -18,7 +18,8 @@ pub trait Clock: Send + Sync {
     fn wall_ms(&self) -> u64;
 
     /// How long since the phone started, its sleep included (`CLOCK_BOOTTIME`): it never stands still
-    /// and never jumps. The caches that keep DNS answers for their time to live follow it.
+    /// and never jumps. The caches that keep DNS answers for their time to live follow it, and so do the times of the
+    /// Oblivious DoH targets' keys ([`crate::targetkeys`]).
     fn since_boot(&self) -> Duration;
 }
 

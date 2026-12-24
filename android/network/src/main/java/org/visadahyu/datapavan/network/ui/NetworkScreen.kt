@@ -257,7 +257,7 @@ internal fun NetworkScreen(
                 LeftOutSection(
                     leftOut, choices, onLoadApps, onLeaveOut, chain.on, chainTool, chain.tools.keys,
                     // Nothing is taken while every app is held, and nothing waits.
-                    waits = leftOutNow?.takeIf { !held && it.apps != leftOut }?.turn,
+                    waits = leftOutNow?.takeIf { !held && it.apps != leftOut },
                     routed = tunnelCarries || toolCarries,
                     onTurn = onLeftOutTurn,
                     onListLeft = onLeftOutListLeft,
@@ -425,8 +425,8 @@ private fun ScreenshotSetting() {
  * Every app can tell that a VPN is on, and the network part cannot hide that (ADR 0041): this section says so, and
  * lets the user leave out an app that does not work with the network part. The list of apps opens on request. What is changed
  * in it while the tunnel runs is taken together once the list is left ([LeftOutTurn][org.visadahyu.datapavan.network.LeftOutTurn];
- * amended on 2026-12-22): [waits] is when, null where the tunnel has the list as it is, and [routed] whether any app goes
- * through a tool or a tunnel, which has something to lose in that moment.
+ * amended on 2026-12-22 and 23): [waits] is what the tunnel has and when it takes the list, null where it has it as it is, and
+ * [routed] whether any app goes through a tool or a tunnel.
  */
 @Composable
 private fun LeftOutSection(
@@ -437,7 +437,7 @@ private fun LeftOutSection(
     chainOn: Boolean = false,
     chainTool: String? = null,
     tools: Collection<String> = emptyList(),
-    waits: org.visadahyu.datapavan.network.LeftOutTurn? = null,
+    waits: org.visadahyu.datapavan.network.LeftOutNow? = null,
     routed: Boolean = false,
     onTurn: (org.visadahyu.datapavan.network.LeftOutTurn) -> Unit = {},
     onListLeft: () -> Unit = {},
@@ -461,7 +461,7 @@ private fun LeftOutSection(
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
-        waits?.let { LeftOutWaits(it, routed, onTurn) }
+        waits?.let { LeftOutWaits(it, takesBack = (it.apps - leftOut).isNotEmpty(), routed, onTurn) }
         OutlinedButton(
             onClick = {
                 open = !open
@@ -492,13 +492,20 @@ private fun LeftOutSection(
     }
 }
 
-/** What a changed list costs, when the running tunnel takes it ([turn]), and the two other moments the user may choose. */
+/**
+ * What a changed list costs, when the running tunnel takes it ([now]), at the latest too where it [takesBack] an app, which goes out
+ * past Datapavan until then, and the two other moments the user may choose.
+ */
 @Composable
 private fun LeftOutWaits(
-    turn: org.visadahyu.datapavan.network.LeftOutTurn,
+    now: org.visadahyu.datapavan.network.LeftOutNow,
+    takesBack: Boolean,
     routed: Boolean,
     onTurn: (org.visadahyu.datapavan.network.LeftOutTurn) -> Unit,
 ) {
+    val turn = now.turn
+    val most = org.visadahyu.datapavan.network.LeftOutTurn.most(takesBack, routed)
+    val context = androidx.compose.ui.platform.LocalContext.current
     Column(Modifier.testTag("left-out-waits"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(stringResource(if (routed) R.string.left_out_moment_routed else R.string.left_out_moment), style = MaterialTheme.typography.bodyMedium)
         Text(
@@ -506,12 +513,19 @@ private fun LeftOutWaits(
                 when (turn) {
                     org.visadahyu.datapavan.network.LeftOutTurn.QUIET -> R.string.left_out_waits_quiet
                     org.visadahyu.datapavan.network.LeftOutTurn.NEXT_START -> R.string.left_out_waits_next
-                    else -> if (routed) R.string.left_out_done_quiet else R.string.left_out_done_now
+                    else -> R.string.left_out_done_quiet
                 },
             ),
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
         )
+        if (turn == org.visadahyu.datapavan.network.LeftOutTurn.QUIET && now.by != null) {
+            val by = android.text.format.DateFormat.getTimeFormat(context).format(java.util.Date(now.by))
+            Text(stringResource(R.string.left_out_waits_by, by), style = MaterialTheme.typography.bodyMedium)
+        } else if (turn == org.visadahyu.datapavan.network.LeftOutTurn.NONE && most != null) {
+            val minutes = (most / 60_000).toInt()
+            Text(pluralStringResource(R.plurals.left_out_done_by, minutes, minutes), style = MaterialTheme.typography.bodyMedium)
+        }
         OutlinedButton(onClick = { onTurn(org.visadahyu.datapavan.network.LeftOutTurn.NOW) }, modifier = Modifier.testTag("left-out-now")) {
             Text(stringResource(R.string.left_out_now))
         }

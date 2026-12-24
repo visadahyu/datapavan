@@ -125,7 +125,8 @@ const reachable = () =>
     .map((el) => `${el.tagName.toLowerCase()} ${el.getAttribute("href") || ""} ${(el.textContent || "").trim().replace(/\s+/g, " ").slice(0, 30)}`);
 
 // One step of the keyboard walk: what has the focus, whether it shows an indicator, and whether another box covers
-// it. A link broken over lines, or into pieces by bidi, is covered only if every piece is.
+// it. A link broken over lines, or into pieces by bidi, is covered only if every piece is. A box taller or wider than the
+// window, as a long table's, is looked at in the middle of its part that the window shows.
 function focusState() {
   const el = document.activeElement;
   if (!el || el === document.body) return null;
@@ -133,7 +134,9 @@ function focusState() {
   const indicator = (s.outlineStyle !== "none" && parseFloat(s.outlineWidth) > 0) || (s.boxShadow && s.boxShadow !== "none");
   const pieces = [...el.getClientRects()].filter((r) => r.width > 0 && r.height > 0);
   const seen = pieces.some((r) => {
-    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const middle = (from, to, end) => (Math.max(0, from) + Math.min(end, to)) / 2;
+    const x = middle(r.left, r.right, window.innerWidth), y = middle(r.top, r.bottom, window.innerHeight);
+    if (r.right <= 0 || r.bottom <= 0 || r.left >= window.innerWidth || r.top >= window.innerHeight) return false;
     if (x < 0 || y < 0 || x >= window.innerWidth || y >= window.innerHeight) return false;
     const top = document.elementFromPoint(x, y);
     return top && (el === top || el.contains(top));

@@ -19,7 +19,7 @@ class LeftOutTurnTest {
 
     /** The seconds, from the first look on, after which the moment is there, for the totals [looks]; null for never. */
     private fun quietAfter(vararg looks: Map<String, Long>, seconds: Int = 3): Int? {
-        val moment = QuietMoment(seconds)
+        val moment = QuietMoment(seconds = seconds)
         return looks.indexOfFirst { moment.next(it) }.takeIf { it >= 0 }
     }
 
@@ -50,9 +50,11 @@ class LeftOutTurnTest {
 
     private fun snapshot(vararg apps: Snapshot.App) = Snapshot(1, 0, 0, 0, 0, 0, 0, apps.toList())
 
+    private val tool = { uid: Int -> uid == 10_001 }
+
     @Test
-    fun onlyTheAppsThatGoThroughAToolOrATunnelAreLookedAt() {
-        val routed = { uid: Int -> uid == 10_001 }
+    fun whereAnAppGoesThroughAToolOnlyThoseAreLookedAtInTheEnd() {
+        val routed = QuietMoment.spares(through = tool, everyApp = false, leaving = setOf(10_001))
         val seen = QuietMoment.moved(
             snapshot(
                 app(10_001, Snapshot.HOUR, AppState.NOT_YET, 40), app(10_002, Snapshot.HOUR, AppState.IN_USE, 9), app(null, Snapshot.HOUR, AppState.IN_USE, 3),
@@ -64,6 +66,73 @@ class LeftOutTurnTest {
             QuietMoment.moved(snapshot(app(10_001, Snapshot.SINCE_SCREEN_ON, AppState.BACKGROUND, 12)), routed)["10001 ${Snapshot.SINCE_SCREEN_ON}"])
         assertEquals("the bytes in no state are counted once, not again by why", 0L,
             QuietMoment.moved(snapshot(app(10_001, Snapshot.HOUR, Snapshot.reasonColumn(AppState.NO_ACCESS), 5)), routed)["10001 ${Snapshot.HOUR}"])
+    }
+
+    /** When the moment is there while the apps [uids] go on sending; null for never. */
+    private fun looks(spare: (Int?) -> Boolean, vararg uids: Int?) = quietAfter(
+        *(0L..7L).map { second -> QuietMoment.moved(snapshot(*uids.map { app(it, Snapshot.HOUR, AppState.BACKGROUND, second) }.toTypedArray()), spare) }.toTypedArray(),
+    )
+
+    /** Every app has a call, a download or an upload to lose by a setup: "at once" cut them on 2026-12-23 (runs 51209061008, 51237755030). */
+    @Test
+    fun whereNoneDoesEveryAppIsLookedAt() {
+        for (everyApp in listOf(true, false)) {
+            val every = QuietMoment.spares(through = null, everyApp)
+            assertEquals("a download goes on", null, looks(every, 10_002))
+            assertEquals("one that Android named no app for", null, looks(every, null))
+            assertEquals("no app at all", 3, looks(every))
+            val list = QuietMoment.spares(through = null, everyApp, leaving = setOf(10_002))
+            assertEquals("the app that the user leaves out now does not put it off", 3, looks(list, 10_002))
+            assertEquals("another beside it does", null, looks(list, 10_002, 10_003))
+            assertEquals("nor does it hide one without a name", null, looks(list, 10_002, null))
+        }
+    }
+
+    /** A browser that goes through a tool lies idle, and a call runs in an app that does not. */
+    @Test
+    fun whereAnAppGoesThroughAToolTheOthersAreSparedFirst() {
+        val first = QuietMoment.spares(through = tool, everyApp = true)
+        assertEquals("the call goes on", null, looks(first, 10_002))
+        assertEquals("the routed app does", null, looks(first, 10_001))
+        val then = QuietMoment.spares(through = tool, everyApp = false)
+        assertEquals("not for the call for good", 3, looks(then, 10_002, null))
+        assertEquals("but for the routed app", null, looks(then, 10_001))
+        val leaves = QuietMoment.spares(through = tool, everyApp = true, leaving = setOf(10_001, 10_002))
+        assertEquals("one that is left out now does not put it off", 3, looks(leaves, 10_002))
+        assertEquals("unless it goes through the tool until then", null, looks(leaves, 10_001))
+    }
+
+    /** What a wait costs decides whether it has an end. */
+    @Test
+    fun onlyAChangeThatTakesAnAppBackHasAnEnd() {
+        val minute = 60_000L
+        assertEquals(null, LeftOutTurn.most(takesBack = false, routed = false))
+        assertEquals(null, LeftOutTurn.most(takesBack = false, routed = true))
+        assertEquals("the app goes out past Datapavan until then", 10 * minute, LeftOutTurn.most(takesBack = true, routed = false))
+        assertEquals("the routed app would go out past its tool at a busy moment", 60 * minute, LeftOutTurn.most(takesBack = true, routed = true))
+        assertEquals(QuietMoment.Due.QUIET, QuietMoment.due(waited = 100 * minute, most = null))
+        assertEquals(QuietMoment.Due.QUIET, QuietMoment.due(waited = 9 * minute, most = 10 * minute))
+        assertEquals("the first still second in the last half a minute", QuietMoment.Due.SOON, QuietMoment.due(waited = 10 * minute - 30_000, most = 10 * minute))
+        assertEquals("ten minutes are ten minutes", QuietMoment.Due.NOW, QuietMoment.due(waited = 10 * minute, most = 10 * minute))
+    }
+
+    @Test
+    fun aWaitWithoutAnEndLooksOnceAMinuteInTheEnd() {
+        val moment = QuietMoment(seconds = 2)
+        fun look(total: Long) = moment.next(mapOf("a" to total))
+        val late = QuietMoment.SPARE_MS
+        assertFalse(look(1))
+        assertFalse(look(2))
+        assertFalse(moment.isStill)
+        assertEquals("each second at first", 1_000L, moment.again(late - 1, bounded = false))
+        assertEquals("and for as long as it has an end", 1_000L, moment.again(late * 5, bounded = true))
+        assertEquals(60_000L, moment.again(late, bounded = false))
+        assertFalse("what moved in the minute is not held against it", look(900))
+        assertEquals("then second by second while nothing moves", 1_000L, moment.again(late, bounded = false))
+        assertFalse(look(900))
+        assertTrue(moment.isStill)
+        assertEquals(1_000L, moment.again(late, bounded = false))
+        assertTrue(look(900))
     }
 
     @Test

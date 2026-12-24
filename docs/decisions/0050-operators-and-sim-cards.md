@@ -14,7 +14,10 @@
 - Amended by the maintainer on 2026-12-22, on BH10's first measured rows (decision 1's rule and the Consequences; «بله، ادعا
   نکن», "yes, claim nothing", to the coordinator's proposal; the section "Amended by the maintainer on 2026-12-22"), and
   again that day on their review (decision 1's stores, package source, shell and levels; «بله، هر دو», "yes, both"; the
-  section after it).
+  section after it); and on 2026-12-23, two sentences («بله، هر دو»): when the SIM is
+  read (decision 1), and that airplane mode alone leaves calls over Wi-Fi to the operator (decision 3); and that day once more
+  («بله، در تاریخچه», "yes, in the history"): an app that came with the phone says so over its history in Advanced
+  (decision 4; the section "Amended by the maintainer on 2026-12-23").
 
 ## Context
 
@@ -154,7 +157,7 @@ permissions Android gave it.
   person chose that app and it can control the phone (amended 2026-12-22).
 - **A filter in the app list,** "Installed by the phone's software", ordered by install time, with the installer
   and its package on each row.
-- **The SIM, at the time of the audit,** on the same view: the operator's name as the SIM gives it, the carrier
+- **The SIM, when its card is shown,** on the same view, read again at each return to it (amended on 2026-12-23): the operator's name as the SIM gives it, the carrier
   name, MCC and MNC, and country, of the default SIM. The view says plainly that Android does not record which SIM
   was in the phone when an app was installed, and that a second SIM is not shown.
 - **A self-check line:** Datapavan holds no carrier privileges (`hasCarrierPrivileges`), as it should not.
@@ -209,7 +212,8 @@ permissions Android gave it.
   - **cannot:** read end-to-end encrypted messages or the content of encrypted connections, or, in Android's own
     code, start a call through the SIM without a prompt;
   - **signs to know:** a sudden loss of signal and SMS can mean a SIM swap, which the FBI advises people to watch
-    for; airplane mode stops the phone's contact with the mobile network.
+    for; airplane mode turns off the phone's mobile radio, but with Wi-Fi on, calls over Wi-Fi can still go through the
+    operator, so turn Wi-Fi off too (amended on 2026-12-23).
 - **Translated as ADR 0030 says,** in the eight languages, one model translating and two reviewing alone. These are
   care texts and get the closest reading. Each claim on the page cites the source this ADR cites for it.
 
@@ -218,6 +222,10 @@ permissions Android gave it.
 - **The same view as every app.** Operator and maker apps' flows show in Advanced's per-app view (ADR 0046) as any
   app's do, with a mark that says how the app came: "installed by the phone's software" (decision 1), and, once
   decision 2 ships, "carrier app". The mark is a fact, never an alert, a colour or a rank (ADR 0025).
+- **An app that came with the phone says so over its history,** and nowhere in the rows of "Now" (amended on 2026-12-23): "This app
+  came with the phone.", on every version, Android 10 too. Where it was updated since and Android names the app that ran that
+  install, the history says that beside it, whoever it was; neither line stands in for the other. An app in the work profile
+  is told by the same rule.
 - **A page the SIM opens** counts under the browser that opens it, as a Custom Tab does (ADR 0048, decision 3).
 - **What Advanced does not see is said on the view** (ADR 0046, decision 5), once the lab measures it: a data
   channel the SIM opens goes through the modem and is not expected to reach Android's VPN **[unverified]**, nor are
@@ -347,6 +355,18 @@ with AI help. The rows are BH10's 112, Android 10 to 16, on Google's emulator im
 
 **Against the field.** Not surveyed: whether another tool checks who signed the app that ran an install, or sets the installer
 of record against it, is not known. No frontier research is needed.
+
+## Amended by the maintainer on 2026-12-23: an app that came with the phone, over its history
+
+«بله، در تاریخچه» ("yes, in the history"), to option (c) of BH10's third unit. Drafted with AI help.
+
+- **Why.** Decision 4's mark is of apps installed later. Most software of a phone's maker, and much of an operator's, is likely
+  to be in the phone's system from the start, and by the mark alone a reader could take its absence for "not the phone's".
+- **What is read:** Android's flag of a system app, which any version gives. An app that an update of the system added
+  carries it as well, so the line says no more than that the app is one the phone's system brought. Who installed an update is
+  the app that ran the install, by decision 1's rule: never the installer that is only on record.
+- **Not taken:** (a) the mark as it was, with nothing on these apps; (b) the same line in the rows of "Now", where most rows
+  would carry it and the ones that say more would be lost among them.
 
 ## Where it lands
 

@@ -93,9 +93,10 @@ class OwnerWiringTest {
         )
         // The tool goes out at a quiet moment while Android is still asked, and all else at once; the user's own list waits on.
         body("ownersSetUp").has(
-            "OwnerStages.waits(owners.leaves, owners.stage) && goesThroughAnother() != null", "if (waits && quiet == null)",
+            "val waits = ownersWait()", "if (waits && quiet == null)",
             "lookForQuiet(it, forRoutes = true)", "if (!waits) setUpAgain(forRoutes = true)",
         )
+        body("ownersWait").has("OwnerStages.waits(owners.leaves, owners.stage) && goesThroughAnother() != null")
         body("lookForQuiet").has("setUpAgain(forRoutes = forRoutes)", "ownersTurn()")
         // The routes first: an app moved from the tool to a configuration never goes directly in between.
         body("ownersHand").has("applyTunnels()", "applyChain()")
@@ -104,7 +105,7 @@ class OwnerWiringTest {
     /** After each change that may move it, the turn is taken: a stage's, the chain's, a route's, the tool's, its UID's, a hold's end. */
     @Test
     fun theTurnIsTakenAfterEveryChange() {
-        body("ownersChanged").has("ownersTurn()", "if (owners.near != owners.covered) blocking.apply(full = false)", "owners.news()?.let", "OwnerWords.notice(this, it)")
+        body("ownersChanged").has("ownersTurn()", "if (owners.near && !owners.covered) blocking.apply(full = false)", "owners.news()?.let", "OwnerWords.notice(this, it)")
         val commands = body("onStartCommand")
         commands.has("ACTION_APPLY_CHAIN -> if (active) applyRoutes().also { ownersTurn() }")
         commands.has("ACTION_APPLY_TUNNELS -> if (active) applyTunnels().also { ownersTurn() }")
@@ -132,11 +133,13 @@ class OwnerWiringTest {
         code("NetworkProcess.kt").has("Frozen.freeze(context)", "Owners.wiped()", "sealed.wipe()")
     }
 
+    /** Every handover covers flows without a name, whatever the stage, and [Owners] is told once the engine has it. */
     @Test
     fun blockingAndTheSearchGoByIt() {
-        body("hand", code("blocking/BlockingHandover.kt")).has(
-            "val unnamed = Owners.near", "covered = Coverage.with(read.covered, unnamed)", "Engine.nativeBlocking(text)", "Owners.covered = unnamed",
-        )
+        val handover = code("blocking/BlockingHandover.kt")
+        body("hand", handover).has("covered = Coverage.handed(read.covered)", "Engine.nativeBlocking(text)", "Owners.covered = true")
+        assertEquals("a handover the test does not know", 1, handover.split("Engine.nativeBlocking(").size - 1)
+        assertTrue("by no stage", "Owners.near" !in handover)
         code("chain/Tools.kt").has("private fun ownerOf(", "Owners.uid(connectivity, OsConstants.IPPROTO_TCP, local, remote, search = true)")
         body("ownerUid").has("Owners.uid(")
     }

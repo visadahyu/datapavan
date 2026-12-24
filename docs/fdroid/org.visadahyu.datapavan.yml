@@ -37,9 +37,31 @@ Builds:
       - scripts/vendor
     ndk: 30.0.16248370
 
+  - versionName: 0.2.2
+    versionCode: 6
+    commit: v0.2.2
+    subdir: android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y build-essential
+    gradle:
+      - yes
+    srclibs:
+      - rustup@1.28.2
+    prebuild:
+      - $$rustup$$/rustup-init.sh -y --default-toolchain none --profile minimal
+      - source $HOME/.cargo/env
+      - pushd ../.. && rustup toolchain install && popd
+      - cargo install cargo-ndk --version 4.1.2 --locked
+    scandelete:
+      - core/fuzz/seeds
+      - core/engine/testdata
+      - scripts/vendor
+    ndk: 30.0.16248370
+
 AllowedAPKSigningKeys: fa6a24042abcac8bd0090110f704ffefe7dad3adf5db38fb073890ab4cb1fa84
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9.]+$
-CurrentVersion: 0.1.2
-CurrentVersionCode: 3
+CurrentVersion: 0.2.2
+CurrentVersionCode: 6

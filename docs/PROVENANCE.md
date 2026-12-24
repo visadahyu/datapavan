@@ -8,7 +8,7 @@ mapping in no fixed order, and the resource source pool, numbered by where the c
 bundle's mapping is R8's alone and its resources hold no source pool, and the bundle comes out the same on either side
 of the Gradle home's path: the dry run on 6d6a5f31 (run 47538973099) built all three files as the development
 computer's `scripts/reproducible.sh` did, the bundle included. Its attestations were tried on a test tag the same
-day (below); the first attested release is the first release tag's.
+day (below); the first attested release is 0.2.1 (its tag's run, 48774893683, on 2026-12-11).
 
 ## What is built, by whom
 
@@ -121,7 +121,7 @@ A user holds the signed `datapavan-basic-<version>.apk`. To tie it to CI's attes
    maintainer's signature, and the certificate is the one published in `keys/` and the README.
 
 Apksigcopier was not run for this document (it is not installed on the development computer; installing it is a download).
-The first release candidate's signed file is the first real test of step 3.
+So step 3 has no recorded run yet, 0.2.1's files included.
 
 ## Text for the release notes
 
@@ -135,5 +135,4 @@ The first release candidate's signed file is the first real test of step 3.
 Actions, "Release build", started by hand with a commit's full SHA, runs the build job alone: it builds, prints the hashes
 and keeps the files, and attests nothing, since an attestation of such a run would name the ref it was started from
 rather than the commit built. It shows that the build works and what its hashes are before a tag exists; a release
-compares and attests the tag's run, never a dry run's. (Not yet run: a workflow started by hand must be on the default
-branch first.)
+compares and attests the tag's run, never a dry run's.

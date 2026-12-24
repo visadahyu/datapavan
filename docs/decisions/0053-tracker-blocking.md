@@ -5,6 +5,8 @@
   table's coverage, about 55 % of trackers weighted by prevalence on 2026-11-21, is below the large community lists';
   whether to take a vetted public list as a lower grade of evidence, beside the closed SDKs that wait for lane 2, is
   for after 0.2.0.
+- Amended by the maintainer on 2026-12-23: decision 5 (b), flows Android names no app for are covered; on 2026-12-24, from that
+  change's review: 5 (c), every circumvention tool known by its signing key is left alone.
 - Date: 2026-11-21
 - Decided by: drafted by the builder of W8 part 3a with AI help, under the session's grant (go on by the roadmap at
   the S-tier bar), from a brief audited once before the build; the maintainer accepts or changes it.
@@ -180,11 +182,18 @@ authority, so that App Links apps do not count. **Why:** a browser opens any web
 site's, not the browser's.
 
 (b) **Not covered by this part**, and the screen says so: apps that came with the phone, UID 1000 and Google Play
-services. Flows Android names no app for, and Datapavan's own, are never blocked.
+services. Datapavan's own are never blocked. Flows Android names no app for are covered as one app whenever blocking is on
+(the maintainer, 2026-12-23): a host whose grade depends on the app stays unblocked in them, no app's allow reaches them,
+and the pause does. Lookups sent by Android's resolver itself, as all are on Android 10 (ADR
+[0058](0058-lookups-android-names-no-app-for.md)), are not covered; the connection that follows is. While any app goes
+through a WireGuard configuration these flows go through the default one, where 4 (f) holds for them as for any.
 
 (c) **The user's tool** (ADR 0046, decision 3): its connections are never blocked by their hello, since a cover name
 may be any popular host, and a wrong block cuts circumvention. An option, off by default, blocks the tool's own SDK
-lookups by DNS alone *(coordinator)*, because Advanced protects data from the tools too.
+lookups by DNS alone *(coordinator)*, because Advanced protects data from the tools too. The same holds for every tool the
+network part knows by its signing key and that can carry traffic inside the VPN (2026-12-24). A connection Android names no
+app for is left alone where it goes to an address that a tool's own lookup was given, alone, for a name no row may block; a
+server set by its address, one looked up without Android's resolver, and any on Android 10, are not known so.
 
 ### 6. The undo
 

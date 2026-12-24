@@ -401,7 +401,7 @@
     <string name="dns_party">%1$s（%2$s）</string>
     <string name="dns_choice">名称的去向：</string>
     <string name="dns_odoh">Oblivious DoH（推荐）</string>
-    <string name="dns_odoh_detail">位于不同国家的两个运营方各看到一半：一个看到您的地址，另一个看到名称。</string>
+    <string name="dns_odoh_detail">位于不同国家的两个运营方各看到一半：一个看到您的地址，另一个看到名称。如果它们不响应，名称会以加密方式发送到另一个能同时看到两者的运营方，此屏幕会显示是哪一个。</string>
     <!-- A resolver's row: %1$s its operator; %2$s one of the service's names below. -->
     <string name="dns_preset">%1$s，%2$s</string>
     <string name="dns_service_blocking">阻止有害网站</string>
@@ -648,7 +648,6 @@
     <string name="blocking_browsers_note">除非您将浏览器包含在内，否则不会拦截浏览器：它们会打开任何网站。</string>
     <!-- Only while the apps go through the user's circumvention tool. -->
     <string name="blocking_tool_dns">也拦截您的工具自己对跟踪器的查询</string>
-    <string name="blocking_tool_dns_note">除非您开启，否则保持关闭。开启后，Datapavan 会以不含地址的应答回复您的工具自己对跟踪器主机的查询。它从不拒绝该工具的连接：这些连接显示的名称可能是任何热门网站。</string>
     <string name="blocking_pause">暂停拦截 10 分钟</string>
     <!-- %1$s: when the pause ends, as the phone writes the time. -->
     <string name="blocking_paused">已暂停，直到 %1$s</string>
@@ -1066,6 +1065,94 @@
     <string name="signature_compromised">此 %1$s 副本使用一个密钥签名，其开发者报告该密钥自 %2$s 起已泄露。因此无法确认此副本。请更新 %1$s，或从其官方网站或应用商店重新安装它。</string>
     <string name="signature_compromised_other_name">此应用不是 %1$s，但它使用 %1$s 开发者的一个密钥签名，而该开发者报告这个密钥自 %2$s 起已泄露。它可能是以其他名称发布的 %1$s 版本，也可能是持有该密钥的人制作的应用，因此它的密钥无法说明它是谁制作的。</string>
     <string name="setup_what_preview">Datapavan Advanced 是预览版。目前还没有项目以外的任何人审查过它的代码或安全性。</string>
+    <string name="stopped_title">Datapavan 的 VPN 已关闭</string>
+    <string name="stopped_text">它在您没有关闭它的情况下停止了。在它关闭期间，所有应用都直接访问互联网，除非 Android 屏蔽了未使用 VPN 的连接。</string>
+    <string name="cut_off_title">这部手机需要重启</string>
+    <string name="cut_off_text">在安装或更新 Datapavan 时，Android 切断了它与网络的联系。这是 Android 的一个错误。在手机重启之前，只要 Datapavan 的 VPN 开启，应用就收不到任何应答。</string>
+    <string name="left_out_why">您很少需要这样做。除非您让某个应用通过您的工具或 WireGuard 隧道连接，否则 Datapavan 本来就会让它直接访问互联网：Datapavan 会转发它的流量，并且可以向您显示它连接到哪里。只有当某个应用在 VPN 开启时拒绝运行，才需要排除它。</string>
+    <string name="left_out_does">被排除的应用会不经过 Datapavan 访问互联网：Datapavan 看不到也不会记录它的连接，它也不会通过您的工具或隧道。一个例外：当 Android 设置中指定了 PAC 文件时，该应用通过 Android 的 PAC 代理发送的内容可能会回到 VPN 中，Datapavan 随后会看到并记录这些内容，将其算作该代理的流量。Android 不再告诉该应用它的网络是 VPN，但该应用仍可能发现这部手机有 VPN 接口。</string>
+    <string name="left_out_moment">要更改此列表，Datapavan 会重新设置它的 VPN。这会结束应用当前打开的连接，因此通话或下载可能会中断。随后有一小段时间，所有应用都会不经过 Datapavan 访问互联网，除非 Android 屏蔽未使用 VPN 的连接。</string>
+    <string name="left_out_moment_routed">要更改此列表，Datapavan 会重新设置它的 VPN。这会结束应用当前打开的连接，因此通话或下载可能会中断。随后有一小段时间，所有应用都会直接访问互联网，包括您设置为通过您的工具或 WireGuard 隧道连接的应用，除非 Android 屏蔽未使用 VPN 的连接。</string>
+    <string name="left_out_done_quiet">点按“完成”后，Datapavan 会等到通过它连接的应用安静几秒钟，再一次性完成您的所有更改。</string>
+    <plurals name="left_out_done_by">
+        <item quantity="other">最多等待 %d 分钟：在此之前，您重新纳入的应用会不经过 Datapavan 访问互联网。</item>
+    </plurals>
+    <string name="left_out_waits_quiet">尚未更改。Datapavan 正在等待通过它连接的应用安静几秒钟。</string>
+    <string name="left_out_waits_by">最晚等到 %1$s：在此之前，您重新纳入的应用会不经过 Datapavan 访问互联网。</string>
+    <string name="left_out_waits_next">尚未更改。您的更改会在 Datapavan 的 VPN 下次启动时生效；如果新的网络使 Datapavan 重新设置 VPN，则会提前生效。在此之前，每个应用仍按原来的方式连接。</string>
+    <string name="left_out_now">立即更改</string>
+    <string name="left_out_next">下次启动时</string>
+    <string name="now_stretches_title">没有 VPN 的时段</string>
+    <string name="now_stretch_list">%1$s：在更改被排除应用的列表时，应用有 %2$s没有使用 Datapavan 的 VPN。</string>
+    <string name="now_stretch_addresses">%1$s：由于某个网络使用了相同的地址，应用有 %2$s没有使用 Datapavan 的 VPN。</string>
+    <string name="now_stretch_set_up">%1$s：在重新设置 Datapavan 的 VPN 时，应用有 %2$s没有使用它。</string>
+    <string name="now_stretch_itself">%1$s：Datapavan 的 VPN 自行停止了。它关闭了 %2$s。</string>
+    <string name="now_stretch_update">%1$s：Datapavan 进行了更新。它的 VPN 关闭了 %2$s。</string>
+    <string name="now_stretch_you">%1$s：您关闭了 Datapavan 的 VPN。它关闭了 %2$s。</string>
+    <string name="now_stretch_taken">%1$s：另一个 VPN 取代了它，或者您在 Android 的设置中关闭了它。它关闭了 %2$s。</string>
+    <string name="now_stretch_itself_unknown">Datapavan 的 VPN 自行停止，然后又重新启动了。这部手机没有说明它关闭了多久。</string>
+    <string name="now_stretch_update_unknown">Datapavan 进行了更新，它的 VPN 随后重新启动了。这部手机没有说明它关闭了多久。</string>
+    <plurals name="now_stretches_before">
+        <item quantity="other">在此之前还有 %d 次。</item>
+    </plurals>
+    <string name="now_stretches_meaning">在这段时间里，所有应用都直接访问互联网，包括您设置为通过您的工具或 WireGuard 隧道连接的应用，除非它们经由另一个 VPN 连接，或 Android 屏蔽了未使用 VPN 的连接。Datapavan 对此什么也没有看到。</string>
+    <string name="now_seconds_least">不到 0.1 秒</string>
+    <string name="now_seconds_tenths">%1$s 秒</string>
+    <plurals name="now_seconds">
+        <item quantity="other">%d 秒</item>
+    </plurals>
+    <string name="setup_block_how_quoted">当 Datapavan 是这部手机上唯一的 VPN 时，请打开“%1$s”，点按 Datapavan Advanced 的设置。开启“%2$s”，并开启其下方的“%3$s”。这样，在 Datapavan 的 VPN 未运行时，以及重新设置它时，Android 会屏蔽应用的连接。</string>
+    <string name="setup_block_price">在 VPN 关闭或重新设置期间，仍可能有一些名称查询发出。重新设置时，手机会短暂无法上网。您以后排除在 VPN 之外的应用将完全无法访问互联网。</string>
+    <string name="setup_always_on_how_alone_quoted">当 Datapavan 是这部手机上唯一的 VPN 时，请打开“%1$s”，点按 Datapavan Advanced 的设置，然后开启“%2$s”。这样，手机重启后，Android 会重新启动 Datapavan 的 VPN。</string>
+    <string name="owners_channel">Android 10 需要的重启</string>
+    <string name="owners_title">这部手机需要重启，或需要更新版本的 Android</string>
+    <string name="owners_cure">Google 在 2020 年 3 月修复了 Android 10 中的一个错误，但许多手机可能永远得不到这个修复。Android 11 及更高版本已包含它：如果这部手机的设置中提供更新版本的 Android，请安装。</string>
+    <string name="owners_why">Datapavan 每询问一次某个连接属于哪个应用，这部手机的 Android 就会失去一点它运行所需的空间（不是您的存储空间），手机重启后才会恢复。当这个空间用尽时，Android 会自行重启。</string>
+    <string name="owners_why_maybe">有些版本的 Android 10 有一个错误，而 Datapavan 无法得知这部手机的版本是否有它。如果有，每询问一次某个连接属于哪个应用，Android 就会失去一点它运行所需的空间（不是您的存储空间），直到手机重启。当这个空间用尽时，Android 会自行重启。</string>
+    <string name="owners_by">请最迟在 %1$s 重启手机。如果到那时仍未重启，Datapavan 会停止询问，以便 Android 保住它的空间。</string>
+    <string name="owners_today">请今天就重启手机。如果一天之内没有重启，Datapavan 会停止询问，以便 Android 保住它的空间。</string>
+    <string name="owners_soon">请在方便时重启手机，让 Android 恢复这个空间。</string>
+    <string name="owners_unseen">Datapavan 无法得知这部手机的 Android 自启动以来被询问过多少次，无论是 Datapavan 还是其他 VPN 应用询问的。因此它按多于自己所见的次数来计算。请重启一次手机，让计数完整。</string>
+    <string name="owners_unnamed">在重启之前，新的连接没有应用名称。其他一切不变：您的各项选择都不需要应用名称。</string>
+    <string name="owners_then">从那时起直到重启，新的连接没有应用名称。</string>
+    <string name="owners_then_tool">从那时起直到重启，所有应用的新连接都会通过您的工具，包括原本直接连接的应用。您排除在 Datapavan 的 VPN 之外的应用仍会直接连接。在此期间，该工具本身也会被排除在 VPN 之外，它自己的名称查询会发送到网络。</string>
+    <string name="owners_then_tunnel">从那时起直到重启，所有应用的新连接都会经由您的默认 WireGuard 配置。原本直接连接的应用也是如此。您排除在 Datapavan 的 VPN 之外的应用仍会直接连接。</string>
+    <string name="owners_then_nowhere">从那时起直到重启，应用没有连接：Datapavan 无法判断哪些应该通过您的工具，哪些应该经由某个 WireGuard 配置。您排除在 Datapavan 的 VPN 之外的应用仍会直接连接。</string>
+    <string name="owners_then_locked">从那时起直到重启，应用没有连接。Android 的“%1$s”已开启，不允许任何被排除在 Datapavan 的 VPN 之外的应用连接网络。而在 VPN 之内，Datapavan 无法区分您的工具自己的连接和其他应用的连接。</string>
+    <string name="owners_then_no_udp">届时，应用通过 UDP 发送的内容（许多通话都使用 UDP）在任何应用中都没有连接：Datapavan 不会让 UDP 通过您的工具传输。</string>
+    <string name="owners_then_blocking">届时，所有应用中的跟踪器都会被拦截，包括浏览器以及您允许了跟踪器的地方。</string>
+    <string name="owners_stopped">Datapavan 不再询问 Android 某个连接属于哪个应用。在手机重启之前，新的连接没有应用名称。</string>
+    <string name="owners_stopped_tool">Datapavan 不再询问 Android 某个连接属于哪个应用。在手机重启之前，所有应用的新连接都会通过您的工具。您排除在 Datapavan 的 VPN 之外的应用仍会直接连接。该工具本身已被排除在 VPN 之外，它自己的名称查询会发送到网络。</string>
+    <string name="owners_stopped_tunnel">Datapavan 不再询问 Android 某个连接属于哪个应用。在手机重启之前，所有应用的新连接都会经由您的默认 WireGuard 配置。您排除在 Datapavan 的 VPN 之外的应用仍会直接连接。</string>
+    <string name="owners_stopped_nowhere">Datapavan 不再询问 Android 某个连接属于哪个应用。在手机重启之前，应用没有连接：Datapavan 无法判断哪些应该通过您的工具，哪些应该经由某个 WireGuard 配置。您排除在 Datapavan 的 VPN 之外的应用仍会直接连接。</string>
+    <string name="owners_stopped_locked">Datapavan 不再询问 Android 某个连接属于哪个应用。在手机重启之前，应用没有连接。Android 的“%1$s”已开启，不允许任何被排除在 Datapavan 的 VPN 之外的应用连接网络。而在 VPN 之内，Datapavan 无法区分您的工具自己的连接和其他应用的连接。</string>
+    <string name="owners_stopped_no_udp">在那之前，应用通过 UDP 发送的内容（许多通话都使用 UDP）在任何应用中都没有连接：Datapavan 不会让 UDP 通过您的工具传输。</string>
+    <string name="owners_stopped_blocking">在那之前，所有应用中的跟踪器都会被拦截，包括浏览器以及您允许了跟踪器的地方。</string>
+    <string name="owners_more">Datapavan 的“网络”页面说明了这会带来哪些变化。</string>
+    <string name="now_installed_by_phone">您现在的版本由手机自身的软件安装。</string>
+    <string name="now_installed_by_work_setup">您现在的版本由 Android 的工作设置程序安装。</string>
+    <string name="now_installed_of">%1$s：%2$s</string>
+    <string name="history_came_with_phone">此应用是手机自带的。</string>
+    <string name="history_apps_came_with_phone">这些应用是手机自带的。</string>
+    <string name="history_installed_by">您现在的版本由 %1$s 安装。</string>
+    <string name="history_installed_by_debugging">您现在的版本是通过 Android 的调试功能 (adb) 安装的。</string>
+    <string name="history_installer_named">%1$s（%2$s）</string>
+    <string name="now_installed_record">这是 Android 对最近一次安装或更新的记录。它不说明下方流量的任何情况。</string>
+    <string name="cannot_see_installed">如果 Android 说明某个应用由手机自身的软件安装，“Now”和该应用的历史记录会指出这一点。手机厂商和移动运营商会以这种方式安装应用，设置这部手机的人，或者从另一部手机或电脑向它复制应用的人，也可以这样做。这一行并不说明应用属于谁，也不说明谁会读取它发送的内容。没有这一行的应用也可能是这样来的：Android 只保留最后一个安装来源，而 Android 10 不会指明是哪个应用执行了安装。对于手机自带的应用，只有它的历史记录会说明这一点。</string>
+    <string name="summary_ten_minutes_unnamed">过去 10 分钟内，有 %1$s 数据被发送，而 Android 未指明其所属应用。短暂的连接往往没有名称。</string>
+    <string name="while_off_unnamed">屏幕关闭期间（%1$s），有 %2$s 数据被发送，而 Android 未指明其所属应用。短暂的连接往往没有名称。</string>
+    <string name="summary_ten_minutes_unasked">过去 10 分钟内，有 %1$s 数据在没有应用名称的情况下被发送。在手机重启之前，Datapavan 不会询问 Android 某个连接属于哪个应用。</string>
+    <string name="while_off_unasked">屏幕关闭期间（%1$s），有 %2$s 数据在没有应用名称的情况下被发送。在手机重启之前，Datapavan 不会询问 Android 某个连接属于哪个应用。</string>
+    <string name="tile_counts_unnamed">发送了 %1$s 无应用名称的数据</string>
+    <string name="tile_counts_while_off_unnamed">屏幕关闭时发送了 %1$s 无应用名称的数据</string>
+    <string name="sent_and_unnamed">%1$s另有 %2$s 数据在没有应用名称的情况下被发送。</string>
+    <string name="tile_counts_and_unnamed">%1$s，另有 %2$s 数据没有应用名称</string>
+    <string name="summary_ten_minutes_not_seen">过去 10 分钟内，Datapavan 没有看到任何应用在后台发送数据。通知可以显示的应用未计算在内。</string>
+    <string name="while_off_not_seen">屏幕关闭期间（%1$s），Datapavan 没有看到任何应用在后台发送数据。通知可以显示的应用未计算在内。</string>
+    <string name="tile_counts_while_off_not_seen">屏幕关闭时没有应用在后台发送数据</string>
+    <string name="blocking_unnamed">Android 未指明所属应用的流量也在涵盖范围内。它可能来自任何应用：也可能来自浏览器、绕过网络限制的工具，或您允许了跟踪器的应用。暂停拦截会让它通过。只要有任何应用经由 WireGuard 配置连接，这类流量也会经由该配置。经由配置的流量，是在查询跟踪器名称时被拦截的。Datapavan 不会在那里读取某个连接是发往哪个主机的，因此应用可以不经过这种查询就访问到跟踪器。</string>
+    <string name="blocking_tool_dns_note">除非您开启，否则保持关闭。开启后，Datapavan 会以不含地址的应答回复您的工具自己对跟踪器主机的查询。对于 Android 指明属于您的工具的连接，它从不拦截：这些连接显示的名称可能是任何热门网站。在 Android 未指明应用时，Datapavan 只能通过您的工具查询过的服务器来识别它。如果您的工具不借助 Android 就能找到自己的服务器，或者在 Android 10 上，就无法识别。这时，显示跟踪器名称的连接会被拒绝，直到您暂停拦截。</string>
+    <string name="blocking_kept_unnamed">未拦截：此主机可能也用于登录或分享，而 Android 没有说明是哪个应用。</string>
     <!-- Android's own label: SettingsLib's select_private_dns_configuration_title at android-15.0.0_r36. -->
     <string name="android_label_private_dns">专用 DNS</string>
     <!-- Android's own label: SettingsLib's private_dns_mode_off at android-15.0.0_r36. -->
