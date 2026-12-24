@@ -19,11 +19,13 @@ Files in the folder STATE make it fail, each in one way:
     observer-gone, no-grant     the observer does not run when it is asked for its list; Android's record is refused to it
     switch-does-nothing         the switch for every microphone is taken, and changes nothing
     luanti-idles, mumla-refused the game joins and sends nothing; the server never has Mumla in
+    covered, locked             Android's own settings are in front of the app; the phone is locked, and nothing is
 """
 import dataclasses
 import json
 import os
 import re
+import signal
 import subprocess
 import sys
 import time
@@ -103,6 +105,12 @@ def trace(state):
     return Trace(state["since"] // 1000, 1, events)
 
 
+def version():
+    """The stand-in's Android, by its AVD's name."""
+    with open(os.path.join(STATE, "avd"), encoding="ascii") as f:
+        return int(re.search(r"-(\d\d)-\d{8}T", f.read())[1])
+
+
 def way_of(uid, state):
     return "direct" if flag("went-direct") else state["ways"].get(str(uid), "direct")
 
@@ -168,7 +176,7 @@ def recordings(since):
 def observed(sensor):
     """The observer's list as SensorSpike.kt and OpsSpike.kt give it: its timeline holds what came since it began or was cleared, and the line on
     the grant is written once, at the first reading of an observer's life."""
-    sdk, lines, timeline = int(re.search(r"-(\d\d)-\d{8}T", open(os.path.join(STATE, "avd"), encoding="ascii").read())[1]), [], []
+    sdk, lines, timeline = version(), [], []
     since, granted, package = max(sensor["began"], sensor["cleared"]), "false" if flag("no-grant") else "true", {uid: name for name, uid in UIDS.items()}
     if sensor["began"] >= sensor["cleared"]:
         timeline += [f"sensor-mode at={since} mode=NORMAL by=start", f"sensor-recordings at={since} list=-", f"sensor-ops-grant at={since} granted={granted}"]
@@ -365,6 +373,28 @@ def stopped(package):
                 f.write(f"recorded {int(begun) % 1_000_000} {begun} {int(time.time() * 1000)} {begun}:false mumla\n")
 
 
+def activities():
+    """Android's list of activities, long and in pieces, with the line that is asked for among its first. So it is on a real one: of 80 such lists that this
+    project's checks kept from emulators of Android 10 and later in December 2026 (scripts/adb-ui.sh, `activities.txt`) that line begins 190 to 5,100 bytes
+    from the top, and 1,300 to 45,000 bytes come after it. What reads them has gone once it has its line, and then adb ends by SIGPIPE. The form of the
+    lines is theirs too: Android 13 and later say topResumedActivity=, those before mResumedActivity:, and it is not there while the phone is locked."""
+    signal.signal(signal.SIGPIPE, signal.SIG_DFL)
+    with open(os.path.join(STATE, "front"), encoding="ascii") as f:
+        front = f.read().strip()
+    record = f"ActivityRecord{{98e26ce u0 {front if '/' in front else front + '/org.visadahyu.lab.shapesapp.ShapesRecorderActivity'} t22}}"
+    out = ["ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)", "Display #0 (activities from top to bottom):",
+           "  * Task{bedf1c #22 type=standard U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}", "    isSleeping=false"]
+    if flag("covered"):  # something else is there in the app's place
+        record = "ActivityRecord{4b1d0c5 u0 com.android.settings/.Settings t23}"
+    if not flag("locked"):
+        out.append(("    topResumedActivity=" if version() > 32 else "    mResumedActivity: ") + record)
+    out += [f"    * Hist  #0: {record}"] + [f"      mOverrideConfig={{1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h842dp 420dpi nrml long port finger qwerty/v/v -nav/h s.{n}}}" for n in range(300)]
+    text = ("\n".join(out) + "\n").encode()
+    for at in range(0, len(text), 4096):
+        os.write(1, text[at : at + 4096])
+        time.sleep(0.005)
+
+
 def main():
     line = " ".join(WORDS)
     if "pm list packages -U" in line:
@@ -380,9 +410,7 @@ def main():
     elif "datapavan.network.MainActivity" in line:
         open(os.path.join(STATE, "vpn"), "w").close()
     elif "dumpsys activity activities" in line:
-        with open(os.path.join(STATE, "front"), encoding="ascii") as f:
-            front = f.read().strip()
-            print(f"    topResumedActivity=ActivityRecord{{1 u0 {front if '/' in front else front + '/.X'} t9}}")
+        activities()
     elif "dumpsys activity service" in line:
         service(WORDS[5:])
     elif "deviceidle" in line:

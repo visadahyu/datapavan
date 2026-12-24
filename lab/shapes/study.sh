@@ -242,8 +242,22 @@ start_tool() {
     return 1
 }
 run_peer() { exec python3 -I "$TOOL/peer.py" --plans "$W/plans" --out "$W/apps" --port "$PEER" --also "$ALSO"; }
-on_top() { a shell dumpsys activity activities 2>/dev/null | tr -d '\r' | grep -m1 -E 'topResumedActivity|mResumedActivity' | grep -qE " $1"; }
+# Which activity is on top, by Android's own list, into TOP: "none" where the list names none, as while screens change; nothing where it did not come.
+# The list is read whole, and then asked. It is tens of kilobytes long and the line wanted is among its first: a grep that stops there, in a pipe from adb,
+# ends adb in the midst of the rest, and pipefail then says of the app in front that it is not. So no session of the trial of 2026-12-24 was played.
+TOP=''
+read_top() {
+    local list
+    TOP=''
+    list=$(a shell dumpsys activity activities 2>/dev/null | tr -d '\r') && [ -n "$list" ] || return 1
+    # topResumedActivity since Android 13, mResumedActivity before.
+    TOP=$(sed -nE '/topResumedActivity=|mResumedActivity: /{s/.*ActivityRecord\{[^ ]* [^ ]* ([^ }]*).*/\1/p;q}' <<<"$list")
+    TOP=${TOP:-none}
+}
+on_top() { read_top && grep -qE "^$1" <<<"$TOP"; }
 in_front() { on_top "${PKG[$1]//./\\.}/"; }
+# What is there in its place, for the ledger.
+instead() { echo "in front: ${TOP:-the phone gave no list}"; }
 ms() { date +%s%3N; }
 # When the session's first recording begins, in ms.
 first_record() { cat "$W/plans/$1".?.plan | awk -F'\t' '$1 == "record" && (!n || $2 < n) { n = $2 } END { print int(n / 1000) }'; }
@@ -271,7 +285,7 @@ play() {
         [ "$who" = tool ] || last=$who
     done 6< <(apps_of "$name")
     for _ in 1 2 3 4 5; do ! in_front "$last" || break; sleep 0.5; done
-    in_front "$last" || { WHY="not played: $last is not in front"; return 1; }
+    in_front "$last" || { WHY="not played: $last is not in front; $(instead)"; return 1; }
     WHY="not kept: it did not come whole"
     if [ -n "$played_any" ]; then
         for _ in $(seq "$BEGIN"); do
@@ -304,12 +318,12 @@ play() {
         if [ $((now - listened)) -ge $((LISTEN_EVERY * 1000)) ] && { [ "$k" -ge "${#acts[@]}" ] || [ $((${acts[$k]%%$'\t'*} / 1000 - now)) -gt 1500 ]; }; then
             silent || return 1
             [ ! -s "${STOP_FILE:-/dev/null}" ] || { HALT="the study stopped"; WHY="not kept: $HALT"; return 1; }
-            [ -n "$near" ] || in_front "$last" || { WHY="not kept: $last is no longer in front"; return 1; }
+            [ -n "$near" ] || in_front "$last" || { WHY="not kept: $last is no longer in front; $(instead)"; return 1; }
             listened=$now
         fi
         sleep 0.2
     done
-    in_front "$last" || { WHY="not kept: $last is no longer in front"; return 1; }
+    in_front "$last" || { WHY="not kept: $last is no longer in front; $(instead)"; return 1; }
     while IFS=$'\t' read -r letter _ _ _ played <&6; do
         [ "$played" != yes ] || says "session whole: $name.$letter" "$lines" 60 || return 1
     done 6< <(apps_of "$name")

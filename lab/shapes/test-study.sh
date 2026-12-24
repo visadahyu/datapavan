@@ -78,6 +78,13 @@ case_a_program_fails() {
     PLAY="c21-a34-1 c07-a34-1" MORE="WITH_PROGRAMS=yes PROGRAMS=$T/programs" study put luanti-idles; code 1; says "1 of 2 sessions whole"; told "^c21-a34-1\\tc21\\tstudy\\tnot kept: (B's flows went no way|luanti was not in play)"
 }
 
+# Another screen in the app's place, or none: the ledger names it, which is what somebody has to know in the morning. That the app is in front, by a list as long as
+# Android's and in pieces as adb gives it, every other case here asks (more.py, `activities`): on the code of the trial of 2026-12-24 each of them failed.
+case_not_in_front() {
+    PLAY="c07-a34-1" study put covered; code 1; told '^c07-a34-1\tc07\tstudy\tnot played: lab-a is not in front; in front: com.android.settings/.Settings$'
+    rm -rf "$ST"; PLAY="c07-a34-1" study put locked; code 1; told '^c07-a34-1\tc07\tstudy\tnot played: lab-a is not in front; in front: none$'
+}
+
 case_unlisted() { PLAY="c01-a34-1" study put unlisted; code 1; [ "$(grep -c "not in Android's list of recordings" "$RUN/sessions/ledger.tsv")" = 2 ] || bad "$(cat "$RUN/sessions/ledger.tsv")"; }
 # Its third session is told, and not played.
 case_a_situation_ends() { PLAY="c01-a34-1 c01-a34-2 c07-a34-1" study put unlisted; told '^c01-a34-2\tc01\tstudy\tnot played: its situation ended'; ! grep -q "session c01-a34-2" "$ST/adb.log" || bad "it was played"; }
