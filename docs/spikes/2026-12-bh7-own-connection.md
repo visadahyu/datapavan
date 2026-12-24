@@ -541,7 +541,7 @@ minutes and for a moment.
 - **A full list is tried:** the lab build folds its lists at 64 signs of life, half an hour of its fastest beats, where the
   product's hold 256.
 - **A run begins once the tunnel's routes are whole.** Some minutes after an install the tunnel is set up again for them,
-  which cuts every connection; a run in which that happens is not judged.
+  which can cut a connection; a run in which that happens is not judged.
 
 | App (new, or drawn anew) | What it does | Expected |
 |---|---|---|

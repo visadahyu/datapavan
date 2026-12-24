@@ -21,7 +21,7 @@
 #
 # It installs Advanced's debug build and one fixture for each role of `check.py --roles`, exempts some of them from battery
 # optimisation, starts the tunnel, and once its routes are whole (some minutes after an install the tunnel is set up again for
-# them, which cuts every connection) the connection log and the engine's trace, opens each app once and leaves it, and then goes
+# them, which can cut a connection) the connection log and the engine's trace, opens each app once and leaves it, and then goes
 # through the phases of `check.py --phases`: in the night the screen off, light Doze, its window, deep Doze, its window, deep Doze
 # again, and the device awake; in the visits the screen on throughout. In each it reads Doze's state and each process's every 30 s,
 # and in the night wakes the app built for push once, as a push would. Until the last phase is over it asks nothing of Advanced:
@@ -280,8 +280,9 @@ ad shell appops set "$ADVANCED" GET_USAGE_STATS allow
 timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez start true </dev/null >/dev/null || true
 TUNNEL=1
 within 30 tunnel_up || die "the network part's tunnel did not come up"
-# Some minutes after an install the tunnel is set up again, its routes in halves until then made whole, and every connection it
-# carries is cut (TunnelRoutes.kt): the run begins after that. On an emulator it is asked for once Android has told of the install.
+# Some minutes after an install the tunnel is set up again, its routes in halves until then made whole, at a moment in which no app
+# sends, or ten minutes later at the most; a connection in which an app sends just then is cut (TunnelRoutes.kt). The run begins after
+# that. On an emulator it is asked for once Android has told of the install.
 routes() { net | sed -n 's/^routes \([a-z]*\)$/\1/p'; }
 routes_whole() { [ "$(routes)" = whole ]; }
 setups() { net | awk '/^setups kept [0-9]+ anew [0-9]+$/ { print $3 + $5 }'; }
@@ -291,7 +292,7 @@ if ! routes_whole; then
         grep -q '^routes-whole asked$' <<<"$(net routes-whole)" || die "the network part was not asked for whole routes"
         within 30 routes_whole || die "the tunnel's routes were not made whole"
     else
-        within 420 routes_whole || die "the tunnel's routes were not made whole within seven minutes"
+        within 1020 routes_whole || die "the tunnel's routes were not made whole within seventeen minutes"
     fi
 fi
 within 30 tunnel_up || die "the network part's tunnel did not come back with whole routes"

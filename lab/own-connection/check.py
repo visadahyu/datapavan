@@ -267,7 +267,7 @@ class Run:
         if without := [r.name for r in self.roles if r.name not in self.uids]:
             raise NotWhole(f"no UID of {', '.join(without)}")
         if self.info.get("setups-before") != self.info.get("setups-after") or not self.info.get("setups-before", "").isdigit():
-            raise NotWhole(f"the tunnel was set up again during the run, which cuts every connection ({self.info.get('setups-before')} to {self.info.get('setups-after')})")
+            raise NotWhole(f"the tunnel was set up again during the run, which can cut a connection ({self.info.get('setups-before')} to {self.info.get('setups-after')})")
         if self.info.get("routes") != "whole":
             raise NotWhole("the run began before the tunnel's routes were whole")
         self.phases = [(w[0], int(w[1]), int(w[2])) for w in (line.split() for line in self.read("phases.tsv").splitlines()) if len(w) == 3]
