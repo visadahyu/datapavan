@@ -3,7 +3,7 @@
 """A night of recording: several emulators side by side, each taking from one set's list (sets.py) what is still missing.
 
     python3 -I lab/shapes/night.py freeze SET             once: the set's own copy of the tools, the sender and Advanced, from commits alone; the study's sessions too
-    python3 -I lab/shapes/night.py registered SET         the two lines that the study's registration must hold: the SHA-256 of set.tsv and of frozen/SUMS
+    python3 -I lab/shapes/night.py registered SET         what the study's registration must hold: the SHA-256 of set.tsv and of frozen/SUMS, the phones, and the table foretold
     python3 -I lab/shapes/night.py run SET --cores 0-3 --cores 4-7 ...  [--hours 9] [--port 5580] [--peer 18850] [--apart 180] [--block 180]
                                    [--registration FILE] [--with-programs] [--new-night]
     python3 -I lab/shapes/night.py stop SET               each emulator ends after the session it plays; `run` takes the file away again, but not
@@ -22,7 +22,8 @@ Two drivers of one set refuse each other.
 Without it the situations that need them are left out of the night, which says so, and stay missing. With it each of their files is checked before the night
 begins, and both servers are started once and stopped again.
 
-**A registration** of the study is held to its set: --registration FILE must have both lines of `registered`, or the night does not begin.
+**A registration** of the study is held to its set: --registration FILE must have both sums of `registered` and each row of its table, or the night does not begin. Nor does it
+with another emulator or system image than the set was made with.
 
 **What it tells.** SET/night.log has a line for each session as it was played, and for each block's begin and end. `sets.py status SET` says what is kept,
 void and missing. An emulator whose blocks kept nothing three times in a row ends its night, and says so: nothing that would fail all night runs all
@@ -32,6 +33,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import shutil
 import signal
 import subprocess
@@ -100,6 +102,8 @@ def freeze(folder, apk=APK, root=ROOT):
         build("scripts/test-tool/build.sh")
         shutil.copy(os.path.join(root, "build/test-tool/test-tool.apk"), made)
     if facts["pool"] == "study":
+        with open(os.path.join(made, "phones.tsv"), "w", encoding="ascii") as f:
+            f.write(phones({r.setup[0] for r in rows}))
         # Its sessions' files are made here and once: an encoder of another version would make others.
         said(sys.executable, "-I", "-B", os.path.join(made, "shapes", "situations.py"), "make", os.path.join(made, "sessions"), *(r.session for r in rows), *(("--kept", "--short") if FAKE else ()))
     shutil.copy(apk, os.path.join(made, "advanced.apk"))
@@ -118,6 +122,39 @@ def sums(folder):
 def digest(path):
     with open(path, "rb") as f:
         return hashlib.sha256(f.read()).hexdigest()
+
+
+def phones(versions):
+    """The emulator and each version's system image as they are installed: "emulator REVISION", "API REVISION FINGERPRINT". An update between two nights would make
+    phones of two makes, and nothing else would tell."""
+    sdk = os.environ.get("ANDROID_HOME") or os.environ.get("ANDROID_SDK_ROOT") or os.path.expanduser("~/Android/sdk")
+
+    def of(name, key):
+        with open(os.path.join(sdk, name), encoding="utf-8") as f:
+            found = [line.split("=", 1)[1].strip() for line in f if line.startswith(key + "=")]
+        if len(found) != 1:
+            raise NightError(f"{sdk}/{name} says {key} {len(found)} times")
+        return found[0]
+
+    image = lambda api: f"system-images/android-{api}/google_apis/x86_64/"
+    return "".join(f"{line}\n" for line in [f"emulator\t{of('emulator/source.properties', 'Pkg.Revision')}"] + [
+        f"{api}\t{of(image(api) + 'source.properties', 'Pkg.Revision')}\t{of(image(api) + 'build.prop', 'ro.system.build.fingerprint')}" for api in sorted(versions)])
+
+
+def same_phones(folder, rows):
+    with open(os.path.join(is_frozen(folder), "phones.tsv"), encoding="ascii") as f:
+        was, now = f.read(), phones({r.setup[0] for r in rows})
+    if was != now:
+        raise NightError("the emulator or a system image is not the one the set was made with: " + "; ".join(sorted(set(now.splitlines()) - set(was.splitlines()))))
+
+
+def foretold(folder):
+    """The rows of the table that the set's own sessions foretell, by its own copy of the tools: the registration must have them to the letter."""
+    at = is_frozen(folder)
+    # Under stand-ins the set's sessions are of seconds, and foretell nothing: whole ones of the test's own.
+    sessions = os.path.join(FAKE, "whole") if FAKE else os.path.join(at, "sessions")
+    said_so = said(sys.executable, "-I", "-B", os.path.join(at, "shapes", "naming.py"), "predict", sessions)
+    return [line for line in said_so.splitlines() if re.match(r"\| \d", line)]
 
 
 def registered(folder):
@@ -244,13 +281,17 @@ class Night:
             if not block:
                 self.say(f"emulator {slot}: nothing left that the time holds")
                 return
-            rows = os.path.join(self.folder, f"slot-{slot}.rows")
+            rows, tried = (os.path.join(self.folder, f"slot-{slot}.{what}") for what in ("rows", "tried"))
             with open(rows, "w", encoding="ascii") as f:
                 f.writelines(sets.text(r) + "\n" for r in block)
+            # How many tries of each failed before: three in all, whatever block they were in.
+            before = sets.became(self.folder, self.rows)
+            with open(tried, "w", encoding="ascii") as f:
+                f.writelines(f"{r.session}\t{before[r.session][1]}\n" for r in block)
             api, via = block[0].setup
             self.say(f"emulator {slot}: {len(block)} sessions, Android API {api}, {via}, {sum(sets.cost(r.seconds) for r in block) // 60} minutes")
             env = {"SHAPES_FROZEN": self.frozen, "SHAPES_RUNS": os.path.join(self.folder, "runs"), "ADVANCED_APK": os.path.join(self.frozen, "advanced.apk"), "POOL": self.facts["pool"],
-                   "WITH_PROGRAMS": "yes" if self.programs else "", "ROWS": rows, "VIA": via, "ADB_PORT": str(self.port + 2 * slot), "PEER_PORT": str(self.peer + 10 * slot), "CORES": self.slots[slot], "UNTIL": str(self.until),
+                   "WITH_PROGRAMS": "yes" if self.programs else "", "ROWS": rows, "TRIED": tried, "VIA": via, "ADB_PORT": str(self.port + 2 * slot), "PEER_PORT": str(self.peer + 10 * slot), "CORES": self.slots[slot], "UNTIL": str(self.until),
                    "STOP_FILE": self.stop_file, "NIGHT_LOG": self.log, **({"REGISTRATION": os.path.abspath(self.registration)} if self.registration else {})}
             code = self.record(api, env=env, slot=slot)
             state = sets.became(self.folder, block)
@@ -338,7 +379,8 @@ def main(argv=None):
         if args.command == "freeze":
             print(freeze(args.set, args.apk))
         elif args.command == "registered":
-            print(*registered(args.set), sep="\n")
+            with open(os.path.join(is_frozen(args.set), "phones.tsv"), encoding="ascii") as f:
+                print(*registered(args.set), "", f.read(), *foretold(args.set), sep="\n")
         elif args.command == "stop":
             sets.read(args.set)
             open(os.path.join(args.set, "stop"), "w").close()
@@ -357,8 +399,11 @@ def main(argv=None):
                 with open(args.registration, encoding="utf-8") as f:
                     text = f.read()
                 lacking = [line for line in registered(args.set) if not all(word in text for word in line.split())]
+                lacking += [f"the row {row}" for row in foretold(args.set) if row not in text][:1]
                 if lacking:
                     raise NightError(f"{args.registration} is not this set's registration: it lacks {'; '.join(lacking)}")
+            if facts["pool"] == "study":
+                same_phones(args.set, sets.read(args.set)[1])
             if args.with_programs:
                 try_programs(is_frozen(args.set))
             held = alone(args.set)

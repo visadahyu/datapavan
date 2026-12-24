@@ -18,6 +18,13 @@ for apk in shapes-app/shapes-app shapes-recorder/recorder-a shapes-recorder/reco
 javac --release 17 -XDsuppressNotes -d "$T/classes" $(find "$ROOT/lab/shapes-app/src" "$ROOT/lab/shapes-app/test" -name '*.java' \
     ! -name ShapesLabActivity.java ! -name ShapesLabService.java) || exit 1
 
+# What the SDK says of its emulator and its images (night.py, `phones`).
+echo "Pkg.Revision=1.2.3" >"$T/sdk/emulator/source.properties"
+for api in 30 31 34 36; do
+    mkdir -p "$T/sdk/system-images/android-$api/google_apis/x86_64"
+    echo "Pkg.Revision=7" >"$T/sdk/system-images/android-$api/google_apis/x86_64/source.properties"
+    echo "ro.system.build.fingerprint=stand/in/$api" >"$T/sdk/system-images/android-$api/google_apis/x86_64/build.prop"
+done
 cat >"$T/sdk/cmdline-tools/latest/bin/avdmanager" <<'E2'
 #!/usr/bin/env bash
 mkdir -p "$ANDROID_AVD_HOME/$4.avd"; printf 'hw.ramSize=1\nhw.cpu.ncore=1\n' >"$ANDROID_AVD_HOME/$4.avd/config.ini"; S=$SHAPES_FAKE_SDK; port=$(cut -d- -f5 <<<"$4"); [ ! -d "$S/$port" ] || S=$S/$port; echo "$4" >"$S/avd"
@@ -101,6 +108,8 @@ case "\$*" in
         # On a real one (Android 14, 2026-12-24) B, begun a moment before A, had sound until A was there: for so many ms where a case says so.
         [[ -z "\$records" || "\$name" != c10-*.B ]] || records=silenced:\$(cat "\$S/alone-ms" 2>/dev/null || echo 0)
         [ -z "\$records" ] || [ "\$name" != "\$(cat "\$S/silences" 2>/dev/null)" ] || records=silenced
+        # Android gives the recording no recorder, once (Android 11, 2026-12-24).
+        [ -z "\$records" ] || [ "\$name" != "\$(cat "\$S/unopened" 2>/dev/null)" ] || { records=unopened; rm "\$S/unopened"; }
         echo "\${args[4]%%/*}" >"\$S/front"
         setsid java -Dapp="\$S:\$(cat "\$S/front")" -cp $T/classes org.visadahyu.lab.shapesapp.ShapesLabHost "127.0.0.1:\${args[7]#*:}" "\$name" \$records \${records:+"\$S/mic-off"} >>"\$S/host.log" 2>&1 & ;;
 esac

@@ -56,12 +56,14 @@ import tracefile  # noqa: E402
 
 UNLISTED = scoring.UNLISTED
 DIFFERS = "counted otherwise than sent"
+OTHERWISE = "in Android's list otherwise than in its log"  # there, and so no finding that the list lacks it
 NOTHING = "nothing to compare"  # beside the capture: a session in which no app of the lab's sent straight on
 APART_MS = 500  # how far the zeros of two apps of one session may be apart
 JOIN_MS = 2000  # stretches with sound less than this apart are one session
 GLIMPSE_MS = 300  # sound that a recording had for less in all is none: of two that begin together the first has the microphone until the other is there
 NEAR_S, BASE_S, LEAST_BASE_S = (5, 30), 30, 29  # the edges asked about; how long the quiet beyond them is looked at, and how much of that must have been counted
 SWITCH_MS = 2000  # how soon after the phone's switch for every microphone its silence must be there
+UNOPENED = re.compile(r"\b(\d+) recordings of the plan's (\d+), \S")  # applog.check: Android gave the app no recorder, or did not let it begin
 PLAYING = 0.9  # of a session's seconds, those in which a program that no log tells of must have sent something: else it was not in play
 
 
@@ -265,6 +267,8 @@ def stands(folder, counted=True):
     recorders = {letter for letter, stretches in heard.items() if shared(stretches, found[0]) >= GLIMPSE_MS}
     if len(recorders) != 1:
         raise StudyError(f"{len(recorders)} apps recorded with sound: every situation has one ({who_sounded(folder, cell, heard, found[0])})")
+    if recorders != {a.letter for a in cell.apps if a.sound == "sound"}:
+        raise StudyError(f"Android gave the sound to {min(recorders)}, not to the plan's recorder ({who_sounded(folder, cell, heard, found[0])})")
     out = Stood(cell, zero, heard, trace, of, seen, timeline, found[0], recorders)
     # One made short, to try a runner (situations.py --short), has no such quiet; no table takes it, since named() asks again.
     for near_s in NEAR_S if cell.seconds >= situations.length(cell.number)[2] else ():
@@ -330,9 +334,13 @@ def judged(folder, counted=True):
             heard[a.letter] = [[ms(x), ms(y)] for r in log.recordings for x, y in r.heard()]
             # One that Android silences may be missing from its list, by its version: that is something to be told, and no fault of the session.
             for r in log.recordings if a.sound == "sound" else ():
-                near = [one for one in android if one[0] == r.session and one[2] is not None and abs(one[1] - ms(r.begun)) <= applog.RECORD_US // 1000 and abs(one[2] - ms(r.closed)) <= applog.RECORD_US // 1000]
-                if not near:
+                same = [one for one in android if one[0] == r.session]
+                if not same:
                     raise StudyError(f"a recording of {a.letter} is {UNLISTED}")
+                if any(end is None for _, _, end, _ in same):
+                    raise StudyError(f"a recording of {a.letter} was still open when the observer was read")
+                if not any(max(abs(begun - ms(r.begun)), abs(end - ms(r.closed))) <= applog.RECORD_US // 1000 for _, begun, end, _ in same):
+                    raise StudyError(f"a recording of {a.letter} is {OTHERWISE}: it begins {same[0][1] - ms(r.begun)} ms after it there, and ends {same[0][2] - ms(r.closed)} ms after")
         else:
             others = [one for one in android if one[0] not in known and one[2] is not None]
             heard[a.letter] = [list(span) for one in others for span in sounding(one)]
@@ -341,7 +349,7 @@ def judged(folder, counted=True):
                 # It records for as long as it sends. One that did neither did not play; Android's list lacks one that sent.
                 planned = [(zero + us // 1000, zero + (us + lasts) // 1000) for us, lasts in a.plan.records]
                 sent = min(playing(trace, of[a.letter], span) for span in planned)
-                raise StudyError(f"a recording of {a.letter} is {UNLISTED}" if not had and sent >= PLAYING / 2 else
+                raise StudyError(f"a recording of {a.letter} is {UNLISTED}" if all(one[0] in known for one in android) and sent >= PLAYING / 2 else
                                  f"{a.who} recorded {had / 1000:.0f} s of {due // 1000}, and sent in {sent:.0%} of them")
     return cell, zero, heard
 
@@ -400,7 +408,8 @@ def tell(sessions, name, words):
 
 def set_beside(args):
     """A line a session: the last word on each app of the lab's that sent straight on, "same" where all agree, or NOTHING where there is none. Through the tool
-    its own connections stand between the two, and are not compared."""
+    its own connections stand between the two, and are not compared. Any other word makes the session void, that it cannot be compared too: so it is where a
+    packet left that the engine did not count."""
     with open(args.capture, "rb") as f:
         blob = f.read()
     ports = dict(one.split("=", 1) for one in args.port)
@@ -419,7 +428,7 @@ def set_beside(args):
                 said.append(f"{a.letter}: {scoring.NOT_COMPARED}: {e}")
         words = " ".join("; ".join(said).split()) or ("same" if some else NOTHING)
         compared(folder, words)
-        if any(scoring.NOT_COMPARED not in one for one in said):
+        if said:
             tell(os.path.dirname(os.path.abspath(folder)), cell.session, f"void: the engine's count is not the capture's: {words}")
         print(cell.session, words, sep="\t")
 

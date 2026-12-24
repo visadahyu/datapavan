@@ -88,10 +88,17 @@ case_the_study() {
     night; code 3; status >"$T/out"; says "# study: 5 sessions, 4 kept, 0 given up, 1 missing"; log "1 sessions with programs of other makers are left out"
     echo "a stream of the emulator's records" >"$SET/stop"; night; code 1; says "it stopped, and not by hand: a stream of the emulator's records"
     sed -i 's/^# trial yes/# trial no/' "$SET/set.tsv"; rm "$SET/stop"; night; code 1; says "the study is registered before its night"
+    python3 -I -B "$T/root/lab/shapes/situations.py" make "$ST/whole" c07-a34-1 c10-a34-1 --kept >/dev/null || bad "no whole sessions"
     # The set's own sessions are what its nights play; and a registration of another set, or of none, begins no night.
     [ "$(ls "$SET/frozen/sessions" | grep -c '[.]cell$')" = 5 ] && cmp -s "$SET/frozen/sessions/c07-a34-1.A.plan" "$(ls "$SET"/runs/api34-*/sessions/c07-a34-1/c07-a34-1.A.plan | head -1)" || bad "not the sessions that were made with the set"
     echo "words" >"$T/registration"; night --registration "$T/registration"; code 1; says "is not this set's registration: it lacks set.tsv"
-    # With both lines it is let through, and here to the next refusal: files that are none of the programs'.
+    python3 -I -B "$T/root/lab/shapes/night.py" registered "$SET" | grep -v '^| 10 ' >"$T/registration"; night --registration "$T/registration"; code 1; says "is not this set's registration: it lacks the row | 10 |"
+    # An image of another make is another phone.
+    grep -q "^34	7	stand/in/34$" "$T/registration" || bad "the phones are not told"
+    echo "Pkg.Revision=8" >"$T/sdk/system-images/android-34/google_apis/x86_64/source.properties"
+    python3 -I -B "$T/root/lab/shapes/night.py" registered "$SET" >"$T/registration"; night --registration "$T/registration"; code 1; says "is not the one the set was made with: 34	8	stand/in/34"
+    echo "Pkg.Revision=7" >"$T/sdk/system-images/android-34/google_apis/x86_64/source.properties"
+    # With both lines and the table it is let through, and here to the next refusal: files that are none of the programs'.
     python3 -I -B "$T/root/lab/shapes/night.py" registered "$SET" >>"$T/registration"; PROGRAMS=$T/none night --registration "$T/registration" --with-programs; code 1; says "is not the file it should be"
 }
 case_refused() {

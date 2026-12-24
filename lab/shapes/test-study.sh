@@ -66,6 +66,14 @@ case_the_tools_own() {
 }
 # B began first and had the microphone until A was there, for longer than the glimpse that is none: as the first real boot had it, twice over.
 case_alone_for_a_while() { PLAY="c10-a34-1" study put alone-ms=480; code 1; told "^c10-a34-1\tc10\tstudy\tnot kept: 2 apps recorded with sound: every situation has one \(A [56]\.\d+ s, asked \d+ ms late; B 0\.\d+ s, asked \d+ ms late\)"; }
+# Android gave A no recorder, as once on a real Android 11: the ledger says so, the log that says it stays, and the second try is whole. Where two tries failed in blocks
+# before, that was the third, and there is no more.
+case_not_opened() {
+    PLAY="c10-a34-1" study put unopened=c10-a34-1.A; code 0; told "^c10-a34-1\tc10\tstudy\tnot kept: it did not come whole: c10-a34-1\.A: LogError: 0 recordings of the plan's 1, not-initialized$"; told '^c10-a34-1\tc10\tstudy\twhole$'
+    grep -qP "^x\t\d+\tnot-initialized$" "$RUN"/refused/c10-a34-1.A-*.log || bad "its log was not kept"
+    rm -rf "$ST"; printf 'c07-a34-1\t0\nc10-a34-1\t2\n' >"$T/tried"
+    PLAY="c10-a34-1" MORE="TRIED=$T/tried" study put unopened=c10-a34-1.A; code 1; says "no more tries"; [ "$(grep -c "^c10-a34-1	" "$RUN/sessions/ledger.tsv")" = 1 ] || bad "a fourth try: $(cat "$RUN/sessions/ledger.tsv")"
+}
 case_other_words() { MORE="EMULATOR_ARGS='-audio pa'" PLAY="c07-a34-1" study put; code 1; says "the study's emulator gets no words but the study's own"; [ ! -f "$ST/pid" ] || bad "it was started"; }
 case_no_fence() {
     for flag in no-fence jump-gone; do rm -rf "$ST"; PLAY="c07-a34-1" study put $flag; code 1; told '^c07-a34-1\tc07\tstudy\tnot played: the fence could not be read'; done

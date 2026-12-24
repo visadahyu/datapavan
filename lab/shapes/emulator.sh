@@ -263,13 +263,16 @@ start_peer() {
     return 1
 }
 # Whether a line $1 comes in the peer's log after its first $2 lines within $3 seconds; 2 where the peer said that this session, or another app's part of it,
-# failed. What it says late of an earlier one is not this one's: for that alone, three tries of the trial of 2026-12-24 were given up.
+# failed, and SAID has its words. What it says late of an earlier one is not this one's: for that alone, three tries of the trial of 2026-12-24 were given up.
+SAID=''
 says() {
     local name=${1#session *: }
+    SAID=''
     name=${name%.[A-Z]}
     for _ in $(seq "$3"); do
         ! tail -n "+$(($2 + 1))" "$W/peer.log" | grep -qxF "$1" || return 0
-        ! tail -n "+$(($2 + 1))" "$W/peer.log" | grep -qE "^session failed: ${name//./\\.}(\.[A-Z])?: " || return 2
+        SAID=$(tail -n "+$(($2 + 1))" "$W/peer.log" | sed -nE "/^session failed: ${name//./\\.}(\.[A-Z])?: /{s/^session failed: //p;q}")
+        [ -z "$SAID" ] || return 2
         alive || return 1
         sleep 1
     done
@@ -287,8 +290,10 @@ play() {
     says "session begun: $1" "$lines" "$BEGIN" || return 1
     WHY="not kept: it did not come whole"
     during "$1"
-    says "session whole: $1" "$lines" $((LASTS + 60))
+    says "session whole: $1" "$lines" $((LASTS + 60)) || { WHY+=${SAID:+": $SAID"}; return 1; }
 }
+# Whether the session $1, whose try just failed, is tried again in this run.
+once_more() { :; }
 # What Android's own log says of the lab's apps in the try at the session $1, since the phone's second $2: started, brought to the front, refused, killed, died,
 # crashed; and what they said themselves, the test tool each address that it was asked for. Its last 400 lines, in seconds since 1970 as the peer's log is.
 # An app that is gone, or never came, leaves nothing else to know why by: the trial of 2026-12-24 kept its apps' own words alone, without a time.
@@ -356,6 +361,9 @@ play_all() {
         if try "$name"; then
             note "$name: played; $(a shell dumpsys power 2>/dev/null | tr -d '\r' | grep -m1 -o 'mWakefulness=[A-Za-z]*')"
             line "$name played"
+        elif [ -z "$HALT" ] && ! once_more "$name"; then
+            note "$name: $WHY; no more tries"
+            line "$name failed: $WHY; no more tries"
         elif [ -z "$HALT" ]; then
             note "$name: did not come whole; once more"
             line "$name failed: $WHY"

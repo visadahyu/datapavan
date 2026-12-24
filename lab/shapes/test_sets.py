@@ -175,6 +175,17 @@ class Kept(unittest.TestCase):
         self.assertFalse({a, c, f} & {r.session for r in due})
         self.assertEqual(len({r.setup for r in due}), 1)
 
+    def test_a_fourth_try_is_none(self):
+        rows = self.made()
+        a, b = (r.session for r in rows[:2])
+        for night in "123":
+            self.told(f"api34-2027010{night}T000000Z-5580", a, "not kept: it did not come whole", label=False)
+        self.told("api34-20270104T000000Z-5580", a, "whole")
+        self.told("api34-20270101T000000Z-5580", b, "not kept: it did not come whole", "whole", "void: the engine's count is not the capture's: 1 more")
+        kept = self.told("api34-20270102T000000Z-5580", b, "whole")
+        state = sets.became(self.set, rows)
+        self.assertEqual((state[a][0], state[b]), ("given up", ("kept", kept)))
+
     def test_a_situation_that_ends(self):
         # Twice missing from Android's list on Android 14: its third session is not played there, and is on Android 11.
         self.assertEqual(self.said("study", self.set, "--only", "c01", "--trial")[0], 0)

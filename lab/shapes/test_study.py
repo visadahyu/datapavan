@@ -1,11 +1,15 @@
 # SPDX-License-Identifier: Apache-2.0
 """What the study asks of a session (study.py), on sessions played by arithmetic; and the check that an emulator hears nothing, on processes made up."""
+import argparse
+import contextlib
 import dataclasses
+import io
 import json
 import os
 import shutil
 import tempfile
 import unittest
+from unittest import mock
 
 import applog
 import plans
@@ -158,6 +162,36 @@ class Session(unittest.TestCase):
                 self.refused(at, r"2 apps recorded with sound: every situation has one \(A 59\.97 s, asked 5 ms late; B 0\.31 s, asked 5 ms late\)")
             shutil.rmtree(at)
 
+    def test_the_other_had_the_sound(self):
+        # Android gave the sound to B behind, and silence to A in front: one app recorded, and not the one of the plan.
+        at = played(10, self.folder)
+        for letter, now in (("A", "1"), ("B", "0")):
+            text = study.text(at, f"{letter}/app.log")
+            put(at, f"{letter}/app.log", "\n".join(line.rpartition("\t")[0] + "\t" + now if line.startswith("i\t") else line for line in text.splitlines()) + "\n")
+        text = study.text(at, "observer.txt")
+        put(at, "observer.txt", text.replace(":false ", ":x ").replace(":true ", ":false ").replace(":x ", ":true "))
+        self.refused(at, "Android gave the sound to B, not to the plan's recorder")
+
+    def test_beside_the_capture(self):
+        # What left the phone and the engine did not count: beside the capture that is "cannot be compared", and the session is void. The log alone lets it stand.
+        at = played(1, self.folder)
+        path = os.path.join(at, "engine-0.bin")
+        whole = tracefile.read([path])
+        args = argparse.Namespace(capture=os.devnull, port=["A=1", "B=2"], session=[at])
+        for lost, words, line in ((0, "same", None), (50, "A: cannot be compared: ", "void: the engine's count is not the capture's: A: cannot be compared")):
+            gone = set(map(id, [e for e in whole.events if not e.down][200 : 200 + lost]))
+            tracefile.write(path, Trace(whole.wall_start, 0, [e for e in whole.events if id(e) not in gone]))
+            study.stands(at)
+            study.label(at, {})
+            with mock.patch.object(study.capture, "trace", lambda *_: whole), contextlib.redirect_stdout(io.StringIO()):
+                study.set_beside(args)
+            with open(os.path.join(at, "session.json"), encoding="utf-8") as f:
+                self.assertTrue(json.load(f)["beside"].startswith(words))
+            said = [what for *_, what in scoring.ledger([at])]
+            self.assertEqual(len(said), int(bool(line)))
+            self.assertTrue(not line or said[0].startswith(line))
+            os.remove(os.path.join(at, "session.json"))
+
     def test_a_program_that_was_not_in_play(self):
         for number, letter, words in ((16, "B", "luanti was not in play: it sent in 0%"), (21, "B", "luanti was not in play: it sent in 0%"), (14, "T", "tool was not in play")):
             at = played(number, self.folder)
@@ -183,10 +217,19 @@ class Session(unittest.TestCase):
     def test_a_recording_android_does_not_list(self):
         at = played(12, self.folder)
         whole = study.text(at, "observer.txt")
-        for bad in (whole.replace(" key=42 ", " key=52 "), "\n".join(line for line in whole.splitlines() if " key=42 " not in line), whole.replace(f"start={WALL + 60_060}", f"start={WALL + 61_100}")):
+        for bad, words in (
+            (whole.replace(" key=42 ", " key=52 "), study.UNLISTED),
+            ("\n".join(line for line in whole.splitlines() if " key=42 " not in line), study.UNLISTED),
+            # One that is there and off, or without an end, is not missing: twice missing ends a situation, and is told as a finding of Android's.
+            (whole.replace(f"start={WALL + 60_060}", f"start={WALL + 61_100}"), study.OTHERWISE + ": it begins 1080 ms after it there, and ends 40 ms after"),
+            (whole.replace(f"end={WALL + 120_070}", "end=open"), "still open when the observer was read"),
+        ):
             self.assertNotEqual(bad, whole)
             put(at, "observer.txt", bad)
-            self.refused(at, "a recording of A is " + study.UNLISTED)
+            self.refused(at, "a recording of A (is|was) " + words)
+            with self.assertRaises(study.StudyError) as raised:
+                study.stands(at)
+            self.assertEqual(study.UNLISTED in str(raised.exception), words == study.UNLISTED)
         # Of a silenced one it is no fault.
         at = played(10, self.folder)
         put(at, "observer.txt", "\n".join(line for line in study.text(at, "observer.txt").splitlines() if ":true" not in line))

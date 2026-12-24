@@ -7,13 +7,15 @@
                                                           else every session's with the kept minute of speech
     python3 -I lab/shapes/naming.py check SESSION...      the instrument alone, while a study goes on: bytes counted against bytes sent. It names no app
                                                           and refuses what `table` would refuse
-    python3 -I lab/shapes/naming.py table SET             what each way named, beside what its plans foretold; refused while a session is missing
+    python3 -I SET/frozen/shapes/naming.py table SET      what each way named, beside what its plans foretold; refused while a session is missing, and of any
+                                                          other copy of these tools than the set's own
 
 **A session** is a stretch in which Android gave some recording sound. The network part's observer lists every recording there is, without its app's name
 (lab/sensor-log, `sensor-session`); the stretches in which one was silenced are left out, and what then lies less than two seconds apart is one
 session. **What an app sent** is the payload that the engine counted under its UID (tracefile.py), to the millisecond.
 
-**The ways.** None was fitted to anything, and all are told:
+**The ways.** None was fitted to this study's sessions, and all are told. The marks, the edges, K and L are conventions, and P is the product's form of December 2026; the rule
+for Android's record was made and corrected on recordings of this lab (BH3, ADR 0060), and then held on others:
 - *bytes*: every app that sent in the session, at least so many kbit/s over the whole of it: any, 1, 2, 4, 6;
 - *edges*: of those with 1 or 6 kbit/s, the ones whose upload also begins and ends with the session, within 5 or 30 s: ten seconds taken so long after
   its start, and its last ten, have at least half that rate, and the 30 s that end so long before it, and that begin so long after it, at most a quarter;
@@ -256,6 +258,7 @@ class Played:
     recorders: set
     counted: dict
     truth: tuple = ()  # who heard what, and the plans' zero, as study.py has them
+    compared: bool = True  # set beside the emulator's capture, or nothing of it could be
     left: tuple = (0, 0, 0)  # (packets, bytes) of the phone's other apps to elsewhere meanwhile, and the tool's own packets for elsewhere, all refused
 
 
@@ -292,14 +295,16 @@ def load(folder):
     files = {one["name"]: one["sha256"] for one in label.get("files", [])}
     if label["format"] != "study 1" or label["session"] != p.cell.session or (label["heard"], label["zero_ms"]) != p.truth or files != {one: study.digest(os.path.join(folder, one)) for one in files}:
         raise NamingError(f"{name}: its files are not those it was labelled by")
+    if label["beside"] is None:
+        raise NamingError(f"{name}: it was never set beside the capture (study.py, `beside`)")
     if differs(label):
         raise NamingError(f"{name}: the engine's count is not the capture's: {label['beside']}")
-    return replace(p, left=(label["left"]["packets"], label["left"]["bytes"], label["left"]["tool"]))
+    return replace(p, left=(label["left"]["packets"], label["left"]["bytes"], label["left"]["tool"]), compared=label["beside"] == "same")
 
 
 def differs(label):
-    """Whether the capture has the session otherwise than the engine counted it."""
-    return label["beside"] not in (None, "same", study.NOTHING) and scoring.NOT_COMPARED not in label["beside"]
+    """Whether the capture has the session otherwise than the engine counted it, or cannot be compared: so it is where a packet left that nobody counted."""
+    return label["beside"] not in (None, "same", study.NOTHING)
 
 
 def wall(log):
@@ -372,7 +377,7 @@ def tell(played, say, given_up=(), failed=(), void=()):
         words[p.cell.number] = p.cell.words
         for way in WAYS:
             rows.setdefault(p.cell.number, {}).setdefault(way, Counter())[letters(got[way], p.recorders)] += 1
-            wrong[way].setdefault(p.cell.number, []).append(bool(got[way] - p.recorders))
+            wrong[way].setdefault(p.cell.number, []).append(outcome(got[way], p.recorders))
             if got[way] not in plan[way]:
                 other.append(f"- {p.cell.session}, {way}: {letters(got[way], p.recorders)}, foretold {shown(p.cell)[way]}")
         sized += [(p.cell.session, app, *n) for app, n in p.counted.items()]
@@ -380,24 +385,38 @@ def tell(played, say, given_up=(), failed=(), void=()):
     say(f"\nWhat the plans foretold did not come out {len(other)} times:" if other else "\nEverything came out as the plans foretold.")
     for line in other:
         say(line)
+    planned, stood = Counter(name.rsplit("-", 1)[0] for name in situations.sessions()), Counter(p.cell.session.rsplit("-", 1)[0] for p in played)
+    say("\nSessions kept, of those registered: " + ", ".join(f"{n}: {sum(stood[k] for k in planned if int(k[1:3]) == n)} of {sum(m for k, m in planned.items() if int(k[1:3]) == n)}" for n in situations.SITUATIONS) + ".")
+    few = [k for k in planned if stood[k] < 2]
+    if few:
+        say(f"With fewer than two kept, and so not shown to repeat there: {', '.join(few)}.")
     absent = [n for n in situations.SITUATIONS if n not in rows]
     if absent:
         say(f"\nWith no session kept, and so in no number below: {', '.join(map(str, absent))}.")
-    say(f"\nSituations, of {len(situations.SITUATIONS)}, in which a way named an app that had no recording with sound: in every session; in some.")
+    say(f"\nSituations, of {len(situations.SITUATIONS)}, in which a way named an app that had no recording with sound: in every session kept; in some; and in every one that app and not the recorder.")
     for way in WAYS:
-        say(f"- {way}: {sum(1 for found in wrong[way].values() if all(found))}; {sum(1 for found in wrong[way].values() if any(found) and not all(found))}")
+        each = [{one in (WITH, OTHERS) for one in found} for found in wrong[way].values()]
+        say(f"- {way}: {each.count({True})}; {each.count({True, False})}; {sum(set(found) == {OTHERS} for found in wrong[way].values())}")
     listed = sorted(len(p.heard.candidates) for p in played)
+    # An app of the lab's from an earlier session, still listed: that hangs on the runner's order, not on the phone.
+    apart = sorted(len(p.heard.candidates - set(PACKAGES.values())) for p in played)
     without = [p.cell.session for p in played if not p.recorders <= p.heard.candidates]
     say(f"\nThe candidates by Android's screens and services, no way of naming: {listed[0]} to {listed[-1]} apps, {listed[len(listed) // 2]} in the middle session; "
         f"the recorder among them in {len(played) - len(without)} of {len(played)} sessions" + (f", not in {', '.join(without)}." if without else "."))
+    say(f"Without the lab's own apps that took no part in the session: {apart[0]} to {apart[-1]}, {apart[len(apart) // 2]} in the middle session.")
     off = [n for n in sized if not n[4] <= n[2] <= n[5]]
     say(f"\nThe instrument: of {len(sized)} counts, {len(off)} differ from what the app sent by more than two seconds' traffic.")
     for session, app, counted, said, _, _ in off:
         say(f"- {session}, {app}: {counted} bytes counted, {said} sent")
+    beside_it = sorted({p.cell.number for p in played if not p.compared})
+    say(f"Set beside the emulator's capture, and the same: {sum(p.compared for p in played)} sessions of {len(played)}" + (f"; with no app of the lab's that sent straight on, and so not compared: situations {', '.join(map(str, beside_it))}." if beside_it else "."))
+    say(f"Of the {len(sized)} counts, {sum(1 for n in sized if n[2] or n[3])} are of an app that sent something within the session.")
     # One counted otherwise than sent is not kept and is played again, so the line above would be right by construction: those tries belong to it.
     say(f"Of the tries that were not kept, {len(failed)}, it was why in {sum(study.DIFFERS in what for _, what in failed)}.")
     for session, what in failed:
         say(f"- {session}: {what}")
+    unopened = [f"{session} ({what.rpartition(', ')[2]})" for session, what in failed if (n := study.UNOPENED.search(what)) and int(n[1]) < int(n[2])]
+    say(f"In {len(unopened)} of them Android did not let an app open or begin its recording" + (f": {', '.join(unopened)}." if unopened else "."))
     said = [(name, p, named(p.heard, p.session)) for name, p in void if isinstance(p, Played)]
     say(f"\nTries void for their count alone: {len(void)}. What each way named in them, beside the table and in no number of it:")
     for name, p, got in said:
@@ -451,6 +470,8 @@ def main(argv=None):
                 for app, (counted, said, least, most) in p.counted.items():
                     print(p.cell.session, app, counted, said, "yes" if least <= counted <= most else "NO", sep="\t")
         else:
+            if os.path.realpath(HERE) != os.path.realpath(os.path.join(args.set, "frozen", "shapes")):
+                raise NamingError(f"the table is made by the set's own copy: python3 -I {args.set}/frozen/shapes/naming.py table {args.set}")
             folders, given_up, failed = whole_study(args.set)
             tell([load(folder) for folder in folders], print, given_up, failed, voided(args.set))
     except (OSError, ValueError, KeyError) as e:

@@ -96,7 +96,8 @@ class Together:
 
 
 class Peer:
-    def __init__(self, plans_dir, out, bind="127.0.0.1", port=PORT, say=lambda words: None, tls=None, together=None):
+    def __init__(self, plans_dir, out, bind="127.0.0.1", port=PORT, say=lambda words: None, tls=None, together=None, refused=None):
+        self.refused = refused  # where the log of a session goes that does not fit its plan; None: nowhere
         self.together = together or Together()
         self.plans, self.out, self.say = plans_dir, out, say
         self.bind = private(bind)
@@ -234,7 +235,15 @@ class Peer:
                 for p in players:
                     p.join()
             log = words.read(int(line[1]))
-            applog.check(applog.parse(log.decode("ascii")), plan)
+            try:
+                applog.check(applog.parse(log.decode("ascii")), plan)
+            except ValueError:
+                if self.refused:
+                    kept = os.path.join(self.refused, f"{plan.session}-{time.strftime('%H%M%S', time.gmtime())}.log")
+                    os.makedirs(self.refused, exist_ok=True)
+                    with open(kept, "wb") as f:
+                        f.write(log)
+                raise
             os.makedirs(folder)
             for name, content in (("session.plan", text), ("app.log", log), ("peer.txt", self._told(plan))):
                 with open(os.path.join(folder, name), "wb") as f:
@@ -349,6 +358,7 @@ def main():
     parser.add_argument("--port", type=int, default=PORT)
     parser.add_argument("--also", type=int)
     parser.add_argument("--count", type=int, default=0)
+    parser.add_argument("--refused")
     parser.add_argument("--tls")
     parser.add_argument("--make-tls", action="store_true")
     args = parser.parse_args()
@@ -360,9 +370,9 @@ def main():
     os.makedirs(args.out, exist_ok=True)
     say, together, second = lambda words: print(words, flush=True), Together(), None
     try:
-        peer = Peer(args.plans, args.out, args.bind, args.port, say, args.tls, together)
+        peer = Peer(args.plans, args.out, args.bind, args.port, say, args.tls, together, args.refused)
         if args.also:
-            second = Peer(args.plans, args.out, args.bind, args.also, say, args.tls, together)
+            second = Peer(args.plans, args.out, args.bind, args.also, say, args.tls, together, args.refused)
     except (OSError, ValueError, OverflowError) as e:
         print(f"peer.py: {type(e).__name__}: {e}", file=sys.stderr)
         return 1

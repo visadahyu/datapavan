@@ -255,7 +255,13 @@ start_tool() {
     for _ in $(seq 20); do [ "$(listens)" -le "$before" ] || return 0; sleep 0.5; done
     return 1
 }
-run_peer() { exec python3 -I "$TOOL/peer.py" --plans "$W/plans" --out "$W/apps" --port "$PEER" --also "$ALSO"; }
+run_peer() { exec python3 -I "$TOOL/peer.py" --plans "$W/plans" --out "$W/apps" --port "$PEER" --also "$ALSO" --refused "$W/refused"; }
+# Three tries of a session are all, whatever block they were in: TRIED has how many failed before this one (night.py). One that never began is no try (sets.py).
+once_more() {
+    local had
+    had=$(awk -F'\t' -v name="$1" '$1 == name { print $2 }' "${TRIED:-/dev/null}")
+    [ $((${had:-0} + $(grep "^$1	" "$W/sessions/ledger.tsv" | grep -vc "	not played"))) -lt 3 ]
+}
 # Which activity is on top, by Android's own list, into TOP: "none" where the list names none, as while screens change; nothing where it did not come.
 # The list is read whole, and then asked. It is tens of kilobytes long and the line wanted is among its first: a grep that stops there, in a pipe from adb,
 # ends adb in the midst of the rest, and pipefail then says of the app in front that it is not. So no session of the trial of 2026-12-24 was played.
@@ -339,7 +345,7 @@ play() {
     done
     in_front "$last" || { WHY="not kept: $last is no longer in front; $(instead)"; return 1; }
     while IFS=$'\t' read -r letter _ _ _ played <&6; do
-        [ "$played" != yes ] || says "session whole: $name.$letter" "$lines" 60 || return 1
+        [ "$played" != yes ] || says "session whole: $name.$letter" "$lines" 60 || { WHY+=${SAID:+": $SAID"}; return 1; }
     done 6< <(apps_of "$name")
 }
 act() {

@@ -298,6 +298,9 @@ def became(folder, rows):
         last = {}
         failed = 0
         for at, what in words[r.session]:
+            # A fourth try is none, whatever came of it.
+            if failed >= TRIES:
+                break
             last[at] = what
             failed += not scoring.is_kept(what) and not what.startswith(NO_TRY)
         kept = [at for at, what in last.items() if scoring.is_kept(what) and os.path.exists(os.path.join(at, r.session, "session.json"))]

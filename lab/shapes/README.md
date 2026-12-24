@@ -153,7 +153,7 @@ python3 -I lab/shapes/situations.py make OUT --kept    their files, with the kep
 python3 -I lab/shapes/situations.py show OUT/c10-a34-1.cell
 python3 -I lab/shapes/naming.py predict OUT            which app each of thirteen ways would name, from the plans alone
 python3 -I lab/shapes/naming.py check SESSION...       bytes counted against bytes sent; it names no app
-python3 -I lab/shapes/naming.py table SET              what each way named; refused before every session is in
+python3 -I SET/frozen/shapes/naming.py table SET       what each way named, by the set's own copy of the tools; refused before every session is in
 ```
 
 [naming.py](naming.py) says what the ways are and when one is wrong; [kept.py](kept.py) has the two ways to say that an
@@ -167,17 +167,19 @@ classes stays without a microphone, and refuses a plan that asks for one.
 POOL=study lab/shapes/record.sh 34 1 c01-a34-1 c10-a34-1                             a session or two, to try
 python3 -I lab/shapes/sets.py study build/shapes-sets/study --emulators 2 --hours 9  the list of the whole study: one night
 python3 -I lab/shapes/night.py freeze build/shapes-sets/study                        its tools, its apps and its 227 sessions' files, made once
-python3 -I lab/shapes/night.py registered build/shapes-sets/study                    the two lines that its registration must hold
+python3 -I lab/shapes/night.py registered build/shapes-sets/study                    what its registration must hold: two sums, and the table foretold; and the phones
 lab/shapes/programs-check.sh                                                         whether both programs' servers start here; no device is asked anything
 python3 -I lab/shapes/night.py run build/shapes-sets/study --cores 0-3 --cores 4-7 --registration FILE --with-programs
 ```
 
-**A night is held to its registration:** FILE must have the SHA-256 of the set's `set.tsv` and of its `frozen/SUMS`, which `registered` prints, or the night does not begin. So the
-sessions that are played are those that were registered, byte for byte. A trial (`sets.py study ... --trial`) needs none and is no part of the study.
+**A night is held to its registration:** FILE must have the SHA-256 of the set's `set.tsv` and of its `frozen/SUMS`, and each row of the table that the set's own sessions foretell, all of which `registered`
+prints, or the night does not begin. So the sessions that are played are those that were registered, byte for byte. The emulator and the system images must be those the set was made with
+(`frozen/phones.tsv`). A trial (`sets.py study ... --trial`) needs none and is no part of the study.
 
 **Whether a session stands** is said by one function, `stands` in [study.py](study.py): the runner asks it after each session, and `naming.py table` before its table. One that does not is played
-again, at most twice. A try that failed leaves in its run's `logs/` what Android's own log said of the lab's apps meanwhile: started, brought to the front, refused,
-killed, crashed; and where another screen was in front of the app, the ledger names it.
+again, at most twice, whatever block a try was in; so is one whose count the emulator's capture contradicts, or that cannot be set beside it. A try that failed leaves in its run's `logs/` what Android's own log said of the lab's apps meanwhile: started, brought to the front, refused,
+killed, crashed; and where another screen was in front of the app, the ledger names it. An app's own log that does not fit its plan stays in the run's `refused/`, and the ledger
+has why.
 
 **The emulator hears no room, and the study's apps reach nobody** ([study.sh](study.sh)): its sound is off, no word of anybody's is added to its command, and while it
 runs this computer's list of recording streams and the emulator's open sound devices are read every few seconds. The phone's firewall refuses each packet of

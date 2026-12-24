@@ -240,7 +240,7 @@ class Folder(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.folder = folder.name
 
-    def play(self, name, at=None, lose=None, shift_ms=0, edit=None, marker=False, label=True):
+    def play(self, name, at=None, lose=None, shift_ms=0, edit=None, marker=False, label=True, compared=True):
         """Writes the session `name`. `lose`: (letter, from, to) in seconds, packets that the engine did not count; `edit`: {file: a change of its text}."""
         cell, folder = situations.make(name), os.path.join(at or self.folder, name)
         shutil.rmtree(folder, ignore_errors=True)
@@ -289,6 +289,8 @@ class Folder(unittest.TestCase):
             f.write(encode(Trace(START - 1000, 0, whole + [Marker(whole[-1].us, whole[-1].wall, SET_BACK)] * marker)))
         if label:
             study.label(folder, {})
+            if compared:
+                study.compared(folder, "same")
         return folder
 
     def run_(self, *args):
@@ -339,9 +341,11 @@ class Folder(unittest.TestCase):
                     ask(folder)
         with self.assertRaisesRegex(study.StudyError, "afresh"):
             naming.read(self.play("c07-a34-1", marker=True, label=False))
-        # The capture has it otherwise; it could not be compared, which is no difference; and a label that is another's.
-        folder = self.play("c01-a34-1")
-        for words, fine in (("A: 40 packets more", False), ("same", True), (study.NOTHING, True), ("A: cannot be compared: a mark was lost", True)):
+        # The capture has it otherwise, or it could not be compared, as where a packet left that the engine did not count; one that nobody set beside it; and a label that
+        # is another's.
+        folder = self.play("c01-a34-1", compared=False)
+        self.assertRaisesRegex(naming.NamingError, "never set beside the capture", naming.load, folder)
+        for words, fine in (("A: 40 packets more", False), ("A: cannot be compared: a mark was lost", False), ("same", True), (study.NOTHING, True)):
             study.compared(folder, words)
             if fine:
                 naming.load(folder)
@@ -383,6 +387,9 @@ class Folder(unittest.TestCase):
         sets.write(os.path.join(folder, "set"), "study", rows, {"sessions": len(rows), "trial": trial})
         at = os.path.join(folder, "set", "runs", "api34-20270101T000000Z-5580", "sessions")
         os.makedirs(at)
+        # The table is made by the set's own copy of the tools, and here that is these.
+        os.makedirs(os.path.join(folder, "set", "frozen"))
+        os.symlink(naming.HERE, os.path.join(folder, "set", "frozen", "shapes"))
         return os.path.join(folder, "set"), at
 
     def test_no_table_before_the_last_session(self):
@@ -421,6 +428,14 @@ class Folder(unittest.TestCase):
         self.assertIn(f"Given up: {len(names) - 2}.", out)
         self.assertIn(f"- {names[-1]}: void: made up", out)
         self.assertIn("it was why in 1.", out)
+        self.assertIn("Sessions kept, of those registered: 1: 2 of 12, 2: 0 of 12", out)
+        self.assertIn("With fewer than two kept, and so not shown to repeat there: ", out)
+        self.assertIn("Set beside the emulator's capture, and the same: 2 sessions of 2.", out)
+        self.assertIn("In 0 of them Android did not let an app open or begin its recording.", out)
+        # Another copy of the tools makes no table.
+        os.remove(os.path.join(study_set, "frozen", "shapes"))
+        os.makedirs(os.path.join(study_set, "frozen", "shapes"))
+        self.assertIn("the table is made by the set's own copy", self.run_("table", study_set)[2])
         # One kept that the capture has otherwise is void too, and told so.
         folder = os.path.join(at, names[0])
         study.compared(folder, "A: 40 packets more")
@@ -438,9 +453,9 @@ class Folder(unittest.TestCase):
         text = "\n".join(said)
         self.assertIn("- c09-a30-2, edges 5 s, 1: –, foretold **B**", text)
         self.assertNotIn("c21-a34-1, P", text)
-        self.assertIn("- any: 2; 0", text)
-        self.assertIn("- edges 5 s, 1: 0; 1", text)
-        self.assertIn("- record: 0; 0", text)
+        self.assertIn("- any: 2; 0; 2", text)
+        self.assertIn("- edges 5 s, 1: 0; 1; 0", text)
+        self.assertIn("- record: 0; 0; 0", text)
         self.assertNotIn("- candidates", text)
         self.assertIn("no way of naming: 3 to 3 apps, 3 in the middle session; the recorder among them in 3 of 3 sessions.", text)
         played[0].heard.candidates = {"B", "com.keys", "x", "y"}
@@ -448,6 +463,16 @@ class Folder(unittest.TestCase):
         naming.tell(played, said.append)
         self.assertIn("3 to 4 apps, 3 in the middle session; the recorder among them in 2 of 3 sessions, not in c09-a30-1.", "\n".join(said))
         self.assertIn("1 differ from what the app sent by more than two seconds' traffic", text)
+        # What the lab left listed from an earlier session is told apart; a try that Android let no app record in is told by itself; and what was not compared.
+        played[0].heard.candidates = {"A", "B", "com.keys", naming.PACKAGES["tool"]}
+        said.clear()
+        naming.tell([*played[:2], replace(played[2], compared=False)], said.append, failed=[("c10-a30-1", "not kept: it did not come whole: c10-a30-1.A: LogError: 0 recordings of the plan's 1, not-initialized"), ("c01-a30-1", "x")])
+        text = "\n".join(said)
+        self.assertIn("3 to 4 apps, 3 in the middle session; the recorder among them in 3 of 3 sessions.\nWithout the lab's own apps that took no part in the session: 3 to 3, 3 in the middle session.", text)
+        self.assertIn("In 1 of them Android did not let an app open or begin its recording: c10-a30-1 (not-initialized).", text)
+        self.assertIn("the same: 2 sessions of 3; with no app of the lab's that sent straight on, and so not compared: situations 21.", text)
+        self.assertIn("With fewer than two kept, and so not shown to repeat there: c01-a30, ", text)
+        self.assertNotIn("c09-a30,", text)
 
     def test_predict(self):
         for name in ("c09-a30-1", "c21-a34-1", "c02-a30-1", "c02-a30-2"):

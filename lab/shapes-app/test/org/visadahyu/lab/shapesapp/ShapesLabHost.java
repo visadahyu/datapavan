@@ -4,9 +4,10 @@ import java.io.File;
 import java.util.concurrent.locks.LockSupport;
 
 /**
- * The app's own session code on the host, for the chain's test (lab/shapes-app/test.sh): PEER SESSION [sound|silenced[:MS] [FILE]]. With the third word it is the
+ * The app's own session code on the host, for the chain's test (lab/shapes-app/test.sh): PEER SESSION [sound|silenced[:MS]|unopened [FILE]]. With the third word it is the
  * recorder's, with a microphone that is none: it keeps a recording's times and opens nothing. The word is what Android would say that it gives the
- * recording: with MS, sound for so long and then silence, as to one that began a moment before the app in front. From the moment FILE is there, the phone's switch for every microphone is off, and it says silence.
+ * recording: with MS, sound for so long and then silence, as to one that began a moment before the app in front. Unopened: Android gives it no recorder.
+ * From the moment FILE is there, the phone's switch for every microphone is off, and it says silence.
  */
 final class ShapesLabHost {
     private ShapesLabHost() {}
@@ -37,6 +38,7 @@ final class ShapesLabHost {
         private final String name;
         /** From how long after a recording's beginning Android gives it silence, in ms; none for one with sound. */
         private final long silencedFrom;
+        private final boolean unopened;
         private long begun;
         private final File off;
         private final StringBuilder lines = new StringBuilder();
@@ -45,6 +47,7 @@ final class ShapesLabHost {
         None(ShapesLabClock clock, String name, String word, File off) {
             this.clock = clock;
             this.name = name;
+            this.unopened = word.equals("unopened");
             this.silencedFrom = word.equals("sound") ? Long.MAX_VALUE : word.startsWith("silenced:") ? Long.parseLong(word.substring(9)) : 0;
             this.off = off;
         }
@@ -61,6 +64,10 @@ final class ShapesLabHost {
                         long session = ProcessHandle.current().pid() * 10 + i;
                         ShapesLabPacer.waitUntil(clock, start + us[i] * 1000);
                         long at = (clock.nanos() - start) / 1000;
+                        if (unopened) {
+                            lines.append("x\t").append(at).append("\tnot-initialized\n");
+                            continue;
+                        }
                         begun = clock.wallMs();
                         boolean silent = silent();
                         StringBuilder states = new StringBuilder(begun + ":" + silent);
