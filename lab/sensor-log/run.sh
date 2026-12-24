@@ -1142,6 +1142,139 @@ call_network() {
     net log-flush >/dev/null
     net log-today | python3 -I "$HERE/check.py" --call-network "$OUT"
 }
+# What the screen says of that log (check_pages.py, criterion 7), read with uiautomator: "Now" and its two pages, each scrolled
+# down, with the log's own dump just before and after. Then a made-up day of the history; the log's clock an hour, six hours and a
+# day on, which only the debug build's `sensor-ahead` can do; and "Keep nothing on this phone". Each stage in a folder of its own.
+PAGES_LEFT=1
+ui_dump() { # $1 the file the screen's dump goes to
+    local try
+    for try in 1 2 3 4 5; do
+        ad shell rm -f /data/local/tmp/sensor-page.xml
+        ad shell uiautomator dump /data/local/tmp/sensor-page.xml >/dev/null 2>&1 || true
+        ad shell cat /data/local/tmp/sensor-page.xml 2>/dev/null | tr -d '\r' >"$1"
+        ! grep -q '</hierarchy>' "$1" || return 0
+        sleep 1
+    done
+    return 1
+}
+ui_at() { # $1 a dump, $2 a tag: where its element is, if it is on the screen
+    python3 -I -c '
+import re, sys
+for node in re.findall(r"<node [^>]*>", open(sys.argv[1], encoding="utf-8").read()):
+    if f"resource-id=\"{sys.argv[2]}\"" in node:
+        x1, y1, x2, y2 = map(int, re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", node).groups())
+        if y2 - y1 > 20:
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            break' "$1" "$2"
+}
+ui_down() { # Two fifths of a screen, slowly, so that it does not fling past a line.
+    local size width height
+    size=$(ad shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*x[0-9]*\)$/\1/p' | tail -n 1)
+    width=${size%x*} height=${size#*x}
+    ad shell input swipe $((width / 2)) $((height * 7 / 10)) $((width / 2)) $((height * 3 / 10)) 1500
+    sleep 1
+}
+ui_tap() { # $1 a tag, looked for down the screen
+    local at
+    for _ in $(seq 1 25); do
+        ui_dump "$PRODUCT/pages/tap.xml" || return 1
+        at=$(ui_at "$PRODUCT/pages/tap.xml" "$1")
+        if [ -n "$at" ]; then
+            ad shell input tap $at
+            sleep 2
+            return 0
+        fi
+        ui_down
+    done
+    say "no $1 on the screen"
+    return 1
+}
+read_down() { # $1 the folder of the screen's dumps, from where it stands to its end
+    local n last=
+    mkdir -p "$1"
+    for n in $(seq -w 0 40); do
+        ui_dump "$1/$n.xml" || return 1
+        [ "$last" != "$(md5sum <"$1/$n.xml")" ] || { rm -f "$1/$n.xml"; return 0; }
+        last=$(md5sum <"$1/$n.xml")
+        ui_down
+    done
+    say "$1 did not end within 40 swipes"
+    return 1
+}
+open_now() {
+    ad shell am force-stop com.android.settings
+    ad shell input keyevent KEYCODE_HOME
+    ad shell am start -W -f 0x10008000 -n "$ADVANCED/org.visadahyu.datapavan.network.NowActivity" --ez screenshots_for_tests true >/dev/null
+    sleep 4
+}
+# The stage $1: the log's dump, "Now", each page, and the dump again.
+pages_of() {
+    local at="$PRODUCT/pages/$1" page
+    mkdir -p "$at"
+    net sensor-log >"$at/before.txt"
+    open_now
+    read_down "$at/now"
+    for page in microphone cameras; do
+        open_now
+        ui_tap "now-$page"
+        read_down "$at/$page"
+    done
+    net sensor-log >"$at/after.txt"
+}
+kept_pages() {
+    net sensor-made-day | grep -q '^sensor-made-day ' || { say "no made-up day was sealed"; return 1; }
+    open_now
+    ui_tap now-microphone
+    # Each of these brings the page to the day it asks for: the made-up one is two days ago.
+    ui_tap sensor-see-days
+    ui_tap sensor-earlier
+    ui_tap sensor-earlier
+    read_down "$PRODUCT/pages/kept/microphone"
+}
+profile_pages() {
+    local at="$PRODUCT/pages/profile"
+    # A run of its own in the fixture's log: the criteria on the cases know nothing of these three.
+    local RUN="$RUN-profile"
+    mkdir -p "$at"
+    ad shell run-as "$ADVANCED" sh -c "'printf on > /data/data/$ADVANCED/no_backup/profile'"
+    net profile-apply | grep -q 'profile-applied true' || { say "the profile was not applied"; return 1; }
+    screen_on
+    home
+    fgs profile-on mic --es seconds 5
+    wait_done profile-on 1 20
+    fgs profile-across mic --es seconds 600
+    sleep 5
+    screen_off
+    sleep 3
+    send "$FIX2" profile-off --es do mic --es seconds 5
+    wait_done profile-off 1 20 || true
+    screen_on
+    echo "screen-on $(device_ms)" >"$at/marks.txt"
+    sleep 3
+    pages_of profile
+    send "$FIX" "-" --es cmd stop || true
+    ad shell run-as "$ADVANCED" sh -c "'printf off > /data/data/$ADVANCED/no_backup/profile'"
+    net profile-apply >/dev/null
+}
+read_pages() {
+    [ "$KIND" = emulator ] && [ "$PAGES_LEFT" = 1 ] || return 0
+    PAGES_LEFT=0
+    say "the screen of the product's log"
+    mkdir -p "$PRODUCT/pages"
+    pages_of run || say "the pages were not read whole"
+    kept_pages || say "the made-up day was not read"
+    # A call's hour, then the six hours after which a page tells what a call touched without its times, then the day.
+    local stage ahead
+    for stage in "hour 3660000" "six 18000000" "day 90000000"; do
+        ahead=${stage#* }
+        net "sensor-ahead=$ahead" | grep -q '^sensor-ahead ' || say "the log's clock did not go on"
+        pages_of "${stage% *}" || say "the pages were not read whole (${stage% *})"
+    done
+    profile_pages || say "the profile's session was not read"
+    rm -f "$PRODUCT/pages/tap.xml"
+    ad shell rm -f /data/local/tmp/sensor-page.xml
+    home
+}
 product_files() { cp "$OUT/run.txt" "$OUT"/fixture*.log "$PRODUCT/"; }
 product_log() {
     sleep 16
@@ -1171,6 +1304,7 @@ finish_observer() {
     fi
     say "the observer logged $(grep -c '^sensor-session ' "$OUT/observer.txt" || true) sessions"
     [ "$KIND" = phone-calls ] || [ "$OPS" = 1 ] || product_log
+    [ "$OPS" = 1 ] || read_pages
     [ "$KIND" = phone-calls ] || [ "$OPS" = 1 ] || drain_trace end
     net sensor-stop >/dev/null
     net lab-trace stop >/dev/null
@@ -1229,6 +1363,11 @@ else
         say "the product's own log, by the same criteria:"
         code=0
         python3 -I "$HERE/check.py" "$PRODUCT" || code=$?
+        if [ -d "$PRODUCT/pages" ]; then
+            say "what the screen says of it:"
+            python3 -I "$HERE/check_pages.py" "$PRODUCT" | tee "$PRODUCT/pages-summary.txt"
+            [ "${PIPESTATUS[0]}" = 0 ] || code=1
+        fi
     fi
 fi
 [ "$code" != 0 ] || [ "$failed" = 0 ] || code=1

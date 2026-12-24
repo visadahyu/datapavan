@@ -17,8 +17,9 @@ name: Sensor log spike (BH2)
 
 on:
   push:
-    # The spike's branch, and the build of the product's log, which run.sh holds to the same criteria (product/).
-    branches: [bh2-spike, bh2-sensor-log]
+    # The spike's branch; the build of the product's log, which run.sh holds to the same criteria (product/); and that of its
+    # screen, which run.sh reads after the cases (product/pages/, check_pages.py).
+    branches: [bh2-spike, bh2-sensor-log, bh2-screens]
     paths:
       - ".github/workflows/sensor-spike.yml"
       - "lab/sensor-fixture/**"
@@ -135,7 +136,8 @@ jobs:
     name: Android ${{ matrix.android }}${{ matrix.suffix }}
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    # The cases, then the screen read five times over (run.sh, read_pages).
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -199,7 +201,7 @@ jobs:
           kill -0 "$(cat build/sensor-log/peer.pid)"
 
       - name: The scripted sessions
-        timeout-minutes: 50
+        timeout-minutes: 80
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -216,7 +218,7 @@ jobs:
           # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's
           # stop is on the run's line, and the step ends with the run's status.
           script: |
-            timeout -k 30 40m lab/sensor-log/run.sh --serial emulator-5554 --out "build/sensor-log/android-${{ matrix.android }}${{ matrix.gpu == 'guest' && '-guest' || '' }}" --peer "10.0.2.2:$PEER_PORT"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+            timeout -k 30 72m lab/sensor-log/run.sh --serial emulator-5554 --out "build/sensor-log/android-${{ matrix.android }}${{ matrix.gpu == 'guest' && '-guest' || '' }}" --peer "10.0.2.2:$PEER_PORT"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
 
       - name: Stop the lab's peer
         if: always()

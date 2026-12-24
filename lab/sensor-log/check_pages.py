@@ -1,0 +1,529 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: Apache-2.0
+"""Criterion 7 of the sensor log's run (run.sh, on an emulator): what the screen says, read by uiautomator.
+
+    lab/sensor-log/check_pages.py PRODUCT      checks the stages in PRODUCT/pages (run.sh's product/), exits 0 or 3
+    lab/sensor-log/check_pages.py --self-test
+
+Each stage is a folder with the dumps of a screen scrolled down it, `now/`, `microphone/` and `cameras/` (NN.xml, in order), and the
+product's own dump just before and after them (`before.txt`, `after.txt`: `sensor-now`, `sensor-use`, `sensor-beside`,
+ProductDump.kt). The cards are held **to the fixture's own log as well as to the product's dump**, so that a wrong log and a
+wrong page do not agree: start and end to the minute, silence, pieces, the word on a call, the apps and their group, and no card
+more. The stages:
+
+  run      after the run's cases: every use the fixture made is on a card that names the fixture in the right group; "Now" counts
+           the cards and names no app; the safety words are the first on each page, above its first button.
+  kept     a made-up day, sealed by `sensor-made-day` and read back: its uses, its two groups and what stands without a time.
+  hour     the log's clock an hour on (`sensor-ahead`): no card has an edge that lay in one of the run's calls or beside one, and
+           the page, younger than six hours, says that it leaves such uses out.
+  six      six hours on: those uses stand without their times, their apps alone.
+  day      a day on: no use is left, and the page does not say that there was none.
+  profile  "Keep nothing on this phone" turned on, then a recording with the screen on, one across a screen-off and one while it is
+           off (ADR 0047, decision 11's scripted session): after the screen-on only what still runs shows, from then.
+"""
+import argparse
+import importlib.util
+import os
+import re
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+
+sys.dont_write_bytecode = True
+_spec = importlib.util.spec_from_file_location("sensor_check", os.path.join(os.path.dirname(os.path.abspath(__file__)), "check.py"))
+base = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(base)
+
+KINDS = {"microphone": "mic", "cameras": "camera"}
+TITLES = {"microphone": "Microphone", "cameras": "Cameras"}
+# The isolates around a value go; Android writes a narrow space before AM and PM.
+CLEAN = dict.fromkeys(map(ord, "⁦⁧⁨⁩")) | {0x202F: " ", 0xA0: " "}
+SAFETY = ("Start here if someone else may have put an app on this phone.", "Someone can also know what you do without any app on this phone")
+MEANS = "That does not mean that there was none."
+BESIDE = "During phone calls, or close to one"
+LIMITS = "What this page cannot see"
+LEAVES = "Until this page holds six hours, it leaves such uses out after that hour."
+ACTIVE_TOO = "One of these may have been active then too. Datapavan does not keep that."
+SECOND = ("It can also be one of these. They ", "These can use ", "These could use ")
+TIME = r"(\d{1,2}):(\d{2})(?: ([AP])M)?"
+DATE = r"[A-Z][a-z]{2} \d{1,2}, \d{4}"
+AT = rf"(?:(?:today|yesterday|{DATE}), )?{TIME}"
+HEADINGS = {
+    "whole": rf"(?:Today|Yesterday|{DATE}), {TIME} to (?:(?:today|yesterday|{DATE}), )?{TIME} \(.+\)",
+    "running": rf"Since {AT}, still in use",
+    "already": rf"In use already at {AT}, until {AT}",
+    "already-running": rf"In use already at {AT}, and still in use",
+    "until": rf"Until {AT}\. It began during a phone call or close to one\.",
+    "from": rf"From {AT}\. It ended during a phone call or close to one\.",
+    "running-since-call": r"In use now\. It began during a phone call or close to one\.",
+}
+PACKAGE = re.compile(r"[a-zA-Z]\w*(?:\.\w+)+")
+AFTER_CARDS = re.compile(rf"(?:Today|Yesterday|{DATE}|{re.escape(BESIDE)}|{LIMITS}|See the days you keep|\d+ short uses? (?:is|are) not shown.*|Still in use when the day ended)")
+DURING = {"This was during a phone call.": "THROUGHOUT", "Part of this was during a phone call.": "PARTLY", "This may have been during a phone call.": "MAYBE"}
+AT_ANY_TIME = {"accessibility", "assistant", "keyboard"}
+
+
+def texts(path):
+    """What one dump shows of Datapavan's own window, in the order of the page."""
+    found = []
+    for node in ET.parse(path).getroot().iter("node"):
+        if not (node.get("package") or "").startswith("org.visadahyu.datapavan"):
+            continue
+        value = (node.get("text") or node.get("content-desc") or "").translate(CLEAN)
+        if value:
+            found.append(value)
+    return found
+
+
+def joined(dumps):
+    """The lines of a screen from its dumps, each scrolled on from the last: every one begins with lines the last ended with. And
+    how many did not, so that lines between them may be missing."""
+    lines, gaps = [], 0
+    for new in dumps:
+        shared = next((k for k in range(min(len(lines), len(new)), 0, -1) if lines[-k:] == new[:k]), 0)
+        gaps += bool(lines) and not shared
+        lines += new[shared:]
+    return lines, gaps
+
+
+def minutes(parts):
+    """Each time of a heading, as minutes of its day."""
+    out = []
+    for hour, minute, half in zip(parts[0::3], parts[1::3], parts[2::3]):
+        hour = int(hour) % 12 + (12 if half == "P" else 0) if half else int(hour)
+        out.append(hour * 60 + int(minute))
+    return out
+
+
+def cards(lines):
+    """The cards of a page, in their order: what each heading says, its lines, and its apps in their two groups."""
+    found, card = [], None
+    for line in lines:
+        kind, match = next(((k, m) for k, m in ((k, re.fullmatch(p, line)) for k, p in HEADINGS.items()) if m), (None, None))
+        if kind:
+            at = minutes(match.groups()) if match.groups() else []
+            card = {"heading": line, "what": kind, "lines": [], "first": [], "second": [],
+                    "start": at[0] if kind in ("whole", "running", "already", "already-running", "from") else None,
+                    "end": at[-1] if kind in ("whole", "already", "until") else None}
+            card["group"] = "first"
+            found.append(card)
+        elif AFTER_CARDS.fullmatch(line):
+            card = None
+        elif card is not None:
+            if line.startswith(SECOND):
+                card["group"] = "second"
+            card["lines"].append(line)
+            if PACKAGE.fullmatch(line):
+                card[card["group"]].append(line)
+    for card in found:
+        said = card["lines"]
+        card["silence"] = "THROUGHOUT" if any(x.startswith("Android gave the app silence all that time") for x in said) else \
+            "PARTLY" if any(x.startswith("Android gave the app silence for") for x in said) else "NEVER"
+        card["during"] = next((DURING[x] for x in said if x in DURING), "NO")
+        card["pieces"] = next((int(m[1]) for m in (re.match(r"(?:In use )?(\d+) (?:recordings|times), one after another\.", x) for x in said) if m), 1)
+    return found
+
+
+def read_dump(path):
+    """The product's dump: `sensor-now`, its uses and those with no time."""
+    now, uses, beside = None, [], []
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            line = line.strip()
+            if line.startswith("sensor-now "):
+                now = base.fields(line)
+            elif line.startswith("sensor-use "):
+                use = base.fields(line)
+                for key in ("start", "end"):
+                    use[key] = None if use[key] == "-" else int(use[key])
+                use["cands"] = base.parse_candidates(use.get("candidates", "-"))
+                uses.append(use)
+            elif line.startswith("sensor-beside "):
+                beside.append(dict(base.fields(line), cands=base.parse_candidates(base.fields(line).get("candidates", "-"))))
+    return now, uses, beside
+
+
+def of_day(ms, offset):
+    return (ms + offset) // 60_000 % 1440
+
+
+def groups(cands):
+    """The dump's apps in the page's two groups: those that anything they did names, and the others."""
+    first = [c[0] for c in cands if not c[1] or not set(c[1]) <= AT_ANY_TIME]
+    return first, [c[0] for c in cands if c[0] not in first]
+
+
+def expected_heading(use):
+    start, end, running = use["start"], use["end"], use["running"] == "true"
+    if use["start"] is not None and use.get("started_by") == "LOG":
+        return "already-running" if running else "already"
+    if running:
+        return "running-since-call" if start is None else "running"
+    return "whole" if start is not None and end is not None else "until" if end is not None else "from"
+
+
+def page_faults(page, lines, dump, offset):
+    """What a page says otherwise than the product's own dump."""
+    now, uses, beside = dump
+    kind, faults, shown = KINDS[page], [], cards(lines)
+    head = lines[:3]
+    if not (len(head) == 3 and head[0] == TITLES[page] and head[1].startswith(SAFETY[0]) and head[2].startswith(SAFETY[1])):
+        faults.append(f"{page}: it does not begin with its title and the safety words: {[x[:40] for x in head]}")
+    want = [u for u in uses if u["kind"] == kind][::-1]
+    if len(shown) != len(want):
+        faults.append(f"{page}: {len(shown)} cards, the log's uses {len(want)}")
+    for card, use in zip(shown, want):
+        name = f"{page}: \"{card['heading']}\""
+        what = expected_heading(use)
+        if card["what"] != what:
+            faults.append(f"{name} is \"{card['what']}\", the log's use {use['n']} \"{what}\"")
+        for key in ("start", "end"):
+            if use[key] is not None and card[key] is not None and card[key] != of_day(use[key], offset):
+                faults.append(f"{name}: its {key} is not the log's, {of_day(use[key], offset) // 60}:{of_day(use[key], offset) % 60:02}")
+        for key in ("during", "pieces", "silence"):
+            told = use[key] if key != "pieces" else int(use[key])
+            if card[key] != ("NEVER" if told == "-" else told):
+                faults.append(f"{name}: {key} {card[key]}, the log's {told}")
+        first, second = groups(use["cands"])
+        # Of a long first group the rest waits for a tap; the second is always whole.
+        if card["first"] != first[:5]:
+            faults.append(f"{name}: active then {card['first']}, the log's {first[:5]}")
+        if sorted(card["second"]) != sorted(second):
+            faults.append(f"{name}: at any time {card['second']}, the log's {second}")
+    timeless = [b for b in beside if b["kind"] == kind]
+    if (BESIDE in lines) != bool(timeless):
+        faults.append(f"{page}: the uses without times are {'' if BESIDE in lines else 'not '}there, the log has {len(timeless)}")
+    elif timeless:
+        block = lines[lines.index(BESIDE):lines.index(LIMITS) if LIMITS in lines else len(lines)]
+        for one in timeless:
+            missing = [c[0] for c in one["cands"] if c[0] not in block]
+            if missing:
+                faults.append(f"{page}: {missing} not named among the uses without times")
+        if any(groups(one["cands"])[1] for one in timeless) and ACTIVE_TOO not in block:
+            faults.append(f"{page}: it does not say that one of the second group may have been active too")
+    if not shown and not timeless and now[page if page == "cameras" else "microphone"] == "NO" and MEANS not in lines:
+        faults.append(f"{page}: it shows no use, and does not say that this does not mean that there was none")
+    if (int(now["held_ms"]) < 6 * 3_600_000) != (LEAVES in lines):
+        faults.append(f"{page}: held for {int(now['held_ms']) // 60_000} min, and it {'says' if LEAVES in lines else 'does not say'} that it leaves such uses out")
+    if any("robably" in x or "most likely" in x for x in lines):
+        faults.append(f"{page}: it says how likely an app is")
+    return faults
+
+
+def now_faults(lines, dump, apps):
+    """What the section of "Now" says otherwise: its numbers, and no app in it."""
+    now, uses, _ = dump
+    if "Microphone and cameras" not in lines:
+        return ["Now: no section of the microphone and the cameras"]
+    at = lines.index("Microphone and cameras")
+    end = next((i for i in range(at + 1, len(lines)) if lines[i] in ("Show traffic of", "Showing one app.")), len(lines))
+    section, faults = lines[at:end], []
+    for page, title in TITLES.items():
+        if title not in section:
+            faults.append(f"Now: no way to the page \"{title}\"")
+            continue
+        own = section[section.index(title) + 1:]
+        own = own[:own.index(TITLES["cameras"])] if page == "microphone" and TITLES["cameras"] in own else own
+        count = sum(u["kind"] == KINDS[page] for u in uses)
+        told = next((int(m[1]) for m in (re.match(r"(\d+) uses? (?:since|in the last)", x) for x in own) if m), 0)
+        if told != count:
+            faults.append(f"Now: {told} uses of the {page}, the log's {count}")
+        if (now[page] != "NO") != any(x.startswith("In use now") for x in own):
+            faults.append(f"Now: the {page} {'is' if now[page] != 'NO' else 'is not'} in use, and it does not say so")
+    named = [x for x in section if x in apps or PACKAGE.fullmatch(x)]
+    if named:
+        faults.append(f"Now: its section names {named}")
+    return faults
+
+
+def fixture_uses(product):
+    """The uses the fixture made, by its own log: kind, app, start and end, and whether Android gave a recording silence throughout."""
+    run = base.read_run(product)
+    out = []
+    for u in base.read_fixture(os.path.join(product, "fixture.log"), run.get("run", "")):
+        if u.get("kind") not in ("mic", "camera") or u.get("result") != "ok":
+            continue
+        if u["kind"] == "mic":
+            start, end = int(u.get("started") or u.get("start") or 0), int(u.get("end") or 0)
+            states = [x.split(":", 1)[1] == "true" for x in u.get("silenced", "").split("|") if ":" in x]
+        else:
+            start, end = int(u.get("opened") or u.get("open") or 0), int(u.get("cut_at") or 0) or int(u.get("close") or 0)
+            states = []
+        if start and end:
+            out.append({"kind": u["kind"], "pkg": u["pkg"], "case": u.get("case"), "start": start, "end": end, "silent": bool(states) and all(states)})
+    return out
+
+
+def within(card, use, offset):
+    """Whether a card's time has the use's in it, to the minute; its open edges have anything."""
+    start, end = of_day(use["start"], offset), of_day(use["end"], offset)
+    if card["start"] is not None and (start - card["start"] + 1) % 1440 > 720:
+        return False
+    return card["end"] is None or (card["end"] - end + 1) % 1440 <= 720
+
+
+def fixture_faults(pages, made, offset, logged=lambda use: True):
+    """What the cards say otherwise than the fixture's own log: a use on no card, one whose card does not name the fixture among the apps
+    active then, a recording that had no sound and whose card says nothing of it, and one with sound on a card that says it had none."""
+    faults = []
+    for use in made:
+        page = next(p for p, kind in KINDS.items() if kind == use["kind"])
+        mine = [c for c in pages[page] if within(c, use, offset)]
+        name = f"{use['case']} {use['kind']} of {use['pkg']}"
+        if not logged(use):
+            continue
+        if not mine:
+            faults.append(f"{name}: on no card of \"{TITLES[page]}\"")
+        elif not any(use["pkg"] in c["first"] for c in mine):
+            faults.append(f"{name}: its card does not name it among those active then: {mine[0]['heading']}, {mine[0]['first']}")
+        else:
+            silences = {c["silence"] for c in mine if use["pkg"] in c["first"]}
+            if use["kind"] == "mic" and use["silent"] and silences == {"NEVER"}:
+                faults.append(f"{name}: Android gave it silence, and its card says nothing of it")
+            elif use["kind"] == "mic" and not use["silent"] and silences == {"THROUGHOUT"}:
+                faults.append(f"{name}: it had sound, and its card says that it had none")
+    return faults
+
+
+def calls_of(product):
+    """The run's calls, each from its ring to its end; one that nobody took is none."""
+    with open(os.path.join(product, "run.txt"), encoding="utf-8") as f:
+        return [(int(p[2]), int(p[4])) for p in map(str.split, f) if len(p) == 5 and p[0] == "phone-call" and p[3] != "0"]
+
+
+def dated(pages, made, calls, offset):
+    """Of the uses that a call touched for sure, those whose card still has the edge that lay beside it."""
+    faults = []
+    for use in made:
+        page = next(p for p, kind in KINDS.items() if kind == use["kind"])
+        for edge, after in (("start", base.AFTER_CALL_MS), ("end", base.NEAR_CALL_MS)):
+            if not any(rung - base.NEAR_CALL_MS + base.SURE_MS <= use[edge] <= over + after - base.SURE_MS for rung, over in calls):
+                continue
+            for card in pages[page]:
+                # Its own minute on a card that names it, in one that no other use of the fixture's has too.
+                if card[edge] == of_day(use[edge], offset) and use["pkg"] in card["first"] \
+                        and not any(o is not use and o["kind"] == use["kind"] and of_day(o[edge], offset) == card[edge] for o in made):
+                    faults.append(f"{use['case']}: an hour after the call its card still has the {edge} beside it: {card['heading']}")
+    return faults
+
+
+def kept_faults(lines):
+    """The made-up day (SensorSpike.kt, `sensor-made-day`): its three uses, its record's two groups, and what ran as it ended."""
+    want = (
+        "During phone calls, or close to one", "2 uses during phone calls, 18 min in all.", "Outside phone calls: up to 1 h 0 min.",
+        "org.visadahyu.datapavan.made.recorder", "It was the phone's assistant.", "org.visadahyu.datapavan.made.assistant", ACTIVE_TOO,
+        "Still in use when the day ended", "It went on after midnight.", "It began before midnight.",
+        "Android gave the app silence all that time, so this recording has no sound.",
+    )
+    faults = [f"kept: it does not say \"{x}\"" for x in want if x not in lines]
+    at = [lines.index(x) for x in ("During phone calls, or close to one", "Still in use when the day ended", "It went on after midnight.") if x in lines]
+    if at != sorted(at):
+        faults.append("kept: what has no time does not stand above the uses that have one")
+    if len(cards(lines)) != 3:
+        faults.append(f"kept: {len(cards(lines))} uses with times, the made-up day has 3")
+    return faults
+
+
+def check(product):
+    folder = os.path.join(product, "pages")
+    offset = 0
+    history = os.path.join(product, "history.txt")
+    if os.path.exists(history):
+        with open(history, encoding="utf-8", errors="replace") as f:
+            offset = next((int(base.fields(line).get("offset_ms", 0)) for line in f if line.startswith("sensor-history open")), 0)
+    made, calls, results = fixture_uses(product), calls_of(product), []
+
+    def screens(stage):
+        """Each screen of a stage, whole; and what of it could not be read."""
+        found, faults = {}, []
+        for screen in ("now", "microphone", "cameras"):
+            at = os.path.join(folder, stage, screen)
+            if not os.path.isdir(at):
+                continue
+            lines, gaps = joined([texts(os.path.join(at, name)) for name in sorted(os.listdir(at)) if name.endswith(".xml")])
+            found[screen] = lines
+            if gaps or not lines:
+                faults.append(f"{screen} was not read whole: {gaps} gaps, {len(lines)} lines")
+        return found, faults
+
+    for stage in ("run", "kept", "hour", "six", "day", "profile"):
+        if not os.path.isdir(os.path.join(folder, stage)):
+            results.append((stage, ["it is not in the run"]))
+            continue
+        found, faults = screens(stage)
+        if stage == "kept":
+            results.append((stage, faults + kept_faults(found.get("microphone", []))))
+            continue
+        before, after = (read_dump(os.path.join(folder, stage, name)) for name in ("before.txt", "after.txt"))
+        if after[0] is None or before[0] is None:
+            results.append((stage, faults + ["the product's log gave no dump beside it"]))
+            continue
+        if [(u["n"], u["start"], u["end"]) for u in before[1]] != [(u["n"], u["start"], u["end"]) for u in after[1]]:
+            faults.append("a use began or ended while the pages were read: the stage shows nothing")
+        pages = {p: cards(found.get(p, [])) for p in KINDS}
+        for page in KINDS:
+            faults += page_faults(page, found.get(page, []), after, offset)
+        faults += now_faults(found.get("now", []), after, {c[0] for u in after[1] for c in u["cands"]})
+        if stage == "run":
+            # What Android listed nowhere is criterion 1's to judge: here a use of the fixture's that the log holds.
+            faults += fixture_faults(pages, made, offset, lambda use: any(
+                u["kind"] == use["kind"] and (u["start"] or 0) <= use["start"] + base.TOLERANCE_MS and use["end"] - base.TOLERANCE_MS <= (u["end"] or 1 << 62)
+                for u in after[1]))
+            if not made or not any(pages.values()):
+                faults.append("the run made no use, or the pages have none: it shows nothing")
+        if stage in ("hour", "six"):
+            faults += dated(pages, made, calls, offset)
+            if not calls:
+                faults.append("the run had no call: it shows nothing")
+        if stage == "six" and calls and not after[2]:
+            faults.append("the log has no use without its times, though the run had calls")
+        if stage == "day" and any(pages.values()):
+            faults.append(f"a day on, {sum(map(len, pages.values()))} uses are left")
+        if stage == "profile":
+            on = next((int(line.split()[1]) for line in open(os.path.join(folder, stage, "marks.txt"), encoding="utf-8") if line.startswith("screen-on ")), None)
+            mine = pages["microphone"]
+            if len(mine) != 1 or mine[0]["what"] != "already-running" or on is None or (mine[0]["start"] - of_day(on, offset)) % 1440 > 1:
+                faults.append(f"after the screen-on the page is to hold the one recording that runs, from then: {[c['heading'] for c in mine]}")
+            if not any(x.startswith("Only what was in use since the screen came on shows here.") for x in found.get("microphone", [])):
+                faults.append("the page does not say that it holds this screen-on session alone")
+        results.append((stage, faults))
+    for stage, faults in results:
+        print(f"{'FAIL' if faults else 'PASS'} 7 the screen, {stage}" + (f": {' | '.join(faults[:4])}" + (f" | and {len(faults) - 4} more" if len(faults) > 4 else "") if faults else ""))
+    return 3 if any(faults for _, faults in results) else 0
+
+
+def self_test():
+    offset, minute = 0, 60_000
+    ten = 10 * 60 * minute
+    fix = base.FIX
+
+    def use(n, start, end, kind="mic", cands=f"{fix}/fgs-typed/granted/1;com.example.keys/keyboard/granted/6", **more):
+        return dict({"n": str(n), "kind": kind, "start": start, "end": end, "started_by": "SENSOR", "running": "false", "pieces": "1", "during": "NO",
+                     "silence": "NEVER" if kind == "mic" else "-", "cands": base.parse_candidates(cands)}, **more)
+
+    def time(ms):
+        hour, rest = divmod(of_day(ms, 0), 60)
+        return f"{(hour - 1) % 12 + 1}:{rest:02} {'P' if hour >= 12 else 'A'}M"
+
+    def page(which, uses, beside=(), held=3 * 3_600_000):
+        lines = [TITLES[which], SAFETY[0] + " More.", SAFETY[1] + ". More.", "Back to Now", "Android's own list ...", "Today"]
+        lines += [LEAVES] if held < 6 * 3_600_000 else []
+        for u in reversed([u for u in uses if u["kind"] == KINDS[which]]):
+            lines.append({
+                "whole": lambda: f"Today, {time(u['start'])} to {time(u['end'])} (5 min)", "running": lambda: f"Since {time(u['start'])}, still in use",
+                "already": lambda: f"In use already at {time(u['start'])}, until {time(u['end'])}", "from": lambda: f"From {time(u['start'])}. It ended during a phone call or close to one.",
+                "already-running": lambda: f"In use already at {time(u['start'])}, and still in use", "until": lambda: f"Until {time(u['end'])}. It began during a phone call or close to one.",
+                "running-since-call": lambda: "In use now. It began during a phone call or close to one."}[expected_heading(u)]())
+            lines += [f"{u['pieces']} recordings, one after another. Datapavan shows them as one use."] if u["pieces"] != "1" else []
+            lines += [k for k, v in DURING.items() if v == u["during"]]
+            lines += {"THROUGHOUT": ["Android gave the app silence all that time, so this recording has no sound."], "PARTLY": ["Android gave the app silence for 1 min of that time."]}.get(u["silence"], [])
+            first, second = groups(u["cands"])
+            lines += ["Datapavan cannot tell which app it was. This app was active then.", "It was installed later."] + first
+            lines += (["It can also be one of these. They can use it at any time."] + second) if second else []
+        if beside:
+            lines.append(BESIDE)
+            for one in beside:
+                first, second = groups(one["cands"])
+                lines += first + (["These can use it at any time.", ACTIVE_TOO] + second if second else [])
+        elif not any(u["kind"] == KINDS[which] for u in uses):
+            lines.append(MEANS)
+        return lines + [LIMITS, "The app is inferred."]
+    now = {"held_ms": str(3 * 3_600_000), "microphone": "NO", "cameras": "NO"}
+    uses = [use(1, ten, ten + 5 * minute), use(2, ten, ten + minute, "camera"), use(3, ten + 60 * minute, ten + 70 * minute, pieces="4", during="PARTLY", silence="PARTLY"),
+            use(4, None, ten + 200 * minute), use(5, ten + 205 * minute, None, running="true", started_by="LOG", silence="THROUGHOUT")]
+    dump = (now, uses, [])
+    lines = page("microphone", uses)
+    assert page_faults("microphone", lines, dump, offset) == [], page_faults("microphone", lines, dump, offset)
+    assert page_faults("cameras", page("cameras", uses), dump, offset) == []
+    assert [c["what"] for c in cards(lines)] == ["already-running", "until", "whole", "whole"]
+    assert cards(lines)[2]["start"] == 11 * 60 and cards(["Yesterday, 23:50 to today, 00:20 (30 min)"])[0]["end"] == 20
+
+    def one_fault(changed, word, kind="microphone", of=dump):
+        faults = page_faults(kind, changed, of, offset)
+        assert any(word in f for f in faults), (word, faults)
+    one_fault([x for x in lines if not x.startswith(SAFETY[0])], "safety words")
+    one_fault([lines[0], "Back to Now"] + lines[1:], "safety words")
+    one_fault([x for x in lines if "PM to" not in x and "AM to 10:05" not in x], "cards")
+    one_fault([x.replace("10:05 AM", "10:06 AM") for x in lines], "its end")
+    one_fault([x.replace("still in use", "until 2:00 PM").replace(", and until", ", until") for x in lines], "is \"already\"")
+    one_fault([x for x in lines if x not in DURING], "during")
+    one_fault([x for x in lines if "recordings, one after" not in x], "pieces")
+    one_fault([x for x in lines if "silence for" not in x], "silence")
+    one_fault([x for x in lines if x != fix], "active then")
+    one_fault([x for x in lines if x != "com.example.keys"], "at any time")
+    one_fault([x for x in lines if not x.startswith(SECOND)], "active then")
+    one_fault([x for x in lines if x != LEAVES], "leaves such uses out")
+    one_fault(lines + ["Inferred: probably one of these apps"], "how likely")
+    beside = [{"kind": "mic", "cands": base.parse_candidates(f"{fix}//granted/0;com.example.keys/keyboard/granted/6")}]
+    six = dict(now, held_ms=str(7 * 3_600_000))
+    block = page("microphone", uses, beside, held=7 * 3_600_000)
+    assert page_faults("microphone", block, (six, uses, beside), offset) == []
+    one_fault(lines, "without times are not there", of=(now, uses, beside))
+    one_fault([x for x in block if x != ACTIVE_TOO], "active too", of=(six, uses, beside))
+    one_fault(block[:block.index(BESIDE) + 1] + block[block.index(BESIDE) + 2:], "not named among", of=(six, uses, beside))
+    empty = page("microphone", [])
+    assert page_faults("microphone", empty, (now, [], []), offset) == []
+    one_fault([x for x in empty if x != MEANS], "does not mean", of=(now, [], []))
+
+    # "Now": its numbers, and no app.
+    section = ["Now", "Microphone and cameras", "Microphone", "4 uses since 10:00 AM.", "Cameras", "1 use since 10:00 AM.", "Show traffic of", fix]
+    assert now_faults(section, dump, {fix}) == [], now_faults(section, dump, {fix})
+    for changed, word in ((section[:3] + ["3 uses since 10:00 AM."] + section[4:], "3 uses"), (section[:4] + [fix] + section[4:], "names"), (["Now"], "no section"),
+                          (section[:3] + ["In use now."] + section[3:], "is not in use")):
+        assert any(word in f for f in now_faults(changed, dump, {fix})), word
+
+    # The fixture's own log.
+    made = [{"kind": "mic", "pkg": fix, "case": "a", "start": ten + 1_000, "end": ten + 4 * minute, "silent": False},
+            {"kind": "camera", "pkg": fix, "case": "b", "start": ten, "end": ten + minute, "silent": False}]
+    pages = {"microphone": cards(lines), "cameras": cards(page("cameras", uses))}
+    assert fixture_faults(pages, made, offset) == []
+    assert "on no card" in fixture_faults(pages, [dict(made[1], start=ten + 300 * minute, end=ten + 301 * minute)], offset)[0]
+    assert "does not name it" in fixture_faults(pages, [dict(made[1], pkg="org.visadahyu.lab.other")], offset)[0]
+    alone = {"microphone": [c for c in pages["microphone"] if c["what"] == "whole"][-1:], "cameras": []}
+    assert "gave it silence" in fixture_faults(alone, [dict(made[0], silent=True)], offset)[0]
+    alone["microphone"][0]["silence"] = "THROUGHOUT"
+    assert "it had sound" in fixture_faults(alone, made[:1], offset)[0]
+    assert fixture_faults({"microphone": [], "cameras": []}, made, offset, logged=lambda use: False) == []
+
+    # An hour after a call: an edge beside it is on no card.
+    call = [(ten + 59 * minute, ten + 65 * minute)]
+    touched = [dict(made[0], start=ten + 60 * minute, end=ten + 70 * minute)]
+    assert "still has the start" in dated(pages, touched, call, offset)[0]
+    assert dated(pages, touched, [(ten + 100 * minute, ten + 101 * minute)], offset) == []
+    assert dated({"microphone": cards(page("microphone", [use(3, None, ten + 70 * minute)])), "cameras": []}, touched, call, offset) == []
+
+    # A screen read in parts, and one that was not.
+    assert joined([["a", "b", "c"], ["b", "c", "d"], ["d", "e"]]) == (["a", "b", "c", "d", "e"], 0)
+    assert joined([["a", "b"], ["c"]])[1] == 1
+    with tempfile.TemporaryDirectory() as folder:
+        at = os.path.join(folder, "00.xml")
+        with open(at, "w", encoding="utf-8") as f:
+            f.write('<hierarchy><node package="com.android.systemui" text="9:41"/><node package="org.visadahyu.datapavan.advanced" text="Since \u206810:05\u202fAM\u2069, still in use" '
+                    'content-desc="Today. Since"/><node package="org.visadahyu.datapavan.advanced" content-desc="1 new use is not shown yet."/></hierarchy>')
+        assert texts(at) == ["Since 10:05 AM, still in use", "1 new use is not shown yet."]
+    day = ["The microphone on Dec 21, 2026", BESIDE, "2 uses during phone calls, 18 min in all.", "Outside phone calls: up to 1 h 0 min.", "org.visadahyu.datapavan.made.recorder",
+           "These could use the microphone at any time that day.", ACTIVE_TOO, "It was the phone's assistant.", "org.visadahyu.datapavan.made.assistant",
+           "Still in use when the day ended", "Dec 21, 2026, 11:00 PM to 12:00 AM (1 h 0 min)", "It went on after midnight.", "Dec 21, 2026, 10:00 AM to 10:20 AM (20 min)",
+           "Android gave the app silence all that time, so this recording has no sound.", "Dec 21, 2026, 12:00 AM to 1:00 AM (1 h 0 min)", "It began before midnight."]
+    assert kept_faults(day) == [], kept_faults(day)
+    for i in (1, 2, 4, 6, 7, 9, 10, 11, 13):
+        assert kept_faults(day[:i] + day[i + 1:]), day[i]
+    print("check_pages: the check of the screen finds each of its faults on made-up pages")
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("product", nargs="?")
+    parser.add_argument("--self-test", action="store_true")
+    args = parser.parse_args()
+    if args.self_test:
+        self_test()
+        return 0
+    if not args.product or not os.path.isdir(os.path.join(args.product, "pages")):
+        print("no pages in the run", file=sys.stderr)
+        return 2
+    return check(args.product)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

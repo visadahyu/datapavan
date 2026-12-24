@@ -2147,7 +2147,7 @@ class NetworkVpnService : VpnService() {
         ownersTurn()
         summary.start()
         val watch = org.visadahyu.datapavan.network.sensors.SensorWatch(
-            org.visadahyu.datapavan.network.sensors.AndroidPhone(this), pieces = SensorSpike.pieces(),
+            SensorSpike.phone(org.visadahyu.datapavan.network.sensors.AndroidPhone(this)), pieces = SensorSpike.pieces(),
         )
         val states = org.visadahyu.datapavan.network.activity.StateTracker(this, watch) { Engine.nativeStates(it) }
         tracker = states

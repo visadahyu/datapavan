@@ -1163,7 +1163,7 @@ androidComponents {
             labTagExpected.set(variant.buildType == "debug")
             // The lab's trace, and BH2's and BH3's spikes (network/src/debug/.../SensorSpike.kt and OpsSpike.kt): their
             // dump's words, and the record of use's permission and call, which BH3's build takes off this list.
-            val spikes = listOf("sensor-session", "sensor-row", "sensor-started", "sensor-ops-read", "GET_APP_OPS_STATS", "getPackagesForOps")
+            val spikes = listOf("sensor-session", "sensor-row", "sensor-use", "sensor-ahead", "sensor-made-day", "sensor-started", "sensor-ops-read", "GET_APP_OPS_STATS", "getPackagesForOps")
             absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace") + spikes)
             neverNames.set(
                 listOf("getHistoricalOps", "startInstrumentation").associateWith { "Android's history of use (ADR 0060)" } +

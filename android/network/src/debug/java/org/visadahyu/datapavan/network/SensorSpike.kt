@@ -22,8 +22,11 @@ import android.provider.Settings
 import java.io.PrintWriter
 import java.util.concurrent.Executor
 import org.visadahyu.datapavan.network.sensors.Pieces
+import org.visadahyu.datapavan.network.sensors.SensorPhone
 import org.visadahyu.datapavan.network.sensors.SensorWatch
+import org.visadahyu.datapavan.network.sensorspike.AheadPhone
 import org.visadahyu.datapavan.network.sensorspike.KeptPieces
+import org.visadahyu.datapavan.network.sensorspike.MadeDay
 import org.visadahyu.datapavan.network.sensorspike.Candidates
 import org.visadahyu.datapavan.network.log.ConnectionLog
 import org.visadahyu.datapavan.network.sensorspike.ProductDump
@@ -49,6 +52,8 @@ import org.visadahyu.datapavan.safety.SystemBroadcasts
  * - `sensor-log`: the product's own log, which runs with the tunnel and needs no start ([SensorWatch]), in the same words
  *   ([ProductDump]), so that the lab's check holds it to the spike's criteria (lab/sensor-log/run.sh, `product/`);
  * - `sensor-history`: what that log has sealed into the history by then, read back;
+ * - on an emulator alone, for the check of the product's screen (check_pages.py): `sensor-ahead=MS`, that log's clock set on
+ *   ([AheadPhone]), and `sensor-made-day`, a made-up day sealed into the history ([MadeDay]);
  * - `sensor-ops-read`, and `sensor-start ops`: BH3's spike of Android's own record of use beside the log ([OpsSpike]).
  *
  * At each session's open and close it reads, once, the usage events since its last reading (usage access, which
@@ -59,6 +64,7 @@ import org.visadahyu.datapavan.safety.SystemBroadcasts
  */
 internal object SensorSpike {
     const val PREFIX = "sensor-"
+    private const val AHEAD = "sensor-ahead="
 
     /** The observer while it runs; it holds the application's context only, which lives as long as the process. */
     @SuppressLint("StaticFieldLeak")
@@ -67,6 +73,12 @@ internal object SensorSpike {
     /** The pieces the product's log tells of, held for `sensor-log`: a new tunnel's log begins anew. */
     @Volatile
     private var kept = KeptPieces()
+
+    /** The phone as the product's log asks it, whose clock the lab can set on (`sensor-ahead`). */
+    @Volatile
+    private var ahead: AheadPhone? = null
+
+    fun phone(phone: SensorPhone): SensorPhone = AheadPhone(phone).also { ahead = it }
 
     /** Who hears the product's log piece by piece: in a release build nobody does. */
     fun pieces(): Pieces = KeptPieces().also { kept = it }
@@ -80,6 +92,20 @@ internal object SensorSpike {
             if (now == null) writer.println("sensor-not-running") else {
                 val (pieces, dropped) = watch.still { kept.shown() to kept.dropped }
                 ProductDump.lines(pieces, dropped, now, name).forEach(writer::println)
+            }
+        }
+        args.firstOrNull { it.startsWith(AHEAD) }?.removePrefix(AHEAD)?.toLongOrNull()?.takeIf { it > 0 }?.let { ms ->
+            // On an emulator alone: a phone's log keeps its own time.
+            val clock = ahead.takeIf { emulator() }
+            if (clock == null) writer.println("sensor-not-running") else {
+                clock.ahead += ms
+                writer.println("sensor-ahead ${clock.ahead}")
+            }
+        }
+        if ("sensor-made-day" in args) {
+            if (!emulator()) writer.println("sensor-refused why=not-an-emulator") else {
+                val (day, rows) = MadeDay.seal(context.applicationContext)
+                writer.println("sensor-made-day $day rows=$rows")
             }
         }
         if ("sensor-history" in args) history(context.applicationContext, args, writer)

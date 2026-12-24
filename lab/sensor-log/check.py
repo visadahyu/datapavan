@@ -38,6 +38,8 @@ The criteria (DESIGN §13.3, BH2; ADR 0060, decision 7), each over every use the
   6. (the product's log) the history holds a row for each use no call touched, the pieces of one recorder as one, with its
      times, day, edges, sensor, silence and candidates, and none for any other, nor a day's record of a run this short (ADR
      0060 decision 3): `history_faults`.
+  7. (the product's screen, on an emulator) "Now" and its two pages say what the fixture's own log and the product's dump say, and no
+     more: check_pages.py, over product/pages/.
 What the phone's own apps connect to around a call from an unknown number, beside a quiet stretch as long, is reported and not
 judged (`call-network.tsv`: the app, the time and the number of them, never where to).
 Android 10's own list of recordings, the only word any app has of them, leaves some out while the Google app listens for

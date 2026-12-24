@@ -13,7 +13,7 @@
 # scripts/smoke.sh first, which installs the debug APK. Below Android 13 only the passes in the phone's own language run,
 # where that is English (below).
 #
-# With --now, Datapavan Advanced's view "Now" and an app's history (ADR 0046, W5's third part) instead, from
+# With --now, Datapavan Advanced's view "Now", an app's history (ADR 0046, W5's third part) and the sensor log's page instead, from
 # Advanced's debug APK, installed first: with the tunnel up, a request of adb's shell to a test server on this
 # computer, and usage access granted, in every UI language and both pseudo-locales, and in dark mode in
 # English and Persian, as the audit's screens; NOW_LOCALES may name fewer.
@@ -146,6 +146,29 @@ shell_counted() {
     grep -q '^activity-app 2000 ' <<<"$(adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" | tr -d '\r' | sed 's/^ *//')"
 }
 
+# The sensor log's page (--now; ADR 0060): its top, where the safety words stand, and a day kept, made up by the debug build
+# (`sensor-made-day`), with its uses, both groups of apps and what stands without a time. For every app, not the shell's alone.
+sensor_pages() {
+    grep -q '^sensor-made-day ' <<<"$(adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" sensor-made-day | tr -d '\r' | sed 's/^ *//')" ||
+        { echo "SCREENSHOTS FAILED: no made-up day was sealed in $locale" >&2; exit 1; }
+    adb shell am start -n "$PKG/$network" --activity-clear-top --ez now true --ez screenshots_for_tests true >/dev/null
+    sleep 3
+    capture now-sensors
+    scroll_to_id_from_top now-microphone && tap_id now-microphone || { echo "SCREENSHOTS FAILED: no way to the page \"Microphone\" in $locale" >&2; exit 1; }
+    sleep 2
+    capture sensor-page
+    scroll_to_id sensor-see-days && tap_id sensor-see-days || { echo "SCREENSHOTS FAILED: no way to the days kept in $locale" >&2; exit 1; }
+    for _ in 1 2; do
+        sleep 2
+        scroll_to_id_from_top sensor-earlier && tap_id sensor-earlier || { echo "SCREENSHOTS FAILED: no way to the day before in $locale" >&2; exit 1; }
+    done
+    sleep 2
+    capture sensor-day
+    for _ in 1 2; do drag_up; done
+    capture sensor-day-uses
+    adb shell input keyevent KEYCODE_BACK
+}
+
 # Advanced's "Now" and an app's history (--now): the network part's tunnel up for adb's shell, which asks a test server
 # on this computer for a page, so that "Now" has a row to show and to open.
 now_screens() {
@@ -196,6 +219,7 @@ now_screens() {
             sleep 2
             capture history
             adb shell input keyevent KEYCODE_BACK
+            sensor_pages
             if [ -n "$passed" ]; then echo "ok: now $locale ($mode)"; else echo "problems: now $locale ($mode)"; failed=1; fi
         done
     done
