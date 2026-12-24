@@ -285,10 +285,16 @@ if [ -z "$DOH" ]; then
     grep -q "chain-stored on" <<<"$(dump chain-stored on com.android.shell)" || fail "the chain's stored setting could not be turned on for the shell"
     within 40 chained || fail "the service's search did not chain the shell through the tool: $(dump chain-tool | grep chain-tool)"
     ways_afresh
+    # The lookup clears the log first. On Android 10 every app's names go this way, Android's own too, and one of them can have
+    # had the tool open its connection to the relay before, which ODoH keeps and the lookup then goes over (CI run
+    # 51631735068). So what the tool said since the chain came on is counted with it, and its connection that stands open: the
+    # network part's own to the relay never are among the tunnel's flows.
+    before=$(grep -c "^connect 10\.0\.2\.2 $relay_port$" <<<"$(tool_log)" || true)
     lookup "tool-$RANDOM.dnslab.test" >/dev/null
     with=$(way)
-    # The tool's lines since the lookup began, which clears the log first.
     asked_tool=$(grep -c "^connect 10\.0\.2\.2 $relay_port$" <<<"$(tool_log)" || true)
+    held_open=$(grep -cE "^tcp [^ ]+ [^ ]+:$relay_port [0-9]+ opened " <<<"$(flows)" || true)
+    asked_tool=$((before + asked_tool + held_open))
     [[ "$with" == "odoh-tool lab-relay lab-target-"[ab] ]] || fail "the relay reset and the tool on, a direct app's name did not go by ODoH through the tool: '$with'; the tool was asked for the relay $asked_tool times; $(dump chain-tool | grep -E '^ *(chain-tool|dns-holds|known-apps) ' | tr '\n' ';')"
     [ "$asked_tool" -ge 1 ] || fail "the way is '$with', but the tool was never asked for the relay: $(tool_log | tail -5 | tr '\n' ';')"
     grep -q "chain-stored off" <<<"$(dump chain-stored off)" || fail "the chain's stored setting could not be turned off again"

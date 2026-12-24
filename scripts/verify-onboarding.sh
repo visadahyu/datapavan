@@ -585,8 +585,13 @@ echo "== 5. the VPN settings, the battery list and Pause app activity if unused 
 for item in setup-vpn-settings setup-battery-list setup-unused; do
     # "Pause app activity if unused" is offered from Android 12: Android 11's takes back only runtime permissions.
     if [ "$item" = setup-unused ] && [ "$SDK" -lt 31 ]; then continue; fi
-    scroll_to_id "$item" && tap_id "$item" || fail "the checklist has no $item"
-    sleep 3
+    # The checklist grows while it reads the phone and the tunnel, and can move an item from under the tap (CI run 51631735068,
+    # Android 10: nothing was opened): where the checklist still stands, the item is looked for and tapped again.
+    for try in 1 2 3; do
+        scroll_to_id "$item" && tap_id "$item" || fail "the checklist has no $item"
+        sleep 3
+        case $(focused) in "$PKG"/*) echo "  note: $item opened nothing on try $try" >&2 ;; *) break ;; esac
+    done
     case $(focused) in
         com.android.settings/* | com.google.android.permissioncontroller/* | com.android.permissioncontroller/*) ;;
         *) fail "$item opened $(focused), not Android's settings" ;;
