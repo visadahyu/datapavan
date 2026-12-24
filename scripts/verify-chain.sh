@@ -274,10 +274,16 @@ adb shell cmd locale set-app-locales "$PKG" --locales en-US >/dev/null 2>&1 || t
 listening=$(tool_log | grep -c "^listening")
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" --es map "network.test=$HOST" >/dev/null
 for _ in $(seq 1 10); do [ "$(tool_log | grep -c "^listening")" -gt "$listening" ] && break; sleep 1; done
+# The screen in front again, as a user brings it back: its search runs again. The search belongs to the screen's start, so
+# the screen is opened again only once Android has stopped it, as in verify-tool-port.sh: on CI run 51647120277 (Android
+# 10) the screen, brought back one second after Home, was still paused, so it resumed with no new start and never searched.
+reopen_screen() {
+    adb shell input keyevent KEYCODE_HOME </dev/null
+    within 15 activity_stopped "$PKG/$NETWORK_SCREEN" || fail "the network screen did not stop within 15 s of Home"
+    start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
+}
 # Back to the network part as a user comes back to it, which makes it look for the tool again.
-adb shell input keyevent KEYCODE_HOME
-sleep 1
-start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
+reopen_screen
 SWITCH="Send apps through Datapavan test tool"
 # A search that missed the listening tool is a defect of the network part's, which a user sees as "not answering"
 # (docs/ci-flakes.md, "Defects found by flakes"): the check looks once more, so that the rest of the screen
@@ -304,12 +310,6 @@ search_offers_tool() {
     tap_text "Look again" || true
     scroll_to_top
     within 30 screen_has "$SWITCH"
-}
-# The screen in front again, as a user brings it back: its search runs again.
-reopen_screen() {
-    adb shell input keyevent KEYCODE_HOME
-    sleep 1
-    start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
 }
 # True once the screen shows the text $1 from the tool's section, after at most one more search.
 screen_says() {
@@ -924,9 +924,7 @@ screen_not_answering() {
     grep -qwF "$TOOL" <<<"$log"
 }
 adb shell am force-stop "$TOOL"
-adb shell input keyevent KEYCODE_HOME
-sleep 1
-timeout 30 adb shell am start -W -n "$PKG/$NETWORK_SCREEN" </dev/null >/dev/null || true
+reopen_screen
 within 30 screen_not_answering ||
     fail "with the tool stopped and the chain on, the screen's search did not say within 30 s that the tool does not answer: $(search_log | grep '^screen: ' | tail -3 | tr '\n' ' ')"
 if ! screen_has "$WAITING"; then
