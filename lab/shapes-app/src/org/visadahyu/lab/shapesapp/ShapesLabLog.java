@@ -58,7 +58,7 @@ final class ShapesLabLog {
 
     /** A line on what the app did beside its sends: a letter of its own, and numbers. */
     synchronized void beside(String line) {
-        if (!line.matches("[ocinx](\\t[0-9-]{1,18}){1,3}(\\t[A-Za-z0-9-]{1,60})?")) throw new IllegalArgumentException("not times and counts");
+        if (!line.matches("[aocinx](\\t[0-9-]{1,18}){1,3}(\\t[A-Za-z0-9-]{1,60})?")) throw new IllegalArgumentException("not times and counts");
         line(line);
     }
 

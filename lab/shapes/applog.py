@@ -16,6 +16,7 @@ The log is text, tab-separated; its times are microseconds since the plan's star
     f US INDEX WORD         the socket refused it
     r US CHANNEL SIZE       an answer the plan's reply line asked for
     q US CHANNEL WORD       such an answer that the socket refused
+    a READY ASKED           when a recording was made ready, and when Android was asked to begin it, before its `o`
     o US SESSION            the app's recording began, by Android's own number of it (lab/shapes-recorder alone)
     i US SESSION 1|0|-      Android said that it gives this recording silence, sound, or neither: at its first chunk and at each change
     c US SESSION            it was closed
@@ -54,6 +55,7 @@ class Recording:
 
     session: int
     begun: int
+    asked: int | None = None  # when Android was asked to begin it
     closed: int | None = None
     silenced: list = field(default_factory=list)
     read: int | None = None
@@ -89,7 +91,7 @@ class Log:
 
 def parse(text):
     """The log in `text`."""
-    log, lines = Log(), text.split("\n")
+    log, lines, asked = Log(), text.split("\n"), None
     if lines[0] != "shapes-log\t1" or lines[-1] != "" or lines[-2] != f"end\t{len(lines) - 2}":
         raise LogError("not a whole version-1 log")
     try:
@@ -120,9 +122,12 @@ def parse(text):
             elif kind == "r":
                 us, channel, size = v
                 log.replies.append((int(us), channel, int(size)))
+            elif kind == "a":
+                _, asked = map(int, v)
             elif kind == "o":
                 us, session = v
-                log.recordings.append(Recording(int(session), int(us)))
+                log.recordings.append(Recording(int(session), int(us), asked))
+                asked = None
             elif kind in ("i", "c", "n"):
                 session = int(v[0] if kind == "n" else v[1])
                 one = next(r for r in reversed(log.recordings) if r.session == session)

@@ -263,7 +263,7 @@ def stands(folder, counted=True):
         raise StudyError(f"{len(found)} sessions in Android's list, not one")
     recorders = {letter for letter, stretches in heard.items() if shared(stretches, found[0]) >= GLIMPSE_MS}
     if len(recorders) != 1:
-        raise StudyError(f"{len(recorders)} apps recorded with sound: every situation has one")
+        raise StudyError(f"{len(recorders)} apps recorded with sound: every situation has one ({who_sounded(folder, cell, heard, found[0])})")
     out = Stood(cell, zero, heard, trace, of, seen, timeline, found[0], recorders)
     # One made short, to try a runner (situations.py --short), has no such quiet; no table takes it, since named() asks again.
     for near_s in NEAR_S if cell.seconds >= situations.length(cell.number)[2] else ():
@@ -276,6 +276,19 @@ def stands(folder, counted=True):
         if not a.played and playing(trace, of[a.letter], out.session) < PLAYING:
             raise StudyError(f"{a.who} was not in play: it sent in {playing(trace, of[a.letter], out.session):.0%} of the session's seconds")
     return out
+
+
+def who_sounded(folder, cell, heard, session):
+    """How long each app of a session had sound and, of the lab's, how late after its plan it asked for its first recording: what somebody has to know who reads
+    that two had some. The one that asks first has the microphone alone until the other's turn comes."""
+    out = []
+    for a in cell.apps:
+        if a.sound == "-":
+            continue
+        words = f"{a.letter} {shared(heard[a.letter], session) / 1000:.2f} s"
+        first = applog.parse(text(folder, f"{a.letter}/app.log")).recordings[0].asked if a.played else None
+        out.append(words + (f", asked {(first - a.plan.records[0][0]) / 1000:.0f} ms late" if first is not None else ""))
+    return "; ".join(sorted(out))
 
 
 def playing(trace, uid, session):

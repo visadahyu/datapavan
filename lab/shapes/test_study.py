@@ -41,7 +41,7 @@ def played(number, folder, late=0, sound=None):
             begun, closed = WALL + shift + us // 1000 + 60, WALL + shift + (us + lasts) // 1000 + 70
             # The phone's switch, where the situation has one, silences what is open.
             switched = off is not None and us < off < us + lasts
-            own += [f"o\t{us + 20_000}\t{key}", f"i\t{us + 120_000}\t{key}\t{silent}", *([f"i\t{off + 300_000}\t{key}\t1"] if switched else []),
+            own += [f"a\t{us - 4_900_000}\t{us + 5_000}", f"o\t{us + 20_000}\t{key}", f"i\t{us + 120_000}\t{key}\t{silent}", *([f"i\t{off + 300_000}\t{key}\t1"] if switched else []),
                     f"c\t{us + lasts + 30_000}\t{key}", f"n\t{key}\t{lasts // 1000 * 32}"]
             states = f"{begun}:{'false' if silent == '0' else 'true'}" + (f"|{WALL + off // 1000 + 250}:true" if switched else "")
             lines.append(f"sensor-session n={key} kind=mic key={key} source=mic start={begun} end={closed} silenced={states} candidates=-")
@@ -154,7 +154,8 @@ class Session(unittest.TestCase):
             if whole:
                 self.assertEqual(study.stands(at).recorders, {"A"})
             else:
-                self.refused(at, "2 apps recorded with sound")
+                # With how long each had it, and how late it asked: a real one of 475 ms was read by that (2026-12-24).
+                self.refused(at, r"2 apps recorded with sound: every situation has one \(A 59\.97 s, asked 5 ms late; B 0\.31 s, asked 5 ms late\)")
             shutil.rmtree(at)
 
     def test_a_program_that_was_not_in_play(self):

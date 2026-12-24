@@ -63,7 +63,7 @@ final class ShapesLabTest {
         for (String bad : new String[] {line, "record\t1\t1\n"}) refused(() -> ShapesLabPlan.parse(plan(4, 10_000, bad)));
         for (String bad : new String[] {line + line, "record\t0\t0\n", "record\t59000000\t1000001\n", "record\t1\n", "record\t-1\t5\n"}) refused(() -> ShapesLabPlan.parse(plan(4, 10_000, bad), true));
         ShapesLabLog log = new ShapesLabLog();
-        for (String good : new String[] {"o\t5\t33", "i\t5\t33\t-", "n\t33\t32000", "x\t5\tread-3"}) log.beside(good);
+        for (String good : new String[] {"a\t-3\t5", "o\t5\t33", "i\t5\t33\t-", "n\t33\t32000", "x\t5\tread-3"}) log.beside(good);
         for (String bad : new String[] {"s\t5\t3", "o\t5\t33\ns\t1\t1", "n\t33\t1,2,3,4", "o", "x\t5\ta b"}) refused(() -> log.beside(bad));
     }
 

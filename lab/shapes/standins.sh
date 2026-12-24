@@ -98,7 +98,8 @@ case "\$*" in
         [ "\$name" != "\$(cat "\$S/never-begins" 2>/dev/null)" ] || exit 0
         # The phone gives a recording silence where the app in front records too: situation 10's B. Another word where a case asks for it.
         records=; case "\$*" in *" --ez records true"*) records=sound ;; esac
-        [[ -z "\$records" || "\$name" != c10-*.B ]] || records=silenced
+        # On a real one (Android 14, 2026-12-24) B, begun a moment before A, had sound until A was there: for so many ms where a case says so.
+        [[ -z "\$records" || "\$name" != c10-*.B ]] || records=silenced:\$(cat "\$S/alone-ms" 2>/dev/null || echo 0)
         [ -z "\$records" ] || [ "\$name" != "\$(cat "\$S/silences" 2>/dev/null)" ] || records=silenced
         echo "\${args[4]%%/*}" >"\$S/front"
         setsid java -Dapp="\$S:\$(cat "\$S/front")" -cp $T/classes org.visadahyu.lab.shapesapp.ShapesLabHost "127.0.0.1:\${args[7]#*:}" "\$name" \$records \${records:+"\$S/mic-off"} >>"\$S/host.log" 2>&1 & ;;

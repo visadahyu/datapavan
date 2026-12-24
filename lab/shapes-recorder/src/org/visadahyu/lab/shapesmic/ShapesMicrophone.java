@@ -14,13 +14,18 @@ import org.visadahyu.lab.shapesapp.ShapesLabBeside;
  * nor anything reckoned from one. It names nothing that sends, stores or prints; lab/shapes-recorder/apart.sh reads its compiled code for that, and
  * fails the build where it names anything but what it needs.
  *
- * Its lines (lab/shapes/applog.py): `o US SESSION` the recording began, `i US SESSION 1|0|-` Android gives it silence, sound, or says neither,
+ * Its lines (lab/shapes/applog.py): `a READY ASKED` when it was made ready and when Android was asked to begin it, `o US SESSION` the recording began, `i US SESSION 1|0|-` Android gives it silence, sound, or says neither,
  * at the first chunk and at each change, `n SESSION BYTES` read in all, `c US SESSION` it was closed, `x US WORD` it failed.
  */
 public final class ShapesMicrophone implements ShapesLabBeside {
     private static final int RATE = 16_000;
     /** A tenth of a second of 16-bit samples. */
     private static final int CHUNK = RATE / 10 * 2;
+    /**
+     * How long before its moment a recording is made ready, in microseconds. Android makes two apps ready one after the other. With 0.4 s, on a busy computer,
+     * the app in front came to ask 0.24 s late, and the one behind it had the microphone meanwhile (situation 10, a real boot of 2026-12-24).
+     */
+    static final long AHEAD = 5_000_000;
 
     private final StringBuilder lines = new StringBuilder();
     private Thread thread;
@@ -52,7 +57,7 @@ public final class ShapesMicrophone implements ShapesLabBeside {
         boolean begun = false;
         try {
             // Made ready before its moment: only the start is on the clock.
-            waitUntil(start + Math.max(0, at - 400_000) * 1000);
+            waitUntil(start + Math.max(0, at - AHEAD) * 1000);
             int size = Math.max(AudioRecord.getMinBufferSize(RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT), 4 * CHUNK);
             recorder = new AudioRecord(MediaRecorder.AudioSource.MIC, RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size);
             session = recorder.getAudioSessionId();
@@ -60,7 +65,9 @@ public final class ShapesMicrophone implements ShapesLabBeside {
                 line("x\t" + since(start) + "\tnot-initialized");
                 return;
             }
+            long ready = since(start);
             waitUntil(start + at * 1000);
+            line("a\t" + ready + "\t" + since(start));
             recorder.startRecording();
             if (recorder.getRecordingState() != AudioRecord.RECORDSTATE_RECORDING) {
                 line("x\t" + since(start) + "\tnot-recording");

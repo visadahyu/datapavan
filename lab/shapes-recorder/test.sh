@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: Apache-2.0
 # The test of what keeps the recorder's two halves apart (apart.sh), on compiled classes: the recorder as it is passes; one whose recording class
-# names a socket, a file, the log or the sender, or whose sender names the microphone, does not. How it plays a plan is tried by
+# names a socket, a file, the log or the sender, or whose sender names the microphone, does not. And of the class that records, that two apps ask for
+# the microphone at their moment, on stand-ins of Android's classes that are slow to make them ready (test/). How a plan is played is tried by
 # lab/shapes-app/test.sh, with a microphone that is none.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -35,4 +36,7 @@ no $MIC "bytes += n;" 'android.util.Log.i("x", "" + chunk[0]);' android/util/Log
 no $MIC "bytes += n;" 'try { Class.forName("java.net.Socket"); } catch (ClassNotFoundException e) { }' forName
 no $MIC "bytes += n;" 'System.setProperty("x", "" + chunk[0]);' java/lang/System
 no $SERVICE "beside() {" 'new android.media.MediaRecorder();' android/media/MediaRecorder
-echo "the recorder's test passed: it is apart, and $n ways of joining the two are refused"
+mkdir "$T/slow"
+javac --release 17 -XDsuppressNotes -d "$T/slow" $(find "$HERE/test" -name '*.java') "$HERE/src/$MIC" "$HERE/../shapes-app/src/org/visadahyu/lab/shapesapp/ShapesLabBeside.java"
+java -cp "$T/slow" org.visadahyu.lab.shapesmic.ShapesMicrophoneTest || { echo "FAILED: two that record from one moment"; exit 1; }
+echo "the recorder's test passed: it is apart, $n ways of joining the two are refused, and two apps ask at their moment"
