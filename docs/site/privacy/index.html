@@ -569,11 +569,14 @@ if the tool is on and brings the key within a second. The first names wait for t
 encrypted way after 3.4 seconds at most. Other keys, and keys changed since, are fetched minutes later, or at once
 where names need them.</p>
 <p>When you send apps through your circumvention tool, their lookups go to the tool, and their other DNS questions go
-through the tool by the same encrypted ways, so the resolver sees the tool&rsquo;s address, not yours. On an Android 10 that
-Datapavan can no longer ask which app a connection belongs to, every app&rsquo;s new connections go through your tool until
-the phone restarts, and the tool&rsquo;s own lookups go to your network&rsquo;s resolver. If a WireGuard configuration is in use
-too, or Android blocks connections without a VPN, the apps in Datapavan&rsquo;s VPN have no connection until then. Apps you
-left out of it still go directly, unless Android blocks that. Datapavan says so before.</p>
+through the tool by the same encrypted ways, so the resolver sees the tool&rsquo;s address, not yours. Android 10 does not
+say which app a lookup is for, so every app&rsquo;s lookups go by Datapavan&rsquo;s encrypted way, and through your tool when it
+does not answer. Only your tool&rsquo;s own server names may go to the network unencrypted, when nothing else answers. On an
+Android 10 that Datapavan can no longer ask which app a connection belongs to, every app&rsquo;s new connections go through
+your tool until the phone restarts, and the tool&rsquo;s own lookups go to your network&rsquo;s resolver. If a WireGuard
+configuration is in use too, or Android blocks connections without a VPN, the apps in Datapavan&rsquo;s VPN have no
+connection until then. Apps you left out of it still go directly, unless Android blocks that. Datapavan says so
+before.</p>
 <p>Where the network you are on names a proxy in its own settings (a Wi-Fi network&rsquo;s, or a mobile network&rsquo;s APN proxy)
 and an app that goes directly cannot connect directly, Datapavan Advanced connects it through that proxy, as Android
 would for apps without Datapavan. That proxy is a setting saved on this phone for that network, set by you, by
@@ -617,12 +620,15 @@ the one the configuration names, for the apps you send through it; their lookups
 through it. While any app goes through a configuration, every app&rsquo;s ping, and traffic Android names no app for, also
 go through your default configuration, which Datapavan says, and wait while it cannot be opened. That holds for your
 local network too. Only what is sent there over UDP goes directly, while you let that configuration&rsquo;s apps reach it
-directly; on Android 17 it goes nowhere. Where the configuration names its server by a host name, Datapavan looks it
-up by the same encrypted ways; only when none answers, and &ldquo;Strict&rdquo; is off, does your network&rsquo;s resolver, which can
-then see which provider you use, and Datapavan says so. Before those ways are set up, as in the moments after the
-network part starts, it asks Android&rsquo;s own resolver instead, which uses your Private DNS where it is on, and where
-Android has no network to ask on, your network&rsquo;s resolver in plain DNS. Datapavan reads a QR code without the camera
-permission: the phone&rsquo;s own camera app takes the photo for it, or you pick a picture.</p>
+directly; on Android 17 it goes nowhere. Android 10 does not say which app a lookup is for, so there every app&rsquo;s
+lookups go to your default configuration&rsquo;s DNS server, which then sees the names, also those that apps you send
+through a circumvention tool look up. While that server does not answer, the lookups go by Datapavan&rsquo;s encrypted
+ways. Where the configuration names its server by a host name, Datapavan looks it up by the same encrypted ways; only
+when none answers, and &ldquo;Strict&rdquo; is off, does your network&rsquo;s resolver, which can then see which provider you use, and
+Datapavan says so. Before those ways are set up, as in the moments after the network part starts, it asks Android&rsquo;s
+own resolver instead, which uses your Private DNS where it is on, and where Android has no network to ask on, your
+network&rsquo;s resolver in plain DNS. Datapavan reads a QR code without the camera permission: the phone&rsquo;s own camera app
+takes the photo for it, or you pick a picture.</p>
 <h2 id="permissions-and-why-they-are-needed">Permissions and why they are needed</h2>
 <div class="scroll" tabindex="0" role="region" aria-label="Privacy policy"><table>
 <thead><tr><th>Permission</th><th>Used for</th><th>From</th></tr></thead>

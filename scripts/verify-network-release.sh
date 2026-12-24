@@ -155,8 +155,14 @@ echo "ok: the release build's tunnel is up, turned on from its screen"
 # before any traffic, so that the records below are kept.
 scroll_to "Don't keep any" || fail "no choice of the log's retention on the network screen"
 chosen "Don't keep any" || fail "the release build's log keeps records before the user chose"
-tap_text "30 days" || fail "no choice of 30 days for the log on the network screen"
-within 10 chosen "30 days" || fail "choosing 30 days on the screen did not set the log's retention"
+# The lines above the choices grow while the tunnel starts, and can move a choice from under a tap (Android 12, CI run
+# 51555118924): it is looked at, and tapped again where it was missed.
+kept=""
+for _ in 1 2 3; do
+    tap_text "30 days" || fail "no choice of 30 days for the log on the network screen"
+    within 10 chosen "30 days" && { kept=yes; break; }
+done
+[ -n "$kept" ] || fail "choosing 30 days on the screen three times did not set the log's retention"
 echo "ok: the release build's log keeps nothing until the user chooses, and keeps 30 days once chosen"
 # m3: the release build's dump says whether the tunnel runs, and nothing else: no counter, setting, tile or log.
 lines=$(service_lines)

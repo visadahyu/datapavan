@@ -47,12 +47,14 @@ there is nothing to change.
   lasted.
 - Advanced, with a circumvention tool on, on a network that blocks Oblivious DoH: the names of apps that go directly were
   to go by Oblivious DoH through the tool, and did not. Datapavan asked the relay directly a second time, and then used an
-  encrypted resolver that sees your address and the names. They go through the tool now. 0.2.1 has this fault, and its
+  encrypted resolver that sees your address and the names. They go through the tool now. On Android 10, which does not say
+  which app a lookup is for, this concerned every app's names. There a name waits for your tool about two seconds at most,
+  since it may be of the tool's own server, which the tool needs before it can carry anything. 0.2.1 has this fault, and its
   screen could say "through your tool" where it was not so. **A part stays open, unless "Strict" is on:** at a start or
   after a change of network, while the network drops the relays and the tool has no connection yet, names can go to the
   network's own resolver without encryption for about nine seconds, two lookups one after the other in our tests. In 0.2.1
-  the name that the tool itself looks up, as of its server, could be among them; it no longer is (ADR 0042, points 5 and
-  6).
+  the name that the tool itself looks up, as of its server, could be among them; it no longer is, but on Android 10, where
+  Datapavan's screen says so (ADR 0042, points 5 and 6, and ADR 0058).
 
 ### Added
 
@@ -66,7 +68,8 @@ there is nothing to change.
   With two SIMs only the default one is shown, and Android does not record which SIM was in the phone when an app came.
   **Waiting for a SIM made for the lab:** which apps an operator installs or switches on when its SIM goes in, and what the
   SIM's own menu (the SIM Toolkit) is called, so Datapavan says nothing of either yet. The SIM's lines rest on Android's source
-  for Android 10 to 17; a phone with two SIMs, an eSIM or a locked SIM has not been tried.
+  for Android 10 to 17, and were seen on one phone with one SIM; a phone with two SIMs, an eSIM or a locked SIM has not been
+  tried.
 - Advanced: "Now" and an app's history say when the phone's own software installed the version of an app you have, or when
   Android's work set-up did (ADR 0050, decision 4), by the same rule as the app's page. It says how the app came, never whose
   it is or who reads what it sends. Android keeps only the last installer, so an app that a store has updated since has no such
@@ -90,8 +93,9 @@ there is nothing to change.
   Android 10, 12, 14 and 15; until now it stayed off until Datapavan was opened, with no word of it. It never does after the user
   turned it off, nor over another VPN. After three times in a row it stays off, and a notification says so. After a wipe
   under the profile for phones that may be searched, it goes on as it was until the tunnel stops; what that needs, your tool's
-  password among it, stays in memory until then, with a copy in Android's, and never on the storage. **Not seen yet on a
-  Samsung.**
+  password among it, stays in memory until then, with a copy in Android's, and never on the storage. On a Samsung Galaxy A40
+  with Android 11 the tunnel was away for 2.5 seconds after a crash and for 12 around an update. After a second crash within a
+  minute it was away for 18 minutes, since Android then makes no new process at once; a notification said so as it came back.
 - Advanced: after an update, Android can cut off every app in the VPN until the phone restarts (issue 441315112, fixed
   in Android 17). Datapavan has its routes in two halves then, which that fault passes by: from the start of the
   update until some minutes after it, a quarter of an hour at most, or an hour while an app goes through a tool or a

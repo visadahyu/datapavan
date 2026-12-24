@@ -67,8 +67,8 @@ tunnel while any app is chosen, never directly.
    tunnel does not answer, or no configuration is set, it goes by point 4's way instead. Never to the network's
    resolver in plain.
 4. **Such a lookup while the chain sends any app through the tool,** or by point 3:
-   - first the network part's encrypted ways directly, without the pair through the tool that the direct ladder adds
-     while a chain is on;
+   - first the network part's encrypted ways directly, in ADR 0042's order, and in it, since 2026-12-24, ODoH through the
+     tool, before the ways whose operator sees address and name (below);
    - after about a second with no answer, also the tool's path, the chain's own for questions other than A and AAAA
      (ADR 0038), with the real answer: no stand-in, which only the tool can reach and which would break every direct
      app's connection and the tool's own;
@@ -79,6 +79,33 @@ tunnel while any app is chosen, never directly.
    - every other name, never in plain.
 
    This holds also for a chain of every app, where such lookups get stand-ins today.
+
+   **ODoH through the tool, amended on 2026-12-24 by the maintainer's word.** As first decided, such a lookup's ladder left
+   that step out, since the lookup may be the tool's own, of the server it has yet to reach, which it cannot carry. So on
+   Android 10, where a network reset the relays' connections, every name went to the first target's own DoH, whose
+   operator sees address and names, though the tool was on; with the relays dropped the tool's path answered the first
+   lookup, and the later ones went there too. 0.2.1 does so (seen in CI run 51585185826). Now:
+   - the step is asked in its place, where a tool is on, but not for a name the tool's own flows connected to in this run;
+   - the pairs through the tool have two seconds together, from when the first is asked, and end three seconds after the
+     lookup began at the latest: the tool's path has asked the tool too by then, and the ways below still have their
+     time before Android asks again. An app's own lookup, on Android 11 and later, waits for them as for any step;
+   - the second of those pairs is asked 0.8 s after the first, unless that failed sooner, and a pair that has said nothing
+     for a second or more at the end is held at once, not when its exchange runs out. So a tool that is on without a
+     connection costs one lookup two seconds, and then one second whenever a hold has ended. A late answer ends the hold;
+   - the same holds where the tool is on and none of its apps is installed, when the lookup goes as a direct app's: the
+     tool's path is asked beside the ladder after a second there too, and what no way answers still goes as decision 5 says;
+   - a name the tool's own flows connected to finds the direct pairs on trial where the network drops the relays. Where a
+     way below them, the tool's pairs among them, answered since they last did, it waits for them one second, and goes on to
+     the targets' own DoH: it would otherwise wait them out, and outside strict go in plain after three.
+
+   **What stays open:** a tool that takes longer than that at every exchange does not carry the names, and they go to the
+   targets' own DoH; the network screen names it. With one of 1.4 s an exchange, and the tests' double, each of eight
+   lookups five seconds apart on a network that resets the relays asked such an operator too before this change, and none
+   does now. A tool that is not connected yet, on a network that resets the relays, has its server's address up to two
+   seconds later in the first lookup. Where the network drops the targets' own DoH as well, those seconds are missing for
+   the ways below: with the double, lookups five seconds apart and the keys here, a preset came to a tool's first name
+   14.3 s after the first lookup, and 8.3 s before this change; with the keys to fetch, or the relays dropped, no later than
+   before.
 5. **Else,** as today: the direct way, with its fallback as the user's strict setting says.
 6. **Local names** (`home.arpa`, the network's own search domains) keep going to the network's resolver, as today and
    also under strict: they name the devices of the network the phone is on. The screen's line below says so.
@@ -155,8 +182,9 @@ and says so on the screen; B is the field's best, and is planned.
   - while a tunnel carries an app, it goes through the default tunnel; while that tunnel does not answer, by point
     4's way;
   - while the chain carries an app, it goes by the encrypted way first, then also the tool's path, with the real
-    answer and no stand-in; it goes plain only for a name the tool's own flows connected to; with a chain of every
-    app, it gets no stand-in;
+    answer and no stand-in; where the relays are reset, by ODoH through the tool and to no operator that sees address and
+    name, also with a tool of 1.4 s an exchange; past a silent tool within two seconds, once, then at once; it goes plain
+    only for a name the tool's own flows connected to; with a chain of every app, it gets no stand-in;
   - with no app routed, as today;
   - an app's own UID keeps its route;
   - Android's DNS over TLS of UID 1051 or 0 to a provider goes directly while apps are routed; to the network part's

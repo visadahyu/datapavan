@@ -620,12 +620,14 @@ Schlüssel und solche, die sich seitdem geändert haben, werden Minuten später 
 brauchen.</p>
 <p>Wenn Sie Apps durch Ihr Tool zum Umgehen von Netzsperren senden, gehen ihre Namensabfragen an das Tool, und ihre
 übrigen DNS-Anfragen gehen auf denselben verschlüsselten Wegen durch das Tool, sodass der Resolver die Adresse des
-Tools sieht, nicht Ihre. Auf einem Android 10, bei dem Datapavan nicht mehr fragen kann, zu welcher App eine
-Verbindung gehört, gehen bis zum Neustart des Telefons die neuen Verbindungen aller Apps durch Ihr Tool, und die
-eigenen Namensabfragen des Tools gehen an den Resolver Ihres Netzwerks. Ist auch eine WireGuard-Konfiguration in
-Benutzung oder blockiert Android Verbindungen ohne VPN, haben die Apps im VPN von Datapavan bis dahin keine
-Verbindung. Apps, die Sie ausgeschlossen haben, gehen weiter direkt, sofern Android das nicht blockiert. Datapavan
-sagt das vorher.</p>
+Tools sieht, nicht Ihre. Android 10 sagt nicht, zu welcher App eine Namensabfrage gehört, daher gehen die
+Namensabfragen aller Apps über den verschlüsselten Weg von Datapavan und, wenn dieser nicht antwortet, über Ihr Tool.
+Nur die eigenen Servernamen Ihres Tools können unverschlüsselt an das Netzwerk gehen, wenn sonst nichts antwortet. Auf
+einem Android 10, bei dem Datapavan nicht mehr fragen kann, zu welcher App eine Verbindung gehört, gehen bis zum
+Neustart des Telefons die neuen Verbindungen aller Apps durch Ihr Tool, und die eigenen Namensabfragen des Tools gehen
+an den Resolver Ihres Netzwerks. Ist auch eine WireGuard-Konfiguration in Benutzung oder blockiert Android
+Verbindungen ohne VPN, haben die Apps im VPN von Datapavan bis dahin keine Verbindung. Apps, die Sie ausgeschlossen
+haben, gehen weiter direkt, sofern Android das nicht blockiert. Datapavan sagt das vorher.</p>
 <p>Wo das Netzwerk, in dem Sie sind, in seinen eigenen Einstellungen einen Proxy nennt (den eines WLANs oder den
 APN-Proxy eines Mobilfunknetzes) und eine App, die direkt geht, sich nicht direkt verbinden kann, verbindet Datapavan
 Advanced sie über diesen Proxy, wie Android es für Apps ohne Datapavan täte. Dieser Proxy ist eine Einstellung, die
@@ -678,13 +680,17 @@ durch sie an den DNS-Server der Konfiguration. Solange irgendeine App durch eine
 Ping jeder App und Datenverkehr, für den Android keine App nennt, durch Ihre Standardkonfiguration, worauf Datapavan
 hinweist, und warten, solange sie sich nicht öffnen lässt. Das gilt auch für Ihr lokales Netzwerk. Nur was über UDP
 dorthin gesendet wird, geht direkt, solange Sie die Apps dieser Konfiguration direkt darauf zugreifen lassen; unter
-Android 17 geht es nirgendwohin. Wo die Konfiguration ihren Server über einen Hostnamen nennt, schlägt Datapavan ihn
-auf denselben verschlüsselten Wegen nach; nur wenn keiner antwortet und „Strikter Modus“ aus ist, tut das der Resolver
-Ihres Netzwerks, der dann sehen kann, welchen Anbieter Sie nutzen, und Datapavan sagt das. Bevor diese Wege
-eingerichtet sind, etwa in den Augenblicken nach dem Start des Netzwerkteils, fragt es stattdessen den eigenen
-Resolver von Android, der Ihr Privates DNS nutzt, wo es eingeschaltet ist, und, wo Android kein Netzwerk hat, über das
-es fragen kann, den Resolver Ihres Netzwerks über unverschlüsseltes DNS. Datapavan liest einen QR-Code ohne die
-Kamera-Berechtigung: Die eigene Kamera-App des Telefons nimmt das Foto dafür auf, oder Sie wählen ein Bild.</p>
+Android 17 geht es nirgendwohin. Android 10 sagt nicht, zu welcher App eine Namensabfrage gehört, daher gehen dort die
+Namensabfragen aller Apps an den DNS-Server Ihrer Standardkonfiguration, der dann die Namen sieht, auch die Namen, die
+von Apps abgefragt werden, die Sie durch Ihr Tool zum Umgehen von Netzsperren senden. Solange dieser Server nicht
+antwortet, gehen die Namensabfragen auf den verschlüsselten Wegen von Datapavan. Wo die Konfiguration ihren Server
+über einen Hostnamen nennt, schlägt Datapavan ihn auf denselben verschlüsselten Wegen nach; nur wenn keiner antwortet
+und „Strikter Modus“ aus ist, tut das der Resolver Ihres Netzwerks, der dann sehen kann, welchen Anbieter Sie nutzen,
+und Datapavan sagt das. Bevor diese Wege eingerichtet sind, etwa in den Augenblicken nach dem Start des Netzwerkteils,
+fragt es stattdessen den eigenen Resolver von Android, der Ihr Privates DNS nutzt, wo es eingeschaltet ist, und, wo
+Android kein Netzwerk hat, über das es fragen kann, den Resolver Ihres Netzwerks über unverschlüsseltes DNS. Datapavan
+liest einen QR-Code ohne die Kamera-Berechtigung: Die eigene Kamera-App des Telefons nimmt das Foto dafür auf, oder
+Sie wählen ein Bild.</p>
 <h2 id="berechtigungen-und-wofür-sie-nötig-sind">Berechtigungen und wofür sie nötig sind</h2>
 <div class="scroll" tabindex="0" role="region" aria-label="Hinweise zum Datenschutz"><table>
 <thead><tr><th>Berechtigung</th><th>Wofür</th><th>Ab</th></tr></thead>
