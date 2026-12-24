@@ -106,6 +106,7 @@ device() {
     timeout "$seconds" adb shell "$@" </dev/null 2>&1 | tr -d '\r' || true
 }
 ping_from_shell() { device 10 "printf 'GET /ping HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n' | toybox nc -w 6 $1 $PORT"; }
+reaches_server() { grep -q pong <<<"$(ping_from_shell "$HOST")"; }
 # The app's files under no_backup and shared_prefs, as find names them from its data folder.
 files_of() {
     adb shell run-as "$PKG" sh -c "'cd /data/data/$PKG && find no_backup shared_prefs -type f 2>/dev/null'" </dev/null | tr -d '\r' | sort
@@ -185,6 +186,19 @@ setup_done "$PKG"
 printf '%s\n' "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" "<map>" "<boolean name='on' value='true' />" \
     "<boolean name='all_apps' value='false' />" "<set name='apps'>" "<string>$WORKLOAD</string>" "</set>" "</map>" >"$CHAIN_XML"
 adb exec-in "run-as $PKG sh -c 'mkdir -p /data/data/$PKG/shared_prefs && cat > /data/data/$PKG/shared_prefs/chain.xml'" <"$CHAIN_XML"
+# The phone reaches the test server before any tunnel is up: what the apps reach below then tells of the tunnel alone. On CI run
+# 51458051099 (Android 15) the emulator's Wi-Fi had carried nothing since its boot, Android having never validated it, and the
+# step after the wipe blamed the tool's way. There Wi-Fi is turned off and on once.
+if ! within 20 reaches_server; then
+    if [ "$HOST" = 10.0.2.2 ]; then
+        echo "  note: the emulator does not reach this computer's test server; its Wi-Fi is turned off and on" >&2
+        adb shell svc wifi disable </dev/null
+        sleep 3
+        adb shell svc wifi enable </dev/null
+    fi
+    within 60 reaches_server ||
+        fail "the phone does not reach this computer's test server at $HOST:$PORT with no tunnel up: its own network, not Advanced"
+fi
 clear_log
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" --es user datapavan --es password lab --ez any true >/dev/null </dev/null
 # The network screen's debug extra starts the tunnel with the user's own action, before the lock (as verify-profile.sh's
