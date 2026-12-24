@@ -85,6 +85,10 @@ import org.visadahyu.datapavan.network.sensors.SensorWatch
  * to "Log where apps connect ..." opens the network screen above this one, which stays where the user was beneath it,
  * the same app's row or its history ([MainActivity.logSwitchIntent]; the brief's point 11).
  *
+ * The sensor log's section, and over the list its two pages, "Microphone" and "Cameras" (BH2; ADR 0060): looked at each second and
+ * copied only when the log changed ([SensorsHeld]), and gone from here at each clear; a kept day is read off the main thread as a
+ * history's is. A rotation keeps which page, which day and which app was asked for, and no use.
+ *
  * The user's choice for one app, "Log where APP connects through a proxy" (the proxy record's unit C, R3), is read with
  * each snapshot and when a history opens ([readChoices]): its rows' links and its page's switch write the store
  * ([LoggedApps]) off the main thread, which has the running service hand it to the engine at once.

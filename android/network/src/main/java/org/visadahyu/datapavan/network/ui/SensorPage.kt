@@ -66,7 +66,7 @@ internal data class SensorsView(
     /** The sensor log as last read; null while it is not, and while the VPN is off. */
     val now: SensorSnapshot? = null,
     val running: Boolean = false,
-    val phone: SensorUses.Phone = SensorUses.Phone(emptyMap(), emptyMap(), 0, ZoneId.of("UTC")),
+    val phone: SensorUses.Phone = SensorUses.Phone(emptyMap(), emptyMap(), 0, ZoneId.systemDefault()),
     /** ADR 0047's "Keep nothing on this phone". */
     val profile: Boolean = false,
     val sdk: Int = Build.VERSION.SDK_INT,
