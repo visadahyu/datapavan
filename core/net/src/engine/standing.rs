@@ -1429,43 +1429,52 @@ mod tests {
         let mut draws = Draws(11);
         #[allow(clippy::cast_possible_truncation, clippy::cast_sign_loss)]
         let mut below = |n: u32| (draws.unit() * f64::from(n)) as u32;
-        for _ in 0..300 {
+        let (mut stated, mut folded) = (0, 0);
+        for history in 0..600 {
+            // Of every three, one is all strange events, one has some among a beat, and one is a beat and messages alone.
+            let strange = [100, 3, 0][history % 3];
             let full = usize::try_from(below(80)).unwrap_or(0);
             let mut list = List::new((below(700), full), below(100), 0);
-            let mut at = 1_000;
-            for _ in 0..400 {
+            let (mut at, every) = (1_000_u32, 5 + below(60));
+            for n in 0..400 {
+                let odd = below(100) < strange;
                 at = match below(20) {
-                    0 => below(5_000),
-                    1 => u32::MAX - below(3),
-                    _ => at.wrapping_add(below(90)),
+                    0 if odd => below(5_000),
+                    1 if odd => u32::MAX - below(3),
+                    _ if odd => at.wrapping_add(below(90)),
+                    _ => at.wrapping_add(every),
                 };
-                let id = below(4);
+                let id = if odd { below(4) } else { 0 };
                 match below(12) {
-                    0 => list.opened(id, at),
-                    1 => list.closed(id, at),
-                    2 => list.used(at, below(8_000)),
-                    3 => list.noted(at, below(8_000)),
-                    4 => {
-                        list.read(at);
-                    }
-                    n => {
+                    0 if odd => list.opened(id, at),
+                    1 if odd => list.closed(id, at),
+                    2 if odd => list.used(at, below(8_000)),
+                    3 if odd => list.noted(at, below(8_000)),
+                    _ if !list.knows(id) => list.opened(id, at),
+                    kind => {
                         let side = |n| if n % 2 == 0 { Side::App } else { Side::Server };
                         let sizes = [0, 28, 3_000, u64::MAX];
                         let up = sizes[usize::try_from(below(4)).unwrap_or(0)];
                         let second = Second {
                             at,
-                            up,
+                            up: if odd { up } else { 28 },
                             down: below(60).into(),
-                            first: side(n),
+                            first: side(if odd { kind } else { 0 }),
                             last: side(below(2)),
-                            acked: n > 8,
-                            noted: n == 5,
+                            acked: kind > 8,
+                            noted: kind == 5,
                         };
                         list.second(id, &second);
                     }
                 }
+                if n % 10 == 0 {
+                    stated += u32::from(list.read(at).is_some());
+                    folded += u32::from(list.head.is_some());
+                }
             }
         }
+        assert!(stated > 1_000, "{stated} readings with a statement");
+        assert!(folded > 1_000, "{folded} readings of a list that was full");
     }
 
     /// The engine as a phone runs it: seconds pass, connections carry bytes, readings tell the states.
@@ -1943,6 +1952,10 @@ mod tests {
                         shared.tell(&told(from, until, &[]));
                     }
                     told_until = until;
+                }
+                // Read at one step in four: a read of a full list is what takes this test's time.
+                if below(4) > 0 {
+                    continue;
                 }
                 let mut activity = lock(&shared.activity);
                 folded += u32::from(activity.counts.first_kept().is_some_and(Place::folded));
