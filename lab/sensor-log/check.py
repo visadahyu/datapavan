@@ -1170,13 +1170,18 @@ def phone_filter(out, raw):
     for line in raw.splitlines():
         line = line.strip()
         d = fields(line)
-        if line.startswith("sensor-session "):
-            start = int(d.get("start", "0"))
-            end = start if d.get("end", "open") == "open" else int(d["end"])
-            if any(lo <= start <= hi or lo <= end <= hi for lo, hi in spans):
+        if line.startswith(("sensor-session ", "sensor-use ")):
+            # What "Now" holds of a use joins the pieces of it, and only one with both its ends in the fixture's own is the fixture's.
+            start = int(d["start"]) if d.get("start", "").isdigit() else 0
+            end = int(d["end"]) if d.get("end", "").isdigit() else start
+            either = any if line.startswith("sensor-session ") else all
+            if any(either(lo <= edge <= hi for edge in (start, end)) for lo, hi in spans):
                 kept.append(line)
             else:
                 dropped += 1
+        elif line.startswith("sensor-beside "):
+            # No time to tell whose it is.
+            dropped += 1
         elif line.startswith("sensor-ops-grant "):
             # BH3's spike (check_ops.py): when the observer saw the grant, a time and a yes or no, outside any use.
             kept.append(line)
@@ -1677,11 +1682,17 @@ def self_test():
             f.write(f"mark manual-face {t0 + 90000} {t0 + 91000}\n")
         raw = "\n".join(obs + [f"sensor-session n=9 kind=camera key=1 start={t0 + 500000} end={t0 + 501000} candidates=other/fgs/-",
                                f"sensor-session n=10 kind=camera key=1 start={t0 + 90500} end={t0 + 90800} candidates=-",
-                               f"sensor-torch at={t0 + 900000} camera=0 state=on"])
+                               f"sensor-torch at={t0 + 900000} camera=0 state=on",
+                               f"sensor-use n=21 kind=camera sensor=1 start={t0 + 500000} end={t0 + 501000} candidates=other/fgs/-",
+                               f"sensor-use n=12 kind=camera sensor=1 start={t0 + 90500} end=- running=true candidates=-",
+                               f"sensor-use n=13 kind=camera sensor=1 start={t0 + 90500} end={t0 + 700000} candidates=other/fgs/-",
+                               f"sensor-use n=14 kind=camera sensor=1 start=- end={t0 + 90500} candidates=other/fgs/-",
+                               "sensor-beside kind=mic candidates=other/fgs/-", "sensor-now taken=1 since=1 held_ms=1"])
         phone_filter(out, raw)
         kept = open(os.path.join(out, "observer.txt")).read()
         assert "n=9 " not in kept and "n=10 " in kept and "n=1 " in kept and "sensor-torch" not in kept, kept
-        assert "sensor-filtered dropped=3" in kept, kept
+        assert "n=12 " in kept and not any(f"n={n} " in kept for n in (21, 13, 14)) and "sensor-beside" not in kept and "sensor-now " in kept, kept
+        assert "sensor-filtered dropped=7" in kept, kept
         # The phone's trace keeps the fixture's events and, within the manual case's marks, another app's, renamed.
         other = [(91000 - 0, 8, 10999, 160), (95000, 8, 10999, 160)]
         raw = struct.pack("<4sHHQQII", b"DPLT", 1, 0, t0, 0, 0, len(records) + len(other)) + body + \

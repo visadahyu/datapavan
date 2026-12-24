@@ -1304,8 +1304,8 @@ finish_observer() {
     fi
     say "the observer logged $(grep -c '^sensor-session ' "$OUT/observer.txt" || true) sessions"
     [ "$KIND" = phone-calls ] || [ "$OPS" = 1 ] || product_log
-    [ "$OPS" = 1 ] || read_pages
     [ "$KIND" = phone-calls ] || [ "$OPS" = 1 ] || drain_trace end
+    [ "$OPS" = 1 ] || read_pages
     net sensor-stop >/dev/null
     net lab-trace stop >/dev/null
 }
