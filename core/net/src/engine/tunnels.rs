@@ -3754,9 +3754,9 @@ pub(super) mod tests {
         }
     }
 
-    /// BH4: what the tun carried of a tunnelled app is in its count, a connection's and a datagram's packets by their own length, a
-    /// lookup over TCP to the network part's own DNS address too, of which the log keeps nothing; and a ping, which is nobody's. What the app
-    /// is answered without leaving, as a packet too large for the tunnel, was never placed.
+    /// BH4: what the tun carried of a tunnelled app's connection is in its count, each packet by its own length; so is a lookup over
+    /// TCP to the network part's own DNS address, of which the log keeps nothing. What the app is answered without its leaving, as
+    /// a packet too large for the tunnel, was never placed.
     #[test]
     fn what_a_tunnelled_app_moved_is_in_its_count() {
         use super::super::counted::CountedNow;
@@ -3773,22 +3773,16 @@ pub(super) mod tests {
         let (syn, parsed) = syn_packet(&shared);
         let (at, server) = (parsed.source, parsed.destination);
         let dns = SocketAddr::from((shared.addresses.dns4, 53));
-        // The app's packet to `to` into the tunnel, and the server's of the same payload back.
-        let both = |protocol: u8, to: SocketAddr, payload: &[u8]| {
+        // The app's segment to `to` into the tunnel, and the server's of the same payload back.
+        let both = |to: SocketAddr, payload: &[u8]| {
             let build = |from: SocketAddr, to: SocketAddr| {
                 let (IpAddr::V4(a), IpAddr::V4(b)) = (from.ip(), to.ip()) else {
                     unreachable!("IPv4")
                 };
                 let mut packet = Vec::new();
                 let ip = etherparse::PacketBuilder::ipv4(a.octets(), b.octets(), 64);
-                let built = if protocol == TCP {
-                    let tcp = ip.tcp(from.port(), to.port(), 2, 64_240).ack(3);
-                    tcp.write(&mut packet, payload)
-                } else {
-                    let udp = ip.udp(from.port(), to.port());
-                    udp.write(&mut packet, payload)
-                };
-                assert!(built.is_ok());
+                let tcp = ip.tcp(from.port(), to.port(), 2, 64_240).ack(3);
+                assert!(tcp.write(&mut packet, payload).is_ok());
                 packet
             };
             let mut packet = build(at, to);
@@ -3796,7 +3790,7 @@ pub(super) mod tests {
                 unreachable!("unparsed")
             };
             let mut table = lock(&shared.tunnels.table);
-            let key = (protocol, at, to);
+            let key = (TCP, at, to);
             let up = forward(&mut table, &shared, key, (&mut packet, &parsed), false);
             let Some((from, to)) = table.flows.get(&key).map(|flow| (flow.from, flow.to)) else {
                 unreachable!("no flow")
@@ -3815,7 +3809,7 @@ pub(super) mod tests {
 
         // A connection: its SYN, and 100 bytes each way with 40 of headers.
         let _ = open_tcp(&shared, (app, 1), (syn.clone(), parsed));
-        assert!(matches!(both(TCP, server, &[7; 100]), Forwarded::Sent(_)));
+        assert!(matches!(both(server, &[7; 100]), Forwarded::Sent(_)));
         let connection = shared.counted.now();
         let sent = syn.len() as u64;
         assert_eq!(received(&connection).map(|(down, _)| down), Some(140));
@@ -3825,14 +3819,12 @@ pub(super) mod tests {
         // The same to the DNS address, whose flow has no bytes for the log.
         shared.counted.clear();
         let mut lookup = syn;
-        let Ok(()) = packet::set_ends(&mut lookup, &parsed, at, dns).ok_or(()) else {
-            unreachable!("rewritten")
-        };
+        assert!(packet::set_ends(&mut lookup, &parsed, at, dns).is_some());
         let Ok(parsed) = packet::parse(&lookup) else {
             unreachable!("unparsed")
         };
         let _ = open_tcp(&shared, (app, 1), (lookup, parsed));
-        assert!(matches!(both(TCP, dns, &[7; 100]), Forwarded::Sent(_)));
+        assert!(matches!(both(dns, &[7; 100]), Forwarded::Sent(_)));
         let counted = shared.counted.now();
         assert_eq!(
             counted, connection,

@@ -194,7 +194,7 @@ impl Segments {
 
     /// Counts a packet for the app that the engine's own listener sent into the tunnel, as [`Segments::up`] counts one of the app's.
     pub(super) fn down(&self, log: &Shared, payload: usize, wire: usize) {
-        log.counted.from_listener(self.packets, (payload, wire));
+        log.counted.by_listener(self.packets, (payload, wire));
         self.answered(wire);
         if let Some(bytes) = &self.bytes {
             bytes.count_down(log, 0, wire);

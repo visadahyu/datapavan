@@ -129,7 +129,7 @@ impl Counted {
     }
 
     /// A packet of the engine's own listener's, read from the tunnel, whose sender Android counts as the network part.
-    pub(super) fn from_listener(&self, kind: Kind, (payload, length): (usize, usize)) {
+    pub(super) fn by_listener(&self, kind: Kind, (payload, length): (usize, usize)) {
         self.placed
             .fetch_add(kind.least(payload as u64, length as u64), Ordering::Relaxed);
     }
@@ -292,7 +292,7 @@ mod tests {
         let other = counted.of(Some(10_002));
         other.received(1);
         // The listener's packet of 100 bytes, with fewer headers than Android adds.
-        counted.from_listener(V4, (100, 140));
+        counted.by_listener(V4, (100, 140));
         counted.answered_nobody(84);
         let now = counted.now();
         assert_eq!(now.placed, 52 + 1_023 + V4.least(100, 140));
