@@ -250,6 +250,23 @@ else
     ok "the emulator's own resolver is not the lab's; the network part is pointed at the lab's resolver below"
 fi
 
+# The phone reaches the lab before any tunnel is up: every way failing below then tells of the network part. On CI run
+# 51555118924 Android 15's emulator had no network of its own a minute after its boot (no route in "ip rule" but the
+# tunnel's), and the first name went to the network's resolver, as it must where every way fails.
+lab_reached() {
+    local rc
+    # nc ends with 0 once the front closed, or is ended by timeout (124, or 143 as toybox says it) with the connection open.
+    rc=$(adb shell "timeout 6 toybox nc -w 3 10.0.2.2 ${FRONT_relay##*:} </dev/null >/dev/null 2>&1; echo \$?" </dev/null | tr -d '\r')
+    [ "$rc" = 0 ] || [ "$rc" = 124 ] || [ "$rc" = 143 ]
+}
+if ! within 60 lab_reached; then
+    echo "  note: the emulator does not reach the lab; its Wi-Fi is turned off and on" >&2
+    adb shell svc wifi disable </dev/null
+    sleep 2
+    adb shell svc wifi enable </dev/null
+    within 60 lab_reached || fail "the phone does not reach the lab at 10.0.2.2:${FRONT_relay##*:} with no tunnel up: its own network, not the network part: $(adb shell ip rule </dev/null | tr -d '\r' | grep -cE 'lookup (wlan|eth|radio|rmnet)') rules of a network"
+fi
+
 # The lab's tables and root in the network part's files, in place of the pack's (debug builds only).
 adb push "$WORK/data/." /data/local/tmp/dnslab >/dev/null
 adb shell run-as "$PKG" sh -c "'mkdir -p files/dnslab && cp /data/local/tmp/dnslab/* files/dnslab/'"
