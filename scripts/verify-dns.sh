@@ -274,8 +274,10 @@ expect "the network part asks the lab's resolver as the network's" "$set_resolve
 # none by a target's own DoH, whose operator would see the phone's address and every name. The count is of every app's
 # lookups since the tables were read, the way each lookup's of the check. The times are said, for what the wait costs on this
 # Android.
-own_doh() { sed -n 's/^ *dns-answers odoh [0-9]* doh \([0-9]*\) .*/\1/p' <<<"$(dump)"; }
-started_with=$(sed -n 's/^ *dns-answers odoh [0-9]* doh \([0-9]*\) .*/\1/p' <<<"$applied_dump")
+# The last such line of a dump, or of two in one text: with two numbers in it the comparison below failed as a command, and the
+# check said "ok" without having compared (CI run 51555118924).
+own_doh_in() { sed -n 's/^ *dns-answers odoh [0-9]* doh \([0-9]*\) .*/\1/p' <<<"$1" | tail -1; }
+started_with=$(own_doh_in "$applied_dump")
 [ -n "$started_with" ] || started_with=0
 took=""
 for i in 1 2 3 4 5; do
@@ -285,8 +287,10 @@ for i in 1 2 3 4 5; do
     [[ "$(way)" == "odoh lab-relay lab-target-"[ab] ]] ||
         fail "a start with old keys: name $i went by '$(way)', not by Oblivious DoH; what is held or missing: $(holds | paste -sd, -)"
 done
-[ "$(own_doh)" -le "$started_with" ] ||
-    fail "a start with old keys: $(($(own_doh) - started_with)) names went by a target's own DoH or a preset"
+own_doh=$(own_doh_in "$(dump)")
+[[ "$own_doh" =~ ^[0-9]+$ ]] || fail "a start with old keys: the dump does not say how many names went by a target's own DoH ('$own_doh')"
+[ "$own_doh" -eq "$started_with" ] ||
+    fail "a start with old keys: $((own_doh - started_with)) names went by a target's own DoH or a preset"
 ok "a start with old keys: the first names went by Oblivious DoH, none by a target's own DoH (they took$took)"
 # The precheck, once the lab is up: a failure, never a skip.
 expect "a local name through the network part reaches the lab's resolver" "$(lookup printer.home.arpa)" 192.168.1.50
@@ -717,11 +721,15 @@ a_trial() {
     tenths=${tenths%s}
     [ "$tenths" != - ] && [ "$((10#${tenths/./}))" -ge 10 ] && [ "$((10#${tenths/./}))" -lt 25 ]
 }
-# Whether both pairs and a target's own DoH are on trial together: their holds have ended, and nothing asked them since.
+# Whether the first pair and a target's own DoH are on trial together: their holds have ended, and nothing asked them since. The
+# other pair is on trial with them, or has no key and none is due: since 0.2.2 a target's key is one fetched in this run
+# (core/net/src/targetkeys.rs), target-b's cannot be fetched while its front drops everything, and a pair without a key is asked
+# nothing (CI run 51555118924, where this waited for a trial of it that could not come).
 dropped_on_trial() {
     local now
     now=$(holds)
-    grep -qx 'odoh lab-relay lab-target-a failed 0' <<<"$now" && grep -qx 'odoh lab-relay lab-target-b failed 0' <<<"$now" &&
+    grep -qx 'odoh lab-relay lab-target-a failed 0' <<<"$now" &&
+        grep -qxE 'odoh lab-relay lab-target-b (failed 0|key [1-9][0-9]*)' <<<"$now" &&
         grep -qx 'doh-target lab-target-[ab] failed 0' <<<"$now"
 }
 control=""
