@@ -3890,6 +3890,15 @@ pub(super) mod tests {
             "{}",
             counted.placed
         );
+        // Its answer, which the app's kernel counts for whoever pinged.
+        let mut reply = Vec::new();
+        let _ = etherparse::PacketBuilder::ipv4([93, 184, 216, 34], [10, 77, 0, 2], 64)
+            .icmpv4_echo_reply(7, 1)
+            .write(&mut reply, &[7; 56]);
+        let (given, later) = back(&mut lock(&shared.tunnels.table), shared, 1, reply);
+        assert!(given.is_some(), "not the app's");
+        later.run(shared);
+        assert_eq!(shared.counted.now().apps, vec![(None, 84, 84)]);
         Ok(())
     }
 

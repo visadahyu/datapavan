@@ -4037,6 +4037,18 @@ mod tests {
         Ok(())
     }
 
+    /// BH4: a segment's least is by the headers Android adds for its IP version, 52 bytes a piece or 72: 100 bytes of payload with the
+    /// smallest headers are 97 of 140 by IPv4, and 98 of 160 by IPv6.
+    #[test]
+    fn a_segments_least_is_by_its_ip_version() {
+        for (v6, length, least) in [(false, 140, 97), (true, 160, 98)] {
+            let shared = shared();
+            Segments::new(&shared, (Some(UID), v6), None).up(&shared, 100, length);
+            let counted = shared.counted.now();
+            assert_eq!((counted.placed, counted.apps[0].2), (least, length as u64));
+        }
+    }
+
     /// Unit 12b, second round: once the listener stopped listening and another was bound, here on
     /// another port, only a connection the relay holds keeps the old port, both ways, since the engine's
     /// own socket holds its ends there; a segment from the new port to it is dropped. One rewritten to

@@ -827,11 +827,16 @@ async fn the_syns_of_two_apps_on_one_port_are_each_apps_own_in_the_count() -> io
     let mut orphan = accepted(&listener).await?;
     assert!(is_reset(&mut orphan).await);
     assert_eq!(counted(&lab), (40, vec![(Some(GIVES), 0, 40)]));
-    let logged = lock(&lab.state.shared.wire).len();
-    assert_eq!(
-        logged, 0,
-        "the orphan's packets have no place at the tunnel"
-    );
+    let at_the_tunnel = lock(&lab.state.shared.wire).len();
+    assert_eq!(at_the_tunnel, 0, "the orphan's packets have no place there");
+    let logged: Vec<_> = lock(&lab.state.shared.pending_log)
+        .iter()
+        .map(|record| match record {
+            Record::Segment { bytes, .. } => *bytes,
+            Record::Lookups { .. } => [1; 4],
+        })
+        .collect();
+    assert_eq!(logged, [[0; 4]], "nor any byte in its record");
     lab.android.protects(2);
     let _own = accepted(&listener).await?;
     assert_eq!(lab.written(1).await, [(packet::SYN, NEXT)]);
