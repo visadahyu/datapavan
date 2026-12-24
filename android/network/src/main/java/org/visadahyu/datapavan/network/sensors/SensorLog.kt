@@ -521,8 +521,7 @@ internal class SensorLog(
      */
     private fun forgetCall(now: Moment) {
         val gone = { one: Called -> one.forgotten(now.elapsed) }
-        var any = view.forget(now.elapsed, since, gone)
-        for (use in uses.values + over) if (use.held?.forget(now.elapsed, since, gone) == true) any = true
+        var any = view.forget(now.elapsed, since, (uses.values + over).mapNotNull { it.held }, gone)
         if (offCalls.any(gone)) {
             any = true
             offCalls.clear()

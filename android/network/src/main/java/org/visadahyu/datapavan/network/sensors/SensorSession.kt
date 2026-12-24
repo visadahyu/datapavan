@@ -161,7 +161,10 @@ data class CallDay(
  * as one, as in the history. Nothing of it names an app as known, and nothing puts what an app sent beside it (ADR 0061, 3a).
  */
 data class SeenUse(
-    /** Its place by its beginning, from 1 since the log began or was last cleared: the screen knows a use again by it. */
+    /**
+     * By this the screen knows a use again, and which began since: its place by its beginning, from 1 since the log began or was last
+     * cleared; below nought, and no place, once its beginning is not told.
+     */
     val number: Long,
     val kind: SensorKind,
     /** A recording's audio source (`MediaRecorder.AudioSource`), as Android gives it; null for a camera. */
@@ -217,12 +220,12 @@ data class SensorSnapshot(
     /** Whether a recording runs now, and whether Android gives one of them sound; whether a camera is in use. */
     val microphone: InUse,
     val cameras: InUse,
-    /** The uses held, the oldest first; those that run among them. */
+    /** The uses held, those that run among them, in the order they began; one with no beginning stands by its end. */
     val uses: List<SeenUse>,
     /** Those of them with no time, which stand in none of [uses]. */
     val beside: List<SeenBeside>,
-    /** How many the bound dropped in the last day ([SensorLog.MAX_SESSIONS]). */
-    val dropped: Int,
+    /** How many the bound dropped of each kind in the last day ([SensorLog.MAX_SESSIONS]); none has no entry. */
+    val dropped: Map<SensorKind, Int>,
     /** The last time the screen was off, or is; null before the first, after a clear, always under the profile, and once a call that touched it is an hour past. */
     val screenOff: ScreenOffUse?,
     /** Today's uses during the phone's own calls; null under the profile, which keeps no day's count. */

@@ -350,12 +350,12 @@ class SensorLogTest {
         }
         val now = phone.now()
         assertEquals("those that are over, and the one that runs", SensorLog.MAX_SESSIONS + 1, now.uses.size)
-        assertEquals(10, now.dropped)
+        assertEquals(mapOf(SensorKind.CAMERA to 10), now.dropped)
         assertEquals("the recording still running", 1L, now.uses.first().number)
         assertTrue(now.uses.first().running)
         assertEquals("the oldest of the equally short went", 12L, now.uses[1].number)
         phone.pass(26 * 3_600_000L)
-        assertEquals("a day later none of it is told, nor how many went", 1 to 0, phone.now().let { it.uses.size to it.dropped })
+        assertEquals("a day later none of it is told, nor how many went", 1 to emptyMap<SensorKind, Int>(), phone.now().let { it.uses.size to it.dropped })
     }
 
     /** A flood of short uses pushes out no long one, by the length of the whole, and the latest show, short as they are. */

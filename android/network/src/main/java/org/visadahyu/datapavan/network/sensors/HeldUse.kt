@@ -80,8 +80,7 @@ internal class Called {
  * is there for a piece begun in the call, that it was active then, since the connections say when an app was.
  */
 internal class HeldUse private constructor(
-    /** Its place by its beginning, from 1 since the log began or was last cleared. */
-    val number: Long,
+    number: Long,
     val kind: SensorKind,
     val source: Int?,
     val camera: String?,
@@ -111,6 +110,13 @@ internal class HeldUse private constructor(
 
     constructor(number: Long, kind: SensorKind, source: Int?, camera: String?, at: Moment, by: Edge, call: Called?, asked: Asked) :
         this(number, kind, source, camera, End(at, by, call), End(), 1, arrayListOf(Part(asked, call)))
+
+    /**
+     * Its place by its beginning, from 1 since the log began or was last cleared: the order of the uses held, and how a screen knows
+     * one again. Once its beginning is forgotten it has another, below nought, which says nothing of what began before and after it.
+     */
+    var number = number
+        private set
 
     /** The calls it ran in, each with whether that was under the phone's own mode, or under one any app can set, or both. */
     private val calls = LinkedHashMap<Called, Set<InCall>>()
@@ -212,8 +218,8 @@ internal class HeldUse private constructor(
         if (part.call == null) away.add(asked.kept) else beside = (beside ?: Names()).add(undated(asked.kept))
     }
 
-    /** Forgets each call that is [over] at [now]; the log began, or was cleared, at [since]. Whether anything went. */
-    fun forget(now: Long, since: Long, over: (Called) -> Boolean): Boolean {
+    /** Forgets each call that is [over]; the log began, or was cleared, at [since], and [another] gives a number that says no place. Whether anything went. */
+    fun forget(since: Long, another: () -> Long, over: (Called) -> Boolean): Boolean {
         val touched = calls.keys.any(over) || listOf(start.call, end.call).any { it != null && over(it) } || parts.any { it.call?.let(over) == true }
         if (!touched) return false
         calls.keys.removeAll(over)
@@ -226,7 +232,7 @@ internal class HeldUse private constructor(
             parts.remove(part)
         }
         val ended = end.at?.elapsed
-        start.forget(over)
+        if (start.forget(over)) number = another()
         if (end.forget(over) && ended != null) goes = goesAt(ended, start.at?.elapsed ?: since)
         // As the history has it: with both its times, of the pieces begun away from any call alone; else of all of them.
         shown = Names(away).also { if (start.gone || end.gone) it.add(beside ?: Names()) }

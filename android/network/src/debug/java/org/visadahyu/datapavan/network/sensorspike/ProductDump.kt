@@ -30,7 +30,7 @@ internal object ProductDump {
             "sensor-calls day=${it?.day ?: "-"} recordings=${it?.recordings ?: 0} microphone_ms=${it?.microphoneMs ?: 0} " +
                 "cameras=${it?.cameras ?: 0} camera_ms=${it?.cameraMs ?: 0}"
         },
-        "sensor-now taken=${log.taken} since=${log.since} held_ms=${log.heldMs} microphone=${log.microphone} cameras=${log.cameras} dropped=${log.dropped}",
+        "sensor-now taken=${log.taken} since=${log.since} held_ms=${log.heldMs} microphone=${log.microphone} cameras=${log.cameras} dropped=${log.dropped.values.sum()}",
     ) + log.uses.map { use(it, name) } + log.beside.map { "sensor-beside kind=${kind(it.kind)} candidates=${candidates(it.inferred, name)}" }
 
     private fun use(use: SeenUse, name: (String) -> String): String {

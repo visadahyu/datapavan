@@ -48,7 +48,7 @@ class ProductDumpTest {
         )
         val log = SensorSnapshot(
             9_000, 400, 8_600, SensorSnapshot.InUse.NO, SensorSnapshot.InUse.YES, listOf(used), listOf(SeenBeside(SensorKind.CAMERA, Inferred(Basis.NO_ACCESS))),
-            5, ScreenOffUse(500, null, 1, 3, 4, 5, 2, 6), CallDay(20_000, 1, 2, 3, 4), true, false,
+            mapOf(SensorKind.CAMERA to 5), ScreenOffUse(500, null, 1, 3, 4, 5, 2, 6), CallDay(20_000, 1, 2, 3, 4), true, false,
         )
         assertEquals(
             listOf(

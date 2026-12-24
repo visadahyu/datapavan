@@ -97,7 +97,7 @@ class NowUsesTest {
         val now = phone.now()
         val use = now.uses.single()
         assertEquals(from to until, use.start!!.wall to use.end!!.wall)
-        assertEquals(500 to 0, use.pieces to now.dropped)
+        assertEquals(500 to emptyMap<SensorKind, Int>(), use.pieces to now.dropped)
         assertEquals(listOf(FIXTURE), apps(use.inferred))
         assertEquals(SensorUse.Silence.NEVER to 0L, use.silence to use.silencedMs)
     }
@@ -154,6 +154,51 @@ class NowUsesTest {
         phone.pass(2 * minute)
         assertEquals(listOf(listOf(FIXTURE), listOf(SECOND)), phone.now().uses.map { apps(it.inferred) })
         assertEquals(listOf(false, true), phone.now().uses.map { it.running })
+    }
+
+    /** The apps of all its pieces are its apps, whichever ran as each began. */
+    @Test
+    fun aUseHasTheAppsOfAllItsPieces() {
+        val phone = recorder()
+        for (app in listOf(SECOND, null, "third.recorder")) {
+            if (app != null) phone.service(app, microphone)
+            phone.pass(2 * minute)
+            phone.recordings(sound(17))
+            phone.pass(minute)
+            phone.recordings()
+            if (app != null) phone.serviceStops(app)
+            // A piece in the time between, so that the three are one use.
+            repeat(2) {
+                phone.pass(5_000)
+                phone.recordings(sound(17))
+                phone.pass(minute)
+                phone.recordings()
+            }
+        }
+        val (one, two, three) = phone.now().uses
+        assertEquals(listOf(3, 3, 3), listOf(one, two, three).map { it.pieces })
+        assertEquals(listOf(setOf(FIXTURE, SECOND), setOf(FIXTURE), setOf(FIXTURE, "third.recorder")), listOf(one, two, three).map { apps(it.inferred).toSet() })
+        phone.pass(5 * minute)
+        assertEquals("settled, they are the same", listOf(one, two, three).map { apps(it.inferred).toSet() }, phone.now().uses.map { apps(it.inferred).toSet() })
+    }
+
+    /** Of two that end beside each other one goes on in what follows, and the other in nothing: before it is settled as after. */
+    @Test
+    fun whatIsShownBeforeItIsSettledIsWhatIsSettled() {
+        val phone = recorder()
+        phone.recordings(sound(17), sound(18))
+        phone.pass(minute)
+        phone.recordings(sound(18))
+        phone.pass(100)
+        phone.recordings()
+        phone.pass(200)
+        phone.recordings(sound(19))
+        phone.pass(3_000)
+        fun lengths() = phone.now().uses.map { it.pieces to it.lengthMs }
+        val before = lengths()
+        assertEquals(listOf(2 to null, 1 to minute + 100), before)
+        phone.pass(5 * minute)
+        assertEquals(before, lengths())
     }
 
     /** Under the profile too, though nothing is handed over there; nor when it is turned off. */
@@ -335,7 +380,7 @@ class NowUsesTest {
         phone.until("2026-12-23T04:00:00")
         phone.recordings()
         phone.until("2026-12-23T07:00:00")
-        val (late, exactly, night) = phone.now().uses
+        val (exactly, late, night) = phone.now().uses
         assertEquals("ten minutes after it", at("2026-12-22T22:50:00"), exactly.start?.wall)
         assertEquals("within ten minutes of the call", null to at("2026-12-22T23:49:59"), late.start to late.end?.wall)
         assertEquals(at("2026-12-23T02:00:00") to at("2026-12-23T04:00:00"), night.start?.wall to night.end?.wall)
@@ -442,8 +487,11 @@ class NowUsesTest {
             phone.mode(IN_CALL)
             phone.recordings(sound(17))
             phone.call()
-            while (phone.now().uses.first().start != null) phone.pass(1_000)
-            return phone.elapsed - begun
+            repeat(4 * 3_600) {
+                if (phone.now().uses.first().start == null) return phone.elapsed - begun
+                phone.pass(1_000)
+            }
+            return -1
         }
         assertEquals("the normal mode", 10 * minute + hour, gone {
             pass(10 * minute)
@@ -463,6 +511,16 @@ class NowUsesTest {
             pass(10 * minute - 4_000)
             recordings(sound(17))
             pass(20 * minute)
+            mode(NORMAL)
+        })
+        assertEquals("that, with the normal mode five minutes later", 10 * minute + 3_000 + hour, gone {
+            pass(1_000)
+            mode(IN_COMMUNICATION)
+            pass(3_000)
+            recordings(sound(17), sound(90, VOICE_COMMUNICATION))
+            pass(10 * minute - 4_000)
+            recordings(sound(17))
+            pass(5 * minute)
             mode(NORMAL)
         })
         assertEquals("no sign", 1_000 + hour, gone {
@@ -673,6 +731,40 @@ class NowUsesTest {
         listed.clear()
     }
 
+    /**
+     * One whose beginning is not told stands by its end, and its number says no place: between what began before and after it, it would
+     * date the call as its time did.
+     */
+    @Test
+    fun aUseWithNoBeginningStandsByItsEnd() {
+        val phone = recorder()
+        phone.until("2026-12-22T08:00:00")
+        phone.camera("0", inUse = true)
+        phone.pass(minute)
+        phone.camera("0", inUse = false)
+        phone.pass(hour)
+        phone.mode(IN_CALL)
+        phone.recordings(sound(17))
+        phone.pass(minute)
+        phone.mode(NORMAL)
+        phone.pass(hour / 2)
+        phone.camera("0", inUse = true)
+        phone.pass(minute)
+        phone.camera("0", inUse = false)
+        assertEquals(listOf(SensorKind.CAMERA, SensorKind.MICROPHONE, SensorKind.CAMERA), phone.now().uses.map { it.kind })
+        phone.until("2026-12-22T20:00:00")
+        phone.recordings()
+        phone.pass(minute)
+        val now = phone.now().uses
+        assertEquals(listOf(SensorKind.CAMERA, SensorKind.CAMERA, SensorKind.MICROPHONE), now.map { it.kind })
+        assertEquals("the numbers of what began before and after it are left as they are", listOf(1L, 3L, -1L), now.map { it.number })
+        phone.mode(IN_CALL)
+        phone.camera("1", inUse = true)
+        phone.mode(NORMAL)
+        phone.pass(hour)
+        assertEquals("one that runs stands last", listOf(1L, 3L, -1L, -2L), phone.now().uses.map { it.number })
+    }
+
     /** The numbers are the order's alone. */
     private fun numbered(view: SensorSnapshot) = view.uses.mapIndexed { i, use -> use.copy(number = i.toLong()) }
 
@@ -776,7 +868,7 @@ class NowUsesTest {
             assertEquals(1 to 1, phone.now().let { it.uses.size to it.beside.size })
             val gone = mutableListOf<Long>()
             for (what in listOf<(SensorSnapshot) -> Int>({ it.beside.size }, { it.uses.size })) {
-                while (what(phone.now()) > 0) phone.pass(minute)
+                for (i in 1..3_000) if (what(phone.now()) > 0) phone.pass(minute)
                 gone += (phone.wall - at("2026-12-23T00:00:00")) / minute
             }
             gone

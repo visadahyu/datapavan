@@ -13,13 +13,17 @@ internal class HeldUses {
     private val over = ArrayList<HeldUse>()
     private val beside = ArrayList<Beside>()
 
-    /** How many the bound dropped, by the hour of the time since the phone started. */
-    private val dropped = HashMap<Long, Int>()
+    /** How many the bound dropped of each kind, by the hour of the time since the phone started. */
+    private val dropped = HashMap<Pair<Long, SensorKind>, Int>()
+
+    /** The last number given to a use whose beginning was forgotten. */
+    private var another = 0L
 
     fun clear() {
         over.clear()
         beside.clear()
         dropped.clear()
+        another = 0
     }
 
     /** [use] is over, and goes on in no other. */
@@ -35,8 +39,9 @@ internal class HeldUses {
      * flood of short ones pushes out no long one, and the latest show whatever their length.
      */
     private fun drop(now: Long) {
-        over.remove(over.subList(0, over.size - SensorLog.RECENT_SESSIONS).minBy { it.length })
-        dropped.merge(now / HOUR_MS, 1, Int::plus)
+        val shortest = over.subList(0, over.size - SensorLog.RECENT_SESSIONS).minBy { it.length }
+        over.remove(shortest)
+        dropped.merge(now / HOUR_MS to shortest.kind, 1, Int::plus)
     }
 
     private fun putBeside(use: HeldUse, now: Long) {
@@ -45,24 +50,24 @@ internal class HeldUses {
         val same = beside.find { it.kind == use.kind && it.goes == goes && most(it.names.inferred()) == most(names) }
         if (same != null) same.names.add(names)
         else if (beside.size < SensorHistory.MOST_APPS) beside += Beside(use.kind, goes, Names().add(names))
-        else dropped.merge(now / HOUR_MS, 1, Int::plus)
+        else dropped.merge(now / HOUR_MS to use.kind, 1, Int::plus)
     }
 
-    /** Forgets each call that is [gone] at [now] ([HeldUse.forget]); whether anything went. */
-    fun forget(now: Long, since: Long, gone: (Called) -> Boolean): Boolean {
-        val touched = over.filter { it.forget(now, since, gone) }
-        for (use in touched) if (use.noTime) {
-            over.remove(use)
-            putBeside(use, now)
-        }
-        return touched.isNotEmpty()
+    /** Forgets each call that is [gone] at [now], of these uses and of the [live] ones ([HeldUse.forget]); whether anything went. */
+    fun forget(now: Long, since: Long, live: List<HeldUse>, gone: (Called) -> Boolean): Boolean {
+        val (touched, others) = over.partition { it.forget(since, { --another }, gone) }
+        // One with no beginning stands no more where it began.
+        over.clear()
+        over += (touched.filterNot { it.noTime } + others).sortedBy { it.number }
+        touched.filter { it.noTime }.forEach { putBeside(it, now) }
+        return live.count { it.forget(since, { --another }, gone) } + touched.size > 0
     }
 
     /** What ended a day ago goes, whether or not it still has its end. */
     fun expire(now: Long): Boolean {
         val uses = over.removeAll { (it.goes ?: it.end.at?.elapsed?.plus(HeldUse.DAY_MS) ?: Long.MAX_VALUE) <= now }
         val names = beside.removeAll { it.goes <= now }
-        val counts = dropped.keys.removeAll { now / HOUR_MS - it > 24 }
+        val counts = dropped.keys.removeAll { (hour, _) -> now / HOUR_MS - hour > 24 }
         return uses || names || counts
     }
 
@@ -72,16 +77,21 @@ internal class HeldUses {
     /** The questions its uses still wait for. */
     fun asked(): List<Asked> = over.flatMap { it.asked() }
 
-    /** What a screen is shown of these and of the [live] ones, at [now], the log having begun or been cleared at [since]. */
-    fun seen(now: Moment, since: Long, live: List<Pair<HeldUse, Boolean>>): Triple<List<SeenUse>, List<SeenBeside>, Int> {
+    /**
+     * What a screen is shown of these and of the [live] ones, at [now], the log having begun or been cleared at [since]: in the order
+     * they began, one with no beginning by its end, and one that has neither yet last.
+     */
+    fun seen(now: Moment, since: Long, live: List<Pair<HeldUse, Boolean>>): Triple<List<SeenUse>, List<SeenBeside>, Map<SensorKind, Int>> {
         val wide = now.elapsed - since >= HeldUse.WIDE_MS
-        val (cards, others) = (over.map { it to false } + live).sortedBy { it.first.number }.partition { (use, _) -> tells(use, now.elapsed, since) }
+        val order = compareBy<Pair<HeldUse, Boolean>>({ (use, _) -> (use.start.at ?: use.end.at ?: now).elapsed }, { it.first.number })
+        val (cards, others) = (over.map { it to false } + live).sortedWith(order).partition { (use, _) -> tells(use, now.elapsed, since) }
         val apps = LinkedHashMap<Pair<SensorKind, String>, Names>()
         // A use that runs is in no such list: its page has it as in use now once it may say so.
         val timeless = if (wide) beside.map { it.kind to it.names.inferred() } + others.filterNot { it.first.running }.map { it.first.kind to it.first.undated } else emptyList()
         for ((kind, names) in timeless) apps.getOrPut(kind to most(names)) { Names() }.add(names)
         val told = apps.entries.sortedWith(compareBy({ it.key.first }, { it.key.second })).map { (key, names) -> SeenBeside(key.first, names.inferred()) }
-        return Triple(cards.map { (use, silenced) -> shown(use, silenced, now) }, told, dropped.values.sum())
+        val counts = SensorKind.entries.associateWith { kind -> dropped.entries.sumOf { (of, count) -> if (of.second == kind) count else 0 } }.filterValues { it > 0 }
+        return Triple(cards.map { (use, silenced) -> shown(use, silenced, now) }, told, counts)
     }
 
     /** When the view next changes by the time alone, after [now]: what [seen] tells only from then on, or no longer. */
