@@ -36,10 +36,9 @@
 use super::activity::{Force, Mark, NO_SECOND, Of, Piece};
 use super::{Counters, DnsUse, Ech, Flow, LOG_DELAY, NamedBy, Outcome, Shared, Via, lock};
 use crate::log;
-use crate::packet::{self, TCP};
+use crate::packet;
 use crate::states::Placed;
 use std::collections::{HashMap, VecDeque};
-use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -419,13 +418,6 @@ impl Lookups {
     }
 }
 
-/// Whether two flows' ends are the same, out of line: [`Shared::tcp_flow_of`] compares two of them per live flow,
-/// each an inlined copy of `SocketAddr`'s comparison otherwise (the forwarder's size pass).
-#[inline(never)]
-fn same(a: (SocketAddr, SocketAddr), b: (SocketAddr, SocketAddr)) -> bool {
-    a == b
-}
-
 impl Shared {
     /// The wall clock now, for the log, once every open segment and each app's lookups are cut at the
     /// quarter hours it passed since the last cut, back or forward ([`cut`]). Every path that counts a
@@ -671,21 +663,6 @@ impl Shared {
         if self.settle_relayed(id, Some(outcome), None) {
             self.finish_closed(id);
         }
-    }
-
-    /// The live TCP flow from the app's end `app` to `destination`, the latest such: the forwarder's stage knows a
-    /// flow by its ends, its number made only once its SYN was answered (the proxy record's forwarder).
-    #[cold]
-    #[inline(never)]
-    pub(super) fn tcp_flow_of(&self, app: SocketAddr, destination: SocketAddr) -> Option<u64> {
-        lock(&self.live)
-            .iter()
-            .filter(|(_, live)| {
-                live.flow.protocol == TCP
-                    && same((live.flow.app, live.flow.destination), (app, destination))
-            })
-            .map(|(id, _)| *id)
-            .max()
     }
 
     /// The forwarded flow `id` named by its first `Host`, `name` in the form names compare, which Datapavan's own

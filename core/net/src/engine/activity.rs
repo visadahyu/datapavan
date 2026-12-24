@@ -2782,7 +2782,7 @@ pub(super) mod tests {
             ..ProxySetting::default()
         });
         let site = SocketAddr::from(([192, 0, 2, 80], 443));
-        assert!(first.shared.tool_target(site).is_some());
+        assert!(first.shared.tool_target(Some(UID), site).is_some());
         let tied = Flow {
             destination: site,
             ..flow(1, Some(TOOL))

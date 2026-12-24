@@ -7,6 +7,10 @@
   additions", to the coordinator's proposal; the section "Amended by the maintainer on 2026-12-22").
 - Amended on 2026-12-23, with ADR 0034's amendment of that day by the maintainer: the engine keeps the old tunnel open for a second after
   a swap, since its close had netd destroy the apps' connections (unit 12b).
+- Amended by the maintainer on 2026-12-23: what an app sends on a port that another app let go keeps to its own way (the section
+  "A port an app lets go", at the end).
+- Amended on 2026-12-24: what an app sends over UDP where it goes nowhere is asked about as often as what is carried ("Android is
+  asked again").
 - Date: 2026-11-12
 
 ## Context
@@ -342,8 +346,9 @@ maintainer is recorded).**
   tunnel's DNS address, asks Android again whose socket sent it when the app was silent for a second
   (`Limits::udp_reask`), or thirty seconds after Android last named it. The datagram waits for the answer, off the
   event loop: about 3 ms on the Galaxy A40, 11 ms in deep idle (the engine spike of 2026-11). Linux hands out a
-  free port at random among about 28,000, so a port rarely comes back to another app within a second. Rarely is not
-  never, for an app that closes its socket at once: in the handover check's run 51192420202, one of 132,498 datagrams from
+  free port at random among about 28,000, so by chance a port rarely comes back to another app within a second; it need
+  not come by chance, though ("A port an app lets go", 2026-12-23, below). Rarely is not
+  never by chance either, for an app that closes its socket at once: in the handover check's run 51192420202, one of 132,498 datagrams from
   sockets closed as soon as they had sent left directly, from Datapavan's own port, though its app goes through the tool; it
   came as the tunnel was set up again, so Android was asked late. By Android's code it names whoever holds the port when it is
   asked; that this was so here is reasoned, not shown. The cost is
@@ -498,11 +503,12 @@ maintainer is recorded).**
     leaves the old app's way, and is logged under it, until Android is next asked. That is at the new app's
     first silence of a second, at most thirty seconds after Android last named the old app, or at any answer
     about the socket, which then names the new app. In the ninth review's probe, with `udp_reask` at 100 ms, a
-    handover 2 s into such a stream sent 47 of the new app's next 71 datagrams directly. It is accepted because
-    such a handover needs the old app to close its socket and the new app to be given that very port, one of
-    about 28,000 handed out at random, within a second of the old app's last datagram; and the only way to
-    narrow it, asking Android for every datagram, costs a Binder call each, about 3 ms on the Galaxy A40: fifty a
-    second for a call's 20 ms packets. Likewise a datagram that no answer took for its app as it came, whose only
+    handover 2 s into such a stream sent 47 of the new app's next 71 datagrams directly. *Corrected on 2026-12-23: it
+    was accepted here because it comes by chance, one port of about 28,000 within a second. That was wrong: it need
+    not come by chance. Nor was the bound of thirty seconds true through `WireGuard`, where a flow that never
+    paused was never asked about again, nor was TCP free of it. What was done, and what stays open, is below, "A port an
+    app lets go".* Asking Android for every datagram would close it, and costs a Binder call each, about 3 ms on the
+    Galaxy A40: fifty a second for a call's 20 ms packets. Likewise a datagram that no answer took for its app as it came, whose only
     answers near it all came after a handover that fell between it and them: no answer can tell it. One that
     waits, taken for its app as it came, by the newest answer or the stream since it, is told by that, and
     dropped (tenth review, minor 1).
@@ -2404,6 +2410,7 @@ the log's row.
 | UDP mappings: idle end (120 s), quiet (5 s), asking Android again (1 s, and every 30 s), the contest (5 s), Android's answers near datagrams | `udp.rs`, `whose.rs` | Monotonic | A mapping idle across the night stays, as the app's socket does; no app opens or closes a socket while the phone sleeps, so time awake is the time in which a port can change hands | None | None | Correct as it is |
 | Waits: a TCP connect (60 s), a tool's handshake, lookups through the tool, connections kept to its resolvers, the tunnel's write in a swap (200 ms), the listener's pauses, a reset's drain (2 s), pings (idle 10 s, quiet 2 s), fragments (5 s) | `upstream.rs`, `chain.rs`, `lookups.rs`, `kept.rs`, `tun.rs`, `tcp.rs`, `echo.rs`, `fragments.rs`, `engine.rs` | Monotonic (tokio or `Instant`) | A wait lasts longer in real time, as the kernel's own retransmission timers do | None | None: nothing is recorded from them | Correct as it is |
 | The window of an app's own proxy's first hop in "Now" (ADR 0052, decision 8) | `now.rs`, `logbook.rs` (`finish*`) | `CLOCK_BOOTTIME` | Ten minutes asleep are ten minutes | None | A first hop shown for ten minutes after its connection ends | Correct as it is: on `CLOCK_BOOTTIME` from the start (the proxy record, unit A) |
+| The Oblivious DoH targets' keys: the wait for one (2 s), when a failed fetch is made again (15 s to an hour), how old a key is when its target refuses it (10 min), the minutes and the 4 hours a fetch waits while another pair carries the names (ADR 0042, point 5) | `targetkeys.rs`, `engine/resolver.rs` | `CLOCK_BOOTTIME` | A night asleep is a night: targets change their keys meanwhile | None | On the monotonic clock, a key fetched in the evening and refused in the morning would count as refused at once, and names would go 15 s or more by a way that sees address and name | On `CLOCK_BOOTTIME` since 2026-12-23, before its first release |
 | The owner rule's model, and the tests' own waits | `whose/model.rs`, tests | Monotonic | Test only | Test only | None | Test only |
 
 - **Tests.** The log's: ADR 0037's note of the same day. The caches': an answer kept for five minutes answers for
@@ -2523,3 +2530,83 @@ all for an app left out later.
 emulator's own capture what left the virtual phone. Nothing may leave while the tunnel is left alone, while the same list
 is asked for again and while narrower networks are met, and the next start must have the narrowest; what the other setups,
 a killed process and an update of Advanced let out is measured.
+
+## Amended by the maintainer on 2026-12-23: a port an app lets go
+
+Decided by the maintainer on 2026-12-23, for 0.2.2, after one audit of the design. Drafted with AI help.
+
+**What was wrong.** The engine knows a connection, and a UDP way, by its two ends. When an app closes its socket, Android may
+give its port to another app, whose packets then have the same two ends. Unit 9 accepted that for UDP, for a time, because
+it came by chance. An app can bring it about too. What an app sent through the tool or a `WireGuard` configuration sends to a
+server could then leave by the way of the app that had the port before: the server saw the phone's own address. In the network
+lab, before this:
+- **TCP:** an app that closed its socket before its server had answered left its connection behind in the engine, for ten
+  minutes at most. The next app's whole connection went by it, still after a minute.
+- **TCP through `WireGuard`:** a flow that had closed took the next connection's data for thirty seconds more.
+- **UDP:** near 1,380 datagrams in 29.5 s left directly, also of an app whose UDP should go nowhere. After an app that goes
+  through `WireGuard` there was no end to it while the datagrams came without a pause.
+
+**TCP: whose a SYN is.** The engine keeps the first sequence number of the SYN that began a connection.
+- **The same number** is that SYN sent again: Linux repeats it, also where the first one carried data (TCP Fast Open).
+- **Another number** is another socket's. Linux makes the number from a keyed hash of the two ends and a clock of 64 ns, so
+  that no app can aim at another's.
+- **A connection still waiting for its server** gives way to it at once, and the server is asked anew. What it costs:
+  such an attempt can begin again, until its server has answered.
+- **One whose server has answered, or whose relay is over,** stays until Android has said whose the ends are now. It
+  ends where that is another app, or no app Android can name, or the app goes another way now. That question is needed
+  because the app before may be alive, and its live connection must not end by another socket's SYN. For the same app by
+  the same way the SYN goes on in the connection, as before; but where the engine's listener was lost since, as when the
+  tunnel is set up again, it ends, and the SYN begins one of its own: the old listener's port may be another app's. The
+  questions out at once are bounded with the connections that wait (`Limits::tcp_waiting`): a SYN beyond them is dropped,
+  and its app sends it again.
+- **Through `WireGuard`, one that has closed,** by a FIN each way or a reset, gives way to any SYN at once, with no question:
+  what is lost by that is at most the tail of a connection that is over.
+- **One the relay holds** is the engine's own socket's to answer, as before. The relay now also ends when the app's kernel
+  resets an app's socket that had closed its side, where the server keeps its own side open; and from an app's reset on, the
+  next SYN is taken as after the relay's end, so that nothing waits for the relay's task to run.
+- **Before the relay has a connection,** the kernel's answer to the listener's SYN-ACK, a reset with no acknowledgement
+  numbered one past the SYN, ends it at once: nobody was left to open it. An app's own reset does not, since what the app
+  sent before it is still to be read.
+- **Another socket's end is not the connection's.** Through `WireGuard` the engine reads the ends of a connection from
+  the segments that pass, and a live one could end some time after a reset on its ends that was not its own, in 0.2.1
+  too: such as the kernel's for what came late for the socket before, where it is read behind the server's answer (the
+  engine's own test). Now a reset or FIN whose number is behind what the server has acknowledged is not counted, and the
+  app's next segment takes a reset back. What is left: a connection whose app is silent afterwards can, in rare cases,
+  still end by another socket's reset or FIN; nothing of it leaves another way.
+
+**The connection that gave way.** Its server may still answer. What left the phone for it is then recorded under its own app,
+or under no app where Android's answer came too late to be its own. Its server is reset.
+It says nothing to the two ends, frees nothing of the next connection, and keeps its place in its app's share until its
+server answered or was given up, so that an app that opens and closes in a loop fills its own share alone.
+
+**UDP through `WireGuard`: the same rule as elsewhere for what an app sends.** What only comes in from the server asks
+nothing there, unlike on the direct path (unit 9): it reaches whoever holds the port, and keeps the flow open. The
+tunnels' table keeps one record (`whose::Record`) for each app socket, read by all its flows, where each flow had a
+pause of its own and no other bound.
+- **The window is the direct path's:** a second after Android last named the app, or a stream without such a pause, for thirty
+  seconds after the question.
+- **The pause is the socket's.** A socket with a hundred peers, each sent to every two seconds, asks once in thirty seconds.
+  Before, each flow asked after a pause of its own: in a trial with twenty such peers, 196 questions for 196 datagrams, which
+  on Android 10 cost a descriptor each (ADR 0066).
+- **An answer counts for every flow of the socket,** on the direct path and in the tunnels alike, whichever of them asked: one
+  that names another app ends them all.
+- **A lookup** takes only an answer asked since it came, or since the first one that waits before it, as unit 9 has it.
+
+**What stays open:**
+- **UDP's window.** What the next app sends to a server the app before also used may go by that app's way, and stand under its
+  name, for thirty seconds at most after Android last named the app before. Closing it needs more than
+  Android's answer, read on each version of Android first.
+- **Two sockets on one port** are not told apart; answers that differ end each other's flows, through `WireGuard` now as on
+  the direct path.
+- **The same app on the same two ends** within thirty seconds of its last connection's end finds that connection still
+  lingering, as before, and its first try is cut.
+- **An answer that comes after the port changed hands** is not used for the connection before, where the engine can tell; in
+  the few milliseconds before the next app's SYN it cannot.
+- **Not seen on a phone.** The network lab uses the kernel of the computer it runs on.
+
+**Checks.** The engine's own tests (`engine/taken.rs`, `nat.rs`, and in `tunnels.rs` and `whose.rs`) and the network lab
+(`core/net/tests/netlab.rs`, `a_taken_port_` and `a_taken_tcp_port_`) hold the rules, each tried with a mutant that breaks it. The lab plays the cases with real sockets on one port. Over TCP: an app that left before its server answered, through each way;
+one that `WireGuard`'s server refused; one that reset its connection, directly and by the tool; one that closed only its
+side, or whose server closed first, directly; and what an app sent before its own reset. Over UDP: the window after each way, and a
+hundred peers of one socket. Over IPv6: the app that left, the refusal, and the window between the direct way and
+`WireGuard`; the rest is IPv4 alone.

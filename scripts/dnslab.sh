@@ -27,8 +27,10 @@
 #                                         FRONT: relay target-a target-b doh dot portal resolver resolver-dot;
 #                                         MODE: pass, drop, reset, reset-sni NAME, block (dot, resolver-dot),
 #                                         inject (resolver) (scripts/dnslab/py/censor.py says what each does)
-#   scripts/dnslab.sh rotate              restarts target-a (odoh-rs), which makes a new key at each start, and waits
-#                                         until it serves configs other than before (the key rotation's check)
+#   scripts/dnslab.sh rotate [both]       gives target-a (odoh-rs) a new key, and target-b with both, and waits until each
+#                                         serves configs other than before and answers through the relay with them. After
+#                                         `data` it makes the written keys old, as a data pack's are a day later: data
+#                                         alone writes the targets' keys of that moment, which no phone has at a start
 #   scripts/dnslab.sh portal open|captive
 #   scripts/dnslab.sh counts              what the censor saw, per front
 #   scripts/dnslab.sh log SERVICE         a backend's query log (target-a, target-b, doh, dot, resolver), or any
@@ -496,39 +498,46 @@ selftest() {
     fi
 }
 
-# Restarts target-a, whose key is new at each start, and waits until it serves other configs (W8's fix round, review
-# S-M1: the emulator check's key rotation), then until a query through the relay with the new key answers, at most ten
-# tries a second apart: the relay's way to the restarted target is made again before the check's lookup, so that the
-# network part's query with the key of before meets target-a's 401 as promptly as before the restart, not after the
-# hedge to the other pair has answered (CI run 50458609334, Android 10; scripts/verify-dns.sh, step 10).
-rotate() {
-    need_running
-    local before after
-    before=$(odoh configs --ca "$CA" --connect "127.0.0.1:$(port_of target-a)" --host target-a.dnslab.test)
-    "${compose[@]}" restart target-a >/dev/null 2>&1
+# Gives target $1 a new key, and waits until it serves other configs (W8's fix round, review S-M1: the emulator check's key
+# rotation), then until a query through the relay with the new key answers with its address $2, at most ten tries a second
+# apart: the relay's way to the restarted target is made again before the check's lookup, so that the network part's query
+# with the key of before meets the target's 401 as promptly as before the restart, not after the hedge to the other pair
+# has answered (CI run 50458609334, Android 10; scripts/verify-dns.sh, step 10). target-a makes a new key at each start;
+# target-b's comes from a seed, so it gets another first (scripts/dnslab/compose.yaml).
+new_key() {
+    local service=$1 probe=$2 before after
+    before=$(odoh configs --ca "$CA" --connect "127.0.0.1:$(port_of "$service")" --host "$service.dnslab.test")
+    [ "$service" != target-b ] || openssl rand -hex 32 | "${compose[@]}" exec -T target-b tee /seed >/dev/null
+    "${compose[@]}" restart "$service" >/dev/null 2>&1
     for _ in $(seq 1 30); do
-        after=$(odoh configs --ca "$CA" --connect "127.0.0.1:$(port_of target-a)" --host target-a.dnslab.test 2>/dev/null || true)
+        after=$(odoh configs --ca "$CA" --connect "127.0.0.1:$(port_of "$service")" --host "$service.dnslab.test" 2>/dev/null || true)
         if [[ "$after" =~ ^[0-9a-f]+$ ]] && [ "$after" != "$before" ]; then
-            say "== target-a serves a new key"
+            say "== $service serves a new key"
             for _ in $(seq 1 10); do
-                if odoh_query target-a --configs "$after" 2>/dev/null | grep 'a=10.53.1.1$' >/dev/null; then
-                    say "== target-a answers through the relay with its new key"
+                if odoh_query "$service" --configs "$after" 2>/dev/null | grep "a=$probe\$" >/dev/null; then
+                    say "== $service answers through the relay with its new key"
                     return
                 fi
                 sleep 1
             done
-            say "!! target-a did not answer through the relay with its new key"
+            say "!! $service did not answer through the relay with its new key"
             exit 1
         fi
         sleep 1
     done
-    say "!! target-a did not come back with a new key"
+    say "!! $service did not come back with a new key"
     exit 1
+}
+
+rotate() {
+    need_running
+    new_key target-a 10.53.1.1
+    [ "${1:-}" != both ] || new_key target-b 10.53.2.2
 }
 
 case "${1:-}" in
     up) up ;;
-    rotate) rotate ;;
+    rotate) case "${2:-}" in "" | both) rotate "${2:-}" ;; *) say "usage: $0 rotate [both]"; exit 2 ;; esac ;;
     fronts) need_running; print_fronts ;;
     data) [ -n "${2:-}" ] || { say "usage: $0 data DIR"; exit 2; }; data "$2" ;;
     censor)

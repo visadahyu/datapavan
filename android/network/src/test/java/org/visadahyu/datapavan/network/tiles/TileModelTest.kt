@@ -5,11 +5,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.network.TunnelState
+import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.summary.Summary
 
 /** The two tiles' rules (W9, part 2): state and subtitle, locked and unlocked, with and without the profile; the taps. */
 class TileModelTest {
-    private val line = Summary.Line.TenMinutes(apps = 3, bytes = 2_100_000)
+    private val line = Summary.Line.TenMinutes(NowRows.Senders(apps = 3, bytes = 2_100_000))
 
     private fun facts(
         running: Boolean = true,

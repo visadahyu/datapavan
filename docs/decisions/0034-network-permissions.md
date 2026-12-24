@@ -592,6 +592,12 @@ by a second reading). The network part asked Android for no start either (`START
   - So the job runs in a process of its own, `:returns`, which holds nothing else and lives for the job alone; a binding by the app
     itself makes the other good again. **That helps from Android 12 on.** On 10 and 11 the mark is the whole app's, so that one given
     up has no job at all until something is started for its user, as by opening it.
+- **On a phone** (2026-12-24, a Samsung Galaxy A40 with Android 11, the lab's build of 0.2.2, `am crash` in place of a kill, which that phone
+  refuses the app's own shell): the tunnel was away for 2.4 and 2.5 s after a crash, with every name as before, and for 12.2 s around an
+  update. A crash before onboarding was done brought it back with every app held, which the screen says. A second crash within a minute
+  had Android show its own window, "keeps stopping"; while that stood, the engine went on carrying. Once it was closed Android planned no
+  restart, and the job of twenty minutes did what it is for: 17 min 58 s after the end it showed the notice and brought the tunnel back,
+  in Android 11 too, whose mark on a process given up would have stopped it: this one had not been given up. "Now" said each time and why.
 - **After the user's Off and On at once:** the stop ended the service with the start that waited, and the tunnel stayed off (seen on
   Android 10 in the same run). A stop now ends only the starts it has seen.
 - Neither needs a permission, a foreground service or an exported component.
@@ -700,7 +706,8 @@ A restart of the phone changes nothing: without always-on the tunnel stays off, 
 
 **At most three starts in a row,** each about a second after the death. A row ends when the user or
 Android's always-on VPN starts the tunnel, or when it ran for ten minutes. After the third the tunnel stays off, and one
-notification says that Datapavan's VPN is off and that no app's traffic goes through it until the user turns it on.
+notification says that Datapavan's VPN is off and that every app goes to the internet directly meanwhile, unless Android blocks
+connections without a VPN.
 
 **Whatever happens, a tunnel that was meant to run and is off is said.** The same notification is the first thing a process does
 that Android makes again after a death, before it opens anything that could end it once more. Before the first start in a row it

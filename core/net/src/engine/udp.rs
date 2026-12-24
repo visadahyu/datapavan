@@ -500,13 +500,18 @@ struct PeerWay {
 }
 
 impl PeerWay {
-    /// The way to `destination` for a mapping that leaves by `exit`: through the tool, by the name
-    /// behind a stand-in or by the address itself. `None` for a stand-in the map no longer holds.
-    fn toward(shared: &Shared, exit: &Exit, destination: SocketAddr) -> Option<Self> {
+    /// The way to `destination` for a mapping of the app `uid` that leaves by `exit`: through the tool, by the name
+    /// behind a stand-in or by the address itself. `None` for a stand-in the map no longer holds, and for another app's.
+    fn toward(
+        shared: &Shared,
+        exit: &Exit,
+        uid: Option<u32>,
+        destination: SocketAddr,
+    ) -> Option<Self> {
         if let Exit::Direct = exit {
             return Some(Self::direct(destination));
         }
-        let target = shared.tool_target(destination)?;
+        let target = shared.tool_target(uid, destination)?;
         Some(Self::through_tool(target))
     }
 
@@ -3577,7 +3582,7 @@ fn gated(
         }
         return gate.entry.map_or(Gated::Pass(Vec::new()), Gated::Refuse);
     }
-    if let (Some(entry), Some(uid)) = (gate.entry, uid) {
+    if let (Some(entry), Some(uid)) = (gate.entry, shared.blocked_as(uid)) {
         if shared.still_blocks(uid, entry) {
             gate.refused = true;
             gate.recorded = true;
@@ -3817,30 +3822,31 @@ async fn into_tunnel(
     (tun, shared, flows, _): Context<'_>,
 ) {
     let taken = shared.tunnels.admits(t, key, shared);
-    let waiting: Vec<Vec<u8>> = {
+    let (waiting, asked) = {
         let mut table = lock(flows);
         if taken && table.asks_anew(key) {
             return;
         }
         let settled = table.settle(key, uid, shared.limits.udp_reask);
+        // Taken before the socket's record may go with its last way: the flow goes on by the same answer.
+        let named = table
+            .sockets
+            .get(&key.0)
+            .and_then(|socket| socket.record.newest());
         if !taken {
             table.went_nowhere(key, shared);
         }
         table.forget(key.0);
         count_drops(shared, settled.drops());
-        settled
-            .leave
-            .into_iter()
-            .map(|waiter| waiter.item)
-            .collect()
+        (settled.leave, named.map(|named| named.asked))
     };
     let Some(first) = waiting.first() else {
         return;
     };
-    if taken {
-        super::tunnels::open_udp(shared, tun, (key, uid, t), waiting).await;
-    } else {
-        super::tunnels::refuse_udp(shared, tun, (key, uid, t), first).await;
+    if !taken {
+        super::tunnels::refuse_udp(shared, tun, (key, uid, t), &first.item).await;
+    } else if let Some(asked) = asked {
+        super::tunnels::open_udp(shared, tun, (key, uid, t, asked), waiting, flows).await;
     }
 }
 
@@ -3889,7 +3895,17 @@ async fn put_question(
         }
         table.answered(app, (asking.id, named), shared);
     }
+    super::tunnels::named(shared, flows, app, named).await;
     let _ = asking.told.send(Asked::Answered);
+}
+
+/// The tunnels asked Android whose `app`'s socket is, and `named` is the answer: the socket's ways here take it too, or
+/// end by it.
+pub(super) fn told(flows: &UdpFlows, app: SocketAddr, named: Named, shared: &Shared) {
+    let mut table = lock(flows);
+    table.questions += 1;
+    let id = table.questions;
+    table.answered(app, (id, named), shared);
 }
 
 /// As [`put_question`], in a task of its own.
@@ -4374,7 +4390,7 @@ fn way_toward(
     shared: &Shared,
     flows: &UdpFlows,
 ) -> Option<PeerWay> {
-    PeerWay::toward(shared, &wanted.exit, destination).or_else(|| {
+    PeerWay::toward(shared, &wanted.exit, wanted.uid, destination).or_else(|| {
         let table = lock(flows);
         let mapping = table
             .mappings
@@ -5670,8 +5686,8 @@ mod tests {
         *lock(&shared.chain) = Some(Arc::clone(&chain));
         let through = SocketAddr::from(([192, 0, 2, 80], 3478));
         let direct = SocketAddr::from(([192, 0, 2, 81], 3478));
-        assert!(PeerWay::toward(&shared, &Exit::Tool(chain), through).is_some());
-        assert!(PeerWay::toward(&shared, &Exit::Direct, direct).is_some());
+        assert!(PeerWay::toward(&shared, &Exit::Tool(chain), Some(10_300), through).is_some());
+        assert!(PeerWay::toward(&shared, &Exit::Direct, Some(10_300), direct).is_some());
         for (id, destination) in [(1, through), (2, direct)] {
             let tool = Flow {
                 destination,
@@ -5829,7 +5845,7 @@ mod tests {
         );
         assert!(matches!(step(&mut other, b"\x00\x01stun"), Gated::Pass(held) if held.is_empty()));
         assert!(other.gate.is_none(), "nothing more is held");
-        // The user's tool and the flows of no app are never held.
+        // Flows of no app are never held while they are not covered.
         assert!(
             Peer::new(
                 &shared,
@@ -5857,6 +5873,67 @@ mod tests {
         assert!(
             error.is_some_and(|e| e.get(20..22) == Some(&[3, 3][..])),
             "ICMP port unreachable"
+        );
+    }
+
+    /// A QUIC flow of no named app, covered (ADR 0053, 5 (b), as amended on 2026-12-23), is held, refused and decided again
+    /// as an app's: named during the pause it goes on, and stops at its next datagram once the pause ended.
+    #[test]
+    fn a_quic_flow_of_no_named_app_is_decided_again_as_an_apps_is() {
+        let shared = shared();
+        let blocking = |paused_until| super::super::BlockSetting {
+            on: true,
+            table: Some(Arc::new(crate::blocking::tests::table(&[(
+                "tracker.example",
+                "block",
+            )]))),
+            covered: vec![super::super::blocks::UNNAMED],
+            paused_until,
+            ..super::super::BlockSetting::default()
+        };
+        shared.set_blocking(blocking(Duration::MAX));
+        let hello = crate::tls::tests::handshake("tracker.example", false);
+        let whole = quic_part(&[0x42; 8], 0, &hello, (0, hello.len()));
+        let server = SocketAddr::from(([192, 0, 2, 7], 443));
+        let now = Instant::now();
+        let step = |peer: &mut Peer, payload: &[u8]| {
+            let packet = packet::udp(APP, server, payload).unwrap_or_default();
+            let Ok(parsed) = packet::parse(&packet) else {
+                unreachable!("a packet")
+            };
+            let quic = read_quic(&mut peer.quic, payload);
+            gated(
+                &shared,
+                peer,
+                quic.as_ref(),
+                (&packet, &parsed, payload),
+                now,
+            )
+        };
+        let unnamed = || {
+            Peer::new(
+                &shared,
+                APP,
+                server,
+                None,
+                now,
+                (false, PeerWay::direct(server)),
+            )
+        };
+        let mut paused = unnamed();
+        assert!(matches!(step(&mut paused, &whole), Gated::Pass(_)));
+        assert!(matches!(
+            step(&mut paused, b"during the pause"),
+            Gated::Pass(_)
+        ));
+        shared.set_blocking(blocking(Duration::ZERO));
+        assert!(
+            matches!(step(&mut paused, b"after it"), Gated::Refuse(_)),
+            "the pause ended"
+        );
+        assert!(
+            matches!(step(&mut unnamed(), &whole), Gated::Refuse(_)),
+            "a flow begun after it"
         );
     }
 
@@ -6470,6 +6547,33 @@ mod tests {
             !table.sockets.contains_key(&APP),
             "kept once the mapping ended"
         );
+        Ok(())
+    }
+
+    /// An answer the tunnels asked for counts for the socket's ways here too, where an app that goes through one has a
+    /// direct mapping ("Local network directly"): one that names its app keeps it, one that names another ends it.
+    #[tokio::test(flavor = "current_thread")]
+    async fn an_answer_the_tunnels_asked_for_ends_another_apps_direct_way() -> io::Result<()> {
+        struct Names(u32);
+        impl super::super::Platform for Names {
+            fn owner(&self, _: u8, _: SocketAddr, _: SocketAddr) -> Option<u32> {
+                Some(self.0)
+            }
+            fn protect(&self, _: std::os::fd::RawFd) -> bool {
+                true
+            }
+            fn log(&self, _: &[u8]) {}
+        }
+        for (named, stays) in [(10_077, true), (10_078, false)] {
+            let platform = Arc::new(Names(named));
+            let shared = Arc::new(super::super::tests::shared_with(platform));
+            let asked = Instant::now();
+            let table = table_of(&shared, Some(10_077), asked).await?;
+            let flows: UdpFlows = Arc::new(Mutex::new(table));
+            let question = super::super::tunnels::Question::about((APP, OTHER), Instant::now());
+            super::super::tunnels::ask_again(shared, Arc::clone(&flows), question).await;
+            assert_eq!(lock(&flows).mappings.contains_key(&APP), stays, "{named}");
+        }
         Ok(())
     }
 

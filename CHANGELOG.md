@@ -6,23 +6,70 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
-This is what Datapavan Basic and Datapavan Advanced 0.2.2, a small update that comes next, will hold, with what is merged
-before its cut. The larger release planned until 2026-12-23 as 0.2.2, "behaviour" (the sensor log, traffic shapes, apps'
-own connections and the transparency log of releases among it), is now 0.3.0 ([DESIGN.md §13.3](docs/DESIGN.md#133-v030-behaviour)).
+## [0.2.2] - 2026-12-26
+
+A small update of **Datapavan Basic** and **Datapavan Advanced**, from one commit under one tag. It repairs four
+weaknesses of Datapavan Advanced 0.2.1 ("Security", below). Both editions are published as previews: no one outside the
+project has reviewed their code or their security yet. The larger release planned until 2026-12-23 as 0.2.2, "behaviour"
+(the sensor log, traffic shapes, apps' own connections and the transparency log of releases among it), is now 0.3.0
+([DESIGN.md §13.3](docs/DESIGN.md#133-v030-behaviour)).
+
+### Security
+
+**Please update:** in Datapavan Advanced 0.2.1, others can learn by these four faults what you did not mean to tell them.
+Datapavan Basic has none of them. **Until you update:** if you send any app through your circumvention tool or WireGuard,
+send every app that way, the same for all. If that way is your tool, first leave the apps you do not trust out of
+Datapavan's VPN; they then go to the internet directly, and their servers see your address. If all your apps go directly,
+there is nothing to change.
+
+- Advanced: a new connection could be taken for another app's that had used the same server shortly before. The log then
+  named that app, its settings decided about trackers and, on Android 17, about the local network, and the connection went
+  its way. The way concerns you if some of your apps go through your circumvention tool or WireGuard and others do not: a
+  connection meant for the tool could leave directly, and the server saw your phone's own address. The rest concerns
+  everyone. It could come about by chance, rarely, or because an app set out to do it; Datapavan cannot show whether it
+  did, since the log names the other app. 0.2.1 has this fault. Connections over TCP, as most are, now keep to their own
+  app. **Over UDP, as calls and some browsers' connections go, a part stays open:** for 30 seconds at most, what an app
+  sends to that server can still be taken for the other app's, go its way and stand under its name in the log. So a server
+  can still see your address, while some of your apps go through a tool or WireGuard and others do not. After an app that
+  goes through WireGuard there was no such limit until now (ADR 0044).
+- Advanced: an app you send through your circumvention tool could find out which sites and servers the other apps sent
+  through it had looked up since the VPN last started: their names, not what was read or sent there. Apps that do not go
+  through the tool could not. 0.2.1 has this fault. Datapavan now gives an app only the names it looked up itself; on some
+  Android 10 phones, once Datapavan has had to stop asking which app a connection belongs to, that does not hold until the
+  phone restarts. Datapavan logs no lookups' names, so it cannot show whether an app did this (ADR 0038).
+- Advanced: after most starts, for some minutes and sometimes for hours, the names of apps that go directly went to one
+  resolver that saw your address and the names, though Oblivious DoH was chosen. The resolvers change their keys about
+  daily, and Datapavan began with old ones and fetched new ones only minutes later. It fetches the key first now, and the
+  first names wait for it: such a fetch took 0.2 to 0.5 s from our own computer. Where no key comes, or the relays do not
+  answer, a name goes on to the next encrypted way after 3.4 s at most. The fetch has a price: at each start that resolver
+  sees your address, with no name, unless your tool brings the key within a second, and it could guess that the names a
+  relay brings moments later are yours (ADR 0042, point 5). 0.2.1 has this fault; its screen named the resolver while it
+  lasted.
+- Advanced, with a circumvention tool on, on a network that blocks Oblivious DoH: the names of apps that go directly were
+  to go by Oblivious DoH through the tool, and did not. Datapavan asked the relay directly a second time, and then used an
+  encrypted resolver that sees your address and the names. They go through the tool now. On Android 10, which does not say
+  which app a lookup is for, this concerned every app's names. There a name waits for your tool about two seconds at most,
+  since it may be of the tool's own server, which the tool needs before it can carry anything. 0.2.1 has this fault, and its
+  screen could say "through your tool" where it was not so. **A part stays open, unless "Strict" is on:** at a start or
+  after a change of network, while the network drops the relays and the tool has no connection yet, names can go to the
+  network's own resolver without encryption for about nine seconds, two lookups one after the other in our tests. In 0.2.1
+  the name that the tool itself looks up, as of its server, could be among them; it no longer is, but on Android 10, where
+  Datapavan's screen says so (ADR 0042, points 5 and 6, and ADR 0058).
 
 ### Added
 
 - "Your number and your SIM", a page under "Phone" in both editions and on the website (ADR 0050, decision 3): what a code by
   SMS proves and what to use in its place, the second step of Telegram, WhatsApp and Signal with a link to each one's own help
   page, a PIN for the SIM, and what an operator and a SIM can and cannot do. Each part has its sources, on the website's page
-  and in docs/YOUR-NUMBER.md. In English only so far.
+  and in docs/YOUR-NUMBER.md.
 - Above the apps that the phone's own software installed, the SIM in the phone at that moment: its operator's name, codes and
   country as Android gives them to any app, with no new permission, and whether the SIM gives Datapavan special rights
   (carrier privileges), which it should not. Datapavan reads no phone number and no number of the SIM, and keeps none of this.
   With two SIMs only the default one is shown, and Android does not record which SIM was in the phone when an app came.
   **Waiting for a SIM made for the lab:** which apps an operator installs or switches on when its SIM goes in, and what the
   SIM's own menu (the SIM Toolkit) is called, so Datapavan says nothing of either yet. The SIM's lines rest on Android's source
-  for Android 10 to 17; a phone with two SIMs, an eSIM or a locked SIM has not been tried.
+  for Android 10 to 17, and were seen on one phone with one SIM; a phone with two SIMs, an eSIM or a locked SIM has not been
+  tried.
 - Advanced: "Now" and an app's history say when the phone's own software installed the version of an app you have, or when
   Android's work set-up did (ADR 0050, decision 4), by the same rule as the app's page. It says how the app came, never whose
   it is or who reads what it sends. Android keeps only the last installer, so an app that a store has updated since has no such
@@ -33,32 +80,54 @@ own connections and the transparency log of releases among it), is now 0.3.0 ([D
 
 ### Changed
 
-- Advanced: apps are without the VPN far less often, and are told of it (ADRs 0034, 0041 and 0044, amended on 2026-12-22).
-  Android lets every app out directly for a moment whenever a VPN is set up again. Datapavan no longer sets its own up
-  again for a network with a narrower limit or with the same addresses, but at the next start; the list of apps left out
-  changes once, on leaving it, when the apps that go through Datapavan have been quiet for some seconds; a change that takes an app
-  back waits ten minutes at most, or an hour while another goes through a tool or a tunnel. "Now" says each time apps were
+- Advanced: apps are without the VPN far less often, and are told of it (ADRs 0034, 0041 and 0044, amended on
+  2026-12-22). Android lets every app out directly for a moment whenever a VPN is set up again. Datapavan no longer
+  sets its own up again for a network with a narrower limit, nor on leaving one that uses the tunnel's own addresses,
+  but at its next start; coming to such a network still does it. The list of apps left out changes once, after you leave
+  that list, when the apps that go through Datapavan have been quiet for some seconds; a change that takes an app back waits
+  ten minutes at most, or an hour while another goes through a tool or a tunnel. "Now" says each time apps were
   without the VPN, for how long and why.
 - Advanced: an app that opened a connection at the moment the VPN came up could wait without an answer, for up to a minute and more,
   in 0.2.0 and 0.2.1 too. That connection is ended now as soon as the app sends in it again, and the app opens another (ADR 0034).
 - Advanced: after its process died, or an update, the tunnel starts again by itself, in one to three seconds on emulators of
   Android 10, 12, 14 and 15; until now it stayed off until Datapavan was opened, with no word of it. It never does after the user
   turned it off, nor over another VPN. After three times in a row it stays off, and a notification says so. After a wipe
-  under the profile for phones that may be searched, it goes on as it was until the tunnel stops. **Not seen yet on a
-  Samsung.**
-- Advanced: after an update, Android can cut off every app in the VPN until the phone restarts (issue 441315112, fixed in Android
-  17). Datapavan has its routes in two halves then, which that fault passes by: from the start of the update until some minutes
-  after it, a quarter of an hour at most, or an hour while an app goes through a tool or a tunnel, and some minutes more while the
-  phone sleeps. In that time an app that waits for connections can be reached from the same network, as with no VPN. Going back can
-  break off a call or a download, so it waits for a quiet moment for as long as it can; and connections that lie idle are no longer
-  lost by it. Where the fault comes all the same, Datapavan finds it by a test that never leaves the phone, and one notification says
-  that the phone needs a restart.
+  under the profile for phones that may be searched, it goes on as it was until the tunnel stops; what that needs, your tool's
+  password among it, stays in memory until then, with a copy in Android's, and never on the storage. On a Samsung Galaxy A40
+  with Android 11 the tunnel was away for 2.5 seconds after a crash and for 12 around an update. After a second crash within a
+  minute it was away for 18 minutes, since Android then makes no new process at once; a notification said so as it came back.
+- Advanced: after an update, Android can cut off every app in the VPN until the phone restarts (issue 441315112, fixed
+  in Android 17). Datapavan has its routes in two halves then, which that fault passes by: from the start of the
+  update until some minutes after it, a quarter of an hour at most, or an hour while an app goes through a tool or a
+  tunnel, and some minutes more while the phone sleeps. In that time an app that waits for connections can be reached
+  from the same network, as with no VPN. Going back can break off a call or a download, so it waits for a quiet moment
+  for as long as it can; and connections that lie idle are no longer lost by it, but for some over IPv6, up to early
+  releases of Android 16 (ADR 0044). Where the fault comes all the same, Datapavan finds it by a test that never
+  leaves the phone, and one notification says that the phone needs a restart.
 - Advanced on Android 10: most of its releases lose a little of the room they work in each time a VPN app asks whose a
   connection is, and restart by themselves once it is used up. Google repaired it in March 2020, but in its own releases
   alone: the line of the monthly security updates does not have the repair; Android 11 and later do. Datapavan reads in the
   phone's own code whether it does, counts its questions, says in time that a restart is needed, or a newer Android, and
-  stops asking before the limit; with a tool in use, connections without a name go through it from then on (ADR 0066). 0.2.1 asks
+  stops asking before the limit; with a tool in use, connections without a name go through it from then on, and the
+  tool's own lookups go to the network (ADR 0066). 0.2.1 asks
   without counting.
+- Advanced: tracker blocking, once you turn it on, also covers connections Android names no app for, whichever app they come
+  from; a host that may serve an app's own sign-in or sharing stays reachable in them, and the pause lets all of them through.
+  One to a server that your circumvention tool looked up is left alone, since it may be the tool's; a server the tool finds
+  without Android's help, or any on Android 10, is not known so. While any app goes through a WireGuard configuration, such
+  connections do too, and there, as for every app, a tracker is blocked by its lookup alone, and over TCP by an address that
+  only blocked hosts were given. 0.2.1 lets such connections through (ADR 0053).
+- Advanced: tracker blocking leaves out every circumvention tool it knows by its signing key, whether you send apps through it
+  or not: the names its connections show can be any popular website. Until now only the tool you had sent apps through was
+  left out (ADR 0053).
+- Advanced: the summary notification, the tile and "Now" no longer say that no app you were not using sent data where data went
+  out for which Android named no app: they say how much, also beside the apps that did send. Nor do they say it where an app
+  sent while its notification could show. Without usage access, by which Datapavan tells which app you are using, the summary
+  and the tile's count show nothing, where they said until now that no app had sent. 0.2.1 has this fault (ADR 0046).
+- Advanced: "Local network directly" of a WireGuard configuration is for its apps alone: a TCP connection Android names no app
+  for goes through the default configuration to the local network too, as to anywhere else. What is sent over UDP with no
+  app's name still goes there directly where the default configuration's switch is on, since Android often does not
+  name the app of what is sent over UDP; on Android 17 it is refused there (ADR 0035).
 - An app that the phone's own software installed is no longer "Not from a known app store", whose text hints at a modified
   copy (ADR 0050, decision 1). Its page now says which of the phone's own apps installed it, which app Android records as
   its installer where that is another one, and when; and the app list has a filter for these apps, newest first. It is
@@ -84,6 +153,8 @@ own connections and the transparency log of releases among it), is now 0.3.0 ([D
 - Advanced: on a network that blocks Oblivious DoH and its operators' own DoH, names could wait up to 13 seconds, at least once
   a minute, while Datapavan tried those ways again. They wait about a second now (ADR 0042, point 6). 0.2.1 has this fault. The first
   name after a change of network still waits, about nine seconds or more, until each of those ways has failed there once.
+- Advanced: a connection of an app sent through WireGuard could be cut off when another connection ended, in 0.2.1 too; it no
+  longer is, but for rare cases, and no connection went another way by it (ADR 0044).
 - Advanced, with the profile for phones that may be searched: a clear, at each time the screen goes off or on, left in memory the
   names that apps sent through a WireGuard configuration had looked up, for their time to live. They are forgotten with the
   others now (ADR 0047). 0.2.1 has this fault; nothing of it was ever written to storage.
@@ -381,7 +452,10 @@ not meet.
 - EmojiCompat's start-up lookup of a downloadable font through Google Play services is disabled.
 - Release builds of the Rust engine keep integer-overflow checks.
 
-[Unreleased]: https://github.com/visadahyu/datapavan/compare/v0.1.2...HEAD
+[Unreleased]: https://github.com/visadahyu/datapavan/compare/v0.2.2...HEAD
+[0.2.2]: https://github.com/visadahyu/datapavan/releases/tag/v0.2.2
+[0.2.1]: https://github.com/visadahyu/datapavan/releases/tag/v0.2.1
+[0.2.0]: https://github.com/visadahyu/datapavan/tree/v0.2.0
 [0.1.2]: https://github.com/visadahyu/datapavan/releases/tag/v0.1.2
 [0.1.1]: https://github.com/visadahyu/datapavan/releases/tag/v0.1.1
 [0.1.0]: https://github.com/visadahyu/datapavan/releases/tag/v0.1.0

@@ -5,7 +5,7 @@ The words are the app's number_* strings, the order is NUMBER_SECTIONS in Number
 docs/YOUR-NUMBER.md.
 
   scripts/number-page.py               the check (scripts/check.sh data runs it)
-  scripts/number-page.py --site DIR    the check, then the website's page into DIR (scripts/build-site.sh)
+  scripts/number-page.py --site DIR    the check, then the website's page into DIR, in each language (scripts/build-site.sh)
   scripts/number-page.py --screen DUMP...
                                        the page as uiautomator's dumps show it, one after another down the screen, against the
                                        app's list: every title, line and button, in order (scripts/verify-sim.sh)
@@ -20,9 +20,11 @@ What it holds:
 - no country in any of the page's strings or its sources' names and addresses;
 - none of ADR 0025's words that judge, in any of these strings or the SIM's (sim_*);
 - the address the app gives for the sources is the page the site's build writes, and the release opens it once it is live;
+- in every other language, each string of the page exists, and a messenger's text begins with its name, which the website links;
 - the care a line takes, where losing it can cost someone an account or their safety: its phrases, in their order (KEEPS).
 """
 import datetime
+import json
 import re
 import sys
 import xml.etree.ElementTree as ET
@@ -83,8 +85,11 @@ PART = re.compile(
     r"|NumberPart\.(?P<kind>Paragraph|Item|ReadOn)\(R\.string\.(?P<text>\w+)"
     r'|NumberPart\.HelpPage\("(?P<name>[^"]+)", "(?P<address>[^"]+)"\)'
     r"|NumberPart\.(?P<settings>SecuritySettings)\b")
-DESCRIPTION = ("What a code by SMS proves and what to use in its place, each messenger's own second step, a PIN for your SIM, "
-               "and what an operator and a SIM can and cannot do.")
+# The website's languages and the app's folder of each. English is the source; the page's few words of its own, its description
+# and "Sources:", are `number` in site/data/text.
+TRANSLATED = {"fr": "values-fr", "de": "values-de", "es": "values-es", "ru": "values-ru", "zh": "values-zh-rCN", "ar": "values-ar",
+              "fa": "values-fa"}
+TEXT = ROOT / "site/data/text"
 
 
 def strings(texts):
@@ -191,7 +196,8 @@ def check(page):
 
 def address(screen, build, release):
     """The one address of the page's copy on the web, in the app, in the site's build and in the release's steps."""
-    named = re.search(r'\$\{Release\.WEBSITE\}/([a-z-]+)/"', screen)
+    # The app puts its own language's folder before it (Release.homePage); NumberSectionsTest holds each language to its page.
+    named = re.search(r'Release\.homePage\(.*\+ "([a-z-]+)/"', screen)
     if not named:
         return ["NumberScreen.kt: no address of the page's copy on the web"]
     bad = []
@@ -213,15 +219,27 @@ def keeps(name, text):
     return []
 
 
-def site(page):
+def translated(page, folder):
+    """The app's words in another language, and what of them the website's page cannot be written from."""
+    words = strings([(VALUES.parent / folder / "strings.xml").read_text(encoding="utf-8")])
+    names = [p["section"] or p["text"] for p in page.parts if p["section"] or p["text"]] + ["number_title", "number_intro"]
+    bad = [f"{folder}: no {name}" for name in names if name not in words]
+    for part, after in zip(page.parts, page.parts[1:]):
+        if after["address"] and not words.get(part["text"], after["name"]).startswith(after["name"]):
+            bad.append(f"{folder}: {part['text']} does not begin with {after['name']}")
+    return words, bad
+
+
+def site(page, words, lang):
     """The website's page: the app's words in the app's order, each messenger's name linking to its help page, and under
     each section the sources of what it says."""
-    words, cited = page.words, page.cited()
+    own, cited = json.loads((TEXT / f"{lang}.json").read_text(encoding="utf-8")), page.cited()
+    comma = own["genuine"]["comma"] + ("" if lang == "zh" else " ")
     sources = {key: (title, address) for key, title, address, _ in page.sources}
 
     def cite(keys):
-        links = ", ".join(f"[{sources[key][0]}]({sources[key][1]})" for key in dict.fromkeys(keys))
-        return [f"Sources: {links}."] if links else []
+        links = comma.join(f"[{sources[key][0]}]({sources[key][1]})" for key in dict.fromkeys(keys))
+        return [f"{own['number']['sources']}{links}。" if lang == "zh" else f"{own['number']['sources']} {links}."] if links else []
 
     out, keys = [words["number_intro"], *cite(cited["number_intro"])], []
     for i, part in enumerate(page.parts):
@@ -235,13 +253,16 @@ def site(page):
                 text = f"[{after['name']}]({after['address']})" + text.removeprefix(after["name"])
             if part["kind"] == "ReadOn":
                 read = day(page.read)
-                text = text.replace("%1$s", f"{read.day} {read:%B %Y}")
+                # Another language's day is written by the site, in that language's words and digits (_shortcodes/day.html).
+                text = text.replace("%1$s", f"{read.day} {read:%B %Y}" if lang == "en" else f'{{{{< day "{read}" >}}}}')
             out.append(f"- {text}" if part["kind"] == "Item" else text)
             keys += cited.get(part["text"], [])
     out += cite(keys)
     # Items that follow each other are one list.
     body = re.sub(r"(?m)^(- .*)\n\n(?=- )", r"\1\n", "\n\n".join(out))
-    return f'---\ntitle: "{words["number_title"]}"\ndescription: "{DESCRIPTION}"\n---\n\n{body}\n'
+    if lang == "fr":
+        body = re.sub(r" (?=[:;?!»])|(?<=«) ", "\u00a0", body)
+    return f'---\ntitle: "{words["number_title"]}"\ndescription: "{own["number"]["desc"]}"\n---\n\n{body}\n'
 
 
 def on_screen(page, dumps):
@@ -337,8 +358,8 @@ def self_test():
         for phrase in phrases:
             cases[f"{name} without \"{phrase}\""] = (f"{name} does not say", screen, record, {**words, name: words[name].replace(phrase, "")})
     build, release = BUILD.read_text(encoding="utf-8"), RELEASE.read_text(encoding="utf-8")
-    links = {"another address in the app": (swap(screen, "/your-number/", "/your-sim/"), build, release),
-             "no address in the app": (swap(screen, "/your-number/", ""), build, release),
+    links = {"another address in the app": (swap(screen, '"your-number/"', '"your-sim/"'), build, release),
+             "no address in the app": (swap(screen, '"your-number/"', '""'), build, release),
              "a page the build does not write": (screen, swap(build, "content/your-number", "content/number"), release),
              "a release that does not open the page": (screen, build, swap(release, "datapavan.org/your-number/", "datapavan.org/"))}
     failed = [f"the page as it is: {check(Page(screen, record, words))}"] if check(Page(screen, record, words)) else []
@@ -364,13 +385,16 @@ def main(argv):
         if bad:
             sys.exit("; ".join(bad))
         return print(f"the page shows its {lines} lines in order, on {len(argv) - 1} screens")
-    bad = check(page) + address(*(f.read_text(encoding="utf-8") for f in (SCREEN, BUILD, RELEASE)))
+    others = {lang: translated(page, folder) for lang, folder in TRANSLATED.items()}
+    bad = check(page) + [line for _, lines in others.values() for line in lines] + address(*(f.read_text(encoding="utf-8") for f in (SCREEN, BUILD, RELEASE)))
     if bad:
         sys.exit("\n".join(bad))
     if len(argv) == 2 and argv[0] == "--site":
         out = Path(argv[1])
         out.mkdir(parents=True, exist_ok=True)
-        (out / "index.en.md").write_text(site(page), encoding="utf-8")
+        (out / "index.en.md").write_text(site(page, page.words, "en"), encoding="utf-8")
+        for lang, (words, _) in others.items():
+            (out / f"index.{lang}.md").write_text(site(page, words, lang), encoding="utf-8")
     elif argv:
         sys.exit(__doc__)
     print(f"number-page.py: {len(page.claims)} claims, {len(page.sources)} sources: the record holds")

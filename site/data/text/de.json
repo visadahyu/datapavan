@@ -427,7 +427,7 @@
   ],
   [
    "Blockiert es etwas?",
-   "Datapavan Basic nicht: Jede Änderung nehmen Sie selbst in den Einstellungen von Android vor. Datapavan Advanced kann die Hosts bekannter Tracker blockieren; das ist aus, bis Sie es einschalten, und lässt sich mit einem Tippen rückgängig machen. Umfassenderes Blockieren ist für v0.3 geplant."
+   "Datapavan Basic nicht: Jede Änderung nehmen Sie selbst in den Einstellungen von Android vor. Datapavan Advanced kann die Hosts bekannter Tracker blockieren; das ist aus, bis Sie es einschalten, und lässt sich mit einem Tippen rückgängig machen. Umfassenderes Blockieren ist für die Zeit nach 0.3.0 geplant."
   ],
   [
    "Warum fragt es nach Zugriff auf Nutzungsdaten?",
@@ -647,6 +647,10 @@
    "Wenn eine Zeile falsch oder veraltet ist oder wenn Sie eine dieser Apps entwickeln, [sagen Sie es uns]({repo}/blob/main/data/CORRECTIONS.md)."
   ],
   "comma": ","
+ },
+ "number": {
+  "desc": "Was ein Code per SMS beweist und was Sie stattdessen nutzen können, der zweite Schritt jedes Messengers, eine PIN für Ihre SIM und was Mobilfunkanbieter und SIM können und was nicht.",
+  "sources": "Quellen:"
  },
  "genuine_link": "Die Zertifikate, mit denen es sie vergleicht, App für App",
  "compare_link": "Tool für Tool: Datapavan neben fünf anderen",

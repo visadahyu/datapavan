@@ -11,8 +11,18 @@
 //! included (decision 2): nothing here reads who owns an app.
 //!
 //! **The user's tool** is never blocked by its connections, whose names may be any popular host as a cover: only
-//! its own lookups, by DNS alone, and only where the user turned that on (decision 5). Flows Android named no app
-//! for are never blocked.
+//! its own lookups, by DNS alone, and only where the user turned that on (decision 5). That holds where Android names it.
+//! A connection it names no app for may be a tool's, and is left alone only where it goes to an address that a tool's own
+//! lookup was given ([`Shared::tools_server`]). A server set by its address, one the tool looked up its own way, and any on
+//! Android 10, whose lookups have no app's name, are not known so: what shows a blocked host's name there is refused.
+//!
+//! **Flows Android named no app for** are one more covered app ([`UNNAMED`]) wherever the network part covers them, which
+//! it does whenever blocking is on (the maintainer, 2026-12-23): a row whose grade depends on the app stays unblocked
+//! in them, since no app's code can decide it, and no allowance of an app reaches them, but the pause does. Android's
+//! resolver's own lookups, which on Android 10 are every app's, are its UID's, which is not covered. While any app goes
+//! through a `WireGuard` configuration they go through the default one, where no hello is read (decision 4 (f)): there,
+//! as any flow in a tunnel, they are blocked by their lookups alone, and over TCP by an address tied to blocked names
+//! alone ([`Shared::address_verdict`]).
 //!
 //! **Android's cache** keeps one answer per question for every app of a network. So a blocked lookup gets "no
 //! data" kept for no time ([`crate::answers::blocked`]), and while blocking is on every answer for a name a row
@@ -48,8 +58,9 @@ const TIES: usize = 8_192;
 const TALLIES: usize = 4_096;
 
 /// The UID blocking takes for every flow of which Android named no app, where the network part covers it: Kotlin's -1
-/// (`Coverage.UNNAMED`), which no app has. It does once it no longer asks Android whose a flow is (ADR 0066, decision 4),
-/// so that a tracker's connection does not pass for want of a name; otherwise such a flow is no app's, and not blocked.
+/// (`Coverage.UNNAMED`), which no app has. It does whenever blocking is on (ADR 0053, 5 (b), as amended on 2026-12-23),
+/// so that a tracker's connection does not pass for want of a name, as far as any app's is blocked on the way it goes (the
+/// module's comment); uncovered, such a flow is no app's, and not blocked.
 pub(super) const UNNAMED: u32 = u32::MAX;
 
 /// What the network part's Kotlin side sets for tracker blocking, whole each time (ADR 0053), and keeps for the engines
@@ -61,7 +72,8 @@ pub struct BlockSetting {
     /// The graded table of the data pack (`blocking/hosts.tsv`), with any debug build's entry for the lab's names.
     pub table: Option<Arc<Table>>,
     /// The apps blocking covers, by UID: the apps the user installed, without the browsers unless the user
-    /// included them, and never the user's tool, the network part, Play services or the system's.
+    /// included them, and never the user's tool or another known one, the network part, Play services or the system's; and
+    /// `u32::MAX` for the flows Android names no app for, which the network part always lists.
     pub covered: Vec<u32>,
     /// Whether the user's tool's own lookups are blocked by DNS, off by default.
     pub tool_dns: bool,
@@ -239,7 +251,7 @@ impl Shared {
 
     /// Whom blocking decides a flow of `uid` for: its app; for one Android named none for, all such flows as one where
     /// the network part covers them ([`UNNAMED`]), else nobody.
-    fn blocked_as(&self, uid: Option<u32>) -> Option<u32> {
+    pub(super) fn blocked_as(&self, uid: Option<u32>) -> Option<u32> {
         uid.or_else(|| {
             lock(&self.blocks)
                 .covered
@@ -485,9 +497,31 @@ impl Shared {
         )
     }
 
-    /// A gate for a connection of `uid` (the module's comment), the user's tool's excepted, whose flows are never
-    /// read for a block: none for a flow of no app. Whether it holds is decided at its first bytes.
-    pub(super) fn gate(&self, uid: Option<u32>) -> Option<Gate> {
+    /// Whether `address` is a server that a circumvention tool on the phone looked up for itself, as far as the network part
+    /// knows: an answer of Android's resolver to a lookup of the tool's gave the address one name, and no other name held
+    /// stands for it ([`crate::names::Names::sole`]). A connection there may show any popular host's name as a cover, and
+    /// one Android names no app for may be the tool's, so that it is not read for a block. Never where a row may block the
+    /// name itself: a tool looks trackers up too, for an app whose traffic it carries. The tools are the chain's and those
+    /// known by their signing key ([`super::ProxySetting::tools`]).
+    fn tools_server(&self, address: IpAddr) -> bool {
+        let known = Arc::clone(&lock(&self.kept_apps));
+        let tools = known.tools().iter().copied().chain(self.tool_uid());
+        let name = {
+            let names = lock(&self.names);
+            let now = Instant::now();
+            let mut given = tools.filter_map(|tool| names.sole(address, tool, now));
+            given.next().map(str::to_owned)
+        };
+        name.is_some_and(|name| lock(&self.blocks).blockable(&name).is_none())
+    }
+
+    /// A gate for a connection of `uid` to `address` (the module's comment), the user's tool's excepted, whose flows are
+    /// never read for a block: none for a flow of no app that is not covered, or that may be a tool's
+    /// ([`Shared::tools_server`]). Whether it holds is decided at its first bytes.
+    pub(super) fn gate(&self, uid: Option<u32>, address: IpAddr) -> Option<Gate> {
+        if uid.is_none() && self.tools_server(address) {
+            return None;
+        }
         let uid = self.blocked_as(uid)?;
         if self.tool_uid() == Some(uid) || !self.blocking_on() {
             return None;
@@ -663,14 +697,18 @@ pub(super) struct HeldDatagram {
 
 impl Shared {
     /// A gate for a new UDP flow of `uid` to `address`, a stand-in for `name` if it is one ([`QuicGate`]): none
-    /// for a flow of no app or of the user's tool, or while blocking is off. A flow its stand-in's name or its
-    /// address blocks is refused from its first datagram, before anything leaves.
+    /// for an uncovered flow of no app, or one that may be a tool's ([`Shared::tools_server`]), or of the user's tool, or
+    /// while blocking is off. A flow its stand-in's name or its address blocks is refused from its first datagram, before
+    /// anything leaves.
     pub(super) fn quic_gate(
         &self,
         uid: Option<u32>,
         address: std::net::SocketAddr,
         name: Option<&str>,
     ) -> Option<Box<QuicGate>> {
+        if uid.is_none() && self.tools_server(address.ip()) {
+            return None;
+        }
         let id = self.blocked_as(uid)?;
         if self.tool_uid() == Some(id) || !self.blocking_on() {
             return None;
@@ -713,6 +751,8 @@ mod tests {
     use super::*;
     use crate::blocking::tests::table;
 
+    /// A server no lookup gave.
+    const SERVER: IpAddr = IpAddr::V4(std::net::Ipv4Addr::new(192, 0, 2, 1));
     /// An app the user installed, which blocking covers, another, and the user's tool.
     const APP: u32 = 10_101;
     const OTHER: u32 = 10_102;
@@ -759,8 +799,72 @@ mod tests {
         q
     }
 
-    /// Flows Android named no app for are blocked as one more covered app where the network part covers them, once it no
-    /// longer asks Android (ADR 0066, decision 4), by lookup, by name, by address and by QUIC's hello alike; else none is.
+    /// A connection of no named app to a server that a circumvention tool looked up for itself may be the tool's, and is not
+    /// read for the name it shows, over TCP and QUIC, for a tool that is known and for the chain's; any other is, a named
+    /// app's to that server too: while no tool is known, where another app looked the server up, where a second name stands
+    /// for the address, and where the tool looked up a host that a row may block.
+    #[test]
+    fn an_unnamed_connection_to_a_tools_own_server_is_not_read() {
+        let (shared, _) = blocking(ROWS);
+        set(&shared, |s| s.covered.push(UNNAMED));
+        let hello = crate::tls::tests::hello("app-measurement.com", 16 * 1024);
+        let read = |uid: Option<u32>, to: IpAddr| {
+            let tcp = shared
+                .gate(uid, to)
+                .is_some_and(|mut gate| matches!(gate.feed(&shared, &hello), Step::Block(_)));
+            let quic = shared.quic_gate(uid, std::net::SocketAddr::new(to, 443), None);
+            assert_eq!(tcp, quic.is_some(), "TCP and QUIC alike: {uid:?} to {to}");
+            tcp
+        };
+        let at = |last: u8| IpAddr::from([198, 51, 100, last]);
+        let given = |to: IpAddr, name: &str, asker: u32| {
+            let now = Instant::now();
+            let mut names = lock(&shared.names);
+            names.insert(to, None, name, 300, (now, shared.clock.since_boot()));
+            names.asked(to, name, asker, now);
+        };
+        given(at(1), "my-server.example", TOOL);
+        given(at(2), "my-server.example", OTHER);
+        given(at(3), "app-measurement.com", TOOL);
+        given(at(4), "graph.facebook.com", TOOL);
+        given(at(5), "another.example", OTHER);
+        given(at(5), "my-server.example", TOOL);
+        assert!(read(None, at(1)), "no tool is known");
+        let chain = |tool| crate::engine::Chain {
+            proxy: std::net::SocketAddr::from(([127, 0, 0, 1], 9)),
+            credentials: None,
+            tool,
+            apps: Some(crate::set()),
+            udp: false,
+            log_destinations: false,
+        };
+        for chained in [false, true] {
+            if chained {
+                shared.apply_proxies(super::super::ProxySetting::default());
+                assert!(read(None, at(1)), "known no more");
+                *lock(&shared.chain) = Some(Arc::new(chain(TOOL)));
+            } else {
+                shared.apply_proxies(super::super::ProxySetting {
+                    tools: vec![TOOL],
+                    ..super::super::ProxySetting::default()
+                });
+            }
+            assert!(!read(None, at(1)), "its server, chained: {chained}");
+            assert!(read(Some(APP), at(1)), "a named app's: {chained}");
+            for (last, which) in [
+                (2, "another app's server"),
+                (3, "a tracker"),
+                (4, "a host that some apps are blocked from"),
+                (5, "an address of two names"),
+                (6, "one nobody looked up"),
+            ] {
+                assert!(read(None, at(last)), "{which}, chained: {chained}");
+            }
+        }
+    }
+
+    /// Flows Android named no app for are blocked as one more covered app where the network part covers them, as it does
+    /// whenever blocking is on (ADR 0053, 5 (b)), by lookup, by name, by address and by QUIC's hello alike; else none is.
     /// A `code` row, which blocks in some apps alone, stays; the pause holds for them too, and the tool stays excepted.
     #[test]
     fn unnamed_flows_are_blocked_only_where_they_are_covered() {
@@ -770,7 +874,7 @@ mod tests {
                 || shared.verdict(None, name, Path::Lookup).is_some()
         };
         let read = || {
-            shared.gate(None).is_some()
+            shared.gate(None, SERVER).is_some()
                 || shared
                     .quic_gate(
                         None,
@@ -809,8 +913,39 @@ mod tests {
         });
         assert!(
             !named("app-measurement.com"),
-            "covered no more, once Android is asked again"
+            "covered no more, once the network part says so"
         );
+    }
+
+    /// A connection of no named app to a stand-in, as each is once Android is asked no more (ADR 0066, decision 5), is
+    /// blocked by the name that a lookup of none was given it for. One a named app was given is refused as one the map does
+    /// not hold (ADR 0038), and not as a block, which would tell that it stands for a tracker.
+    #[test]
+    fn an_unnamed_connection_is_blocked_by_the_name_of_nobodys_stand_in_alone() {
+        use crate::engine::tcp::blocked_before;
+        let (shared, _) = blocking(ROWS);
+        set(&shared, |s| s.covered.push(UNNAMED));
+        let given = |uid| {
+            let stand_in = lock(&shared.stand_ins).address_for("app-measurement.com", uid);
+            std::net::SocketAddr::from((stand_in, 443))
+        };
+        let (nobodys, an_apps) = (given(None), given(Some(APP)));
+        let quic = |to| {
+            let name = shared.begin(to, None).name;
+            let gate = shared.quic_gate(None, to, name.as_deref());
+            gate.is_some_and(|gate| gate.refused)
+        };
+        assert!(blocked_before(&shared, None, nobodys).is_some() && quic(nobodys));
+        assert!(blocked_before(&shared, None, an_apps).is_none() && !quic(an_apps));
+        assert!(shared.tool_target(None, an_apps).is_none(), "refused");
+        assert!(blocked_before(&shared, Some(APP), an_apps).is_some());
+        set(&shared, |s| s.paused_until = Duration::MAX);
+        assert!(blocked_before(&shared, None, nobodys).is_none() && !quic(nobodys));
+        assert!(
+            shared.tool_target(None, nobodys).is_some(),
+            "the pause lets it"
+        );
+        assert!(shared.tool_target(None, an_apps).is_none(), "still not its");
     }
 
     /// Each path on which a block is decided takes a flow of no named app as the one covered app by itself (the review's
@@ -837,12 +972,12 @@ mod tests {
             shared.answer_blocked(None, &[], &mut answer);
             crate::dns::response(&answer).is_some_and(|r| r.addresses.is_empty())
         };
-        // Uncovered, as while Android is asked, and covered: the same five questions.
+        // Uncovered, as a network part that does not list them would have it, and covered: the same five questions.
         for covered in [false, true] {
             if covered {
                 set(&shared, |s| s.covered.push(UNNAMED));
             }
-            let gate = shared.gate(None);
+            let gate = shared.gate(None, SERVER);
             assert_eq!(gate.is_some(), covered, "a connection's gate");
             assert_eq!(gate.is_some_and(|gate| gate.uid == UNNAMED), covered);
             let quic = shared.quic_gate(None, untied, None);
@@ -925,7 +1060,7 @@ mod tests {
             None
         );
         assert!(
-            shared.gate(Some(TOOL)).is_none(),
+            shared.gate(Some(TOOL), SERVER).is_none(),
             "its connections are never held"
         );
         set(&shared, |s| s.tool_dns = true);
@@ -1139,13 +1274,13 @@ mod tests {
         set(&shared, |s| s.apps_allowed = vec![(OTHER, Duration::MAX)]);
         let hello = crate::tls::tests::hello("App-Measurement.com", 16 * 1024);
         let (first, second) = hello.split_at(hello.len() / 2);
-        let Some(mut gate) = shared.gate(Some(APP)) else {
+        let Some(mut gate) = shared.gate(Some(APP), SERVER) else {
             unreachable!("a gate")
         };
         assert_eq!(gate.feed(&shared, first), Step::Hold);
         assert!(gate.until().is_some());
         assert!(matches!(gate.feed(&shared, second), Step::Block(_)));
-        let Some(mut gate) = shared.gate(Some(OTHER)) else {
+        let Some(mut gate) = shared.gate(Some(OTHER), SERVER) else {
             unreachable!("a gate")
         };
         assert_eq!(gate.feed(&shared, first), Step::Hold);
@@ -1155,7 +1290,7 @@ mod tests {
         // The user blocks it again: the next byte refuses it.
         set(&shared, |s| s.apps_allowed.clear());
         assert!(matches!(gate.feed(&shared, b"more"), Step::Block(_)));
-        let Some(mut gate) = shared.gate(Some(APP)) else {
+        let Some(mut gate) = shared.gate(Some(APP), SERVER) else {
             unreachable!("a gate")
         };
         assert_eq!(gate.feed(&shared, b"GET /a HTTP/1.1\r\nHo"), Step::Hold);
@@ -1163,28 +1298,28 @@ mod tests {
             gate.feed(&shared, b"st: app-measurement.com\r\n\r\n"),
             Step::Block(_)
         ));
-        let Some(mut gate) = shared.gate(Some(APP)) else {
+        let Some(mut gate) = shared.gate(Some(APP), SERVER) else {
             unreachable!("a gate")
         };
         assert_eq!(gate.feed(&shared, b"SSH-2.0-OpenSSH\r\n"), Step::Through);
-        let Some(mut gate) = shared.gate(Some(APP)) else {
+        let Some(mut gate) = shared.gate(Some(APP), SERVER) else {
             unreachable!("a gate")
         };
         assert_eq!(gate.feed(&shared, first), Step::Hold);
         assert_eq!(gate.ran_out(), first.to_vec());
         assert_eq!(gate.feed(&shared, second), Step::Through);
         let www = crate::tls::tests::hello("www.example.com", 16 * 1024);
-        let Some(mut gate) = shared.gate(Some(APP)) else {
+        let Some(mut gate) = shared.gate(Some(APP), SERVER) else {
             unreachable!("a gate")
         };
         assert_eq!(gate.feed(&shared, &www), Step::Through);
         assert_eq!(gate.entry(), None);
         set(&shared, |s| s.on = false);
         assert!(
-            shared.gate(Some(APP)).is_none(),
+            shared.gate(Some(APP), SERVER).is_none(),
             "nothing is held while blocking is off"
         );
-        assert!(shared.gate(None).is_none());
+        assert!(shared.gate(None, SERVER).is_none());
     }
 
     /// Another table's rows are other rows: what the old one counted goes.

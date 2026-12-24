@@ -11,9 +11,10 @@
 //! - a lookup, while any app goes through a tunnel, is answered by the engine through the default tunnel, by its
 //!   configuration's DNS server (decision 3), local names and the network's own by the network's resolver (decision 6);
 //!   while that tunnel does not answer, or no configuration is set, as below;
-//! - while the chain sends any app through the tool, it goes by the network part's encrypted ways directly, then also
-//!   through the tool, and last, outside strict, to the network's resolver in plain for a name the tool's own flows
-//!   connected to in this run alone (decision 4, its rungs in [`super::resolver::answer_unnamed`]);
+//! - while the chain sends any app through the tool, it goes by the network part's encrypted ways directly, Oblivious
+//!   DoH through the tool among them for a time, then also by the tool's path, and last, outside strict, to the network's
+//!   resolver in plain for a name the tool's own flows connected to in this run alone (decision 4, its rungs in
+//!   [`super::resolver::answer_unnamed`]);
 //! - else as before (decision 5).
 //!
 //! While every app is held (ADR 0047, decision 7, and the configurations' state that cannot be opened), they are held
@@ -63,7 +64,8 @@ pub(super) enum LookupRoute {
     /// Answered by the engine through the default tunnel of this number, by its configuration's DNS server, while it
     /// answers (decision 3); local names and the network's own by the network's resolver (decision 6).
     Tunnel(u32),
-    /// By the network part's encrypted ways directly, then also through this tool's path, if one (decision 4).
+    /// By the network part's encrypted ways directly, with the pairs through the tool for a time where one is on, then also
+    /// by this tool's path (decision 4).
     Encrypted(Option<Arc<Chain>>),
 }
 
@@ -837,7 +839,7 @@ mod tests {
         answered(&shared, AID_DNS, "local-site.example", [192, 0, 2, 30]);
         assert!(
             shared
-                .tool_target(SocketAddr::from(([192, 0, 2, 30], 443)))
+                .tool_target(Some(APP), SocketAddr::from(([192, 0, 2, 30], 443)))
                 .is_some()
         );
         connects(&shared, TOOL, [192, 0, 2, 30]);

@@ -43,7 +43,7 @@ pub(super) async fn answer(
     if answers::answered_here(&question) {
         match question.kind {
             A => {
-                let address = lock(&shared.stand_ins).address(&question.name);
+                let address = lock(&shared.stand_ins).address_for(&question.name, uid);
                 return answers::address(query, &question, address);
             }
             AAAA => return answers::no_data(query, &question),
@@ -51,7 +51,9 @@ pub(super) async fn answer(
                 if let Some(stand_in) =
                     answers::reverse_v4(&question.name).filter(|a| is_stand_in(IpAddr::V4(*a)))
                 {
-                    let name = lock(&shared.stand_ins).name(IpAddr::V4(stand_in));
+                    // To the app whose stand-in it is alone; to any other, and to one Android does not name, the answer
+                    // of a stand-in the map does not hold, so that no app reads the names the others looked up.
+                    let name = lock(&shared.stand_ins).reverse(stand_in, uid);
                     return match name {
                         Some(name) => answers::name(query, &question, &name),
                         None => answers::no_data(query, &question),
@@ -166,7 +168,8 @@ mod tests {
 
     /// A chained app's question tracker blocking stops gets "no data" kept for no time before any stand-in is given
     /// (W8, part 3a; ADR 0053), so its name never reaches the tool; another app's gets its stand-in, and a stand-in
-    /// for the name connected to anyway is refused before the tool is asked (`tcp::blocked_before`).
+    /// it was given before is refused before the tool is asked (`tcp::blocked_before`). One another app's lookup was given
+    /// is not told apart from one the map does not hold, which blocking's own refusal would do.
     #[tokio::test(flavor = "current_thread")]
     async fn a_chained_apps_blocked_question_gets_no_stand_in() {
         let shared = Arc::new(shared());
@@ -185,10 +188,7 @@ mod tests {
             unreachable!("an answer")
         };
         assert_eq!(blocked[6..10], [0, 0, 0, 1], "no answer, an SOA");
-        assert_eq!(
-            lock(&shared.stand_ins).name(IpAddr::V4(Ipv4Addr::new(198, 18, 0, 1))),
-            None
-        );
+        assert!(lock(&shared.stand_ins).is_empty());
         let Some(other) = answer(&shared, &chain, &a, Some(10_124)).await else {
             unreachable!("an answer")
         };
@@ -198,11 +198,28 @@ mod tests {
         let stand_in = read.addresses.first().map(|(ip, _)| *ip);
         assert!(stand_in.is_some_and(is_stand_in));
         let to = SocketAddr::new(stand_in.unwrap_or(IpAddr::V4(Ipv4Addr::UNSPECIFIED)), 443);
-        assert!(super::super::tcp::blocked_before(&shared, Some(10_123), to).is_some());
+        let tried = |to| super::super::tcp::blocked_before(&shared, Some(10_123), to);
+        assert_eq!(tried(to), None, "another app's");
+        assert!(shared.tool_target(Some(10_123), to).is_none(), "refused");
+        // As where the app had looked the name up before blocking covered it.
+        let before = lock(&shared.stand_ins).address_for("tracker.example", Some(10_123));
+        assert!(tried(SocketAddr::from((before, 443))).is_some());
         assert_eq!(
             super::super::tcp::blocked_before(&shared, Some(10_124), to),
             None
         );
+    }
+
+    /// The reverse lookup of `address`.
+    fn reverse_of(address: Ipv4Addr) -> Vec<u8> {
+        let mut name = Vec::new();
+        for octet in address.octets().iter().rev() {
+            let label = octet.to_string();
+            name.push(u8::try_from(label.len()).unwrap_or(0));
+            name.extend_from_slice(label.as_bytes());
+        }
+        name.extend_from_slice(b"\x07in-addr\x04arpa\x00");
+        query(&name, answers::TYPE_PTR)
     }
 
     #[tokio::test(flavor = "current_thread")]
@@ -210,17 +227,18 @@ mod tests {
         let shared = Arc::new(shared());
         let chain = chain();
         let a = query(b"\x07example\x03com\x00", A);
-        let Some(answer) = answer(&shared, &chain, &a, None).await else {
+        let asker = Some(10_123);
+        let Some(answer) = answer(&shared, &chain, &a, asker).await else {
             unreachable!("an answer")
         };
         let Some(read) = dns::response(&answer) else {
             unreachable!("a response")
         };
-        assert_eq!(
-            read.addresses,
-            vec![(Ipv4Addr::new(198, 18, 0, 1).into(), 0)]
-        );
-        let Some(again) = super::answer(&shared, &chain, &a, None).await else {
+        let [(IpAddr::V4(stand_in), 0)] = read.addresses[..] else {
+            unreachable!("one address, to live 0 seconds: {:?}", read.addresses)
+        };
+        assert!(is_stand_in(IpAddr::V4(stand_in)));
+        let Some(again) = super::answer(&shared, &chain, &a, asker).await else {
             unreachable!("an answer")
         };
         assert_eq!(again, answer, "the same stand-in");
@@ -235,14 +253,70 @@ mod tests {
             unreachable!("an answer")
         };
         assert_eq!(empty[6..8], [0, 0]);
-        let ptr = query(
-            b"\x011\x010\x0218\x03198\x07in-addr\x04arpa\x00",
-            answers::TYPE_PTR,
-        );
-        let Some(reverse) = super::answer(&shared, &chain, &ptr, None).await else {
+        let ptr = reverse_of(stand_in);
+        let Some(reverse) = super::answer(&shared, &chain, &ptr, asker).await else {
             unreachable!("an answer")
         };
         assert!(reverse.ends_with(b"\x07example\x03com\x00"));
+    }
+
+    /// A chained app reads by reverse lookups the names behind its own stand-ins and no other's: one given to another app,
+    /// for the same name too, one no name has, and any where Android does not name the app, are answered alike, "no data",
+    /// so that the answers tell neither the name nor that there is one. Asked again and again, a name is no less the next to
+    /// give way.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_reverse_lookup_tells_an_app_no_other_apps_name() {
+        const PRYING: Option<u32> = Some(10_124);
+        let shared = Arc::new(shared());
+        // Two names to an app.
+        *lock(&shared.stand_ins) = crate::standins::StandIns::with_capacity(8);
+        let chain = chain();
+        let looked_up = async |name: &[u8], uid| {
+            let answer = answer(&shared, &chain, &query(name, A), uid).await;
+            let read = answer.as_deref().and_then(dns::response);
+            match read.map(|read| read.addresses).as_deref() {
+                Some([(IpAddr::V4(stand_in), 0)]) => *stand_in,
+                other => unreachable!("not one stand-in: {other:?}"),
+            }
+        };
+        let clinic = looked_up(b"\x06clinic\x07example\x00", Some(10_123)).await;
+        let nobodys = looked_up(b"\x05party\x07example\x00", None).await;
+        let own = looked_up(b"\x06clinic\x07example\x00", PRYING).await;
+        assert_ne!(own, clinic);
+        let asked = async |address: Ipv4Addr, uid| {
+            let ptr = reverse_of(address);
+            let answer = answer(&shared, &chain, &ptr, uid).await.unwrap_or_default();
+            // After the ID and the flags, the question's address apart: the answer's code, counts and records.
+            (answer[2..12].to_vec(), answer[ptr.len()..].to_vec())
+        };
+        // The range's first address, which no name is ever given.
+        let never = asked(Ipv4Addr::new(198, 18, 0, 0), PRYING).await;
+        assert_eq!(never, (vec![0x81, 0x80, 0, 1, 0, 0, 0, 0, 0, 0], vec![]));
+        for (address, uid) in [
+            (clinic, PRYING),
+            (nobodys, PRYING),
+            (clinic, None),
+            (own, None),
+        ] {
+            assert_eq!(asked(address, uid).await, never, "{address} {uid:?}");
+        }
+        assert!(
+            asked(own, PRYING)
+                .await
+                .1
+                .ends_with(b"\x06clinic\x07example\x00")
+        );
+        assert!(
+            asked(clinic, Some(10_123))
+                .await
+                .1
+                .ends_with(b"\x06clinic\x07example\x00")
+        );
+        let second = looked_up(b"\x06second\x07example\x00", Some(10_123)).await;
+        assert_ne!(asked(clinic, Some(10_123)).await, never);
+        let _ = looked_up(b"\x05third\x07example\x00", Some(10_123)).await;
+        assert_eq!(asked(clinic, Some(10_123)).await, never, "the first to go");
+        assert_ne!(asked(second, Some(10_123)).await, never);
     }
 
     /// An answer kept for a chained app is kept for its time to live in time since the phone started,

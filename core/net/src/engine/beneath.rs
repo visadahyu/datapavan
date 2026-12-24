@@ -267,7 +267,7 @@ impl Beneath {
     /// through the proxy, as a `CONNECT` opened teaches the order ([`Order::proxy_opened`]; the review's m1), its probe
     /// kept by the flow until it ends.
     pub(super) fn forwarded(&self, rescue: &Rescue, now: Duration, limits: &Limits) {
-        let (_, destination) = rescue.ends;
+        let destination = rescue.destination;
         let mut order = lock(&self.order);
         if let Some(name) = rescue.named {
             order.refused_by_name(destination.port(), name, now);
@@ -640,29 +640,29 @@ pub(super) fn first(
 }
 
 /// The flow's connection, once Android named its app `uid` (or did not): what the direct try gave, or the proxy's
-/// steps from the app's end `app` to `destination` and then the direct way's last try; and whether it went through
+/// steps to `destination` and then the direct way's last try; and whether it went through
 /// the proxy.
 pub(super) async fn finish(
     shared: &Arc<Shared>,
     tried: Tried,
     uid: Option<u32>,
-    (app, destination): (SocketAddr, SocketAddr),
+    (flow, destination): (&super::tcp::FlowNumber, SocketAddr),
 ) -> (io::Result<TcpStream>, bool) {
     match tried {
         Tried::Done(result) => (result, false),
-        Tried::Onward(onward) => onward_steps(shared, *onward, uid, (app, destination)).await,
+        Tried::Onward(onward) => onward_steps(shared, *onward, uid, (flow, destination)).await,
     }
 }
 
 /// The proxy's steps, then the direct way with what is left where the module's comment says. Boxed and out of line.
 #[cold]
 #[inline(never)]
-fn onward_steps(
-    shared: &Arc<Shared>,
+fn onward_steps<'a>(
+    shared: &'a Arc<Shared>,
     onward: Onward,
     uid: Option<u32>,
-    (app, destination): (SocketAddr, SocketAddr),
-) -> Pin<Box<dyn Future<Output = (io::Result<TcpStream>, bool)> + Send + '_>> {
+    (flow, destination): (&'a super::tcp::FlowNumber, SocketAddr),
+) -> Pin<Box<dyn Future<Output = (io::Result<TcpStream>, bool)> + Send + 'a>> {
     Box::pin(async move {
         let Onward {
             beneath,
@@ -672,7 +672,7 @@ fn onward_steps(
             mut probe,
         } = onward;
         if beneath.holds() {
-            return held(shared, &beneath, target, uid, (app, destination)).await;
+            return held(shared, &beneath, target, uid, (flow, destination)).await;
         }
         let limits = shared.limits;
         // The forwarder (the maintainer's decision of 2026-11-27): a flow it may carry, to a port whose refusal is
@@ -706,7 +706,8 @@ fn onward_steps(
             let rescue = Rescue {
                 beneath: Arc::clone(&beneath),
                 target,
-                ends: (app, destination),
+                destination,
+                flow: Arc::clone(flow),
                 uid,
                 began,
                 failed: direct
@@ -763,7 +764,7 @@ async fn held(
     hold: &Beneath,
     target: SocketAddr,
     uid: Option<u32>,
-    (app, destination): (SocketAddr, SocketAddr),
+    (flow, destination): (&super::tcp::FlowNumber, SocketAddr),
 ) -> (io::Result<TcpStream>, bool) {
     if shared.is_tool(uid) || matches!(shared.app_route(uid), Route::Tool(_) | Route::Tunnel(_)) {
         return (connect_tcp(shared, target).await, false);
@@ -778,7 +779,7 @@ async fn held(
             None => return (connect_tcp(shared, target).await, false),
             Some(next) if !next.holds() => {
                 let tried = first(shared, next, target).await;
-                return finish(shared, tried, uid, (app, destination)).await;
+                return finish(shared, tried, uid, (flow, destination)).await;
             }
             Some(_) => {}
         }
@@ -1266,10 +1267,14 @@ pub(super) mod tests {
         Ok(at)
     }
 
-    /// A loopback port nothing listens on: a direct try there is refused.
-    async fn closed_port() -> io::Result<SocketAddr> {
-        let listener = TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, 0)).await?;
-        listener.local_addr()
+    /// A loopback port nothing listens on: a direct try there is refused. Held to the end of the tests by a socket that never
+    /// listens: a port just let go went to another test's listener, and the try opened (2026-12-23).
+    fn closed_port() -> io::Result<SocketAddr> {
+        let holds = tokio::net::TcpSocket::new_v4()?;
+        holds.bind(SocketAddr::from((std::net::Ipv4Addr::LOCALHOST, 0)))?;
+        let at = holds.local_addr();
+        std::mem::forget(holds);
+        at
     }
 
     fn at(text: &str) -> SocketAddr {
@@ -1340,7 +1345,7 @@ pub(super) mod tests {
             shared,
             tried,
             Some(uid),
-            (at("10.0.0.2:40000"), destination),
+            (&super::super::tcp::FlowNumber::default(), destination),
         )
         .await
     }
@@ -1733,7 +1738,7 @@ pub(super) mod tests {
     async fn a_direct_refusal_goes_through_the_proxy_by_address() -> io::Result<()> {
         let proxy = Proxy::new(Reply::Bytes(OPENED)).await?;
         let (shared, lab) = engine(Lab::default(), proxy.at);
-        let closed = closed_port().await?;
+        let closed = closed_port()?;
         let (stream, through) = open(&shared, UID, closed, closed).await;
         assert!(through);
         echoes(&mut stream?).await?;
@@ -1945,8 +1950,13 @@ pub(super) mod tests {
             named(&shared, "site.example");
             given(&shared);
             let tried = first(&shared, held(&shared), destination).await;
-            let (stream, through) =
-                finish(&shared, tried, uid, (at("10.0.0.2:40000"), destination)).await;
+            let (stream, through) = finish(
+                &shared,
+                tried,
+                uid,
+                (&super::super::tcp::FlowNumber::default(), destination),
+            )
+            .await;
             // A flow the forwarder may carry is rescued, and gets no name either; any other keeps S2's refusal (the
             // tool guard, m1 of the forwarder's audit).
             if may_name(&shared, uid).is_some() {
@@ -2175,7 +2185,7 @@ pub(super) mod tests {
     #[tokio::test(flavor = "current_thread")]
     async fn ask_turns_to_the_proxys_other_address_after_a_refusal_alone() -> io::Result<()> {
         let proxy = Proxy::new(Reply::Bytes(OPENED)).await?;
-        let closed = closed_port().await?;
+        let closed = closed_port()?;
         let (shared, _) = engine(Lab::default(), proxy.at);
         let two = |first: SocketAddr| {
             let mut beneath =
@@ -2240,7 +2250,7 @@ pub(super) mod tests {
         ] {
             let proxy = Proxy::new(reply).await?;
             let (shared, lab) = engine(Lab::default(), proxy.at);
-            let closed = closed_port().await?;
+            let closed = closed_port()?;
             let (stream, through) = open(&shared, UID, closed, closed).await;
             let kind = stream.err().map(|e| e.kind());
             assert_eq!((kind, through), (Some(io::ErrorKind::ConnectionRefused), false));
@@ -2283,7 +2293,7 @@ pub(super) mod tests {
             },
             proxy.at,
         );
-        let closed = closed_port().await?;
+        let closed = closed_port()?;
         let (stream, through) = open(&shared, UID, closed, closed).await;
         assert_eq!(
             stream.err().map(|e| e.kind()),
@@ -2408,7 +2418,7 @@ pub(super) mod tests {
             &shared,
             tried,
             Some(UID),
-            (at("10.0.0.2:40000"), destination),
+            (&super::super::tcp::FlowNumber::default(), destination),
         )
         .await;
         assert!(stream.is_ok() && through);
@@ -3286,7 +3296,7 @@ pub(super) mod tests {
     /// answer, the rest of the flow's time for its direct try, so that a slow server still opens directly.
     #[tokio::test]
     async fn a_remembered_flow_whose_proxy_is_gone_still_opens_a_slow_server() -> io::Result<()> {
-        let gone = closed_port().await?;
+        let gone = closed_port()?;
         let (shared, _, clock) = engine_clocked(
             Lab {
                 slow: Duration::from_millis(500),
