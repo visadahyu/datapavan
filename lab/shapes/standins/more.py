@@ -13,7 +13,7 @@ Files in the folder STATE make it fail, each in one way:
     late-file                   once: the trace's file comes only when the state is asked for the next time
     miscounts                   the engine misses a datagram that came
     tc-fails                    the phone's tc refuses
-    stranger, no-fence          the phone's firewall counted a packet for another address; it does not answer
+    stranger, no-fence          the phone's firewall counted packets for another address, of the recorder A or of the UID in the file; it does not answer
     jump-gone                   the firewall's own chain is there, and nothing leads to it
     unlisted                    Android's list lacks the recordings
     observer-gone, no-grant     the observer does not run when it is asked for its list; Android's record is refused to it
@@ -241,6 +241,15 @@ def service(words):
         print("  " + packets(words[words.index("lab-packets") + 1 :]))
 
 
+def stranger():
+    """The UID whose packets the firewall refused, or no word of any rule's."""
+    if not flag("stranger"):
+        return "nobody"
+    with open(os.path.join(STATE, "stranger"), encoding="ascii") as f:
+        uid = f.read().strip()
+    return uid if uid.isdigit() else str(RECORDERS[0])
+
+
 def fence(words):
     """The phone's iptables, as far as the study's fence asks it."""
     state = load()
@@ -267,7 +276,7 @@ def fence(words):
         went = os.path.getsize(os.path.join(STATE, "plain.pcap")) // 100 if os.path.exists(os.path.join(STATE, "plain.pcap")) and not flag("jump-gone") else 0
         for rule in table["rules"]:
             match, _, target = rule.rpartition(" -j ")
-            n = 3 * flag("stranger") * ("10240" in match) if target == "REJECT" else went if words[0] == "iptables" else 0
+            n = 3 * (stranger() in match.split()) if target == "REJECT" else went if words[0] == "iptables" else 0
             print(f"-A shapes_lab {match + ' ' if match else ''}-c {n} {n * 80} -j {target}")
     keep(state)
     sys.exit(code)
@@ -407,7 +416,7 @@ def android_log():
                            (now, "I wm_set_resumed_activity", f"[0,{app}/org.visadahyu.lab.shapesapp.ShapesRecorderActivity,minimalResumeActivityLocked - onActivityStateChanged]"),
                            (now, "I ActivityManager", f"Process {app} (pid 4713) has died: fore TOP "),
                            (now, "I am_kill ", f"[0,4713,{app},200,stop {app} due to from pid 4528]"),
-                           (now, "I ShapesLab", "session=c07-a34-1.A result=begun"), (now, "E AndroidRuntime", "FATAL EXCEPTION: main")):
+                           (now, "I DatapavanTestTool", "connect 192.0.2.53 443 refused"), (now, "I ShapesLab", "session=c07-a34-1.A result=begun"), (now, "E AndroidRuntime", "FATAL EXCEPTION: main")):
         if at >= since:
             print(f"{at:23.3f}   546  1244 {tag}: {words}")
 

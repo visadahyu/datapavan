@@ -23,7 +23,7 @@ RECORDER=org.visadahyu.lab.recorder
 declare -A PKG=([lab-a]=$RECORDER.a [lab-b]=$RECORDER.b [tool]=$TESTTOOL [mumla]=$MUMLA [luanti]=$LUANTI) UID_OF=()
 OURS+="|${MUMLA//./[.]}|${LUANTI//./[.]}"
 SENDER=${PKG[lab-a]} SOUND=(-audio none) KIND=shapes-record AROUND=60
-HOST=10.0.2.2 LISTEN_EVERY=5 HEARD=''
+HOST=10.0.2.2 LISTEN_EVERY=5 HEARD='' STOPPED=''
 [ -z "${EMULATOR_ARGS:-}" ] || refuse "the study's emulator gets no words but the study's own (EMULATOR_ARGS)"
 # A's peer has the four ports from PEER on, B's the four from PEER + 5; Luanti's server PEER + 4 and Mumble's PEER + 9.
 ALSO=$((PEER + 5)) LUANTI_PORT=$((PEER + 4)) MUMBLE_PORT=$((PEER + 9))
@@ -68,10 +68,10 @@ close_ledger() { WHOLE=$(study close "$W/sessions" "$W/sessions.txt" "${HALT:-th
 skip() {
     [ "$(cat "$W/sessions/ledger.tsv" 2>/dev/null | grep -c "^${1%%-*}-.*not in Android's list of recordings")" -ge 2 ] && echo "its situation ended"
 }
-# Ends the run, and the study with it.
+# Ends the run, and the study with it. Its capture stays, for whoever reads why, but where the emulator may have heard something.
 stop_study() {
     HALT="the study stops: $1"
-    HEARD=${2:-}
+    HEARD=${2:-} STOPPED=yes
     [ -z "${STOP_FILE:-}" ] || echo "$(date -u +%FT%TZ) $S $1" >>"$STOP_FILE"
 }
 
@@ -135,25 +135,35 @@ fence() {
     done
 } >>"$W/fence.txt" 2>&1
 # What the fence counted since it stands: "REFUSED PASSED LEFT BYTES", the packets of the study's apps that it refused and let through, and the other apps' that
-# left for elsewhere. No answer, or a chain that nothing leads to, is none that anybody may trust.
+# left for elsewhere. No answer, or a chain that nothing leads to, is none that anybody may trust. The rules with their counts, whole, go into the file $1.
 fenced() {
     local ip told all=''
     for ip in iptables ip6tables; do
         root $ip -C OUTPUT -j shapes_lab >/dev/null 2>&1 || return 1
         told=$(root $ip -v -S shapes_lab 2>/dev/null | tr -d '\r') && grep -q -- '-j REJECT' <<<"$told" || return 1
-        all+=$told$'\n'
+        all+="# $ip"$'\n'$told$'\n'
     done
+    echo "$all" >"$1"
     awk '/^-A/ {
         for (i = 1; i < NF; i++) if ($i == "-c") { n = $(i + 1); size = $(i + 2) }
         if (/-j REJECT/) refused += n; else if (/--uid-owner/) { if (/ -d /) passed += n } else if (!/ -d /) { left += n; bytes += size }
     } END { print refused + 0, passed + 0, left + 0, bytes + 0 }' <<<"$all"
 }
+# Whose the packets were that the rules in the file $1 refused: "tool 36", by the UIDs' own rules.
+refused_of() {
+    local who n
+    for who in "${!UID_OF[@]}"; do
+        [ -n "${UID_OF[$who]}" ] || continue
+        n=$(awk -v uid="${UID_OF[$who]}" '/-j REJECT/ { for (i = 1; i < NF; i++) { if ($i == "--uid-owner") of = $(i + 1); if ($i == "-c") c = $(i + 1) } if (of == uid) n += c } END { print n + 0 }' "$1")
+        [ "$n" = 0 ] || echo "$who $n"
+    done | sort | paste -sd, | sed 's/,/, /g'
+}
 # Reads the fence into the file $1; not where it refused something, which ends the study.
 no_stranger() {
     local n
-    fenced >"$1" || { WHY="not kept: the fence could not be read"; return 1; }
+    fenced "$1.rules" >"$1" || { WHY="not kept: the fence could not be read"; return 1; }
     n=$(cut -d' ' -f1 "$1")
-    [ "$n" = 0 ] || { stop_study "$n packets for an address that is not the lab's"; WHY="not kept: $HALT"; return 1; }
+    [ "$n" = 0 ] || { stop_study "$n packets for an address that is not the lab's ($(refused_of "$1.rules"))"; WHY="not kept: $HALT"; return 1; }
 }
 # The emulator hears nothing of this computer's.
 silent() {
@@ -382,6 +392,8 @@ put_back() {
     done < <(apps_of "$1")
     rm -f "$W/zero.txt"
 }
+eval "one_$(declare -f no_need_of_capture)"
+no_need_of_capture() { [ -z "$STOPPED" ] && one_no_need_of_capture; }
 eval "one_$(declare -f clean_up)"
 clean_up() {
     stop_servers

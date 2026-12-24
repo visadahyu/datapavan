@@ -141,7 +141,7 @@ finish() {
     trap '' TERM INT HUP
     if mine; then
         before_stop
-        bare logcat -d -v epoch -s ShapesLab:I AndroidRuntime:E >"$W/app.txt" 2>/dev/null
+        bare logcat -d -v epoch -s ShapesLab:I DatapavanTestTool:I AndroidRuntime:E >"$W/app.txt" 2>/dev/null
         bare shell dumpsys wifi 2>/dev/null >"$W/wifi.txt"
     fi
     stop_emulator
@@ -290,13 +290,13 @@ play() {
     says "session whole: $1" "$lines" $((LASTS + 60))
 }
 # What Android's own log says of the lab's apps in the try at the session $1, since the phone's second $2: started, brought to the front, refused, killed, died,
-# crashed; and what they said themselves. Its last 400 lines, in seconds since 1970 as the peer's log is. An app that is gone, or never came, leaves nothing else to
-# know why by: the trial of 2026-12-24 kept its apps' own words alone, without a time.
+# crashed; and what they said themselves, the test tool each address that it was asked for. Its last 400 lines, in seconds since 1970 as the peer's log is.
+# An app that is gone, or never came, leaves nothing else to know why by: the trial of 2026-12-24 kept its apps' own words alone, without a time.
 keep_log() {
     mkdir -p "$W/logs"
     a logcat -d -b main,system,crash,events -v epoch ${2:+-T "$2.000"} 2>/dev/null | tr -d '\r' | awk -v ours="$OURS" '
         { tag = $5; sub(/:$/, "", tag) }
-        tag == "ShapesLab" || tag == "AndroidRuntime" && $4 == "E" || $0 ~ ours && tag ~ /^((am|wm)_[a-z_]+|Activity(Task)?Manager|DEBUG|libc)$/' |
+        tag == "ShapesLab" || tag == "DatapavanTestTool" || tag == "AndroidRuntime" && $4 == "E" || $0 ~ ours && tag ~ /^((am|wm)_[a-z_]+|Activity(Task)?Manager|DEBUG|libc)$/' |
         cut -c1-400 | tail -n 400 >"$W/logs/$1-$(date -u +%H%M%S).txt"
 }
 # One try at a session, with what the script does around it, and what the network was at both ends. One that failed has a line in the

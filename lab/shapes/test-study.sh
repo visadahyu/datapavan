@@ -51,7 +51,13 @@ case_silence() { PLAY="c08-a34-1" study put silences=c08-a34-1.A; code 1; told "
 case_no_observer() { PLAY="c07-a34-1" study put observer-gone; code 1; told "^c07-a34-1\tc07\tstudy\tnot played: Android's record of use is not open"; }
 case_no_grant() { PLAY="c07-a34-1" study put no-grant; code 1; told "^c07-a34-1\tc07\tstudy\tnot played: Android's record of use is not open"; }
 case_no_sound_server() { PLAY="c07-a34-1" study put no-sound-server; ends "cannot be asked"; }
-case_a_strangers_address() { PLAY="c01-a34-1 c07-a34-1" study put stranger; ends "6 packets for an address that is not the lab's"; }
+# It is said whose they were, and what there is to read of it stays: the rules with their counts, the tool's own words, and the capture.
+case_a_strangers_address() {
+    PLAY="c01-a34-1 c07-a34-1" study put stranger; ends "6 packets for an address that is not the lab's (lab-a 6)"
+    # The tool's, as on a real Android 14 (2026-12-24, 36 of them): it goes wherever Advanced asks it to.
+    rm -rf "$ST"; PLAY="c14-a34-1 c07-a34-1" study put stranger=10236; ends "6 packets for an address that is not the lab's (tool 6)"
+    grep -qE -- "--uid-owner 10236 -c 3 240 -j REJECT" "$RUN"/state/c14-a34-1.fence*.rules && grep -q "DatapavanTestTool: connect 192.0.2.53 443 refused" "$RUN"/logs/c14-a34-1-*.txt && [ -s "$RUN/capture.pcap" ] || bad "nothing left to read"
+}
 case_other_words() { MORE="EMULATOR_ARGS='-audio pa'" PLAY="c07-a34-1" study put; code 1; says "the study's emulator gets no words but the study's own"; [ ! -f "$ST/pid" ] || bad "it was started"; }
 case_no_fence() {
     for flag in no-fence jump-gone; do rm -rf "$ST"; PLAY="c07-a34-1" study put $flag; code 1; told '^c07-a34-1\tc07\tstudy\tnot played: the fence could not be read'; done
@@ -84,7 +90,7 @@ case_not_in_front() {
     PLAY="c07-a34-1" study put covered; code 1; told '^c07-a34-1\tc07\tstudy\tnot played: lab-a is not in front; in front: com.android.settings/.Settings$'
     # And Android's own log of it, of our apps alone and since the try began.
     local log; log=$(ls "$RUN"/logs/c07-a34-1-*.txt | head -1)
-    [ "$(sed -E 's/^ *[0-9.]+ +546 +1244 //; s/ *:.*//' "$log" | paste -sd,)" = "I wm_set_resumed_activity,I ActivityManager,I am_kill,I ShapesLab,E AndroidRuntime" ] && grep -q "has died: fore TOP" "$log" || bad "not what was asked of Android's log: $(cat "$log")"
+    [ "$(sed -E 's/^ *[0-9.]+ +546 +1244 //; s/ *:.*//' "$log" | paste -sd,)" = "I wm_set_resumed_activity,I ActivityManager,I am_kill,I DatapavanTestTool,I ShapesLab,E AndroidRuntime" ] && grep -q "has died: fore TOP" "$log" || bad "not what was asked of Android's log: $(cat "$log")"
     rm -rf "$ST"; PLAY="c07-a34-1" study put locked; code 1; told '^c07-a34-1\tc07\tstudy\tnot played: lab-a is not in front; in front: none$'
 }
 
