@@ -141,9 +141,12 @@ says() {
         sleep 1
     done
 }
-# The answer as the file $1, once the count of the app $2 is proven up to now.
+# The answer as the file $1, once the count of the app $2 is proven up to now: asked as a "Now" that comes back to the screen after more
+# than five seconds, which has its end proven at once, by two readings some 17 s apart (Looks.kt). One that stays is read once a
+# minute, and would take two of them.
 counted() {
     local at
+    pause 6
     at=$(since_boot)
     says 90 "\$1 == \"outside-app\" && \$2 == \"$2\" && \$6 != \"-\" && \$6 >= $at { found = 1 } END { exit !found }" ||
         { say "$1: the count of $2 was not proven within 90 s"; return 1; }

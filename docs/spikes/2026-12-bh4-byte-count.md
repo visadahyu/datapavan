@@ -114,7 +114,9 @@ expectations in `product.py`, on Android 10 to 16. No run has judged them yet.
 
 What the tunnel carried comes from a count in the engine, packet by packet (`core/net/src/engine/counted.rs`), not from the log: the
 least and the most that Android can have counted of each packet. A test holds both against Android's own arithmetic for every size
-of packet and every piece of up to 44 of them.
+of packet and every piece of up to 44 of them. Another holds the count against the Linux kernel's own count of the tunnel's interface, in the
+engine's network lab: for datagrams, a connection, a refused one, a lookup over TCP and a ping. The last three were missing from
+the count until 2026-12-24, before any run, so that a refused connection's reset would have been said to come in without the VPN.
 
 ## Part 3: while the tunnel runs
 
