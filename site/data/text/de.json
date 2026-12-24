@@ -450,6 +450,7 @@
  "get_body": "Datapavan Basic und Datapavan Advanced sind zwei Apps; Sie können eine davon installieren oder beide. Beide sind Vorschauversionen: Niemand außerhalb des Projekts hat ihren Code bisher begutachtet. Bei Google Play wird es Datapavan Basic später geben. Anfang 2027 bitten wir F-Droid, beide aufzunehmen.",
  "get_changes": "Neu in dieser Version:",
  "get_button": "APK herunterladen",
+ "get_update": "Verwenden Sie immer die neueste Version: Jede behebt Fehler und Schwächen der Versionen davor. Datapavan sucht nicht selbst nach neuen Versionen. Um von ihnen zu erfahren, nutzen Sie Obtainium oder schauen Sie ab und zu auf diese Seite.",
  "get_install": "Android bittet Sie, die Installation aus Ihrem Browser zu erlauben; das können Sie danach wieder ausschalten. Danach prüft „Ist diese Kopie echt?“ in den Einstellungen der App Ihre Kopie.",
  "get_blocked": "Wenn der Download nicht startet, blockiert Ihr Netzwerk ihn vielleicht. Versuchen Sie es stattdessen über GitHub, oder bitten Sie jemanden, dem Sie vertrauen, Ihnen die Datei zu schicken. Eine Kopie aus beliebiger Quelle ist in Ordnung, sobald ihr Schlüssel mit dem hier gezeigten Schlüssel ihrer Edition übereinstimmt.",
  "get_github": "Von GitHub herunterladen",

@@ -1,7 +1,7 @@
 {
  "/": {
   "date": "2026-12-24",
-  "sha256": "267ab459738fad1e99564d178105492acfe3caa7295ab266a1ead65f52674e0a"
+  "sha256": "6f58039c96b52b284e11049aa336c782c94c38a30da7eb8950f5fc161723302d"
  },
  "/accessibility/": {
   "date": "2026-12-24",
@@ -9,7 +9,7 @@
  },
  "/ar/": {
   "date": "2026-12-24",
-  "sha256": "187393b046564221cbb0368f18ea35780772716a334af9cec52b5902bc025923"
+  "sha256": "0e7643c7fe5680f52ca2e1f998785d29ea61998ac6533a117b2d9ca4d19522cc"
  },
  "/ar/accessibility/": {
   "date": "2026-11-26",
@@ -257,7 +257,7 @@
  },
  "/de/": {
   "date": "2026-12-24",
-  "sha256": "ccaa0c37ff94b4992407b16658b51fdf593fd0d303e65cc5ca204ead4e40b82d"
+  "sha256": "d09e5f882c2f8b853154a4a89c412cb261fefeae867fcdd44d0508940df5c440"
  },
  "/de/accessibility/": {
   "date": "2026-11-26",
@@ -497,7 +497,7 @@
  },
  "/es/": {
   "date": "2026-12-24",
-  "sha256": "613c8292dc389f8bf7464f900c1cb37e46e5acbccbc83ff277f363798b7d8982"
+  "sha256": "158becb98925fa43725aea8c36373290807f4edd6747d4f0f4295262738a5bd9"
  },
  "/es/accessibility/": {
   "date": "2026-11-26",
@@ -737,7 +737,7 @@
  },
  "/fa/": {
   "date": "2026-12-24",
-  "sha256": "7ba3b1502fc8654a5d91fa7c2ecab24add30e28078fe178174fbe7ba9d0cca92"
+  "sha256": "f5815d4ed74ef0e153ee80e7ec805219be71af1a1d37d4e8a5b51904b3b477c4"
  },
  "/fa/accessibility/": {
   "date": "2026-11-26",
@@ -977,7 +977,7 @@
  },
  "/fr/": {
   "date": "2026-12-24",
-  "sha256": "fdf81ab9a7660a4c779992390f63ae9f73672babc1641841b9e6fdd20f3f5a40"
+  "sha256": "e36ec84fa0fdb79c960b6698177fb70e72e6092a88cf8844a96bb4661841d288"
  },
  "/fr/accessibility/": {
   "date": "2026-11-26",
@@ -1633,7 +1633,7 @@
  },
  "/ru/": {
   "date": "2026-12-24",
-  "sha256": "8987a38062ca0be1e3bec674514339eb4faa9b6f69ea4dc3175f4feb45afee87"
+  "sha256": "603fd8c7f9597b7f10fdabc91b2824fc5b6a1c30380329e04af7b0c154bb2b6a"
  },
  "/ru/accessibility/": {
   "date": "2026-11-26",
@@ -1881,7 +1881,7 @@
  },
  "/zh/": {
   "date": "2026-12-24",
-  "sha256": "1e1866cfa530322f999920758e94c25bef5bed7a11eeda7e20d901fb9ad1bc03"
+  "sha256": "3a48a5bdc0aed44a10e9d7228b910befad321dd9b811a170719c32757b31b592"
  },
  "/zh/accessibility/": {
   "date": "2026-11-26",

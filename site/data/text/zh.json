@@ -450,6 +450,7 @@
  "get_body": "Datapavan Basic 和 Datapavan Advanced 是两个应用；您可以安装其中一个，也可以两个都安装。两者都是预览版：本项目以外还没有人审查过它们的代码。Google Play 稍后会提供 Datapavan Basic。我们将于 2027 年初向 F-Droid 申请上架这两个版本。",
  "get_changes": "此版本的更新内容：",
  "get_button": "下载 APK",
+ "get_update": "请始终使用最新版本：每个版本都会修复之前版本的错误和弱点。Datapavan 不会自行查找新版本。要了解新版本，请使用 Obtainium，或不时查看本页面。",
  "get_install": "Android 会要求您允许从浏览器安装；之后可以再次关闭。然后在应用的设置中，“此副本是正版吗？”会检查您的副本。",
  "get_blocked": "如果下载没有开始，可能是您的网络阻止了它。您可以改用 GitHub，或请您信任的人把文件发给您。只要副本的密钥与此处显示的对应版本的密钥一致，无论它来自哪里都没有问题。",
  "get_github": "从 GitHub 下载",
