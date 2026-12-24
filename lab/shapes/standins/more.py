@@ -374,7 +374,7 @@ def stopped(package):
 
 
 def activities():
-    """Android's list of activities, long and in pieces, with the line that is asked for among its first. So it is on a real one: of 80 such lists that this
+    """Android's list of activities, long and in two pieces, with the line that is asked for among its first. So it is on a real one: of 80 such lists that this
     project's checks kept from emulators of Android 10 and later in December 2026 (scripts/adb-ui.sh, `activities.txt`) that line begins 190 to 5,100 bytes
     from the top, and 1,300 to 45,000 bytes come after it. What reads them has gone once it has its line, and then adb ends by SIGPIPE. The form of the
     lines is theirs too: Android 13 and later say topResumedActivity=, those before mResumedActivity:, and it is not there while the phone is locked."""
@@ -390,9 +390,9 @@ def activities():
         out.append(("    topResumedActivity=" if version() > 32 else "    mResumedActivity: ") + record)
     out += [f"    * Hist  #0: {record}"] + [f"      mOverrideConfig={{1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h842dp 420dpi nrml long port finger qwerty/v/v -nav/h s.{n}}}" for n in range(300)]
     text = ("\n".join(out) + "\n").encode()
-    for at in range(0, len(text), 4096):
-        os.write(1, text[at : at + 4096])
-        time.sleep(0.005)
+    os.write(1, text[:4096])
+    time.sleep(0.02)
+    os.write(1, text[4096:])
 
 
 def android_log():

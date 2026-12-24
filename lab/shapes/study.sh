@@ -265,7 +265,7 @@ first_record() { cat "$W/plans/$1".?.plan | awk -F'\t' '$1 == "record" && (!n ||
 
 # The session's apps in their order, each begun before the next is put in front of it; then the session's own time, with what the runner does within it.
 play() {
-    local name=$1 lines letter who sound played last='' zero='' lasts=$((LASTS * 1000)) listened=0 acts=() now k port played_any='' near=''
+    local name=$1 lines letter who sound played last='' zero='' lasts=$((LASTS * 1000)) listened=0 acts=() now k port played_any='' near='' there=''
     WHY="not played: it did not begin"
     kill -0 "$PP" 2>/dev/null || start_peer || return 1
     lines=$(wc -l <"$W/peer.log")
@@ -285,8 +285,8 @@ play() {
         fi
         [ "$who" = tool ] || last=$who
     done 6< <(apps_of "$name")
-    for _ in 1 2 3 4 5; do ! in_front "$last" || break; sleep 0.5; done
-    in_front "$last" || { WHY="not played: $last is not in front; $(instead)"; return 1; }
+    for _ in 1 2 3 4 5 6; do ! in_front "$last" || { there=yes; break; }; sleep 0.5; done
+    [ -n "$there" ] || { WHY="not played: $last is not in front; $(instead)"; return 1; }
     WHY="not kept: it did not come whole"
     if [ -n "$played_any" ]; then
         for _ in $(seq "$BEGIN"); do
