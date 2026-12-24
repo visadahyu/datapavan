@@ -27,10 +27,10 @@ not work for you.
 | Large text on the same screens of Basic: every text grows at Android's largest font size and display size with bold text | CI (English, Persian), locally (more languages) | the same script's large pass: each text's height compared with its height at the default size; the pictures read by eye, since a text cut off inside a box that grew does not show in the numbers |
 | A keyboard's Tab (or a switch, which moves the same focus) reaches every button that Basic's summary and settings first show, in reading order | CI (English, Persian) | the same script's keyboard walk: Tab after Tab, the focused element read from each dump |
 | The colours of both themes | CI | `ThemeTest`: every text colour on every ground |
-| What TalkBack says on arriving at each screen and item by item, in which language and voice, and each screen's accessibility tree (roles, headings, states, names, each text's language), on 27 screens in each language so far ([the latest walk](#the-latest-talkback-walk)); every screen of both editions, which ADR 0039's gate 9 asks before Datapavan Advanced's first release: not done for 0.2.1, whose notes name the gate; planned for January 2027 | locally, before each release with new screens | `scripts/talkback-walk.sh` on an emulator with TalkBack, with a speech engine and an accessibility service of our own that write down what TalkBack says and what each screen holds; `scripts/talkback-check.py` reads the record |
+| What TalkBack says on arriving at each screen and item by item, in which language and voice, and each screen's accessibility tree (roles, headings, states, names, each text's language), on 27 screens in each language so far ([the latest walk](#the-latest-talkback-walk)); every screen of both editions, which ADR 0039's gate 9 asks before Datapavan Advanced's first release: not done for 0.2.1 or 0.2.2, whose notes name the gate; planned for January 2027 | locally, last on 2026-12-05; 0.2.2's new screens are not walked yet (below) | `scripts/talkback-walk.sh` on an emulator with TalkBack, with a speech engine and an accessibility service of our own that write down what TalkBack says and what each screen holds; `scripts/talkback-check.py` reads the record |
 | Every page of the website: axe-core's WCAG 2.0 to 2.2 A and AA rules, reflow at 320 px, text spacing, text at 200%, a keyboard walk with the contrast of each focus ring, forced colours | locally, before each deployment | `scripts/a11y-site.sh` |
 | What the website can be held to without a browser: languages and directions, headings, names, the language list, landmarks, zoom, the colours of both schemes, each language's site map against the pages built, links to the repository's files | CI, every change | `scripts/check-site.py` |
-| People who use a screen reader every day, and people who use large text or magnification | asked before Datapavan Advanced's first release; not done for 0.2.1, whose notes name the gate; planned for March 2027, which depends on finding the people | the test with real users that gates it ([ADR 0045](https://github.com/visadahyu/datapavan/blob/main/docs/decisions/0045-three-editions-of-one-app.md), decision 8) |
+| People who use a screen reader every day, and people who use large text or magnification | asked before Datapavan Advanced's first release; not done for 0.2.1 or 0.2.2, whose notes name the gate; planned for March 2027, which depends on finding the people | the test with real users that gates it ([ADR 0045](https://github.com/visadahyu/datapavan/blob/main/docs/decisions/0045-three-editions-of-one-app.md), decision 8) |
 
 Automated checks find only part of what fails: the people who make axe-core count about half of the issues by volume,
 and fewer by criterion. That is why the walks and the test with real users are part of the check, not extras.
@@ -50,9 +50,11 @@ Read again when a screen or a page is added or changed:
   in each language how to tell us when something does not work, and the security report.
 - **Orientation (1.3.4).** No screen of either edition is locked to portrait or landscape.
 - **Dragging (2.5.7).** Nothing in either edition or on the site needs a drag.
-- **Signing in (3.3.8).** Neither edition has an account, a sign-in or anything to remember.
-- **Errors in a form (3.3.1 to 3.3.3, 4.1.3).** The text fields are the app search, a WireGuard configuration's name
-  and, in Datapavan Advanced, your own resolver. When Datapavan's test of your resolver fails, both its fields are in
+- **Signing in (3.3.8).** Neither edition has an account or a sign-in. There is nothing to remember but
+  Datapavan Advanced's own code, if you set one; "Forgot the code" offers only to delete what it protects.
+- **Errors in a form (3.3.1 to 3.3.3, 4.1.3).** The text fields are the app search and, in Datapavan Advanced, a
+  WireGuard configuration's name, your own resolver and Advanced's own code. A wrong code is said in words, to screen
+  readers too. When Datapavan's test of your resolver fails, both its fields are in
   Material's error state, which screen readers announce, and the reason is said in words. A configuration's name
   that holds nothing but spaces puts its field in the error state, with the reason under it and said to screen
   readers, and Save stays off until it has one. A configuration file that cannot be read is refused with its line and
@@ -111,6 +113,8 @@ Not walked yet:
 - an app's history, which needs the VPN on with traffic;
 - the guides;
 - the WireGuard screens and the import's confirmation;
+- what 0.2.2 adds: the page "Your number and your SIM", the SIM's card over the list of apps that the phone's own software
+  installed, and the screen of the apps left out as it is now;
 - any screen with the phone itself set to Persian or Arabic.
 
 What the walk found:
@@ -161,7 +165,7 @@ What the walk found:
 - **The keyboard in the apps:** the walk checks that Tab reaches every button in order, not how visible the focus is
   (Material's own focus tint, which no check measures yet, 2.4.7), and not the arrow keys.
 - **The walk does not reach every screen yet:** an app's history, the guides, the WireGuard screens, and a phone set
-  to Persian or Arabic, as above. Gate 9 of ADR 0039 asks for them before Datapavan Advanced's first release; 0.2.1 does not have them, and its notes say so. The walk of every screen is planned for January 2027.
+  to Persian or Arabic, as above. Gate 9 of ADR 0039 asks for them before Datapavan Advanced's first release; 0.2.1 and 0.2.2 do not have them, and their notes say so. The walk of every screen is planned for January 2027.
 - **No independent audit yet.** The checks above are the project's own and automated tools' own. A review by
   people who use assistive technology every day comes with Datapavan Advanced's test with real users; a professional
   accessibility audit is not planned yet.

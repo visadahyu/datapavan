@@ -427,7 +427,7 @@
   ],
   [
    "¿Bloquea algo?",
-   "Datapavan Basic no: cada cambio lo haces tú en los ajustes de Android. Datapavan Advanced puede bloquear los hosts de rastreadores conocidos: el bloqueo está desactivado hasta que lo actives y se deshace con un toque. Un bloqueo más completo está previsto para v0.3."
+   "Datapavan Basic no: cada cambio lo haces tú en los ajustes de Android. Datapavan Advanced puede bloquear los hosts de rastreadores conocidos: el bloqueo está desactivado hasta que lo actives y se deshace con un toque. Un bloqueo más completo está previsto para después de la 0.3.0."
   ],
   [
    "¿Por qué pide acceso a datos de uso?",
@@ -647,6 +647,10 @@
    "Si una fila es incorrecta o está desactualizada, o si desarrollas una de estas apps, [avísanos]({repo}/blob/main/data/CORRECTIONS.md)."
   ],
   "comma": ","
+ },
+ "number": {
+  "desc": "Qué demuestra un código por SMS y qué usar en su lugar, el segundo paso de cada app de mensajería, un PIN para tu SIM, y qué pueden y no pueden hacer un operador y una SIM.",
+  "sources": "Fuentes:"
  },
  "genuine_link": "Los certificados con los que las compara, app por app",
  "compare_link": "Herramienta por herramienta: Datapavan junto a otras cinco",

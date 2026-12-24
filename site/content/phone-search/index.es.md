@@ -7,7 +7,7 @@ Alguien puede revisar tu teléfono: en una frontera o un puesto de control, o al
 Datapavan tiene un ajuste para esto, **No guardar nada en este teléfono**. Esta página explica qué guarda y qué no, qué
 no puede ocultar ninguna app y qué puedes hacer antes de una revisión.
 
-Describe la versión 0.2.1 de Datapavan Basic y Datapavan Advanced. Si algo de lo que dice es incorrecto o no está claro,
+Describe la versión 0.2.2 de Datapavan Basic y Datapavan Advanced. Si algo de lo que dice es incorrecto o no está claro,
 [cuéntanoslo](https://github.com/visadahyu/datapavan/issues).
 
 ## La pregunta
@@ -38,6 +38,9 @@ ningún historial de lo que hiciste tú ni de lo que hicieron otras apps.
   solo en la memoria. Desaparecen cuando se apaga la pantalla o la app se detiene. Salir de Datapavan para cambiar algo
   en los ajustes de Android los conserva, así que puedes deshacer un cambio hasta que se apague la pantalla.
 - Cuando se apaga la pantalla, las pantallas de Datapavan se cierran y no vuelve nada de una app que hayas mirado.
+- Desde Android 14, puede que Android avise solo más tarde a una app en segundo plano de que se apagó la pantalla.
+  Entonces las dos cosas anteriores ocurren cuando vuelves a abrir Datapavan o cuando Android lo cierra, lo que puede
+  ser horas después.
 - Datapavan desaparece de la lista de apps recientes en cuanto sales de él.
 - Se pide a los teclados que no aprendan de lo que escribes en Datapavan. Algunos teclados no lo respetan.
 - Un valor que copias, como una huella digital o una contraseña, se marca como confidencial, para que la vista previa
@@ -72,6 +75,9 @@ ningún historial de lo que hiciste tú ni de lo que hicieron otras apps.
 - en Datapavan Advanced, tus configuraciones de WireGuard, cifradas con una clave, guardada en el hardware seguro del
   teléfono, que solo se abre mientras el teléfono está desbloqueado. Si Datapavan vuelve a iniciarse mientras el
   teléfono está bloqueado, las apps que pasan por ellas esperan hasta que lo desbloquees.
+- en Datapavan Advanced, algunos datos sobre su propia VPN, como cuántas veces seguidas volvió por sí sola y, en Android
+  10, cuántas veces se le preguntó a Android a qué app pertenece una conexión. No nombran ninguna app, pero muestran
+  cuándo funcionó la VPN por última vez.
 
 ## Lo que no puede ocultar
 
@@ -137,7 +143,10 @@ interruptor, tus ajustes de apariencia e idioma, los paquetes de datos, el códi
 de pánico que conectaste, para que quien tenga el teléfono después no pueda poner un código nuevo y mirar Now. También
 borra tus configuraciones de WireGuard y las claves que las abrían. Las apps que envías a través de tu herramienta o de
 una configuración de WireGuard siguen yendo por ese camino hasta que se detiene la VPN de Datapavan Advanced, para que
-ninguna salga directamente mientras tanto; después las vuelves a elegir. Si Android vuelve a iniciar la VPN por sí
+ninguna salga directamente mientras tanto.
+Lo que hace falta para ello, como la contraseña de tu herramienta, queda en memoria hasta que la VPN se detenga:
+desactiva la VPN para borrarlo también. Después vuelves a elegir las apps.
+Si Android vuelve a iniciar la VPN por sí
 mismo antes que tú, como hace una VPN siempre activada después de reiniciar el teléfono, retiene todas las apps, para
 que ninguna salga directamente, hasta que vuelvas a completar la configuración de Datapavan Advanced: su primera línea
 lo dice en cuanto escribes su código.

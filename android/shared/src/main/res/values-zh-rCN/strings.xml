@@ -46,7 +46,7 @@
     <string name="wipe_now">立即删除所有内容</string>
     <string name="wipe_title">删除所有内容？</string>
     <string name="wipe_body">Datapavan 会删除它在这部手机上保存的所有内容，但此开关、外观、语言、数据包以及您连接的紧急应用除外。此操作无法撤销。</string>
-    <string name="wipe_body_advanced">Datapavan Advanced 自己的密码也会保留。通过您的工具或某个 WireGuard 配置连接的应用会继续这样连接，直到网络部分停止运行。如果之后 Android 自行再次启动网络部分，它会暂停所有应用联网，直到您在设置流程中重新选择这些应用。</string>
+    <string name="wipe_body_advanced">Datapavan Advanced 自己的密码也会保留。在它的 VPN 运行期间，通过您的工具或某个 WireGuard 配置连接的应用会继续这样连接。为此所需的内容（例如您的工具的密码）会留在内存中，直到 VPN 停止：关闭 VPN 即可将其一并删除。如果手机重启后 Android 启动了 VPN，它会暂停所有应用联网，直到您在设置流程中重新选择这些应用。</string>
     <string name="wipe_confirm">删除所有内容</string>
     <string name="panic_title">紧急应用</string>
     <string name="panic_what">紧急应用（例如 Ripple）会向您连接到它的应用发送一个信号。</string>

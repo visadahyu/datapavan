@@ -7,7 +7,7 @@ Someone may look through your phone: at a border or a checkpoint, or someone in 
 employer. Datapavan has one setting for this, **Keep nothing on this phone**. This page says what it keeps and what it
 does not, what no app can hide, and what you can do before a search.
 
-It describes version 0.2.1 of Datapavan Basic and Datapavan Advanced. If something here is wrong or unclear,
+It describes version 0.2.2 of Datapavan Basic and Datapavan Advanced. If something here is wrong or unclear,
 [tell us](https://github.com/visadahyu/datapavan/issues).
 
 ## The question
@@ -37,6 +37,8 @@ from the phone at any time, so with this on it keeps no history of what you did 
   when the screen turns off or the app stops. Leaving Datapavan to change something in Android's settings keeps them,
   so you can still undo a change until the screen turns off.
 - When the screen turns off, Datapavan's screens close, and nothing of an app you looked at comes back.
+- On Android 14 and later, Android may tell an app in the background only later that the screen turned off. Both of
+  these then happen when you next open Datapavan or when Android ends it, which can be hours later.
 - Datapavan leaves the list of recent apps once you leave it.
 - Keyboards are asked not to learn from what you type in Datapavan. Some keyboards ignore this.
 - A value you copy, such as a fingerprint or a password, is marked as sensitive, so that the clipboard's preview
@@ -67,6 +69,9 @@ from the phone at any time, so with this on it keeps no history of what you did 
 - in Datapavan Advanced, your WireGuard configurations, encrypted under a key in the phone's secure hardware that
   opens only while the phone is unlocked. If Datapavan starts again while the phone is locked, the apps that go
   through them wait until you unlock it.
+- in Datapavan Advanced, a few things about its VPN itself, such as how many times in a row it came back by itself and,
+  on Android 10, how often Android was asked which app a connection belongs to. They name no app, but show when the
+  VPN last ran.
 
 ## What it cannot hide
 
@@ -126,8 +131,10 @@ Advanced's lock screen: one tap and one confirmation. It deletes everything Data
 appearance and language settings, the data packs, Datapavan Advanced's own code and the panic app you connected, so
 that whoever holds the phone afterwards cannot set a new code and look at Now. It also deletes your WireGuard
 configurations and the keys that opened them. Apps you send through your tool or a WireGuard configuration keep going
-that way until Datapavan Advanced's VPN stops, so that none of them goes out directly in the meantime; then you
-choose them again. If Android starts the VPN again by itself before you do, as an always-on VPN does after the phone
+that way until Datapavan Advanced's VPN stops, so that none of them goes out directly in the meantime.
+What that needs, such as your tool's password, stays in memory until the VPN stops: turn the VPN off to delete it too.
+Then you choose your apps again.
+If Android starts the VPN again by itself before you do, as an always-on VPN does after the phone
 restarts, it holds every app, so that none goes out directly, until you finish Datapavan Advanced's setup again: its
 first line says so once you type its code.
 
