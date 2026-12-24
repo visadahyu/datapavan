@@ -72,6 +72,7 @@ cleanup() {
     adb shell device_config set_sync_disabled_for_tests none >/dev/null 2>&1 ||
         adb shell device_config set_sync_disabled_for_tests false >/dev/null 2>&1 || true
     adb shell appops set "$PKG" AUTO_REVOKE_PERMISSIONS_IF_UNUSED default >/dev/null 2>&1 || true
+    adb shell appops set "$PKG" GET_USAGE_STATS default >/dev/null 2>&1 || true
     remove_tiles "$TILE" "$PAUSE" || echo "note: Quick Settings still list a tile of $PKG after the check: $(adb shell settings get secure sysui_qs_tiles </dev/null | tr -d '\r')" >&2
     adb uninstall "$OBSERVER" >/dev/null 2>&1 || true
     adb shell pm clear "$PKG" >/dev/null 2>&1 || true
@@ -676,6 +677,12 @@ adb shell am start -a android.service.quicksettings.action.QS_TILE_PREFERENCES \
     -n "$PKG/org.visadahyu.datapavan.network.tiles.TilePreferencesActivity" >/dev/null </dev/null
 within 15 top_is "$PKG/org.visadahyu.datapavan.network.NowActivity" || fail "a long press's activity did not open Now: $(focused)"
 adb shell input keyevent KEYCODE_BACK
+# Without usage access the apps' states are not known, and no summary says anything (ADR 0046, check 6). With it, as the user
+# grants it in Settings (ADR 0022), the summary comes.
+summary_posted && fail "a summary was posted without usage access"
+adb shell appops set "$PKG" GET_USAGE_STATS allow </dev/null
+states_known() { dump activity-read >/dev/null && grep -q '^ *activity-states states ' <<<"$(dump)"; }
+within 60 states_known || fail "the apps' states are not known with usage access: $(grep 'activity-states' <<<"$(dump)")"
 within 90 summary_posted || fail "no summary was posted after No with the summary on"
 notice=$(adb shell dumpsys notification --noredact </dev/null | tr -d '\r' | awk -v pkg="pkg=$PKG" 'index($0, "NotificationRecord(") { inside = index($0, pkg) > 0 && index($0, "id=7301") > 0 } inside')
 grep -q 'importance=2' <<<"$notice" || fail "the summary is not of low importance"

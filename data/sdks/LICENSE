@@ -11,7 +11,7 @@ signatures.tsv
     Written by update.py, which reads each identifier in the artefact it names (an SDK the vendor
     publishes) and records the artefact's SHA-256. Identifiers are names of code, which are facts about
     published files. ADR 0015's decision 12 asks for a legal review of this list and its wording before
-    the first public release. That review has not happened yet: the list shipped in 0.1.0 to 0.2.0
+    the first public release. That review has not happened yet: the list shipped in 0.1.0 to 0.2.2
     without it, and the review is still open.
 
 update.py

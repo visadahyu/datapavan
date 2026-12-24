@@ -26,7 +26,8 @@ configs-method: GET https://HOST/.well-known/odohconfigs at 13:44 UTC and again 
 configs-2026-12-09: every target had changed its key since 2026-11-20, and both default pairs' relays
   answered 401 to a query sealed with the old one (RFC 9230: the target cannot open it). The configs were read
   again the same way (GET /.well-known/odohconfigs, one config of 46 bytes each, the same suite); the network
-  part fetches a target's key again after a 401 by itself (ADR 0042), so these are its first keys only.
+  part fetches a target's key by itself, and since 0.2.2 also at each start, before the first question (ADR 0042,
+  point 5), so these are a record of that day and seal no question.
 doh-method: one query (example.com A) to each target operator's plain DoH: Cloudflare and the four dnscry.pt
   nodes answered a POST with application/dns-message; doh.crypto.sx answered a GET and refused a POST (405).
 round-trips: a minimal RFC 9230 client from the project's research (odoh_probe.py), python3 -I, public names
@@ -36,7 +37,7 @@ round-trips: a minimal RFC 9230 client from the project's research (odoh_probe.p
   the other pairs the rule allows, 2 queries each: numa to crypto-sx, crypto-sx-fastly to dnscry-pt-waw01,
   dnscry-pt-vie01 and dnscry-pt-lis01, all answered.
 https-record: the HTTPS record (type 65) of each target host asked of cloudflare-dns.com and dns.quad9.net
-  over DoH, the answers decoded for SvcParamKey 32769 (odohconfig, RFC 9230 section 6); both resolvers agreed:
+  over DoH, the answers decoded for SvcParamKey 32769 (odohconfig, which RFC 9230 does not define); both resolvers agreed:
   odoh.cloudflare-dns.com has a DNSSEC-validated HTTPS record with alpn, ipv4hint and ipv6hint only, no
   odohconfig, although Cloudflare's ODoH page (updated 2026-10-02) says the key is published there;
   odoh.crypto.sx has an HTTPS record with alpn, ipv4hint, ech and ipv6hint, no odohconfig;

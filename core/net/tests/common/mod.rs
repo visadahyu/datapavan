@@ -11,10 +11,10 @@ pub mod packets;
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
-use std::net::{IpAddr, Ipv4Addr, SocketAddr};
+use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr};
 use std::sync::{Arc, Mutex, PoisonError};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::{TcpListener, TcpStream, UdpSocket};
+use tokio::net::{TcpListener, TcpSocket, TcpStream, UdpSocket};
 use tokio::sync::watch;
 
 /// How the test proxy behaves.
@@ -39,6 +39,22 @@ pub struct Settings {
     pub answer_name: Option<String>,
     /// Whether the relay sends a fragment and a header cut short before the first answer it carries.
     pub bad_headers_first: bool,
+    /// Whether its connections come from the loopback, so that a server here tells them from any other's.
+    pub from_loopback: bool,
+}
+
+/// A connection to `target`, from the loopback's own address where `from_loopback` says so.
+async fn connect(target: SocketAddr, from_loopback: bool) -> std::io::Result<TcpStream> {
+    if !from_loopback {
+        return TcpStream::connect(target).await;
+    }
+    let (socket, from) = if target.is_ipv4() {
+        (TcpSocket::new_v4()?, IpAddr::V4(Ipv4Addr::LOCALHOST))
+    } else {
+        (TcpSocket::new_v6()?, IpAddr::V6(Ipv6Addr::LOCALHOST))
+    };
+    socket.bind(SocketAddr::new(from, 0))?;
+    socket.connect(target).await
 }
 
 /// How a relay names the sender of an answer in its header.
@@ -207,7 +223,7 @@ async fn serve(
         (1, Some(ip)) => {
             let target = SocketAddr::new(ip, u16::from_be_bytes(port));
             let target = settings.remap.get(&target).copied().unwrap_or(target);
-            match TcpStream::connect(target).await {
+            match connect(target, settings.from_loopback).await {
                 Ok(mut upstream) => {
                     client.write_all(&success(upstream.local_addr()?)).await?;
                     tokio::io::copy_bidirectional(&mut client, &mut upstream).await?;

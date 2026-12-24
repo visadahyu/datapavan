@@ -15,8 +15,8 @@ and one notes file names each APK's SHA-256 and each edition's certificate.
 ### Datapavan Basic
 
 [datapavan-release.pem](datapavan-release.pem): RSA 4096, `CN=Datapavan, O=Visadahyu`, valid until 2076.
-Every genuine copy of Datapavan Basic outside Google Play is signed with this key (Basic on Google Play, once there, is
-signed by Google, ADR 0031). The SHA-256 fingerprint of the certificate is:
+Every genuine copy of Datapavan Basic outside Google Play is signed with this key (Basic on Google Play, in a closed
+test since 2026-11-30, is signed by Google, ADR 0031). The SHA-256 fingerprint of the certificate is:
 
 ```
 FA:6A:24:04:2A:BC:AC:8B:
@@ -34,7 +34,7 @@ openssl x509 -in keys/datapavan-release.pem -noout -fingerprint -sha256
 ### Datapavan Advanced
 
 [datapavan-advanced-release.pem](datapavan-advanced-release.pem): RSA 4096, `CN=Datapavan Advanced, O=Visadahyu`,
-valid until 2076. Every genuine copy of Datapavan Advanced is signed with this key, from its first release, 0.2.0. The
+valid until 2076. Every genuine copy of Datapavan Advanced is signed with this key, from its first release, 0.2.1. The
 SHA-256 fingerprint of the certificate is:
 
 ```

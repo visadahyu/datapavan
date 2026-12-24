@@ -48,7 +48,7 @@ internal class BlockingSettingsActions(
 )
 
 /** The lines of the section, in order, as a pure function the JVM tests hold: what each state of the settings shows. */
-internal enum class BlockingPart { SWITCH, NOTE, GRADES_WAIT, NOT_COVERED, BROWSERS, BROWSERS_NOTE, TOOL_DNS, TOOL_DNS_NOTE, PAUSED, RESUME, PAUSE, NOTES }
+internal enum class BlockingPart { SWITCH, NOTE, GRADES_WAIT, NOT_COVERED, BROWSERS, BROWSERS_NOTE, UNNAMED, TOOL_DNS, TOOL_DNS_NOTE, PAUSED, RESUME, PAUSE, NOTES }
 
 internal fun blockingParts(view: BlockingSettingsView): List<BlockingPart> = buildList {
     add(BlockingPart.SWITCH)
@@ -58,6 +58,8 @@ internal fun blockingParts(view: BlockingSettingsView): List<BlockingPart> = bui
     add(BlockingPart.NOT_COVERED)
     add(BlockingPart.BROWSERS)
     add(BlockingPart.BROWSERS_NOTE)
+    // After what is left out, since this is covered whoever's it is (ADR 0053, 5 (b), as amended on 2026-12-23).
+    add(BlockingPart.UNNAMED)
     if (view.toolChained) {
         add(BlockingPart.TOOL_DNS)
         add(BlockingPart.TOOL_DNS_NOTE)
@@ -92,6 +94,7 @@ internal fun BlockingSection(view: BlockingSettingsView, actions: BlockingSettin
                 BlockingPart.NOT_COVERED -> Note(R.string.blocking_not_covered)
                 BlockingPart.BROWSERS -> SwitchRow(R.string.blocking_browsers, view.browsers, actions.onBrowsers)
                 BlockingPart.BROWSERS_NOTE -> Note(R.string.blocking_browsers_note)
+                BlockingPart.UNNAMED -> Note(R.string.blocking_unnamed)
                 BlockingPart.TOOL_DNS -> SwitchRow(R.string.blocking_tool_dns, view.toolDns, actions.onToolDns)
                 BlockingPart.TOOL_DNS_NOTE -> Note(R.string.blocking_tool_dns_note)
                 BlockingPart.PAUSED -> Text(

@@ -342,6 +342,34 @@ class LedgerTest {
         }
     }
 
+    /**
+     * Connections Android names no app for, as all are on an Android 10 that is no longer asked: what the tunnel still carried of
+     * the app as it was left out is nobody's to the engine, so that the most holds it, and the least must not. And a stretch's sum has
+     * none of what nobody moved.
+     */
+    @Test
+    fun whatTheTunnelCarriedUnderNoNameIsNeverSaidAsOutsideAlone() {
+        phone.countsAtChanges = false
+        phone.countsWithin = true
+        phone.start()
+        phone.pass(20_000) { phone.move(VIDEO, 5_000_000, 0, by = null) }
+        phone.change(VIDEO_OUT)
+        ledger.shown(phone.now)
+        phone.pass(120_000, life)
+        val told = line
+        assertFalse("$told", told.one)
+        assertEquals("the last second's 5 MB may be the tunnel's", 0L, told.least.received)
+        assertEquals(5_000_000L, told.most!!.received)
+        val other = MadeUpPhone()
+        other.start()
+        other.pass(5_000) { other.move(MAIL, 40, 10) }
+        other.stop()
+        other.pass(60_000)
+        other.start(stretch = "stretch")
+        other.pass(40_000) { other.move(VIDEO, 5_000_000, 10_000, by = null) }
+        assertEquals(mapOf<Any, Ways?>("stretch" to null), other.told)
+    }
+
     @Test
     fun aDownloadThatAndroidMadeForItGivesTwoBounds() {
         phone.start(VIDEO_OUT)

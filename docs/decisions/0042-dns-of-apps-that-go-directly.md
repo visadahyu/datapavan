@@ -88,46 +88,91 @@ the maintainer; built on `watch-w8a` on 2026-11-20. Each point as built:
    250 to 300 ms), so the second is asked only when the first is slower than a new connection would be; each
    attempt is sealed afresh. Only unfiltered targets pair. The user sees the pairs on the network screen
    and changes them among those the rule allows.
-5. **Target keys.** No target publishes `odohconfig` in a DNS HTTPS record (checked through two resolvers on
-   2026-11-20: Cloudflare's record has none, crypto.sx's has ECH only, dnscry.pt's nodes have no HTTPS record). A
-   401 holds the pair that met it (6 hours, or until a new key comes) and the other pair carries the names; the
-   key is fetched apart from the lookup, a random 2 to 10 minutes later, at most once per target per network every
-   4 hours (review S-C2). The engine asks first for the target's HTTPS record of presets whose
-   operator runs no target in the pairs, through the user's tool while it is on, and takes it only when two agree;
-   failing that it fetches `/.well-known/odohconfigs` from the target at its own addresses (review S-M1), through
-   the tool while it is on, else, **last and as an accepted limit**, directly over the network beneath, which shows
-   the phone's address to the target minutes apart from any question, once per key, and gives no assurance that
-   every user holds the same key. A key equal to the one held keeps the pair held: a target cannot call for the
-   fetch with a 401 to a key it holds. The pack's copy bootstraps.
-   Rotation measured during the build, every 30 minutes: dnscry.pt fra01's key, the second default pair's, changed
-   between 15:39 and 16:09 UTC, held at least since 13:44; Cloudflare's did not change from 13:44 to 16:09 UTC, and
-   it serves it with `no-store` and a `Last-Modified` of that day's 00:00 UTC, so a daily key is likely. Keys
-   therefore change faster than packs can follow, and the fetch after a 401 is the usual way a key arrives, not a
-   rare one: the pack's copy only saves the first fetch while it is still current. A key feed that every user
-   holds alike, accepted when two paths agree, is frontier work (the IETF's consistency drafts expired in 2024).
+5. **Target keys** (`targetkeys.rs`; amended on 2026-12-23, by the maintainer's word). A target makes a new key about every
+   day: on 2026-12-23 all six targets' keys differed from the pack's of 2026-12-09, `doh-server` makes one at each start
+   and every 24 hours and keeps no old one, and Cloudflare's changes at 00:00 UTC. So the pack's copy is no key to ask
+   with: a pair has one once its target's was fetched in this run, from `/.well-known/odohconfigs` at the target's own
+   addresses (review S-M1).
+   - **While no pair has a key that works, the first pair's key is fetched now, and names wait for it,** 2 s at most from
+     the fetch's begin: at a start, on a new engine with none, and at a key's change with no pair left. A pair whose wait
+     ends without a key is not asked for that name; that another pair's key came in first does not end the wait, since it
+     says nothing of the way to that pair's relay. The second pair's key is fetched too where the first pair does not
+     answer within the hedge's 400 ms from when it is asked, or has no key after 1.5 s.
+   - **The direct pairs have 3.4 s together,** from when a lookup asks the first of them, their waits for a key included:
+     then the next step of point 6's order is asked beside them, through the tool first while it is on. It is the time in
+     which two silent pairs failed before any waited for a key. As first built, the wait came on top of it: on a network
+     that let the fetches through and dropped the relays, a start's first names ran out of their 4.5 s and, outside strict,
+     went to the network's resolver (the review of 2026-12-23, with the tests' double; never released).
+   - **Where the tool says nothing either, some names still go in plain,** outside strict: what is asked beside the pairs keeps
+     its own time, and the lookup's ends first. So it is where the network drops the relays and the tool is on without a
+     connection, as at a start or after a change of network. With the tests' double, two lookups of another app, one after the
+     other over nine seconds, went to the network's resolver, and the third by the first target's DoH, 12.5 s after the first
+     began; in strict the two failed. 0.2.1 does the same. It stays open.
+   - **The tool's own lookup is never asked through the tool** (2026-12-24): it may be of the server that the tool is to connect
+     to, which it cannot carry. It goes on from the pairs to the target's own DoH after their 3.4 s, in strict too. Until then
+     that name was among those that went in plain.
+   - **While another pair carries the names, the fetch waits** a random 2 to 10 minutes, and by a 401 is made at most once
+     in 4 hours, also where the pair was asked beside a slow one: what it shows the target, the phone's address, then comes
+     apart in time from the name that it refused (review S-C2). The next lookup after that time has it made, and does not
+     wait for it: no timer runs, and with no name asked nothing is fetched. Where the first pair takes longer than the
+     hedge, that lookup asks the second one moments later. The second target's key at a start waits in the same way.
+   - **Through the user's tool while it is on; directly where the tool brings no key,** at once where it refuses, beside it
+     after a second where it is silent. A remembered tool carries nothing until a search confirms it, up to two minutes
+     after a start. The target then sees the phone's address and no name; without a key the names would go to an operator
+     that sees both. A chained app's question has the key fetched through the tool alone, 15 s after one that failed at the
+     earliest, and no direct app's name waits for such a fetch.
+   - **A 401 takes the key it met, and no other:** the name is asked once more, with the key that has come in since or comes
+     now. A 400 to a key older than 10 minutes counts the same: targets of odoh-server-go answer it to a key they no longer
+     hold. A key refused within 10 minutes counts as a failed fetch, and a failed fetch is made again after 15 s, 1, 5, 10,
+     20 and 40 minutes, then each hour, by the next name that needs it; at once on another network, after a portal's
+     sign-in, when a proxy's way opens or the tool changes. So a target that refuses every key has it fetched no more often
+     than that, and one that refuses each after its 10 minutes, with no other pair left, once in that time.
+   - These times, from the 2 s to the hour, run on while the phone sleeps (ADR 0044's three clocks): a key fetched in the
+     evening is an old one in the morning.
+   - The keys stay in memory and go to the engine that takes over, by the target's host. Nothing is kept on the phone's
+     storage, where a key would tell when the network part last ran, and none comes from a server of the project's, which
+     would see phones (ADR 0016).
+   - **Measured on 2026-12-23,** from the development computer: a cold fetch of a key took 0.17 to 0.48 s, four times each
+     from the targets of the two default pairs.
+   - **What stays, an accepted limit:** where no tool brings it, the target of the first pair sees the phone's address at
+     each start, and names from the relay moments later: with few people behind that relay it can guess that they belong
+     together. And no fetch gives assurance that every user holds the same key. A key feed that every user holds alike,
+     accepted when two paths agree, is frontier work (the IETF's consistency drafts expired in 2024).
+
+   Until 2026-12-23 a start asked with the pack's keys. Where both were old, both pairs met a 401 and were held until the
+   first of two fetches, each 2 to 10 minutes later, or for 6 hours where the fetch failed or a key changed again within 4
+   hours, and every name went to the first target's own DoH, which sees address and names. Presets of other operators were
+   first asked for an `odohconfig` parameter in the target's HTTPS record, which no target publishes and RFC 9230 does not
+   define; that is gone.
 6. **The order, by privacy** (`ladder.rs`): the user's own resolver, a rung of its own; ODoH, first or next after
    the user's resolver failed (review R-M1); then, while the user's tool is on, ODoH through the tool; then DoH to
    the targets' own operators; then the presets that filter nothing; the network's resolver last, never in strict.
    With "only this resolver" the user's resolver is the only step and the network's resolver is never asked for a
    name of the internet either. The engine learns only within a rung (the step that answered last is tried first there)
    and climbs back as soon as a higher step answers again. Holds: 5 s after a timeout, a refusal or an error,
-   doubling to 60 s; 360 s after a reset once the TLS hello was out or a certificate that does not check; 6 hours
-   after a 401, until the key's fetch (point 5); behind a captive portal, a reset or a certificate that does not check
-   holds as a refusal does; the holds go, but a 401's, when the network becomes validated after a portal or for the
+   doubling to 60 s; 360 s after a reset once the TLS hello was out or a certificate that does not check; a missing key holds
+   nothing (point 5); behind a captive portal, a reset or a certificate that does not check
+   holds as a refusal does; the holds go when the network becomes validated after a portal or for the
    first time (until 2026-12-11, none while the network was not validated: "A network Android does not validate",
    below); all cleared, with everything learned and the answers kept, on a change
    of network, but kept when only strict, "only" or the choice changed (review R-m1). Nothing of it is stored or keyed
    by a network's name. Since 2026-12-23: a step whose hold has ended is on trial until it answers. Where a way below is
    known to answer (its rung has answered since any rung above it did), the steps on trial have one second together; then
-   they are held again and the lookup goes to that way, over steps never asked. Where none is known to answer, but a second
+   they are held again and the lookup goes to that way, over steps never asked, but stops first at a pair, directly or
+   through the tool, that has no hold. Where none is known to answer, but a second
    rung has failed on this network too, it goes in the same way to the first step that has not failed there: it is then the
    network that stops them, not one relay, and the lookup that waited them out failed after nine seconds without coming to
    the presets (Android 14, CI run 51393811789). With one rung failed alone it waits, since what is below sees more. A late
    answer frees them. A step the
    lookup's deadline cuts off, or that a tool's path outran (ADR 0058), is held once it fails. A failure while a hold runs
-   neither shortens nor doubles it, but a reset or a 401 that holds longer replaces it. Until then a lookup waited out each
+   neither shortens nor doubles it, but a reset, which holds longer, replaces it. Until then a lookup waited out each
    step whose hold had ended: up to 11.5 s, measured on Android 10 with ODoH and the targets' own DoH dropped, though a
-   preset had answered the lookup before.
+   preset had answered the lookup before. Also since 2026-12-23, ODoH through the tool goes through the tool for an app
+   that goes directly: until then that step asked the relay directly, a second time, and the names went on to the targets'
+   own operators. Where the tool has gone meanwhile the step fails; a tool that a search confirms, or another one, has its
+   pairs asked again at once, whatever held them before. On a network that lets only a preset through, a start's lookups
+   five seconds apart come to it with the third, 13 s after the first (the tests' double, packets dropped for 3 s,
+   2026-12-23), and one that finds a failed fetch due again waits for that before, three seconds in all.
 7. **Strict:** with no encrypted way answering, "server failure" at once, and the screen says why. Local names
    (single labels, `home.arpa`, `ipv4only.arpa`, `resolver.arpa`, `localhost`, `local`, the zones of RFC 6303 and
    RFC 7793) go to the network's resolver in either setting, and the screen says so. A name under one of the
@@ -200,7 +245,8 @@ were tightened after it), and the notification's permission on the emulator. Wha
   the side to err on. Asking the network first for names under its domain, as Android does, would hand every such name
   to a network that chose the domain; a list of domains the user confirms would serve split horizon, and is left for a
   later unit.
-- **A 401 apart from the lookup (S-C2), and the targets' own addresses (S-M1).** Point 5 above. The 401 holds that
+- **A 401 apart from the lookup (S-C2), and the targets' own addresses (S-M1).** Point 5 above, which since 2026-12-23
+  fetches a key at once where no pair is left; as built then: the 401 holds that
   pair, the other carries the names; the fetch waits a random 2 to 10 minutes and runs once per target per network
   every 4 hours; records are asked only of operators that run no target in the pairs, through the tool when it is
   on; the direct fetch is the last way; an unchanged key keeps the pair held, so a target cannot tie a chosen query
@@ -352,6 +398,9 @@ told no proxy.
    points up to U+0020 and fold only ASCII letters.
 
 ### A network Android does not validate (2026-12-11)
+
+*Since 2026-12-23 a 401 holds nothing: a pair without its target's key is not asked, and point 5 says when the key is
+fetched. What this section says of a 401's hold is as built until then; the sign-in now has a failed fetch made again.*
 
 Until 2026-12-11 the ladder counted no failure while Android said the network beneath was not validated, taking that
 for a captive portal. Android leaves a network unvalidated for other reasons too: one that blocks its connectivity check

@@ -20,9 +20,9 @@ Status legend: ✅ done · 🔄 in progress · ⏳ planned.
 - **Datapavan Enterprise:** stage 2.
 
 Basic and Advanced are free for everyone. A person at risk can keep Basic alone, or beside Advanced, which Basic
-checks from outside. The two share one version line (the maintainer, 2026-11-14): the release out is Datapavan
-Basic 0.1.2, and the first release of Advanced is Datapavan Advanced 0.2.1, built from the same commit as Datapavan
-Basic 0.2.1 (0.2.0 was tagged and never released: [CHANGELOG.md](CHANGELOG.md)). The milestones keep their numbers: v0.1, the audit, is Basic; v0.2's network part, v0.3's
+checks from outside. The two share one version line (the maintainer, 2026-11-14): the first release of Advanced is
+Datapavan Advanced 0.2.1, built from the same commit as Datapavan Basic 0.2.1 and published with it on 2026-12-13
+(0.2.0 was tagged and never released: [CHANGELOG.md](CHANGELOG.md)). The milestones keep their numbers: v0.1, the audit, is Basic; v0.2's network part, v0.3's
 blocking and v0.4's reports land in Advanced, and what of them needs no network comes to Basic as well. A milestone's
 number is not a release's: the release 0.3.0, "behaviour", belongs to the milestone v0.2, and v0.3's blocking is not in it.
 
@@ -154,8 +154,8 @@ time, and every release costs an offline signing session and texts reviewed in e
    A public transparency log of the releases (Sigsum, [ADR 0043](docs/decisions/0043-release-integrity-and-repository-controls.md))
    is not in 0.2.0 either: it comes with 0.3.0, under an ADR that adds checking its proofs in the app and a monitor of
    the log (the maintainer's decision D3 of W9's part 4, 2026-11-30).
-2. **Datapavan Basic and Advanced 0.2.2, a small update that comes next** (the maintainer, 2026-12-23): what
-   [CHANGELOG.md](CHANGELOG.md) lists under Unreleased, with what is merged before its cut. In Advanced, the tunnel comes
+2. **Datapavan Basic and Advanced 0.2.2, a small update** (the maintainer, 2026-12-23), whose changes
+   [CHANGELOG.md](CHANGELOG.md) lists. It repairs four weaknesses of Advanced 0.2.1. In Advanced, the tunnel also comes
    back after its process died or after an update, an update's fault of Android's is passed by, Android 10's lost
    descriptors are counted ([ADR 0066](docs/decisions/0066-android-10s-lost-descriptors.md)), a clear forgets the names it
    left, and names are answered faster where a way of encrypted DNS is down; in both editions, what the phone's own
@@ -193,87 +193,89 @@ time, and every release costs an offline signing session and texts reviewed in e
 The milestones of 0.2.0, W1 to W9, with what each must show before it counts as done, are in
 [DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools).
 
-Where it stands on 2026-12-23: the four items before W1 are drafted (ADRs
+Where it stands on 2026-12-26: the four items before W1 are drafted (ADRs
 [0034](docs/decisions/0034-network-permissions.md), [0035](docs/decisions/0035-wireguard-upstream.md) and
-[0036](docs/decisions/0036-ip-to-organisation-dataset.md), accepted; the table of tools in `data/tools/`).
-W1, the network part's skeleton, and W2, the packet engine in the product, are in `main`: every app's traffic passes
-through the network part on the Android 11, 15 and 17 emulators and the A40, each flow with its app, at less CPU than the
-spike's engine. W3, a name for every flow, and W4, the connection log
-([ADR 0037](docs/decisions/0037-connection-log-storage.md)), are in `main` too, but for W3's ten-app
-comparison, which needs a test account, and W4's runs on the A40 and an Android 10 emulator. W6, chaining
-through the user's tool ([ADR 0038](docs/decisions/0038-dns-of-chained-apps.md)), was accepted and merged on
-2026-11-11. W5, and W7's parts so far, are in `main` too. W8 is in `main` but for part 2b: encrypted DNS for apps
-that go directly ([ADR 0042](docs/decisions/0042-dns-of-apps-that-go-directly.md)), apps' built-in proxies named
-([ADR 0052](docs/decisions/0052-apps-built-in-proxies.md), accepted 2026-11-25 with the proxy record's unit C, which
-lets the user log one app's proxy from its row or its page), tracker blocking
-([ADR 0053](docs/decisions/0053-tracker-blocking.md)) and the per-tool guides, translated; an ODoH relay of the
-project's own is proposed in [ADR 0055](docs/decisions/0055-an-odoh-relay-of-the-projects-own.md); Android's own labels, read from the phone in both
-editions ([ADR 0054](docs/decisions/0054-android-labels-read-from-the-phone.md), accepted 2026-11-21), are in `main`;
-and so are W9's parts 1 to 3b: part 1, the profile's core of
-[ADR 0047](docs/decisions/0047-profile-for-phones-that-may-be-searched.md) with its wipes, the PanicKit responder and
-Advanced's own lock (`w9-profile`, 2026-11-29; ADR 0047's decision 7 amended that day at the maintainer's word);
-part 2, Advanced's onboarding, its setup checklist, the summary notification and two Quick Settings tiles
-(`w9-onboarding`, 2026-11-30); part 3, the profile's reach into apps' own proxies, tracker blocking, the one-app and
-one-tool choice and the tools' own connections, with Basic's own question (2026-11-30); and part 3b, which seals the
-network part's small settings under key A (`network.SealedSettings`, `w9-wrap`, 2026-11-30). W9's threat model's
-fixes are in `main` too (`w9-threat-b`, `w9-threat-fa`, `w9-threat-fb`, 2026-12-01). W9's part 4, the release's own
-work, brought the translation of every waiting string into the seven other languages (2026-12-03), the TalkBack walk
-of 81 screens (2026-12-05), the network part's memory budget and the release workflow's dry runs; on 2026-12-09 the
-version was set to 0.2.0 for both editions, the release candidate, on `gate2`, and v0.2.0 was tagged on 2026-12-10.
-Its signing was held on 2026-12-11, at the maintainer's word, for a flaw found by measurements of ADR 0058's option B:
-Advanced's encrypted DNS counted no failure on any network Android had not validated, not only behind a captive
-portal ([ADR 0042](docs/decisions/0042-dns-of-apps-that-go-directly.md), point 6). 0.2.0 is never released; 0.2.1,
-with the fix, was tagged on 2026-12-11, signed offline on 2026-12-12 and published on 2026-12-13, both editions as
-previews. Its battery test on the Galaxy A56 ran one window of the four, which the maintainer accepted as passed
-([DESIGN.md §13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools) has the
-result).
-How W5's per-app view is met, live, with which apps sent while the user was not using them, is decided in
-[ADR 0046](docs/decisions/0046-live-activity.md) (2026-11-14), and a profile for people whose phone may be searched,
-which keeps nothing of use, in [ADR 0047](docs/decisions/0047-profile-for-phones-that-may-be-searched.md).
-The probe app that ADR 0041 promised, which measures where stock Android leaves privacy tools blind or exposed on
-the Android 10 to 17 emulators, is decided in [ADR 0048](docs/decisions/0048-lab-probe-of-android-gaps.md); its amendment of 2026-11-29, accepted the same day, adds several boots per row, a reference observer of the
-lab's own beside Advanced and the shared DNS cache's parts, for the lab's step M1 ([the pre-registration](docs/platform-gaps/M1-PREREGISTRATION.md)); its amendments of 2026-12-11 and 2026-12-12, accepted those days, add the behaviours one-vpn and, for the lab's step M3, adb-trace ([its pre-registration](docs/platform-gaps/M3-PREREGISTRATION.md)).
-Its amendments of 2026-12-21 and 2026-12-22, accepted those days, let the lab's own phone, a Galaxy A40 with Android 11, give rows
-too, the first from a maker's build ([the results](docs/platform-gaps/README.md)).
-Datapavan Advanced's own offline signing key, a rehearsed key rotation for both editions and encrypted backup sticks
-of every key (a 2-of-3 split until 2026-12-05), all needed before 0.2.0, are decided in [ADR 0049](docs/decisions/0049-signing-keys-of-the-editions.md),
-whose build in the product is in `main`. Advanced's key was made offline on 2026-12-08 and its certificate published;
-the first backup stick is not made yet (2026-12-11), and 0.2.1 is signed before it, at the maintainer's word of
-2026-12-11, as 0.2.0 was to be (2026-12-10). Code transparency for Basic on Google Play ships in 0.2.1
-([ADR 0057](docs/decisions/0057-code-transparency-on-google-play.md), accepted by the maintainer on
-2026-12-09): its key was made offline on 2026-12-08, and its certificate is published. Datapavan Basic
-has been on Google Play's closed test since 2026-11-30, 0.1.3-ct1 first and 0.2.0-ct2 from 2026-12-09, whose bundle
-carries the code transparency file; Basic 0.2.1 comes to Google Play after the open channels
-([CHANNELS.md](docs/CHANNELS.md)).
-What the phone's own software installed, what the SIM and the operator can do, and guidance on SMS login codes,
-planned for Basic and Advanced 0.2.0 and 0.2.1 but not in either, are decided in
-[ADR 0050](docs/decisions/0050-operators-and-sim-cards.md) (see "Mobile operators and SIM cards" below).
-Where the work on suspect apps runs: normal work stays on the maintainer's workstation, and analysis of apps
-suspected of being hostile runs only in an isolated analysis machine with its network closed, decided in
-[ADR 0051](docs/decisions/0051-two-lanes-and-an-analysis-machine.md).
-What the audit of both editions can say, offline and with no new permission, about a phone whose identity was
-changed after it left the factory (the maker and model as the secure hardware confirms them, three contradictions
-where the hardware says the boot is open, developer options, and a page on the phone's identity; the TAC check left
-open) is decided in [ADR 0056](docs/decisions/0056-the-phones-identity-in-the-audit.md) (by the maintainer on
-2026-11-26 and 2026-11-28, and accepted on 2026-12-09) and ships in 0.2.1, in both editions.
-Two gaps found by F.2's emulator matrix on 2026-12-09 are closed before 0.2.0: lookups Android names no app for, on
-Android 10 and under strict Private DNS, which the network part refused once any app was routed
-([ADR 0058](docs/decisions/0058-lookups-android-names-no-app-for.md), accepted on 2026-12-10, its decision A by the maintainer
-on 2026-12-09), and the special access Android 10 does not let the audit read, which it took as not granted
+[0036](docs/decisions/0036-ip-to-organisation-dataset.md), accepted; the table of tools in `data/tools/`). W1, the
+network part's skeleton, and W2, the packet engine in the product, are in `main`: every app's traffic passes through
+the network part on the Android 11, 15 and 17 emulators and the A40, each flow with its app, at less CPU than the
+spike's engine. W3, a name for every flow, and W4, the connection log ([ADR
+0037](docs/decisions/0037-connection-log-storage.md)), are in `main` too, but for W3's ten-app comparison, which needs
+a test account, and W4's runs on the A40 and an Android 10 emulator. W6, chaining through the user's tool ([ADR
+0038](docs/decisions/0038-dns-of-chained-apps.md)), was accepted and merged on 2026-11-11. W5, and W7's parts so far,
+are in `main` too. W8 is in `main` but for part 2b: encrypted DNS for apps that go directly ([ADR
+0042](docs/decisions/0042-dns-of-apps-that-go-directly.md)), apps' built-in proxies named ([ADR
+0052](docs/decisions/0052-apps-built-in-proxies.md), accepted 2026-11-25 with the proxy record's unit C, which lets
+the user log one app's proxy from its row or its page), tracker blocking ([ADR
+0053](docs/decisions/0053-tracker-blocking.md)) and the per-tool guides, translated; an ODoH relay of the project's
+own is proposed in [ADR 0055](docs/decisions/0055-an-odoh-relay-of-the-projects-own.md); Android's own labels, read
+from the phone in both editions ([ADR 0054](docs/decisions/0054-android-labels-read-from-the-phone.md), accepted
+2026-11-21), are in `main`; and so are W9's parts 1 to 3b: part 1, the profile's core of [ADR
+0047](docs/decisions/0047-profile-for-phones-that-may-be-searched.md) with its wipes, the PanicKit responder and
+Advanced's own lock (`w9-profile`, 2026-11-29; ADR 0047's decision 7 amended that day at the maintainer's word); part
+2, Advanced's onboarding, its setup checklist, the summary notification and two Quick Settings tiles (`w9-onboarding`,
+2026-11-30); part 3, the profile's reach into apps' own proxies, tracker blocking, the one-app and one-tool choice and
+the tools' own connections, with Basic's own question (2026-11-30); and part 3b, which seals the network part's small
+settings under key A (`network.SealedSettings`, `w9-wrap`, 2026-11-30). W9's threat model's fixes are in `main` too
+(`w9-threat-b`, `w9-threat-fa`, `w9-threat-fb`, 2026-12-01). W9's part 4, the release's own work, brought the
+translation of every waiting string into the seven other languages (2026-12-03), the TalkBack walk of 81 screens
+(2026-12-05), the network part's memory budget and the release workflow's dry runs; on 2026-12-09 the version was set
+to 0.2.0 for both editions, the release candidate, on `gate2`, and v0.2.0 was tagged on 2026-12-10. Its signing was
+held on 2026-12-11, at the maintainer's word, for a flaw found by measurements of ADR 0058's option B: Advanced's
+encrypted DNS counted no failure on any network Android had not validated, not only behind a captive portal ([ADR
+0042](docs/decisions/0042-dns-of-apps-that-go-directly.md), point 6). 0.2.0 is never released; 0.2.1, with the fix,
+was tagged on 2026-12-11, signed offline on 2026-12-12 and published on 2026-12-13, both editions as previews. Its
+battery test on the Galaxy A56 ran one window of the four, which the maintainer accepted as passed ([DESIGN.md
+§13.2](docs/DESIGN.md#132-v020-datapavan-advanced-the-connection-log-next-to-circumvention-tools) has the result). How
+W5's per-app view is met, live, with which apps sent while the user was not using them, is decided in [ADR
+0046](docs/decisions/0046-live-activity.md) (2026-11-14), and a profile for people whose phone may be searched, which
+keeps nothing of use, in [ADR 0047](docs/decisions/0047-profile-for-phones-that-may-be-searched.md). The probe app
+that ADR 0041 promised, which measures where stock Android leaves privacy tools blind or exposed on the Android 10 to
+17 emulators, is decided in [ADR 0048](docs/decisions/0048-lab-probe-of-android-gaps.md); its amendment of 2026-11-29,
+accepted the same day, adds several boots per row, a reference observer of the lab's own beside Advanced and the
+shared DNS cache's parts, for the lab's step M1 ([the pre-registration](docs/platform-gaps/M1-PREREGISTRATION.md));
+its amendments of 2026-12-11 and 2026-12-12, accepted those days, add the behaviours one-vpn and, for the lab's step
+M3, adb-trace ([its pre-registration](docs/platform-gaps/M3-PREREGISTRATION.md)). Its amendments of 2026-12-21 and
+2026-12-22, accepted those days, let the lab's own phone, a Galaxy A40 with Android 11, give rows too, the first from
+a maker's build ([the results](docs/platform-gaps/README.md)). Datapavan Advanced's own offline signing key, a
+rehearsed key rotation for both editions and encrypted backup sticks of every key (a 2-of-3 split until 2026-12-05),
+all needed before 0.2.0, are decided in [ADR 0049](docs/decisions/0049-signing-keys-of-the-editions.md), whose build
+in the product is in `main`. Advanced's key was made offline on 2026-12-08 and its certificate published; the first
+backup stick is not made yet (2026-12-24): 0.2.1 was signed before it, at the maintainer's word of 2026-12-11, and it
+is planned for the offline session that signs 0.2.2. Code transparency for Basic on Google Play ships in 0.2.1 ([ADR
+0057](docs/decisions/0057-code-transparency-on-google-play.md), accepted by the maintainer on 2026-12-09): its key was
+made offline on 2026-12-08, and its certificate is published. Datapavan Basic has been on Google Play's closed test
+since 2026-11-30, 0.1.3-ct1 first and 0.2.0-ct2 from 2026-12-09, whose bundle carries the code transparency file;
+Basic 0.2.2 comes to Google Play after the open channels ([CHANNELS.md](docs/CHANNELS.md)). What the phone's own
+software installed, what the SIM and the operator can do, and guidance on SMS login codes, planned for Basic and
+Advanced 0.2.0 and 0.2.1 but not in either, are decided in [ADR 0050](docs/decisions/0050-operators-and-sim-cards.md)
+(see "Mobile operators and SIM cards" below). Where the work on suspect apps runs: normal work stays on the
+maintainer's workstation, and analysis of apps suspected of being hostile runs only in an isolated analysis machine
+with its network closed, decided in [ADR 0051](docs/decisions/0051-two-lanes-and-an-analysis-machine.md). What the
+audit of both editions can say, offline and with no new permission, about a phone whose identity was changed after it
+left the factory (the maker and model as the secure hardware confirms them, three contradictions where the hardware
+says the boot is open, developer options, and a page on the phone's identity; the TAC check left open) is decided in
+[ADR 0056](docs/decisions/0056-the-phones-identity-in-the-audit.md) (by the maintainer on 2026-11-26 and 2026-11-28,
+and accepted on 2026-12-09) and ships in 0.2.1, in both editions. Two gaps found by F.2's emulator matrix on
+2026-12-09 are closed before 0.2.0: lookups Android names no app for, on Android 10 and under strict Private DNS,
+which the network part refused once any app was routed ([ADR
+0058](docs/decisions/0058-lookups-android-names-no-app-for.md), accepted on 2026-12-10, its decision A by the
+maintainer on 2026-12-09), and the special access Android 10 does not let the audit read, which it took as not granted
 ([ADR 0059](docs/decisions/0059-special-access-android-10-cannot-read.md), accepted by the maintainer on 2026-12-10).
 Their later steps, B and a watcher of the ops, are studied in the maintainer's notes of 2026-12-10; B's prototype is
-built on the branch `next`, to be decided after 0.2.1.
-The four records that 0.3.0's BH2 waited for were accepted by the maintainer on 2026-12-15, after their audit: the sensor log
-and the grant over USB ([ADR 0060](docs/decisions/0060-sensor-log-and-the-usb-grant.md)), traffic shapes and the
-destination split ([ADR 0061](docs/decisions/0061-traffic-shapes-and-the-destination-split.md)), ranges for kinds of
-app from the lab ([ADR 0028](docs/decisions/0028-ranges-for-kinds-of-app-from-the-lab.md)) and the transparency log
-([ADR 0062](docs/decisions/0062-transparency-log-of-releases.md)). On 2026-12-22 the maintainer accepted amendments
-to two records: ADR 0060, 0.3.0's, on silence, calls and the grant's reach, and
-[ADR 0050](docs/decisions/0050-operators-and-sim-cards.md), 0.2.2's, on when an app is said to be installed by the phone's own software. That finding
-is built and on `gate2` since 2026-12-22, its rule held against what Android 10 to 16 record of 19 kinds of install
-([the record](docs/spikes/2026-12-bh10-install-sources.md)); the SIM's operator and the page "Your number and your SIM" are there since
-2026-12-23, and Advanced's marks come next. On 2026-12-23 the maintainer accepted
-[ADR 0066](docs/decisions/0066-android-10s-lost-descriptors.md), on what is still asked of an Android 10 that loses descriptors.
+built on the branch `next`, to be decided with 0.3.0 (its milestone BH8). The four records that 0.3.0's BH2 waited for
+were accepted by the maintainer on 2026-12-15, after their audit: the sensor log and the grant over USB ([ADR
+0060](docs/decisions/0060-sensor-log-and-the-usb-grant.md)), traffic shapes and the destination split ([ADR
+0061](docs/decisions/0061-traffic-shapes-and-the-destination-split.md)), ranges for kinds of app from the lab ([ADR
+0028](docs/decisions/0028-ranges-for-kinds-of-app-from-the-lab.md)) and the transparency log ([ADR
+0062](docs/decisions/0062-transparency-log-of-releases.md)). On 2026-12-22 the maintainer accepted amendments to two
+records: ADR 0060, 0.3.0's, on silence, calls and the grant's reach, and [ADR
+0050](docs/decisions/0050-operators-and-sim-cards.md), 0.2.2's, on when an app is said to be installed by the phone's
+own software. That finding is built, its rule held against what Android 10 to 16 record of 19 kinds of install ([the
+record](docs/spikes/2026-12-bh10-install-sources.md)); the SIM's operator, the page "Your number and your SIM" and
+Advanced's marks are built too. All of it is in 0.2.2, whose version was set on 2026-12-24, dated 2026-12-26; its
+signing and its publication follow. On 2026-12-23 the maintainer accepted [ADR
+0066](docs/decisions/0066-android-10s-lost-descriptors.md), on what is still asked of an Android 10 that loses
+descriptors.
 
 The items, in order:
 
@@ -343,7 +345,7 @@ referred to helplines that do forensic checks.
 
 ### Mobile operators and SIM cards, in Datapavan Basic and Advanced
 
-⏳ Planned: the maintainer made operators' and SIMs' risks part of the plan on 2026-11-14; the design is in
+🔄 In part in 0.2.2: the maintainer made operators' and SIMs' risks part of the plan on 2026-11-14; the design is in
 [ADR 0050](docs/decisions/0050-operators-and-sim-cards.md) (accepted on 2026-11-15).
 
 The SIM runs the operator's software, and the phone obeys it: by the standard, and in Android's own code, it can make
@@ -356,8 +358,8 @@ does, and Datapavan says so.
 The first two items below were planned for 0.2.0 and are not in it; they come with 0.2.2.
 
 - **Datapavan Basic 0.2.2:** the apps installed by the phone's own software, with the installer, the package that
-  actually ran the install and the date, as their own finding, in place of today's "Not from a known app store",
-  which wrongly suggests a modified copy for them; the SIM's operator at the time of the audit; and a page, "Your
+  actually ran the install and the date, as their own finding, in place of "Not from a known app store",
+  which until then wrongly suggested a modified copy for them; the SIM's operator, read when its card is shown; and a page, "Your
   number and your SIM", in the app and on the website: passkeys, authenticator apps and each messenger's own second
   step rather than SMS codes, a SIM PIN, and what a SIM and an operator can and cannot do. No new permission.
 - **Datapavan Advanced 0.2.2:** the same, and operator and maker apps' traffic shown like any app's, marked by how the app came.

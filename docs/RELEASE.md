@@ -58,14 +58,15 @@ The steps stay here for the day a key must be replaced. Step 4 was done on the s
 
 ## Once, before 0.2.0: Advanced's key, the backups and Play's keys
 
-From 0.2.0 each edition has a signing key of its own, every key is copied onto encrypted backup sticks (step 8; backup 1
-is not made yet on 2026-12-11, and 0.2.1 is signed before it at the maintainer's word of 2026-12-11, as 0.2.0 was to be,
-so until then each key has one copy), a rotation is rehearsed before it is needed ([ADR 0049](decisions/0049-signing-keys-of-the-editions.md)), and
-Basic's bundle for Google Play carries a code transparency file
-([ADR 0057](decisions/0057-code-transparency-on-google-play.md)). These steps need the maintainer in person and the
-offline system, in the strategy repository's start files, one command each. Bundletool's jars go to stick A beside the
-JDK (`scripts/bundletool.sh --copy`), with their hashes. Every new passphrase is six random words or more, written on
-paper, never typed on an online computer; no dice and no printed word list (the maintainer, 2026-12-05).
+From 0.2.0 each edition has a signing key of its own, every key is copied onto encrypted backup sticks (step 8; backup
+1 is not made yet on 2026-12-24; 0.2.1 was signed before it, at the maintainer's word of 2026-12-11, and it is planned
+for the offline session that signs 0.2.2, so until then each key has one copy), a rotation is rehearsed before it is
+needed ([ADR 0049](decisions/0049-signing-keys-of-the-editions.md)), and Basic's bundle for Google Play carries a code
+transparency file ([ADR 0057](decisions/0057-code-transparency-on-google-play.md)). These steps need the maintainer in
+person and the offline system, in the strategy repository's start files, one command each. Bundletool's jars go to
+stick A beside the JDK (`scripts/bundletool.sh --copy`), with their hashes. Every new passphrase is six random words
+or more, written on paper, never typed on an online computer; no dice and no printed word list (the maintainer,
+2026-12-05).
 
 5. **Play's upload key and the code transparency key** (ADR 0031, ADR 0057), in one session, on Basic's key stick
    beside Basic's other keys, each with its own passphrase:
@@ -378,8 +379,9 @@ made as "Every release" says. A key that leaked is "Rotating a key", step 6, not
   maintainer's own, as their accounts are.
 - **The notice,** written in advance in [withdrawal-notice.md](withdrawal-notice.md): a copy filled in with the
   edition, the version, the date, the reason in plain words and what to do, before any step below, so that every
-  channel says the same. For an edition with no earlier release, such as Datapavan Advanced 0.2.1, there is nothing to
-  go back to: the notice says to uninstall it, and what that deletes. It is not signed, since the notes key needs an
+  channel says the same. For an edition with no earlier release, as Datapavan Advanced 0.2.1 was, there is nothing to
+  go back to, and for Datapavan Advanced 0.2.2 the release before it has the weaknesses that 0.2.2 repairs: the notice
+  says to uninstall it, and what that deletes. It is not signed, since the notes key needs an
   offline boot and the notice must not wait for one; it names the version, whose signed notes stay published.
 - **GitHub Releases:** the notice goes at the top of the release's text, and the withdrawn edition's APK is taken off
   it; the signed notes, their signature and `SHA256SUMS` stay, so that an installed copy can still be checked. When

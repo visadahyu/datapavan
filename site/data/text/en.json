@@ -427,7 +427,7 @@
   ],
   [
    "Does it block anything?",
-   "Datapavan Basic does not: you make each change in Android’s settings. Datapavan Advanced can block the hosts of known trackers, off until you turn it on, with a one-tap undo. Fuller blocking is planned for v0.3."
+   "Datapavan Basic does not: you make each change in Android’s settings. Datapavan Advanced can block the hosts of known trackers, off until you turn it on, with a one-tap undo. Fuller blocking is planned for after 0.3.0."
   ],
   [
    "Why does it ask for usage access?",
@@ -647,6 +647,10 @@
    "If a row is wrong or out of date, or if you make one of these apps, [tell us]({repo}/blob/main/data/CORRECTIONS.md)."
   ],
   "comma": ","
+ },
+ "number": {
+  "desc": "What a code by SMS proves and what to use in its place, each messenger's own second step, a PIN for your SIM, and what an operator and a SIM can and cannot do.",
+  "sources": "Sources:"
  },
  "genuine_link": "The certificates it compares with, app by app",
  "compare_link": "Tool by tool: Datapavan beside five others",

@@ -16,7 +16,9 @@ import org.visadahyu.datapavan.network.Engine
 import org.visadahyu.datapavan.network.NetworkProcess
 import org.visadahyu.datapavan.network.NowActivity
 import org.visadahyu.datapavan.network.R
+import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.Snapshot
+import org.visadahyu.datapavan.network.owner.Owners
 import org.visadahyu.datapavan.network.setup.Steps
 import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.setup.Setup
@@ -28,7 +30,7 @@ import org.visadahyu.datapavan.setup.Setup
  * never naming an app or a destination, and kept nowhere by Datapavan (Android's notification history, where the user
  * turned it on, keeps it 24 hours, as it keeps every notification). Only after onboarding's
  * question was answered "No" with the summary on, never under ADR 0047's profile, and only where Android lets
- * notifications show ([Steps.summaryShown]). A tap opens "Now", behind Advanced's own lock. Read again each minute
+ * notifications show ([Steps.summaryShown]) and the apps' states are known ([Summary.line]). A tap opens "Now", behind Advanced's own lock. Read again each minute
  * while the screen is on and at each screen-on, not while it is off, when no one sees it. The user may dismiss it; it
  * then comes back only when the network part starts again (decision 2 (a)).
  */
@@ -78,7 +80,14 @@ internal class SummaryNotice(service: Context) {
         if (posted && manager.activeNotifications.none { it.id == ID }) dismissed = true
         if (dismissed || !NetworkProcess.screen.value.on) return
         val snapshot = Snapshot.parse(Engine.nativeActivity()) ?: return
-        val text = words(context, Summary.line(snapshot, System.currentTimeMillis()))
+        val line = Summary.line(snapshot, System.currentTimeMillis(), Owners.asks)
+        if (line == null) {
+            // The apps' states are not known, as without usage access (check 6): nothing is said, and what was said goes.
+            cancel(context)
+            posted = false
+            return
+        }
+        val text = words(context, line)
         manager.createNotificationChannel(channel(context))
         val open = PendingIntent.getActivity(
             context,
@@ -137,21 +146,29 @@ internal class SummaryNotice(service: Context) {
         /** The line's words: counts and sizes only. */
         fun words(context: Context, line: Summary.Line): String {
             val res = context.resources
-            return when (line) {
-                is Summary.Line.TenMinutes -> if (line.apps == 0) {
-                    context.getString(R.string.summary_ten_minutes_none)
-                } else {
-                    res.getQuantityString(R.plurals.summary_ten_minutes, line.apps, line.apps, Formatter.formatShortFileSize(context, line.bytes))
+            val apps = line.sent.apps
+            val bytes = Formatter.formatShortFileSize(context, line.sent.bytes)
+            val unnamed = Formatter.formatShortFileSize(context, line.sent.unnamed)
+            val said = when (line) {
+                is Summary.Line.TenMinutes -> when (line.sent.says) {
+                    NowRows.Says.APPS -> res.getQuantityString(R.plurals.summary_ten_minutes, apps, apps, bytes)
+                    NowRows.Says.UNNAMED -> context.getString(R.string.summary_ten_minutes_unnamed, unnamed)
+                    NowRows.Says.UNASKED -> context.getString(R.string.summary_ten_minutes_unasked, unnamed)
+                    NowRows.Says.NOT_SEEN -> context.getString(R.string.summary_ten_minutes_not_seen)
+                    NowRows.Says.NONE -> context.getString(R.string.summary_ten_minutes_none)
                 }
                 is Summary.Line.WhileOff -> {
                     val span = duration(context, line.minutes)
-                    if (line.apps == 0) {
-                        context.getString(R.string.summary_while_off_none, span)
-                    } else {
-                        res.getQuantityString(R.plurals.summary_while_off, line.apps, span, line.apps, Formatter.formatShortFileSize(context, line.bytes))
+                    when (line.sent.says) {
+                        NowRows.Says.APPS -> res.getQuantityString(R.plurals.summary_while_off, apps, span, apps, bytes)
+                        NowRows.Says.UNNAMED -> context.getString(R.string.while_off_unnamed, span, unnamed)
+                        NowRows.Says.UNASKED -> context.getString(R.string.while_off_unasked, span, unnamed)
+                        NowRows.Says.NOT_SEEN -> context.getString(R.string.while_off_not_seen, span)
+                        NowRows.Says.NONE -> context.getString(R.string.summary_while_off_none, span)
                     }
                 }
             }
+            return if (line.sent.also > 0) context.getString(R.string.sent_and_unnamed, said, unnamed) else said
         }
 
         /** "2 h 10 min", "45 min". */

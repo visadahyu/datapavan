@@ -26,7 +26,8 @@ for its window; the proxy record's unit D) where the row says so; `place NAME` f
 each destination shown; `more-places TEXT` where the row shows only its first places and offers the rest behind a
 button, TEXT the button's words; `gap N...` first when a dump repeats no line of the ones before it (N its number,
 from 1; the list may have moved past lines that no dump showed); `state STATE` for each entry of a history; `off APPS
-BYTES` for the line on the window while the screen was off; and `texts` with every text of the screen, joined by ` | `. Sizes are read
+BYTES` for the line on the window while the screen was off, `off 0 0` where it says that no app sent, or none in the
+background that was seen, with `off-unnamed BYTES` after it where it says how much was sent with no app's name; and `texts` with every text of the screen, joined by ` | `. Sizes are read
 as Android writes them in English (SI units: 1 kB = 1,000 bytes); the isolates around them are dropped.
 """
 import os
@@ -242,6 +243,24 @@ def self_test():
     moving = read([dump(upper), dump(counted)], "org.example.w")
     assert not any(line.startswith("gap ") for line in moving), moving
     assert [line for line in moving if line.startswith("bytes ")] == ["bytes in-use 22 142"], moving
+    # The line on the window while the screen was off: how many apps sent and how much; that none did, or that none was seen
+    # to in the background; or, where data was sent under no app's name, how much that was, with the apps counted or none.
+    off = "While the screen was off (2 h 10 min), "
+    lines = {
+        off + "2 apps you were not using sent 6.3 MB.": ["off 2 6300000"],
+        off + "1 app you were not using sent 2.1 MB. Another 40 MB was sent with no app name.":
+        ["off 1 2100000", "off-unnamed 40000000"],
+        off + "no app you were not using sent data.": ["off 0 0"],
+        off + "Datapavan saw no app send data in the background. Apps whose notification could show are not counted.":
+        ["off 0 0"],
+        off + "3.2 kB was sent for which Android named no app. Short connections often have no name.":
+        ["off 0 0", "off-unnamed 3200"],
+        off + "3.2 kB was sent with no app name. Until the phone restarts, Datapavan does not ask Android which app a "
+        "connection belongs to.": ["off 0 0", "off-unnamed 3200"],
+    }
+    for line, wanted in lines.items():
+        found = [said for said in read([dump(["Now", line] + chained[1:])], "org.example.w") if said.startswith("off")]
+        assert found == wanted, (line, found)
     # A row that runs to the end of the texts read is open, as it may go on below the screen; one the next row or the
     # section after the rows ends is not.
     assert "open" in read([dump(chained)], "org.example.w"), read([dump(chained)], "org.example.w")
@@ -286,8 +305,17 @@ def main(paths, package):
     off = re.search(r"While the screen was off \(([^)]*)\), (\d+) apps? you were not using sent " + SIZE, text)
     if off:
         out.append(f"off {off.group(2)} {size(off.group(3), off.group(4))}")
-    elif "no app you were not using sent data" in text:
+        also = re.match(r"\. Another " + SIZE + r" was sent with no app name\.", text[off.end():])
+        if also:
+            out.append(f"off-unnamed {size(also.group(1), also.group(2))}")
+    elif re.search(r"While the screen was off \([^)]*\), (no app you were not using sent data|Datapavan saw no app send data)", text):
         out.append("off 0 0")
+    else:
+        # Where data was sent under no app's name in that time, the line says so in place of "no app ... sent data".
+        unnamed = re.search(r"While the screen was off \([^)]*\), " + SIZE + " was sent (for which Android named no app|with no app name)", text)
+        if unnamed:
+            out.append("off 0 0")
+            out.append(f"off-unnamed {size(unnamed.group(1), unnamed.group(2))}")
     # "-": the whole screen, as an app's history, which names the app in its title. Of a screen read twice, the
     # second time scrolled, the row is read from the last dump that names the app.
     lines = every

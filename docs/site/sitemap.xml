@@ -93,7 +93,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/"/>
@@ -665,7 +665,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/accessibility/</loc>
-<lastmod>2026-12-11</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/accessibility/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/accessibility/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/accessibility/"/>
@@ -718,7 +718,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/phone-search/</loc>
-<lastmod>2026-12-11</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/phone-search/"/>
@@ -792,7 +792,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/privacy/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/privacy/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/privacy/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/privacy/"/>
@@ -906,6 +906,15 @@
 <url>
 <loc>https://datapavan.org/your-number/</loc>
 <lastmod>2026-12-23</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/your-number/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/your-number/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/your-number/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/your-number/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/your-number/"/>
 </url>
 <url>
 <loc>https://datapavan.org/guides/</loc>
@@ -1021,7 +1030,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/"/>
@@ -1619,7 +1628,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/map/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/map/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/map/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/map/"/>
@@ -1632,7 +1641,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/privacy/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/privacy/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/privacy/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/privacy/"/>
@@ -1671,7 +1680,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/phone-search/</loc>
-<lastmod>2026-12-11</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/phone-search/"/>
@@ -1681,6 +1690,19 @@
 <xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/phone-search/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fr/your-number/</loc>
+<lastmod>2026-12-24</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/your-number/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/your-number/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/your-number/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/your-number/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/your-number/"/>
 </url>
 <url>
 <loc>https://datapavan.org/de/news/category/spyware/</loc>
@@ -1775,7 +1797,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/"/>
@@ -2360,7 +2382,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/privacy/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/privacy/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/privacy/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/privacy/"/>
@@ -2370,6 +2392,19 @@
 <xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/privacy/"/>
 <xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/privacy/"/>
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/privacy/"/>
+</url>
+<url>
+<loc>https://datapavan.org/de/your-number/</loc>
+<lastmod>2026-12-24</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/your-number/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/your-number/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/your-number/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/your-number/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/your-number/"/>
 </url>
 <url>
 <loc>https://datapavan.org/de/genuine-vpn/</loc>
@@ -2386,7 +2421,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/map/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/map/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/map/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/map/"/>
@@ -2438,7 +2473,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/phone-search/</loc>
-<lastmod>2026-12-11</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/phone-search/"/>
@@ -2542,7 +2577,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/"/>
@@ -3166,7 +3201,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/map/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/map/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/map/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/map/"/>
@@ -3179,7 +3214,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/privacy/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/privacy/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/privacy/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/privacy/"/>
@@ -3205,7 +3240,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/phone-search/</loc>
-<lastmod>2026-12-11</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/phone-search/"/>
@@ -3215,6 +3250,19 @@
 <xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/phone-search/"/>
+</url>
+<url>
+<loc>https://datapavan.org/es/your-number/</loc>
+<lastmod>2026-12-24</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/your-number/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/your-number/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/your-number/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/your-number/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/your-number/"/>
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/category/spyware/</loc>
@@ -3309,7 +3357,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/"/>
@@ -3880,6 +3928,19 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/measurement-systems-sdk/"/>
 </url>
 <url>
+<loc>https://datapavan.org/ru/your-number/</loc>
+<lastmod>2026-12-24</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/your-number/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/your-number/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/your-number/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/your-number/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/your-number/"/>
+</url>
+<url>
 <loc>https://datapavan.org/ru/accessibility/</loc>
 <lastmod>2026-11-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/accessibility/"/>
@@ -3894,7 +3955,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/phone-search/</loc>
-<lastmod>2026-12-11</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/phone-search/"/>
@@ -3907,7 +3968,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/map/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/map/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/map/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/map/"/>
@@ -3933,7 +3994,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/privacy/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/privacy/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/privacy/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/privacy/"/>
@@ -4076,7 +4137,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/"/>
@@ -4661,7 +4722,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/phone-search/</loc>
-<lastmod>2026-12-11</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/phone-search/"/>
@@ -4671,6 +4732,19 @@
 <xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/phone-search/"/>
+</url>
+<url>
+<loc>https://datapavan.org/zh/your-number/</loc>
+<lastmod>2026-12-24</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/your-number/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/your-number/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/your-number/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/your-number/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/your-number/"/>
 </url>
 <url>
 <loc>https://datapavan.org/zh/what-apps-send/</loc>
@@ -4713,7 +4787,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/map/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/map/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/map/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/map/"/>
@@ -4739,7 +4813,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/privacy/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/privacy/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/privacy/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/privacy/"/>
@@ -4843,7 +4917,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/"/>
@@ -5415,7 +5489,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/phone-search/</loc>
-<lastmod>2026-12-11</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/phone-search/"/>
@@ -5441,7 +5515,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/map/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/map/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/map/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/map/"/>
@@ -5453,8 +5527,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/map/"/>
 </url>
 <url>
+<loc>https://datapavan.org/ar/your-number/</loc>
+<lastmod>2026-12-24</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/your-number/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/your-number/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/your-number/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/your-number/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/your-number/"/>
+</url>
+<url>
 <loc>https://datapavan.org/ar/privacy/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/privacy/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/privacy/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/privacy/"/>
@@ -5610,7 +5697,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/"/>
@@ -6208,7 +6295,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/phone-search/</loc>
-<lastmod>2026-12-11</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/phone-search/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/phone-search/"/>
@@ -6247,7 +6334,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/privacy/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/privacy/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/privacy/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/privacy/"/>
@@ -6257,6 +6344,19 @@
 <xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/privacy/"/>
 <xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/privacy/"/>
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/privacy/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/your-number/</loc>
+<lastmod>2026-12-24</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/your-number/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/your-number/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/your-number/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/your-number/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/your-number/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/your-number/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/your-number/"/>
 </url>
 <url>
 <loc>https://datapavan.org/fa/compare/</loc>
@@ -6273,7 +6373,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/map/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-24</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/map/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/map/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/map/"/>

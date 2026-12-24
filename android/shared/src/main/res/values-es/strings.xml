@@ -46,7 +46,7 @@
     <string name="wipe_now">Borrar todo ahora</string>
     <string name="wipe_title">¿Borrar todo?</string>
     <string name="wipe_body">Datapavan borra todo lo que guarda en este teléfono, excepto este interruptor, la apariencia, el idioma, los paquetes de datos y la app de pánico que conectaste. Esto no se puede deshacer.</string>
-    <string name="wipe_body_advanced">El código propio de Datapavan Advanced también se conserva. Las apps que envías a través de tu herramienta o de una configuración de WireGuard siguen yendo por esa ruta hasta que la parte de red se detenga. Si después Android vuelve a iniciar la parte de red por sí solo, se retienen todas las apps hasta que vuelvas a elegirlas en la configuración inicial.</string>
+    <string name="wipe_body_advanced">El código propio de Datapavan Advanced también se conserva. Mientras su VPN está activa, las apps que envías a través de tu herramienta o de una configuración de WireGuard siguen yendo por esa ruta. Lo que hace falta para ello, como la contraseña de tu herramienta, queda en memoria hasta que la VPN se detenga: desactiva la VPN para borrarlo también. Si Android inicia la VPN después de reiniciar el teléfono, se retienen todas las apps hasta que vuelvas a elegirlas en la configuración inicial.</string>
     <string name="wipe_confirm">Borrar todo</string>
     <string name="panic_title">App de pánico</string>
     <string name="panic_what">Una app de pánico, como Ripple, envía una sola señal a las apps que conectas a ella.</string>

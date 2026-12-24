@@ -3,6 +3,7 @@ Datapavan Basic shows what the apps on your phone can reach and how much they se
 <b>What it checks</b>
 <ul>
 <li>Every installed app: where it came from, its sensitive permissions and the special access that lets an app read the screen or act for you.</li>
+<li>Which apps the phone's own software installed, as phone makers and mobile operators do, as far as Android records it, and the operator of the SIM in the phone.</li>
 <li>Trackers and SDKs inside each app's code, matched on the phone against the εxodus database and Datapavan's own list of SDKs that share your connection, give remote support or record the screen.</li>
 <li>VPN, proxy and circumvention apps, checked against their developers' official signing keys, so that a modified copy shows.</li>
 <li>The phone itself: USB and wireless debugging, certificate authorities you installed, the security patch, and the boot state from hardware key attestation.</li>

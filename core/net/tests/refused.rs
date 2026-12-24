@@ -7,8 +7,9 @@ mod common;
 
 use common::{Settings, proxy, udp_echo};
 use datapavan_net::engine::{Addresses, Configured, Limits, TunnelSetting};
+use datapavan_net::standins::is_stand_in;
 use datapavan_net::wireguard::config::Config as Wireguard;
-use datapavan_net::{Chain, Config, Engine, Platform, packet};
+use datapavan_net::{Chain, Config, Engine, Platform, dns, packet};
 use std::collections::{HashMap, HashSet};
 use std::net::{IpAddr, SocketAddr};
 use std::os::fd::{OwnedFd, RawFd};
@@ -130,8 +131,8 @@ impl Lab {
         }));
     }
 
-    /// The app sends one datagram to `to`, and waits for what becomes of it.
-    async fn sends(&self, to: SocketAddr) -> Result<Told, Box<dyn std::error::Error>> {
+    /// The app sends one datagram to `to`.
+    async fn sent(&self, to: SocketAddr) -> Outcome {
         let ip: IpAddr = if self.v4 {
             Addresses::COMMON.tun4.into()
         } else {
@@ -140,11 +141,36 @@ impl Lab {
         let datagram =
             packet::udp(SocketAddr::new(ip, PORT), to, b"to the server").ok_or("a datagram")?;
         self.tunnel.send(&datagram).await?;
+        Ok(())
+    }
+
+    /// The app sends one datagram to `to`, and waits for what becomes of it.
+    async fn sends(&self, to: SocketAddr) -> Result<Told, Box<dyn std::error::Error>> {
+        self.sent(to).await?;
         let mut buffer = vec![0u8; 2_048];
         let answer = self.tunnel.recv(&mut buffer);
         let length = tokio::time::timeout(Duration::from_secs(10), answer).await??;
         let heard = packet::parse(&buffer[..length]).is_ok();
         Ok(if heard { Told::Heard } else { Told::Refused })
+    }
+
+    /// The stand-in that the app on `port` is given for `clinic.example`.
+    async fn looks_up(&self, port: u16) -> Result<IpAddr, Box<dyn std::error::Error>> {
+        let mut query = vec![0, 7, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0];
+        query.extend_from_slice(b"\x06clinic\x07example\x00\x00\x01\x00\x01");
+        let from = SocketAddr::from((Addresses::COMMON.tun4, port));
+        let to = SocketAddr::from((Addresses::COMMON.dns4, 53));
+        let datagram = packet::udp(from, to, &query).ok_or("a lookup")?;
+        self.tunnel.send(&datagram).await?;
+        let mut buffer = vec![0u8; 2_048];
+        let answer = self.tunnel.recv(&mut buffer);
+        let length = tokio::time::timeout(Duration::from_secs(10), answer).await??;
+        let parsed = packet::parse(&buffer[..length]).map_err(|_| "an error came back")?;
+        let payload = packet::udp_payload(&buffer[..length], &parsed).ok_or("no payload")?;
+        let read = dns::response(payload).ok_or("not an answer")?;
+        let (ip, _) = *read.addresses.first().ok_or("no address")?;
+        assert!(is_stand_in(ip), "{ip}");
+        Ok(ip)
     }
 
     /// The app sends to `to` every 20 ms for `lasts`, each datagram refused with an error; how often it paused for half of
@@ -264,6 +290,44 @@ async fn a_way_given_to_the_app_holds_from_its_next_datagram() -> Outcome {
     Ok(())
 }
 
+/// The configuration of a refused app is set: its next datagram goes into that tunnel, whose flow stands by an answer Android
+/// gave since the datagram came (ADR 0044, "A port an app lets go"), and the stream goes on there without another question.
+#[tokio::test(flavor = "current_thread")]
+async fn a_configuration_set_for_the_app_takes_its_next_datagram() -> Outcome {
+    let lab = Lab::new()?;
+    lab.android.set(PORT, Some(APP));
+    let routes = |tunnels| TunnelSetting {
+        tunnels,
+        routes: HashMap::from([(APP, 1)]),
+        ..TunnelSetting::default()
+    };
+    lab.engine.tunnels(&routes(Vec::new()));
+    lab.refused_for(far(true), REASK * 2).await?;
+    let asked = lab.android.asked();
+    let records = lab.engine.counters()[UDP_FLOWS];
+    lab.engine.tunnels(&routes(vec![configured(1)?]));
+    let flows = || -> usize { lab.engine.tunnel_states().iter().map(|s| s.flows).sum() };
+    let (mut pauses, mut last) = (0, Instant::now());
+    for sent in 0..10 {
+        pauses += usize::from(last.elapsed() >= REASK / 2);
+        last = Instant::now();
+        lab.sent(far(true)).await?;
+        let until = Instant::now() + Duration::from_secs(10);
+        while flows() == 0 {
+            assert!(Instant::now() < until, "no flow in its tunnel");
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        assert_eq!(flows(), 1, "datagram {sent}");
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    let since = lab.android.asked() - asked;
+    assert!((1..=1 + pauses).contains(&since), "{since}, {pauses}");
+    assert_eq!(lab.engine.counters()[UDP_FLOWS], records + 1, "one record");
+    let mut buffer = [0u8; 2_048];
+    assert!(lab.tunnel.try_recv(&mut buffer).is_err(), "an error came");
+    Ok(())
+}
+
 /// A tool with its UDP on that fails, one that stopped and one that answers and refuses UDP: a stream through it is refused
 /// datagram by datagram, each with its own error and record, but Android is asked whose it is, and whose the tool's port is,
 /// once each pause at most, not for each. Once the user sets the tool anew, it is used from the next datagram.
@@ -338,6 +402,37 @@ async fn a_tool_that_comes_back_is_used_within_a_pause() -> Outcome {
         tokio::time::sleep(Duration::from_millis(20)).await;
     }
     assert!(last < REASK * 2, "refused {last:?} after it was back");
+    Ok(())
+}
+
+/// An app sent through the tool has another such app's stand-in (ADR 0038): what it sends there over UDP goes nowhere, each
+/// datagram with its own error and record. The tool hears nothing of it, and Android is asked whose it is once a pause at
+/// most. The stand-in the app is given for the same name itself is carried at once, by the same socket.
+#[tokio::test(flavor = "current_thread")]
+async fn a_stream_to_another_apps_stand_in_is_refused_and_asked_about_once_a_pause() -> Outcome {
+    const PAUSES: u32 = 10;
+    const OTHERS_PORT: u16 = PORT + 1;
+    let echo = udp_echo().await?;
+    let tool = proxy(Settings {
+        names: HashMap::from([("clinic.example".into(), echo.ip())]),
+        ..Settings::default()
+    })
+    .await?;
+    let lab = Lab::new()?;
+    lab.android.set(PORT, Some(APP));
+    lab.android.set(OTHERS_PORT, Some(OTHER));
+    lab.chain(tool.address, &[APP, OTHER], true);
+    let others = SocketAddr::new(lab.looks_up(OTHERS_PORT).await?, echo.port());
+    let before = lab.android.asked();
+    let (sent, pauses) = lab.refused_for(others, REASK * PAUSES).await?;
+    let asked = lab.android.asked() - before;
+    println!("{asked} questions for {sent} datagrams, {pauses} pauses");
+    assert!((2..=PAUSES as usize + 1).contains(&asked), "{asked}");
+    assert_eq!(tool.commands(), [0u8; 0], "the tool was asked");
+    let own = SocketAddr::new(lab.looks_up(PORT).await?, echo.port());
+    assert_ne!(own, others);
+    assert_eq!(lab.sends(own).await?, Told::Heard);
+    assert_eq!(lab.sends(others).await?, Told::Refused);
     Ok(())
 }
 

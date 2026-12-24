@@ -21,6 +21,7 @@
 //! on, and goes with it; the answers it keeps go too.
 
 use super::chain::{Chain, Route};
+use super::clock::Clock;
 use super::unnamed::{AID_DNS, LookupRoute};
 use super::upstream::protect;
 use super::{Shared, lock};
@@ -32,6 +33,7 @@ use crate::ladder::{Choose, Failure, Ladder, Now, Setup, Step, TRIAL};
 use crate::odoh::{self, TargetKey};
 use crate::packet;
 use crate::socks5::Credentials;
+use crate::targetkeys::{Keys, Mark, Need, Want};
 use std::fmt::Write as _;
 use std::net::{IpAddr, SocketAddr};
 use std::os::fd::AsFd;
@@ -39,7 +41,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::net::UdpSocket;
-use tokio::sync::oneshot;
+use tokio::sync::{oneshot, watch};
 use tokio::task::JoinSet;
 
 /// How long the engine waits for one exchange: the network part's Kotlin side gives up on its own after 3 s, with the
@@ -50,6 +52,16 @@ pub const EXCHANGE_WAIT: Duration = Duration::from_millis(3_500);
 pub const LOOKUP_DEADLINE: Duration = Duration::from_millis(4_500);
 /// How long the first pair has before the second is asked beside it, each attempt sealed afresh.
 pub const HEDGE: Duration = Duration::from_millis(400);
+/// The same while the first pair is not asked yet, its target's key still being fetched: a slow network should not have
+/// both targets see the phone's address in the second in which the names begin. Past [`TOOL_ALONE`] by what a fetch takes
+/// on an ordinary network, so that a tool that says nothing does not have them do so at each start either.
+pub const KEY_HEDGE: Duration = Duration::from_millis(1_500);
+/// How long the direct pairs of one lookup have together, from when the first is asked, their waits for a key included:
+/// then the next step is asked beside those that have not answered. As long as a hedged pair took to fail before any
+/// waited for a key: [`HEDGE`], and the 3 s of an exchange. Without it a relay whose packets are dropped, asked only once
+/// its target's key is in, took the lookup past [`LOOKUP_DEADLINE`], and outside strict the name went to the network's
+/// resolver before the way below was asked.
+pub const PAIRS_TIME: Duration = Duration::from_millis(3_400);
 /// How long past its time an answer is still served, stale, while a fresh one is asked (RFC 8767, bounded).
 pub const STALE_WINDOW: Duration = Duration::from_hours(24);
 /// How long the network's resolver has to answer.
@@ -64,13 +76,14 @@ pub const TOOL_AFTER: Duration = Duration::from_secs(1);
 /// flows connected to (decision 4's third rung), unless every way before it failed sooner: the encrypted ways and the
 /// tool have had their chance, and the answer still comes before Android asks again.
 pub const PLAIN_AFTER: Duration = Duration::from_secs(3);
-/// How long a fetch of a target's key waits after the 401 that called for it: a random time in this range, so
-/// that what the fetch shows of the phone (its address, where the fetch is direct) is not tied in time to the name
-/// the 401 met (W8's fix round, review S-C2).
+/// How long the tool has to bring a target's key before it is fetched directly too: half of what a name waits for it
+/// ([`crate::targetkeys::WAIT`]).
+pub const TOOL_ALONE: Duration = Duration::from_secs(1);
+/// How long the fetch of a target's key waits while another pair carries the names: a random time in this range, so
+/// that what the fetch shows of the phone (its address, where the fetch is direct) is not tied in time to a name (W8's
+/// fix round, review S-C2).
 pub const REFRESH_DELAY: (Duration, Duration) =
     (Duration::from_secs(120), Duration::from_secs(600));
-/// How often a target's key is asked for again on one network, at most.
-pub const REFRESH_EVERY: Duration = Duration::from_hours(4);
 
 /// How an exchange travels, as the network part's Kotlin side carries it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -375,14 +388,16 @@ pub(super) enum TcpLookups {
 
 /// The resolver's state in the engine.
 pub(super) struct Resolver {
+    /// The engine's clock, for the targets' keys, which change while the phone sleeps.
+    clock: Arc<dyn Clock>,
     config: Mutex<Option<Arc<DnsConfig>>>,
     ladder: Mutex<Ladder>,
-    /// Targets' keys fetched since the pack's, by target index.
-    keys: Mutex<Vec<(usize, TargetKey)>>,
-    /// Each target whose key was asked for again on this network, and when: at most once in [`REFRESH_EVERY`].
-    refreshing: Mutex<Vec<(usize, Instant)>>,
-    /// How long a fetch of a key waits after the 401 that called for it, at least and at most: a random time
-    /// between, so that the fetch is not tied to the lookup in time. Debug builds may shorten it for the lab.
+    /// The targets' keys, fetched in this run, and when each is fetched again.
+    keys: Mutex<Keys>,
+    /// Raised at the end of each fetch of a key, for the lookups that wait for it.
+    key_news: watch::Sender<u64>,
+    /// How long the fetch of a key waits while another pair carries the names, at least and at most: a random time
+    /// between, so that the fetch is not tied to a lookup in time. Debug builds may shorten it for the lab.
     refresh_delay: Mutex<(Duration, Duration)>,
     /// The encrypted ways' answers, kept for their time to live and a stale window.
     cache: Mutex<DnsCache>,
@@ -427,13 +442,14 @@ struct Counts {
     unnamed_tunnel: AtomicU64,
 }
 
-impl Default for Resolver {
-    fn default() -> Self {
+impl Resolver {
+    pub(super) fn new(clock: Arc<dyn Clock>) -> Self {
         Self {
+            clock,
             config: Mutex::default(),
             ladder: Mutex::default(),
             keys: Mutex::default(),
-            refreshing: Mutex::default(),
+            key_news: watch::Sender::new(0),
             refresh_delay: Mutex::new(REFRESH_DELAY),
             cache: Mutex::new(DnsCache::serving_stale(STALE_WINDOW)),
             renewing: Mutex::default(),
@@ -445,12 +461,73 @@ impl Default for Resolver {
             times: Mutex::default(),
         }
     }
-}
 
-impl Resolver {
+    /// The time for the targets' keys.
+    fn now(&self) -> Duration {
+        self.clock.since_boot()
+    }
+
     /// How long a key's fetch waits after its 401, at least and at most (debug builds, for the lab's check).
     pub(super) fn set_refresh_delay(&self, low: Duration, high: Duration) {
         *lock(&self.refresh_delay) = (low, high.max(low));
+    }
+
+    /// A random time in that range.
+    fn delay(&self) -> Duration {
+        let (low, high) = *lock(&self.refresh_delay);
+        let mut random = [0u8; 4];
+        let _ = getrandom::fill(&mut random);
+        let span = high.saturating_sub(low).as_millis();
+        let extra = u128::from(u32::from_be_bytes(random)) % span.max(1);
+        low + Duration::from_millis(u64::try_from(extra).unwrap_or(0))
+    }
+
+    /// Something changed that may let a fetch of a key through where one failed ([`Keys::again`]).
+    pub(super) fn try_keys_again(&self) {
+        let delay = self.delay();
+        lock(&self.keys).again(delay, self.now());
+    }
+
+    /// The user's tool is another one now, or a search confirmed it: what held the pairs through the one before says nothing
+    /// of it, and a key whose fetch failed may come through it. Until a search confirms it, a remembered tool refuses
+    /// everything, and the holds of that outlasted it by up to a minute.
+    pub(super) fn tool_moved(&self) {
+        lock(&self.ladder).forget_tool();
+        self.try_keys_again();
+    }
+
+    /// Whether the target at the place `t` of `config`'s table is still there in the table of now. A lookup may have begun
+    /// with the table before: a key it had fetched would be another target's here. Read under the keys' lock, and
+    /// [`Resolver::set`] changes the table before it clears the keys: so a fetch called for after this said yes is of the
+    /// table of now, or counts for nothing once they are cleared.
+    fn still_at(&self, t: usize, config: &DnsConfig) -> bool {
+        let now = self.config();
+        let host = |config: &DnsConfig| config.catalogue.targets.get(t).map(|t| t.host.clone());
+        now.is_some_and(|now| host(&now).is_some_and(|host_now| Some(host_now) == host(config)))
+    }
+
+    /// The targets' keys held, by the target's host, for the engine that takes over.
+    pub(super) fn keys_held(&self) -> Vec<(String, TargetKey)> {
+        let Some(config) = self.config() else {
+            return Vec::new();
+        };
+        let held = lock(&self.keys).held();
+        let targets = &config.catalogue.targets;
+        held.into_iter()
+            .filter_map(|(t, key)| Some((targets.get(t)?.host.clone(), key)))
+            .collect()
+    }
+
+    /// The keys the engine before held, each for the target of its host in this engine's table, if it has one.
+    pub(super) fn take_over(&self, held: Vec<(String, TargetKey)>) {
+        let Some(config) = self.config() else {
+            return;
+        };
+        for (host, key) in held {
+            if let Some(t) = config.catalogue.targets.iter().position(|t| t.host == host) {
+                lock(&self.keys).take_over(t, key);
+            }
+        }
     }
 
     /// Whether the network part set the encrypted resolver: without it (the engine's own tests), direct apps' lookups
@@ -498,36 +575,37 @@ impl Resolver {
         self.config()
     }
 
-    /// The network beneath changed: holds, what was learned, the answers kept and the search domains go.
+    /// The network beneath changed: holds, what was learned, the answers kept and the search domains go. The targets'
+    /// keys stay, and the fetches under way; those that failed are made again at once.
     pub(super) fn network_moved(&self) {
         lock(&self.ladder).reset();
         lock(&self.cache).clear();
-        lock(&self.refreshing).clear();
+        self.try_keys_again();
         lock(&self.search).clear();
     }
 
     /// ADR 0047's profile cleared the live view (W9, the threat model's fixes, M5): the answers kept and the questions
-    /// being renewed go, which hold names; the ladder, the targets' keys and the targets whose key was asked for again,
-    /// with when, stay, which hold none (a key fetched anew would be a marker of its own on the network, the review's M3,
-    /// and clearing that bound would let one be fetched at each screen cycle, the review's E8).
+    /// being renewed go, which hold names; the ladder and the targets' keys, with when each is fetched again, stay, which
+    /// hold none (a key fetched anew at each screen cycle would be a marker of its own on the network, the review's M3 and
+    /// E8).
     pub(super) fn forget_answers(&self) {
         lock(&self.cache).clear();
         lock(&self.renewing).clear();
     }
 
-    /// The tests' way in: keeps `answer` as an encrypted way's, a question as being renewed, and the first target as
-    /// one whose key was asked for again now.
+    /// The tests' way in: keeps `answer` as an encrypted way's, a question as being renewed, and the first target's key as
+    /// one to be fetched later.
     #[cfg(test)]
     pub(super) fn keep_for_tests(&self, answer: &[u8], now: Duration) {
         lock(&self.cache).insert(answer, now);
         lock(&self.renewing).push(answer.to_vec());
-        lock(&self.refreshing).push((0, Instant::now()));
+        lock(&self.keys).plan(0, REFRESH_DELAY.0, self.now());
     }
 
-    /// How many targets' keys were asked for again within their bound ([`REFRESH_EVERY`]).
+    /// Whether the first target's key still waits for its time to be fetched.
     #[cfg(test)]
-    pub(super) fn refreshing_for_tests(&self) -> usize {
-        lock(&self.refreshing).len()
+    pub(super) fn key_waits_for_tests(&self) -> bool {
+        lock(&self.keys).want(0, Need::default(), self.now()) == Want::No
     }
 
     /// How many answers are kept, and how many questions are being renewed.
@@ -537,15 +615,18 @@ impl Resolver {
     }
 
     /// A way through the resolver's proxy opened ([`super::Engine::dns_ways_changed`]): the holds and what was learned
-    /// go, as on a change of network; the keys and answers kept stay.
+    /// go, as on a change of network; the keys and answers kept stay, and a key whose fetch failed is fetched again.
     pub(super) fn ways_changed(&self) {
         lock(&self.ladder).reset();
+        self.try_keys_again();
     }
 
     /// What Android says of the network beneath: whether it is behind a captive portal, whether it is validated
     /// ([`Ladder::network`]), and its search domains.
     pub(super) fn network(&self, portal: bool, validated: bool, domains: &str) {
-        lock(&self.ladder).network(portal, validated);
+        if lock(&self.ladder).network(portal, validated) {
+            self.try_keys_again();
+        }
         *lock(&self.search) = domains
             .split([' ', ','])
             .map(|d| d.trim().trim_end_matches('.').to_ascii_lowercase())
@@ -579,28 +660,34 @@ impl Resolver {
                     format!("failing {}", now.duration_since(since).as_secs())
                 }
             };
-            // Each step held, the hold's kind and what is left of it, 0 for a step on trial: why a lookup went by the way
-            // it did, for the checks and their evidence (CI run 51237755030's hold was not the 401 its check took it for).
-            let mut holds = String::new();
-            if let Some(config) = &config {
-                for (step, key, left) in ladder.holds(now) {
-                    let _ = write!(
-                        holds,
-                        "{} {} {};",
-                        config.name(step),
-                        if key { "key" } else { "failed" },
-                        left.as_secs() + u64::from(left.subsec_nanos() > 0)
-                    );
-                }
-            }
+            let held: Vec<(Step, Duration)> = ladder.holds(now).collect();
             (
                 way,
                 ladder.portal(),
                 ladder.validated(),
                 ladder.held(now),
-                holds,
+                held,
             )
         };
+        // Each step held and what is left of it, 0 for a step on trial, then each pair whose target's key is missing and how
+        // long until it may be fetched again: why a lookup went by the way it did, for the checks and their evidence (CI run
+        // 51237755030's hold was not the 401 its check took it for).
+        let holds = config.as_ref().map_or_else(String::new, |config| {
+            let keys = lock(&self.keys);
+            let now = self.now();
+            let missing = config
+                .pairs
+                .iter()
+                .enumerate()
+                .filter_map(|(i, &(_, t))| Some((Step::Pair(i), "key", keys.missing(t, now)?)));
+            let failed = holds.into_iter().map(|(step, left)| (step, "failed", left));
+            let mut out = String::new();
+            for (step, why, left) in failed.chain(missing) {
+                let left = left.as_secs() + u64::from(left.subsec_nanos() > 0);
+                let _ = write!(out, "{} {why} {left};", config.name(step));
+            }
+            out
+        });
         let c = &self.counts;
         let n = |a: &AtomicU64| a.load(Ordering::Relaxed);
         // The latencies copied under the lock and sorted after it: every encrypted answer takes the ladder and the
@@ -834,7 +921,10 @@ pub(super) async fn answer(
         }
         return mine(&stale);
     }
-    if let Some((upstream, _)) = resolve(shared, &config, &asked, None).await {
+    // The tool's own lookup never goes through the tool: it may be of the server that the tool is to connect to, which it then
+    // cannot carry, and the time spent on it took the name to the network's resolver in plain.
+    let by_tool = shared.chain().is_some_and(|chain| uid != Some(chain.tool));
+    if let Some((upstream, _)) = resolve_with(shared, &config, &asked, None, by_tool).await {
         if unknown(&upstream) {
             Counters::add(&r.counts.local);
             if let Some(answer) = network(shared, &asked).await {
@@ -1131,7 +1221,8 @@ impl Counters {
 /// Asks the encrypted ways for `asked` by the ladder, directly or (with `tool`) every step through the user's
 /// tool: the resolver's answer (ID 0) and the step that gave it, or `None` when none answered by the deadline.
 /// The two pairs of ODoH are hedged: the second is asked [`HEDGE`] after the first, unless the first failed
-/// sooner. Steps on trial (their hold has ended, and they have not answered since) that have not answered within
+/// sooner. Direct pairs that have not answered within [`PAIRS_TIME`] have the next step of the ladder's order asked beside
+/// them. Steps on trial (their hold has ended, and they have not answered since) that have not answered within
 /// [`TRIAL`] give way to the first way below that is known to answer, or that has not failed where a second rung has, if
 /// any ([`Ladder::overdue`]). Any other step is asked once the one before it failed. Directly, the ladder
 /// holds the pairs through the tool while a chain is on.
@@ -1145,7 +1236,7 @@ async fn resolve(
 }
 
 /// [`resolve`], with the pairs through the tool in the direct ladder only where `tool_pairs` says: never for a lookup
-/// Android names no app for, whose tool's path is a rung of its own (ADR 0058, decision 4).
+/// Android names no app for, whose tool's path is a rung of its own (ADR 0058, decision 4), nor for the tool's own.
 async fn resolve_with(
     shared: &Arc<Shared>,
     config: &Arc<DnsConfig>,
@@ -1180,14 +1271,12 @@ async fn resolve_with(
     tokio::pin!(deadline);
     let mut attempts = Attempts::default();
     let mut next = 0;
-    let start = |attempts: &mut Attempts, step: Step| {
+    let start = |attempts: &mut Attempts, step: Step, beside: bool| {
         let (shared, config, asked) = (Arc::clone(shared), Arc::clone(config), asked.clone());
         let through = through.clone();
-        if trial.contains(&step) {
-            attempts.tries(step);
-        }
+        attempts.begins(step, trial.contains(&step));
         attempts.running.spawn(async move {
-            let got = attempt(&shared, &config, step, &asked, through).await;
+            let got = attempt(&shared, &config, step, &asked, through, beside).await;
             learn(&shared, &config, epoch, |ladder| match &got {
                 Ok(_) => ladder.release(step),
                 Err(failure) => ladder.failed(step, *failure, Instant::now()),
@@ -1195,29 +1284,28 @@ async fn resolve_with(
             (step, got)
         });
     };
-    if let Some(&first) = plan.first() {
-        start(&mut attempts, first);
-        next = 1;
-    }
-    while !attempts.running.is_empty() {
+    loop {
+        while next < plan.len() && !attempts.waited_for() {
+            start(&mut attempts, plan[next], false);
+            next += 1;
+        }
+        if attempts.running.is_empty() {
+            return None;
+        }
         let hedgeable = next < plan.len()
             && matches!(plan[next - 1], Step::Pair(_))
             && matches!(plan[next], Step::Pair(_))
             && attempts.running.len() == 1;
         let hedge = async {
             if hedgeable {
-                tokio::time::sleep(HEDGE).await;
+                hedge_after(shared, config, plan[next - 1]).await;
             } else {
                 std::future::pending::<()>().await;
             }
         };
-        let overdue = attempts.overdue().filter(|_| next < plan.len());
-        let overdue = async {
-            match overdue {
-                Some(at) => tokio::time::sleep_until(at).await,
-                None => std::future::pending().await,
-            }
-        };
+        let more = next < plan.len();
+        let overdue = until(attempts.overdue().filter(|_| more));
+        let pairs_over = until(attempts.pairs_end().filter(|_| more));
         tokio::select! {
             () = &mut deadline => {
                 // What the deadline cuts off runs on and is held once it fails ([`Attempts`]): until 2026-12-23 it never
@@ -1225,16 +1313,18 @@ async fn resolve_with(
                 return None;
             }
             () = hedge => {
-                start(&mut attempts, plan[next]);
+                start(&mut attempts, plan[next], true);
                 next += 1;
             }
+            // What has no time left is seen at the loop's head.
+            () = pairs_over => {}
             () = overdue => {
                 let known = learn(shared, config, epoch, |ladder| {
                     ladder.overdue(&attempts.on_trial, &plan[next..], Instant::now())
                 });
                 if let Some(known) = known.flatten() {
                     plan[next..=next + known].rotate_right(1);
-                    start(&mut attempts, plan[next]);
+                    start(&mut attempts, plan[next], false);
                     next += 1;
                 } else {
                     // No way below is worth going on to: the steps on trial are waited for.
@@ -1243,20 +1333,46 @@ async fn resolve_with(
             }
             Some(done) = attempts.running.join_next() => {
                 let Ok((step, got)) = done else { continue };
+                attempts.under_way.retain(|s| *s != step);
                 attempts.on_trial.retain(|s| *s != step);
                 if let Ok(answer) = got {
                     attempts.answered = true;
                     answered(shared, config, epoch, step);
                     return Some((answer, step));
                 }
-                if attempts.running.is_empty() && next < plan.len() {
-                    start(&mut attempts, plan[next]);
-                    next += 1;
-                }
             }
         }
     }
-    None
+}
+
+/// Waits until `at`, for ever without it.
+async fn until(at: Option<tokio::time::Instant>) {
+    match at {
+        Some(at) => tokio::time::sleep_until(at).await,
+        None => std::future::pending().await,
+    }
+}
+
+/// Waits until the second pair is to be asked beside `first`: [`HEDGE`] after the first is asked, which is once its
+/// target's key is here, or [`KEY_HEDGE`] without the key.
+async fn hedge_after(shared: &Shared, config: &DnsConfig, first: Step) {
+    if let Step::Pair(i) = first
+        && let Some(&(_, target)) = config.pairs.get(i)
+    {
+        let r = &shared.resolver;
+        let mut news = r.key_news.subscribe();
+        let here = async {
+            while !lock(&r.keys).has(target) {
+                if news.changed().await.is_err() {
+                    return;
+                }
+            }
+        };
+        if tokio::time::timeout(KEY_HEDGE, here).await.is_err() {
+            return;
+        }
+    }
+    tokio::time::sleep(HEDGE).await;
 }
 
 /// `step` answered a lookup planned at `epoch` with `config` ([`learn`] says when that counts): it is the way now, and
@@ -1281,12 +1397,16 @@ fn answered(shared: &Shared, config: &Arc<DnsConfig>, epoch: Option<u64>, step: 
 
 /// The attempts of one lookup under way. Each records what it says of its step as it ends ([`learn`]). Those still running
 /// when the lookup ends run on and record it too, but where another step's answer ended the lookup with no step on trial
-/// under way: a pair the hedge outran is then dropped, and records nothing. So a step on trial is held again, or freed by
-/// a late answer; and a lookup that ran out of its deadline, or that a tool's path answered first, still holds the ways
-/// that say nothing.
+/// under way and no pair past [`PAIRS_TIME`]: a pair the hedge outran is then dropped, and records nothing. So a step on
+/// trial is held again, or freed by a late answer; and a lookup that ran out of its deadline, that a tool's path answered
+/// first, or that went on beside its silent pairs, still holds the ways that say nothing.
 #[derive(Default)]
 struct Attempts {
     running: JoinSet<(Step, Result<Vec<u8>, Failure>)>,
+    /// Their steps.
+    under_way: Vec<Step>,
+    /// When the direct pairs asked so far have had [`PAIRS_TIME`], from the first of them on.
+    pairs_until: Option<tokio::time::Instant>,
     /// The steps on trial among them.
     on_trial: Vec<Step>,
     /// When the steps on trial asked so far have had [`TRIAL`], from the first of them on.
@@ -1296,11 +1416,36 @@ struct Attempts {
 }
 
 impl Attempts {
-    /// `step`, on trial, is asked now: its time runs with that of the steps on trial asked before it.
-    fn tries(&mut self, step: Step) {
-        self.on_trial.push(step);
-        let overdue = tokio::time::Instant::now() + TRIAL;
-        self.overdue.get_or_insert(overdue);
+    /// `step` is asked now. A direct pair's time runs with that of the pairs asked before it, and so does that of a step
+    /// `on_trial` with that of the steps on trial.
+    fn begins(&mut self, step: Step, on_trial: bool) {
+        let now = tokio::time::Instant::now();
+        self.under_way.push(step);
+        if matches!(step, Step::Pair(_)) {
+            self.pairs_until.get_or_insert(now + PAIRS_TIME);
+        }
+        if on_trial {
+            self.on_trial.push(step);
+            self.overdue.get_or_insert(now + TRIAL);
+        }
+    }
+
+    /// When the direct pairs will have had their time, if they have not yet.
+    fn pairs_end(&self) -> Option<tokio::time::Instant> {
+        self.pairs_until.filter(|_| !self.pairs_over())
+    }
+
+    /// Whether the direct pairs have had their time.
+    fn pairs_over(&self) -> bool {
+        self.pairs_until
+            .is_some_and(|at| tokio::time::Instant::now() >= at)
+    }
+
+    /// Whether a step is under way that the next one waits for: any but a direct pair whose time is over.
+    fn waited_for(&self) -> bool {
+        let over = self.pairs_over();
+        let waits = |step: &Step| !over || !matches!(step, Step::Pair(_));
+        self.under_way.iter().any(waits)
     }
 
     /// When the lookup should go on without the steps on trial: only while nothing else is under way.
@@ -1312,7 +1457,7 @@ impl Attempts {
 
 impl Drop for Attempts {
     fn drop(&mut self) {
-        if !self.answered || !self.on_trial.is_empty() {
+        if !self.answered || !self.on_trial.is_empty() || self.pairs_over() {
             self.running.detach_all();
         }
     }
@@ -1361,18 +1506,26 @@ impl Setup {
     }
 }
 
-/// One step's attempt at `asked`: the resolver's answer to its question, or how it failed.
+/// One step's attempt at `asked`: the resolver's answer to its question, or how it failed. `beside` a pair that has not
+/// answered yet, a pair whose target's key is missing has it fetched at once ([`key_for`]).
 async fn attempt(
     shared: &Arc<Shared>,
     config: &Arc<DnsConfig>,
     step: Step,
     asked: &Asked,
     through: Option<Through>,
+    beside: bool,
 ) -> Result<Vec<u8>, Failure> {
     let query = asked.upstream(true);
+    let tool_only = through.is_some();
     let (pair, through) = match step {
         Step::Pair(i) => (Some(i), None),
-        Step::PairThroughTool(i) => (Some(i), through),
+        // Through the tool or not at all: a direct app's lookup is handed none, so the tool of now, and where it has gone
+        // since the lookup was planned, the step fails rather than ask the relay directly under the tool's name.
+        Step::PairThroughTool(i) => {
+            let tool = through.or_else(|| tool_of(shared));
+            (Some(i), Some(tool.ok_or(Failure::Refused)?))
+        }
         _ => (None, through),
     };
     let Some(pair) = pair else {
@@ -1382,14 +1535,7 @@ async fn attempt(
     };
     let &(r, t) = config.pairs.get(pair).ok_or(Failure::Refused)?;
     let (relay, target) = (&config.catalogue.relays[r], &config.catalogue.targets[t]);
-    let key = lock(&shared.resolver.keys)
-        .iter()
-        .find(|(k, _)| *k == t)
-        .map(|(_, key)| key.clone())
-        .or_else(|| target.key.clone())
-        .ok_or(Failure::Key)?;
-    let sealed = odoh::seal(&key, &query, 0).ok_or(Failure::Refused)?;
-    let request = Exchange {
+    let mut request = Exchange {
         carry: Carry::Odoh,
         url: format!(
             "{}?targethost={}&targetpath={}",
@@ -1401,21 +1547,39 @@ async fn attempt(
         addresses: relay.addresses.clone(),
         pins: relay.pins.clone(),
         through,
-        body: sealed.body.clone(),
+        body: Vec::new(),
     };
-    match ask(shared, &request).await {
-        Reply::Answer(body) => {
-            let opened = odoh::open(&sealed, &body).ok_or(Failure::Refused)?;
-            checked(asked, Reply::Answer(opened))
+    // Once, and once more after a 401, with a key that is another by then: the one that came in while the name was asked, or
+    // the one fetched now, where no other pair carries the names.
+    for _ in 0..2 {
+        let key = key_for(shared, config, pair, beside, tool_only)
+            .await
+            .ok_or(Failure::Key)?;
+        let sealed = odoh::seal(&key, &query, 0).ok_or(Failure::Refused)?;
+        request.body.clone_from(&sealed.body);
+        match ask(shared, &request).await {
+            Reply::Answer(body) => {
+                let opened = odoh::open(&sealed, &body).ok_or(Failure::Refused)?;
+                return checked(asked, Reply::Answer(opened));
+            }
+            Reply::Status(status) if another_key(shared, t, &key, status) => {
+                let carried = another_carries(shared, config, pair);
+                let (delay, now) = (shared.resolver.delay(), shared.resolver.now());
+                lock(&shared.resolver.keys).refused(t, &key, carried, delay, now);
+            }
+            other => return checked(asked, other),
         }
-        // RFC 9230 4.3: the target holds another key now. The pairs to it are held, the other pair carries the
-        // names, and the key is fetched apart from this lookup (`refresh_key`).
-        Reply::Status(401) => {
-            refresh_key(shared, config, t, key);
-            Err(Failure::Key)
-        }
-        other => checked(asked, other),
     }
+    Err(Failure::Key)
+}
+
+/// Whether `status` says that the target `t` holds another key than `key`, which a query was sealed to: 401 (RFC 9230 4.3);
+/// and 400, which targets of odoh-server-go answer (seen in the DNS lab, 2026-12-23), unless `key` was fetched just now,
+/// since a target or its relay may mean something else by it. Otherwise the key, held until its target refuses it, would
+/// keep the pair out for as long as the network part runs.
+fn another_key(shared: &Shared, t: usize, key: &TargetKey, status: u16) -> bool {
+    let young = || lock(&shared.resolver.keys).young(t, key, shared.resolver.now());
+    status == 401 || (status == 400 && !young())
 }
 
 /// An ordinary DoH or DoT exchange of `query` with `endpoint`.
@@ -1448,71 +1612,106 @@ fn checked(asked: &Asked, reply: Reply) -> Result<Vec<u8>, Failure> {
     }
 }
 
-/// Fetches the key of the target `t` again after it answered 401 to a query sealed to `met`, apart from the lookup
-/// that met it (W8's fix round, review S-C2): a random time of minutes later ([`REFRESH_DELAY`]), at most once per
-/// target on a network in [`REFRESH_EVERY`]. First from its HTTPS record's `odohconfig` (RFC 9230 6), asked through
-/// two ways of different operators of which neither runs a target of the pairs, through the user's tool while it is
-/// on, and taken only when both agree; else from the target's `/.well-known/odohconfigs`, through the tool while it
-/// is on, and directly over the network beneath only as the last way, which shows the target the phone's address
-/// (an accepted limit, ADR 0042). Meanwhile the pairs to the target are held and the other pair carries the names.
-/// A key that comes back unchanged is a fault: the pairs stay held.
-fn refresh_key(shared: &Arc<Shared>, config: &Arc<DnsConfig>, t: usize, met: TargetKey) {
-    let now = Instant::now();
-    {
-        let mut refreshing = lock(&shared.resolver.refreshing);
-        if refreshing
-            .iter()
-            .any(|(r, at)| *r == t && now.duration_since(*at) < REFRESH_EVERY)
-        {
-            return;
-        }
-        refreshing.retain(|(r, _)| *r != t);
-        refreshing.push((t, now));
+/// Whether another pair than `pair`, of another target, carries the names: its target's key is here, and nothing holds it
+/// nor is it on trial.
+fn another_carries(shared: &Shared, config: &DnsConfig, pair: usize) -> bool {
+    let target = config.pairs.get(pair).map(|p| p.1);
+    // The keys' lock and the ladder's one after the other, never one within the other.
+    let with_a_key: Vec<usize> = {
+        let keys = lock(&shared.resolver.keys);
+        let pairs = config.pairs.iter().enumerate();
+        pairs
+            .filter(|(_, p)| Some(p.1) != target && keys.has(p.1))
+            .map(|(i, _)| i)
+            .collect()
+    };
+    let ladder = lock(&shared.resolver.ladder);
+    with_a_key.into_iter().any(|i| ladder.unheld(Step::Pair(i)))
+}
+
+/// The key of the pair's target, fetched now and waited for where no other pair carries the names, or where the pair is
+/// asked `beside` one that does not answer ([`Keys::want`]), but not beside it where a 401 lost the key ([`Keys::put_off`]).
+/// `None` where it does not come in time, or is not to be fetched yet: the pair is then not asked for this name. The wait,
+/// once begun, is for this pair's key: that another pair's came in first says nothing of the way to its relay. A lookup that
+/// goes through the tool alone (`tool_only`) has the key fetched through the tool alone.
+///
+/// With the key here, the other targets' keys whose time has come are fetched aside, which this lookup does not wait for.
+async fn key_for(
+    shared: &Arc<Shared>,
+    config: &Arc<DnsConfig>,
+    pair: usize,
+    beside: bool,
+    tool_only: bool,
+) -> Option<TargetKey> {
+    let r = &shared.resolver;
+    let target = config.pairs.get(pair)?.1;
+    let mut news = r.key_news.subscribe();
+    let mut until = None;
+    loop {
+        let alone = !another_carries(shared, config, pair);
+        let now = r.now();
+        let want = {
+            let mut keys = lock(&r.keys);
+            if !r.still_at(target, config) {
+                return None;
+            }
+            let need = Need {
+                now: until.is_some() || alone || (beside && !keys.put_off(target)),
+                tool_only,
+            };
+            keys.want(target, need, now)
+        };
+        let left = match want {
+            Want::Key(key) => {
+                for &(_, other) in config.pairs.iter().filter(|p| p.1 != target) {
+                    let delay = r.delay();
+                    let mut keys = lock(&r.keys);
+                    if !r.still_at(other, config) {
+                        break;
+                    }
+                    keys.plan(other, delay, now);
+                    let need = Need {
+                        now: false,
+                        tool_only,
+                    };
+                    if let Want::Aside(mark) = keys.want(other, need, now) {
+                        fetch_key(shared, config, other, mark, tool_only);
+                    }
+                }
+                return Some(key);
+            }
+            Want::Fetch(left, mark) => {
+                fetch_key(shared, config, target, mark, tool_only);
+                left
+            }
+            Want::Aside(mark) => {
+                fetch_key(shared, config, target, mark, tool_only);
+                return None;
+            }
+            Want::Wait(left) => left,
+            Want::No => return None,
+        };
+        // The first wait's end is the wait's end, whatever fetch follows a change of network.
+        let at = *until.get_or_insert_with(|| tokio::time::Instant::now() + left);
+        tokio::time::timeout_at(at, news.changed())
+            .await
+            .ok()?
+            .ok()?;
     }
-    {
-        let mut ladder = lock(&shared.resolver.ladder);
-        for (i, _) in config
-            .pairs
-            .iter()
-            .enumerate()
-            .filter(|(_, (_, target))| *target == t)
-        {
-            ladder.failed(Step::Pair(i), Failure::Key, now);
-            ladder.failed(Step::PairThroughTool(i), Failure::Key, now);
-        }
-    }
-    let (low, high) = *lock(&shared.resolver.refresh_delay);
-    let mut random = [0u8; 4];
-    let _ = getrandom::fill(&mut random);
-    let span = high.saturating_sub(low).as_millis();
-    let extra = u128::from(u32::from_be_bytes(random)) % span.max(1);
-    let wait = low + Duration::from_millis(u64::try_from(extra).unwrap_or(0));
+}
+
+/// Fetches the key of the target `t`, apart from any lookup, and tells those that wait.
+fn fetch_key(shared: &Arc<Shared>, config: &Arc<DnsConfig>, t: usize, mark: Mark, tool_only: bool) {
     let (shared, config) = (Arc::clone(shared), Arc::clone(config));
     super::spawn_task(async move {
-        tokio::time::sleep(wait).await;
-        let key = match key_from_records(&shared, &config, t).await {
-            Some(key) => Some(key),
-            None => key_from_target(&shared, &config, t).await,
-        };
-        let Some(key) = key.filter(|key| *key != met) else {
-            // Nothing new: the pairs to this target stay held, until the network changes or the hold ends.
-            return;
-        };
-        {
-            let mut keys = lock(&shared.resolver.keys);
-            keys.retain(|(k, _)| *k != t);
-            keys.push((t, key));
+        let key = key_from_target(&shared, &config, t, tool_only).await;
+        let r = &shared.resolver;
+        let now = r.now();
+        match key {
+            Some(key) => _ = lock(&r.keys).got(t, key, mark, now),
+            None => lock(&r.keys).failed(t, tool_only, mark, now),
         }
-        let mut ladder = lock(&shared.resolver.ladder);
-        for (i, _) in config
-            .pairs
-            .iter()
-            .enumerate()
-            .filter(|(_, (_, target))| *target == t)
-        {
-            ladder.release(Step::Pair(i));
-            ladder.release(Step::PairThroughTool(i));
-        }
+        r.key_news.send_modify(|n| *n = n.wrapping_add(1));
     });
 }
 
@@ -1525,54 +1724,16 @@ fn tool_of(shared: &Shared) -> Option<Through> {
     })
 }
 
-/// The target's key from its HTTPS record, where two ways of different operators agree on it: presets whose
-/// operator runs no target of the pairs, through the tool while it is on.
-async fn key_from_records(
-    shared: &Arc<Shared>,
-    config: &Arc<DnsConfig>,
-    t: usize,
-) -> Option<TargetKey> {
-    let target = config.catalogue.targets.get(t)?;
-    let asked = hygiene::query_for(&target.host, crate::dns::TYPE_HTTPS)?;
-    let runs_a_target = |operator: &str| {
-        config.pairs.iter().any(|&(_, p)| {
-            config.catalogue.targets[p]
-                .behind
-                .operator
-                .eq_ignore_ascii_case(operator)
-        })
-    };
-    let setup = config.setup(false);
-    let mut found: Vec<(String, TargetKey)> = Vec::new();
-    for p in setup.presets {
-        let operator = config.catalogue.presets[p].operator.clone();
-        if runs_a_target(&operator) || found.iter().any(|(o, _)| o.eq_ignore_ascii_case(&operator))
-        {
-            continue;
-        }
-        let Ok(answer) = attempt(shared, config, Step::Preset(p), &asked, tool_of(shared)).await
-        else {
-            continue;
-        };
-        let Some(key) =
-            odoh::configs_in_https(&answer, &target.host).and_then(|c| TargetKey::parse(&c))
-        else {
-            continue;
-        };
-        found.push((operator, key));
-        if found.len() == 2 {
-            return (found[0].1 == found[1].1).then(|| found.swap_remove(0).1);
-        }
-    }
-    None
-}
-
 /// The target's key from its `/.well-known/odohconfigs`, at its own addresses (or its DoH endpoint's, where that is
-/// the same host, which also gives the port), through the tool while it is on, else directly.
+/// the same host, which also gives the port). Through the tool while it is on, so that the target does not see the phone's
+/// address; directly where that fails, or beside it once it has said nothing for [`TOOL_ALONE`] (ADR 0042, point 5): the
+/// target then sees the address and no name, where without the key the names go to an operator that sees both. A tool
+/// remembered from the last run is on, and carries nothing, until a search confirms it.
 async fn key_from_target(
     shared: &Arc<Shared>,
     config: &Arc<DnsConfig>,
     t: usize,
+    tool_only: bool,
 ) -> Option<TargetKey> {
     let target = config.catalogue.targets.get(t)?;
     let same_host = target.doh.as_ref().filter(|d| d.url.host == target.host);
@@ -1586,18 +1747,48 @@ async fn key_from_target(
     } else {
         format!("{}:{port}", target.host)
     };
-    let request = Exchange {
+    let mut request = Exchange {
         carry: Carry::Fetch,
         url: format!("https://{host}/.well-known/odohconfigs"),
         host: target.host.clone(),
         addresses,
         pins: target.pins.clone(),
-        through: tool_of(shared),
+        through: None,
         body: Vec::new(),
     };
-    match ask(shared, &request).await {
+    let fetch = async |request: &Exchange| match ask(shared, request).await {
         Reply::Answer(configs) => TargetKey::parse(&configs),
         _ => None,
+    };
+    let directly = request.clone();
+    request.through = tool_of(shared);
+    if request.through.is_none() {
+        return if tool_only {
+            None
+        } else {
+            fetch(&directly).await
+        };
+    }
+    let mut by_tool = std::pin::pin!(fetch(&request));
+    if tool_only {
+        return by_tool.await;
+    }
+    if let Ok(key) = tokio::time::timeout(TOOL_ALONE, &mut by_tool).await {
+        return match key {
+            Some(key) => Some(key),
+            None => fetch(&directly).await,
+        };
+    }
+    let mut directly = std::pin::pin!(fetch(&directly));
+    tokio::select! {
+        key = &mut by_tool => match key {
+            Some(key) => Some(key),
+            None => directly.await,
+        },
+        key = &mut directly => match key {
+            Some(key) => Some(key),
+            None => by_tool.await,
+        },
     }
 }
 
@@ -1827,10 +2018,14 @@ mod tests {
     use std::collections::HashMap;
     use std::net::Ipv4Addr;
     use std::sync::OnceLock;
+    use std::sync::atomic::AtomicU16;
 
     fn config(setting: &str) -> DnsConfig {
         DnsConfig::read(catalogue::tests::shipped(), setting)
     }
+
+    /// A target's private key, and its configurations as it serves them.
+    type KeyPair = ([u8; 32], Vec<u8>);
 
     /// What the fake Kotlin side does with each kind of exchange.
     #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1847,7 +2042,9 @@ mod tests {
         seen: Mutex<Vec<Exchange>>,
         does: Mutex<HashMap<u8, Does>>,
         /// The relay that answers late, by host, and the target key pairs, by target host.
-        keys: HashMap<String, ([u8; 32], Vec<u8>)>,
+        keys: Mutex<HashMap<String, KeyPair>>,
+        /// How late a target's configurations come, in milliseconds, by its host, where set.
+        late_fetch: Mutex<HashMap<&'static str, u64>>,
         late_relay: Mutex<Option<(String, u64)>>,
         /// The servers whose packets the network drops: no direct connection opens, as the Kotlin side says after 2.5 s.
         dropped: Mutex<Vec<&'static str>>,
@@ -1857,10 +2054,30 @@ mod tests {
         direct_late: Mutex<Option<u64>>,
         /// How late every exchange through the tool answers, in milliseconds, where set.
         through_late: Mutex<Option<u64>>,
-        /// Whether a fetch of a target's configurations gives the tables' key rather than the one it holds.
-        stale_fetch: std::sync::atomic::AtomicBool,
         changed: AtomicU64,
         clock: Arc<super::super::clock::ManualClock>,
+        /// When the fake was made, on tokio's clock: its own runs on with it, paused or not.
+        began: tokio::time::Instant,
+        /// The servers that refuse every direct connection.
+        refused: Mutex<Vec<&'static str>>,
+        /// How long after a dropped connection began the Kotlin side says so, in milliseconds.
+        drop_after: AtomicU64,
+        /// What a target answers to a query sealed to another key than its own.
+        other_key: AtomicU16,
+    }
+
+    /// The phone's clocks as the tests move them: on with tokio's time, and by hand through a sleep, in which that stands
+    /// still.
+    struct Running(Arc<super::super::clock::ManualClock>, tokio::time::Instant);
+
+    impl Clock for Running {
+        fn wall_ms(&self) -> u64 {
+            self.0.wall_ms() + u64::try_from(self.1.elapsed().as_millis()).unwrap_or(0)
+        }
+
+        fn since_boot(&self) -> Duration {
+            self.0.since_boot() + self.1.elapsed()
+        }
     }
 
     /// The fixed answer of each carry: 10.53.1.N for ODoH to the target of index N's host, 10.53.3.3 for DoH,
@@ -1908,18 +2125,24 @@ mod tests {
                 exchanges: OnceLock::new(),
                 seen: Mutex::default(),
                 does: Mutex::default(),
-                keys: targets
-                    .iter()
-                    .map(|(host, ikm)| ((*host).to_owned(), target(ikm)))
-                    .collect(),
+                keys: Mutex::new(
+                    targets
+                        .iter()
+                        .map(|(host, ikm)| ((*host).to_owned(), target(ikm)))
+                        .collect(),
+                ),
+                late_fetch: Mutex::default(),
                 late_relay: Mutex::default(),
                 dropped: Mutex::default(),
                 through: Mutex::default(),
                 direct_late: Mutex::default(),
                 through_late: Mutex::default(),
-                stale_fetch: std::sync::atomic::AtomicBool::new(false),
                 changed: AtomicU64::new(0),
                 clock: super::super::clock::ManualClock::at(1_800_000_000_000),
+                began: tokio::time::Instant::now(),
+                refused: Mutex::default(),
+                drop_after: AtomicU64::new(2_500),
+                other_key: AtomicU16::new(401),
             })
         }
 
@@ -1935,7 +2158,19 @@ mod tests {
                 .collect()
         }
 
+        /// The target of this host makes a new key.
+        fn rotates(&self, host: &str, ikm: [u8; 32]) {
+            lock(&self.keys).insert(host.to_owned(), target(&ikm));
+        }
+
+        /// The hosts whose configurations were asked for, in order, each with whether it was through the tool.
+        fn fetches(&self) -> Vec<(String, bool)> {
+            let seen = self.seen(Carry::Fetch).into_iter();
+            seen.map(|e| (e.host, e.through.is_some())).collect()
+        }
+
         fn reply(&self, request: &Exchange) -> Reply {
+            let keys = lock(&self.keys).clone();
             let through = request.through.as_ref().and_then(|_| *lock(&self.through));
             let does = through.unwrap_or_else(|| {
                 lock(&self.does)
@@ -1955,18 +2190,17 @@ mod tests {
                         .nth(1)
                         .and_then(|r| r.split('&').next())
                         .unwrap_or("");
-                    let Some((sk, configs)) = self.keys.get(host) else {
+                    let Some((sk, configs)) = keys.get(host) else {
                         return Reply::Status(400);
                     };
-                    let index =
-                        u8::try_from(self.keys.keys().filter(|k| k.as_str() < host).count())
-                            .unwrap_or(0);
+                    let index = u8::try_from(keys.keys().filter(|k| k.as_str() < host).count())
+                        .unwrap_or(0);
                     let mut nonce = [0u8; 16];
                     nonce[0] = index;
                     // A query to another key does not open: the target answers 401 (RFC 9230 4.3).
                     let Some((query, _)) = answer_as_target(sk, configs, &request.body, b"", nonce)
                     else {
-                        return Reply::Status(401);
+                        return Reply::Status(self.other_key.load(Ordering::Relaxed));
                     };
                     let dns = internet_answer(&query, Ipv4Addr::new(10, 53, 1, index + 1));
                     answer_as_target(sk, configs, &request.body, &dns, nonce)
@@ -1985,14 +2219,9 @@ mod tests {
                         return Reply::Failed(Failure::Refused);
                     }
                     let host = request.host.as_str();
-                    if self.stale_fetch.load(Ordering::Relaxed) && host == "target-a.test" {
-                        return Reply::Answer(target(&[1; 32]).1);
-                    }
-                    self.keys
-                        .get(host)
-                        .map_or(Reply::Status(404), |(_, configs)| {
-                            Reply::Answer(configs.clone())
-                        })
+                    keys.get(host).map_or(Reply::Status(404), |(_, configs)| {
+                        Reply::Answer(configs.clone())
+                    })
                 }
             }
         }
@@ -2012,44 +2241,48 @@ mod tests {
                 return false;
             };
             let reply = self.reply(request);
-            if request.through.is_none() && lock(&self.dropped).contains(&request.host.as_str()) {
-                std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_millis(2_500));
-                    exchanges.complete(ticket, Reply::Failed(Failure::Timeout));
-                });
-                return true;
-            }
-            let late = lock(&self.late_relay)
-                .clone()
-                .filter(|(host, _)| *host == request.host)
-                .map(|(_, ms)| ms)
-                .or_else(|| {
-                    (request.through.is_none() && request.carry != Carry::Fetch)
-                        .then(|| *lock(&self.direct_late))
-                        .flatten()
-                })
-                .or_else(|| {
-                    request
-                        .through
-                        .is_some()
-                        .then(|| *lock(&self.through_late))
-                        .flatten()
-                });
-            if let Some(ms) = late {
-                std::thread::spawn(move || {
-                    std::thread::sleep(Duration::from_millis(ms));
+            let host = request.host.as_str();
+            let later = |ms, reply| {
+                let exchanges = Arc::clone(&exchanges);
+                tokio::spawn(async move {
+                    tokio::time::sleep(Duration::from_millis(ms)).await;
                     exchanges.complete(ticket, reply);
                 });
-            } else {
-                exchanges.complete(ticket, reply);
+                true
+            };
+            if request.through.is_none() && lock(&self.refused).contains(&host) {
+                exchanges.complete(ticket, Reply::Failed(Failure::Refused));
+                return true;
             }
+            if request.through.is_none() && lock(&self.dropped).contains(&host) {
+                let after = self.drop_after.load(Ordering::Relaxed);
+                return later(after, Reply::Failed(Failure::Timeout));
+            }
+            let fetch = request.carry == Carry::Fetch;
+            let late_relay = lock(&self.late_relay).clone();
+            let late_relay = late_relay.filter(|(late, _)| late == host).map(|l| l.1);
+            let late_fetch = lock(&self.late_fetch).get(host).copied().filter(|_| fetch);
+            let by_way = if request.through.is_some() {
+                *lock(&self.through_late)
+            } else {
+                lock(&self.direct_late).filter(|_| !fetch)
+            };
+            let late = if request.through.is_some() {
+                by_way.or(late_relay).or(late_fetch)
+            } else {
+                late_relay.or(late_fetch).or(by_way)
+            };
+            if let Some(ms) = late {
+                return later(ms, reply);
+            }
+            exchanges.complete(ticket, reply);
             true
         }
         fn dns_changed(&self) {
             self.changed.fetch_add(1, Ordering::Relaxed);
         }
         fn clock(&self) -> Arc<dyn super::super::Clock> {
-            Arc::clone(&self.clock) as Arc<dyn super::super::Clock>
+            Arc::new(Running(Arc::clone(&self.clock), self.began))
         }
     }
 
@@ -2101,7 +2334,34 @@ mod tests {
         ));
         let _ = fake.exchanges.set(Arc::clone(&shared.resolver.exchanges));
         shared.resolver.set(Some(lab_config(setting)));
+        hold_the_tables_keys(&shared);
         (shared, fake)
+    }
+
+    /// The tables' keys as fetched by the engine before: what most tests are about begins once the keys are here.
+    fn hold_the_tables_keys(shared: &Shared) {
+        let targets = lab_config("").catalogue.targets.clone();
+        let keys = targets.into_iter().filter_map(|t| Some((t.host, t.key?)));
+        shared.resolver.take_over(keys.collect());
+    }
+
+    /// A start: no key fetched yet, and every target has another than the pack's.
+    fn starting(setting: &str) -> (Arc<Shared>, Arc<Fake>) {
+        let (shared, fake) = resolving(setting);
+        lock(&shared.resolver.keys).clear();
+        for (host, n) in [("target-a.test", 9), ("target-b.test", 8)] {
+            fake.rotates(host, [n; 32]);
+        }
+        (shared, fake)
+    }
+
+    /// A direct app's name, looked up: its address and the way now.
+    async fn look_up(shared: &Arc<Shared>, name: &str) -> (Option<IpAddr>, String) {
+        let query = app_query(&format!("{name}.example.com"), 1);
+        let (address, _) = read(answer(shared, &query, false, None).await);
+        let status = shared.resolver.status();
+        let way = status.lines().next().unwrap_or_default();
+        (address, way.trim_start_matches("way ").to_owned())
     }
 
     fn app_query(name: &str, kind: u16) -> Vec<u8> {
@@ -2467,18 +2727,9 @@ mod tests {
             shared.resolver.status().lines().next().map(str::to_owned),
             way
         );
-        let key = shared
-            .resolver
-            .config()
-            .and_then(|c| c.catalogue.targets[0].key.clone());
-        lock(&shared.resolver.keys).extend(key.map(|k| (0, k)));
         shared.resolver.set(Some(lab_config("pairs rb>ta")));
         assert_eq!(held(&shared), 0, "other pairs: afresh");
-        assert_eq!(
-            lock(&shared.resolver.keys).len(),
-            1,
-            "the keys fetched stay"
-        );
+        assert_eq!(shared.resolver.keys_held().len(), 3, "the keys stay");
         assert_eq!(
             config("refresh 1 3").refresh,
             Some((Duration::from_secs(1), Duration::from_secs(3)))
@@ -2678,14 +2929,10 @@ mod tests {
         assert_ne!(odoh[0].body, odoh[1].body, "each sealed afresh");
     }
 
-    /// The engine with target A holding another key than the tables' ([9; 32] against [1; 32]): it answers 401.
+    /// The engine with the tables' keys, of which target A's has changed since ([9; 32] for [1; 32]): it answers 401.
     fn rotated() -> (Arc<Shared>, Arc<Fake>) {
-        let fake = Fake::new(&[("target-a.test", [9; 32]), ("target-b.test", [2; 32])]);
-        let shared = Arc::new(super::super::tests::shared_with(
-            Arc::clone(&fake) as Arc<dyn super::super::Platform>
-        ));
-        let _ = fake.exchanges.set(Arc::clone(&shared.resolver.exchanges));
-        shared.resolver.set(Some(lab_config("")));
+        let (shared, fake) = resolving("");
+        fake.rotates("target-a.test", [9; 32]);
         shared
             .resolver
             .set_refresh_delay(Duration::from_millis(300), Duration::from_millis(300));
@@ -2701,149 +2948,706 @@ mod tests {
         }
     }
 
-    /// Review S-C2 and S-M1: a 401 holds the pairs to its target while the other pair carries the names; the key is
-    /// fetched minutes later in the product, apart from the lookup, at the target's own addresses; it releases the
-    /// pair, and on another network the first pair answers with it.
-    #[tokio::test(flavor = "current_thread")]
-    async fn a_401_holds_its_pair_and_the_key_is_fetched_later_at_the_targets_addresses() {
+    /// Reviews S-C2 and S-M1: at a 401 the other pair carries the names; the key is fetched minutes later in the product,
+    /// at the target's own addresses, by a lookup that does not wait for it, and by no preset.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn while_the_other_pair_carries_the_names_a_new_key_is_fetched_later_and_aside() {
         let (shared, fake) = rotated();
-        let (address, _) =
-            read(answer(&shared, &app_query("one.example.com", 1), false, None).await);
-        assert_eq!(
-            address,
-            Some(v4(10, 53, 1, 2)),
-            "the second pair answered meanwhile"
-        );
-        assert_eq!(
-            fake.seen(Carry::Fetch).len(),
-            0,
-            "nothing fetched with the lookup"
-        );
-        assert_eq!(
-            fake.seen(Carry::Doh).len(),
-            0,
-            "no record asked with the lookup"
-        );
-        let (address, _) =
-            read(answer(&shared, &app_query("two.example.com", 1), false, None).await);
-        assert_eq!(
-            address,
-            Some(v4(10, 53, 1, 2)),
-            "the first pair held: no second 401"
-        );
-        let to_a = fake
-            .seen(Carry::Odoh)
-            .iter()
-            .filter(|e| e.url.contains("targethost=target-a.test"))
-            .count();
-        assert_eq!(to_a, 1, "one 401, then the second pair alone");
-        // The status names the hold as a 401's: a check that takes any hold for one is wrong (CI run 51237755030).
+        let b = Some(v4(10, 53, 1, 2));
+        assert_eq!(look_up(&shared, "one").await.0, b, "the second pair");
+        assert_eq!(look_up(&shared, "two").await.0, b);
+        assert_eq!(fake.fetches(), [], "nothing fetched with the lookups");
+        // The status names what is missing: a check that takes any hold for a 401 is wrong (CI run 51237755030).
+        let status = shared.resolver.status();
         assert!(
-            shared
-                .resolver
-                .status()
-                .contains("\nheld 2\nholds odoh-tool ra ta key 21600;odoh ra ta key 21600;\n"),
-            "{}",
-            shared.resolver.status()
+            status.contains("\nheld 0\nholds odoh ra ta key 1;\n"),
+            "{status}"
         );
-        wait_for(|| lock(&shared.resolver.keys).iter().any(|(t, _)| *t == 0)).await;
+        let to_a = || {
+            let seen = fake.seen(Carry::Odoh);
+            seen.iter()
+                .filter(|e| e.url.contains("target-a.test"))
+                .count()
+        };
+        assert_eq!(to_a(), 1, "one 401, then the second pair alone");
+        tokio::time::sleep(Duration::from_millis(320)).await;
+        *lock(&fake.late_fetch) = [("target-a.test", 400)].into();
+        let began = tokio::time::Instant::now();
+        assert_eq!(look_up(&shared, "three").await.0, b);
+        assert!(
+            began.elapsed() < Duration::from_millis(200),
+            "not waited for"
+        );
         let fetched = fake.seen(Carry::Fetch);
         assert_eq!(fetched.len(), 1);
         assert_eq!(
             fetched[0].url,
             "https://target-a.test/.well-known/odohconfigs"
         );
-        assert_eq!(
-            fetched[0].addresses,
-            vec![IpAddr::V4(Ipv4Addr::new(192, 0, 2, 13))],
-            "its own address"
-        );
+        assert_eq!(fetched[0].addresses, [v4(192, 0, 2, 13)], "its own address");
         assert!(fetched[0].through.is_none());
-        assert!(
-            shared.resolver.status().contains("\nheld 0\nholds \n"),
-            "the pair released"
-        );
+        wait_for(|| shared.resolver.status().contains("\nholds \n")).await;
         shared.resolver.network_moved();
-        let (address, _) =
-            read(answer(&shared, &app_query("three.example.com", 1), false, None).await);
+        let (address, way) = look_up(&shared, "four").await;
         assert_eq!(
             address,
             Some(v4(10, 53, 1, 1)),
-            "the first pair again, with the fetched key"
+            "the first pair, with its key"
         );
+        assert_eq!(way, "odoh ra ta");
+        assert_eq!(fake.fetches().len(), 1, "a new network keeps the key");
+        assert_eq!(fake.seen(Carry::Doh), []);
+        assert_eq!(fake.seen(Carry::Dot), []);
     }
 
-    /// Review S-C2: the key's records are never asked of a way whose operator runs a target of the pairs (here
-    /// target A's operator's DoH, and a preset of target A's operator), and a target's key is asked at most once on
-    /// a network.
-    #[tokio::test(flavor = "current_thread")]
-    async fn the_records_are_asked_only_of_operators_that_run_no_target_and_once() {
-        let (shared, fake) = rotated();
-        // The first record way fails: the next is still asked (the security review's nit).
-        fake.does(Carry::Doh, Does::Fail(Failure::Refused));
-        let _ = answer(&shared, &app_query("one.example.com", 1), false, None).await;
-        wait_for(|| !fake.seen(Carry::Fetch).is_empty()).await;
-        let asked: Vec<Exchange> = fake
-            .seen(Carry::Doh)
-            .into_iter()
-            .chain(fake.seen(Carry::Dot))
-            .collect();
-        assert_eq!(
-            asked.len(),
-            2,
-            "both ways of the one operator that runs no target, the second after the first failed"
-        );
-        for exchange in &asked {
-            assert_eq!(exchange.host, "p.test", "never a target's operator");
+    /// The audit of the old keys, "R": at a start no pair has a key. The first pair's is fetched at once, once for all the
+    /// names, which wait for it and go by the pair, and none by an operator that sees address and name. The second
+    /// target's comes minutes later, aside.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn at_a_start_names_wait_for_the_first_pairs_key_and_the_seconds_comes_later() {
+        let (shared, fake) = starting("");
+        shared
+            .resolver
+            .set_refresh_delay(Duration::from_millis(600), Duration::from_millis(600));
+        *lock(&fake.late_fetch) = [("target-a.test", 300)].into();
+        let names = ["one", "two", "three"].map(|name| look_up(&shared, name));
+        let [one, two, three] = names;
+        let (one, two, three) = tokio::join!(one, two, three);
+        for (address, way) in [one, two, three] {
+            assert_eq!(address, Some(v4(10, 53, 1, 1)));
+            assert_eq!(way, "odoh ra ta");
         }
-        // The same network: the pair met 401 again, nothing is fetched again.
-        lock(&shared.resolver.ladder).reset();
-        lock(&shared.resolver.keys).clear();
-        let _ = answer(&shared, &app_query("two.example.com", 1), false, None).await;
-        tokio::time::sleep(Duration::from_millis(600)).await;
+        assert_eq!(fake.fetches(), [("target-a.test".to_owned(), false)]);
         assert_eq!(
-            fake.seen(Carry::Fetch).len(),
-            1,
-            "at most once per target on a network"
+            fake.seen(Carry::Odoh).len(),
+            3,
+            "each name once, by the new key"
+        );
+        look_up(&shared, "four").await;
+        assert_eq!(fake.fetches().len(), 1);
+        tokio::time::sleep(Duration::from_millis(620)).await;
+        assert_eq!(look_up(&shared, "five").await.0, Some(v4(10, 53, 1, 1)));
+        tokio::task::yield_now().await;
+        assert_eq!(fake.fetches()[1..], [("target-b.test".to_owned(), false)]);
+        assert_eq!(fake.seen(Carry::Doh), []);
+    }
+
+    /// A key slower than the hedge: the second target does not see the phone's address for it.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_slow_key_does_not_have_the_second_pair_asked_too() {
+        let (shared, fake) = starting("");
+        *lock(&fake.late_fetch) = [("target-a.test", 700)].into();
+        assert_eq!(look_up(&shared, "one").await.1, "odoh ra ta");
+        assert_eq!(fake.fetches().len(), 1);
+        assert_eq!(fake.seen(Carry::Odoh).len(), 1);
+    }
+
+    /// The audit's C1: a tool remembered from the last run carries nothing until a search confirms it. The key is then
+    /// fetched directly, and the names go by the pair.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_tool_not_confirmed_yet_does_not_keep_the_key_away() {
+        let (shared, fake) = starting("");
+        *lock(&shared.chain) = Some(tool_chain());
+        *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+        for name in ["one", "two", "three"] {
+            assert_eq!(look_up(&shared, name).await.1, "odoh ra ta");
+        }
+        let a = "target-a.test".to_owned();
+        assert_eq!(fake.fetches(), [(a.clone(), true), (a, false)]);
+        assert_eq!(fake.seen(Carry::Doh), []);
+    }
+
+    /// A tool that answers brings the key, and the target does not see the phone's address.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn the_key_comes_through_a_tool_that_answers_alone() {
+        let (shared, fake) = starting("");
+        *lock(&shared.chain) = Some(tool_chain());
+        *lock(&fake.through) = Some(Does::Answer);
+        assert_eq!(look_up(&shared, "one").await.1, "odoh ra ta");
+        assert_eq!(fake.fetches(), [("target-a.test".to_owned(), true)]);
+    }
+
+    /// A tool that says nothing: after a second the key is fetched directly beside it.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_silent_tool_has_the_key_fetched_directly_after_a_second() {
+        let (shared, fake) = starting("");
+        *lock(&shared.chain) = Some(tool_chain());
+        *lock(&fake.through_late) = Some(2_800);
+        *lock(&fake.late_fetch) = [("target-a.test", 400)].into();
+        let began = tokio::time::Instant::now();
+        assert_eq!(look_up(&shared, "one").await.1, "odoh ra ta");
+        assert_eq!(
+            began.elapsed().as_millis() / 10,
+            140,
+            "400 ms after a second"
+        );
+        let a = "target-a.test".to_owned();
+        assert_eq!(
+            fake.fetches(),
+            [(a.clone(), true), (a, false)],
+            "and the second target sees nothing of it"
+        );
+        assert_eq!(fake.seen(Carry::Doh), []);
+    }
+
+    /// A chained app's question goes through the tool alone, and so does the fetch it needs, once.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_chained_apps_question_has_no_key_fetched_directly() {
+        let (shared, fake) = starting("pairs ra>ta");
+        *lock(&shared.chain) = Some(tool_chain());
+        *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+        let asked = hygiene::read(&app_query("www.example.com", 1))
+            .unwrap_or_else(|| unreachable!("a query"));
+        assert!(through_tool(&shared, &tool_chain(), &asked).await.is_none());
+        assert_eq!(fake.fetches(), [("target-a.test".to_owned(), true)]);
+        // What failed there does not keep a direct app's name waiting for the next try.
+        assert_eq!(look_up(&shared, "one").await.1, "odoh ra ta");
+    }
+
+    /// The audit's C2: a network that drops the fetches and the relays, outside strict. The wait takes the place of the
+    /// pairs' time: the names reach the way below within the lookup's deadline, and none the network's resolver.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_network_that_drops_the_fetches_and_the_relays_gets_no_name_in_plain() {
+        let (shared, fake) = starting("");
+        *lock(&fake.dropped) = vec![
+            "target-a.test",
+            "target-b.test",
+            "relay-a.test",
+            "relay-b.test",
+        ];
+        let (one, two) = tokio::join!(look_up(&shared, "one"), look_up(&shared, "two"));
+        for (address, way) in [one, two] {
+            assert_eq!(address, Some(v4(10, 53, 3, 3)));
+            assert_eq!(way, "doh-target ta");
+        }
+        assert_eq!(fake.seen(Carry::Network).len(), 0);
+        assert_eq!(
+            fake.seen(Carry::Odoh).len(),
+            0,
+            "no pair asked without its key"
+        );
+        assert_eq!(fake.fetches().len(), 2, "each key once");
+    }
+
+    /// Both fetches fail at once: nothing is waited for, and the next names ask for no key before its time.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn fetches_that_are_refused_cost_a_name_no_wait() {
+        let (shared, fake) = starting("");
+        fake.does(Carry::Fetch, Does::Fail(Failure::Refused));
+        let began = tokio::time::Instant::now();
+        assert_eq!(look_up(&shared, "one").await.1, "doh-target ta");
+        assert_eq!(look_up(&shared, "two").await.1, "doh-target ta");
+        assert!(began.elapsed() < Duration::from_millis(300));
+        assert_eq!(fake.fetches().len(), 2);
+        let status = shared.resolver.status();
+        assert!(
+            status.contains("\nholds odoh ra ta key 15;odoh rb tb key 15;\n"),
+            "{status}"
         );
     }
 
-    /// Review S-C2: a fetch that brings back the key the 401 met is a fault: the pair stays held.
-    #[tokio::test(flavor = "current_thread")]
-    async fn an_unchanged_key_after_a_401_keeps_the_pair_held() {
-        let (shared, fake) = rotated();
-        fake.stale_fetch.store(true, Ordering::Relaxed);
-        let _ = answer(&shared, &app_query("one.example.com", 1), false, None).await;
-        wait_for(|| !fake.seen(Carry::Fetch).is_empty()).await;
-        tokio::time::sleep(Duration::from_millis(50)).await;
-        assert!(
-            !shared.resolver.status().contains("\nheld 0\n"),
-            "still held"
-        );
-        let plan = lock(&shared.resolver.ladder).plan(&lab_config("").setup(false), Instant::now());
-        assert!(!plan.contains(&Step::Pair(0)));
-        assert_eq!(lock(&shared.resolver.keys).len(), 0, "no key taken");
+    /// The audit's M1: both keys change, and change again within four hours. With no pair left a key is fetched at once,
+    /// and one pair carries the names each time.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn both_keys_changed_twice_within_four_hours_leave_no_name_without_a_pair() {
+        let (shared, fake) = resolving("");
+        for (round, n) in [("one", 20), ("two", 30)] {
+            fake.rotates("target-a.test", [n; 32]);
+            fake.rotates("target-b.test", [n + 1; 32]);
+            for i in 0..3 {
+                let (_, way) = look_up(&shared, &format!("{round}-{i}")).await;
+                assert!(way.starts_with("odoh "), "{round} {i}: {way}");
+            }
+            // An hour passes, asleep.
+            fake.clock.pass(3_600_000);
+        }
+        assert_eq!(fake.seen(Carry::Doh), []);
     }
 
-    /// Review S-C2: while the user's tool is on, the fetch goes through it.
-    #[tokio::test(flavor = "current_thread")]
-    async fn with_the_tool_on_the_key_is_fetched_through_it() {
-        let (shared, fake) = rotated();
-        *lock(&shared.chain) = Some(Arc::new(Chain {
-            proxy: SocketAddr::from(([127, 0, 0, 1], 10_808)),
-            credentials: None,
-            tool: 10_200,
-            apps: Some(std::collections::HashSet::new()),
-            udp: false,
-            log_destinations: false,
-        }));
-        let _ = answer(&shared, &app_query("one.example.com", 1), false, None).await;
-        wait_for(|| !fake.seen(Carry::Fetch).is_empty()).await;
-        assert!(fake.seen(Carry::Fetch)[0].through.is_some());
-        assert!(
-            fake.seen(Carry::Doh).iter().all(|e| e.through.is_some()),
-            "the records too"
+    /// The audit's M2: two names on their way with the key of before when the new one comes in. The second's 401 says
+    /// nothing of the new key; both names are asked again with it.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_late_401_of_the_old_key_does_not_cost_the_new_one() {
+        for status in [401, 400] {
+            let (shared, fake) = resolving("pairs ra>ta");
+            fake.other_key.store(status, Ordering::Relaxed);
+            fake.rotates("target-a.test", [9; 32]);
+            *lock(&fake.late_relay) = Some(("relay-a.test".into(), 200));
+            let second = async {
+                tokio::time::sleep(Duration::from_millis(100)).await;
+                look_up(&shared, "two").await
+            };
+            let (one, two) = tokio::join!(look_up(&shared, "one"), second);
+            assert_eq!(
+                (one.1.as_str(), two.1.as_str()),
+                ("odoh ra ta", "odoh ra ta")
+            );
+            assert_eq!(fake.fetches().len(), 1);
+            assert_eq!(fake.seen(Carry::Odoh).len(), 4, "each name twice");
+            assert_eq!(look_up(&shared, "three").await.1, "odoh ra ta");
+            assert_eq!(fake.seen(Carry::Doh), []);
+        }
+    }
+
+    /// A key that comes after the wait: the name went below, the next go by the pair.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_key_later_than_the_wait_serves_the_next_names() {
+        let (shared, fake) = starting("pairs ra>ta");
+        *lock(&fake.late_fetch) = [("target-a.test", 2_150)].into();
+        let began = tokio::time::Instant::now();
+        assert_eq!(look_up(&shared, "one").await.1, "doh-target ta");
+        assert_eq!(began.elapsed().as_millis() / 10, 200);
+        wait_for(|| !shared.resolver.keys_held().is_empty()).await;
+        for name in ["two", "three"] {
+            assert_eq!(look_up(&shared, name).await.1, "odoh ra ta");
+        }
+        assert_eq!(fake.fetches().len(), 1);
+    }
+
+    /// The audit's M4: the first relay is silent and the second target's key comes late: the names wait for the pair that
+    /// can carry them.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn with_the_first_relay_dropped_names_wait_for_the_second_pairs_key() {
+        let (shared, fake) = starting("");
+        *lock(&fake.dropped) = vec!["relay-a.test"];
+        *lock(&fake.late_fetch) = [("target-b.test", 900)].into();
+        let (one, two) = tokio::join!(look_up(&shared, "one"), look_up(&shared, "two"));
+        assert_eq!(
+            (one.1.as_str(), two.1.as_str()),
+            ("odoh rb tb", "odoh rb tb")
         );
+        assert_eq!(fake.seen(Carry::Doh), []);
+    }
+
+    /// The audit's M5: nothing is fetched where no name goes by a pair: the user's own resolver, "only this resolver", and
+    /// a default tunnel, whose names go to its own server.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn no_key_is_fetched_where_no_name_goes_by_a_pair() {
+        for setting in ["choice preset pdoh", "choice preset pdoh\nonly 1"] {
+            let (shared, fake) = starting(setting);
+            assert_eq!(look_up(&shared, "one").await.1, "choice");
+            assert_eq!(fake.fetches(), [], "{setting}");
+        }
+        let (shared, fake) = starting("");
+        let query = app_query("www.example.com", 1);
+        let _ = answer_unnamed(&shared, &query, false, &LookupRoute::Tunnel(7)).await;
+        assert_eq!(fake.fetches(), []);
+    }
+
+    /// Behind a portal the fetches fail; the sign-in has them made again at once, and so has a proxy's way that opens.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_sign_in_and_a_proxys_way_have_the_keys_fetched_again_at_once() {
+        let (shared, fake) = starting("");
+        shared.resolver.network(true, false, "");
+        fake.does(Carry::Fetch, Does::Fail(Failure::Tampered));
+        assert_eq!(look_up(&shared, "one").await.1, "doh-target ta");
+        assert_eq!(look_up(&shared, "two").await.1, "doh-target ta");
+        assert_eq!(fake.fetches().len(), 2);
+        shared.resolver.network(false, true, "");
+        assert_eq!(look_up(&shared, "three").await.1, "doh-target ta");
+        assert_eq!(fake.fetches().len(), 4, "tried again after the sign-in");
+        fake.does(Carry::Fetch, Does::Answer);
+        assert_eq!(look_up(&shared, "four").await.1, "doh-target ta");
+        shared.resolver.ways_changed();
+        assert_eq!(look_up(&shared, "five").await.1, "odoh ra ta");
+    }
+
+    /// The network's callbacks come after the first names have begun (the audit's m1): the fetch under way is the one the
+    /// new network waits for.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_change_of_network_during_the_wait_makes_no_second_fetch() {
+        let (shared, fake) = starting("");
+        *lock(&fake.late_fetch) = [("target-a.test", 400)].into();
+        let moved = async {
+            tokio::time::sleep(Duration::from_millis(100)).await;
+            shared.resolver.network_moved();
+        };
+        let ((address, _), ()) = tokio::join!(look_up(&shared, "one"), moved);
+        assert_eq!(address, Some(v4(10, 53, 1, 1)));
+        assert_eq!(fake.fetches().len(), 1);
+    }
+
+    /// The keys go to the engine that takes over by their target's host: its pack may order the targets otherwise, or know
+    /// one no more.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_new_engine_with_another_pack_takes_the_keys_of_the_targets_it_knows() {
+        let (shared, _) = resolving("");
+        let held = shared.resolver.keys_held();
+        assert_eq!(held.len(), 3);
+        let (next, fake) = starting("");
+        let (relays, targets, pairs, presets) = tables();
+        let mut lines: Vec<&str> = targets.lines().take(2).collect();
+        lines.reverse();
+        let targets = lines.join("\n") + "\n";
+        let catalogue = Catalogue::parse(&relays, &targets, &pairs, &presets);
+        next.resolver
+            .set(Some(Arc::new(DnsConfig::read(catalogue, ""))));
+        for (host, n) in [("target-a.test", 1), ("target-b.test", 2)] {
+            fake.rotates(host, [n; 32]);
+        }
+        next.resolver.take_over(held);
+        assert_eq!(next.resolver.keys_held().len(), 2);
+        assert_eq!(look_up(&next, "one").await.1, "odoh ra ta");
+        *lock(&fake.dropped) = vec!["relay-a.test"];
+        assert_eq!(look_up(&next, "two").await.1, "odoh rb tb");
+        assert_eq!(fake.fetches(), [], "each at its own place");
+    }
+
+    /// The status's line of what is held or missing.
+    fn holds(shared: &Shared) -> String {
+        let status = shared.resolver.status();
+        let line = status.lines().find_map(|l| l.strip_prefix("holds "));
+        line.unwrap_or_default().to_owned()
+    }
+
+    /// A chained app's question that goes through the tool alone.
+    async fn chained(shared: &Arc<Shared>, name: &str) -> bool {
+        let asked = hygiene::read(&app_query(&format!("{name}.example.com"), 65));
+        let asked = asked.unwrap_or_else(|| unreachable!("a query"));
+        through_tool(shared, &tool_chain(), &asked).await.is_some()
+    }
+
+    fn fetched(hosts: &[(&str, bool)]) -> Vec<(String, bool)> {
+        hosts.iter().map(|(h, t)| ((*h).to_owned(), *t)).collect()
+    }
+
+    /// The review of 2026-12-23, finding 1: at a start the network lets the keys through, however late, and drops the
+    /// relays. The pairs' waits and their exchanges together keep to the pairs' time, and the way below still answers within
+    /// the lookup's: no name reaches the network's resolver, and in strict none fails. The silent pairs are held after.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn with_the_relays_dropped_after_a_wait_for_the_keys_the_way_below_still_answers() {
+        for setting in ["", "strict 1"] {
+            for (fetch, drop_after) in [(200, 2_500), (400, 3_000), (900, 3_000), (1_900, 3_000)] {
+                let (shared, fake) = starting(setting);
+                *lock(&fake.dropped) = vec!["relay-a.test", "relay-b.test"];
+                fake.drop_after.store(drop_after, Ordering::Relaxed);
+                *lock(&fake.late_fetch) =
+                    [("target-a.test", fetch), ("target-b.test", fetch)].into();
+                *lock(&fake.late_relay) = Some(("doh-a.test".into(), 700));
+                let (address, way) = look_up(&shared, "one").await;
+                assert_eq!(
+                    (address, way.as_str()),
+                    (Some(v4(10, 53, 3, 3)), "doh-target ta"),
+                    "{setting} {fetch} {drop_after}"
+                );
+                assert_eq!(fake.seen(Carry::Network), []);
+                // The pairs run on, and what they say of the network counts.
+                tokio::time::sleep(Duration::from_secs(3)).await;
+                let held = holds(&shared);
+                assert!(held.contains("odoh ra ta failed"), "{held}");
+                assert!(held.contains("odoh rb tb failed"), "{held}");
+                let asked = fake.seen(Carry::Odoh).len();
+                assert_eq!(look_up(&shared, "two").await.1, "doh-target ta");
+                assert_eq!(fake.seen(Carry::Odoh).len(), asked);
+            }
+        }
+    }
+
+    /// The same with the user's tool on: beside the silent pairs the next step is the one of the ladder's order, Oblivious
+    /// DoH through the tool, and no operator that sees address and name is asked. A tool that refuses ends its steps at
+    /// once, and the way below has its turn, though the pairs are still under way.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn beside_silent_pairs_the_tool_comes_before_the_ways_below() {
+        for (tool, way) in [
+            (Does::Answer, "odoh-tool ra ta"),
+            (Does::Fail(Failure::Refused), "doh-target ta"),
+        ] {
+            let (shared, fake) = starting("");
+            *lock(&shared.chain) = Some(tool_chain());
+            *lock(&fake.through) = Some(tool);
+            *lock(&fake.dropped) = vec!["relay-a.test", "relay-b.test"];
+            fake.drop_after.store(3_000, Ordering::Relaxed);
+            *lock(&fake.late_fetch) = [("target-a.test", 900), ("target-b.test", 900)].into();
+            assert_eq!(look_up(&shared, "one").await.1, way);
+            assert_eq!(fake.seen(Carry::Network), []);
+            assert_eq!(fake.seen(Carry::Doh).is_empty(), tool == Does::Answer);
+        }
+    }
+
+    /// The tool looks up its server on a network that drops the relays, and carries nothing before it has the answer: it gets it
+    /// by the way below the pairs once they had their time, in strict too, never through itself nor from the network's
+    /// resolver. Another app's lookup does ask the tool then (ADR 0042, point 5, says what that costs).
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn the_tools_own_lookup_never_waits_for_the_tool() {
+        const TOOL: Option<u32> = Some(10_200);
+        for setting in ["", "strict 1"] {
+            let (shared, fake) = resolving(setting);
+            *lock(&shared.chain) = Some(tool_chain());
+            *lock(&fake.through_late) = Some(60_000);
+            *lock(&fake.dropped) = vec!["relay-a.test", "relay-b.test"];
+            fake.drop_after.store(3_000, Ordering::Relaxed);
+            let query = app_query("server.example.com", 1);
+            let began = tokio::time::Instant::now();
+            let answered = read(answer(&shared, &query, false, TOOL).await);
+            assert_eq!(answered, (Some(v4(10, 53, 3, 3)), 0), "{setting}");
+            assert!(began.elapsed() <= PAIRS_TIME, "{:?}", began.elapsed());
+            assert_eq!(through(&fake), 0, "asked through itself");
+            assert_eq!(fake.seen(Carry::Network), []);
+            let query = app_query("site.example.com", 1);
+            let _ = answer(&shared, &query, false, Some(10_300)).await;
+            assert_ne!(through(&fake), 0, "another app's asks the tool");
+        }
+    }
+
+    /// Finding 2, review S-C2 again: the second pair, asked beside a slow first one, meets a 401. Its key's fetch waits its
+    /// minutes all the same, or the target would have the phone's address in the moment of a name it chose.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_401_to_a_hedged_name_has_no_key_fetched_at_once() {
+        let (shared, fake) = resolving("");
+        *lock(&fake.late_relay) = Some(("relay-a.test".into(), 900));
+        fake.rotates("target-b.test", [8; 32]);
+        for name in ["one", "two"] {
+            assert_eq!(look_up(&shared, name).await.1, "odoh ra ta");
+        }
+        assert_eq!(fake.fetches(), []);
+        fake.clock.pass(11 * 60_000);
+        look_up(&shared, "three").await;
+        assert_eq!(fake.fetches(), fetched(&[("target-b.test", false)]));
+    }
+
+    /// Finding 3: the second pair's key comes in before the first's, and its relay is dropped. The wait for the first goes
+    /// on: a key says nothing of the way to a relay.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn the_second_pairs_key_does_not_end_the_wait_for_the_firsts() {
+        let (shared, fake) = starting("");
+        *lock(&fake.dropped) = vec!["relay-b.test"];
+        *lock(&fake.late_fetch) = [("target-a.test", 1_800), ("target-b.test", 100)].into();
+        let began = tokio::time::Instant::now();
+        assert_eq!(look_up(&shared, "one").await.1, "odoh ra ta");
+        assert_eq!(began.elapsed().as_millis() / 10, 180);
+        assert_eq!(fake.seen(Carry::Doh), []);
+    }
+
+    /// A first key that never comes: the second pair, its key fetched after a second and a half, carries the name.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_first_key_that_does_not_come_leaves_the_name_to_the_second_pair() {
+        let (shared, fake) = starting("");
+        *lock(&fake.dropped) = vec!["target-a.test"];
+        *lock(&fake.late_fetch) = [("target-b.test", 200)].into();
+        let began = tokio::time::Instant::now();
+        assert_eq!(look_up(&shared, "one").await.1, "odoh rb tb");
+        assert_eq!(began.elapsed().as_millis() / 10, 170);
+    }
+
+    /// Finding 4: a chained app's question has a key fetched through the tool alone, and the tool says nothing. A direct
+    /// app's name asked meanwhile has it fetched by itself, and goes by the pair.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_chained_question_does_not_keep_a_direct_name_from_its_key() {
+        for after in [100, 2_200, 2_900, 3_100] {
+            let (shared, fake) = starting("");
+            *lock(&shared.chain) = Some(tool_chain());
+            *lock(&fake.through) = Some(Does::Fail(Failure::Timeout));
+            *lock(&fake.through_late) = Some(3_000);
+            let direct = async {
+                tokio::time::sleep(Duration::from_millis(after)).await;
+                look_up(&shared, "one").await
+            };
+            let (_, (_, way)) = tokio::join!(chained(&shared, "www"), direct);
+            assert_eq!(way, "odoh ra ta", "asked after {after} ms");
+            assert_eq!(fake.seen(Carry::Network), []);
+            let below = fake.seen(Carry::Doh);
+            assert!(below.iter().all(|e| e.through.is_some()));
+        }
+    }
+
+    /// The review's minor 8: chained apps' questions whose fetches fail have a key fetched again after fifteen seconds, not
+    /// each of them.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn chained_questions_do_not_each_have_a_key_fetched() {
+        let (shared, fake) = starting("");
+        *lock(&shared.chain) = Some(tool_chain());
+        *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+        for round in 1..=2 {
+            for i in 0..10 {
+                assert!(!chained(&shared, &format!("w{round}-{i}")).await);
+            }
+            assert_eq!(fake.fetches().len(), 2 * round, "one for each target");
+            tokio::time::sleep(Duration::from_secs(16)).await;
+        }
+    }
+
+    /// A chained app's question that finds the other target's fetch due has it made through the tool alone too, and where the
+    /// tool brings nothing, not directly.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_chained_questions_fetch_aside_never_goes_directly() {
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        let key = shared.resolver.keys_held().swap_remove(0);
+        assert_eq!(key.0, "target-a.test");
+        lock(&shared.resolver.keys).clear();
+        shared.resolver.take_over(vec![key]);
+        shared
+            .resolver
+            .set_refresh_delay(Duration::ZERO, Duration::ZERO);
+        fake.does(Carry::Fetch, Does::Fail(Failure::Refused));
+        assert!(chained(&shared, "one").await);
+        tokio::time::sleep(Duration::from_secs(5)).await;
+        assert_eq!(fake.fetches(), fetched(&[("target-b.test", true)]));
+    }
+
+    /// Finding 5: until a search confirms the remembered tool it refuses everything, and the pairs through it are held. Once
+    /// it is there they are asked at once.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_tool_confirmed_carries_the_next_name_whatever_held_its_pairs() {
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+        *lock(&fake.refused) = vec!["relay-a.test", "relay-b.test"];
+        assert_eq!(look_up(&shared, "one").await.1, "doh-target ta");
+        *lock(&fake.through) = Some(Does::Answer);
+        assert_eq!(look_up(&shared, "two").await.1, "doh-target ta", "held");
+        shared.resolver.tool_moved();
+        assert_eq!(look_up(&shared, "three").await.1, "odoh-tool ra ta");
+    }
+
+    /// A target that answers 400 to a key it no longer holds, as odoh-server-go does: the key goes, and the names go by the
+    /// new one. To a young key a 400 is a failure of the way, as before: no target has a key fetched again and again by it.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_400_to_an_old_key_is_taken_for_another_key_and_to_a_young_one_is_not() {
+        let (shared, fake) = resolving("pairs ra>ta");
+        fake.other_key.store(400, Ordering::Relaxed);
+        fake.rotates("target-a.test", [9; 32]);
+        assert_eq!(look_up(&shared, "one").await.1, "odoh ra ta");
+        assert_eq!(fake.fetches().len(), 1);
+        fake.rotates("target-a.test", [10; 32]);
+        for name in ["two", "three"] {
+            assert_eq!(look_up(&shared, name).await.1, "doh-target ta");
+        }
+        assert_eq!(fake.fetches().len(), 1);
+        assert_eq!(holds(&shared), "odoh ra ta failed 5;");
+    }
+
+    /// The review's minor 9: a phone's clock that stands still in its sleep would call a key of the evening young in the
+    /// morning, and its 401 a failure to wait after.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_key_of_the_evening_is_no_young_one_in_the_morning() {
+        for (asleep, way) in [(0, "doh-target ta"), (8 * 3_600_000, "odoh ra ta")] {
+            let (shared, fake) = starting("pairs ra>ta");
+            assert_eq!(look_up(&shared, "one").await.1, "odoh ra ta");
+            fake.rotates("target-a.test", [10; 32]);
+            fake.clock.pass(asleep);
+            assert_eq!(look_up(&shared, "two").await.1, way);
+        }
+    }
+
+    /// The review's minor 6: a lookup that began with the table before comes to its pair after another table was set, in
+    /// which the target's place is another's. It fetches nothing there, and no key ends at the wrong target.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_lookup_of_the_table_before_leaves_no_key_in_the_new_one() {
+        let (shared, fake) = resolving("");
+        let before = shared.resolver.config();
+        let before = before.unwrap_or_else(|| unreachable!("the table"));
+        let (relays, targets, pairs, presets) = tables();
+        let mut lines: Vec<&str> = targets.lines().take(2).collect();
+        lines.reverse();
+        let targets = lines.join("\n") + "\n";
+        let catalogue = Catalogue::parse(&relays, &targets, &pairs, &presets);
+        let now = DnsConfig::read(catalogue, "");
+        shared.resolver.set(Some(Arc::new(now)));
+        assert_eq!(shared.resolver.keys_held(), [], "of the table before");
+        let asked = hygiene::read(&app_query("old.example.com", 1));
+        let asked = asked.unwrap_or_else(|| unreachable!("a query"));
+        let got = attempt(&shared, &before, Step::Pair(0), &asked, None, false).await;
+        assert_eq!(got, Err(Failure::Key));
+        assert_eq!(fake.fetches(), []);
+        assert_eq!(look_up(&shared, "one").await.1, "odoh ra ta");
+        let held = shared.resolver.keys_held();
+        assert_eq!(held.len(), 1);
+        assert_eq!(held[0].0, "target-a.test");
+    }
+
+    /// The review's minor 10: the fetches hang on a network that lets nothing through, and the phone moves to another. The
+    /// next name has its key fetched there, and does not go below since the old fetches have had their time.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn fetches_that_hang_on_the_network_before_do_not_keep_the_keys_from_this_one() {
+        let (shared, fake) = starting("");
+        *lock(&fake.dropped) = ["target-a.test", "target-b.test"]
+            .into_iter()
+            .chain(DROPPED)
+            .collect();
+        fake.drop_after.store(3_000, Ordering::Relaxed);
+        let second = async {
+            tokio::time::sleep(Duration::from_millis(2_300)).await;
+            lock(&fake.dropped).clear();
+            shared.resolver.network_moved();
+            look_up(&shared, "two").await
+        };
+        let (_, (_, way)) = tokio::join!(look_up(&shared, "one"), second);
+        assert_eq!(way, "odoh ra ta");
+    }
+
+    /// Fetches that failed are made again at once on another network.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn another_network_has_a_failed_fetch_made_again_at_once() {
+        let (shared, fake) = starting("pairs ra>ta");
+        fake.does(Carry::Fetch, Does::Fail(Failure::Refused));
+        assert_eq!(look_up(&shared, "one").await.1, "doh-target ta");
+        fake.does(Carry::Fetch, Does::Answer);
+        assert_eq!(look_up(&shared, "two").await.1, "doh-target ta");
+        shared.resolver.network_moved();
+        assert_eq!(look_up(&shared, "three").await.1, "odoh ra ta");
+    }
+
+    /// A wait's end is the first one's, whatever fetch follows in it: here the network changes while the first is under way,
+    /// which then fails and counts for nothing.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_second_fetch_in_a_wait_does_not_lengthen_it() {
+        let (shared, fake) = starting("pairs ra>ta");
+        fake.does(Carry::Fetch, Does::Fail(Failure::Refused));
+        *lock(&fake.late_fetch) = [("target-a.test", 1_200)].into();
+        let moved = async {
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            shared.resolver.network_moved();
+        };
+        let began = tokio::time::Instant::now();
+        let ((address, _), ()) = tokio::join!(look_up(&shared, "one"), moved);
+        assert_eq!(address, Some(v4(10, 53, 3, 3)));
+        assert_eq!(began.elapsed().as_millis() / 10, 200);
+        assert_eq!(fake.fetches().len(), 2);
+    }
+
+    /// A pair with a key whose relay does not answer carries no names: the other's key is fetched at once.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_held_pair_with_its_key_does_not_put_off_the_others() {
+        let (shared, fake) = resolving("");
+        let key = shared.resolver.keys_held().swap_remove(1);
+        assert_eq!(key.0, "target-b.test");
+        lock(&shared.resolver.keys).clear();
+        shared.resolver.take_over(vec![key]);
+        lock(&shared.resolver.ladder).failed(Step::Pair(1), Failure::Timeout, Instant::now());
+        assert_eq!(look_up(&shared, "one").await.1, "odoh ra ta");
+        assert_eq!(fake.fetches(), fetched(&[("target-a.test", false)]));
+    }
+
+    /// The tool says after more than its second that it cannot, or answers after the direct fetch failed: either way the key
+    /// that comes is taken.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn of_the_tools_fetch_and_the_direct_one_beside_it_the_one_that_brings_the_key_counts() {
+        for (tool, tool_late, refused) in [
+            (Does::Fail(Failure::Timeout), 1_200, vec![]),
+            (Does::Answer, 1_800, vec!["target-a.test"]),
+        ] {
+            let (shared, fake) = starting("pairs ra>ta");
+            *lock(&shared.chain) = Some(tool_chain());
+            *lock(&fake.through) = Some(tool);
+            *lock(&fake.through_late) = Some(tool_late);
+            *lock(&fake.late_fetch) = [("target-a.test", 400)].into();
+            *lock(&fake.refused) = refused;
+            assert_eq!(look_up(&shared, "one").await.1, "odoh ra ta", "{tool:?}");
+            let a = "target-a.test";
+            assert_eq!(fake.fetches(), fetched(&[(a, true), (a, false)]));
+        }
+    }
+
+    /// The minutes a fetch aside waits, as ADR 0042, point 5, and PRIVACY.md give them.
+    #[test]
+    fn a_fetch_aside_waits_two_to_ten_minutes() {
+        assert_eq!(
+            (REFRESH_DELAY.0.as_secs(), REFRESH_DELAY.1.as_secs()),
+            (120, 600)
+        );
+        assert!(KEY_HEDGE > TOOL_ALONE);
+        assert!(PAIRS_TIME < LOOKUP_DEADLINE);
     }
 
     #[tokio::test(flavor = "current_thread")]
@@ -3496,7 +4300,7 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(1_700)).await;
         let longest = lock(&shared.resolver.ladder)
             .holds(Instant::now())
-            .map(|(_, _, left)| left)
+            .map(|(_, left)| left)
             .max();
         assert!(
             longest.is_some_and(|left| left < Duration::from_secs(10)),
@@ -3603,6 +4407,70 @@ mod tests {
         assert_eq!(address, Some(v4(10, 53, 1, 1)));
         assert_eq!(fake.seen(Carry::Doh).len(), 0);
         assert!(!shared.resolver.status().contains("odoh ra ta failed"));
+    }
+
+    /// Where the network refuses the relays, a direct app's name goes by Oblivious DoH through the user's tool: through it
+    /// in fact, not to the relay directly a second time, and by no operator that sees address and name both.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_direct_apps_name_goes_by_odoh_through_the_tool_where_the_relays_are_blocked() {
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        ways_blocked(&fake);
+        *lock(&fake.through) = Some(Does::Answer);
+        let query = app_query("www.example.com", 1);
+        let (address, _) = read(answer(&shared, &query, false, None).await);
+        assert_eq!(address, Some(v4(10, 53, 1, 1)));
+        let odoh = fake.seen(Carry::Odoh);
+        let through: Vec<bool> = odoh.iter().map(|e| e.through.is_some()).collect();
+        assert_eq!(
+            through,
+            [false, false, true],
+            "each relay once, then the tool"
+        );
+        assert_eq!(odoh[2].through.as_ref().map(|t| t.tool), Some(10_200));
+        assert_eq!(fake.seen(Carry::Doh).len(), 0, "no target's own DoH");
+        assert!(
+            shared
+                .resolver
+                .status()
+                .starts_with("way odoh-tool ra ta\n")
+        );
+    }
+
+    /// The tool gone between a lookup's plan and the step's turn: nothing is sent.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_pair_through_a_tool_that_is_gone_is_not_asked_directly() {
+        let (shared, fake) = resolving("");
+        let config = lab_config("");
+        let asked = hygiene::read(&app_query("www.example.com", 1))
+            .unwrap_or_else(|| unreachable!("a query"));
+        let step = Step::PairThroughTool(0);
+        let got = attempt(&shared, &config, step, &asked, None, false).await;
+        assert_eq!(got, Err(Failure::Refused));
+        assert!(lock(&fake.seen).is_empty());
+    }
+
+    /// The pairs on trial and silent, a preset known to answer, and the tool turned on since: the lookup goes on to the
+    /// pair through the tool, never asked yet, before the preset.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_trial_ends_at_a_pair_through_the_tool_before_a_way_known_below() {
+        let (shared, fake) = resolving("");
+        *lock(&shared.chain) = Some(tool_chain());
+        *lock(&fake.dropped) = DROPPED.to_vec();
+        put_on_trial(&shared, &PAIRS_AND_TARGETS);
+        lock(&shared.resolver.ladder).answered(Step::Preset(0));
+        let started = Instant::now();
+        let query = app_query("www.example.com", 1);
+        let (address, _) = read(answer(&shared, &query, false, None).await);
+        assert_eq!(address, Some(v4(10, 53, 1, 1)));
+        assert!((TRIAL..TRIAL * 2).contains(&started.elapsed()));
+        assert_eq!(fake.seen(Carry::Doh).len(), 0);
+        assert!(
+            shared
+                .resolver
+                .status()
+                .starts_with("way odoh-tool ra ta\n")
+        );
     }
 
     /// Two names, the second begun while the first waits for a pair on trial. The pair's late answer to the first ends its

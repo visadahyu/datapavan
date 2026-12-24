@@ -119,8 +119,9 @@ class BlockingLinesTest {
     }
 
     /**
-     * What was blocked in flows Android named no app for shows in their own row (ADR 0066, decision 4; the review's minor), in
-     * "Now" and on top of their history, with no undo, since no app of the user's is known to be allowed.
+     * What was blocked in flows Android named no app for shows in their own row (ADR 0053, 5 (b); ADR 0066, the review's minor),
+     * in "Now" and on top of their history, with no undo, since no app of the user's is known to be allowed. A host of theirs
+     * that is not blocked has its fact too, and one whose row depends on the app never speaks of an app's code.
      */
     @Test
     fun whatWasBlockedInFlowsWithoutANameShows() {
@@ -132,6 +133,9 @@ class BlockingLinesTest {
         assertNull("nor while blocking is off", appBlocking(view(tallies = tallies, on = false), null, emptyList(), { name(it) }, company, false))
         val history = historyBlocking(view(tallies = tallies), null, emptyList(), emptyList(), { row, _ -> name(row) }, company, false)
         assertEquals(listOf(listOf("app.adjust.com")), history.units.map { it.hosts })
+        val reached = listOf(entry("graph.facebook.com"), entry("m.facebook.com"), entry("app.adjust.com", blocked = true))
+        val kept = historyBlocking(view(tallies = tallies), null, emptyList(), reached, { row, _ -> name(row) }, company, false).kept
+        assertEquals(setOf(R.string.blocking_kept_unnamed, R.string.blocking_kept), kept.map { it.second }.toSet())
         assertTrue(checkNotNull(appBlocking(view(tallies = tallies), game, packages, { name(it) }, company, false)).undo)
     }
 
@@ -142,6 +146,8 @@ class BlockingLinesTest {
         assertEquals(R.string.blocking_kept_code, keptFact(row("graph.facebook.com"), Decided.KEEP))
         assertEquals(R.string.blocking_kept_unread, keptFact(row("graph.facebook.com"), Decided.NOT_READ))
         assertEquals(R.string.blocking_kept_unread, keptFact(row("graph.facebook.com"), null))
+        assertEquals(R.string.blocking_kept_unnamed, keptFact(row("graph.facebook.com"), null, named = false))
+        assertEquals(R.string.blocking_kept, keptFact(row("m.facebook.com"), null, named = false))
         assertEquals(R.string.blocking_kept_own, keptFact(row("graph.facebook.com"), Decided.EXCEPTED))
         assertNull(keptFact(row("graph.facebook.com"), Decided.BLOCK))
         assertNull(keptFact(row("app-measurement.com"), null))
@@ -200,14 +206,14 @@ class BlockingLinesTest {
     }
 
     /**
-     * The network screen: the switch, its notes and what is not covered always; the tool's option only while it is
+     * The network screen: the switch, its notes, what is not covered and what always is; the tool's option only while it is
      * chained; the pause only while blocking is on, and while paused its end and "Block again now".
      */
     @Test
     fun theNetworkScreensSection() {
         val off = blockingParts(BlockingSettingsView())
         assertEquals(
-            listOf(BlockingPart.SWITCH, BlockingPart.NOTE, BlockingPart.NOT_COVERED, BlockingPart.BROWSERS, BlockingPart.BROWSERS_NOTE),
+            listOf(BlockingPart.SWITCH, BlockingPart.NOTE, BlockingPart.NOT_COVERED, BlockingPart.BROWSERS, BlockingPart.BROWSERS_NOTE, BlockingPart.UNNAMED),
             off,
         )
         val on = blockingParts(BlockingSettingsView(on = true))
@@ -233,7 +239,8 @@ class BlockingLinesTest {
 
     /**
      * Tracker blocking's words keep ADR 0025's (decision 4): no word that judges or implies intent, never "grade", and
-     * what the brief asks said is said: browsers, the apps not covered, late sends, and that the undo takes seconds.
+     * what the brief asks said is said: browsers, the apps not covered, late sends, and that the undo takes seconds; and that
+     * traffic without a name is covered whichever app it comes from, with what lets it through.
      */
     @Test
     fun theBlockingStringsUseNoWordThatJudges() {
@@ -249,6 +256,17 @@ class BlockingLinesTest {
         assertEquals("browsers are not blocked unless you include them: they open any website.", blocking["blocking_browsers_note"])
         assertEquals("apps that came with the phone, android itself and google play services are not covered.", blocking["blocking_not_covered"])
         assertEquals("apps may send what they held back while blocked, once allowed.", blocking["blocking_late_sends"])
+        val unnamed = blocking.getValue("blocking_unnamed")
+        val said = listOf(
+            "covered too", "from any app", "a browser", "a circumvention tool", "in which you allowed trackers", "the pause lets it through",
+            // On a configuration no connection is read (ADR 0053, 4 (f)).
+            "while any app goes through a wireguard configuration, this traffic does too", "where a tracker\\'s name is looked up",
+        )
+        for (part in said) assertTrue(part, part in unnamed)
+        // The tool is left whole where it can be known, and the note says where it cannot.
+        val tool = blocking.getValue("blocking_tool_dns_note")
+        for (part in listOf("that android says is your tool", "where android names no app", "without android", "nor on android 10", "until you pause blocking")) assertTrue(part, part in tool)
+        assertTrue("no app's code is spoken of", "code" !in blocking.getValue("blocking_kept_unnamed"))
         assertTrue(blocking.getValue("blocking_seconds").startsWith("it works within a few seconds"))
         assertTrue(blocking.getValue("blocking_connections").contains("connections"))
         assertTrue(blocking.getValue("blocking_lookups").contains("lookups"))
@@ -256,7 +274,7 @@ class BlockingLinesTest {
 
     /** The network part's English strings and plurals (their "other" form), by name. */
     private fun strings(): Map<String, String> {
-        val text = listOf("strings.xml").map { File("src/main/res/values/$it") }.filter { it.isFile }
+        val text = listOf("strings.xml", "strings_untranslated.xml").map { File("src/main/res/values/$it") }.filter { it.isFile }
             .joinToString("") { it.readText() }
         val strings = Regex("""<string name="([a-z_0-9]+)">([^<]*)</string>""").findAll(text).associate { it.groupValues[1] to it.groupValues[2] }
         val plurals = Regex("""<plurals name="([a-z_0-9]+)">.*?<item quantity="other">([^<]*)</item>""", RegexOption.DOT_MATCHES_ALL)

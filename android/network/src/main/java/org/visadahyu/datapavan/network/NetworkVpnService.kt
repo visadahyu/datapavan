@@ -1520,7 +1520,8 @@ class NetworkVpnService : VpnService() {
         if (!active) return
         val owners = org.visadahyu.datapavan.network.owner.Owners
         ownersTurn()
-        if (owners.near != owners.covered) blocking.apply(full = false)
+        // The start's handover did not reach the engine: again, before the questions stop.
+        if (owners.near && !owners.covered) blocking.apply(full = false)
         owners.news()?.let { Notices.show(this, Notices.Kind.OWNERS, true, words = org.visadahyu.datapavan.network.owner.OwnerWords.notice(this, it)) }
     }
 

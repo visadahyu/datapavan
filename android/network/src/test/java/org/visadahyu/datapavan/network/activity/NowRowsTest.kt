@@ -146,10 +146,84 @@ class NowRowsTest {
             app(uid, AppState.BACKGROUND to (sent to received), window = Snapshot.WHILE_OFF).copy(isTool = tool)
         val apps = listOf(off(1, 100), off(2, 0, 500), off(3, 40), off(4, 1_000, tool = true))
         val snapshot = Snapshot(0, Snapshot.STATES, 0, Snapshot.SCREEN_ON, 50, 10, 50, apps)
-        assertEquals(2 to 140L, NowRows.offLine(snapshot))
-        assertEquals(null, NowRows.offLine(snapshot.copy(offUntil = 0)))
-        assertEquals(null, NowRows.offLine(snapshot.copy(offFrom = 0)))
-        assertEquals(0 to 0L, NowRows.offLine(snapshot.copy(apps = listOf(off(2, 0, 500)))))
+        assertEquals(NowRows.Senders(2, 140), NowRows.offLine(snapshot, asks = true))
+        assertEquals(null, NowRows.offLine(snapshot.copy(offUntil = 0), asks = true))
+        assertEquals(null, NowRows.offLine(snapshot.copy(offFrom = 0), asks = true))
+        assertEquals(NowRows.Senders(0, 0), NowRows.offLine(snapshot.copy(apps = listOf(off(2, 0, 500))), asks = true))
+    }
+
+    /**
+     * What flows Android named no app for sent is no app's, in no state, and counts apart, each window's by itself; received
+     * bytes do not count.
+     */
+    @Test
+    fun whatWasSentUnderNoAppsNameCountsApart() {
+        val noApp = Snapshot.reasonColumn(AppState.NO_APP)
+        val unnamed = app(null, noApp to (700L to 9_000L), window = Snapshot.WHILE_OFF)
+        app(null, noApp to (30L to 1L)).bytes.forEachIndexed { at, bytes -> unnamed.bytes[at] += bytes }
+        val snapshot = Snapshot(0, Snapshot.STATES, 0, Snapshot.SCREEN_ON, 50, 10, 50, listOf(unnamed))
+        assertEquals(NowRows.Senders(apps = 0, bytes = 0, unnamed = 700), NowRows.offLine(snapshot, asks = true))
+        assertEquals(NowRows.Senders(apps = 0, bytes = 0, unnamed = 30), NowRows.senders(snapshot, ten, asks = true))
+        assertEquals(NowRows.Senders(apps = 0, bytes = 0), NowRows.senders(snapshot, Snapshot.HOUR, asks = true))
+        val received = app(null, noApp to (0L to 5L))
+        assertEquals(NowRows.Senders(apps = 0, bytes = 0), NowRows.senders(snapshot.copy(apps = listOf(received)), ten, asks = true))
+        val mail = app(1, AppState.BACKGROUND to (8L to 0L))
+        assertEquals(NowRows.Senders(apps = 1, bytes = 8, unnamed = 30), NowRows.senders(snapshot.copy(apps = listOf(unnamed, mail)), ten, asks = true))
+    }
+
+    /**
+     * Where Android gave no states, now or while an app sent in the window, no line counts its apps, whatever else was sent
+     * (ADR 0046, check 6); the tool's bytes ask for none, nor does what an app only received.
+     */
+    @Test
+    fun nothingIsSaidWhereTheStatesAreNotKnown() {
+        val unnamed = app(null, Snapshot.reasonColumn(AppState.NO_APP) to (700L to 0L), window = Snapshot.WHILE_OFF)
+        val known = Snapshot(0, Snapshot.STATES, 0, Snapshot.SCREEN_ON, 50, 10, 50, listOf(unnamed))
+        for (without in listOf(Snapshot.NOTHING_YET, Snapshot.NO_ACCESS, Snapshot.LOCKED)) {
+            assertEquals(null, NowRows.offLine(known.copy(known = without), asks = true))
+            assertEquals(null, NowRows.senders(known.copy(known = without), ten, asks = true))
+        }
+        for (why in listOf(AppState.NO_ACCESS, AppState.LOCKED)) {
+            val untold = app(1, Snapshot.reasonColumn(why) to (50L to 0L), window = Snapshot.WHILE_OFF)
+            val mail = app(2, AppState.BACKGROUND to (8L to 0L), window = Snapshot.WHILE_OFF)
+            assertEquals(null, NowRows.offLine(known.copy(apps = listOf(unnamed, untold)), asks = true))
+            assertEquals(null, NowRows.offLine(known.copy(apps = listOf(mail, untold)), asks = true))
+            assertEquals("another window", NowRows.Senders(0, 0), NowRows.senders(known.copy(apps = listOf(unnamed, untold)), ten, asks = true))
+            assertEquals(NowRows.Senders(0, 0, unnamed = 700), NowRows.offLine(known.copy(apps = listOf(unnamed, untold.copy(isTool = true))), asks = true))
+            val received = app(1, Snapshot.reasonColumn(why) to (0L to 50L), window = Snapshot.WHILE_OFF)
+            assertEquals(NowRows.Senders(0, 0, unnamed = 700), NowRows.offLine(known.copy(apps = listOf(unnamed, received)), asks = true))
+        }
+    }
+
+    /** What an app sent while its notification could show, or in a state not told, is no background app's, and is kept apart. */
+    @Test
+    fun whatAnAppSentUnderItsNotificationIsNotCountedAsNone() {
+        val music = app(1, AppState.NOTIFICATION to (90L to 0L))
+        val late = app(2, AppState.NONE to (7L to 0L))
+        val waits = app(3, AppState.NOT_YET to (2L to 0L))
+        val game = app(4, AppState.IN_USE to (1_000L to 0L))
+        val tool = app(5, AppState.NOTIFICATION to (500L to 0L)).copy(isTool = true)
+        fun of(vararg apps: Snapshot.App) = NowRows.senders(Snapshot(0, Snapshot.STATES, 0, Snapshot.SCREEN_ON, 50, 10, 50, apps.toList()), ten, asks = true)
+        assertEquals(NowRows.Senders(0, 0, others = 99), of(music, late, waits, game, tool))
+        for (one in listOf(music, late, waits)) assertEquals(NowRows.Says.NOT_SEEN, of(one, game)?.says)
+        assertEquals(NowRows.Says.NONE, of(game, tool)?.says)
+    }
+
+    /** That no app sent is said only where nothing above the floor was sent but by an app in use. */
+    @Test
+    fun thatNoAppSentIsNotSaidOverWhatWasNotCounted() {
+        val floor = NowRows.SENT_FLOOR
+        val more = floor + 1
+        assertEquals(NowRows.Says.NONE, NowRows.Senders(0, 0, unnamed = floor, others = floor).says)
+        assertEquals(NowRows.Says.NOT_SEEN, NowRows.Senders(0, 0, others = more).says)
+        assertEquals(NowRows.Says.UNNAMED, NowRows.Senders(0, 0, unnamed = more, others = more).says)
+        assertEquals(NowRows.Says.UNASKED, NowRows.Senders(0, 0, unnamed = more, others = more, asks = false).says)
+        assertEquals(NowRows.Says.NONE, NowRows.Senders(0, 0, asks = false).says)
+        assertEquals(NowRows.Says.APPS, NowRows.Senders(1, 10, unnamed = more, others = more, asks = false).says)
+        // Beside the apps that sent, and there alone, what was sent with no app's name is said too, above the floor.
+        for (asks in listOf(true, false)) assertEquals(more, NowRows.Senders(1, 10, unnamed = more, asks = asks).also)
+        assertEquals(0, NowRows.Senders(1, 10, unnamed = floor, others = more).also)
+        assertEquals("said already", 0, NowRows.Senders(0, 0, unnamed = more).also)
     }
 
     /** Why bytes have no state: each why with its bytes, most first, none for the whys with none. */

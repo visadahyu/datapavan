@@ -294,7 +294,7 @@ impl Asked {
 }
 
 /// A query for `name` of type `kind` in class IN with ID 0, as the network part asks for itself (a `WireGuard`
-/// endpoint's name, a target's HTTPS record): `None` for a name that cannot be written.
+/// endpoint's name): `None` for a name that cannot be written.
 #[must_use]
 pub fn query_for(name: &str, kind: u16) -> Option<Asked> {
     let mut query = vec![0, 0, 0x01, 0x00, 0, 1, 0, 0, 0, 0, 0, 1];

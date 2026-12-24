@@ -837,7 +837,7 @@ mod tests {
         answered(&shared, AID_DNS, "local-site.example", [192, 0, 2, 30]);
         assert!(
             shared
-                .tool_target(SocketAddr::from(([192, 0, 2, 30], 443)))
+                .tool_target(Some(APP), SocketAddr::from(([192, 0, 2, 30], 443)))
                 .is_some()
         );
         connects(&shared, TOOL, [192, 0, 2, 30]);

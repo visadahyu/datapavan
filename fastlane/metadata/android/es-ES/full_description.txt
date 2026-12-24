@@ -3,6 +3,7 @@ Datapavan Basic muestra a qué pueden acceder las apps de tu teléfono y cuánto
 <b>Qué comprueba</b>
 <ul>
 <li>Cada app instalada: de dónde vino, sus permisos sensibles y el acceso especial que permite a una app leer la pantalla o actuar por ti.</li>
+<li>Qué apps instaló el software del propio teléfono, como hacen los fabricantes de teléfonos y los operadores móviles, hasta donde Android lo registra, y el operador de la SIM del teléfono.</li>
 <li>Rastreadores y SDK dentro del código de cada app, comparados en el teléfono con la base de datos de εxodus y con la lista propia de Datapavan de SDK que comparten tu conexión, dan asistencia remota o graban la pantalla.</li>
 <li>Apps de VPN, proxy y elusión de bloqueos, comparadas con las claves de firma oficiales de sus desarrolladores, para que se note una copia modificada.</li>
 <li>El propio teléfono: depuración por USB e inalámbrica, autoridades de certificación que instalaste, el parche de seguridad y el estado de arranque según la certificación de claves por hardware.</li>

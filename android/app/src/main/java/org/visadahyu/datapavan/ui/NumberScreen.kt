@@ -30,6 +30,11 @@ import java.text.DateFormat
 import java.time.LocalDate
 import java.time.ZoneId
 import java.util.Date
+import java.util.Locale
+
+/** The page's copy on the website, which gives its sources, in the language of the app's own text ([tag], text_language). */
+internal fun numberPageAddress(tag: String): String =
+    Release.homePage(Locale.forLanguageTag(tag)).removePrefix("https://") + "your-number/"
 
 /** One part of a section of [NUMBER_SECTIONS]. */
 internal sealed interface NumberPart {
@@ -148,7 +153,10 @@ internal fun NumberScreen(insets: PaddingValues, onBack: () -> Unit) {
                 section.parts.forEach { NumberPartView(it) }
             }
         }
-        item { Text(stringResource(R.string.number_sources, isolateLtr("${Release.WEBSITE}/your-number/")), style = MaterialTheme.typography.bodyMedium) }
+        item {
+            val address = numberPageAddress(stringResource(R.string.text_language))
+            Text(stringResource(R.string.number_sources, isolateLtr(address)), style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

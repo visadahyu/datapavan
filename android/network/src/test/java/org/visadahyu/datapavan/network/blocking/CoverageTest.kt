@@ -11,8 +11,8 @@ import org.visadahyu.datapavan.network.blocking.Coverage.App
 
 /** Which apps tracker blocking covers, and which apps are browsers (W8, part 3a; the brief's point 5; ADR 0053). */
 class CoverageTest {
-    private fun covered(apps: List<App>, tool: Int? = null, browsers: Set<String> = emptySet(), include: Boolean = false) =
-        Coverage.covered(apps, self = SELF, playServices = PLAY, tool = tool, browsers = browsers, includeBrowsers = include)
+    private fun covered(apps: List<App>, tools: Set<Int> = emptySet(), browsers: Set<String> = emptySet(), include: Boolean = false) =
+        Coverage.covered(apps, self = SELF, playServices = PLAY, tools = tools, browsers = browsers, includeBrowsers = include)
 
     /**
      * The apps the user installed are covered; Android's own UIDs, apps that came with the phone and the network part
@@ -33,15 +33,22 @@ class CoverageTest {
         )
         assertEquals(setOf(10_123), covered(apps))
         // Play services by its name too, wherever its UID was not found.
-        assertEquals(emptySet<Int>(), Coverage.covered(listOf(App(10_300, Coverage.PLAY_SERVICES, false)), SELF, null, null, emptySet(), false))
+        assertEquals(emptySet<Int>(), Coverage.covered(listOf(App(10_300, Coverage.PLAY_SERVICES, false)), SELF, null, emptySet(), emptySet(), false))
     }
 
-    /** The user's tool is never covered: its connections show cover names that can be any popular host. */
+    /**
+     * No circumvention tool is covered: its connections show cover names that can be any popular host. That is the tool apps
+     * were last sent through and every tool known by its key, whether apps were ever sent through it or not.
+     */
     @Test
-    fun theUsersToolIsNeverCovered() {
-        val apps = listOf(App(10_123, "com.example.game", false), App(10_400, "com.example.tool", false))
-        assertEquals(setOf(10_123), covered(apps, tool = 10_400))
-        assertEquals(setOf(10_123, 10_400), covered(apps))
+    fun noKnownToolIsCovered() {
+        val apps = listOf(App(10_123, "com.example.game", false), App(10_400, "com.example.tool", false), App(10_401, "com.example.other", false))
+        assertEquals(setOf(10_123), covered(apps, tools = setOf(10_400, 10_401)))
+        assertEquals(setOf(10_123, 10_401), covered(apps, tools = setOf(10_400)))
+        assertEquals(setOf(10_123, 10_400, 10_401), covered(apps))
+        val facts = File("src/main/java/org/visadahyu/datapavan/network/blocking/BlockingFacts.kt").readText()
+        assertTrue("Tools.read(context).carriers.keys + setOfNotNull(ChainSettings.of(context).lastTool?.packageName?.let(uids::get))" in facts)
+        assertTrue("tools = tools," in facts)
     }
 
     /** Browsers are not covered unless the user includes them; a UID shared with a system package is not covered. */
@@ -106,14 +113,20 @@ class CoverageTest {
         assertFalse(Handover.text(true, false, 0, covered, facts.decided, emptyMap(), emptyList()).contains(admob.host))
     }
 
-    /** Flows without a name are one more covered app from just before Android is asked no more, unsigned as the engine reads it. */
+    /**
+     * Flows without a name are one more covered app in every handover (ADR 0053, 5 (b), as amended on 2026-12-23), unsigned as
+     * the engine reads it, also where no app is covered yet. No row is graded for them, so that one that depends on the app
+     * stays as the table has it, unblocked; and no app's allowance is theirs.
+     */
     @Test
-    fun flowsWithoutANameAreCoveredWhereTheyAreToBe() {
-        assertEquals(setOf(10_123), Coverage.with(setOf(10_123), unnamed = false))
-        val covered = Coverage.with(setOf(10_123), unnamed = true)
+    fun flowsWithoutANameAreAlwaysCovered() {
+        assertEquals(setOf(Coverage.UNNAMED), Coverage.handed(emptySet()))
+        val covered = Coverage.handed(setOf(10_123))
         assertEquals(setOf(10_123, Coverage.UNNAMED), covered)
-        val text = Handover.text(true, false, 0, covered, emptyMap(), emptyMap(), emptyList())
-        assertTrue(text, text.lines().contains("covered 4294967295 10123"))
+        val decided = mapOf(10_123 to mapOf("graph.facebook.com" to Grades.Decided.BLOCK))
+        val lines = Handover.text(true, false, 0, covered, decided, mapOf(10_123 to null), listOf(10_123 to "app.adjust.com")).lines()
+        assertTrue("$lines", lines.contains("covered 4294967295 10123"))
+        assertEquals("$lines", 1, lines.count { "4294967295" in it || "-1" in it })
     }
 
     private companion object {

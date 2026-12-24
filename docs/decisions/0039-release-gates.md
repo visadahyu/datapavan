@@ -9,6 +9,8 @@
   maintainer, below).
 - Amended on 2026-12-11: 0.2.0 was tagged and never released, its signing held at the maintainer's word for the flaw
   of ADR 0042's point 6; what this decision says of 0.2.0, Advanced's first release and its notes, holds for 0.2.1.
+- What 0.2.2 meets of it, on 2026-12-26: gate 3 in part, since CI runs its emulator checks on Android 10, 12, 14 and 15;
+  the other gates that 0.2.1 had not met are not met yet, and 0.2.2's notes (`docs/changelogs/notes/0.2.2.txt`) name each.
 
 ## Context
 
