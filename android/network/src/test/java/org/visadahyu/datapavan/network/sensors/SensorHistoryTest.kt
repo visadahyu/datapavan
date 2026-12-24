@@ -279,6 +279,42 @@ class SensorHistoryTest {
         }
     }
 
+    /**
+     * The call's own recording can be of the recorder's source and end some seconds after the call. It takes no piece of the recorder's
+     * that begins then: the recorder's times would end there, just after the call. It has its times whole, or none.
+     */
+    @Test
+    fun aCallsOwnRecordingThatOutlastsItCutsNoRecorder() {
+        val c = calls[1]
+        val length = 600_000L
+        for (chunk in listOf(20_000L, 60_000L)) for (ownNumber in listOf(true, false)) for (ends in listOf(-1_800L, 500L, 2_000L, 5_000L, 9_000L)) {
+            val told = (0 until 10).map { phase ->
+                val from = c - 1_800_000 + phase * chunk / 10
+                val count = (3_600_000 / chunk).toInt()
+                val pieces = (0 until count).flatMap { i ->
+                    (from + i * chunk).let { recorder(it, it + chunk - 200, session = if (ownNumber) 17 else 200 + i, source = VOICE_COMMUNICATION) }
+                }
+                val call = listOf(
+                    Step(c - 30_000) { mode(RINGTONE) },
+                    Step(c) {
+                        service(DIALER, microphone)
+                        mode(IN_CALL)
+                    },
+                    Step(c + 4_000) { recording(90, sound(90, VOICE_COMMUNICATION)) },
+                    Step(c + length) { mode(NORMAL) },
+                    Step(c + length + ends) { recording(90, null) },
+                    Step(c + length + ends + 100) { serviceStops(DIALER) },
+                )
+                val file = day(call + pieces).also { listed.clear() }
+                val times = file.sensors.filterIsInstance<SensorRecord.Session>().map { it.start.wall - c to it.end.wall - c }
+                val whole = listOf(from - c to from - c + count * chunk - 200)
+                assertTrue("$chunk $ownNumber $ends, phase $phase: $times of $whole", times.isEmpty() || times == whole)
+                times.size
+            }
+            assertTrue("$chunk $ownNumber $ends: some have them", told.sum() > 0)
+        }
+    }
+
     /** On a phone like the A56 the day's calls are told together, whatever other app ran beside each (the review's M3). */
     @Test
     fun aDaysCallsAreToldTogether() {

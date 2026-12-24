@@ -61,6 +61,9 @@ internal class SensorLog(
         val inCalls = ArrayList<SensorUse.Span>(0)
         var before: Whole? = null
 
+        /** Whether it began in a call or near one, with those it goes on from. */
+        val beganInCall: Boolean get() = before?.startInCall ?: startInCall
+
         fun inCall(from: Long, until: Long) {
             val last = inCalls.lastOrNull()
             if (last != null && from <= last.until) inCalls[inCalls.lastIndex] = last.copy(until = until) else inCalls += SensorUse.Span(from, until)
@@ -626,26 +629,37 @@ internal class SensorLog(
             // Whether it goes on is told by the apps of what follows it, which a reading may still have to tell.
             if (!all && following.any { it.asked?.ranked?.basis == Basis.NOT_YET }) continue
             over.remove(use)
-            val goesOn = nearest(use, following.filter { Candidates.mayBeOneApp(apps(use), apps(it), anyReason = it.startInCall) })
+            val goesOn = nearest(use, following.filter { mayBeOneApp(use, it) && !(use.beganInCall && anotherGoesOnIn(it)) })
             if (goesOn != null) join(use, goesOn) else hand(use)
         }
     }
 
     private fun apps(use: Use): Inferred = use.asked?.kept ?: Inferred(Basis.NOT_TOLD)
 
+    private fun mayBeOneApp(use: Use, next: Use) = Candidates.mayBeOneApp(apps(use), apps(next), anyReason = next.startInCall)
+
     /**
-     * The uses that [use], which ended, may go on in, in the order they began: of the same source or camera, begun no later than
-     * [NEAR_CALL_MS] after its end, nor long before it, over no sooner than it, and going on from no other. A recorder that
-     * writes its recording in pieces is so one use, and the pieces a call touched are no gap among the others' times.
+     * Whether [next] may go on from a use that ended and did not begin in a call: then one that did leaves it to that. The call's own
+     * recording, which can end some seconds after the call, would else take a recorder's next piece, and the recorder's times would
+     * end there: where the call did.
      */
-    private fun next(use: Use): List<Use> {
-        val end = use.ended?.elapsed ?: return emptyList()
-        return (over + uses.values).filter {
-            val begun = it.begun?.elapsed
-            it.kind == use.kind && it.source == use.source && it.camera == use.camera && it.session != null && it.before == null &&
-                it.number > use.number && begun != null && begun >= end - OVERLAP_MS && begun <= end + NEAR_CALL_MS &&
-                (it.ended?.elapsed ?: Long.MAX_VALUE) >= end
-        }.sortedBy { it.number }
+    private fun anotherGoesOnIn(next: Use) = over.any { !it.beganInCall && follows(it, next) && mayBeOneApp(it, next) }
+
+    /**
+     * The uses that [use], which ended, may go on in, in the order they began. A recorder that writes its recording in pieces is so
+     * one use, and the pieces a call touched are no gap among the others' times.
+     */
+    private fun next(use: Use): List<Use> = (over + uses.values).filter { follows(use, it) }.sortedBy { it.number }
+
+    /**
+     * Whether [next] is of the source or camera of [use], begun no later than [NEAR_CALL_MS] after its end, nor long before it, over
+     * no sooner than it, and going on from no other.
+     */
+    private fun follows(use: Use, next: Use): Boolean {
+        val end = use.ended?.elapsed ?: return false
+        val begun = next.begun?.elapsed ?: return false
+        return next.kind == use.kind && next.source == use.source && next.camera == use.camera && next.session != null && next.before == null &&
+            next.number > use.number && begun >= end - OVERLAP_MS && begun <= end + NEAR_CALL_MS && (next.ended?.elapsed ?: Long.MAX_VALUE) >= end
     }
 
     /**
