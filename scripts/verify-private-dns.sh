@@ -260,9 +260,12 @@ if [ -z "$DOH" ]; then
     dump dns-network-resolver "10.0.2.2:${FRONT_resolver_alt##*:}" >/dev/null
 fi
 
+# Whether the service's own search chained through the test tool.
+chained() { [ "$(dump chain-tool | sed -n 's/^ *chain-tool //p')" = "$TOOL_PORT" ]; }
+
 # Oblivious DoH through the user's tool, for an app that goes directly (ADR 0042, point 6): the network resets the relay,
-# and the tool reaches it. First with no tool on, the control: ODoH is not the way. Then with the chain on for the shell's
-# UID alone, so that the workload app still goes directly: the way is ODoH through the tool, and the tool's own log says
+# and the tool reaches it. First with no tool on, the control: ODoH is not the way. Then with adb's shell sent through the tool,
+# the user's way (the chain's stored setting and the service's own search), so that the workload app still goes directly: the way is ODoH through the tool, and the tool's own log says
 # that it was asked for the relay, which the network part asked for directly until this case was written.
 if [ -z "$DOH" ]; then
     way() { sed -n 's/^ *dns-way //p' <<<"$(dump)"; }
@@ -271,22 +274,24 @@ if [ -z "$DOH" ]; then
         dump dns-pairs "'lab-relay>lab-target-b'" >/dev/null
         dump dns-pairs default >/dev/null
     }
-    tool_uid=$(adb shell cmd package list packages -U "$TOOL" </dev/null | tr -d '\r' | sed -n "s/^package:$TOOL uid:\([0-9]*\)$/\1/p")
-    [ -n "$tool_uid" ] || fail "the test tool has no UID"
     "$LAB" censor relay reset >/dev/null
     ways_afresh
     lookup "tool-$RANDOM.dnslab.test" >/dev/null
     without=$(way)
     case $without in doh-target* | preset*) ;; *) fail "the relay reset and no tool on, a direct app's name did not go by a way below ODoH: '$without'" ;; esac
-    grep -q "chain on" <<<"$(dump chain 127.0.0.1 "$TOOL_PORT" "$tool_uid" udp 2000)" || fail "the chain through the test tool was not set"
+    # Not handed to the engine past the setting, as until CI run 51571135198: the service hands the engine its chain again from
+    # the setting at each install it hears of, the workload app's and the tool's own of seconds before among them, and a chain
+    # that the setting does not hold is gone with it. On Android 10 and 12 the engine then planned no way through the tool.
+    grep -q "chain-stored on" <<<"$(dump chain-stored on com.android.shell)" || fail "the chain's stored setting could not be turned on for the shell"
+    within 40 chained || fail "the service's search did not chain the shell through the tool: $(dump chain-tool | grep chain-tool)"
     ways_afresh
     lookup "tool-$RANDOM.dnslab.test" >/dev/null
     with=$(way)
     # The tool's lines since the lookup began, which clears the log first.
     asked_tool=$(grep -c "^connect 10\.0\.2\.2 $relay_port$" <<<"$(tool_log)" || true)
-    [[ "$with" == "odoh-tool lab-relay lab-target-"[ab] ]] || fail "the relay reset and the tool on, a direct app's name did not go by ODoH through the tool: '$with'; the tool was asked for the relay $asked_tool times"
+    [[ "$with" == "odoh-tool lab-relay lab-target-"[ab] ]] || fail "the relay reset and the tool on, a direct app's name did not go by ODoH through the tool: '$with'; the tool was asked for the relay $asked_tool times; $(dump chain-tool | grep -E '^ *(chain-tool|dns-holds|known-apps) ' | tr '\n' ';')"
     [ "$asked_tool" -ge 1 ] || fail "the way is '$with', but the tool was never asked for the relay: $(tool_log | tail -5 | tr '\n' ';')"
-    dump unchain >/dev/null
+    grep -q "chain-stored off" <<<"$(dump chain-stored off)" || fail "the chain's stored setting could not be turned off again"
     "$LAB" censor relay pass >/dev/null
     ways_afresh
     echo "ok: the relay reset, a direct app's names go by '$without' without the tool, and with it by '$with', the tool asked for the relay $asked_tool times"
@@ -295,7 +300,6 @@ fi
 # The workload app through the tool, the user's way: the chain's stored setting for that app, handed with every
 # installed app's UID.
 grep -q "chain-stored on" <<<"$(dump chain-stored on "$WORKLOAD")" || fail "the chain's stored setting could not be turned on"
-chained() { [ "$(dump chain-tool | sed -n 's/^ *chain-tool //p')" = "$TOOL_PORT" ]; }
 within 40 chained || fail "the service's search did not chain through the tool: $(dump chain-tool | grep chain-tool)"
 known=$(dump | sed -n 's/^ *known-apps //p')
 [[ $known =~ ^[0-9]+$ ]] && [ "$known" -gt 0 ] || fail "the engine was handed no known apps with the route: '$known'"
