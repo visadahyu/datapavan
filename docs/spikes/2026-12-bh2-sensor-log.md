@@ -601,6 +601,9 @@ start to its last one's end on Android 12, 14, 15 and 16. Criterion 6 was red on
   number of the one before the last: the pieces were two uses, the second begun in the call and so without times. No row told of the
   call. A recorder that makes pieces of less than ten seconds by turns with two recordings would be split so on any version. Now a
   piece never goes on past one that was over as the next began; the number tells only between two recordings that ran at once.
+  A trial on the JVM then found a second fault of the same kind, which no run had shown: a call's own recording, of the recorder's
+  source and over some seconds after the call, took the recorder's next piece, so that the recorder's times ended there, 11 s after
+  the call (22 of 360 made-up calls), or were lost (58). A recording that began in a call now leaves that piece to the recorder.
 - **The run's, on all six:** the next case's call rang 7 to 8 s after the second recording of `gsm-near` ended, within the ten seconds, so its
   missing row did not show what the case is for. The run now waits there too.
 - **The check's, on Android 10:** it held every recording across a call to have had sound away from it. Android 10 silenced `gsm-span` 1.2 s after

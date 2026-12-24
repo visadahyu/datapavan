@@ -22,6 +22,9 @@
   only for a day the log ran six hours or more of; a recorder's pieces as one use; what still ran as a day ended; and what the
   history promises about calls, which is the sensor log's alone (decisions 3, 7 and 8; «بله، با تکمیل ها», "yes, with the
   additions"; the section "Amended by the maintainer on 2026-12-23").
+- Amended on 2026-12-25, with the build of the sealed history: the day's one record says of each app whether it was an
+  accessibility service, the assistant or the keyboard, and no other reason; and what a day's list of apps can tell beside the
+  connection log (decisions 3, 7 and 8; the section "Amended on 2026-12-25", which the maintainer reads before it is merged).
 - The release's number: what this record calls 0.2.2 is **0.3.0** since 2026-12-23 (the maintainer); 0.2.2 is now a small
   update that comes first and holds none of this ([DESIGN §13.3](../DESIGN.md#133-v030-behaviour)). The text below keeps the
   number of its day.
@@ -215,9 +218,14 @@ each use a call touched):
 - **the day's one record** (amended 2026-12-23) holds all else of a day, with no time in it: how many uses ran under the phone's
   own call mode and for how many minutes, for the microphone and for the cameras, of the uses above alone, so that the number
   does not point at a session that has its times; for each most likely app, the uses that a call touched, told together: the
-  candidates of all of them, without the reasons, and their minutes outside the call, where they "may have been during a call",
+  candidates of all of them, and their minutes outside the call, where they "may have been during a call",
   and in silence, in steps (1, 5, 15, 30 and 60, then whole hours, rounded up), never how many they were; and each app
   that still ran a recording or a camera as the day ended, so that a recorder that never stops is in the history too.
+  - **Of why an app is a candidate it keeps three reasons alone** (amended 2026-12-25; the text of 2026-12-23 kept none): that
+    it had an accessibility service on, was the assistant, or was the keyboard in use. By these an app can use a sensor at any
+    time, so they do not say when a use was. Which of the others held (on screen, just left, or running a service) is not in it,
+    nor that an app of the three was active as well: the connection log beside it says when an app was. That an app with none of
+    the three was active as one of the uses began follows from its being in the list, as it did before (decision 8).
   - **It is written once the day is over,** at the first write a quarter of an hour into the next, once Android's usage events
     of that time were read; or as the tunnel stops. There is one for each such day, with calls or without, and as long as any
     other (2 KB, the rest noughts), since the file shows on a locked phone too how many rows each day has and their sizes. It
@@ -232,8 +240,9 @@ each use a call touched):
 **What this promises** (amended 2026-12-23): the sensor log never tells when a call of the phone was: no row of it does, alone or
 with the others, but for the gap that decision 8 names, where a recorder that pauses between its pieces was cut by a call. The
 connection log, where the user keeps one, can tell: it holds each app's connections with their times, and the phone app or
-Google's services may connect as the phone calls or is called (decision 8 has what was seen). No time is taken off the connection log's rows for this, since that
-would hide traffic.
+Google's services may connect as the phone calls or is called; and an app in a day's list that was in use only once that day can
+show it by its connections (decision 8 has what was seen, and the second). No time is taken off the connection log's rows for
+this, since that would hide traffic.
 
 **Outside the app, two surfaces only, and both opt-in or silent:**
 - **The summary's count line** (ADR 0046's summary, on by default for users without the profile, asked at
@@ -426,6 +435,12 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
   the emulators' run holds what was sealed to the log's own sessions, with a recording across a call, one in pieces, and one
   seconds before and after it. The same run notes which connections the phone app and Google Play services open around a call
   from an unknown number, taken and not taken, beside a quiet stretch as long: the app, the time and the number of them alone.
+- **Added on 2026-12-25.** The history's test of calls gains a recording beside an accessibility service, an assistant and a
+  keyboard, the same to the byte with the call at four times of the day. The day's record holds those three reasons and no other,
+  whether the app was on screen, ran a service, had just left or was none of these: neither its writer nor its reader takes one
+  that says an app was active. ADR 0037's model draws every reason. And the test of a recorder in pieces gains pieces whose audio
+  sessions' numbers come back, as on Android 11's emulator, and a call's own recording of the same audio source that ends some
+  seconds after the call: the recorder has its times whole, or none.
 
 ### 8. Accepted limits
 
@@ -483,7 +498,20 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
 - **What still tells of a call** (amended 2026-12-23). A recorder that pauses for more than ten seconds between its pieces leaves
   a gap among their times where a call was, as long as the call and a pause. A call that nobody took is none here, so an app
   that records while the phone rings keeps its times. A day's record says that there was a call that day. And an app whose
-  piece lies within another app's run of pieces and within a call has its name in "Now" alone.
+  piece lies within another app's run of pieces and within a call has its name in "Now" alone. (Added 2026-12-25:) a recording that
+  began in a call and ends more than ten seconds after it, beside a recorder of the same audio source whose pieces each have an
+  audio session of their own, can end the recorder's times with its own [a trial on the JVM: one of 540 made-up calls].
+- **What the three reasons tell** (amended 2026-12-25). That an app had an accessibility service on, or was the assistant or the
+  keyboard, on a day kept, also where it no longer is: such as that someone used a screen reader or a password manager then. A use
+  with its times says so already, and so does the app's name in the day's list. The keyboard is a candidate only while the screen
+  is on, so a list with the keyboard in it says that the screen was on as one of its uses began, as it did before. And where it is
+  known from elsewhere when an app's service was turned on, a day's list tells on which side of that moment a use began that a call
+  touched. None of it gives a time by itself.
+- **A day's list of apps can date a call beside the connection log** (found 2026-12-25; so since 2026-12-23). An app in the list by
+  none of the three reasons was on screen, had just left it or ran a service as one of the uses began that a call touched. If the
+  connection log shows that app in use only once that day, it shows about when that use began, and with it the call: the list
+  holds the app that was on screen before a call that the phone's own call screen records. The three reasons make it a little surer,
+  since the phone's settings told them apart only for the apps set so today. The sensor log alone does not tell it.
 - **The connection log tells more than the sensor log** (amended 2026-12-23). What the phone app and Google's services send as the
   phone calls or is called has its time there. Google's phone app asks about numbers outside the contacts [doc:
   support.google.com/phoneapp/answer/3459196, read for this amendment]. On Android 14's emulator Google Play services opened a
@@ -888,6 +916,42 @@ known to the project says what its record tells of the calls beside them; not se
 research is needed:** that traffic can show a call even when encrypted is long known (Wright and others, USENIX Security 2007; arXiv
 2301.02487), and the rest are rules of writing. What stays open are measurements: the phone app's connections on a phone with an
 account, and how a real recorder of calls writes its pieces.
+
+## Amended on 2026-12-25: three reasons in the day's record
+
+Made with the build of the sealed history, for the screen that shows a kept day. **The maintainer reads this amendment before it
+is merged.** Drafted with AI help.
+
+**Why.** The screen tells two groups of apps apart: those that were active as a use began, and those that can use a sensor at any
+time, as an accessibility service, the assistant and the keyboard can. A use with its times keeps every reason. The day's record of
+2026-12-23 kept none, so a kept day could only have put all its apps in one list, a stalker's accessibility service among them with
+nothing to say what it is.
+
+**What it tells:** of each app in the day's record, whether it was an accessibility service, the assistant or the keyboard at any of
+the uses told together, or as the day ended for what still ran.
+
+**What it does not tell:**
+- when any of it was, or which of the other reasons an app is there for. That an app with none of the three was active as a use
+  began follows from its being in the list, with the three reasons or without them, and beside the connection log it can date a call
+  (decision 8);
+- **that an app of the three was active too.** So a kept day's screen cannot say of such an app "it can use the microphone at any
+  time" as if that were all: it has to say that the record does not tell whether the app was active then. Otherwise a recorder
+  with an accessibility service would look more harmless in a kept day than it was;
+- how an app was installed, or anything of an app that was not in the list before.
+
+**What changes,** in the text above: decision 3 (the day's one record), decision 7 (the tests) and decision 8 (what the three reasons
+tell). A day's record is as long as before, and its format keeps its number, since no release has written one. **Elsewhere,** the same
+day: ADR 0037, decision 7; PRIVACY.md, its translations to follow by ADR 0030's process; DESIGN §13.3's row BH2, which now says of the
+history what this record has promised since 2026-12-23.
+
+**Not taken:** every reason, and that an app of the three was active too, either of which would date a call beside the connection log
+more often than the list alone does; and none, as it was.
+
+**What stays open,** for the maintainer: whether a day's list goes on naming every app that was active as a use began, as since
+2026-12-23, or only the most likely one of each and those of the three reasons. The second takes away most of what the list can date,
+and with it the names of apps that may have recorded.
+
+**Against the field.** As the amendment of 2026-12-23 says; not searched again. No frontier research is needed: it is a rule of writing.
 
 ## Consequences
 

@@ -4,7 +4,7 @@
 - Date: 2026-11-09
 - Amended on 2026-12-15 by [ADR 0060](0060-sensor-log-and-the-usb-grant.md), accepted by the maintainer that day:
   decision 7, a second kind of record, the sensor log's; and on 2026-12-23, by the same ADR's amendment of that day: a day's
-  one record for all of it that has no time.
+  one record for all of it that has no time; and on 2026-12-25, by its amendment of that day: three reasons in that record.
 
 ## Context
 
@@ -153,11 +153,13 @@ Option 3.
    - **A session that no call touches:** its times, cut at each local midnight, its source or camera, whether Android gave it
      silence away from any call, the screen and the lock at each end, and its ranked candidates or the app Android's record
      named. It is written with the log's next batch.
-   - **A day's record:** all else of a day the log ran six hours or more of, with no time: the count and minutes of what ran
-     during the phone's own calls, the uses that a call touched, told together for each most likely app, and what still ran as
-     the day ended. One for each such day, whatever is in it, always as long as any other (2,048 bytes; one that needs more
-     has 8,192, 32,768 or 131,072), written in one batch: the first once a quarter of an hour of the next day has passed and
-     Android's usage events of that time were read, or as the tunnel stops. With a retention of one day it is never written.
+   - **A day's record:** all else of a day the log ran six hours or more of, with no time: the count and minutes of what
+     ran during the phone's own calls, the uses that a call touched, told together for each most likely app, and what
+     still ran as the day ended; of each app, of the reasons it is one, only whether it had an accessibility service on,
+     was the assistant or was the keyboard (amended 2026-12-25). One for each such day, whatever is in it, always as long
+     as any other (2,048 bytes; one that needs more has 8,192, 32,768 or 131,072), written in one batch: the first once a
+     quarter of an hour of the next day has passed and Android's usage events of that time were read, or as the tunnel
+     stops. With a retention of one day it is never written.
 
    Both are held in the network part's memory until they are written, and let go of only then: they follow each batch of the
    engine's on their own, so that a Keystore or a disk that fails takes no flow with it, and what it did not take comes with
