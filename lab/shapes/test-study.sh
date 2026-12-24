@@ -54,9 +54,15 @@ case_no_sound_server() { PLAY="c07-a34-1" study put no-sound-server; ends "canno
 # It is said whose they were, and what there is to read of it stays: the rules with their counts, the tool's own words, and the capture.
 case_a_strangers_address() {
     PLAY="c01-a34-1 c07-a34-1" study put stranger; ends "6 packets for an address that is not the lab's (lab-a 6)"
-    # The tool's, as on a real Android 14 (2026-12-24, 36 of them): it goes wherever Advanced asks it to.
-    rm -rf "$ST"; PLAY="c14-a34-1 c07-a34-1" study put stranger=10236; ends "6 packets for an address that is not the lab's (tool 6)"
-    grep -qE -- "--uid-owner 10236 -c 3 240 -j REJECT" "$RUN"/state/c14-a34-1.fence*.rules && grep -q "DatapavanTestTool: connect 192.0.2.53 443 refused" "$RUN"/logs/c14-a34-1-*.txt && [ -s "$RUN/capture.pcap" ] || bad "nothing left to read"
+    # An app's of the study's beside the tool: what there is to read of it stays.
+    rm -rf "$ST"; PLAY="c14-a34-1 c07-a34-1" study put stranger=10240; ends "6 packets for an address that is not the lab's (lab-a 6)"
+    grep -qE -- "--uid-owner 10240 -c 3 240 -j REJECT" "$RUN"/state/c14-a34-1.fence*.rules && grep -q "DatapavanTestTool: connect 192.0.2.53 443 refused" "$RUN"/logs/c14-a34-1-*.txt && [ -s "$RUN/capture.pcap" ] || bad "nothing left to read"
+}
+# The tool's own, as on a real Android 14 (2026-12-24, 36 and 33 of them): it goes wherever Advanced asks it to, its name servers among them. Refused like any, counted
+# for the session and told; and no end of the study.
+case_the_tools_own() {
+    PLAY="c14-a34-1 c07-a34-1" study put stranger=10236; code 0; says "2 of 2 sessions whole"; [ ! -e "$STOP" ] || bad "the tool's own packets stopped the study"
+    [ "$(one c14-a34-1 's["left"]["tool"]')" = 6 ] || bad "not the tool's packets of this session: $(one c14-a34-1 's["left"]')"
 }
 # B began first and had the microphone until A was there, for longer than the glimpse that is none: as the first real boot had it, twice over.
 case_alone_for_a_while() { PLAY="c10-a34-1" study put alone-ms=480; code 1; told "^c10-a34-1\tc10\tstudy\tnot kept: 2 apps recorded with sound: every situation has one \(A [56]\.\d+ s, asked \d+ ms late; B 0\.\d+ s, asked \d+ ms late\)"; }

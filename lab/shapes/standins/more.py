@@ -273,10 +273,11 @@ def fence(words):
             table["jump"] = table["jump"] and ask[0] != "-D"
     elif "-S" in ask:
         print("-N shapes_lab")
+        reads = table["reads"] = table.get("reads", 0) + 1  # what is refused grows from one reading to the next
         went = os.path.getsize(os.path.join(STATE, "plain.pcap")) // 100 if os.path.exists(os.path.join(STATE, "plain.pcap")) and not flag("jump-gone") else 0
         for rule in table["rules"]:
             match, _, target = rule.rpartition(" -j ")
-            n = 3 * (stranger() in match.split()) if target == "REJECT" else went if words[0] == "iptables" else 0
+            n = 3 * reads * (stranger() in match.split()) if target == "REJECT" else went if words[0] == "iptables" else 0
             print(f"-A shapes_lab {match + ' ' if match else ''}-c {n} {n * 80} -j {target}")
     keep(state)
     sys.exit(code)

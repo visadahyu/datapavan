@@ -24,9 +24,10 @@ table would refuse is played again the same night, and not found out once nothin
     engine-0.bin    the engine's packet trace of all these UIDs together (tracefile.py)
     observer.txt    the network part's observer: Android's list of recordings, its record of use, the candidates
     zero.txt        the plans' zero on the phone's wall clock in ms, where no app of the lab's played
-    left.txt        what other apps of the phone's sent elsewhere meanwhile, by the phone's firewall: "packets N", "bytes N"
+    left.txt        what other apps of the phone's sent elsewhere meanwhile, by the phone's firewall: "packets N", "bytes N"; and "tool N", the tool's
+                    own packets for elsewhere, which it refused
     session.json    {"format": "study 1", "session", "cell", "android", "uids": {LETTER: UID}, "zero_ms", "heard": {LETTER: [[FROM_MS, TO_MS], ...]},
-                    "by": {...}, "left": {"packets", "bytes"}, "beside": ..., "files": [{"name", "sha256"}, ...]}
+                    "by": {...}, "left": {"packets", "bytes", "tool"}, "beside": ..., "files": [{"name", "sha256"}, ...]}
 
 `heard` is the truth of who recorded: where Android itself said that it gave the app's recording sound, in ms of the phone's wall clock. For the lab's
 app that is its own recording's flag; for another program, Android's list, where only that program may record. Never the samples: on an
@@ -377,7 +378,7 @@ def label(folder, by):
             path = os.path.join(at, name)
             files.append({"name": os.path.relpath(path, folder), "sha256": digest(path)})
     made = {"format": "study 1", "session": cell.session, "cell": cell.number, "android": cell.android, "uids": uids(folder), "zero_ms": zero, "heard": heard,
-            "by": {**dict.fromkeys(scoring.BY, "-"), **by}, "left": {k: int(left[k]) for k in ("packets", "bytes")}, "beside": None, "files": files}
+            "by": {**dict.fromkeys(scoring.BY, "-"), **by}, "left": {k: int(left[k]) for k in ("packets", "bytes", "tool")}, "beside": None, "files": files}
     with open(os.path.join(folder, "session.json"), "x", encoding="utf-8") as f:
         json.dump(made, f, indent=1)
     return made

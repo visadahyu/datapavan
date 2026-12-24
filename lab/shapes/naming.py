@@ -256,7 +256,7 @@ class Played:
     recorders: set
     counted: dict
     truth: tuple = ()  # who heard what, and the plans' zero, as study.py has them
-    left: tuple = (0, 0)  # (packets, bytes) of the phone's other apps to elsewhere meanwhile
+    left: tuple = (0, 0, 0)  # (packets, bytes) of the phone's other apps to elsewhere meanwhile, and the tool's own packets for elsewhere, all refused
 
 
 def read(folder, counted=True):
@@ -294,7 +294,7 @@ def load(folder):
         raise NamingError(f"{name}: its files are not those it was labelled by")
     if differs(label):
         raise NamingError(f"{name}: the engine's count is not the capture's: {label['beside']}")
-    return replace(p, left=(label["left"]["packets"], label["left"]["bytes"]))
+    return replace(p, left=(label["left"]["packets"], label["left"]["bytes"], label["left"]["tool"]))
 
 
 def differs(label):
@@ -409,6 +409,8 @@ def tell(played, say, given_up=(), failed=(), void=()):
         say("A wrong app was named in them by " + ", ".join(f"{way} {sum(bool(got[way] - p.recorders) for _, p, got in said)}" for way in WAYS) + f", of {len(said)}.")
     say(f"\nBeside the study's apps, which the phone's firewall keeps from every address but this computer's, the phone's own sent {sum(p.left[0] for p in played)} packets, "
         f"{sum(p.left[1] for p in played)} bytes, to others during these sessions.")
+    if any(p.left[2] for p in played):
+        say(f"The firewall refused {sum(p.left[2] for p in played)} packets of the lab's tool, in {sum(p.left[2] > 0 for p in played)} sessions: through it Datapavan asks its own name servers too. None got out.")
     say(f"\nGiven up: {len(given_up)}.")
     for session, why in given_up:
         say(f"- {session}: {why}")

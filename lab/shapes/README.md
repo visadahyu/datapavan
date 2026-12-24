@@ -181,7 +181,7 @@ killed, crashed; and where another screen was in front of the app, the ledger na
 
 **The emulator hears no room, and the study's apps reach nobody** ([study.sh](study.sh)): its sound is off, no word of anybody's is added to its command, and while it
 runs this computer's list of recording streams and the emulator's open sound devices are read every few seconds. The phone's firewall refuses each packet of
-the study's apps for any address but this computer's. One sign of either ends the study, until somebody has read why. **The phone's own apps are not fenced:** Google's services on the
+the study's apps for any address but this computer's. One sign of either ends the study, until somebody has read why; but for packets of the lab's tool, which Advanced asks its name servers through: refused too, counted for each session and told with the table. **The phone's own apps are not fenced:** Google's services on the
 image ask their makers' servers for updates and the like, as on any emulator. What they send elsewhere is counted for each session (`left.txt`) and told with the table. **Who recorded is Android's own word**
 for each recording, whether it was given sound or silence, never what the samples hold. Situations 15 to 19 and 21 need two programs of other makers,
 [Mumla and Luanti](programs.sh), known by their hash and installed only with the maintainer's word, `--with-programs`; then their files are checked and both servers started once

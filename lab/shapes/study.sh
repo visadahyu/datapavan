@@ -12,8 +12,9 @@
 # 4. The lab's app drops what it reads.
 #
 # **Nothing of the study's apps goes to a stranger.** The phone's firewall refuses every packet of these apps that is not for this computer (10.0.2.2) or the
-# phone itself, and counts it: one such packet ends the study. The phone's own apps, Google's among them, are not fenced: what they send elsewhere is counted
-# for each session (left.txt).
+# phone itself, and counts it: one such packet ends the study, but for the tool's: while a tool is on, Advanced asks its encrypted name servers through it too, and
+# these packets are the tool's own (a real Android 14, 2026-12-24: 36 and 33 of them, all refused). They get nowhere either, are counted for each session and told
+# with the table. The phone's own apps, Google's among them, are not fenced: what they send elsewhere is counted for each session (left.txt).
 #
 # What ends the study, and not a run alone, is written into STOP_FILE, which night.py does not take away: a sound stream, a stranger's address, three
 # sessions running that the engine counted otherwise than the apps sent. The other emulator then breaks off its session too.
@@ -158,11 +159,13 @@ refused_of() {
         [ "$n" = 0 ] || echo "$who $n"
     done | sort | paste -sd, | sed 's/,/, /g'
 }
-# Reads the fence into the file $1; not where it refused something, which ends the study.
+# How many of them were the tool's.
+tools_own() { refused_of "$1" | tr ',' '\n' | awk '$1 == "tool" { n = $2 } END { print n + 0 }'; }
+# Reads the fence into the file $1; not where it refused something of an app's that is not the tool, which ends the study.
 no_stranger() {
     local n
     fenced "$1.rules" >"$1" || { WHY="not kept: the fence could not be read"; return 1; }
-    n=$(cut -d' ' -f1 "$1")
+    n=$(($(cut -d' ' -f1 "$1") - $(tools_own "$1.rules")))
     [ "$n" = 0 ] || { stop_study "$n packets for an address that is not the lab's ($(refused_of "$1.rules"))"; WHY="not kept: $HALT"; return 1; }
 }
 # The emulator hears nothing of this computer's.
@@ -361,6 +364,7 @@ after() {
     # A fence that counted none of this session's own packets does not stand where they go.
     [ "$(cut -d' ' -f2 "$W/state/$name.fence-after")" -gt "$(cut -d' ' -f2 "$W/state/$name.fence")" ] || { WHY="not kept: the fence saw none of its apps' packets"; return 1; }
     paste -d' ' "$W/state/$name.fence" "$W/state/$name.fence-after" | awk '{ print "packets", $7 - $3; print "bytes", $8 - $4 }' >"$folder/left.txt"
+    echo "tool $(($(tools_own "$W/state/$name.fence-after.rules") - $(tools_own "$W/state/$name.fence.rules")))" >>"$folder/left.txt"
     ! grep -qw luanti <<<"$(apps_of "$name")" || still_in_game || { WHY="not kept: luanti was no longer in its game"; return 1; }
     if ! one_after "$name"; then
         # Too few packets are a wrong UID where an app of the lab's played, and would be so for every session. Of another program they are its own failure.

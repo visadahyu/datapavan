@@ -55,7 +55,7 @@ def played(number, folder, late=0, sound=None):
     # As the observer's dump has it: the sessions, its timeline, and last how long its readings of Android's record took.
     timeline = [f"sensor-mode at={WALL - 9000} mode=NORMAL by=start", f"sensor-recordings at={WALL - 9000} list=-", f"sensor-ops-grant at={WALL - 9000} granted=true"]
     put(at, "observer.txt", "\n".join([*lines, *timeline, "sensor-ops-stats op=record_audio readings=9 failed=0 median_us=9 p95_us=9 max_us=9"]) + "\n")
-    put(at, "left.txt", "packets 12\nbytes 900\n")
+    put(at, "left.txt", "packets 12\nbytes 900\ntool 6\n")
     put(at, "uids.txt", "".join(f"{a.letter} {UIDS[a.letter]}\n" for a in cell.apps))
     if not any(a.played for a in cell.apps):
         put(at, "zero.txt", f"{WALL}\n")
@@ -226,7 +226,7 @@ class Session(unittest.TestCase):
             made = json.load(f)
         self.assertEqual((made["cell"], made["uids"], made["by"], made["heard"]["B"]), (10, {"A": 10234, "B": 10235}, {"engine": "e", "sender": "-", "tools": "-"}, []))
         self.assertIn("A/app.log", [f["name"] for f in made["files"]])
-        self.assertEqual(made["left"], {"packets": 12, "bytes": 900})
+        self.assertEqual(made["left"], {"packets": 12, "bytes": 900, "tool": 6})
         bad = played(7, self.folder)
         put(bad, "observer.txt", "\n".join(line for line in study.text(bad, "observer.txt").splitlines() if "sensor-session" not in line) + "\n")
         self.assertEqual(study.main(["label", bad]), 1)

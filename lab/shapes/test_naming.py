@@ -276,7 +276,7 @@ class Folder(unittest.TestCase):
             if a.played:
                 files[f"{a.letter}/app.log"] = "\n".join(lines + [f"clock\t{START + cell.seconds * 1000}\t2", f"w\t{cell.seconds * 1_000_000}\t0\t1\t0", f"end\t{len(lines) + 2}"]) + "\n"
         observer.append("sensor-ops-stats op=record_audio readings=9 failed=0 median_us=9 p95_us=9 max_us=9")
-        files.update({"uids.txt": "".join(f"{letter} {uid}\n" for letter, uid in uid_of.items()), "observer.txt": "\n".join(observer) + "\n", "left.txt": "packets 3\nbytes 240\n"})
+        files.update({"uids.txt": "".join(f"{letter} {uid}\n" for letter, uid in uid_of.items()), "observer.txt": "\n".join(observer) + "\n", "left.txt": "packets 3\nbytes 240\ntool 5\n"})
         if not any(a.played for a in cell.apps):
             files["zero.txt"] = f"{START}\n"
         for file, text in files.items():
@@ -417,6 +417,7 @@ class Folder(unittest.TestCase):
         self.assertIn("Situations, of 25, in which a way", out)
         self.assertIn("With no session kept, and so in no number below: 2, 3, 4,", out)
         self.assertIn("the phone's own sent 6 packets, 480 bytes, to others", out)
+        self.assertIn("The firewall refused 10 packets of the lab's tool, in 2 sessions", out)
         self.assertIn(f"Given up: {len(names) - 2}.", out)
         self.assertIn(f"- {names[-1]}: void: made up", out)
         self.assertIn("it was why in 1.", out)
