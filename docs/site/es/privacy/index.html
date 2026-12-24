@@ -658,13 +658,16 @@ través de ella, al servidor DNS de la configuración. Mientras alguna app pase 
 las apps, y el tráfico al que Android no asigna ninguna app, también pasan por tu configuración predeterminada, lo que
 Datapavan indica, y esperan mientras no se pueda abrir. Eso vale también para tu red local. Solo lo que se envía allí
 por UDP va directamente, mientras dejes que las apps de esa configuración lleguen a ella directamente; en Android 17
-no va a ningún sitio. Cuando la configuración nombra su servidor por un nombre de host, Datapavan lo busca por las
-mismas vías cifradas; solo cuando ninguna responde, y «Estricto» está desactivado, lo busca el servidor DNS de tu red,
-que entonces puede ver qué proveedor usas, y Datapavan lo indica. Antes de que se configuren esas vías, como en los
-momentos posteriores al inicio de la parte de red, pregunta en su lugar al propio servidor DNS de Android, que usa tu
-DNS privado cuando está activado y, cuando Android no tiene ninguna red en la que preguntar, el servidor DNS de tu red
-en DNS sin cifrar. Datapavan lee un código QR sin el permiso de cámara: la propia app de cámara del teléfono toma la
-foto por él, o eliges una imagen.</p>
+no va a ningún sitio. Android 10 no indica para qué app es una búsqueda, así que allí las búsquedas de todas las apps
+van al servidor DNS de tu configuración predeterminada, que entonces ve los nombres, también los que buscan las apps
+que envías a través de una herramienta para eludir bloqueos. Mientras ese servidor no responde, las búsquedas van por
+las vías cifradas de Datapavan. Cuando la configuración nombra su servidor por un nombre de host, Datapavan lo busca
+por las mismas vías cifradas; solo cuando ninguna responde, y «Estricto» está desactivado, lo busca el servidor DNS de
+tu red, que entonces puede ver qué proveedor usas, y Datapavan lo indica. Antes de que se configuren esas vías, como
+en los momentos posteriores al inicio de la parte de red, pregunta en su lugar al propio servidor DNS de Android, que
+usa tu DNS privado cuando está activado y, cuando Android no tiene ninguna red en la que preguntar, el servidor DNS de
+tu red en DNS sin cifrar. Datapavan lee un código QR sin el permiso de cámara: la propia app de cámara del teléfono
+toma la foto por él, o eliges una imagen.</p>
 <h2 id="permisos-y-para-qué-se-necesitan">Permisos y para qué se necesitan</h2>
 <div class="scroll" tabindex="0" role="region" aria-label="Política de privacidad"><table>
 <thead><tr><th>Permiso</th><th>Para qué se usa</th><th>Desde</th></tr></thead>

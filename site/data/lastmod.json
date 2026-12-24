@@ -237,7 +237,7 @@
  },
  "/ar/privacy/": {
   "date": "2026-12-24",
-  "sha256": "223a169ed093c02c389b85afd066818cbf322623bdd89212110b02426785fcbe"
+  "sha256": "32d73ce15dc885d1821bba6305788b7a8931fed6970e7b95654e08814b031912"
  },
  "/ar/what-apps-send/": {
   "date": "2026-12-23",
@@ -485,7 +485,7 @@
  },
  "/de/privacy/": {
   "date": "2026-12-24",
-  "sha256": "7c261ce1cc574aa0ed5ed2acf63f117f7777ad1bf3796fe8f277ecaf3d963aab"
+  "sha256": "9710cc5315d25c44316db27a62f2af38ad4d086301b1633e8610de97d35d9556"
  },
  "/de/what-apps-send/": {
   "date": "2026-12-23",
@@ -725,7 +725,7 @@
  },
  "/es/privacy/": {
   "date": "2026-12-24",
-  "sha256": "937c2a02428e17c877b2ff589cf74223103594391e131c279a6dd4667229679a"
+  "sha256": "e0cbc2191475454ffe4aaf704163ab8339855ccd0f5590a583809d7e77b5ed74"
  },
  "/es/what-apps-send/": {
   "date": "2026-12-23",
@@ -965,7 +965,7 @@
  },
  "/fa/privacy/": {
   "date": "2026-12-24",
-  "sha256": "d9409d42e633c17a74900e0c9857fe102920502abb7e23a10e11098c9187dc0a"
+  "sha256": "16380824157865437a847f71dddde83162653d82a62255bc192392d5eaffc7d8"
  },
  "/fa/what-apps-send/": {
   "date": "2026-12-23",
@@ -1205,7 +1205,7 @@
  },
  "/fr/privacy/": {
   "date": "2026-12-24",
-  "sha256": "32af20166030a53e8c2b071b5064885cfb09a5426c7a56a1c488355e60d3b985"
+  "sha256": "ce2f7ed6afc0ce68c6834e053194751feda40ec0dc4356d4efb4c160bc0e7705"
  },
  "/fr/what-apps-send/": {
   "date": "2026-12-23",
@@ -1629,7 +1629,7 @@
  },
  "/privacy/": {
   "date": "2026-12-24",
-  "sha256": "178cc6ec33172a27c5c9d678c1bbe8c462c50b2580ba04855c1f07daa6503079"
+  "sha256": "7c27915661b27b5b01455888b58c557fc756071f751143b94d5485dd317dfe55"
  },
  "/ru/": {
   "date": "2026-12-24",
@@ -1861,7 +1861,7 @@
  },
  "/ru/privacy/": {
   "date": "2026-12-24",
-  "sha256": "dd6539e65f66c110fc19fcc3c7bc77847058a6171daef182809dca8f43581379"
+  "sha256": "44cd38dac34803cb80a239390bb2118ccb98e3eeb1811605fa921d300d5df427"
  },
  "/ru/what-apps-send/": {
   "date": "2026-12-23",
@@ -2109,7 +2109,7 @@
  },
  "/zh/privacy/": {
   "date": "2026-12-24",
-  "sha256": "a19c33fa1d10fc40ac7020c151fd33d46434ae76e3cd6dd9abff038194d650d5"
+  "sha256": "e85b29688250e48f5e870a9b084f3691ba2dfb4dc4805dc12a0a53045ecdc38f"
  },
  "/zh/what-apps-send/": {
   "date": "2026-12-23",
