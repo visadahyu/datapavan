@@ -31,6 +31,16 @@ leaves every direct app without names.
    used.
 4. **The user's own choice stays.** A DoH or DoT resolver of the user's choice, and the strict setting, stay beside
    ODoH ("How it is built", points 6 and 7).
+5. **"Only Oblivious DoH", a switch, planned for 0.3.0** (the maintainer, 2026-12-24; not built). Off by default. As
+   built, a lookup that no ODoH pair answers goes on to ways whose operator sees both the address and the name ("How it is
+   built", point 6), so that names keep working where relays are blocked. With the switch on, the order ends with the pairs,
+   directly and through the user's tool, and a lookup they do not answer fails. The strict setting is less than this: it
+   leaves out the network's resolver alone. The switch says its cost beside it: where no relay answers, apps that go
+   directly get no names, and an answer takes longer than by the targets' own DoH. Before it is built, its plan settles:
+   what it means beside a resolver of the user's own; the lookups Android names no app for
+   ([ADR 0058](0058-lookups-android-names-no-app-for.md)), whose order asks the tool's path too and lets the tool's own
+   server names go in plain outside strict; the names of WireGuard endpoints; the fetches of the targets' keys, which show
+   a target the address but no name; and what the network screen says while names fail because of it.
 
 ## Open questions
 
