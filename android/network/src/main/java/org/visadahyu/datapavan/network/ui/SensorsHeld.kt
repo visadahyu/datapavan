@@ -25,13 +25,17 @@ internal class SensorsHeld(actions: SensorActions) {
     /** The log's number of changes at the last copy ([org.visadahyu.datapavan.network.sensors.SensorWatch.look]); null while the VPN is off. */
     private var changes: Long? = null
 
+    /** Whether something is wanted that no copy has: the first one, and what the phone says of an app anew. */
+    private var stale = true
+
     /** Whether the log is to be copied, its number being [changes] at [now]. */
-    fun wants(changes: Long?, now: Long): Boolean = view.phone.let { it.now == 0L || changes != this.changes || it.dayOf(now) != it.today }
+    fun wants(changes: Long?, now: Long): Boolean = stale || changes != this.changes || view.phone.let { it.dayOf(now) != it.today }
 
     /** A copy came, asked for after [clears] clears: [now] with its number [changes], both null while the VPN is off. */
     fun took(clears: Int, changes: Long?, now: SensorSnapshot?, phone: SensorUses.Phone, profile: Boolean) {
         if (clears != this.clears) return
         this.changes = changes
+        stale = false
         // The first copy a page gets says which uses it shows; one that begins from here on waits for a tap.
         val asked = view.asked?.let { if (now != null && it.upTo == Long.MAX_VALUE) it.copy(upTo = newest(now)) else it }
         state.value = view.copy(now = now, running = changes != null, phone = with(phone), profile = profile, asked = asked)
@@ -45,15 +49,18 @@ internal class SensorsHeld(actions: SensorActions) {
     fun drop() {
         clears++
         changes = null
+        stale = true
         state.value = SensorsView(asked = view.asked?.copy(upTo = Long.MAX_VALUE), days = view.days, actions = view.actions)
     }
 
     /** An app was installed, updated or removed: what the phone says of the apps is asked for again. */
     fun appsChanged() {
-        state.value = view.copy(phone = SensorUses.Phone(emptyMap(), view.phone.cameras, 0, view.phone.zone))
+        stale = true
     }
 
+    /** The page [asked] for opens, or closes; an app it is asked for may be in no list, and its name not read yet. */
     fun open(asked: SensorsAsked?) {
+        if (asked?.only.orEmpty().any { it !in view.phone.apps }) stale = true
         state.value = view.copy(asked = asked, day = null)
     }
 

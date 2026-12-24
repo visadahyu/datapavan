@@ -615,6 +615,45 @@ class NowUsesTest {
     }
 
     /**
+     * An app that is there for a piece begun in the call alone, as the phone's own dialer, is named by a use that has both its times no
+     * more; and one that has neither tells of no app that it was active, whichever piece began away from a call.
+     */
+    @Test
+    fun thePiecesBegunInACallLeaveNoNameAndNoReason() {
+        val phone = recorder()
+        phone.until("2026-12-22T08:00:00")
+        fun pieces(count: Int) = repeat(count) {
+            phone.record(17, sound(17))
+            phone.pass(minute - 200)
+            phone.record(17, null)
+            phone.pass(200)
+        }
+        pieces(5)
+        phone.service(DIALER, microphone)
+        phone.mode(IN_CALL)
+        pieces(5)
+        phone.mode(NORMAL)
+        phone.serviceStops(DIALER)
+        pieces(5)
+        phone.pass(5 * minute)
+        assertEquals(setOf(FIXTURE, DIALER), apps(phone.now().uses.single().inferred).toSet())
+        phone.pass(hour)
+        val whole = phone.now().uses.single()
+        assertEquals("fifteen minutes, by its recorder", listOf(FIXTURE) to 15 * minute - 200, apps(whole.inferred) to whole.lengthMs)
+        assertEquals(setOf(Reason.SERVICE_OF_SENSOR), whole.inferred.candidates.single().reasons)
+        phone.mode(IN_CALL)
+        pieces(5)
+        phone.mode(NORMAL)
+        pieces(10)
+        phone.mode(IN_CALL)
+        pieces(1)
+        phone.mode(NORMAL)
+        phone.until("2026-12-22T14:00:00")
+        val timeless = phone.now().beside.single().inferred.candidates.single()
+        assertEquals("from one call to another", FIXTURE to emptySet<Reason>(), timeless.app to timeless.reasons)
+    }
+
+    /**
      * A word on a call stands only where the call can lie anywhere in six hours or more: before, the use is left out; and one whose
      * own edge lies nearer than that to the page's is told without it.
      */
@@ -805,12 +844,16 @@ class NowUsesTest {
             if (!runsOn) phone.record(18, null)
             phone.pass(1_000)
             phone.camera("1", inUse = true)
+            phone.pass(3_000)
             val until = phone.wall to phone.elapsed
-            phone.pass(10 * minute)
+            phone.pass(20 * minute)
             if (!runsOn) phone.recordings().also { phone.camera("1", inUse = false) }
             phone.screen(true)
-            phone.pass(30 * minute)
-            fun held() = times(phone.watch).filterValues { it in from.first..until.first || it in from.second..until.second }.keys
+            phone.pass(20 * minute)
+            // Nor what is reckoned from it: ten minutes after its early end an edge is no longer its.
+            fun held() = times(phone.watch).filterValues { of ->
+                listOf(of, of - Called.LATE_MS).any { it in from.first..until.first || it in from.second..until.second }
+            }.keys
             assertTrue("$way: within the hour it is there", held().any { "view" in it || "held" in it })
             phone.pass(2 * hour)
             assertNotNull(phone.watch.look())

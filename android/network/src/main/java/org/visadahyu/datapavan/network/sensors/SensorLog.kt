@@ -168,7 +168,7 @@ internal class SensorLog(
     /** When the last call ended, by the time since the phone started, for as long as an edge may be near it. */
     private var callEnded: Long? = null
 
-    /** The phone's call as "Now" goes by it: the one that is up, or the last, for as long as an edge may be its. */
+    /** The phone's call as "Now" goes by it: the one that is up, or the last, which says no more when it was once its hour is over. */
     private var called: Called? = null
 
     /** Since when the phone rings, by its mode, for as long as it does: a call it becomes began then ([RING_MS]). */
@@ -252,8 +252,7 @@ internal class SensorLog(
     private fun followCall(now: Moment) {
         val last = called?.takeIf { it.up(now.elapsed) }
         if (call.now == InCall.NO) {
-            // One whose edges were its no longer, an app having held its mode on, leaves nothing beside its end.
-            if (last != null) last.ended = now.elapsed else if (called?.ended == null) called = null
+            last?.ended = now.elapsed
             return
         }
         val one = last ?: if (call.now == InCall.YES || called == null) Called() else return
@@ -527,12 +526,9 @@ internal class SensorLog(
             offCalls.clear()
             if (off?.until == null) offGone = true else offForgotten()
         }
-        called?.let {
-            if (gone(it)) {
-                it.forget()
-                call.forget()
-            }
-            if (it.ended != null && !it.touches(now.elapsed, Candidates.RECENT_MS)) called = null
+        called?.takeIf(gone)?.let {
+            it.forget()
+            call.forget()
         }
         if (any) changes++
     }

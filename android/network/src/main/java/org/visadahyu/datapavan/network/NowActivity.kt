@@ -415,9 +415,10 @@ class NowActivity : ComponentActivity() {
         val changes = withContext(worker) { watch?.look() }
         if (sensors.wants(changes, System.currentTimeMillis())) {
             val records = sensors.view.day?.records
+            val only = sensors.view.asked?.only.orEmpty()
             val (now, phone, profile) = withContext(worker) {
                 val now = if (changes == null) null else watch?.snapshot()
-                Triple(now, sensorFacts.of(now?.let(SensorUses::apps).orEmpty() + records?.let(SensorUses::apps).orEmpty()), Profile.on(this@NowActivity))
+                Triple(now, sensorFacts.of(now?.let(SensorUses::apps).orEmpty() + records?.let(SensorUses::apps).orEmpty() + only), Profile.on(this@NowActivity))
             }
             sensors.took(clears, changes.takeIf { now != null }, now, phone, profile)
         }

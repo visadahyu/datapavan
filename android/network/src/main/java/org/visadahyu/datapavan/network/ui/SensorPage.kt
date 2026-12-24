@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -261,13 +263,29 @@ private fun androidVersion(sdk: Int): Int = if (sdk <= Build.VERSION_CODES.Q) 10
 /** How many apps of a use's first group show before the user asks for the others; those of the second always do. */
 internal const val FIRST_APPS = 5
 
+/** In place of a kept day's index, for the last 24 hours. */
+private const val LAST_DAY = -1
+
+/** Where the uses begin among [parts], below what the top of the page always says: where a tap for another day leads. */
+internal fun usesFrom(parts: List<Part>): Int = parts.indexOfFirst { it is Part.Button && it.press == Press.WHAT_TO_DO } + 1
+
 /** The page [asked] for, over "Now" as an app's history is. */
 @Composable
 internal fun SensorPage(view: SensorsView, asked: SensorsAsked) {
     var open by rememberSaveable { mutableStateOf(false) }
     val parts = remember(view, asked, open) { sensorPage(view, asked, open) }
     val title = stringOf(Say(if (asked.kind == SensorKind.MICROPHONE) R.string.sensors_microphone else R.string.sensors_cameras), view)
+    // The days' buttons stand under and above uses of any number, so each leads to the day it asks for, not to wherever the last one ended.
+    val list = rememberLazyListState()
+    var day by rememberSaveable { mutableStateOf(asked.day ?: LAST_DAY) }
+    LaunchedEffect(asked.day) {
+        if (day != (asked.day ?: LAST_DAY)) {
+            day = asked.day ?: LAST_DAY
+            list.scrollToItem(usesFrom(parts))
+        }
+    }
     LazyColumn(
+        state = list,
         modifier = Modifier.safeDrawingPadding().testTag("sensor-page").semantics { paneTitle = title },
         contentPadding = PaddingValues(24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),

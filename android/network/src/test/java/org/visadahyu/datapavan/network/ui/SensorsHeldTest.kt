@@ -151,7 +151,26 @@ class SensorsHeldTest {
         assertEquals("the apps of both", setOf(FIXTURE, "a.b"), held.view.phone.apps.keys)
         assertFalse(held.second(bench))
         held.appsChanged()
+        assertEquals("till then the day's name stays right", bench.wall, held.view.phone.now)
         assertTrue(held.second(bench))
+        held.open(microphone.copy(only = setOf(FIXTURE)))
+        assertFalse("known already", held.second(bench))
+        held.open(microphone.copy(only = setOf("in.no.list")))
+        assertTrue("one in no list is asked for by its own page", held.second(bench))
+        assertFalse(held.second(bench))
+    }
+
+    /** A tap for another day leads to where that day begins, below the words that always stand at the top. */
+    @Test
+    fun aTapForAnotherDayLeadsToItsHeading() {
+        val view = SensorsView(days = listOf(20_000, 19_999), day = SensorDay(19_999))
+        val asked = microphone.copy(day = 1)
+        for (open in listOf(false, true)) {
+            val parts = sensorPage(view, asked, open)
+            val at = usesFrom(parts)
+            assertTrue(parts.subList(0, at).none { it is Part.Heading })
+            assertEquals(if (open) 3 else 0, parts.indexOfFirst { it is Part.Heading } - at)
+        }
     }
 
     /** In "Now" the section is one call, above the choice of the window and of the sort, and named by no app of the list. */

@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import org.visadahyu.datapavan.network.blocking.BlockingSettings
 import org.visadahyu.datapavan.network.chain.ChainSettings
 import org.visadahyu.datapavan.network.dns.DnsSettings
@@ -194,7 +195,7 @@ object NetworkProcess {
         Engine.nativeClearActivity()
         SensorWatch.current?.clear()
         NetworkVpnService.forgetStranger()
-        forgetsFlow.value++
+        forgetsFlow.update { it + 1 }
     }
 
     private val forgetsFlow = MutableStateFlow(0)
