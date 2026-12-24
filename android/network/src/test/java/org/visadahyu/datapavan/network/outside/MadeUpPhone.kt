@@ -35,7 +35,8 @@ internal class MadeUpPhone(var countsAtChanges: Boolean = true) {
     fun move(uid: Int, received: Long, sent: Long, by: Int? = uid) {
         val ways = Ways(received, sent)
         kernel.merge(mobile to uid, ways, Ways::plus)
-        if (up && by !in outside.outside) {
+        // An app's SDK sandbox, 10,000 above it, is left out with it.
+        if (up && by !in outside.outside && (by == null || by - 10_000 !in outside.outside)) {
             engine.merge(by, ways, Ways::plus)
             placed += sent
             if (interfacesCount) interfaces += sent

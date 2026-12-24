@@ -19,6 +19,7 @@ import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.Stretches
 import org.visadahyu.datapavan.network.outside.LeftOutLine
 import org.visadahyu.datapavan.network.outside.Ways
+import org.visadahyu.datapavan.ui.isolateLtr
 
 /** The words of what went outside the tunnel (BH4, DESIGN §13.3), as functions the JVM tests hold; what they show is below. */
 internal object OutsideWords {

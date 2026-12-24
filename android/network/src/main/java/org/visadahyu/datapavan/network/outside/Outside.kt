@@ -48,26 +48,20 @@ internal object Outside {
     @Volatile
     private var used = false
 
-    /** Raised by each [clear], so that a reading under way then says nothing after it. Under this object's lock, with [flow]. */
-    private var cleared = 0
+    /** Each [clear], so that a reading under way then says nothing after it; [flow] is set under its lock. */
+    private val clears = Clears()
 
     // The worker's alone.
     private var counts: AndroidCounts? = null
     private var ledger: Ledger? = null
     private var services: Set<Int>? = null
     private var waiting: ScheduledFuture<*>? = null
-    private var periodAt = 0L
-    private var clock = 0L
+    private val period = Period()
 
-    /** When "Now" last said that it is on the screen, and whether the ledger knows. */
-    @Volatile
-    private var lookedAt = 0L
-
-    @Volatile
-    private var shown = false
+    /** The looks of "Now", while it is on the screen. */
+    private val looks = Looks()
 
     private fun now() = SystemClock.elapsedRealtime()
-    private fun clock() = System.currentTimeMillis() - now()
 
     /** [task] on the worker, with the ledger, then the next reading's turn. */
     private fun post(context: Context, task: (Ledger) -> Unit) {
@@ -76,7 +70,7 @@ internal object Outside {
         worker.execute {
             if (counts == null) counts = AndroidCounts(app) { Counted.parse(Engine.nativeCounted()) }
             val here = ledger ?: Ledger(Process.myUid(), ::tell).also { ledger = it }
-            val of = synchronized(this) { cleared }
+            val of = clears.now()
             task(here)
             publish(of, here)
             pump(app, here)
@@ -86,8 +80,8 @@ internal object Outside {
     /** A stretch's sum is known, or will not be. */
     private fun tell(stretch: Any, ways: Ways?) = Stretches.moved(stretch as Stretches.Stretch, Stretches.Moved(ways))
 
-    private fun publish(of: Int, ledger: Ledger, access: Boolean = flow.value.access) = synchronized(this) {
-        if (of == cleared) flow.value = Told(access, ledger.told())
+    private fun publish(of: Int, ledger: Ledger, access: Boolean = flow.value.access) = clears.since(of) {
+        flow.value = Told(access, ledger.told())
     }
 
     private fun pump(context: Context, ledger: Ledger) {
@@ -98,34 +92,33 @@ internal object Outside {
 
     private fun read(context: Context, ledger: Ledger) {
         val counts = counts ?: return
-        if (shown && now() - lookedAt > LOOKS_MS) {
-            shown = false
-            ledger.show(false, now())
+        if (ledger.isShown && looks.left(now())) {
+            ledger.shown(null)
             return pump(context, ledger)
         }
-        val of = synchronized(this) { cleared }
+        val of = clears.now()
         if (Frozen.on) {
             ledger.drop()
-            return publish(of, ledger)
+            publish(of, ledger)
+            return
         }
-        // Another period, or a clock set so far that Android's counts, which it files by the clock, may be outside this one.
-        val moved = kotlin.math.abs(clock() - clock) > CLOCK_MS
-        if (!ledger.begun || moved || now() - periodAt > AndroidCounts.LASTS_MS) {
+        val wall = System.currentTimeMillis()
+        if (!ledger.begun || period.over(now(), wall)) {
             if (ledger.begun) ledger.lost(now())
-            counts.begin()
-            periodAt = now()
-            clock = clock()
+            period.begin(now(), wall)
         }
-        val reading = counts.read(ledger.wantsInterfaces, settled = ledger.closes)
+        // Said before it too: Android may answer the guided check with the count that this one is having made.
+        lastAsked = now()
+        val reading = counts.read(period, ledger.wantsInterfaces, settled = ledger.closes)
         lastAsked = now()
         if (ledger.hasLines) {
             ledger.services = services ?: counts.services().also { services = it }
             ledger.check(counts::uidOf)
         }
         // What was read before a clear is not for after it: the clear's own turn comes next.
-        if (synchronized(this) { of == cleared }) {
+        clears.since(of) {
             if (reading == null) ledger.lost(now()) else ledger.read(reading)
-            publish(of, ledger, access = reading != null)
+            flow.value = Told(access = reading != null, ledger.told())
         }
         pump(context, ledger)
     }
@@ -178,27 +171,20 @@ internal object Outside {
     /** "Now" is on the screen and goes on counting: called each second while it is. */
     fun looked(context: Context) {
         if (Frozen.on) return
-        lookedAt = now()
-        if (shown) return
-        shown = true
-        val at = lookedAt
-        post(context) { it.show(true, at) }
+        val at = now()
+        if (looks.look(at)) post(context) { it.shown(at) }
     }
 
     /**
-     * All that was read goes at once, as at a wipe, and at each screen-off and screen-on under ADR 0047's profile; what comes after
-     * begins once the screen is on ([goesOn]).
+     * All that was read goes at once, as at a wipe, and at each screen-off and screen-on under ADR 0047's profile, with the [engine]'s
+     * live view, whose count of what it carried this is compared with; what comes after begins once the screen is on ([goesOn]).
      */
-    fun clear(context: Context, goesOn: Boolean) {
-        if (!used) return
+    fun clear(context: Context, goesOn: Boolean, engine: () -> Unit) {
         val at = now()
-        synchronized(this) {
-            cleared++
+        clears.clear(engine) {
             flow.value = flow.value.copy(lines = flow.value.lines.map { LeftOutLine(it.uid, it.packages, at) })
         }
-        post(context) { it.clear(at, goesOn && !Frozen.on) }
+        if (!goesOn) looks.gone()
+        if (used) post(context) { it.clear(at, goesOn && !Frozen.on) }
     }
-
-    private const val LOOKS_MS = 5_000L
-    private const val CLOCK_MS = 12 * 60 * 60 * 1_000L
 }

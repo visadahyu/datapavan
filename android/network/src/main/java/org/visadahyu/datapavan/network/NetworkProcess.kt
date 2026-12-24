@@ -176,9 +176,7 @@ object NetworkProcess {
                 clear = {
                     // What the user did before the screen went off; a stretch while it was off is the phone's own, and stays.
                     if (off) Stretches.forget()
-                    Engine.nativeClearActivity()
-                    // After the engine's own count of what it carried went, which these are compared with (BH4).
-                    org.visadahyu.datapavan.network.outside.Outside.clear(context, goesOn = !off)
+                    org.visadahyu.datapavan.network.outside.Outside.clear(context, goesOn = !off, Engine::nativeClearActivity)
                     // The chain section's line of a stranger on the tool's port (E9) is the session's, as the view is.
                     NetworkVpnService.forgetStranger()
                 },
@@ -332,9 +330,8 @@ object NetworkProcess {
             NowActivity.wipe(context)
             if (kind.deletesLock) AppLock.of(context).wipe()
             if (kind.deletesPin) PanicPin.write(context, null)
-            Engine.nativeClearActivity()
+            org.visadahyu.datapavan.network.outside.Outside.clear(context, goesOn = false, Engine::nativeClearActivity)
             Stretches.forget()
-            org.visadahyu.datapavan.network.outside.Outside.clear(context, goesOn = false)
             NetworkVpnService.forgetStranger()
             context.getSystemService(NotificationManager::class.java)?.cancelAll()
             SensitiveCopy.forget(context)

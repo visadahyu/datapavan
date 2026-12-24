@@ -1,5 +1,7 @@
 package org.visadahyu.datapavan.network.outside
 
+import org.visadahyu.datapavan.network.proxy.ProxyChoice
+
 /**
  * What the running tunnel leaves outside: the apps the user left out, each package with the UID it had as the tunnel was
  * established ([leftOut]), and every UID left out, whoever chose it ([outside]). From what Android took ([TunnelSetup]), never
@@ -84,6 +86,8 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
 
     /** Whether anything was read that the next reading is compared with: until then its period may be another. */
     val begun: Boolean get() = proof.last != null
+
+    val isShown: Boolean get() = shown != null
 
     val hasLines: Boolean get() = lines.isNotEmpty()
 
@@ -188,6 +192,8 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
         stop = stop?.takeIf { it.until == null }?.let { Stop(it.at, it.carried, it.outside) }
         proof.forget()
         shownTries = 0
+        // The screen is off, or shows nothing more: "Now" says anew when it is back ([Looks.gone]).
+        if (!goesOn) shown = null
         lines = lines.map { Line(it.uid, it.packages, at) }
         proving = if (goesOn && lines.isNotEmpty()) Proving(at, network = false) else null
     }
@@ -216,10 +222,9 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
 
     // --- When to read -------------------------------------------------------------------------------------------------
 
-    /** "Now" shows the apps left out from [now] on, or no longer. */
-    fun show(on: Boolean, now: Long) {
-        if (on == (shown != null)) return
-        shown = if (on) now else null
+    /** "Now" came on the screen at [now], or came back to it; null: it left. */
+    fun shown(now: Long?) {
+        shown = now
         shownTries = 0
     }
 
@@ -300,11 +305,11 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
         val base = line.base
         if (base == null) {
             if (held.through >= line.at) {
-                line.base = Base(reading.of(line.uid), reading.began, held.counted.of(line.uid), ofServices(held.counted))
+                line.base = Base(ofApp(line.uid, reading::of), reading.began, ofApp(line.uid, held.counted::of), ofServices(held.counted))
             }
             return
         }
-        val moved = reading.of(line.uid) - base.counts
+        val moved = ofApp(line.uid, reading::of) - base.counts
         if (moved.received < 0 || moved.sent < 0) {
             line.base = null
             line.told = null
@@ -312,10 +317,13 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
             return
         }
         if (held.through <= base.from) return
-        val most = (moved - (reading.after.of(line.uid) - base.carried).floored()).floored()
+        val most = (moved - (ofApp(line.uid, reading.after::of) - base.carried).floored()).floored()
         val least = (most - (ofServices(reading.after) - base.services).floored()).floored()
         line.told = LeftOutLine(line.uid, line.packages, base.from, held.through, least, most)
     }
+
+    /** What [of] says of the app [uid], with its SDK sandbox, whose UID Android leaves out of the VPN with the app's. */
+    private fun ofApp(uid: Int, of: (Int) -> Ways): Ways = if (ProxyChoice.application(uid)) of(uid) + of(uid + SANDBOX) else of(uid)
 
     /** What the tunnel carried for those whose traffic Android may count under another app: its services, and nobody it named. */
     private fun ofServices(counted: Counted): Ways = counted.sum { it == null || !isApp(it) || it in services }
@@ -336,10 +344,11 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
 
         private const val TRIES = 4
         private const val SHOWN_TRIES = 4
-        private const val PER_USER = 100_000
+        private const val PER_USER = ProxyChoice.PER_USER_RANGE
         private const val FIRST_APP = 10_000
-        private const val FIRST_SANDBOX = 20_000
-        private const val LAST_SANDBOX = 29_999
+
+        /** How far above an app's UID its SDK sandbox's is ([ProxyChoice.appOf]). */
+        private const val SANDBOX = 10_000
 
         /**
          * Whether [uid] is an app's: not one of Android's own, nor below nought, as shared connections and removed apps are, which stay
@@ -348,7 +357,6 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
         fun isApp(uid: Int): Boolean = uid % PER_USER >= FIRST_APP
 
         /** Whether [uid], or the app whose SDK sandbox it is, is among [outside]: Android leaves both out together. */
-        fun isOutside(uid: Int, outside: Set<Int>): Boolean =
-            uid in outside || (uid % PER_USER in FIRST_SANDBOX..LAST_SANDBOX && uid - (FIRST_SANDBOX - FIRST_APP) in outside)
+        fun isOutside(uid: Int, outside: Set<Int>): Boolean = uid in outside || ProxyChoice.appOf(uid) in outside
     }
 }

@@ -21,28 +21,19 @@ import org.visadahyu.datapavan.audit.hasUsageAccess
 internal class AndroidCounts(private val context: Context, private val engine: () -> Counted) {
     private val stats = context.getSystemService(NetworkStatsManager::class.java)
     private val connectivity = context.getSystemService(ConnectivityManager::class.java)
-    private var from = 0L
 
     /**
-     * The period of the readings that follow: from a two-hour mark a day before now, since Android keeps its counts by two
-     * hours and spreads a late one over those before, to [PERIOD_MS] later, so that no reading ends inside it.
-     */
-    fun begin(now: Long = System.currentTimeMillis()) {
-        from = Math.floorDiv(now - DAY_MS, BUCKET_MS) * BUCKET_MS
-    }
-
-    /**
-     * One reading; null without usage access, asked before and after: without it Android answers with Datapavan's own count
+     * One reading of [period]; null without usage access, asked before and after: without it Android answers with Datapavan's own count
      * alone, as if every other app had gone. With [interfaces], what Android counted as sent on the VPN's interfaces too, no older
      * than the engine's own count where [settled].
      */
-    fun read(interfaces: Boolean, settled: Boolean): Reading? {
+    fun read(period: Period, interfaces: Boolean, settled: Boolean): Reading? {
         if (stats == null || !hasUsageAccess(context)) return null
         val mobileFirst = onMobile()
         val before = engine()
         val began = SystemClock.elapsedRealtime()
         val order = if (mobileFirst) listOf(MOBILE, WIFI) else listOf(WIFI, MOBILE)
-        val counts = order.associateWith { summary(it) ?: return null }
+        val counts = order.associateWith { summary(it, period) ?: return null }
         val ended = SystemClock.elapsedRealtime()
         val after = engine()
         if (!hasUsageAccess(context)) return null
@@ -57,9 +48,9 @@ internal class AndroidCounts(private val context: Context, private val engine: (
     }
 
     /** Each UID's bytes over one kind of network; a null subscriber ID asks for all SIMs together. Null where Android gave none. */
-    private fun summary(type: Int): Map<Int, Ways>? = try {
+    private fun summary(type: Int, period: Period): Map<Int, Ways>? = try {
         @Suppress("DEPRECATION") // The network types are the documented arguments of querySummary.
-        stats?.querySummary(type, null, from, from + PERIOD_MS)?.use { buckets ->
+        stats?.querySummary(type, null, period.from, period.to)?.use { buckets ->
             val totals = HashMap<Int, Ways>()
             val bucket = NetworkStats.Bucket()
             while (buckets.getNextBucket(bucket)) {
@@ -103,14 +94,7 @@ internal class AndroidCounts(private val context: Context, private val engine: (
         null
     }
 
-    companion object {
-        private const val DAY_MS = 24 * 60 * 60 * 1_000L
-        private const val BUCKET_MS = 2 * 60 * 60 * 1_000L
-
-        /** How long the readings of one period may go on, and how long before its end they begin anew. */
-        const val PERIOD_MS = 60 * DAY_MS
-        const val LASTS_MS = 50 * DAY_MS
-
+    private companion object {
         private const val CACHED_MS = 1_100L
         private const val INTERFACES = 16
 

@@ -251,7 +251,7 @@ class LedgerTest {
         assertNull("nothing is said before it is proven", line.most)
         phone.pass(3_600_000) { phone.move(VIDEO, 1_000, 100) }
         assertEquals("nothing reads while \"Now\" is not on the screen", at, line.from)
-        ledger.show(true, phone.now)
+        ledger.shown(phone.now)
         phone.pass(20_000) { phone.move(VIDEO, 1_000, 100) }
         val told = line
         val most = told.most!!
@@ -265,7 +265,7 @@ class LedgerTest {
     fun whileAnotherAppGoesOnAskingNoEndIsProven() {
         phone.start(VIDEO_OUT)
         phone.pass(60_000, life)
-        ledger.show(true, phone.now)
+        ledger.shown(phone.now)
         phone.countsAtChanges = false
         // A data meter that asks every five seconds: Android goes on with an old count.
         phone.pass(600_000) {
@@ -278,7 +278,7 @@ class LedgerTest {
     @Test
     fun noTrafficIsSaidOnlyBetweenProvenEnds() {
         phone.start(VIDEO_OUT)
-        ledger.show(true, phone.now)
+        ledger.shown(phone.now)
         phone.pass(60_000, life)
         assertEquals(Ways(), line.most)
         assertTrue(line.to!! > line.from)
@@ -289,7 +289,7 @@ class LedgerTest {
         phone.start()
         phone.pass(30_000) { phone.move(VIDEO, 5_000_000, 100_000) }
         phone.change(VIDEO_OUT)
-        ledger.show(true, phone.now)
+        ledger.shown(phone.now)
         phone.pass(60_000) { phone.move(VIDEO, 1_000, 10) }
         assertTrue("${line.most}", line.most!!.received <= 60_000 && line.most!!.sent <= 600)
         // Taken back, it has no line; the other goes on through the setup.
@@ -306,7 +306,7 @@ class LedgerTest {
     fun anOldCountIsNoBeginning() {
         phone.countsAtChanges = false
         phone.start(LeftOutside(mapOf(MAIL_APP to MAIL), setOf(MAIL)))
-        ledger.show(true, phone.now)
+        ledger.shown(phone.now)
         phone.pass(60_000, life)
         phone.askedByAnother()
         phone.move(VIDEO, 50_000_000, 0, by = DOWNLOADS)
@@ -322,7 +322,7 @@ class LedgerTest {
         phone.start()
         phone.pass(20_000) { phone.move(VIDEO, 5_000_000, 0) }
         phone.change(VIDEO_OUT)
-        ledger.show(true, phone.now)
+        ledger.shown(phone.now)
         phone.pass(120_000, life)
         assertEquals("the last second's 5 MB went through the tunnel", Ways(), line.most)
     }
@@ -332,7 +332,7 @@ class LedgerTest {
         for (by in listOf(1_051, null)) {
             val phone = MadeUpPhone()
             phone.start(VIDEO_OUT)
-            phone.ledger.show(true, phone.now)
+            phone.ledger.shown(phone.now)
             phone.pass(60_000) { phone.move(MAIL, 40, 10) }
             phone.pass(60_000) {
                 phone.move(VIDEO, 100_000, 0)
@@ -345,7 +345,7 @@ class LedgerTest {
     @Test
     fun aDownloadThatAndroidMadeForItGivesTwoBounds() {
         phone.start(VIDEO_OUT)
-        ledger.show(true, phone.now)
+        ledger.shown(phone.now)
         phone.pass(20_000, life)
         // Android's download provider is inside, and Android counts for the app that asked.
         phone.pass(60_000) {
@@ -361,12 +361,26 @@ class LedgerTest {
         assertFalse(LeftOutLine(VIDEO, listOf(VIDEO_APP), 0, 1, Ways(94, 50), Ways(100, 50)).one)
     }
 
+    /** An app's SDK sandbox has a UID of its own, 10,000 above, which Android leaves out of the VPN with the app's. */
+    @Test
+    fun whatItsSdkSandboxMovedIsTheApps() {
+        phone.start(VIDEO_OUT)
+        ledger.shown(phone.now)
+        phone.pass(60_000) { phone.move(VIDEO, 1_000, 100) }
+        val before = line.most!!
+        phone.move(VIDEO + 10_000, 5_000_000, 70_000)
+        phone.pass(61_000) { phone.move(VIDEO, 1_000, 100) }
+        val more = line.most!! - before
+        assertTrue("$more", more.received in 5_000_000..5_070_000 && more.sent in 70_000..77_000)
+        assertTrue("one number: $line", line.one)
+    }
+
     @Test
     fun aHoldAndAnAppInstalledAnewHaveNoLine() {
         phone.start(LeftOutside())
         assertEquals(emptyList<LeftOutLine>(), ledger.told())
         phone.change(VIDEO_OUT)
-        ledger.show(true, phone.now)
+        ledger.shown(phone.now)
         phone.pass(60_000, life)
         assertEquals(1, ledger.told().size)
         // Installed anew it has another UID, which is inside the running tunnel.
@@ -379,7 +393,7 @@ class LedgerTest {
     fun ofTwoAppsThatShareAUidTheOneInstalledAnewGoes() {
         phone.installed["player"] = VIDEO
         phone.start(LeftOutside(mapOf(VIDEO_APP to VIDEO, "player" to VIDEO), setOf(VIDEO)))
-        ledger.show(true, phone.now)
+        ledger.shown(phone.now)
         phone.pass(40_000) { phone.move(VIDEO, 1_000, 0) }
         assertEquals(listOf("player", VIDEO_APP), line.packages)
         phone.installed["player"] = 10_300
@@ -400,7 +414,7 @@ class LedgerTest {
     @Test
     fun aCountThatFallsBeginsAnew() {
         phone.start(VIDEO_OUT)
-        ledger.show(true, phone.now)
+        ledger.shown(phone.now)
         phone.pass(40_000) { phone.move(VIDEO, 1_000, 0) }
         val from = line.from
         phone.move(VIDEO, -50_000, 0)
@@ -415,7 +429,7 @@ class LedgerTest {
     @Test
     fun withoutUsageAccessNothingIsSaidAndAfterItAllBeginsAnew() {
         phone.start(VIDEO_OUT)
-        ledger.show(true, phone.now)
+        ledger.shown(phone.now)
         phone.pass(60_000) { phone.move(VIDEO, 1_000, 0) }
         assertNotNull(line.most)
         phone.access = false
@@ -443,18 +457,18 @@ class LedgerTest {
     @Test
     fun aClearLeavesNothingOfBeforeIt() {
         phone.start(VIDEO_OUT)
-        ledger.show(true, phone.now)
+        ledger.shown(phone.now)
         phone.pass(60_000) { phone.move(VIDEO, 1_000_000, 1_000_000) }
         ledger.clear(phone.now, goesOn = false)
         assertNull(line.most)
-        ledger.show(false, phone.now)
+        // "Now" was on the screen as it went off, and nobody says that it left.
         val asked = phone.readings
         phone.pass(3_600_000) { phone.move(VIDEO, 1_000_000, 0) }
         assertEquals("nothing is read while the screen is off", asked, phone.readings)
         // The screen comes on: what is said is of this session, though Android's last count was made long before.
         val on = phone.now
         ledger.clear(on, goesOn = true)
-        ledger.show(true, on)
+        ledger.shown(on)
         phone.pass(60_000) { phone.move(VIDEO, 1_000, 10) }
         val told = line
         assertTrue("$told", told.from >= on && told.most!!.received <= 60_000 && told.most.sent <= 600)
@@ -483,7 +497,7 @@ class LedgerTest {
     @Test
     fun aTunnelThatLeavesNobodyOutAsksNothing() {
         phone.start()
-        ledger.show(true, phone.now)
+        ledger.shown(phone.now)
         phone.pass(3_600_000, life)
         assertEquals(0, phone.readings)
         phone.stop()
@@ -496,11 +510,11 @@ class LedgerTest {
         phone.start(VIDEO_OUT)
         phone.pass(120_000, life)
         assertTrue("${phone.readings}", phone.readings in 2..4)
-        ledger.show(true, phone.now)
+        ledger.shown(phone.now)
         val before = phone.readings
         phone.pass(3_600_000, life)
         assertTrue("${phone.readings - before}", phone.readings - before in 59..64)
-        ledger.show(false, phone.now)
+        ledger.shown(null)
         val after = phone.readings
         phone.pass(3_600_000, life)
         assertEquals(after, phone.readings)

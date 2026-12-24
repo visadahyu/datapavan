@@ -24,6 +24,7 @@ internal object NetworkPartCounts {
         val running = context.getSystemService(ActivityManager::class.java)?.runningAppProcesses.orEmpty()
             .any { it.processName == context.packageName + ":network" }
         val ask = Intent(Profile.ACTION_COUNTED).setClassName(context, Profile.NETWORK_RECEIVER).setPackage(context.packageName)
+            .addFlags(Intent.FLAG_RECEIVER_FOREGROUND) // The user waits for the check: not behind the phone's other broadcasts.
         if (!running || context.packageManager.queryBroadcastReceivers(ask, 0).isEmpty()) return null
         return withTimeoutOrNull(ANSWER_MS) {
             suspendCancellableCoroutine { waiting ->
