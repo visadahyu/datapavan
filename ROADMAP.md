@@ -154,8 +154,8 @@ time, and every release costs an offline signing session and texts reviewed in e
    A public transparency log of the releases (Sigsum, [ADR 0043](docs/decisions/0043-release-integrity-and-repository-controls.md))
    is not in 0.2.0 either: it comes with 0.3.0, under an ADR that adds checking its proofs in the app and a monitor of
    the log (the maintainer's decision D3 of W9's part 4, 2026-11-30).
-2. **Datapavan Basic and Advanced 0.2.2, a small update** (the maintainer, 2026-12-23), whose changes
-   [CHANGELOG.md](CHANGELOG.md) lists. It repairs four weaknesses of Advanced 0.2.1. In Advanced, the tunnel also comes
+2. **Datapavan Basic and Advanced 0.2.2, a small update** (the maintainer, 2026-12-23), published on 2026-12-26,
+   whose changes [CHANGELOG.md](CHANGELOG.md) lists. It repairs four weaknesses of Advanced 0.2.1. In Advanced, the tunnel also comes
    back after its process died or after an update, an update's fault of Android's is passed by, Android 10's lost
    descriptors are counted ([ADR 0066](docs/decisions/0066-android-10s-lost-descriptors.md)), a clear forgets the names it
    left, and names are answered faster where a way of encrypted DNS is down; in both editions, what the phone's own
@@ -245,7 +245,7 @@ is planned for the offline session that signs 0.2.2. Code transparency for Basic
 0057](docs/decisions/0057-code-transparency-on-google-play.md), accepted by the maintainer on 2026-12-09): its key was
 made offline on 2026-12-08, and its certificate is published. Datapavan Basic has been on Google Play's closed test
 since 2026-11-30, 0.1.3-ct1 first and 0.2.0-ct2 from 2026-12-09, whose bundle carries the code transparency file;
-Basic 0.2.2 comes to Google Play after the open channels ([CHANNELS.md](docs/CHANNELS.md)). What the phone's own
+Basic 0.2.2, out on the open channels, comes to Google Play later ([CHANNELS.md](docs/CHANNELS.md)). What the phone's own
 software installed, what the SIM and the operator can do, and guidance on SMS login codes, planned for Basic and
 Advanced 0.2.0 and 0.2.1 but not in either, are decided in [ADR 0050](docs/decisions/0050-operators-and-sim-cards.md)
 (see "Mobile operators and SIM cards" below). Where the work on suspect apps runs: normal work stays on the
@@ -272,8 +272,8 @@ records: ADR 0060, 0.3.0's, on silence, calls and the grant's reach, and [ADR
 0050](docs/decisions/0050-operators-and-sim-cards.md), 0.2.2's, on when an app is said to be installed by the phone's
 own software. That finding is built, its rule held against what Android 10 to 16 record of 19 kinds of install ([the
 record](docs/spikes/2026-12-bh10-install-sources.md)); the SIM's operator, the page "Your number and your SIM" and
-Advanced's marks are built too. All of it is in 0.2.2, whose version was set on 2026-12-24, dated 2026-12-26; its
-signing and its publication follow. On 2026-12-23 the maintainer accepted [ADR
+Advanced's marks are built too. All of it is in 0.2.2, whose version was set on 2026-12-24 and which was published
+on 2026-12-26, both editions as previews. On 2026-12-23 the maintainer accepted [ADR
 0066](docs/decisions/0066-android-10s-lost-descriptors.md), on what is still asked of an Android 10 that loses
 descriptors.
 
@@ -355,7 +355,7 @@ and SMS permissions without asking, and makers and operators can install apps in
 phone number receives its SMS login codes. No app without system privileges can see a SIM's applets or what it
 does, and Datapavan says so.
 
-The first two items below were planned for 0.2.0 and are not in it; they come with 0.2.2.
+The first two items below were planned for 0.2.0 and are not in it; they came with 0.2.2.
 
 - **Datapavan Basic 0.2.2:** the apps installed by the phone's own software, with the installer, the package that
   actually ran the install and the date, as their own finding, in place of "Not from a known app store",
