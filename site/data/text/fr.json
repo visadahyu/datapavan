@@ -427,7 +427,7 @@
   ],
   [
    "Bloque-t-il quelque chose ?",
-   "Datapavan Basic, non : vous faites chaque changement dans les paramètres d’Android. Datapavan Advanced peut bloquer les hôtes des traceurs connus ; c’est désactivé jusqu’à ce que vous l’activiez, et annulable d’un seul appui. Un blocage plus complet est prévu pour la v0.3."
+   "Datapavan Basic, non : vous faites chaque changement dans les paramètres d’Android. Datapavan Advanced peut bloquer les hôtes des traceurs connus ; c’est désactivé jusqu’à ce que vous l’activiez, et annulable d’un seul appui. Un blocage plus complet est prévu après la 0.3.0."
   ],
   [
    "Pourquoi demande-t-il l’accès aux données d’utilisation ?",
@@ -647,6 +647,10 @@
    "Si une ligne est fausse ou dépassée, ou si vous développez l’une de ces applis, [dites-le-nous]({repo}/blob/main/data/CORRECTIONS.md)."
   ],
   "comma": ","
+ },
+ "number": {
+  "desc": "Ce que prouve un code par SMS et que mettre à sa place, la deuxième étape de chaque messagerie, un code PIN pour votre SIM, et ce que peuvent et ne peuvent pas faire un opérateur et une SIM.",
+  "sources": "Sources :"
  },
  "genuine_link": "Les certificats auxquels il les compare, appli par appli",
  "compare_link": "Outil par outil : Datapavan à côté de cinq autres",

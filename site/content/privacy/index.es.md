@@ -5,16 +5,23 @@ title: "Política de privacidad"
 Esta es una traducción. El [texto en inglés](https://datapavan.org/privacy/) es el que se aplica.
 
 - **Vigente desde:** 2026-11-07
-- **Actualización:** 2026-12-09, con las líneas de Datapavan Advanced para la 0.2.0, que aún no se ha publicado, lo que
-  la auditoría lee sobre la identidad del teléfono (ADR 0056), la pregunta que ambas ediciones hacen primero (ADR 0047),
-  las señales sobre la propia copia de Datapavan, con las capturas y grabaciones de pantalla de las que Android le avisa
-  (ADR 0040), y las notificaciones y los permisos de red de Advanced; y 2026-12-15, con lo que la 0.2.2 trae a ambas
-  ediciones (ADR 0060, 0061 y 0062): el registro de sensores, el permiso por USB, los recuentos por tipo de destino, la
-  línea base y sus marcas, y las pruebas del registro de transparencia; y 2026-12-19, con el último uso del portapapeles
-  de cada app, tal como lo registra Android, mediante el mismo permiso (ADR 0060); y 2026-12-21, con lo que el registro
-  de sensores cuenta como llamada: solo las llamadas propias de tu teléfono (ADR 0060); y 2026-12-22, con lo que
-  significa la hora de un último uso, cuándo nombra Datapavan Advanced la app que usó el micrófono o una cámara, y lo
-  que el permiso concedido por USB puede abrir a una app hecha para ello; Datapavan no lo es (ADR 0060)
+- **Actualización:** 2026-12-09, con las líneas de Datapavan Advanced para la 0.2.0, lo
+  que la auditoría lee sobre la identidad del teléfono (ADR 0056), la pregunta que ambas ediciones hacen primero (ADR
+  0047), las señales sobre la propia copia de Datapavan, con las capturas y grabaciones de pantalla de las que Android
+  le avisa (ADR 0040), y las notificaciones y los permisos de red de Advanced; y 2026-12-15, con lo que la 0.3.0 trae
+  a ambas ediciones (ADR 0060, 0061 y 0062): el registro de sensores, el permiso por USB, los recuentos por tipo de
+  destino, la línea base y sus marcas, y las pruebas del registro de transparencia; y 2026-12-19, con el último uso
+  del portapapeles de cada app, tal como lo registra Android, mediante el mismo permiso (ADR 0060); y 2026-12-21, con
+  lo que el registro de sensores cuenta como llamada: solo las llamadas propias de tu teléfono (ADR 0060); y
+  2026-12-22, con lo que significa la hora de un último uso, cuándo nombra Datapavan Advanced la app que usó el
+  micrófono o una cámara, y lo que el permiso concedido por USB puede abrir a una app hecha para ello; Datapavan no lo
+  es (ADR 0060); y 2026-12-23, con el número de la versión que trae lo que abajo está marcado «desde la 0.3.0»,
+  llamada aquí 0.2.2 hasta ese día: la 0.2.2 es ahora una actualización más pequeña que llega primero y no tiene nada
+  de eso; y 2026-12-24, con lo que esa actualización cambia en Datapavan Advanced: cuándo se obtiene la clave de un
+  servidor DNS, qué nombres pueden no ir por las vías cifradas, qué dice el resumen de los datos enviados sin nombre
+  de app, qué parte de ellos pasa por tu configuración de WireGuard predeterminada, qué cambia en Android 10, qué
+  queda en memoria después de «Borrar todo ahora», y sus nuevos avisos; y, en ambas ediciones, qué se pregunta sobre
+  la SIM del teléfono
 - **Responsable:** el mantenedor de Datapavan (mehdashti), hasta que se constituya la Fundación Visadahyu
 
 **Datapavan no recopila ningún dato sobre ti.**
@@ -43,7 +50,7 @@ Esta es una traducción. El [texto en inglés](https://datapavan.org/privacy/) e
   cambia cómo se ejecutan las apps, y cuántas capturas de sus pantallas le dijo Android que se hicieron desde que se
   inició. Se muestran en la página «¿Es auténtica esta copia?», nunca se guardan en el disco y nunca se envían.
 
-- **Las pruebas del registro de transparencia que importaste** (desde la 0.2.2): cada una dice que un archivo que
+- **Las pruebas del registro de transparencia que importaste** (desde la 0.3.0): cada una dice que un archivo que
   Datapavan publicó, como una de sus apps o un paquete de datos, está en un registro público de sus versiones. Datapavan
   lee su propia app instalada y la de la otra edición, donde esté instalada, para compararlas con las pruebas, y no
   guarda ningún resultado; una prueba solo dice qué versión está instalada, algo que el teléfono muestra de todos modos,
@@ -54,17 +61,25 @@ se envía. Cualquiera que pueda abrir Datapavan en tu teléfono desbloqueado pue
 ver el resto de la app.
 
 **«No guardar nada en este teléfono»** (en los ajustes de cada edición). Cada edición pregunta primero si otra persona
-podría revisar este teléfono, sobre tu situación y nunca sobre dónde estás: «Sí» y «No lo tengo claro» lo activan, «No» lo
-deja desactivado. No se lee nada del teléfono, como su ubicación, su SIM o su idioma, para adivinar la respuesta.
-Datapavan Basic no comprueba nada antes de que respondas, para no guardar nada antes de que hayas elegido; hasta que
-respondas, Datapavan Advanced actúa como si estuviera activado. Con él activado, el registro del plan, la revisión de
-sensores y los resultados del análisis se guardan solo en memoria, y desaparecen cuando se apaga la pantalla o la app se
-detiene; en Advanced, el registro de conexiones no guarda nada, el lugar donde se encontró tu herramienta se vuelve a
-buscar en cada inicio, y las apps y herramientas que elegiste ver una por una se guardan solo en memoria, hasta que se
-apaga la pantalla. Al activarlo se borra lo que no habría guardado. Guarda un pequeño archivo propio que indica si está
-activado, que también puede ver cualquiera que abra los ajustes. Con él activado, «Borrar todo ahora» borra todo lo que
-guarda Datapavan excepto ese interruptor, tus ajustes de apariencia e idioma, los paquetes de datos y la app de pánico
-que conectaste, en ambas ediciones; en Advanced también conserva el código propio de Advanced.
+podría revisar este teléfono, sobre tu situación y nunca sobre dónde estás: «Sí» y «No lo tengo claro» lo activan,
+«No» lo deja desactivado. No se lee nada del teléfono, como su ubicación, su SIM o su idioma, para adivinar la
+respuesta. Datapavan Basic no comprueba nada antes de que respondas, para no guardar nada antes de que hayas elegido;
+hasta que respondas, Datapavan Advanced actúa como si estuviera activado. Con él activado, el registro del plan, la
+revisión de sensores y los resultados del análisis se guardan solo en memoria, y desaparecen cuando se apaga la
+pantalla o la app se detiene (desde Android 14, si Datapavan está en segundo plano, quizá solo cuando vuelvas a
+abrirlo o Android lo cierre, lo que puede ser horas después); en Advanced, el registro de conexiones no guarda nada,
+el lugar donde se encontró tu herramienta se vuelve a buscar en cada inicio, y las apps y herramientas que elegiste
+ver una por una se guardan solo en memoria, hasta que se apaga la pantalla. Al activarlo se borra lo que no habría
+guardado. Guarda un pequeño archivo propio que indica si está activado, que también puede ver cualquiera que abra los
+ajustes. Con él activado, «Borrar todo ahora» borra todo lo que guarda Datapavan excepto ese interruptor, tus ajustes
+de apariencia e idioma, los paquetes de datos y la app de pánico que conectaste, en ambas ediciones; en Advanced
+también conserva el código propio de Advanced. Mientras la VPN de Advanced está activa, lo que necesita para seguir
+como antes queda en memoria hasta que la VPN se detenga, para que entretanto ninguna app salga directamente: desactiva
+la VPN para borrar también eso. Incluye qué apps pasan por tu herramienta o por una configuración de WireGuard y
+cuáles dejaste fuera, tu herramienta con su contraseña, el servidor DNS y los proxies que elegiste, y los ajustes del
+bloqueo de rastreadores con los resultados del análisis. Android guarda una copia de ello en su propia memoria, por si
+termina el proceso de Datapavan; en la copia no hay ninguna configuración de WireGuard. Nada de ello se escribe en el
+almacenamiento.
 
 **Una app de pánico que conectes,** como Ripple: Datapavan guarda su nombre de paquete, la huella digital de su
 certificado de firma y lo que debe hacer su señal, para distinguirla de cualquier otra app. La parte de Datapavan que
@@ -77,15 +92,18 @@ rápidos de Android.
 **Lo que la auditoría lee sobre el teléfono, y no guarda en ningún sitio.** Cada auditoría pide al hardware seguro del
 teléfono una declaración firmada del estado del bootloader y del parche de seguridad y, desde Android 12 en los
 teléfonos que la ofrecen, del fabricante y el modelo con los que se configuró el teléfono en fábrica. Compara estos
-datos con lo que declara el sistema y, cuando el hardware indica que el bootloader está desbloqueado o que el sistema no
-está verificado, la compilación de la parte del sistema con la de la parte del proveedor, y lee si las opciones para
-desarrolladores y la depuración están activadas.
-Datapavan nunca pide a Android el IMEI ni el número de serie del teléfono, que Android no le da. La declaración del
-hardware puede llevar un número del propio hardware seguro; Datapavan lo comprueba y no guarda nada de él. Nada de esto
-se guarda ni se envía: cada auditoría lo vuelve a leer.
+datos con lo que declara el sistema y, cuando el hardware indica que el bootloader está desbloqueado o que el sistema
+no está verificado, la compilación de la parte del sistema con la de la parte del proveedor, y lee si las opciones
+para desarrolladores y la depuración están activadas. Cuando abres la lista de apps que instaló el software del
+teléfono, Datapavan pregunta a Android, sin ningún permiso, si se puede leer la SIM predeterminada del teléfono, el
+nombre, los códigos y el país de su operador, si esta da a Datapavan privilegios especiales (carrier privileges), y si
+el modo avión está activado. Nunca pide tu número de teléfono ni los números propios de la SIM. Datapavan nunca pide a
+Android el IMEI ni el número de serie del teléfono, que Android no le da. La declaración del hardware puede llevar un
+número del propio hardware seguro; Datapavan lo comprueba y no guarda nada de él. Nada de esto se guarda ni se envía:
+cada auditoría lo vuelve a leer, y la SIM se lee de nuevo cada vez que esa lista la muestra.
 
 **El registro de Android del último uso que cada app hizo del micrófono y las cámaras, y del portapapeles** (desde la
-0.2.2, solo si lo concedes): si concedes a Datapavan el permiso `GET_APP_OPS_STATS` una vez por USB desde una
+0.3.0, solo si lo concedes): si concedes a Datapavan el permiso `GET_APP_OPS_STATS` una vez por USB desde una
 computadora, con su guía, la página de cada app muestra cuándo usó esa app por última vez el micrófono o una cámara, tal
 como lo registró Android (desde Android 11, cuándo empezó ese uso; en Android 10, cuándo terminó), y Datapavan Advanced
 nombra la app que usó el micrófono o una cámara solo cuando el registro de Android descarta todas las demás. La página
@@ -147,27 +165,30 @@ Android no muestran ningún registro. Datapavan Basic de Google Play no lo pide.
   conectó y su nombre, y marcada como hecha a través de ese proxy. Su entrada nunca guarda la dirección del proxy, su
   respuesta ni por qué se usó el proxy.
 - **El tráfico reciente de cada app, para la vista «Now»,** solo en memoria. Desaparece cuando el firewall se detiene.
-  Dónde está el proxy propio de una app (su dirección, su nombre y su red y, para el proxy de una app de mensajería, el
-  nombre que envió su conexión) se muestra allí, solo en memoria, mientras la conexión está abierta y durante los diez
-  minutos posteriores a que termine, diga lo que diga «Registrar adónde se conectan las apps a través de tu herramienta,
-  WireGuard o un proxy». Lo mismo ocurre con adónde se conecta una herramienta para eludir bloqueos, por su cuenta o
-  para las apps que la usan, entre ellas las que envías a través de ella: sus servidores, sus puentes y los lugares a los
-  que llega directamente para esas apps. Cualquiera que abra «Now» en ese tiempo puede verlos. Adónde pidió la app al
-  proxy que fuera se muestra solo
-  mientras ese interruptor está activado, o para una app que elegiste registrar así. «Now» también muestra el proxy configurado en los propios ajustes de Android, mientras haya uno configurado, y si Datapavan envía apps
-  a través del proxy propio de tu red. Lo que Datapavan averigua de ese proxy, como si ahora va primero o si pidió una
-  contraseña, se queda solo en memoria. Para distinguir las conexiones propias de Telegram, WhatsApp y Signal de las de
-  sus proxies, también anota en memoria, hasta que el firewall se detiene (y a través de los propios reinicios del
-  túnel, que se lo traspasan): cuándo se conectó cada una por última vez a la red de su desarrollador, lo que cuenta
-  durante diez minutos; los nombres que Telegram y WhatsApp buscaron a través de Datapavan, como hashes que no se pueden
-  revertir, cada uno durante una hora; y cuándo llegó Signal por última vez al servidor de un pago o de un registro de
-  depuración, lo que cuenta durante diez minutos. Nada de ello se escribe en ningún sitio.
-  Con el bloqueo de rastreadores activado, también cuenta en memoria cuántas búsquedas y conexiones detuvo el bloqueo
-  para cada app y rastreador, y desde cuándo. Desde la 0.2.2 también cuenta en memoria, para cada app, sus paquetes de
+  Dónde está el proxy propio de una app (su dirección, su nombre y su red y, para el proxy de una app de mensajería,
+  el nombre que envió su conexión) se muestra allí, solo en memoria, mientras la conexión está abierta y durante los
+  diez minutos posteriores a que termine, diga lo que diga «Registrar adónde se conectan las apps a través de tu
+  herramienta, WireGuard o un proxy». Lo mismo ocurre con adónde se conecta una herramienta para eludir bloqueos, por
+  su cuenta o para las apps que la usan, entre ellas las que envías a través de ella: sus servidores, sus puentes y
+  los lugares a los que llega directamente para esas apps. Cualquiera que abra «Now» en ese tiempo puede verlos.
+  Adónde pidió la app al proxy que fuera se muestra solo mientras ese interruptor está activado, o para una app que
+  elegiste registrar así. «Now» también muestra el proxy configurado en los propios ajustes de Android, mientras haya
+  uno configurado, y si Datapavan envía apps a través del proxy propio de tu red. Lo que Datapavan averigua de ese
+  proxy, como si ahora va primero o si pidió una contraseña, se queda solo en memoria. Para distinguir las conexiones
+  propias de Telegram, WhatsApp y Signal de las de sus proxies, también anota en memoria, hasta que el firewall se
+  detiene (y a través de los propios reinicios del túnel, que se lo traspasan): cuándo se conectó cada una por última
+  vez a la red de su desarrollador, lo que cuenta durante diez minutos; los nombres que Telegram y WhatsApp buscaron a
+  través de Datapavan, como hashes que no se pueden revertir, cada uno durante una hora; y cuándo llegó Signal por
+  última vez al servidor de un pago o de un registro de depuración, lo que cuenta durante diez minutos. Nada de ello
+  se escribe en ningún sitio. Con el bloqueo de rastreadores activado, también cuenta en memoria cuántas búsquedas y
+  conexiones detuvo el bloqueo para cada app y rastreador, y desde cuándo. Desde la 0.2.2, «Now» también guarda en
+  memoria cuándo estuvieron las apps sin la VPN, durante cuánto tiempo y por qué. Y pregunta a Android, sobre las apps
+  que muestra, si cada una venía con el teléfono y qué app la instaló o actualizó por última vez; guarda la respuesta
+  en memoria mientras la vista está abierta. Desde la 0.3.0 también cuenta en memoria, para cada app, sus paquetes de
   red en cada sentido, los bytes que envió a cada tipo de destino (como rastreadores de analítica o de publicidad, la
-  propia empresa de la app u otros destinos) y un código corto del primer saludo cifrado de cada conexión, que no nombra
-  nada y nunca se muestra ni se escribe.
-- **El registro de sensores** (desde la 0.2.2): cuándo estuvo en uso el micrófono o una cámara, a partir de lo que
+  propia empresa de la app u otros destinos) y un código corto del primer saludo cifrado de cada conexión, que no
+  nombra nada y nunca se muestra ni se escribe.
+- **El registro de sensores** (desde la 0.3.0): cuándo estuvo en uso el micrófono o una cámara, a partir de lo que
   Android dice a todas las apps sin nombrar la app; la fuente de audio, si Android dio silencio a la grabación, si había
   una llamada en curso, si la pantalla estaba encendida y el teléfono bloqueado, y las apps que pueden haber grabado,
   deducidas de lo que había en pantalla y de qué servicios se ejecutaban (o la app que nombra el registro de Android,
@@ -196,15 +217,17 @@ Android no muestran ningún registro. Datapavan Basic de Google Play no lo pide.
   archivo PAC configurado, vuelven a entrar en el firewall con el nombre propio de ese proxy, y allí se muestran y se
   registran.
 - **Los ajustes del bloqueo de rastreadores, si lo activas** (desactivado hasta que lo hagas): si está activado, si
-  incluye los navegadores y las búsquedas propias de tu herramienta, cuándo termina una pausa, y las apps y rastreadores
-  que permitiste, por el nombre de paquete de la app y el host del rastreador, con cuándo termina cada excepción. Para
-  saber, en unos pocos hosts que sirven tanto para el rastreo como para el inicio de sesión propio de una app, cuál de los
-  dos usa una app, lee los resultados del análisis de rastreadores que ya se guardan en el teléfono. Con «No guardar nada
-  en este teléfono», estos ajustes quedan tras el código propio de Datapavan Advanced y se van con un borrado, y no se
-  registra nada del bloqueo. Los resultados del análisis no se guardan entonces en el teléfono, así que el firewall
-  guarda su propia copia de ellos en memoria, para las apps instaladas ahora, sin escribirla nunca en ningún sitio, hasta
-  un borrado o hasta que se detiene; hasta que se hayan comprobado tus apps, los rastreadores que solo bloquea en apps
-  cuyo código se comprobó no se bloquean, y su sección lo indica.
+  incluye los navegadores y las búsquedas propias de tu herramienta, cuándo termina una pausa, y las apps y
+  rastreadores que permitiste, por el nombre de paquete de la app y el host del rastreador, con cuándo termina cada
+  excepción. Para saber, en unos pocos hosts que sirven tanto para el rastreo como para el inicio de sesión propio de
+  una app, cuál de los dos usa una app, lee los resultados del análisis de rastreadores que ya se guardan en el
+  teléfono. Con «No guardar nada en este teléfono», estos ajustes quedan tras el código propio de Datapavan Advanced,
+  y no se registra nada del bloqueo. Un borrado los elimina o, si la VPN está activa, cuando esta se detiene. Los
+  resultados del análisis no se guardan entonces en el teléfono, así que el firewall guarda su propia copia de ellos
+  en memoria, para las apps instaladas ahora, y allí permanece hasta que la VPN
+  se detenga, sin escribirse nunca en ningún sitio; hasta
+  que se hayan comprobado tus apps, los rastreadores que solo bloquea en apps cuyo código se comprobó no se bloquean,
+  y su sección lo indica.
 - **El código propio de Datapavan Advanced, si configuras uno** (necesario con «No guardar nada en este teléfono»): nunca
   el código en sí, solo un valor que lo comprueba, creado con una clave que guarda el hardware seguro del teléfono, y el
   número de intentos fallidos y cuánto tarda Advanced en bloquearse después de que lo dejas.
@@ -218,24 +241,28 @@ Android no muestran ningún registro. Datapavan Basic de Google Play no lo pide.
   «Now» hasta entonces.
 - **La introducción y la lista de configuración de Datapavan Advanced:** qué pasos de la introducción completaste y si
   elegiste la notificación de resumen; y, tal como los leyó por última vez la VPN de Datapavan mientras funcionaba, si
-  estaban activados la VPN siempre activada de Android y su bloqueo de las conexiones sin VPN, el recuento de reinicios
-  del teléfono en ese momento (para indicar que la VPN sigue desactivada tras un reinicio), si Android la detuvo por
-  última vez por otra app de VPN o desde sus ajustes (para que el botón pregunte antes de volver a iniciarla), y si se
-  añadieron los dos botones de Ajustes rápidos. Nada sobre ninguna app. La
-  notificación de resumen, si la elegiste, se calcula en el teléfono a partir de lo que «Now» tiene en memoria, solo dice
-  cuántas apps enviaron cuánto, y Datapavan no la guarda en ningún sitio; cuando el historial de notificaciones de
-  Android está activado, Android la guarda allí 24 horas, como guarda todas las notificaciones.
-- **Cómo se guardan esos ajustes:** los ajustes de tu herramienta para eludir bloqueos, «Enviar las apps a través de este
-  proxy», las apps que dejas fuera, los ajustes del bloqueo de rastreadores, las apps y herramientas que elegiste
-  registrar, cómo buscan nombres las apps que van directamente y el estado propio de la VPN del punto anterior (los
-  ajustes de VPN de Android tal como los leyó por última vez, el reinicio en el que funcionó, si su lugar lo ocupó otra
-  VPN o lo ocupaste tú, y los botones añadidos; los pasos de la introducción y la elección del resumen se quedan en un
-  archivo propio sin cifrar, que no dice nada sobre ninguna app) se guardan juntos en un archivo, cifrado con la clave que también guarda qué apps pasan por cada configuración
-  de WireGuard: la guarda el almacén de claves de Android, se abre incluso con el teléfono bloqueado, y el archivo nunca
-  se incluye en copias de seguridad ni se traslada a otro teléfono. Una copia de los archivos del teléfono no muestra
-  nada de ellos salvo que quien la hizo pueda ejecutar código como Datapavan Advanced en ese teléfono. Si esa clave llega
-  a perderse, como después de que se restablezca el almacén de claves del teléfono, estos ajustes desaparecen: Datapavan
-  retiene todas las apps, y lo indica en una notificación que no nombra nada, hasta que elijas en su pantalla.
+  estaban activados la VPN siempre activada de Android y su bloqueo de las conexiones sin VPN, el recuento de
+  reinicios del teléfono en ese momento (para indicar que la VPN sigue desactivada tras un reinicio), si Android la
+  detuvo por última vez por otra app de VPN o desde sus ajustes (para que el botón pregunte antes de volver a
+  iniciarla), cuántas veces seguidas volvió por sí sola después de que terminara su proceso, el tamaño de paquete más
+  pequeño que permitió una red en cada una de sus dos últimas ejecuciones, sin nada que nombre una red, si Android
+  aceptó la petición de Datapavan de volver a iniciar la VPN si se detiene, y si se añadieron los dos botones de
+  Ajustes rápidos. En Android 10 también cuántas veces se le preguntó a Android, desde su último inicio, a qué app
+  pertenece una conexión, cuántas veces son en un día, desde cuándo y hasta cuándo contó Datapavan, durante cuánto
+  tiempo no contó nadie, cuándo se inició el teléfono, qué se te dijo de ello y si el código del propio teléfono tiene
+  el error que lo causa, con la versión del sistema en la que se leyó. Esto muestra cuándo funcionó la VPN por última
+  vez. Nada sobre ninguna app. La notificación de resumen, si la elegiste, se calcula en el teléfono a partir de lo
+  que «Now» tiene en memoria, solo dice cuántas apps enviaron cuánto, o cuánto se envió sin nombre de app, y Datapavan
+  no la guarda en ningún sitio; cuando el historial de notificaciones de Android está activado, Android la guarda allí
+  24 horas, como guarda todas las notificaciones.
+- **Cómo se guardan esos ajustes:** los ajustes de tu herramienta para eludir bloqueos, «Enviar las apps a través de este proxy», las apps que dejas fuera, los ajustes del
+  bloqueo de rastreadores, las apps y herramientas que elegiste registrar, cómo buscan nombres las apps que van directamente y el estado propio de la VPN del punto anterior
+  (los ajustes de VPN de Android tal como los leyó por última vez, el reinicio en el que funcionó, si su lugar lo ocupó otra VPN o lo ocupaste tú, sus recuentos y los botones
+  añadidos; los pasos de la introducción y la elección del resumen se quedan en un archivo propio sin cifrar, que no dice nada sobre ninguna app) se guardan juntos en un
+  archivo, cifrado con la clave que también guarda qué apps pasan por cada configuración de WireGuard: la guarda el almacén de claves de Android, se abre incluso con el
+  teléfono bloqueado, y el archivo nunca se incluye en copias de seguridad ni se traslada a otro teléfono. Una copia de los archivos del teléfono no muestra nada de ellos
+  salvo que quien la hizo pueda ejecutar código como Datapavan Advanced en ese teléfono. Si esa clave llega a perderse, como después de que se restablezca el almacén de claves
+  del teléfono, estos ajustes desaparecen: Datapavan retiene todas las apps, y lo indica en una notificación que no nombra nada, hasta que elijas en su pantalla.
 - **Las configuraciones de WireGuard que añades,** como máximo ocho: el texto de cada una, que contiene su clave privada
   y su servidor, y el nombre que le diste, cifrados con una clave que guarda el almacén de claves de Android (en el chip
   de seguridad independiente del teléfono, si tiene uno), en un almacenamiento que nunca se incluye en copias de
@@ -259,30 +286,44 @@ Lo que hace Android por sí mismo queda fuera del control de Datapavan. En los t
 
 ## A qué se conecta Datapavan Advanced
 
-Datapavan Advanced, desde la 0.2.0, reenvía el tráfico de tus apps a donde ellas lo envían, a través del firewall en el
-teléfono; nada de él se nos envía. Por su cuenta, busca los nombres que piden las apps que van directamente. De forma
-predeterminada usa Oblivious DoH: cada consulta se cifra en el teléfono para un servidor DNS (el «destino») y se envía a
-través de un retransmisor gestionado por otro operador en otro país. El retransmisor ve tu dirección, pero no la
-consulta; el destino ve la consulta, pero no tu dirección. Los retransmisores y destinos predeterminados son el
+Datapavan Advanced, desde la 0.2.0, reenvía el tráfico de tus apps a donde ellas lo envían, a través del firewall en
+el teléfono; nada de él se nos envía. Por su cuenta, busca los nombres que piden las apps que van directamente. De
+forma predeterminada usa Oblivious DoH: cada consulta se cifra en el teléfono para un servidor DNS (el «destino») y se
+envía a través de un retransmisor gestionado por otro operador en otro país. El retransmisor ve tu dirección, pero no
+la consulta; el destino ve la consulta, pero no tu dirección. Los retransmisores y destinos predeterminados son el
 retransmisor de Numa en Alemania con el destino de Cloudflare en Estados Unidos, y el retransmisor de crypto.sx en
 Fastly con el destino de dnscry.pt en Alemania; puedes verlos y cambiarlos en Datapavan Advanced. Cuando el primer par
-tarda en responder, Datapavan pregunta también al segundo, así que ambos destinos pueden ver ese
-nombre. En su lugar, puedes elegir un servidor DNS cifrado de una lista, cada uno con su operador, su país, lo que dice
-que registra y lo que bloquea, o indicar el tuyo, que Datapavan prueba con una consulta antes de guardarlo; ese servidor
-DNS ve entonces tu dirección y los nombres. Cuando el servidor DNS que elegiste no responde, Datapavan usa Oblivious DoH
-y luego los demás, salvo que hayas activado «Solo este servidor DNS». Cuando ninguno de ellos responde en tu red,
-Datapavan usa el servidor DNS de tu red, que puede ver los nombres; Datapavan lo indica mientras dura, y con «Estricto»
-activado nunca lo hace. Los nombres de tu propia red (una impresora, un router) siempre van al servidor DNS de tu red, y
-un nombre bajo el propio dominio de tu red solo va allí cuando internet no lo conoce. Datapavan no guarda ninguna lista
-de los nombres que buscan las apps, aparte del registro de conexiones, si llevas uno; guarda las respuestas en memoria
-hasta un día. La clave de un servidor DNS cambia, aproximadamente a diario en algunos casos: Datapavan obtiene entonces
-la nueva unos minutos después, al margen de cualquier consulta, primero de servidores DNS que no gestionan ninguno de los
-destinos, a través de tu herramienta para eludir bloqueos cuando está activada, y solo en último lugar directamente de
-ese servidor DNS, lo que le muestra tu dirección, pero ninguna consulta.
+tarda en responder, Datapavan pregunta también al segundo, así que ambos destinos pueden ver ese nombre. Cuando no
+responde ninguno de los dos pares, la consulta va del mismo modo a través de tu herramienta para eludir bloqueos, si
+está activada: la herramienta no puede leerla. Cuando eso tampoco responde, o no hay ninguna herramienta activada,
+Datapavan pregunta directamente a otros servidores DNS, con cifrado: primero a los propios operadores de los destinos
+(Cloudflare y dnscry.pt de forma predeterminada) y después a los servidores de su lista que no filtran nada. Cada uno
+de ellos ve tu dirección y los nombres. «Estricto» no lo impide; la pantalla Red nombra el servidor mientras dura. En
+su lugar, puedes elegir un servidor DNS cifrado de una lista, cada uno con su operador, su país, lo que dice que
+registra y lo que bloquea, o indicar el tuyo, que Datapavan prueba con una consulta antes de guardarlo; ese servidor
+DNS ve entonces tu dirección y los nombres. Cuando el servidor DNS que elegiste no responde, Datapavan usa Oblivious
+DoH y luego los demás, salvo que hayas activado «Solo este servidor DNS». Cuando ninguno de ellos responde en tu red,
+Datapavan usa el servidor DNS de tu red, que puede ver los nombres; Datapavan lo indica mientras dura. También lo usa
+durante unos nueve segundos al iniciarse o tras un cambio de red, si la red bloquea los retransmisores mientras tu
+herramienta está activada pero sin conexión. Con «Estricto» activado nunca lo usa. Los nombres de tu propia red (una
+impresora, un router) siempre van al servidor DNS de tu red, y un nombre bajo el propio dominio de tu red solo va allí
+cuando internet no lo conoce. Datapavan no guarda ninguna lista de los nombres que buscan las apps, aparte del
+registro de conexiones, si llevas uno; guarda las respuestas en memoria hasta un día. Los servidores DNS cambian sus
+claves aproximadamente a diario, así que Datapavan, al iniciarse, obtiene primero la clave actual del primer servidor
+DNS. Ese servidor ve entonces tu dirección, pero ninguna consulta, y podría suponer que los nombres que un
+retransmisor le trae momentos después son tuyos. En su lugar ve la dirección de tu herramienta para eludir bloqueos,
+si está activada y trae la clave en menos de un segundo. Los primeros nombres esperan la clave, y pasan a la siguiente
+vía cifrada después de 3,4 segundos como máximo. Las demás claves, y las que hayan cambiado desde entonces, se
+obtienen unos minutos después, o de inmediato si los nombres las necesitan.
 
-Cuando envías apps a través de tu herramienta para eludir bloqueos, sus búsquedas de nombres van a la herramienta, y sus
-demás consultas DNS van a través de la herramienta por las mismas vías cifradas, así que el servidor DNS ve la dirección
-de la herramienta, no la tuya.
+Cuando envías apps a través de tu herramienta para eludir bloqueos, sus búsquedas de nombres van a la herramienta, y
+sus demás consultas DNS van a través de la herramienta por las mismas vías cifradas, así que el servidor DNS ve la
+dirección de la herramienta, no la tuya. En un Android 10 al que Datapavan ya no puede preguntar a qué app pertenece
+una conexión, las conexiones nuevas de todas las apps van a través de tu herramienta hasta que el teléfono se
+reinicie, y las búsquedas propias de la herramienta van al servidor DNS de tu red. Si también se usa una configuración
+de WireGuard, o si Android bloquea las conexiones sin VPN, las apps que están en la VPN de Datapavan no tienen
+conexión hasta entonces. Las apps que dejaste fuera siguen yendo directamente, salvo que Android lo bloquee. Datapavan
+lo indica antes.
 
 Cuando la red en la que estás indica un proxy en sus propios ajustes (el de una red Wi-Fi, o el proxy del APN de una red
 móvil) y una app que va directamente no puede conectarse directamente, Datapavan Advanced la conecta a través de ese
@@ -329,15 +370,17 @@ la dirección del servidor, solo cuando no pueden conectarse directamente.
 
 Cuando añades una configuración de WireGuard de tu proveedor de VPN, Datapavan Advanced se conecta al servidor de ese
 proveedor, el que indica la configuración, para las apps que envías a través de ella; sus búsquedas de nombres van, a
-través de ella, al servidor DNS de la configuración. Mientras alguna app pase por una configuración, el ping de todas las
-apps, y el tráfico al que Android no asigna ninguna app, también pasan por tu configuración predeterminada, lo que
-Datapavan indica, y esperan mientras no se pueda abrir. Cuando la configuración nombra su servidor por un nombre de host, Datapavan lo busca por las mismas vías
-cifradas; solo cuando ninguna responde, y «Estricto» está desactivado, lo busca el servidor DNS de tu red, que entonces
-puede ver qué proveedor usas, y Datapavan lo indica. Antes de que se configuren esas vías, como en los momentos
-posteriores al inicio de la parte de red, pregunta en su lugar al propio servidor DNS de Android, que usa tu DNS privado
-cuando está activado y, cuando Android no tiene ninguna red en la que preguntar, el servidor DNS de tu red en DNS sin
-cifrar. Datapavan lee un código QR sin el permiso de cámara: la propia app de cámara del teléfono toma la foto por él, o
-eliges una imagen.
+través de ella, al servidor DNS de la configuración. Mientras alguna app pase por una configuración, el ping de todas
+las apps, y el tráfico al que Android no asigna ninguna app, también pasan por tu configuración predeterminada, lo que
+Datapavan indica, y esperan mientras no se pueda abrir. Eso vale también para tu red local. Solo lo que se envía allí
+por UDP va directamente, mientras dejes que las apps de esa configuración lleguen a ella directamente; en Android 17
+no va a ningún sitio. Cuando la configuración nombra su servidor por un nombre de host, Datapavan lo busca por las
+mismas vías cifradas; solo cuando ninguna responde, y «Estricto» está desactivado, lo busca el servidor DNS de tu red,
+que entonces puede ver qué proveedor usas, y Datapavan lo indica. Antes de que se configuren esas vías, como en los
+momentos posteriores al inicio de la parte de red, pregunta en su lugar al propio servidor DNS de Android, que usa tu
+DNS privado cuando está activado y, cuando Android no tiene ninguna red en la que preguntar, el servidor DNS de tu red
+en DNS sin cifrar. Datapavan lee un código QR sin el permiso de cámara: la propia app de cámara del teléfono toma la
+foto por él, o eliges una imagen.
 
 ## Permisos y para qué se necesitan
 
@@ -351,9 +394,9 @@ eliges una imagen.
 | Detectar capturas y grabaciones de pantalla | Desde Android 14, Android avisa a Datapavan cuando se hace una captura de su pantalla y, desde Android 15, cuando se está grabando su pantalla, para que Datapavan pueda indicarlo. Datapavan nunca recibe la imagen ni la grabación, y solo guarda un recuento en memoria mientras funciona. La vista previa de la captura de Android indica entonces que Datapavan detectó la captura. No permite ninguna conexión | Ambas ediciones, desde la 0.2.0 |
 | VPN (lo permites tú) | El firewall **local**. El tráfico se filtra en el teléfono y nunca se nos envía | Datapavan Advanced, desde la 0.2.0 |
 | Internet | Reenviar el tráfico de otras apps a través del firewall local. Datapavan Basic nunca lo pide | Datapavan Advanced, desde la 0.2.0 |
-| Notificaciones (lo permites tú, desde Android 13) | Dos avisos sobre las configuraciones de WireGuard: cuando una guardada con «No guardar nada en este teléfono» espera a que desbloquees el teléfono, y cuando Datapavan ya no puede abrir lo que guardó y retiene tus apps hasta que elijas. Uno cuando Datapavan ya no puede abrir sus propios ajustes, como ocurre cuando se restablece el almacén de claves del teléfono, y retiene tus apps hasta que elijas. Si lo activas, uno mientras los nombres que piden las apps que van directamente van al servidor DNS de tu red, porque no responde ninguna vía cifrada. Si lo eliges, y solo sin «No guardar nada en este teléfono», el resumen: cuántas apps que no estabas usando enviaron datos en los últimos 10 minutos, y cuántos (desde la 0.2.2, también cuántos minutos estuvieron en uso el micrófono y las cámaras con la pantalla apagada, con las llamadas aparte, sin nombrar ninguna app), oculto en la pantalla de bloqueo y no enviado a un reloj Wear OS vinculado. Ninguno de ellos nombra ninguna app, ningún proveedor ni ninguna configuración | Datapavan Advanced, desde la 0.2.0 |
+| Notificaciones (lo permites tú, desde Android 13) | Dos avisos sobre las configuraciones de WireGuard: cuando una guardada con «No guardar nada en este teléfono» espera a que desbloquees el teléfono, y cuando Datapavan ya no puede abrir lo que guardó y retiene tus apps hasta que elijas. Uno cuando Datapavan ya no puede abrir sus propios ajustes, como ocurre cuando se restablece el almacén de claves del teléfono, y retiene tus apps hasta que elijas. Desde la 0.2.2: uno cuando la VPN de Datapavan se detuvo sin que tú la desactivaras; uno cuando Android dejó a Datapavan sin acceso a la red, hasta que el teléfono se reinicie; y en Android 10, uno cuando el teléfono necesita un reinicio antes de que Datapavan deje de preguntarle a Android a qué app pertenece una conexión, y uno cuando ya ha dejado de hacerlo. Si lo activas, uno mientras los nombres que piden las apps que van directamente van al servidor DNS de tu red, porque no responde ninguna vía cifrada. Si lo eliges, y solo sin «No guardar nada en este teléfono», el resumen: cuántas apps que no estabas usando enviaron datos en los últimos 10 minutos, y cuántos, o cuántos se enviaron sin nombre de app (desde la 0.3.0, también cuántos minutos estuvieron en uso el micrófono y las cámaras con la pantalla apagada, con las llamadas aparte, sin nombrar ninguna app), oculto en la pantalla de bloqueo y no enviado a un reloj Wear OS vinculado. Ninguno de ellos nombra ninguna app, ningún proveedor ni ninguna configuración | Datapavan Advanced, desde la 0.2.0 |
 | Red local (lo permites tú, desde Android 17, que lo incluye en «Dispositivos cercanos») | Desde Android 17, Android comprueba el tráfico que las apps envían a tu red local (una impresora, un televisor, la página del router) como tráfico de Datapavan Advanced, porque sale del teléfono por la VPN de Datapavan. Con este permiso, Datapavan reenvía ese tráfico para las apps que tienen ellas mismas el permiso, y lo rechaza para las demás, como haría Android. Datapavan lo pide durante la configuración y en «Now» | Datapavan Advanced, desde la 0.2.0 |
-| Registro de Android de las operaciones de las apps (`GET_APP_OPS_STATS`; lo concedes tú por USB, desde una computadora, nunca en la app) | Leer el último uso que cada app hizo del micrófono y las cámaras, y cuándo registró Android por última vez que leyó el portapapeles (en Android 10, que lo pidió) o fue avisada de que había cambiado (nunca lo que contenía), del propio registro de Android, un tipo de uso cada vez. Quien tenga este permiso podría leer el último uso que cada app hizo de cada tipo de acceso, como la ubicación, los contactos, los SMS o el registro de llamadas; y, en Android 11 a 16, una app hecha para ello podría leer también el historial de ese uso que guarda Android; Datapavan no está hecho para leer ese historial y lee solo el último uso del micrófono, de las cámaras y del portapapeles. No hace nada hasta que lo concedes, y puedes retirarlo desinstalando la app | Ambas ediciones desde la 0.2.2, desde GitHub, F-Droid y Obtainium; no Datapavan Basic de Google Play |
+| Registro de Android de las operaciones de las apps (`GET_APP_OPS_STATS`; lo concedes tú por USB, desde una computadora, nunca en la app) | Leer el último uso que cada app hizo del micrófono y las cámaras, y cuándo registró Android por última vez que leyó el portapapeles (en Android 10, que lo pidió) o fue avisada de que había cambiado (nunca lo que contenía), del propio registro de Android, un tipo de uso cada vez. Quien tenga este permiso podría leer el último uso que cada app hizo de cada tipo de acceso, como la ubicación, los contactos, los SMS o el registro de llamadas; y, en Android 11 a 16, una app hecha para ello podría leer también el historial de ese uso que guarda Android; Datapavan no está hecho para leer ese historial y lee solo el último uso del micrófono, de las cámaras y del portapapeles. No hace nada hasta que lo concedes, y puedes retirarlo desinstalando la app | Ambas ediciones desde la 0.3.0, desde GitHub, F-Droid y Obtainium; no Datapavan Basic de Google Play |
 | Cambiar el estado de la red | Solo en Android 10 y 11: seguir la red que hay debajo de la VPN (Wi-Fi o datos móviles) cuando cambia, porque las conexiones propias de Datapavan van dentro de su propia VPN. Desde Android 12 no se solicita | Datapavan Advanced, desde la 0.2.0 |
 
 ## Actualizaciones opcionales de las listas de rastreadores (previstas)
