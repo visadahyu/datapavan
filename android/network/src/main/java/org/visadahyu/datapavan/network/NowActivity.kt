@@ -25,17 +25,21 @@ import java.time.LocalDate
 import java.util.concurrent.Executors
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.visadahyu.datapavan.audit.Owners
 import org.visadahyu.datapavan.audit.appSigning
 import org.visadahyu.datapavan.datapack.DataPackStore
+import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.ScreenProtection
 import org.visadahyu.datapavan.network.activity.AppNames
 import org.visadahyu.datapavan.network.activity.Companies
 import org.visadahyu.datapavan.network.activity.History
 import org.visadahyu.datapavan.network.activity.NowRows
+import org.visadahyu.datapavan.network.activity.SensorFacts
+import org.visadahyu.datapavan.network.activity.SensorUses
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.activity.TrackerMarks
 import org.visadahyu.datapavan.network.blocking.BlockingFacts
@@ -52,9 +56,15 @@ import org.visadahyu.datapavan.network.ui.RowNames
 import org.visadahyu.datapavan.network.ui.NetworkTheme
 import org.visadahyu.datapavan.network.ui.ProxyChoiceActions
 import org.visadahyu.datapavan.network.ui.ProxyChoices
+import org.visadahyu.datapavan.network.ui.Press
+import org.visadahyu.datapavan.network.ui.SensorActions
+import org.visadahyu.datapavan.network.ui.SensorsAsked
+import org.visadahyu.datapavan.network.ui.SensorsHeld
 import org.visadahyu.datapavan.network.ui.rowOf
 import org.visadahyu.datapavan.network.proxy.LoggedApps
 import org.visadahyu.datapavan.network.proxy.ProxyChoice
+import org.visadahyu.datapavan.network.sensors.SensorKind
+import org.visadahyu.datapavan.network.sensors.SensorWatch
 
 /**
  * The network part's view "Now" and each app's history (ADR 0046, decision 2 (d)), in the network process, opened by a
@@ -186,6 +196,12 @@ class NowActivity : ComponentActivity() {
         onStop = { changeToolChoice(it, stop = true) },
     )
 
+    /** The sensor log's section and its two pages (BH2), with the page that is open and the day it shows. */
+    private val sensors = SensorsHeld(SensorActions(onOpen = ::openSensors, onApp = ::openHistoryOf, onPress = ::pressed))
+
+    /** What the phone says of the apps in their lists; worker only. */
+    private val sensorFacts by lazy { SensorFacts(this) }
+
     /** Bumped when the rows are to sort anew, so that the view reads the order again. */
     private val sorts = mutableIntStateOf(0)
 
@@ -225,6 +241,14 @@ class NowActivity : ComponentActivity() {
             window.intValue = saved.getInt(SAVED_WINDOW, Snapshot.TEN_MINUTES)
             paused.value = saved.getBoolean(SAVED_PAUSED)
             NowRows.Order.restore(order, saved.getIntArray(SAVED_ORDER))
+            // Which page, which day and which app: no use of it.
+            saved.getString(SAVED_SENSOR)?.let { kind ->
+                openSensors(
+                    SensorsAsked(
+                        SensorKind.valueOf(kind), saved.getStringArray(SAVED_SENSOR_ONLY)?.toSet(), saved.getInt(SAVED_SENSOR_DAY, -1).takeIf { it >= 0 },
+                    ),
+                )
+            }
             if (saved.getBoolean(SAVED_HISTORY)) {
                 val uid = saved.getInt(SAVED_HISTORY_UID).takeIf { !saved.getBoolean(SAVED_HISTORY_NO_APP) }
                 openHistory(uid, saved.getInt(SAVED_HISTORY_DAY), saved.getBoolean(SAVED_HISTORY_TOOL))
@@ -257,6 +281,7 @@ class NowActivity : ComponentActivity() {
                         beneathPassword = beneathPassword.value,
                         stretches = stretches,
                         networkProxy = networkProxy,
+                        sensors = sensors.state.value,
                     ),
                     history = history.value,
                     onPause = { paused.value = !paused.value },
@@ -279,6 +304,12 @@ class NowActivity : ComponentActivity() {
                     blockingActions = blockingActions,
                     proxyActions = proxyActions,
                     toolActions = toolActions,
+                    onOnly = {
+                        only.value = it
+                        history.value = null
+                        sensors.open(null)
+                        sort()
+                    },
                 )
                 }
                 }
@@ -290,6 +321,10 @@ class NowActivity : ComponentActivity() {
             NetworkProcess.screen.collect { screen ->
                 if (screen.ons > 0 || !screen.on) dropCopy()
             }
+        }
+        // And at a wipe, whenever it comes: the log's copy here goes with what it was copied from, a paused view's too.
+        lifecycleScope.launch {
+            NetworkProcess.forgets.drop(1).collect { dropSensors() }
         }
         lifecycleScope.launch {
             withContext(worker) { loadTables(this@NowActivity) }
@@ -309,7 +344,9 @@ class NowActivity : ComponentActivity() {
                     // Nor before this screen-on's clear has run (review N6): the engine may still hold what came while it was off.
                     val open = org.visadahyu.datapavan.network.lock.AppLock.gate.value == org.visadahyu.datapavan.network.lock.AppLock.Gate.OPEN &&
                         org.visadahyu.datapavan.network.lock.LockGate.screenCleared(this@NowActivity, NetworkProcess.screen.value)
-                    if (open && history.value == null && (!paused.value || snapshot.value == null)) refresh()
+                    val page = sensors.view.asked != null
+                    if (open && history.value == null && !page && (!paused.value || snapshot.value == null)) refresh()
+                    if (open && history.value == null && (page || !paused.value || sensors.view.now == null)) refreshSensors()
                     if (renew) renewNames(names.keys + setOfNotNull(history.value?.app).map { it.uid })
                     renew = false
                     delay(REFRESH_MS)
@@ -337,6 +374,11 @@ class NowActivity : ComponentActivity() {
             outState.putInt(SAVED_HISTORY_DAY, it.index)
             outState.putBoolean(SAVED_HISTORY_TOOL, it.tool)
         }
+        sensors.view.asked?.let {
+            outState.putString(SAVED_SENSOR, it.kind.name)
+            outState.putStringArray(SAVED_SENSOR_ONLY, it.only?.toTypedArray())
+            outState.putInt(SAVED_SENSOR_DAY, it.day ?: -1)
+        }
     }
 
     /**
@@ -354,6 +396,80 @@ class NowActivity : ComponentActivity() {
         trackers.clear()
         history.value = history.value?.copy(day = null, reading = false, closed = false)
         blocking.value = blocking.value.copy(tallies = emptyList())
+        dropSensors()
+    }
+
+    /** What this screen holds of the sensor log and of a kept day goes ([SensorsHeld.drop]). */
+    private fun dropSensors() {
+        sensors.drop()
+        lifecycleScope.launch { withContext(worker) { sensorFacts.forget() } }
+    }
+
+    /**
+     * The sensor log each second: a look, which costs no question of Android's, and a copy of it only where something of it changed or
+     * another day began ([SensorWatch.look]).
+     */
+    private suspend fun refreshSensors() {
+        val clears = sensors.clears
+        val watch = SensorWatch.current
+        val changes = withContext(worker) { watch?.look() }
+        if (sensors.wants(changes, System.currentTimeMillis())) {
+            val records = sensors.view.day?.records
+            val (now, phone, profile) = withContext(worker) {
+                val now = if (changes == null) null else watch?.snapshot()
+                Triple(now, sensorFacts.of(now?.let(SensorUses::apps).orEmpty() + records?.let(SensorUses::apps).orEmpty()), Profile.on(this@NowActivity))
+            }
+            sensors.took(clears, changes.takeIf { now != null }, now, phone, profile)
+        }
+        sensors.missingDay()?.let(::showSensorDay)
+    }
+
+    /** Opens the page [asked] for, over "Now" and over the history it was asked for from. */
+    private fun openSensors(asked: SensorsAsked) {
+        history.value = null
+        sensors.open(asked)
+        lifecycleScope.launch {
+            sensors.days(withContext(worker) { ConnectionLog.of(this@NowActivity).let { History.days(it.today(), it.retentionDays) } })
+            asked.day?.let(::showSensorDay)
+        }
+    }
+
+    /** The page's own buttons. */
+    private fun pressed(press: Press) {
+        if (press == Press.PRIVACY) openPrivacySettings() else sensors.press(press)?.let(::showSensorDay)
+    }
+
+    /** Reads the kept day at [index] for the page, off the main thread. */
+    private fun showSensorDay(index: Int) {
+        val day = sensors.askDay(index) ?: return
+        val clears = sensors.clears
+        lifecycleScope.launch {
+            val (records, phone) = withContext(worker) {
+                val records = ConnectionLog.of(this@NowActivity).sensors(day)
+                records to sensorFacts.of(records?.let(SensorUses::apps).orEmpty())
+            }
+            sensors.tookDay(clears, day, records, phone)
+        }
+    }
+
+    /** Android's privacy settings; where a maker took that page out, its settings. */
+    private fun openPrivacySettings() {
+        for (action in listOf(android.provider.Settings.ACTION_PRIVACY_SETTINGS, android.provider.Settings.ACTION_SETTINGS)) {
+            try {
+                return startActivity(Intent(action))
+            } catch (e: android.content.ActivityNotFoundException) {
+                continue
+            }
+        }
+    }
+
+    /** Opens the history of an app in a list, the same as a tap on it anywhere else opens. */
+    private fun openHistoryOf(packageName: String) {
+        val uid = sensors.view.phone.apps[packageName]?.uid ?: return
+        lifecycleScope.launch {
+            val tool = withContext(worker) { readChoices().isTool(uid) }
+            openHistory(uid, 0, tool)
+        }
     }
 
     override fun onDestroy() {
@@ -377,7 +493,11 @@ class NowActivity : ComponentActivity() {
             // The first half of an update, whose other half follows.
             if (intent.action == Intent.ACTION_PACKAGE_REMOVED && intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)) return
             val uid = intent.getIntExtra(Intent.EXTRA_UID, -1)
-            lifecycleScope.launch { renewNames(listOf(uid)) }
+            lifecycleScope.launch {
+                renewNames(listOf(uid))
+                withContext(worker) { sensorFacts.forget() }
+                sensors.appsChanged()
+            }
         }
     }
 
@@ -617,6 +737,8 @@ class NowActivity : ComponentActivity() {
                             org.visadahyu.datapavan.network.ui.toolHostsHidden(tool, chosen.toolChosen(uid), chosen.switchOn),
                         ),
                         proxiesSeen = seen,
+                        leftOut = uid != null && uid == org.visadahyu.datapavan.network.owner.Owners.toolOut ||
+                            named.packages.any { it in (NetworkVpnService.leftOutNow.value?.apps ?: LeftOut.of(this@NowActivity).apps) },
                     ),
                     readBlocking(),
                     chosen,
@@ -715,6 +837,9 @@ class NowActivity : ComponentActivity() {
         private const val SAVED_HISTORY_NO_APP = "history_no_app"
         private const val SAVED_HISTORY_DAY = "history_day"
         private const val SAVED_HISTORY_TOOL = "history_tool"
+        private const val SAVED_SENSOR = "sensor"
+        private const val SAVED_SENSOR_ONLY = "sensor_only"
+        private const val SAVED_SENSOR_DAY = "sensor_day"
 
         @Volatile
         private var trackersLoaded = false

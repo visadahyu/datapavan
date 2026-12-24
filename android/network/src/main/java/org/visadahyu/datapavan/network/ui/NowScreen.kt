@@ -99,6 +99,8 @@ internal data class NowView(
     val stretches: Stretches.Told = Stretches.Told(),
     /** The taps of the network's own proxy's line (S2). */
     val networkProxy: NetworkProxyActions = NetworkProxyActions(),
+    /** The sensor log's section, and the page of it that is open (BH2; ADR 0060, decision 3). */
+    val sensors: SensorsView = SensorsView(),
 )
 
 /**
@@ -202,6 +204,8 @@ internal fun NowScreen(
     onPause: () -> Unit = {},
     proxyActions: ProxyChoiceActions = ProxyChoiceActions(),
     toolActions: ToolChoiceActions = ToolChoiceActions(),
+    /** From an app's history, "Now" for that app: by its package. */
+    onOnly: (String) -> Unit = {},
 ) {
     // Kept here, above the history, so that coming back from it, or a rotation, finds the list where it was
     // (review c1 of W5's third part, screens, M2).
@@ -235,8 +239,11 @@ internal fun NowScreen(
             BackHandler(onBack = onCloseHistory)
             HistoryScreen(
                 history, view.groups[history.app.uid], view.trackers, view.companies, onDay, onCloseHistory, view.tunnelNames, onLogSwitch,
-                view.blocking, blockingActions, view.proxies, view.choices, onChoice, onToolChoice,
+                view.blocking, blockingActions, view.proxies, view.choices, onChoice, onToolChoice, view.sensors, onOnly,
             )
+        } else if (view.sensors.asked != null) {
+            BackHandler { view.sensors.actions.onPress(Press.BACK) }
+            SensorPage(view.sensors, view.sensors.asked)
         } else {
             NowList(view, listState, onWindow, onSort, onAll, onHistory, onAllowAccess, onLogSwitch, blockingActions, onPause, onChoice, onToolChoice)
         }
@@ -322,6 +329,7 @@ private fun NowList(
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                     )
                 }
+                SensorSection(view.sensors, view.only?.let(::setOf))
                 if (view.only != null) {
                     Text(stringResource(R.string.now_one_app), style = MaterialTheme.typography.bodyMedium)
                     OutlinedButton(onClick = onAll) { Text(stringResource(R.string.now_all_apps)) }
@@ -1103,7 +1111,7 @@ private fun CannotSee() {
             modifier = Modifier.semantics { heading() },
         )
         for (line in listOf(
-            R.string.cannot_see_sender, R.string.cannot_see_content, R.string.cannot_see_device, R.string.cannot_see_together,
+            R.string.cannot_see_sender, R.string.cannot_see_content, R.string.cannot_see_on_phone, R.string.cannot_see_sensors, R.string.cannot_see_together,
             R.string.cannot_see_gaps, R.string.cannot_see_sizes, R.string.cannot_see_notification, R.string.cannot_see_in_use,
             R.string.cannot_see_proxy, R.string.cannot_see_installed,
         )) {

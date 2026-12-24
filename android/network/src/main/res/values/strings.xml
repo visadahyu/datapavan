@@ -184,7 +184,6 @@
     <string name="cannot_see_title">What this view cannot see</string>
     <string name="cannot_see_sender">Traffic sent for an app shows under the app that sent it. Push messages come through Google Play services, and downloads through Android\'s download manager. Some apps send through another app.</string>
     <string name="cannot_see_content">Datapavan does not see content. For encrypted traffic it sees the size, the place and the time, never what was sent.</string>
-    <string name="cannot_see_device">Datapavan does not see what an app does on the phone, such as reading your contacts, files or photos. Only the sending shows.</string>
     <string name="cannot_see_together">Some apps cannot be told apart. Apps that share a number count together. A keyboard counts as in use while the screen is on, and in the background while it is off. Live wallpapers have no screen of their own. Your circumvention tool carries the traffic of the apps you send through it.</string>
     <string name="cannot_see_gaps">Datapavan sees no traffic while another VPN is on, from apps you left out, or from a work profile, a private space or another user. It also sees none before the first unlock after a restart, or when traffic goes around the VPN. Traffic between apps on the phone never reaches it.</string>
     <string name="cannot_see_sizes">Sizes are what the apps sent and received through Datapavan. Android\'s data usage screen also counts headers and resent data, so it shows a little more.</string>

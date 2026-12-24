@@ -70,6 +70,8 @@ internal data class HistoryView(
      * is open, whatever day is shown.
      */
     val proxiesSeen: Boolean = false,
+    /** Whether the app is outside Datapavan's VPN now, by the user's choice or, on Android 10, for the stop (ADRs 0041 and 0066). */
+    val leftOut: Boolean = false,
 )
 
 /**
@@ -106,6 +108,10 @@ internal fun HistoryScreen(
     onChoice: (Int?, Choice) -> Unit = { _, _ -> },
     /** The taps on the user's choice for one tool (unit D), by the tool's UID. */
     onToolChoice: (Int?, Choice) -> Unit = { _, _ -> },
+    /** The way to the uses of the microphone and the cameras that have this app in their lists, with none of them named or counted here. */
+    sensors: SensorsView = SensorsView(),
+    /** "Now" for this app alone, by its package. */
+    onOnly: (String) -> Unit = {},
 ) {
     val context = LocalContext.current
     val names = RowNames(blocking.facts, companies, trackers)
@@ -132,6 +138,12 @@ internal fun HistoryScreen(
                 )
                 HistoryMarkLines(view.app)
                 Text(stringResource(R.string.history_intro), style = MaterialTheme.typography.bodyLarge)
+                // Else "No connections on this day." would clear an app whose connections Datapavan does not see.
+                if (view.leftOut) Text(stringResource(R.string.history_left_out), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("history-left-out"))
+                view.app.packages.firstOrNull()?.let { packageName ->
+                    OutlinedButton(onClick = { onOnly(packageName) }, modifier = Modifier.testTag("history-see-now")) { Text(stringResource(R.string.history_see_now)) }
+                    SensorSection(sensors, view.app.packages.toSet())
+                }
                 // Android's PAC proxy connects for other apps, the apps left out included (B5): said once, on its page.
                 pacHandlerLine(proxies.pacHandler, view.app.uid)?.let { Text(lineText(it), style = MaterialTheme.typography.bodyMedium) }
                 // The user's choice for this app (unit C, C8): its switch where the choice can cover it, else only why it

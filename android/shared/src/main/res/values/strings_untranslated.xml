@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    One limit of "Keep nothing on this phone" that the sensor log adds (ADR 0047, decision 8; ADR 0060, decision 5), for 0.3.0. In English
+    only until ADR 0030's next round translates it into the seven other languages; the words then move into strings.xml. Until then the
+    plain-language gate holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone. A release
+    needs it gone (docs/RELEASE.md, "Strings").
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Datapavan Advanced only, on its two pages of the sensor log too: Android 12 and later, whose own dashboard shows it. -->
+    <string name="profile_limit_sensors">Datapavan does not show what used the microphone or a camera while the screen was off. Android\'s own privacy dashboard does, for the past 24 hours.</string>
+    <!-- Android 10 and 11; %1$s: 10 or 11. -->
+    <string name="profile_limit_sensors_no_list">Datapavan does not show what used the microphone or a camera while the screen was off. Android %1$s itself does not show it either. The maker of your phone may have added a list of its own.</string>
+</resources>

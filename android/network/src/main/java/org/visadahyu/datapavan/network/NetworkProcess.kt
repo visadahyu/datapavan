@@ -194,7 +194,13 @@ object NetworkProcess {
         Engine.nativeClearActivity()
         SensorWatch.current?.clear()
         NetworkVpnService.forgetStranger()
+        forgetsFlow.value++
     }
+
+    private val forgetsFlow = MutableStateFlow(0)
+
+    /** Rises once this process's memory forgot what "Now" shows ([forgetLive]): a screen drops its own copy then, also one that is paused. */
+    internal val forgets: StateFlow<Int> = forgetsFlow.asStateFlow()
 
     /**
      * [clearScreen]'s order, as a function the JVM tests hold: at a screen-off ([off], one missed included) the session's
