@@ -31,11 +31,13 @@ Basic et les rapports d’εxodus ne l’utilisent pas.
 
 ## Là où Datapavan est en retard
 
-Datapavan est le plus jeune des six. Ses deux éditions sont des versions préliminaires : personne en dehors du projet n’a
-encore examiné leur code ni leur sécurité. Une seule personne le maintient. Il n’est pour l’instant ni sur Google Play ni sur
-F-Droid. Il n’est testé que sur des téléphones Samsung et sur des émulateurs Android. Datapavan Advanced bloque les hôtes des
-traceurs connus et rien d’autre : pas de blocage par appli, et pas de listes personnalisées. Si c’est ce qu’il vous faut,
-prenez l’un des autres.
+Datapavan est le plus jeune des six. Ses deux éditions sont des versions préliminaires : personne en dehors du projet
+n’a encore examiné leur code ni leur sécurité. Une seule personne le maintient. Il n’est pour l’instant ni sur Google
+Play ni sur F-Droid. Il n’est testé que sur des téléphones Samsung et sur des émulateurs Android. Datapavan Advanced
+0.2.2 corrige quatre faiblesses de la version 0.2.1, certaines pas entièrement : si vous avez cette version, veuillez
+faire la mise à jour. [Le journal des modifications](https://github.com/visadahyu/datapavan/blob/main/CHANGELOG.md)
+dit, sous « Security », ce qui reste ouvert. Datapavan Advanced bloque les hôtes des traceurs connus et rien d’autre :
+pas de blocage par appli, et pas de listes personnalisées. Si c’est ce qu’il vous faut, prenez l’un des autres.
 
 ## Côte à côte
 
@@ -50,8 +52,8 @@ prenez l’un des autres.
 | Occupe l’emplacement VPN d’Android | Non | Oui | Oui | Oui, mais pas avec root | Non | Oui | Oui |
 | Fonctionne à côté d’un autre outil VPN ou proxy | Oui | Un outil en mode proxy ; ou son propre WireGuard | Son propre WireGuard, ou un proxy SOCKS5 pour le TCP | Avec root ; sans root, un proxy SOCKS5 pour le TCP | Oui | Un proxy SOCKS5 pour le TCP | Son propre WireGuard, plusieurs à la fois ; proxys SOCKS5 et HTTP |
 | A l’autorisation d’accéder à Internet | Non | Oui | Oui | Oui | Oui | Oui | Oui |
-| Ce qu’il envoie de lui-même, par défaut | Rien | Les noms que recherchent vos applis, chiffrés chaque fois qu’une méthode chiffrée répond, à des serveurs DNS que vous pouvez changer | Rien sur vos applis ; il récupère sa liste de traceurs | Rien | La liste de vos applis installées, après votre accord | Rien sur vos applis | Les noms que recherchent vos applis, chiffrés, à des serveurs DNS que vous pouvez changer ; ses réglages mentionnent d’autres envois |
-| Garde un historique sur le téléphone | De ce que vous avez changé, jamais des connexions | Des connexions, si vous l’activez | Des traceurs contactés, jusqu’à ce que vous l’effaciez | Seulement ce que vous enregistrez | Les derniers rapports | Si vous l’activez | Oui, sept jours, sauf si vous changez cette durée |
+| Ce qu’il envoie de lui-même, par défaut | Rien | Les noms que recherchent vos applis, chiffrés chaque fois qu’une méthode chiffrée répond, à des serveurs DNS que vous pouvez changer ; et à chaque démarrage de son VPN, une demande de clé, qui montre à l’un de ces serveurs votre adresse, mais aucun nom | Rien sur vos applis ; il récupère sa liste de traceurs | Rien | La liste de vos applis installées, après votre accord | Rien sur vos applis | Les noms que recherchent vos applis, chiffrés, à des serveurs DNS que vous pouvez changer ; ses réglages mentionnent d’autres envois |
+| Garde un historique sur le téléphone | De ce que vous avez changé, jamais des connexions | De ce que vous avez changé ; des connexions seulement si vous l’activez | Des traceurs contactés, jusqu’à ce que vous l’effaciez | Seulement ce que vous enregistrez | Les derniers rapports | Si vous l’activez | Oui, sept jours, sauf si vous changez cette durée |
 | A besoin de root | Non | Non | Non | Non ; il en fait plus avec root | Non | Non | Non |
 | Prix | Gratuit | Gratuit | Gratuit | Gratuit ; le pare-feu, la détection de logiciels malveillants et un format de fichier sont payants | Gratuit | Gratuit ; le journal complet, les règles par adresse et d’autres suppléments sont payants | Gratuit ; son propre service VPN est payant |
 | Licence | Apache 2.0 | Apache 2.0 | GPL 3 | GPL 3 ou ultérieure | GPL 3 | GPL 3 ou ultérieure | Apache 2.0 |
@@ -59,7 +61,7 @@ prenez l’un des autres.
 | Version d’Android la plus ancienne | 10 | 10 | 6 | 6 | 7 | 6 | 6 |
 | Première version | 2026 | 2026 | 2019 | 2019 | 2018 | 2015 | 2020 |
 | Examen de sécurité par d’autres | Aucun pour l’instant | Aucun pour l’instant | Aucun trouvé | Aucun trouvé | Aucun trouvé | Aucun trouvé | Aucun pour l’instant, selon sa FAQ |
-| Version lue | 0.2.1 | 0.2.1 | 2026.11.01 | 2.0.5 | 3.4.1 | 2.337 | 0.5.8 |
+| Version lue | 0.2.2 | 0.2.2 | 2026.11.01 | 2.0.5 | 3.4.1 | 2.337 | 0.5.8 |
 
 « Par défaut » signifie avec les réglages qu’il a juste après son installation. « Aucun trouvé » signifie que nous n’en avons
 trouvé aucun mentionné sur les pages du créateur lui-même, et non qu’il n’y en a pas. Deux autres applis vérifient les clés

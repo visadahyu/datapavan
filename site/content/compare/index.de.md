@@ -34,9 +34,11 @@ Datapavan Basic und die Berichte von εxodus nutzen ihn nicht.
 
 Datapavan ist das jüngste der sechs. Beide Editionen sind Vorschauversionen: Niemand außerhalb des Projekts hat ihren
 Code oder ihre Sicherheit bisher begutachtet. Eine einzelne Person pflegt es. Es ist bisher weder bei Google Play noch
-bei F-Droid. Getestet wird es nur auf Samsung-Telefonen und auf Android-Emulatoren. Datapavan Advanced blockiert die
-Hosts bekannter Tracker und sonst nichts: kein Blockieren pro App und keine eigenen Listen. Wenn Sie das brauchen,
-nehmen Sie eines der anderen.
+bei F-Droid. Getestet wird es nur auf Samsung-Telefonen und auf Android-Emulatoren. Datapavan Advanced 0.2.2 behebt
+vier Schwächen von 0.2.1, einige davon nicht vollständig: Wenn Sie diese Version haben, aktualisieren Sie bitte. [Das
+Änderungsprotokoll](https://github.com/visadahyu/datapavan/blob/main/CHANGELOG.md) sagt unter „Security“, was offen
+bleibt. Datapavan Advanced blockiert die Hosts bekannter Tracker und sonst nichts: kein Blockieren pro App und keine
+eigenen Listen. Wenn Sie das brauchen, nehmen Sie eines der anderen.
 
 ## Nebeneinander
 
@@ -51,8 +53,8 @@ nehmen Sie eines der anderen.
 | Belegt den VPN-Platz von Android | Nein | Ja | Ja | Ja, aber nicht mit Root | Nein | Ja | Ja |
 | Funktioniert neben einem anderen VPN- oder Proxy-Tool | Ja | Ein Tool im Proxy-Modus; oder eigenes WireGuard | Eigenes WireGuard oder ein SOCKS5-Proxy für TCP | Mit Root; ohne Root ein SOCKS5-Proxy für TCP | Ja | Ein SOCKS5-Proxy für TCP | Eigenes WireGuard, mehrere gleichzeitig; SOCKS5- und HTTP-Proxys |
 | Hat die Internetberechtigung | Nein | Ja | Ja | Ja | Ja | Ja | Ja |
-| Was es von sich aus sendet, im Auslieferungszustand | Nichts | Die Namen, die Ihre Apps nachschlagen, verschlüsselt, wann immer ein verschlüsselter Weg antwortet, an DNS-Server, die Sie ändern können | Nichts über Ihre Apps; es ruft seine Tracker-Liste ab | Nichts | Die Liste Ihrer installierten Apps, nachdem Sie zugestimmt haben | Nichts über Ihre Apps | Die Namen, die Ihre Apps nachschlagen, verschlüsselt, an DNS-Server, die Sie ändern können; seine Einstellungen nennen noch mehr |
-| Führt einen Verlauf auf dem Telefon | Über das, was Sie geändert haben, nie über Verbindungen | Über Verbindungen, wenn Sie es einschalten | Über kontaktierte Tracker, bis Sie ihn löschen | Nur, was Sie speichern | Die letzten Berichte | Wenn Sie es einschalten | Ja, sieben Tage, sofern Sie das nicht ändern |
+| Was es von sich aus sendet, im Auslieferungszustand | Nichts | Die Namen, die Ihre Apps nachschlagen, verschlüsselt, wann immer ein verschlüsselter Weg antwortet, an DNS-Server, die Sie ändern können; und bei jedem Start seines VPN eine Anfrage nach einem Schlüssel, die einem dieser Server Ihre Adresse zeigt, aber keinen Namen | Nichts über Ihre Apps; es ruft seine Tracker-Liste ab | Nichts | Die Liste Ihrer installierten Apps, nachdem Sie zugestimmt haben | Nichts über Ihre Apps | Die Namen, die Ihre Apps nachschlagen, verschlüsselt, an DNS-Server, die Sie ändern können; seine Einstellungen nennen noch mehr |
+| Führt einen Verlauf auf dem Telefon | Über das, was Sie geändert haben, nie über Verbindungen | Über das, was Sie geändert haben; über Verbindungen nur, wenn Sie es einschalten | Über kontaktierte Tracker, bis Sie ihn löschen | Nur, was Sie speichern | Die letzten Berichte | Wenn Sie es einschalten | Ja, sieben Tage, sofern Sie das nicht ändern |
 | Braucht Root | Nein | Nein | Nein | Nein; mit Root kann es mehr | Nein | Nein | Nein |
 | Preis | Kostenlos | Kostenlos | Kostenlos | Kostenlos; die Firewall, die Erkennung von Schadsoftware und ein Dateiformat sind kostenpflichtig | Kostenlos | Kostenlos; das vollständige Protokoll, Regeln nach Adresse und andere Extras sind kostenpflichtig | Kostenlos; sein eigener VPN-Dienst ist kostenpflichtig |
 | Lizenz | Apache 2.0 | Apache 2.0 | GPL 3 | GPL 3 oder später | GPL 3 | GPL 3 oder später | Apache 2.0 |
@@ -60,7 +62,7 @@ nehmen Sie eines der anderen.
 | Älteste Android-Version | 10 | 10 | 6 | 6 | 7 | 6 | 6 |
 | Erste Veröffentlichung | 2026 | 2026 | 2019 | 2019 | 2018 | 2015 | 2020 |
 | Sicherheitsprüfung durch andere | Bisher keine | Bisher keine | Keine gefunden | Keine gefunden | Keine gefunden | Keine gefunden | Bisher keine, laut seiner FAQ |
-| Gelesene Version | 0.2.1 | 0.2.1 | 2026.11.01 | 2.0.5 | 3.4.1 | 2.337 | 0.5.8 |
+| Gelesene Version | 0.2.2 | 0.2.2 | 2026.11.01 | 2.0.5 | 3.4.1 | 2.337 | 0.5.8 |
 
 „Im Auslieferungszustand“ heißt: mit den Einstellungen, die es direkt nach der Installation hat. „Keine gefunden“
 heißt, dass wir auf den eigenen Seiten des Herstellers keine genannt fanden, nicht, dass es keine gibt. Zwei weitere

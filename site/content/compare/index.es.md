@@ -32,9 +32,11 @@ informes de εxodus no lo usan.
 
 Datapavan es la más joven de las seis. Sus dos ediciones son versiones preliminares: nadie ajeno al proyecto ha
 revisado todavía su código ni su seguridad. La mantiene una sola persona. Todavía no está ni en Google Play ni en
-F-Droid. Solo se prueba en teléfonos Samsung y en emuladores de Android. Datapavan Advanced bloquea los hosts de
-rastreadores conocidos y nada más: no hay bloqueo por app ni listas propias. Si eso es lo que necesitas, elige una de
-las otras.
+F-Droid. Solo se prueba en teléfonos Samsung y en emuladores de Android. Datapavan Advanced 0.2.2 corrige cuatro
+debilidades de la 0.2.1, algunas no del todo: si tienes esa versión, actualiza, por favor. [El registro de
+cambios](https://github.com/visadahyu/datapavan/blob/main/CHANGELOG.md) dice, en «Security», qué queda abierto.
+Datapavan Advanced bloquea los hosts de rastreadores conocidos y nada más: no hay bloqueo por app ni listas propias.
+Si eso es lo que necesitas, elige una de las otras.
 
 ## Una al lado de otra
 
@@ -49,8 +51,8 @@ las otras.
 | Usa el espacio de VPN de Android | No | Sí | Sí | Sí, pero no con root | No | Sí | Sí |
 | Funciona junto a otra herramienta de VPN o proxy | Sí | Una herramienta en modo proxy; o WireGuard propio | WireGuard propio, o un proxy SOCKS5 para TCP | Con root; sin root, un proxy SOCKS5 para TCP | Sí | Un proxy SOCKS5 para TCP | WireGuard propio, varios a la vez; proxies SOCKS5 y HTTP |
 | Tiene permiso de internet | No | Sí | Sí | Sí | Sí | Sí | Sí |
-| Qué envía por sí misma, tal como viene | Nada | Los nombres que buscan tus apps, cifrados siempre que responda una vía cifrada, a servidores DNS que puedes cambiar | Nada sobre tus apps; descarga su lista de rastreadores | Nada | La lista de tus apps instaladas, después de que aceptes | Nada sobre tus apps | Los nombres que buscan tus apps, cifrados, a servidores DNS que puedes cambiar; sus ajustes mencionan otros envíos |
-| Guarda un historial en el teléfono | De lo que cambiaste, nunca de las conexiones | De las conexiones, si lo activas | De los rastreadores contactados, hasta que lo borres | Solo lo que guardas | Los últimos informes | Si lo activas | Sí, siete días, salvo que lo cambies |
+| Qué envía por sí misma, tal como viene | Nada | Los nombres que buscan tus apps, cifrados siempre que responda una vía cifrada, a servidores DNS que puedes cambiar; y cada vez que se inicia su VPN, una petición de clave, que muestra a uno de esos servidores tu dirección, pero ningún nombre | Nada sobre tus apps; descarga su lista de rastreadores | Nada | La lista de tus apps instaladas, después de que aceptes | Nada sobre tus apps | Los nombres que buscan tus apps, cifrados, a servidores DNS que puedes cambiar; sus ajustes mencionan otros envíos |
+| Guarda un historial en el teléfono | De lo que cambiaste, nunca de las conexiones | De lo que cambiaste; de las conexiones solo si lo activas | De los rastreadores contactados, hasta que lo borres | Solo lo que guardas | Los últimos informes | Si lo activas | Sí, siete días, salvo que lo cambies |
 | Necesita root | No | No | No | No; hace más con root | No | No | No |
 | Precio | Gratis | Gratis | Gratis | Gratis; el firewall, la detección de malware y un formato de archivo son de pago | Gratis | Gratis; el registro completo, las reglas por dirección y otros extras son de pago | Gratis; su propio servicio de VPN es de pago |
 | Licencia | Apache 2.0 | Apache 2.0 | GPL 3 | GPL 3 o posterior | GPL 3 | GPL 3 o posterior | Apache 2.0 |
@@ -58,7 +60,7 @@ las otras.
 | Versión de Android más antigua | 10 | 10 | 6 | 6 | 7 | 6 | 6 |
 | Primera versión | 2026 | 2026 | 2019 | 2019 | 2018 | 2015 | 2020 |
 | Revisión de seguridad por otros | Ninguna todavía | Ninguna todavía | Ninguna encontrada | Ninguna encontrada | Ninguna encontrada | Ninguna encontrada | Ninguna todavía, según sus preguntas frecuentes |
-| Versión leída | 0.2.1 | 0.2.1 | 2026.11.01 | 2.0.5 | 3.4.1 | 2.337 | 0.5.8 |
+| Versión leída | 0.2.2 | 0.2.2 | 2026.11.01 | 2.0.5 | 3.4.1 | 2.337 | 0.5.8 |
 
 «Tal como viene» significa con los ajustes que tiene justo después de instalarla. «Ninguna encontrada» significa que
 no encontramos ninguna mencionada en las páginas del propio creador, no que no exista. Otras dos apps comprueban
