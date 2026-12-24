@@ -85,6 +85,17 @@ case_not_in_front() {
     rm -rf "$ST"; PLAY="c07-a34-1" study put locked; code 1; told '^c07-a34-1\tc07\tstudy\tnot played: lab-a is not in front; in front: none$'
 }
 
+# What the peer says late of an earlier session ends no other's try; what it says of this one's does, whichever of its apps it is about.
+case_whose_failure() {
+    ST=$T/state-$NAME; mkdir "$ST"
+    waits() { bash -c 'eval "$(sed -n "/^says()/,/^}/p" "$1/emulator.sh")"; alive() { :; }; W=$2; says "$3" 1 2; echo $?' sh "$HERE" "$ST" "$1"; }
+    late() { printf '%s\n' "session failed: c10-a34-1.B: TimeoutError: timed out" "$@" >"$ST/peer.log"; }
+    late "session failed: c06-a34-1.A: TimeoutError: timed out" "session begun: c12-a34-1.A"; [ "$(waits "session begun: c12-a34-1.A")" = 0 ] || bad "another's failure was taken for its own"
+    late "session failed: c12-a34-10.A: TimeoutError: timed out" "gone before its turn: c12-a34-1.A"; [ "$(waits "session begun: c12-a34-1.A")" = 1 ] || bad "not waited for"
+    late "session failed: c10-a34-1.B: Refused: no log came"; [ "$(waits "session whole: c10-a34-1.A")" = 2 ] || bad "its other app's failure was not taken for its own"
+    late "session failed: mqtt-1: Refused: no log came"; [ "$(waits "session whole: mqtt-1")" = 2 ] || bad "its failure was not seen"
+}
+
 case_unlisted() { PLAY="c01-a34-1" study put unlisted; code 1; [ "$(grep -c "not in Android's list of recordings" "$RUN/sessions/ledger.tsv")" = 2 ] || bad "$(cat "$RUN/sessions/ledger.tsv")"; }
 # Its third session is told, and not played.
 case_a_situation_ends() { PLAY="c01-a34-1 c01-a34-2 c07-a34-1" study put unlisted; told '^c01-a34-2\tc01\tstudy\tnot played: its situation ended'; ! grep -q "session c01-a34-2" "$ST/adb.log" || bad "it was played"; }

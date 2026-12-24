@@ -25,6 +25,7 @@ import argparse
 import hashlib
 import ipaddress
 import os
+import select
 import signal
 import socket
 import ssl
@@ -59,6 +60,18 @@ class Refused(Exception):
     """A session the peer does not play."""
 
 
+class Gone(Exception):
+    """A connection whose app went away before its turn came: no session."""
+
+
+def left(conn):
+    """Whether the other side has ended the connection, and nothing it said is waiting."""
+    try:
+        return bool(select.select([conn], [], [], 0)[0]) and not conn.recv(1, socket.MSG_PEEK)
+    except OSError:
+        return True
+
+
 class Together:
     """Where the apps of one session wait for each other before they begin."""
 
@@ -90,6 +103,7 @@ class Peer:
         self.stopping = threading.Event()
         self.done = 0
         self.playing = None  # the plan of the session being played
+        self.named = "-"  # the session that the app asked for
         self.app = None  # the address the session's datagrams come from
         self.received = {}
         self.lock = threading.Lock()
@@ -135,8 +149,11 @@ class Peer:
                     try:
                         self._session(conn)
                         self.done += 1
+                    except Gone:
+                        self.say(f"gone before its turn: {self.named}")
                     except (Refused, OSError, ValueError) as e:
-                        self.say(f"session failed: {type(e).__name__}: {e}")
+                        # By its name: a runner that waits for another session is not to take it for that one's.
+                        self.say(f"session failed: {self.named}: {type(e).__name__}: {e}")
                         if self.playing:
                             scoring.write_ledger(os.path.join(self.out, self.playing.session), self.playing.session, self.playing.name,
                                                  self.playing.made["pool"], f"not whole: {type(e).__name__}: {e}")
@@ -165,10 +182,15 @@ class Peer:
             self.received[channel] = (n + 1, total + size)
 
     def _session(self, conn):
-        self.playing = None
+        self.playing, self.named = None, "-"
         conn.settimeout(15)
         words = conn.makefile("rb")
         hello = words.readline(200).decode("ascii", "replace").split()
+        if len(hello) == 3 and plans.NAME.fullmatch(hello[2]):
+            self.named = hello[2]
+        # It waited while another was played, and its app was ended meanwhile: its second try is not to be taken for begun by it.
+        if left(conn):
+            raise Gone
         try:
             plan, text = self._plan(hello)
         except Refused as e:
@@ -194,15 +216,23 @@ class Peer:
             if "cell" in plan.made:  # when the plan's time begins, for a runner that acts within it
                 self.say(f"session goes: {plan.session} {time.time_ns() // 1_000_000 + int(START_AFTER * 1000)}")
             start = time.monotonic() + START_AFTER
-            players = [threading.Thread(target=self._play, args=(plan, c, streams.get(c), start)) for c in sorted(used)]
+            over = threading.Event()
+            players = [threading.Thread(target=self._play, args=(plan, c, streams.get(c), start, over)) for c in sorted(used)]
             for p in players:
                 p.start()
-            conn.settimeout(plan.seconds + 60)
-            line = words.readline(200).decode("ascii", "replace").split()
-            for p in players:
-                p.join()
-            if len(line) != 2 or line[0] != "log" or not line[1].isdigit() or int(line[1]) > LARGEST_LOG:
-                raise Refused("no log came")
+            try:
+                conn.settimeout(plan.seconds + 60)
+                line = words.readline(200).decode("ascii", "replace").split()
+                if len(line) != 2 or line[0] != "log" or not line[1].isdigit() or int(line[1]) > LARGEST_LOG:
+                    raise Refused("no log came")
+                for p in players:
+                    p.join()
+            finally:
+                # An app that went away has nobody to be played to. A datagram has no connection to fail with, so the players would go on to the plan's end, and
+                # keep the peer from every session that comes meanwhile (the trial of 2026-12-24: for as long as six minutes).
+                over.set()
+                for p in players:
+                    p.join()
             log = words.read(int(line[1]))
             applog.check(applog.parse(log.decode("ascii")), plan)
             os.makedirs(folder)
@@ -265,15 +295,15 @@ class Peer:
                 return
             self._count(channel, len(data))
 
-    def _play(self, plan, channel, stream, start):
-        """The peer's sends on one channel, each at its time; one that is late by more than the app's own bound is left out."""
+    def _play(self, plan, channel, stream, start, over):
+        """The peer's sends on one channel, each at its time, until the session is over; one that is late by more than the app's own bound is left out."""
         for s in plan.sends:
             if s.side != plans.PEER or s.channel != channel:
                 continue
             due = start + s.us / 1e6
             while (wait := due - time.monotonic()) > 0:
                 time.sleep(min(wait, 0.25))
-                if self.stopping.is_set():
+                if self.stopping.is_set() or over.is_set():
                     return
             if -wait > applog.LATE_MS / 1000:
                 self._count("late", 1)

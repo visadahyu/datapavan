@@ -260,11 +260,14 @@ start_peer() {
     done
     return 1
 }
-# Whether a line $1 comes in the peer's log after its first $2 lines within $3 seconds; 2 where the peer said the session failed.
+# Whether a line $1 comes in the peer's log after its first $2 lines within $3 seconds; 2 where the peer said that this session, or another app's part of it,
+# failed. What it says late of an earlier one is not this one's: for that alone, three tries of the trial of 2026-12-24 were given up.
 says() {
+    local name=${1#session *: }
+    name=${name%.[A-Z]}
     for _ in $(seq "$3"); do
         ! tail -n "+$(($2 + 1))" "$W/peer.log" | grep -qxF "$1" || return 0
-        ! tail -n "+$(($2 + 1))" "$W/peer.log" | grep -q '^session failed' || return 2
+        ! tail -n "+$(($2 + 1))" "$W/peer.log" | grep -qE "^session failed: ${name//./\\.}(\.[A-Z])?: " || return 2
         alive || return 1
         sleep 1
     done
