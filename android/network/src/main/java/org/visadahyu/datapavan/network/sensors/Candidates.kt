@@ -28,15 +28,16 @@ enum class Said {
     /** The candidates come in a moment. */
     NOT_YET,
 
-    /** "Inferred: one of these apps, most likely first." */
+    /** That it may be one of these; the pages claim no order of them. */
     ONE_OF_THESE,
 
     /** The apps there were, none of which holds the sensor's permission: it was none of them, or Android let one without. */
     NONE_MAY,
 
     /**
-     * "No candidate: the system or an app Android lets record without these", never "no app". Where the phone has another
-     * profile ([SensorSnapshot.otherProfiles]) it may be an app of that, as for the two above.
+     * "No candidate: the system or an app Android lets record without these", never "no app". It may be an app of another profile
+     * too, as for the two above: the pages say so on every phone alike, since a line that shows only where there is one would tell of a
+     * hidden space.
      */
     NO_CANDIDATE,
 

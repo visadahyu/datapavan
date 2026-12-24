@@ -14,8 +14,11 @@ import org.visadahyu.datapavan.network.sensors.Moment
 import org.visadahyu.datapavan.network.sensors.Reason
 import org.visadahyu.datapavan.network.sensors.ScreenOffUse
 import org.visadahyu.datapavan.network.sensors.SensorKind
+import org.visadahyu.datapavan.network.sensors.SensorLog
 import org.visadahyu.datapavan.network.sensors.SensorSession
 import org.visadahyu.datapavan.network.sensors.SensorSnapshot
+import org.visadahyu.datapavan.network.sensors.SeenBeside
+import org.visadahyu.datapavan.network.sensors.SeenUse
 import org.visadahyu.datapavan.network.sensors.Stretch
 
 /** The product's log in the words lab/sensor-log/check.py reads (debug builds only): what its self-test reads is this. */
@@ -39,7 +42,14 @@ class ProductDumpTest {
             number = 4, kind = SensorKind.CAMERA, source = null, audioSession = null, camera = "0", end = null, endedBy = null,
             inCall = InCall.NO, stretches = emptyList(), inferred = Inferred(Basis.NO_ACCESS),
         )
-        val log = SensorSnapshot(9_000, listOf(recording, camera), 2, ScreenOffUse(500, null, 1, 3, 4, 5, 2, 6), CallDay(20_000, 1, 2, 3, 4), true, false)
+        val used = SeenUse(
+            7, SensorKind.MICROPHONE, 7, null, SeenUse.Side(1_000, 1, Edge.SENSOR, interactive = false, locked = true), null, running = false, pieces = 2,
+            SeenUse.During.PARTLY, SensorUse.Silence.PARTLY, 3_000, recording.inferred,
+        )
+        val log = SensorSnapshot(
+            9_000, 400, 8_600, SensorSnapshot.InUse.NO, SensorSnapshot.InUse.YES, listOf(used), listOf(SeenBeside(SensorKind.CAMERA, Inferred(Basis.NO_ACCESS))),
+            5, ScreenOffUse(500, null, 1, 3, 4, 5, 2, 6), CallDay(20_000, 1, 2, 3, 4), true, false,
+        )
         assertEquals(
             listOf(
                 "sensor-session n=3 kind=mic key=17 source=VOICE_COMMUNICATION start=1000 end=5000 silenced=1000:false|2000:true " +
@@ -48,11 +58,16 @@ class ProductDumpTest {
                     "candidates=org.visadahyu.lab.sensorfixture/fgs-typed+in-use/granted/1;other/keyboard/denied/6",
                 "sensor-session n=4 kind=camera key=0 start=1000 end=open screen_start=off lock_start=locked mode_start=IN_CALL " +
                     "during_call=false in_call=NO use=2 started_by=SENSOR ended_by=- said=NO_USAGE_ACCESS more=0 candidates=-",
-                "sensor-totals dropped=2 sees_microphone=true sees_cameras=false other_profiles=false",
+                "sensor-totals dropped=2 sees_microphone=true sees_cameras=false",
                 "sensor-off from=500 until=- microphone_ms=1 silenced_ms=2 camera_ms=3 call_microphone_ms=4 call_camera_ms=5 events=6",
                 "sensor-calls day=20000 recordings=1 microphone_ms=2 cameras=3 camera_ms=4",
+                "sensor-now taken=9000 since=400 held_ms=8600 microphone=NO cameras=YES dropped=5",
+                "sensor-use n=7 kind=mic sensor=VOICE_COMMUNICATION start=1000 started_by=SENSOR screen_start=off lock_start=locked end=- " +
+                    "running=false pieces=2 during=PARTLY silence=PARTLY silenced_ms=3000 said=ONE_OF_THESE more=0 " +
+                    "candidates=org.visadahyu.lab.sensorfixture/fgs-typed+in-use/granted/1;other/keyboard/denied/6",
+                "sensor-beside kind=camera candidates=-",
             ),
-            ProductDump.lines(log, SensorFormat::redacted),
+            ProductDump.lines(listOf(recording, camera), 2, log, SensorFormat::redacted),
         )
     }
 
@@ -96,5 +111,21 @@ class ProductDumpTest {
                 ),
             ),
         )
+    }
+
+    /** Each piece as Android told of it, to its bound: the shortest goes first, never the latest, nor one that runs. */
+    @Test
+    fun thePiecesKeepTheirBound() {
+        fun piece(n: Int, ms: Long?) = SensorSession(
+            n.toLong(), n.toLong(), SensorKind.CAMERA, null, null, "0", Moment(n * 1_000L, n * 1_000L, true, false, 0), Edge.SENSOR,
+            ms?.let { Moment(n * 1_000L + it, n * 1_000L + it, true, false, 0) }, ms?.let { Edge.SENSOR }, InCall.NO, emptyList(), false, Inferred(Basis.NOT_YET),
+        )
+        val kept = KeptPieces()
+        kept.began { piece(0, null) }
+        for (n in 1..SensorLog.MAX_SESSIONS + 9) kept.began { piece(n, if (n == 1) 900 else 100) }
+        assertEquals(SensorLog.MAX_SESSIONS to 10, kept.shown().size to kept.dropped)
+        assertEquals("the one that runs, the longest, and the oldest of the rest went", listOf(0L, 1L, 12L), kept.shown().take(3).map { it.number })
+        kept.cleared()
+        assertEquals(0 to 0, kept.shown().size to kept.dropped)
     }
 }

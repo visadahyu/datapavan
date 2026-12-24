@@ -24,9 +24,11 @@ internal class SensorWatch(
     private val phone: SensorPhone,
     clock: LogClock = LogClock.Phone,
     private val history: SensorHistory = SensorHistory(clock),
+    /** Hears each piece, in debug builds alone. */
+    private val pieces: Pieces? = null,
 ) : EventsFollower, SensorEvents {
-    /** Guards itself, [history] and what follows it here; Android is asked outside it. */
-    private val log = SensorLog(clock, phone.toldEveryMode, history)
+    /** Guards itself, [history], [pieces] and what follows it here; Android is asked outside it. */
+    private val log = SensorLog(clock, phone.toldEveryMode, history, pieces)
     private var running = false
 
     /** Up to when the usage events were last read, or Android said that they cannot be. */
@@ -163,6 +165,7 @@ internal class SensorWatch(
     override fun sees(microphone: Boolean, cameras: Boolean) = synchronized(log) {
         seesMicrophone = microphone
         seesCameras = cameras
+        log.changed()
     }
 
     /**
@@ -188,17 +191,33 @@ internal class SensorWatch(
         tracker?.forget(if (forgetting) Long.MAX_VALUE else at.wall)
     }
 
+    /**
+     * A look of an open page, each second: the log is brought up to now, so that what a day or a call's hour ends goes while the page is
+     * open, and the number given rises with each change of what [snapshot] would show, which the page asks for only then. Android is
+     * asked nothing for it. Null once the tunnel stopped.
+     */
+    fun look(): Long? {
+        val at = phone.times()
+        return synchronized(log) {
+            if (!running) return null
+            log.event(at)
+            log.changes
+        }
+    }
+
     /** The log now, for the network part's screens and its summary, from any thread; null once the tunnel stopped. */
     fun snapshot(): SensorSnapshot? {
         val at = phone.moment()
         val there = phone.cameras()
-        val otherProfiles = phone.otherProfiles()
         return synchronized(log) {
             if (!running) return null
             endTakenOut(at, there)
-            log.snapshot(at).copy(seesMicrophone = seesMicrophone, seesCameras = seesCameras, otherProfiles = otherProfiles)
+            log.snapshot(at).copy(seesMicrophone = seesMicrophone, seesCameras = seesCameras)
         }
     }
+
+    /** [read]s what [pieces] heard, while nothing changes it. */
+    fun <T> still(read: () -> T): T = synchronized(log) { read() }
 
     override fun read(events: List<UsageStates.Event>, until: Long, bootedAt: Long, screenOn: Boolean) = followed {
         timeline.oldest = synchronized(log) { log.oldestQuestion() }

@@ -38,8 +38,9 @@ enum class Edge {
 data class Stretch(val from: Long, val until: Long?, val silenced: Boolean)
 
 /**
- * One session of the sensor log, as "Now" may show it (ADR 0060, decision 3): a recording, or a camera in use, from its
- * start to its end, or the part of it on one side of an edge of the phone's own call. Nothing of it names an app as known.
+ * One piece of a use, as Android told of it: a recording, or a camera in use, from its start to its end, or the part of it on
+ * one side of an edge of the phone's own call. The log holds none that is over: who hears them ([Pieces]) is the lab's check, in
+ * debug builds alone. Nothing of it names an app as known.
  */
 data class SensorSession(
     /** Its place in the log, from 1 since the log began or was last cleared. */
@@ -58,10 +59,7 @@ data class SensorSession(
     /** Null while it lasts. */
     val end: Moment?,
     val endedBy: Edge?,
-    /**
-     * Whether it ran during the phone's own call, by the call's careful end. "Now" shows its times either way; the history
-     * never gets the time of one that did ([SensorUse]).
-     */
+    /** Whether it ran during the phone's own call, by the call's careful end. */
     val inCall: InCall,
     /** A recording's stretches with sound and without, in order; empty for a camera. */
     val stretches: List<Stretch>,
@@ -158,24 +156,83 @@ data class CallDay(
     val cameraMs: Long = 0,
 )
 
+/**
+ * One use of the microphone or of a camera, as "Now" may show it (ADR 0060, decision 3): the pieces that follow each other at once
+ * as one, as in the history. Nothing of it names an app as known, and nothing puts what an app sent beside it (ADR 0061, 3a).
+ */
+data class SeenUse(
+    /** Its place by its beginning, from 1 since the log began or was last cleared: the screen knows a use again by it. */
+    val number: Long,
+    val kind: SensorKind,
+    /** A recording's audio source (`MediaRecorder.AudioSource`), as Android gives it; null for a camera. */
+    val source: Int?,
+    /** The camera's id; null for a recording. */
+    val camera: String?,
+    /** Null once it is not told, being a phone call's: an hour after that. */
+    val start: Side?,
+    /** Null while the use goes on ([running]), and once it is not told. */
+    val end: Side?,
+    val running: Boolean,
+    /** How many recordings it is made of, or times the camera was in use. */
+    val pieces: Int,
+    val during: During,
+    /** Whether Android gave the recording silence; null for a camera. */
+    val silence: SensorUse.Silence?,
+    /** For how long, while that is told: not once a call it ran in is an hour past. */
+    val silencedMs: Long?,
+    val inferred: Inferred,
+) {
+    /** One edge: when, by the wall clock as it is set now and by the time since the phone started; why there; the screen and the lock then. */
+    data class Side(val wall: Long, val elapsed: Long, val by: Edge, val interactive: Boolean, val locked: Boolean)
+
+    /** Whether the phone's own call was up while it ran, for an hour after the call; then [NO], as the history has it. */
+    enum class During {
+        NO,
+
+        /** In a part of it, or in all of it under a mode of the phone's and then one that any app can set. */
+        PARTLY,
+        THROUGHOUT,
+
+        /** Under a mode any app can set, after the phone's own ([InCall.MAYBE]). */
+        MAYBE,
+    }
+
+    val lengthMs: Long? get() = if (start != null && end != null) end.elapsed - start.elapsed else null
+}
+
+/**
+ * Uses with no time, since a phone call touched both their edges, told together by their most likely app, as the day's record of the
+ * history has them: how many they were is not told, and of none of the apps that it was active then.
+ */
+data class SeenBeside(val kind: SensorKind, val inferred: Inferred)
+
 /** The sensor log at one moment, for the screens: a copy that no later event changes. */
 data class SensorSnapshot(
     /** When it was taken, in milliseconds since 1970 (UTC). */
     val taken: Long,
-    /** The sessions held, the oldest first. */
-    val sessions: List<SensorSession>,
-    /** How many earlier ones the bound dropped ([SensorLog.MAX_SESSIONS]) since the log began or was last cleared. */
+    /** Since when it holds what it saw: the log's beginning, or its last clear; by the wall clock as it is set now. */
+    val since: Long,
+    /** How long that is ago. */
+    val heldMs: Long,
+    /** Whether a recording runs now, and whether Android gives one of them sound; whether a camera is in use. */
+    val microphone: InUse,
+    val cameras: InUse,
+    /** The uses held, the oldest first; those that run among them. */
+    val uses: List<SeenUse>,
+    /** Those of them with no time, which stand in none of [uses]. */
+    val beside: List<SeenBeside>,
+    /** How many the bound dropped in the last day ([SensorLog.MAX_SESSIONS]). */
     val dropped: Int,
-    /** The last time the screen was off, or is; null before the first, after a clear, and always under the profile. */
+    /** The last time the screen was off, or is; null before the first, after a clear, always under the profile, and once a call that touched it is an hour past. */
     val screenOff: ScreenOffUse?,
-    /** Today's sessions during the phone's own calls; null under the profile, which keeps no day's count. */
+    /** Today's uses during the phone's own calls; null under the profile, which keeps no day's count. */
     val calls: CallDay?,
     /** Whether Android told the log of recordings, and of cameras: false is "not seen", never "not used". */
     val seesMicrophone: Boolean = true,
     val seesCameras: Boolean = true,
-    /**
-     * Whether the phone has another profile of this user's, as a work profile: its apps' recordings are in the list, and
-     * its apps never among the candidates, since usage events are of this user alone.
-     */
-    val otherProfiles: Boolean = false,
-)
+) {
+    enum class InUse { NO, SILENCED, YES }
+
+    /** Whether a call could lie anywhere in six hours or more of it: only then is a word said of one that is an hour past. */
+    val wide: Boolean get() = heldMs >= HeldUse.WIDE_MS
+}

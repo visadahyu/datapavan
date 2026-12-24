@@ -18,7 +18,6 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.PowerManager
 import android.os.SystemClock
-import android.os.UserManager
 import android.provider.Settings
 import android.telephony.PhoneStateListener
 import android.telephony.TelephonyManager
@@ -55,14 +54,14 @@ internal interface SensorPhone : Phone {
 
     fun moment(): Moment
 
+    /** The times of [moment] alone, for which Android is asked nothing: the rest of it is not to be read. */
+    fun times(): Moment = moment()
+
     /** The assistant, the apps with an accessibility service on and the keyboard, where Android lets an app read them. */
     fun named(): Named
 
     /** ADR 0047's switch, as the disk holds it. */
     fun profile(): Boolean
-
-    /** Whether this user has another profile, as a work profile. */
-    fun otherProfiles(): Boolean
 
     /** The cameras there are now; null where Android does not say. */
     fun cameras(): Set<String>?
@@ -126,6 +125,8 @@ internal class AndroidPhone(service: Context) : SensorPhone {
         mode = audio.mode,
     )
 
+    override fun times() = Moment(System.currentTimeMillis(), SystemClock.elapsedRealtime(), interactive = true, locked = false, mode = PhoneCall.NORMAL)
+
     override fun named() = Named(
         assistant = packages("assistant").firstOrNull() ?: packages("voice_interaction_service").firstOrNull(),
         accessibility = packages(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).toSet(),
@@ -140,8 +141,6 @@ internal class AndroidPhone(service: Context) : SensorPhone {
     }.orEmpty().split(':').map { it.substringBefore('/') }.filter { it.isNotBlank() }
 
     override fun profile(): Boolean = Profile.on(context)
-
-    override fun otherProfiles(): Boolean = context.getSystemService(UserManager::class.java).userProfiles.size > 1
 
     override fun cameras(): Set<String>? = try {
         cameraService.cameraIdList.toSet()

@@ -27,6 +27,8 @@ internal class SensorBench(
     var knows: Int = States.KNOWN,
     /** What the switch reads from the second time on, for a change as the tunnel starts. */
     profileNext: Boolean = profile,
+    /** Whether one hears each piece, as in a debug build alone; without it [sessions] has none. */
+    heard: Boolean = true,
 ) : SensorPhone, EventsSource {
     var wall = start
         private set
@@ -57,7 +59,6 @@ internal class SensorBench(
 
     val denied = mutableSetOf<String>()
     val types = mutableMapOf<Service, Int>()
-    var others = false
     var there: Set<String>? = setOf("0", "1")
     var namedNow = Named()
     private val switches = ArrayDeque(listOf(profile, profileNext))
@@ -77,7 +78,6 @@ internal class SensorBench(
     override fun moment() = late ?: Moment(wall, elapsed, interactive, locked, mode)
     override fun named() = namedNow
     override fun profile() = switches.removeFirstOrNull() ?: false
-    override fun otherProfiles() = others
     override fun cameras() = there
     override fun watch(events: SensorEvents) = events.sees(microphone = true, cameras = true)
     override fun unwatch() = Unit
@@ -97,7 +97,20 @@ internal class SensorBench(
             super.use(use)
         }
     }
-    val watch = SensorWatch(this, clock, history)
+
+    /** Each piece as Android told of it, since the last clear: what a debug build's `sensor-log` prints. */
+    private val pieces = mutableListOf<() -> SensorSession>()
+
+    val watch = SensorWatch(
+        this, clock, history,
+        object : Pieces {
+            override fun began(piece: () -> SensorSession) {
+                pieces += piece
+            }
+
+            override fun cleared() = pieces.clear()
+        }.takeIf { heard },
+    )
 
     init {
         events += Event(booted, Kind.STARTUP, "android")
@@ -221,8 +234,17 @@ internal class SensorBench(
         if (found) read()
     }
 
-    fun snapshot() = checkNotNull(watch.snapshot())
+    /** The log as the screens get it ([now]), with the pieces as Android told of them ([sessions]). */
+    class Shown(val now: SensorSnapshot, val sessions: List<SensorSession>) {
+        val screenOff = now.screenOff
+        val calls = now.calls
+        val seesMicrophone = now.seesMicrophone
+        val seesCameras = now.seesCameras
+    }
+
+    fun snapshot() = checkNotNull(watch.snapshot()).let { Shown(it, pieces.map { piece -> piece() }) }
     fun sessions() = snapshot().sessions
+    fun now() = snapshot().now
     fun names(session: SensorSession) = session.inferred.candidates.map { it.app }
 
     companion object {

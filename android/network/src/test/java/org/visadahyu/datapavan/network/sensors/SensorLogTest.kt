@@ -337,40 +337,49 @@ class SensorLogTest {
         assertEquals(2, phone.readings)
     }
 
-    /** The sessions held have a bound, and how many went is said; one still running stays. */
+    /** The uses held have a bound, and how many went is said; one still running stays. */
     @Test
     fun theLogKeepsItsBoundAndSaysWhatItDropped() {
         val phone = SensorBench()
         phone.recordings(sound(1))
-        repeat(SensorLog.MAX_SESSIONS + 9) {
+        repeat(SensorLog.MAX_SESSIONS + 10) {
             phone.camera("0", inUse = true)
             phone.pass(10)
             phone.camera("0", inUse = false)
+            phone.pass(20_000)
         }
-        val now = phone.snapshot()
-        assertEquals(SensorLog.MAX_SESSIONS, now.sessions.size)
+        val now = phone.now()
+        assertEquals("those that are over, and the one that runs", SensorLog.MAX_SESSIONS + 1, now.uses.size)
         assertEquals(10, now.dropped)
-        assertEquals("the recording still running", 1L, now.sessions.first().number)
-        assertNull(now.sessions.first().end)
-        assertEquals("the oldest of the equally short went", 12L, now.sessions[1].number)
+        assertEquals("the recording still running", 1L, now.uses.first().number)
+        assertTrue(now.uses.first().running)
+        assertEquals("the oldest of the equally short went", 12L, now.uses[1].number)
+        phone.pass(26 * 3_600_000L)
+        assertEquals("a day later none of it is told, nor how many went", 1 to 0, phone.now().let { it.uses.size to it.dropped })
     }
 
-    /** A flood of short sessions pushes out no long one, and the latest show, short as they are. */
+    /** A flood of short uses pushes out no long one, by the length of the whole, and the latest show, short as they are. */
     @Test
-    fun aFloodPushesOutNoLongSession() {
+    fun aFloodPushesOutNoLongUse() {
         val phone = SensorBench()
-        phone.recordings(sound(1))
-        phone.pass(3_600_000)
-        phone.recordings()
+        // Half an hour in pieces of ten seconds, each shorter than any of the flood.
+        repeat(180) {
+            phone.recordings(sound(1))
+            phone.pass(10_000)
+            phone.recordings()
+            phone.pass(100)
+        }
+        phone.pass(60_000)
         repeat(2 * SensorLog.MAX_SESSIONS) { i ->
             phone.recordings(sound(i + 2))
-            phone.pass(200 - i % 100L)
+            phone.pass(20_200 - i % 100L)
             phone.recordings()
+            phone.pass(20_000)
         }
-        val held = phone.sessions().map { it.number }
-        assertEquals("the hour", 1L, held.first())
-        val last = 2L * SensorLog.MAX_SESSIONS + 1
-        assertEquals((last - SensorLog.RECENT_SESSIONS + 1..last).toList(), held.takeLast(SensorLog.RECENT_SESSIONS))
+        val held = phone.now().uses
+        assertEquals("the half hour, whole", 180 to 180 * 10_100L - 100, held.first().let { it.pieces to it.lengthMs })
+        val last = 180L + 2 * SensorLog.MAX_SESSIONS
+        assertEquals((last - SensorLog.RECENT_SESSIONS + 1..last).toList(), held.takeLast(SensorLog.RECENT_SESSIONS).map { it.number })
     }
 
     /** An app that has its recording silenced and given sound again and again fills no memory; the ends are kept. */
@@ -802,16 +811,15 @@ class SensorLogTest {
         assertEquals(listOf(true, false), phone.sessions().single().stretches.map { it.silenced })
     }
 
-    /** What Android did not tell the log of is said, never read as nothing used; so is another profile, whose apps it hides. */
+    /** What Android did not tell the log of is said, never read as nothing used. */
     @Test
     fun whatIsNotSeenIsSaid() {
         val phone = SensorBench()
-        assertTrue(phone.snapshot().seesMicrophone && phone.snapshot().seesCameras && !phone.snapshot().otherProfiles)
+        assertTrue(phone.snapshot().seesMicrophone && phone.snapshot().seesCameras)
         phone.watch.sees(microphone = false, cameras = true)
-        phone.others = true
         val now = phone.snapshot()
         assertFalse(now.seesMicrophone)
-        assertTrue(now.seesCameras && now.otherProfiles)
+        assertTrue(now.seesCameras)
     }
 
     /** With the tunnel the log ends: nothing is told or shown any more, and what ran is handed over to there. */

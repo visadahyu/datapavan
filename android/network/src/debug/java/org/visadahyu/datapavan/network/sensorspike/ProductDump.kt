@@ -8,15 +8,19 @@ import org.visadahyu.datapavan.network.sensors.Reason
 import org.visadahyu.datapavan.network.sensors.SensorKind
 import org.visadahyu.datapavan.network.sensors.SensorSession
 import org.visadahyu.datapavan.network.sensors.SensorSnapshot
+import org.visadahyu.datapavan.network.sensors.SeenUse
 
 /**
  * Debug builds only: the product's sensor log ([org.visadahyu.datapavan.network.sensors.SensorLog]) in the words of the
  * spike's dump ([SensorFormat]), so that lab/sensor-log/check.py holds what the product logged to the same criteria. A
- * session says itself whether it ran during the phone's own call (`during_call`), since the product splits it there.
+ * session says itself whether it ran during the phone's own call (`during_call`), since the product tells its pieces so
+ * ([KeptPieces]); and what "Now" holds of them, joined and with what a call took from it, stands in lines of its own
+ * (`sensor-use`, `sensor-beside`), for criterion 7, which holds the pages to them.
  */
-object ProductDump {
-    fun lines(log: SensorSnapshot, name: (String) -> String): List<String> = log.sessions.map { session(it, name) } + listOf(
-        "sensor-totals dropped=${log.dropped} sees_microphone=${log.seesMicrophone} sees_cameras=${log.seesCameras} other_profiles=${log.otherProfiles}",
+internal object ProductDump {
+    /** [pieces] as the log told of them, of which [dropped] were let go; and [log], as the screens get it. */
+    fun lines(pieces: List<SensorSession>, dropped: Int, log: SensorSnapshot, name: (String) -> String): List<String> = pieces.map { session(it, name) } + listOf(
+        "sensor-totals dropped=$dropped sees_microphone=${log.seesMicrophone} sees_cameras=${log.seesCameras}",
         log.screenOff.let {
             "sensor-off from=${it?.from ?: "-"} until=${it?.until ?: "-"} microphone_ms=${it?.microphoneMs ?: 0} " +
                 "silenced_ms=${it?.silencedMs ?: 0} camera_ms=${it?.cameraMs ?: 0} call_microphone_ms=${it?.callMicrophoneMs ?: 0} " +
@@ -26,7 +30,16 @@ object ProductDump {
             "sensor-calls day=${it?.day ?: "-"} recordings=${it?.recordings ?: 0} microphone_ms=${it?.microphoneMs ?: 0} " +
                 "cameras=${it?.cameras ?: 0} camera_ms=${it?.cameraMs ?: 0}"
         },
-    )
+        "sensor-now taken=${log.taken} since=${log.since} held_ms=${log.heldMs} microphone=${log.microphone} cameras=${log.cameras} dropped=${log.dropped}",
+    ) + log.uses.map { use(it, name) } + log.beside.map { "sensor-beside kind=${kind(it.kind)} candidates=${candidates(it.inferred, name)}" }
+
+    private fun use(use: SeenUse, name: (String) -> String): String {
+        fun side(which: String, side: SeenUse.Side?) = " $which=${side?.wall ?: "-"}" +
+            (side?.let { " ${which}ed_by=${it.by.name} screen_$which=${if (it.interactive) "on" else "off"} lock_$which=${if (it.locked) "locked" else "unlocked"}" } ?: "")
+        return "sensor-use n=${use.number} kind=${kind(use.kind)} sensor=${use.camera ?: SensorFormat.source(use.source)}${side("start", use.start)}${side("end", use.end)} " +
+            "running=${use.running} pieces=${use.pieces} during=${use.during.name} silence=${use.silence?.name ?: "-"} silenced_ms=${use.silencedMs ?: "-"} " +
+            "said=${use.inferred.said.name} more=${use.inferred.more} candidates=${candidates(use.inferred, name)}"
+    }
 
     /** A row of the sealed history of [day] (days since 1970), as it is read back, its apps as in a session's line; a day's record in several. */
     internal fun row(day: Long, record: SensorRecord, name: (String) -> String): List<String> = when (record) {

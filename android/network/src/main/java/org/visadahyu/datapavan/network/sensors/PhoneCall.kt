@@ -27,6 +27,8 @@ enum class InCall {
  *   to any app's later than [FIRST_MS] after the call began, or the end of a recording like the call's own, with none like
  *   it begun within [AGAIN_MS]. A false sign costs a notice too many; it never writes a time.
  *
+ * Where neither has come, "Now" counts its hour from when the mode stopped being the phone's ([left]).
+ *
  * From Android 12 a listener tells every change of the mode ([toldEveryMode]). Before it, the mode is known only when it is
  * read, and Android tells instead, with no permission, whether any call rings or runs ([state]). There:
  * - a reading of a mode not the phone's ends the call, both ends, unless Android says that a call goes on;
@@ -47,10 +49,14 @@ internal class PhoneCall(private val toldEveryMode: Boolean) {
     /** The early end, once a sign gave it. */
     private var over: Long? = null
 
+    /** When the mode went from the phone's to one any app can set, as long as that holds; null while it is the phone's, and with no call. */
+    var left: Long? = null
+        private set
+
     /** The recordings like a call's own that began within this call, each with when, and whether Android gave it sound. */
     private val own = HashMap<String, Own>()
 
-    private class Own(val began: Long, var heard: Boolean)
+    private class Own(var began: Long, var heard: Boolean)
 
     /** When one of [own] that had sound ended, with none like it begun near since. */
     private var ownEnded: Long? = null
@@ -70,6 +76,7 @@ internal class PhoneCall(private val toldEveryMode: Boolean) {
         }
         // No call of the phone's was seen to begin under an app's mode: nothing of it is taken for a call's minutes.
         if (now == InCall.MAYBE) over = elapsed
+        left = over
     }
 
     /** The audio mode is [mode] at [elapsed], read or told. */
@@ -82,11 +89,13 @@ internal class PhoneCall(private val toldEveryMode: Boolean) {
                 if (now == InCall.NO) began = elapsed
                 now = InCall.YES
                 over = null
+                left = null
                 ownEnded = null
             }
             mode == NORMAL || (!toldEveryMode && anyCall != true) -> end()
             now == InCall.YES -> {
                 now = InCall.MAYBE
+                left = elapsed
                 if (began == null) over = elapsed
             }
         }
@@ -100,10 +109,26 @@ internal class PhoneCall(private val toldEveryMode: Boolean) {
         end()
     }
 
+    /**
+     * An hour after the call, that a mode any app can set still holds over: that the call is over, or was the phone's own no longer,
+     * goes on to hold, and when that was is not known any more. Nothing here goes by a time so long ago.
+     */
+    fun forget() {
+        if (now != InCall.MAYBE) return
+        began = null
+        left = 0
+        if (over != null) {
+            over = 0
+            ownEnded = null
+        }
+        own.values.forEach { it.began = 0 }
+    }
+
     private fun end() {
         now = InCall.NO
         began = null
         over = null
+        left = null
         own.clear()
         ownEnded = null
     }

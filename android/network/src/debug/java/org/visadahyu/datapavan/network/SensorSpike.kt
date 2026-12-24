@@ -21,7 +21,9 @@ import android.os.PowerManager
 import android.provider.Settings
 import java.io.PrintWriter
 import java.util.concurrent.Executor
+import org.visadahyu.datapavan.network.sensors.Pieces
 import org.visadahyu.datapavan.network.sensors.SensorWatch
+import org.visadahyu.datapavan.network.sensorspike.KeptPieces
 import org.visadahyu.datapavan.network.sensorspike.Candidates
 import org.visadahyu.datapavan.network.log.ConnectionLog
 import org.visadahyu.datapavan.network.sensorspike.ProductDump
@@ -62,12 +64,23 @@ internal object SensorSpike {
     @SuppressLint("StaticFieldLeak")
     private var running: Running? = null
 
+    /** The pieces the product's log tells of, held for `sensor-log`: a new tunnel's log begins anew. */
+    @Volatile
+    private var kept = KeptPieces()
+
+    /** Who hears the product's log piece by piece: in a release build nobody does. */
+    fun pieces(): Pieces = KeptPieces().also { kept = it }
+
     fun dump(context: Context, args: List<String>, writer: PrintWriter): Unit = synchronized(this) {
         if ("sensor-log" in args) {
             val named = SensorFormat.named(args)
             val name = { app: String -> if (emulator()) app else SensorFormat.redacted(app, named) }
-            val now = SensorWatch.current?.snapshot()
-            if (now == null) writer.println("sensor-not-running") else ProductDump.lines(now, name).forEach(writer::println)
+            val watch = SensorWatch.current
+            val now = watch?.snapshot()
+            if (now == null) writer.println("sensor-not-running") else {
+                val (pieces, dropped) = watch.still { kept.shown() to kept.dropped }
+                ProductDump.lines(pieces, dropped, now, name).forEach(writer::println)
+            }
         }
         if ("sensor-history" in args) history(context.applicationContext, args, writer)
         if ("sensor-ops-read" in args) OpsSpike.read(context.applicationContext, args, !emulator(), SensorFormat.named(args), writer)
