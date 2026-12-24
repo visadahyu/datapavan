@@ -72,6 +72,16 @@ pub const TOOL_DEADLINE: Duration = Duration::from_secs(8);
 /// (ADR 0058, decision 4): about a second, so that the whole stays under the five seconds after which Android's
 /// resolver asks again.
 pub const TOOL_AFTER: Duration = Duration::from_secs(1);
+/// How long the pairs through the user's tool have together in a lookup Android names no app for, from when the first is
+/// asked, and [`TOOL_AFTER`] more from the lookup's start at the most, since by then the tool's own path has asked the tool
+/// too: then the ways below are asked beside them. Such a lookup may be the tool's own, of the server it is to connect to,
+/// which it cannot carry yet, so it never waits for the tool alone; and a tool that is slow and works should not have the
+/// names go to an operator that sees the phone's address as well: a cold exchange through one is several round trips.
+pub const TOOL_TIME: Duration = Duration::from_secs(2);
+/// How long the first of those pairs has before the second is asked beside it: so that a tool that says nothing has had
+/// both asked for more than [`TRIAL`] when their time is over, and both are held then. One after the other they cost the
+/// next lookup [`TOOL_TIME`] too, and the tool that much more before it has its server's address.
+pub const TOOL_HEDGE: Duration = Duration::from_millis(800);
 /// How long it waits with no way answering before the network's resolver is asked, in plain, for a name the tool's own
 /// flows connected to (decision 4's third rung), unless every way before it failed sooner: the encrypted ways and the
 /// tool have had their chance, and the answer still comes before Android asks again.
@@ -912,7 +922,7 @@ pub(super) async fn answer(
         if first {
             let (keeper, config, again) = (Arc::clone(shared), Arc::clone(&config), asked.clone());
             super::spawn_task(async move {
-                if let Some((fresh, _)) = resolve(&keeper, &config, &again, None).await {
+                if let Some(fresh) = by_the_ways(&keeper, &config, &again, uid).await {
                     keeper.learn(&fresh, None);
                     lock(&keeper.resolver.cache).insert(&fresh, keeper.clock.since_boot());
                 }
@@ -921,10 +931,7 @@ pub(super) async fn answer(
         }
         return mine(&stale);
     }
-    // The tool's own lookup never goes through the tool: it may be of the server that the tool is to connect to, which it then
-    // cannot carry, and the time spent on it took the name to the network's resolver in plain.
-    let by_tool = shared.chain().is_some_and(|chain| uid != Some(chain.tool));
-    if let Some((upstream, _)) = resolve_with(shared, &config, &asked, None, by_tool).await {
+    if let Some(upstream) = by_the_ways(shared, &config, &asked, uid).await {
         if unknown(&upstream) {
             Counters::add(&r.counts.local);
             if let Some(answer) = network(shared, &asked).await {
@@ -953,13 +960,42 @@ pub(super) async fn answer(
     }
 }
 
+/// The encrypted ways' answer to a lookup of the app `uid` that goes directly ([`answer`]).
+///
+/// The tool's own lookup never goes through the tool: it may be of the server that the tool is to connect to, which it then
+/// cannot carry, and the time spent on it took the name to the network's resolver in plain. One that Android names no app
+/// for, as each on Android 10, may be the tool's own: it goes as where the tool has apps ([`answer_unnamed`]), waiting for
+/// the pairs through the tool for a time only, and with the tool's own path beside the ladder after [`TOOL_AFTER`]. Without
+/// that path a tool that works is never asked where the direct pairs take their whole time.
+async fn by_the_ways(
+    shared: &Arc<Shared>,
+    config: &Arc<DnsConfig>,
+    asked: &Asked,
+    uid: Option<u32>,
+) -> Option<Vec<u8>> {
+    let tool_pairs = match shared.chain() {
+        Some(chain) if uid == Some(AID_DNS) => {
+            let rungs = vec![
+                (Duration::ZERO, Rung::Encrypted(Arc::clone(config), true)),
+                (TOOL_AFTER, Rung::Tool(chain)),
+            ];
+            return race(shared, asked, rungs).await.map(|(answer, _)| answer);
+        }
+        Some(chain) if uid != Some(chain.tool) => ToolPairs::InTurn,
+        _ => ToolPairs::No,
+    };
+    resolve_with(shared, config, asked, None, tool_pairs)
+        .await
+        .map(|(answer, _)| answer)
+}
+
 /// A rung of ADR 0058's decisions 3 and 4, in its order.
 enum Rung {
     /// Through the default tunnel of this number, to its configuration's DNS server (decision 3).
     Tunnel(u32),
-    /// The network part's encrypted ways, directly, without the pairs through the tool that the direct ladder adds
-    /// while a chain is on.
-    Encrypted(Arc<DnsConfig>),
+    /// The network part's encrypted ways, directly, and in the ladder's order the pairs through the tool, where one was
+    /// given (`true`): for [`TOOL_TIME`], and never for a name the tool's own flows connected to.
+    Encrypted(Arc<DnsConfig>, bool),
     /// The tool's path, as a chained app's questions other than A and AAAA go (ADR 0038), with the real answer.
     Tool(Arc<Chain>),
     /// The network's resolver in plain, outside strict, for a name the tool's own flows connected to in this run (the
@@ -975,9 +1011,16 @@ impl Rung {
     async fn ask(self, shared: Arc<Shared>, asked: Asked) -> Option<Vec<u8>> {
         match self {
             Self::Tunnel(t) => through_tunnel(&shared, t, &asked).await,
-            Self::Encrypted(config) => resolve_with(&shared, &config, &asked, None, false)
-                .await
-                .map(|(answer, _)| answer),
+            Self::Encrypted(config, tool) => {
+                let by_tool = if tool {
+                    ToolPairs::of_no_app(&shared, &asked.name)
+                } else {
+                    ToolPairs::No
+                };
+                resolve_with(&shared, &config, &asked, None, by_tool)
+                    .await
+                    .map(|(answer, _)| answer)
+            }
             Self::Tool(chain) => {
                 let answer = super::lookups::real_answer(&shared, &chain, &asked).await?;
                 shared
@@ -1068,7 +1111,8 @@ async fn race(
 
 /// The answer to a lookup Android names no app for, `query`, by its `way` (ADR 0058), made the app's as [`answer`] makes
 /// it. Through the default tunnel (decision 3): by the configuration's DNS server, asked by the engine itself, or from
-/// the tunnel's own answers. By the encrypted way (decision 4): by the network part's encrypted ways directly; after
+/// the tunnel's own answers. By the encrypted way (decision 4): by the network part's encrypted ways directly, the pairs
+/// through the tool among them where one is on, before the ways whose operator sees address and name; after
 /// [`TOOL_AFTER`] with no answer, or once they failed, also by the tool's path, if one; and last, outside strict, for a
 /// name the tool's own flows connected to in this run, by the network's resolver in plain, once neither answered
 /// ([`PLAIN_AFTER`]). Every other name never goes in plain. Either way, local names, and a name under the network's
@@ -1123,7 +1167,7 @@ pub(super) async fn answer_unnamed(
     let kinds: Vec<u8> = rungs
         .iter()
         .map(|(_, rung)| match rung {
-            Rung::Encrypted(_) => 0,
+            Rung::Encrypted(..) => 0,
             Rung::Tool(_) => 1,
             Rung::Plain => 2,
             Rung::Tunnel(_) => 3,
@@ -1192,7 +1236,8 @@ fn rungs_for(
         LookupRoute::Tunnel(t) => rungs.push((Duration::ZERO, Rung::Tunnel(*t))),
         LookupRoute::Encrypted(tool) => {
             if let Some(config) = config {
-                rungs.push((Duration::ZERO, Rung::Encrypted(Arc::clone(config))));
+                let rung = Rung::Encrypted(Arc::clone(config), tool.is_some());
+                rungs.push((Duration::ZERO, rung));
             }
             if let Some(tool) = tool {
                 rungs.push((TOOL_AFTER, Rung::Tool(Arc::clone(tool))));
@@ -1232,32 +1277,74 @@ async fn resolve(
     asked: &Asked,
     tool: Option<&Arc<Chain>>,
 ) -> Option<(Vec<u8>, Step)> {
-    resolve_with(shared, config, asked, tool, shared.chain().is_some()).await
+    let by_tool = if shared.chain().is_some() {
+        ToolPairs::InTurn
+    } else {
+        ToolPairs::No
+    };
+    resolve_with(shared, config, asked, tool, by_tool).await
 }
 
-/// [`resolve`], with the pairs through the tool in the direct ladder only where `tool_pairs` says: never for a lookup
-/// Android names no app for, whose tool's path is a rung of its own (ADR 0058, decision 4), nor for the tool's own.
+/// The pairs through the user's tool in the direct ladder of one lookup.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ToolPairs {
+    /// None: no tool is on, or the tool's own UID asks.
+    No,
+    /// None: Android names no app for the lookup, and its name is one that the tool's own flows connected to
+    /// ([`Ladder::overdue_for_the_tool`]).
+    Own,
+    /// In their turn, waited for as any step: the lookup of an app that is not the tool.
+    InTurn,
+    /// In their turn, for [`TOOL_TIME`] together: a lookup Android names no app for (ADR 0058, decision 4).
+    ForATime,
+}
+
+impl ToolPairs {
+    /// Of a lookup of `name` that Android names no app for, while a tool is on: none where the tool's own flows connected
+    /// to that name, so that the tool finds its server again without waiting for itself.
+    fn of_no_app(shared: &Shared, name: &str) -> Self {
+        if shared.tool_connected_to(name) {
+            Self::Own
+        } else {
+            Self::ForATime
+        }
+    }
+}
+
+/// The steps of a lookup, those of them on trial, and the ladder's epoch. Through the tool (`by_tool`): every step, in order,
+/// none held (the tool's network is not the network beneath), and nothing recorded. Directly, the ladder's epoch with its
+/// plan: what each step gives is recorded only while the network is the one it was planned on ([`Ladder::epoch`]), and while
+/// `config` is still the resolver's ([`current`]).
+fn planned(
+    shared: &Shared,
+    config: &DnsConfig,
+    by_tool: bool,
+    tool_pairs: ToolPairs,
+) -> (Vec<Step>, Vec<Step>, Option<u64>) {
+    if by_tool {
+        return (config.setup(false).steps_through_tool(), Vec::new(), None);
+    }
+    let setup = config.setup(matches!(
+        tool_pairs,
+        ToolPairs::InTurn | ToolPairs::ForATime
+    ));
+    let ladder = lock(&shared.resolver.ladder);
+    let now = Instant::now();
+    let plan = ladder.plan(&setup, now);
+    let mut trial = plan.clone();
+    trial.retain(|step| ladder.on_trial(*step, now));
+    (plan, trial, Some(ladder.epoch()))
+}
+
+/// [`resolve`], with the pairs through the tool in the direct ladder as `tool_pairs` says.
 async fn resolve_with(
     shared: &Arc<Shared>,
     config: &Arc<DnsConfig>,
     asked: &Asked,
     tool: Option<&Arc<Chain>>,
-    tool_pairs: bool,
+    tool_pairs: ToolPairs,
 ) -> Option<(Vec<u8>, Step)> {
-    // Through the tool: every step, in order, none held (the tool's network is not the network beneath), and
-    // nothing recorded. Directly, the ladder's epoch with its plan: what each step gives is recorded only while the
-    // network is the one it was planned on (Ladder::epoch), and while `config` is still the resolver's (current).
-    let (mut plan, trial, epoch) = if tool.is_some() {
-        (config.setup(false).steps_through_tool(), Vec::new(), None)
-    } else {
-        let setup = config.setup(tool_pairs);
-        let ladder = lock(&shared.resolver.ladder);
-        let now = Instant::now();
-        let plan = ladder.plan(&setup, now);
-        let mut trial = plan.clone();
-        trial.retain(|step| ladder.on_trial(*step, now));
-        (plan, trial, Some(ladder.epoch()))
-    };
+    let (mut plan, trial, epoch) = planned(shared, config, tool.is_some(), tool_pairs);
     let through = tool.map(|chain| Through {
         proxy: chain.proxy,
         credentials: chain.credentials.clone(),
@@ -1270,6 +1357,9 @@ async fn resolve_with(
     });
     tokio::pin!(deadline);
     let mut attempts = Attempts::default();
+    if tool_pairs == ToolPairs::ForATime {
+        attempts.tool_from = Some(tokio::time::Instant::now());
+    }
     let mut next = 0;
     let start = |attempts: &mut Attempts, step: Step, beside: bool| {
         let (shared, config, asked) = (Arc::clone(shared), Arc::clone(config), asked.clone());
@@ -1285,7 +1375,13 @@ async fn resolve_with(
         });
     };
     loop {
+        hold_a_silent_tool(shared, config, epoch, &mut attempts);
         while next < plan.len() && !attempts.waited_for() {
+            // A pair through a tool that had no more time: unheld, it has its turn in the next lookup.
+            if attempts.tool_over() && matches!(plan[next], Step::PairThroughTool(_)) {
+                next += 1;
+                continue;
+            }
             start(&mut attempts, plan[next], false);
             next += 1;
         }
@@ -1296,16 +1392,17 @@ async fn resolve_with(
             && matches!(plan[next - 1], Step::Pair(_))
             && matches!(plan[next], Step::Pair(_))
             && attempts.running.len() == 1;
-        let hedge = async {
-            if hedgeable {
-                hedge_after(shared, config, plan[next - 1]).await;
-            } else {
-                std::future::pending::<()>().await;
-            }
-        };
         let more = next < plan.len();
+        let by_tool = more && matches!(plan[next], Step::PairThroughTool(_));
+        let hedge = beside(
+            shared,
+            config,
+            hedgeable.then(|| plan[next - 1]),
+            attempts.tool_second().filter(|_| by_tool),
+        );
         let overdue = until(attempts.overdue().filter(|_| more));
         let pairs_over = until(attempts.pairs_end().filter(|_| more));
+        let tool_over = until(attempts.tool_end().filter(|_| more));
         tokio::select! {
             () = &mut deadline => {
                 // What the deadline cuts off runs on and is held once it fails ([`Attempts`]): until 2026-12-23 it never
@@ -1318,9 +1415,15 @@ async fn resolve_with(
             }
             // What has no time left is seen at the loop's head.
             () = pairs_over => {}
+            () = tool_over => {}
             () = overdue => {
                 let known = learn(shared, config, epoch, |ladder| {
-                    ladder.overdue(&attempts.on_trial, &plan[next..], Instant::now())
+                    let (asked, rest) = (&attempts.on_trial, &plan[next..]);
+                    if tool_pairs == ToolPairs::Own {
+                        ladder.overdue_for_the_tool(asked, rest, Instant::now())
+                    } else {
+                        ladder.overdue(asked, rest, Instant::now())
+                    }
                 });
                 if let Some(known) = known.flatten() {
                     plan[next..=next + known].rotate_right(1);
@@ -1333,7 +1436,7 @@ async fn resolve_with(
             }
             Some(done) = attempts.running.join_next() => {
                 let Ok((step, got)) = done else { continue };
-                attempts.under_way.retain(|s| *s != step);
+                attempts.under_way.retain(|(s, _)| *s != step);
                 attempts.on_trial.retain(|s| *s != step);
                 if let Ok(answer) = got {
                     attempts.answered = true;
@@ -1345,11 +1448,43 @@ async fn resolve_with(
     }
 }
 
+/// The pairs through the tool that said nothing in their time ([`Attempts::silent_tool`]) are held now, not when they fail,
+/// seconds later: until then each new lookup would wait for the tool again. One that still waits for its target's key was not
+/// asked, which says nothing of the tool.
+fn hold_a_silent_tool(
+    shared: &Shared,
+    config: &Arc<DnsConfig>,
+    epoch: Option<u64>,
+    attempts: &mut Attempts,
+) {
+    let mut silent = attempts.silent_tool();
+    silent.retain(|step| has_key(shared, config, *step));
+    for step in silent {
+        learn(shared, config, epoch, |ladder| {
+            ladder.failed(step, Failure::Timeout, Instant::now());
+        });
+    }
+}
+
 /// Waits until `at`, for ever without it.
 async fn until(at: Option<tokio::time::Instant>) {
     match at {
         Some(at) => tokio::time::sleep_until(at).await,
         None => std::future::pending().await,
+    }
+}
+
+/// Waits until the next pair is to be asked beside the one before it: beside the direct pair `first` ([`hedge_after`]), or
+/// at `by_tool` beside one through the tool; for ever where neither is.
+async fn beside(
+    shared: &Shared,
+    config: &DnsConfig,
+    first: Option<Step>,
+    by_tool: Option<tokio::time::Instant>,
+) {
+    match first {
+        Some(first) => hedge_after(shared, config, first).await,
+        None => until(by_tool).await,
     }
 }
 
@@ -1397,16 +1532,23 @@ fn answered(shared: &Shared, config: &Arc<DnsConfig>, epoch: Option<u64>, step: 
 
 /// The attempts of one lookup under way. Each records what it says of its step as it ends ([`learn`]). Those still running
 /// when the lookup ends run on and record it too, but where another step's answer ended the lookup with no step on trial
-/// under way and no pair past [`PAIRS_TIME`]: a pair the hedge outran is then dropped, and records nothing. So a step on
-/// trial is held again, or freed by a late answer; and a lookup that ran out of its deadline, that a tool's path answered
-/// first, or that went on beside its silent pairs, still holds the ways that say nothing.
+/// under way, no direct pair past [`PAIRS_TIME`] and none through the tool past [`TOOL_TIME`]: a pair the hedge outran is
+/// then dropped, and records nothing. So a step on trial is held again, or freed by a late answer; and a lookup that ran out
+/// of its deadline, that a tool's path answered first, or that went on beside its silent pairs, still holds the ways that
+/// say nothing.
 #[derive(Default)]
 struct Attempts {
     running: JoinSet<(Step, Result<Vec<u8>, Failure>)>,
-    /// Their steps.
-    under_way: Vec<Step>,
+    /// Their steps, each with when it was asked.
+    under_way: Vec<(Step, tokio::time::Instant)>,
     /// When the direct pairs asked so far have had [`PAIRS_TIME`], from the first of them on.
     pairs_until: Option<tokio::time::Instant>,
+    /// When the lookup began, where it waits for the tool for a time only ([`ToolPairs::ForATime`]).
+    tool_from: Option<tokio::time::Instant>,
+    /// When the pairs through the tool asked so far have had that time, from the first of them on.
+    tool_until: Option<tokio::time::Instant>,
+    /// Whether that time's end was seen ([`Attempts::silent_tool`]).
+    tool_seen: bool,
     /// The steps on trial among them.
     on_trial: Vec<Step>,
     /// When the steps on trial asked so far have had [`TRIAL`], from the first of them on.
@@ -1420,9 +1562,15 @@ impl Attempts {
     /// `on_trial` with that of the steps on trial.
     fn begins(&mut self, step: Step, on_trial: bool) {
         let now = tokio::time::Instant::now();
-        self.under_way.push(step);
+        self.under_way.push((step, now));
         if matches!(step, Step::Pair(_)) {
             self.pairs_until.get_or_insert(now + PAIRS_TIME);
+        }
+        if matches!(step, Step::PairThroughTool(_))
+            && let Some(from) = self.tool_from
+        {
+            let asked = now.min(from + TOOL_AFTER);
+            self.tool_until.get_or_insert(asked + TOOL_TIME);
         }
         if on_trial {
             self.on_trial.push(step);
@@ -1441,23 +1589,71 @@ impl Attempts {
             .is_some_and(|at| tokio::time::Instant::now() >= at)
     }
 
-    /// Whether a step is under way that the next one waits for: any but a direct pair whose time is over.
-    fn waited_for(&self) -> bool {
-        let over = self.pairs_over();
-        let waits = |step: &Step| !over || !matches!(step, Step::Pair(_));
-        self.under_way.iter().any(waits)
+    /// When the pairs through the tool will have had their time, if they have one and have not yet.
+    fn tool_end(&self) -> Option<tokio::time::Instant> {
+        self.tool_until.filter(|_| !self.tool_over())
     }
 
-    /// When the lookup should go on without the steps on trial: only while nothing else is under way.
+    /// Whether the pairs through the tool have had their time, asked or not: the tool's own path asks the tool from
+    /// [`TOOL_AFTER`] on.
+    fn tool_over(&self) -> bool {
+        let latest = self.tool_from.map(|from| from + TOOL_AFTER + TOOL_TIME);
+        self.tool_until
+            .or(latest)
+            .is_some_and(|at| tokio::time::Instant::now() >= at)
+    }
+
+    /// When a second pair through the tool is to be asked beside the only one under way, where they have a time together.
+    fn tool_second(&self) -> Option<tokio::time::Instant> {
+        self.tool_from?;
+        let by_tool = |(step, _): &&(Step, _)| matches!(step, Step::PairThroughTool(_));
+        let mut under_way = self.under_way.iter().filter(by_tool);
+        let (_, asked) = under_way.next()?;
+        under_way.next().is_none().then(|| *asked + TOOL_HEDGE)
+    }
+
+    /// The pairs through the tool under way that have said nothing for [`TRIAL`] or longer when their time is over; once,
+    /// then none.
+    fn silent_tool(&mut self) -> Vec<Step> {
+        if self.tool_seen || !self.tool_over() {
+            return Vec::new();
+        }
+        self.tool_seen = true;
+        let now = tokio::time::Instant::now();
+        self.under_way
+            .iter()
+            .filter(|(step, at)| matches!(step, Step::PairThroughTool(_)) && *at + TRIAL <= now)
+            .map(|(step, _)| *step)
+            .collect()
+    }
+
+    /// Whether a step is under way that the next one waits for: any but a pair, directly or through the tool, whose time is
+    /// over.
+    fn waited_for(&self) -> bool {
+        let (pairs, tool) = (self.pairs_over(), self.tool_over());
+        self.under_way.iter().any(|(step, _)| match step {
+            Step::Pair(_) => !pairs,
+            Step::PairThroughTool(_) => !tool,
+            _ => true,
+        })
+    }
+
+    /// When the lookup should go on without the steps on trial: only while nothing else is under way, but for a pair through
+    /// the tool whose time is over.
     fn overdue(&self) -> Option<tokio::time::Instant> {
+        let tool = self.tool_over();
+        let nothing_else = self.under_way.iter().all(|(step, _)| {
+            self.on_trial.contains(step) || (tool && matches!(step, Step::PairThroughTool(_)))
+        });
         self.overdue
-            .filter(|_| !self.on_trial.is_empty() && self.running.len() == self.on_trial.len())
+            .filter(|_| !self.on_trial.is_empty() && nothing_else)
     }
 }
 
 impl Drop for Attempts {
     fn drop(&mut self) {
-        if !self.answered || !self.on_trial.is_empty() || self.pairs_over() {
+        let tool_over = self.tool_until.is_some() && self.tool_over();
+        if !self.answered || !self.on_trial.is_empty() || self.pairs_over() || tool_over {
             self.running.detach_all();
         }
     }
@@ -1610,6 +1806,15 @@ fn checked(asked: &Asked, reply: Reply) -> Result<Vec<u8>, Failure> {
         Reply::Answer(_) | Reply::Status(_) | Reply::Unsupported => Err(Failure::Refused),
         Reply::Failed(failure) => Err(failure),
     }
+}
+
+/// Whether the key of the target of `step`'s pair is here.
+fn has_key(shared: &Shared, config: &DnsConfig, step: Step) -> bool {
+    let (Step::Pair(i) | Step::PairThroughTool(i)) = step else {
+        return true;
+    };
+    let target = config.pairs.get(i).map(|pair| pair.1);
+    target.is_some_and(|target| lock(&shared.resolver.keys).has(target))
 }
 
 /// Whether another pair than `pair`, of another target, carries the names: its target's key is here, and nothing holds it
@@ -2054,6 +2259,8 @@ mod tests {
         direct_late: Mutex<Option<u64>>,
         /// How late every exchange through the tool answers, in milliseconds, where set.
         through_late: Mutex<Option<u64>>,
+        /// A server that refuses a connection through the tool, and after how many milliseconds.
+        tool_refused: Mutex<Option<(&'static str, u64)>>,
         changed: AtomicU64,
         clock: Arc<super::super::clock::ManualClock>,
         /// When the fake was made, on tokio's clock: its own runs on with it, paused or not.
@@ -2137,6 +2344,7 @@ mod tests {
                 through: Mutex::default(),
                 direct_late: Mutex::default(),
                 through_late: Mutex::default(),
+                tool_refused: Mutex::default(),
                 changed: AtomicU64::new(0),
                 clock: super::super::clock::ManualClock::at(1_800_000_000_000),
                 began: tokio::time::Instant::now(),
@@ -2257,6 +2465,10 @@ mod tests {
             if request.through.is_none() && lock(&self.dropped).contains(&host) {
                 let after = self.drop_after.load(Ordering::Relaxed);
                 return later(after, Reply::Failed(Failure::Timeout));
+            }
+            let by_tool = lock(&self.tool_refused).filter(|_| request.through.is_some());
+            if let Some((_, after)) = by_tool.filter(|(refuses, _)| *refuses == host) {
+                return later(after, Reply::Failed(Failure::Refused));
             }
             let fetch = request.carry == Carry::Fetch;
             let late_relay = lock(&self.late_relay).clone();
@@ -2684,6 +2896,23 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(50)).await;
         assert_eq!(fake.seen(Carry::Odoh).len(), 2, "one renewal");
         assert!(lock(&shared.resolver.renewing).is_empty());
+    }
+
+    /// A stale answer to the tool's own lookup is renewed by the ways that its lookup itself has, never through the tool.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn the_tools_own_stale_answer_is_not_renewed_through_the_tool() {
+        for (uid, by_tool) in [(10_200, false), (10_300, true)] {
+            let (shared, fake) = relays_reset("");
+            let query = app_query("server.example.com", 1);
+            let _ = answer(&shared, &query, false, Some(uid)).await;
+            let asked = through(&fake);
+            assert_eq!(asked > 0, by_tool, "{uid}");
+            fake.clock.pass(61_000);
+            let _ = answer(&shared, &query, false, Some(uid)).await;
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            assert!(lock(&shared.resolver.renewing).is_empty());
+            assert_eq!(through(&fake) > asked, by_tool, "{uid}");
+        }
     }
 
     /// The global proxy's review, m1: a way through the resolver's proxy opening clears the holds of the steps that
@@ -3744,11 +3973,10 @@ mod tests {
         .map(|n| n.load(Ordering::Relaxed))
     }
 
-    /// ADR 0058, decision 4's first rung: a lookup Android names no app for goes by the encrypted ways directly, without
-    /// the pairs through the tool that the direct ladder adds while a chain is on, with the real answer, and nothing
-    /// reaches the tool nor the network's resolver.
+    /// ADR 0058, decision 4's first rung: a lookup Android names no app for goes by the encrypted ways directly, with the
+    /// real answer, and where they answer nothing reaches the tool nor the network's resolver.
     #[tokio::test(flavor = "current_thread")]
-    async fn a_lookup_of_no_app_goes_by_the_encrypted_ways_first_without_the_tools_pairs() {
+    async fn a_lookup_of_no_app_goes_by_the_encrypted_ways_first() {
         let (shared, fake) = resolving("");
         *lock(&shared.chain) = Some(tool_chain());
         let (address, rcode) = read(
@@ -3780,8 +4008,8 @@ mod tests {
         );
         assert_eq!(rcode, 0);
         assert_eq!(through(&fake), 0);
-        // With every encrypted way failing, the direct ladder of a direct app would reach its pairs through the tool;
-        // this lookup's ladder has none of them: the tool is asked by its own rung alone, for this one question.
+        // With every encrypted way failing the lookup would come to the pairs through the tool; none was given to this one,
+        // and the chain that is on is not asked for one.
         ways_blocked(&fake);
         *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
         let before = through(&fake);
@@ -3793,6 +4021,292 @@ mod tests {
         )
         .await;
         assert_eq!(through(&fake), before, "no tool given, nothing through it");
+    }
+
+    /// A name looked up by Android's resolver for no app, with the tool on: its address, the way now, and how long it took,
+    /// in milliseconds.
+    async fn no_app(shared: &Arc<Shared>, name: &str) -> (Option<IpAddr>, String, u128) {
+        let query = app_query(&format!("{name}.example.com"), 1);
+        let way = LookupRoute::Encrypted(Some(tool_chain()));
+        let began = tokio::time::Instant::now();
+        let (address, _) = read(answer_unnamed(shared, &query, false, &way).await);
+        let took = began.elapsed().as_millis();
+        let status = shared.resolver.status();
+        let now = status.lines().next().unwrap_or_default();
+        (address, now.trim_start_matches("way ").to_owned(), took)
+    }
+
+    /// The tool is on, and the network resets every connection to a relay.
+    fn relays_reset(setting: &str) -> (Arc<Shared>, Arc<Fake>) {
+        let (shared, fake) = resolving(setting);
+        *lock(&shared.chain) = Some(tool_chain());
+        *lock(&fake.through) = Some(Does::Answer);
+        fake.does(Carry::Odoh, Does::Fail(Failure::Tampered));
+        (shared, fake)
+    }
+
+    /// Whether an operator was asked directly by a way on which it sees the phone's address and the name.
+    fn asked_openly(fake: &Fake) -> bool {
+        let open = [Carry::Doh, Carry::Dot, Carry::Network];
+        let mut asked = open.into_iter().flat_map(|carry| fake.seen(carry));
+        asked.any(|e| e.through.is_none())
+    }
+
+    /// CI run 51585185826, Android 10, where every app's lookup is one of no app: the network resets the relays and the tool
+    /// is on. The names go by Oblivious DoH through the tool, the first and those after it, with the direct pairs held; until
+    /// 2026-12-24 they went to the target's own DoH, which sees the phone's address and the names.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn with_the_relays_reset_a_lookup_of_no_app_goes_through_the_tool() {
+        for setting in ["", "strict 1"] {
+            let (shared, fake) = relays_reset(setting);
+            for name in ["one", "two", "three"] {
+                let (address, way, took) = no_app(&shared, name).await;
+                assert!(address.is_some_and(|a| !crate::standins::is_stand_in(a)));
+                assert_eq!((way.as_str(), took), ("odoh-tool ra ta", 0), "{name}");
+            }
+            assert!(!asked_openly(&fake));
+            assert_eq!(unnamed_counts(&shared), [3, 0, 0, 0]);
+            assert_eq!(fake.seen(Carry::Odoh).len(), 5, "each pair directly once");
+        }
+    }
+
+    /// Such a lookup may be the tool's own, of its server: a tool that says nothing has two seconds, then the way below is
+    /// asked, and both pairs are held at once, not when their exchanges run out: no lookup after it waits. A late answer
+    /// frees its pair.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_lookup_of_no_app_waits_for_a_silent_tool_for_two_seconds() {
+        let (shared, fake) = relays_reset("strict 1");
+        *lock(&fake.through_late) = Some(2_700);
+        let way = |n: u128| (Some(v4(10, 53, 3, 3)), "doh-target ta".to_owned(), n);
+        assert_eq!(no_app(&shared, "one").await, way(2_000));
+        let held = holds(&shared);
+        assert!(held.contains("odoh-tool ra ta failed"), "{held}");
+        assert!(held.contains("odoh-tool rb tb failed"), "{held}");
+        assert_eq!(no_app(&shared, "two").await, way(0));
+        assert_eq!(no_app(&shared, "three").await, way(0));
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        let held = holds(&shared);
+        assert!(!held.contains("odoh-tool ra ta"), "{held}");
+        assert!(held.contains("odoh-tool rb tb failed"), "{held}");
+    }
+
+    /// The two seconds are both pairs' together: where the first fails in the middle, the second has what is left.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn the_pairs_through_the_tool_have_their_two_seconds_together() {
+        let (shared, fake) = relays_reset("");
+        *lock(&fake.through_late) = Some(60_000);
+        *lock(&fake.tool_refused) = Some(("relay-a.test", 600));
+        *lock(&fake.late_relay) = Some(("doh-a.test".into(), 700));
+        let (_, way, took) = no_app(&shared, "one").await;
+        assert_eq!((way.as_str(), took), ("doh-target ta", 2_700));
+        let held = holds(&shared);
+        assert!(held.contains("odoh-tool ra ta"), "{held}");
+        assert!(held.contains("odoh-tool rb tb"), "{held}");
+    }
+
+    /// A tool that is slow and works carries the names all the same, at its start with no key here too, and for ten lookups
+    /// at once: no operator sees the address with a name.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_slow_tool_that_works_carries_the_lookups_of_no_app() {
+        for cold in [false, true] {
+            let (shared, fake) = relays_reset("");
+            *lock(&fake.through_late) = Some(1_400);
+            if cold {
+                lock(&shared.resolver.keys).clear();
+                *lock(&fake.late_fetch) = [("target-a.test", 300), ("target-b.test", 300)].into();
+            }
+            let mut asked = JoinSet::new();
+            for n in 0..10 {
+                let shared = Arc::clone(&shared);
+                asked.spawn(async move { no_app(&shared, &format!("at-once-{n}")).await });
+            }
+            while let Some(answered) = asked.join_next().await {
+                let (address, _, took) = answered.unwrap_or_else(|e| unreachable!("{e}"));
+                assert!(address.is_some() && took < 3_000, "{cold} {took}");
+            }
+            for n in 0..5 {
+                let (address, way, took) = no_app(&shared, &format!("then-{n}")).await;
+                assert!(address.is_some(), "{cold}");
+                assert_eq!((way.as_str(), took), ("odoh-tool ra ta", 1_400), "{cold}");
+            }
+            assert!(!asked_openly(&fake), "{cold}");
+        }
+    }
+
+    /// The name of the tool's server, once its own flows connected to it, waits for no tool.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn the_tools_own_server_name_waits_for_no_tool_as_a_lookup_of_no_app() {
+        let (shared, fake) = relays_reset("");
+        *lock(&fake.through_late) = Some(60_000);
+        shared.tool_name_for_tests("server.example.com");
+        let (_, way, took) = no_app(&shared, "server").await;
+        assert_eq!((way.as_str(), took), ("doh-target ta", 0));
+        assert_eq!(through(&fake), 0, "asked through itself");
+    }
+
+    /// A network that drops the relays, the tool carrying the names, and then without its server: the lookup of that server
+    /// finds the direct pairs on trial, and goes on to the way below after their second, also where a search has found the
+    /// tool again since. Until it did, the network's resolver was asked for it in plain, after three seconds.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn the_tools_own_server_name_does_not_wait_out_pairs_that_the_tool_stood_in_for() {
+        for (setting, found_again) in [("", false), ("", true), ("strict 1", false)] {
+            let (shared, fake) = resolving(setting);
+            *lock(&shared.chain) = Some(tool_chain());
+            *lock(&fake.dropped) = vec!["relay-a.test", "relay-b.test"];
+            shared.tool_name_for_tests("server.example.com");
+            put_on_trial(&shared, &[Step::Pair(0), Step::Pair(1)]);
+            lock(&shared.resolver.ladder).answered(Step::PairThroughTool(0));
+            if found_again {
+                shared.resolver.tool_moved();
+            }
+            *lock(&fake.through_late) = Some(60_000);
+            let (address, way, took) = no_app(&shared, "server").await;
+            assert_eq!(address, Some(v4(10, 53, 3, 3)), "{setting} {found_again}");
+            assert_eq!((way.as_str(), took), ("doh-target ta", 1_000));
+            assert_eq!(fake.seen(Carry::Network), []);
+        }
+    }
+
+    /// Beside a pair through the tool that said nothing in its time, a step on trial has its second, as it has alone: the
+    /// lookup goes on to the way known to answer, and does not wait the step out.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn beside_a_silent_tool_a_step_on_trial_still_has_a_second() {
+        let (shared, fake) = relays_reset("strict 1");
+        *lock(&fake.through_late) = Some(60_000);
+        *lock(&fake.dropped) = vec!["doh-a.test", "doh-b.test"];
+        put_on_trial(&shared, &[Step::TargetDoh(0), Step::TargetDoh(1)]);
+        lock(&shared.resolver.ladder).answered(Step::Preset(0));
+        let (address, way, took) = no_app(&shared, "one").await;
+        assert_eq!(address, Some(v4(10, 53, 3, 3)));
+        assert_eq!((way.as_str(), took), ("preset pdoh", 3_000));
+    }
+
+    /// Where the network drops the relays instead, the tool's own path has asked the tool from a second on: once the direct
+    /// pairs had their time the way below is asked at once, and a tool that is not connected yet has its server's address
+    /// no later than before, whether the keys are here or not.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn with_the_relays_dropped_a_lookup_of_no_app_waits_for_a_silent_tool_no_longer() {
+        // The network says after so long that it drops a relay's packets; the way below is asked then, and by the pairs'
+        // own time, or by the third second at the latest where the ladder comes to the tool before it.
+        for (setting, cold, after, below, by_tool) in [
+            ("", false, 2_900, 3_300, 1),
+            ("strict 1", false, 2_900, 3_300, 1),
+            ("", true, 2_900, 3_400, 1),
+            ("", false, 1_900, 3_000, 2),
+        ] {
+            let (shared, fake) = resolving(setting);
+            *lock(&shared.chain) = Some(tool_chain());
+            *lock(&fake.through_late) = Some(60_000);
+            *lock(&fake.dropped) = vec!["relay-a.test", "relay-b.test"];
+            fake.drop_after.store(after, Ordering::Relaxed);
+            *lock(&fake.late_relay) = Some(("doh-a.test".into(), 700));
+            if cold {
+                lock(&shared.resolver.keys).clear();
+                *lock(&fake.late_fetch) = [("target-a.test", 300), ("target-b.test", 300)].into();
+            }
+            let (address, way, took) = no_app(&shared, "one").await;
+            let what = format!("{setting} {cold} {after}");
+            assert_eq!(address, Some(v4(10, 53, 3, 3)), "{what}");
+            assert_eq!(
+                (way.as_str(), took),
+                ("doh-target ta", below + 700),
+                "{what}"
+            );
+            assert_eq!(fake.seen(Carry::Network), []);
+            let asked = fake.seen(Carry::Odoh);
+            let through = asked.iter().filter(|e| e.through.is_some()).count();
+            assert_eq!(
+                through, by_tool,
+                "the tool's own path, and the ladder's: {what}"
+            );
+            assert!(!holds(&shared).contains("odoh-tool"), "{what}");
+        }
+    }
+
+    /// The pairs through the tool on trial, silent still: a second, as any step on trial, and they are held again.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_lookup_of_no_app_holds_a_silent_tool_on_trial_again() {
+        let (shared, fake) = relays_reset("");
+        *lock(&fake.through_late) = Some(60_000);
+        assert_eq!(no_app(&shared, "one").await.1, "doh-target ta");
+        lock(&shared.resolver.ladder).forget_tool();
+        put_on_trial(
+            &shared,
+            &[Step::PairThroughTool(0), Step::PairThroughTool(1)],
+        );
+        let (_, way, took) = no_app(&shared, "two").await;
+        assert_eq!((way.as_str(), took), ("doh-target ta", 1_000));
+        let held = holds(&shared);
+        assert!(held.contains("odoh-tool ra ta failed"), "{held}");
+        assert!(held.contains("odoh-tool rb tb failed"), "{held}");
+        assert_eq!(no_app(&shared, "three").await.2, 0);
+    }
+
+    /// A pair through the tool whose target's key does not come was not asked, and is not held.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_lookup_of_no_app_holds_no_pair_that_waits_for_its_key() {
+        let (shared, fake) = relays_reset("");
+        assert_eq!(no_app(&shared, "one").await.1, "odoh-tool ra ta");
+        lock(&shared.resolver.keys).clear();
+        *lock(&fake.through_late) = Some(60_000);
+        *lock(&fake.late_fetch) = [("target-a.test", 60_000), ("target-b.test", 60_000)].into();
+        let (address, _, took) = no_app(&shared, "two").await;
+        assert_eq!((address, took), (Some(v4(10, 53, 3, 3)), 2_000));
+        assert!(!holds(&shared).contains("odoh-tool"));
+    }
+
+    /// With the tool on and none of its apps installed, a lookup of Android's resolver goes as a direct app's: by the
+    /// same ways, and waiting for the tool no longer. An app's own lookup, which is not the tool's, waits for it.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn only_an_apps_own_lookup_waits_for_the_tool_as_for_any_step() {
+        for (uid, late, way, took) in [
+            (AID_DNS, 60_000, "doh-target ta", 2_000),
+            (AID_DNS, 1_400, "odoh-tool ra ta", 1_400),
+            (10_300, 2_500, "odoh-tool ra ta", 2_500),
+        ] {
+            let (shared, fake) = relays_reset("");
+            *lock(&fake.through_late) = Some(late);
+            let began = tokio::time::Instant::now();
+            let query = app_query("one.example.com", 1);
+            let (address, _) = read(answer(&shared, &query, false, Some(uid)).await);
+            assert!(address.is_some());
+            assert_eq!(began.elapsed().as_millis(), took, "{uid} {late}");
+            let status = shared.resolver.status();
+            assert_eq!(status.lines().next(), Some(format!("way {way}").as_str()));
+            shared.tool_name_for_tests("server.example.com");
+            lock(&shared.resolver.ladder).forget_tool();
+            let asked = through(&fake);
+            let query = app_query("server.example.com", 1);
+            let _ = answer(&shared, &query, false, Some(uid)).await;
+            assert_eq!(through(&fake) == asked, uid == AID_DNS, "{uid} {late}");
+        }
+    }
+
+    /// Likewise with the relays dropped, where the direct pairs take their whole time: the tool's path is asked beside them
+    /// after a second, so that a tool that works carries the name, and none goes to an operator that sees the address too,
+    /// or in plain. Past a silent one the way below is asked as soon as where the tool has apps.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn with_the_tool_on_for_no_app_a_lookup_of_no_app_has_the_tools_path_too() {
+        let relays = ["relay-a.test", "relay-b.test"];
+        for (dropped, silent) in [(&relays[..], false), (&DROPPED[..], false), (&relays, true)] {
+            let (shared, fake) = resolving("");
+            *lock(&shared.chain) = Some(tool_chain());
+            *lock(&fake.dropped) = dropped.to_vec();
+            fake.drop_after.store(3_000, Ordering::Relaxed);
+            *lock(&fake.through_late) = silent.then_some(60_000);
+            let began = tokio::time::Instant::now();
+            let query = app_query("one.example.com", 1);
+            let (address, _) = read(answer(&shared, &query, false, Some(AID_DNS)).await);
+            let took = began.elapsed().as_millis();
+            let (by, after) = if silent {
+                (v4(10, 53, 3, 3), 3_400)
+            } else {
+                (v4(10, 53, 1, 1), 1_000)
+            };
+            assert_eq!((address, took), (Some(by), after), "{dropped:?}");
+            assert_eq!(asked_openly(&fake), silent, "{dropped:?}");
+            assert_eq!(fake.seen(Carry::Network), []);
+        }
     }
 
     /// Decision 4's second rung: once the encrypted ways have not answered for about a second, the tool's path is asked

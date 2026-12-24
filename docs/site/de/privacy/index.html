@@ -620,12 +620,14 @@ Schlüssel und solche, die sich seitdem geändert haben, werden Minuten später 
 brauchen.</p>
 <p>Wenn Sie Apps durch Ihr Tool zum Umgehen von Netzsperren senden, gehen ihre Namensabfragen an das Tool, und ihre
 übrigen DNS-Anfragen gehen auf denselben verschlüsselten Wegen durch das Tool, sodass der Resolver die Adresse des
-Tools sieht, nicht Ihre. Auf einem Android 10, bei dem Datapavan nicht mehr fragen kann, zu welcher App eine
-Verbindung gehört, gehen bis zum Neustart des Telefons die neuen Verbindungen aller Apps durch Ihr Tool, und die
-eigenen Namensabfragen des Tools gehen an den Resolver Ihres Netzwerks. Ist auch eine WireGuard-Konfiguration in
-Benutzung oder blockiert Android Verbindungen ohne VPN, haben die Apps im VPN von Datapavan bis dahin keine
-Verbindung. Apps, die Sie ausgeschlossen haben, gehen weiter direkt, sofern Android das nicht blockiert. Datapavan
-sagt das vorher.</p>
+Tools sieht, nicht Ihre. Android 10 sagt nicht, zu welcher App eine Namensabfrage gehört, daher gehen die
+Namensabfragen aller Apps über den verschlüsselten Weg von Datapavan und, wenn dieser nicht antwortet, über Ihr Tool.
+Nur die eigenen Servernamen Ihres Tools können unverschlüsselt an das Netzwerk gehen, wenn sonst nichts antwortet. Auf
+einem Android 10, bei dem Datapavan nicht mehr fragen kann, zu welcher App eine Verbindung gehört, gehen bis zum
+Neustart des Telefons die neuen Verbindungen aller Apps durch Ihr Tool, und die eigenen Namensabfragen des Tools gehen
+an den Resolver Ihres Netzwerks. Ist auch eine WireGuard-Konfiguration in Benutzung oder blockiert Android
+Verbindungen ohne VPN, haben die Apps im VPN von Datapavan bis dahin keine Verbindung. Apps, die Sie ausgeschlossen
+haben, gehen weiter direkt, sofern Android das nicht blockiert. Datapavan sagt das vorher.</p>
 <p>Wo das Netzwerk, in dem Sie sind, in seinen eigenen Einstellungen einen Proxy nennt (den eines WLANs oder den
 APN-Proxy eines Mobilfunknetzes) und eine App, die direkt geht, sich nicht direkt verbinden kann, verbindet Datapavan
 Advanced sie über diesen Proxy, wie Android es für Apps ohne Datapavan täte. Dieser Proxy ist eine Einstellung, die
