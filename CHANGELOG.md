@@ -73,6 +73,14 @@ own connections and the transparency log of releases among it), is now 0.3.0 ([D
 
 ### Fixed
 
+- Advanced: what an app sent over UDP where it goes nowhere, as through a tool whose UDP is off, had Datapavan ask Android
+  whose it was for every packet: 699 times for 700 packets in the project's network lab, on a computer. Now it asks once for
+  each place the app sends to, and again about every thirty seconds while the app sends there more often than once a second;
+  one that sends less often is asked about each time, as where its packets are carried. The same held with the tool's UDP on
+  while the tool was stopped or refused UDP, and one that refuses cost a second question for every packet, about its own port:
+  177 and 177 for 177 packets, in a test on a computer. Now both are asked about once a second at most: 14 and 14 for 628
+  packets in 14 seconds. On Android 10, where each question can use up a little of the phone's room (above), such an app could
+  bring a restart much sooner. 0.2.1 has this fault (ADR 0044).
 - Advanced: on a network that blocks Oblivious DoH and its operators' own DoH, names could wait up to 13 seconds, at least once
   a minute, while Datapavan tried those ways again. They wait about a second now (ADR 0042, point 6). 0.2.1 has this fault. The first
   name after a change of network still waits, about nine seconds or more, until each of those ways has failed there once.

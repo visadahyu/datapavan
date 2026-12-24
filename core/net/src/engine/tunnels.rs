@@ -976,6 +976,11 @@ impl Tunnels {
         admit(&table, t, app, shown, shared, same_version)
     }
 
+    /// Whether the tunnel `t` takes a datagram between `key`'s two ends: else it goes nowhere ([`refuse_udp`]).
+    pub(super) fn admits(&self, t: u32, key: (SocketAddr, SocketAddr), shared: &Shared) -> bool {
+        self.admit(t, key.0, key.1, shared, false).is_some()
+    }
+
     /// Notes a new tunnelled flow, admitted, and gives back the tunnel whose task must start, if one.
     /// [`Full`] when as many flows as allowed are open: the caller drops what it carries.
     /// The log's number of a flow it takes the place of on the same ends (a new SYN after a closed
@@ -1812,6 +1817,26 @@ fn new_flow(
     }
 }
 
+/// A UDP datagram, `first`, that the tunnel `t` does not take: it goes nowhere, recorded and counted, and the app gets an
+/// error.
+pub(super) async fn refuse_udp(
+    shared: &Shared,
+    tun: &Tun,
+    (key, uid, t): ((SocketAddr, SocketAddr), Option<u32>, u32),
+    first: &[u8],
+) {
+    Counters::add(&shared.counters.tunnel_refused, 1);
+    let mut flow = new_flow(shared, UDP, key, uid);
+    flow.outcome = Outcome::Unreachable;
+    shared.record_tunnelled(flow, t);
+    let error = packet::parse(first)
+        .ok()
+        .and_then(|parsed| packet::unreachable(first, &parsed, Unreachable::Prohibited));
+    if let Some(error) = error {
+        send_to_app(tun, shared, &error).await;
+    }
+}
+
 /// The datagrams that waited for a new UDP destination whose app goes through the tunnel `t`
 /// (`udp::open_mapped`, `udp::open_lookups`): the flow is noted, recorded unless it is lookups, which the
 /// log counts by app, and each datagram goes into the tunnel. An error goes back to the app where the
@@ -1829,17 +1854,7 @@ pub(super) async fn open_udp(
         return;
     };
     let Some((from, to)) = shared.tunnels.admit(t, app, destination, shared, false) else {
-        Counters::add(&counters.tunnel_refused, 1);
-        let mut flow = new_flow(shared, UDP, key, uid);
-        flow.outcome = Outcome::Unreachable;
-        shared.record_tunnelled(flow, t);
-        let error = packet::parse(first)
-            .ok()
-            .and_then(|parsed| packet::unreachable(first, &parsed, Unreachable::Prohibited));
-        if let Some(error) = error {
-            send_to_app(tun, shared, &error).await;
-        }
-        return;
+        return refuse_udp(shared, tun, (key, uid, t), first).await;
     };
     let flow = new_flow(shared, UDP, key, uid);
     let id = flow.id;

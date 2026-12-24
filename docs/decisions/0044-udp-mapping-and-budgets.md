@@ -355,7 +355,19 @@ maintainer is recorded).**
   between them would save nothing, for that reason; no lookup costs more than one. What only comes in to a mapping,
   from its peers, asks too once the app has sent nothing for `udp_reask` and Android has not named it since: at
   most one question each `udp_reask` of such traffic, and none while a question out can say. An answer that names
-  another app, or none, ends the mapping.
+  another app, or none, ends the mapping. *Amended on 2026-12-24:* what an app sends where it goes nowhere, as through a
+  tool whose UDP is off, a configuration that is not set, or while it is held, asked for each datagram, since no way kept
+  the answer: 699 questions for a stream of 700 in the network lab, one now. The answer is kept as for an open way, by the
+  same windows, so thirty times `udp_reask` after its question at most, for 1,024 such destinations, which push out nothing
+  but each other. It only refuses: once the app's route goes somewhere, what waits asks first, as for a new destination. One
+  that names no app is not kept. An app that is handed the port meanwhile, with no pause of `udp_reask`, is refused there by
+  the same windows of the rule below. A way through the tool that fails, its UDP being on, is tried, and Android asked for
+  it, once each `udp_reask` at most: until then what the app sends there is refused by the kept answer, unless the chain was
+  set anew. It was tried and asked about for each datagram: 185 questions for 185 of them through a tool that had stopped, and
+  177, with 177 more about the tool's port, for 177 through one that answers but refuses UDP, for as long as it was set so (a
+  test of the engine on a computer, `core/net/tests/refused.rs`). Now it is 14 for 636, and 14 and 14 for 628, in streams of 14
+  seconds. A tool that comes back by itself is used up to `udp_reask` later; one that the user sets anew, at once. A
+  destination that fails directly is still tried, and asked about, for each datagram.
 - **Whose a datagram is: the rule, in one place.** Every path of a UDP datagram asks one function,
   `Record::whose` in `core/net/src/engine/whose.rs`: one passing by a mapping, a lookup by its flow, one held while
   Android is asked, one joining a question out, one sorted when its way opens or is found stale. For each app
@@ -388,9 +400,9 @@ maintainer is recorded).**
   flows of lookups cost an answer naming their own app nothing. A late answer to an older question changes no
   newest answer. What left under one app carries no stream on for the next. The record keeps the newest answer
   and, while a datagram of the socket waits, every answer from `udp_reask` before the first that does, and the
-  last one before that; it goes with the socket's last way. A destination that waits for another of its socket to
-  open the mapping waits only for one of its own app. The datagram dropped is the one the rule decided, found by
-  when it came.
+  last one before that; it goes with the socket's last way, or the last of its destinations kept as refused. A
+  destination that waits for another of its socket to open the mapping waits only for one of its own app. The datagram
+  dropped is the one the rule decided, found by when it came.
   - **The cost.** A datagram that came less than `udp_reask` from answers that disagree is lost: the first
     datagrams of each app after a handover, the old app's last ones and the new app's first, for up to `udp_reask`
     around the questions, and one taken for the old app as it came, by the stream since its answer, that waits

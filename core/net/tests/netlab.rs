@@ -7198,6 +7198,72 @@ fn a_flood_of_lookups_holds_up_no_other_connection_nor_lookup() -> Outcome {
         })
 }
 
+/// The lab's Android ([`Lab`]), with how often it was asked about an app's socket.
+#[derive(Default)]
+struct CountingLab(AtomicU64);
+
+impl Platform for CountingLab {
+    fn owner(&self, protocol: u8, local: SocketAddr, remote: SocketAddr) -> Option<u32> {
+        if !local.ip().is_loopback() {
+            self.0.fetch_add(1, Ordering::Relaxed);
+        }
+        Lab.owner(protocol, local, remote)
+    }
+
+    fn protect(&self, fd: RawFd) -> bool {
+        Lab.protect(fd)
+    }
+
+    fn log(&self, _: &[u8]) {}
+}
+
+/// An app sent through a tool whose UDP is off sends a datagram every 20 ms, as a call does: each goes nowhere, with a
+/// record of its own, and Android is asked whose they are as often as for a stream that is carried, not for each one.
+#[test]
+#[ignore = "needs an unprivileged network namespace; scripts/check.sh rust runs it"]
+fn a_stream_the_tool_does_not_carry_asks_once_in_thirty_seconds() -> Outcome {
+    const DATAGRAMS: usize = 700;
+    let name = "a_stream_the_tool_does_not_carry_asks_once_in_thirty_seconds";
+    if let Some(outcome) = in_namespace(name, &[]) {
+        return outcome;
+    }
+    let android = Arc::new(CountingLab::default());
+    let engine = Engine::start(
+        io::stdin().as_fd().try_clone_to_owned()?,
+        lab_config(&Limits::default()),
+        Arc::clone(&android) as Arc<dyn Platform>,
+        None,
+    )?;
+    engine.chain(Some(Chain {
+        udp: false,
+        ..lab_chain(SocketAddr::from(([127, 0, 0, 1], 9)))
+    }));
+    tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .build()?
+        .block_on(async {
+            let server = UdpSocket::bind((SERVER, 0)).await?;
+            let app = app_socket().await?;
+            app.connect(server.local_addr()?).await?;
+            let mut pauses = 0;
+            let mut last = Instant::now();
+            for _ in 0..DATAGRAMS {
+                pauses += u64::from(last.elapsed() >= Duration::from_millis(500));
+                last = Instant::now();
+                let _ = app.send(b"a call").await;
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            let asked = android.0.load(Ordering::Relaxed);
+            let records = engine.counters()[UDP_FLOWS];
+            println!("{asked} questions for {DATAGRAMS} datagrams, {records} records");
+            assert!((1..=1 + pauses).contains(&asked), "{asked} questions");
+            assert!(records * 10 > 9 * DATAGRAMS as u64, "{records} records");
+            let mut buffer = [0u8; 64];
+            assert!(server.try_recv_from(&mut buffer).is_err(), "one left");
+            Ok(())
+        })
+}
+
 /// How many packets the namespace's "near" has sent (/proc/net/dev).
 fn sent_by_near() -> Result<u64, Box<dyn std::error::Error>> {
     let text = std::fs::read_to_string("/proc/net/dev")?;

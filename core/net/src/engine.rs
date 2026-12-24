@@ -1976,6 +1976,8 @@ async fn run(
                 if swept.elapsed() > state.shared.limits.sweep_every {
                     state.sweep();
                     state.sweep_tunnels();
+                    lock(&state.udp)
+                        .sweep_nowhere(Instant::now(), state.shared.limits.udp_reask);
                     // An app's own tables of names, once every name in them has expired.
                     lock(&state.shared.names).forget_expired(Instant::now());
                     let dropped = lock(&state.fragments).sweep(Instant::now());
