@@ -80,6 +80,8 @@ cleanup() {
 trap cleanup EXIT
 {
     echo "product 1"
+    # Which code the run judges: the commit the workflow checked out, whose APKs these are, or the tree's here.
+    echo "commit ${GITHUB_SHA:-$(git -C "$ROOT" rev-parse HEAD 2>/dev/null || echo unknown)}"
     echo "run $RUN"
     echo "sdk $SDK_INT"
     echo "release $(ad shell getprop ro.build.version.release | tr -d '\r')"

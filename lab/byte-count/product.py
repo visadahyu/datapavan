@@ -285,7 +285,7 @@ def verdict(folder, skip=None):
                 missing.append(f"{case}: {name} was never judged")
     failed = [name for name in EXPECT if any(not ok for _, ok, _ in judged[name])]
     code = 1 if failed else 2 if missing else 0
-    lines = [f"Android {run.info.get('release', '?')} (API {run.info['sdk']}): " + {
+    lines = [f"Android {run.info.get('release', '?')} (API {run.info['sdk']}), at {run.info.get('commit', 'unknown')[:12]}: " + {
         0: 'PASSES: what "Now" says went outside did', 1: f"FAILS: {', '.join(failed)}", 2: "NOT JUDGED: the run is not whole"}[code], ""]
     for name in EXPECT:
         lines += [f"{'ok  ' if ok else 'FAIL'} {name}: {detail}" for _, ok, detail in judged[name]]
@@ -364,7 +364,7 @@ def made_up(folder, broken=""):
     served("profile-after", "tcp-down", 1_000_000)
     answer("profile-a", [(OUT, 100, 70_000, (5_200_000, 9), (5_200_000, 9))])
     answer("profile-b", [(OUT, 100 if broken == "profile-early" else 80_500, 99_000, (0, 0), (6_300_000 if broken == "profile" else 1_036_000, 9))], end=broken != "cut")
-    run = ["product 1", "sdk 34", "release test", "cases " + ",".join(CASES), *marks]
+    run = ["product 1", "commit 0123456789abcdef", "sdk 34", "release test", "cases " + ",".join(CASES), *marks]
     run += [f"uid {who} {uid}" for who, uid in {"in": 10_201, "out": 10_202, "reader": 10_203, "advanced": 10_204, "updated": 10_205}.items()]
     (folder / "run.txt").write_text("\n".join(run + ([] if broken == "end" else ["ended"])) + "\n")
     (folder / "server.jsonl").write_text("".join(json.dumps(r) + "\n" for r in server))
@@ -378,6 +378,7 @@ def self_test():
 
     code, lines = of()
     assert code == 0, "\n".join(lines)
+    assert "at 0123456789ab:" in lines[0], lines[0]
     broken = [("left-out", "left-out"), ("moving-more", "moving"), ("moving-less", "moving"), ("download", "download"), ("no-line", "no-line"), ("unknown", "unknown"),
               ("access", "access"), ("access-said", "access"), ("access-early", "access"), ("profile", "profile"), ("profile-early", "profile")]
     broken += [(f"never-more:{case}", "never-more") for case in STOPS] + [(f"enough:{case}", "enough") for case in EXPECT["enough"]]

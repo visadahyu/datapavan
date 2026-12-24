@@ -118,6 +118,14 @@ of packet and every piece of up to 44 of them. Another holds the count against t
 engine's network lab: for datagrams, a connection, a refused one, a lookup over TCP and a ping. The last three were missing from
 the count until 2026-12-24, before any run, so that a refused connection's reset would have been said to come in without the VPN.
 
+Where a port goes from one app to another ([ADR 0044](../decisions/0044-udp-mapping-and-budgets.md), "A port an app lets go"), each app has
+the packets of its own connection over TCP. Over UDP a socket that goes on sending can still be taken for the app before for up to thirty
+seconds. A stretch's sum does not depend on whose they were. Traffic that Android names no app for is nobody's: it is taken off
+that sum, and off the lower bound of an app left out.
+
+A packet's count costs 5 to 8 ns more with it, on the development machine: the least of 40 turns is 17 ns without it and 23 to 25 ns
+with it. The machine was busy, so it is the difference that says something. On a phone it is not measured.
+
 ## Part 3: while the tunnel runs
 
 ### The rule, fixed on 2026-12-23 before its run
