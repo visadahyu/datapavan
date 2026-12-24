@@ -41,8 +41,41 @@ pub struct Listener {
     pub generation: u32,
 }
 
+/// A connection's fake port with the number of its entry: what a task that waits for the connection keeps, so that it
+/// never touches the entry of another connection the port was handed to meanwhile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Ticket {
+    /// The fake port.
+    pub port: u16,
+    /// The entry's number, given once.
+    pub serial: u64,
+}
+
+/// By which way a connection was sent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    /// From the phone itself, the network's own proxy included.
+    Direct,
+    /// Through the user's tool.
+    Tool,
+    /// Through the `WireGuard` tunnel of this number.
+    Tunnel(u32),
+    /// Nowhere: refused.
+    Nowhere,
+}
+
+/// Whose a connection is, as Android named its app, and by which way it was sent.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Owned {
+    /// The app, or none Android could name.
+    pub uid: Option<u32>,
+    /// Its way.
+    pub way: Way,
+}
+
 /// One rewritten TCP connection.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[allow(clippy::struct_excessive_bools)]
 pub struct Entry {
     /// The app's end of the connection.
     pub app: SocketAddr,
@@ -57,13 +90,25 @@ pub struct Entry {
     pub relayed: bool,
     /// The engine's listener its SYN was rewritten to, once its server accepted (port 0 until then).
     pub listener: Listener,
+    /// The first sequence number of the SYN that began it: a SYN on the same two ends with another one is another
+    /// socket's (ADR 0044, "A port an app lets go").
+    pub first: u32,
+    /// The entry's number, given once ([`Ticket`]).
+    pub serial: u64,
+    /// Whether its relay is over, or its app's end was reset, and only its last segments still pass: any SYN is another
+    /// connection's from then on.
+    pub ended: bool,
+    /// Whether Android is asked about a new SYN on its ends now.
+    pub judging: bool,
+    /// Whose it is, once its server accepted.
+    pub owned: Option<Owned>,
 }
 
 /// How a packet from an app fits the table.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lookup {
     /// A new connection: its fake port was just handed out, and its SYN must be held.
-    New(u16),
+    New(Ticket),
     /// A known connection whose server has accepted.
     Open {
         /// Its fake port.
@@ -73,12 +118,35 @@ pub enum Lookup {
         /// Whether Android's stack handed it to the relay.
         relayed: bool,
     },
-    /// A known connection still waiting for its server: the app sent its SYN again.
+    /// A known connection still waiting for its server: the app sent its SYN again. Or a new SYN while Android is asked
+    /// about one before it on the same ends: its app sends it again.
     Waiting,
+    /// Another socket's SYN on the ends of a connection whose server has accepted, or whose relay is over: Android says
+    /// whose the ends are now ([`Nat::judged`]), and until then that connection stays as it is.
+    Another(Ticket),
     /// Not a SYN, and not a known connection.
     Unknown,
     /// No fake port is free.
     Full,
+}
+
+/// What Android's answer about another socket's SYN makes of the connection on its ends ([`Nat::judged`]).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Judged {
+    /// The connection ended meanwhile.
+    Gone,
+    /// The ends are the same app's, by the same way: the connection stays, and the SYN goes on in it.
+    Same {
+        /// The listener it was rewritten to.
+        to: Listener,
+        /// Whether the relay had it.
+        relayed: bool,
+    },
+    /// They are another app's, or go another way: the connection is to end, and the SYN begins one of its own.
+    Another {
+        /// Whether the relay had it.
+        relayed: bool,
+    },
 }
 
 /// The table, by fake port and by the app's side.
@@ -102,6 +170,8 @@ pub struct Nat {
     /// A keyed hash with keys drawn from the system, and how many draws it made.
     random: RandomState,
     draws: u64,
+    /// The number of the last entry made.
+    serials: u64,
 }
 
 impl Default for Nat {
@@ -136,35 +206,58 @@ impl Nat {
             cooling_for: PORT_COOLING,
             random: crate::keys(),
             draws: 0,
+            serials: 0,
         }
     }
 
-    /// Finds the connection of a packet from `app` to `destination`, or makes one for a SYN.
+    /// Finds the connection of a packet from `app` to `destination`, or makes one for a SYN, whose first sequence
+    /// number is `syn`.
+    ///
+    /// A SYN with the number of the one that began the connection is that one sent again. One with another number is
+    /// another socket's: Linux makes the number from a keyed hash of the two ends and a clock of 64 ns, so that two
+    /// sockets one after the other on the same ends never have the same but by a chance of one in 2^32. Most often the
+    /// socket that began the connection is gone, and its port was handed to another app. Not always: its app may be
+    /// alive, and the SYN another socket's on the same ends. So:
+    /// - a connection still waiting for its server gives way at once: its app has nothing of it yet;
+    /// - one whose server has accepted, or whose relay is over, stays until Android has said whose the ends are;
+    /// - one the relay holds is the engine's own socket's to answer: the kernel resets one whose app is gone.
     pub fn lookup(
         &mut self,
         app: SocketAddr,
         destination: SocketAddr,
-        syn: bool,
+        syn: Option<u32>,
         now: Instant,
     ) -> Lookup {
         if let Some(&port) = self.by_app.get(&(app, destination)) {
             let Some(entry) = self.by_fake.get_mut(&port) else {
                 return Lookup::Unknown;
             };
-            entry.seen = now;
-            return if entry.open {
-                Lookup::Open {
-                    port,
-                    to: entry.listener,
-                    relayed: entry.relayed,
+            let relaying = entry.relayed && !entry.ended;
+            if relaying || syn.is_none_or(|first| first == entry.first && !entry.ended) {
+                entry.seen = now;
+                return if entry.open {
+                    Lookup::Open {
+                        port,
+                        to: entry.listener,
+                        relayed: entry.relayed,
+                    }
+                } else {
+                    Lookup::Waiting
+                };
+            }
+            if entry.open {
+                if std::mem::replace(&mut entry.judging, true) {
+                    return Lookup::Waiting;
                 }
-            } else {
-                Lookup::Waiting
-            };
+                let serial = entry.serial;
+                return Lookup::Another(Ticket { port, serial });
+            }
+            // Its port is free at once: its SYN never reached Android's stack.
+            self.forget(port);
         }
-        if !syn {
+        let Some(first) = syn else {
             return Lookup::Unknown;
-        }
+        };
         self.cool(now);
         let span = u32::from(self.last - self.first) + 1;
         // Ports drawn at random; in a crowded table, then every port in order from the last one drawn.
@@ -172,12 +265,12 @@ impl Nat {
         for _ in 0..DRAWS {
             start = self.draw() % span;
             if let Some(port) = self.free(start) {
-                return self.hand_out(port, app, destination, now);
+                return self.hand_out(port, (app, destination), first, now);
             }
         }
         for offset in 1..span {
             if let Some(port) = self.free((start + offset) % span) {
-                return self.hand_out(port, app, destination, now);
+                return self.hand_out(port, (app, destination), first, now);
             }
         }
         Lookup::Full
@@ -192,10 +285,12 @@ impl Nat {
     fn hand_out(
         &mut self,
         port: u16,
-        app: SocketAddr,
-        destination: SocketAddr,
+        (app, destination): (SocketAddr, SocketAddr),
+        first: u32,
         now: Instant,
     ) -> Lookup {
+        self.serials += 1;
+        let serial = self.serials;
         self.by_fake.insert(
             port,
             Entry {
@@ -205,10 +300,74 @@ impl Nat {
                 open: false,
                 relayed: false,
                 listener: Listener::default(),
+                first,
+                serial,
+                ended: false,
+                judging: false,
+                owned: None,
             },
         );
         self.by_app.insert((app, destination), port);
-        Lookup::New(port)
+        Lookup::New(Ticket { port, serial })
+    }
+
+    /// Whether a connection is on these ends now.
+    #[must_use]
+    pub fn taken(&self, app: SocketAddr, destination: SocketAddr) -> bool {
+        self.by_app.contains_key(&(app, destination))
+    }
+
+    /// Whether the entry of `ticket` is still that connection's: no other took its port or its ends.
+    #[must_use]
+    pub fn holds(&self, ticket: Ticket) -> bool {
+        self.by_fake
+            .get(&ticket.port)
+            .is_some_and(|entry| entry.serial == ticket.serial)
+    }
+
+    /// The entry of `ticket`, if it is still that connection's.
+    fn held(&mut self, ticket: Ticket) -> Option<&mut Entry> {
+        self.by_fake
+            .get_mut(&ticket.port)
+            .filter(|entry| entry.serial == ticket.serial)
+    }
+
+    /// What Android's answer about another socket's SYN makes of the connection of `ticket`: `now` says whose its ends
+    /// are, and which way that app goes. Where it is the same app's by the same way, the connection stays: its app may
+    /// be alive, and the SYN another socket's. Any other answer, no app among them, says that the app it was opened for
+    /// holds the ends no more.
+    pub fn judged(&mut self, ticket: Ticket, now: Owned) -> Judged {
+        let Some(entry) = self.held(ticket) else {
+            return Judged::Gone;
+        };
+        entry.judging = false;
+        let relayed = entry.relayed;
+        if entry.owned == Some(now) {
+            let to = entry.listener;
+            Judged::Same { to, relayed }
+        } else {
+            Judged::Another { relayed }
+        }
+    }
+
+    /// The question about another socket's SYN on the ends of the connection of `ticket` was not put: the next such SYN may
+    /// ask.
+    pub fn unasked(&mut self, ticket: Ticket) {
+        if let Some(entry) = self.held(ticket) {
+            entry.judging = false;
+        }
+    }
+
+    /// Whether a reset an app sent, with no acknowledgement and the sequence number `sequence`, says that the socket that
+    /// began the connection behind the fake port `port` was gone before the relay had it: a kernel with no socket on the
+    /// ends answers the listener's SYN-ACK so, numbered by what that acknowledged, one past the SYN. An app's own reset
+    /// acknowledges, and comes behind what the app sent, which the relay must still read; a kernel's answer to a later
+    /// segment has no acknowledgement either, but another number.
+    #[must_use]
+    pub fn left_unopened(&self, port: u16, sequence: u32) -> bool {
+        self.by_fake.get(&port).is_some_and(|entry| {
+            entry.open && !entry.relayed && sequence == entry.first.wrapping_add(1)
+        })
     }
 
     /// A number no one outside the engine can foresee: the keyed hash of a counter.
@@ -255,12 +414,16 @@ impl Nat {
         }
     }
 
-    /// Marks a connection's server as having accepted, and its SYN as rewritten to `listener`.
-    pub fn open(&mut self, port: u16, listener: Listener) {
-        if let Some(entry) = self.by_fake.get_mut(&port) {
-            entry.open = true;
-            entry.listener = listener;
-        }
+    /// Marks a connection's server as having accepted, its SYN as rewritten to `listener`, and whose it is: whether it
+    /// was still there to mark.
+    pub fn open(&mut self, ticket: Ticket, listener: Listener, owned: Owned) -> bool {
+        let Some(entry) = self.held(ticket) else {
+            return false;
+        };
+        entry.open = true;
+        entry.listener = listener;
+        entry.owned = Some(owned);
+        true
     }
 
     /// Marks a connection as the relay's: the sweep leaves it alone from then on.
@@ -270,31 +433,50 @@ impl Nat {
         }
     }
 
+    /// Marks a connection's relay as over: its last segments still pass, and any SYN on its ends is another
+    /// connection's.
+    pub fn ended(&mut self, ticket: Ticket) {
+        if let Some(entry) = self.held(ticket) {
+            entry.ended = true;
+        }
+    }
+
+    /// An app's reset passed on the connection behind the fake port `port`: where the relay has it, it is as good as over.
+    /// Said here and not left to the relay, whose task may run only after the next SYN came: a kernel that resets what the
+    /// engine's socket answered its SYN with sends that SYN again at once.
+    pub fn reset_by_app(&mut self, port: u16) {
+        if let Some(entry) = self.by_fake.get_mut(&port) {
+            entry.ended |= entry.relayed;
+        }
+    }
+
     /// Forgets a connection; its port cools ([`PORT_COOLING`] by default) before it is handed out again.
     pub fn remove(&mut self, port: u16, now: Instant) {
-        if let Some(entry) = self.by_fake.remove(&port) {
-            self.by_app.remove(&(entry.app, entry.destination));
+        if self.forget(port) {
             self.cooling.push_back((now + self.cooling_for, port));
             self.cooling_set.insert(port);
         }
     }
 
-    /// Forgets a connection that never reached Android's stack, whose port can be handed out again at
-    /// once: no `TIME_WAIT` can hold it.
-    pub fn release(&mut self, port: u16) {
-        if let Some(entry) = self.by_fake.remove(&port) {
-            self.by_app.remove(&(entry.app, entry.destination));
-        }
+    /// Forgets the connection behind `port`, and says whether there was one.
+    fn forget(&mut self, port: u16) -> bool {
+        let Some(entry) = self.by_fake.remove(&port) else {
+            return false;
+        };
+        self.by_app.remove(&(entry.app, entry.destination));
+        true
     }
 
-    /// Forgets the connection behind `port` if it is still the one from `app` to `destination`.
-    pub fn remove_if(&mut self, port: u16, app: SocketAddr, destination: SocketAddr, now: Instant) {
-        if self
-            .by_fake
-            .get(&port)
-            .is_some_and(|e| e.app == app && e.destination == destination)
-        {
-            self.remove(port, now);
+    /// Forgets a connection that never reached Android's stack, whose port can be handed out again at
+    /// once: no `TIME_WAIT` can hold it. Whether it was still there: another's entry on its port is left alone.
+    pub fn release(&mut self, ticket: Ticket) -> bool {
+        self.holds(ticket) && self.forget(ticket.port)
+    }
+
+    /// Forgets the connection of `ticket` if it is still there.
+    pub fn remove_if(&mut self, ticket: Ticket, now: Instant) {
+        if self.holds(ticket) {
+            self.remove(ticket.port, now);
         }
     }
 
@@ -330,6 +512,23 @@ impl Nat {
 mod tests {
     use super::*;
 
+    /// The first sequence number of the tests' SYNs, and another socket's.
+    const FIRST: u32 = 1_000;
+    const OTHER: u32 = 2_000;
+    /// An app's connection that went directly, another app's through the tool.
+    const DIRECT: Owned = Owned {
+        uid: Some(10_400),
+        way: Way::Direct,
+    };
+    const TOOL: Owned = Owned {
+        uid: Some(10_300),
+        way: Way::Tool,
+    };
+    const LISTENER: Listener = Listener {
+        port: 4_000,
+        generation: 1,
+    };
+
     fn ends(port: u16) -> (SocketAddr, SocketAddr) {
         (
             SocketAddr::from(([10, 215, 173, 1], port)),
@@ -342,21 +541,18 @@ mod tests {
         let mut nat = Nat::default();
         let now = Instant::now();
         let (app, server) = ends(40_000);
-        assert_eq!(nat.lookup(app, server, false, now), Lookup::Unknown);
-        let Lookup::New(port) = nat.lookup(app, server, true, now) else {
+        assert_eq!(nat.lookup(app, server, None, now), Lookup::Unknown);
+        let Lookup::New(ticket) = nat.lookup(app, server, Some(FIRST), now) else {
             unreachable!("no port")
         };
-        assert_eq!(nat.lookup(app, server, true, now), Lookup::Waiting);
-        let listener = Listener {
-            port: 4_000,
-            generation: 1,
-        };
-        nat.open(port, listener);
+        let port = ticket.port;
+        assert_eq!(nat.lookup(app, server, Some(FIRST), now), Lookup::Waiting);
+        assert!(nat.open(ticket, LISTENER, DIRECT));
         assert_eq!(
-            nat.lookup(app, server, false, now),
+            nat.lookup(app, server, None, now),
             Lookup::Open {
                 port,
-                to: listener,
+                to: LISTENER,
                 relayed: false
             }
         );
@@ -367,9 +563,11 @@ mod tests {
             Some((app, server))
         );
         let (other, _) = ends(40_001);
-        assert!(matches!(nat.lookup(other, server, true, now), Lookup::New(p) if p != port));
+        assert!(
+            matches!(nat.lookup(other, server, Some(FIRST), now), Lookup::New(t) if t.port != port)
+        );
         nat.remove(port, now);
-        assert_eq!(nat.lookup(app, server, false, now), Lookup::Unknown);
+        assert_eq!(nat.lookup(app, server, None, now), Lookup::Unknown);
     }
 
     /// The next port cannot be told from the last: of 200 ports handed out in a row, far fewer than
@@ -381,8 +579,8 @@ mod tests {
         let server = ends(0).1;
         let ports: Vec<u16> = (0..200)
             .filter_map(
-                |i| match nat.lookup(ends(30_000 + i).0, server, true, now) {
-                    Lookup::New(port) => Some(port),
+                |i| match nat.lookup(ends(30_000 + i).0, server, Some(FIRST), now) {
+                    Lookup::New(ticket) => Some(ticket.port),
                     _ => None,
                 },
             )
@@ -403,21 +601,24 @@ mod tests {
         let mut nat = Nat::with_ports(20_000, 20_001);
         let then = Instant::now();
         let server = ends(0).1;
-        let Lookup::New(first) = nat.lookup(ends(40_000).0, server, true, then) else {
+        let Lookup::New(first) = nat.lookup(ends(40_000).0, server, Some(FIRST), then) else {
             unreachable!("no port")
         };
-        let Lookup::New(second) = nat.lookup(ends(40_001).0, server, true, then) else {
+        let Lookup::New(second) = nat.lookup(ends(40_001).0, server, Some(FIRST), then) else {
             unreachable!("no port")
         };
         assert_ne!(first, second);
-        nat.remove(first, then);
+        nat.remove(first.port, then);
         let soon = then + Duration::from_secs(1);
-        assert_eq!(nat.lookup(ends(40_002).0, server, true, soon), Lookup::Full);
-        let later = then + PORT_COOLING;
         assert_eq!(
-            nat.lookup(ends(40_002).0, server, true, later),
-            Lookup::New(first)
+            nat.lookup(ends(40_002).0, server, Some(FIRST), soon),
+            Lookup::Full
         );
+        let later = then + PORT_COOLING;
+        assert!(matches!(
+            nat.lookup(ends(40_002).0, server, Some(FIRST), later),
+            Lookup::New(ticket) if ticket.port == first.port
+        ));
     }
 
     /// A connection the relay holds outlives any silence: a push connection's next message, half an
@@ -427,24 +628,18 @@ mod tests {
         let mut nat = Nat::default();
         let then = Instant::now();
         let server = ends(0).1;
-        let Lookup::New(relayed) = nat.lookup(ends(40_000).0, server, true, then) else {
+        let Lookup::New(relayed) = nat.lookup(ends(40_000).0, server, Some(FIRST), then) else {
             unreachable!("no port")
         };
-        let Lookup::New(waiting) = nat.lookup(ends(40_001).0, server, true, then) else {
+        let Lookup::New(waiting) = nat.lookup(ends(40_001).0, server, Some(FIRST), then) else {
             unreachable!("no port")
         };
-        nat.open(
-            relayed,
-            Listener {
-                port: 4_000,
-                generation: 0,
-            },
-        );
-        nat.relayed(relayed);
+        nat.open(relayed, LISTENER, DIRECT);
+        nat.relayed(relayed.port);
         let hours = then + Duration::from_hours(3);
-        assert_eq!(nat.sweep(hours), vec![waiting]);
-        assert!(nat.by_fake(relayed, hours).is_some());
-        nat.remove_if(relayed, ends(40_000).0, server, hours);
+        assert_eq!(nat.sweep(hours), vec![waiting.port]);
+        assert!(nat.by_fake(relayed.port, hours).is_some());
+        nat.remove_if(relayed, hours);
         assert!(nat.is_empty());
     }
 
@@ -453,13 +648,13 @@ mod tests {
         let mut nat = Nat::default();
         let then = Instant::now();
         let (app, server) = ends(40_000);
-        let Lookup::New(port) = nat.lookup(app, server, true, then) else {
+        let Lookup::New(ticket) = nat.lookup(app, server, Some(FIRST), then) else {
             unreachable!("no port")
         };
         assert_eq!(nat.sweep(then + Duration::from_secs(1)), Vec::<u16>::new());
         assert_eq!(
             nat.sweep(then + TCP_IDLE + Duration::from_secs(1)),
-            vec![port]
+            vec![ticket.port]
         );
         assert!(nat.is_empty());
     }
@@ -473,15 +668,202 @@ mod tests {
         let server = ends(0).1;
         let mut ports = HashSet::new();
         for i in 0..500 {
-            let Lookup::New(port) = nat.lookup(ends(40_000 + i).0, server, true, now) else {
+            let Lookup::New(ticket) = nat.lookup(ends(40_000 + i).0, server, Some(FIRST), now)
+            else {
                 unreachable!("connection {i} got no port")
             };
-            ports.insert(port);
+            ports.insert(ticket.port);
         }
         assert_eq!(ports.len(), 500);
         assert_eq!(
-            nat.lookup(ends(1).0, SocketAddr::from(([1, 1, 1, 1], 443)), true, now),
+            nat.lookup(
+                ends(1).0,
+                SocketAddr::from(([1, 1, 1, 1], 443)),
+                Some(FIRST),
+                now
+            ),
             Lookup::Full
+        );
+    }
+
+    /// A table with one connection on the ends of [`ends`], as the first SYN left it, over IPv4 or IPv6.
+    fn with_one(v4: bool) -> (Nat, Ticket, (SocketAddr, SocketAddr), Instant) {
+        let (app, server) = if v4 {
+            ends(40_000)
+        } else {
+            (
+                SocketAddr::from(([0xfd00, 0, 0, 0, 0, 0, 0, 1], 40_000)),
+                SocketAddr::from(([0x2001, 0xdb8, 0, 0, 0, 0, 0, 9], 443)),
+            )
+        };
+        let mut nat = Nat::default();
+        let now = Instant::now();
+        let Lookup::New(ticket) = nat.lookup(app, server, Some(FIRST), now) else {
+            unreachable!("no port")
+        };
+        (nat, ticket, (app, server), now)
+    }
+
+    /// A SYN with another first number while the server is awaited is another socket's: it begins a connection of its
+    /// own, and the one before it is told so by its ticket, and frees nothing of the new one.
+    #[test]
+    fn another_sockets_syn_replaces_a_connection_that_waits_for_its_server() {
+        for v4 in [true, false] {
+            let (mut nat, old, (app, server), now) = with_one(v4);
+            let Lookup::New(new) = nat.lookup(app, server, Some(OTHER), now) else {
+                unreachable!("not a connection of its own")
+            };
+            assert_ne!(old.serial, new.serial);
+            assert!(nat.holds(new) && !nat.holds(old));
+            assert!(!nat.open(old, LISTENER, DIRECT), "the old one opened");
+            assert!(!nat.release(old), "the old one freed the new one's port");
+            nat.remove_if(old, now);
+            assert_eq!(nat.lookup(app, server, Some(OTHER), now), Lookup::Waiting);
+            assert!(nat.open(new, LISTENER, TOOL));
+        }
+    }
+
+    /// A ticket tells two connections of one port apart, one after the other: the port is handed out again at once
+    /// where its SYN never reached Android's stack.
+    #[test]
+    fn a_ticket_never_touches_the_next_connection_on_its_port() {
+        let mut nat = Nat::with_ports(20_000, 20_000);
+        let now = Instant::now();
+        let server = ends(0).1;
+        let Lookup::New(old) = nat.lookup(ends(40_000).0, server, Some(FIRST), now) else {
+            unreachable!("no port")
+        };
+        assert!(nat.release(old));
+        let Lookup::New(new) = nat.lookup(ends(40_001).0, server, Some(FIRST), now) else {
+            unreachable!("no port")
+        };
+        assert_eq!(old.port, new.port);
+        assert!(!nat.release(old));
+        assert!(!nat.open(old, LISTENER, DIRECT));
+        nat.ended(old);
+        nat.remove_if(old, now);
+        assert_eq!(nat.judged(old, DIRECT), Judged::Gone);
+        assert!(
+            nat.by_fake(new.port, now)
+                .is_some_and(|e| !e.open && !e.ended)
+        );
+    }
+
+    /// Once the server has accepted, another socket's SYN waits for Android's answer: the same app by the same way
+    /// keeps the connection, another app, another way or no app ends it. One question is out at a time, and the SYN
+    /// sent again needs none.
+    #[test]
+    fn another_sockets_syn_on_an_open_connection_waits_for_androids_answer() {
+        let moved = Owned {
+            uid: DIRECT.uid,
+            way: Way::Tool,
+        };
+        let nobody = Owned {
+            uid: None,
+            way: Way::Direct,
+        };
+        for (answer, stays) in [
+            (DIRECT, true),
+            (TOOL, false),
+            (moved, false),
+            (nobody, false),
+        ] {
+            let (mut nat, ticket, (app, server), now) = with_one(true);
+            nat.open(ticket, LISTENER, DIRECT);
+            let open = Lookup::Open {
+                port: ticket.port,
+                to: LISTENER,
+                relayed: false,
+            };
+            assert_eq!(nat.lookup(app, server, Some(FIRST), now), open);
+            assert_eq!(
+                nat.lookup(app, server, Some(OTHER), now),
+                Lookup::Another(ticket)
+            );
+            assert_eq!(nat.lookup(app, server, Some(OTHER), now), Lookup::Waiting);
+            assert_eq!(
+                nat.lookup(app, server, None, now),
+                open,
+                "it goes on meanwhile"
+            );
+            let judged = nat.judged(ticket, answer);
+            if stays {
+                let (to, relayed) = (LISTENER, false);
+                assert_eq!(judged, Judged::Same { to, relayed });
+            } else {
+                assert_eq!(judged, Judged::Another { relayed: false });
+            }
+            assert_eq!(
+                nat.lookup(app, server, Some(OTHER), now),
+                Lookup::Another(ticket),
+                "asked again for the next"
+            );
+        }
+    }
+
+    /// While the relay holds a connection, any SYN goes to the engine's own socket, whose kernel answers it; once the
+    /// relay is over, any SYN is another connection's, with whatever number.
+    #[test]
+    fn any_syn_is_new_once_the_relay_is_over_and_none_before() {
+        let (mut nat, ticket, (app, server), now) = with_one(true);
+        nat.open(ticket, LISTENER, DIRECT);
+        nat.relayed(ticket.port);
+        for first in [FIRST, OTHER] {
+            assert!(matches!(
+                nat.lookup(app, server, Some(first), now),
+                Lookup::Open { relayed: true, .. }
+            ));
+        }
+        // Its app's reset says so as the relay's end does.
+        nat.reset_by_app(ticket.port);
+        assert!(matches!(
+            nat.lookup(app, server, None, now),
+            Lookup::Open { relayed: true, .. }
+        ));
+        assert_eq!(
+            nat.lookup(app, server, Some(FIRST), now),
+            Lookup::Another(ticket)
+        );
+        assert_eq!(nat.judged(ticket, TOOL), Judged::Another { relayed: true });
+    }
+
+    /// Before the relay has a connection, an app's reset ends nothing here: what the app sent is still to be read. The
+    /// relay's own end is told by its ticket.
+    #[test]
+    fn a_reset_ends_only_what_the_relay_has() {
+        let (mut nat, ticket, (app, server), now) = with_one(true);
+        nat.open(ticket, LISTENER, DIRECT);
+        nat.reset_by_app(ticket.port);
+        assert!(matches!(
+            nat.lookup(app, server, Some(FIRST), now),
+            Lookup::Open { relayed: false, .. }
+        ));
+        nat.relayed(ticket.port);
+        nat.ended(ticket);
+        assert_eq!(
+            nat.lookup(app, server, Some(FIRST), now),
+            Lookup::Another(ticket)
+        );
+    }
+
+    /// Only a kernel's own answer to the listener's SYN-ACK says that nobody was left to open the connection: numbered
+    /// one past the SYN, once the SYN went to the listener, and before the relay has it.
+    #[test]
+    fn only_the_answer_to_the_syn_ack_says_an_app_left_unopened() {
+        let (mut nat, ticket, _, _) = with_one(true);
+        assert!(
+            !nat.left_unopened(ticket.port, FIRST + 1),
+            "nothing went to it"
+        );
+        nat.open(ticket, LISTENER, DIRECT);
+        assert!(nat.left_unopened(ticket.port, FIRST + 1));
+        for other in [FIRST, FIRST + 2, OTHER] {
+            assert!(!nat.left_unopened(ticket.port, other));
+        }
+        nat.relayed(ticket.port);
+        assert!(
+            !nat.left_unopened(ticket.port, FIRST + 1),
+            "the relay has it"
         );
     }
 }

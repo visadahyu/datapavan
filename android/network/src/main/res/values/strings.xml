@@ -451,7 +451,7 @@
     <string name="dns_party">%1$s (%2$s)</string>
     <string name="dns_choice">Where names go:</string>
     <string name="dns_odoh">Oblivious DoH (recommended)</string>
-    <string name="dns_odoh_detail">Two operators in different countries each see half: one sees your address, the other sees the names.</string>
+    <string name="dns_odoh_detail">Two operators in different countries each see half: one sees your address, the other sees the names. When they do not answer, names go encrypted to another operator that sees both, and this screen says which.</string>
     <!-- A resolver's row: %1$s its operator; %2$s one of the service's names below. -->
     <string name="dns_preset">%1$s, %2$s</string>
     <string name="dns_service_blocking">blocks harmful sites</string>
@@ -700,7 +700,6 @@
     <string name="blocking_browsers_note">Browsers are not blocked unless you include them: they open any website.</string>
     <!-- Only while the apps go through the user's circumvention tool. -->
     <string name="blocking_tool_dns">Also block your tool\'s own tracker lookups</string>
-    <string name="blocking_tool_dns_note">Off unless you turn it on. Datapavan then answers your tool\'s own lookups of tracker hosts with no address. It never refuses the tool\'s connections: the names they show can be any popular website.</string>
     <string name="blocking_pause">Pause blocking for 10 minutes</string>
     <!-- %1$s: when the pause ends, as the phone writes the time. -->
     <string name="blocking_paused">Paused until %1$s</string>
@@ -1370,6 +1369,157 @@
     <!-- 0.2.0 (A.2; the maintainer's decision D1 of 2026-11-30): the first step of onboarding says that Advanced is a
          preview, until an independent review has been done (ADR 0039). -->
     <string name="setup_what_preview">Datapavan Advanced is a preview. No one outside the project has reviewed its code or its security yet.</string>
+    <!-- 0.2.2's words, translated in its round (ADR 0030): Android 10's lost descriptors (ADR 0066) and the tunnel's handover,
+         with the notification while the tunnel is off after its process died or Advanced was updated (Return.kt, ADR 0034), the
+         list of apps left out and when it is changed (ADR 0041), each stretch without the VPN in "Now" (ADR 0044), Android's own
+         block in the setup checklist, the mark in "Now" of an app that the phone's own software installed (ADR 0050, decision 4),
+         and what is said of the traffic Android names no app for: where a summary would else say that no app sent (ADR 0046), and
+         what tracker blocking covers (ADR 0053). -->
+    <!-- The notification's title, all that a locked screen shows of it. -->
+    <string name="stopped_title">Datapavan\'s VPN is off</string>
+    <string name="stopped_text">It stopped without you turning it off. While it is off, every app goes to the internet directly, unless Android blocks connections without a VPN.</string>
+
+    <!-- The notification after an install or update of Datapavan that left Android's own error behind (ADR 0034, amended on
+         2026-12-23): Android then gives Datapavan no answer from any network. A locked screen shows the title alone. -->
+    <string name="cut_off_title">This phone needs a restart</string>
+    <string name="cut_off_text">Android cut Datapavan off from the network when it was installed or updated. This is an error in Android. Until the phone restarts, apps get no answers while Datapavan\'s VPN is on.</string>
+
+    <!-- Apps and the VPN (ADR 0041, amended on 2026-12-22), on the network screen: whether to leave an app out at all, and
+         what it does. PAC file, PAC proxy: Android's automatic proxy setting. -->
+    <string name="left_out_why">You rarely need this. Datapavan already lets an app go straight to the internet, unless you send it through your tool or a WireGuard tunnel: it passes the app on, and can show you where it connects. Leave an app out only if it refuses to work while a VPN is on.</string>
+    <string name="left_out_does">An app left out goes to the internet without Datapavan: Datapavan does not see or record its connections, and it does not go through your tool or a tunnel. One exception: where Android\'s settings give a PAC file, what the app sends through Android\'s PAC proxy can come back into the VPN, and Datapavan then sees and records it as that proxy\'s. Android no longer tells that app its network is a VPN, but the app may still find that the phone has a VPN interface.</string>
+    <!-- Shown once the list was changed while the VPN is on. The first where no app goes through a tool or a tunnel. -->
+    <string name="left_out_moment">To change the list, Datapavan sets up its VPN again. That ends the connections apps have open, so a call or a download can break off. For a moment, every app then goes to the internet without Datapavan, unless Android blocks connections without a VPN.</string>
+    <string name="left_out_moment_routed">To change the list, Datapavan sets up its VPN again. That ends the connections apps have open, so a call or a download can break off. For a moment, every app then goes to the internet directly, also the ones you send through your tool or a WireGuard tunnel, unless Android blocks connections without a VPN.</string>
+    <!-- While the list is open: "Done" is left_out_done. -->
+    <string name="left_out_done_quiet">Tap \"Done\", and Datapavan makes all your changes together, once the apps that go through it have been quiet for some seconds.</string>
+    <!-- Beside it where the user takes an app back in: %d is 10, or 60 while an app goes through a tool or a WireGuard tunnel. -->
+    <plurals name="left_out_done_by">
+        <item quantity="one">It waits for %d minute at most: until then, an app you take back goes to the internet without Datapavan.</item>
+        <item quantity="other">It waits for %d minutes at most: until then, an app you take back goes to the internet without Datapavan.</item>
+    </plurals>
+    <string name="left_out_waits_quiet">Not changed yet. Datapavan waits until the apps that go through it have been quiet for some seconds.</string>
+    <!-- Beside it where the user takes an app back in. %1$s: a time of the day. -->
+    <string name="left_out_waits_by">It waits until %1$s at the latest: until then, an app you take back goes to the internet without Datapavan.</string>
+    <string name="left_out_waits_next">Not changed yet. Your changes begin when Datapavan\'s VPN next starts, or before that if a new network makes Datapavan set it up again. Until then each app goes as it did.</string>
+    <string name="left_out_now">Change it now</string>
+    <string name="left_out_next">At the next start</string>
+
+    <!-- "Now": each time apps were without the VPN. %1$s: when it began, a time, or a day and a time. %2$s: how long, one of
+         now_seconds_least, now_seconds_tenths, now_seconds, or now_duration_minutes and now_duration_hours. -->
+    <string name="now_stretches_title">Without the VPN</string>
+    <string name="now_stretch_list">%1$s: apps were without Datapavan\'s VPN for %2$s, while the list of apps left out changed.</string>
+    <string name="now_stretch_addresses">%1$s: apps were without Datapavan\'s VPN for %2$s, since a network used the same addresses.</string>
+    <string name="now_stretch_set_up">%1$s: apps were without Datapavan\'s VPN for %2$s, while it was set up again.</string>
+    <string name="now_stretch_itself">%1$s: Datapavan\'s VPN stopped by itself. It was off for %2$s.</string>
+    <string name="now_stretch_update">%1$s: Datapavan was updated. Its VPN was off for %2$s.</string>
+    <string name="now_stretch_you">%1$s: you turned Datapavan\'s VPN off. It was off for %2$s.</string>
+    <string name="now_stretch_taken">%1$s: another VPN took its place, or you turned it off in Android\'s settings. It was off for %2$s.</string>
+    <string name="now_stretch_itself_unknown">Datapavan\'s VPN stopped by itself and started again. This phone does not say for how long it was off.</string>
+    <string name="now_stretch_update_unknown">Datapavan was updated, and its VPN started again. This phone does not say for how long it was off.</string>
+    <plurals name="now_stretches_before">
+        <item quantity="one">%d more time before that.</item>
+        <item quantity="other">%d more times before that.</item>
+    </plurals>
+    <string name="now_stretches_meaning">In that time every app went to the internet directly, also the ones you send through your tool or a WireGuard tunnel. It was not so where another VPN carried them, or where Android blocks connections without a VPN. Datapavan saw nothing of it.</string>
+    <string name="now_seconds_least">less than 0.1 seconds</string>
+    <!-- %1$s: a number with one digit after the point, such as 0.3. -->
+    <string name="now_seconds_tenths">%1$s seconds</string>
+    <plurals name="now_seconds">
+        <item quantity="one">%d second</item>
+        <item quantity="other">%d seconds</item>
+    </plurals>
+
+    <!-- The setup checklist's item on Android's always-on VPN. Labels as Android gives them: %1$s its VPN page, %2$s
+         "Always-on VPN", %3$s "Block connections without VPN". The block is advised
+         only where no app is left out; the third is for the user who left one out. -->
+    <string name="setup_block_how_quoted">When Datapavan is the phone\'s one VPN, open \"%1$s\" and tap the settings of Datapavan Advanced. Turn on \"%2$s\", and \"%3$s\" below it. Android then blocks apps\' connections while Datapavan\'s VPN is not running, and while it is set up again.</string>
+    <!-- What it costs, and what it may not stop: lookups of names (Mullvad, 2024; ADR 0044). -->
+    <string name="setup_block_price">Some lookups of names can still go out while the VPN is off or is set up again. While it is set up again, the phone has no internet for a moment. An app that you leave out of the VPN later cannot reach the internet at all.</string>
+    <string name="setup_always_on_how_alone_quoted">When Datapavan is the phone\'s one VPN, open \"%1$s\", tap the settings of Datapavan Advanced, and turn on \"%2$s\". Android then starts Datapavan\'s VPN again when the phone restarts.</string>
+
+    <!-- Android 10's lost descriptors (ADR 0066), held to ADR 0025's words. -->
+    <string name="owners_channel">A restart Android 10 needs</string>
+    <string name="owners_title">This phone needs a restart, or a newer Android</string>
+    <string name="owners_cure">Google repaired an error in Android 10 in March 2020, but many phones may never get that repair. Android 11 and later have it: if this phone\'s settings offer a newer Android, take it.</string>
+    <string name="owners_why">Each time Datapavan asks which app a connection belongs to, this phone\'s Android loses a little of the room it works in (not your storage), and gets it back when the phone restarts. With none left, Android restarts by itself.</string>
+    <string name="owners_why_maybe">Some versions of Android 10 have an error, and Datapavan can\'t tell whether this phone\'s has it. If it has, each question which app a connection belongs to costs Android a little of the room it works in (not your storage), until the phone restarts. With none left, Android restarts by itself.</string>
+    <string name="owners_by">Restart the phone by %1$s. If it isn\'t restarted by then, Datapavan stops asking, so that Android keeps its room.</string>
+    <string name="owners_today">Restart the phone today. If it isn\'t restarted within a day, Datapavan stops asking, so that Android keeps its room.</string>
+    <string name="owners_soon">Restart the phone when you can, so that Android gets the room back.</string>
+    <string name="owners_unseen">Datapavan can\'t tell how many such questions this phone\'s Android was asked since it started, by Datapavan or by another VPN app. It takes the count as higher than what it saw. Restart the phone once, so that the count is whole.</string>
+    <string name="owners_unnamed">New connections have no app name until the restart. Nothing else changes: none of your choices needs one.</string>
+    <string name="owners_then">From then until a restart, new connections have no app name.</string>
+    <string name="owners_then_tool">From then until a restart, every app\'s new connections go through your tool, also those of apps that went directly. Apps you left out of Datapavan\'s VPN still go directly. The tool itself is left out of it meanwhile, and its own lookups go to the network.</string>
+    <string name="owners_then_tunnel">From then until a restart, every app\'s new connections go through your default WireGuard configuration. So do those of apps that went directly. Apps you left out of Datapavan\'s VPN still go directly.</string>
+    <string name="owners_then_nowhere">From then until a restart, apps have no connection: Datapavan can\'t tell which belong in your tool and which in a WireGuard configuration. Apps you left out of Datapavan\'s VPN still go directly.</string>
+    <!-- owners_then_locked, owners_stopped_locked: %1$s is Android's label of the switch that blocks connections without a VPN. -->
+    <string name="owners_then_locked">From then until a restart, apps have no connection. Android\'s \"%1$s\" is on, and lets no app out that is left out of Datapavan\'s VPN. Inside it, Datapavan can\'t tell your tool\'s own connections from the apps\'.</string>
+    <string name="owners_then_no_udp">What apps send over UDP, as many calls do, has no connection then, in any app: Datapavan sends no UDP through your tool.</string>
+    <string name="owners_then_blocking">Trackers are then blocked in every app, also in browsers and where you allowed them.</string>
+    <string name="owners_stopped">Datapavan no longer asks Android which app a connection belongs to. New connections have no app name until the phone restarts.</string>
+    <string name="owners_stopped_tool">Datapavan no longer asks Android which app a connection belongs to. Until the phone restarts, every app\'s new connections go through your tool. Apps you left out of Datapavan\'s VPN still go directly. The tool itself is left out of it, and its own lookups go to the network.</string>
+    <string name="owners_stopped_tunnel">Datapavan no longer asks Android which app a connection belongs to. Until the phone restarts, every app\'s new connections go through your default WireGuard configuration. Apps you left out of Datapavan\'s VPN still go directly.</string>
+    <string name="owners_stopped_nowhere">Datapavan no longer asks Android which app a connection belongs to. Until the phone restarts, apps have no connection: it can\'t tell which belong in your tool and which in a WireGuard configuration. Apps you left out of Datapavan\'s VPN still go directly.</string>
+    <string name="owners_stopped_locked">Datapavan no longer asks Android which app a connection belongs to. Until the phone restarts, apps have no connection. Android\'s \"%1$s\" is on, and lets no app out that is left out of Datapavan\'s VPN. Inside it, Datapavan can\'t tell your tool\'s own connections from the apps\'.</string>
+    <string name="owners_stopped_no_udp">What apps send over UDP, as many calls do, has no connection until then, in any app: Datapavan sends no UDP through your tool.</string>
+    <string name="owners_stopped_blocking">Trackers are blocked in every app until then, also in browsers and where you allowed them.</string>
+    <string name="owners_more">Datapavan\'s network screen says what this changes.</string>
+
+    <!-- "Now" and an app's history: how the app came, by Android's record of its last install or update, under its name. It says
+         nothing of the app's traffic. Facts, by ADR 0025's list. -->
+    <string name="now_installed_by_phone">The phone\'s own software installed the version you have now.</string>
+    <!-- Android's own set-up of a phone for work, or of a work profile, which a person runs. -->
+    <string name="now_installed_by_work_setup">Android\'s work set-up installed the version you have now.</string>
+    <!-- Where several apps count together: %1$s is the package name of the one meant, %2$s one of the two sentences above. -->
+    <string name="now_installed_of">%1$s: %2$s</string>
+    <!-- Over an app's history only: of an app that came with the phone (Android counts it among the system's), and of several
+         such apps that count together. -->
+    <string name="history_came_with_phone">This app came with the phone.</string>
+    <string name="history_apps_came_with_phone">These apps came with the phone.</string>
+    <!-- Beside it, where the app was updated since and Android names what installed the update. %1$s is a store's name, or an app
+         as in history_installer_named. -->
+    <string name="history_installed_by">%1$s installed the version you have now.</string>
+    <string name="history_installed_by_debugging">The version you have now was installed through Android\'s debugging (adb).</string>
+    <!-- %1$s is an app's name on this phone, %2$s its package name. -->
+    <string name="history_installer_named">%1$s (%2$s)</string>
+    <!-- Only in an app's history, under one of the sentences on an install above. -->
+    <string name="now_installed_record">This is Android\'s record of the last install or update. It says nothing about the traffic below.</string>
+    <!-- Under "What this view cannot see". -->
+    <string name="cannot_see_installed">Where Android says that the phone\'s own software installed an app, \"Now\" and the app\'s history say so. Phone makers and mobile operators install apps this way, and so can someone who set up the phone or copied apps to it from another phone or a computer. The line does not say whose app it is or who reads what it sends. An app without the line can have come this way too: Android keeps only the last installer, and Android 10 does not name the app that ran an install. Of an app that came with the phone, only its history says so.</string>
+
+    <!-- The summary notification, the tile and "Now", held to ADR 0025's words, where summary_ten_minutes_none, now_off_none and
+         summary_while_off_none, tile_counts_none and tile_counts_while_off_none would say that no app sent, and that is not what
+         was counted. The names in _ten_minutes_ are the notification's, those in while_off_ its and "Now"'s, those in tile_ the
+         tile's, after its state (tile_on_with). %1$s of while_off_ is how long the screen was off; every other placeholder is a
+         size such as 2.1 MB. The first words of each are read by the emulator checks. -->
+    <!-- Data was sent for which Android named no app. -->
+    <string name="summary_ten_minutes_unnamed">In the last 10 minutes, %1$s was sent for which Android named no app. Short connections often have no name.</string>
+    <string name="while_off_unnamed">While the screen was off (%1$s), %2$s was sent for which Android named no app. Short connections often have no name.</string>
+    <!-- The same on an Android 10 that is no longer asked (owners_stopped). -->
+    <string name="summary_ten_minutes_unasked">In the last 10 minutes, %1$s was sent with no app name. Until the phone restarts, Datapavan does not ask Android which app a connection belongs to.</string>
+    <string name="while_off_unasked">While the screen was off (%1$s), %2$s was sent with no app name. Until the phone restarts, Datapavan does not ask Android which app a connection belongs to.</string>
+    <!-- Of both, in the tile's few words. -->
+    <string name="tile_counts_unnamed">%1$s sent with no app name</string>
+    <string name="tile_counts_while_off_unnamed">%1$s sent with no app name, screen off</string>
+    <!-- After the line on the apps that sent, where data was sent with no app's name in that time too: %1$s is that whole line
+         (summary_ten_minutes, summary_while_off, now_off_window), %2$s a size. The second is the tile's: %1$s is tile_counts or
+         tile_counts_while_off. -->
+    <string name="sent_and_unnamed">%1$s Another %2$s was sent with no app name.</string>
+    <string name="tile_counts_and_unnamed">%1$s, %2$s with no app name</string>
+    <!-- No app was seen to send in the background, but some sent while its notification could show (now_bytes_notification), or
+         while Datapavan had not read its state. On the tile, tile_counts_none says it of the last ten minutes. -->
+    <string name="summary_ten_minutes_not_seen">In the last 10 minutes, Datapavan saw no app send data in the background. Apps whose notification could show are not counted.</string>
+    <string name="while_off_not_seen">While the screen was off (%1$s), Datapavan saw no app send data in the background. Apps whose notification could show are not counted.</string>
+    <string name="tile_counts_while_off_not_seen">no app sent in the background, screen off</string>
+    <!-- Tracker blocking on the network screen, after what it does not cover and the browsers. "The pause" is the button
+         blocking_pause. -->
+    <string name="blocking_unnamed">Traffic Android names no app for is covered too. It can come from any app: also from a browser, from a circumvention tool, or from an app in which you allowed trackers. The pause lets it through. While any app goes through a WireGuard configuration, this traffic does too. What goes through a configuration is blocked where a tracker\'s name is looked up. Datapavan does not read there which host a connection is for, so an app can reach a tracker without that lookup.</string>
+    <!-- Under blocking_tool_dns. "The
+         tool" is the user's circumvention tool. -->
+    <string name="blocking_tool_dns_note">Off unless you turn it on. Datapavan then answers your tool\'s own lookups of tracker hosts with no address. It never blocks a connection that Android says is your tool\'s: the names it shows can be any popular website. Where Android names no app, Datapavan can know your tool only by the server it looked up. It can\'t where your tool finds its server without Android\'s help, nor on Android 10. A connection that shows a tracker\'s name is then refused, until you pause blocking.</string>
+    <!-- In the history of the traffic Android named no app for, in place of blocking_kept_unread. -->
+    <string name="blocking_kept_unnamed">Not blocked: this host may also serve sign-in or sharing, and Android did not say which app it was.</string>
     <!-- Android's own labels (ADR 0054): AOSP's text at the release most phones run, each copied in every language
          from AOSP's own translation, never translated, for where the phone gives none. scripts/android-labels.py holds
          them to AOSP; an _apiN string is the text from Android's API level N on. -->

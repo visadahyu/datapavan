@@ -47,7 +47,7 @@ object TileModel {
         /** Whether onboarding's question was answered: until then both tiles behave as under the profile. */
         val answered: Boolean,
         val offSinceRestart: Boolean,
-        /** The summary's line, when the engine runs; null otherwise. */
+        /** The summary's line, when the engine runs and the apps' states are known; null otherwise. */
         val line: Summary.Line?,
         val blockingOn: Boolean,
         /** When the pause ends, in milliseconds since 1970; null while not paused. */

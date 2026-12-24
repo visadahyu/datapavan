@@ -176,11 +176,25 @@ impl Shared {
     pub(super) fn route(&self, uid: Option<u32>, destination: SocketAddr) -> Route {
         match self.app_route(uid) {
             Route::Direct | Route::Tunnel(_) if is_stand_in(destination.ip()) => Route::Refused,
-            // "Local network directly" (W7, ADR 0035, question 8): a tunnelled app's printer or NAS.
+            // "Local network directly" (W7, ADR 0035, question 8): a tunnelled app's printer or NAS. A flow Android names no
+            // app for goes as one of an app of the default tunnel, a TCP connection aside ([`Shared::tcp_route`]).
             Route::Tunnel(t) if self.tunnels.local_directly(t, destination.ip(), self) => {
                 Route::Direct
             }
             route => route,
+        }
+    }
+
+    /// Where a TCP connection of the app `uid` to `destination` goes: as [`Shared::route`] says, but for one Android names no
+    /// app for, which keeps to the default tunnel to the local network too. "Local network directly" is the user's choice
+    /// for that configuration's apps, and the connection is not known to be one of theirs (the maintainer, 2026-12-23). What
+    /// is sent over UDP is told apart: Android seldom names the app of a socket closed as soon as it sent (99 or 100 of 100
+    /// in `docs/platform-gaps`' runs), as one that wakes a computer or switches a lamp may be, so that the switch would fail
+    /// the apps it is for.
+    pub(super) fn tcp_route(&self, uid: Option<u32>, destination: SocketAddr) -> Route {
+        match self.app_route(uid) {
+            tunnel @ Route::Tunnel(_) if uid.is_none() && !is_stand_in(destination.ip()) => tunnel,
+            _ => self.route(uid, destination),
         }
     }
 
@@ -343,10 +357,12 @@ impl Shared {
         back.tie_waiting(opened.id, &keeps, &mut pending);
     }
 
-    /// What to ask the tool for: the name behind a stand-in address, or the address itself. `None` for
-    /// a stand-in the map no longer holds. Each request through the tool, a TCP connection's (`connect_through`) or a
-    /// UDP peer's (`udp::PeerWay::toward`), asks this once, which notes it ([`Shared::carry`], R10).
-    pub(super) fn tool_target(&self, destination: SocketAddr) -> Option<Target> {
+    /// What to ask the tool for, for the app `uid`: the name behind a stand-in address, or the address itself. `None` for
+    /// a stand-in the map no longer holds, and for another app's, so that no app learns the name behind it from its
+    /// server's certificate (`crate::standins`), each counted apart. Each request through the tool, a TCP
+    /// connection's (`connect_through`) or a UDP peer's (`udp::PeerWay::toward`), asks this once, which notes it
+    /// ([`Shared::carry`], R10).
+    pub(super) fn tool_target(&self, uid: Option<u32>, destination: SocketAddr) -> Option<Target> {
         // DNS over TCP to the network part's own address, which Android's resolver uses when an answer was cut
         // short, goes to the resolver of chained apps (ADR 0038). Its answers are not rebuilt.
         let target = if self.is_tunnel_dns(destination.ip()) {
@@ -354,7 +370,17 @@ impl Shared {
         } else if !is_stand_in(destination.ip()) {
             Target::Address(destination)
         } else {
-            let name = lock(&self.stand_ins).name(destination.ip())?;
+            let mut map = lock(&self.stand_ins);
+            let Some(name) = map.name_for(destination.ip(), uid) else {
+                let refused = if map.holds(destination.ip()) {
+                    &self.counters.beneath.stand_ins_anothers
+                } else {
+                    &self.counters.beneath.stand_ins_unknown
+                };
+                super::Counters::add(refused, 1);
+                return None;
+            };
+            drop(map);
             Target::name(&name, destination.port())?
         };
         self.carry(&target);
@@ -439,14 +465,15 @@ async fn tool_owns(shared: &Arc<Shared>, chain: &Chain, stream: &TcpStream) -> i
     ))
 }
 
-/// A TCP connection to `destination` through the tool.
+/// A TCP connection of the app `uid` to `destination` through the tool.
 pub(super) async fn connect_through(
     shared: &Arc<Shared>,
     chain: &Chain,
+    uid: Option<u32>,
     destination: SocketAddr,
 ) -> io::Result<TcpStream> {
     let target = shared
-        .tool_target(destination)
+        .tool_target(uid, destination)
         .ok_or(io::ErrorKind::ConnectionRefused)?;
     let handshake = async {
         let mut stream = connect_proxy(shared, chain).await?;
@@ -750,6 +777,60 @@ mod tests {
         }
     }
 
+    /// "Local network directly" (ADR 0035, question 8) holds for what a flow of no named app sends over UDP as for an app of
+    /// the default tunnel, where the switch is on, and never for its TCP connections, which go through that tunnel to the
+    /// local network too: over IPv4 and IPv6 and to a multicast group. To any other address both go through it, and a
+    /// stand-in is reached by neither.
+    #[test]
+    fn an_unnamed_flow_reaches_the_local_network_directly_over_udp_alone() {
+        use super::super::tunnels::tests::configured;
+        const TUNNELLED: u32 = 10_700;
+        let server = SocketAddr::from(([93, 184, 216, 34], 443));
+        let local = [
+            SocketAddr::from(([192, 168, 1, 255], 9)),
+            SocketAddr::from(([10, 9, 8, 7], 445)),
+            SocketAddr::from(([224, 0, 0, 251], 5_353)),
+            SocketAddr::from(([0xfd00, 0, 0, 0, 0, 0, 0, 9], 631)),
+        ];
+        let stand_in = SocketAddr::from(([198, 18, 0, 1], 443));
+        let shared = shared();
+        for switch in [true, false] {
+            shared.tunnels.set(&super::super::TunnelSetting {
+                tunnels: vec![configured(1, "0.0.0.0/0, ::/0", switch)],
+                routes: std::iter::once((TUNNELLED, 1)).collect(),
+                ..Default::default()
+            });
+            for to in local {
+                for (uid, tcp) in [
+                    (Some(TUNNELLED), true),
+                    (Some(TUNNELLED), false),
+                    (None, true),
+                    (None, false),
+                ] {
+                    let route = if tcp {
+                        shared.tcp_route(uid, to)
+                    } else {
+                        shared.route(uid, to)
+                    };
+                    let directly = switch && (uid.is_some() || !tcp);
+                    let which = format!("{uid:?} to {to}, TCP: {tcp}, the switch on: {switch}");
+                    assert_eq!(matches!(route, Route::Direct), directly, "{which}");
+                    assert_eq!(matches!(route, Route::Tunnel(1)), !directly, "{which}");
+                }
+                assert!(shared.hides(None, to), "hidden as the tunnel's: {to}");
+            }
+            assert!(matches!(shared.route(None, server), Route::Tunnel(1)));
+            assert!(matches!(shared.tcp_route(None, server), Route::Tunnel(1)));
+            assert!(matches!(shared.route(None, stand_in), Route::Refused));
+            assert!(matches!(shared.tcp_route(None, stand_in), Route::Refused));
+        }
+        // With no tunnel there is no such choice, and it goes directly as every flow.
+        shared.tunnels.set(&super::super::TunnelSetting::default());
+        for to in local {
+            assert!(is(&shared.tcp_route(None, to), false), "no tunnel: {to}");
+        }
+    }
+
     /// With unnamed flows handed to the tool (ADR 0066, decision 5), a flow of no named app goes through it, to a
     /// stand-in too, and a lookup of none with it; never directly, and with a tunnel beside the tool nowhere.
     #[test]
@@ -800,19 +881,43 @@ mod tests {
     #[test]
     fn asks_the_tool_for_the_name_behind_a_stand_in() {
         let shared = shared();
-        let address = lock(&shared.stand_ins).address("example.com");
+        let address = lock(&shared.stand_ins).address_for("example.com", Some(CHAINED));
         let stand_in = SocketAddr::from((address, 443));
         assert_eq!(
-            shared.tool_target(stand_in),
+            shared.tool_target(Some(CHAINED), stand_in),
             Target::name("example.com", 443)
         );
+        for uid in [Some(CHAINED + 1), None] {
+            assert_eq!(
+                shared.tool_target(uid, stand_in),
+                None,
+                "{uid:?}: another's"
+            );
+        }
+        // Once Android is asked no more whose flows are (ADR 0066), no lookup has an app, nor has a connection.
+        let nobodys = lock(&shared.stand_ins).address("example.com");
+        for uid in [Some(CHAINED), None] {
+            assert_eq!(
+                shared.tool_target(uid, SocketAddr::from((nobodys, 443))),
+                Target::name("example.com", 443)
+            );
+        }
         let forgotten = SocketAddr::from((Ipv4Addr::new(198, 19, 0, 9), 443));
-        assert_eq!(shared.tool_target(forgotten), None);
+        assert_eq!(shared.tool_target(None, forgotten), None);
+        let counted = shared.counters.snapshot();
+        assert_eq!(
+            counted[super::super::STAND_INS_ANOTHERS..],
+            [2, 1],
+            "another app's, and one the map does not hold"
+        );
         let server = SocketAddr::from(([93, 184, 216, 34], 443));
-        assert_eq!(shared.tool_target(server), Some(Target::Address(server)));
+        assert_eq!(
+            shared.tool_target(None, server),
+            Some(Target::Address(server))
+        );
         let own_dns = SocketAddr::from((super::super::Addresses::COMMON.dns4, 53));
         assert_eq!(
-            shared.tool_target(own_dns),
+            shared.tool_target(None, own_dns),
             Some(Target::Address(RESOLVERS[0]))
         );
     }
@@ -1327,7 +1432,7 @@ mod tests {
                 .build()?;
             assert!(
                 runtime
-                    .block_on(connect_through(&shared, &through, SITE))
+                    .block_on(connect_through(&shared, &through, None, SITE))
                     .is_err(),
                 "the tool's proxy is closed"
             );
@@ -1598,7 +1703,7 @@ mod tests {
         async fn a_stranger_on_the_tools_port_gets_no_byte() {
             let port = port(true).await;
             let (shared, android, chain) = chained(&port, &[Some(STRANGER)]);
-            let session = connect_through(&shared, &chain, server()).await;
+            let session = connect_through(&shared, &chain, None, server()).await;
             settle().await;
             assert!(session.is_err(), "the session is refused");
             assert_eq!(
@@ -1629,7 +1734,11 @@ mod tests {
         async fn an_owner_android_cannot_name_gets_no_byte() {
             let port = port(true).await;
             let (shared, android, chain) = chained(&port, &[None]);
-            assert!(connect_through(&shared, &chain, server()).await.is_err());
+            assert!(
+                connect_through(&shared, &chain, None, server())
+                    .await
+                    .is_err()
+            );
             settle().await;
             assert_eq!(port.bytes.load(Ordering::SeqCst), 0);
             assert_eq!(refusals(&shared), (0, 1), "counted as no owner");
@@ -1651,7 +1760,11 @@ mod tests {
         async fn root_is_asked_again_then_refused() {
             let port = port(true).await;
             let (shared, android, chain) = chained(&port, &[Some(0)]);
-            assert!(connect_through(&shared, &chain, server()).await.is_err());
+            assert!(
+                connect_through(&shared, &chain, None, server())
+                    .await
+                    .is_err()
+            );
             settle().await;
             assert_eq!(port.bytes.load(Ordering::SeqCst), 0);
             assert_eq!(refusals(&shared), (0, 1));
@@ -1667,7 +1780,11 @@ mod tests {
         async fn root_then_the_tool_runs_the_session() {
             let port = port(true).await;
             let (shared, _, chain) = chained(&port, &[Some(0), Some(0), Some(TOOL)]);
-            assert!(connect_through(&shared, &chain, server()).await.is_ok());
+            assert!(
+                connect_through(&shared, &chain, None, server())
+                    .await
+                    .is_ok()
+            );
             settle().await;
             assert!(port.bytes.load(Ordering::SeqCst) > 0, "the handshake went");
             assert_eq!(refusals(&shared), (0, 0));
@@ -1680,8 +1797,16 @@ mod tests {
             let port = port(true).await;
             let (shared, android, chain) =
                 chained(&port, &[Some(TOOL), Some(TOOL), Some(STRANGER)]);
-            assert!(connect_through(&shared, &chain, server()).await.is_ok());
-            assert!(connect_through(&shared, &chain, server()).await.is_ok());
+            assert!(
+                connect_through(&shared, &chain, None, server())
+                    .await
+                    .is_ok()
+            );
+            assert!(
+                connect_through(&shared, &chain, None, server())
+                    .await
+                    .is_ok()
+            );
             assert_eq!(
                 android.asked.load(Ordering::SeqCst),
                 2,
@@ -1689,7 +1814,11 @@ mod tests {
             );
             settle().await;
             let before = port.bytes.load(Ordering::SeqCst);
-            assert!(connect_through(&shared, &chain, server()).await.is_err());
+            assert!(
+                connect_through(&shared, &chain, None, server())
+                    .await
+                    .is_err()
+            );
             settle().await;
             assert_eq!(
                 port.bytes.load(Ordering::SeqCst),

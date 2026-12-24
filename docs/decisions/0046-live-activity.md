@@ -12,6 +12,8 @@
   numbers), both accepted by the maintainer that day; and on 2026-12-19 by ADR 0060's amendment of that day, by the
   maintainer (decision 5's bullet on use on the device: the clipboard's last read); and on 2026-12-22 by its amendment of
   that day (the same bullet, on Android's history, and the next one, on when an app is named).
+- Amended by the maintainer on 2026-12-23: decision 2 (a), what the line says where no app sent; on 2026-12-24, from that
+  change's review, when it says nothing.
 - See also: [ADR 0053](0053-tracker-blocking.md), decision 1 (e), Proposed, not accepted: it would change decision 4's
   "Trackers are named only from the εxodus network signatures" so that εxodus names the tracker, and its hosts come
   from εxodus's signature or from Datapavan's graded table with a primary source; decision 2 (d)'s same-company rule
@@ -149,7 +151,13 @@ channel of its own: low importance, silent, no badge, updated without alerting a
 - "In the last 10 minutes, 3 apps you were not using sent 2.1 MB."
 - "While the screen was off (2 h 10 min), 4 apps you were not using sent 6.3 MB." This form shows for a few
   minutes after the screen comes on, then the first returns.
-- "In the last 10 minutes, no app you were not using sent data."
+- "In the last 10 minutes, no app you were not using sent data." Where no app did, but more than the floor was sent with no
+  app's name, the line says how much, and that short connections often have none, or that Datapavan no longer asks (ADR
+  [0066](0066-android-10s-lost-descriptors.md)). Where an app sent only while its notification could show, or in a state not
+  read in time, it says that Datapavan saw no app send in the background. Without usage access, or for a time in which an
+  app sent before the first unlock, it says nothing (the maintainer, 2026-12-23; amended on 2026-12-24). Where apps did send, and more than the
+  floor was sent with no app's name too, the line says that amount after theirs (the maintainer, 2026-12-24). The tile and "Now"
+  say the same, by one rule.
 - With the "While the screen was off" form, one more line from the sensor log ([ADR
   0060](0060-sensor-log-and-the-usb-grant.md), decision 3): the minutes the microphone and the cameras were in use while
   the screen was off, with the minutes during calls apart, for example "The microphone was in use for 4 min while the

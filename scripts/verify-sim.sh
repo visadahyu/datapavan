@@ -186,7 +186,7 @@ page_end=""
 for n in $(seq 10 40); do
     dump_screen || fail "no screen dump of the page"
     adb shell cat "$DUMP" </dev/null >"$SCREENS/page-$n.xml" || fail "the page's dump could not be read"
-    if grep "text=\"[^\"]*datapavan.org/your-number/" "$SCREENS/page-$n.xml" >/dev/null; then page_end=1; break; fi
+    if grep "text=\"[^\"]*datapavan.org/\([a-z]*/\)\{0,1\}your-number/" "$SCREENS/page-$n.xml" >/dev/null; then page_end=1; break; fi
     drag_up
 done
 [ -n "$page_end" ] || fail "the page has no end after 31 half screens"

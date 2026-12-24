@@ -14,8 +14,10 @@ import org.visadahyu.datapavan.network.NetworkProcess
 import org.visadahyu.datapavan.network.NetworkVpnService
 import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.TunnelState
+import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.blocking.BlockingSettings
+import org.visadahyu.datapavan.network.owner.Owners
 import org.visadahyu.datapavan.network.setup.Steps
 import org.visadahyu.datapavan.network.summary.Summary
 import org.visadahyu.datapavan.safety.Profile
@@ -49,7 +51,7 @@ internal object Tiles {
         val blocking = BlockingSettings.of(service)
         val now = System.currentTimeMillis()
         val counts = running && !locked && !profile && answered
-        val line = if (counts) Snapshot.parse(Engine.nativeActivity())?.let { Summary.line(it, now) } else null
+        val line = if (counts) Snapshot.parse(Engine.nativeActivity())?.let { Summary.line(it, now, Owners.asks) } else null
         return TileModel.Facts(
             running = running,
             locked = locked,
@@ -99,17 +101,23 @@ internal object Tiles {
     }
 
     /** The summary's counts in a tile's few words. */
-    private fun counts(context: Context, line: Summary.Line): String = when (line) {
-        is Summary.Line.TenMinutes -> if (line.apps == 0) {
-            context.getString(R.string.tile_counts_none)
-        } else {
-            context.resources.getQuantityString(R.plurals.tile_counts, line.apps, line.apps, Formatter.formatShortFileSize(context, line.bytes))
+    private fun counts(context: Context, line: Summary.Line): String {
+        val off = line is Summary.Line.WhileOff
+        val apps = line.sent.apps
+        val said = when (line.sent.says) {
+            NowRows.Says.APPS -> context.resources.getQuantityString(
+                if (off) R.plurals.tile_counts_while_off else R.plurals.tile_counts,
+                apps, apps, Formatter.formatShortFileSize(context, line.sent.bytes),
+            )
+            NowRows.Says.UNNAMED, NowRows.Says.UNASKED -> context.getString(
+                if (off) R.string.tile_counts_while_off_unnamed else R.string.tile_counts_unnamed,
+                Formatter.formatShortFileSize(context, line.sent.unnamed),
+            )
+            NowRows.Says.NOT_SEEN -> context.getString(if (off) R.string.tile_counts_while_off_not_seen else R.string.tile_counts_none)
+            NowRows.Says.NONE -> context.getString(if (off) R.string.tile_counts_while_off_none else R.string.tile_counts_none)
         }
-        is Summary.Line.WhileOff -> if (line.apps == 0) {
-            context.getString(R.string.tile_counts_while_off_none)
-        } else {
-            context.resources.getQuantityString(R.plurals.tile_counts_while_off, line.apps, line.apps, Formatter.formatShortFileSize(context, line.bytes))
-        }
+        val also = line.sent.also
+        return if (also > 0) context.getString(R.string.tile_counts_and_unnamed, said, Formatter.formatShortFileSize(context, also)) else said
     }
 
     fun subtitle(context: Context, subtitle: TileModel.Subtitle): String = when (subtitle) {

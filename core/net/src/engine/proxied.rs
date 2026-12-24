@@ -317,6 +317,11 @@ impl LoggedApps {
             .collect()
     }
 
+    /// The tools handed.
+    pub(super) fn tools(&self) -> &[u32] {
+        &self.tools
+    }
+
     /// Whether `uid` is one of the tools handed.
     fn is_tool(&self, uid: u32) -> bool {
         self.tools.binary_search(&uid).is_ok()

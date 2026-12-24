@@ -1,6 +1,9 @@
 # 0038. DNS of chained apps: stand-in addresses, names to the tool
 
 - Status: Accepted (by the maintainer on 2026-11-11, with Quad9 as the resolver of open question 1)
+- Amended on 2026-12-24: each app has a stand-in of its own for each name, and is told its own names alone ("The map", "Who
+  is told a name", "What remains"). Until then the map was one for all the apps sent through the tool, and an app could learn
+  which names the others had looked up; 0.2.1 has that fault.
 - Date: 2026-11-11
 
 ## Context
@@ -66,8 +69,9 @@ Option 1, from W6 on, with these rules:
   chooses IPv4 or IPv6 at its exit by itself, since it is given the name, so nothing is lost: on an
   IPv6-only network the app still connects to an IPv4 stand-in inside the tunnel, and the tool reaches
   its server over IPv6.
-- **The map.** Each name gets one stand-in, the same for as long as the name is used, so that connections
-  in parallel agree. When the range is full, the stand-in used least recently goes to the new name.
+- **The map.** Each app's name gets one stand-in, the same for as long as the name is used, so that connections
+  in parallel agree. At most 16,384 names are held, and one app holds at most a quarter of them; in a full map the app that
+  holds the most gives up the name it used least recently.
 - **The map is not kept across a restart** of the network part, unlike sing-box's `store_fakeip`: it is a list of
   the names the user opened through the tool, which is evidence in a phone search (§8). It lives in
   memory only and is never logged. A connection to a stand-in the map does not hold gets a reset (TCP) or
@@ -91,7 +95,14 @@ Option 1, from W6 on, with these rules:
   exit, not the user's address.
   If the resolver cannot be reached through the tool (a Tor exit that refuses port 53, for example),
   these questions get an empty answer, and the app falls back to A.
-- **Reverse lookups** of a stand-in are answered from the map, with the name.
+- **Who is told a name.** Each app gets a stand-in of its own for each name. A reverse lookup of it, or a connection
+  to it, gets the name for that app alone; to any other the map does not hold it, so an app that hands a stand-in to
+  another app, such as a local proxy it uses, finds it refused there. Addresses come in a random order, a new one at each
+  start and each time half the range is used up.
+- **What remains.** An app can learn that another asked for a name's HTTPS or TXT records lately, and how many names the
+  others look up, not which. Once Android is no longer asked whose flows are
+  ([ADR 0066](0066-android-10s-lost-descriptors.md)), no lookup has an app, and an app can still learn the names looked up
+  since. The tests in `core/net/src/standins.rs` and `engine/lookups.rs` hold the rule.
 - **Unchanged:** direct apps and the tool itself use the network's resolver (or the one the user chose
   in W8); an app's own DNS goes through the tool like any of its traffic.
 

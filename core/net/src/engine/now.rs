@@ -2258,7 +2258,7 @@ mod tests {
         let tied = PLACES_PER_APP as u64 + 2;
         for i in 0..tied {
             let site = SocketAddr::from(([203, 0, 113, u8::try_from(i).unwrap_or(0)], 443));
-            assert!(shared.tool_target(site).is_some());
+            assert!(shared.tool_target(Some(UID), site).is_some());
             let bytes = recorded(
                 &shared,
                 Flow {

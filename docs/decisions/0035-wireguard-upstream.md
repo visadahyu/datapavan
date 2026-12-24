@@ -1,6 +1,9 @@
 # 0035. WireGuard upstream: GotaTun's protocol core in the engine, raw packets forwarded
 
 - Status: Accepted (by the maintainer on 2026-11-09)
+- Amended by the maintainer on 2026-12-23: question 8, on what Android names no app for (its part on UDP on 2026-12-24, from
+  that change's review); and point 5 of part 1's choices, on when a UDP flow asks Android again
+  ([ADR 0044](0044-udp-mapping-and-budgets.md)).
 - Date: 2026-11-09
 
 ## Context
@@ -336,7 +339,10 @@ field's best:
 - **Question 7:** flows Android names no owner for, and ICMP echo, go through the tunnel while any app is chosen;
   never directly.
 - **Question 8:** a switch "Local network directly" for the chosen apps (printers, a NAS: private, link-local and
-  unique-local ranges), off by default, as Mullvad's local network sharing and WireGuard's "Exclude private IPs".
+  unique-local ranges), off by default, as Mullvad's local network sharing and WireGuard's "Exclude private IPs". A TCP
+  connection Android names no app for is not known to be a chosen app's: it goes through the default configuration to the
+  local network too. What is sent over UDP with no app's name goes as an app's of the default configuration, its switch
+  included (the maintainer, 2026-12-23; UDP on 2026-12-24).
 - **Question 9:** one interface and one peer; `PresharedKey` supported where the provider gives one (WireGuard's
   only defence against a future quantum computer recording today's handshakes). An endpoint given as a host name is
   resolved before the tunnel through a protected socket over encrypted DNS where Advanced has it, and the user is told
@@ -573,7 +579,10 @@ provider. What was chosen where the decision left room, and why:
    plain; in it, nothing does and the tunnel waits. Checked on the emulator (`scripts/verify-dns.sh`, step 8).
 5. **A tunnelled UDP flow asks Android again after a pause** (`udp_reask`, 1 s), as the direct path does: the
    datagrams that come meanwhile wait (at most `udp_waiting`, 32), and a flow Android now names for another app
-   or route ends, its datagram going the new app's way.
+   or route ends, its datagram going the new app's way. *Amended on 2026-12-23
+   ([ADR 0044](0044-udp-mapping-and-budgets.md)):* a socket that keeps sending is asked about again after thirty seconds at
+   most, for all its flows. An answer that names another app ends the flows that were taken for the one before; what had waited is dropped and counted, never sent the new
+   app's way.
 
 ## Fix round of part 1 (2026-11-19)
 

@@ -30,8 +30,8 @@
 //! can make Android say it is behind a captive portal (an answer to Android's plain-HTTP check, or a capport API that
 //! says captive), so a portal cannot be a reason to count nothing either (the fix's review, 2026-12-11). Behind a
 //! portal, a reset or a certificate that does not check holds a step as briefly as a timeout, since a portal does that
-//! to every connection. When the network becomes validated after a portal, or for the first time, the holds go but a
-//! 401's ([`Ladder::network`]): they may be held for what the portal did. A change of network clears every hold and everything
+//! to every connection. When the network becomes validated after a portal, or for the first time, the holds go
+//! ([`Ladder::network`]): they may be held for what the portal did. A change of network clears every hold and everything
 //! learned: what the network part learns lives in memory only, for the network it is on, and is never keyed by a
 //! network's name (a list of networks where encrypted DNS failed would be evidence in a phone search). An attempt
 //! planned before such a change and ended after it records nothing: it was asked on the network before, or ran out
@@ -49,9 +49,6 @@ pub const BACKOFF_MOST: Duration = Duration::from_secs(60);
 pub const TRIAL: Duration = Duration::from_secs(1);
 /// How long a step whose connection was reset, or whose answer was tampered with, is held.
 pub const HOLD_TAMPERED: Duration = Duration::from_secs(360);
-/// How long a pair whose target answered 401 is held while its key is fetched again, at most: the fetch, minutes
-/// later, releases it ([`Ladder::release`]); a fetch that brings the same key keeps it held (W8's fix round).
-pub const HOLD_KEY: Duration = Duration::from_hours(6);
 
 /// One step of the ladder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -156,8 +153,8 @@ pub enum Failure {
     /// The connection was reset once the TLS hello was out, or the certificate did not check: what a censor
     /// does that blocks by server name, or one that answers in the server's place.
     Tampered,
-    /// The target no longer holds the key the query was sealed to (HTTP 401): held [`HOLD_KEY`] while the key is
-    /// fetched again, minutes later, apart from the lookup.
+    /// The pair's target's key is missing, or was refused (HTTP 401). It holds nothing: [`crate::targetkeys`] says when the pair
+    /// may be asked again, and it says nothing of the way there.
     Key,
 }
 
@@ -166,9 +163,6 @@ pub enum Failure {
 struct Hold {
     until: Instant,
     backoff: Duration,
-    /// A 401's: only the key's fetch ([`Ladder::release`]), an answer of the step ([`Ladder::answered`]),
-    /// [`HOLD_KEY`] or a change of network ends it; no later failure of the step cuts it short ([`Ladder::failed`]).
-    key: bool,
 }
 
 /// Which way answered last, for the network screen.
@@ -269,22 +263,25 @@ impl Ladder {
     /// the place in it of the first way known to answer, for the lookup to go on to, and the steps asked are held again
     /// at `now`, as after a timeout. A way is known to answer where its rung has answered since any rung above it did.
     /// Without such a way, the place of the first one that has not failed on this network (never asked, or its last answer
-    /// long ago), where a rung above it, other than that of the steps asked, has failed here too, by more than an old key (a
-    /// 401 is an answer): then it is the network that stops them rather than one relay, and a lookup that waited each out
-    /// would come to that way after its deadline. Without either nothing is held and nothing changes: the lookup waits on,
-    /// since what is below may answer no better, and sees more. So it does where one of the steps asked has no hold any more:
-    /// it has answered another lookup since.
+    /// long ago), where a rung above it, other than that of the steps asked, has failed here too (a missing key is no
+    /// failure of a way, and holds nothing): then it is the network that stops them rather than one relay, and a lookup that
+    /// waited each out would come to that way after its deadline. Without either nothing is held and nothing changes: the
+    /// lookup waits on, since what is below may answer no better, and sees more. So it does where one of the steps asked has
+    /// no hold any more: it has answered another lookup since.
+    ///
+    /// On its way down to a way known to answer the lookup stops at a pair, directly or through the tool, that has no hold:
+    /// Oblivious DoH not asked yet, as once the tool is turned on, comes before a way whose operator sees address and name
+    /// both.
     pub fn overdue(&mut self, asked: &[Step], rest: &[Step], now: Instant) -> Option<usize> {
-        if asked.iter().any(|s| self.hold(*s).is_none()) {
+        if asked.iter().any(|s| self.unheld(*s)) {
             return None;
         }
         let known =
             |s: &Step| self.carried[s.rung() as usize] && self.learned(s.rung()) == Some(*s);
-        let not_failed = |s: &Step| self.hold(*s).is_none();
+        let not_failed = |s: &Step| self.unheld(*s);
         let another_rung_failed = |s: &Step| {
-            self.holds.iter().any(|(held, hold)| {
-                !hold.key
-                    && (held.rung() as usize) < s.rung() as usize
+            self.holds.iter().any(|(held, _)| {
+                (held.rung() as usize) < s.rung() as usize
                     && asked.iter().all(|a| a.rung() != held.rung())
             })
         };
@@ -296,7 +293,10 @@ impl Ladder {
         for &step in asked {
             self.failed(step, Failure::Timeout, now);
         }
-        Some(next)
+        let pair = rest[..next]
+            .iter()
+            .position(|s| matches!(s, Step::Pair(_) | Step::PairThroughTool(_)) && self.unheld(*s));
+        Some(pair.unwrap_or(next))
     }
 
     /// Whether the network's resolver may answer a name of the internet now: outside the strict setting and
@@ -308,38 +308,30 @@ impl Ladder {
 
     /// `step` failed by `failure` at `now`. Behind a captive portal, a reset or a certificate that does not check holds
     /// the step as a refusal does, from [`BACKOFF_FIRST`] doubling to [`BACKOFF_MOST`], not [`HOLD_TAMPERED`]: a
-    /// portal does that to every connection, and the network is the one that says it is behind one. A 401 holds as
-    /// anywhere: it is the target's own answer, inside TLS, which no portal can give. A hold still running stays as it
-    /// is, but for a reset or a 401 that holds longer: the failure is of an attempt already on its way when the step was
-    /// held, and says nothing new. It neither cuts the hold short (a 401's to a timeout's) nor doubles it: until
-    /// 2026-12-23 an app's A and AAAA lookups that failed together held a step 10 s for one outage, and five lookups at
-    /// once a minute (CI run 51237755030).
+    /// portal does that to every connection, and the network is the one that says it is behind one. A missing key holds
+    /// nothing ([`Failure::Key`]). A hold still running stays as it is, but for a reset that holds longer: the failure is
+    /// of an attempt already on its way when the step was held, and says nothing new. It neither cuts the hold short (a
+    /// reset's to a timeout's) nor doubles it: until 2026-12-23 an app's A and AAAA lookups that failed together held a
+    /// step 10 s for one outage, and five lookups at once a minute (CI run 51237755030).
     pub fn failed(&mut self, step: Step, failure: Failure, now: Instant) {
-        let failure = if self.portal && failure == Failure::Tampered {
-            Failure::Refused
-        } else {
-            failure
+        let failure = match failure {
+            Failure::Key => return,
+            Failure::Tampered if self.portal => Failure::Refused,
+            other => other,
         };
         let running = self.hold(step).filter(|h| h.until > now).map(|h| h.until);
         let before = self.hold(step).map(|h| h.backoff);
-        let longer = failure == Failure::Tampered || failure == Failure::Key;
+        let longer = failure == Failure::Tampered;
         let hold = if longer {
             Hold {
-                until: now
-                    + if failure == Failure::Key {
-                        HOLD_KEY
-                    } else {
-                        HOLD_TAMPERED
-                    },
+                until: now + HOLD_TAMPERED,
                 backoff: before.unwrap_or(BACKOFF_FIRST),
-                key: failure == Failure::Key,
             }
         } else {
             let backoff = before.map_or(BACKOFF_FIRST, |b| (b * 2).min(BACKOFF_MOST));
             Hold {
                 until: now + backoff,
                 backoff,
-                key: false,
             }
         };
         if running.is_some_and(|until| !longer || until >= hold.until) {
@@ -352,7 +344,7 @@ impl Ladder {
         }
     }
 
-    /// `step` is no longer held: its target's key came again.
+    /// `step` is no longer held: it answered, after its lookup went on or to another one.
     pub fn release(&mut self, step: Step) {
         self.holds.retain(|(s, _)| *s != step);
     }
@@ -382,6 +374,17 @@ impl Ladder {
         self.now = Now::Way(step);
     }
 
+    /// The user's tool is another now: what holds the pairs through it, and what was learned of them, is of the one before.
+    /// The epoch stays, so that the direct ways asked meanwhile are held once they fail: at a start on a network that drops
+    /// the relays the tool is confirmed while they are under way. An attempt through the tool before that fails after this
+    /// holds its pair for [`BACKOFF_FIRST`] at most.
+    pub fn forget_tool(&mut self) {
+        let rung = Rung::ThroughTool;
+        self.holds.retain(|(s, _)| s.rung() != rung);
+        self.learned[rung as usize] = None;
+        self.carried[rung as usize] = false;
+    }
+
     /// No encrypted way answered, and the network's resolver was asked (outside strict).
     pub fn fell_back(&mut self, now: Instant) {
         if !matches!(self.now, Now::Fallback(_)) {
@@ -402,22 +405,21 @@ impl Ladder {
     /// blocked, and the network itself can make Android say it is behind a portal.
     ///
     /// When the network becomes validated after Android said it was behind a portal, or for the first time since the
-    /// last change of network, every hold goes but a 401's: the steps tried in the seconds before Android found the
+    /// last change of network, every hold goes: the steps tried in the seconds before Android found the
     /// portal, and while it lasted, are held for what the portal did (before it was found, a portal that answers TLS
     /// with its own certificate holds a step [`HOLD_TAMPERED`]; a portal also comes back on a network Android had
     /// validated, when a session ends), and once the user signed in they would send names to lower rungs for up to
     /// minutes. Validation lost and found again with no portal in between clears nothing: a network that makes Android
     /// check it again (a stall of its traffic) and fails one check would otherwise free, inside a censor's window, the
-    /// steps the censor struck (the fix's review, 2026-12-11). A 401's hold stays: it is the target's own
-    /// answer, inside TLS that Android's roots checked, which no portal can give, and the key's fetch ends it (ADR 0042,
-    /// point 5); cleared here, the next lookup through the pair would only meet the 401 again. What was learned within
+    /// steps the censor struck (the fix's review, 2026-12-11). What was learned within
     /// each rung stays, since only a real answer teaches it and it never orders one rung before another, and so do the
     /// answers kept. An attempt planned before records nothing as it ends ([`Ladder::epoch`]): its failure may still be
-    /// the portal's.
-    pub fn network(&mut self, portal: bool, validated: bool) {
+    /// the portal's. Whether the holds went: what a portal kept from coming may come now.
+    pub fn network(&mut self, portal: bool, validated: bool) -> bool {
         self.clears_at_validation |= portal;
-        if validated && !self.validated && self.clears_at_validation {
-            self.holds.retain(|(_, h)| h.key);
+        let clears = validated && !self.validated && self.clears_at_validation;
+        if clears {
+            self.holds.clear();
             self.epoch = self.epoch.wrapping_add(1);
         }
         if validated {
@@ -425,6 +427,13 @@ impl Ladder {
         }
         self.portal = portal;
         self.validated = validated;
+        clears
+    }
+
+    /// Whether nothing holds `step`, nor is it on trial.
+    #[must_use]
+    pub fn unheld(&self, step: Step) -> bool {
+        self.hold(step).is_none()
     }
 
     /// Whether Android says the network beneath is behind a captive portal: a reset or a certificate that does not
@@ -473,12 +482,11 @@ impl Ladder {
         self.holds.iter().filter(|(_, h)| h.until > now).count()
     }
 
-    /// Every hold at `now`, for the status: its step, whether it is a 401's, and how long it still lasts, none for a step
-    /// on trial.
-    pub fn holds(&self, now: Instant) -> impl Iterator<Item = (Step, bool, Duration)> {
+    /// Every hold at `now`, for the status: its step, and how long it still lasts, none for a step on trial.
+    pub fn holds(&self, now: Instant) -> impl Iterator<Item = (Step, Duration)> {
         self.holds
             .iter()
-            .map(move |(s, h)| (*s, h.key, h.until.saturating_duration_since(now)))
+            .map(move |(s, h)| (*s, h.until.saturating_duration_since(now)))
     }
 }
 
@@ -633,27 +641,25 @@ mod tests {
         assert_eq!(ladder.plan(&setup(), at + HOLD_TAMPERED)[0], Step::Pair(0));
     }
 
+    /// A pair without its target's key is skipped by its own answer, at once: nothing of it holds the way to its relay.
     #[test]
-    fn a_key_failure_holds_the_pair_until_released() {
+    fn a_missing_key_holds_nothing() {
         let mut ladder = Ladder::default();
         let at = Instant::now();
+        ladder.answered(Step::Pair(0));
         ladder.failed(Step::Pair(0), Failure::Key, at);
-        assert_eq!(
-            ladder.plan(&setup(), at)[0],
-            Step::Pair(1),
-            "the other pair carries the names"
-        );
-        assert_ne!(
-            ladder.plan(&setup(), at + Duration::from_hours(5))[0],
-            Step::Pair(0)
-        );
-        ladder.release(Step::Pair(0));
+        assert_eq!(ladder.held(at), 0);
+        assert!(ladder.unheld(Step::Pair(0)));
         assert_eq!(ladder.plan(&setup(), at)[0], Step::Pair(0));
+        ladder.failed(Step::Pair(0), Failure::Timeout, at);
+        ladder.failed(Step::Pair(0), Failure::Key, at + BACKOFF_FIRST);
+        assert!(ladder.on_trial(Step::Pair(0), at + BACKOFF_FIRST));
+        assert!(!ladder.unheld(Step::Pair(0)));
     }
 
     /// The fix's review, 2026-12-11, finding 1: a network can make Android say it is behind a captive portal, so
     /// failures count behind one too. A reset or a certificate that does not check holds there as a refusal does,
-    /// since a portal does that to every connection; a 401 holds as anywhere.
+    /// since a portal does that to every connection.
     #[test]
     fn behind_a_captive_portal_failures_count_and_a_reset_holds_as_briefly_as_a_refusal() {
         let mut ladder = Ladder::default();
@@ -663,7 +669,7 @@ mod tests {
         ladder.failed(Step::Pair(0), Failure::Tampered, at);
         ladder.failed(Step::Pair(1), Failure::Timeout, at);
         ladder.failed(Step::TargetDoh(0), Failure::Refused, at);
-        ladder.failed(Step::TargetDoh(1), Failure::Key, at);
+        ladder.failed(Step::TargetDoh(1), Failure::Refused, at);
         assert_eq!(ladder.held(at), 4);
         assert_eq!(
             ladder.plan(&setup(), at),
@@ -677,10 +683,11 @@ mod tests {
                 Step::Pair(0),
                 Step::Pair(1),
                 Step::TargetDoh(0),
+                Step::TargetDoh(1),
                 Step::Preset(3),
                 Step::Preset(5)
             ],
-            "the reset held 5 s, not six minutes; the 401 holds on"
+            "the reset held 5 s, not six minutes"
         );
         // Resets again, each once the hold before has ended, double as refusals do, never past a minute.
         let mut last = after;
@@ -712,36 +719,23 @@ mod tests {
     }
 
     /// The fix's review, 2026-12-11, finding 3: a failure of an attempt already on its way when its step was held
-    /// never shortens the hold, so a 401's and a reset's stay as they are.
+    /// never shortens the hold, so a reset's stays as it is.
     #[test]
     fn a_later_failure_never_cuts_a_running_hold_short() {
         let mut ladder = Ladder::default();
         let at = Instant::now();
         let soon = at + Duration::from_millis(100);
-        ladder.failed(Step::Pair(0), Failure::Key, at);
-        ladder.failed(Step::Pair(0), Failure::Timeout, soon);
-        ladder.failed(Step::Pair(1), Failure::Tampered, at);
-        ladder.failed(Step::Pair(1), Failure::Refused, soon);
+        ladder.failed(Step::Pair(0), Failure::Tampered, at);
+        ladder.failed(Step::Pair(0), Failure::Refused, soon);
         assert_eq!(
             ladder.plan(&setup(), at + Duration::from_secs(359))[0],
-            Step::TargetDoh(0)
+            Step::Pair(1)
         );
         assert_eq!(
             ladder.plan(&setup(), at + HOLD_TAMPERED)[0],
-            Step::Pair(1),
+            Step::Pair(0),
             "the reset's six minutes, not a refusal's seconds"
         );
-        assert!(
-            !ladder
-                .plan(&setup(), at + Duration::from_hours(5))
-                .contains(&Step::Pair(0)),
-            "the 401's hold"
-        );
-        // Still a 401's: the edge to validated after a portal keeps it.
-        ladder.network(true, false);
-        ladder.network(false, true);
-        assert!(!ladder.plan(&setup(), at).contains(&Step::Pair(0)));
-        assert!(ladder.plan(&setup(), at).contains(&Step::Pair(1)));
         // A longer hold replaces a running one: a timeout's by a reset's.
         ladder.failed(Step::TargetDoh(0), Failure::Timeout, at);
         ladder.failed(Step::TargetDoh(0), Failure::Tampered, soon);
@@ -824,6 +818,87 @@ mod tests {
         ladder.release(Step::Pair(0));
         assert!(!ladder.on_trial(Step::Pair(0), after));
         assert_eq!(ladder.plan(&setup(), after)[0], Step::Pair(0));
+    }
+
+    /// The tool turned on while the pairs were held: the pairs through it, never asked, come before the way known below;
+    /// held, or on trial themselves, they do not. Without a way known below the lookup waits, tool or no tool.
+    #[test]
+    fn a_trial_stops_at_a_pair_through_the_tool_that_has_no_hold() {
+        let mut ladder = Ladder::default();
+        let at = Instant::now();
+        let s = Setup {
+            tool: true,
+            ..setup()
+        };
+        for step in [Step::Pair(0), Step::Pair(1)] {
+            ladder.failed(step, Failure::Timeout, at);
+        }
+        let after = at + BACKOFF_FIRST;
+        let plan = ladder.plan(&s, after);
+        assert_eq!(plan[2], Step::PairThroughTool(0));
+        assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), None);
+        ladder.answered(Step::TargetDoh(1));
+        assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), Some(0));
+        ladder.failed(Step::PairThroughTool(0), Failure::Timeout, after);
+        assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), Some(1));
+        // Both on trial: over them, and over the first target's own DoH, to the one known to answer.
+        ladder.failed(Step::PairThroughTool(1), Failure::Timeout, at);
+        assert_eq!(plan[5], Step::TargetDoh(1));
+        assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), Some(3));
+    }
+
+    /// The same for a direct pair: the user's own resolver on trial, and a preset known to answer from when the pairs were
+    /// held. A pair whose hold went since is asked before it.
+    #[test]
+    fn a_trial_stops_at_a_direct_pair_that_has_no_hold() {
+        let mut ladder = Ladder::default();
+        let at = Instant::now();
+        let s = Setup {
+            choice: Choose::First,
+            ..setup()
+        };
+        for step in [Step::Choice, Step::Pair(0), Step::Pair(1)] {
+            ladder.failed(step, Failure::Timeout, at);
+        }
+        ladder.answered(Step::Preset(3));
+        ladder.release(Step::Pair(1));
+        let after = at + BACKOFF_FIRST;
+        let plan = ladder.plan(&s, after);
+        assert_eq!(plan[..3], [Step::Choice, Step::Pair(0), Step::Pair(1)]);
+        assert_eq!(ladder.overdue(&plan[..1], &plan[1..], after), Some(1));
+    }
+
+    /// Another tool: what held the pairs through the one before goes, and what was learned of them; the direct ways' holds
+    /// stay, and so does the epoch, for the direct ways that are under way.
+    #[test]
+    fn another_tool_frees_the_pairs_through_it_alone() {
+        let mut ladder = Ladder::default();
+        let at = Instant::now();
+        let s = Setup {
+            tool: true,
+            ..setup()
+        };
+        ladder.answered(Step::PairThroughTool(1));
+        for step in [Step::Pair(0), Step::Pair(1), Step::PairThroughTool(0)] {
+            ladder.failed(step, Failure::Timeout, at);
+        }
+        assert_eq!(ladder.plan(&s, at)[0], Step::PairThroughTool(1));
+        let epoch = ladder.epoch();
+        ladder.forget_tool();
+        assert_eq!(ladder.epoch(), epoch);
+        assert_eq!(
+            ladder.plan(&s, at)[..3],
+            [
+                Step::PairThroughTool(0),
+                Step::PairThroughTool(1),
+                Step::TargetDoh(0)
+            ]
+        );
+        // The new tool is not known to answer.
+        ladder.failed(Step::PairThroughTool(0), Failure::Timeout, at);
+        let after = at + BACKOFF_FIRST;
+        let rest = [Step::PairThroughTool(1), Step::TargetDoh(0)];
+        assert_eq!(ladder.overdue(&[Step::Pair(0)], &rest, after), None);
     }
 
     /// A step without a hold has answered another lookup since this one asked it: the lookup waits on for it, and nothing
@@ -1004,11 +1079,11 @@ mod tests {
         ladder.network(false, false);
         ladder.failed(Step::Pair(0), Failure::Tampered, at);
         ladder.failed(Step::TargetDoh(0), Failure::Timeout, at);
-        ladder.failed(Step::Pair(1), Failure::Key, at);
+        ladder.failed(Step::Pair(1), Failure::Refused, at);
         ladder.answered(Step::Preset(5));
         let epoch = ladder.epoch();
         // Android finds the portal: the holds made before stay, and failures behind it count.
-        ladder.network(true, false);
+        assert!(!ladder.network(true, false));
         ladder.failed(Step::TargetDoh(1), Failure::Tampered, at);
         assert_eq!(ladder.held(at), 4);
         // Leaving the portal unvalidated, or told the same again, is no edge: the holds stay.
@@ -1016,14 +1091,15 @@ mod tests {
         ladder.network(true, false);
         assert_eq!(ladder.held(at), 4);
         assert_eq!(ladder.epoch(), epoch);
-        // Signed in: Android validates the network. Every hold goes but the 401's, what was learned within a rung
-        // stays, and so does the way now; what was planned before records nothing.
-        ladder.network(false, true);
-        assert_eq!(ladder.held(at), 1);
+        // Signed in: Android validates the network. Every hold goes, what was learned within a rung stays, and so does the
+        // way now; what was planned before records nothing.
+        assert!(ladder.network(false, true), "it says that they went");
+        assert_eq!(ladder.held(at), 0);
         assert_eq!(
             ladder.plan(&setup(), at),
             [
                 Step::Pair(0),
+                Step::Pair(1),
                 Step::TargetDoh(0),
                 Step::TargetDoh(1),
                 Step::Preset(5),
@@ -1034,30 +1110,24 @@ mod tests {
         assert_ne!(ladder.epoch(), epoch);
         // Other changes of the network's capabilities, validated throughout, clear nothing.
         ladder.failed(Step::Pair(0), Failure::Timeout, at);
-        ladder.network(false, true);
-        assert_eq!(ladder.held(at), 2);
+        assert!(!ladder.network(false, true));
+        assert_eq!(ladder.held(at), 1);
         // Validation lost (failures still count) and found again with no portal in between: the holds stay, those
         // made while validated too (the fix's review, finding 2: a censor's holds are not freed by a failed check).
         ladder.network(false, false);
         ladder.failed(Step::TargetDoh(0), Failure::Timeout, at);
-        assert_eq!(ladder.held(at), 3);
+        assert_eq!(ladder.held(at), 2);
         let epoch = ladder.epoch();
-        ladder.network(false, true);
-        assert_eq!(ladder.held(at), 3);
+        assert!(!ladder.network(false, true));
+        assert_eq!(ladder.held(at), 2);
         assert_eq!(ladder.epoch(), epoch);
         // A portal comes back on the network Android had validated (a session ended): after the sign-in, the holds
-        // go again, those made while it was validated too, but the 401's.
+        // go again, those made while it was validated too.
         ladder.failed(Step::TargetDoh(1), Failure::Tampered, at);
         ladder.network(true, false);
         ladder.network(false, true);
-        assert_eq!(ladder.held(at), 1);
-        assert!(
-            !ladder.plan(&setup(), at).contains(&Step::Pair(1)),
-            "the 401's hold stays"
-        );
-        assert_ne!(ladder.epoch(), epoch);
-        ladder.release(Step::Pair(1));
         assert_eq!(ladder.held(at), 0);
+        assert_ne!(ladder.epoch(), epoch);
         // A change of network, then its first validation with no portal: the holds made before it go.
         ladder.network(false, false);
         ladder.reset();

@@ -56,6 +56,7 @@ import org.visadahyu.datapavan.network.activity.ProxyFacts
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.activity.TrackerMarks
 import org.visadahyu.datapavan.network.log.AppState
+import org.visadahyu.datapavan.network.owner.Owners
 import org.visadahyu.datapavan.network.proxy.AndroidProxy
 import org.visadahyu.datapavan.network.proxy.ProxyContext
 
@@ -398,21 +399,23 @@ private fun Facts(view: NowView, snapshot: Snapshot?, onAllowAccess: () -> Unit)
         else -> Unit
     }
     // The window while the screen was off, once it came on again: the apps that sent in the background then.
-    val off = snapshot?.let(NowRows::offLine)
+    val off = snapshot?.let { NowRows.offLine(it, Owners.asks) }
     if (snapshot != null && off != null) {
-        val (senders, sent) = off
         val length = duration(snapshot.offUntil - snapshot.offFrom)
+        val said = when (off.says) {
+            NowRows.Says.APPS -> stringResource(
+                R.string.now_off_window,
+                length,
+                pluralStringResource(R.plurals.now_off_apps, off.apps, off.apps),
+                size(context, off.bytes),
+            )
+            NowRows.Says.UNNAMED -> stringResource(R.string.while_off_unnamed, length, size(context, off.unnamed))
+            NowRows.Says.UNASKED -> stringResource(R.string.while_off_unasked, length, size(context, off.unnamed))
+            NowRows.Says.NOT_SEEN -> stringResource(R.string.while_off_not_seen, length)
+            NowRows.Says.NONE -> stringResource(R.string.now_off_none, length)
+        }
         Text(
-            if (senders == 0) {
-                stringResource(R.string.now_off_none, length)
-            } else {
-                stringResource(
-                    R.string.now_off_window,
-                    length,
-                    pluralStringResource(R.plurals.now_off_apps, senders, senders),
-                    size(context, sent),
-                )
-            },
+            if (off.also > 0) stringResource(R.string.sent_and_unnamed, said, size(context, off.also)) else said,
             style = MaterialTheme.typography.bodyMedium,
             modifier = Modifier.testTag("now-off"),
         )
