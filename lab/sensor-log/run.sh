@@ -1231,6 +1231,54 @@ kept_pages() {
     ui_tap sensor-earlier
     read_down "$PRODUCT/pages/kept/microphone"
 }
+# A recorder in ninety pieces of a second, the screen off: one use, whatever the bound of the pieces.
+pieces_pages() {
+    local RUN="$RUN-pieces"
+    fgs pieces mic --es millis 1000 --es pieces 90 --es delay 3000
+    screen_off
+    wait_done pieces 1 180
+    screen_on
+    pages_of pieces
+}
+# The fixture in another profile of the phone's user records: its use is on the page, and the lists, which know this user's apps
+# alone, name no fixture for it. By now the fixture of this user has not been on the screen for longer than an app just left is told.
+work_pages() {
+    local user permission RUN="$RUN-work"
+    sleep 125
+    user=$(ad shell pm create-user --profileOf 0 --managed sensor-lab | tr -d '\r' | sed -n 's/.*created user id \([0-9]*\).*/\1/p')
+    [ -n "$user" ] || { say "Android made no other profile"; return 1; }
+    ad shell am start-user "$user" >/dev/null
+    ad shell cmd package install-existing --user "$user" "$FIX" >/dev/null
+    for permission in RECORD_AUDIO CAMERA POST_NOTIFICATIONS; do
+        ad shell pm grant --user "$user" "$FIX" "android.permission.$permission" >/dev/null 2>&1 || true
+    done
+    sleep 3
+    ad shell am start --user "$user" -n "$FIX/$ACT" --es run "$RUN" --es case work --es do mic --es seconds 6 >/dev/null
+    wait_done work 1 30 || true
+    home
+    pages_of work || true
+    ad shell pm remove-user "$user" >/dev/null
+}
+# The history of an app left out of the VPN, opened from a list as any app of one: it says so, over a day with no connections.
+left_out_pages() {
+    local at
+    net left-out-set "$FIX" on now | grep -q '^left-out-set ' || { say "the fixture was not left out"; return 1; }
+    sleep 5
+    open_now
+    ui_tap now-microphone
+    for _ in $(seq 1 30); do
+        ui_dump "$PRODUCT/pages/tap.xml" || return 1
+        at=$(python3 -I "$HERE/check_pages.py" --app-at "$PRODUCT/pages/tap.xml" "$FIX")
+        [ -z "$at" ] || break
+        ui_down
+    done
+    [ -n "$at" ] || { say "no list names the fixture"; return 1; }
+    ad shell input tap $at
+    sleep 3
+    read_down "$PRODUCT/pages/left/history"
+    net left-out-set "$FIX" off now >/dev/null
+    sleep 5
+}
 profile_pages() {
     local at="$PRODUCT/pages/profile"
     # A run of its own in the fixture's log: the criteria on the cases know nothing of these three.
@@ -1263,6 +1311,9 @@ read_pages() {
     mkdir -p "$PRODUCT/pages"
     pages_of run || say "the pages were not read whole"
     kept_pages || say "the made-up day was not read"
+    left_out_pages || say "the history of an app left out was not read"
+    pieces_pages || say "the recorder in pieces was not read"
+    work_pages || say "the other profile's recording was not read"
     # A call's hour, then the six hours after which a page tells what a call touched without its times, then the day.
     local stage ahead
     for stage in "hour 3660000" "six 18000000" "day 90000000"; do

@@ -136,8 +136,8 @@ jobs:
     name: Android ${{ matrix.android }}${{ matrix.suffix }}
     needs: build
     runs-on: ubuntu-24.04
-    # The cases, then the screen read five times over (run.sh, read_pages).
-    timeout-minutes: 90
+    # The cases, then the screen, read at nine stages (run.sh, read_pages).
+    timeout-minutes: 115
     strategy:
       fail-fast: false
       matrix:
@@ -201,7 +201,7 @@ jobs:
           kill -0 "$(cat build/sensor-log/peer.pid)"
 
       - name: The scripted sessions
-        timeout-minutes: 80
+        timeout-minutes: 103
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -218,7 +218,7 @@ jobs:
           # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's
           # stop is on the run's line, and the step ends with the run's status.
           script: |
-            timeout -k 30 72m lab/sensor-log/run.sh --serial emulator-5554 --out "build/sensor-log/android-${{ matrix.android }}${{ matrix.gpu == 'guest' && '-guest' || '' }}" --peer "10.0.2.2:$PEER_PORT"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+            timeout -k 30 95m lab/sensor-log/run.sh --serial emulator-5554 --out "build/sensor-log/android-${{ matrix.android }}${{ matrix.gpu == 'guest' && '-guest' || '' }}" --peer "10.0.2.2:$PEER_PORT"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
 
       - name: Stop the lab's peer
         if: always()

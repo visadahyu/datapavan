@@ -3,6 +3,7 @@
 """Criterion 7 of the sensor log's run (run.sh, on an emulator): what the screen says, read by uiautomator.
 
     lab/sensor-log/check_pages.py PRODUCT      checks the stages in PRODUCT/pages (run.sh's product/), exits 0 or 3
+    lab/sensor-log/check_pages.py --app-at DUMP.xml PACKAGE     where an app's own line in a list is, if the dump shows one
     lab/sensor-log/check_pages.py --self-test
 
 Each stage is a folder with the dumps of a screen scrolled down it, `now/`, `microphone/` and `cameras/` (NN.xml, in order), and the
@@ -14,6 +15,10 @@ more. The stages:
   run      after the run's cases: every use the fixture made is on a card that names the fixture in the right group; "Now" counts
            the cards and names no app; the safety words are the first on each page, above its first button.
   kept     a made-up day, sealed by `sensor-made-day` and read back: its uses, its two groups and what stands without a time.
+  left     the fixture left out of the VPN, its history opened from a list: it says so, above the day's word on connections.
+  pieces   a recorder in ninety pieces with the screen off: one card, as long as all of them.
+  work     the fixture in another profile records: its use is on a card, which does not name the fixture; and the limits say that
+           such an app is never in the lists, as on every phone.
   hour     the log's clock an hour on (`sensor-ahead`): no card has an edge that lay in one of the run's calls or beside one, and
            the page, younger than six hours, says that it leaves such uses out.
   six      six hours on: those uses stand without their times, their apps alone.
@@ -43,6 +48,7 @@ MEANS = "That does not mean that there was none."
 BESIDE = "During phone calls, or close to one"
 LIMITS = "What this page cannot see"
 LEAVES = "Until this page holds six hours, it leaves such uses out after that hour."
+WORK = "Apps in a work profile, a private space or another user of this phone are never in the lists."
 ACTIVE_TOO = "One of these may have been active then too. Datapavan does not keep that."
 SECOND = ("It can also be one of these. They ", "These can use ", "These could use ")
 TIME = r"(\d{1,2}):(\d{2})(?: ([AP])M)?"
@@ -236,11 +242,12 @@ def now_faults(lines, dump, apps):
     return faults
 
 
-def fixture_uses(product):
-    """The uses the fixture made, by its own log: kind, app, start and end, and whether Android gave a recording silence throughout."""
+def fixture_uses(product, stage=""):
+    """The uses the fixture made, by its own log: kind, app, start and end, and whether Android gave a recording silence throughout.
+    Those of a [stage] after the cases are of a run of their own."""
     run = base.read_run(product)
     out = []
-    for u in base.read_fixture(os.path.join(product, "fixture.log"), run.get("run", "")):
+    for u in base.read_fixture(os.path.join(product, "fixture.log"), run.get("run", "") + stage):
         if u.get("kind") not in ("mic", "camera") or u.get("result") != "ok":
             continue
         if u["kind"] == "mic":
@@ -283,6 +290,56 @@ def fixture_faults(pages, made, offset, logged=lambda use: True):
             elif use["kind"] == "mic" and not use["silent"] and silences == {"THROUGHOUT"}:
                 faults.append(f"{name}: it had sound, and its card says that it had none")
     return faults
+
+
+def pieces_faults(found, made, offset):
+    """One recorder's pieces are one use: a single card from the first one's start to the last one's end, which says how many they were."""
+    if len(made) < 60:
+        return [f"the recorder in pieces made {len(made)}: it shows nothing"]
+    first, last = of_day(made[0]["start"], offset), of_day(made[-1]["end"], offset)
+    mine = [c for c in found if c["pieces"] > 1 and names_fixture(c) and all(within(c, u, offset) for u in made)]
+    if len(mine) != 1:
+        return [f"the {len(made)} pieces of one recorder are on {len(mine)} cards"]
+    faults = [f"the recorder's card says {mine[0]['pieces']} recordings, the fixture made {len(made)}"] if abs(mine[0]["pieces"] - len(made)) > 2 else []
+    if (first - mine[0]["start"]) % 1440 > 1 or (mine[0]["end"] - last) % 1440 > 1:
+        faults.append(f"the recorder's card is not from its first piece to its last: {mine[0]['heading']}")
+    return faults
+
+
+def names_fixture(card):
+    return base.FIX in card["first"]
+
+
+def work_faults(found, lines, made, offset):
+    """A recording by an app of another profile: on a card, and the fixture, which this user has too, is not taken for it."""
+    faults = [] if WORK in lines else ["the page does not say that apps of another profile are never in the lists"]
+    if not made:
+        return faults + ["the other profile's fixture made no recording: it shows nothing"]
+    mine = [c for c in found if c["start"] is not None and (of_day(made[-1]["start"], offset) - c["start"]) % 1440 <= 1]
+    if not mine:
+        faults.append("the other profile's recording is on no card")
+    elif names_fixture(mine[0]):
+        faults.append(f"the card of the other profile's recording names this user's fixture as active then: {mine[0]['heading']}")
+    return faults
+
+
+def left_faults(lines):
+    """The history of an app outside the VPN: it says so before any word on its connections."""
+    at = next((i for i, x in enumerate(lines) if x.startswith("This app is left out of Datapavan's VPN.")), None)
+    if at is None:
+        return ["the history does not say that the app is left out of the VPN"]
+    said = next((i for i, x in enumerate(lines) if x == "No connections on this day."), None)
+    return [] if said is None or at < said else ["the history says that there were no connections before it says that the app is left out"]
+
+
+def app_at(path, package):
+    """The middle of the first whole line of an app in a list, by its package."""
+    for node in ET.parse(path).getroot().iter("node"):
+        if node.get("resource-id") == "sensor-app" and any((n.get("text") or "").translate(CLEAN) == package for n in node.iter("node")):
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds") or "0 0 0 0"))
+            if y2 - y1 >= 40:
+                return f"{(x1 + x2) // 2} {(y1 + y2) // 2}"
+    return ""
 
 
 def calls_of(product):
@@ -336,7 +393,7 @@ def check(product):
     def screens(stage):
         """Each screen of a stage, whole; and what of it could not be read."""
         found, faults = {}, []
-        for screen in ("now", "microphone", "cameras"):
+        for screen in ("now", "microphone", "cameras", "history"):
             at = os.path.join(folder, stage, screen)
             if not os.path.isdir(at):
                 continue
@@ -346,11 +403,14 @@ def check(product):
                 faults.append(f"{screen} was not read whole: {gaps} gaps, {len(lines)} lines")
         return found, faults
 
-    for stage in ("run", "kept", "hour", "six", "day", "profile"):
+    for stage in ("run", "kept", "left", "pieces", "work", "hour", "six", "day", "profile"):
         if not os.path.isdir(os.path.join(folder, stage)):
             results.append((stage, ["it is not in the run"]))
             continue
         found, faults = screens(stage)
+        if stage == "left":
+            results.append((stage, faults + left_faults(found.get("history", []))))
+            continue
         if stage == "kept":
             results.append((stage, faults + kept_faults(found.get("microphone", []))))
             continue
@@ -371,6 +431,10 @@ def check(product):
                 for u in after[1]))
             if not made or not any(pages.values()):
                 faults.append("the run made no use, or the pages have none: it shows nothing")
+        if stage == "pieces":
+            faults += pieces_faults(pages["microphone"], fixture_uses(product, "-pieces"), offset)
+        if stage == "work":
+            faults += work_faults(pages["microphone"], found.get("microphone", []), fixture_uses(product, "-work"), offset)
         if stage in ("hour", "six"):
             faults += dated(pages, made, calls, offset)
             if not calls:
@@ -492,6 +556,23 @@ def self_test():
     assert dated(pages, touched, [(ten + 100 * minute, ten + 101 * minute)], offset) == []
     assert dated({"microphone": cards(page("microphone", [use(3, None, ten + 70 * minute)])), "cameras": []}, touched, call, offset) == []
 
+    # A recorder in pieces, another profile's recording, and an app left out.
+    many = [{"kind": "mic", "pkg": fix, "case": "pieces", "start": ten + i * 1_200, "end": ten + i * 1_200 + 1_000, "silent": False} for i in range(90)]
+    whole = cards(page("microphone", [use(1, many[0]["start"], many[-1]["end"], pieces="90")]))
+    assert pieces_faults(whole, many, offset) == [], pieces_faults(whole, many, offset)
+    assert "shows nothing" in pieces_faults(whole, many[:5], offset)[0]
+    assert "on 2 cards" in pieces_faults(whole * 2, many, offset)[0]
+    assert "on 0 cards" in pieces_faults(cards(page("microphone", [use(i, u["start"], u["end"]) for i, u in enumerate(many)])), many, offset)[0]
+    assert "says 30" in pieces_faults([dict(whole[0], pieces=30)], many, offset)[0]
+    assert "not from its first" in pieces_faults([dict(whole[0], start=whole[0]["start"] - 30)], many, offset)[0]
+    other = cards(page("microphone", [use(1, ten, ten + minute, cands="com.example.keys/keyboard/granted/6")]))
+    assert work_faults(other, [WORK], made[:1], offset) == []
+    assert "names this user's" in work_faults(cards(page("microphone", [use(1, ten, ten + minute)])), [WORK], made[:1], offset)[0]
+    assert "on no card" in work_faults([], [WORK], made[:1], offset)[0] and "never in the lists" in work_faults(other, [], made[:1], offset)[0]
+    assert "shows nothing" in work_faults(other, [WORK], [], offset)[0]
+    left = ["History: Sensor fixture", "This app is left out of Datapavan's VPN. While it is, its connections do not show here, whatever it sends.", "No connections on this day."]
+    assert left_faults(left) == [] and left_faults(left[:2]) == [] and left_faults(left[2:]) and left_faults([left[0], left[2], left[1]])
+
     # A screen read in parts, and one that was not.
     assert joined([["a", "b", "c"], ["b", "c", "d"], ["d", "e"]]) == (["a", "b", "c", "d", "e"], 0)
     assert joined([["a", "b"], ["c"]])[1] == 1
@@ -501,6 +582,10 @@ def self_test():
             f.write('<hierarchy><node package="com.android.systemui" text="9:41"/><node package="org.visadahyu.datapavan.advanced" text="Since \u206810:05\u202fAM\u2069, still in use" '
                     'content-desc="Today. Since"/><node package="org.visadahyu.datapavan.advanced" content-desc="1 new use is not shown yet."/></hierarchy>')
         assert texts(at) == ["Since 10:05 AM, still in use", "1 new use is not shown yet."]
+        with open(at, "w", encoding="utf-8") as f:
+            f.write('<hierarchy><node resource-id="sensor-app" bounds="[0,100][200,220]"><node text="a.b"/></node><node resource-id="sensor-app" bounds="[0,220][200,340]">'
+                    '<node text="\u2066c.d\u2069"/></node><node resource-id="sensor-app" bounds="[0,340][200,350]"><node text="e.f"/></node></hierarchy>')
+        assert (app_at(at, "c.d"), app_at(at, "e.f"), app_at(at, "x.y")) == ("100 280", "", "")
     day = ["The microphone on Dec 21, 2026", BESIDE, "2 uses during phone calls, 18 min in all.", "Outside phone calls: up to 1 h 0 min.", "org.visadahyu.datapavan.made.recorder",
            "These could use the microphone at any time that day.", ACTIVE_TOO, "It was the phone's assistant.", "org.visadahyu.datapavan.made.assistant",
            "Still in use when the day ended", "Dec 21, 2026, 11:00 PM to 12:00 AM (1 h 0 min)", "It went on after midnight.", "Dec 21, 2026, 10:00 AM to 10:20 AM (20 min)",
@@ -515,7 +600,11 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("product", nargs="?")
     parser.add_argument("--self-test", action="store_true")
+    parser.add_argument("--app-at", nargs=2, metavar=("DUMP", "PACKAGE"))
     args = parser.parse_args()
+    if args.app_at:
+        print(app_at(*args.app_at))
+        return 0
     if args.self_test:
         self_test()
         return 0
