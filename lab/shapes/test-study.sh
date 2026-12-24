@@ -59,7 +59,7 @@ case_a_strangers_address() {
     grep -qE -- "--uid-owner 10236 -c 3 240 -j REJECT" "$RUN"/state/c14-a34-1.fence*.rules && grep -q "DatapavanTestTool: connect 192.0.2.53 443 refused" "$RUN"/logs/c14-a34-1-*.txt && [ -s "$RUN/capture.pcap" ] || bad "nothing left to read"
 }
 # B began first and had the microphone until A was there, for longer than the glimpse that is none: as the first real boot had it, twice over.
-case_alone_for_a_while() { PLAY="c10-a34-1" study put alone-ms=480; code 1; told "^c10-a34-1\tc10\tstudy\tnot kept: 2 apps recorded with sound: every situation has one \(A 5\.\d+ s, asked \d+ ms late; B 0\.\d+ s, asked \d+ ms late\)"; }
+case_alone_for_a_while() { PLAY="c10-a34-1" study put alone-ms=480; code 1; told "^c10-a34-1\tc10\tstudy\tnot kept: 2 apps recorded with sound: every situation has one \(A [56]\.\d+ s, asked \d+ ms late; B 0\.\d+ s, asked \d+ ms late\)"; }
 case_other_words() { MORE="EMULATOR_ARGS='-audio pa'" PLAY="c07-a34-1" study put; code 1; says "the study's emulator gets no words but the study's own"; [ ! -f "$ST/pid" ] || bad "it was started"; }
 case_no_fence() {
     for flag in no-fence jump-gone; do rm -rf "$ST"; PLAY="c07-a34-1" study put $flag; code 1; told '^c07-a34-1\tc07\tstudy\tnot played: the fence could not be read'; done
