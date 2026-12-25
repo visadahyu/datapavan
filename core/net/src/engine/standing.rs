@@ -1099,7 +1099,6 @@ impl Place {
         match self.list.as_mut() {
             Some(list) if list.signs.len() >= FOLDED => {
                 list.fold();
-                list.signs.shrink_to_fit();
                 list.lines.shrink_to_fit();
             }
             _ => self.list = None,
@@ -1327,7 +1326,6 @@ impl Seen {
         if self.served.len() >= SERVED {
             self.served.remove(0);
         }
-        room(&mut self.served, 1);
         self.served.push((from, until));
     }
 }
@@ -1542,7 +1540,7 @@ impl Standing {
     clippy::unreachable
 )]
 mod tests {
-    use super::super::activity::tests::{T, UID, flow, telling_at, told};
+    use super::super::activity::tests::{BACKGROUND, T, UID, flow, telling_at, told};
     use super::super::clock::{Clock, ManualClock};
     use super::super::logbook::FlowBytes;
     use super::super::{Chain, Via};
@@ -1947,6 +1945,220 @@ mod tests {
         assert_eq!((said.rhythm, said.server, said.signs), (None, 8, 8));
     }
 
+    /// Who spoke in a second is that second's alone, also of the last one of a flow that ends before any reading of it.
+    #[test]
+    fn each_second_has_its_own_speakers() {
+        let mut phone = Phone::new();
+        let bytes = phone.open(1, None);
+        phone.until(31);
+        bytes.up(&phone.shared, 28, 80);
+        phone.until(61);
+        bytes.down(&phone.shared, 41, 93);
+        phone.until(91);
+        bytes.down(&phone.shared, 41, 93);
+        bytes.up(&phone.shared, 28, 80);
+        phone.until(121);
+        bytes.up(&phone.shared, 28, 80);
+        bytes.down(&phone.shared, 41, 93);
+        phone.until(151);
+        bytes.down(&phone.shared, 41, 93);
+        phone.shared.finish(1);
+        let activity = lock(&phone.shared.activity);
+        let marks = activity.held.back().map(|piece| {
+            let who = |mark: &super::super::activity::Mark| FlowBytes::who(mark.spoke);
+            piece.marks.iter().map(who).collect::<Vec<_>>()
+        });
+        let (app, server) = (false, true);
+        let each = [
+            (app, app),
+            (server, server),
+            (server, app),
+            (app, server),
+            (server, server),
+        ];
+        assert_eq!(marks, Some(each.map(Some).to_vec()));
+    }
+
+    /// What passes on a connection after its first side closed is no sign that it is kept, though the other side goes on; and of one
+    /// that ends before any reading, the last exchange counts unless it came with the close.
+    #[test]
+    fn nothing_counts_from_the_first_sides_close_on() {
+        let kept = || {
+            let mut phone = Phone::new();
+            let bytes = phone.open(1, None);
+            phone.beats(&bytes, (30, 1_230, 30), &[]);
+            assert_eq!(phone.said()[0].until, 1_200);
+            (phone, bytes)
+        };
+        let (mut phone, bytes) = kept();
+        phone.until(1_237);
+        bytes.closes(&phone.shared);
+        phone.beats(&bytes, (1_260, 2_400, 30), &[]);
+        assert_eq!(phone.said()[0].until, 1_200, "half closed");
+
+        for (closes, until) in [(true, 1_200), (false, 1_240)] {
+            let (mut phone, bytes) = kept();
+            phone.beat(&bytes, 1_240);
+            if closes {
+                bytes.closes(&phone.shared);
+            }
+            phone.until(1_290);
+            phone.shared.finish(1);
+            phone.read(1_300, &[]);
+            assert_eq!(phone.said()[0].until, until, "closes: {closes}");
+        }
+    }
+
+    /// Seconds that had to be placed before any reading told of them, as at the engine's stop, are of no known state: the stretch
+    /// ends there, and another begins after.
+    #[test]
+    fn a_second_placed_before_its_reading_ends_the_stretch() {
+        let mut phone = Phone::new();
+        let bytes = phone.open(1, None);
+        phone.beats(&bytes, (30, 1_230, 30), &[]);
+        phone.beat(&bytes, 1_230);
+        phone.shared.flush();
+        phone.beats(&bytes, (1_260, 2_400, 30), &[]);
+        let said = phone.said()[0];
+        assert!((1_231..1_270).contains(&said.begun), "{said:?}");
+        assert_eq!(said.until, 2_370);
+    }
+
+    /// A time that no reading knows of ends the stretch, though no byte passed in it: one that a reading knew nothing of, and one
+    /// that none covers. The app may have been in use.
+    #[test]
+    fn a_time_not_known_between_two_beats_ends_the_stretch() {
+        for known in [Known::NoAccess, Known::States] {
+            let mut phone = Phone::new();
+            let bytes = phone.open(1, None);
+            phone.beats(&bytes, (30, 1_200, 30), &[]);
+            phone.until(1_227);
+            if known == Known::NoAccess {
+                phone.shared.tell(&Told {
+                    known,
+                    ..told(T + phone.told * 1_000, T + 1_225_000, &[])
+                });
+            }
+            phone.told = 1_225 + 10;
+            phone.beats(&bytes, (1_230, 2_400, 30), &[]);
+            let said = phone.said()[0];
+            assert_eq!((said.begun, said.until), (1_225, 2_370), "{known:?}");
+        }
+    }
+
+    /// Nor does a connection that opened in such a time count from its opening, though its first bytes came after.
+    #[test]
+    fn a_connection_counts_from_the_end_of_a_time_not_known() {
+        let mut phone = Phone::new();
+        phone.read(600, &[]);
+        phone.until(640);
+        let bytes = phone.open(1, None);
+        phone.until(652);
+        phone.shared.tell(&Told {
+            known: Known::NoAccess,
+            ..told(T + phone.told * 1_000, T + 650_000, &[])
+        });
+        phone.told = 650 + 10;
+        phone.beats(&bytes, (660, 1_900, 30), &[]);
+        let said = phone.said()[0];
+        assert_eq!((said.begun, said.until), (650, 1_890));
+    }
+
+    /// Each app's own times count, in whatever order a reading lists the apps.
+    #[test]
+    fn a_reading_that_lists_many_apps_parts_each_ones_own() {
+        let mut phone = Phone::new();
+        let bytes = phone.open(1, None);
+        phone.beats(&bytes, (30, 900, 30), &[]);
+        phone.until(960);
+        let from = phone.told - 10;
+        let used = |uid, at: u64| crate::states::Interval {
+            uid,
+            from: T + at * 1_000,
+            until: T + (at + 5) * 1_000,
+            state: USED,
+        };
+        let mut all = told(T + from * 1_000, T + 958_000, &[]);
+        all.intervals = vec![
+            used(UID, 922),
+            used(UID + 5, 920),
+            used(UID - 5, 921),
+            used(UID + 1, 923),
+            used(UID - 1, 924),
+        ];
+        phone.shared.tell(&all);
+        phone.told = 958;
+        phone.beats(&bytes, (961, 1_900, 30), &[]);
+        assert_eq!(phone.said()[0].begun, 927);
+        let activity = lock(&phone.shared.activity);
+        assert_eq!(activity.counts.standing.seen.len(), 5);
+    }
+
+    /// The wall clock kept right by a fraction of a second is not one that was set: the lists' time stays as it is.
+    #[test]
+    fn a_clock_kept_right_moves_no_time() {
+        let mut standing = Standing::default();
+        let boot = Duration::from_secs(3_600);
+        let mut offset = |wall: u64| {
+            standing.step(Some((wall, boot)));
+            standing.offset
+        };
+        let at = i64::try_from(T / 1_000).unwrap_or(0) - 3_600;
+        assert_eq!(offset(T + 100), Some(at));
+        assert_eq!(offset(T - 300), Some(at));
+        assert_eq!(offset(T + 1_400), Some(at));
+        assert_eq!(
+            offset(T + 1_500),
+            Some(at + 1),
+            "set by a second and a half"
+        );
+        assert_eq!(
+            offset(T + 400),
+            Some(at),
+            "set back by more than half of one"
+        );
+    }
+
+    /// A connection that opens, carries bytes and ends within one second leaves nothing behind.
+    #[test]
+    fn a_connection_of_one_second_leaves_nothing_behind() {
+        let mut phone = Phone::new();
+        for id in 1..=20 {
+            phone.until(60 * id);
+            let bytes = phone.open(id, None);
+            bytes.up(&phone.shared, 500, 552);
+            bytes.down(&phone.shared, 900, 952);
+            phone.shared.finish(id);
+            phone.read(60 * id + 7, &[]);
+            assert_eq!(lock(&phone.shared.activity).counts.lists(), 0, "{id}");
+        }
+    }
+
+    /// A place that comes to be another, as a proxy read from its bytes names it, brings what is known of its connections along.
+    #[test]
+    fn a_place_made_one_with_another_keeps_what_is_said_of_it() {
+        let mut phone = Phone::new();
+        let (kept, other) = (
+            phone.open(1, Some("a.example")),
+            phone.open(2, Some("b.example")),
+        );
+        phone.beat(&other, 20);
+        phone.beats(&kept, (30, 1_230, 30), &[]);
+        let named = |name: &str| {
+            let mut flow = flow(9, Some(UID));
+            flow.name = Some(name.into());
+            flow
+        };
+        let (from, to) = (named("a.example"), named("b.example"));
+        lock(&phone.shared.activity)
+            .counts
+            .rename_place(Some(UID), &from, &to);
+        assert_eq!(phone.said().len(), 1);
+        assert_eq!(phone.said()[0].until, 1_200);
+        let places = phone.view().0.map(|app| app.places.len());
+        assert_eq!(places, Some(1));
+    }
+
     /// The server alone speaks: stated where the app's stack acknowledged it, in the same second or the next, up to the last
     /// time it did.
     #[test]
@@ -2064,12 +2276,16 @@ mod tests {
     /// The wall clock set ahead or back by an hour makes no stretch longer than it was.
     #[test]
     fn a_clock_that_is_set_makes_no_time() {
-        for ahead in [true, false] {
+        for (ahead, waits) in [(true, false), (false, false), (true, true), (false, true)] {
             let mut phone = Phone::new();
             let bytes = phone.open(1, None);
             phone.beats(&bytes, (30, 900, 30), &[]);
             let before = phone.said()[0];
             assert_eq!(before.seconds, 870);
+            if waits {
+                // A second of the old clock that no reading told of yet.
+                phone.beat(&bytes, phone.now + 2);
+            }
             // From here on the phone's clock is an hour off, and so are the readings.
             let off = |second: u64| {
                 if ahead {
@@ -2437,11 +2653,15 @@ mod tests {
             };
             bytes
         };
+        // The shorter is the first to be followed, and long enough to be told itself.
         let (long, short) = (through(1), through(2));
         for n in 1..60 {
-            phone.beat(&long, 30 * n);
-            if n > 30 {
+            phone.until(30 * n);
+            if n < 25 {
                 short.up(&phone.shared, 5, 57);
+            }
+            if n > 1 {
+                phone.beat(&long, 30 * n);
             }
             phone.read(30 * n + 7, &[]);
         }
@@ -2453,7 +2673,8 @@ mod tests {
         let [(Via::Tool, kept)] = app.alone[..] else {
             unreachable!("{:?}", app.alone)
         };
-        assert_eq!((kept.lines, kept.seconds, kept.sent), (1, 59 * 30, 59 * 28));
+        // Open since the start, as the first exchange came within two beats of it.
+        assert_eq!((kept.lines, kept.seconds, kept.sent), (1, 59 * 30, 58 * 28));
         assert_eq!(kept.rhythm, Some((30, false)));
         // Ended: it goes with its hour, and nothing of it was where the screen was off.
         phone.shared.finish(1);
@@ -2557,6 +2778,110 @@ mod tests {
         assert_eq!(lock(&phone.shared.activity).counts.lists(), 0);
         phone.screen(26_100, 25_990, Some(26_090));
         assert_eq!(phone.view().1, []);
+    }
+
+    /// What ended in the night is told with the night, though the app sent to the same place again in the morning; under the place
+    /// itself nothing is said, since no window that shows it reaches back so far.
+    #[test]
+    fn a_night_is_told_beside_the_mornings_bytes() {
+        let mut phone = Phone::new();
+        let bytes = phone.open(1, None);
+        phone.off = Some((20, None));
+        phone.beats(&bytes, (60, 10_801, 60), &[]);
+        phone.shared.finish(1);
+        phone.read(25_190, &[]);
+        phone.screen(25_203, 20, Some(25_200));
+        let again = phone.open(2, None);
+        phone.beat(&again, 25_230);
+        phone.read(25_240, &[]);
+        let (app, off) = phone.view();
+        let places = app.map(|app| app.places.iter().map(|p| p.kept).collect::<Vec<_>>());
+        assert_eq!(places, Some(vec![None]));
+        let off: Vec<_> = off
+            .iter()
+            .map(|k| (k.to.as_deref(), k.kept.until))
+            .collect();
+        assert_eq!(off, [(Some("www.example.com"), T + 10_800_000)]);
+    }
+
+    /// The same where the app goes on elsewhere: the place, or the connection with its destination left out, leaves the view and
+    /// its memory an hour after its last byte, and is told with the night. One of the last hour stays, though the screen came on after.
+    #[test]
+    fn what_no_window_reaches_leaves_though_its_app_goes_on() {
+        for (through_tool, until, stays) in [
+            (false, 10_801, false),
+            (true, 10_801, false),
+            (false, 24_001, true),
+            (true, 24_001, true),
+        ] {
+            let mut phone = Phone::new();
+            let bytes = if through_tool {
+                *lock(&phone.shared.chain) = Some(Arc::new(chain()));
+                let via = Some(chain());
+                let Some(bytes) = phone.shared.record_via(flow(1, Some(UID)), via.as_ref()) else {
+                    unreachable!("an open flow is live")
+                };
+                *lock(&phone.shared.chain) = None;
+                bytes
+            } else {
+                phone.open(1, None)
+            };
+            phone.off = Some((20, None));
+            phone.beats(&bytes, (60, until, 60), &[]);
+            phone.shared.finish(1);
+            phone.read(25_190, &[]);
+            phone.screen(25_203, 20, Some(25_200));
+            let other = phone.open(2, Some("other.example"));
+            phone.beat(&other, 25_230);
+            phone.read(25_240, &[]);
+            let (app, off) = phone.view();
+            let Some(app) = app else {
+                unreachable!("the app has bytes")
+            };
+            let here = app.places.len() + app.alone.len();
+            assert_eq!((here, off.len()), if stays { (2, 0) } else { (1, 1) });
+            let activity = lock(&phone.shared.activity);
+            let kept = activity.counts.lists() + activity.counts.alone(UID).len();
+            // The other place has a list since its first second.
+            assert_eq!(kept, if stays { 2 } else { 1 }, "{through_tool}, {until}");
+        }
+    }
+
+    /// A place that gives way in the night to others, of its app or of any, is told in the morning all the same.
+    #[test]
+    fn a_place_pushed_out_in_the_night_is_told_in_the_morning() {
+        // Many places of the app itself; of others, more than all keep together; and more apps than are kept.
+        for (apps, places) in [(1, 200), (20, 120), (600, 1)] {
+            let mut phone = Phone::new();
+            let bytes = phone.open(1, None);
+            phone.off = Some((20, None));
+            phone.beats(&bytes, (60, 7_201, 60), &[]);
+            phone.shared.finish(1);
+            phone.read(7_300, &[]);
+            {
+                let mut activity = lock(&phone.shared.activity);
+                for n in 0..apps * places {
+                    let uid = UID + if apps == 1 { 0 } else { 1 + n % apps };
+                    let mut flow = flow(u64::from(n) + 10, Some(uid));
+                    flow.name = Some(format!("{n}.example"));
+                    let second = T / 1_000 + 8_000 + u64::from(n);
+                    let (bytes, seen) = ([1, 0, 0, 0], super::super::now::Seen::Flow(&flow));
+                    activity
+                        .counts
+                        .count(Some(uid), second, bytes, BACKGROUND, seen);
+                }
+                let left = activity.counts.places_of(Some(UID));
+                let named =
+                    |flow: &super::super::Flow| flow.name.as_deref() == Some("www.example.com");
+                assert!(!left.iter().any(named), "not pushed out: {apps} apps");
+            }
+            phone.screen(25_203, 20, Some(25_200));
+            let (_, off) = phone.view();
+            let [KeptOff { uid: UID, kept, .. }] = &off[..] else {
+                unreachable!("{apps} apps: {off:?}")
+            };
+            assert_eq!((kept.until, kept.seconds), (T + 7_200_000, 7_200));
+        }
     }
 
     /// The user's circumvention tool is told nowhere, also one named so later: its connections are other apps'.
@@ -2716,6 +3041,48 @@ mod tests {
         assert!(list.knows(60) && list.line(60).is_some_and(|line| line.listed == 30));
         list.used(1_020, 1_021);
         assert!(!list.knows(60));
+        // One opened again under its number is new; and no list has room for many more than it holds.
+        list.opened(70, 2_000);
+        assert_eq!(list.line(70).map(|line| line.opened), Some(2_000));
+        let mut list = List::new((KEPT, FULL), 0, 0);
+        for id in 0..130 {
+            list.opened(id, 100);
+        }
+        assert!(list.lines.capacity() < 130 + 4);
+    }
+
+    /// A list that gives way gives back the room of the connections that went with its older signs.
+    #[test]
+    fn a_list_that_gives_way_gives_back_its_connections_room() {
+        let mut list = List::new((KEPT, FULL), 0, 0);
+        for id in 1..=60 {
+            let at = 100 * id;
+            list.opened(id, at - 40);
+            for n in 0..3 {
+                let second = Second {
+                    at: at + 20 * n,
+                    up: 28,
+                    down: 24,
+                    first: Side::App,
+                    last: Side::Server,
+                    acked: true,
+                    noted: false,
+                };
+                list.second(id, &second);
+            }
+            list.closed(id, at + 50);
+        }
+        let mut place = Place {
+            list: Some(Box::new(list)),
+            ..Place::default()
+        };
+        assert_eq!(place.signs(), 180);
+        place.lighten();
+        let rooms = place
+            .list
+            .as_ref()
+            .map(|l| (l.lines.len(), l.lines.capacity()));
+        assert_eq!((place.signs(), rooms), (90, Some((30, 30))));
     }
 
     /// The lists of all apps stay under their bound. The app that holds the most gives way, and of its time what one rhythm goes
@@ -2799,6 +3166,12 @@ mod tests {
         for (signs, seconds) in [(16, Some(960)), (40, Some(2_400)), (15, None)] {
             let mut place = with(signs);
             let before = place.weight();
+            let held = usize::try_from(signs).unwrap_or(0) * size_of::<Sign>();
+            let least = size_of::<List>() + size_of::<Line>() + held;
+            assert!(
+                (least..least + 4_096).contains(&before),
+                "{before}, {least}"
+            );
             place.lighten();
             assert!(place.weight() < before);
             assert_eq!(
@@ -2851,5 +3224,17 @@ mod tests {
         assert_eq!(seen.last(), 2_000);
         seen.serves(2_002, 2_003);
         assert_eq!(seen.served.len(), SERVED);
+        // Told of again from before, as readings overlap: one time still.
+        seen.serves(1_990, 2_002);
+        assert_eq!(seen.served.last(), Some(&(1_990, 2_003)));
+        let last = |used, shown| {
+            Seen {
+                used,
+                shown,
+                ..Seen::default()
+            }
+            .last()
+        };
+        assert_eq!((last(5, 9), last(9, 5)), (9, 9));
     }
 }

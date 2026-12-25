@@ -482,7 +482,7 @@ impl Shared {
                         last: counts,
                         continues: true,
                         born: Some(live.born),
-                        closed: live.bytes.closed(),
+                        closed: None,
                         marks,
                     });
                     live.start = next;
@@ -856,7 +856,7 @@ impl Shared {
                 last: counts,
                 continues: true,
                 born: Some(live.born),
-                closed: live.bytes.closed(),
+                closed: None,
                 marks,
             });
             live.start = now;

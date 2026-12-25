@@ -3701,6 +3701,79 @@ mod tests {
         );
     }
 
+    /// A packet of the app's with none of its bytes acknowledges what the server sent: 40 bytes at the least, IPv4's and TCP's own.
+    #[test]
+    fn a_bare_acknowledgement_is_told_by_its_size() {
+        for (app, wire, acked) in [
+            (0, 40, true),
+            (0, 39, false),
+            (28, 68, true),
+            (28, 67, false),
+        ] {
+            let mark = Mark::new(5, [0; 4]);
+            let told = happened(&mark, 1, [app, 0, wire, 0], BACKGROUND);
+            let Happened::Second { second, .. } = told else {
+                unreachable!("its state is known")
+            };
+            assert_eq!(second.acked, acked, "{app} of {wire}");
+        }
+    }
+
+    /// What is kept with the window while the screen was off: one of each app, route and place, the longer, of what ended in the
+    /// window; and at most so many, the shortest giving way.
+    #[test]
+    fn what_ended_in_the_night_is_kept_once_and_bounded() {
+        let mut off = Off {
+            from: T,
+            until: Some(T + 60 * MINUTE),
+            apps: crate::map(),
+            kept: Vec::new(),
+        };
+        let one = |uid, via, to: &str, until: u64, seconds| KeptOff {
+            uid,
+            via,
+            to: (!to.is_empty()).then(|| to.into()),
+            kept: Kept {
+                begun: 0,
+                until,
+                seconds,
+                lines: 1,
+                rhythm: None,
+                sent: 0,
+                received: 0,
+                noted: false,
+                answered: true,
+                served: false,
+            },
+        };
+        off.keep(one(1, Via::Direct, "a", T - 1_000, 900));
+        off.keep(one(1, Via::Direct, "a", T + 60 * MINUTE, 900));
+        assert!(off.kept.is_empty(), "before the window, and after it");
+        off.keep(one(1, Via::Direct, "a", T, 900));
+        off.keep(one(1, Via::Direct, "a", T + 5_000, 800));
+        off.keep(one(1, Via::Direct, "a", T + 6_000, 900));
+        let kept = |off: &Off| -> Vec<_> {
+            let of = |k: &KeptOff| (k.uid, k.kept.until - T, k.kept.seconds);
+            off.kept.iter().map(of).collect()
+        };
+        assert_eq!(kept(&off), [(1, 0, 900)]);
+        off.keep(one(1, Via::Direct, "a", T + 7_000, 1_000));
+        assert_eq!(kept(&off), [(1, 7_000, 1_000)]);
+        off.keep(one(2, Via::Direct, "a", T, 700));
+        off.keep(one(1, Via::Tool, "a", T, 700));
+        off.keep(one(1, Via::Direct, "b", T, 700));
+        off.keep(one(1, Via::Direct, "", T, 700));
+        assert_eq!(off.kept.len(), 5);
+        for uid in 10..100 {
+            off.keep(one(uid, Via::Direct, "a", T, 2_000 + uid));
+        }
+        assert_eq!(off.kept.len(), KEPT_OFF);
+        let shortest = off.kept.iter().map(|k| k.kept.seconds).min();
+        assert_eq!(shortest, Some(2_000 + 100 - 64));
+        off.keep(one(9, Via::Direct, "a", T, 600));
+        assert!(off.kept.iter().all(|k| k.uid != 9), "the shortest itself");
+    }
+
     /// A reading of the states over `from` to `until`, every app in the background, with the screen as
     /// given and when it went off.
     fn screen_told(from: u64, until: u64, screen: crate::states::Screen, off: Option<u64>) -> Told {

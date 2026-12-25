@@ -236,7 +236,8 @@ pub(super) struct Piece {
     pub(super) end: u64,
     pub(super) last: [u64; 4],
     pub(super) continues: bool,
-    /// The second its flow opened in, none for an app's lookups, and the one in which its first side closed, if known.
+    /// The second its flow opened in, none for an app's lookups; and of its last segment alone, the one in which its first side
+    /// closed, if known.
     pub(super) born: Option<u64>,
     pub(super) closed: Option<u64>,
     /// Its seconds not placed yet.
