@@ -240,6 +240,10 @@ fail() {
     dump | sed -n 's/^ *flow //p' | grep -F "$HOST:" >&2 || true
     echo "The fixture's lines:" >&2
     fixture_log | tail -20 >&2 || true
+    if [ -s "$WORK/recorder.tsv" ]; then
+        echo "The recorder's last lines (time, kind, request, Host, User-Agent):" >&2
+        tail -20 "$WORK/recorder.tsv" | cut -c1-200 >&2 || true
+    fi
     adb logcat -d -b crash 2>/dev/null | tail -30 >&2 || true
     exit 1
 }

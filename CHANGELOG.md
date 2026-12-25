@@ -8,7 +8,7 @@ All notable changes to this project are documented here. The format follows
 
 ## [0.2.2] - 2026-12-26
 
-A small update of **Datapavan Basic** and **Datapavan Advanced**, from one commit under one tag. It repairs four
+A small update of **Datapavan Basic** and **Datapavan Advanced**, from one commit under one tag. It repairs five
 weaknesses of Datapavan Advanced 0.2.1 ("Security", below). Both editions are published as previews: no one outside the
 project has reviewed their code or their security yet. The larger release planned until 2026-12-23 as 0.2.2, "behaviour"
 (the sensor log, traffic shapes, apps' own connections and the transparency log of releases among it), is now 0.3.0
@@ -16,11 +16,13 @@ project has reviewed their code or their security yet. The larger release planne
 
 ### Security
 
-**Please update:** in Datapavan Advanced 0.2.1, others can learn by these four faults what you did not mean to tell them.
+**Please update:** in Datapavan Advanced 0.2.1, others can learn by these five faults what you did not mean to tell them.
 Datapavan Basic has none of them. **Until you update:** if you send any app through your circumvention tool or WireGuard,
 send every app that way, the same for all. If that way is your tool, first leave the apps you do not trust out of
-Datapavan's VPN; they then go to the internet directly, and their servers see your address. If all your apps go directly,
-there is nothing to change.
+Datapavan's VPN; they then go to the internet directly, and their servers see your address. Whichever way
+your apps go, also turn on "Strict: never the network's resolver" under "How apps that go directly look up names": names
+of the internet then never go out without encryption. On a network where no encrypted way answers, those apps then cannot
+look up names.
 
 - Advanced: a new connection could be taken for another app's that had used the same server shortly before. The log then
   named that app, its settings decided about trackers and, on Android 17, about the local network, and the connection went
@@ -55,6 +57,15 @@ there is nothing to change.
   network's own resolver without encryption for about nine seconds, two lookups one after the other in our tests. In 0.2.1
   the name that the tool itself looks up, as of its server, could be among them; it no longer is, but on Android 10, where
   Datapavan's screen says so (ADR 0042, points 5 and 6, and ADR 0058).
+- Advanced: one name that no server answers, such as that of a tracker that is gone, made Datapavan take the whole way for
+  broken, for every app. The names of apps that go directly then went, for seconds and up to a minute, to other encrypted
+  resolvers, which see your address and the names; after many such names, unless "Strict" was on, some went to the network's
+  own resolver without encryption. Such names are ordinary, and a web page can hold them too. In a test on a computer, with
+  one such name a second, a quarter of the other names went to such a resolver. Datapavan now asks the way a question of its
+  own, the same on every phone, and leaves the way only where that gets no answer either. 0.2.1 has this fault; its screen
+  named the resolver while it lasted. **A part stays open, unless "Strict" is on:** the name that no server answers still goes
+  on to each next way itself, at last to the network's resolver. And where both Oblivious DoH resolvers answer that question
+  but no name, which takes a fault of both at once, every name goes there until they recover (ADR 0042, point 6).
 
 ### Added
 
