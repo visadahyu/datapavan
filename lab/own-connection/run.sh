@@ -540,7 +540,13 @@ open_lock() {
         ad shell input keyevent KEYCODE_ESCAPE
         tap_on lock-open || return 1
     fi
-    sleep 5
+    # The code's key is stretched for as long as this device takes; "Now" opens behind the network screen, which the lock covers too.
+    for _ in $(seq 1 15); do
+        sleep 2
+        ui_dump "$PAGES/tap.xml" || return 1
+        if ! grep -q 'resource-id="lock-' "$PAGES/tap.xml"; then sleep 5; return 0; fi
+    done
+    return 1
 }
 # "Now" for the lab's app $2 alone, in the folder $1; behind the lock's code but for the first reading, which is without the profile.
 read_now() {
