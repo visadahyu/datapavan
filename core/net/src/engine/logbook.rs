@@ -271,6 +271,12 @@ impl FlowBytes {
         }
     }
 
+    /// What seemed to close it was another socket's, and its app sends on (`tunnels`). Where the rule was told of the close
+    /// already, the time stated ends there: less than the whole, never more.
+    pub(super) fn goes_on(&self) {
+        self.closed.store(NO_SECOND, Ordering::Relaxed);
+    }
+
     /// The second in which its first side closed, if one has.
     pub(super) fn closed(&self) -> Option<u64> {
         Some(self.closed.load(Ordering::Relaxed)).filter(|&second| second != NO_SECOND)

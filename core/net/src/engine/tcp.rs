@@ -1638,6 +1638,45 @@ mod tests {
         Ok(())
     }
 
+    /// The first side of a relayed connection that closes, whichever it is, is noted with its second for the rule of connections
+    /// kept open (`standing`), while the other side goes on; and nothing is while both are open.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_relay_notes_when_its_first_side_closes() -> io::Result<()> {
+        for the_app in [true, false] {
+            let clock = ManualClock::at(EVENING);
+            let mut shared = shared();
+            shared.clock = clock.clone();
+            let shared = Arc::new(shared);
+            let (mut app, mut server, bytes) = relayed(&shared).await?;
+            let mut got = [0u8; 8];
+            server.write_all(b"hello").await?;
+            app.read_exact(&mut got[..5]).await?;
+            assert_eq!(bytes.closed(), None);
+            clock.set(EVENING + 7_000);
+            let (closing, open) = if the_app {
+                (&mut app, &mut server)
+            } else {
+                (&mut server, &mut app)
+            };
+            closing.shutdown().await?;
+            assert_eq!(open.read(&mut got).await?, 0, "its FIN");
+            for _ in 0..100 {
+                if bytes.closed().is_some() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            assert_eq!(bytes.closed(), Some(EVENING / 1_000 + 7), "{the_app}");
+            // The other side ends later: the first stays.
+            clock.set(EVENING + 60_000);
+            open.shutdown().await?;
+            assert_eq!(closing.read(&mut got).await?, 0);
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            assert_eq!(bytes.closed(), Some(EVENING / 1_000 + 7));
+        }
+        Ok(())
+    }
+
     /// The log's segments written so far, as (start, end, bytes), and where the open one starts.
     fn cut_so_far(shared: &Shared) -> (Vec<(u64, u64, [u64; 4])>, u64) {
         let written = lock(&shared.pending_log)
