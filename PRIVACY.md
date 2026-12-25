@@ -15,7 +15,8 @@
   what that update changes in Datapavan Advanced: when a resolver's key is fetched, which names can go past the
   encrypted ways, what the summary says of data sent with no app's name, what of it goes through your default
   WireGuard configuration, what changes on Android 10, what stays in memory after "Delete everything now", and its new
-  notices; and in both editions, what is asked of the phone's SIM
+  notices; and in both editions, what is asked of the phone's SIM; and 2026-12-25, with the question that Datapavan
+  Advanced itself asks a resolver that is late to answer
 - **Responsible:** the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established
 
 **Datapavan collects no data about you.**
@@ -279,7 +280,9 @@ starts, it first fetches the first resolver's current key. That resolver then se
 could guess that the names a relay brings moments later are yours. It sees your circumvention tool's address instead,
 if the tool is on and brings the key within a second. The first names wait for the key, and go on to the next
 encrypted way after 3.4 seconds at most. Other keys, and keys changed since, are fetched minutes later, or at once
-where names need them.
+where names need them. When a resolver takes longer than a second to answer, Datapavan also asks it, by the same way,
+for the list of the internet's root servers, to learn whether that way still works. That question is the same on every
+phone and holds no name that your apps looked up.
 
 When you send apps through your circumvention tool, their lookups go to the tool, and their other DNS questions go
 through the tool by the same encrypted ways, so the resolver sees the tool's address, not yours. Android 10 does not
