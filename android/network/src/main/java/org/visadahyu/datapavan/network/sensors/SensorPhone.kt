@@ -43,6 +43,9 @@ internal interface SensorEvents {
 
     fun screen(on: Boolean)
 
+    /** The phone was unlocked. */
+    fun unlocked()
+
     /** Whether Android took the watch of the recordings, and of the cameras. */
     fun sees(microphone: Boolean, cameras: Boolean)
 }
@@ -103,10 +106,11 @@ internal class AndroidPhone(service: Context) : SensorPhone {
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
     override val toldEveryMode: Boolean get() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
 
-    /** What [watch] registered, for [unwatch]; the handler's thread only, but the screen's receiver. */
+    /** What [watch] registered, for [unwatch]; the handler's thread only, but the receivers of the screen and of the unlock. */
     private var recordings: AudioManager.AudioRecordingCallback? = null
     private var availability: CameraManager.AvailabilityCallback? = null
     private var screen: BroadcastReceiver? = null
+    private var unlock: BroadcastReceiver? = null
 
     /** The mode's listener, Android 12 and later: held as Any, since its type is missing before. */
     private var modes: Any? = null
@@ -171,6 +175,12 @@ internal class AndroidPhone(service: Context) : SensorPhone {
         }
         SystemBroadcasts.register(context, receiver, IntentFilter(Intent.ACTION_SCREEN_ON).apply { addAction(Intent.ACTION_SCREEN_OFF) })
         screen = receiver
+        // SystemUI sends this one, from its own process ([SystemBroadcasts.register]).
+        val present = object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) = events.unlocked()
+        }
+        SystemBroadcasts.register(context, present, IntentFilter(Intent.ACTION_USER_PRESENT), exported = true)
+        unlock = present
         thread.start()
         handler.post { register(events) }
     }
@@ -234,8 +244,9 @@ internal class AndroidPhone(service: Context) : SensorPhone {
     }
 
     override fun unwatch() {
-        screen?.let { context.unregisterReceiver(it) }
+        listOfNotNull(screen, unlock).forEach { context.unregisterReceiver(it) }
         screen = null
+        unlock = null
         handler.post(::unregister)
         // What is posted already, the line above last, still runs.
         thread.quitSafely()

@@ -135,8 +135,25 @@ internal class HeldUse private constructor(
     private var heardMs: Long? = 0
     private var silencedMs: Long? = 0
 
-    /** What is told in its place then: how long it had silence away from any call. Were nothing told, its lack would tell of one. */
+    /**
+     * What is told in its place then: how long it had silence, a call's time counted as what it had just before ([RanTogether]). Were nothing
+     * told, its lack would tell of a call; and were the call's time left out, what is missing beside the line outside the app would.
+     */
     private var silencedAwayMs = 0L
+
+    /** Whether it began with the screen off, and how long it ran on with it off. */
+    private var dark = start.at?.interactive == false
+    private var offMs = 0L
+
+    /** So much of both since its last piece ended: it is the use's once another piece goes on from it. */
+    private var pausedSilencedMs = 0L
+    private var pausedOffMs = 0L
+
+    /** Whether the notice's number has it ([SensorLog.unlocked]): once for good. */
+    var counted = false
+
+    /** From when on it counts though a call began or cut it, where its own edge does not say so ([countsFrom]). */
+    private var later: Long? = null
     private var heard = Away()
     private var silent = Away()
 
@@ -182,10 +199,16 @@ internal class HeldUse private constructor(
         if (silenced) silencedMs = silencedMs?.plus(ms) else heardMs = heardMs?.plus(ms)
     }
 
-    /** Away from any call it was [silenced], or had sound, from [from] to [until]. */
-    fun away(from: Long, until: Long, silenced: Boolean) {
-        (if (silenced) silent else heard).seen(from)
-        if (silenced) silencedAwayMs += until - from
+    /** Away from any call it was [silenced], or had sound, at [from]. */
+    fun away(from: Long, silenced: Boolean) = (if (silenced) silent else heard).seen(from)
+
+    /**
+     * For [ms] more it ran as [how] says, a call's time ([inCall]) as what ran before it; with the screen [off] or on. A pause between two pieces
+     * is no silence, but for the pause that a call's whole time counts as.
+     */
+    fun ranOn(ms: Long, how: Ran, off: Boolean, inCall: Boolean) {
+        if (how.silenced && (inCall || !how.paused)) if (how.within) silencedAwayMs += ms else pausedSilencedMs += ms
+        if (off) if (how.within) offMs += ms else pausedOffMs += ms
     }
 
     /** A call began, from [from] on. */
@@ -207,7 +230,13 @@ internal class HeldUse private constructor(
         both.outside = outside || next.outside
         both.heardMs = heardMs?.let { ms -> next.heardMs?.plus(ms) }
         both.silencedMs = silencedMs?.let { ms -> next.silencedMs?.plus(ms) }
-        both.silencedAwayMs = silencedAwayMs + next.silencedAwayMs
+        both.silencedAwayMs = silencedAwayMs + pausedSilencedMs + next.silencedAwayMs
+        both.pausedSilencedMs = next.pausedSilencedMs
+        both.dark = dark
+        both.offMs = offMs + pausedOffMs + next.offMs
+        both.pausedOffMs = next.pausedOffMs
+        both.counted = counted || next.counted
+        both.later = next.later ?: later
         both.heard = next.heard.after(heard)
         both.silent = next.silent.after(silent)
         both.away = Names(away).add(next.away)
@@ -258,6 +287,7 @@ internal class HeldUse private constructor(
             parts.remove(part)
         }
         val ended = end.at?.elapsed
+        if (start.call?.let(over) == true) later = start.at?.let { step(it.elapsed, since) + WIDE_MS }
         if (start.forget(over)) number = another()
         if (end.forget(over) && ended != null) goes = goesAt(ended, start.at?.elapsed ?: since)
         forgetPieces()
@@ -265,6 +295,53 @@ internal class HeldUse private constructor(
         shown = Names(away).also { if (start.gone || end.gone) it.add(beside ?: Names()) }
         return true
     }
+
+    /**
+     * Whether both its edges are its own as far as is known, a call that is still to come beginning at [open] at the earliest: where it began
+     * just before that, the beginning may yet be the call's; where it ended just before, it counts as one that runs, in a call too, since
+     * another piece may yet go on from it.
+     */
+    fun own(open: Long): Boolean {
+        val began = start.at?.takeIf { start.call == null } ?: return false
+        return !SensorLog.near(began.elapsed, open) && (SensorLog.near(end.at?.elapsed, open) || end.call == null && !end.gone)
+    }
+
+    /**
+     * Whether it counts as a use while the screen was off, [more] milliseconds of it not told yet: it began so, or ran on for [RAN_ON_MS]. So
+     * a camera that is closed as the phone is locked is none, nor one that opens as the screen comes on.
+     */
+    fun whileOff(more: Long = 0): Boolean = dark || offMs + more >= RAN_ON_MS
+
+    /** Whether some moment lies in it and in [other]. */
+    fun meets(other: HeldUse): Boolean {
+        fun begins(one: HeldUse) = one.start.at?.elapsed ?: Long.MIN_VALUE
+        fun ends(one: HeldUse) = one.end.at?.elapsed ?: Long.MAX_VALUE
+        return begins(this) <= ends(other) && begins(other) <= ends(this)
+    }
+
+    /**
+     * From when on a use counts that a call began or cut, by steps of six hours from [since], when the log began or was cleared; null where
+     * both its edges are its own, or both a call's. **When it counts, and that it did not before, must tell the call no closer than its card
+     * does** (ADR 0060, decision 3, amended 2026-12-25). So it goes by what the card tells in any case, never by when the call was:
+     * - one that a call cut, by the first unlock that passed it over ([passedOver]): the step after that;
+     * - one that a call began, by its own end: the step after that. While it runs it has none, and the step after the call's own next one takes
+     *   its place: with that next one alone, one that ended just after a step, not counted at it, would have begun just before its end.
+     */
+    fun countsFrom(since: Long): Long? {
+        val (began, ended) = (start.gone || start.call != null) to (end.gone || end.call != null)
+        if (began == ended) return null
+        if (ended) return later
+        end.at?.let { return step(it.elapsed, since) }
+        return start.at?.let { step(it.elapsed, since) + WIDE_MS } ?: later
+    }
+
+    /** An unlock at [at] did not count it. */
+    fun passedOver(at: Long, since: Long) {
+        if (end.gone || end.call != null) later = later ?: step(at, since)
+    }
+
+    /** Whether it still runs in its call at [now], or just after it. */
+    fun besideCall(now: Long): Boolean = start.call?.touches(now, SensorLog.NEAR_CALL_MS) == true
 
     val inferred: Inferred
         get() = parts.fold(Names(shown ?: away)) { names, part -> names.add(part.asked.shown) }.inferred()
@@ -303,8 +380,14 @@ internal class HeldUse private constructor(
         /** How wide a stretch a call must be able to lie in, for a word that there was one ([SensorHistory.ENOUGH_MS] likewise). */
         const val WIDE_MS = SensorHistory.ENOUGH_MS
 
+        /** How long one that began with the screen on runs on with it off to count as a use of that time. A choice, not a measurement. */
+        const val RAN_ON_MS = 10_000L
+
         /** How long after its end a use is held. */
         const val DAY_MS = 24 * 3_600_000L
+
+        /** The next step of six hours from [since] on after [at]. */
+        fun step(at: Long, since: Long): Long = since + ((at - since).coerceAtLeast(0) / WIDE_MS + 1) * WIDE_MS
 
         /** When one goes whose end, at [ended], is a call's: a day after the last step of six hours from [from] before it. */
         fun goesAt(ended: Long, from: Long): Long = from + (ended - from).coerceAtLeast(0) / WIDE_MS * WIDE_MS + DAY_MS

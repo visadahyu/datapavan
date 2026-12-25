@@ -19,8 +19,9 @@ import org.visadahyu.datapavan.network.log.LogClock
  *   ([SensorUse], which has no time where an edge is a call's, and otherwise nothing that a call changed), several of one app
  *   that follow each other at once as one ([next]); and how long the log ran each day, and what ran on as the day ended. They
  *   come at the first event after, so whoever writes the history calls [event] before a write.
- * - **For the summary and the notice** ([ScreenOffUse]): the time in use while the screen was off, a call's apart until its
- *   early end.
+ * - **While the screen was off:** for "Now" the last such time to the minute, a call's apart until its early end ([ScreenOffUse]). For what
+ *   shows outside the app, as the phone is unlocked and by no other time ([unlocked]): how long the uses ran that no call began or cut
+ *   ([ScreenOffLine], [RanTogether]), and how many there are to look at ([events]). Whether a call was is told by neither.
  * - **Every length** is added up at each event from the one before, by the time since the phone started, so a sleep counts,
  *   a clock set meanwhile does not, and no timer runs; and every age goes by that time too, for the events and for each look at
  *   the page ([event]).
@@ -47,6 +48,9 @@ internal class SensorLog(
 
         /** The piece of it that runs, where one hears it ([Pieces]). */
         var piece: Session? = null
+
+        /** Whether another began that may go on from it, once it is over. */
+        var followed = false
 
         /** Whether the present window with the screen off counted it already, and the day's count of calls its present side of a call. */
         var counted = false
@@ -156,13 +160,28 @@ internal class SensorLog(
 
     /**
      * When the last window with the screen off ended, by the time since the phone started; the calls that touched it; and whether
-     * one of these is an hour past: then its minutes and its silence would tell how long the call was, and its line goes; as the
-     * screen comes on where the window still runs, since till then nobody sees it. A summary of such a window has to take it before
-     * that ([screen]).
+     * one of these is an hour past: then its minutes and its silence would tell how long the call was, and they go; as the
+     * screen comes on where the window still runs, since till then nobody sees it.
      */
     private var offUntil: Long? = null
     private val offCalls = HashSet<Called>()
     private var offGone = false
+
+    /** The time with the screen off since the last unlock, by who ran; and what was told of it at that unlock, until the next. */
+    private val together = RanTogether()
+    var line: ScreenOffLine? = null
+        private set
+
+    /**
+     * Until when "Now" tells that time to the minute, a call's apart, by the time since the phone started: where it was one stretch, till an
+     * hour after it began. A call that touches it is no hour past before; and it goes by that time's age, not by a call's. Null after.
+     */
+    private var exactUntil: Long? = null
+
+    /** The uses counted for the notice since the log began or was cleared, and how many of them were looked at ([looked]). */
+    var events = 0
+        private set
+    private var seen = 0
 
     private val call = PhoneCall(toldEveryMode)
 
@@ -193,7 +212,10 @@ internal class SensorLog(
         apart = inCallsMinutes(at)
         if (!profile) {
             beginDay(at)
-            if (!at.interactive) offBegins(at)
+            if (!at.interactive) {
+                offBegins(at)
+                together.screen(off = true, at.elapsed)
+            }
         }
     }
 
@@ -266,6 +288,7 @@ internal class SensorLog(
         called = one
         // What lies just before it, or since the ring that became it, is the call's too.
         val from = ringsSince(now.elapsed) ?: now.elapsed
+        together.callBegan(now.elapsed - from + NEAR_CALL_MS)
         for (use in uses.values + over) use.held?.let {
             if (near(it.lastBegan, from)) it.begunBeside(one)
             if (near(use.ended?.elapsed, from)) it.endedBeside(one)
@@ -351,10 +374,11 @@ internal class SensorLog(
     /** The cameras in use now, by their ids. */
     fun cameras(): List<String> = uses.values.mapNotNull { it.camera }
 
-    /** The screen came [on] or went off. */
-    fun screen(at: Moment, on: Boolean) {
+    /** The screen came [on] or went off; whether it came on with no lock ([unlocked]). */
+    fun screen(at: Moment, on: Boolean): Boolean {
         val now = event(at)
         changes++
+        together.screen(off = !on && !profile, now.elapsed)
         if (on) {
             off = off?.let { if (it.until == null) it.copy(until = now.wall).also { offUntil = now.elapsed } else it }
             if (offGone) offForgotten()
@@ -365,7 +389,69 @@ internal class SensorLog(
                 count(use)
             }
         }
+        return on && !at.locked && unlocked(at)
     }
+
+    /**
+     * The phone was unlocked at [at], or its screen came on with no lock: what shows outside the app is worked out here, once, and stands
+     * until the next unlock whatever is learned meanwhile, so that no change of it tells of a call. False where the screen was not off since
+     * the last unlock: then nothing is new.
+     *
+     * **It says nothing that the cards of "Now" do not say an hour after a call.** A use counts whole where both its edges are its own, or
+     * where it still runs from such a beginning; one that a call began or cut is not in the line, and in the number only hours later
+     * ([HeldUse.countsFrom]). Where a call may yet begin and make what lies just before it its own, that counts as a call would leave it.
+     */
+    fun unlocked(at: Moment): Boolean {
+        val now = event(at)
+        val began = together.began ?: return false
+        val open = ringsSince(now.elapsed) ?: now.elapsed
+        val chains = chains().map { chain -> chain.map { checkNotNull(it.held) } }
+        val counting = java.util.IdentityHashMap<HeldUse, Boolean>()
+        val wholes = chains.map { chain ->
+            chain.reduce(HeldUse::goesOnIn).also { whole ->
+                val counts = whole.own(open) && whole.whileOff(chain.sumOf(together::openOff))
+                for (piece in chain) counting[piece] = counts
+            }
+        }
+        val last = chains.mapTo(java.util.Collections.newSetFromMap(java.util.IdentityHashMap())) { it.last() }
+        fun total(kind: SensorKind) = together.total(kind) { counting[it.use] == true && (it.within || it.use !in last) }
+        val (microphone, silent) = total(SensorKind.MICROPHONE)
+        line = ScreenOffLine.of(now.elapsed, together.offMs, microphone, total(SensorKind.CAMERA).first, silent)
+        count(now, view.held().map { listOf(it) to it } + chains.zip(wholes), counting, open)
+        exactUntil = (began + Called.HOUR_MS - NEAR_CALL_MS).takeIf { together.times == 1 && now.elapsed < it }
+        together.unlocked()
+        changes++
+        return true
+    }
+
+    /**
+     * Counts for the notice, at an unlock, each of [uses], its pieces and the whole of them, that was not counted yet: one of its own
+     * ([counting] says so of those that are not over), once; one that a call began or cut once its time has come. The microphone and a camera
+     * in use at one moment, counted at one unlock, are one.
+     */
+    private fun count(now: Moment, uses: List<Pair<List<HeldUse>, HeldUse>>, counting: Map<HeldUse, Boolean>, open: Long) {
+        val new = ArrayList<HeldUse>()
+        for ((pieces, use) in uses.sortedBy { (_, use) -> use.start.at?.elapsed ?: Long.MAX_VALUE }) {
+            if (use.counted) continue
+            val own = counting[pieces.first()] ?: (use.own(open) && use.whileOff())
+            val later = use.countsFrom(since)?.let { now.elapsed >= it } == true && !use.besideCall(now.elapsed) && use.whileOff()
+            if (!own && !later) {
+                pieces.last().passedOver(now.elapsed, since)
+                continue
+            }
+            if (!own || new.none { it.kind != use.kind && it.meets(use) }) events++
+            if (own) new += use
+            for (one in pieces) one.counted = true
+        }
+    }
+
+    /** "Now" showed how many there were to look at, up to the [upTo]th. */
+    fun looked(upTo: Int) {
+        seen = maxOf(seen, minOf(upTo, events))
+    }
+
+    /** How many there are to look at since then. */
+    val new: Int get() = events - seen
 
     private fun offBegins(at: Moment) {
         offForgotten()
@@ -400,7 +486,15 @@ internal class SensorLog(
         followCall(at)
         apart = inCallsMinutes(at)
         offForgotten()
-        if (!profile && !at.interactive) offBegins(at)
+        together.clear()
+        line = null
+        exactUntil = null
+        events = 0
+        seen = 0
+        if (!profile && !at.interactive) {
+            offBegins(at)
+            together.screen(off = true, at.elapsed)
+        }
         day = null
         if (profile) history.forget() else beginDay(at)
         for ((key, use) in uses.toList()) {
@@ -461,6 +555,7 @@ internal class SensorLog(
         return SensorSnapshot(
             now.wall, now.wall - (now.elapsed - since), now.elapsed - since, inUse(SensorKind.MICROPHONE), inUse(SensorKind.CAMERA),
             uses, beside, dropped, off, day, went = view.went(), forgotten = forgotten,
+            line = line, exact = exactUntil != null, events = events, seen = seen,
         )
     }
 
@@ -493,6 +588,10 @@ internal class SensorLog(
         turnDay(last.wall, now.wall, length)
         handOver(now)
         forgetCall(now)
+        if (exactUntil?.let { now.elapsed >= it } == true) {
+            exactUntil = null
+            changes++
+        }
         if (view.expire(now.elapsed) || now.elapsed >= turns) {
             turns = Long.MAX_VALUE
             changes++
@@ -511,8 +610,26 @@ internal class SensorLog(
         for (use in uses.values) use.held?.let {
             if (inCall > from) it.ran(inCall - from, told, call.now, use.silenced)
             if (until > inCall) it.ran(until - inCall, null, InCall.NO, use.silenced)
-            if (until > away) it.away(away, until, use.silenced)
+            if (until > away) it.away(away, use.silenced)
             it.settledBy(open)
+        }
+        val beside = minOf(away, until)
+        if (beside > from) together.besideCall(beside - from)
+        ranTogether(maxOf(beside, from), until)
+        together.settled(until - open + NEAR_CALL_MS)
+    }
+
+    /** What ran at once from [from] to [until], away from any call as far as is known, for [together]. */
+    private fun ranTogether(from: Long, until: Long) {
+        val running = uses.values.mapNotNull { use -> use.held?.let { Ran(it, use.silenced) } }
+        fun pauseEnds(use: Use) = checkNotNull(use.ended).elapsed + NEAR_CALL_MS
+        var at = from
+        while (at < until) {
+            // Another piece may go on from one that is just over: then the pause between is the use's as well.
+            val pausing = over.filter { !it.followed && it.held != null && pauseEnds(it) > at }
+            val to = minOf(until, pausing.minOfOrNull(::pauseEnds) ?: until)
+            together.ran(to - at, (running + pausing.map { Ran(checkNotNull(it.held), it.silenced, paused = true) }).toSet())
+            at = to
         }
     }
 
@@ -625,6 +742,7 @@ internal class SensorLog(
     private fun start(key: String, use: Use, at: Moment, named: Named, already: Boolean) {
         uses[key] = use
         record(use, at, if (already || at === cleared) Edge.LOG else Edge.SENSOR, named)
+        for (one in over) if (follows(one, use, emptyMap())) one.followed = true
     }
 
     /** Begins to record [use] at [at]: under the profile nothing is while the screen is off (ADR 0060, decision 5). */
@@ -694,7 +812,7 @@ internal class SensorLog(
             // Over in the moment it began.
             use.days += UseDay(clock.dayOf(at.wall))
             (if (use.silenced) use.silent else use.heard).seen(at.elapsed)
-            if (mine.end.call == null) mine.away(at.elapsed, at.elapsed, use.silenced)
+            if (mine.end.call == null) mine.away(at.elapsed, use.silenced)
         }
         // One over in the moment it began is one of the call's too.
         if (call.now == InCall.YES) use.inCall(at.elapsed, at.elapsed)
@@ -762,11 +880,16 @@ internal class SensorLog(
     private fun goOn(use: Use, next: Use) {
         val (one, other) = (use.held ?: return) to (next.held ?: return)
         one.settle()
-        next.held = one.goesOnIn(other)
+        val both = one.goesOnIn(other)
+        next.held = both
+        together.goesOn(one, other, both)
     }
 
-    /** "Now" holds [use], which is over and goes on in no other. */
-    private fun keep(use: Use, at: Moment) = use.held?.let { view.add(it, at.elapsed) }
+    /** "Now" holds [use], which is over and goes on in no other: whether it counts outside the app is known then. */
+    private fun keep(use: Use, at: Moment) = use.held?.let {
+        together.over(it, counts = it.own(Long.MAX_VALUE) && it.whileOff())
+        view.add(it, at.elapsed)
+    }
 
     private fun apps(use: Use): Inferred = use.asked?.kept ?: Inferred(Basis.NOT_TOLD)
 

@@ -1037,8 +1037,8 @@ class NowUsesTest {
                 assertNotNull("seed $seed, the call at $at: $use\nof ${without.uses.filter { it.kind == use.kind && it.start == use.start }}", same)
                 for (app in use.inferred.candidates) assertTrue("seed $seed: $app, $same", same!!.inferred.candidates.any { it.app == app.app && it.reasons.containsAll(app.reasons) })
                 if (use.kind == SensorKind.CAMERA) continue
-                // What it had in the call and beside it is left out, and nothing in the words says that something is.
-                assertTrue("seed $seed: $use, $same", same!!.silencedMs!! - use.silencedMs!! in -20_000..5 * minute + 20_000)
+                // The call's time, and the seconds beside it, count as what it had before, and nothing in the words says that something does.
+                assertTrue("seed $seed: $use, $same", kotlin.math.abs(same!!.silencedMs!! - use.silencedMs!!) <= 5 * minute + 20_000)
                 if (use.silence == SensorUse.Silence.PARTLY) assertTrue("$use", use.silencedMs > 0)
                 if (use.silence == SensorUse.Silence.NEVER) assertEquals("$use", 0L, use.silencedMs)
                 if (use.start!!.elapsed < 1_000_000 + minute + at && (use.end?.elapsed ?: Long.MAX_VALUE) > 1_000_000 + minute + at) through++
