@@ -559,7 +559,7 @@ if [ "$SDK" -ge 33 ]; then
     observer_up
     adb shell am start -n "$PKG/$SETUP" --ez checklist true >/dev/null </dev/null
     within 20 has_id setup-checklist || fail "the checklist did not open"
-    scroll_to_id setup-notifications && tap_id setup-notifications || fail "the checklist offers no notifications button"
+    tap_whole_id setup-notifications || fail "the checklist offers no notifications button"
     sleep 3
     if has_id com.android.permissioncontroller:id/permission_allow_button; then
         tap_id com.android.permissioncontroller:id/permission_allow_button
@@ -582,7 +582,7 @@ within 20 has_id setup-checklist || fail "the checklist did not open again"
 
 echo "== 4. the local network, Android 17"
 if [ "$SDK" -ge 37 ]; then
-    scroll_to_id setup-local-network && tap_id setup-local-network || fail "the checklist offers no local-network grant"
+    tap_whole_id setup-local-network || fail "the checklist offers no local-network grant"
     within 15 has_id com.android.permissioncontroller:id/grant_dialog || fail "Android was not asked for the local-network grant"
     tap_id com.android.permissioncontroller:id/permission_deny_button || adb shell input keyevent KEYCODE_BACK
     sleep 2
@@ -597,10 +597,11 @@ echo "== 5. the VPN settings, the battery list and Pause app activity if unused 
 for item in setup-vpn-settings setup-battery-list setup-unused; do
     # "Pause app activity if unused" is offered from Android 12: Android 11's takes back only runtime permissions.
     if [ "$item" = setup-unused ] && [ "$SDK" -lt 31 ]; then continue; fi
-    # The checklist grows while it reads the phone and the tunnel, and can move an item from under the tap (CI run 51631735068,
-    # Android 10: nothing was opened): where the checklist still stands, the item is looked for and tapped again.
+    # Tapped once it is whole on the screen: on CI runs 51631735068 and 51668848340 (Android 10) the list's foot showed the
+    # top 15 pixels of the button alone, and three taps at the middle of that strip opened nothing. Where the checklist
+    # still stands after a tap, the item is looked for and tapped again: the list grows while it reads the phone.
     for try in 1 2 3; do
-        scroll_to_id "$item" && tap_id "$item" || fail "the checklist has no $item"
+        tap_whole_id "$item" || fail "the checklist has no $item, or it could not be tapped"
         sleep 3
         case $(focused) in "$PKG"/*) echo "  note: $item opened nothing on try $try" >&2 ;; *) break ;; esac
     done

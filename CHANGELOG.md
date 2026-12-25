@@ -142,6 +142,12 @@ there is nothing to change.
 
 ### Fixed
 
+- Advanced: about one in 250 of the connections Telegram makes to a proxy set in Telegram was not known as a proxy's, so
+  the proxy's address stood in "Now" and, if you keep one, in the connection log, also with the switch "Log where apps
+  connect through your tool, WireGuard or a proxy" off. Telegram begins such a connection with random bytes, and Datapavan
+  took every one that happened to begin as a TLS record does for TLS. It looks at the next byte too now, and misses about
+  one in 17,000. A record written before the update keeps the address until its days have passed or you delete the log.
+  0.2.1 has this fault (ADR 0052).
 - Advanced: what an app sent over UDP where it goes nowhere, as through a tool whose UDP is off, had Datapavan ask Android
   whose it was for every packet: 699 times for 700 packets in the project's network lab, on a computer. Now it asks once for
   each place the app sends to, and again about every thirty seconds while the app sends there more often than once a second;

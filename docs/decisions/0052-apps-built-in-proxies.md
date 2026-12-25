@@ -63,7 +63,11 @@ chaining is, and must follow the same switch.
    `Proxy-Authorization` header's value, a URL's user information. The parser skips them by their lengths and
    delimiters and copies nothing of them; the bytes they passed through in the relay, the sniff buffer (its capacity
    set once, so that it never moves) and the relay's own buffer, are zeroed when dropped, and a hello's buffer is
-   started only for a stream whose first byte is TLS's `0x16`, so no other first bytes are copied (S-m6).
+   started only for a stream whose first byte is TLS's `0x16`, so no other first bytes are copied (S-m6). Since
+   2026-12-25 a messenger's stream must have TLS's second byte, `0x03`, too: Telegram's obfuscated start is random, and
+   one in 256 begins with `0x16`, was read as TLS and so not inferred (point 5 below; CI run 51708038137). Its first byte
+   alone waits for the next, in the zeroized buffer. Still missed: a start of `0x16 0x03`, and one of `WA`, which reads as
+   WhatsApp's, one in 65,536 each.
    The packet path before the relay is not zeroed: the tunnel's packet buffer, the fragment reassembler and a held TCP
    Fast Open SYN's payload (an accepted limit below). The one fact said is that a password for
    this proxy crossed the network unencrypted (RFC 1929's, or HTTP's `Basic`), never the password. Tests prove that

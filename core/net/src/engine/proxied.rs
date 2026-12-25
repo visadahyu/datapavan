@@ -2231,16 +2231,23 @@ impl Sniff {
 
     fn read_start(&mut self, bytes: &[u8], found: &mut Vec<Found>) {
         // A stream that starts as TLS is read for its hello alone, as before W8; any other, in a buffer that
-        // never moves and is zeroed, for a request and a shape.
-        let first = self
-            .request
-            .as_ref()
-            .and_then(|r| r.first().copied())
-            .or_else(|| bytes.first().copied());
-        if first == Some(22) {
+        // never moves and is zeroed, for a request and a shape. A messenger's start is TLS's by its second byte too:
+        // Telegram's header is random, and one in 256 begins with 22. Its first byte alone waits for the next.
+        let held = self.request.as_ref().map_or(0, |r| r.len());
+        let at = |i: usize| {
+            self.request
+                .as_ref()
+                .and_then(|r| r.get(i))
+                .or_else(|| bytes.get(i.checked_sub(held)?))
+                .copied()
+        };
+        if at(0) == Some(22) && (!self.messenger || at(1) == Some(3)) {
             self.start = false;
             self.hello = Some(Vec::new());
             self.inner = false;
+            if let Some(first) = self.request.take() {
+                found.extend(self.feed(&first));
+            }
             found.extend(self.feed(bytes));
             return;
         }
@@ -3624,6 +3631,60 @@ mod tests {
         let (again, bytes) = open(&shared, UID, at([149, 154, 167, 52], 443));
         relay(&shared, again, &bytes, &[&header]);
         assert!(live(&shared, later.id).proxy.is_some(), "its window passed");
+    }
+
+    /// One header in 256 begins with the byte that begins a TLS record, 0x16, which Telegram's rules allow where the version
+    /// does not follow (CI run 51708038137, Android 14: a flow whose header the engine did not read). It is told from TLS by
+    /// its second byte, also where the first comes alone; a TLS start is still read for its hello.
+    #[test]
+    fn telegrams_obfuscated_start_that_begins_as_a_tls_record_does_is_its_proxy() {
+        let mut header = obfuscated();
+        header[0] = 0x16;
+        assert_ne!(header[1], 0x03);
+        for pieces in [
+            vec![&header[..]],
+            vec![&header[..1], &header[1..]],
+            vec![&header[..2], &header[2..]],
+        ] {
+            let shared = engine(true);
+            telegram(&shared);
+            let (proxy, bytes) = open(&shared, UID, at([93, 184, 216, 34], 443));
+            relay(&shared, proxy, &bytes, &pieces);
+            let named = live(&shared, proxy.id).proxy;
+            assert_eq!(
+                named.map(|n| n.kind),
+                Some(Kind::MtProto),
+                "{} pieces, the first of {}",
+                pieces.len(),
+                pieces[0].len()
+            );
+        }
+        // A TLS start keeps its reading, whole and with its first byte alone: its hello's name is the cover of a proxy that looks like TLS.
+        let hello = crate::tls::tests::hello("www.google.com", 1000);
+        for pieces in [vec![&hello[..]], vec![&hello[..1], &hello[1..]]] {
+            let shared = engine(true);
+            telegram(&shared);
+            // The network part sees Telegram's lookups, as in `a_fake_tls_cover_never_names_telegrams_flow`.
+            looked_up(&shared, UID, "web.example.org", [93, 184, 216, 99]);
+            let (flow, bytes) = open(&shared, UID, at([93, 184, 216, 34], 443));
+            relay(&shared, flow, &bytes, &pieces);
+            let named = live(&shared, flow.id).proxy;
+            assert_eq!(
+                named.and_then(|n| n.cover).as_deref(),
+                Some("www.google.com"),
+                "{} pieces",
+                pieces.len()
+            );
+        }
+        // Another app's start is TLS's by its first byte, as before: that byte alone is not held back.
+        for proxies in [true, false] {
+            let mut other = Sniff::new(proxies, false);
+            assert!(other.feed(&hello[..1]).is_empty());
+            assert!(other.request.is_none() && other.hello.is_some());
+            assert!(
+                matches!(&other.feed(&hello[1..])[..], [Found::Hello(h, false)] if h.name == "www.google.com")
+            );
+        }
     }
 
     /// W9, part 3 (the coordinator's decision on the brief's question 1): the profile's clear at screen-off forgets

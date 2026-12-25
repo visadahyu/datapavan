@@ -805,15 +805,38 @@ scroll_to() {
     screen_has "$1"
 }
 
-# Scrolls back to the top of a list: as many flings as scroll_to may have gone down in half screens, halved.
+# Scrolls back to the top of a list: as many flings as scroll_to may have gone down in half screens, halved. Where Android
+# gave them to no window (touches_lost_since), the screen on top is left and brought back, once, and they are sent again.
 scroll_to_top() {
+    local mark screen
+    mark=$(log_mark 2>/dev/null) || mark=""
+    fling_to_top
+    [ -n "$mark" ] && touches_lost_since "$mark" || return 0
+    screen=$(window_dump_now | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^ }]*\/[^ }]*\)}.*/\1/p' | head -1) || screen=""
+    [ -n "$screen" ] || return 0
+    echo "::warning title=touches lost::Android gave the swipes to no window, with $screen shown and in focus; it is left and brought back" >&2
+    adb shell input keyevent KEYCODE_HOME </dev/null || true
+    sleep 3
+    timeout 30 adb shell am start -W -n "$screen" </dev/null >/dev/null 2>&1 || true
+    sleep 2
+    fling_to_top
+}
+fling_to_top() {
     local size width height
-    size=$(adb shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\)$/\1 \2/p' | tail -1)
+    size=$(adb shell wm size </dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\)$/\1 \2/p' | tail -1)
     width=${size% *}
     height=${size#* }
     for _ in $(seq 1 16); do
-        adb shell input swipe $((width / 2)) $((height / 4)) $((width / 2)) $((height * 3 / 4)) 200
+        adb shell input swipe $((width / 2)) $((height / 4)) $((width / 2)) $((height * 3 / 4)) 200 </dev/null
     done
+}
+# Whether Android has said since the device's time $1 (log_mark) that a gesture reached no window but the sink it keeps
+# behind an activity's own. On CI run 51668848340 (Android 15) the network screen was shown, by Android's window manager,
+# and had the focus, and yet every swipe for 160 s went to that sink: another app's screen had opened over it and
+# finished at once, half a second before, and Android's input had not taken the window back.
+touches_lost_since() {
+    grep -q 'Not sending touch gesture to .* ActivityRecordInputSink ' \
+        <<<"$(adb logcat -d -T "$1" -s InputDispatcher </dev/null 2>/dev/null | tr -d '\r')"
 }
 
 # Bounds of the first element whose text is exactly $1 in the last dump, as "left top right bottom".
