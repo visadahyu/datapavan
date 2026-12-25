@@ -120,13 +120,14 @@ serve_mumble() {
     serving mumble "$MUMBLE_PORT" "$W/servers/root/usr/bin/mumble-server" -fg -ini "$W/servers/mumble.ini"
 }
 # A flat world of nothing but ground, so that who walks goes on walking; and so slowly, a twentieth of a block a second, that a whole session stays
-# within the blocks of the map that were sent at its beginning: each new one is acknowledged by a packet more (the same survey).
+# within the blocks of the map that were sent at its beginning: each new one is acknowledged by a packet more (the same survey). Debian's server also opens a TCP port for
+# its counts, by default 30000 for each: a second server on this computer then ends at its start (the trial of 2026-12-25). It gets the number of the game's own port.
 serve_luanti() {
     unpack_servers || return 1
     mkdir -p "$W/servers/world"
     printf '%s\n' 'gameid = minetest' 'backend = sqlite3' 'player_backend = sqlite3' 'auth_backend = sqlite3' 'mod_storage_backend = sqlite3' >"$W/servers/world/world.mt"
     printf '%s\n' 'bind_address = 127.0.0.1' "port = $LUANTI_PORT" 'server_announce = false' 'ipv6_server = false' 'mg_name = flat' 'mg_flags = nocaves,nodungeons,nodecorations,noores,light' \
-        'mgflat_spflags = nolakes,nohills,nocaverns' 'enable_damage = false' 'creative_mode = true' 'mobs_spawn = false' 'max_users = 2' 'movement_speed_walk = 0.05' >"$W/servers/luanti.conf"
+        'mgflat_spflags = nolakes,nohills,nocaverns' 'enable_damage = false' 'creative_mode = true' 'mobs_spawn = false' 'max_users = 2' 'movement_speed_walk = 0.05' "prometheus_listener_address = 127.0.0.1:$LUANTI_PORT" >"$W/servers/luanti.conf"
     serving luanti "$LUANTI_PORT" "$W/servers/root/usr/libexec/luanti/luantiserver" --config "$W/servers/luanti.conf" --world "$W/servers/world" --gameid minetest --logfile ''
 }
 stop_server() {
@@ -157,7 +158,8 @@ button() {
         a shell rm -f $list
         a shell uiautomator dump $list >/dev/null 2>&1
         at=$(a shell cat $list 2>/dev/null | study button "$1" 2>/dev/null)
-        [ -n "$at" ] || sleep 0.5
+        # Two numbers and nothing else are a place.
+        [[ $at =~ ^[0-9]+\ [0-9]+$ ]] || { at=''; sleep 0.5; }
     done
     [ -n "$at" ] && echo "$at"
 }
@@ -185,11 +187,12 @@ connect_mumla() {
 # Once a run, before any session: our server's certificate is nobody's that Mumla knows, and it asks. "Allow" keeps it for as long as the emulator is there.
 meet_mumla() {
     local allow before
-    ask_mumla || return 1
+    ask_mumla || { keep_screen meet-mumla; return 1; }
     before=$(grep -c Authenticated "$W/servers/mumble.log")
     a shell input tap $CONNECT
     allow=$(button Allow 30) && a shell input tap $allow && served mumble Authenticated "$before" 20
     before=$?
+    [ "$before" = 0 ] || keep_screen meet-mumla
     a shell am force-stop $MUMLA >/dev/null 2>&1
     return "$before"
 }
@@ -217,11 +220,20 @@ MENU=5
 meet_luanti() {
     join_luanti
     local code=$?
+    [ "$code" = 0 ] || keep_screen meet-luanti
     a shell am force-stop $LUANTI >/dev/null 2>&1
     return "$code"
 }
 # A game that its server lost is no other app in play.
 still_in_game() { [ "$(grep -oE 'joins game|leaves game|times out' "$W/servers/luanti.log" | tail -1)" = 'joins game' ]; }
+
+# What stands on the screen as a program does not do what it should, for who reads the run afterwards: a picture and the screen's own list.
+keep_screen() {
+    mkdir -p "$W/logs"
+    a exec-out screencap -p >"$W/logs/$1-$(date -u +%H%M%S).png" 2>/dev/null
+    a shell uiautomator dump /data/local/tmp/shapes-screen.xml >/dev/null 2>&1
+    a shell cat /data/local/tmp/shapes-screen.xml >"$W/logs/$1-$(date -u +%H%M%S).xml" 2>/dev/null
+}
 
 # ---- In a session.
 

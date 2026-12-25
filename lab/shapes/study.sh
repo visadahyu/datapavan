@@ -329,7 +329,7 @@ play() {
     while now=$(($(ms) - zero)); [ "$now" -lt "$lasts" ]; do
         alive || return 1
         while [ "$k" -lt "${#acts[@]}" ] && [ $((${acts[$k]%%$'\t'*} / 1000)) -le "$now" ]; do
-            act "$name" "${acts[$k]#*$'\t'}" || { WHY="not kept: ${acts[$k]#*$'\t'} was not done"; return 1; }
+            act "$name" "${acts[$k]#*$'\t'}" || { WHY="not kept: ${acts[$k]#*$'\t'} was not done"; ! needs mumla || keep_screen "$name"; return 1; }
             # Behind another, Mumla comes to the front to be tapped, and goes again.
             case ${acts[$k]#*$'\t'} in mumla-near) near=yes ;; mumla-on*) near='' ;; esac
             k=$((k + 1))

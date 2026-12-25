@@ -20,6 +20,8 @@ alive() { :; }
 bad() { echo "$*"; cat "$W"/servers/*.log 2>/dev/null | tail -10; exit 1; }
 serve_mumble || bad "Mumble's server did not start"
 serve_luanti || bad "Luanti's server did not start"
+# A second emulator's server beside it, with ports of its own.
+(W=$T/second LUANTI_PORT=18864 SERVER=(); mkdir "$W"; serve_luanti; code=$?; stop_servers; exit "$code") || bad "a second server of Luanti's did not start beside the first"
 python3 -I - "$MUMBLE_PORT" "$LUANTI_PORT" <<'P' || bad "a server did not answer"
 import socket, struct, sys, time
 s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)

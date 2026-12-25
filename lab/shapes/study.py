@@ -129,10 +129,14 @@ def loud(pid, proc="/proc", asked=None):
 # ---- The screen.
 
 def button(screen, label):
-    """The middle of the one button with this label in uiautomator's list of the screen, or None."""
+    """The middle of the one button with this label in uiautomator's list of the screen, or None: also where the phone gave no list, as it does while a screen still moves."""
     import xml.etree.ElementTree as tree
 
-    found = [node.get("bounds", "") for node in tree.fromstring(screen).iter("node")
+    try:
+        nodes = list(tree.fromstring(screen).iter("node"))
+    except tree.ParseError:
+        return None
+    found = [node.get("bounds", "") for node in nodes
              if node.get("text", "").casefold() == label.casefold() and node.get("class", "").endswith("Button") and node.get("enabled") == "true"]
     spots = [re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", one) for one in found]
     if len(spots) != 1 or not spots[0]:

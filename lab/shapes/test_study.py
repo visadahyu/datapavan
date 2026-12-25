@@ -290,6 +290,9 @@ class Button(unittest.TestCase):
         for screen, label in ((self.SCREEN, "Allow"), (self.SCREEN, "Connect to server"), (self.SCREEN.replace('enabled="true" bounds="[720', 'enabled="false" bounds="[720'), "Connect"),
                               (self.SCREEN.replace("CANCEL", "Connect"), "Connect")):
             self.assertIsNone(study.button(screen, label))
+        # The trial of 2026-12-25: a list that is not there was told as an error, and the error's words were tapped.
+        for nothing in ("", "ERROR: null root node returned by UiTestAutomationBridge.\n", "<hierarchy>"):
+            self.assertIsNone(study.button(nothing, "Connect"))
 
 
 class Silence(unittest.TestCase):
