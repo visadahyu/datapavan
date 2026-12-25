@@ -467,8 +467,9 @@ of it.** The sections before this one tell the spike as it was.
 
 **Where it is.** The product's: `core/net/src/engine/standing.rs`, fed from the marks the engine keeps for each second of a
 flow, and from the readings of the apps' states. The lab's: `lab/own-connection/rule.py`, the same rule written a
-second time by the same hand, so that what both get wrong shows only against the truth of a run. Both answer the same cases, 76 named ones whose answers were set down by hand and 40 made-up ones (`core/net/testdata/standing-cases.txt`, by
-`cases.py`), so that a change of one alone fails. On 600 more made-up histories, 29,557 readings, they gave the same answers.
+second time by the same hand, so that what both get wrong shows only against the truth of a run. Both answer the same cases, 81 named ones whose answers were set down by hand and 40 made-up ones (`core/net/testdata/standing-cases.txt`, by
+`cases.py`), so that a change of one alone fails. On 600 more made-up histories (`cases.py --random 5000 600`), 31,467 readings, they gave
+the same answers.
 
 | What was wrong | What the rule does now |
 |---|---|
@@ -484,6 +485,12 @@ Three more faults came out of the lab's own made-up runs while this was built. L
 full list (they are counted now, not listed). A beat that slowed down was told from its first gap's end on, though the
 connection was open in that gap. And a message that fell within 5 s of a beat hid it, and with it the stretch's first
 minutes.
+
+The review of the product's unit (2026-12-25) found two more, by reading, each now a named case. A connection's last exchange was
+taken only when that connection spoke again: after another's, a stretch could be told a beat short, or a pause that the first had
+bridged could end it. And that the notification could show was lost where a sign of life that the statement is not of, another
+connection's or the server's alone, was the first after it. No other case's answer changed, so the first run stands, and the next is
+the first of these.
 
 **How often it is wrong by chance.** One connection on which the app asks at random (exponential gaps, means of 20 s to 15
 min, 7,000 of each), read every five minutes from the tenth:
@@ -571,8 +578,9 @@ is read, how often the rule is wrong on real phones is not known.
 **In "Now", in Datapavan Advanced.** Under a destination: that the app kept a connection open, for how long and until when, over how many
 connections, with what rhythm and whose, and every byte of these connections in that time. The words are `KeptRows.kt`'s, and a test holds each.
 
-- **"While you were not using the app"** is said only where its notification could not show; where it could, "while the app was not on
-  your screen", since a player, a map or a call may have been in use.
+- **"While you were not using the app"** is said only where its notification could not show and it ran no foreground service; else "while
+  the app was not on your screen", since a player, a map or a call may have been in use. From Android 13 on, a player's notification
+  shows though its app may show none.
 - **The server's part** is that it began some of the exchanges, where there is no rhythm. How many is kept out of what the engine hands
   the screen: on a messenger that is close to the number of messages that came in (the maintainer, 2026-12-23).
 - **An app that goes through a tool or a tunnel with its destinations left out** is told on its own row, the longest connection of each
@@ -592,7 +600,8 @@ components in the table under question 3 (Honor's, OPPO's and vivo's are left ou
 and whether its battery use is unrestricted. The spike saw on Android 15 and 16 that this alone keeps no connection once the app has left the
 screen, so the card says "as long as the app still runs".
 
-**What it takes in memory.** The lists of all apps together at most 480 kB, held by a test: past it the app whose lists take the most
+**What it takes in memory.** What waits to be told to the lists between two readings, at most 16,384 things of one app, 24 bytes each: an
+app that opens and closes connections by the thousand loses its own lists then, no other app's. The lists of all apps together at most 480 kB, held by a test: past it the app whose lists take the most
 gives way, its older signs folded into totals, and no other app's list is touched. When 512 apps were in use since the VPN started, the one
 of which nothing was told for the longest is forgotten, and nothing before its last use counts for any app from then on.
 
@@ -601,6 +610,9 @@ of which nothing was told for the longest is forgotten, and nothing before its l
 the rule 0.20 to 0.26; a reading of a minute in which one app had bytes on 1,000 connections to one place, every five seconds on each, 3.5 to
 6.5 ms, and 1.7 ms where the rule follows none; a drawing of "Now" with all lists at their bound 0.85 ms. Until that day such a reading took
 seconds, under the lock that the user's traffic waits for: a list now follows 256 connections at once and no more, and finds each by its number.
+The review of that day found a like of it: 0.25 to 0.87 s for each minute's reading where one app had large exchanges on 150 connections
+beside an old list of 254 signs, since the rule looked at the whole list at each of them. It looks once after each sign of life now, and the
+same takes 0.1 to 0.3 ms.
 On a phone it is not measured yet: the A40's share of the battery is BH11's.
 
 ## Not covered

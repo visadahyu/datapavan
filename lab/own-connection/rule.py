@@ -35,7 +35,8 @@ FULL = 256  # Signs of life a place keeps: half of them last ten minutes at the 
 
 APP, SERVER, ANSWER = "app", "server", "answer"
 
-Sign = collections.namedtuple("Sign", "at end line up down first noted sent received")
+Sign = collections.namedtuple("Sign", "at end line up down first shown sent received")
+# `shown`: up to when the app's notification could show, as it ended.
 # `sent` and `received`: what all the place's connections had carried, the app out of use, when the sign of life ended.
 Statement = collections.namedtuple("Statement", "begun until seconds lines signs rhythm by server sent received noted answered near total")
 # `lines`: the connections; `rhythm`: in seconds, None for none; `by`: whose beat it is; `server`: how many signs of life the
@@ -51,7 +52,7 @@ class Line:
         self.opened, self.begun, self.base = opened, begun, base  # Since when it counts, and what the place had carried then.
         self.start = None  # The exchange that runs: its first and last second, its bytes each way, and who began it.
         self.last = self.up = self.down = 0
-        self.first, self.acked, self.noted, self.spent, self.carried = APP, False, False, False, base
+        self.first, self.acked, self.spent, self.carried = APP, False, False, base
         self.owed = self.unasked = False  # Whether the app waits for an answer; whether the server began the exchange.
         self.ended = False
         self.before = None  # The end of its last sign of life that a fold took from the list.
@@ -76,6 +77,11 @@ def longest(rhythm):
     return SILENCE * rhythm if rhythm else 100 * QUIET
 
 
+def latest(sign):
+    """What tells the sign of life that ends last; of two that end together, on two connections, the one after which more was carried."""
+    return sign.end, sign.sent, sign.received
+
+
 def median(values):
     ordered = sorted(values)
     return ordered[len(ordered) // 2]
@@ -90,6 +96,7 @@ class Place:
         self.sent = self.received = 0
         self.floor = 0  # Nothing before this counts: the app was in use, or its state was not known.
         self.shown = 0  # Up to when the app's notification could show.
+        self.goes = None  # The longest silence, in hundredths of a second, that the signs listed go on over, once it was asked.
 
     # --- What happens ---------------------------------------------------------------------------------------------------
 
@@ -102,15 +109,13 @@ class Place:
         if one is None or one.ended:
             return
         if at - one.last >= GAP:
-            self.finish(line, one)
+            self.over(at)
         one.start, one.ended = None, True
         self.forget_ended()
 
     def used(self, begun, until):
         """The app was in use, or its state not known, from `begun` to `until`: each stretch ends."""
-        for line, one in list(self.lines.items()):
-            if one.start is not None and one.start < begun:
-                self.finish(line, one)
+        self.finish_all(lambda one: one.start < begun)
         self.end(until)
 
     def noted(self, begun, until):
@@ -121,6 +126,8 @@ class Place:
     def second(self, line, at, up, down, first, last, acked, noted):
         """A second of a connection: the app's bytes each way, who sent the first and the last of them, whether packets of the
         app's went out in it beyond its bytes, and whether the app's notification could show."""
+        if noted and self.shown <= at:
+            self.noted(at, at + 1)
         one = self.lines.get(line)
         if one is None or one.ended:
             return
@@ -129,26 +136,29 @@ class Place:
             one.acked |= acked and at - one.last < GAP
             return
         if one.start is not None and at - one.last >= GAP:
-            self.finish(line, one)
+            self.over(at)
             one.start = None
         if at >= self.floor:
             self.sent, self.received = self.sent + up, self.received + down
         if one.start is None:
             one.unasked = first == SERVER and not one.owed
-            one.start, one.up, one.down, one.acked, one.noted = at, 0, 0, False, False
+            one.start, one.up, one.down, one.acked = at, 0, 0, False
             one.first = APP if first == APP else SERVER if one.unasked else ANSWER
             one.spent = at < max(self.floor, one.opened + OPENING)
         one.last, one.up, one.down, one.carried = at, one.up + up, one.down + down, (self.sent, self.received)
         one.acked |= acked
-        one.noted |= noted
         # What the app sends to a message nobody asked for is its receipt, which waits for nothing.
         one.owed = last == APP and not one.unasked
 
     def over(self, now):
-        """Every exchange that is over by `now` is taken, before what happens then."""
-        for line, one in list(self.lines.items()):
-            if now - one.last >= GAP:
-                self.finish(line, one)
+        """Every exchange that is over by `now` is taken, before what happens then: one on a connection that is silent since, too, or
+        the silence before another's would seem longer than it was."""
+        self.finish_all(lambda one: now - one.last >= GAP)
+
+    def finish_all(self, which):
+        """The exchanges that run and that `which` names are over, in the order in which they began."""
+        for _, line in sorted((one.start, line) for line, one in self.lines.items() if one.start is not None and not one.spent and which(one)):
+            self.finish(line, self.lines[line])
 
     # --- The list -------------------------------------------------------------------------------------------------------
 
@@ -161,8 +171,11 @@ class Place:
             return
         silence = one.start - self.signs[-1].end if self.signs else 0
         if self.may_end(silence):
-            found = self.look(self.signs)
-            if found and 100 * silence > longest(found.rhythm):
+            # Asked once after each sign of life listed: only the silence grows then, though large exchanges go on.
+            if self.goes is None:
+                found = self.look(self.signs)
+                self.goes = longest(found.rhythm) if found else float("inf")
+            if 100 * silence > self.goes:
                 self.end()
         one.count, one.busy, one.until = one.count + 1, one.busy + one.last - one.start, one.last
         one.since, one.told = one.since if one.count > 1 else one.start, one.carried
@@ -170,12 +183,12 @@ class Place:
             # Counted alone: a large exchange is no beat, and many would push the beats out of the list.
             return
         one.small += 1
-        since = self.signs[-1].end if self.signs else one.begun
-        sign = Sign(one.start, one.last, line, one.up, one.down, one.first, one.noted or self.shown > since, *one.carried)
+        sign = Sign(one.start, one.last, line, one.up, one.down, one.first, self.shown, *one.carried)
         at = len(self.signs)
         while at and self.signs[at - 1].at > sign.at:
             at -= 1
         self.signs.insert(at, sign)
+        self.goes = None
         if len(self.signs) >= self.full:
             self.fold()
 
@@ -206,18 +219,18 @@ class Place:
             one.before = None
             one.restart()
         self.floor = max(self.floor, until or 0)
-        self.signs, self.head = [], None
+        self.signs, self.head, self.goes = [], None, None
         self.forget_ended()
 
     def fold(self):
         """The older half of a full list goes, and what it came to is kept."""
         half = len(self.signs) // 2
-        found, last = self.look(self.signs[:half], least=0), max(self.signs[:half], key=lambda s: s.end)
+        found, last = self.look(self.signs[:half], least=0), max(self.signs[:half], key=latest)
         self.head = found and (found, last)
         for s in self.signs[:half]:
             if s.line in self.lines:
                 self.lines[s.line].before = s.end
-        self.signs = self.signs[half:]
+        self.signs, self.goes = self.signs[half:], None
         self.forget_ended()
 
     def forget_ended(self):
@@ -232,7 +245,8 @@ class Place:
         return self.look(self.signs) or self.before
 
     def look(self, listed, least=None):
-        """What the signs of life `listed` come to: the app's rhythm, else the server's, else one connection's with none."""
+        """What the signs of life `listed` come to: the app's rhythm, else the server's, else one connection's with none; and whether
+        the app's notification could show in that time, which every sign up to its end tells, one that it is not of too."""
         least = self.kept if least is None else least
         for by in (APP, SERVER, None):
             signs = self.chosen(listed, by)
@@ -240,7 +254,7 @@ class Place:
                 continue
             found = self.steady(signs, by, least) if by else self.uneven(signs, least)
             if found:
-                return found
+                return found._replace(noted=any(s.shown > found.begun for s in listed if s.at <= found.until))
         return None
 
     def chosen(self, listed, by):
@@ -354,17 +368,17 @@ class Place:
             start = 0
         begun, seconds = self.walk(signs, start, rhythm, head and head.until)
         those, first = signs[start:], signs[start]
-        lines, last = {s.line for s in those}, max(those, key=lambda s: s.end)
+        lines, last = {s.line for s in those}, max(those, key=latest)
         base = self.lines[first.line].base if begun < first.at else (first.sent - first.up, first.received - first.down)
         said = Statement(begun, last.end, seconds, len(lines), len(those), rhythm, by, sum(s.first == SERVER and s.up > 0 for s in those),
-                         last.sent - base[0], last.received - base[1], any(s.noted for s in those), any(s.up > 0 for s in those), close, total)
+                         last.sent - base[0], last.received - base[1], False, any(s.up > 0 for s in those), close, total)
         if head:
             end = self.head[1]
             # A connection open across the fold is counted once.
             across = sum(self.lines[line].before is not None for line in lines)
             said = said._replace(begun=head.begun, seconds=head.seconds + seconds, lines=max(1, head.lines + len(lines) - across),
                                  signs=said.signs + head.signs, server=said.server + head.server, sent=head.sent + last.sent - end.sent,
-                                 received=head.received + last.received - end.received, noted=said.noted or head.noted,
+                                 received=head.received + last.received - end.received, 
                                  answered=said.answered or head.answered, near=close + head.near, total=total + head.total)
         if said.seconds < least or (rhythm is None and (said.server < BEGUN or said.signs < EXCHANGES)):
             return None

@@ -25,7 +25,7 @@
 use super::activity::{Mark, Of};
 use super::logbook::{FlowBytes, without_destination};
 use super::proxied::{
-    Keeps, holds_destination, own_first_hop, own_proxy, strips, tool_own, windowed,
+    Keeps, app_of, holds_destination, own_first_hop, own_proxy, strips, tool_own, windowed,
 };
 use super::standing::{self, Happened, Side, Standing};
 use super::{Flow, NamedBy, Network, Shared, TCP, Via, lock};
@@ -269,6 +269,8 @@ struct App {
     /// Its connections whose destination stays out, each with a list of its own, since nothing may say that two went to one
     /// place: at most [`ALONE`].
     alone: Vec<Alone>,
+    /// How much was noted for its lists since they were told last: past [`NOTED`] they go ([`App::noting`]).
+    noted: usize,
 }
 
 /// A connection through the user's tool, or through the `WireGuard` tunnel `tunnel`, whose destination stays out.
@@ -282,6 +284,11 @@ struct Alone {
 
 /// The most such connections kept of one app: those whose lists hold the least give way first, then the one longest silent.
 const ALONE: usize = 32;
+
+/// The most that waits to be told to one app's lists, some 400 kB. A reading tells them, but an app that opens and closes
+/// connections as fast as it can brings thousands of ends a second between two, of no bound but its own speed; no app that keeps
+/// one open comes near it.
+pub(super) const NOTED: usize = 16_384;
 
 /// The most places kept with the window while the screen was off ([`Off::kept`]): the ones with the longest times.
 const KEPT_OFF: usize = 64;
@@ -533,6 +540,10 @@ impl Counts {
                 gone += usize::from(!keep);
                 keep
             });
+            // A later one would outlive its hour.
+            for alone in &mut app.alone {
+                alone.last = alone.last.min(now / 1000);
+            }
         }
         self.places -= gone;
         // The window "while the screen was off" of the old clock, if it reaches past the new clock's now.
@@ -790,9 +801,10 @@ impl Counts {
         if matches!(seen, Seen::Lookups) || !self.counted(second) {
             return;
         }
-        // Never the user's circumvention tool's, whose connections carry other apps' traffic: they say nothing of the tool.
+        // Never the user's circumvention tool's, whose connections carry other apps' traffic: they say nothing of the tool. Nor an
+        // SDK Runtime's, whose app can be on the screen while Android records no use under its number.
         let happened = born
-            .filter(|_| uid.is_some() && !self.keeps.tool(uid))
+            .filter(|_| uid.is_some_and(|uid| app_of(uid) == uid) && !self.keeps.tool(uid))
             .map(|born| happened(&mark, born, bytes, placed));
         if up == 0 && down == 0 {
             // Packets alone may acknowledge what the server sent the second before (`standing`).
@@ -817,6 +829,7 @@ impl Counts {
         app.last = app.last.max(second);
         if let (Some((flow, tunnel)), Some(happened)) = (seen.alone(), happened)
             && flow.protocol == TCP
+            && app.noting()
         {
             app.note_alone((line(flow), tunnel), second, happened);
         }
@@ -846,10 +859,16 @@ impl Counts {
         let Some(at) = known.or_else(|| self.new_place(uid, flow, second, tied)) else {
             return;
         };
-        let Some(place) = self.apps.get_mut(&uid).and_then(|app| {
-            app.alone.retain(|alone| alone.line != line(flow));
-            app.places.get_mut(at)
-        }) else {
+        let Some(app) = self.apps.get_mut(&uid) else {
+            return;
+        };
+        // A proxy's destination left out stands for more than one place.
+        let happened = happened.filter(|_| {
+            flow.protocol == TCP && !flow.destination.ip().is_unspecified() && app.noting()
+        });
+        // One followed alone until now, its destination left out, is followed here from now on.
+        app.alone.retain(|alone| alone.line != line(flow));
+        let Some(place) = app.places.get_mut(at) else {
             return;
         };
         // Any flow through the tool marks it, not only the first (review b3 of W5's second part, R6).
@@ -866,11 +885,7 @@ impl Counts {
             place.session[1] += down;
         }
         place.last = place.last.max(second);
-        // A proxy's destination left out stands for more than one place. One followed alone until now, its destination left
-        // out, is followed here from now on.
-        if let Some(happened) =
-            happened.filter(|_| flow.protocol == TCP && !flow.destination.ip().is_unspecified())
-        {
+        if let Some(happened) = happened {
             place.kept.note(second, line(flow), happened);
         }
     }
@@ -935,7 +950,7 @@ impl Counts {
         if flow.protocol != TCP {
             return;
         }
-        let Some(app) = self.apps.get_mut(&uid) else {
+        let Some(app) = self.apps.get_mut(&uid).filter(|app| app.noted < NOTED) else {
             return;
         };
         // One connection is followed in one place: alone, or with its destination.
@@ -948,6 +963,7 @@ impl Counts {
         });
         if let Some(kept) = kept.filter(|kept| kept.follows()) {
             kept.note(second, line, happened);
+            app.noting();
         }
     }
 
@@ -956,6 +972,13 @@ impl Counts {
     pub(super) fn lists(&self) -> usize {
         let places = self.apps.values().flat_map(|app| &app.places);
         places.filter(|place| place.kept.follows()).count()
+    }
+
+    /// How much waits to be told to the lists of all apps.
+    #[cfg(test)]
+    pub(super) fn waits(&mut self) -> usize {
+        let kept = self.apps.values_mut().flat_map(App::kept);
+        kept.map(|kept| kept.waits()).sum()
     }
 
     /// The connections of the app `uid` that are followed alone, by their number.
@@ -1032,6 +1055,7 @@ impl Counts {
             places.flat_map(|(uid, app)| app.kept().map(move |kept| (uid, kept))),
         );
         for app in self.apps.values_mut() {
+            app.noted = 0;
             app.alone.retain(|alone| !alone.kept.spent());
         }
         self.bound_lists();
@@ -1055,9 +1079,15 @@ impl Counts {
             let Some(app) = most.and_then(|(_, uid)| self.apps.get_mut(&uid)) else {
                 return;
             };
-            if let Some(kept) = app.kept().max_by_key(|kept| kept.weight()) {
-                kept.lighten();
-            }
+            // One with nothing to give would be asked for ever, under the lock.
+            let Some(kept) = app
+                .kept()
+                .max_by_key(|kept| kept.weight())
+                .filter(|kept| kept.weight() > 0)
+            else {
+                return;
+            };
+            kept.lighten();
             app.alone.retain(|alone| alone.kept.follows());
             app.alone.shrink_to_fit();
         }
@@ -1321,6 +1351,18 @@ impl App {
         let alone = &mut self.alone[at];
         alone.last = alone.last.max(second);
         alone.kept.note(second, line, happened);
+    }
+
+    /// Whether one more thing may be noted for its lists before they are told. Past the bound all of its lists go, so that what
+    /// follows counts from after, and nothing more is noted until then; no other app's is touched.
+    fn noting(&mut self) -> bool {
+        self.noted = self.noted.saturating_add(1);
+        if self.noted == NOTED {
+            self.kept()
+                .for_each(|kept| *kept = standing::Place::default());
+            self.alone = Vec::new();
+        }
+        self.noted < NOTED
     }
 }
 

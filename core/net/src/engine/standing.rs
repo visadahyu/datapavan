@@ -159,11 +159,12 @@ struct Sign {
     at: u32,
     end: u32,
     line: u32,
-    /// Its own bytes, saturating: only small ones are told apart.
-    up: u32,
-    down: u32,
+    /// Its own bytes, [`SMALL`] at most.
+    up: u16,
+    down: u16,
     began: Began,
-    noted: bool,
+    /// Up to when the app's notification could show, as it ended.
+    shown: u32,
     /// What all the destination's connections had carried out of use when it ended.
     carried: [u64; 2],
 }
@@ -186,7 +187,6 @@ struct Exchange {
     down: u32,
     began: Began,
     acked: bool,
-    noted: bool,
     /// Whether it is no sign of life, or became one already.
     spent: bool,
 }
@@ -253,6 +253,14 @@ pub(super) struct List {
     floor: u32,
     /// Up to when the app's notification could show.
     shown: u32,
+    /// The longest silence, in hundredths of a second, that the signs listed go on over, once it was asked: the rule looks at them
+    /// once after each, not at every exchange of a silence, which large ones and many connections make without an end.
+    over: Option<u64>,
+    /// The second by which every exchange that was over was taken last.
+    taken: Option<u32>,
+    /// How often the rule looked at the signs, for the tests.
+    #[cfg(test)]
+    looks: std::cell::Cell<usize>,
 }
 
 /// A product that stays at the most there is.
@@ -378,6 +386,10 @@ impl List {
             carried: [0; 2],
             floor,
             shown,
+            over: None,
+            taken: None,
+            #[cfg(test)]
+            looks: std::cell::Cell::default(),
         }
     }
 
@@ -442,7 +454,7 @@ impl List {
             return;
         };
         if at.saturating_sub(last) >= GAP {
-            self.finish(id);
+            self.over(at);
         }
         if let Ok(at) = self.at(id)
             && let Some(line) = self.lines.get_mut(at)
@@ -457,15 +469,7 @@ impl List {
 
     /// The app was in use, or its state not known, from `begun` to `until`: each stretch ends.
     pub(super) fn used(&mut self, begun: u32, until: u32) {
-        let running: Vec<u32> = self
-            .lines
-            .iter()
-            .filter(|line| line.runs.is_some_and(|runs| runs.start < begun))
-            .map(|line| line.id)
-            .collect();
-        for id in running {
-            self.finish(id);
-        }
+        self.finish_all(|_, runs| runs.start < begun);
         self.end(Some(until));
         self.floor = self.floor.max(until);
     }
@@ -479,6 +483,9 @@ impl List {
     /// A second of the connection `id`.
     pub(super) fn second(&mut self, id: u32, second: &Second) {
         let &Second { at, up, down, .. } = second;
+        if second.noted && self.shown <= at {
+            self.noted(at, at.saturating_add(1));
+        }
         let Some(line) = self.line_mut(id).filter(|line| !line.ended) else {
             return;
         };
@@ -491,7 +498,7 @@ impl List {
             return;
         }
         if line.runs.is_some() && apart >= GAP {
-            self.finish(id);
+            self.over(at);
         }
         if at >= self.floor {
             self.carried[0] = self.carried[0].saturating_add(up);
@@ -513,7 +520,6 @@ impl List {
             down: 0,
             began,
             acked: false,
-            noted: false,
             spent: at < floor.max(line.opened.saturating_add(OPENING)),
         };
         let runs = line.runs.get_or_insert(fresh);
@@ -527,22 +533,34 @@ impl List {
             .down
             .saturating_add(u32::try_from(down).unwrap_or(u32::MAX));
         runs.acked |= second.acked;
-        runs.noted |= second.noted;
         // What the app sends to a message nobody asked for is its receipt, which waits for nothing.
         line.owed = second.last == Side::App && runs.began != Began::Server;
         line.last = at;
         line.carried = carried;
     }
 
-    /// Every exchange that is over by `now` is taken, before what happens then.
+    /// Every exchange that is over by `now` is taken, before what happens then: one on a connection that is silent since, too, or
+    /// the silence before another's would seem longer than it was.
     fn over(&mut self, now: u32) {
-        let over: Vec<u32> = self
+        // Once a second: none that begins in it is over in it.
+        if self.taken != Some(now) {
+            self.finish_all(|line, _| now.saturating_sub(line.last) >= GAP);
+            self.taken = Some(now);
+        }
+    }
+
+    /// The exchanges that run and that `which` names are over, in the order in which they began.
+    fn finish_all(&mut self, which: impl Fn(&Line, &Exchange) -> bool) {
+        let mut those: Vec<(u32, u32)> = self
             .lines
             .iter()
-            .filter(|line| now.saturating_sub(line.last) >= GAP)
-            .map(|line| line.id)
+            .filter_map(|line| {
+                let runs = line.runs.filter(|runs| !runs.spent && which(line, runs))?;
+                Some((runs.start, line.id))
+            })
             .collect();
-        for id in over {
+        those.sort_unstable();
+        for (_, id) in those {
             self.finish(id);
         }
     }
@@ -561,50 +579,60 @@ impl List {
         if runs.up == 0 && !runs.acked {
             return;
         }
-        let mut sign = Sign {
-            at: runs.start,
-            end: line.last,
-            line: id,
-            up: runs.up,
-            down: runs.down,
-            began: runs.began,
-            noted: runs.noted,
-            carried: line.carried,
-        };
+        let Exchange {
+            start: at,
+            up,
+            down,
+            began,
+            ..
+        } = *runs;
+        let (end, carried) = (line.last, line.carried);
         let silence = self
             .signs
             .last()
-            .map_or(0, |newest| sign.at.saturating_sub(newest.end));
-        if self.may_end(silence)
-            && let Some(found) = self.look(&self.signs, self.kept)
-            && ends(silence, found.rhythm.map(|r| r.0))
-        {
-            self.end(None);
+            .map_or(0, |newest| at.saturating_sub(newest.end));
+        if self.may_end(silence) {
+            let over = self.over.unwrap_or_else(|| {
+                self.look(&self.signs, self.kept)
+                    .map_or(u64::MAX, |found| longest(found.rhythm.map(|r| r.0)))
+            });
+            self.over = Some(over);
+            if times(100, silence) > over {
+                self.end(None);
+            }
         }
         let Some(line) = self.line_mut(id) else {
             return;
         };
-        let begun = line.begun;
         let signs = &mut line.signs;
         if signs.count == 0 {
-            signs.since = sign.at;
+            signs.since = at;
         }
         signs.count = signs.count.saturating_add(1);
-        signs.busy = signs
-            .busy
-            .saturating_add(sign.end.saturating_sub(sign.at).into());
-        signs.until = sign.end;
-        signs.carried = sign.carried;
-        if sign.up.saturating_add(sign.down) > SMALL {
+        signs.busy = signs.busy.saturating_add(end.saturating_sub(at).into());
+        signs.until = end;
+        signs.carried = carried;
+        if up.saturating_add(down) > SMALL {
             // Counted alone: a large exchange is no beat, and many would push the beats out of the list.
             return;
         }
         signs.small = signs.small.saturating_add(1);
         line.listed = line.listed.saturating_add(1);
-        sign.noted |= self.shown > self.signs.last().map_or(begun, |newest| newest.end);
-        let place = self.signs.partition_point(|other| other.at <= sign.at);
+        let small = |bytes: u32| u16::try_from(bytes).unwrap_or(u16::MAX);
+        let sign = Sign {
+            at,
+            end,
+            line: id,
+            up: small(up),
+            down: small(down),
+            began,
+            shown: self.shown,
+            carried,
+        };
+        let place = self.signs.partition_point(|other| other.at <= at);
         room(&mut self.signs, 16);
         self.signs.insert(place, sign);
+        self.over = None;
         if self.signs.len() >= self.full {
             self.fold();
         }
@@ -656,6 +684,7 @@ impl List {
         }
         self.signs.clear();
         self.head = None;
+        self.over = None;
         self.forget_ended();
     }
 
@@ -664,6 +693,7 @@ impl List {
         let stays = self.signs.split_off(self.signs.len() / 2);
         let going = std::mem::replace(&mut self.signs, stays);
         self.head = self.look(&going, 0).zip(newest(&going));
+        self.over = None;
         for sign in going {
             if let Some(line) = self.line_mut(sign.line) {
                 line.before = Some(sign.end);
@@ -685,15 +715,22 @@ impl List {
         self.look(&self.signs, self.kept).or(self.before)
     }
 
-    /// What the signs of life `listed` come to: the app's rhythm, else the server's, else one connection's with none.
+    /// What the signs of life `listed` come to: the app's rhythm, else the server's, else one connection's with none; and whether
+    /// the app's notification could show in that time, which every sign up to its end tells, one that it is not of too.
     fn look(&self, listed: &[Sign], least: u32) -> Option<Said> {
+        #[cfg(test)]
+        self.looks.set(self.looks.get().saturating_add(1));
         if listed.is_empty() {
             return None;
         }
         let answered = self.chosen(listed, false);
-        self.steady(&answered, Side::App, least)
+        let mut said = self
+            .steady(&answered, Side::App, least)
             .or_else(|| self.steady(&self.chosen(listed, true), Side::Server, least))
-            .or_else(|| self.uneven(&answered, least))
+            .or_else(|| self.uneven(&answered, least))?;
+        let mut before = listed.iter().filter(|sign| sign.at <= said.until);
+        said.noted = before.any(|sign| sign.shown > said.begun);
+        Some(said)
     }
 
     /// The small signs of life of the connections that are kept. What the server alone said counts only where `alone` asks for it.
@@ -919,7 +956,8 @@ impl List {
             ),
             sent: latest.carried[0].saturating_sub(base[0]),
             received: latest.carried[1].saturating_sub(base[1]),
-            noted: those.iter().any(|sign| sign.noted),
+            // Of all the signs listed ([`List::look`]).
+            noted: false,
             answered: those.iter().any(|sign| sign.up > 0),
             near,
             total,
@@ -946,7 +984,6 @@ impl List {
                 received: head
                     .received
                     .saturating_add(latest.carried[1].saturating_sub(end.carried[1])),
-                noted: head.noted || said.noted,
                 answered: head.answered || said.answered,
                 near: head.near.saturating_add(near),
                 total: head.total.saturating_add(total),
@@ -989,12 +1026,12 @@ fn goes_on(
         })
 }
 
-/// The sign of life that ends last, the earlier of two that end together.
+/// The sign of life that ends last; of two that end together, on two connections, the one after which more was carried.
 fn newest(signs: &[Sign]) -> Option<Sign> {
     signs
         .iter()
         .copied()
-        .reduce(|a, b| if b.end > a.end { b } else { a })
+        .max_by_key(|sign| (sign.end, sign.carried))
 }
 
 // --- Between the live view and the lists ---
@@ -1113,6 +1150,12 @@ impl Place {
             })
     }
 
+    /// How much waits to be told to its list.
+    #[cfg(test)]
+    pub(super) fn waits(&self) -> usize {
+        self.waits.len()
+    }
+
     /// Whether a list or what waits for one is there, so that what happens later is noted too.
     pub(super) fn follows(&self) -> bool {
         self.list.is_some() || !self.waits.is_empty()
@@ -1183,8 +1226,7 @@ impl Place {
                         noted,
                     } => {
                         if !list.knows(wait.line) {
-                            let born = step.clocks.since_boot(wait.born.into());
-                            list.opened(wait.line, born.min(at));
+                            list.opened(wait.line, step.clocks.opened(wait.born.into()).min(at));
                         }
                         let second = Second {
                             at,
@@ -1255,19 +1297,31 @@ struct Clocks {
 }
 
 impl Clocks {
-    /// A second of the wall clock since the phone started: by the clock of now, but by the one of before where that puts it
-    /// before what was told already, as a second counted before the clock was set ahead.
-    fn since_boot(&self, second: u64) -> u32 {
+    /// A second of the wall clock since the phone started, by the clock of now and by the one of before.
+    fn both(&self, second: u64) -> (u32, u32) {
         let by = |offset: i64| {
             let second = i64::try_from(second).unwrap_or(i64::MAX);
             u32::try_from(second.saturating_sub(offset).max(0)).unwrap_or(u32::MAX)
         };
-        let (now, before) = (by(self.now), by(self.before));
+        (by(self.now), by(self.before))
+    }
+
+    /// A second of the wall clock since the phone started: by the clock of now, but by the one of before where that puts it
+    /// before what was told already, as a second counted before the clock was set ahead.
+    fn since_boot(&self, second: u64) -> u32 {
+        let (now, before) = self.both(second);
         if now < self.told && before >= self.told {
             before
         } else {
             now
         }
+    }
+
+    /// The second a connection opened in, since the phone started: the later of the two, since which clock it was read by is not
+    /// known, and no connection is told open longer than it was.
+    fn opened(&self, second: u64) -> u32 {
+        let (now, before) = self.both(second);
+        now.max(before)
     }
 }
 
@@ -1501,6 +1555,11 @@ impl Standing {
             let seconds = i64::from(at).saturating_add(offset);
             u64::try_from(seconds).unwrap_or(0).saturating_mul(1_000)
         };
+        // By a clock set to before the phone started, a time can fall before 1970: such a statement has no time to tell, and the
+        // view that refuses it would show nothing at all.
+        if wall(said.begun) >= wall(said.until) {
+            return None;
+        }
         let served = self.seen.get(&uid).is_some_and(|seen| {
             let within = |&(from, until): &(u32, u32)| from < said.until && until > said.begun;
             seen.served.iter().any(within)
@@ -2321,6 +2380,30 @@ mod tests {
         }
     }
 
+    /// The clock is set ahead between a connection's opening and its first bytes: by the new clock it would have opened before, and
+    /// is told no longer than it was open. Set back, its time begins with its first bytes.
+    #[test]
+    fn a_clock_set_after_an_opening_makes_no_connection_older() {
+        for (ahead, begun) in [(100, 110), (-100, 150)] {
+            let mut phone = Phone::new();
+            phone.read(100, &[]);
+            phone.until(110);
+            let bytes = phone.open(1, None);
+            let off = |second: u64| (T + second * 1_000).saturating_add_signed(ahead * 1_000);
+            phone.clock.set(off(phone.now));
+            let mut told_until = 98;
+            for n in 0..15 {
+                phone.beat(&bytes, 150 + 60 * n);
+                phone.until(150 + 60 * n + 7);
+                let told = told(off(told_until), off(phone.now - 2), &[]);
+                phone.shared.tell(&told);
+                told_until = phone.now - 2;
+            }
+            let said = phone.said()[0];
+            assert_eq!((said.begun, said.until), (begun, 990), "{ahead}");
+        }
+    }
+
     /// The wall clock is set on and on while the phone's own time stands, as the engine's model does it (`model.rs`, whose three
     /// tests ended here in a sum below nought): seconds counted before a set come after later ones were told. They are told as
     /// of then, so that a list's time never goes back and its stretch goes on.
@@ -2376,6 +2459,22 @@ mod tests {
             after.map(|said| (said.begun, said.until, said.seconds, said.signs)),
             Some((100, 1_300, 1_200, 40))
         );
+
+        // By a clock set to before the phone started, the whole time falls before 1970: nothing is told, as the view would refuse
+        // it and show nothing at all.
+        for (offset, told) in [
+            (1_000, true),
+            (-500, true),
+            (-1_300, false),
+            (-9_000, false),
+        ] {
+            let standing = Standing {
+                offset: Some(offset),
+                until: Some(1_305),
+                ..Standing::default()
+            };
+            assert_eq!(standing.tells(UID, &mut place).is_some(), told, "{offset}");
+        }
 
         // The same through the engine: the clock is set a second and a half ahead at each step.
         let (shared, clock, _) = telling_at(T);
@@ -2524,14 +2623,16 @@ mod tests {
         assert_eq!(activity.counts.standing.told.len(), 0);
     }
 
-    /// Flows that say nothing of a connection kept: UDP's, those of no app, and those whose destination is left out.
+    /// Flows that say nothing of a connection kept: UDP's, those of no app, and an SDK Runtime's, of whose app's use Android
+    /// records nothing under its number.
     #[test]
     fn only_an_apps_own_tcp_to_a_place_is_followed() {
         let mut phone = Phone::new();
         let mut udp = flow(1, Some(UID));
         udp.protocol = UDP;
         let nobody = flow(2, None);
-        let flows: Vec<_> = [udp, nobody]
+        let runtime = flow(3, Some(UID + 10_000));
+        let flows: Vec<_> = [udp, nobody, runtime]
             .into_iter()
             .filter_map(|flow| phone.shared.record(flow))
             .collect();
@@ -2544,6 +2645,90 @@ mod tests {
         assert_eq!(phone.said(), []);
         let activity = lock(&phone.shared.activity);
         assert_eq!(activity.counts.lists(), 0);
+    }
+
+    /// An app that opens and closes connections as fast as it can: what waits for its lists between two readings is bounded, and
+    /// its own lists go with the bound, no other app's. After it, it is followed as before.
+    #[test]
+    fn an_app_that_floods_loses_its_own_lists_alone() {
+        let mut phone = Phone::new();
+        let kept = phone.open(1, None);
+        let Some(others) = phone.shared.record(flow(2, Some(UID + 1))) else {
+            unreachable!("an open flow is live")
+        };
+        let beats = |phone: &mut Phone, from: u64, until: u64| {
+            for n in from..until {
+                phone.beat(&kept, 30 * n);
+                others.up(&phone.shared, 28, 80);
+                phone.read(30 * n + 7, &[]);
+            }
+        };
+        let told = |phone: &Phone| {
+            let found = lock(&phone.shared.activity).counts.kept_open();
+            let mut told: Vec<_> = found.iter().map(|f| (f.0, f.2.seconds)).collect();
+            told.sort_unstable();
+            told
+        };
+        beats(&mut phone, 1, 40);
+        assert_eq!(told(&phone), [(UID, 1_170), (UID + 1, 1_170)]);
+        let most = super::super::now::NOTED;
+        for id in 0..most {
+            let id = 1_000 + u64::try_from(id).unwrap_or(0);
+            let short = phone.open(id, None);
+            short.up(&phone.shared, 28, 80);
+            phone.shared.finish(id);
+        }
+        let waits = lock(&phone.shared.activity).counts.waits();
+        assert!(waits < 100, "its lists went, {waits} wait");
+        beats(&mut phone, 40, 41);
+        assert_eq!(told(&phone), [(UID + 1, 1_200)]);
+        beats(&mut phone, 41, 70);
+        assert_eq!(told(&phone), [(UID, 840), (UID + 1, 2_070)]);
+    }
+
+    /// The rule looks at a list's signs once after each, however many exchanges a silence has: large ones are no signs of life, so
+    /// that a silence beside them has no end. Until 2026-12-25 it looked at each of them, under the lock that the traffic waits
+    /// for: a fifth of a millisecond each on a fast computer.
+    #[test]
+    fn a_silence_is_looked_into_once() {
+        let second = |at, bytes| Second {
+            at,
+            up: bytes,
+            down: bytes,
+            first: Side::App,
+            last: Side::Server,
+            acked: true,
+            noted: false,
+        };
+        // With a rhythm, which a silence ends, and at uneven times, which no silence does.
+        for uneven in [false, true] {
+            let mut list = List::new((KEPT, FULL), 0, 0);
+            for id in 1..=150 {
+                list.opened(id, 0);
+            }
+            let mut at = 100;
+            for n in 0..200 {
+                at += if uneven { 20 + 37 * n % 101 } else { 60 };
+                list.second(1, &second(at, 28));
+            }
+            list.over(at + 5);
+            let before = list.looks.get();
+            for n in 0..200 {
+                for id in 2..=150 {
+                    list.second(id, &second(at + 10 + 6 * n, 4_000));
+                }
+            }
+            let looks = list.looks.get() - before;
+            // Whether it ends, and what it was where it did.
+            assert_eq!(looks, if uneven { 1 } else { 2 }, "uneven: {uneven}");
+            assert_eq!(list.signs.is_empty(), !uneven);
+            // A list that gives way in the silence is another, to be asked anew.
+            if uneven {
+                assert!(list.over.is_some());
+                list.fold();
+                assert_eq!(list.over, None);
+            }
+        }
     }
 
     /// Two places that come to be one keep the list that holds more, and what waits for either.
@@ -2684,6 +2869,36 @@ mod tests {
         phone.read(6_000, &[]);
         assert_eq!(phone.view(), (None, Vec::new()));
         assert_eq!(lock(&phone.shared.activity).counts.alone(UID), []);
+    }
+
+    /// One that ended leaves with its hour though the wall clock was set back by a day meanwhile, by which its last byte is later
+    /// than now.
+    #[test]
+    fn a_connection_told_alone_leaves_with_its_hour_after_a_clock_set_back() {
+        let mut phone = Phone::new();
+        let Some(bytes) = phone.shared.record_via(flow(1, Some(UID)), Some(&chain())) else {
+            unreachable!("an open flow is live")
+        };
+        // The app goes on elsewhere, so that it stays in the view itself.
+        let on = phone.open(2, None);
+        phone.beats(&bytes, (30, 900, 30), &[]);
+        phone.shared.finish(1);
+        phone.read(920, &[]);
+        assert_eq!(lock(&phone.shared.activity).counts.alone(UID), [1]);
+        let off = |second: u64| T + second * 1_000 - 86_400_000;
+        phone.clock.set(off(920));
+        phone.shared.clock_set_back(off(920));
+        for (second, left) in [(1_000, 1), (4_000, 1), (4_700, 0)] {
+            phone.until(second - 20);
+            on.up(&phone.shared, 500, 552);
+            phone.until(second);
+            phone
+                .shared
+                .tell(&told(off(second - 60), off(second - 2), &[]));
+            phone.view();
+            let alone = lock(&phone.shared.activity).counts.alone(UID).len();
+            assert_eq!(alone, left, "at {second}");
+        }
     }
 
     /// Connection after connection with nothing kept leaves nothing behind, and pushes out none that is kept.
