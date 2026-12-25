@@ -3679,7 +3679,7 @@ mod tests {
         }
     }
 
-    /// Telegram's header is random, and one in 65,536 begins with `WA` as WhatsApp's clear one does, and one in four billion with
+    /// Telegram's header is random, and one in 65,536 begins with `WA` as `WhatsApp`'s clear one does, and one in four billion with
     /// that one's other start. Whose flow it is, is known: each messenger's start is asked for its own proxy's shape alone.
     #[test]
     fn each_messengers_start_is_read_for_its_own_proxys_shape_alone() {
