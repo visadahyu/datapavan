@@ -28,15 +28,26 @@ enum class SetupStep(val word: String) {
 enum class SummaryChoice(internal val word: String) { UNASKED("unasked"), ON("on"), OFF("off") }
 
 /**
- * Where Advanced's onboarding stands (W9, part 2): the steps passed, and the summary's answer. The questions' own answers
- * live where they always do (the profile's file, the log's retention); this holds only what has no other home. The
+ * Where Advanced's onboarding stands (W9, part 2): the steps passed, and the answers on what shows outside the app: the summary's, and
+ * each a yes of its own, off until given and never kept under ADR 0047's profile, [sensors], whether the summary says for how long the
+ * microphone and the cameras were in use, and [events], whether a notice counts their uses (ADR 0060, decision 3). The questions' own
+ * answers live where they always do (the profile's file, the log's retention); this holds only what has no other home. The
  * onboarding is [done] once its last step is passed, which the audit's launcher reads to open it at Advanced's first
  * start, and which N5's hold of an unattended start reads (ADR 0047, decision 7). "Set up again" replays the steps in
  * [again], the steps passed in the replay, apart from [seen], so that a replay the user leaves before its start step
  * holds nothing (W9 parts 3 and 3b's review, the engine's minor 1); null while no replay runs.
  */
-data class SetupProgress(val seen: Set<SetupStep>, val summary: SummaryChoice, val again: Set<SetupStep>? = null) {
+data class SetupProgress(
+    val seen: Set<SetupStep>,
+    val summary: SummaryChoice,
+    val again: Set<SetupStep>? = null,
+    val sensors: Boolean = false,
+    val events: Boolean = false,
+) {
     val done: Boolean get() = SetupStep.START in seen
+
+    /** What the profile keeps of it once it is turned on: neither yes on the sensors, so that turning it off shows nothing by itself. */
+    fun underProfile(): SetupProgress = copy(sensors = false, events = false)
 
     /**
      * The progress once a wipe's share in the network part ran, of every kind (N5; the review's E2): the start step
@@ -50,15 +61,15 @@ data class SetupProgress(val seen: Set<SetupStep>, val summary: SummaryChoice, v
         val NEW = SetupProgress(emptySet(), SummaryChoice.UNASKED)
 
         /**
-         * The file's lines: `seen=what,profile,...`, `summary=on|off|unasked` and, while a replay runs, `again=...`;
-         * anything else reads as not seen.
+         * The file's lines: `seen=what,profile,...`, `summary=on|off|unasked`; once said yes to, `sensors=on` and `events=on`; and, while
+         * a replay runs, `again=...`. Anything else reads as not seen, and as no yes.
          */
         fun decode(bytes: ByteArray?): SetupProgress {
             val lines = bytes?.toString(Charsets.US_ASCII)?.lineSequence()?.map { it.trim() }?.toList().orEmpty()
             fun value(key: String) = lines.firstOrNull { it.startsWith("$key=") }?.substringAfter('=')
             fun steps(text: String?) = text?.split(',')?.mapNotNull { word -> SetupStep.entries.firstOrNull { it.word == word } }?.toSet()
             val summary = SummaryChoice.entries.firstOrNull { it.word == value("summary") } ?: SummaryChoice.UNASKED
-            return SetupProgress(steps(value("seen")).orEmpty(), summary, steps(value("again")))
+            return SetupProgress(steps(value("seen")).orEmpty(), summary, steps(value("again")), value("sensors") == "on", value("events") == "on")
         }
 
         fun encode(progress: SetupProgress): ByteArray {
@@ -66,6 +77,8 @@ data class SetupProgress(val seen: Set<SetupStep>, val summary: SummaryChoice, v
             return (
                 "seen=" + steps(progress.seen) + "\n" +
                     "summary=" + progress.summary.word + "\n" +
+                    (if (progress.sensors) "sensors=on\n" else "") +
+                    (if (progress.events) "events=on\n" else "") +
                     progress.again?.let { "again=" + steps(it) + "\n" }.orEmpty()
                 ).toByteArray(Charsets.US_ASCII)
         }
@@ -75,7 +88,7 @@ data class SetupProgress(val seen: Set<SetupStep>, val summary: SummaryChoice, v
 /**
  * Advanced's onboarding's file, `noBackupFilesDir/setup` (W9, part 2), under a lock beside it as ADR 0047's switch is:
  * written by the network part, read by the audit's launcher too, which Android's preferences are not safe for across
- * processes. It holds which steps were passed and the summary's answer, nothing about what apps did. The profile keeps it
+ * processes. It holds which steps were passed and the answers on what shows outside the app, nothing about what apps did. The profile keeps it
  * and the full wipe deletes it (ADR 0047 decision 7 keeps only the switch, the appearance, the language, the data packs,
  * the code and the pin), so that onboarding runs again after a wipe, behind the code the wipe keeps; every wipe's share
  * in the network part takes its start step back first ([wiped]), the forgotten code's without the profile included,

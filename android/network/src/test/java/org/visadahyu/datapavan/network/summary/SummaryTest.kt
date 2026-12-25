@@ -8,6 +8,7 @@ import org.junit.Test
 import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.log.AppState
+import org.visadahyu.datapavan.network.sensors.ScreenOffLine
 
 /** ADR 0046 (a)'s summary (W9, part 2): counts and sizes from the engine's memory, the tool not counted. */
 class SummaryTest {
@@ -50,6 +51,20 @@ class SummaryTest {
         assertEquals(tenMinutes(1, 10), Summary.line(snapshot(apps, offFrom, offUntil), offUntil + Summary.WHILE_OFF_SHOWN_MS, asks = true))
         // Still off (no end), or no window: the ten minutes.
         assertEquals(tenMinutes(1, 10), Summary.line(snapshot(apps, offFrom, 0), NOW, asks = true))
+    }
+
+    /** The sensors' line stands first, whole with what it leaves out, beside the traffic's sentence or alone; one with nothing to say is none. */
+    @Test
+    fun the_sensors_line_stands_beside_the_traffics_or_alone() {
+        val traffic = tenMinutes(apps = 2, bytes = 1_500)
+        val night = ScreenOffLine(at = 1, minutes = 485, microphone = 480, silent = 60)
+        val sensors = listOf(Summary.Part.Sensors(SensorLine.of(night)!!), Summary.Part.Sensors(SensorLine.calls))
+        assertEquals(sensors + Summary.Part.Traffic(traffic), Summary.parts(traffic, night))
+        assertEquals("without usage access", sensors, Summary.parts(null, night))
+        for (none in listOf(null, ScreenOffLine(at = 1, minutes = 485), ScreenOffLine(at = 1, minutes = 485, silent = 60))) {
+            assertEquals("never that there was none", listOf(Summary.Part.Traffic(traffic)), Summary.parts(traffic, none))
+            assertEquals("nothing to say: the notification goes", emptyList<Summary.Part>(), Summary.parts(null, none))
+        }
     }
 
     /** What was sent under no app's name comes with each line, of its own time, and changes what the line says only where no app sent. */
@@ -111,7 +126,8 @@ class SummaryTest {
             "return if (line.sent.also > 0) context.getString(R.string.sent_and_unnamed, said, unnamed) else said",
         )
         source("summary/SummaryNotice.kt").has(
-            "Summary.line(snapshot, System.currentTimeMillis(), Owners.asks)", "if (line == null) {", "cancel(context)", "posted = false", "return", "words(context, line)",
+            "Summary.line(snapshot, System.currentTimeMillis(), Owners.asks)", "Summary.parts(line, sensors)", "if (parts.isEmpty()) {", "cancel(context)", "posted = false", "return",
+            "is Summary.Part.Traffic -> words(context, it.line)",
         )
         source("tiles/Tiles.kt").has("Summary.line(it, now, Owners.asks)")
         source("tiles/Tiles.kt").has(

@@ -19,6 +19,7 @@ import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.owner.Owners
+import org.visadahyu.datapavan.network.sensors.SensorWatch
 import org.visadahyu.datapavan.network.setup.Steps
 import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.setup.Setup
@@ -33,6 +34,10 @@ import org.visadahyu.datapavan.setup.Setup
  * notifications show ([Steps.summaryShown]) and the apps' states are known ([Summary.line]). A tap opens "Now", behind Advanced's own lock. Read again each minute
  * while the screen is on and at each screen-on, not while it is off, when no one sees it. The user may dismiss it; it
  * then comes back only when the network part starts again (decision 2 (a)).
+ *
+ * **For five minutes after an unlock it also says for how long the microphone and the cameras were in use** while the screen was off, where the
+ * user said yes to that ([Steps.sensorsShown]; ADR 0060, decision 3), with the traffic's sentence or alone. The log works that out once and then
+ * asks for a reading here ([SensorWatch]); it stands unchanged until it goes, since Android's history keeps each change of the text with its time.
  */
 internal class SummaryNotice(service: Context) {
     /** The application's context only, which lives as long as the process: [current] keeps this while the tunnel runs. */
@@ -71,7 +76,8 @@ internal class SummaryNotice(service: Context) {
 
     private fun update() {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (!Steps.summaryShown(Setup.read(context), Profile.value(context), allowed(context))) {
+        val (progress, profile, allowed) = Triple(Setup.read(context), Profile.value(context), allowed(context))
+        if (!Steps.summaryShown(progress, profile, allowed)) {
             cancel(context)
             posted = false
             return
@@ -81,13 +87,20 @@ internal class SummaryNotice(service: Context) {
         if (dismissed || !NetworkProcess.screen.value.on) return
         val snapshot = Snapshot.parse(Engine.nativeActivity()) ?: return
         val line = Summary.line(snapshot, System.currentTimeMillis(), Owners.asks)
-        if (line == null) {
+        val sensors = SensorWatch.current?.line()?.takeIf { Steps.sensorsShown(progress, profile, allowed) }
+        val parts = Summary.parts(line, sensors)
+        if (parts.isEmpty()) {
             // The apps' states are not known, as without usage access (check 6): nothing is said, and what was said goes.
             cancel(context)
             posted = false
             return
         }
-        val text = words(context, line)
+        val texts = parts.map {
+            when (it) {
+                is Summary.Part.Sensors -> SensorLine.text(context, it.say)
+                is Summary.Part.Traffic -> words(context, it.line)
+            }
+        }
         manager.createNotificationChannel(channel(context))
         val open = PendingIntent.getActivity(
             context,
@@ -97,8 +110,8 @@ internal class SummaryNotice(service: Context) {
         )
         val notice = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_tile_datapavan)
-            .setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
+            .setContentText(texts.first())
+            .setStyle(Notification.BigTextStyle().bigText(texts.joinToString("\n")))
             .setVisibility(Notification.VISIBILITY_SECRET)
             .setLocalOnly(true)
             .setOnlyAlertOnce(true)

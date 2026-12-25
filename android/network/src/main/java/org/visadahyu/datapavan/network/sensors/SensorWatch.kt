@@ -9,6 +9,7 @@ import org.visadahyu.datapavan.network.activity.UsageStates
 import org.visadahyu.datapavan.network.log.HeldRow
 import org.visadahyu.datapavan.network.log.HeldRows
 import org.visadahyu.datapavan.network.log.LogClock
+import org.visadahyu.datapavan.network.summary.Summary
 
 /**
  * What the network part observes for the sensor log (ADR 0060, decision 1), in its own process while its tunnel runs:
@@ -318,7 +319,7 @@ internal class SensorWatch(
         private const val TAG = "NetworkSensors"
 
         /** How long after an unlock the summary has its line on the sensors. */
-        const val SHOWN_MS = 5 * 60_000L
+        const val SHOWN_MS = Summary.WHILE_OFF_SHOWN_MS
 
         /** When the audio mode is read after Android told of a call, Android 10 and 11 only. */
         internal val MODE_AFTER_CALL_MS = listOf(100L, 300L, 600L, 1_000L, 2_000L)

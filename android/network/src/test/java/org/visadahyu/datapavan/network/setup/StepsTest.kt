@@ -117,6 +117,19 @@ class StepsTest {
         assertTrue(Steps.answered(ProfileValue.OFF))
     }
 
+    /** The summary says nothing of the microphone and the cameras without a yes to that itself, a summary chosen before there was one included. */
+    @Test
+    fun the_sensors_line_needs_a_yes_of_its_own() {
+        val summary = SetupProgress(setOf(SetupStep.WHAT, SetupStep.PROFILE), SummaryChoice.ON)
+        assertFalse(Steps.sensorsShown(summary, ProfileValue.OFF, notificationsAllowed = true))
+        val both = summary.copy(sensors = true)
+        assertTrue(Steps.sensorsShown(both, ProfileValue.OFF, notificationsAllowed = true))
+        assertFalse(Steps.sensorsShown(both.copy(summary = SummaryChoice.OFF), ProfileValue.OFF, notificationsAllowed = true))
+        assertFalse(Steps.sensorsShown(both, ProfileValue.ON, notificationsAllowed = true))
+        assertFalse(Steps.sensorsShown(both, ProfileValue.UNASKED, notificationsAllowed = true))
+        assertFalse(Steps.sensorsShown(both, ProfileValue.OFF, notificationsAllowed = false))
+    }
+
     /**
      * W9 part 1's review K1 with onboarding: while the switch is unasked and no code is set, every network screen asks for
      * a code first, and onboarding stays outside the lock only for its first two steps, the only ones it can show then,

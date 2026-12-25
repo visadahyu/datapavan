@@ -56,6 +56,19 @@
     <!-- Takes the place of cannot_see_device, whose end, "Only the sending shows.", is not so any more. -->
     <string name="cannot_see_on_phone">Datapavan does not see what an app does on the phone, such as reading your contacts, files or photos. It sees what the app sends, and when the microphone or a camera is in use.</string>
 
+    <!--
+        Outside the app, for five minutes after an unlock (BH2's unit 3; ADR 0060, decision 3): in the summary notification, where the user said
+        yes to it, over the traffic's sentence or alone. "Now" says the same of a time with the screen off that began over an hour ago.
+        %1$s how long the screen was off, the others up to how long of that: summary_minutes, summary_hours or summary_hours_minutes.
+    -->
+    <string name="summary_sensors_microphone">While the screen was off (%1$s), the microphone was in use for up to %2$s.</string>
+    <string name="summary_sensors_camera">While the screen was off (%1$s), a camera was in use for up to %2$s.</string>
+    <string name="summary_sensors_both">While the screen was off (%1$s), the microphone was in use for up to %2$s and a camera for up to %3$s.</string>
+    <!-- Always after one of the three, whether there was a call or not. "Now" is the name of a screen (now_title). -->
+    <string name="summary_sensors_calls">A use that a phone call started or ended is not counted here. For one hour after a call, \"Now\" can show it.</string>
+    <!-- Whole hours, beside summary_minutes and summary_hours_minutes. -->
+    <string name="summary_hours">%1$d h</string>
+
     <!-- The pages "Microphone" and "Cameras". First the safety words, open, above every button. -->
     <string name="sensor_safety">Start here if someone else may have put an app on this phone. They may see what you do on it, and that you changed something. Change nothing yet. Taking an app or its access away can warn that person. It can also delete proof. First talk to a support service for abuse, or to someone you trust, from a phone or computer that this person cannot reach.</string>
     <string name="sensor_safety_other_ways">Someone can also know what you do without any app on this phone, such as with a password of yours. This page cannot show that.</string>

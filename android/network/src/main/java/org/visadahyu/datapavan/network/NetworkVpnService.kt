@@ -2148,6 +2148,8 @@ class NetworkVpnService : VpnService() {
         summary.start()
         val watch = org.visadahyu.datapavan.network.sensors.SensorWatch(
             SensorSpike.phone(org.visadahyu.datapavan.network.sensors.AndroidPhone(this)), pieces = SensorSpike.pieces(),
+            // Only once the log has worked it out: the summary's own reading at the screen's coming on may be before that.
+            outside = { summary.again() },
         )
         val states = org.visadahyu.datapavan.network.activity.StateTracker(this, watch) { Engine.nativeStates(it) }
         tracker = states
@@ -3087,7 +3089,8 @@ class NetworkVpnService : VpnService() {
         )
         val shown = (getSystemService(android.app.NotificationManager::class.java)?.activeNotifications.orEmpty())
             .any { it.id == org.visadahyu.datapavan.network.summary.SummaryNotice.ID }
-        writer.println("summary ${org.visadahyu.datapavan.setup.Setup.read(this).summary.name.lowercase()} shown $shown")
+        val answers = org.visadahyu.datapavan.setup.Setup.read(this)
+        writer.println("summary ${answers.summary.name.lowercase()} shown $shown sensors ${if (answers.sensors) "on" else "off"}")
         // The encrypted resolver's state (W8, part 1), which names its ways: debug builds alone come here, a release build
         // returned above with [ServiceDump.releaseLines].
         Engine.nativeDnsStatus().lineSequence().filter { it.isNotBlank() }.forEach { writer.println("dns-$it") }

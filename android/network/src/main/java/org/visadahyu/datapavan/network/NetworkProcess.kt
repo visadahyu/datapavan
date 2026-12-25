@@ -29,6 +29,8 @@ import org.visadahyu.datapavan.safety.SensitiveCopy
 import org.visadahyu.datapavan.safety.Stores
 import org.visadahyu.datapavan.safety.SystemBroadcasts
 import org.visadahyu.datapavan.safety.Wipe
+import org.visadahyu.datapavan.setup.Setup
+import org.visadahyu.datapavan.setup.SetupProgress
 
 /**
  * The network process's side of ADR 0047's profile, its wipes and Advanced's own lock (W9, part 1, decisions 2 to 4
@@ -250,6 +252,8 @@ object NetworkProcess {
             // The log switch goes off as retention does (W9, part 3; decision 4: turning the profile off restores
             // nothing); its effective value is off under the profile whatever is stored.
             if (chain.logDestinations) chain.logDestinations = false
+            // Nor either yes on what shows of the sensors outside the app: turned off again, nothing shows that was not asked for anew.
+            Setup.read(context).let { if (it != it.underProfile()) Setup.update(context, SetupProgress::underProfile) }
         }
         // The running engine is handed the switch's effective value at once, the chain otherwise as it was (the audit's
         // critical 1): not only at the next hand-over of the chain or the routes.
@@ -317,7 +321,7 @@ object NetworkProcess {
             // holds every app until onboarding's start step is passed again, also after a forgotten code without the
             // profile, which keeps onboarding's file, and after a whole wipe cut short before its sweep. A share cut short
             // runs again at the next start, before that start decides, since its marker stays until the end.
-            org.visadahyu.datapavan.setup.Setup.wiped(context)
+            Setup.wiped(context)
             ScreenProtection.finishTasks(context)
             wipeLog(ConnectionLog.of(context))
             // The sealed settings whole first (W9, part 3b), before key A goes with the configurations: each store's own

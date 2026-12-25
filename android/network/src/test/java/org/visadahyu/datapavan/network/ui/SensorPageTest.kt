@@ -21,12 +21,14 @@ import org.visadahyu.datapavan.network.sensors.Edge
 import org.visadahyu.datapavan.network.sensors.HeldUse
 import org.visadahyu.datapavan.network.sensors.Inferred
 import org.visadahyu.datapavan.network.sensors.Reason
+import org.visadahyu.datapavan.network.sensors.ScreenOffLine
 import org.visadahyu.datapavan.network.sensors.ScreenOffUse
 import org.visadahyu.datapavan.network.sensors.SeenBeside
 import org.visadahyu.datapavan.network.sensors.SeenUse
 import org.visadahyu.datapavan.network.sensors.SensorKind
 import org.visadahyu.datapavan.network.sensors.SensorSnapshot
 import org.visadahyu.datapavan.network.sensors.SensorUse.Silence
+import org.visadahyu.datapavan.network.summary.SensorLine
 
 /**
  * The section in "Now" and the pages "Microphone" and "Cameras" as they read, in English, from what the log gives: every row of
@@ -367,6 +369,17 @@ class SensorPageTest {
             listOf("The screen was off for 20 min.", "During phone calls in that time: the microphone for 18 min.", "During phone calls in that time: a camera for 17 min."),
             lines(ScreenOffUse(0, 20 * minute, callMicrophoneMs = 18 * minute, callCameraMs = 17 * minute)),
         )
+    }
+
+    /** The line outside the app, as it reads: always how long the screen was off, hours by themselves where they are whole, and the call in constant words. */
+    @Test
+    fun theLineOutsideTheAppAsItReads() {
+        fun read(minutes: Int, microphone: Int = 0, camera: Int = 0) = SensorLine.of(ScreenOffLine(0, minutes, microphone, camera))?.let(::english)
+        assertEquals("While the screen was off (8 h 5 min), the microphone was in use for up to 8 h.", read(485, microphone = 480))
+        assertEquals("While the screen was off (3 min), a camera was in use for up to 3 min.", read(3, camera = 3))
+        assertEquals("While the screen was off (2 h), the microphone was in use for up to 1 h and a camera for up to 30 min.", read(120, 60, 30))
+        assertNull(read(120))
+        assertEquals("A use that a phone call started or ended is not counted here. For one hour after a call, \"Now\" can show it.", english(SensorLine.calls))
     }
 
     /** Before the first reading nothing is said of the VPN: it is not known yet, and each return to the screen begins so. */
