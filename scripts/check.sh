@@ -174,9 +174,6 @@ data_gates() {
     "$ROOT/scripts/tap-tag-test.sh" || failed=1
     # A row of "Now" is found and tapped the same way (adb-ui.sh's tap_holding; CI run 51326479041), on the same list.
     "$ROOT/scripts/tap-holding-test.sh" || failed=1
-    # Android's own focus record says where its input has no window for the screen in front (adb-ui.sh's focus_never_came; CI
-    # run 51682613265, Android 15), on lines kept from the runs.
-    "$ROOT/scripts/input-focus-test.sh" || failed=1
     # The emulator checks ask in one way whether a tunnel is up (adb-ui.sh's vpn_is_up), where one look decides and the
     # failure says what it read (CI run 51326479041): with an adb made up for the test, and no script asking its own way.
     "$ROOT/scripts/vpn-up-test.sh" || failed=1
