@@ -106,7 +106,10 @@ internal class HeldUse private constructor(
     }
 
     /** A piece's question, for as long as its answer may still change; [call], where the piece began in a call or beside one. */
-    class Part(val asked: Asked, var call: Called?)
+    class Part(val asked: Asked, var call: Called?) {
+        /** Whether its call is an hour past and its apps are not told yet, the phone having slept: they come once it wakes, to [forget]. */
+        var late = false
+    }
 
     constructor(number: Long, kind: SensorKind, source: Int?, camera: String?, at: Moment, by: Edge, call: Called?, asked: Asked) :
         this(number, kind, source, camera, End(at, by, call), End(), 1, arrayListOf(Part(asked, call)))
@@ -215,10 +218,13 @@ internal class HeldUse private constructor(
     /** The questions it still waits for, of its pieces that are over and of the one that runs. */
     fun asked(): List<Asked> = parts.map { it.asked }
 
+    /** Whether the apps of a piece are still to come. */
+    val waits: Boolean get() = parts.any { it.asked.ranked.basis == Basis.NOT_YET }
+
     /** Nothing more comes for its pieces: those whose answer is whole need no question any more, nor the oldest of too many. */
     fun settle() {
         settledBy(Long.MAX_VALUE)
-        val whole = parts.filterIndexed { i, part -> part.asked.open().isEmpty() || parts.size - i > MOST_PARTS }
+        val whole = parts.filterIndexed { i, part -> part.asked.open().isEmpty() && !part.late || parts.size - i > MOST_PARTS }
         whole.forEach(::take)
         parts.removeAll(whole.toSet())
     }
@@ -240,6 +246,8 @@ internal class HeldUse private constructor(
         silencedMs = null
         parts.forEach { it.asked.forgetCall() }
         for (part in parts.filter { it.call?.let(over) == true }) {
+            part.late = part.asked.ranked.basis == Basis.NOT_YET
+            if (part.late) continue
             take(part)
             part.asked.forgetMoments()
             parts.remove(part)

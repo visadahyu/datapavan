@@ -207,7 +207,15 @@ internal class SensorBench(
 
     fun recordings(vararg listed: SensorLog.Recording, already: Boolean = false) = watch.recordings(listed.toList(), already)
 
-    fun camera(id: String, inUse: Boolean, already: Boolean = false) = watch.camera(id, inUse, already)
+    fun camera(id: String, inUse: Boolean, already: Boolean = false) {
+        if (inUse) cameras += id else cameras -= id
+        watch.camera(id, inUse, already)
+    }
+
+    private val cameras = mutableSetOf<String>()
+
+    /** The cameras in use now, as `camera:ID`. */
+    fun running(): Set<String> = cameras.map { "camera:$it" }.toSet()
 
     /** The audio mode changes; before Android 12 nothing tells of it. */
     fun mode(mode: Int) {

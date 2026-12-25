@@ -173,7 +173,7 @@
     <string name="sensor_any_time_day_microphone">These could use the microphone at any time that day. That does not show that one of them did it, nor that none did.</string>
     <string name="sensor_any_time_day_camera">These could use a camera at any time that day. That does not show that one of them did it, nor that none did.</string>
     <!-- Under each of these where one of the apps had no permission. -->
-    <string name="sensor_any_time_permission">Of these, only an app that has the permission can.</string>
+    <string name="sensor_any_time_permission">Of these, only an app with the permission can use it.</string>
     <!-- Under that group, where the use has no times: what these apps did is not kept. -->
     <string name="sensor_active_too">One of these may have been active then too. Datapavan does not keep that.</string>
     <!-- Of uses with no times, where the list has none but those. -->

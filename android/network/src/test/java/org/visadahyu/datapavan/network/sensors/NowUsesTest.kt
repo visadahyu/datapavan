@@ -703,6 +703,38 @@ class NowUsesTest {
     }
 
     /**
+     * The phone sleeps from the call's end on, so that no reading came before its hour was over: the apps of what the call touched are
+     * told as one comes, and not said for good to come in a moment.
+     */
+    @Test
+    fun theAppsAreToldThoughTheReadingComesAfterTheHour() {
+        for (ownBeginning in listOf(false, true)) {
+            listed.clear()
+            val phone = recorder()
+            phone.until("2026-12-22T08:00:00")
+            if (ownBeginning) {
+                phone.record(17, sound(17))
+                phone.pass(minute)
+                phone.record(17, null)
+            }
+            phone.mode(IN_CALL)
+            phone.record(17, sound(17))
+            phone.pass(1_000)
+            phone.record(17, null)
+            phone.mode(NORMAL)
+            phone.sleep(7 * hour)
+            fun told() = phone.now().let { now -> if (ownBeginning) now.uses.single().inferred else now.beside.single().inferred }
+            if (!ownBeginning) assertEquals(Said.NOT_YET, told().said)
+            phone.pass(2 * minute)
+            assertEquals("$ownBeginning", Said.ONE_OF_THESE to listOf(FIXTURE), told().let { it.said to apps(it) })
+            assertEquals("a reason of the piece begun away from the call alone", if (ownBeginning) setOf(Reason.SERVICE_OF_SENSOR) else emptySet(), told().candidates.single().reasons)
+            phone.pass(minute)
+            assertEquals("$ownBeginning, settled", listOf(FIXTURE), apps(told()))
+        }
+        listed.clear()
+    }
+
+    /**
      * A word on a call stands only where the call can lie anywhere in six hours or more: before, the use is left out; and one whose
      * own edge lies nearer than that to the page's is told without it.
      */
@@ -816,6 +848,73 @@ class NowUsesTest {
                 assertEquals("$way: as without a call", without.uses, with.uses.filter { it.source != VOICE_COMMUNICATION })
             }
         }
+        listed.clear()
+    }
+
+    /**
+     * A use that keeps both its times an hour after a call is told as it is of the same day without that call, whatever the call did to it:
+     * over random days of recordings, pieces and cameras, with the call at a random time of each.
+     */
+    @Test
+    fun aUseThatKeepsItsTimesIsToldAsWithoutTheCall() {
+        var through = 0
+        for (seed in 0 until 300) {
+            /** The day's steps, the same with the call and without: what begins, ends and is silenced, by the time since it began. */
+            val random = Random(seed)
+            val steps = ArrayList<Pair<Long, (SensorBench, MutableMap<Int, Boolean>) -> Unit>>()
+            var time = minute
+            while (time < 10 * hour) {
+                val session = random.nextInt(1, 4)
+                val camera = random.nextInt(2).toString()
+                steps += time to when (random.nextInt(8)) {
+                    0, 1, 2 -> { _, now -> if (now.remove(session) == null) now[session] = false }
+                    3 -> { _, now -> if (session in now) now[session] = !now.getValue(session) }
+                    4 -> { phone, _ -> phone.camera(camera, inUse = "camera:$camera" !in phone.running()) }
+                    5 -> { phone, _ -> phone.screen(!phone.interactive) }
+                    6 -> { phone, _ -> phone.front(listOf(LAUNCHER, SECOND).random(Random(time)), from = null) }
+                    else -> { _, now -> if (now.remove(session) == null) now[session] = true }
+                }
+                time += if (random.nextInt(4) == 0) random.nextLong(2 * hour) else random.nextLong(20_000)
+            }
+            val at = random.nextLong(2 * minute, 10 * hour)
+            val opposite = random.nextBoolean()
+            fun view(call: Boolean): SensorSnapshot {
+                listed.clear()
+                val phone = recorder()
+                val from = phone.elapsed
+                val now = HashMap<Int, Boolean>()
+                var up = false
+                fun tell() {
+                    val own = if (up) listOf(sound(90, VOICE_COMMUNICATION)) else emptyList()
+                    phone.recordings(*(now.toSortedMap().map { (session, silent) -> SensorLog.Recording(session, MIC, if (up) !opposite || !silent else silent) } + own).toTypedArray())
+                }
+                val calls = if (!call) emptyList() else listOf<Pair<Long, (SensorBench, MutableMap<Int, Boolean>) -> Unit>>(
+                    at to { one, _ -> one.mode(IN_CALL).also { up = true }.also { one.service(DIALER, microphone) } },
+                    at + 5 * minute to { one, _ -> one.serviceStops(DIALER).also { up = false }.also { tell() }.also { one.mode(NORMAL) } },
+                )
+                for ((whenever, step) in (steps + calls).sortedBy { it.first }) {
+                    phone.pass(from + whenever - phone.elapsed)
+                    step(phone, now)
+                    tell()
+                }
+                phone.pass(from + 12 * hour - phone.elapsed)
+                return phone.now()
+            }
+            val (with, without) = view(call = true) to view(call = false)
+            fun shown(use: SeenUse) = use.copy(number = 0, silence = null, silencedMs = null, inferred = use.inferred.copy(candidates = emptyList()))
+            for (use in with.uses.filter { it.start != null && (it.end != null || it.running) }) {
+                val same = without.uses.find { shown(it) == shown(use) }
+                assertNotNull("seed $seed, the call at $at: $use\nof ${without.uses.filter { it.kind == use.kind && it.start == use.start }}", same)
+                for (app in use.inferred.candidates) assertTrue("seed $seed: $app, $same", same!!.inferred.candidates.any { it.app == app.app && it.reasons.containsAll(app.reasons) })
+                if (use.kind == SensorKind.CAMERA) continue
+                // What it had in the call and beside it is left out, and nothing in the words says that something is.
+                assertTrue("seed $seed: $use, $same", same!!.silencedMs!! - use.silencedMs!! in -20_000..5 * minute + 20_000)
+                if (use.silence == SensorUse.Silence.PARTLY) assertTrue("$use", use.silencedMs > 0)
+                if (use.silence == SensorUse.Silence.NEVER) assertEquals("$use", 0L, use.silencedMs)
+                if (use.start!!.elapsed < 1_000_000 + minute + at && (use.end?.elapsed ?: Long.MAX_VALUE) > 1_000_000 + minute + at) through++
+            }
+        }
+        assertTrue("$through uses that a call lay in", through > 100)
         listed.clear()
     }
 

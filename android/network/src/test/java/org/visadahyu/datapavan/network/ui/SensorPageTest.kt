@@ -320,7 +320,7 @@ class SensorPageTest {
     /** One of the second group without the permission cannot use the sensor at any time, as most screen readers and password managers. */
     @Test
     fun oneThatHadNoPermissionIsNotSaidToBeAbleTo() {
-        val only = "Of these, only an app that has the permission can."
+        val only = "Of these, only an app with the permission can use it."
         fun lines(granted: Boolean) = card(use(side("2026-12-23T08:00:00"), side("2026-12-23T08:10:00"), events(app(google, Reason.ASSISTANT), app(helper, Reason.ACCESSIBILITY, granted = granted))))
         assertTrue(only !in lines(granted = true))
         lines(granted = false).let { all ->

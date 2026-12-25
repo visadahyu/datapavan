@@ -33,7 +33,7 @@ internal class HeldUses {
     /** [use] is over, and goes on in no other. */
     fun add(use: HeldUse, now: Long) {
         use.settle()
-        if (use.noTime) return putBeside(use, now)
+        if (use.noTime && !use.waits) return putBeside(use, now)
         over.add(over.indexOfLast { it.number < use.number } + 1, use)
         if (over.size > SensorLog.MAX_SESSIONS) drop(now)
     }
@@ -62,8 +62,9 @@ internal class HeldUses {
         val (touched, others) = over.partition { it.forget(since, { --another }, gone) }
         // One with no beginning stands no more where it began.
         over.clear()
-        over += (touched.filterNot { it.noTime } + others).sortedBy { it.number }
-        touched.filter { it.noTime }.forEach { putBeside(it, now) }
+        val (timeless, held) = touched.partition { it.noTime && !it.waits }
+        over += (held + others).sortedBy { it.number }
+        timeless.forEach { putBeside(it, now) }
         return live.count { it.forget(since, { --another }, gone) } + touched.size > 0
     }
 
