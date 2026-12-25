@@ -176,12 +176,12 @@ data class SeenUse(
     /** Null while the use goes on ([running]), and once it is not told. */
     val end: Side?,
     val running: Boolean,
-    /** How many recordings it is made of, or times the camera was in use. */
-    val pieces: Int,
+    /** How many recordings it is made of, or times the camera was in use; null for several where an edge is not told, since their number would tell its length. */
+    val pieces: Int?,
     val during: During,
     /** Whether Android gave the recording silence; null for a camera. */
     val silence: SensorUse.Silence?,
-    /** For how long; once a call it ran in is an hour past, away from that alone. Null for a camera. */
+    /** For how long; once a call it ran in is an hour past, away from that alone. Null for a camera, and where an edge is not told. */
     val silencedMs: Long?,
     val inferred: Inferred,
 ) {

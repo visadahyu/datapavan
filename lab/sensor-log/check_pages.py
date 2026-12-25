@@ -255,7 +255,8 @@ def page_faults(page, lines, dump, offset):
             if use[key] is not None and card[key] is not None and card[key] != of_day(use[key], offset):
                 faults.append(f"{name}: its {key} is not the log's, {of_day(use[key], offset) // 60}:{of_day(use[key], offset) % 60:02}")
         for key in ("during", "pieces", "silence"):
-            told = use[key] if key != "pieces" else int(use[key])
+            # Of one that lost an edge how many pieces it is of is not told.
+            told = use[key] if key != "pieces" else 1 if use[key] == "-" else int(use[key])
             if card[key] != ("NEVER" if told == "-" else told):
                 faults.append(f"{name}: {key} {card[key]}, the log's {told}")
         for told, begins in ((screen_line(use), "The screen was "), (moment_line(use), "As ")):

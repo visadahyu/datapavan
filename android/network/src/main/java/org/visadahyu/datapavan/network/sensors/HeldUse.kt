@@ -86,8 +86,7 @@ internal class HeldUse private constructor(
     val camera: String?,
     val start: End,
     val end: End,
-    /** How many recordings, or times the camera was in use, it is made of. */
-    val pieces: Int,
+    pieces: Int?,
     private val parts: ArrayList<Part>,
 ) {
     /** One edge: its moment, null while it is still to come and once it is [gone]; and the call it lies in or beside. */
@@ -119,6 +118,13 @@ internal class HeldUse private constructor(
      * one again. Once its beginning is forgotten it has another, below nought, which says nothing of what began before and after it.
      */
     var number = number
+        private set
+
+    /**
+     * How many recordings, or times the camera was in use, it is made of; null for several once an edge is [End.gone]: a recorder's pieces
+     * are as long as each other, so their number would tell how long it was.
+     */
+    var pieces = pieces
         private set
 
     /** The calls it ran in, each with whether that was under the phone's own mode, or under one any app can set, or both. */
@@ -200,7 +206,8 @@ internal class HeldUse private constructor(
     }
 
     /** This one, which is over, and the [next], which it goes on in, as one: [next] may still run. */
-    fun goesOnIn(next: HeldUse) = HeldUse(number, kind, source, camera, start, next.end, pieces + next.pieces, ArrayList(parts + next.parts)).also { both ->
+    fun goesOnIn(next: HeldUse) = HeldUse(number, kind, source, camera, start, next.end, pieces?.let { count -> next.pieces?.plus(count) }, ArrayList(parts + next.parts)).also { both ->
+        both.forgetPieces()
         for (one in listOf(this, next)) for ((call, how) in one.calls) both.calls[call] = both.calls[call].orEmpty() + how
         both.outside = outside || next.outside
         both.heardMs = heardMs?.let { ms -> next.heardMs?.plus(ms) }
@@ -213,6 +220,10 @@ internal class HeldUse private constructor(
         both.beside = if (beside == null && next.beside == null) null else Names(beside ?: Names()).add(next.beside ?: Names())
         both.shown = if (shown == null && next.shown == null) null else Names(shown ?: away).add(next.shown ?: next.away)
         both.goes = next.goes
+    }
+
+    private fun forgetPieces() {
+        if ((start.gone || end.gone) && pieces != 1) pieces = null
     }
 
     /** The questions it still waits for, of its pieces that are over and of the one that runs. */
@@ -255,6 +266,7 @@ internal class HeldUse private constructor(
         val ended = end.at?.elapsed
         if (start.forget(over)) number = another()
         if (end.forget(over) && ended != null) goes = goesAt(ended, start.at?.elapsed ?: since)
+        forgetPieces()
         // As the history has it: with both its times, of the pieces begun away from any call alone; else of all of them.
         shown = Names(away).also { if (start.gone || end.gone) it.add(beside ?: Names()) }
         return true
@@ -287,7 +299,8 @@ internal class HeldUse private constructor(
         return if (!some) SensorUse.Silence.NEVER else if (all) SensorUse.Silence.THROUGHOUT else SensorUse.Silence.PARTLY
     }
 
-    val silenceMs: Long? get() = (silencedMs ?: silencedAwayMs).takeIf { kind == SensorKind.MICROPHONE }
+    /** How long it had silence; not of one that lost an edge, which was as long at the least. */
+    val silenceMs: Long? get() = (silencedMs ?: silencedAwayMs).takeIf { kind == SensorKind.MICROPHONE && !start.gone && !end.gone }
 
     companion object {
         /** The most questions held of one use's pieces that no reading has answered, as without usage access. */

@@ -138,7 +138,7 @@ internal object SensorUses {
             use.camera?.let { camera(it, phone) },
             // Of one that ran already how it began was not seen.
             start?.takeIf { it.by != Edge.LOG }?.let { screen(it.interactive, it.locked, end?.interactive) },
-            pieces(use.kind, use.pieces),
+            use.pieces?.let { pieces(use.kind, it) },
             when (use.during) {
                 SeenUse.During.NO -> null
                 SeenUse.During.PARTLY -> Say(R.string.sensor_call_part)

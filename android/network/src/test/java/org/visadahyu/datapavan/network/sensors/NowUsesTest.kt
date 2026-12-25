@@ -282,7 +282,7 @@ class NowUsesTest {
                     assertTrue("seed $seed, step $step: $use", Triple(use.kind, use.times!!.start.elapsed, use.times.end.elapsed) in times)
                 }
                 seen = phone.uses.size
-                pieces += now.uses.count { it.pieces > 1 }
+                pieces += now.uses.count { it.pieces != 1 }
                 // One that began in a call that is an hour past is not told on a page younger than six hours, and else each is.
                 val running = now.uses.count { it.running }
                 assertTrue("seed $seed, step $step", if (now.wide) running == recordings.size + cameras.size else running <= recordings.size + cameras.size)
@@ -615,6 +615,19 @@ class NowUsesTest {
         phone.pass(minute)
         val use = phone.now().uses.single()
         assertEquals("an hour after it", SeenUse.During.NO to SensorUse.Silence.PARTLY, use.during to use.silence)
+        // Nor one in pieces, the first of them in the call.
+        val other = recorder()
+        for (heard in listOf(true, false, false)) {
+            if (heard) other.mode(IN_CALL)
+            other.record(17, if (heard) sound(17) else silence(17))
+            other.pass(minute)
+            other.record(17, null)
+            if (heard) other.mode(NORMAL)
+            other.pass(1_000)
+        }
+        other.record(17, silence(17))
+        other.pass(8 * hour)
+        assertEquals(SensorUse.Silence.PARTLY, other.now().uses.single().silence)
         listed.clear()
     }
 
@@ -708,7 +721,7 @@ class NowUsesTest {
      */
     @Test
     fun theAppsAreToldThoughTheReadingComesAfterTheHour() {
-        for (ownBeginning in listOf(false, true)) {
+        for ((ownBeginning, held) in listOf(false to false, false to true, true to false)) {
             listed.clear()
             val phone = recorder()
             phone.until("2026-12-22T08:00:00")
@@ -718,20 +731,77 @@ class NowUsesTest {
                 phone.record(17, null)
             }
             phone.mode(IN_CALL)
+            phone.service(DIALER, microphone)
             phone.record(17, sound(17))
             phone.pass(1_000)
             phone.record(17, null)
+            phone.serviceStops(DIALER)
             phone.mode(NORMAL)
+            // A retention chosen just then: the use is held for good before its apps are told.
+            if (held) phone.watch.rows.forget()
             phone.sleep(7 * hour)
             fun told() = phone.now().let { now -> if (ownBeginning) now.uses.single().inferred else now.beside.single().inferred }
             if (!ownBeginning) assertEquals(Said.NOT_YET, told().said)
             phone.pass(2 * minute)
-            assertEquals("$ownBeginning", Said.ONE_OF_THESE to listOf(FIXTURE), told().let { it.said to apps(it) })
-            assertEquals("a reason of the piece begun away from the call alone", if (ownBeginning) setOf(Reason.SERVICE_OF_SENSOR) else emptySet(), told().candidates.single().reasons)
-            phone.pass(minute)
-            assertEquals("$ownBeginning, settled", listOf(FIXTURE), apps(told()))
+            for (later in listOf(0L, minute)) {
+                phone.pass(later)
+                assertEquals("$ownBeginning, $held, $later", Said.ONE_OF_THESE to setOf(FIXTURE, DIALER), told().let { it.said to apps(it).toSet() })
+                assertEquals(
+                    "a reason of the piece begun away from the call alone",
+                    mapOf(FIXTURE to if (ownBeginning) setOf(Reason.SERVICE_OF_SENSOR) else emptySet(), DIALER to emptySet()), told().candidates.associate { it.app to it.reasons },
+                )
+            }
         }
         listed.clear()
+    }
+
+    /**
+     * A recorder's pieces are as long as each other, so their number tells how long the use was, and with its other edge when the call
+     * was; and how long it had silence tells how long it was at the least. Neither is told of a use that lost an edge.
+     */
+    @Test
+    fun aUseThatLostAnEdgeDoesNotTellItsLength() {
+        for (beginsInIt in listOf(true, false)) {
+            listed.clear()
+            val phone = recorder()
+            fun pieces(count: Int) = repeat(count) {
+                phone.record(17, sound(17))
+                phone.pass(30_000)
+                phone.record(17, silence(17))
+                phone.pass(29_800)
+                phone.record(17, null)
+                phone.pass(200)
+            }
+            if (!beginsInIt) pieces(420)
+            phone.mode(IN_CALL)
+            pieces(5)
+            phone.mode(NORMAL)
+            if (beginsInIt) pieces(420)
+            assertEquals("within the hour", 425.takeUnless { beginsInIt }, phone.now().uses.single().pieces)
+            phone.pass(2 * hour)
+            val use = phone.now().uses.single()
+            assertEquals(beginsInIt, use.start == null)
+            assertEquals("$beginsInIt", null to null, use.pieces to use.silencedMs)
+            assertEquals(SensorUse.Silence.PARTLY, use.silence)
+        }
+        listed.clear()
+    }
+
+    /** Why no app of such a use is known would date the call too, as that the phone was not unlocked yet since it started. */
+    @Test
+    fun aCallBeforeTheFirstUnlockIsNotToldToHaveBeenThen() {
+        val phone = recorder()
+        phone.knows = States.LOCKED
+        phone.mode(IN_CALL)
+        phone.camera("0", inUse = true)
+        phone.pass(5 * minute)
+        phone.camera("0", inUse = false)
+        phone.mode(NORMAL)
+        phone.pass(minute)
+        assertEquals("within the hour", Said.BEFORE_UNLOCK, phone.now().uses.single().inferred.said)
+        phone.knows = States.KNOWN
+        phone.pass(7 * hour)
+        assertEquals(Said.NOT_ANSWERED, phone.now().beside.single().inferred.said)
     }
 
     /**
@@ -1080,14 +1150,15 @@ class NowUsesTest {
         val ended = phone.elapsed
         phone.pass(2 * hour)
         assertEquals(1 to true, phone.now().let { it.beside.size to it.showsAll(SensorKind.CAMERA) })
-        while (phone.now().beside.isNotEmpty()) phone.pass(minute)
+        for (i in 1..2 * 24 * 60) if (phone.now().beside.isNotEmpty()) phone.pass(minute)
         assertTrue("it went before its day was over", phone.elapsed - ended < day)
         assertEquals(false to true, phone.now().let { it.showsAll(SensorKind.CAMERA) to it.showsAll(SensorKind.MICROPHONE) })
         var last = phone.watch.look()
-        while (!phone.now().showsAll(SensorKind.CAMERA)) {
+        for (i in 1..24 * 60) if (!phone.now().showsAll(SensorKind.CAMERA)) {
             last = phone.watch.look()
             phone.pass(minute)
         }
+        assertTrue(phone.now().showsAll(SensorKind.CAMERA))
         assertTrue("a day, and no more than six hours on it", phone.elapsed - ended in day..day + 6 * hour)
         assertNotEquals("the page hears of it", last, phone.watch.look())
     }

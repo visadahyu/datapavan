@@ -37,7 +37,7 @@ internal object ProductDump {
         fun side(which: String, side: SeenUse.Side?) = " $which=${side?.wall ?: "-"}" +
             (side?.let { " ${which}ed_by=${it.by.name} screen_$which=${if (it.interactive) "on" else "off"} lock_$which=${if (it.locked) "locked" else "unlocked"}" } ?: "")
         return "sensor-use n=${use.number} kind=${kind(use.kind)} sensor=${use.camera ?: SensorFormat.source(use.source)}${side("start", use.start)}${side("end", use.end)} " +
-            "running=${use.running} pieces=${use.pieces} during=${use.during.name} silence=${use.silence?.name ?: "-"} silenced_ms=${use.silencedMs ?: "-"} " +
+            "running=${use.running} pieces=${use.pieces ?: "-"} during=${use.during.name} silence=${use.silence?.name ?: "-"} silenced_ms=${use.silencedMs ?: "-"} " +
             "said=${use.inferred.said.name} more=${use.inferred.more} candidates=${candidates(use.inferred, name)}"
     }
 

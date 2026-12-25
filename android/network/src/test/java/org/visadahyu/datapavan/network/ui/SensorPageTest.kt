@@ -61,7 +61,7 @@ class SensorPageTest {
 
     private fun use(
         start: SeenUse.Side?, end: SeenUse.Side?, inferred: Inferred = events(app(recorder, Reason.IN_USE)), number: Long = 1, camera: String? = null, source: Int = 1,
-        running: Boolean = false, pieces: Int = 1, during: SeenUse.During = SeenUse.During.NO, silence: Silence = Silence.NEVER, silencedMs: Long? = 0,
+        running: Boolean = false, pieces: Int? = 1, during: SeenUse.During = SeenUse.During.NO, silence: Silence = Silence.NEVER, silencedMs: Long? = 0,
     ) = SeenUse(
         number, if (camera == null) SensorKind.MICROPHONE else SensorKind.CAMERA, source.takeIf { camera == null }, camera, start, end, running, pieces, during,
         silence.takeIf { camera == null }, silencedMs.takeIf { camera == null }, inferred,
@@ -283,6 +283,13 @@ class SensorPageTest {
         card(use(start, end, pieces = 43)).let { assertTrue("$it", "As it began:" !in it && "As it began, or later in it:" in it) }
         val day = kept(keptView(listOf(session("2026-12-22T10:00:00", "2026-12-22T10:20:00"))))
         assertTrue("a day kept does not know how many they were", "As it began:" !in day && "As it began, or later in it:" in day)
+    }
+
+    /** Of a use in several pieces that lost an edge no number is told, and still that its apps are of all of them. */
+    @Test
+    fun aUseThatLostAnEdgeDoesNotSayOfHowManyPiecesItIs() {
+        val lines = card(use(side("2026-12-22T23:00:00"), null, pieces = null, silence = Silence.PARTLY, silencedMs = null))
+        assertTrue("$lines", lines.none { "one after another" in it } && "As it began, or later in it:" in lines && "Android gave the app silence for part of that time." in lines)
     }
 
     /** In use already as the log began or was cleared: nothing is said of how it began, which Datapavan did not see. */
