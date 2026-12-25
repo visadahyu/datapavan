@@ -548,14 +548,34 @@ open_lock() {
     done
     return 1
 }
-# "Now" for the lab's app $2 alone, in the folder $1; behind the lock's code but for the first reading, which is without the profile.
+# "Now" for the lab's app $2 alone, in the folder $1. The screen is left first, and seen left: in run 51829321553 it was started
+# again 0.2 s after Home, before it had stopped, so the lock rightly asked for no code and the reading waited for its field. So the
+# lock is answered where it asks, and "Now" itself says that it is open; under the profile ($1 is not "now") the first field must come.
 read_now() {
+    local asked=""
     ad shell input keyevent KEYCODE_HOME
-    ad shell am start -n "$ADVANCED/$NETWORK_SCREEN" --activity-clear-top --ez now true --es now_package "$LAB.$2" >/dev/null
-    sleep 5
-    [ "$1" = now ] || open_lock || { say "the lock did not take its code"; return 1; }
-    read_down "$PAGES/$1-$2" "What this view cannot see"
+    sleep 3
+    ad shell am start -f 0x10008000 -n "$ADVANCED/$NETWORK_SCREEN" --ez now true --es now_package "$LAB.$2" >/dev/null
+    for _ in $(seq 1 10); do
+        sleep 2
+        ui_dump "$PAGES/tap.xml" || continue
+        if grep -qF 'resource-id="now"' "$PAGES/tap.xml"; then
+            [ "$1" = now ] || [ -n "$asked" ] || { say "\"Now\" opened under the profile and asked for no code"; keep_tap "$1-$2"; return 1; }
+            sleep 3
+            read_down "$PAGES/$1-$2" "What this view cannot see"
+            return
+        fi
+        if grep -qE 'resource-id="lock-(set-)?code"' "$PAGES/tap.xml"; then
+            asked=yes
+            open_lock || { say "the lock did not take its code"; keep_tap "$1-$2"; return 1; }
+        fi
+    done
+    say "\"Now\" did not open"
+    keep_tap "$1-$2"
+    return 1
 }
+# The screen as it stood at a failure, beside the pages.
+keep_tap() { cp "$PAGES/tap.xml" "$PAGES/failed-$1.xml" 2>/dev/null || true; }
 # The audit's page of the fixture that declares the push services' components, in the edition $2 ($1 its package), its section "Network" opened.
 read_audit() {
     local at="" n

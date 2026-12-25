@@ -60,6 +60,7 @@ class Device:
         self.exempt, self.log, self.files, self.number, self.refusals = set(), [], {}, 0, 1
         self.whole, self.visiting = False, None
         self.page, self.profile, self.cleared = None, False, None  # What is on the screen; and under the profile, since when it counts.
+        self.left = 0  # When Home was pressed last.
         self.code, self.open, self.typed, self.field = None, False, {}, ""  # The lock's code, once set; whether it is open; what is typed where.
         self.begun, self.flows, self.context = clock(), [], ssl.create_default_context(cafile=pem)
         self.context.check_hostname = False
@@ -162,6 +163,9 @@ class Device:
         return "  log-retention 30 set" if "log-retention" in line else "  log-flushed"
 
     def shown(self, page):
+        # A screen started again within the second after Home never stopped, and its lock is as it was (run 51829321553).
+        if clock() - self.left >= 1000:
+            self.open = False
         self.page = page
         return self.did("page " + " ".join(page))
 
@@ -187,7 +191,7 @@ class Device:
         elif self.page:
             edition = "advanced" if self.page[1].endswith("advanced") else "basic"
             lines = [f"{LAB}.pushes", "Network"] + (["Push messages and battery", pages.BUILT, pages.OWN[edition], pages.BATTERY] if self.page[-1] == "open" else [])
-        return [(line, "") for line in lines]
+        return [(line, "now" if line == "Now" else "") for line in lines]
 
     def tapped(self, x, y):
         text, self.field = self.on_screen()[int(y) // 90]
@@ -220,8 +224,10 @@ class Device:
             if code in ("KEYCODE_SLEEP", "KEYCODE_WAKEUP"):
                 self.screen = code == "KEYCODE_WAKEUP"
                 self.cleared = clock() if self.profile else None
-            if code in ("KEYCODE_SLEEP", "KEYCODE_HOME"):
+            if code == "KEYCODE_SLEEP":
                 self.open = False
+            if code == "KEYCODE_HOME":
+                self.left = clock()  # The lock closes once the screen has stopped, not with the key: see `shown`.
             if code == "KEYCODE_HOME" and self.visiting:
                 self.visit(self.visiting, "left")
             self.did(f"key {code}")
