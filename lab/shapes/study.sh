@@ -331,19 +331,20 @@ play() {
         while [ "$k" -lt "${#acts[@]}" ] && [ $((${acts[$k]%%$'\t'*} / 1000)) -le "$now" ]; do
             act "$name" "${acts[$k]#*$'\t'}" || { WHY="not kept: ${acts[$k]#*$'\t'} was not done"; ! needs mumla || keep_screen "$name"; return 1; }
             # Behind another, Mumla comes to the front to be tapped, and goes again.
-            case ${acts[$k]#*$'\t'} in mumla-near) near=yes ;; mumla-on*) near='' ;; esac
+            # Ended while it was in front, it leaves the phone to whatever was behind it, and nobody else is asked to stand there (the look of 2026-12-25).
+            case ${acts[$k]#*$'\t'} in mumla-near) near=yes ;; mumla-on*) near='' ;; mumla-off) [ "$last" != mumla ] || last='' ;; esac
             k=$((k + 1))
         done
         # An act that is due comes first: a look takes a moment.
         if [ $((now - listened)) -ge $((LISTEN_EVERY * 1000)) ] && { [ "$k" -ge "${#acts[@]}" ] || [ $((${acts[$k]%%$'\t'*} / 1000 - now)) -gt 1500 ]; }; then
             silent || return 1
             [ ! -s "${STOP_FILE:-/dev/null}" ] || { HALT="the study stopped"; WHY="not kept: $HALT"; return 1; }
-            [ -n "$near" ] || in_front "$last" || { WHY="not kept: $last is no longer in front; $(instead)"; return 1; }
+            [ -n "$near" ] || [ -z "$last" ] || in_front "$last" || { WHY="not kept: $last is no longer in front; $(instead)"; return 1; }
             listened=$now
         fi
         sleep 0.2
     done
-    in_front "$last" || { WHY="not kept: $last is no longer in front; $(instead)"; return 1; }
+    [ -z "$last" ] || in_front "$last" || { WHY="not kept: $last is no longer in front; $(instead)"; return 1; }
     while IFS=$'\t' read -r letter _ _ _ played <&6; do
         [ "$played" != yes ] || says "session whole: $name.$letter" "$lines" 60 || { WHY+=${SAID:+": $SAID"}; return 1; }
     done 6< <(apps_of "$name")

@@ -377,6 +377,9 @@ def stopped(package):
             os.remove(os.path.join(STATE, "walks"))
     if package == MUMLA:
         screen(mumla=None)
+        # What was behind it is in front again, as on Android 14 (2026-12-25).
+        if screen()["front"].startswith(MUMLA):
+            screen(front="org.visadahyu.datapavan.advanced/org.visadahyu.datapavan.network.MainActivity")
         path = os.path.join(STATE, "mumla-records")
         if os.path.exists(path):
             with open(path, encoding="ascii") as f:
