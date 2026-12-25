@@ -445,11 +445,23 @@ tap_text "Network" || fail "no network section on the app's page"
 tap_text "See what this app sends now" || fail "the app's page does not offer \"Now\""
 within 15 screen_has "Showing one app." || fail "\"Now\" did not open for one app"
 adb_again shell cat "$DUMP" >"$SCREENS/one.xml" || fail "the emulator stopped answering adb on \"Now\" for one app"
-grep -qx row <<<"$(python3 -I "$ROOT/scripts/now-screen.py" "$SCREENS/one.xml" "$page")" || fail "\"Now\" opened from the app's page does not show $page"
+# The app's row stands under the screen's facts, its sensors and its choices, and began below the screen's edge once the
+# microphone and the cameras had their section there (0.3.0's three branches, CI run 51827754769). So the list is read on,
+# as network_now does: dragged, not flung, and read with its top as one, where the two dumps share a line.
+one=("$SCREENS/one.xml")
+read_one() { python3 -I "$ROOT/scripts/now-screen.py" "${one[@]}" "$1"; }
+for more in 1 2; do
+    grep -qx row <<<"$(read_one "$page")" && break
+    drag_up
+    dump_screen && adb_again shell cat "$DUMP" >"$SCREENS/one.more$more.xml" || fail "\"Now\" for one app could not be read on"
+    one+=("$SCREENS/one.more$more.xml")
+done
+grep -q '^gap ' <<<"$(read_one "$page")" && fail "\"Now\" for one app moved past lines that no dump shows"
+grep -qx row <<<"$(read_one "$page")" || fail "\"Now\" opened from the app's page does not show $page"
 # And no other app: the other workload apps sent in this run too (review c1, screens, m6).
 for other in "$SCREEN_APP" "$BACKGROUND_APP" "$NOTICE_APP"; do
     [ "$other" = "$page" ] && continue
-    grep -qx no-row <<<"$(python3 -I "$ROOT/scripts/now-screen.py" "$SCREENS/one.xml" "$other")" ||
+    grep -qx no-row <<<"$(read_one "$other")" ||
         fail "\"Now\" opened for $page shows $other too"
 done
 echo "ok: the audit's page of $page opens \"Now\" for that app"
