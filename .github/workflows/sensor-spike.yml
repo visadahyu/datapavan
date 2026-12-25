@@ -3,8 +3,10 @@
 # lab/sensor-log/run.sh runs the scripted sessions on an emulator of each Android version the spike names that holds up
 # on GitHub's runners, 10, 11, 12, 14, 15 and 16 (17's below), a job each, and keeps each run's files (the fixture's
 # lines, the network part's observer's dump, the engine's trace, the emulator's log, the check's tables) as an artifact.
-# It changes nothing CI runs: ci.yml and its scope rule are not touched, and this workflow runs only on pushes to the
-# branches below that change what it runs, or by hand.
+# It changes nothing CI runs: ci.yml and its scope rule are not touched. A push starts nothing by itself: this workflow runs by
+# hand, `gh workflow run sensor-spike.yml --ref bh2-screens -f android=all`, or by a push to a branch below whose last commit's
+# message has a line "Sensor-versions: 14", those versions alone (lab/sensor-log/check.py --matrix): a changed check is
+# tried on one version before six.
 #
 # Each version's system image is pinned by lab/sensor-log/emulator-images.tsv (CI's rows, and Android 11's and 16's) and
 # fetched before the emulator runner with tries of its own (scripts/emulator-image.sh install), as ci.yml's "The system
@@ -29,16 +31,26 @@ on:
       - "scripts/emulator-image.sh"
       - "scripts/emulator-stop.sh"
   workflow_dispatch:
+    inputs:
+      android:
+        description: The Android version to run alone, or all
+        type: choice
+        default: all
+        options: [all, "10", "11", "12", "14", "15", "16"]
 
 permissions:
   contents: read
 
+# A push that starts nothing is a group of its own, so that it ends no run under way.
 concurrency:
-  group: sensor-spike-${{ github.ref }}
+  group: sensor-spike-${{ github.ref }}-${{ (github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Sensor-versions:')) && 'runs' || github.run_id }}
   cancel-in-progress: true
 
 jobs:
   build:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, 'Sensor-versions:')
+    outputs:
+      versions: ${{ steps.versions.outputs.versions }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -49,6 +61,16 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
+
+      # Before the build, so that a version it does not know stops the run at once.
+      - name: The versions to run
+        id: versions
+        env:
+          ASKED: ${{ inputs.android }}
+          MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          versions=$(printf '%s\n' "$MESSAGE" | python3 -I lab/sensor-log/check.py --matrix "$ASKED")
+          echo "versions=$versions" | tee -a "$GITHUB_OUTPUT"
 
       - name: Validate the Gradle wrapper jar against the official checksum
         run: |
@@ -133,7 +155,7 @@ jobs:
           retention-days: 7
 
   emulator:
-    name: Android ${{ matrix.android }}${{ matrix.suffix }}
+    name: Android ${{ matrix.android }}
     needs: build
     runs-on: ubuntu-24.04
     # The cases, then the screen, read at nine stages (run.sh, read_pages).
@@ -141,19 +163,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { android: "10", api: "29", gpu: swiftshader_indirect, emulator: "16970787", disk: "", suffix: "" }
-          - { android: "11", api: "30", gpu: swiftshader_indirect, emulator: "16970787", disk: "", suffix: "" }
-          - { android: "12", api: "31", gpu: swiftshader_indirect, emulator: "16970787", disk: "", suffix: "" }
-          - { android: "14", api: "34", gpu: swiftshader_indirect, emulator: "16970787", disk: "", suffix: "" }
-          - { android: "15", api: "35", gpu: swiftshader_indirect, emulator: "16970787", disk: "", suffix: "" }
-          - { android: "16", api: "36", gpu: swiftshader_indirect, emulator: "16970787", disk: "", suffix: "" }
-          # Android 17 is not run: in runs 50771873617 and 50792586634, with the newest emulator build and CI's GPU mode,
-          # and with CI's pinned build and the guest's rendering, its SurfaceFlinger aborted ("Assertion failed:
-          # !rcEnc->featureInfo()->hasReadColorBufferDma") and the system server started again behind it, so the package
-          # service refused every install: the same fault that took Android 17 out of CI's versions lane
-          # (docs/ci-flakes.md, 2026-12-17). lab/sensor-log/emulator-images.tsv keeps its pin for the day an emulator
-          # build or image that does not abort brings it back.
+        # Android 17 is not run: in runs 50771873617 and 50792586634, with the newest emulator build and CI's GPU mode,
+        # and with CI's pinned build and the guest's rendering, its SurfaceFlinger aborted ("Assertion failed:
+        # !rcEnc->featureInfo()->hasReadColorBufferDma") and the system server started again behind it, so the package
+        # service refused every install: the same fault that took Android 17 out of CI's versions lane
+        # (docs/ci-flakes.md, 2026-12-17). lab/sensor-log/emulator-images.tsv keeps its pin for the day an emulator
+        # build or image that does not abort brings it back.
+        include: ${{ fromJSON(needs.build.outputs.versions) }}
     env:
       EMULATOR_IMAGES: ${{ github.workspace }}/lab/sensor-log/emulator-images.tsv
       PEER_PORT: "8796"
@@ -207,18 +223,17 @@ jobs:
           api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
-          emulator-build: ${{ matrix.emulator }}
+          emulator-build: "16970787"
           pre-emulator-launch-script: scripts/emulator-image.sh pin ${{ matrix.api }}
           profile: pixel_7
           disable-animations: true
           cores: 4
           ram-size: 4096M
-          disk-size: ${{ matrix.disk }}
-          emulator-options: -no-window -gpu ${{ matrix.gpu }} -audio none -no-boot-anim -camera-back emulated -camera-front emulated -no-snapshot
+          emulator-options: -no-window -gpu swiftshader_indirect -audio none -no-boot-anim -camera-back emulated -camera-front emulated -no-snapshot
           # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's
           # stop is on the run's line, and the step ends with the run's status.
           script: |
-            timeout -k 30 95m lab/sensor-log/run.sh --serial emulator-5554 --out "build/sensor-log/android-${{ matrix.android }}${{ matrix.gpu == 'guest' && '-guest' || '' }}" --peer "10.0.2.2:$PEER_PORT"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+            timeout -k 30 95m lab/sensor-log/run.sh --serial emulator-5554 --out "build/sensor-log/android-${{ matrix.android }}" --peer "10.0.2.2:$PEER_PORT"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
 
       - name: Stop the lab's peer
         if: always()
@@ -231,7 +246,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: sensor-log-android-${{ matrix.android }}${{ matrix.gpu == 'guest' && '-guest' || '' }}
+          name: sensor-log-android-${{ matrix.android }}
           path: build/sensor-log/
           if-no-files-found: warn
           retention-days: 30
