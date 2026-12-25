@@ -522,7 +522,7 @@ if [ "$KIND" != phone-fixture-only ]; then
     start_tunnel || die "the network part's tunnel did not come up"
     say "the tunnel is up"
     # The history the product's log is held to (check.py, criterion 6): an emulator's alone, since a phone's is its user's.
-    [ "$KIND" != emulator ] || net log-retention 30 | grep -q '^log-retention 30 set$' || die "the log did not take its retention"
+    [ "$KIND" != emulator ] || grep -q '^log-retention 30 set$' <<<"$(net log-retention 30)" || die "the log did not take its retention"
     # Only the commands' own lines: the rest of the service's dump names the phone's networks and other apps' UIDs.
     if [ "$KIND" = phone-calls ]; then
         # Room for a run of calls (the engine's most, 1048576 events, 24 MiB): the trace is drained after each call too.
@@ -1155,6 +1155,7 @@ ui_dump() { # $1 the file the screen's dump goes to
         ! grep -q '</hierarchy>' "$1" || return 0
         sleep 1
     done
+    say "the screen gave no dump, five times"
     return 1
 }
 ui_at() { # $1 a dump, $2 a tag: where its element is, if it is on the screen
@@ -1177,26 +1178,42 @@ ui_down() {
 }
 # How many of those a page may be long: after the cases "Microphone" has some 45 cards of half a screen and more each.
 UI_MOST=120
-ui_tap() { # $1 a tag, looked for down the screen
-    local at
+# Whether the dump $1 is a screen of Datapavan's. Another in front is told at once, not swiped through: in the first run on an emulator
+# (51775421164) the launcher was, and each stage went down its list of apps for eight minutes.
+ours() {
+    ! grep -qF "package=\"$ADVANCED\"" "$1" || return 0
+    say "Datapavan is not in front ($2): $(ad shell dumpsys activity activities 2>/dev/null | tr -d '\r' | sed -n 's/^ *\(topResumedActivity\|mResumedActivity\)[=:] *//p' | head -n 1)"
+    return 1
+}
+# Looks down the screen, to its end at most, for what the command given finds in a dump (its place, "X Y"), and taps it. $1 says what.
+tap_found() {
+    local what=$1 at last= now dump="$PRODUCT/pages/tap.xml"
+    shift
     for _ in $(seq 1 "$UI_MOST"); do
-        ui_dump "$PRODUCT/pages/tap.xml" || return 1
-        at=$(ui_at "$PRODUCT/pages/tap.xml" "$1")
+        ui_dump "$dump" && ours "$dump" "$what" || return 1
+        at=$("$@" "$dump")
         if [ -n "$at" ]; then
+            # shellcheck disable=SC2086 # two numbers
             ad shell input tap $at
             sleep 2
             return 0
         fi
+        now=$(md5sum <"$dump")
+        [ "$last" != "$now" ] || break
+        last=$now
         ui_down
     done
-    say "no $1 on the screen"
+    say "no $what on the screen"
     return 1
 }
+tag_in() { ui_at "$2" "$1"; }
+app_in() { python3 -I "$HERE/check_pages.py" --app-at "$2" "$1"; }
+ui_tap() { tap_found "$1" tag_in "$1"; } # $1 a tag
 read_down() { # $1 the folder of the screen's dumps, from where it stands to its end, or $2 a text after which no more is wanted
     local n last=
     mkdir -p "$1"
     for n in $(seq -w 0 "$UI_MOST"); do
-        ui_dump "$1/$n.xml" || return 1
+        ui_dump "$1/$n.xml" && ours "$1/$n.xml" "${1#"$PRODUCT/pages/"}" || return 1
         [ "$last" != "$(md5sum <"$1/$n.xml")" ] || { rm -f "$1/$n.xml"; return 0; }
         [ -z "${2:-}" ] || ! grep -qF "text=\"$2\"" "$1/$n.xml" || return 0
         last=$(md5sum <"$1/$n.xml")
@@ -1205,11 +1222,23 @@ read_down() { # $1 the folder of the screen's dumps, from where it stands to its
     say "$1 did not end within $UI_MOST swipes"
     return 1
 }
+# "Now" opened anew through the network part's screen, which debug builds export: NowActivity itself is not exported, and Android
+# refuses it to adb's shell. Its own tag is waited for; then a moment more, since its sections come as they are read.
 open_now() {
+    local said
     ad shell am force-stop com.android.settings
     ad shell input keyevent KEYCODE_HOME
-    ad shell am start -W -f 0x10008000 -n "$ADVANCED/org.visadahyu.datapavan.network.NowActivity" --ez screenshots_for_tests true >/dev/null
-    sleep 4
+    said=$(ad shell am start -n "$ADVANCED/$NETWORK_SCREEN" --activity-clear-top --ez now true --ez screenshots_for_tests true 2>&1 | tr -d '\r' | paste -sd ' ') || true
+    for _ in $(seq 1 10); do
+        sleep 2
+        if ui_dump "$PRODUCT/pages/tap.xml" && grep -qF 'resource-id="now"' "$PRODUCT/pages/tap.xml"; then
+            sleep 3
+            return 0
+        fi
+    done
+    say "\"Now\" did not open ($said)"
+    ours "$PRODUCT/pages/tap.xml" "\"Now\"" || true
+    return 1
 }
 # How far on the lab has set the log's clock (`sensor-ahead`): what it logs since then has that clock's times, the fixture's log the phone's.
 AHEAD=0
@@ -1220,30 +1249,23 @@ ahead_by() { # $1 ms more
     AHEAD=$now
 }
 # The stage $1: the log's dump, "Now", each page, and the dump again. "Now" is paused first, since its rows change each second, and
-# read to the end of the sensors' section.
+# read to the end of the sensors' section. A screen that was not read whole does not keep the others from being read.
 pages_of() {
-    local at="$PRODUCT/pages/$1" page
+    local at="$PRODUCT/pages/$1" page whole=0
     mkdir -p "$at"
     echo "$AHEAD" >"$at/ahead.txt"
     net sensor-log >"$at/before.txt"
-    open_now
-    ui_tap now-pause
-    read_down "$at/now" "Show traffic of"
+    open_now && ui_tap now-pause && read_down "$at/now" "Show traffic of" || whole=1
     for page in microphone cameras; do
-        open_now
-        ui_tap "now-$page"
-        read_down "$at/$page"
+        open_now && ui_tap "now-$page" && read_down "$at/$page" || whole=1
     done
     net sensor-log >"$at/after.txt"
+    return "$whole"
 }
 kept_pages() {
-    net sensor-made-day | grep -q '^sensor-made-day ' || { say "no made-up day was sealed"; return 1; }
-    open_now
-    ui_tap now-microphone
-    # Each of these brings the page to the day it asks for: the made-up one is two days ago.
-    ui_tap sensor-see-days
-    ui_tap sensor-earlier
-    ui_tap sensor-earlier
+    grep -q '^sensor-made-day ' <<<"$(net sensor-made-day)" || { say "no made-up day was sealed"; return 1; }
+    # Each of the last three brings the page to the day it asks for: the made-up one is two days ago.
+    open_now && ui_tap now-microphone && ui_tap sensor-see-days && ui_tap sensor-earlier && ui_tap sensor-earlier || return 1
     read_down "$PRODUCT/pages/kept/microphone"
 }
 # A recorder in ninety pieces of a second, the screen off: one use, whatever the bound of the pieces.
@@ -1258,7 +1280,7 @@ pieces_pages() {
 # The fixture in another profile of the phone's user records: its use is on the page, and the lists, which know this user's apps
 # alone, name no fixture for it. By now the fixture of this user has not been on the screen for longer than an app just left is told.
 work_pages() {
-    local user permission RUN="$RUN-work"
+    local user permission whole=0 RUN="$RUN-work"
     sleep 125
     user=$(ad shell pm create-user --profileOf 0 --managed sensor-lab | tr -d '\r' | sed -n 's/.*created user id \([0-9]*\).*/\1/p')
     [ -n "$user" ] || { say "Android made no other profile"; return 1; }
@@ -1271,36 +1293,28 @@ work_pages() {
     ad shell am start --user "$user" -n "$FIX/$ACT" --es run "$RUN" --es case work --es do mic --es seconds 6 >/dev/null
     wait_done work 1 30 || true
     home
-    pages_of work || true
+    pages_of work || whole=1
     ad shell pm remove-user "$user" >/dev/null
+    return "$whole"
 }
 # The history of an app left out of the VPN, opened from a list as any app of one: it says so, over a day with no connections.
 left_out_pages() {
-    local at
-    net left-out-set "$FIX" on now | grep -q '^left-out-set ' || { say "the fixture was not left out"; return 1; }
+    local whole=0
+    grep -q '^left-out-set ' <<<"$(net left-out-set "$FIX" on now)" || { say "the fixture was not left out"; return 1; }
     sleep 5
-    open_now
-    ui_tap now-microphone
-    for _ in $(seq 1 "$UI_MOST"); do
-        ui_dump "$PRODUCT/pages/tap.xml" || return 1
-        at=$(python3 -I "$HERE/check_pages.py" --app-at "$PRODUCT/pages/tap.xml" "$FIX")
-        [ -z "$at" ] || break
-        ui_down
-    done
-    [ -n "$at" ] || { say "no list names the fixture"; return 1; }
-    ad shell input tap $at
-    sleep 3
-    read_down "$PRODUCT/pages/left/history"
+    open_now && ui_tap now-microphone && tap_found "app of the fixture's in a list" app_in "$FIX" && sleep 1 &&
+        read_down "$PRODUCT/pages/left/history" || whole=1
     net left-out-set "$FIX" off now >/dev/null
     sleep 5
+    return "$whole"
 }
 profile_pages() {
-    local at="$PRODUCT/pages/profile"
+    local at="$PRODUCT/pages/profile" whole=0
     # A run of its own in the fixture's log: the criteria on the cases know nothing of these three.
     local RUN="$RUN-profile"
     mkdir -p "$at"
     ad shell run-as "$ADVANCED" sh -c "'printf on > /data/data/$ADVANCED/no_backup/profile'"
-    net profile-apply | grep -q 'profile-applied true' || { say "the profile was not applied"; return 1; }
+    grep -q 'profile-applied true' <<<"$(net profile-apply)" || { say "the profile was not applied"; return 1; }
     screen_on
     home
     fgs profile-on mic --es seconds 5
@@ -1314,10 +1328,11 @@ profile_pages() {
     screen_on
     echo "screen-on $(device_ms)" >"$at/marks.txt"
     sleep 3
-    pages_of profile
+    pages_of profile || whole=1
     send "$FIX" "-" --es cmd stop || true
     ad shell run-as "$ADVANCED" sh -c "'printf off > /data/data/$ADVANCED/no_backup/profile'"
     net profile-apply >/dev/null
+    return "$whole"
 }
 read_pages() {
     [ "$KIND" = emulator ] && [ "$PAGES_LEFT" = 1 ] || return 0
