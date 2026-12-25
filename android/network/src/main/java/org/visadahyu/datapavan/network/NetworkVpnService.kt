@@ -3105,7 +3105,10 @@ class NetworkVpnService : VpnService() {
             }
             val stretches = Stretches.told.value
             writer.println("stretches ${stretches.stretches.size + stretches.dropped}")
-            for (one in stretches.stretches) writer.println("stretch ${one.why.name.lowercase()} ${one.lasted ?: "-"}")
+            // Each with when it began, by the phone's clock, for the check to lay beside what an app saw; and whether a setup again
+            // is still looked at, whose stretch is then not told yet.
+            for (one in stretches.stretches) writer.println("stretch ${one.why.name.lowercase()} ${one.lasted ?: "-"} ${one.at ?: "-"}")
+            writer.println("stretch-watched ${if (gaps.watched) "yes" else "no"}")
             // W6's DNS spike (docs/spikes/2026-11-shared-dns-cache.md): answers with a time to live of 0.
             val uncached = args.orEmpty().indexOf("dns-uncached").takeIf { it >= 0 }?.let { args?.getOrNull(it + 1) }
             when (uncached) {

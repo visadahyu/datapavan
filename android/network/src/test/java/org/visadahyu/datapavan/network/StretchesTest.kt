@@ -134,17 +134,20 @@ class StretchesTest {
         val clock = AtomicLong()
         val said = java.util.concurrent.LinkedBlockingQueue<Triple<Why, Long, Long>>()
         val gaps = GapThread(inside::get, { clock.addAndGet(100) }) { why, since, lasted -> said.put(Triple(why, since, lasted)) }
+        assertFalse(gaps.watched)
         gaps.begin(Why.LIST)
         inside.set(false)
         Thread.sleep(30)
         // A second setup before the first was over: one stretch, not two.
         gaps.begin(Why.ADDRESSES)
         gaps.made()
+        assertTrue("told of nothing yet: the dump says so", gaps.watched)
         inside.set(true)
         gaps.made()
         val one = said.poll(5, TimeUnit.SECONDS)
         assertTrue("a gap was seen: $one", one != null && one.first == Why.LIST && one.third > 0)
         assertNull("and said once", said.poll(200, TimeUnit.MILLISECONDS))
+        assertFalse(gaps.watched)
 
         val looked = CountDownLatch(3)
         val back = AtomicBoolean(false)

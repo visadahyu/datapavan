@@ -99,7 +99,7 @@ def said(phone, package, *words):
     """The network part's account of itself: its setups, how the last went, and its routes."""
     dump = phone.shell(" ".join(("dumpsys activity service", f"{package}/{SERVICE}", *words)))
     found = {k: re.search(p, dump, re.M) for k, p in (("setups", r"^ *setups kept (\d+) anew (\d+)$"), ("routes", r"^ *routes (\w+)$"),
-                                                      ("running", r"^ *running (\w+)$"), ("away", r"^ *stretch \w+ (\d+|-)$"))}
+                                                      ("running", r"^ *running (\w+)$"), ("away", r"^ *stretch \w+ (\d+|-)(?: \d+| -)?$"))}
     return {k: m.groups() if m else None for k, m in found.items()}
 
 
@@ -189,7 +189,7 @@ class MadeUp:
                     self.log.append(f"         {time.time():.3f}   381   407 I Netd    : Destroyed 4 sockets on {address} in 585us")
             self.cut.set()
         if command.startswith("dumpsys"):
-            return f"SERVICE x\r\n    running {str(self.running).lower()}\r\n    setups kept {self.setups[0]} anew {self.setups[1]}\r\n    routes whole\r\n    stretch set_up 14\r\n    stretch update 900\r\n".replace("\r", "")
+            return f"SERVICE x\r\n    running {str(self.running).lower()}\r\n    setups kept {self.setups[0]} anew {self.setups[1]}\r\n    routes whole\r\n    stretch set_up 14 1700000000000\r\n    stretch update 900 -\r\n    stretch-watched no\r\n".replace("\r", "")
         if command.startswith("logcat"):
             return "\n".join([" 5.000 1 2 I Netd    : Destroyed 9 sockets on 10.1.10.1 in 5us", "    1.0 1 2 I Netd : Destroyed 0 sockets on 10.1.10.1"] + self.log)
         return f"{time.time():.3f}\n" if command.startswith("date") else "11\n"
