@@ -74,13 +74,14 @@ set_luanti() {
         root chmod -R u+rwX,g+rwXs,o-rwx "$LUANTI_FILES"
 }
 # Our server alone. An empty address is asked nothing (serverlistmgr.lua, dlg_version_info.lua). The menu opens on the tab that joins, with the server and the name
-# filled in, and a name that is new is made at the same button. The key for walking on has the name that this version writes: an older one brings a question at the
-# start (dlg_rebind_keys.lua). It sends its place by the picture's frames, ten a second only at rates like 60 and 30 of them (the survey of open programs'
+# filled in, and a name that is new is made at the same button. It walks on by itself from the moment it is in the game, by the setting that the key for walking on
+# turns over (localplayer.cpp and game.cpp at 5.18.1): the key itself, pressed as the next app came to the front, was thrown away with all others, and the game stood
+# still for a whole session, one packet a second in the place of ten (the trial of 2026-12-25). It sends its place by the picture's frames, ten a second only at rates like 60 and 30 of them (the survey of open programs'
 # sources, client.cpp at 5.18.1): 30, whether it is in front or not.
 luanti_settings() {
     printf '%s = %s\n' name lab address "$HOST" remote_port "$LUANTI_PORT" maintab_LAST online enable_split_login_register false serverlist_url '' update_information_url '' \
         contentdb_url '' send_pre_v25_init false enable_sound false viewing_range 20 fps_max 30 fps_max_unfocused 30 pause_on_lost_focus false autojump true \
-        keymap_autoforward SYSTEM_SCANCODE_9
+        continuous_forward true
 }
 
 # ---- The servers.
@@ -218,9 +219,8 @@ join_luanti() {
         ! served luanti 'joins game' 0 6 || break
     done
     grep -q 'joins game' "$W/servers/luanti.log" || return 1
-    # The world is there; F walks on until it is pressed again.
+    # The world comes, and it walks (luanti_settings), before another app is put in front of it.
     sleep "$MENU"
-    a shell input keyevent KEYCODE_F
 }
 MENU=5
 [ -z "$FAKE" ] || MENU=1

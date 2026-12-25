@@ -307,6 +307,8 @@ def screen(**now):
         with open(path, "w", encoding="ascii") as f:
             json.dump({**old, **now}, f)
         if "front" in now:
+            if now["front"] != old["front"]:
+                open(os.path.join(STATE, "between"), "w").close()
             with open(os.path.join(STATE, "front"), "w", encoding="ascii") as f:
                 f.write(now["front"] + "\n")
     return {**old, **now}
@@ -364,8 +366,8 @@ def at_the_screen(line):
         if 1716 <= x <= 1971 and 793 <= y <= 867:
             screen(luanti="in")
             runs(LUANTI, PEER + 4)
-    elif "KEYCODE_F" in line and now["luanti"] == "in" and now["front"].startswith(LUANTI) and not flag("luanti-idles"):
-        open(os.path.join(STATE, "walks"), "w").close()
+            if has(f"/data/media/0/Android/data/{LUANTI}/files/Minetest/minetest.conf", "continuous_forward = true") and not flag("luanti-idles"):
+                open(os.path.join(STATE, "walks"), "w").close()
 
 
 def stopped(package):
@@ -393,16 +395,20 @@ def activities():
     """Android's list of activities, long and in two pieces, with the line that is asked for among its first. So it is on a real one: of 80 such lists that this
     project's checks kept from emulators of Android 10 and later in December 2026 (scripts/adb-ui.sh, `activities.txt`) that line begins 190 to 5,100 bytes
     from the top, and 1,300 to 45,000 bytes come after it. What reads them has gone once it has its line, and then adb ends by SIGPIPE. The form of the
-    lines is theirs too: Android 13 and later say topResumedActivity=, those before mResumedActivity:, and it is not there while the phone is locked."""
+    lines is theirs too: Android 13 and later say topResumedActivity=, those before mResumedActivity:, and it is not there while the phone is locked, nor
+    for a moment between two apps: here the first list after one of the two programs came to the front, or went, has none."""
     signal.signal(signal.SIGPIPE, signal.SIG_DFL)
     with open(os.path.join(STATE, "front"), encoding="ascii") as f:
         front = f.read().strip()
+    between = flag("between")
+    if between:
+        os.remove(os.path.join(STATE, "between"))
     record = f"ActivityRecord{{98e26ce u0 {front if '/' in front else front + '/org.visadahyu.lab.shapesapp.ShapesRecorderActivity'} t22}}"
     out = ["ACTIVITY MANAGER ACTIVITIES (dumpsys activity activities)", "Display #0 (activities from top to bottom):",
            "  * Task{bedf1c #22 type=standard U=0 visible=true visibleRequested=true mode=fullscreen translucent=false sz=1}", "    isSleeping=false"]
     if flag("covered"):  # something else is there in the app's place
         record = "ActivityRecord{4b1d0c5 u0 com.android.settings/.Settings t23}"
-    if not flag("locked"):
+    if not flag("locked") and not between:
         out.append(("    topResumedActivity=" if version() > 32 else "    mResumedActivity: ") + record)
     out += [f"    * Hist  #0: {record}"] + [f"      mOverrideConfig={{1.0 310mcc260mnc [en_US] ldltr sw411dp w411dp h842dp 420dpi nrml long port finger qwerty/v/v -nav/h s.{n}}}" for n in range(300)]
     text = ("\n".join(out) + "\n").encode()

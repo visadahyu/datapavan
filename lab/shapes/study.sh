@@ -276,6 +276,13 @@ read_top() {
 }
 on_top() { read_top && grep -qE "^$1" <<<"$TOP"; }
 in_front() { on_top "${PKG[$1]//./\\.}/"; }
+# The same within a session. Between two apps Android's list names none for a moment, 0.6 s as Mumla went back behind the game (the trial of 2026-12-25): asked again, up to
+# three times a second apart. Another app that it names, or a phone that stays with none, is what it was.
+still_in_front() {
+    ! in_front "$1" || return 0
+    for _ in 1 2 3; do [ "$TOP" = none ] || return 1; sleep 1; ! in_front "$1" || return 0; done
+    return 1
+}
 # What is there in its place, for the ledger.
 instead() { echo "in front: ${TOP:-the phone gave no list}"; }
 ms() { date +%s%3N; }
@@ -339,12 +346,12 @@ play() {
         if [ $((now - listened)) -ge $((LISTEN_EVERY * 1000)) ] && { [ "$k" -ge "${#acts[@]}" ] || [ $((${acts[$k]%%$'\t'*} / 1000 - now)) -gt 1500 ]; }; then
             silent || return 1
             [ ! -s "${STOP_FILE:-/dev/null}" ] || { HALT="the study stopped"; WHY="not kept: $HALT"; return 1; }
-            [ -n "$near" ] || [ -z "$last" ] || in_front "$last" || { WHY="not kept: $last is no longer in front; $(instead)"; return 1; }
+            [ -n "$near" ] || [ -z "$last" ] || still_in_front "$last" || { WHY="not kept: $last is no longer in front; $(instead)"; return 1; }
             listened=$now
         fi
         sleep 0.2
     done
-    [ -z "$last" ] || in_front "$last" || { WHY="not kept: $last is no longer in front; $(instead)"; return 1; }
+    [ -z "$last" ] || still_in_front "$last" || { WHY="not kept: $last is no longer in front; $(instead)"; return 1; }
     while IFS=$'\t' read -r letter _ _ _ played <&6; do
         [ "$played" != yes ] || says "session whole: $name.$letter" "$lines" 60 || { WHY+=${SAID:+": $SAID"}; return 1; }
     done 6< <(apps_of "$name")

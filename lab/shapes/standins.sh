@@ -97,7 +97,7 @@ case "\$*" in
         [ ! -e $T/more.py ] || exec python3 -I -B $T/more.py "\$S" "\$@" ;;
     # The two programs of the microphone's study, and what is done at the screen for them.
     "shell am start "*" se.lublin.mumla/"* | "shell am start "*" net.minetest.minetest/"* | "shell uiautomator"* | "shell input tap"* | \\
-        "shell input keyevent KEYCODE_F" | "shell rm -f /data/local/tmp/"*)
+        "shell rm -f /data/local/tmp/"*)
         exec python3 -I -B $T/more.py "\$S" "\$@" ;;
     "shell am start"*)
         ! once start-fails || { echo "adb: device offline" >&2; exit 1; }
