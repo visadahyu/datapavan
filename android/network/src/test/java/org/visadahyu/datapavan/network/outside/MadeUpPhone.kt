@@ -5,11 +5,12 @@ package org.visadahyu.datapavan.network.outside
  * tells what it last counted, and counts anew at a question only where no app asked it anything for 15 seconds, or by itself as
  * a network changes ([countsAtChanges]). An app's bytes in the tunnel are counted for it beneath; what a service moves for an app
  * is the app's to Android and the service's to the tunnel; and what the tunnel's queue dropped takes a share of what it carried.
+ * With [countsHigh] its kernel is an old one, which counts a fifth more than was sent, in the tunnel as well.
  */
-internal class MadeUpPhone(var countsAtChanges: Boolean = true) {
+internal class MadeUpPhone(var countsAtChanges: Boolean = true, private val countsHigh: Boolean = false) {
     var now = 1_000_000L
     val told = mutableMapOf<Any, Ways?>()
-    val ledger = Ledger(OWN) { stretch, ways -> told[stretch] = ways }.apply { services = setOf(DOWNLOADS) }
+    val ledger = Ledger(OWN, countsHigh) { stretch, ways -> told[stretch] = ways }.apply { services = setOf(DOWNLOADS) }
 
     /** How many readings were made, and whether usage access is there. */
     var readings = 0
@@ -37,13 +38,19 @@ internal class MadeUpPhone(var countsAtChanges: Boolean = true) {
     /** [uid] moves [ways]; in the tunnel as [by], where that is another. Outside where the tunnel is off, or leaves it out. */
     fun move(uid: Int, received: Long, sent: Long, by: Int? = uid) {
         val ways = Ways(received, sent)
-        kernel.merge(mobile to uid, ways, Ways::plus)
+        kernel.merge(mobile to uid, if (countsHigh) Ways(received, sent * 6 / 5) else ways, Ways::plus)
         // An app's SDK sandbox, 10,000 above it, is left out with it.
         if (up && by !in outside.outside && (by == null || by - 10_000 !in outside.outside)) {
             engine.merge(by, ways, Ways::plus)
             placed += sent
             if (interfacesCount) interfaces += sent
         }
+    }
+
+    /** An old connection of [uid]'s receives [bytes] through the tunnel still, though the app is left out of it now. */
+    fun carriedStill(uid: Int, bytes: Long) {
+        kernel.merge(mobile to uid, Ways(bytes, 0), Ways::plus)
+        engine.merge(uid, Ways(bytes, 0), Ways::plus)
     }
 
     /** An app sends [bytes] that the tunnel's queue drops, and Android gives it as much of what was carried for [from]. */
@@ -146,8 +153,18 @@ internal class MadeUpPhone(var countsAtChanges: Boolean = true) {
         ledger.stopped(at, (last - carried).floored())
     }
 
+    /** The tunnel is set up again with the same list, and [meanwhile] is what apps do in the moment without it. */
+    fun setUpAgain(meanwhile: () -> Unit) {
+        ledger.interrupted()
+        up = false
+        meanwhile()
+        up = true
+        changed()
+    }
+
     fun change(leaves: LeftOutside) {
         val at = now
+        ledger.interrupted()
         ledger.edge(at)
         meanwhile()
         outside = leaves

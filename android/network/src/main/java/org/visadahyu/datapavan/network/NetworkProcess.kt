@@ -146,7 +146,7 @@ object NetworkProcess {
             if (!on) NetworkVpnService.screenWentOff()
             // This screen-on's clear is raised only once it has run: "Now" waits meanwhile (review N6).
             screenFlow.value = screenFlow.value.copy(on = on, ons = ons)
-            if (profile) clearScreen(context, off, ons) else raiseCleared(ons)
+            if (profile) clearScreen(context, off, on, ons) else raiseCleared(ons)
             // The summary is read again at screen-on (W9, part 2).
             org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
         }
@@ -165,9 +165,9 @@ object NetworkProcess {
      * screen-on after it, E1); then on the main thread, in that order, the running service hands the engine the choice
      * without them ([NetworkVpnService.handChoice]), the engine forgets the live view, and only then [Screen.cleared]
      * reaches [ons], so that "Now" opens only once the engine holds no earlier choice and no earlier view. A screen-on's
-     * clear queues behind a screen-off's.
+     * clear queues behind a screen-off's. [on] is whether the screen is on now, as it also is where its going off was missed.
      */
-    private fun clearScreen(context: Context, off: Boolean, ons: Int) {
+    private fun clearScreen(context: Context, off: Boolean, on: Boolean, ons: Int) {
         later {
             clearSequence(
                 off,
@@ -175,8 +175,8 @@ object NetworkProcess {
                 handOver = { after -> NetworkVpnService.handChoice(after) },
                 clear = {
                     // What the user did before the screen went off; a stretch while it was off is the phone's own, and stays.
-                    if (off) Stretches.forget()
-                    org.visadahyu.datapavan.network.outside.Outside.clear(context, goesOn = !off, Engine::nativeClearActivity)
+                    if (off) Stretches.forget() else Stretches.forgetMoved()
+                    org.visadahyu.datapavan.network.outside.Outside.clear(context, goesOn = on, Engine::nativeClearActivity)
                     // The chain section's line of a stranger on the tool's port (E9) is the session's, as the view is.
                     NetworkVpnService.forgetStranger()
                 },

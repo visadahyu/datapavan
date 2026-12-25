@@ -112,6 +112,13 @@ internal object Stretches {
         flow.value = Told()
     }
 
+    /** The profile's screen-on: a stretch while the screen was off stays, and what moved in it goes, as all that was counted then does. */
+    @Synchronized
+    fun forgetMoved() {
+        val now = flow.value
+        flow.value = now.copy(stretches = now.stretches.map { if (it.moved != null) it.copy(moved = Moved(null)) else it })
+    }
+
     const val KEPT = 20
 
     /**

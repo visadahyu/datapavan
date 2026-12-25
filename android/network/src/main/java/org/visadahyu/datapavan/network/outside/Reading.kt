@@ -1,5 +1,7 @@
 package org.visadahyu.datapavan.network.outside
 
+import android.os.Build
+
 /** Bytes received and sent. */
 internal data class Ways(val received: Long = 0, val sent: Long = 0) {
     operator fun plus(other: Ways) = Ways(received + other.received, sent + other.sent)
@@ -32,6 +34,18 @@ internal data class Counted(val placed: Long, val apps: Map<Int?, Ways>) {
             return Counted(values[0], apps)
         }
     }
+}
+
+/**
+ * Whether Android here counts sent bytes with `xt_qtaguid`, resent and unsent ones among them: 10 to 29 % high on the lab's
+ * Galaxy A40 (the guided check's spike). A kernel below 4.9 always; on Android 10 and 11 one below 4.14 too, since Android 10 still
+ * counts so on a phone that first came out with Android 8, and Android 11 with a kernel of 4.9 (netd's `bpfloader`). An unknown
+ * version is taken as new.
+ */
+internal fun countsHigh(sdk: Int = Build.VERSION.SDK_INT, kernel: String? = System.getProperty("os.version")): Boolean {
+    val (major, minor) = Regex("""^(\d+)\.(\d+)""").find(kernel.orEmpty())?.destructured ?: return false
+    val below = { a: Int, b: Int -> major.toInt() < a || (major.toInt() == a && minor.toInt() < b) }
+    return below(4, 9) || (sdk <= Build.VERSION_CODES.R && below(4, 14))
 }
 
 /**

@@ -19,6 +19,7 @@ import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.Stretches
 import org.visadahyu.datapavan.network.outside.LeftOutLine
 import org.visadahyu.datapavan.network.outside.Ways
+import org.visadahyu.datapavan.network.outside.countsHigh
 import org.visadahyu.datapavan.ui.isolateLtr
 
 /** The words of what went outside the tunnel (BH4, DESIGN §13.3), as functions the JVM tests hold; what they show is below. */
@@ -27,6 +28,7 @@ internal object OutsideWords {
         COUNTED(R.string.outside_app),
         ABOUT(R.string.outside_app_about),
         BETWEEN(R.string.outside_app_between),
+        BETWEEN_ABOUT(R.string.outside_app_between_about),
         NONE(R.string.outside_app_none),
         WAITS(R.string.outside_app_waits),
     }
@@ -35,7 +37,7 @@ internal object OutsideWords {
     fun app(line: LeftOutLine, high: Boolean): App = when {
         line.most == null -> App.WAITS
         line.most == Ways() -> App.NONE
-        !line.one -> App.BETWEEN
+        !line.one -> if (high) App.BETWEEN_ABOUT else App.BETWEEN
         high -> App.ABOUT
         else -> App.COUNTED
     }
@@ -52,16 +54,18 @@ internal object OutsideWords {
     }
 
     /**
-     * Whether Android here counts sent bytes with `xt_qtaguid`, resent and unsent ones among them: 10 to 29 % high on the lab's
-     * Galaxy A40 (the guided check's spike). A kernel below 4.9 always; on Android 10 and 11 one below 4.14 too, since Android 10 still
-     * counts so on a phone that first came out with Android 8, and Android 11 with a kernel of 4.9 (netd's `bpfloader`). An unknown
-     * version is taken as new.
+     * What an amount said as "at least" is written from: [bytes] with its first three digits alone, since Android's own writing of a size
+     * (`Formatter.formatFileSize`) rounds the rest, up as often as down; two above 900, which it writes as 0.9 and more of the next unit.
      */
-    fun countsHigh(sdk: Int, kernel: String?): Boolean {
-        val (major, minor) = Regex("""^(\d+)\.(\d+)""").find(kernel.orEmpty())?.destructured ?: return false
-        val below = { a: Int, b: Int -> major.toInt() < a || (major.toInt() == a && minor.toInt() < b) }
-        return below(4, 9) || (sdk <= Build.VERSION_CODES.R && below(4, 14))
+    fun atLeast(bytes: Long): Long {
+        var unit = 1L
+        while (bytes / unit >= 1_000) unit *= 10
+        val digits = bytes / unit
+        return (if (digits > 900) digits / 10 * 10 else digits) * unit
     }
+
+    /** Whether the line of the app that [packages] shares its number with is shown in "Now" opened for [only]; every line is without one. */
+    fun shown(line: LeftOutLine, packages: List<String>, only: String?): Boolean = only == null || only in line.packages || only in packages
 
     /** The limits of "Now" about what goes around the VPN: before Android 12 no app is told what a VPN's interface dropped. */
     fun limits(sdk: Int): List<Int> =
@@ -74,7 +78,7 @@ internal object OutsideWords {
  */
 @Composable
 internal fun OutsideApps(view: NowView, onAllowAccess: () -> Unit) {
-    val lines = view.outside.lines.filter { view.only == null || view.only in it.packages }
+    val lines = view.outside.lines.filter { OutsideWords.shown(it, view.names[it.uid]?.packages.orEmpty(), view.only) }
     if (!view.running || lines.isEmpty()) return
     val context = LocalContext.current
     Column(Modifier.testTag("now-outside"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -106,7 +110,7 @@ internal fun OutsideApps(view: NowView, onAllowAccess: () -> Unit) {
 
 @Composable
 private fun outsideText(context: Context, line: LeftOutLine): String {
-    val words = OutsideWords.app(line, OutsideWords.countsHigh(Build.VERSION.SDK_INT, System.getProperty("os.version")))
+    val words = OutsideWords.app(line, countsHigh())
     val from = whenText(context, clockOf(line.from))
     val to = whenText(context, clockOf(line.to ?: line.from))
     val most = line.most ?: Ways()
@@ -115,7 +119,7 @@ private fun outsideText(context: Context, line: LeftOutLine): String {
         OutsideWords.App.NONE -> stringResource(words.text, from, to)
         OutsideWords.App.COUNTED, OutsideWords.App.ABOUT ->
             stringResource(words.text, size(context, most.sent), size(context, most.received), from, to)
-        OutsideWords.App.BETWEEN -> stringResource(
+        OutsideWords.App.BETWEEN, OutsideWords.App.BETWEEN_ABOUT -> stringResource(
             words.text, size(context, line.least.sent), size(context, most.sent),
             size(context, line.least.received), size(context, most.received), from, to,
         )
@@ -130,12 +134,13 @@ private fun clockOf(boot: Long): Long = System.currentTimeMillis() - (SystemCloc
 internal fun StretchMoved(moved: Stretches.Moved?) {
     val words = OutsideWords.stretch(moved) ?: return
     val context = LocalContext.current
-    val ways = moved?.ways ?: Ways()
+    val sent = size(context, OutsideWords.atLeast(moved?.ways?.sent ?: 0))
+    val received = size(context, OutsideWords.atLeast(moved?.ways?.received ?: 0))
     Text(
         when (words) {
-            R.string.now_stretch_moved -> stringResource(words, size(context, ways.sent), size(context, ways.received))
-            R.string.now_stretch_sent -> stringResource(words, size(context, ways.sent))
-            R.string.now_stretch_received -> stringResource(words, size(context, ways.received))
+            R.string.now_stretch_moved -> stringResource(words, sent, received)
+            R.string.now_stretch_sent -> stringResource(words, sent)
+            R.string.now_stretch_received -> stringResource(words, received)
             else -> stringResource(words)
         },
         style = MaterialTheme.typography.bodyMedium,

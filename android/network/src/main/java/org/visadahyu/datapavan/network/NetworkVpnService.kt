@@ -2260,7 +2260,7 @@ class NetworkVpnService : VpnService() {
         )
         // Another list of apps left out, a hold's end among its reasons: what each moves outside is counted from here on.
         val lists = before?.disallowedApps != wanted.disallowedApps
-        val begun = if (lists) org.visadahyu.datapavan.network.outside.Outside.changing(this) else 0
+        val begun = org.visadahyu.datapavan.network.outside.Outside.changing(this, another = lists)
         try {
             setUpAs(before, wanted)
         } finally {

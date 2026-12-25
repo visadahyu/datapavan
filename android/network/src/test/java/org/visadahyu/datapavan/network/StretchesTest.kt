@@ -98,6 +98,17 @@ class StretchesTest {
         assertEquals("one forgotten does not come back", emptyList<Stretch>(), told)
     }
 
+    /** The profile's screen-on: what came of a stretch while the screen was off is counted traffic, and goes with the rest. */
+    @Test
+    fun whatMovedIsForgottenAtTheScreenOnAndItsStretchStays() {
+        Stretches.ended(Why.USER, 1_000)
+        val counted = Stretches.began(2_000)!!
+        Stretches.moved(counted, Stretches.Moved(org.visadahyu.datapavan.network.outside.Ways(5, 6)))
+        Stretches.gap(Why.LIST, 3_000, 70)
+        Stretches.forgetMoved()
+        assertEquals(listOf(Stretch(Why.LIST, 3_000, 70), Stretch(Why.USER, 1_000, 1_000, Stretches.Moved(null))), told)
+    }
+
     @Test
     fun eachStretchHasWordsOfItsOwn() {
         assertEquals("one text for two causes", Why.entries.size, Why.entries.map(::stretchWords).toSet().size)

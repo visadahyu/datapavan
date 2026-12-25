@@ -2,6 +2,7 @@ package org.visadahyu.datapavan.network.outside
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -10,16 +11,35 @@ class ClearsTest {
     private val clears = Clears()
     private val said = mutableListOf<String>()
 
-    private fun say(what: String, at: Int) = clears.since(at) { said += what }
+    private fun say(what: String, at: Int?) = clears.since(at) { said += what }
 
     @Test
     fun aReadingSaysWhatItReadUntilAClear() {
-        val at = clears.now()
+        val at = clears.begin()
         assertTrue(say("before", at))
-        clears.clear(engine = {}, then = { said += "cleared" })
+        clears.done(clears.clear(engine = {}, then = { said += "cleared" }))
         assertFalse("begun before the clear", say("late", at))
-        assertTrue(say("after", clears.now()))
+        assertTrue(say("after", clears.begin()))
         assertEquals(listOf("before", "cleared", "after"), said)
+    }
+
+    /**
+     * The readings' own state is cleared on their thread, a moment after. A reading begun in between, beside an engine that counts from
+     * nought, would be compared with one of before it.
+     */
+    @Test
+    fun noReadingBeginsBetweenAClearAndItsOwnTurnOnTheReadingsThread() {
+        val one = clears.clear(engine = {}, then = {})
+        assertNull(clears.begin())
+        assertFalse(say("between", clears.begin()))
+        // Another came before the first one's turn: that turn is not the last.
+        val two = clears.clear(engine = {}, then = {})
+        clears.done(one)
+        assertNull(clears.begin())
+        clears.done(two)
+        assertTrue(say("after both", clears.begin()))
+        clears.done(one)
+        assertTrue("a turn that comes late takes nothing back", say("still", clears.begin()))
     }
 
     /**
@@ -28,16 +48,15 @@ class ClearsTest {
      */
     @Test
     fun aReadingBegunWhileTheEngineIsClearedSaysNothingEither() {
-        var within = -1
-        val before = clears.now()
+        val before = clears.begin()
         clears.clear(
             engine = {
-                within = clears.now()
+                assertNull("nor does one begin beside the engine's clear", clears.begin())
                 assertFalse("begun before, and read as the engine is cleared", say("across", before))
             },
             then = {},
         )
-        assertFalse("begun beside the engine's clear", say("within", within))
+        assertFalse(say("late", before))
         assertEquals(emptyList<String>(), said)
     }
 }

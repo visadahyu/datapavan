@@ -39,6 +39,9 @@ internal class AndroidCounts(private val engine: () -> Counted) {
         return Reading(began, ended, counts.getValue(WIFI), counts.getValue(MOBILE), mobileFirst, before, after, sent)
     }
 
+    /** Whether Datapavan has usage access: where it has, a [read] without an answer is Android's own failure. */
+    fun allowed(context: Context): Boolean = hasUsageAccess(context)
+
     /** Whether the phone is on mobile data alone, so that its count is the one that grows. */
     private fun onMobile(context: Context): Boolean {
         val connectivity = context.getSystemService(ConnectivityManager::class.java) ?: return false

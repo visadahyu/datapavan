@@ -10,15 +10,17 @@
         BH4 (DESIGN §13.3), in "Now": what went outside the VPN, as Android counted it. Held to ADR 0025's words. Never that nothing
         went outside. Apps left out: under each app's name one of outside_app, outside_app_about (a phone whose Android counts sent
         bytes too high), outside_app_between (Android may have counted here what its own services moved through the VPN),
-        outside_app_none and outside_app_waits. The times are when Android's counts were read.
+        outside_app_between_about (both), outside_app_none and outside_app_waits (nothing is proven yet). The times are when Android's counts were
+        read.
     -->
     <string name="outside_title">Outside Datapavan\'s VPN, by your choice</string>
     <string name="outside_note">You left these apps out. Android counts what they send over Wi-Fi and mobile data. Datapavan does not see where they connect.</string>
     <string name="outside_app">Sent %1$s and received %2$s. Counted from %3$s to %4$s.</string>
     <string name="outside_app_about">Sent about %1$s and received %2$s. Counted from %3$s to %4$s.</string>
     <string name="outside_app_between">Sent between %1$s and %2$s, and received between %3$s and %4$s. Counted from %5$s to %6$s. Android may count downloads it made for this app here too.</string>
+    <string name="outside_app_between_about">Sent between about %1$s and %2$s, and received between %3$s and %4$s. Counted from %5$s to %6$s. Android may count downloads it made for this app here too.</string>
     <string name="outside_app_none">Android counted no traffic from %1$s to %2$s.</string>
-    <string name="outside_app_waits">Android has not counted this app since %1$s.</string>
+    <string name="outside_app_waits">How much this app sent and received since %1$s is not known yet.</string>
     <string name="outside_no_access">Datapavan has no usage access, so it cannot tell how much these apps sent.</string>
     <!-- Under a time without the VPN (now_stretch_...): what all the apps moved in it together. "The apps that Datapavan's VPN
          carries": not those the user left out, which were outside before and after as well. -->

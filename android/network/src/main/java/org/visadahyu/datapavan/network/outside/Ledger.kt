@@ -42,15 +42,22 @@ internal data class LeftOutLine(
  * shares what the network part sent on among the apps in the tunnel by what each handed over: for one app alone, neither is what it
  * moved outside. What the tunnel carried for anybody is taken off the whole. An app left out before or after the stretch is not in
  * it: it is outside with the tunnel on as well.
+ *
+ * **Where Android counts sent bytes too high** ([countsHigh], an old kernel), no stretch says what was sent: it would be more than left,
+ * and a part of what the tunnel carried would be told as outside it.
  */
-internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Unit) {
+internal class Ledger(private val own: Int, private val countsHigh: Boolean = false, private val tell: (Any, Ways?) -> Unit) {
     private class Line(val uid: Int, val packages: List<String>, var at: Long) {
         var base: Base? = null
         var told: LeftOutLine? = null
     }
 
-    /** Where an app's window begins: Android's count of it, when it was read, and what the engine had carried just before. */
-    private class Base(val counts: Ways, val from: Long, val carried: Ways, val services: Ways)
+    /**
+     * Where an app's window begins: Android's count of it, read at [from] and known to hold all from before [through], and what the engine
+     * had carried by then. Not [settled] where the tunnel carried more for the app from [through] on, of which it is not known whether
+     * [counts] has it, as while its last connections in the tunnel end: a later reading is a better beginning.
+     */
+    private class Base(val counts: Ways, val from: Long, val through: Long, val carried: Ways, val services: Ways, var settled: Boolean)
 
     /** A stretch without the tunnel, from [at]; [carried] is what the tunnel still carried from then to its end. */
     private class Stop(val at: Long, val carried: Ways, var outside: Set<Int>) {
@@ -147,14 +154,20 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
     /** What the edge at [at] is to be proven for: nothing, where no stretch waits and no app needs a beginning. */
     private fun settle(at: Long) {
         shownTries = 0
-        if (stop == null && lines.none { it.base == null }) proving = null else if (proving?.at != at) edge(at)
+        if (stop == null && lines.all { it.base?.settled == true }) proving = null else if (proving?.at != at) edge(at)
+    }
+
+    /**
+     * The running tunnel is about to be set up again, in which apps are without it for a moment that is told as a stretch of its own. One
+     * before it that still waits for its sum would have what they move in that moment too: it gets none.
+     */
+    fun interrupted() {
+        if (closes) giveUp()
     }
 
     /** The running tunnel was set up again, which began at [at], with [now] outside. */
     fun changed(at: Long, now: LeftOutside?) {
         if (now != running) {
-            stop?.let { it.outside += now?.outside.orEmpty() }
-            if (now == null) giveUp()
             running = now
             lines = linesOf(now, lines, at)
         }
@@ -221,10 +234,11 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
 
     // --- When to read -------------------------------------------------------------------------------------------------
 
-    /** "Now" came on the screen at [now], or came back to it; null: it left. */
+    /** "Now" came on the screen at [now], or came back to it; null: it left. Where nothing is known it asks at once, as after usage access was given. */
     fun shown(now: Long?) {
         shown = now
         shownTries = 0
+        notBefore = 0
     }
 
     /** When the next reading is due, by the time since the phone started, which may be past; null for none. */
@@ -249,12 +263,15 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
     /** One reading, the next in order. */
     fun read(reading: Reading) {
         val held = proof.take(reading)
+        for (line in lines) readLine(line, reading, held)
         proving?.let { edge ->
             edge.tries++
-            if ((held != null && held.through >= edge.at) || edge.tries >= TRIES) proving = null
+            val proven = held != null && held.through >= edge.at && lines.all { it.base?.settled != false }
+            if (proven || edge.tries >= TRIES) proving = null
         }
+        // With no reading more to come for it, a beginning stands as it is: what the tunnel carried is taken off it all the same.
+        if (proving == null) for (line in lines) line.base?.settled = true
         stop?.let { readStop(it, reading, held) }
-        for (line in lines) readLine(line, reading, held)
         // Until each app left out has an amount since "Now" shows it, the next follows as soon as Android may count anew.
         shown?.let { since -> shownTries = if (lines.all { (it.told?.to ?: 0) >= since }) SHOWN_TRIES else shownTries + 1 }
         if (stop == null && lines.isEmpty() && proving == null) proof.forget()
@@ -271,7 +288,8 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
         val stretch = open.stretch ?: return
         if (held != null && held.through >= until) {
             stop = null
-            tell(stretch, sum(open, reading))
+            // Long after it, as on a phone that slept, the reading has whatever went around the tunnel since.
+            tell(stretch, if (reading.began <= until + END_MS) sum(open, reading) else null)
         } else if (proving == null) {
             stop = null
             tell(stretch, null)
@@ -296,16 +314,17 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
             on - reading.after.placed
         }
         val outside = (counted - open.carried - reading.after.sum() - Ways(0, dropped)).floored()
-        return outside.takeIf { it != Ways() }
+        return (if (countsHigh) outside.copy(sent = 0) else outside).takeIf { it != Ways() }
     }
 
     private fun readLine(line: Line, reading: Reading, held: Proof.Held?) {
         held ?: return
         val base = line.base
-        if (base == null) {
-            if (held.through >= line.at) {
-                line.base = Base(ofApp(line.uid, reading::of), reading.began, ofApp(line.uid, held.counted::of), ofServices(held.counted))
-            }
+        val carried = ofApp(line.uid, reading.after::of)
+        if (base == null || (!base.settled && held.through > base.through)) {
+            if (held.through < line.at) return
+            val before = ofApp(line.uid, held.counted::of)
+            line.base = Base(ofApp(line.uid, reading::of), reading.began, held.through, before, ofServices(held.counted), settled = before == carried)
             return
         }
         val moved = ofApp(line.uid, reading::of) - base.counts
@@ -315,10 +334,12 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
             line.at = reading.began
             return
         }
+        // Nor is there a window yet for a beginning that is not settled: what is held then is of before it was read.
         if (held.through <= base.from) return
-        val most = (moved - (ofApp(line.uid, reading.after::of) - base.carried).floored()).floored()
+        val most = (moved - (carried - base.carried).floored()).floored()
         val least = (most - (ofServices(reading.after) - base.services).floored()).floored()
-        line.told = LeftOutLine(line.uid, line.packages, base.from, held.through, least, most)
+        // Android counted something, all of which the tunnel may have carried: that is no "no traffic", and nothing else is known.
+        line.told = if (most == Ways() && moved != Ways()) null else LeftOutLine(line.uid, line.packages, base.from, held.through, least, most)
     }
 
     /** What [of] says of the app [uid], with its SDK sandbox, whose UID Android leaves out of the VPN with the app's. */
@@ -339,6 +360,9 @@ internal class Ledger(private val own: Int, private val tell: (Any, Ways?) -> Un
 
         /** A stretch's beginning read later than this after it is none. */
         const val BEGIN_MS = 30_000L
+
+        /** Nor an end read later than this after it: the last of its [TRIES] is some 35 s after. */
+        const val END_MS = 60_000L
 
         private const val TRIES = 4
         private const val SHOWN_TRIES = 4

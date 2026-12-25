@@ -76,6 +76,7 @@ class LedgerTest {
         phone.pass(60_000) { phone.move(VIDEO, 1_000_000, 0) }
         phone.start(stretch = "changed")
         assertFalse("changed" in phone.told)
+        ledger.interrupted()
         ledger.changed(phone.now, null)
         assertTrue("changed" in phone.told)
         assertNull(phone.told["changed"])
@@ -316,6 +317,73 @@ class LedgerTest {
         assertEquals(mapOf<Any, Ways?>("first" to null), phone.told)
     }
 
+    /**
+     * A tunnel set up again just after its start, as where the network has its addresses, lets apps out for a moment that is told as a
+     * stretch of its own: what they move in it is none of the one before.
+     */
+    @Test
+    fun aSetUpAgainBeforeTheSumIsKnownLeavesItUnknown() {
+        phone.countsAtChanges = false
+        phone.start()
+        phone.pass(5_000, life)
+        phone.stop()
+        phone.pass(60_000) { phone.move(CHAT, 1_000, 0) }
+        phone.start(stretch = "stretch")
+        phone.pass(5_000, life)
+        phone.setUpAgain { phone.move(VIDEO, 3_000_000, 0) }
+        phone.pass(60_000, life)
+        assertEquals("60 kB moved in it, and not three megabytes", mapOf<Any, Ways?>("stretch" to null), phone.told)
+        // One made once the sum is told takes nothing back, nor one while the tunnel's end is still being proven.
+        val ways = stretch(60_000) { phone.move(CHAT, 1_000, 0) }
+        assertNotNull(ways)
+        phone.setUpAgain { phone.move(VIDEO, 3_000_000, 0) }
+        phone.pass(60_000, life)
+        assertEquals(ways, phone.told["stretch"])
+        phone.stop()
+        ledger.interrupted()
+        assertTrue("its beginning goes on", ledger.waits)
+    }
+
+    /** The phone slept as the tunnel came back: an hour later all that went around since would be told as the stretch's. */
+    @Test
+    fun anEndReadLongAfterItIsNone() {
+        for ((late, known) in listOf(20_000L to true, 35_000L to false)) {
+            val phone = MadeUpPhone()
+            phone.start()
+            phone.pass(5_000) { phone.move(MAIL, 40, 10) }
+            phone.stop()
+            phone.pass(60_000) { phone.move(VIDEO, 1_000_000, 0) }
+            phone.lateBy = late
+            phone.start(stretch = "stretch")
+            phone.pass(300_000) { phone.move(MAIL, 40, 10) }
+            assertTrue("stretch" in phone.told)
+            assertEquals("$late ms late", known, phone.told["stretch"] != null)
+        }
+    }
+
+    /**
+     * An old kernel counts a tenth to a third more than was sent (the lab's A40), in the tunnel too: "at least" would be false of what
+     * apps sent, most of all where they sent nothing outside. What they received is counted as it is.
+     */
+    @Test
+    fun whereAndroidCountsSentBytesTooHighOnlyWhatWasReceivedIsSaid() {
+        val old = MadeUpPhone(countsHigh = true)
+        val uploads = { old.move(VIDEO, 1_000, 2_000_000) }
+        old.start()
+        old.pass(20_000, uploads)
+        old.stop()
+        old.pass(60_000) {}
+        old.start(stretch = "quiet")
+        old.pass(40_000, uploads)
+        assertEquals("nothing went outside", mapOf<Any, Ways?>("quiet" to null), old.told)
+        old.stop()
+        old.pass(60_000) { old.move(CHAT, 1_000_000, 1_000_000) }
+        old.start(stretch = "busy")
+        old.pass(40_000, uploads)
+        val ways = old.told["busy"]!!
+        assertTrue("$ways", ways.sent == 0L && ways.received in 57_000_000..61_000_000)
+    }
+
     // --- The apps left out --------------------------------------------------------------------------------------------
 
     @Test
@@ -434,6 +502,105 @@ class LedgerTest {
         ledger.shown(phone.now)
         phone.pass(120_000, life)
         assertEquals("the last second's 5 MB went through the tunnel", Ways(), line.most)
+    }
+
+    /**
+     * An app in the middle of a download as it is left out: the tunnel carried 10 MB more for it after the first reading, which Android's
+     * count at the second holds already. Taken off what it then moved outside, they would make "no traffic" of its 6 MB there.
+     */
+    @Test
+    fun whatTheTunnelCarriedBeforeItsWindowBeginsIsNotTakenOffWhatCameAfter() {
+        for (way in listOf(Ways(1, 0), Ways(0, 1))) {
+            val phone = MadeUpPhone()
+            fun move(bytes: Long) = phone.move(VIDEO, way.received * bytes, way.sent * bytes)
+            phone.countsWithin = true
+            phone.start()
+            phone.pass(20_000) { move(5_000_000) }
+            val at = phone.now
+            // With another app, which the user takes back five seconds later: the beginning is not settled by then.
+            phone.change(LeftOutside(VIDEO_OUT.leftOut + (CHAT_APP to CHAT), setOf(VIDEO, CHAT)))
+            phone.pass(5_000) { move(100_000) }
+            phone.countsWithin = false
+            phone.change(VIDEO_OUT)
+            phone.pass(3_600_000) { move(100_000) }
+            phone.ledger.shown(phone.now)
+            phone.pass(20_000) { move(100_000) }
+            val told = phone.ledger.told().single()
+            val truth = (told.to!! - told.from) * 100
+            val most = told.most!!.let { it.received + it.sent }
+            assertTrue("$told, of some $truth", most in truth - 200_000..truth + 2_000_000)
+            assertTrue("it begins as the app was left out, not as \"Now\" was opened: $told", told.from - at < 40_000)
+        }
+    }
+
+    /**
+     * The same where another app goes on asking, so that Android's count does not change and nothing better than the first beginning comes:
+     * the window is told from when that count was read, never from a later answer that is the same.
+     */
+    @Test
+    fun aBeginningReadAgainWithoutANewCountIsNoLaterOne() {
+        phone.countsWithin = true
+        phone.start()
+        phone.pass(20_000) { phone.move(VIDEO, 1_000, 0) }
+        phone.change(VIDEO_OUT)
+        val from = phone.now
+        phone.pass(60_000) {
+            phone.move(VIDEO, 100_000, 0)
+            phone.askedByAnother()
+        }
+        phone.pass(600_000) { phone.move(VIDEO, 100_000, 0) }
+        ledger.shown(phone.now)
+        phone.pass(20_000) { phone.move(VIDEO, 100_000, 0) }
+        assertTrue("$from: $line", line.from - from < 5_000 && line.most!!.received in 65_000_000..69_000_000)
+    }
+
+    /**
+     * An old connection that goes on in the tunnel for as long as a beginning is looked for, while Android counts just after each reading and
+     * gives that count at the next: what the tunnel carried from the count to the answer is taken off too.
+     */
+    @Test
+    fun whatTheTunnelCarriedBetweenACountAndItsAnswerIsNotSaidAsOutside() {
+        phone.start()
+        phone.pass(20_000) { phone.move(VIDEO, 1_000, 0) }
+        phone.countsAtChanges = false
+        phone.change(VIDEO_OUT)
+        ledger.shown(phone.now)
+        var read = 0
+        phone.pass(60_000) {
+            phone.carriedStill(VIDEO, 1_000)
+            if (phone.readings != read) phone.count()
+            read = phone.readings
+            phone.askedByAnother()
+        }
+        phone.pass(120_000, life)
+        assertNull("$line", line.most)
+    }
+
+    /** An app taken back leaves the others' windows as they are: Android is asked once as the list changes, and nothing is to be proven. */
+    @Test
+    fun anAppTakenBackAsksForNoNewBeginning() {
+        phone.start(LeftOutside(VIDEO_OUT.leftOut + (CHAT_APP to CHAT), setOf(VIDEO, CHAT)))
+        phone.pass(60_000, life)
+        val asked = phone.readings
+        phone.change(VIDEO_OUT)
+        phone.pass(3_600_000, life)
+        assertEquals(asked + 1, phone.readings)
+    }
+
+    /** What Android counted and the tunnel carried is not "no traffic", though nothing is left of it; nor is it told as outside. */
+    @Test
+    fun anAppWhoseOldConnectionGoesOnInTheTunnelIsNotSaidToHaveNoTraffic() {
+        phone.start()
+        phone.pass(20_000) { phone.move(VIDEO, 1_000, 0) }
+        phone.change(VIDEO_OUT)
+        ledger.shown(phone.now)
+        phone.pass(120_000) { phone.carriedStill(VIDEO, 1_000) }
+        assertNull("$line", line.most)
+        phone.pass(120_000) {
+            phone.carriedStill(VIDEO, 1_000)
+            phone.move(VIDEO, 1_000_000, 0)
+        }
+        assertTrue("$line", line.most!!.received in 50_000_000..139_000_000)
     }
 
     @Test
@@ -599,6 +766,23 @@ class LedgerTest {
         val back = phone.now
         phone.pass(120_000) { phone.move(VIDEO, 1_000, 0) }
         assertTrue("$line", line.from >= back && line.most!!.received <= 120_000)
+    }
+
+    /** Back from Android's page, where the user allowed it: "Now" asks at once, and not when the wait after the last answer is over. */
+    @Test
+    fun aScreenComeBackAsksAtOnceWhereNothingIsKnown() {
+        phone.access = false
+        phone.start(VIDEO_OUT)
+        ledger.shown(phone.now)
+        phone.pass(2_000, life)
+        val asked = phone.readings
+        phone.access = true
+        ledger.shown(null)
+        phone.pass(6_000, life)
+        assertEquals("nobody looks", asked, phone.readings)
+        ledger.shown(phone.now)
+        phone.pass(1, life)
+        assertEquals(asked + 1, phone.readings)
     }
 
     @Test
