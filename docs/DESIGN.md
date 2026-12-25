@@ -1474,6 +1474,12 @@ lab app it uses; BH6 follows BH2 and BH5; BH8, BH9 and BH10 run beside them, sin
 last. Sessions with popular apps run on emulators with test accounts, and on the A40 under its lab's rules, so that no
 one's personal data enters a test log.
 
+**One switch beside the milestones: "Only Oblivious DoH"** (the maintainer, 2026-12-24). Off by default. While it is on, the
+names of apps that go directly go by Oblivious DoH alone, directly or through the user's tool, and never by a way whose
+operator sees both the phone's address and the names. Its cost stands beside it: on a network that lets no relay through,
+those apps get no names, so most of them do not work there. [ADR 0042](decisions/0042-dns-of-apps-that-go-directly.md),
+decision 5, says what it changes in the order of the ways and what its plan settles before it is built.
+
 Besides each milestone's "done when", 0.3.0 passes the release gates of [ADR
 0039](decisions/0039-release-gates.md). Both editions stay previews until an independent review and the test with real
 users, and the notes name each gate not met. The comprehension test of ADR 0046 (decision 6, item 11) covers 0.3.0's
