@@ -890,6 +890,12 @@ fn told(shared: &Shared, config: &Arc<DnsConfig>, change: impl FnOnce(&mut Ladde
     }
 }
 
+/// Whether the setting in force lets a name of the internet go to the network's resolver: strict may have been turned on since
+/// the lookup began, up to [`LOOKUP_DEADLINE`] ago.
+fn plain_allowed(shared: &Shared) -> bool {
+    shared.resolver.config().is_some_and(|now| !now.strict)
+}
+
 /// The answer to a direct app's `query` to the network part's DNS address, made the app's: over TCP (`tcp`) whole, over
 /// UDP cut to what the app takes. `None` only for bytes too short to be a query with an ID.
 ///
@@ -981,7 +987,7 @@ pub(super) async fn answer(
         lock(&r.cache).insert(&upstream, shared.clock.since_boot());
         return mine(&upstream);
     }
-    if config.strict {
+    if config.strict || !plain_allowed(shared) {
         told(shared, &config, |l| l.failing(instant()));
         Counters::add(&r.counts.failed);
         return asked.failure();
@@ -2304,7 +2310,7 @@ pub(super) async fn endpoint(shared: &Arc<Shared>, name: &str) -> Option<(IpAddr
         let found = resolve(shared, &config, &asked, None).await;
         let (answer, encrypted) = match found {
             Some((answer, _)) => (answer, true),
-            None if config.strict => continue,
+            None if config.strict || !plain_allowed(shared) => continue,
             None => {
                 told(shared, &config, |l| l.fell_back(instant()));
                 let Some(answer) = network(shared, &asked).await else {
@@ -3401,7 +3407,8 @@ mod tests {
 
     /// CI run 51734703553, dns on Android 14: a lookup begun in strict ended after strict was turned off, and its "failing"
     /// took the place of the fallback that another lookup had come to since, and its notification down. A lookup's end says
-    /// how names go only under the setting it began with, whichever way that was turned.
+    /// how names go only under the setting it began with, whichever way that was turned; and once strict is on, no name goes to
+    /// the network's resolver any more, nor one whose lookup began before.
     #[tokio::test(flavor = "current_thread", start_paused = true)]
     async fn a_lookup_of_the_setting_before_says_nothing_of_how_names_go_now() {
         for (before, after, now) in [("strict 1", "", "fallback"), ("", "strict 1", "failing")] {
@@ -3424,6 +3431,10 @@ mod tests {
                 unreachable!("the first lookup ends")
             };
             assert!(way.starts_with(now), "after the first lookup's end: {way}");
+            let plain = fake.seen(Carry::Network).into_iter();
+            let plain = plain.filter_map(|e| hygiene::read(&e.body).map(|a| a.name));
+            let two = after.is_empty().then(|| "two.example.com".to_owned());
+            assert!(plain.eq(two), "the second alone, outside strict");
             assert_eq!(fake.changed.load(Ordering::Relaxed), 1, "told once");
         }
     }
