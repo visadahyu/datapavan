@@ -264,7 +264,7 @@ data class SensorSnapshot(
     val seesCameras: Boolean = true,
     /** The kinds of which a use whose end is not told may have gone before its day was over ([HeldUse.goes]). */
     val went: Set<SensorKind> = emptySet(),
-    /** How many times a call's hour ended before it was taken: once there are more, it holds what is to be told no more ([SensorWatch.forgotten]). */
+    /** How many times a call's hour, or that of what is told to the minute, ended before it was taken: once there are more, it holds what is to be told no more ([SensorWatch.forgotten]). */
     val forgotten: Int = 0,
     /** What was told of the time with the screen off at the last unlock; and whether [screenOff] is that time and may be told to the minute, in its place. */
     val line: ScreenOffLine? = null,

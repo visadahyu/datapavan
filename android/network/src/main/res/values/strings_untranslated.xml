@@ -44,6 +44,8 @@
     <string name="sensors_off_calls_microphone">During phone calls in that time: the microphone for %1$s.</string>
     <string name="sensors_off_calls_camera">During phone calls in that time: a camera for %1$s.</string>
     <string name="sensors_off_silent">Android kept the microphone silent for %1$s more.</string>
+    <!-- Of a time that began over an hour ago, after summary_sensors_microphone and its like, or after sensors_off; %1$s as in these. -->
+    <string name="sensors_off_silent_up_to">Android kept the microphone silent for up to %1$s in that time. Silence that a phone call brought is not counted.</string>
     <string name="sensors_off_silent_alone">Android kept the microphone silent for %1$s in that time.</string>
     <!-- Where "Now" or a history is of one app: the two buttons under it lead to the uses that have the app in their lists. -->
     <string name="sensors_of_app">Microphone and camera uses with this app in the list</string>

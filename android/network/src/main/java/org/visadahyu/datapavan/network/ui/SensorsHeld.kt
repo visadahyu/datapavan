@@ -72,7 +72,7 @@ internal class SensorsHeld(actions: SensorActions) {
         state.value = view.copy(days = days, asked = view.asked?.copy(day = place.takeIf { it >= 0 }), day = view.day.takeIf { place >= 0 })
     }
 
-    /** Whether the copy a paused view keeps holds what a call touched past its hour, that having ended [forgotten] times by now ([org.visadahyu.datapavan.network.sensors.SensorWatch.forgotten]). */
+    /** Whether the copy a paused view keeps holds past its hour what a call touched or what is told to the minute, that having ended [forgotten] times by now ([org.visadahyu.datapavan.network.sensors.SensorWatch.forgotten]). */
     fun outlives(forgotten: Int?): Boolean = view.now?.let { it.forgotten != forgotten } == true
 
     /** The kept day at [index] is asked for: the day to read, or null where the log keeps none there, which leads back to the last 24 hours. */

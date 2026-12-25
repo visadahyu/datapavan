@@ -128,6 +128,31 @@ class SensorsHeldTest {
         assertFalse("there is none under the profile", held.view.offersNotice)
     }
 
+    /** A paused view keeps no time with the screen off to the minute past its hour, with a call in it and without: by that time's age, never by the call's. */
+    @Test
+    fun aPausedViewLosesTheMinutesWithTheirHour() {
+        val ages = listOf(false, true).map { call ->
+            val bench = recorder()
+            bench.screen(false)
+            bench.recordings(sound(18))
+            bench.pass(600_000)
+            if (call) bench.mode(SensorBench.IN_CALL)
+            bench.pass(600_000)
+            bench.mode(SensorBench.NORMAL)
+            bench.screen(true)
+            bench.unlock()
+            val held = SensorsHeld(SensorActions())
+            held.second(bench)
+            assertTrue(held.view.now!!.exact)
+            var age = 0
+            while (!held.outlives(bench.watch.forgotten())) bench.pass(1_000).also { age++ }
+            assertTrue(held.second(bench))
+            assertFalse(held.view.now!!.exact)
+            age
+        }
+        assertEquals("an hour after it began, less ten seconds", listOf(2_390, 2_390), ages)
+    }
+
     /** A clear empties what is held at once, and a copy taken before it does not come back; the page and its day stay asked for. */
     @Test
     fun aClearEmptiesTheScreenAtOnce() {

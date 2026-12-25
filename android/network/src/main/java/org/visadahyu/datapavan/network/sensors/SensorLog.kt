@@ -148,7 +148,7 @@ internal class SensorLog(
     var changes = 0L
         private set
 
-    /** How many times a call's hour ended ([forgetCall]). */
+    /** How many times a call's hour ended ([forgetCall]), or that of what "Now" tells to the minute ([exactUntil]): a copy of before is not to be shown on. */
     var forgotten = 0
         private set
 
@@ -383,6 +383,7 @@ internal class SensorLog(
             off = off?.let { if (it.until == null) it.copy(until = now.wall).also { offUntil = now.elapsed } else it }
             if (offGone) offForgotten()
         } else if (!profile && (off == null || off?.until != null)) {
+            exactUntil = null
             offBegins(now)
             for (use in uses.values) {
                 use.counted = false
@@ -591,6 +592,7 @@ internal class SensorLog(
         if (exactUntil?.let { now.elapsed >= it } == true) {
             exactUntil = null
             changes++
+            forgotten++
         }
         if (view.expire(now.elapsed) || now.elapsed >= turns) {
             turns = Long.MAX_VALUE

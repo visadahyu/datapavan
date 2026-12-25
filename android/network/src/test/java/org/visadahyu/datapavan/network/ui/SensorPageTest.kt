@@ -73,7 +73,7 @@ class SensorPageTest {
     private fun log(
         vararg uses: SeenUse, beside: List<SeenBeside> = emptyList(), held: Long = 20 * hour, inUse: SensorSnapshot.InUse = SensorSnapshot.InUse.NO,
         off: ScreenOffUse? = null, dropped: Map<SensorKind, Int> = emptyMap(), sees: Boolean = true,
-    ) = SensorSnapshot(now, now - held, held, inUse, SensorSnapshot.InUse.NO, uses.toList(), beside, dropped, off, null, sees, sees)
+    ) = SensorSnapshot(now, now - held, held, inUse, SensorSnapshot.InUse.NO, uses.toList(), beside, dropped, off, null, sees, sees, exact = off != null)
 
     private fun view(log: SensorSnapshot?, sdk: Int = 34, profile: Boolean = false, running: Boolean = true) = SensorsView(log, running, phone, profile, sdk)
 
@@ -370,6 +370,36 @@ class SensorPageTest {
             listOf("The screen was off for 20 min.", "During phone calls in that time: the microphone for 18 min.", "During phone calls in that time: a camera for 17 min."),
             lines(ScreenOffUse(0, 20 * minute, callMicrophoneMs = 18 * minute, callCameraMs = 17 * minute)),
         )
+    }
+
+    /**
+     * A time with the screen off that began over an hour ago is told as outside the app, by steps, with Android's silence in a sentence of its own;
+     * what the log still has of it to the minute, a call's apart, stands nowhere.
+     */
+    @Test
+    fun anOlderTimeWithTheScreenOffIsToldAsOutsideTheApp() {
+        val calls = "A use that a phone call started or ended is not counted here. For one hour after a call, \"Now\" can show it."
+        fun lines(line: ScreenOffLine?, exact: Boolean = false) =
+            sensorRows(view(log(off = ScreenOffUse(0, 20 * minute, callMicrophoneMs = 18 * minute)).copy(line = line, exact = exact)), null).lines.map(::english)
+        assertEquals(
+            listOf("While the screen was off (8 h 5 min), the microphone was in use for up to 8 h.", calls),
+            lines(ScreenOffLine(0, 485, microphone = 480)),
+        )
+        assertEquals(
+            listOf(
+                "While the screen was off (8 h 5 min), a camera was in use for up to 5 min.",
+                "Android kept the microphone silent for up to 1 h in that time. Silence that a phone call brought is not counted.", calls,
+            ),
+            lines(ScreenOffLine(0, 485, camera = 5, silent = 60)),
+        )
+        assertEquals(
+            "a notice can come with this alone",
+            listOf("The screen was off for 8 h 5 min.", "Android kept the microphone silent for up to 15 min in that time. Silence that a phone call brought is not counted.", calls),
+            lines(ScreenOffLine(0, 485, silent = 15)),
+        )
+        assertEquals("nothing in place of nothing", emptyList<String>(), lines(ScreenOffLine(0, 485)))
+        assertEquals("no unlock yet", emptyList<String>(), lines(null))
+        assertEquals("within the hour", listOf("The screen was off for 20 min.", "During phone calls in that time: the microphone for 18 min."), lines(ScreenOffLine(0, 20), exact = true))
     }
 
     /** The line outside the app, as it reads: always how long the screen was off, hours by themselves where they are whole, and the call in constant words. */
