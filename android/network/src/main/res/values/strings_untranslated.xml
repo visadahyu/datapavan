@@ -218,6 +218,8 @@
     <string name="sensor_why_keyboard">It was the keyboard, which may type by voice.</string>
     <string name="sensor_no_permission_microphone">It did not have the microphone permission when Datapavan looked.</string>
     <string name="sensor_no_permission_camera">It did not have the camera permission when Datapavan looked.</string>
+    <!-- The app's name and its package, on one line; %1$s the name it gives itself, %2$s the package. -->
+    <string name="sensor_app_named">%1$s · %2$s</string>
     <string name="sensor_came_with_phone">It came with the phone.</string>
     <string name="sensor_installed_later">It was installed later.</string>
 

@@ -66,7 +66,7 @@ HEADINGS = {
     "from": rf"From {AT}\. It ended during a phone call or close to one\.",
     "running-since-call": r"In use now\. It began during a phone call or close to one\.",
 }
-PACKAGE = re.compile(r"[a-zA-Z]\w*(?:\.\w+)+")
+PACKAGE = re.compile(r"(?:.* · )?([a-zA-Z]\w*(?:\.\w+)+)")
 AFTER_CARDS = re.compile(rf"(?:Today|Yesterday|{DATE}|{re.escape(BESIDE)}|{LIMITS}|See the days you keep|\d+ short uses? (?:is|are) not shown.*|Still in use when the day ended)")
 DURING = {"This was during a phone call.": "THROUGHOUT", "Part of this was during a phone call.": "PARTLY", "This may have been during a phone call.": "MAYBE"}
 AT_ANY_TIME = {"accessibility", "assistant", "keyboard"}
@@ -123,7 +123,7 @@ def cards(lines):
                 card["group"] = "second"
             card["lines"].append(line)
             if PACKAGE.fullmatch(line):
-                card[card["group"]].append(line)
+                card[card["group"]].append(PACKAGE.fullmatch(line)[1])
     for card in found:
         said = card["lines"]
         card["silence"] = "THROUGHOUT" if any(x.startswith("Android gave the app silence all that time") for x in said) else \
@@ -275,7 +275,7 @@ def page_faults(page, lines, dump, offset):
     elif timeless:
         block = lines[lines.index(BESIDE):lines.index(LIMITS) if LIMITS in lines else len(lines)]
         for one in timeless:
-            missing = [c[0] for c in one["cands"] if c[0] not in block]
+            missing = [c[0] for c in one["cands"] if c[0] not in {m[1] for m in map(PACKAGE.fullmatch, block) if m}]
             if missing:
                 faults.append(f"{page}: {missing} not named among the uses without times")
         if any(groups(one["cands"])[1] for one in timeless) and ACTIVE_TOO not in block:
@@ -413,7 +413,7 @@ def left_faults(lines):
 def app_at(path, package):
     """The middle of the first whole line of an app in a list, by its package."""
     for node in ET.parse(path).getroot().iter("node"):
-        if node.get("resource-id") == "sensor-app" and any((n.get("text") or "").translate(CLEAN) == package for n in node.iter("node")):
+        if node.get("resource-id") == "sensor-app" and any((" · " + (n.get("text") or "").translate(CLEAN)).endswith(" · " + package) for n in node.iter("node")):
             x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds") or "0 0 0 0"))
             if y2 - y1 >= 40:
                 return f"{(x1 + x2) // 2} {(y1 + y2) // 2}"
@@ -574,7 +574,7 @@ def self_test():
             lines += {"THROUGHOUT": ["Android gave the app silence all that time, so this recording has no sound."], "PARTLY": ["Android gave the app silence for 1 min of that time."]}.get(u["silence"], [])
             first, second = groups(u["cands"])
             lines += [x for x in (screen_line(u),) if x]
-            lines += ["Datapavan cannot tell which app it was. This app was active then."] + [x for x in (moment_line(u),) if x] + ["It was installed later."] + first
+            lines += ["Datapavan cannot tell which app it was. This app was active then."] + [x for x in (moment_line(u),) if x] + ["It was installed later."] + ["An app · " + x for x in first]
             lines += (["It can also be one of these. They can use it at any time."] + second) if second else []
         if beside:
             lines.append(BESIDE)
@@ -592,6 +592,7 @@ def self_test():
     lines = page("microphone", uses)
     assert page_faults("microphone", lines, dump, offset) == [], page_faults("microphone", lines, dump, offset)
     assert page_faults("cameras", page("cameras", uses), dump, offset) == []
+    assert cards(["Today, 10:00 AM to 10:05 AM (5 min)", "com.a.b · x · c.d", "e.f"])[0]["first"] == ["c.d", "e.f"]
     assert [c["what"] for c in cards(lines)] == ["already-running", "until", "whole", "whole"]
     assert cards(lines)[2]["start"] == 11 * 60 and cards(["Yesterday, 23:50 to today, 00:20 (30 min)"])[0]["end"] == 20
 
@@ -606,7 +607,7 @@ def self_test():
     one_fault([x for x in lines if x not in DURING], "during")
     one_fault([x for x in lines if "recordings, one after" not in x], "pieces")
     one_fault([x for x in lines if "silence for" not in x], "silence")
-    one_fault([x for x in lines if x != fix], "active then")
+    one_fault([x for x in lines if not x.endswith(fix)], "active then")
     one_fault([x for x in lines if x != "com.example.keys"], "at any time")
     one_fault([x for x in lines if not x.startswith(SECOND)], "active then")
     one_fault([x for x in lines if x != LEAVES], "leaves such uses out")
@@ -729,7 +730,7 @@ def self_test():
         assert texts(at) == ["Since 10:05 AM, still in use", "1 new use is not shown yet."]
         with open(at, "w", encoding="utf-8") as f:
             f.write('<hierarchy><node resource-id="sensor-app" bounds="[0,100][200,220]"><node text="a.b"/></node><node resource-id="sensor-app" bounds="[0,220][200,340]">'
-                    '<node text="\u2066c.d\u2069"/></node><node resource-id="sensor-app" bounds="[0,340][200,350]"><node text="e.f"/></node></hierarchy>')
+                    '<node text="\u2068C · D\u2069 · \u2066c.d\u2069"/></node><node resource-id="sensor-app" bounds="[0,340][200,350]"><node text="e.f"/></node></hierarchy>')
         assert (app_at(at, "c.d"), app_at(at, "e.f"), app_at(at, "x.y")) == ("100 280", "", "")
     day = ["The microphone on Dec 21, 2026", BESIDE, "2 uses during phone calls, 18 min in all.", "Outside phone calls: up to 1 h 0 min.", "org.visadahyu.datapavan.made.recorder",
            "These could use the microphone at any time that day.", ACTIVE_TOO, "It was the phone's assistant.", "org.visadahyu.datapavan.made.assistant",

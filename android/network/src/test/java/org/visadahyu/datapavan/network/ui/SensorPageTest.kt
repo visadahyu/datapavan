@@ -98,10 +98,11 @@ class SensorPageTest {
         is Told.Date -> LocalDate.ofEpochDay(told.day).toString()
         is Told.Length -> (told.ms / minute).let { if (it >= 60) "${it / 60} h ${it % 60} min" else if (it >= 1) "$it min" else "less than a minute" }
         is Told.App -> phone.apps[told.packageName]?.label ?: told.packageName
+        is Told.Package -> told.name
         is Told.Number -> told.of.toString()
     }
 
-    private fun english(app: SensorUses.Listed): List<String> = app.lines.map(::english) + listOfNotNull(phone.apps[app.app]?.label, app.app)
+    private fun english(app: SensorUses.Listed): List<String> = (app.lines + SensorUses.name(app.app, phone)).map(::english)
 
     private fun english(apps: SensorUses.Apps): List<String> = apps.before.map(::english) + listOfNotNull(apps.asOf).map(::english) + apps.active.flatMap { english(it) } +
         apps.between.map(::english) + apps.anyTime.flatMap { english(it) } + apps.after.map(::english)
@@ -139,10 +140,10 @@ class SensorPageTest {
                 "The screen was off when it began and when it ended.",
                 "Datapavan cannot tell which app it was. This app was active then. It may also be one that is not listed.",
                 "As it began:",
-                "It was at work without its screen open, by a service that may use the microphone.", "It was installed later.", "Recorder", recorder,
+                "It was at work without its screen open, by a service that may use the microphone.", "It was installed later.", "Recorder · $recorder",
                 "It can also be one of these. They can use the microphone at any time. That does not show that one of them did it, nor that none did.",
-                "It was the phone's assistant.", "It came with the phone.", "Google", google,
-                "Its accessibility service was on.", "It was installed later.", "Screen Helper", helper,
+                "It was the phone's assistant.", "It came with the phone.", "Google · $google",
+                "Its accessibility service was on.", "It was installed later.", "Screen Helper · $helper",
             ),
             card(use),
         )
@@ -174,12 +175,12 @@ class SensorPageTest {
             listOf(
                 "Today, 08:00 to 08:10 (10 min)", "The screen was on when it began.",
                 "Datapavan cannot tell which app it was. It may be one of these, which were active then, or one that is not listed.", "As it began:",
-                "It ran a service that may use the microphone.", "It was on the screen.", "It came with the phone.", "Keys", keys,
-                "It was at work without its screen open, by another service.", "It was installed later.", "Recorder", recorder,
+                "It ran a service that may use the microphone.", "It was on the screen.", "It came with the phone.", "Keys · $keys",
+                "It was at work without its screen open, by another service.", "It was installed later.", "Recorder · $recorder",
                 "It had left the screen less than two minutes before.", "It did not have the microphone permission when Datapavan looked.", "com.example.gone",
                 "It can also be one of these. They can use the microphone at any time. That does not show that one of them did it, nor that none did.",
-                "It was the phone's assistant.", "It came with the phone.", "Google", google,
-                "Its accessibility service was on.", "It was installed later.", "Screen Helper", helper,
+                "It was the phone's assistant.", "It came with the phone.", "Google · $google",
+                "Its accessibility service was on.", "It was installed later.", "Screen Helper · $helper",
                 "3 more apps are not listed.",
             ),
             lines,
@@ -198,7 +199,7 @@ class SensorPageTest {
         assertEquals(
             listOf(
                 none, "These can use the microphone at any time. That does not show that one of them did it, nor that none did.",
-                "It was the phone's assistant.", "It came with the phone.", "Google", google,
+                "It was the phone's assistant.", "It came with the phone.", "Google · $google",
             ),
             said(events(app(google, Reason.ASSISTANT))),
         )
@@ -210,6 +211,17 @@ class SensorPageTest {
         assertEquals(listOf("Datapavan had no usage access, so it cannot tell which apps may have done it."), said(Inferred(Basis.NO_ACCESS)))
         assertEquals(listOf("The phone was not unlocked yet after it started, so Android did not say which apps were active."), said(Inferred(Basis.LOCKED)))
         for (basis in listOf(Basis.REFUSED, Basis.NOT_TOLD)) assertEquals(listOf("Datapavan did not learn which apps were active then."), said(Inferred(basis)))
+    }
+
+    /** An app's name stands on one line with its package, and is one line itself: a hostile app's could else write lines of the page, or another's package. */
+    @Test
+    fun anAppsNameCannotWriteLinesOfThePage() {
+        val hostile = SensorUses.OnPhone.of("Google\ncom.google.android.googlequicksearchbox\u2029It came with the phone.\n\n" + "x".repeat(500), 10_300, withPhone = false)
+        assertTrue("${hostile.label}", hostile.label!!.none { it == '\n' || it == '\u2028' || it == '\u2029' } && hostile.label.length <= 80)
+        assertNull("a blank one is none", SensorUses.OnPhone.of(" \n\u200B", 10_300, withPhone = false).label)
+        val with = SensorUses.Phone(mapOf(recorder to hostile), emptyMap(), now, ZoneOffset.UTC)
+        assertEquals(Say(R.string.sensor_app_named, Told.App(recorder), Told.Package(recorder)), SensorUses.name(recorder, with))
+        assertEquals("one that is gone, or has no name", Told.Package(helper), SensorUses.name(helper, with))
     }
 
     /** A front camera that began with the phone locked: face unlock may be all it was. No other camera says so. */
@@ -480,14 +492,14 @@ class SensorPageTest {
                 "Each list below can stand for more than one use.",
                 "An app's history has times of its own. If an app in these lists was used only once that day, they can show about when the call was.",
                 "Datapavan cannot tell which app it was. This app was active then. It may also be one that is not listed.",
-                "It was installed later.", "Recorder", recorder,
+                "It was installed later.", "Recorder · $recorder",
                 "It can also be one of these. They can use the microphone at any time. That does not show that one of them did it, nor that none did.",
                 "One of these may have been active then too. Datapavan does not keep that.",
-                "It was the phone's assistant.", "It came with the phone.", "Google", google,
-                "Its accessibility service was on.", "It was installed later.", "Screen Helper", helper,
+                "It was the phone's assistant.", "It came with the phone.", "Google · $google",
+                "Its accessibility service was on.", "It was installed later.", "Screen Helper · $helper",
                 "What this page cannot see",
             ),
-            read.subList(from + 1, from + 19),
+            read.subList(from + 1, from + 16),
         )
         val camera = english(page(view(log), cameras).filterIsInstance<Part.NoTimes>().single())
         assertEquals("never that no app was active, which is not kept", "These can use a camera at any time. That does not show that one of them did it, nor that none did.", camera.first())
@@ -626,13 +638,13 @@ class SensorPageTest {
                 "Each list below is of the whole day, so it can stand for more than one use.",
                 "An app's history has times of its own. If an app in these lists was used only once that day, they can show about when the call was.",
                 "Outside phone calls: up to 1 h 0 min.", "Maybe during a phone call: up to 3 h 0 min.", "Android gave silence for up to 5 min of this.",
-                "Datapavan cannot tell which app it was. This app was active that day. It may also be one that is not listed.", "It was installed later.", "Recorder", recorder,
+                "Datapavan cannot tell which app it was. This app was active that day. It may also be one that is not listed.", "It was installed later.", "Recorder · $recorder",
                 "These could use the microphone at any time that day. That does not show that one of them did it, nor that none did.",
                 "One of these may have been active then too. Datapavan does not keep that.",
-                "It was the phone's assistant.", "It came with the phone.", "Google", google, "It was the keyboard, which may type by voice.", "It came with the phone.", "Keys", keys,
-                "Its accessibility service was on.", "It was installed later.", "Screen Helper", helper,
+                "It was the phone's assistant.", "It came with the phone.", "Google · $google", "It was the keyboard, which may type by voice.", "It came with the phone.", "Keys · $keys",
+                "Its accessibility service was on.", "It was installed later.", "Screen Helper · $helper",
                 "Still in use when the day ended", "These could use the microphone at any time that day. That does not show that one of them did it, nor that none did.",
-                "One of these may have been active then too. Datapavan does not keep that.", "It was the phone's assistant.", "It came with the phone.", "Google", google,
+                "One of these may have been active then too. Datapavan does not keep that.", "It was the phone's assistant.", "It came with the phone.", "Google · $google",
                 "It can also be Android itself, or an app that Datapavan cannot see.",
                 "The log left out 300 short uses of the microphone or a camera on this day: there were too many.",
                 "The log has no use with a time on this day.", "That does not mean that there was none.",

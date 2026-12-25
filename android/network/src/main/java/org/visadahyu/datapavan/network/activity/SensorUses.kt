@@ -5,6 +5,7 @@ import androidx.annotation.StringRes
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
+import org.visadahyu.datapavan.labels.OtherAppResources
 import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.log.SensorRecord
 import org.visadahyu.datapavan.network.sensors.Basis
@@ -30,6 +31,9 @@ internal sealed interface Told {
 
     /** An app's name on this phone, or what stands for it where it has none here. */
     data class App(val packageName: String) : Told
+
+    /** A package's own name, which no app can choose as it likes once another has it. */
+    data class Package(val name: String) : Told
 
     /** Datapavan's own number: Android's version, or how many. */
     data class Number(val of: Int) : Told
@@ -80,7 +84,20 @@ internal object SensorUses {
     data class DayCards(val day: Told, val cards: List<Card>)
 
     /** What this phone says of an app now: how it is called, by which UID its history opens, and whether it came with the phone. */
-    data class OnPhone(val label: String?, val uid: Int, val withPhone: Boolean)
+    data class OnPhone(val label: String?, val uid: Int, val withPhone: Boolean) {
+        companion object {
+            /** By the name the app gives itself, made one short line: it could else write lines of the page, another app's package among them. */
+            fun of(label: CharSequence, uid: Int, withPhone: Boolean) =
+                OnPhone(OtherAppResources.clean(label.toString().replace(LINES, " ")).takeIf { it.isNotBlank() }, uid, withPhone)
+
+            /** The line and paragraph separators, which are no control characters. */
+            private val LINES = Regex("[\u2028\u2029]")
+        }
+    }
+
+    /** How a list calls [app], always with its package: an app can call itself "Phone". */
+    fun name(app: String, phone: Phone): Told =
+        if (phone.apps[app]?.label == null) Told.Package(app) else Say(R.string.sensor_app_named, Told.App(app), Told.Package(app))
 
     /** Which way a camera looks, by its id: `CameraCharacteristics.LENS_FACING`. */
     enum class Facing { FRONT, BACK, OTHER }

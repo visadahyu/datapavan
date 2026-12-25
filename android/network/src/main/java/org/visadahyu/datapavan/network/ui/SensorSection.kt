@@ -105,5 +105,6 @@ internal fun stringOf(told: Told, view: SensorsView): String = when (told) {
     is Told.Date -> isolate(DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(view.phone.midnight(told.day))))
     is Told.Length -> isolate(duration(told.ms))
     is Told.App -> view.phone.apps[told.packageName]?.label?.let(::isolate) ?: isolateLtr(told.packageName)
+    is Told.Package -> isolateLtr(told.name)
     is Told.Number -> told.of.toString()
 }

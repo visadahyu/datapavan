@@ -46,7 +46,6 @@ import org.visadahyu.datapavan.network.log.SensorRecord
 import org.visadahyu.datapavan.network.sensors.HeldUse
 import org.visadahyu.datapavan.network.sensors.SensorKind
 import org.visadahyu.datapavan.network.sensors.SensorSnapshot
-import org.visadahyu.datapavan.ui.isolateLtr
 
 /** Which of the two pages is open: of [kind], for the uses with one of [only] in their list alone where that is asked for, of the last day or of one kept. */
 internal data class SensorsAsked(
@@ -387,8 +386,7 @@ private fun AppLine(app: SensorUses.Listed, of: Int, view: SensorsView) {
     ) {
         Column {
             for (say in app.lines) Text(stringOf(say, view), style = MaterialTheme.typography.bodyMedium)
-            if (onPhone != null) Text(stringOf(Told.App(app.app), view), style = MaterialTheme.typography.bodyMedium)
-            Text(isolateLtr(app.app), style = MaterialTheme.typography.bodyMedium)
+            Text(stringOf(SensorUses.name(app.app, view.phone), view), style = MaterialTheme.typography.bodyMedium)
         }
     }
 }

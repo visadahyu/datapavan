@@ -35,7 +35,7 @@ internal class SensorFacts(context: Context) {
 
     private fun read(app: String): SensorUses.OnPhone? = try {
         val info = packages.getApplicationInfo(app, 0)
-        SensorUses.OnPhone(packages.getApplicationLabel(info).toString().takeIf { it.isNotBlank() }, info.uid, withPhone = installs.came(app)?.withPhone == true)
+        SensorUses.OnPhone.of(packages.getApplicationLabel(info), info.uid, withPhone = installs.came(app)?.withPhone == true)
     } catch (e: PackageManager.NameNotFoundException) {
         null
     }
