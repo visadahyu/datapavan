@@ -76,10 +76,10 @@ pub(super) async fn answer(
         };
         let answer = resolver::through_tool(shared, chain, &asked)
             .await
-            .and_then(|upstream| asked.answer(&upstream, None));
+            .and_then(|(upstream, step)| Some((asked.answer(&upstream, None)?, step)));
         return match answer {
-            Some(answer) => {
-                lock(&shared.tool_answers).insert(&answer, shared.clock.since_boot());
+            Some((answer, step)) => {
+                resolver::keep(shared, &shared.tool_answers, Some(step), &answer);
                 answers::rebuilt(&answer).or_else(|| answers::failure(query))
             }
             None => answers::failure(query),
@@ -97,20 +97,21 @@ pub(super) async fn answer(
 /// The tool's path for a lookup Android names no app for (ADR 0058, decision 4): the path of a chained app's questions
 /// other than A and AAAA, for every question, with the real answer (ID 0's or the query's, as the resolver gave it),
 /// never a stand-in. It keeps nothing itself: its caller keeps the answer with the tool's route's
-/// ([`super::resolver::answer_unnamed`]). `None` when the tool gives no answer to `asked`.
+/// ([`super::resolver::answer_unnamed`]), and is told the step of the encrypted ways that gave it. `None` when the tool gives
+/// no answer to `asked`.
 pub(super) async fn real_answer(
     shared: &Arc<Shared>,
     chain: &Arc<Chain>,
     asked: &hygiene::Asked,
-) -> Option<Vec<u8>> {
-    let upstream = if shared.resolver.on() {
-        resolver::through_tool(shared, chain, asked).await?
+) -> Option<(Vec<u8>, Option<crate::ladder::Step>)> {
+    let (upstream, step) = if shared.resolver.on() {
+        let (upstream, step) = resolver::through_tool(shared, chain, asked).await?;
+        (upstream, Some(step))
     } else {
-        through_tool(shared, chain, &asked.upstream(false))
-            .await
-            .ok()?
+        let upstream = through_tool(shared, chain, &asked.upstream(false)).await;
+        (upstream.ok()?, None)
     };
-    asked.answer(&upstream, None).map(|_| upstream)
+    asked.answer(&upstream, None).map(|_| (upstream, step))
 }
 
 /// Asks the resolvers in turn, through the tool.

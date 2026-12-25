@@ -173,6 +173,8 @@ pub enum Failure {
     /// The pair's target's key is missing, or was refused (HTTP 401). It holds nothing: [`crate::targetkeys`] says when the pair
     /// may be asked again, and it says nothing of the way there.
     Key,
+    /// The setting in force does not let the step be asked any more: nothing was asked, and nothing is held.
+    Closed,
 }
 
 /// What a held step waits for.
@@ -223,6 +225,8 @@ pub struct Ladder {
     /// The domains whose names had no answer since a name last had one, as the caller's keyed hashes, [`MISSES`] at most
     /// ([`Ladder::missed`]).
     missed: Vec<u64>,
+    /// Nothing is asked below the pairs ([`Ladder::alone`]).
+    alone: bool,
 }
 
 impl Default for Ladder {
@@ -239,6 +243,7 @@ impl Default for Ladder {
             epoch: 0,
             heard: Vec::new(),
             missed: Vec::new(),
+            alone: false,
         }
     }
 }
@@ -369,13 +374,14 @@ impl Ladder {
     /// portal does that to every connection, and the network is the one that says it is behind one. So does a pair through
     /// the user's tool: the network beneath cannot reach into the tool's own connection, and a tool that has lost its server
     /// closes what it had taken, which would keep the pairs out for minutes after the tool is back. A missing key holds
-    /// nothing ([`Failure::Key`]). A hold still running stays as it is, but for a reset that holds longer: the failure is
+    /// nothing ([`Failure::Key`]). With nothing below the pairs ([`Ladder::alone`]) a reset holds from [`BACKOFF_FIRST`] too,
+    /// but doubles up to [`HOLD_TAMPERED`]. A hold still running stays as it is, but for a reset that holds longer: the failure is
     /// of an attempt already on its way when the step was held, and says nothing new. It neither cuts the hold short (a
     /// reset's to a timeout's) nor doubles it: until 2026-12-23 an app's A and AAAA lookups that failed together held a
     /// step 10 s for one outage, and five lookups at once a minute (CI run 51237755030).
     pub fn failed(&mut self, step: Step, failure: Failure, now: Duration) {
         let failure = match failure {
-            Failure::Key => return,
+            Failure::Key | Failure::Closed => return,
             Failure::Answerless => Failure::Refused,
             Failure::Tampered if self.portal || step.rung() == Rung::ThroughTool => {
                 Failure::Refused
@@ -384,14 +390,19 @@ impl Ladder {
         };
         let running = self.hold(step).filter(|h| h.until > now).map(|h| h.until);
         let before = self.hold(step).map(|h| h.backoff);
-        let longer = failure == Failure::Tampered;
+        let longer = failure == Failure::Tampered && !self.alone;
         let hold = if longer {
             Hold {
                 until: now.saturating_add(HOLD_TAMPERED),
                 backoff: before.unwrap_or(BACKOFF_FIRST),
             }
         } else {
-            let backoff = before.map_or(BACKOFF_FIRST, |b| (b * 2).min(BACKOFF_MOST));
+            let most = if failure == Failure::Tampered {
+                HOLD_TAMPERED
+            } else {
+                BACKOFF_MOST
+            };
+            let backoff = before.map_or(BACKOFF_FIRST, |b| (b * 2).min(most));
             Hold {
                 until: now.saturating_add(backoff),
                 backoff,
@@ -534,6 +545,14 @@ impl Ladder {
         self.portal = portal;
         self.validated = validated;
         clears
+    }
+
+    /// Whether nothing is asked below the pairs ("Only Oblivious `DoH`"). One reset by accident would then leave every app
+    /// without names for the six minutes that a censor goes on blocking, where with a way below nobody noticed: it holds a
+    /// step for [`BACKOFF_FIRST`] instead, and each one after it twice as long, up to those six minutes, so that a network
+    /// that resets the relays is not asked again and again within them. [`Ladder::reset`] leaves this as it is.
+    pub fn alone(&mut self, alone: bool) {
+        self.alone = alone;
     }
 
     /// Whether nothing holds `step`, nor is it on trial.
@@ -777,6 +796,46 @@ mod tests {
             Step::Pair(0)
         );
         assert_eq!(ladder.plan(&setup(), at + HOLD_TAMPERED)[0], Step::Pair(0));
+    }
+
+    /// With nothing below the pairs one reset costs five seconds, and those that go on the six minutes in the end.
+    #[test]
+    fn with_nothing_below_a_reset_holds_from_five_seconds_to_six_minutes() {
+        let mut ladder = Ladder::default();
+        ladder.alone(true);
+        ladder.reset();
+        let (pair, mut last) = (Step::Pair(0), START);
+        for hold in [5, 10, 20, 40, 80, 160, 320, 360, 360] {
+            ladder.failed(pair, Failure::Tampered, last);
+            // Of an attempt under way when it was held: nothing new.
+            ladder.failed(pair, Failure::Tampered, last + Duration::from_secs(1));
+            let ends = last + Duration::from_secs(hold);
+            assert!(!ladder.open(pair, ends - Duration::from_secs(1)), "{hold}");
+            assert!(ladder.open(pair, ends), "{hold}");
+            last = ends;
+        }
+        // A timeout after them holds a minute at most, as everywhere, and so does a reset behind a portal.
+        ladder.failed(pair, Failure::Timeout, last);
+        assert!(ladder.open(pair, last + BACKOFF_MOST));
+        ladder.failed(pair, Failure::Tampered, last + BACKOFF_MOST);
+        last += BACKOFF_MOST * 3;
+        ladder.network(true, false);
+        ladder.failed(pair, Failure::Tampered, last);
+        assert!(ladder.open(pair, last + BACKOFF_MOST));
+        // With the ways below again, six minutes at once.
+        ladder.alone(false);
+        ladder.reset();
+        ladder.network(false, false);
+        ladder.failed(pair, Failure::Tampered, last);
+        assert!(!ladder.open(pair, last + Duration::from_secs(359)));
+    }
+
+    /// A step that the setting no longer lets be asked was not asked: nothing is held, and a hold there is stays.
+    #[test]
+    fn a_step_closed_by_the_setting_holds_nothing() {
+        let mut ladder = Ladder::default();
+        ladder.failed(Step::TargetDoh(0), Failure::Closed, START);
+        assert!(ladder.unheld(Step::TargetDoh(0)));
     }
 
     /// Through the tool a reset, or a certificate that does not check, holds as a refusal: a tool that has lost its server

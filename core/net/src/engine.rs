@@ -1279,6 +1279,15 @@ async fn on_pool<R: Send + 'static>(job: impl FnOnce() -> R + Send + 'static) ->
 }
 
 impl Shared {
+    /// [`Engine::dns`]'s work. "Only Oblivious `DoH`" turned on forgets the answers that came by the tool's path too, as the
+    /// resolver does its own; and turned either way it has the open flows of lookups decided again, as a chain set anew does.
+    fn set_dns(&self, config: Option<Arc<DnsConfig>>) {
+        if self.resolver.set(config) {
+            lock(&self.tool_answers).clear();
+            self.chains.fetch_add(1, Ordering::Release);
+        }
+    }
+
     /// [`Engine::clear_activity`]'s work: the live view, blocking's tallies, and the counters of the kinds of app
     /// behaviour.
     fn clear_activity(&self) {
@@ -1508,7 +1517,7 @@ impl Engine {
         });
         // In place before the thread reads its first packet: no direct app's lookup goes to the network's
         // resolver while the encrypted one is set.
-        shared.resolver.set(dns);
+        shared.set_dns(dns);
         shared.resolver.take_over(dns_keys);
         // In place before the thread reads its first packet: a messenger's first flow is read as one, and
         // substitution goes on from the engine before.
@@ -1654,7 +1663,7 @@ impl Engine {
     /// Sets the encrypted resolver for the names of apps that go directly (W8, part 1, ADR 0042), or `None` for
     /// the network's resolver, as before W8. What the resolver learned and kept goes.
     pub fn dns(&self, config: Option<Arc<DnsConfig>>) {
-        self.shared.resolver.set(config);
+        self.shared.set_dns(config);
         self.shared.platform.dns_changed();
     }
 
