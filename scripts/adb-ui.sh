@@ -628,11 +628,11 @@ input_without_window() {
 focus_never_came() {
     awk -v now="$1" '
         match($0, /Focus request [0-9a-f]+ /) { asked = substr($0, RSTART + 14, RLENGTH - 15); name = $0
-            sub(/.*Focus request [0-9a-f]+ /, "", name); sub(/,reason=.*/, "", name); at = $1; next }
-        match($0, /Focus entering [0-9a-f]+ /) { has = substr($0, RSTART + 15, RLENGTH - 16); next }
+            sub(/.*Focus request [0-9a-f]+ /, "", name); sub(/,reason=.*/, "", name); at = $1; came = (has == asked); next }
+        match($0, /Focus entering [0-9a-f]+ /) { has = substr($0, RSTART + 15, RLENGTH - 16); if (has == asked) came = 1; next }
         /Focus leaving / { has = "" }
         /Requesting to set focus to null window/ { asked = "" }
-        END { if (asked != "" && asked != has && now - at >= 7) print name }'
+        END { if (asked != "" && !came && now - at >= 7) print name }'
 }
 # Where Android's input has no window (above), says so once and tries what may bring it back: the screen on top left and
 # opened again, then the phone's screen off and on. Whether either helps is not known yet: the run's log tells it.

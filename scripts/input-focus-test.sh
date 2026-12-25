@@ -29,6 +29,9 @@ healthy() { asked 100.100 86b7ef4 "$HOME_SCREEN"; entered 100.400 86b7ef4 "$HOME
 healthy | is "a window that had the focus, a long time after" 400 ""
 { healthy; asked 200.000 ac23d6c "$APP"; } | is "asked again for the window that has it" 300 ""
 { healthy; left 200.000 ac23d6c "$APP"; asked 200.100 86b7ef4 "$HOME_SCREEN"; } | is "asked for a moment ago" 203 ""
+# Run 51698373064, Android 15: the picker had the focus for nine seconds and closed; the check took it for a lost window, and
+# twelve shards that had been well failed by its remedy.
+{ asked 27.180 f3d983e "$APP"; entered 28.015 f3d983e "$APP"; left 36.620 f3d983e "$APP"; } | is "a window that had it and is closing" 37 ""
 # Run 51682613265, Android 15: the launcher never had it, then the app's own screen did not.
 stuck() { asked 25.260 86b7ef4 "$HOME_SCREEN"; line 33.514 "Requesting to set focus to null window,reason=UpdateInputWindows"; asked 34.254 ac23d6c "$APP"; }
 stuck | is "never had it, seven seconds on" 42 "$APP"
