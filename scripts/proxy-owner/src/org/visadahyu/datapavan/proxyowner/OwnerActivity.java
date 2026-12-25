@@ -102,11 +102,18 @@ public class OwnerActivity extends Activity {
 
     /**
      * The emulator's saved Wi-Fi network, as Android lists it to the device owner: by its SSID, or, where Android
-     * hides the SSID, the emulator's network 0 when it is the only one saved.
+     * hides the SSID, the emulator's network 0 when it is the only one saved. An empty list is asked for again, for five
+     * seconds at most: Android allows an app the list by its location, and this one its location only while it is in front,
+     * which it is not yet as its screen is being made ("UID ... has no location permission", docs/ci-flakes.md, run
+     * 51734703553).
      */
     @SuppressWarnings("deprecation")
-    private WifiConfiguration saved() throws Refused {
+    private WifiConfiguration saved() throws Exception {
         List<WifiConfiguration> networks = getSystemService(WifiManager.class).getConfiguredNetworks();
+        for (int i = 0; networks.isEmpty() && i < 25; i++) {
+            Thread.sleep(200);
+            networks = getSystemService(WifiManager.class).getConfiguredNetworks();
+        }
         for (WifiConfiguration network : networks) {
             if (SSID.equals(network.SSID)) return network;
         }
@@ -121,7 +128,7 @@ public class OwnerActivity extends Activity {
      * listed setting first, then with each other one, and says which Android took.
      */
     @SuppressWarnings("deprecation")
-    private String wifi(ProxyInfo proxy) throws Refused {
+    private String wifi(ProxyInfo proxy) throws Exception {
         WifiConfiguration network = saved();
         network.setHttpProxy(proxy);
         // Below API 33 there is no setter (Android 10, the unit S2's run once there). Android 11 and 12 refuse too an
@@ -164,7 +171,7 @@ public class OwnerActivity extends Activity {
      * refuses it to an app that targets it unless the app is the device owner (its deprecation's exemption).
      */
     @SuppressWarnings("deprecation")
-    private String join() throws Refused {
+    private String join() throws Exception {
         WifiConfiguration network = saved();
         if (!getSystemService(WifiManager.class).enableNetwork(network.networkId, true)) {
             throw new Refused("enable-refused network " + network.networkId);

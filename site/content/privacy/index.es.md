@@ -21,7 +21,8 @@ Esta es una traducción. El [texto en inglés](https://datapavan.org/privacy/) e
   servidor DNS, qué nombres pueden no ir por las vías cifradas, qué dice el resumen de los datos enviados sin nombre
   de app, qué parte de ellos pasa por tu configuración de WireGuard predeterminada, qué cambia en Android 10, qué
   queda en memoria después de «Borrar todo ahora», y sus nuevos avisos; y, en ambas ediciones, qué se pregunta sobre
-  la SIM del teléfono
+  la SIM del teléfono; y 2026-12-25, con la consulta que el propio Datapavan Advanced hace a un servidor DNS
+  que tarda en responder
 - **Responsable:** el mantenedor de Datapavan (mehdashti), hasta que se constituya la Fundación Visadahyu
 
 **Datapavan no recopila ningún dato sobre ti.**
@@ -314,7 +315,10 @@ DNS. Ese servidor ve entonces tu dirección, pero ninguna consulta, y podría su
 retransmisor le trae momentos después son tuyos. En su lugar ve la dirección de tu herramienta para eludir bloqueos,
 si está activada y trae la clave en menos de un segundo. Los primeros nombres esperan la clave, y pasan a la siguiente
 vía cifrada después de 3,4 segundos como máximo. Las demás claves, y las que hayan cambiado desde entonces, se
-obtienen unos minutos después, o de inmediato si los nombres las necesitan.
+obtienen unos minutos después, o de inmediato si los nombres las necesitan. Cuando un servidor DNS tarda más de un
+segundo en responder, Datapavan también le pide, por la misma vía, la lista de los servidores raíz de internet, para
+saber si esa vía sigue funcionando. Esa consulta es igual en todos los teléfonos y no contiene ningún nombre que hayan
+buscado tus apps.
 
 Cuando envías apps a través de tu herramienta para eludir bloqueos, sus búsquedas de nombres van a la herramienta, y
 sus demás consultas DNS van a través de la herramienta por las mismas vías cifradas, así que el servidor DNS ve la

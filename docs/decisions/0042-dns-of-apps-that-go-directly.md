@@ -164,7 +164,20 @@ the maintainer; built on `watch-w8a` on 2026-11-20. Each point as built:
    name of the internet either. The engine learns only within a rung (the step that answered last is tried first there)
    and climbs back as soon as a higher step answers again. Holds: 5 s after a timeout, a refusal or an error,
    doubling to 60 s; 360 s after a reset once the TLS hello was out or a certificate that does not check; a missing key holds
-   nothing (point 5); behind a captive portal, a reset or a certificate that does not check
+   nothing (point 5). **Since 2026-12-25 a name's silence, or an error for an answer, holds nothing by itself:** once a name
+   has had no answer by a step for a second, and at once by a step on trial, the engine asks the root's name servers (`.` NS)
+   there, one question at a time for each step. The step is held only where both go without an answer, or get an error for
+   one: the name to the end of its exchange, the question for 1.5 s, and nothing else was answered there meanwhile. Any
+   answer, a late one too, frees it. A pair that another outran is held for no silence, as before. In the exchanger the
+   question waits for no turn behind the names. A refused or reset connection and a wrong certificate hold at once, the
+   name's or the question's. Until then one name that no server answers, a dead tracker's or one that a web page
+   holds, had every app's names go on to the ways below, and outside strict at times to the network's resolver; the name
+   itself still does. **What stays open:** where both targets' resolvers answer that question but no name within 3 s, nothing
+   is held and no name comes to the presets: outside strict every name goes to the network's resolver, in strict none is
+   answered, until they recover. Before, a preset took over after a few names. Accepted for 0.2.2, since it takes both at
+   once. The question is the same on every phone and says nothing of the user; a target learns by it that
+   someone behind the relay runs Datapavan, and a resolver asked directly sees the phone's address with it, as with a name.
+   It goes to no way that a name has not just been asked by. Behind a captive portal, a reset or a certificate that does not check
    holds as a refusal does, and so, since 2026-12-24, through the tool, since the network beneath cannot reach into the
    tool's own connection and a tool that lost its server closes what it took; the holds go when the network becomes validated after a portal or for the
    first time (until 2026-12-11, none while the network was not validated: "A network Android does not validate",
@@ -187,7 +200,8 @@ the maintainer; built on `watch-w8a` on 2026-11-20. Each point as built:
    pairs asked again at once, whatever held them before. On a network that lets only a preset through, a start's lookups
    five seconds apart come to it with the third, 13 s after the first (the tests' double, packets dropped for 3 s,
    2026-12-23), and one that finds a failed fetch due again waits for that before, three seconds in all.
-7. **Strict:** with no encrypted way answering, "server failure" at once, and the screen says why. Local names
+7. **Strict:** with no encrypted way answering, "server failure" at once, and the screen says why. Since 2026-12-25
+   this holds for a lookup begun before strict was turned on, too. Local names
    (single labels, `home.arpa`, `ipv4only.arpa`, `resolver.arpa`, `localhost`, `local`, the zones of RFC 6303 and
    RFC 7793) go to the network's resolver in either setting, and the screen says so. A name under one of the
    network's search domains goes the encrypted way first, and to the network's resolver only when that way answers

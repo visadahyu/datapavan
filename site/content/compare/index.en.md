@@ -29,7 +29,7 @@ You can use more than one. Only one app at a time can hold Android's VPN slot, b
 
 Datapavan is the youngest of the six. Both editions are previews: nobody outside the project has reviewed their code
 or their security yet. One person maintains it. It is on neither Google Play nor F-Droid yet. It is tested on Samsung
-phones and on Android emulators only. Datapavan Advanced 0.2.2 repairs four weaknesses of 0.2.1, some of them not
+phones and on Android emulators only. Datapavan Advanced 0.2.2 repairs five weaknesses of 0.2.1, some of them not
 wholly: if you have that version, please update. [The
 changelog](https://github.com/visadahyu/datapavan/blob/main/CHANGELOG.md) says, under "Security", what stays open.
 Datapavan Advanced blocks the hosts of known trackers and nothing else: no blocking per app and no lists of your own.

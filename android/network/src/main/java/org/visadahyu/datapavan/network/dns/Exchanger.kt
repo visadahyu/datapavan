@@ -151,7 +151,8 @@ class Exchanger(
     /**
      * One exchange, as the engine hands it ([Engine]'s bridge, `Platform::exchange`): returns at once, and replies
      * later with [Engine.nativeExchanged]. [carry]: 1 ODoH, 2 DoH, 3 DoT, 4 the network, 5 a fetch of a target's
-     * configurations. [addresses] by commas; [proxy] empty, or the tool's `address:port`.
+     * configurations; [OWN] more for the engine's own question whether the way answers, which waits for no turn behind the
+     * names ([Lane]). [addresses] by commas; [proxy] empty, or the tool's `address:port`.
      */
     fun exchange(
         ticket: Long,
@@ -167,15 +168,17 @@ class Exchanger(
         /** The tool's UID, whom Android must name as the proxy port's owner ([ToolSocket]); -1 with no tool. */
         tool: Int = -1,
     ): Boolean {
-        if (carry !in CARRY_ODOH..CARRY_FETCH) return false
+        val own = carry > OWN
+        val by = if (own) carry - OWN else carry
+        if (by !in CARRY_ODOH..CARRY_FETCH) return false
         work.execute {
             try {
                 val through = proxy.takeIf { it.isNotEmpty() }?.let { parseAddress(it) }?.let { Through(it, user, password, tool) }
                 val known = addresses.split(',').filter { it.isNotBlank() }.mapNotNull(::numeric)
                 val wanted = pins.split(',').filter { it.startsWith("sha256/") }
-                when (carry) {
-                    CARRY_ODOH -> http(ticket, url, server, known, wanted, through, body, ODOH_TYPE)
-                    CARRY_DOH -> http(ticket, url, server, known, wanted, through, body, DOH_TYPE)
+                when (by) {
+                    CARRY_ODOH -> http(ticket, url, server, known, wanted, through, body, ODOH_TYPE, own)
+                    CARRY_DOH -> http(ticket, url, server, known, wanted, through, body, DOH_TYPE, own)
                     CARRY_FETCH -> http(ticket, url, server, known, wanted, through, null, null)
                     CARRY_DOT -> {
                         if (through == null) directDot[ticket] = host.generation
@@ -288,7 +291,7 @@ class Exchanger(
      * found it closed, goes through the proxy with what is left; and the proxy is never the second way after a direct
      * connection was made since the exchange began.
      */
-    private fun http(ticket: Long, url: String, server: String, known: List<InetAddress>, pins: List<String>, through: Through?, body: ByteArray?, type: String?) {
+    private fun http(ticket: Long, url: String, server: String, known: List<InetAddress>, pins: List<String>, through: Through?, body: ByteArray?, type: String?, own: Boolean = false) {
         val request = Request.Builder().url(url).tag(Pins::class.java, Pins(pins)).apply {
             if (body != null && type != null) {
                 header("Accept", type)
@@ -299,7 +302,7 @@ class Exchanger(
         val route = if (through == null) routeFor(server, generation) else null
         val ways = route?.ways(closure = reach.closure(generation)) ?: listOf(null)
         val deadline = System.nanoTime() + CALL_MS * 1_000_000
-        attempt(ticket, request, server, known, through, generation, proxyEpoch, route, ways, 0, deadline)
+        attempt(ticket, request, server, known, through, generation, proxyEpoch, route, ways, 0, deadline, own)
     }
 
     /** The try [i] of [ways] for the exchange [ticket], until [deadline] on the monotonic clock. */
@@ -315,12 +318,13 @@ class Exchanger(
         ways: List<InetSocketAddress?>,
         i: Int,
         deadline: Long,
+        own: Boolean,
     ) {
         val via = ways[i]
         val last = i == ways.lastIndex
         val began = System.nanoTime()
         val left = (deadline - began) / 1_000_000
-        val client = client(through, via, server, known, generation, epoch)
+        val client = client(through, via, server, known, generation, epoch).let { if (own) aside(it) else it }
         val call = client.newCall(request)
         // The try's time from here, its wait for a turn ([Lane]) included, which OkHttp's own call timeout leaves out: a
         // lookup the engine gave up is not asked, nor holds up one it still waits for.
@@ -353,7 +357,7 @@ class Exchanger(
                     if (more != null && allowed && (deadline - System.nanoTime()) / 1_000_000 >= MIN_SECOND_WAY_MS) {
                         // On OkHttp's thread: what `exchange` guards against on its own is guarded here too.
                         try {
-                            return attempt(ticket, request, server, known, through, generation, epoch, route, more, i + 1, deadline)
+                            return attempt(ticket, request, server, known, through, generation, epoch, route, more, i + 1, deadline, own)
                         } catch (e: RuntimeException) {
                             return reply(ticket, REFUSED, null)
                         }
@@ -428,6 +432,12 @@ class Exchanger(
             .build()
         return kept(key, generation, epoch, built)
     }
+
+    /**
+     * [client] for the engine's own question: on the same connections, with a turn of its own beside the names'. Its answer
+     * counts as any of the server's ([Lane]).
+     */
+    private fun aside(client: OkHttpClient) = client.newBuilder().dispatcher(Dispatcher(work)).build()
 
     /**
      * [built] for [key], kept for the exchanges to come only while the network beneath is still the one of
@@ -554,6 +564,9 @@ class Exchanger(
      * just booted, or back from a day offline, asks for hundreds of names at once, and with a resolver that answered each
      * in 200 ms the last of 300 had its answer after 12.8 s, 239 of them past the engine's wait, which then held the way
      * as one that does not answer (measured 2026-12-22; docs/ci-flakes.md, run 50905375817).
+     *
+     * A name that nobody answers keeps its turn for an exchange's whole time. So the engine's own question whether the server
+     * answers waits for no turn ([aside]), and its answer lets the names that wait go on.
      */
     private inner class Lane(private val dispatcher: Dispatcher) : EventListener() {
         @Volatile
@@ -658,6 +671,9 @@ class Exchanger(
         const val CARRY_DOT = 3
         const val CARRY_NETWORK = 4
         const val CARRY_FETCH = 5
+
+        /** Added to a carry for the engine's own question whether that way answers. */
+        const val OWN = 10
         const val ODOH_TYPE = "application/oblivious-dns-message"
         const val DOH_TYPE = "application/dns-message"
         const val DOT_PORT = 853

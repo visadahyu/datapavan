@@ -462,6 +462,42 @@ class ExchangerTest {
         assertTrue("$took ms", took < Exchanger.CALL_MS)
     }
 
+    /**
+     * Names that nobody answers keep a server's few turns for their whole time, and a name that has an answer waits behind
+     * them (2.6 s on 2026-12-25, before the engine asked a question of its own). That question waits for no turn, opens no
+     * connection beside the ones that stand, and its answer lets the name behind go on.
+     */
+    @Test
+    fun theEnginesOwnQuestionWaitsForNoTurnAndItsAnswerLetsTheNamesGoOn() {
+        for (carry in listOf(Exchanger.CARRY_ODOH, Exchanger.CARRY_DOH)) {
+            val heard = LinkedBlockingQueue<Triple<Long, Int, Long>>()
+            val opened = AtomicInteger()
+            val exchanger = flooded(heard, opened)
+            val server = webServer()
+            server.dispatcher = object : Dispatcher() {
+                override fun dispatch(request: RecordedRequest): MockResponse {
+                    val silent = request.body?.utf8().orEmpty().contains("silent")
+                    return MockResponse.Builder().code(200).headersDelay(if (silent) 30_000 else 0, TimeUnit.MILLISECONDS).body("x").build()
+                }
+            }
+            fun ask(ticket: Long, by: Int, body: String) = exchanger.exchange(
+                ticket, by, "https://doh.dnslab.test:${server.port}/dns-query", "doh.dnslab.test", "127.0.0.1", "", "",
+                ByteArray(0), ByteArray(0), body.toByteArray(),
+            )
+            // The connections stand before the question is asked, each with one of the names that nobody answers.
+            repeat(Exchanger.FEW) { ask(it.toLong(), carry, "silent") }
+            repeat(Exchanger.FEW) { server.takeRequest(5, TimeUnit.SECONDS) ?: error("a name was not asked") }
+            val before = opened.get()
+            ask(10, carry, "a name")
+            assertNull("the name waits for its turn", heard.poll(300, TimeUnit.MILLISECONDS))
+            assertTrue(ask(11, Exchanger.OWN + carry, "the engine's own"))
+            val answered = List(2) { heard.poll(1_000, TimeUnit.MILLISECONDS) ?: error("no answer within a second, after $it") }
+            assertEquals(setOf(10L to Exchanger.OK, 11L to Exchanger.OK), answered.map { it.first to it.second }.toSet())
+            assertEquals("connections", before, opened.get())
+            for (none in listOf(Exchanger.OWN, Exchanger.OWN + 6)) assertFalse(ask(12, none, "no carry"))
+        }
+    }
+
     /** Review R-M4: a 401 reaches the engine as 401 (a target's new key), a body longer than any DNS message is refused unread. */
     @Test
     fun a401AndAnOverlongBodyReadAsTheEngineNeeds() {

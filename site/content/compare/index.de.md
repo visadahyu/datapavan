@@ -35,7 +35,7 @@ Datapavan Basic und die Berichte von εxodus nutzen ihn nicht.
 Datapavan ist das jüngste der sechs. Beide Editionen sind Vorschauversionen: Niemand außerhalb des Projekts hat ihren
 Code oder ihre Sicherheit bisher begutachtet. Eine einzelne Person pflegt es. Es ist bisher weder bei Google Play noch
 bei F-Droid. Getestet wird es nur auf Samsung-Telefonen und auf Android-Emulatoren. Datapavan Advanced 0.2.2 behebt
-vier Schwächen von 0.2.1, einige davon nicht vollständig: Wenn Sie diese Version haben, aktualisieren Sie bitte. [Das
+fünf Schwächen von 0.2.1, einige davon nicht vollständig: Wenn Sie diese Version haben, aktualisieren Sie bitte. [Das
 Änderungsprotokoll](https://github.com/visadahyu/datapavan/blob/main/CHANGELOG.md) sagt unter „Security“, was offen
 bleibt. Datapavan Advanced blockiert die Hosts bekannter Tracker und sonst nichts: kein Blockieren pro App und keine
 eigenen Listen. Wenn Sie das brauchen, nehmen Sie eines der anderen.

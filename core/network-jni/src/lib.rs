@@ -654,7 +654,7 @@ impl Platform for Service {
                     jni_sig!("(JILjava/lang/String;[B[B[B)Z"),
                     &[
                         JValue::Long(ticket),
-                        JValue::Int(request.carry as i32),
+                        JValue::Int(carry(request)),
                         JValue::Object(&texts),
                         JValue::Object(&user),
                         JValue::Object(&password),
@@ -1255,6 +1255,12 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeTunnelS
         let lines: Vec<String> = states.iter().map(state_line).collect();
         JString::from_str(env, lines.join("\n"))
     })
+}
+
+/// How an exchange travels, as the network part's Kotlin side reads it (`Exchanger.exchange`): [`Exchange::carry`]'s number,
+/// and `Exchanger.OWN` more for the engine's own question.
+fn carry(request: &Exchange) -> i32 {
+    request.carry as i32 + if request.own { 10 } else { 0 }
 }
 
 /// A reply as the network part's Kotlin side gives it: `outcome` 200 or 0 with the answer's bytes, another HTTP status,
@@ -2218,6 +2224,7 @@ fn flow_line(f: &Flow) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use datapavan_net::engine::resolver::Carry;
     use datapavan_net::engine::{COUNTERS, PROXIES_DECLARED};
     use std::collections::HashSet;
     use std::io::Read;
@@ -2307,6 +2314,19 @@ mod tests {
         assert_eq!(reply(-1, None), Reply::Failed(Failure::Timeout));
         assert_eq!(reply(-2, None), Reply::Failed(Failure::Tampered));
         assert_eq!(reply(-3, None), Reply::Failed(Failure::Refused));
+        let mut request = Exchange {
+            carry: Carry::Dot,
+            url: String::new(),
+            host: String::new(),
+            addresses: Vec::new(),
+            pins: Vec::new(),
+            through: None,
+            body: Vec::new(),
+            own: false,
+        };
+        assert_eq!(carry(&request), 3);
+        request.own = true;
+        assert_eq!(carry(&request), 13, "`Exchanger.OWN` more");
         assert_eq!(reply(-99, Some(vec![])), Reply::Failed(Failure::Refused));
     }
 

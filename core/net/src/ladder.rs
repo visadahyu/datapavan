@@ -15,10 +15,17 @@
 //! failed since), the lookup goes on to that way once the steps on trial have had [`TRIAL`] together and holds them again
 //! ([`Ladder::overdue`]). Where none is, but a second rung has failed on this network too, it goes on in the same way to
 //! the first way below that has not failed here. What the steps on trial still say counts: a late answer ends the hold
-//! ([`Ladder::release`]). Until 2026-12-23 a lookup waited out every step whose hold had ended, on a network that still
+//! ([`Ladder::heard`]). Until 2026-12-23 a lookup waited out every step whose hold had ended, on a network that still
 //! dropped them 4.5 s three times over, 11.5 s in all, before the way that had answered the lookup before (CI run
 //! 51251202579); and until 2026-12-24 the second lookup on such a network could spend all its tries on the steps that the
 //! first had held, nine seconds more, and never come to the ways below (CI run 51393811789).
+//!
+//! **What a failure says.** A connection refused or reset, or a certificate that does not check, speaks of the way, and holds
+//! it. A name that has no answer in time, or gets an error for one, may be the name's own doing: the servers of a dead
+//! tracker's name answer nobody. So for a step of the network beneath the engine asks a question of its own there, which any
+//! resolver answers (`ask_own` in `engine/resolver.rs`), and the step is held only where that one has no answer either.
+//! Whatever a step answers, a name or that question, frees it ([`Ladder::heard`]). Until 2026-12-25 each such name held the
+//! ways it had been asked by, whatever they answered to others, and every app's names went by the ways below meanwhile.
 //!
 //! **Holds.** A step that timed out, or was refused, or answered with an error, is held for a short back-off, doubling
 //! from [`BACKOFF_FIRST`] to [`BACKOFF_MOST`]; one whose connection was reset or whose answer was tampered with (a
@@ -148,8 +155,10 @@ impl Setup {
 pub enum Failure {
     /// No answer in time, or no connection in time (dropped packets).
     Timeout,
-    /// The connection was refused, or the server answered with an error or something that is not an answer.
+    /// The connection was refused.
     Refused,
+    /// The server answered with an error, or with something that is not an answer. Held as a refusal, where it holds.
+    Answerless,
     /// The connection was reset once the TLS hello was out, or the certificate did not check: what a censor
     /// does that blocks by server name, or one that answers in the server's place.
     Tampered,
@@ -201,6 +210,8 @@ pub struct Ladder {
     now: Now,
     /// Raised by each [`Ladder::reset`] and [`Ladder::forget`], and when the network becomes validated.
     epoch: u64,
+    /// When each step last answered anything ([`Ladder::heard`]).
+    heard: Vec<(Step, Instant)>,
 }
 
 impl Default for Ladder {
@@ -215,6 +226,7 @@ impl Default for Ladder {
             clears_at_validation: true,
             now: Now::Unknown,
             epoch: 0,
+            heard: Vec::new(),
         }
     }
 }
@@ -234,7 +246,7 @@ impl Ladder {
         let open: Vec<Step> = setup
             .steps()
             .into_iter()
-            .filter(|s| self.hold(*s).is_none_or(|h| h.until <= now))
+            .filter(|s| self.open(*s, now))
             .collect();
         // The steps come in their rungs' order already: within each rung, the learned step first, the rest in
         // their order.
@@ -254,6 +266,12 @@ impl Ladder {
             );
         }
         steps
+    }
+
+    /// Whether `step` may be asked at `now`: nothing holds it, or it is on trial.
+    #[must_use]
+    pub fn open(&self, step: Step, now: Instant) -> bool {
+        self.hold(step).is_none_or(|h| h.until <= now)
     }
 
     /// Whether `step` is on trial at `now`: its hold has ended, and it has not answered since.
@@ -346,6 +364,7 @@ impl Ladder {
     pub fn failed(&mut self, step: Step, failure: Failure, now: Instant) {
         let failure = match failure {
             Failure::Key => return,
+            Failure::Answerless => Failure::Refused,
             Failure::Tampered if self.portal || step.rung() == Rung::ThroughTool => {
                 Failure::Refused
             }
@@ -376,8 +395,22 @@ impl Ladder {
         }
     }
 
-    /// `step` is no longer held: it answered, after its lookup went on or to another one.
-    pub fn release(&mut self, step: Step) {
+    /// `step` answered at `now`, a name or the engine's own question: it is no longer held. It may have done so after its
+    /// lookup went on, or to another one.
+    pub fn heard(&mut self, step: Step, now: Instant) {
+        self.release(step);
+        self.heard.retain(|(s, _)| *s != step);
+        self.heard.push((step, now));
+    }
+
+    /// Whether `step` answered anything after `since`.
+    #[must_use]
+    pub fn heard_since(&self, step: Step, since: Instant) -> bool {
+        self.heard.iter().any(|(s, at)| *s == step && *at > since)
+    }
+
+    /// `step` is no longer held.
+    fn release(&mut self, step: Step) {
         self.holds.retain(|(s, _)| *s != step);
     }
 
@@ -491,6 +524,7 @@ impl Ladder {
         self.carried = [false; 5];
         self.last = None;
         self.now = Now::Unknown;
+        self.heard.clear();
         self.epoch = self.epoch.wrapping_add(1);
     }
 
@@ -546,7 +580,7 @@ mod tests {
         let first = ladder.epoch();
         ladder.failed(Step::Pair(0), Failure::Tampered, at);
         ladder.answered(Step::Pair(1));
-        ladder.release(Step::Pair(0));
+        ladder.heard(Step::Pair(0), at);
         ladder.fell_back(at);
         ladder.network(false, false);
         ladder.network(true, false);
@@ -563,6 +597,32 @@ mod tests {
         assert_ne!(fourth, third, "the network became validated");
         ladder.network(false, true);
         assert_eq!(ladder.epoch(), fourth, "told again, it changed nothing");
+    }
+
+    /// What a step answered says when, until the network changes, and frees it; an answer that is none holds as a refusal.
+    #[test]
+    fn an_answer_frees_a_step_and_is_remembered_on_this_network() {
+        let mut ladder = Ladder::default();
+        let at = Instant::now();
+        let later = at + Duration::from_secs(1);
+        assert!(!ladder.heard_since(Step::Pair(0), at), "nothing yet");
+        ladder.failed(Step::Pair(0), Failure::Answerless, at);
+        assert!(!ladder.open(Step::Pair(0), at + BACKOFF_FIRST / 2));
+        assert!(ladder.open(Step::Pair(0), at + BACKOFF_FIRST), "on trial");
+        assert!(ladder.open(Step::Pair(1), at), "never held");
+        ladder.heard(Step::Pair(0), later);
+        assert!(ladder.unheld(Step::Pair(0)));
+        assert!(ladder.heard_since(Step::Pair(0), at));
+        assert!(
+            !ladder.heard_since(Step::Pair(0), later),
+            "nothing after it"
+        );
+        assert!(!ladder.heard_since(Step::Pair(1), at), "of that step alone");
+        ladder.reset();
+        assert!(
+            !ladder.heard_since(Step::Pair(0), at),
+            "of the network before"
+        );
     }
 
     #[test]
@@ -866,7 +926,7 @@ mod tests {
             "doubled"
         );
         // A late answer ends the hold: the pair comes first again, no longer on trial.
-        ladder.release(Step::Pair(0));
+        ladder.heard(Step::Pair(0), at);
         assert!(!ladder.on_trial(Step::Pair(0), after));
         assert_eq!(ladder.plan(&setup(), after)[0], Step::Pair(0));
     }
@@ -912,7 +972,7 @@ mod tests {
             ladder.failed(step, Failure::Timeout, at);
         }
         ladder.answered(Step::Preset(3));
-        ladder.release(Step::Pair(1));
+        ladder.heard(Step::Pair(1), at);
         let after = at + BACKOFF_FIRST;
         let plan = ladder.plan(&s, after);
         assert_eq!(plan[..3], [Step::Choice, Step::Pair(0), Step::Pair(1)]);
@@ -964,7 +1024,7 @@ mod tests {
         ladder.answered(Step::Preset(5));
         let after = at + BACKOFF_FIRST;
         let plan = ladder.plan(&setup(), after);
-        ladder.release(Step::Pair(1));
+        ladder.heard(Step::Pair(1), at);
         assert_eq!(ladder.overdue(&plan[..2], &plan[2..], after), None);
         assert_eq!(ladder.held(after), 0);
         // With each of them still on trial, the lookup goes on.
@@ -1100,7 +1160,7 @@ mod tests {
         assert_eq!(ladder.held(after), 2);
         ladder.answered(Step::Pair(0));
         fail(&mut ladder);
-        ladder.release(Step::Pair(1));
+        ladder.heard(Step::Pair(1), at);
         let asked = [Step::Pair(0)];
         assert_eq!(ladder.overdue_for_the_tool(&asked, rest, after), None);
         ladder.answered(Step::PairThroughTool(0));
