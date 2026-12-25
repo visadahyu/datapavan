@@ -48,9 +48,27 @@ class ChecklistTest {
     /** What shows of the microphone and the cameras outside the app is recommended to nobody: chosen or not, there is nothing to look at. */
     @Test
     fun what_shows_of_the_sensors_is_never_recommended() {
-        for (sensors in listOf(false, true)) for (profile in listOf(false, true)) {
-            assertEquals(Checklist.State.INFO, state(facts(profile = profile).copy(sensors = sensors), Checklist.Kind.SUMMARY))
+        for (chosen in listOf(false, true)) for (profile in listOf(false, true)) for (reach in Checklist.Reach.entries) {
+            assertEquals(Checklist.State.INFO, state(facts(profile = profile).copy(sensors = chosen, events = chosen, eventsReach = reach), Checklist.Kind.SUMMARY))
         }
+    }
+
+    /** Under the notice's switch: that it does not show, and why, where it is on and Android keeps it back; and the profile's own word. */
+    @Test
+    fun a_notice_that_cannot_show_says_so() {
+        val strings = english()
+        fun words(events: Boolean, reach: Checklist.Reach, profile: Boolean = false) =
+            Checklist.eventsWords(facts(profile = profile).copy(events = events, eventsReach = reach))?.let(strings::getValue)
+        assertEquals(null, words(events = true, Checklist.Reach.SHOWS))
+        for (reach in Checklist.Reach.entries) assertEquals("off, there is nothing to say", null, words(events = false, reach))
+        assertEquals("Notifications are off for Datapavan, so this notice does not show.", words(events = true, Checklist.Reach.NOT_ALLOWED))
+        assertEquals("This notice is turned off in Android\\'s settings, so it does not show.", words(events = true, Checklist.Reach.CHANNEL_OFF))
+        for (events in listOf(false, true)) assertEquals("With Keep nothing on this phone on, there is no such notice.", words(events, Checklist.Reach.SHOWS, profile = true))
+        val question = strings.getValue(R.string.setup_events_who)
+        assertTrue(question.contains("Anyone who unlocks the phone can read it") && question.contains("keeps it there for 24 hours") && question.contains("No notice does not mean that nothing was in use."))
+        assertTrue("a screen reader reads the switch alone", strings.getValue(R.string.setup_events_switch).let { "notice" in it && "microphone" in it })
+        val onboarding = File("src/main/java/org/visadahyu/datapavan/network/setup/SetupScreens.kt").readText().substringAfter("internal fun ProfileStep(").substringBefore("\n}\n")
+        assertFalse("never asked at onboarding", "EventsQuestion" in onboarding)
     }
 
     /**

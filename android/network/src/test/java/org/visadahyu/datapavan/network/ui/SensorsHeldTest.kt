@@ -88,6 +88,46 @@ class SensorsHeldTest {
         assertNull(held.view.asked)
     }
 
+    /** How many are new stays on the screen though they were looked at by it; back on the screen there are none, until the phone is unlocked with more. */
+    @Test
+    fun whatIsNewIsToldForAsLongAsTheViewStands() {
+        val bench = recorder()
+        fun night(session: Int) {
+            bench.screen(false)
+            bench.pass(hour)
+            bench.recordings(sound(session))
+            bench.pass(20_000)
+            bench.recordings()
+            bench.pass(20_000)
+            bench.screen(true)
+            bench.unlock()
+        }
+        night(18)
+        val held = SensorsHeld(SensorActions())
+        fun new() = held.view.now!!.events - held.view.seen
+        held.second(bench)
+        assertEquals("the one before the screen went off is none", 1, new())
+        bench.watch.looked(held.view.now!!.events)
+        assertEquals("the notice goes", 0, bench.watch.new())
+        bench.camera("0", inUse = true)
+        assertTrue(held.second(bench))
+        assertEquals("another copy, the same view", 1, new())
+        held.drop()
+        held.second(bench)
+        assertEquals(0, new())
+        night(19)
+        night(20)
+        held.drop()
+        held.second(bench)
+        assertEquals("the camera that ran on, with the recording beside it, and another recording", 2, new())
+        assertFalse(held.view.offersNotice)
+        held.drop()
+        held.took(held.clears, 1, bench.now(), phone(bench), profile = false, noticeOn = false)
+        assertTrue(held.view.offersNotice)
+        held.took(held.clears, 1, bench.now(), phone(bench), profile = true, noticeOn = false)
+        assertFalse("there is none under the profile", held.view.offersNotice)
+    }
+
     /** A clear empties what is held at once, and a copy taken before it does not come back; the page and its day stay asked for. */
     @Test
     fun aClearEmptiesTheScreenAtOnce() {

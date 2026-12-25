@@ -21,6 +21,7 @@ import org.visadahyu.datapavan.network.log.ConnectionLog
 import org.visadahyu.datapavan.network.proxy.LoggedApps
 import org.visadahyu.datapavan.network.proxy.ThroughProxy
 import org.visadahyu.datapavan.network.sensors.SensorWatch
+import org.visadahyu.datapavan.network.summary.EventsNotice
 import org.visadahyu.datapavan.network.tunnel.TunnelStore
 import org.visadahyu.datapavan.safety.PanicPin
 import org.visadahyu.datapavan.safety.Profile
@@ -277,6 +278,9 @@ object NetworkProcess {
         // next start, where no tunnel runs, and wherever the profile is on (review T3): only a running tunnel posts it.
         if (on || !NetworkVpnService.running.value) org.visadahyu.datapavan.network.summary.SummaryNotice.cancel(context)
         org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
+        // And so does the notice of the sensors' uses, with its channel.
+        EventsNotice.follow(context)
+        if (!NetworkVpnService.running.value) EventsNotice.cancel(context)
     }
 
     /**

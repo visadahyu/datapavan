@@ -186,6 +186,25 @@ internal fun SensorsQuestion(profile: Boolean, summary: Boolean, wanted: Boolean
     }
 }
 
+/**
+ * The notice of the uses of the microphone and the cameras (ADR 0046, decision 4), on the checklist alone: never asked at onboarding, off until
+ * turned on, and with the way to Android's page where Android does not show it.
+ */
+@Composable
+private fun EventsQuestion(facts: Checklist.Facts, actions: ChecklistActions) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.setup_events_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Note(stringResource(R.string.setup_events_what))
+        Note(stringResource(R.string.setup_events_who))
+        Choice(R.string.setup_events_switch, "setup-events-switch", on = facts.events && !facts.profile, enabled = !facts.profile, actions.onEvents)
+        val words = Checklist.eventsWords(facts) ?: return@Column
+        Note(stringResource(words))
+        if (!facts.profile) OutlinedButton(onClick = actions.onEventsSettings, modifier = Modifier.testTag("setup-events-settings")) {
+            Text(stringResource(R.string.setup_events_open))
+        }
+    }
+}
+
 /** What is said before the switch of the summary's line on the sensors, in its order. */
 internal val SENSORS_WORDS = listOf(R.string.setup_sensors_what, R.string.setup_sensors_who, R.string.setup_sensors_noticed, R.string.setup_sensors_gone)
 
@@ -391,6 +410,8 @@ internal class ChecklistActions(
     val onNotifications: () -> Unit,
     val onSummary: (Boolean) -> Unit,
     val onSensors: (Boolean) -> Unit,
+    val onEvents: (Boolean) -> Unit,
+    val onEventsSettings: () -> Unit,
     val onLocalNetwork: () -> Unit,
     val onPrivateDns: () -> Unit,
     val onVpnSettings: () -> Unit,
@@ -487,6 +508,7 @@ private fun Item(item: Checklist.Item, facts: Checklist.Facts, battery: List<Bat
                 SummaryQuestion(profile = facts.profile, wanted = facts.summary == SummaryChoice.ON, onWanted = actions.onSummary, title = false)
                 if (facts.summary == SummaryChoice.ON && !facts.notificationsAllowed) Note(stringResource(R.string.setup_summary_needs_notifications))
                 SensorsQuestion(facts.profile, summary = facts.summary == SummaryChoice.ON, wanted = facts.sensors, onWanted = actions.onSensors)
+                EventsQuestion(facts, actions)
             }
             Checklist.Kind.LOCAL_NETWORK -> {
                 ItemTitle(R.string.setup_item_local_network, item.state, "local-network")

@@ -28,6 +28,7 @@ import org.visadahyu.datapavan.network.sensors.SeenUse
 import org.visadahyu.datapavan.network.sensors.SensorKind
 import org.visadahyu.datapavan.network.sensors.SensorSnapshot
 import org.visadahyu.datapavan.network.sensors.SensorUse.Silence
+import org.visadahyu.datapavan.network.summary.EventsNotice
 import org.visadahyu.datapavan.network.summary.SensorLine
 
 /**
@@ -380,6 +381,21 @@ class SensorPageTest {
         assertEquals("While the screen was off (2 h), the microphone was in use for up to 1 h and a camera for up to 30 min.", read(120, 60, 30))
         assertNull(read(120))
         assertEquals("A use that a phone call started or ended is not counted here. For one hour after a call, \"Now\" can show it.", english(SensorLine.calls))
+    }
+
+    /** The notice's number alone; and in "Now" how many of the uses are new since the last look, with the way to the notice where it is off. */
+    @Test
+    fun theNumberAsItReads() {
+        assertEquals(
+            listOf("1 event to look at. Tap to see it.", "2 events to look at. Tap to see them.", "99 events to look at. Tap to see them.", "More than 99 events to look at. Tap to see them."),
+            listOf(1, 2, 99, 100).map { english(EventsNotice.words(it)) },
+        )
+        fun lines(events: Int, seen: Int, offers: Boolean = false) = sensorRows(view(log().copy(events = events)).copy(seen = seen, offersNotice = offers), null).lines.map(::english)
+        assertEquals(listOf("1 new use while the screen was off, since you last looked here."), lines(events = 4, seen = 3))
+        assertEquals(listOf("3 new uses while the screen was off, since you last looked here."), lines(events = 3, seen = 0))
+        assertEquals(emptyList<String>(), lines(events = 3, seen = 3))
+        assertEquals(listOf("A quiet notification can tell you of new uses. You can turn it on in the set-up checklist."), lines(events = 3, seen = 3, offers = true))
+        assertEquals("for one app there is no number", emptyList<Say>(), sensorRows(view(log().copy(events = 3)), setOf(recorder)).lines)
     }
 
     /** Before the first reading nothing is said of the VPN: it is not known yet, and each return to the screen begins so. */

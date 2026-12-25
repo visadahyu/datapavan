@@ -82,6 +82,32 @@
     <string name="setup_sensors_profile">With Keep nothing on this phone on, the summary does not say this.</string>
     <string name="setup_sensors_needs_summary">This is a part of the summary, so it shows only while the summary is on.</string>
 
+    <!--
+        The opt-in notice (ADR 0046, decision 4): its channel's name in Android's settings, there only while the notice is on, and its text, a
+        number alone. Then its choice, on the set-up checklist only, off until turned on.
+    -->
+    <string name="events_channel">Microphone and camera events</string>
+    <plurals name="events_notice">
+        <item quantity="one">%1$d event to look at. Tap to see it.</item>
+        <item quantity="other">%1$d events to look at. Tap to see them.</item>
+    </plurals>
+    <string name="events_notice_many">More than 99 events to look at. Tap to see them.</string>
+    <string name="setup_events_title">A notice about the microphone and the cameras</string>
+    <string name="setup_events_what">If the microphone or a camera was in use while the screen was off, a quiet notification gives the number of uses once you unlock the phone, such as: 1 event to look at. It names no app. A call through a messenger or a recording that you started counts too. Phone calls do not count. What a phone call started or ended counts only hours later. \"Now\" shows what each was.</string>
+    <string name="setup_events_who">Anyone who unlocks the phone can read it, and so can apps you let read your notifications. Such an app can also take it away before you see it. If Android\'s notification history is on, Android keeps it there for 24 hours. No notice does not mean that nothing was in use. \"Now\" shows what Datapavan saw.</string>
+    <string name="setup_events_switch">Show a notice about the microphone and the cameras</string>
+    <string name="setup_events_profile">With Keep nothing on this phone on, there is no such notice.</string>
+    <string name="setup_events_needs_notifications">Notifications are off for Datapavan, so this notice does not show.</string>
+    <string name="setup_events_channel_off">This notice is turned off in Android\'s settings, so it does not show.</string>
+    <string name="setup_events_open">Open Android\'s settings for it</string>
+    <!-- In "Now", in the section on the microphone and the cameras: the uses that the notice counts, and the way to it. -->
+    <plurals name="sensors_new">
+        <item quantity="one">%1$d new use while the screen was off, since you last looked here.</item>
+        <item quantity="other">%1$d new uses while the screen was off, since you last looked here.</item>
+    </plurals>
+    <!-- setup_checklist_title is the screen's name. -->
+    <string name="sensors_notice">A quiet notification can tell you of new uses. You can turn it on in the set-up checklist.</string>
+
     <!-- The pages "Microphone" and "Cameras". First the safety words, open, above every button. -->
     <string name="sensor_safety">Start here if someone else may have put an app on this phone. They may see what you do on it, and that you changed something. Change nothing yet. Taking an app or its access away can warn that person. It can also delete proof. First talk to a support service for abuse, or to someone you trust, from a phone or computer that this person cannot reach.</string>
     <string name="sensor_safety_other_ways">Someone can also know what you do without any app on this phone, such as with a password of yours. This page cannot show that.</string>

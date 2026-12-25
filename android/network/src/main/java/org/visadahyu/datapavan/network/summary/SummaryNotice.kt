@@ -1,12 +1,8 @@
 package org.visadahyu.datapavan.network.summary
 
 import android.Manifest
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
@@ -14,7 +10,6 @@ import android.os.Looper
 import android.text.format.Formatter
 import org.visadahyu.datapavan.network.Engine
 import org.visadahyu.datapavan.network.NetworkProcess
-import org.visadahyu.datapavan.network.NowActivity
 import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.Snapshot
@@ -25,9 +20,8 @@ import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.setup.Setup
 
 /**
- * ADR 0046 (a)'s summary notification (W9, part 2), posted by the running tunnel: on a channel of its own, low
- * importance, silent, no badge, hidden on the lock screen (`VISIBILITY_SECRET`), local only (`FLAG_LOCAL_ONLY`, which
- * Wear OS's bridge honours: not sent to a paired Wear OS watch), computed on the phone from the engine's memory alone,
+ * ADR 0046 (a)'s summary notification (W9, part 2), posted by the running tunnel: on a channel of its own, in the quiet
+ * form that its kind has ([QuietNotice]), computed on the phone from the engine's memory alone,
  * never naming an app or a destination, and kept nowhere by Datapavan (Android's notification history, where the user
  * turned it on, keeps it 24 hours, as it keeps every notification). Only after onboarding's
  * question was answered "No" with the summary on, never under ADR 0047's profile, and only where Android lets
@@ -101,26 +95,7 @@ internal class SummaryNotice(service: Context) {
                 is Summary.Part.Traffic -> words(context, it.line)
             }
         }
-        manager.createNotificationChannel(channel(context))
-        val open = PendingIntent.getActivity(
-            context,
-            ID,
-            NowActivity.intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val notice = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_tile_datapavan)
-            .setContentText(texts.first())
-            .setStyle(Notification.BigTextStyle().bigText(texts.joinToString("\n")))
-            .setVisibility(Notification.VISIBILITY_SECRET)
-            .setLocalOnly(true)
-            .setOnlyAlertOnce(true)
-            .setShowWhen(false)
-            .setNumber(0)
-            .setCategory(Notification.CATEGORY_STATUS)
-            .setContentIntent(open)
-            .build()
-        manager.notify(ID, notice)
+        QuietNotice.post(context, manager, ID, QuietNotice.channel(context, CHANNEL, R.string.summary_channel), texts)
         posted = true
     }
 
@@ -137,17 +112,6 @@ internal class SummaryNotice(service: Context) {
         @Volatile
         var current: SummaryNotice? = null
             private set
-
-        fun channel(context: Context) = NotificationChannel(
-            CHANNEL,
-            context.getString(R.string.summary_channel),
-            NotificationManager.IMPORTANCE_LOW,
-        ).apply {
-            setShowBadge(false)
-            setSound(null, null)
-            enableVibration(false)
-            lockscreenVisibility = Notification.VISIBILITY_SECRET
-        }
 
         fun cancel(context: Context) {
             context.getSystemService(NotificationManager::class.java)?.cancel(ID)

@@ -32,6 +32,9 @@ internal object SensorLine {
         }
     }
 
-    fun text(context: Context, say: Say): String =
-        context.getString(say.words, *say.with.map<Told, Any> { if (it is Say) text(context, it) else (it as Told.Number).of }.toTypedArray())
+    fun text(context: Context, say: Say): String {
+        val with = say.with.map<Told, Any> { if (it is Say) text(context, it) else (it as Told.Number).of }.toTypedArray()
+        val many = say.many ?: return context.getString(say.words, *with)
+        return context.resources.getQuantityString(many, with.first() as Int, *with)
+    }
 }

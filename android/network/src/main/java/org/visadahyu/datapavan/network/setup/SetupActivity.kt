@@ -44,6 +44,7 @@ import org.visadahyu.datapavan.network.guides.Guides
 import org.visadahyu.datapavan.network.lock.AppLock
 import org.visadahyu.datapavan.network.lock.Guarded
 import org.visadahyu.datapavan.network.log.ConnectionLog
+import org.visadahyu.datapavan.network.summary.EventsNotice
 import org.visadahyu.datapavan.network.summary.SummaryNotice
 import org.visadahyu.datapavan.network.tiles.NetworkTile
 import org.visadahyu.datapavan.network.tiles.PauseTile
@@ -428,6 +429,15 @@ class SetupActivity : ComponentActivity() {
             Setup.update(this) { it.copy(sensors = on && !Profile.on(this)) }
             SummaryNotice.current?.again()
             readFacts()
+        },
+        onEvents = { on ->
+            Setup.update(this) { it.copy(events = on && !Profile.on(this)) }
+            EventsNotice.follow(this)
+            readFacts()
+        },
+        onEventsSettings = {
+            val channel = EventsNotice.reach(this) == Checklist.Reach.CHANNEL_OFF
+            PhoneFacts.open(this, if (channel) PhoneFacts.eventsSettings(this) else PhoneFacts.notificationSettings(this))
         },
         onLocalNetwork = {
             // Android asks again after one refusal, and says so by its rationale; after a second it answers at once, so

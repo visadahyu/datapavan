@@ -32,13 +32,15 @@ internal class SensorsHeld(actions: SensorActions) {
     fun wants(changes: Long?, now: Long): Boolean = stale || changes != this.changes || view.phone.let { it.dayOf(now) != it.today }
 
     /** A copy came, asked for after [clears] clears: [now] with its number [changes], both null while the VPN is off. */
-    fun took(clears: Int, changes: Long?, now: SensorSnapshot?, phone: SensorUses.Phone, profile: Boolean) {
+    fun took(clears: Int, changes: Long?, now: SensorSnapshot?, phone: SensorUses.Phone, profile: Boolean, noticeOn: Boolean = true) {
         if (clears != this.clears) return
         this.changes = changes
         stale = false
         // The first copy a page gets says which uses it shows; one that begins from here on waits for a tap.
         val asked = view.asked?.let { if (now != null && it.upTo == Long.MAX_VALUE) it.copy(upTo = newest(now)) else it }
-        state.value = view.copy(now = now, running = changes != null, phone = with(phone), profile = profile, asked = asked)
+        // How many are new is told by the first copy since the view came to the screen, though that is a look at them too.
+        val seen = if (view.now == null) now?.seen ?: 0 else view.seen
+        state.value = view.copy(now = now, running = changes != null, phone = with(phone), profile = profile, asked = asked, seen = seen, offersNotice = !noticeOn && !profile)
     }
 
     /** What a reading said of the phone, beside the apps that only another named. */

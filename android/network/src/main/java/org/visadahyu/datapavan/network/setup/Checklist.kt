@@ -39,6 +39,9 @@ object Checklist {
         PLAIN,
     }
 
+    /** Whether Android shows a notification: the leave or the switch for all of Advanced's, or this one's own channel, can be off. */
+    enum class Reach { SHOWS, NOT_ALLOWED, CHANNEL_OFF }
+
     /** The phone's battery manager's hold on Advanced, each read without a permission. */
     data class Battery(
         /** `isIgnoringBatteryOptimizations`: the app is in Android's "not optimised" list. */
@@ -95,6 +98,9 @@ object Checklist {
         val losesDescriptors: Boolean? = null,
         /** Whether the user said yes to the summary's line on the microphone and the cameras (ADR 0060, decision 3). */
         val sensors: Boolean = false,
+        /** Whether the user turned on the notice of their uses, and whether Android shows it. */
+        val events: Boolean = false,
+        val eventsReach: Reach = Reach.SHOWS,
     )
 
     data class Item(val kind: Kind, val state: State)
@@ -185,6 +191,14 @@ object Checklist {
         facts.alwaysOn && facts.lockdown == true -> R.string.setup_always_on_set
         facts.alwaysOn -> R.string.setup_always_on_no_block
         else -> R.string.setup_always_on_off
+    }
+
+    /** What stands under the notice's switch while the notice cannot show, with the way to Android's page for it; null where it can. */
+    fun eventsWords(facts: Facts): Int? = when {
+        facts.profile -> R.string.setup_events_profile
+        !facts.events || facts.eventsReach == Reach.SHOWS -> null
+        facts.eventsReach == Reach.NOT_ALLOWED -> R.string.setup_events_needs_notifications
+        else -> R.string.setup_events_channel_off
     }
 
     /** `UsageStatsManager.STANDBY_BUCKET_RESTRICTED`. */

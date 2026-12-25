@@ -5,7 +5,13 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -48,7 +54,9 @@ internal fun sensorRows(view: SensorsView, only: Set<String>?): SensorRows {
         // "In that time" says which only after a line that does.
         if (used.isEmpty() && all.isNotEmpty()) listOf(Say(R.string.sensors_off, length)) + all else all
     }
-    return SensorRows(Say(R.string.sensors_title), rows, listOfNotNull(Say(R.string.sensors_vpn_off).takeIf { view.running == false }) + lines)
+    val new = now?.let { it.events - view.seen }?.takeIf { it > 0 }?.let { Say.many(R.plurals.sensors_new, it) }
+    val notice = Say(R.string.sensors_notice).takeIf { now != null && view.offersNotice }
+    return SensorRows(Say(R.string.sensors_title), rows, listOfNotNull(Say(R.string.sensors_vpn_off).takeIf { view.running == false }, new) + lines + listOfNotNull(notice))
 }
 
 private fun sensorLines(now: SensorSnapshot, kind: SensorKind, phone: SensorUses.Phone): List<Say> {
@@ -78,7 +86,10 @@ private fun sensorLines(now: SensorSnapshot, kind: SensorKind, phone: SensorUses
 @Composable
 internal fun SensorSection(view: SensorsView, only: Set<String>?) {
     val section = sensorRows(view, only)
-    Column(Modifier.testTag("now-sensors"), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // Looked at once it stands on the screen: a list makes a row ready before it comes there.
+    var placed by remember { mutableStateOf(false) }
+    if (only == null && placed) view.now?.let { now -> LaunchedEffect(now.events, view.seen) { view.actions.onSeen(now.events) } }
+    Column(Modifier.testTag("now-sensors").onPlaced { placed = true }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringOf(section.title, view), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
         for ((kind, lines) in section.rows) {
             val microphone = kind == SensorKind.MICROPHONE

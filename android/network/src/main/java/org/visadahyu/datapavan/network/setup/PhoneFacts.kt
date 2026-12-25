@@ -17,6 +17,7 @@ import org.visadahyu.datapavan.network.NetworkVpnService
 import org.visadahyu.datapavan.network.TunnelState
 import org.visadahyu.datapavan.network.chain.ToolSearch
 import org.visadahyu.datapavan.network.log.ConnectionLog
+import org.visadahyu.datapavan.network.summary.EventsNotice
 import org.visadahyu.datapavan.network.tiles.Tiles
 import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.setup.Setup
@@ -40,6 +41,8 @@ internal object PhoneFacts {
             retentionAsked = ConnectionLog.of(context).retentionAsked,
             summary = answers.summary,
             sensors = answers.sensors,
+            events = answers.events,
+            eventsReach = EventsNotice.reach(context),
             notificationsAllowed = notificationsAllowed(context),
             localNetwork = localNetwork(context),
             dns = Checklist.dns(running, NetworkVpnService.privateDns.value, strictBefore = strictBefore(context)),
@@ -115,6 +118,10 @@ internal object PhoneFacts {
     /** Android's notification settings for Advanced. */
     fun notificationSettings(context: Context) =
         Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+
+    /** Android's settings for the notice of the sensors' uses alone. */
+    fun eventsSettings(context: Context) = Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+        .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName).putExtra(Settings.EXTRA_CHANNEL_ID, EventsNotice.CHANNEL)
 
     /**
      * The network settings, where Android keeps Private DNS, with its row marked where Android's own Settings app
