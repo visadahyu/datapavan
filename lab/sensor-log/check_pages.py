@@ -91,11 +91,14 @@ def texts(path):
 def joined(dumps):
     """The lines of a screen from its dumps, each scrolled on from the last: every one begins with lines the last ended with. And
     how many did not, so that lines between them may be missing."""
-    lines, gaps = [], 0
+    lines, gaps, last = [], 0, []
     for new in dumps:
-        shared = next((k for k in range(min(len(lines), len(new)), 0, -1) if lines[-k:] == new[:k]), 0)
-        gaps += bool(lines) and not shared
+        # Shared with the dump before and with no line of an earlier one: two cards that say the same, one after the other, else made a
+        # whole dump look as if it had been read already, and one of them was lost (run 51827754786, Android 15).
+        shared = next((k for k in range(min(len(last), len(new)), 0, -1) if last[-k:] == new[:k]), 0)
+        gaps += bool(last) and not shared
         lines += new[shared:]
+        last = new
     return lines, gaps
 
 
@@ -853,6 +856,10 @@ def self_test():
     # A screen read in parts, and one that was not.
     assert joined([["a", "b", "c"], ["b", "c", "d"], ["d", "e"]]) == (["a", "b", "c", "d", "e"], 0)
     assert joined([["a", "b"], ["c"]])[1] == 1
+    # Two cards that say the same, "x y", stand one after the other: the last dump is no repetition of the lines before it.
+    assert joined([["a", "x", "y"], ["y", "x"], ["x", "y", "x", "y", "b"]]) == (["a", "x", "y", "x", "y", "x", "y", "b"], 0)
+    assert joined([["a", "x", "y", "x"], ["y", "x", "y"], ["x", "y", "b"]]) == (["a", "x", "y", "x", "y", "b"], 0)
+    assert joined([["a", "b"], ["a", "b"]]) == (["a", "b"], 0), "the list's end, dumped twice"
     with tempfile.TemporaryDirectory() as folder:
         at = os.path.join(folder, "00.xml")
         with open(at, "w", encoding="utf-8") as f:
