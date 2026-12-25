@@ -575,14 +575,15 @@ class NowUsesTest {
      */
     @Test
     fun aSilenceIsToldAlikeWithACallAndWithout() {
-        fun told(call: Boolean): SeenUse {
+        fun told(call: Boolean, silent: Long = 5 * minute): SeenUse {
             listed.clear()
             val phone = recorder()
             phone.until("2026-12-22T08:00:00")
             phone.record(17, sound(17))
             phone.pass(minute)
             phone.record(17, silence(17))
-            phone.pass(5 * minute)
+            phone.pass(silent)
+            if (silent == 0L) phone.record(17, null)
             phone.record(17, sound(17))
             phone.pass(minute)
             if (call) phone.call()
@@ -593,6 +594,7 @@ class NowUsesTest {
         }
         assertEquals(SensorUse.Silence.PARTLY to 5 * minute, told(call = false).let { it.silence to it.silencedMs })
         assertEquals(told(call = false), told(call = true))
+        assertEquals("silent for no time at all", told(call = false, silent = 0), told(call = true, silent = 0))
         listed.clear()
     }
 
@@ -712,7 +714,7 @@ class NowUsesTest {
      */
     @Test
     fun theAppsAreToldThoughTheReadingComesAfterTheHour() {
-        for ((ownBeginning, held) in listOf(false to false, false to true, true to false)) {
+        for ((ownBeginning, held) in listOf(false to false, false to true, true to false, true to true)) {
             listed.clear()
             val phone = recorder()
             phone.until("2026-12-22T08:00:00")
@@ -775,7 +777,72 @@ class NowUsesTest {
             assertEquals("$beginsInIt", null to null, use.pieces to use.silencedMs)
             assertEquals(SensorUse.Silence.PARTLY, use.silence)
         }
+        // The first of them past the hour already as the next begins.
         listed.clear()
+        val phone = recorder()
+        phone.mode(IN_CALL)
+        phone.record(17, sound(17))
+        phone.pass(minute)
+        phone.mode(NORMAL)
+        phone.pass(7 * hour)
+        assertEquals("one is one", 1, phone.now().uses.single().pieces)
+        repeat(3) {
+            phone.record(17, null)
+            phone.pass(200)
+            phone.record(17, sound(17))
+            phone.pass(minute)
+            assertEquals(null to true, phone.now().uses.single().let { it.pieces to it.running })
+        }
+        listed.clear()
+    }
+
+    /** The block without times: each sensor's own, whatever the app, and in the order of the apps, not of the calls. */
+    @Test
+    fun theBlockTellsNeitherAnotherSensorNorWhichCameFirst() {
+        listed.clear()
+        val phone = SensorBench(start = at("2026-12-22T00:20:00"), interactive = false)
+        for (app in listOf("z.recorder", "a.recorder")) {
+            phone.service(app, microphone or Candidates.TYPE_CAMERA)
+            phone.pass(minute)
+            phone.mode(IN_CALL)
+            phone.record(17, sound(17))
+            phone.camera("0", inUse = true)
+            phone.pass(minute)
+            phone.record(17, null)
+            phone.camera("0", inUse = false)
+            phone.mode(NORMAL)
+            phone.serviceStops(app)
+            phone.pass(hour)
+        }
+        phone.pass(6 * hour)
+        assertEquals(
+            SensorKind.entries.flatMap { kind -> listOf("a.recorder", "z.recorder").map { kind to listOf(it) } },
+            phone.now().beside.map { it.kind to apps(it.inferred) },
+        )
+        listed.clear()
+    }
+
+    /** A flood of short recordings pushes out none that lost an edge to a call: how long it was is not known, so it is not the shortest. */
+    @Test
+    fun aFloodPushesOutNoUseThatLostAnEdge() {
+        val phone = recorder()
+        phone.until("2026-12-22T08:00:00")
+        phone.camera("0", inUse = true)
+        phone.pass(minute)
+        phone.mode(IN_CALL)
+        phone.camera("0", inUse = false)
+        phone.mode(NORMAL)
+        phone.pass(2 * hour)
+        repeat(SensorLog.MAX_SESSIONS + 50) {
+            phone.recordings(sound(17))
+            phone.pass(minute + it)
+            phone.recordings()
+            phone.pass(15_000)
+        }
+        phone.pass(minute)
+        val now = phone.now()
+        assertEquals(mapOf(SensorKind.MICROPHONE to 51), now.dropped)
+        assertEquals(at("2026-12-22T08:00:00") to null, now.uses.single { it.kind == SensorKind.CAMERA }.let { it.start?.wall to it.end })
     }
 
     /** Why no app of such a use is known would date the call too, as that the phone was not unlocked yet since it started. */
