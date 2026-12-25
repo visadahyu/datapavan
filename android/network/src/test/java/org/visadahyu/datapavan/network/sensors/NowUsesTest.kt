@@ -583,7 +583,7 @@ class NowUsesTest {
             phone.pass(minute)
             phone.record(17, silence(17))
             phone.pass(silent)
-            if (silent == 0L) phone.record(17, null)
+            if (silent == 0L) for (now in listOf(null, silence(17), null)) phone.record(17, now)
             phone.record(17, sound(17))
             phone.pass(minute)
             if (call) phone.call()
@@ -733,6 +733,8 @@ class NowUsesTest {
             // A retention chosen just then: the use is held for good before its apps are told.
             if (held) phone.watch.rows.forget()
             phone.sleep(7 * hour)
+            // The screen comes on, and the log hears of it before the reading.
+            phone.now()
             fun told() = phone.now().let { now -> if (ownBeginning) now.uses.single().inferred else now.beside.single().inferred }
             if (!ownBeginning) assertEquals(Said.NOT_YET, told().said)
             phone.pass(2 * minute)
