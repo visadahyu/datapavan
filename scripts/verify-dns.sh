@@ -275,8 +275,10 @@ allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 # ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
 profile_off "$PKG"
 [ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" -lt 37 ] || adb shell pm grant "$PKG" android.permission.ACCESS_LOCAL_NETWORK
+relayed_before=$(mark relay)
 start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
+up_by=$(date -u +%s%3N)
 routes_settled "$PKG" || fail "the tunnel's routes were not made whole"
 STARTED_PID=$(network_process)
 [ -n "$STARTED_PID" ] || fail "the network part's tunnel came up with no process $PKG:network"
@@ -319,9 +321,19 @@ for i in 1 2 3 4 5; do
 done
 own_doh=$(own_doh_in "$(dump)")
 [[ "$own_doh" =~ ^[0-9]+$ ]] || fail "a start with old keys: the dump does not say how many names went by a target's own DoH ('$own_doh')"
-[ "$own_doh" -eq "$started_with" ] ||
-    fail "a start with old keys: $((own_doh - started_with)) names went by a target's own DoH or a preset"
-ok "a start with old keys: the first names went by Oblivious DoH, none by a target's own DoH (they took$took)"
+# A lookup gives the pairs 3.4 s in all (the engine's PAIRS_TIME), the wait for a target's new key among them, and then goes on to the
+# target's own DoH, as strict mode off allows. So on a computer so slow that the first answer through the relay came later than that
+# after the tunnel, names asked meanwhile may have gone so; one did in CI run 51849376754, on Android 15. That is said, not hidden,
+# and any that went so where the relay had answered in time fails.
+if [ "$own_doh" -ne "$started_with" ]; then
+    first_relayed=$(tail -n +$((relayed_before + 1)) <<<"$("$LAB" log relay 2>/dev/null | tr -d '\000')" |
+        sed -n 's|^\([0-9]*\)/\([0-9]*\)/\([0-9]*\) \([0-9:.]*\) relayed to .*: 200$|\1-\2-\3 \4|p' | sed -n 1p)
+    waited=$(($(date -u -d "${first_relayed:-1970-01-01}" +%s%3N) - up_by))
+    [ "$waited" -ge 3400 ] ||
+        fail "a start with old keys: $((own_doh - started_with)) names went by a target's own DoH or a preset, the relay's first answer $waited ms after the tunnel"
+    echo "  note: a start with old keys: $((own_doh - started_with)) names went by a target's own DoH, the relay's first answer only $waited ms after the tunnel" >&2
+fi
+ok "a start with old keys: the first names went by Oblivious DoH, $((own_doh - started_with)) of all apps' by a target's own DoH (they took$took)"
 # The precheck, once the lab is up: a failure, never a skip.
 expect "a local name through the network part reaches the lab's resolver" "$(lookup printer.home.arpa)" 192.168.1.50
 # Android's own check of the network: where the emulator reaches the internet, its "validated" reaches the engine
