@@ -203,6 +203,9 @@ class NetworkVpnService : VpnService() {
 
             // The steps that failed without the proxy are tried again at once (the global proxy's review, m1).
             override fun proxyWayOpened() = Engine.nativeDnsWaysChanged()
+
+            // The same after a start on a slow phone: names would else wait 15 s for the next fetch of a key.
+            override fun rootsCameLate() = Engine.nativeDnsWaysChanged()
         },
     )
 
@@ -2796,6 +2799,8 @@ class NetworkVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        // Before anything else, beside it and off this thread: what a start's first names wait for longest.
+        exchanger.readAhead()
         // ADR 0047's profile, a wipe left unfinished and the lock's screen watch (W9, part 1).
         NetworkProcess.ensure(this)
         exchangerNow = exchanger

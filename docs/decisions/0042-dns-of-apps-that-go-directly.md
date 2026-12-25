@@ -79,6 +79,15 @@ the maintainer; built on `watch-w8a` on 2026-11-20. Each point as built:
    here carries `com.google.android.conscrypt` 350820300, its factory version); the root store is updated apart from
    the system only from Android 14; ECH comes only from Android 17, for apps that target API 37; no source shows
    post-quantum key exchange by default.
+   **Android's roots are read from the service's first moment on** (`Exchanger.readAhead`, since 2026-12-26), once and beside
+   the tunnel's set-up, which does not wait for them. Until then the reading began once the tunnel was up, and a start's first
+   connection waited for all of it: 2.2 and 2.5 s on two slow runners, 0.6 s on another (CI runs 51849376754 and 51850032905).
+   Nothing of the app's own is read, so it goes before a wipe left unfinished is done, and under ADR 0047's profile too. With the
+   tests' double a start's names all go by ODoH where the roots are there within 2.5 s of the first name; from about 3 s on the
+   fetch of the first key is given up at its 3.5 s before it can end, and the names until then go to the target's own DoH. The
+   engine is then told once the roots are there, and the next name has the key fetched at once, not 15 s later. The direct pairs'
+   3.4 s (point 5) still run from the first pair asked: begun only once the roots are there, they brought no name more to ODoH in
+   the same trial, and on a network that drops the relays up to five of a start's names to the network's resolver.
 2. **The engine keeps** the DNS parsing (its own: `hygiene.rs`, `dns.rs`), the caches (`dnscache.rs`, with RFC
    8767's stale answers), the policy (`ladder.rs`, `engine/resolver.rs`) and ODoH: its framing
    (`odoh.rs`) and its HPKE (`hpke.rs`, RFC 9180 base mode, the one suite) are the engine's own code, over crates the

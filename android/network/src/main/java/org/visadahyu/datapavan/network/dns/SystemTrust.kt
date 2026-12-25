@@ -14,14 +14,11 @@ import javax.net.ssl.X509TrustManager
  * them.
  *
  * Android keeps its roots in `AndroidCAStore` under aliases that begin `system:` and the user's under `user:`; only
- * the first are taken. Debug builds may add the DNS lab's test root ([extra]), never release builds.
+ * the first are taken. Debug builds may add the DNS lab's test root ([Exchanger.Host.extraRoots]), never release builds.
  */
 object SystemTrust {
-    /** The trust manager over Android's own roots, and [extra] (debug builds' lab root) beside them. */
-    fun android(extra: List<X509Certificate> = emptyList()): X509TrustManager {
-        val store = KeyStore.getInstance("AndroidCAStore").apply { load(null) }
-        return manager(systemRoots(store) + extra)
-    }
+    /** Android's own roots, each read from a file of its own: over two seconds on a slow phone (CI runs 51849376754, 51850032905). */
+    fun android(): List<X509Certificate> = systemRoots(KeyStore.getInstance("AndroidCAStore").apply { load(null) })
 
     /** The roots of [store] whose alias says Android ships them. */
     fun systemRoots(store: KeyStore): List<X509Certificate> =
