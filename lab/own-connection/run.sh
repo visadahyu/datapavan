@@ -3,7 +3,7 @@
 # visits, one app coming back to the screen, on one device and checks it (lab/own-connection/check.py);
 # docs/spikes/2026-12-bh7-own-connection.md says how, where, and what came out.
 #
-#   lab/own-connection/run.sh --serial SERIAL --out DIR [--plan night|visits] [--seed N] [--port PORT] [--advanced APK] [--no-check]
+#   lab/own-connection/run.sh --serial SERIAL --out DIR [--plan night|visits] [--seed N] [--port PORT] [--advanced APK] [--basic APK] [--no-check]
 #                             [--phone --bind ADDRESS --installed --package PKG]
 #
 #   --serial     the device: an emulator (emulator-NNNN), or with --phone the lab's phone; every adb command names it
@@ -12,6 +12,7 @@
 #   --seed       what the apps' schedules are drawn from (check.py --roles); drawn anew by default, said and kept either way
 #   --port       the port of the lab's server (lab/own-connection/server.py), which the run starts and stops; 8805 by default
 #   --advanced   Advanced's debug APK with the engine's trace; build/own-connection/advanced.apk by default (build.sh)
+#   --basic      Basic's debug APK, whose page of an app the visits read; build/own-connection/basic.apk by default (build.sh)
 #   --no-check   leaves the check to a later `lab/own-connection/check.py DIR`
 #   --phone      the device is the lab's phone, not an emulator, and then:
 #     --bind       this computer's address on the phone's network, where the server listens
@@ -27,8 +28,10 @@
 # and in the night wakes the app built for push once, as a push would. Until the last phase is over it asks nothing of Advanced:
 # `dumpsys activity service` lifts Android's freezer for every app while it runs (run 51005703202), so the engine's lab build writes
 # down by itself what its rule states. After it the run drains the trace, takes those statements, exports the log, and asks the reader
-# what an app can tell without the network. On the lab's phone it keeps the counts of the project's own apps alone, checks the call state before it drives the
-# screen, stops if a call is up or a VPN is on, and gives Doze, the battery's state and the exemptions back at its end.
+# what an app can tell without the network. After the visits, on an emulator, it reads the screen (pages.py): "Now" of six of the apps,
+# a page of the audit in both editions, and "Now" again under "Keep nothing on this phone", as the screen came on and twelve minutes
+# later. On the lab's phone it keeps the counts of the project's own apps alone, checks the call state before it drives the screen,
+# stops if a call is up or a VPN is on, and gives Doze, the battery's state and the exemptions back at its end.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -43,8 +46,8 @@ CMD=$LAB.ConnCommand
 READER=$LAB.ConnReader
 
 SERIAL="" OUT="" PORT=8805 CHECK=1 PHONE=0 BIND=127.0.0.1 INSTALLED=0 PLAN=night SEED=$((RANDOM * 32768 + RANDOM))
-ADVANCED_APK="$ROOT/build/own-connection/advanced.apk"
-usage() { sed -n '6,22p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+ADVANCED_APK="$ROOT/build/own-connection/advanced.apk" BASIC_APK="$ROOT/build/own-connection/basic.apk"
+usage() { sed -n '6,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case $1 in
         --serial) SERIAL=$2; shift 2 ;;
@@ -53,6 +56,7 @@ while [ $# -gt 0 ]; do
         --seed) SEED=$2; shift 2 ;;
         --port) PORT=$2; shift 2 ;;
         --advanced) ADVANCED_APK=$2; shift 2 ;;
+        --basic) BASIC_APK=$2; shift 2 ;;
         --no-check) CHECK=0; shift ;;
         --phone) PHONE=1; shift ;;
         --bind) BIND=$2; shift 2 ;;
@@ -211,6 +215,10 @@ if [ "$INSTALLED" = 0 ]; then
         install_apk "$apk" || die "$apk did not install"
         echo "sha256 $(basename "$apk") $(sha256sum "$apk" | cut -d' ' -f1)" >>"$OUT/run.txt"
     done
+    if [ "$PLAN" = visits ]; then
+        [ -f "$BASIC_APK" ] || die "no Basic debug build at $BASIC_APK (lab/own-connection/build.sh)"
+        install_apk "$BASIC_APK" || die "$BASIC_APK did not install"
+    fi
 fi
 grep -q 'DEBUGGABLE' <<<"$(ad shell dumpsys package "$ADVANCED" | tr -d '\r' | grep -m1 'pkgFlags=' || true)" ||
     die "$ADVANCED is not installed as a debug build"
@@ -466,6 +474,103 @@ sleep 12
 export_log "$FROM" log-night.jsonl
 facts end
 keep_lines
+
+# --- The screen (pages.py) --------------------------------------------------------------------------------------------
+
+PAGES="$OUT/pages" DUMP=/data/local/tmp/kept-page.xml UI_SIZE=""
+page() { python3 -I "$HERE/pages.py" "$@"; }
+ui_dump() { # $1 the file the screen's dump goes to
+    local try
+    for try in 1 2 3 4 5; do
+        ad shell rm -f "$DUMP"
+        ad shell uiautomator dump "$DUMP" >/dev/null 2>&1 || true
+        ad shell cat "$DUMP" 2>/dev/null | tr -d '\r' >"$1"
+        ! grep -q '</hierarchy>' "$1" || return 0
+        sleep 1
+    done
+    echo "== no dump of the screen after $try tries" >>"$OUT/run.log"
+    return 1
+}
+# Half a screen, slowly, so that it does not fling past a line: what two dumps share joins them.
+ui_down() {
+    [ -n "$UI_SIZE" ] || UI_SIZE=$(ad shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*x[0-9]*\)$/\1/p' | tail -n 1)
+    local width=${UI_SIZE%x*} height=${UI_SIZE#*x}
+    ad shell input swipe $((width / 2)) $((height * 75 / 100)) $((width / 2)) $((height * 25 / 100)) 1500
+}
+# The screen's dumps from where it stands down to the text $2, or to its end, in the folder $1.
+read_down() {
+    local n last=""
+    mkdir -p "$1"
+    for n in $(seq -w 0 40); do
+        ui_dump "$1/$n.xml" || return 1
+        [ "$last" != "$(md5sum <"$1/$n.xml")" ] || { rm -f "$1/$n.xml"; return 0; }
+        ! grep -qF "text=\"$2" "$1/$n.xml" || return 0
+        last=$(md5sum <"$1/$n.xml")
+        ui_down
+    done
+    say "$1 did not end within 40 swipes"
+    return 1
+}
+# "Now" for the lab's app $2 alone, in the folder $1.
+read_now() {
+    ad shell input keyevent KEYCODE_HOME
+    ad shell am start -n "$ADVANCED/$NETWORK_SCREEN" --activity-clear-top --ez now true --es now_package "$LAB.$2" >/dev/null
+    sleep 5
+    read_down "$PAGES/$1-$2" "What this view cannot see"
+}
+# The audit's page of the fixture that declares the push services' components, in the edition $2 ($1 its package), its section "Network" opened.
+read_audit() {
+    local at="" n
+    ad shell input keyevent KEYCODE_HOME
+    ad shell am start -n "$1/org.visadahyu.datapavan.MainActivity" --es screen_for_tests "app:$LAB.pushes" >/dev/null
+    for n in $(seq 1 40); do
+        sleep 3
+        ui_dump "$PAGES/tap.xml" || return 1
+        ! grep -qF "$LAB.pushes" "$PAGES/tap.xml" || break
+    done
+    for n in $(seq 1 15); do
+        at=$(page --at "$PAGES/tap.xml" Network)
+        [ -z "$at" ] || break
+        ui_down
+        ui_dump "$PAGES/tap.xml" || return 1
+    done
+    [ -n "$at" ] || { say "no section \"Network\" on the audit's page ($2)"; return 1; }
+    # shellcheck disable=SC2086 # two numbers
+    ad shell input tap $at
+    sleep 2
+    read_down "$PAGES/audit-$2" "&quot;Unrestricted battery use&quot;"
+}
+profile() { # $1 on or off, taken by the running network part
+    ad shell run-as "$ADVANCED" sh -c "'mkdir -p /data/data/$ADVANCED/no_backup && printf $1 > /data/data/$ADVANCED/no_backup/profile'"
+    grep -q 'profile-applied true' <<<"$(net profile-apply)"
+}
+read_pages() {
+    local app
+    mkdir -p "$PAGES"
+    ad shell date +%z | tr -d '\r' >"$PAGES/zone.txt"
+    for app in $(page --apps); do read_now now "$app" || say "the row of $app was not read whole"; done
+    ad shell cmd deviceidle whitelist "+$LAB.pushes" >/dev/null
+    profile_off org.visadahyu.datapavan
+    setup_done org.visadahyu.datapavan
+    read_audit org.visadahyu.datapavan basic || say "Basic's page was not read whole"
+    read_audit "$ADVANCED" advanced || say "Advanced's page was not read whole"
+    # Under "Keep nothing on this phone" the live view is cleared as the screen goes off and as it comes on.
+    profile on || { say "the profile was not applied"; return 0; }
+    ad shell input keyevent KEYCODE_SLEEP
+    sleep 5
+    ad shell input keyevent KEYCODE_WAKEUP
+    device_s >"$PAGES/screen-on.txt"
+    ad shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    for app in fgs player; do read_now clear "$app" || say "the row of $app was not read whole under the profile"; done
+    app=$(($(<"$PAGES/screen-on.txt") + 720 - $(device_s)))
+    [ "$app" -le 0 ] || sleep "$app"
+    for app in fgs player; do read_now later "$app" || say "the row of $app was not read whole, twelve minutes on"; done
+    rm -f "$PAGES/tap.xml"
+}
+if [ "$KIND" = emulator ] && [ "$PLAN" = visits ]; then
+    say "the screen"
+    read_pages
+fi
 sort -u "$OUT/fixture-all.log" >"$OUT/fixture.log"
 rm -f "${OUT:?}/fixture-all.log"
 if [ "$KIND" = emulator ]; then
@@ -481,4 +586,13 @@ wait "$SERVER_PID" 2>/dev/null || true
 SERVER_PID=""
 echo "ended" >>"$OUT/run.txt"
 [ "$CHECK" = 1 ] || exit 0
-python3 -I "$HERE/check.py" "$OUT"
+code=0
+python3 -I "$HERE/check.py" "$OUT" || code=$?
+if [ -d "$PAGES" ]; then
+    pages=0
+    page "$OUT" >"$OUT/pages.txt" || pages=$?
+    tee -a "$OUT/summary.txt" <"$OUT/pages.txt"
+    # A run not whole is not judged, whatever else was found; else one fault is enough.
+    if [ "$code" = 2 ] || [ "$pages" = 2 ]; then code=2; elif [ "$pages" != 0 ]; then code=1; fi
+fi
+exit "$code"

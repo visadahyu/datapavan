@@ -37,6 +37,7 @@ mv "$OWN_CONNECTION_CLOCK.new" "$OWN_CONNECTION_CLOCK"
 SLEEP
 chmod +x "$WORK/bin/adb" "$WORK/bin/sleep"
 : >"$WORK/advanced.apk"
+: >"$WORK/basic.apk"
 
 # One run of the script, in a shell of its own: each has a device, a clock and a port of its own, so that all go side by side.
 try_mode() (
@@ -60,7 +61,7 @@ try_mode() (
     [ "$mode" != visits ] || plan=visits
     # The bound is for a run that hangs, never for a slow one.
     PATH="$WORK/bin:$PATH" GITHUB_ACTIONS="" timeout 1200 "$HERE/run.sh" --serial emulator-5554 --out "$out/run" --port "$port" --plan "$plan" --seed 5 \
-        --advanced "$WORK/advanced.apk" >"$out/said.txt" 2>&1 || code=$?
+        --advanced "$WORK/advanced.apk" --basic "$WORK/basic.apk" >"$out/said.txt" 2>&1 || code=$?
     kill "$DEVICE"
     wait "$DEVICE" 2>/dev/null || true
     if [ "$mode" = stuck ]; then
@@ -89,7 +90,13 @@ try_mode() (
         [ "$(grep -c '^ok   log: .*: 1 connection(s) at the server, 1 of them in the log$' <<<"$summary")" = "$apps" ] || fail "an app's connection is not at the server and in the log"
         [ "$(grep -E '^(shown|left) ' "$TEST_DEVICE.history" | sed 's/ .*\./ /' | paste -sd, -)" = "shown returns,left returns,shown returns,left returns" ] ||
             fail "the app that returns did not come and go twice: $(grep -E '^(shown|left) ' "$TEST_DEVICE.history" | paste -sd, -)"
-        ! grep -qE '^(battery|force-idle|key KEYCODE_SLEEP)' "$TEST_DEVICE.history" || fail "the visits forced Doze, or turned the screen off"
+        # Until the screen is read, which begins with a page and turns the screen off and on once, under the profile.
+        ! sed '/^page /,$d' "$TEST_DEVICE.history" | grep -qE '^(battery|force-idle|key KEYCODE_SLEEP)' || fail "the visits forced Doze, or turned the screen off"
+        [ "$(grep -c '^ok   pages ' "$out/run/pages.txt")" = 5 ] && ! grep -qE '^(FAIL|missing)' "$out/run/pages.txt" || fail "the screen was not read as it stood: $(paste -sd';' "$out/run/pages.txt")"
+        pages=$(sed -n 's/^\(page .*\|key KEYCODE_SLEEP\)$/\1/p' "$TEST_DEVICE.history" | sed 's/org\.visadahyu\.[a-z.]*\.//' | paste -sd, -)
+        wanted="page now fgs,page now player,page now heart,page now returns,page now pool,page now syncs,page audit datapavan,page audit datapavan open"
+        wanted+=",page audit advanced,page audit advanced open,key KEYCODE_SLEEP,page now fgs,page now player,page now fgs,page now player"
+        [ "${pages//org.visadahyu./}" = "$wanted" ] || fail "the pages read were $pages"
         exit 0
     fi
     [ "$(grep -c '^ok   log: .*: 1 connection(s) at the server, 1 of them in the log$' <<<"$summary")" = $((apps - 1)) ] &&
@@ -116,4 +123,4 @@ for mode in "${!RUNS[@]}"; do
     wait "${RUNS[$mode]}" || { failed=1; cat "$WORK/$mode.txt" >&2; }
 done
 [ "$failed" = 0 ] || exit 1
-echo "== lab/own-connection/test-run.sh passed: the night's steps, its files, the visits, a device that refuses deep Doze and one that keeps it"
+echo "== lab/own-connection/test-run.sh passed: the night's steps, its files, the visits and their pages, a device that refuses deep Doze and one that keeps it"

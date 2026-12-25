@@ -390,6 +390,7 @@ lab_gates() {
     "$ROOT/lab/own-connection/fixture/test.sh"
     python3 -I "$ROOT/lab/own-connection/cases.py" --check
     python3 -I "$ROOT/lab/own-connection/check.py" --self-test
+    python3 -I "$ROOT/lab/own-connection/pages.py" --self-test
     "$ROOT/lab/own-connection/test-run.sh"
     bash -n "$ROOT/lab/own-connection/build.sh"
 }
