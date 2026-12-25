@@ -6304,8 +6304,16 @@ mod tests {
     /// with nothing changed, as at each set-up of the tunnel, or turned off, it forgets nothing.
     #[tokio::test(flavor = "current_thread", start_paused = true)]
     async fn turning_only_odoh_on_forgets_the_holds_and_the_answers_and_off_keeps_them() {
-        let (shared, fake) = starting("");
+        // The relays reset the connections, a hold of six minutes; then, in another run, no key came, a wait of fifteen seconds.
+        let (shared, fake) = resolving("");
         fake.does(Carry::Odoh, Does::Fail(Failure::Tampered));
+        assert_eq!(look_up(&shared, "one").await.1, "doh-target ta");
+        assert!(holds(&shared).contains("odoh ra ta failed 360;"));
+        fake.does(Carry::Odoh, Does::Answer);
+        sets(&shared, ONLY);
+        assert_eq!(holds(&shared), "");
+        assert_eq!(look_up(&shared, "two").await.1, "odoh ra ta", "at once");
+        let (shared, fake) = starting("");
         fake.does(Carry::Fetch, Does::Fail(Failure::Refused));
         assert_eq!(look_up(&shared, "one").await.1, "doh-target ta");
         lock(&shared.tool_answers).insert(
