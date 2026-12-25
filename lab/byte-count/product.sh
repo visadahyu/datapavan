@@ -194,10 +194,13 @@ case_moving() {
     counted moving-b "$IN" || { left_out "$IN" off; return 1; }
     left_out "$IN" off
 }
+# Which way the download went is Android's to say: its count of the app on the VPN's network, before and after, as it stands.
 case_download() {
     counted download-a "$APP_OUT" || return 1
+    shell_counts download-a
     moved download
-    counted download-b "$APP_OUT"
+    counted download-b "$APP_OUT" || return 1
+    shell_counts download-b
 }
 # The tunnel off for some $2 s, by the user's tap, with what the function $3 does meanwhile, and on again, with what $4 does at once after.
 stop_case() {

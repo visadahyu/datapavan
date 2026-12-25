@@ -18,8 +18,8 @@ Judged, each by its name; every one in every case of its list (EXPECT), or the r
 
     left-out   an app left out: what it moved is between the two bounds that are said, and within 5 % where one number is
     moving     left out while it moves bytes: never more is said than went outside, and at least half of it
-    download   an app left out for which Android's download provider fetches a file, through the tunnel: the upper bound has it, and the
-               lower one says no more than the app moved outside since its window began
+    download   an app left out for which Android's download provider fetches a file: the upper bound has it, whichever way it went, and
+               the lower one says no more than went outside since the window began, the file too where Android fetched it outside
     no-line    an app that is inside though the user's list has it is not said to be outside: one installed anew while the tunnel runs, whose
                new UID is inside, and the one left out while every app is held, as after a start before onboarding is done
     elsewhere  what the same apps move in a work profile is in no app's amount here, and in no stretch's (one version, PROFILE_SDK)
@@ -171,6 +171,15 @@ class Run:
             raise check.NotWhole(f"the fixture says of no operation of {part} which way it went")
         return ways
 
+    def on_vpn(self, case, app):
+        """What Android counted as received for [app] on the VPN's network in [case]."""
+        texts = [self.read(f"netstats-{case}-{side}.txt") for side in ("a", "b")]
+        if not all(text.rstrip().endswith("end-of-dump") for text in texts):
+            raise check.NotWhole("a snapshot of Android's counts is cut")
+        uid = self.uids[{IN: "in", OUT: "out"}[app]]
+        one, two = (check.netstats(text).get(("vpn", uid), [0, 0])[0] for text in texts)
+        return max(0, two - one)
+
     def others(self, case):
         """What Android counted beneath for every app of the first user but the lab's and Datapavan, from before the stretch to after it: the
         most that those not known to the lab can have moved in it."""
@@ -242,13 +251,22 @@ def look(run, skip=None):
         before, after = run.said("download-a"), run.said("download-b")
         _, most = grew(before, after, OUT)
         size = run.server["download"]["inside"][0]
+        # Android 12 and later let the provider use the network of the app it downloads for, so that for an app left out the file goes
+        # outside too; Android's own count of the app on the VPN's network says which way it was (run 51811547030).
+        inside = run.on_vpn("download", OUT)
+        way = "inside" if inside >= 0.9 * size else "outside" if inside <= SLACK else None
+        if way is None:
+            raise check.NotWhole(f"Android counted {check.kb(inside)} of the file's {check.kb(size)} on the VPN's network: neither way")
         # The lower bound is of the whole window, and stands at nought where Android's services moved more than the app: how much it grew
-        # says nothing (868 kB of 5.2 MB on Android 15, run 51775408566). What went outside in the window is the first case's.
+        # says nothing. What went outside in the window is the first case's, and the file where it did.
         line, first = after.apps[OUT], run.said("left-out-a").apps.get(OUT)
         outside = run.outside("left-out") if first and first.since == line.since else [0, 0]
+        if way == "outside":
+            outside = [outside[0] + size, outside[1]]
         judge("download", "download", size > 5_000_000 and most[0] >= 0.95 * size and line.least[0] <= loose(outside)[0],
-              f"{check.kb(most[0])} more at the most, of {check.kb(size)} that came through the tunnel for the download provider; at the least "
-              f"{check.kb(line.least[0])} in all, of {check.kb(outside[0])} that went outside")
+              f"{check.kb(most[0])} more at the most, of a file of {check.kb(size)}; at the least {check.kb(line.least[0])} in all, of "
+              f"{check.kb(outside[0])} that went outside")
+        facts.append(f"download: Android fetched the file {way} the tunnel for the app left out")
 
     def held():
         if OUT not in run.said("held-a").apps:
@@ -395,7 +413,13 @@ def made_up(folder, broken="", sdk=PROFILE_SDK):
     # Android's services had moved more than the app by the first look, and less by the second: the lower bound leaves nought.
     since = 100 if broken != "download-anew" else 950
     answer("download-a", [(OUT, since, 960, (0, 0), (5_200_000, 90_000))])
-    answer("download-b", [(OUT, since, 1_900, (11_300_000 if broken == "download" else 900_000, 0), (5_200_000 + (6_200_000 if broken != "download-lost" else 3_000_000), 180_000))])
+    # Fetched inside the tunnel, all that is told at the least went outside before it; fetched outside, the file is in it rightly.
+    outside, half = broken == "download-outside", broken == "download-half"
+    answer("download-b", [(OUT, since, 1_900, (11_300_000 if outside or broken == "download" else 900_000, 0),
+                           (5_200_000 + (6_200_000 if broken != "download-lost" else 3_000_000), 180_000))])
+    for side, n in (("a", 0), ("b", 0 if outside else 3_000_000 if half else 6_200_000)):
+        (folder / f"netstats-download-{side}.txt").write_text("".join(
+            f"  ident=[{{type={kind}}}] uid={uid} set=DEFAULT tag=0x0\n      st=1 rb={r} rp=1 tb=0 tp=1 op=0\n" for kind, uid, r in ((1, 10_202, 5_000_000), (17, 10_202, n))) + "end-of-dump\n")
     answer("reinstalled-b", [(OUT, 100, 900, (0, 0), (0, 0))] if broken == "no-line" else [])
     way = "false" if broken == "outside-anew" else "true"
     (folder / "fixture.log").write_text(f"1.0 1 2 I ByteFixture: run=r case=reinstalled pkg={OUT} uid=10206 kind=op op=tcp-down asked=1 moved=1 datagrams=0 vpn={way} beneath=wifi "
@@ -458,6 +482,8 @@ def self_test():
     assert code == 0, "\n".join(lines)
     code, others = of(sdk=PROFILE_SDK + 1)
     assert code == 0 and [line for line in lines[2:] if "work-profile" not in line] == others[2:], "without the work profile's case\n" + "\n".join(others)
+    code, fetched = of("download-outside")
+    assert code == 0 and any("fetched the file outside the tunnel" in line for line in fetched) and any("inside the tunnel" in line for line in lines), "\n".join(fetched)
     code, others = of(sdk=NO_DOWNLOAD_SDK)
     assert code == 0 and not any("ok   download" in line for line in others), "without the download's\n" + "\n".join(others)
     assert "kernel 4.14.175-test), at 0123456789ab:" in lines[0], lines[0]
@@ -472,7 +498,7 @@ def self_test():
         assert (code, failing) == (1, {name}), f"{fault}: {code}, {failing}, not {name} alone\n" + "\n".join(lines)
     for fault, why in (("anew", "began anew"), ("cut", "is cut"), ("cut-counts", "counts is cut"), ("end", "did not reach its end"), ("no-line-before", "had no line before"),
                        ("never-held", "when held-on was"), ("work-profile-out", "did not move"), ("work-profile-in", "did not move"),
-                       ("outside-anew", "was not inside the tunnel")):
+                       ("outside-anew", "was not inside the tunnel"), ("download-half", "neither way")):
         code, lines = of(fault)
         assert code == 2 and any(why in line for line in lines), f"{fault}: {code}\n" + "\n".join(lines)
     for name, cases in EXPECT.items():
