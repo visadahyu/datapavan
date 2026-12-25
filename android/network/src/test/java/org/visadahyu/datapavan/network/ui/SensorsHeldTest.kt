@@ -145,7 +145,7 @@ class SensorsHeldTest {
             held.second(bench)
             assertTrue(held.view.now!!.exact)
             var age = 0
-            while (!held.outlives(bench.watch.forgotten())) bench.pass(1_000).also { age++ }
+            while (age < 7_200 && !held.outlives(bench.watch.forgotten())) bench.pass(1_000).also { age++ }
             assertTrue(held.second(bench))
             assertFalse(held.view.now!!.exact)
             age
