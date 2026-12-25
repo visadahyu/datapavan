@@ -4,7 +4,7 @@
 # on GitHub's runners, 10, 11, 12, 14, 15 and 16 (17's below), a job each, and keeps each run's files (the fixture's
 # lines, the network part's observer's dump, the engine's trace, the emulator's log, the check's tables) as an artifact.
 # It changes nothing CI runs: ci.yml and its scope rule are not touched, and this workflow runs only on pushes to the
-# spike's branch that change what it runs, or by hand.
+# branches below that change what it runs, or by hand.
 #
 # Each version's system image is pinned by lab/sensor-log/emulator-images.tsv (CI's rows, and Android 11's and 16's) and
 # fetched before the emulator runner with tries of its own (scripts/emulator-image.sh install), as ci.yml's "The system
@@ -17,7 +17,9 @@ name: Sensor log spike (BH2)
 
 on:
   push:
-    branches: [bh2-spike]
+    # The spike's branch; the build of the product's log, which run.sh holds to the same criteria (product/); and that of its
+    # screen, which run.sh reads after the cases (product/pages/, check_pages.py).
+    branches: [bh2-spike, bh2-sensor-log, bh2-screens]
     paths:
       - ".github/workflows/sensor-spike.yml"
       - "lab/sensor-fixture/**"
@@ -134,7 +136,8 @@ jobs:
     name: Android ${{ matrix.android }}${{ matrix.suffix }}
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 55
+    # The cases, then the screen, read at nine stages (run.sh, read_pages).
+    timeout-minutes: 115
     strategy:
       fail-fast: false
       matrix:
@@ -198,7 +201,7 @@ jobs:
           kill -0 "$(cat build/sensor-log/peer.pid)"
 
       - name: The scripted sessions
-        timeout-minutes: 50
+        timeout-minutes: 103
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -215,7 +218,7 @@ jobs:
           # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's
           # stop is on the run's line, and the step ends with the run's status.
           script: |
-            timeout -k 30 40m lab/sensor-log/run.sh --serial emulator-5554 --out "build/sensor-log/android-${{ matrix.android }}${{ matrix.gpu == 'guest' && '-guest' || '' }}" --peer "10.0.2.2:$PEER_PORT"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+            timeout -k 30 95m lab/sensor-log/run.sh --serial emulator-5554 --out "build/sensor-log/android-${{ matrix.android }}${{ matrix.gpu == 'guest' && '-guest' || '' }}" --peer "10.0.2.2:$PEER_PORT"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
 
       - name: Stop the lab's peer
         if: always()

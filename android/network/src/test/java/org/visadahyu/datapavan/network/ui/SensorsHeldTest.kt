@@ -1,0 +1,228 @@
+package org.visadahyu.datapavan.network.ui
+
+import java.io.File
+import java.time.ZoneOffset
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.visadahyu.datapavan.network.activity.SensorUses
+import org.visadahyu.datapavan.network.log.SensorRecord
+import org.visadahyu.datapavan.network.sensors.Candidates
+import org.visadahyu.datapavan.network.sensors.SensorBench
+import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.FIXTURE
+import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.sound
+import org.visadahyu.datapavan.network.sensors.SensorKind
+
+/** What "Now" holds of the sensor log, along uses that begin, a clear, a wipe and a day being read while a page is open. */
+class SensorsHeldTest {
+    private val microphone = SensorsAsked(SensorKind.MICROPHONE)
+    private val hour = 3_600_000L
+
+    private fun phone(bench: SensorBench, vararg apps: String) =
+        SensorUses.Phone(apps.associateWith { SensorUses.OnPhone(it, 10_201, withPhone = false) }, emptyMap(), bench.wall, ZoneOffset.UTC)
+
+    /** The activity's second: a look, and a copy where it is wanted; whether one was taken. */
+    private fun SensorsHeld.second(bench: SensorBench, during: () -> Unit = {}): Boolean {
+        val clears = clears
+        val changes = bench.watch.look()
+        if (!wants(changes, bench.wall)) return false
+        val now = bench.watch.snapshot()
+        during()
+        took(clears, changes, now, phone(bench, FIXTURE), profile = false)
+        return true
+    }
+
+    private fun SensorsHeld.uses() = sensorPage(view, checkNotNull(view.asked), open = false).filterIsInstance<Part.Use>().map { it.card.number }
+
+    private fun recorder() = SensorBench().also {
+        it.service(FIXTURE, Candidates.TYPE_MICROPHONE)
+        it.recordings(sound(17))
+        it.pass(20_000)
+        it.recordings()
+        it.pass(20_000)
+    }
+
+    /** The log is copied when it changed, not each second; at a day's turn too, by whose name the times are told. */
+    @Test
+    fun aCopyIsTakenOnlyWhenTheLogChanged() {
+        val bench = recorder()
+        val held = SensorsHeld(SensorActions())
+        assertTrue(held.second(bench))
+        repeat(100) {
+            bench.pass(1_000)
+            assertFalse("second $it", held.second(bench))
+        }
+        bench.camera("0", inUse = true)
+        assertTrue(held.second(bench))
+        bench.pass(10_000)
+        held.second(bench)
+        var taken = 0
+        repeat(14) {
+            bench.pass(hour)
+            if (held.second(bench)) taken++
+        }
+        assertEquals("six hours of the log, and midnight", 2, taken)
+        bench.watch.stop()
+        assertTrue("the VPN went off", held.second(bench))
+        assertNull(held.view.now)
+        assertEquals(false, held.view.running)
+        assertFalse("and is off still", held.second(bench))
+    }
+
+    /** A page shows the uses that were there as it opened; one that begins waits for the tap, and one shown goes on. */
+    @Test
+    fun aUseThatBeginsWhileThePageIsOpenWaits() {
+        val bench = recorder()
+        val held = SensorsHeld(SensorActions())
+        held.open(microphone)
+        held.second(bench)
+        assertEquals(listOf(1L), held.uses())
+        bench.recordings(sound(18, SensorBench.VOICE_COMMUNICATION))
+        held.second(bench)
+        assertEquals("no card moved", listOf(1L), held.uses())
+        assertNull(held.press(Press.SHOW_NEW))
+        assertEquals(listOf(2L, 1L), held.uses())
+        held.press(Press.BACK)
+        assertNull(held.view.asked)
+    }
+
+    /** A clear empties what is held at once, and a copy taken before it does not come back; the page and its day stay asked for. */
+    @Test
+    fun aClearEmptiesTheScreenAtOnce() {
+        val bench = recorder()
+        val held = SensorsHeld(SensorActions())
+        held.open(microphone)
+        held.second(bench)
+        bench.recordings(sound(18))
+        held.second(bench, during = {
+            bench.clear()
+            held.drop()
+        })
+        assertNull("read before the clear, it came after", held.view.now)
+        assertEquals(emptyMap<String, SensorUses.OnPhone>(), held.view.phone.apps)
+        assertEquals(SensorKind.MICROPHONE, held.view.asked?.kind)
+        bench.recordings(sound(18), sound(19, SensorBench.VOICE_COMMUNICATION))
+        assertTrue(held.second(bench))
+        assertEquals("what runs on, from the clear, and what began before the page was drawn again: none waits", listOf(2L, 1L), held.uses())
+    }
+
+    /** A kept day that is read as a wipe lands is thrown away, and read again; so is one no longer asked for. */
+    @Test
+    fun aDayBeingReadIsThrownAwayByAClear() {
+        val bench = recorder()
+        val held = SensorsHeld(SensorActions())
+        val records = listOf(SensorRecord.Day(1, 2, 0, 0, 0, emptyList(), emptyList()))
+        held.open(microphone)
+        held.second(bench)
+        held.days(listOf(20_000, 19_999))
+        assertEquals(0, held.press(Press.SEE_DAYS))
+        assertEquals(20_000L, held.askDay(0))
+        val before = held.clears
+        held.drop()
+        held.tookDay(before, 20_000, records, phone(bench, FIXTURE))
+        assertNull(held.view.day)
+        assertEquals("it is asked for again", 0, held.missingDay())
+        assertEquals(20_000L, held.askDay(0))
+        held.tookDay(before, 20_000, records, phone(bench, FIXTURE))
+        assertTrue("what was read before the clear comes only now, for the same day", held.view.day!!.reading)
+        assertNull("and once is enough", held.missingDay())
+        assertEquals(1, held.press(Press.EARLIER))
+        assertEquals(19_999L, held.askDay(1))
+        held.tookDay(held.clears, 20_000, records, phone(bench, FIXTURE))
+        assertTrue("the day before was asked for meanwhile", held.view.day!!.reading)
+        held.tookDay(held.clears, 19_999, records, phone(bench, FIXTURE))
+        assertEquals(records, held.view.day!!.records)
+        assertEquals(0, held.press(Press.LATER))
+        assertNull(held.press(Press.SEE_LAST_DAY))
+        assertEquals(null to null, held.view.asked!!.day to held.view.day)
+        assertNull("no such day: the last 24 hours", held.askDay(7))
+        assertNull(held.view.asked!!.day)
+    }
+
+    /** Over midnight the day shown is the second of those kept, and one that is kept no more leads back to the last 24 hours. */
+    @Test
+    fun aPageLeftOpenOverMidnightShowsTheSameDay() {
+        val bench = recorder()
+        val held = SensorsHeld(SensorActions())
+        held.open(microphone.copy(day = 0))
+        held.days(listOf(20_000, 19_999))
+        assertEquals("the place asked for stands till the day is known", 0, held.view.asked!!.day)
+        held.askDay(0)
+        held.tookDay(held.clears, 20_000, emptyList(), phone(bench, FIXTURE))
+        held.days(listOf(20_001, 20_000))
+        assertEquals(1 to 20_000L, held.view.asked!!.day to held.view.day!!.day)
+        held.days(listOf(20_002, 20_001))
+        assertEquals(null to null, held.view.asked!!.day to held.view.day)
+    }
+
+    /** A paused view keeps its copy for as long as it likes, but not what a phone call touched, once that is an hour past. */
+    @Test
+    fun aPausedViewDoesNotOutliveACallsHour() {
+        val bench = recorder()
+        val held = SensorsHeld(SensorActions())
+        assertFalse("nothing is held", held.outlives(bench.watch.forgotten()))
+        held.second(bench)
+        bench.pass(3 * hour)
+        assertFalse("no call", held.outlives(bench.watch.forgotten()))
+        bench.mode(SensorBench.IN_CALL)
+        bench.recordings(sound(18))
+        bench.pass(60_000)
+        bench.recordings()
+        bench.mode(SensorBench.NORMAL)
+        held.second(bench)
+        bench.pass(hour - 1)
+        assertFalse(held.outlives(bench.watch.forgotten()))
+        bench.pass(1)
+        assertTrue("the hour", held.outlives(bench.watch.forgotten()))
+        assertTrue(held.second(bench))
+        assertFalse(held.outlives(bench.watch.forgotten()))
+    }
+
+    /** An app gone or come is asked for again, though the log did not change; a day read does not put the log's own copy off. */
+    @Test
+    fun theAppsAreAskedForAgainOnceOneChanged() {
+        val bench = recorder()
+        val held = SensorsHeld(SensorActions())
+        held.second(bench)
+        held.open(microphone)
+        held.days(listOf(20_000))
+        held.askDay(0)
+        held.tookDay(held.clears, 20_000, emptyList(), SensorUses.Phone(mapOf("a.b" to SensorUses.OnPhone("A", 1, true)), emptyMap(), 5, ZoneOffset.UTC))
+        assertEquals("the apps of both", setOf(FIXTURE, "a.b"), held.view.phone.apps.keys)
+        assertFalse(held.second(bench))
+        held.appsChanged()
+        assertEquals("till then the day's name stays right", bench.wall, held.view.phone.now)
+        assertTrue(held.second(bench))
+        held.open(microphone.copy(only = setOf(FIXTURE)))
+        assertFalse("known already", held.second(bench))
+        held.open(microphone.copy(only = setOf("in.no.list")))
+        assertTrue("one in no list is asked for by its own page", held.second(bench))
+        assertFalse(held.second(bench))
+    }
+
+    /** A tap for another day leads to where that day begins, below the words that always stand at the top. */
+    @Test
+    fun aTapForAnotherDayLeadsToItsHeading() {
+        val view = SensorsView(days = listOf(20_000, 19_999), day = SensorDay(19_999))
+        val asked = microphone.copy(day = 1)
+        for (open in listOf(false, true)) {
+            val parts = sensorPage(view, asked, open)
+            val at = usesFrom(parts)
+            assertTrue(parts.subList(0, at).none { it is Part.Heading })
+            assertEquals(if (open) 3 else 0, parts.indexOfFirst { it is Part.Heading } - at)
+        }
+    }
+
+    /** In "Now" the section is one call, above the choice of the window and of the sort, and named by no app of the list. */
+    @Test
+    fun theSectionStandsAboveTheChoiceOfTheWindow() {
+        val now = File("src/main/java/org/visadahyu/datapavan/network/ui/NowScreen.kt").readText()
+        assertEquals(1, Regex("\\bSensorSection\\(").findAll(now).count())
+        assertTrue(now.indexOf("SensorSection(") in now.indexOf("now-pause")..now.indexOf("                WindowChoice(window"))
+        assertTrue("its limits are among those of the view", "cannot_see_sensors" in now && "cannot_see_on_phone" in now)
+        val history = File("src/main/java/org/visadahyu/datapavan/network/ui/HistoryScreen.kt").readText()
+        assertTrue("an app outside the VPN says so before any word on its connections", history.indexOf("history_left_out") in 1 until history.indexOf("history_empty"))
+    }
+}

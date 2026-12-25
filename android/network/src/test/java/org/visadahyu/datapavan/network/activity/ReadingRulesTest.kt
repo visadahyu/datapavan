@@ -31,6 +31,32 @@ class ReadingRulesTest {
         assertEquals(4_000L, ReadingRules.screenOffWait(last + 1_000, last))
     }
 
+    /**
+     * A reading asked for a moment (ADR 0060, the sensor log) waits until that moment is past the margin, and never comes
+     * sooner than the rates allow: five seconds after the last with the screen on, a minute with it off.
+     */
+    @Test
+    fun aReadingForAMomentWaitsForItAndForItsTurn() {
+        val wall = 1_797_933_600_000L
+        val now = 5_000_000L
+        assertEquals("due, once the margin is past", 4_100L, ReadingRules.waitFor(wall + 2_000, wall, now, now - 60_000, screenOn = true))
+        assertEquals(4_900L, ReadingRules.waitFor(wall + 2_000, wall, now, now - 100, screenOn = true))
+        assertEquals(59_900L, ReadingRules.waitFor(wall + 2_000, wall, now, now - 100, screenOn = false))
+        assertEquals("a moment long past, due at once", 0L, ReadingRules.waitFor(wall - 60_000, wall, now, now - 5_000, screenOn = true).coerceAtLeast(0))
+    }
+
+    /** The step of a clock set, either way, a second or more; less is a clock's own drift. */
+    @Test
+    fun aClockSetEitherWayIsToldByItsStep() {
+        val wall = 1_794_953_400_000L
+        assertEquals(0L, ReadingRules.step(null, 0, wall, 10_000))
+        assertEquals(0L, ReadingRules.step(wall, 0, wall + 10_000, 10_000))
+        assertEquals(0L, ReadingRules.step(wall, 0, wall + 10_999, 10_000))
+        assertEquals(1_000L, ReadingRules.step(wall, 0, wall + 11_000, 10_000))
+        assertEquals(0L, ReadingRules.step(wall, 0, wall + 9_001, 10_000))
+        assertEquals(-3_600_000L, ReadingRules.step(wall, 0, wall + 10_000 - 3_600_000, 10_000))
+    }
+
     /** A wall clock a second or more behind the time since the last reading was set back; less, or ahead, was not. */
     @Test
     fun aClockSetBackIsASecondOrMoreBehind() {
@@ -82,7 +108,10 @@ class ReadingRulesTest {
         assertEquals(States.LOCKED to emptyList<Int>(), ReadingRules.know({ true }, { false }, query(listOf(1))))
         assertEquals(0, queried)
         assertEquals(States.KNOWN to listOf(1), ReadingRules.know({ true }, { true }, query(listOf(1))))
-        assertEquals(States.NO_ACCESS to emptyList<Int>(), ReadingRules.know({ true }, { true }, query(null)))
+        assertEquals("a query refused, access given", ReadingRules.REFUSED to emptyList<Int>(), ReadingRules.know({ true }, { true }, query(null)))
+        var given = true
+        val lost = { given.also { given = false } }
+        assertEquals("and access taken away meanwhile", States.NO_ACCESS to emptyList<Int>(), ReadingRules.know(lost, { true }, query(null)))
         assertEquals(States.KNOWN to emptyList<Int>(), ReadingRules.know({ true }, { true }, query(emptyList())))
         var asked = 0
         val taken = { asked++ == 0 }

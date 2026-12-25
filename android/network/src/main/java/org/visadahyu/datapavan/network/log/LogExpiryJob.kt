@@ -14,11 +14,11 @@ import java.util.concurrent.TimeUnit
  * runs, and on some makers' phones it seldom runs one for an app the user has not opened in a long time.
  * The job does not survive a restart of the phone (that would need the permission to start at boot,
  * which ADR 0034 does not give the network part); the next start of the network process schedules it again, and expires
- * the log itself as it does.
+ * the log itself as it does. It also writes what the sensor log has due, for a phone with no traffic.
  */
 class LogExpiryJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
-        ConnectionLog.of(this).expire { jobFinished(params, false) }
+        ConnectionLog.of(this).expireAndWrite { jobFinished(params, false) }
         return true
     }
 

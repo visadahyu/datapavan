@@ -387,6 +387,9 @@ androidComponents {
 tasks.withType<Test>().configureEach {
     inputs.dir(layout.projectDirectory.dir("src/main/res/values")).withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("englishStrings")
+    // The limits of the profile that the sensor log's pages say too (ui/SensorPageTest.kt).
+    inputs.dir(layout.projectDirectory.dir("../shared/src/main/res/values")).withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("sharedEnglishStrings")
     inputs.dir(layout.projectDirectory.dir("src/debug/assets")).withPathSensitivity(PathSensitivity.RELATIVE)
         .withPropertyName("debugAssets")
     // W8: the DNS tables and the public suffix list (dns/DnsSettingsTest.kt, PublicSuffixesTest.kt), and the DNS

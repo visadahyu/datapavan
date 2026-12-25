@@ -115,6 +115,12 @@ class UsageStates(
     private var carried: Base? = null
 
     /**
+     * No event of before this is held to be placed again, nor any read within the overlap after it ([forget]): under ADR
+     * 0047's profile nothing of before a clear stays in memory.
+     */
+    private var forgotten = Long.MIN_VALUE
+
+    /**
      * The events found late: how many came into Android's record later than [MARGIN_MS] after their moment,
      * past the end of the reading before, and the latest by how much, in milliseconds. For the debug dump
      * and the lab's measure (review b3, fresh, m1).
@@ -163,8 +169,8 @@ class UsageStates(
         // From the overlap with the last reading, or the end of what was told before, or the start.
         val from = minOf(until, maxOf(floor, if (!fresh) start.time else toldUntil ?: startedAt))
         val run = Run(start, uidOf, keyboard, notifies)
-        // Everything up to `until`; the base moves to the start of the next overlap.
-        val keep = until - LATE_MS
+        // Everything up to `until`; the base moves to the start of the next overlap, or, just after a clear, to `until`.
+        val keep = if (until - LATE_MS < forgotten) until else until - LATE_MS
         var moved: Base? = null
         for (event in pending) {
             if (event.time >= until) break
@@ -261,7 +267,39 @@ class UsageStates(
             lastInUse = open.lastInUse.mapValues { moved(it.value) },
         )
         carried = base
+        if (forgotten != Long.MIN_VALUE && forgotten != Long.MAX_VALUE) forgotten = moved(forgotten)
         pending.clear()
+    }
+
+    /**
+     * Forgets what is past, at a clear of the live view at `at` by the wall clock, or, with [Long.MAX_VALUE], from now
+     * until the next call: the events held for the next overlap are applied and none is held, now nor by the readings of
+     * the ten seconds after, so that one Android writes later than the readings' margin is lost there. What is open stays,
+     * as the phone's present state, and when each app was last in use, for the grace.
+     */
+    fun forget(at: Long, uidOf: (String) -> Int?, keyboard: Int?) {
+        forgotten = at
+        applyHeld(uidOf, keyboard)
+        val now = base ?: return
+        if (carried != null) {
+            carried = now
+            floor = now.time
+        }
+    }
+
+    /** Applies the events held for the next overlap, and holds none: the base is then the end of the last reading told. */
+    private fun applyHeld(uidOf: (String) -> Int?, keyboard: Int?) {
+        val start = base ?: return
+        val run = Run(start, uidOf, keyboard) { true }
+        for (event in pending) run.apply(event)
+        base = run.snapshot(maxOf(toldUntil ?: start.time, start.time))
+        pending.clear()
+    }
+
+    /** The packages held, open or in an event, for the tests of what a clear leaves. */
+    internal fun held(): Set<String> = buildSet {
+        for (event in pending) add(event.packageName)
+        for (kept in listOfNotNull(base, carried)) (kept.activities.keys + kept.services.keys).forEach { add(it.first) }
     }
 
     /** One pass over the events from a base: the state as each applies, and the intervals it makes. */
@@ -401,7 +439,7 @@ class UsageStates(
         fun snapshot(time: Long): Base {
             val inUse = lastInUse.filterValues { it + grace > time }
             // A pause not followed by a resume yet is kept for as long as a reading reads again.
-            val kept = activities.filterValues { it.resumedAt != null || it.at >= time - LATE_MS }
+            val kept = activities.filterValues { it.resumedAt != null || (it.at >= time - LATE_MS && it.at > forgotten) }
             return Base(time, kept, services.toMap(), screenOn, screenOnSince, screenOffSince, keyguard, keyguardSince, inUse)
         }
 

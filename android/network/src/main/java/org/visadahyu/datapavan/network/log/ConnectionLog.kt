@@ -28,6 +28,9 @@ import kotlinx.coroutines.flow.asStateFlow
  * the days past retention, rows and keys together; the wipe deletes the database and the key pair.
  * Retention 0 writes nothing and keeps nothing.
  *
+ * Beside them, under the same day keys, the sensor log's own records ([SensorRecord], ADR 0060 decision 3), which it asks
+ * for before each batch ([beside]).
+ *
  * Expiry does not wait for traffic: it runs when the process makes the log, when the tunnel starts,
  * when the screen opens, before every read, count and write, and from a job about every six hours
  * ([LogExpiryJob]). What lies past retention is never read back, even before expiry has run.
@@ -87,8 +90,15 @@ class ConnectionLog internal constructor(
         get() = if (profileOn()) 0 else storedRetentionDays
         set(days) {
             require(days in RETENTION_CHOICES)
+            val begins = days > 0 && storedRetentionDays == 0
             prefs.edit { putInt(RETENTION, days) }
-            worker.execute(guarded { tidy(force = true) })
+            worker.execute(
+                guarded {
+                    // What was in use before the user chose to keep a history is not written into it.
+                    if (begins) forgetBeside()
+                    tidy(force = true)
+                },
+            )
         }
 
     /** The retention as the user chose it, whatever the profile says. */
@@ -126,6 +136,20 @@ class ConnectionLog internal constructor(
      */
     val skippedRecords: Int get() = skipped.get()
 
+    /**
+     * Who else holds rows for the log while the tunnel runs, the sensor log's; null while it does not. Asked on the log's own
+     * thread just before each of the engine's batches is written, never by a timer, so that its rows lie among the flows'
+     * batches as the flows do.
+     */
+    @Volatile
+    internal var beside: HeldRows? = null
+
+    /** Writes what [held], which has ended, still holds, and asks it for no more. */
+    internal fun last(held: HeldRows) {
+        if (beside === held) beside = null
+        submit(guarded { writeNow(ByteArray(0), pastRetention = false, held) })
+    }
+
     /** Writes a batch of records from the engine (core/net/src/log.rs). */
     fun write(batch: ByteArray) = write(batch, pastRetention = false)
 
@@ -135,15 +159,24 @@ class ConnectionLog internal constructor(
 
     /** Debug builds: [pastRetention] keeps records that retention has already passed, as if put back by hand. */
     internal fun write(batch: ByteArray, pastRetention: Boolean) {
-        submit(guarded { writeNow(batch, pastRetention) })
+        submit(guarded { writeNow(batch, pastRetention, beside) })
     }
 
     /** Deletes what retention no longer keeps; [done] runs on the log's thread afterwards. */
-    fun expire(done: () -> Unit = {}) {
+    fun expire(done: () -> Unit = {}) = expireNow(done) {}
+
+    /**
+     * What [LogExpiryJob] does every six hours or so: [expire], and what the sensor log has due written, since with no traffic
+     * there is no batch of the engine's for it to go with.
+     */
+    internal fun expireAndWrite(done: () -> Unit) = expireNow(done) { writeHeld(beside, pastRetention = false) }
+
+    private fun expireNow(done: () -> Unit, then: () -> Unit) {
         submit(
             guarded {
                 try {
                     tidy()
+                    then()
                 } finally {
                     done()
                 }
@@ -212,7 +245,10 @@ class ConnectionLog internal constructor(
      * The records of [day] (days since 1970, local), or null when the day cannot be opened now: a locked
      * phone, or a failure. A day past retention has no records, whatever the file still holds.
      */
-    fun read(day: Long): List<LogRecord>? = onWorker(null, 30) { readNow(day) }
+    fun read(day: Long): List<LogRecord>? = onWorker(null, 30) { readNow(day, sensors = false, LogRecord::parse) }
+
+    /** The sensor log's records of [day], as [read] gives the engine's. */
+    internal fun sensors(day: Long): List<SensorRecord>? = onWorker(null, 30) { readNow(day, sensors = true, SensorRecord::parse) }
 
     /** Today, as days since 1970, in the phone's time zone now. */
     fun today(): Long = dayOf(clock.now())
@@ -237,11 +273,12 @@ class ConnectionLog internal constructor(
         database = null
     }
 
-    private fun readNow(day: Long): List<LogRecord>? {
+    /** The records of [day] of one of the two kinds, by [parse]; the other kind's are passed over. */
+    private fun <T : Any> readNow(day: Long, sensors: Boolean, parse: (ByteArray) -> T?): List<T>? {
         tidyOrCount()
         if (retentionDays == 0 || day < firstKept()) return emptyList()
         val db = existing() ?: return emptyList()
-        val records = mutableListOf<LogRecord>()
+        val records = mutableListOf<T>()
         val rows = db.readableDatabase.rawQuery(
             "SELECT k.id, k.wrapped, r.app, r.sealed FROM records r JOIN day_keys k ON r.key = k.id WHERE r.day = ? ORDER BY r.id",
             arrayOf(day.toString()),
@@ -256,7 +293,8 @@ class ConnectionLog internal constructor(
                     }
                 } ?: return null
                 val opened = sealer.open(it.getBlob(3), it.getBlob(2))
-                val record = opened?.let(LogRecord::parse)
+                if (opened != null && SensorRecord.isOne(opened) != sensors) continue
+                val record = opened?.let(parse)
                 when {
                     opened == null -> failure("A record did not open")
                     record == null -> skipped.incrementAndGet()
@@ -267,10 +305,29 @@ class ConnectionLog internal constructor(
         return records
     }
 
-    private fun writeNow(batch: ByteArray, pastRetention: Boolean) {
+    /**
+     * Writes [batch], and after it, on their own, the rows held [beside]: these may need the key of a day that is over, and a
+     * Keystore or a disk that fails then takes no flow with it.
+     */
+    private fun writeNow(batch: ByteArray, pastRetention: Boolean, beside: HeldRows?) {
         tidyOrCount()
-        if (retentionDays == 0) return
-        val records = file(batch, clock, firstKept(), pastRetention) { skipped.incrementAndGet() }
+        if (retentionDays > 0) insert(file(batch, clock, firstKept(), pastRetention) { skipped.incrementAndGet() })
+        writeHeld(beside, pastRetention)
+    }
+
+    /**
+     * Writes the rows [beside] has due, together or not at all: those not written stay held, and come with the next batch. With
+     * retention 0, and for days past it, they are dropped; and with a retention of a day every day's record is, the one of a
+     * tunnel that stops within its day too, so that what the choice says of it is true (ADR 0060, decision 3).
+     */
+    private fun writeHeld(beside: HeldRows?, pastRetention: Boolean) {
+        val held = beside?.due() ?: return
+        val kept = held.filter { (pastRetention || it.day >= firstKept()) && (retentionDays > 1 || !it.ofWholeDay) }
+        if (retentionDays > 0) insert(kept.map { Filed(null, it.bytes, it.day) })
+        beside.written()
+    }
+
+    private fun insert(records: List<Filed>) {
         if (records.isEmpty()) return
         val db = open().writableDatabase
         // Each new day key's row is committed on its own before the batch: a batch that fails then
@@ -278,9 +335,10 @@ class ConnectionLog internal constructor(
         // harmless and goes with its day.
         val byDay = records.map { it.day }.distinct().associateWith { sealerFor(db, it) }
         db.transaction {
-            for ((record, bytes, day) in records) {
+            for (record in records) {
+                val day = record.day
                 val sealer = byDay.getValue(day)
-                val token = sealer.token(record.uid)
+                val token = sealer.token(record.record?.uid)
                 beforeRecord()
                 insertOrThrow(
                     "records", null,
@@ -288,7 +346,7 @@ class ConnectionLog internal constructor(
                         put("day", day)
                         put("key", sealer.keyId)
                         put("app", token)
-                        put("sealed", sealer.seal(bytes, token))
+                        put("sealed", sealer.seal(record.bytes, token))
                     },
                 )
             }
@@ -361,8 +419,18 @@ class ConnectionLog internal constructor(
         }
     }
 
-    /** Whether nothing is left: no file and no key pair. */
+    /** Has [beside] forget what waits; its failure stops neither a wipe nor a choice. */
+    private fun forgetBeside() {
+        try {
+            beside?.forget()
+        } catch (e: Exception) {
+            failure("The sensor log did not forget what waited", e)
+        }
+    }
+
+    /** Whether nothing is left: no file and no key pair. What waits to be written goes first, whatever becomes of the file. */
     private fun wipeNow(): Boolean {
+        forgetBeside()
         forgetKeys { true }
         database?.close()
         database = null
@@ -465,14 +533,8 @@ class ConnectionLog internal constructor(
         override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
     }
 
-    /** A record of a batch, its bytes, and the day it is filed under. */
-    internal class Filed(val record: LogRecord, val bytes: ByteArray, val day: Long) {
-        operator fun component1() = record
-
-        operator fun component2() = bytes
-
-        operator fun component3() = day
-    }
+    /** A row to write: its bytes, the day it is filed under, and the engine's record; null for one of the sensor log's. */
+    internal class Filed(val record: LogRecord?, val bytes: ByteArray, val day: Long)
 
     companion object {
         private const val TAG = "NetworkLog"
@@ -498,7 +560,13 @@ class ConnectionLog internal constructor(
          * whose key the batch did not draw (review 1 of W5's first part, names, finding 6). Days before
          * [first] are left out unless [pastRetention]; [skipped] is called for each record not read.
          */
-        internal fun file(batch: ByteArray, clock: LogClock, first: Long, pastRetention: Boolean, skipped: () -> Unit): List<Filed> {
+        internal fun file(
+            batch: ByteArray,
+            clock: LogClock,
+            first: Long,
+            pastRetention: Boolean,
+            skipped: () -> Unit,
+        ): List<Filed> {
             val zone = clock.zone()
             return LogRecord.batch(batch, skipped)
                 .map { (record, bytes) -> Filed(record, bytes, clock.dayOf(record.start, zone)) }

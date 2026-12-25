@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.safety
 
+import android.os.Build
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -200,6 +201,14 @@ fun ProfileLimits(advanced: Boolean) {
         Text(stringResource(R.string.profile_limit_found), style = MaterialTheme.typography.bodyMedium)
         if (advanced) Text(stringResource(R.string.profile_limit_found_advanced), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.profile_limit_aim), style = MaterialTheme.typography.bodyMedium)
+        // Only Advanced has a sensor log; Android's own dashboard is there from Android 12 on.
+        if (advanced) {
+            Text(
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) stringResource(R.string.profile_limit_sensors)
+                else stringResource(R.string.profile_limit_sensors_no_list, Build.VERSION.RELEASE),
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        }
         Text(stringResource(R.string.profile_limit_uninstall), style = MaterialTheme.typography.bodyMedium)
         // What removing each edition loses, and where Google Play's stays (W9, part 3, the audit's major 7).
         Text(

@@ -146,6 +146,9 @@ class NetworkVpnService : VpnService() {
     @Volatile
     private var tracker: org.visadahyu.datapavan.network.activity.StateTracker? = null
 
+    /** The sensor log's observer (ADR 0060, decision 1), beside [tracker], whose readings it follows. Main thread only. */
+    private var sensors: org.visadahyu.datapavan.network.sensors.SensorWatch? = null
+
     /**
      * The tunnel's MTU (ADR 0044, amended on 2026-12-22): the first hop's of the network beneath at the start, or the
      * narrowest met in the latest two runs where that is less ([TunnelMtu.atSetup]). No network changes it while the
@@ -2143,7 +2146,15 @@ class NetworkVpnService : VpnService() {
         // be left out (ADR 0066, decision 5).
         ownersTurn()
         summary.start()
-        tracker = org.visadahyu.datapavan.network.activity.StateTracker(this) { Engine.nativeStates(it) }.also { it.start() }
+        val watch = org.visadahyu.datapavan.network.sensors.SensorWatch(
+            SensorSpike.phone(org.visadahyu.datapavan.network.sensors.AndroidPhone(this)), pieces = SensorSpike.pieces(),
+        )
+        val states = org.visadahyu.datapavan.network.activity.StateTracker(this, watch) { Engine.nativeStates(it) }
+        tracker = states
+        // The sensors first, so that they follow the tracker's first reading, which goes back to the phone's start.
+        sensors = watch.also { it.start(states) }
+        ConnectionLog.of(this).beside = watch.rows
+        states.start()
         // Read again now that the tunnel is the process's default network: Android's own setting for "Now".
         publishProxyContext()
         refreshTools()
@@ -2737,9 +2748,15 @@ class NetworkVpnService : VpnService() {
                 }
             }
         }
-        // A last reading of the states, so that what the engine holds is placed before it stops.
+        // A last reading of the states, so that what the engine holds is placed before it stops, and the sensor log's last
+        // recordings have their apps before it ends.
         tracker?.stop()
         tracker = null
+        sensors?.let {
+            it.stop()
+            ConnectionLog.of(this).last(it.rows)
+        }
+        sensors = null
         Engine.nativeStop()
         // The encrypted resolver's connections go with the run, closed off the main thread: the engine is gone.
         exchanger.stop()
@@ -3699,7 +3716,7 @@ class NetworkVpnService : VpnService() {
             writer.println("activity-read ${tracker?.readNow(ACTIVITY_READ_WAIT_MS) ?: false}")
         }
         if ("activity-clear" in args) {
-            Engine.nativeClearActivity()
+            NetworkProcess.forgetLive()
             writer.println("activity-cleared")
         }
         // The table of trackers from the data pack the audit verifies, as "Now" reads it, and what it finds for

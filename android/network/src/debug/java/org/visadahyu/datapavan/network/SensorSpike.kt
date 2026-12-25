@@ -21,7 +21,15 @@ import android.os.PowerManager
 import android.provider.Settings
 import java.io.PrintWriter
 import java.util.concurrent.Executor
+import org.visadahyu.datapavan.network.sensors.Pieces
+import org.visadahyu.datapavan.network.sensors.SensorPhone
+import org.visadahyu.datapavan.network.sensors.SensorWatch
+import org.visadahyu.datapavan.network.sensorspike.AheadPhone
+import org.visadahyu.datapavan.network.sensorspike.KeptPieces
+import org.visadahyu.datapavan.network.sensorspike.MadeDay
 import org.visadahyu.datapavan.network.sensorspike.Candidates
+import org.visadahyu.datapavan.network.log.ConnectionLog
+import org.visadahyu.datapavan.network.sensorspike.ProductDump
 import org.visadahyu.datapavan.network.sensorspike.SensorFormat
 import org.visadahyu.datapavan.network.sensorspike.SensorLog
 import org.visadahyu.datapavan.network.sensorspike.UsageView
@@ -41,6 +49,11 @@ import org.visadahyu.datapavan.safety.SystemBroadcasts
  * - `sensor-dump`: every session (`sensor-session`, [SensorFormat.session]) and the timeline (`sensor-mode`,
  *   `sensor-screen`, `sensor-torch`, `sensor-camera`, `sensor-recordings`);
  * - `sensor-clear`: forgets them; `sensor-stop`: unregisters everything; the service's end stops it too;
+ * - `sensor-log`: the product's own log, which runs with the tunnel and needs no start ([SensorWatch]), in the same words
+ *   ([ProductDump]), so that the lab's check holds it to the spike's criteria (lab/sensor-log/run.sh, `product/`);
+ * - `sensor-history`: what that log has sealed into the history by then, read back;
+ * - on an emulator alone, for the check of the product's screen (check_pages.py): `sensor-ahead=MS`, that log's clock set on
+ *   ([AheadPhone]), and `sensor-made-day`, a made-up day sealed into the history ([MadeDay]);
  * - `sensor-ops-read`, and `sensor-start ops`: BH3's spike of Android's own record of use beside the log ([OpsSpike]).
  *
  * At each session's open and close it reads, once, the usage events since its last reading (usage access, which
@@ -51,12 +64,51 @@ import org.visadahyu.datapavan.safety.SystemBroadcasts
  */
 internal object SensorSpike {
     const val PREFIX = "sensor-"
+    private const val AHEAD = "sensor-ahead="
 
     /** The observer while it runs; it holds the application's context only, which lives as long as the process. */
     @SuppressLint("StaticFieldLeak")
     private var running: Running? = null
 
+    /** The pieces the product's log tells of, held for `sensor-log`: a new tunnel's log begins anew. */
+    @Volatile
+    private var kept = KeptPieces()
+
+    /** The phone as the product's log asks it, whose clock the lab can set on (`sensor-ahead`). */
+    @Volatile
+    private var ahead: AheadPhone? = null
+
+    fun phone(phone: SensorPhone): SensorPhone = AheadPhone(phone).also { ahead = it }
+
+    /** Who hears the product's log piece by piece: in a release build nobody does. */
+    fun pieces(): Pieces = KeptPieces().also { kept = it }
+
     fun dump(context: Context, args: List<String>, writer: PrintWriter): Unit = synchronized(this) {
+        if ("sensor-log" in args) {
+            val named = SensorFormat.named(args)
+            val name = { app: String -> if (emulator()) app else SensorFormat.redacted(app, named) }
+            val watch = SensorWatch.current
+            val now = watch?.snapshot()
+            if (now == null) writer.println("sensor-not-running") else {
+                val (pieces, dropped) = watch.still { kept.shown() to kept.dropped }
+                ProductDump.lines(pieces, dropped, now, name).forEach(writer::println)
+            }
+        }
+        args.firstOrNull { it.startsWith(AHEAD) }?.removePrefix(AHEAD)?.toLongOrNull()?.takeIf { it > 0 }?.let { ms ->
+            // On an emulator alone: a phone's log keeps its own time.
+            val clock = ahead.takeIf { emulator() }
+            if (clock == null) writer.println("sensor-not-running") else {
+                clock.ahead += ms
+                writer.println("sensor-ahead ${clock.ahead}")
+            }
+        }
+        if ("sensor-made-day" in args) {
+            if (!emulator()) writer.println("sensor-refused why=not-an-emulator") else {
+                val (day, rows) = MadeDay.seal(context.applicationContext)
+                writer.println("sensor-made-day $day rows=$rows")
+            }
+        }
+        if ("sensor-history" in args) history(context.applicationContext, args, writer)
         if ("sensor-ops-read" in args) OpsSpike.read(context.applicationContext, args, !emulator(), SensorFormat.named(args), writer)
         if ("sensor-start" in args) {
             if (running == null) {
@@ -75,6 +127,21 @@ internal object SensorSpike {
         if ("sensor-stop" in args) {
             stop()
             writer.println("sensor-stopped")
+        }
+    }
+
+    /** What the product's log has sealed into the history by now, today's and yesterday's rows read back. */
+    private fun history(context: Context, args: List<String>, writer: PrintWriter) {
+        val named = SensorFormat.named(args)
+        val log = ConnectionLog.of(context)
+        // An empty batch, with which what is due goes, whether or not an app was online meanwhile.
+        log.write(ByteArray(0))
+        val read = listOf(log.today() - 1, log.today()).map { it to log.sensors(it) }
+        // The local day now, and how far it is from UTC, so that the check can tell a row's day and whether it is over.
+        val offset = java.util.TimeZone.getDefault().getOffset(System.currentTimeMillis())
+        writer.println("sensor-history ${if (read.any { it.second == null }) "locked" else "open"} today=${log.today()} offset_ms=$offset")
+        for ((day, rows) in read) rows.orEmpty().forEach { row ->
+            ProductDump.row(day, row) { app -> if (emulator()) app else SensorFormat.redacted(app, named) }.forEach(writer::println)
         }
     }
 
