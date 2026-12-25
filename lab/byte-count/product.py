@@ -18,8 +18,8 @@ Judged, each by its name; every one in every case of its list (EXPECT), or the r
 
     left-out   an app left out: what it moved is between the two bounds that are said, and within 5 % where one number is
     moving     left out while it moves bytes: never more is said than went outside, and at least half of it
-    download   an app left out for which Android's download provider fetches a file, through the tunnel: both bounds are said, and
-               the lower one has none of it
+    download   an app left out for which Android's download provider fetches a file, through the tunnel: the upper bound has it, and the
+               lower one says no more than the app moved outside since its window began
     no-line    an app that is inside though the user's list has it is not said to be outside: one installed anew while the tunnel runs, whose
                new UID is inside, and the one left out while every app is held, as after a start before onboarding is done
     elsewhere  what the same apps move in a work profile is in no app's amount here, and in no stretch's (one version, PROFILE_SDK)
@@ -57,11 +57,17 @@ MOVES = {
     "killed": ("in", "any", "stream-down" + ON), "access": ("out", "direct", "tcp-down:1000000"),
     "profile-before": ("out", "direct", "tcp-down:5000000"), "profile-after": ("out", "direct", "tcp-down:1000000"),
     "work-profile-out": ("out", "any", "tcp-down:2000000"), "work-profile-in": ("in", "any", "tcp-down:2000000"),
+    # Of no case: some bytes inside the tunnel while product.sh waits for a count to be proven, each time under a number of its own
+    # ("tick-1"). Android's count proves nothing while no app moves anything, as on a phone at rest (Reading.kt, Proof).
+    "tick": ("reader", "vpn", "stream-down" + ON),
 }
 CASES = ["left-out", "moving", "download", "off-out", "off-minute", "off-short", "off-download", "off-flood", "off-tile", "killed", "access", "profile", "held",
          "work-profile", "reinstalled"]
 # The one version that makes a work profile: what the calls answer for another user of the phone is one rule in all of them.
 PROFILE_SDK = 33
+# Android 11's download provider binds its socket to the network of the app it downloads for, which its own VPN refuses it (EPERM): an app
+# left out gets no download there, whatever VPN leaves it out (run 51775408566). So nothing is asked of it on that version.
+NO_DOWNLOAD_SDK = 30
 STOPS = ["off-out", "off-minute", "off-short", "off-download", "off-flood", "off-tile"]
 EXPECT = {
     "left-out": ["left-out"], "moving": ["moving"], "download": ["download"], "no-line": ["held", "reinstalled"],
@@ -78,7 +84,7 @@ Said = collections.namedtuple("Said", "access apps stretches")
 
 
 def cases(sdk):
-    return [case for case in CASES if case != "work-profile" or sdk == PROFILE_SDK]
+    return [case for case in CASES if (case != "work-profile" or sdk == PROFILE_SDK) and (case != "download" or sdk != NO_DOWNLOAD_SDK)]
 
 
 def said(text):
@@ -122,6 +128,8 @@ class Run:
         self.server = collections.defaultdict(lambda: collections.defaultdict(lambda: [0.0, 0.0]))
         for line in self.read("server.jsonl").splitlines():
             r = json.loads(line)
+            if r["case"].startswith("tick-"):
+                continue
             way = r.get("way") or ("inside" if r["op"] == "download" else MOVES[r["case"]][1])
             size = r["payload"] * TCP if not r["datagrams"] else r["payload"] + 28 * r["datagrams"]
             up = r["op"].endswith("-up") or r["op"] == "datagrams"
@@ -231,10 +239,16 @@ def look(run, skip=None):
               f"said {check.ways(line.most)}; by the server {check.ways(truth)} went outside")
 
     def download():
-        least, most = grew(run.said("download-a"), run.said("download-b"), OUT)
+        before, after = run.said("download-a"), run.said("download-b")
+        _, most = grew(before, after, OUT)
         size = run.server["download"]["inside"][0]
-        judge("download", "download", size > 5_000_000 and most[0] >= 0.95 * size and least[0] <= SLACK,
-              f"between {check.kb(least[0])} and {check.kb(most[0])} received; {check.kb(size)} came through the tunnel, for the download provider")
+        # The lower bound is of the whole window, and stands at nought where Android's services moved more than the app: how much it grew
+        # says nothing (868 kB of 5.2 MB on Android 15, run 51775408566). What went outside in the window is the first case's.
+        line, first = after.apps[OUT], run.said("left-out-a").apps.get(OUT)
+        outside = run.outside("left-out") if first and first.since == line.since else [0, 0]
+        judge("download", "download", size > 5_000_000 and most[0] >= 0.95 * size and line.least[0] <= loose(outside)[0],
+              f"{check.kb(most[0])} more at the most, of {check.kb(size)} that came through the tunnel for the download provider; at the least "
+              f"{check.kb(line.least[0])} in all, of {check.kb(outside[0])} that went outside")
 
     def held():
         if OUT not in run.said("held-a").apps:
@@ -377,8 +391,11 @@ def made_up(folder, broken="", sdk=PROFILE_SDK):
     part = {"moving-more": 1.5, "moving-less": 0.2}.get(broken, 0.8)
     answer("moving-b", [(IN, 100, 900, (0, 0), (30_000_000 * TCP * part, 10_000_000 * TCP * part))])
     served("download", "download", 6_000_000)
-    answer("download-a", [(OUT, 100, 900, (0, 0), (0, 0))])
-    answer("download-b", [(OUT, 100, 1_900, (6_200_000 if broken == "download" else 0, 0), (6_200_000, 90_000))])
+    served("tick-1", "stream-down", 400_000, "inside")
+    # Android's services had moved more than the app by the first look, and less by the second: the lower bound leaves nought.
+    since = 100 if broken != "download-anew" else 950
+    answer("download-a", [(OUT, since, 960, (0, 0), (5_200_000, 90_000))])
+    answer("download-b", [(OUT, since, 1_900, (11_300_000 if broken == "download" else 900_000, 0), (5_200_000 + (6_200_000 if broken != "download-lost" else 3_000_000), 180_000))])
     answer("reinstalled-b", [(OUT, 100, 900, (0, 0), (0, 0))] if broken == "no-line" else [])
     way = "false" if broken == "outside-anew" else "true"
     (folder / "fixture.log").write_text(f"1.0 1 2 I ByteFixture: run=r case=reinstalled pkg={OUT} uid=10206 kind=op op=tcp-down asked=1 moved=1 datagrams=0 vpn={way} beneath=wifi "
@@ -441,8 +458,10 @@ def self_test():
     assert code == 0, "\n".join(lines)
     code, others = of(sdk=PROFILE_SDK + 1)
     assert code == 0 and [line for line in lines[2:] if "work-profile" not in line] == others[2:], "without the work profile's case\n" + "\n".join(others)
+    code, others = of(sdk=NO_DOWNLOAD_SDK)
+    assert code == 0 and not any("ok   download" in line for line in others), "without the download's\n" + "\n".join(others)
     assert "kernel 4.14.175-test), at 0123456789ab:" in lines[0], lines[0]
-    broken = [("left-out", "left-out"), ("moving-more", "moving"), ("moving-less", "moving"), ("download", "download"), ("no-line", "no-line"), ("no-line-held", "no-line"), ("unknown", "unknown"),
+    broken = [("left-out", "left-out"), ("moving-more", "moving"), ("moving-less", "moving"), ("download", "download"), ("download-anew", "download"), ("download-lost", "download"), ("no-line", "no-line"), ("no-line-held", "no-line"), ("unknown", "unknown"),
               ("elsewhere-app", "elsewhere"), ("elsewhere-stretch", "elsewhere"), ("profile-stretch", "profile"),
               ("access", "access"), ("access-said", "access"), ("access-early", "access"), ("profile", "profile"), ("profile-early", "profile")]
     broken += [(f"never-more:{case}", "never-more") for case in STOPS] + [(f"enough:{case}", "enough") for case in EXPECT["enough"]]
@@ -462,7 +481,7 @@ def self_test():
             assert code == 2 and f"missing: {case}: {name} was never judged" in lines, f"{name} in {case} is lost unseen"
     assert [r["android"] for r in json.loads(matrix("all", ""))] == ["10", "11", "12", "13", "14", "15", "16"]
     assert json.loads(matrix("", "Bytes-product-versions: 10\nBytes-spike-versions: 14\n")) == [{"android": "10", "api": "29", "run": "product"}]
-    assert all(max((c for c in CASES if part == c or part.startswith(c + "-")), default=None, key=len) for part in MOVES), "a part of no case"
+    assert all(max((c for c in CASES if part == c or part.startswith(c + "-")), default=None, key=len) for part in MOVES if part != "tick"), "a part of no case"
     print(f"lab/byte-count/product.py: a whole run passes, {len(broken)} faults each fail by their own name, and what is lost is told")
 
 

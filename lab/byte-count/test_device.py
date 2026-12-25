@@ -39,6 +39,9 @@ class Device:
         # For product.sh, what the network part says went outside, as it should: the apps left out, each from when and from which
         # counts; the stretches, the newest first; and what moved outside the tunnel for each app.
         self.direct, self.windows, self.stretches, self.off = collections.Counter(), {}, [], None
+        # When it last looked and what Android had counted in all then; and up to when that proves its count: only a look that finds more
+        # proves what came before the one before it (Reading.kt, Proof). A device at rest proves nothing.
+        self.looked, self.proven = (0, 0), 0
         self.access, self.profile, self.pid = True, False, 4_000
         # Whether onboarding is done; and whether every app is held, as after a start by itself while it is not.
         self.onboarded, self.held = True, False
@@ -59,10 +62,14 @@ class Device:
     def outside(self):
         with self.lock:
             lines = [f"outside-access {str(self.access).lower()}"]
+            here = self.boot(), sum(self.android.values())
+            if here[1] > self.looked[1]:
+                self.proven = self.looked[0]
+            self.looked = here
             for package, (since, base, services) in sorted(self.windows.items()) if not self.held or "held" in self.faults else ():
                 most = [self.android["wifi", UIDS[package], way] - base[way] for way in (0, 1)]
                 least = [max(0, most[way] - self.services()[way] + services[way]) for way in (0, 1)]
-                lines.append(f"outside-app {package} from {since} " + (f"to {self.boot()} least {least[0]} {least[1]} most {most[0]} {most[1]}" if self.access
+                lines.append(f"outside-app {package} from {since} " + (f"to {self.proven} least {least[0]} {least[1]} most {most[0]} {most[1]}" if self.access and self.proven >= since
                                                                          else "to - least 0 0 most -"))
             return "\n".join(f"  {line}" for line in lines + [f"outside-stretch {s}" for s in self.stretches] + ["outside-end"])
 

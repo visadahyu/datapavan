@@ -145,14 +145,25 @@ says() {
 }
 # The answer as the file $1, once the count of the app $2 is proven up to now: asked as a "Now" that comes back to the screen after more
 # than five seconds, which has its end proven at once, by two readings some 17 s apart (Looks.kt). One that stays is read once a
-# minute, and would take two of them.
+# minute, and would take two of them. A few bytes go through the tunnel meanwhile, of a fixture that no case measures: where no app
+# moves anything Android's count does not grow, and nothing is proven (the first run on Android, 51775408566, waited in vain once the
+# emulator had come to rest).
+TICKS=0
 counted() {
-    local at
+    local at code=0
+    TICKS=$((TICKS + 1))
+    MOVES[tick-$TICKS]=${MOVES[tick]}
+    move "tick-$TICKS" --es pace 20000
     pause 6
     at=$(since_boot)
-    says 90 "\$1 == \"outside-app\" && \$2 == \"$2\" && \$6 != \"-\" && \$6 >= $at { found = 1 } END { exit !found }" ||
-        { say "$1: the count of $2 was not proven within 90 s"; return 1; }
-    mv "$OUT/said-now.txt" "$OUT/said-$1.txt"
+    says 90 "\$1 == \"outside-app\" && \$2 == \"$2\" && \$6 != \"-\" && \$6 >= $at { found = 1 } END { exit !found }" || code=1
+    if [ "$code" = 0 ]; then
+        mv "$OUT/said-now.txt" "$OUT/said-$1.txt"
+    else
+        say "$1: the count of $2 was not proven within 90 s: $(grep -F "outside-app $2 " "$OUT/said-now.txt" || echo "no line"), asked at $at"
+    fi
+    halt "tick-$TICKS"
+    return "$code"
 }
 # The answer as the file $1, once the latest stretch without the tunnel is settled.
 settled() {
