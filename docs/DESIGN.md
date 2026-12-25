@@ -1474,11 +1474,16 @@ lab app it uses; BH6 follows BH2 and BH5; BH8, BH9 and BH10 run beside them, sin
 last. Sessions with popular apps run on emulators with test accounts, and on the A40 under its lab's rules, so that no
 one's personal data enters a test log.
 
-**One switch beside the milestones: "Only Oblivious DoH"** (the maintainer, 2026-12-24). Off by default. While it is on, the
-names of apps that go directly go by Oblivious DoH alone, directly or through the user's tool, and never by a way whose
-operator sees both the phone's address and the names. Its cost stands beside it: on a network that lets no relay through,
-those apps get no names, so most of them do not work there. [ADR 0042](decisions/0042-dns-of-apps-that-go-directly.md),
-decision 5, says what it changes in the order of the ways and what its plan settles before it is built.
+**One switch beside the milestones: "Only Oblivious DoH"** (the maintainer, 2026-12-24; built on 2026-12-26). Off by default.
+While it is on, the names that Datapavan looks up, for apps that go directly and for itself, go by Oblivious DoH alone, directly
+or through the user's tool, and never by a way whose operator sees both the phone's address and the names. The names of the
+tool's and of WireGuard configurations' servers are no exception, and on Android 10 every app's lookups go so, also beside a
+tunnel ([ADR 0058](decisions/0058-lookups-android-names-no-app-for.md), decision 3). Its cost stands beside it: on a network that
+lets no relay through, those apps get no names, so most of them do not work there, nor does a tool or a tunnel that knows its
+server only by name. The way back is a pause of an hour at most, which the user taps where names have no answer, and which ends
+sooner once Oblivious DoH answers or the network changes. [ADR 0042](decisions/0042-dns-of-apps-that-go-directly.md), "Only
+Oblivious DoH", says who sees what of each lookup, and how it is held. Done when its emulator check
+(`scripts/verify-dns.sh`, step 5b) has passed on each Android version of the dns shard, and its strings are translated.
 
 Besides each milestone's "done when", 0.3.0 passes the release gates of [ADR
 0039](decisions/0039-release-gates.md). Both editions stay previews until an independent review and the test with real

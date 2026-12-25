@@ -16,7 +16,8 @@
   encrypted ways, what the summary says of data sent with no app's name, what of it goes through your default
   WireGuard configuration, what changes on Android 10, what stays in memory after "Delete everything now", and its new
   notices; and in both editions, what is asked of the phone's SIM; and 2026-12-25, with the question that Datapavan
-  Advanced itself asks a resolver that is late to answer
+  Advanced itself asks a resolver that is late to answer; and 2026-12-26, with the switch "Only Oblivious DoH", which 0.3.0
+  brings to Datapavan Advanced
 - **Responsible:** the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established
 
 **Datapavan collects no data about you.**
@@ -284,6 +285,19 @@ where names need them. When a resolver takes longer than a second to answer, Dat
 for the list of the internet's root servers, to learn whether that way still works. That question is the same on every
 phone and holds no name that your apps looked up.
 
+From 0.3.0, you can turn on "Only Oblivious DoH". While it is on, a name that Datapavan looks up goes by Oblivious DoH,
+directly or through your tool, or gets no answer: it asks none of the other resolvers above, nor your network's, except
+for names of the network you are on. That holds for the names of your tool's and your WireGuard servers too, and on
+Android 10 for every app's lookups, also those of the apps in a WireGuard configuration. On an Android 10 that Datapavan
+can no longer ask which app a connection belongs to, it does not hold with a tool on: lookups then go through your tool,
+and the tool's own go to your network's resolver, as said below. While it is on, Datapavan does not look up the name of a
+proxy that Android's settings set for the whole phone. The target could still guess, as said above. If you
+tap "Use other encrypted ways for one hour", names go to those other resolvers again, encrypted, and each sees your
+address and the names; that ends after an hour, or sooner once Oblivious DoH answers or the network changes, and a
+notification says so meanwhile, but not with "Keep nothing on this phone". Some lookups never pass Datapavan, with this
+switch or without it: those of apps you left out, of apps that ask a DNS server of their own, and Android's own check of
+the network; and with Android's Private DNS set to a provider, every app's names go to that provider.
+
 When you send apps through your circumvention tool, their lookups go to the tool, and their other DNS questions go
 through the tool by the same encrypted ways, so the resolver sees the tool's address, not yours. Android 10 does not
 say which app a lookup is for, so every app's lookups go by Datapavan's encrypted way, and through your tool when it
@@ -339,14 +353,14 @@ through it. While any app goes through a configuration, every app's ping, and tr
 go through your default configuration, which Datapavan says, and wait while it cannot be opened. That holds for your
 local network too. Only what is sent there over UDP goes directly, while you let that configuration's apps reach it
 directly; on Android 17 it goes nowhere. Android 10 does not say which app a lookup is for, so there every app's
-lookups go to your default configuration's DNS server, which then sees the names, also those that apps you send
-through a circumvention tool look up. While that server does not answer, the lookups go by Datapavan's encrypted
-ways. Where the configuration names its server by a host name, Datapavan looks it up by the same encrypted ways; only
-when none answers, and "Strict" is off, does your network's resolver, which can then see which provider you use, and
-Datapavan says so. Before those ways are set up, as in the moments after the network part starts, it asks Android's
-own resolver instead, which uses your Private DNS where it is on, and where Android has no network to ask on, your
-network's resolver in plain DNS. Datapavan reads a QR code without the camera permission: the phone's own camera app
-takes the photo for it, or you pick a picture.
+lookups go to your default configuration's DNS server, unless "Only Oblivious DoH" is on, and it then sees the names,
+also those that apps you send through a circumvention tool look up. While that server does not answer, the lookups go
+by Datapavan's encrypted ways. Where the configuration names its server by a host name, Datapavan looks it up by the
+same encrypted ways; only when none answers, and "Strict" and "Only Oblivious DoH" are off, does your network's
+resolver, which can then see which provider you use, and Datapavan says so. Before those ways are set up, as in the
+moments after the network part starts, it asks Android's own resolver instead, which uses your Private DNS where it is
+on, and where Android has no network to ask on, your network's resolver in plain DNS. Datapavan reads a QR code
+without the camera permission: the phone's own camera app takes the photo for it, or you pick a picture.
 
 ## Permissions and why they are needed
 
@@ -360,7 +374,7 @@ takes the photo for it, or you pick a picture.
 | Detect screenshots and screen recording | From Android 14, Android tells Datapavan when a screenshot is taken of its screen, and from Android 15 when its screen is being recorded, so that Datapavan can say so. Datapavan never gets the picture or the recording, and keeps only a count in memory while it runs. Android's screenshot preview then says that Datapavan detected the screenshot. It does not allow any connection | Both editions, from 0.2.0 |
 | VPN (granted by you) | The **local** firewall. Traffic is filtered on the phone and never sent to us | Datapavan Advanced, from 0.2.0 |
 | Internet | Forwarding the traffic of other apps through the local firewall. Datapavan Basic never asks for it | Datapavan Advanced, from 0.2.0 |
-| Notifications (granted by you, from Android 13) | Two notices about the WireGuard configurations: when one kept under "Keep nothing on this phone" waits for you to unlock the phone, and when Datapavan can no longer open what it kept and holds your apps until you choose. One when Datapavan can no longer open its own settings, as after the phone's key store is reset, and holds your apps until you choose. From 0.2.2: one when Datapavan's VPN stopped without you turning it off; one when Android cut Datapavan off from the network, until the phone restarts; and on Android 10, one when the phone needs a restart before Datapavan stops asking Android which app a connection belongs to, and one when it has stopped. If you turn it on, one while the names of apps that go directly go to your network's resolver, since no encrypted way answers. If you choose it, and only without "Keep nothing on this phone", the summary: how many apps you were not using sent data in the last 10 minutes, and how much, or how much was sent with no app's name (from 0.3.0 also how many minutes the microphone and the cameras were in use while the screen was off, calls apart, naming no app), hidden on the lock screen and not sent to a paired Wear OS watch. None of them names an app, a provider or a configuration | Datapavan Advanced, from 0.2.0 |
+| Notifications (granted by you, from Android 13) | Two notices about the WireGuard configurations: when one kept under "Keep nothing on this phone" waits for you to unlock the phone, and when Datapavan can no longer open what it kept and holds your apps until you choose. One when Datapavan can no longer open its own settings, as after the phone's key store is reset, and holds your apps until you choose. From 0.2.2: one when Datapavan's VPN stopped without you turning it off; one when Android cut Datapavan off from the network, until the phone restarts; and on Android 10, one when the phone needs a restart before Datapavan stops asking Android which app a connection belongs to, and one when it has stopped. If you turn it on, one while the names of apps that go directly go to your network's resolver, since no encrypted way answers. From 0.3.0, with "Only Oblivious DoH": one while names get no answer, if you leave it on, and one while you have paused that switch, until when. If you choose it, and only without "Keep nothing on this phone", the summary: how many apps you were not using sent data in the last 10 minutes, and how much, or how much was sent with no app's name (from 0.3.0 also how many minutes the microphone and the cameras were in use while the screen was off, calls apart, naming no app), hidden on the lock screen and not sent to a paired Wear OS watch. None of them names an app, a provider or a configuration | Datapavan Advanced, from 0.2.0 |
 | Local network (granted by you, from Android 17, which lists it under "Nearby devices") | From Android 17, Android checks the traffic that apps send to your local network (a printer, a TV, the router's page) as Datapavan Advanced's, since it leaves the phone through Datapavan's VPN. With this permission, Datapavan passes that traffic on for the apps that hold the permission themselves, and refuses it for the others, as Android would. Datapavan asks for it during set-up and in "Now" | Datapavan Advanced, from 0.2.0 |
 | Android's record of app operations (`GET_APP_OPS_STATS`; granted by you over USB, from a computer, never in the app) | Reading each app's last use of the microphone and cameras, and when Android last recorded it reading the clipboard (on Android 10, asking for it) or being told that it changed (never what the clipboard held), from Android's own record, one kind of use at a time. Whoever holds this permission could read every app's last use of every kind of access, such as location, contacts, SMS or the call log, and, on Android 11 to 16, an app built for that purpose could also read Android's history of that use; Datapavan is not built to read that history and reads only the last use of the microphone, the cameras and the clipboard. It does nothing until you grant it, and you can take it back by uninstalling | Both editions from 0.3.0, from GitHub, F-Droid and Obtainium; not Datapavan Basic from Google Play |
 | Change network state | On Android 10 and 11 only: following the network beneath the VPN (Wi-Fi or mobile data) as it changes, since Datapavan's own connections run inside its own VPN. From Android 12 it is not requested | Datapavan Advanced, from 0.2.0 |

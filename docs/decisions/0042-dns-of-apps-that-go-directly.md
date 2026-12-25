@@ -2,6 +2,7 @@
 
 - Status: Accepted (by the maintainer on 2026-11-12), with open questions
 - Date: 2026-11-12
+- Amended: 2026-12-26, decision 5, "Only Oblivious DoH", as built, by the maintainer's three answers of 2026-12-25
 
 ## Context
 
@@ -31,16 +32,21 @@ leaves every direct app without names.
    used.
 4. **The user's own choice stays.** A DoH or DoT resolver of the user's choice, and the strict setting, stay beside
    ODoH ("How it is built", points 6 and 7).
-5. **"Only Oblivious DoH", a switch, planned for 0.3.0** (the maintainer, 2026-12-24; not built). Off by default. As
-   built, a lookup that no ODoH pair answers goes on to ways whose operator sees both the address and the name ("How it is
-   built", point 6), so that names keep working where relays are blocked. With the switch on, the order ends with the pairs,
-   directly and through the user's tool, and a lookup they do not answer fails. The strict setting is less than this: it
-   leaves out the network's resolver alone. The switch says its cost beside it: where no relay answers, apps that go
-   directly get no names, and an answer takes longer than by the targets' own DoH. Before it is built, its plan settles:
-   what it means beside a resolver of the user's own; the lookups Android names no app for
-   ([ADR 0058](0058-lookups-android-names-no-app-for.md)), whose order asks the tool's path too and lets the tool's own
-   server names go in plain outside strict; the names of WireGuard endpoints; the fetches of the targets' keys, which show
-   a target the address but no name; and what the network screen says while names fail because of it.
+5. **"Only Oblivious DoH", a switch, off by default** (the maintainer, 2026-12-24; its plan's three questions answered on
+   2026-12-25, «بله، هر سه», "yes, all three"; built for 0.3.0 on 2026-12-26). As built until then, a lookup that no ODoH
+   pair answers goes on to ways whose operator sees both the address and the name ("How it is built", point 6), so that names
+   keep working where relays are blocked. With the switch on, a name goes by a pair, directly or through the user's tool, or
+   gets no answer. The strict setting is less than this: it leaves out the network's resolver alone. What was decided:
+   - **The names of the tool's and of WireGuard configurations' servers are no exception.** By another way one operator would
+     learn which address uses which server, which is what a person at risk turns this on to hide. It costs a tool or a tunnel
+     that knows its server only by name its connection where the relays are blocked, until the user's pause, and again on each
+     such network: the screen says so, a configuration's row says that its server's name has no answer, and offers the pause.
+   - **On Android 10 with an app in a tunnel every lookup goes by ODoH** ([ADR
+     0058](0058-lookups-android-names-no-app-for.md), decision 3, amended).
+   - **The way back is a pause of one hour,** by a clock that runs on while the phone sleeps, its end shown as a time, in the
+     app and outside it.
+
+   "Only Oblivious DoH" under "How it is built" says how.
 
 ## Open questions
 
@@ -157,7 +163,7 @@ the maintainer; built on `watch-w8a` on 2026-11-20. Each point as built:
    hours, and every name went to the first target's own DoH, which sees address and names. Presets of other operators were
    first asked for an `odohconfig` parameter in the target's HTTPS record, which no target publishes and RFC 9230 does not
    define; that is gone.
-6. **The order, by privacy** (`ladder.rs`): the user's own resolver, a rung of its own; ODoH, first or next after
+6. **The order, by privacy** (`ladder.rs`; with "Only Oblivious DoH" it ends with the pairs, below): the user's own resolver, a rung of its own; ODoH, first or next after
    the user's resolver failed (review R-M1); then, while the user's tool is on, ODoH through the tool; then DoH to
    the targets' own operators; then the presets that filter nothing; the network's resolver last, never in strict.
    With "only this resolver" the user's resolver is the only step and the network's resolver is never asked for a
@@ -200,7 +206,8 @@ the maintainer; built on `watch-w8a` on 2026-11-20. Each point as built:
    pairs asked again at once, whatever held them before. On a network that lets only a preset through, a start's lookups
    five seconds apart come to it with the third, 13 s after the first (the tests' double, packets dropped for 3 s,
    2026-12-23), and one that finds a failed fetch due again waits for that before, three seconds in all.
-7. **Strict:** with no encrypted way answering, "server failure" at once, and the screen says why. Since 2026-12-25
+7. **Strict:** with no encrypted way answering, "server failure" at once, and the screen says why, since 2026-12-26 only where
+   none is left that answers ("Only Oblivious DoH", point 5). Since 2026-12-25
    this holds for a lookup begun before strict was turned on, too. Local names
    (single labels, `home.arpa`, `ipv4only.arpa`, `resolver.arpa`, `localhost`, `local`, the zones of RFC 6303 and
    RFC 7793) go to the network's resolver in either setting, and the screen says so. A name under one of the
@@ -221,7 +228,7 @@ the maintainer; built on `watch-w8a` on 2026-11-20. Each point as built:
    emulator: Private DNS on "automatic", the flow to port 853 refused, the names still by ODoH); DNS over TCP at port
    53 goes to the engine's own listener and the same ways (`connect_lookups`); a chained app's other record types go
    the encrypted ways through the tool, never to Quad9 in plain DNS (`lookups.rs`).
-10. **W7's endpoint names** go the encrypted way (`resolver::endpoint`), not to Android's resolver; outside strict
+10. **W7's endpoint names** (configurations' servers known by name) go the encrypted way (`resolver::endpoint`), not to Android's resolver; outside strict
     the network's resolver answers when nothing else does, and the tunnel's state says plain; in strict nothing does.
 11. **The screen** (`ui/DnsSection.kt`) says which way names go now (the relay's and target's operators and
     countries), by what failed when the user's resolver does not answer, the fallback while it lasts, and, if the user
@@ -390,7 +397,9 @@ told no proxy.
    on each change of that network's properties and on Android's proxy broadcast, which Android also sends for a change
    of the global proxy; the same proxy, its addresses in any order, keeps what it learned. The global proxy is read as
    "Now" reads it, once the tunnel is the network part's own default network: before that, Android's answer may be the
-   network's own proxy and cannot be told from it, so the global one counts as none until then. A name, the global
+   network's own proxy and cannot be told from it, so the global one counts as none until then. With "Only Oblivious DoH" on
+   a global proxy given by a name counts as none too (`named` in the dump), since its name is one of the internet; turning
+   the switch reads the proxy again. A name, the global
    proxy's too, is resolved only through the network beneath, off the main thread, and a late answer is dropped. The
    phone's own addresses are every interface's: the networks', a hotspot's, USB tethering's, Wi-Fi Direct's and the
    tunnel's. An exchange in flight keeps the route it began with, so a proxy changed or removed meanwhile may still
@@ -505,6 +514,91 @@ After it, the lookups after the first were answered by a preset within their dea
 at 0.9 to 3.1 s, one at 6.4 s; on dp-api35-ci (Android 15) 6 of 6, at 0.8 to 3.8 s; both told by the debug commands,
 on 2026-12-11 at the review's fixes. Before them, on the first rule, the same step answered 6 of 6 on dp-api29 started
 with `-dns-server` (Android's own state) and on dp-api35-ci in each of two runs.
+
+### "Only Oblivious DoH" (2026-12-26)
+
+Built from a plan of 2026-12-25 and one audit of it; where the two differed, the audit decided.
+
+**What it means.** While it is on, a name that Datapavan looks up, for an app or for itself, goes by a pair, directly or through
+the user's tool, or gets no answer; only names of the network the phone is on go to that network. It is about what **Datapavan**
+looks up. Who asks whom, with the switch on:
+
+| Lookup or fetch | Asked | Who sees the address · the name |
+|---|---|---|
+| An app that goes directly; a lookup of no app with nothing routed | pairs, then pairs through the tool, else "server failure" | relay · target |
+| An app through the tool: A, AAAA, the reverse of a stand-in | answered on the phone; the tool gets the name with the connection | the tool and its server: both, as the user chose |
+| The same app's other questions | the pairs through the tool | the tool · target |
+| An app through WireGuard, from Android 11 | its configuration's DNS server, in the tunnel | that provider: both, as the user chose |
+| A lookup of no app while the tool or a tunnel carries some app, or of no owner at all beside a tunnel | pairs, pairs through the tool for a time, then beside them the tool's path, which has the same pairs alone; never the tunnel, never in plain | relay or tool · target |
+| Any lookup on Android 10 once Android is no longer asked, with a tool (ADR 0066, decision 5) | through the tool, as a connection of the tool's apps; **the tool's own to the network's resolver**, since it is left out of the VPN | the tool and its server: both; the network: the tool's server. The screen says so in place of the switch's words |
+| The tool's own names; a configuration's server's | pairs; the tool's never through the tool | relay · target |
+| A target's key | through the tool, else directly; no name in it | target · nobody. The accepted limit of point 5 stays: it could guess that names the relay brings moments later are the phone's, and the switch's own words say so |
+| The engine's own question (`.` NS) | by a pair that a name has just been asked by | relay · nothing to see |
+| A local name; one under the network's domain that the internet does not know; the name of the network's own proxy | the network's resolver | the network: both |
+| Android's global proxy, given by a name | not looked up: it counts as none while the switch is on ("Android's proxy", point 6). Given by an address it stays | nobody |
+| A connection that a network's own proxy carries because the address was refused ([ADR 0052](0052-apps-built-in-proxies.md), decision 11) | the proxy, by the name that the connection's own hello shows | the network: nothing it does not see in the hello. Nothing is looked up by Datapavan |
+| The names of proxies of Android's setting, under Private DNS set to a provider | Android's resolver, by that provider | the provider: both, as for every app's names then |
+| The test of a resolver that the user types (`example.com`) | that resolver | that resolver |
+
+**Outside it,** and the screen names all but the last: Android's own check of the network and its sign-in page; apps left out; an
+app that asks a DNS server of its own, encrypted or in plain, which Datapavan sees and does not stop; the moments in which the VPN
+is set up again; Private DNS set to a provider, where the switch does nothing for apps' names and still holds for a
+configuration's server's; apps of another user or a work profile.
+
+1. **One gate.** The list of ways holds the pairs alone (`DnsConfig::setup`), and a way below is asked only while the setting in
+   force lets it, read as each exchange is handed over (`Resolver::allows`, in `attempt`), not as the lookup began, up to 4.5 s
+   before. The engine's own question to a way below stops there too. What was handed over before runs to its end, 3.5 s at most:
+   its answer reaches the app and is not kept (`keep`). Strict is a part of the switch, so the network's resolver has its gate of
+   0.2.2. A resolver of the user's own and the switch exclude each other, and the last choice wins; where the engine is told
+   both all the same, the switch wins.
+2. **Lookups of no app** go through no tunnel: ADR 0058, decision 3, as amended. The tunnels' open flows of them end when the
+   switch comes on, since they are in a table of their own, which nothing else of the switch reaches; and no packet of one opened
+   a moment before goes on in the tunnel.
+3. **Turned on,** it forgets the holds, what was learned, the answers kept and the waits of the keys' fetches, so that it does
+   not seem broken for as long as they last. Turned off it forgets nothing. The same setting, handed again at each set-up of the
+   tunnel, changes nothing.
+4. **With nothing below the pairs,** two times are shorter: a reset holds a pair for 5 s, doubling up to 360 s, not 360 s at once;
+   and a fetch that brought no key is made again within a minute. After a key that its target refused point 5's waits stay: a
+   target that refuses every key on purpose has a name in hand each time, beside the address that the next fetch shows, six times
+   an hour at the most; the shorter wait would have made it sixty.
+5. **When names have no answer** is told truly, for strict too: only where a lookup ended without one and no way is left that
+   answers (each held or on trial, without its target's key, or without an answer to the engine's own question). A dead name
+   fails alone. Until then a page that asked one such name every few seconds had the screen say it of all names, and would have
+   shown the button that loosens the switch. Where both targets' resolvers answer the engine's question and no name, it is told
+   after names of three domains in a row; three domains of one page's own could still bring that about while no other app asks.
+   It ends with any answer of a way. A configuration's server's name counts as an app's does.
+6. **The pause** (`Pause`): the ways below are asked after the pairs again, still encrypted and never the network's resolver, and
+   nothing else changes: a lookup of no app still goes through no tunnel. It ends once a pair answers a name, directly or through
+   the tool (not the engine's own question, which a target may answer and no name), on another network, by another setting, at
+   the user's word, and after an hour at the latest: on the network that the switch is for, none of the others comes. Its end is
+   a moment on `CLOCK_BOOTTIME`, read at the gate, with no timer. It is in memory alone and goes to the engine that takes over;
+   a restart of the network part ends it. Under [ADR 0047](0047-profile-for-phones-that-may-be-searched.md)'s profile it ends when
+   the screen turns off, since it would tell whoever takes the phone then what was tapped before; after a wipe it runs to its
+   end, since one cut at that moment would be a sign of the wipe. Configurations that wait for their server's name ask again as
+   it begins, not up to a minute later.
+7. **The screen** says all of this from the engine's state, never from the setting (`dns/OnlyOdoh.kt`, one pure function over every
+   state): in the names' section and above the apps in "Now", that names have no answer, with the button "Use other encrypted ways
+   for one hour"; the pause, until when, and "End the pause". Behind a captive portal the button shows too: a network can make
+   Android say so while it carries the internet.
+8. **The notifications** name no setting, and there is none under the profile or after a wipe: one that names get no answer, after
+   ten seconds of it, where the user wants it; one while a pause goes on, always, with a button that ends it, also from a locked
+   phone, since that only tightens. The switch turns "Notify me" on, asks for Android's leave, and puts it back as it was when it
+   goes off, unless the user set it meanwhile.
+9. **In a debug build** the dump's `dns-only-odoh` says `on`, `off` or `paused` with the seconds left; `dns-only-odoh on|off` and
+   `dns-pause on|off` set them.
+
+**What it costs beyond the names:** where the relays drop everything, each lookup that finds both pairs' holds ended waits up to
+2.9 s for them, again after 5, 10, 20, 40 and then 60 s; those between fail at once. Where both targets answer the engine's question
+and no name, nothing is held, and each lookup waits 3.4 s for as long as it lasts.
+
+**What carries it:** two relays, both volunteers'. Relays that a network cannot block by name, and one key proven the same for all
+users, stay open (point 5, and "What stays open" under point 6).
+
+**Checked** by the engine's tests: each asker (an app, one through the tool, the tool, Android's resolver, no owner) with nothing, a
+tool, a tunnel and both, and nothing down, the relays reset or dropped, no key, or everything down, over UDP and TCP: no name but a
+local one at anyone who sees the address too, and an end within 4.5 s; the switch turned on, and a pause ended, every 0.2 s of a
+lookup of six kinds; and the rest of the points above. By JVM tests: the screens' words over every state, the setting, the proxy.
+`scripts/verify-dns.sh`, step 5b, is its emulator check. *Not run yet.*
 
 ## Consequences
 
