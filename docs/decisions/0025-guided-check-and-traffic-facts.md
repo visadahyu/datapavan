@@ -4,7 +4,8 @@
 - Date: 2026-11-02
 - Decided by: mehdashti
 - Amended on 2026-12-15 by [ADR 0060](0060-sensor-log-and-the-usb-grant.md), accepted by the maintainer that day:
-  decision 1's list of what may show outside the app gains the sensor log's two counts, and nothing else.
+  decision 1's list of what may show outside the app gains the sensor log's two counts, and nothing else; and on 2026-12-25 by its
+  amendment of that day: neither says anything of a phone call, and each needs a yes of its own.
 - See also: [ADR 0046](0046-live-activity.md), decision 4: the counts across apps that decision 1 allows on Advanced's
   live surfaces.
 
@@ -50,9 +51,9 @@ measured the method on the Android 17 emulator against packet captures and on th
    in use, with sizes and no app named, may appear in the summary notification and the widget; and a
    count of new flags, with no app or destination named, may appear in the flag notice, once the user
    turned it on. And for the sensor log ([ADR 0060](0060-sensor-log-and-the-usb-grant.md)), which is not traffic but
-   falls under this one list of what shows outside the app: the minutes the microphone and the cameras were in use
-   while the screen was off, with the minutes during calls given apart, in the summary notification; and a count of
-   sensor sessions while the screen was off and no call was up, in the flag notice, once the user turned it on. Nothing
+   falls under this one list of what shows outside the app: up to how long the microphone and the cameras were in use
+   while the screen was off, in the summary notification; and a count of their uses while the screen was off, in the flag
+   notice; each once the user turned it on, and neither saying anything of a phone call (amended 2026-12-25). Nothing
    else.
 2. **The guided check.** On an app's page, the user can check one activity:
    - **Choose.** The user says what they will do in the app. Activities that only receive: watch
