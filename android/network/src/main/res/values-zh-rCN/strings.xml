@@ -145,7 +145,6 @@
     <string name="cannot_see_title">此视图看不到的内容</string>
     <string name="cannot_see_sender">代某个应用发送的流量，显示在实际发送它的应用下。推送消息经由 Google Play 服务传送，下载经由 Android 的下载管理器进行。有些应用通过另一个应用发送数据。</string>
     <string name="cannot_see_content">Datapavan 看不到内容。对于加密流量，它能看到大小、目的地和时间，但从来看不到发送了什么。</string>
-    <string name="cannot_see_device">Datapavan 看不到应用在手机上做了什么，例如读取您的通讯录、文件或照片。只有发送会显示出来。</string>
     <string name="cannot_see_together">有些应用无法区分开来。共用同一个编号的应用会合并统计。屏幕开启时，键盘计为使用中；屏幕关闭时，计为在后台。动态壁纸没有自己的界面。您用来绕过网络限制的工具承载着您设置为通过它连接的应用的流量。</string>
     <string name="cannot_see_gaps">另一个 VPN 开启时，Datapavan 看不到任何流量；来自您排除的应用、工作资料、私密空间或其他用户的流量，它也看不到。重启后首次解锁之前，或流量绕过 VPN 时，它同样看不到任何流量。手机上应用之间的流量永远不会到达它。</string>
     <string name="cannot_see_sizes">大小是指应用通过 Datapavan 发送和接收的数据量。Android 的流量使用情况页面还会计入标头和重新发送的数据，因此显示的数值会略多一些。</string>

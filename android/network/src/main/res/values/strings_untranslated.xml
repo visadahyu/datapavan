@@ -1,11 +1,273 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-    The words of what went outside the VPN as Android counted it (BH4, DESIGN §13.3). In English only until ADR 0030's next
-    round translates them into the seven other languages; the words then move into strings.xml. Until then the plain-language
-    gate holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone. A release needs
-    it gone (docs/RELEASE.md, "Strings").
+    For 0.3.0: the sensor log on the screen, and what a log of one day leaves out of it (ADR 0060); and what went outside the VPN, as
+    Android counted it (BH4, DESIGN §13.3). In English only
+    until ADR 0030's next round translates them into the seven other languages; the words then move into strings.xml. Until then
+    the plain-language gate holds this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone.
+    A release needs it gone (docs/RELEASE.md, "Strings").
 -->
 <resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- Beside the choice of keeping the log for one day: a day's record of these is written once the day is over. -->
+    <string name="log_one_day_calls">With one day, the log leaves out which apps may have used the microphone or a camera during your phone calls.</string>
+
+    <!--
+        The sensor log on the screen (BH2's unit 2b; ADR 0060, decisions 2, 3 and 6). ADR 0025's list of words holds for all of it.
+        No string names an app or says that one did it: "may", never "probably" nor "most likely first", until the measurement of the
+        order has allowed more. The safety words are care and safety texts (ADR 0039, gate 4).
+    -->
+    <!-- The section in "Now", above the choice of the window. No app is named in it. -->
+    <string name="sensors_title">Microphone and cameras</string>
+    <string name="sensors_microphone">Microphone</string>
+    <string name="sensors_cameras">Cameras</string>
+    <string name="sensors_now">In use now.</string>
+    <string name="sensors_now_silenced">In use now, but Android gives the app silence.</string>
+    <!-- %2$s: a time, with its date if it is not today's. -->
+    <plurals name="sensors_uses_since">
+        <item quantity="one">%1$d use since %2$s.</item>
+        <item quantity="other">%1$d uses since %2$s.</item>
+    </plurals>
+    <plurals name="sensors_uses_day">
+        <item quantity="one">%1$d use in the last 24 hours.</item>
+        <item quantity="other">%1$d uses in the last 24 hours.</item>
+    </plurals>
+    <string name="sensors_none_since">Datapavan has seen no use since %1$s.</string>
+    <!-- In its place where a use may be left out or stand without its times, and on every page younger than six hours. -->
+    <string name="sensors_none_shown">No use since %1$s shows here.</string>
+    <!-- Always beside a sentence that nothing was seen. -->
+    <string name="sensors_none_means">That does not mean that there was none.</string>
+    <string name="sensors_not_told">Android does not tell Datapavan about its use on this phone, so no use can show here.</string>
+    <string name="sensors_vpn_off">Datapavan sees their use only while its VPN is on.</string>
+    <!-- %1$s how long the screen was off, %2$s how long of that, as now_duration_hours, now_duration_minutes or now_duration_short. -->
+    <string name="sensors_off_microphone">While the screen was off (%1$s), the microphone was in use for %2$s.</string>
+    <string name="sensors_off_camera">While the screen was off (%1$s), a camera was in use for %2$s.</string>
+    <!-- In place of the two above where neither was in use but for the lines below; %1$s how long the screen was off. -->
+    <string name="sensors_off">The screen was off for %1$s.</string>
+    <string name="sensors_off_calls_microphone">During phone calls in that time: the microphone for %1$s.</string>
+    <string name="sensors_off_calls_camera">During phone calls in that time: a camera for %1$s.</string>
+    <string name="sensors_off_silent">Android kept the microphone silent for %1$s more.</string>
+    <string name="sensors_off_silent_alone">Android kept the microphone silent for %1$s in that time.</string>
+    <!-- Where "Now" or a history is of one app: the two buttons under it lead to the uses that have the app in their lists. -->
+    <string name="sensors_of_app">Microphone and camera uses with this app in the list</string>
+    <!-- In an app's history: opens "Now" for that app. -->
+    <string name="history_see_now">See what it sends now</string>
+    <!-- Over the history of an app outside Datapavan's VPN. -->
+    <string name="history_left_out">This app is left out of Datapavan\'s VPN. While it is, its connections do not show here, whatever it sends.</string>
+    <!-- Among "What this view cannot see"; the two names are sensors_microphone and sensors_cameras. -->
+    <string name="cannot_see_sensors">Which app used the microphone or a camera is inferred. The pages \"Microphone\" and \"Cameras\" say what Datapavan cannot see of them.</string>
+    <!-- Takes the place of cannot_see_device, whose end, "Only the sending shows.", is not so any more. -->
+    <string name="cannot_see_on_phone">Datapavan does not see what an app does on the phone, such as reading your contacts, files or photos. It sees what the app sends, and when the microphone or a camera is in use.</string>
+
+    <!-- The pages "Microphone" and "Cameras". First the safety words, open, above every button. -->
+    <string name="sensor_safety">Start here if someone else may have put an app on this phone. They may see what you do on it, and that you changed something. Change nothing yet. Taking an app or its access away can warn that person. It can also delete proof. First talk to a support service for abuse, or to someone you trust, from a phone or computer that this person cannot reach.</string>
+    <string name="sensor_safety_other_ways">Someone can also know what you do without any app on this phone, such as with a password of yours. This page cannot show that.</string>
+    <!-- Android 12 and later: Android's own list, and what it leaves out. -->
+    <string name="sensor_android_list">Android\'s own list of the past 24 hours may name the app. Datapavan cannot. The list leaves out the phone\'s own apps until you choose to show system apps in its menu. A few parts of Android are never in it. A use that Android kept silent may be missing too.</string>
+    <!-- Android 10 and 11; %1$s: 10 or 11. -->
+    <string name="sensor_android_no_list">Android %1$s keeps no list that names the app. The maker of your phone may have added one: look in the privacy settings.</string>
+    <string name="sensor_open_privacy">Open Android\'s privacy settings</string>
+    <string name="sensor_sent_microphone">Datapavan cannot tell whether sound was sent. It sees how much an app sends, never what, and a recording can be sent later.</string>
+    <string name="sensor_sent_camera">Datapavan cannot tell whether a picture was taken or sent. It sees how much an app sends, never what.</string>
+    <string name="sensor_which_app">Android does not tell Datapavan which app it was. So each use lists the apps that may have done it, and why each is there.</string>
+    <string name="sensor_not_on_screen_microphone">An app can use the microphone while another app is on the screen.</string>
+    <string name="sensor_not_on_screen_camera">An app can use a camera while another app is on the screen.</string>
+    <!-- A button, which opens the four or five lines under it. -->
+    <string name="sensor_what_to_do">What you can do</string>
+    <string name="sensor_remember_microphone">Calls, voice messages, typing by voice, videos and assistants all use the microphone. Did you do one of these at that time?</string>
+    <string name="sensor_remember_camera">Photos, videos, video calls, scanning a code and, on some phones, face unlock and the torch use a camera. Did you do one of these at that time?</string>
+    <string name="sensor_look_installed_later">Look at the apps that were installed later. An app that you know can do it too. A password manager, a screen reader or a keyboard of your own choice also reads \"installed later\".</string>
+    <!-- The quoted name is the audit's strict_title. -->
+    <string name="sensor_take_away">If nobody else could have put an app on this phone: you can take the microphone or the camera away from any app in Android\'s settings. Parts of that app may then stop working. Datapavan\'s check of your apps lists them under \"Microphone, camera and location\".</string>
+
+    <!-- The uses of the last day. %1$s: a time, with its date if it is not today's. -->
+    <string name="sensor_since_microphone">Uses of the microphone that Datapavan saw since %1$s, newest first.</string>
+    <string name="sensor_since_camera">Uses of the cameras that Datapavan saw since %1$s, newest first.</string>
+    <string name="sensor_begins">What Datapavan holds here begins at %1$s. Its VPN started then, or what it held before was cleared.</string>
+    <string name="sensor_holds">This page holds 24 hours.</string>
+    <string name="sensor_holds_call">A use that a phone call touched keeps its times for one hour after the call.</string>
+    <string name="sensor_six_hours">Until this page holds six hours, it leaves such uses out after that hour.</string>
+    <!-- With "Keep nothing on this phone" on. -->
+    <string name="sensor_profile">Only what was in use since the screen came on shows here. Datapavan keeps nothing of the time while it was off.</string>
+    <!-- %1$s: the app's name. -->
+    <string name="sensor_only_microphone">Only uses with %1$s in the list. An app is there for what it was doing then, or since it can use the microphone at any time. This does not show that it used the microphone.</string>
+    <string name="sensor_only_camera">Only uses with %1$s in the list. An app is there for what it was doing then, or since it can use a camera at any time. This does not show that it used a camera.</string>
+    <string name="sensor_only_none">Datapavan saw no use with this app in the list.</string>
+    <!-- In its place on a page younger than six hours, which may leave one out. -->
+    <string name="sensor_only_none_shown">No use with this app in the list shows here.</string>
+    <string name="sensor_show_all">Show all uses</string>
+    <plurals name="sensor_dropped">
+        <item quantity="one">%1$d short use is not shown: there were too many.</item>
+        <item quantity="other">%1$d short uses are not shown: there were too many.</item>
+    </plurals>
+    <plurals name="sensor_show_new">
+        <item quantity="one">Show %1$d new use</item>
+        <item quantity="other">Show %1$d new uses</item>
+    </plurals>
+    <!-- Said by a screen reader as the button above appears; not drawn. -->
+    <plurals name="sensor_new_waiting">
+        <item quantity="one">%1$d new use is not shown yet.</item>
+        <item quantity="other">%1$d new uses are not shown yet.</item>
+    </plurals>
+    <string name="sensor_see_days">See the days you keep</string>
+    <string name="sensor_see_last_day">See the last 24 hours</string>
+
+    <!-- A use: its heading. A day alone, over the uses of it; and the same within a sentence, after "to" or "since". -->
+    <string name="sensor_today">Today</string>
+    <string name="sensor_yesterday">Yesterday</string>
+    <!-- A day and a time within a sentence, as "yesterday, 23:50"; %1$s is sensor_today_within, sensor_yesterday_within or a date. -->
+    <string name="sensor_day_time">%1$s, %2$s</string>
+    <string name="sensor_today_within">today</string>
+    <string name="sensor_yesterday_within">yesterday</string>
+    <!-- "Yesterday, 10:05 to 10:20 (15 min)", and over midnight "Yesterday, 23:50 to today, 00:20 (30 min)". -->
+    <string name="sensor_when">%1$s, %2$s to %3$s (%4$s)</string>
+    <string name="sensor_when_days">%1$s, %2$s to %3$s, %4$s (%5$s)</string>
+    <string name="sensor_running">Since %1$s, still in use</string>
+    <string name="sensor_already">In use already at %1$s, until %2$s</string>
+    <string name="sensor_already_running">In use already at %1$s, and still in use</string>
+    <!-- One whose one edge is not told, an hour after the phone call it lay in. -->
+    <string name="sensor_until">Until %1$s. It began during a phone call or close to one.</string>
+    <string name="sensor_from">From %1$s. It ended during a phone call or close to one.</string>
+    <string name="sensor_running_since_call">In use now. It began during a phone call or close to one.</string>
+    <string name="sensor_vpn_stopped">It was still in use when Datapavan\'s VPN stopped.</string>
+    <string name="sensor_after_midnight">It went on after midnight.</string>
+    <string name="sensor_before_midnight">It began before midnight.</string>
+    <plurals name="sensor_pieces_microphone">
+        <item quantity="one">%1$d recording.</item>
+        <item quantity="other">%1$d recordings, one after another. Datapavan shows them as one use.</item>
+    </plurals>
+    <plurals name="sensor_pieces_camera">
+        <item quantity="one">In use %1$d time.</item>
+        <item quantity="other">In use %1$d times, one after another. Datapavan shows them as one use.</item>
+    </plurals>
+    <string name="sensor_camera_front">The front camera</string>
+    <string name="sensor_camera_back">A back camera</string>
+    <string name="sensor_camera_other">Another camera</string>
+    <string name="sensor_screen_on">The screen was on when it began.</string>
+    <string name="sensor_screen_locked">The screen was on and the phone was locked when it began.</string>
+    <string name="sensor_screen_off">The screen was off when it began.</string>
+    <string name="sensor_screen_off_both">The screen was off when it began and when it ended.</string>
+    <string name="sensor_screen_off_end">The screen was on when it began and off when it ended.</string>
+    <!-- Of every such use alike: what a call changed is not kept, and words of its own for one that a call lay in would tell of the call. -->
+    <string name="sensor_silence_all">Android gave the app silence all that time, so this recording has no sound, unless it has some from a phone call.</string>
+    <string name="sensor_silence_part">Android gave the app silence for part of that time.</string>
+    <string name="sensor_silence_for">Android gave the app silence for %1$s of that time.</string>
+    <string name="sensor_call">This was during a phone call.</string>
+    <string name="sensor_call_part">Part of this was during a phone call.</string>
+    <string name="sensor_call_maybe">This may have been during a phone call.</string>
+    <string name="sensor_source_call">The app asked for sound as for a call. Any app can ask for that.</string>
+    <string name="sensor_source_speech">The app asked for sound as for turning speech into text. Any app can ask for that.</string>
+
+    <!-- The apps of a use, in two groups. First those that were active then. -->
+    <string name="sensor_may_be">Datapavan cannot tell which app it was. It may be one of these, which were active then, or one that is not listed.</string>
+    <string name="sensor_may_be_one">Datapavan cannot tell which app it was. This app was active then. It may also be one that is not listed.</string>
+    <!-- The same of a kept day's list, which can stand for more than one use. -->
+    <string name="sensor_may_be_day">Datapavan cannot tell which app it was. It may be one of these, which were active that day, or one that is not listed.</string>
+    <string name="sensor_may_be_one_day">Datapavan cannot tell which app it was. This app was active that day. It may also be one that is not listed.</string>
+    <string name="sensor_none_active">Datapavan saw no app active then that may have done it. It can be Android itself, or an app that Datapavan cannot see.</string>
+    <string name="sensor_none_may_microphone">Apps were active then, but none had the microphone permission when Datapavan looked. It can be Android itself, or an app that Datapavan cannot see.</string>
+    <string name="sensor_none_may_camera">Apps were active then, but none had the camera permission when Datapavan looked. It can be Android itself, or an app that Datapavan cannot see.</string>
+    <!-- Then those that can use it at any time: the first of each two after another group, the second alone. -->
+    <string name="sensor_any_time_microphone">It can also be one of these. They can use the microphone at any time. That does not show that one of them did it, nor that none did.</string>
+    <string name="sensor_any_time_camera">It can also be one of these. They can use a camera at any time. That does not show that one of them did it, nor that none did.</string>
+    <string name="sensor_any_time_alone_microphone">These can use the microphone at any time. That does not show that one of them did it, nor that none did.</string>
+    <string name="sensor_any_time_alone_camera">These can use a camera at any time. That does not show that one of them did it, nor that none did.</string>
+    <string name="sensor_any_time_day_microphone">These could use the microphone at any time that day. That does not show that one of them did it, nor that none did.</string>
+    <string name="sensor_any_time_day_camera">These could use a camera at any time that day. That does not show that one of them did it, nor that none did.</string>
+    <!-- Under each of these where one of the apps had no permission. -->
+    <string name="sensor_any_time_permission">Of these, only an app with the permission can use it.</string>
+    <!-- Under that group, where the use has no times: what these apps did is not kept. -->
+    <string name="sensor_active_too">One of these may have been active then too. Datapavan does not keep that.</string>
+    <!-- Of uses with no times, where the list has none but those. -->
+    <string name="sensor_or_android">It can also be Android itself, or an app that Datapavan cannot see.</string>
+    <string name="sensor_face_unlock">It can also be Android itself. On some phones, face unlock uses the front camera each time you wake the phone.</string>
+    <string name="sensor_not_yet">The apps that may have done it show here in a moment.</string>
+    <string name="sensor_no_access">Datapavan had no usage access, so it cannot tell which apps may have done it.</string>
+    <string name="sensor_before_unlock">The phone was not unlocked yet after it started, so Android did not say which apps were active.</string>
+    <string name="sensor_not_learned">Datapavan did not learn which apps were active then.</string>
+    <plurals name="sensor_more_apps">
+        <item quantity="one">%1$d more app is not listed.</item>
+        <item quantity="other">%1$d more apps are not listed.</item>
+    </plurals>
+    <plurals name="sensor_show_apps">
+        <item quantity="one">Show %1$d more possible app</item>
+        <item quantity="other">Show %1$d more possible apps</item>
+    </plurals>
+    <!-- Said by a screen reader before each app's lines; not drawn. -->
+    <plurals name="sensor_one_of">
+        <item quantity="one">The one possible app that is listed</item>
+        <item quantity="other">One of %1$d possible apps</item>
+    </plurals>
+
+    <!--
+        Of one app: why it is there, and how it came to the phone. Over the reasons of the first group once, of which moment they are:
+        of a use of several recordings, and of a day kept, whose log does not say how many they were, also of a later one's beginning;
+        and of a use that ran already as the log began, of when Datapavan first saw it.
+    -->
+    <string name="sensor_as_it_began">As it began:</string>
+    <string name="sensor_as_it_began_or_later">As it began, or later in it:</string>
+    <string name="sensor_as_first_seen">As Datapavan first saw it, or later in it:</string>
+    <string name="sensor_why_screen">It was on the screen.</string>
+    <string name="sensor_why_service_microphone">It was at work without its screen open, by a service that may use the microphone.</string>
+    <string name="sensor_why_service_camera">It was at work without its screen open, by a service that may use the camera.</string>
+    <string name="sensor_why_service">It was at work without its screen open, by another service.</string>
+    <string name="sensor_why_ran_microphone">It ran a service that may use the microphone.</string>
+    <string name="sensor_why_ran_camera">It ran a service that may use the camera.</string>
+    <string name="sensor_why_ran">It ran another service.</string>
+    <string name="sensor_why_left">It had left the screen less than two minutes before.</string>
+    <!-- As the use began, not now: a service may have been turned off since. -->
+    <string name="sensor_why_accessibility">Its accessibility service was on.</string>
+    <string name="sensor_why_assistant">It was the phone\'s assistant.</string>
+    <string name="sensor_why_keyboard">It was the keyboard, which may type by voice.</string>
+    <string name="sensor_no_permission_microphone">It did not have the microphone permission when Datapavan looked.</string>
+    <string name="sensor_no_permission_camera">It did not have the camera permission when Datapavan looked.</string>
+    <!-- The app's name and its package, on one line; %1$s the name it gives itself, %2$s the package. -->
+    <string name="sensor_app_named">%1$s · %2$s</string>
+    <string name="sensor_came_with_phone">It came with the phone.</string>
+    <string name="sensor_installed_later">It was installed later.</string>
+
+    <!-- The uses with no times, since a phone call touched both their ends: on the page, and of a day kept. -->
+    <string name="sensor_beside_title">During phone calls, or close to one</string>
+    <string name="sensor_hour">An hour after a phone call, Datapavan shows no times for what the call touched. So this page does not show when you had it.</string>
+    <string name="sensor_beside_more">Each list below can stand for more than one use.</string>
+    <string name="sensor_day_no_times">The log keeps no times for these, so that it does not show when you had a phone call.</string>
+    <string name="sensor_day_lists">Each list below is of the whole day, so it can stand for more than one use.</string>
+    <!-- Of either: what the app's own history can still tell. -->
+    <string name="sensor_beside_history">An app\'s history has times of its own. If an app in these lists was used only once that day, they can show about when the call was.</string>
+    <!-- A kept day. %1$s: the date. -->
+    <string name="sensor_day_microphone">The microphone on %1$s</string>
+    <string name="sensor_day_camera">The cameras on %1$s</string>
+    <string name="sensor_day_none">The log has no use with a time on this day.</string>
+    <!-- %2$s: as now_duration_hours, now_duration_minutes or now_duration_short; likewise below. -->
+    <plurals name="sensor_day_calls">
+        <item quantity="one">%1$d use during phone calls, %2$s in all.</item>
+        <item quantity="other">%1$d uses during phone calls, %2$s in all.</item>
+    </plurals>
+    <string name="sensor_day_outside">Outside phone calls: up to %1$s.</string>
+    <string name="sensor_day_maybe">Maybe during a phone call: up to %1$s.</string>
+    <string name="sensor_day_silent">Android gave silence for up to %1$s of this.</string>
+    <string name="sensor_day_running">Still in use when the day ended</string>
+    <plurals name="sensor_day_left_out">
+        <item quantity="one">The log left out %1$d short use of the microphone or a camera on this day: there were too many.</item>
+        <item quantity="other">The log left out %1$d short uses of the microphone or a camera on this day: there were too many.</item>
+    </plurals>
+    <string name="sensor_day_no_record">For this day the log does not say what was in use during phone calls. It says so only if Datapavan\'s VPN ran for six hours or more that day and did not crash.</string>
+    <string name="sensor_day_today">What was in use during a phone call today, or close to one, is added after midnight, without its times.</string>
+
+    <!-- What the two pages cannot see. -->
+    <string name="sensor_limits_title">What this page cannot see</string>
+    <string name="sensor_limit_inferred">The app is inferred from what Android says each app was doing. It can be one that is not listed.</string>
+    <string name="sensor_limit_wake_word">Listening for a wake word, such as \"Hey Google\", may not show here. Nor may recordings by parts of Android itself.</string>
+    <string name="sensor_limit_control">Software that controls the phone itself can use the microphone or a camera and not show here. It can also make an app look as if it came with the phone.</string>
+    <string name="sensor_limit_phone_call">\"Phone call\" means a call of the phone itself, as Android tells it. The call can take place without showing here.</string>
+    <string name="sensor_limit_call_state">On Android 10 and 11, Android also tells Datapavan when a call rings, runs or ends, but not the number.</string>
+    <string name="sensor_limit_app_call">A call through an app such as WhatsApp shows as any other use, with its times, for 24 hours. One such call can show as more than one use.</string>
+    <string name="sensor_limit_other_users">Apps in a work profile, a private space or another user of this phone are never in the lists.</string>
+    <string name="sensor_limit_android_10">Android 10 can leave a recording out of what it tells apps, so Datapavan can miss it.</string>
+    <string name="sensor_limit_playback">Sound that the phone itself plays can be recorded too, as a screen recording does. That does not show here.</string>
+    <string name="sensor_limit_headset">The microphone of a headset counts as the microphone here.</string>
+    <string name="sensor_limit_face_unlock">On some phones, face unlock and the torch use a camera.</string>
+    <string name="sensor_limit_installed_later">\"Installed later\" is what Android says now. An app copied from another phone was installed later too. An app that came with the phone still says so after an update.</string>
+    <string name="sensor_limit_vpn">Datapavan sees nothing while its VPN is off or another VPN is on.</string>
+
     <!--
         BH4 (DESIGN §13.3), in "Now": what went outside the VPN, as Android counted it. Held to ADR 0025's words. Never that nothing
         went outside. Apps left out: under each app's name one of outside_app, outside_app_about (a phone whose Android counts sent

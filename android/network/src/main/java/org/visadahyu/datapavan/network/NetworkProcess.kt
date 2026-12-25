@@ -12,6 +12,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import org.visadahyu.datapavan.network.blocking.BlockingSettings
 import org.visadahyu.datapavan.network.chain.ChainSettings
 import org.visadahyu.datapavan.network.dns.DnsSettings
@@ -19,6 +20,7 @@ import org.visadahyu.datapavan.network.lock.AppLock
 import org.visadahyu.datapavan.network.log.ConnectionLog
 import org.visadahyu.datapavan.network.proxy.LoggedApps
 import org.visadahyu.datapavan.network.proxy.ThroughProxy
+import org.visadahyu.datapavan.network.sensors.SensorWatch
 import org.visadahyu.datapavan.network.tunnel.TunnelStore
 import org.visadahyu.datapavan.safety.PanicPin
 import org.visadahyu.datapavan.safety.Profile
@@ -119,9 +121,10 @@ object NetworkProcess {
     /**
      * At each screen-off and screen-on (ADR 0047, decision 6): the lock closes at screen-off, and under the profile the
      * engine forgets the live view's memory and the counters of the kinds of app behaviour (`Engine.nativeClearActivity`),
-     * so that a phone handed over after it was locked shows nothing earlier, and "Now" drops its copy; at screen-off the
-     * apps and tools chosen one by one go first, as the profile's screen says (`LoggedApps.clearSession`, review K3), and
-     * the running engine is handed the choice without them ([clearScreen]).
+     * and the sensor log its sessions ([SensorWatch.clear]), so that a phone handed over after it was locked shows
+     * nothing earlier, and "Now" drops its copy; at screen-off the apps and tools chosen one by one go first, as the
+     * profile's screen says (`LoggedApps.clearSession`, review K3), and the running engine is handed the choice without
+     * them ([clearScreen]).
      *
      * A screen-off can be missed (W9 parts 3 and 3b's review, E1): from Android 14 on, Android sends both broadcasts in
      * one delivery group, the most recent kept, and defers them to a cached process until it is active again, so that
@@ -174,16 +177,33 @@ object NetworkProcess {
                 clearSession = { LoggedApps.of(context).clearSession(handOver = false) },
                 handOver = { after -> NetworkVpnService.handChoice(after) },
                 clear = {
+                    // Before the stretches: a reading under way tells none of them an amount after it.
+                    forgetLive(context, goesOn = on)
                     // What the user did before the screen went off; a stretch while it was off is the phone's own, and stays.
                     if (off) Stretches.forget() else Stretches.forgetMoved()
-                    org.visadahyu.datapavan.network.outside.Outside.clear(context, goesOn = on, Engine::nativeClearActivity)
-                    // The chain section's line of a stranger on the tool's port (E9) is the session's, as the view is.
-                    NetworkVpnService.forgetStranger()
                 },
                 raise = { raiseCleared(ons) },
             )
         }
     }
+
+    /**
+     * Forgets what this process's memory holds for "Now", all of it here, so that no clear leaves a part: the engine's live
+     * view, with what Android counted of the apps outside the tunnel, which is compared with it and [goesOn] being counted while the
+     * screen is on (BH4); the sensor log, of which nothing is kept across a clear (ADR 0060, decision 5); and the chain section's line of
+     * a stranger on the tool's port (E9), which is the session's as the view is. Done when it returns.
+     */
+    internal fun forgetLive(context: Context, goesOn: Boolean) {
+        org.visadahyu.datapavan.network.outside.Outside.clear(context, goesOn) { Engine.nativeClearActivity() }
+        SensorWatch.current?.clear()
+        NetworkVpnService.forgetStranger()
+        forgetsFlow.update { it + 1 }
+    }
+
+    private val forgetsFlow = MutableStateFlow(0)
+
+    /** Rises once this process's memory forgot what "Now" shows ([forgetLive]): a screen drops its own copy then, also one that is paused. */
+    internal val forgets: StateFlow<Int> = forgetsFlow.asStateFlow()
 
     /**
      * [clearScreen]'s order, as a function the JVM tests hold: at a screen-off ([off], one missed included) the session's
@@ -239,6 +259,8 @@ object NetworkProcess {
         // Turned off, the tool found in this process stays in memory until it is found again and written: nothing is
         // written back, and the chosen apps are not held meanwhile (review N4).
         LoggedApps.of(context).setProfile(on)
+        // The sensor log likewise: what it held before the profile was turned on goes at once (ADR 0060, decision 5).
+        SensorWatch.current?.follow(on)
         try {
             TunnelStore.of(context).setProfile(on)
         } catch (e: java.security.GeneralSecurityException) {
@@ -330,9 +352,8 @@ object NetworkProcess {
             NowActivity.wipe(context)
             if (kind.deletesLock) AppLock.of(context).wipe()
             if (kind.deletesPin) PanicPin.write(context, null)
-            org.visadahyu.datapavan.network.outside.Outside.clear(context, goesOn = false, Engine::nativeClearActivity)
+            forgetLive(context, goesOn = false)
             Stretches.forget()
-            NetworkVpnService.forgetStranger()
             context.getSystemService(NotificationManager::class.java)?.cancelAll()
             SensitiveCopy.forget(context)
             AppLock.lock(context)

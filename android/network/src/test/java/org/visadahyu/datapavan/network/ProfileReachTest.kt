@@ -71,6 +71,41 @@ class ProfileReachTest {
         assertEquals(listOf(true, true, false), cleared)
     }
 
+    /**
+     * The sensor log goes with the engine's live view at every clear (ADR 0060, decision 5): the engine's is called from one
+     * place of the sources, which clears the log too, and which both the screen's clear and the wipe go through.
+     */
+    @Test
+    fun everyClearOfTheLiveViewClearsTheSensorLog() {
+        val calls = File("src/main/java").walk().filter { it.extension == "kt" }
+            .flatMap { file -> Regex("Engine\\.nativeClearActivity\\(\\)").findAll(file.readText()).map { file.name } }.toList()
+        assertEquals(listOf("NetworkProcess.kt"), calls)
+        val source = File("src/main/java/org/visadahyu/datapavan/network/NetworkProcess.kt").readText()
+        val body = source.substringAfter("fun forgetLive(context: Context, goesOn: Boolean) {").substringBefore("\n    }")
+        assertTrue(body, "Engine.nativeClearActivity()" in body && "SensorWatch.current?.clear()" in body)
+        assertTrue("the screen's clear", "forgetLive(context, goesOn = on)" in source.substringAfter("private fun clearScreen(").substringAfter("clear = {").substringBefore("raise ="))
+        assertTrue("a wipe's", "forgetLive(context, goesOn = false)" in source.substringAfter("fun wipeIfPending"))
+        assertTrue("and the switch, turned on", "SensorWatch.current?.follow(on)" in source.substringAfter("fun apply("))
+    }
+
+    /**
+     * The connection log asks the running tunnel's sensor log for its rows, and at the stop has what is left: after the last
+     * reading of the usage events, which names the last recordings' apps, and before the engine's own last records.
+     */
+    @Test
+    fun theConnectionLogAsksTheSensorLogWhileTheTunnelRuns() {
+        val source = File("src/main/java/org/visadahyu/datapavan/network/NetworkVpnService.kt").readText()
+        fun inOrder(body: String, vararg parts: String) {
+            val at = parts.map { body.indexOf(it) }
+            assertTrue("$at", at.all { it >= 0 } && at == at.sorted())
+        }
+        inOrder(source.substringAfter("private fun start(intent"), "it.start(states)", "ConnectionLog.of(this).beside = watch.rows", "states.start()")
+        inOrder(
+            source.substringAfter("private fun close() {").substringBefore("\n    }\n"),
+            "tracker?.stop()", "it.stop()", "ConnectionLog.of(this).last(it.rows)", "Engine.nativeStop()",
+        )
+    }
+
     /** "Now" shows the engine's view only with the screen on and this screen-on's clear done (review N6). */
     @Test
     fun nowWaitsForTheClearOfThisScreenOn() {

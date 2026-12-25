@@ -198,6 +198,7 @@ internal fun RetentionChoice(chosen: Int?, onChoose: (Int) -> Unit) {
                 Column(Modifier.padding(start = 12.dp)) {
                     Text(label, style = MaterialTheme.typography.bodyLarge)
                     Note(stringResource(note))
+                    if (days == 1) Note(stringResource(R.string.log_one_day_calls))
                 }
             }
         }

@@ -67,16 +67,17 @@ class OutsideWiringTest {
     @Test
     fun nothingClearsTheEngineBesideTheReadings() {
         val clearing = main.walk().filter { it.extension == "kt" && it.name != "Engine.kt" }
-            .flatMap { file -> code(file.relativeTo(main).path).lines().filter { "nativeClearActivity" in it } }.toList()
-        assertTrue("$clearing", clearing.isNotEmpty() && clearing.all { "Outside.clear(" in it && "Engine::nativeClearActivity)" in it })
+            .flatMap { file -> code(file.relativeTo(main).path).lines().filter { "nativeClearActivity" in it } }.map(String::trim).toList()
+        assertEquals("one place, NetworkProcess.forgetLive", listOf("Outside.clear(context, goesOn) { Engine.nativeClearActivity() }"), clearing)
         body("clear", outside).has(
             "val one = clears.clear(engine)", "if (!goesOn) looks.gone()", "if (!used) return clears.done(one)", "it.clear(at, goesOn && !Frozen.on)",
             "clears.done(one)",
         )
         val process = code("NetworkProcess.kt").replace(Regex("\\s+"), " ")
-        assertTrue("the amounts of stretches go at the screen-on too", "if (off) Stretches.forget() else Stretches.forgetMoved()" in process)
         // A screen-on whose screen-off was missed clears as that would, and the screen is on: the new windows begin with it.
-        process.has("if (profile) clearScreen(context, off, on, ons)", "fun clearScreen(context: Context, off: Boolean, on: Boolean, ons: Int)", "Outside.clear(context, goesOn = on,")
+        process.has("if (profile) clearScreen(context, off, on, ons)", "fun clearScreen(context: Context, off: Boolean, on: Boolean, ons: Int)",
+            // The amounts of stretches go at the screen-on too, and only once no reading of before can tell one more; so at a wipe.
+            "forgetLive(context, goesOn = on) if (off) Stretches.forget() else Stretches.forgetMoved()", "forgetLive(context, goesOn = false) Stretches.forget()")
     }
 
     @Test

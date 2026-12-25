@@ -299,11 +299,13 @@ grant (ADR 0060); and 2026-12-21, with what the sensor log counts as a call: you
 and 2026-12-22, with what the time of a last use means, when Datapavan Advanced names the app that used the
 microphone or a camera, and what the permission granted over USB can open to an app built for it, which Datapavan is
 not (ADR 0060); and 2026-12-23, with the number of the release that brings what is marked &ldquo;from 0.3.0&rdquo; below, called
-0.2.2 here until that day: 0.2.2 is now a smaller update that comes first and has none of it; and 2026-12-24, with
-what that update changes in Datapavan Advanced: when a resolver&rsquo;s key is fetched, which names can go past the
-encrypted ways, what the summary says of data sent with no app&rsquo;s name, what of it goes through your default
-WireGuard configuration, what changes on Android 10, what stays in memory after &ldquo;Delete everything now&rdquo;, and its new
-notices; and in both editions, what is asked of the phone&rsquo;s SIM</li>
+0.2.2 here until that day: 0.2.2 is now a smaller update that comes first and has none of it; and the same day, with
+what the sensor log keeps of a day with calls, and that the connection log can show what your phone app and Google
+Play services send around a call (ADR 0060); and 2026-12-24, with what 0.2.2 changes in Datapavan Advanced: when a
+resolver&rsquo;s key is fetched, which names can go past the encrypted ways, what the summary says of data sent with no
+app&rsquo;s name, what of it goes through your default WireGuard configuration, what changes on Android 10, what stays in
+memory after &ldquo;Delete everything now&rdquo;, and its new notices; and in both editions, what is asked of the phone&rsquo;s SIM;
+and 2026-12-25, with what the sensor log&rsquo;s record of a day says of the apps in it (ADR 0060)</li>
 <li><strong>Responsible:</strong> the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established</li>
 </ul>
 <p><strong>Datapavan collects no data about you.</strong></p>
@@ -458,15 +460,22 @@ whether each came with the phone and which app last installed or updated it; it 
 view is open. From 0.3.0 it also counts in memory, for each app, its packets each way, the bytes it sent to each
 kind of destination (such as analytics or advertising trackers, the app&rsquo;s own company, or other destinations), and a
 short code of each connection&rsquo;s first encrypted greeting, which names nothing and is never shown or written.</li>
-<li><strong>The sensor log</strong> (from 0.3.0): when the microphone or a camera was in use, from what Android tells every app
-without naming the app; the audio source, whether Android gave the recording silence, whether a call was up, whether
-the screen was on and the phone locked, and the apps that may have recorded, inferred from what was on screen and
-which services ran (or the app Android&rsquo;s record names, with the grant above). In memory for the &ldquo;Now&rdquo; view; if you
-keep a connection log, also in it, encrypted as its records are, for the days you chose: sessions without a call
-with their times and apps, a call through an app such as WhatsApp among them, and sessions during your phone&rsquo;s own
-calls (through your mobile carrier, Wi-Fi Calling included) only as each day&rsquo;s count and minutes, with no time and no
-app, so that the log never becomes a record of your phone calls. With &ldquo;Keep nothing on this phone&rdquo;, only this screen-on
-session&rsquo;s, in memory, and nothing while the screen is off.</li>
+<li><strong>The sensor log</strong> (from 0.3.0): when the microphone or a camera was in use, from what Android tells every app without
+naming the app; the audio source, whether Android gave the recording silence, whether a call was up, whether the
+screen was on and the phone locked, and the apps that may have recorded, inferred from what was on screen and which
+services ran (or the app Android&rsquo;s record names, with the grant above). In memory for the &ldquo;Now&rdquo; view; if you keep a
+connection log, also in it, encrypted as its records are, for the days you chose: each use of the microphone or a
+camera with its times and apps, a call through an app such as WhatsApp among them. A use that touches one of your
+phone&rsquo;s own calls (through your mobile carrier, Wi-Fi Calling included) has no time there. One record for each day
+says only how many such uses ran during calls and for how many minutes, which apps may have recorded, with their
+minutes in coarse steps, and what was still in use as the day ended; and of each of these apps, whether it had an
+accessibility service on, was the phone&rsquo;s assistant or was the keyboard. A day on which Datapavan&rsquo;s VPN ran for less
+than six hours has no such record, and with a log of one day there is none at all. So the sensor log does not show
+when you had a phone call; only an app that records in pieces, with pauses between them, can leave a gap where one
+was. The rest of the connection log can show it: it keeps when each app connected, and your phone app or Google Play
+services may connect as you call or are called; and an app in a day&rsquo;s record that was open only once that day can show
+it too, by when it connected. With &ldquo;Keep nothing on this phone&rdquo;, only this screen-on session&rsquo;s, in memory, and nothing
+while the screen is off.</li>
 <li><strong>A baseline for each app, only if you turn it on</strong> (off until you do; never with &ldquo;Keep nothing on this phone&rdquo;): at
 most eleven numbers for each app, the most it sent in one day while you were not using it, in all and to each kind of
 destination, with no time, no destination and only the date you turned it on, encrypted under a key that opens only
