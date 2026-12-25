@@ -4,8 +4,9 @@ DESIGN §13.3's BH7 asks, before an app's page and "Now" state that an app kept 
 background, for a spike: through a forced Doze night, is a lab app that keeps a WebSocket open stated, with its rhythm, and
 is one that relies on the system's push service never stated?
 
-**The product's rule is another since its audit** ("The rule as corrected after its audit", below): no run has judged it yet. What
-follows up to there is the spike as it was.
+**The product's rule is another since its audit** ("The rule as corrected after its audit", below), and its first run passed on all four
+versions ("The runs that will judge it"). What the product says on the screen is under "On the screen". What follows up to there is the
+spike as it was.
 
 **Status of the spike: done on the emulators. Three runs on 2026-12-22, each on Android 10, 12, 15 and 16, one emulator a version; the rule
 was corrected on the first two, and the third, which it had not seen, passed on all four.** A review then found four faults
@@ -462,7 +463,7 @@ The log's record can miss a short visit to the screen between two bytes, so the 
 The product's unit was audited before it was built. The audit fed the rule above made-up connections and found what no night
 had shown: a "steady rhythm" is found by chance in ordinary requests, and some of what would have been said on screen was
 false. This section is the rule the product has. **It was written, with the roles and the expectations below, before any run
-of it; no run has been made yet.** The sections before this one tell the spike as it was.
+of it.** The sections before this one tell the spike as it was.
 
 **Where it is.** The product's: `core/net/src/engine/standing.rs`, fed from the marks the engine keeps for each second of a
 flow, and from the readings of the apps' states. The lab's: `lab/own-connection/rule.py`, the same rule written a
@@ -559,8 +560,41 @@ minutes and for a moment.
 A stretch of five minutes is read beside the ten in the same runs, told and not used, so that the bound under "Keep nothing
 on this phone" can be decided from data.
 
-**Open:** the runs; Android 17; the A40, and on it one night with its usual apps, each statement explained. Until that night
+**The first run,** 51543679138 on 17bf02dd (2026-12-24), with the rule and the expectations as they were written before it, passed in all
+eight jobs. After the visits a run now also reads the screen (`lab/own-connection/pages.py`), which no run has judged yet.
+
+**Open:** a run with the screen; Android 17; the A40, and on it one night with its usual apps, each statement explained. Until that night
 is read, how often the rule is wrong on real phones is not known.
+
+## On the screen (2026-12-25)
+
+**In "Now", in Datapavan Advanced.** Under a destination: that the app kept a connection open, for how long and until when, over how many
+connections, with what rhythm and whose, and every byte of these connections in that time. The words are `KeptRows.kt`'s, and a test holds each.
+
+- **"While you were not using the app"** is said only where its notification could not show; where it could, "while the app was not on
+  your screen", since a player, a map or a call may have been in use.
+- **The server's part** is that it began some of the exchanges, where there is no rhythm. How many is kept out of what the engine hands
+  the screen: on a messenger that is close to the number of messages that came in (the maintainer, 2026-12-23).
+- **An app that goes through a tool or a tunnel with its destinations left out** is told on its own row, the longest connection of each
+  route. Each connection stands alone there, since nothing may say that two went to one place: a messenger whose server ends its
+  connection every few minutes is missed.
+- **The user's circumvention tool is not told of:** its connections carry other apps' traffic.
+- **The night in the morning:** what ended while the screen was off, longer ago than the last hour, stays in memory until the screen next
+  goes off, in a list of its own, at most 64 of them. Under "Keep nothing on this phone" it goes as the screen comes on, with everything
+  else.
+- **A foreground service** is said where the app ran one and may not show notifications (from Android 13 on); where it may, the
+  notification's sentence says as much. That there was none is never said: a service that began before Android's record does is unknown.
+- **A push service** is told as one beside a connection that it kept open: Google Play services and HMS Core by their signature, another
+  app under Google's name as one that cannot be confirmed, and a UnifiedPush distributor as one that says it can be.
+
+**On an app's page of the audit, in both editions,** the card "Push messages and battery": which push services the app is built for, by the
+components in the table under question 3 (Honor's, OPPO's and vivo's are left out, their actions being known from others' guides alone),
+and whether its battery use is unrestricted. The spike saw on Android 15 and 16 that this alone keeps no connection once the app has left the
+screen, so the card says "as long as the app still runs".
+
+**What it takes in memory.** The lists of all apps together at most 480 kB, held by a test: past it the app whose lists take the most
+gives way, its older signs folded into totals, and no other app's list is touched. When 512 apps were in use since the VPN started, the one
+of which nothing was told for the longest is forgotten, and nothing before its last use counts for any app from then on.
 
 ## Not covered
 
