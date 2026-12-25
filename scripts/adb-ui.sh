@@ -641,6 +641,9 @@ wake_input() {
     [ -z "${INPUT_WOKEN:-}" ] || return 0
     lost=$(input_without_window) || return 0
     [ -n "$lost" ] || return 0
+    # On an emulator alone, and never during a call: what follows leaves the screen in front and turns it off.
+    is_emulator || return 0
+    call_idle || return 0
     INPUT_WOKEN=1
     echo "::warning title=no window in Android's input::$lost is shown and Android's input has not had it; it is left and opened again" >&2
     adb shell input keyevent KEYCODE_HOME </dev/null || true
