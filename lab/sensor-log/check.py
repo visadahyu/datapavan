@@ -448,7 +448,7 @@ def silence_matches(own, observed, near=TOLERANCE_MS, glimpse=300, sound=None, h
         until = observed[i + 1][0] if i + 1 < len(observed) else None
         if t < first_read and until is not None and until - t < glimpse:
             continue
-        if s is True and until is not None and until <= first_read and (sound is False or held and until - t <= held + glimpse):
+        if until is not None and until <= first_read and (s is True and sound is False or held and until - t <= held + glimpse):
             continue
         if s not in around(own, max(t, first_read)):
             return False
@@ -1713,6 +1713,11 @@ def self_test():
         assert silence_matches(*held, sound=True, held=1097) and not silence_matches(*held, sound=True, held=8)
         assert not silence_matches([(16974, False)], [(14000, True), (16897, False)], sound=True, held=1097), "longer than what was held back"
         assert not silence_matches([(16974, True)], [(15778, False), (15900, True), (16897, False)], sound=True, held=1097)
+        # Run 51849411391, Android 12: the first read held back as the call began, and with it the moment before the silence.
+        begins = ([(38765, True)], [(37273, False), (38654, False), (38654, True)])
+        assert held_back({"started": "37272", "end": "42348", "bytes": "118400"}) == 1376
+        assert silence_matches(*begins, sound=False, held=1376) and not silence_matches(*begins, sound=False, held=8)
+        assert not silence_matches([(38765, True)], [(37273, False)], sound=False, held=1376), "a silence the log never had"
         # Android 12, the same run: the fixture never found its recording in Android's list; its samples had sound.
         assert silence_matches([], [(9247, False)], sound=True) and not silence_matches([], [(9247, True)], sound=True)
         assert not silence_matches([], [(9247, False)], sound=False) and not silence_matches([], [], sound=True)
