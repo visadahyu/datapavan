@@ -244,10 +244,10 @@ class OutsideTest {
         assertEquals("both its edges are the call's", 0, phone.wake().new)
     }
 
-    /** What a call gave silence or sound is not told: a recording counts, through the call, with what it had just before. */
+    /** What a call gave silence or sound is not told: a recording counts, through the call and its ring, with what it had just before. */
     @Test
     fun aCallsSilenceIsNotTold() {
-        fun line(call: Boolean, own: SensorLog.Recording, inCall: SensorLog.Recording, lead: Long = 0): ScreenOffLine? {
+        fun line(call: Boolean, own: SensorLog.Recording, inCall: SensorLog.Recording, lead: Long = 0, ring: Long = 0): ScreenOffLine? {
             val phone = phone()
             phone.screen(false)
             phone.pass(minute)
@@ -256,14 +256,15 @@ class OutsideTest {
             phone.recordings(own)
             phone.pass(20 * minute)
             if (call) {
-                // Android may silence it a moment before it tells of the call, and take that back a moment after.
+                // Android may silence it a moment before it tells of the call, and take that back a moment after; or as the phone begins to ring.
+                if (ring > 0) phone.mode(RINGTONE)
                 phone.recordings(inCall)
-                phone.pass(lead)
+                phone.pass(ring + lead)
                 phone.call(12 * minute, inCall)
                 phone.pass(lead)
                 phone.recordings(own)
             } else {
-                phone.pass(12 * minute + 2 * lead)
+                phone.pass(12 * minute + 2 * lead + ring)
             }
             phone.pass(20 * minute)
             phone.screen(true)
@@ -271,9 +272,38 @@ class OutsideTest {
             return phone.now().line
         }
         assertEquals("a minute of sound and silence for the rest", ScreenOffLine(4_300_000, 54, 1, 0, 54), line(call = false, silence(17), silence(17)))
-        for (lead in listOf(0L, 400L)) for ((own, inCall) in listOf(silence(17) to silence(17), silence(17) to sound(17), sound(17) to silence(17), sound(17) to sound(17))) {
-            assertEquals("$own, in the call $inCall", line(call = false, own, inCall, lead), line(call = true, own, inCall, lead))
+        for (ring in listOf(0L, 40 * second)) for (lead in listOf(0L, 400L)) {
+            for ((own, inCall) in listOf(silence(17) to silence(17), silence(17) to sound(17), sound(17) to silence(17), sound(17) to sound(17))) {
+                assertEquals("$own, in the call $inCall, rung for $ring", line(call = false, own, inCall, lead, ring), line(call = true, own, inCall, lead, ring))
+            }
         }
+    }
+
+    /** At an unlock in a call, a recorder between two of its pieces counts as at one without: another piece may yet go on from the one that ended. */
+    @Test
+    fun aRecorderBetweenTwoPiecesCountsAtAnUnlockInACallToo() {
+        fun wakes(call: Boolean): List<Pair<Triple<Int, Int, Int>?, Int>> {
+            val phone = phone()
+            phone.screen(false)
+            phone.recordings(sound(17))
+            phone.pass(5 * minute)
+            if (call) {
+                phone.service(DIALER, Candidates.TYPE_MICROPHONE)
+                phone.mode(IN_CALL)
+            }
+            phone.pass(2 * minute)
+            phone.recordings()
+            phone.pass(5 * second)
+            val first = phone.wake()
+            phone.recordings(sound(18))
+            phone.screen(false)
+            phone.pass(3 * minute)
+            if (call) phone.mode(NORMAL)
+            phone.pass(3 * minute)
+            return listOf(first, phone.wake()).map { told(it.line) to it.new }
+        }
+        assertEquals("the recorder and its sound, once", listOf(Triple(7, 7, 0) to 1, Triple(6, 6, 0) to 1), wakes(call = false))
+        assertEquals(wakes(call = false), wakes(call = true))
     }
 
     /** Two at once count once, one's silence hides no sound of the other, and the cameras have a time of their own. */
@@ -389,6 +419,25 @@ class OutsideTest {
         phone.call(minute)
         phone.pass(7 * hour)
         assertEquals("its beginning is the call's", listOf(null), phone.now().uses.filter { it.kind == SensorKind.CAMERA }.map { it.start })
+    }
+
+    /** What began in the ten seconds before the unlock is in no number yet, as in no line: a call that is still to come could make it its own. */
+    @Test
+    fun aUseBegunJustBeforeTheUnlockCountsAtTheNext() {
+        fun wakes(before: Long): List<Int> {
+            val phone = phone()
+            phone.screen(false)
+            phone.pass(30 * minute)
+            phone.recordings(sound(17))
+            phone.pass(before)
+            val first = phone.wake()
+            assertEquals(if (first.new == 0) null else 1, first.line?.microphone)
+            phone.screen(false)
+            phone.pass(minute)
+            return listOf(first, phone.wake()).map { it.new }
+        }
+        assertEquals(listOf(0, 1), wakes(9 * second))
+        assertEquals("begun away from any call that may come", listOf(1, 1), wakes(11 * second))
     }
 
     /** Who locks the phone with the camera open, or wakes it with a face unlock, reads nothing of it; ten seconds with the screen off count. */
