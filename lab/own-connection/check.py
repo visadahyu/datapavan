@@ -229,7 +229,9 @@ class Flow:
             # The engine knows when a side closed. Here it is the last bytes, where they are the record's end or an alert's.
             last = self.events[-1][0] if self.events else self.end
             tail = sum(size for at, _, size in self.events if last - at < 1)
-            self.closed = last if self.end - last <= 5 or (self.end - last <= LINGER and tail in ALERTS) else self.end
+            # In whole seconds, as the engine and rule.py count: bytes that ended a full exchange's gap before the record did are a sign of life
+            # of their own (run 51849476547, Android 12: a network cut 4.4 s and five seconds of the clock after the server's last word).
+            self.closed = last if int(self.end) - int(last) < rule.GAP or (self.end - last <= LINGER and tail in ALERTS) else self.end
 
     def record(self, at):
         """The record that holds a moment: (start, end, state, up, down, the tunnel's up, its down)."""
