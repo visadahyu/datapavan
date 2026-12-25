@@ -2315,6 +2315,10 @@ mod tests {
         phone.shared.clear_activity();
         let cleared = phone.now;
         assert_eq!(phone.said(), []);
+        // The next reading tells the last seconds before the clear again: when the app was in use in them is not taken.
+        phone.read(cleared + 9, &[(cleared - 8, cleared - 3, USED)]);
+        let seen = lock(&phone.shared.activity).counts.standing.seen.len();
+        assert_eq!(seen, 0, "apps whose last use before the clear is known");
         phone.beats(
             &bytes,
             (cleared + 13, cleared + 550, 30),
@@ -2330,6 +2334,26 @@ mod tests {
             "{said:?}, cleared at {cleared}"
         );
         assert_eq!(said.sent, u64::from(said.signs) * 28);
+    }
+
+    /// What the readings told of an app before its connection had a byte counts for it: the use it opened in, and that the app's
+    /// notification could show since it opened.
+    #[test]
+    fn what_was_told_before_a_list_began_counts_for_it() {
+        for (state, until, begun, noted) in [
+            (USED, 60, 60, false),
+            (State::Notification, 40, 10, true),
+            (State::Notification, 9, 10, false),
+        ] {
+            let mut phone = Phone::new();
+            phone.until(10);
+            let bytes = phone.open(1, None);
+            let told = [(0, until, state)];
+            phone.read(75, &told);
+            phone.beats(&bytes, (80, 900, 30), &told);
+            let said = phone.said()[0];
+            assert_eq!((said.begun, said.noted), (begun, noted), "{state:?}");
+        }
     }
 
     /// The wall clock set ahead or back by an hour makes no stretch longer than it was.

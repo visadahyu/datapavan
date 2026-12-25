@@ -467,7 +467,7 @@ of it.** The sections before this one tell the spike as it was.
 
 **Where it is.** The product's: `core/net/src/engine/standing.rs`, fed from the marks the engine keeps for each second of a
 flow, and from the readings of the apps' states. The lab's: `lab/own-connection/rule.py`, the same rule written a
-second time by the same hand, so that what both get wrong shows only against the truth of a run. Both answer the same cases, 81 named ones whose answers were set down by hand and 40 made-up ones (`core/net/testdata/standing-cases.txt`, by
+second time by the same hand, so that what both get wrong shows only against the truth of a run. Both answer the same cases, 85 named ones whose answers were set down by hand and 40 made-up ones (`core/net/testdata/standing-cases.txt`, by
 `cases.py`), so that a change of one alone fails. On 600 more made-up histories (`cases.py --random 5000 600`), 31,467 readings, they gave
 the same answers.
 

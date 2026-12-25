@@ -378,7 +378,7 @@ class Place:
             across = sum(self.lines[line].before is not None for line in lines)
             said = said._replace(begun=head.begun, seconds=head.seconds + seconds, lines=max(1, head.lines + len(lines) - across),
                                  signs=said.signs + head.signs, server=said.server + head.server, sent=head.sent + last.sent - end.sent,
-                                 received=head.received + last.received - end.received, 
+                                 received=head.received + last.received - end.received,
                                  answered=said.answered or head.answered, near=close + head.near, total=total + head.total)
         if said.seconds < least or (rhythm is None and (said.server < BEGUN or said.signs < EXCHANGES)):
             return None

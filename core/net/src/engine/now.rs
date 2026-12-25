@@ -3814,6 +3814,23 @@ mod tests {
         assert_eq!(shortest, Some(2_000 + 100 - 64));
         off.keep(one(9, Via::Direct, "a", T, 600));
         assert!(off.kept.iter().all(|k| k.uid != 9), "the shortest itself");
+
+        // What turns out to be an app's own proxy, or anything else by another name, is not told by the name of before; nor is
+        // anything of an app that turns out to be a circumvention tool.
+        let mut counts = Counts {
+            off: Some(off),
+            ..Counts::default()
+        };
+        let named = |name: &str| Flow {
+            name: Some(name.into()),
+            ..flow(1, Some(99))
+        };
+        counts.rename_place(Some(99), &named("b"), &named("c"));
+        counts.rename_place(Some(98), &named("a"), &named("c"));
+        counts.tools_joined(&[97], Duration::ZERO, &Keeps::default());
+        let left = counts.off.map(|off| off.kept).unwrap_or_default();
+        let of: Vec<_> = left.iter().map(|k| k.uid).filter(|&u| u > 95).collect();
+        assert_eq!((left.len(), of), (KEPT_OFF - 2, vec![96, 99]));
     }
 
     /// A reading of the states over `from` to `until`, every app in the background, with the screen as
