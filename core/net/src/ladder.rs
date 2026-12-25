@@ -526,10 +526,10 @@ impl Ladder {
         }
     }
 
-    /// Whether names have an answer is asked anew: another way may be asked now. What was said of a way that answers stays.
+    /// How names go is asked anew: other ways may be asked now. That a pair answered last stays said.
     pub fn unsay(&mut self) {
         self.missed.clear();
-        if matches!(self.now, Now::Failing(_)) {
+        if !matches!(self.now, Now::Way(Step::Pair(_) | Step::PairThroughTool(_))) {
             self.now = Now::Unknown;
         }
     }
@@ -1513,6 +1513,9 @@ mod tests {
         ladder.answered(Step::Pair(0));
         ladder.unsay();
         assert_eq!(ladder.now(), Now::Way(Step::Pair(0)));
+        ladder.answered(Step::TargetDoh(0));
+        ladder.unsay();
+        assert_eq!(ladder.now(), Now::Unknown, "of the pause before");
     }
 
     /// A way that answers the engine's own question and no name: told after names of three domains in a row, and then until

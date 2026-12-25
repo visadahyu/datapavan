@@ -654,8 +654,8 @@ impl Resolver {
         !config.only_odoh || self.pause.left(self.now()).is_some()
     }
 
-    /// The user pauses "Only Oblivious `DoH`", where it is on. That names had no answer is of before: whether they have one now
-    /// the next will say. Whether it is paused now.
+    /// The user pauses "Only Oblivious `DoH`", where it is on. That names had no answer is of before, as is a way of an earlier
+    /// pause: how they go now the next will say. Whether it is paused now.
     pub(super) fn begin_pause(&self) -> bool {
         if !self.only_odoh() {
             return false;
@@ -1751,7 +1751,7 @@ async fn take_turn(
     };
     let unsettled = learn(shared, config, epoch, |ladder| {
         match &got {
-            Ok(_) => ladder.heard(step, shared.resolver.now()),
+            Ok(_) => heard(shared, ladder, step),
             Err(Failure::Timeout | Failure::Answerless) => {
                 return !settled(shared, ladder, step, began);
             }
@@ -1763,6 +1763,14 @@ async fn take_turn(
         ask_own(shared, config, step, epoch, true);
     }
     got
+}
+
+/// `step` answered something ([`Ladder::heard`]). Not where the setting lets it be asked no more, as after a pause of "Only
+/// Oblivious `DoH`": what a way answers that no name goes by says nothing of whether names have an answer.
+fn heard(shared: &Shared, ladder: &mut Ladder, step: Step) {
+    if shared.resolver.allows(step) {
+        ladder.heard(step, shared.resolver.now());
+    }
 }
 
 /// A name asked by `step` at `began` had no answer to its end. Whether nothing is left to ask: the step is held, or has answered
@@ -1849,7 +1857,7 @@ fn ask_own(
         let began = r.now();
         let says = |got: Result<Vec<u8>, Failure>| {
             learn(&shared, &config, Some(epoch), |ladder| match got {
-                Ok(_) => ladder.heard(step, r.now()),
+                Ok(_) => heard(&shared, ladder, step),
                 Err(failure @ (Failure::Timeout | Failure::Answerless)) => {
                     if ladder.heard_since(step, began) {
                         return;
@@ -6624,6 +6632,31 @@ mod tests {
         }
     }
 
+    /// The switch turned on and paused at once, in the middle of a lookup that began with the network's resolver as its last way: it
+    /// may go by the other encrypted ways still, and not to that one.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_lookup_from_before_the_switch_does_not_go_in_plain_in_its_pause() {
+        for paused in [false, true] {
+            let (shared, fake) = resolving("");
+            for carry in [Carry::Odoh, Carry::Doh, Carry::Dot] {
+                fake.does(carry, Does::Fail(Failure::Refused));
+            }
+            *lock(&fake.direct_late) = Some(300);
+            let asking = {
+                let shared = Arc::clone(&shared);
+                tokio::spawn(async move { found(&shared, "name.example.com").await })
+            };
+            tokio::time::sleep(Duration::from_millis(400)).await;
+            if paused {
+                sets(&shared, ONLY);
+                assert!(shared.pause_only_odoh(true));
+            }
+            assert_eq!(asking.await.unwrap_or(false), !paused);
+            assert!(fake.seen(Carry::Doh).len() + fake.seen(Carry::Dot).len() > 0);
+            assert_eq!(fake.seen(Carry::Network).is_empty(), paused);
+        }
+    }
+
     /// The pause ends once a pair answers a name: directly, through the tool, for an app's name, for one of no app, for a
     /// server's or for a chained app's question. Not once it answers the engine's own question, which a target answers also when
     /// it answers no name.
@@ -6743,12 +6776,15 @@ mod tests {
         };
         tokio::time::sleep(Duration::from_millis(500)).await;
         shared.pause_only_odoh(false);
+        // Another name says meanwhile that none has an answer now, and the late one takes nothing of that back.
+        assert_eq!(look_up(&shared, "other").await.0, None);
+        assert!(way(&shared).starts_with("failing"));
         assert!(asking.await.unwrap_or(false), "the app has its answer");
         assert_eq!(shared.resolver.kept_for_tests().0, 1);
-        assert_eq!(
-            (switch(&shared), way(&shared)),
-            ("on".into(), "none".into())
-        );
+        assert_eq!(switch(&shared), "on");
+        assert!(way(&shared).starts_with("failing"));
+        assert!(shared.pause_only_odoh(true));
+        assert_eq!(way(&shared), "none", "of the pause before");
     }
 
     /// The pause changes the list of ways and nothing else: a lookup of no app still goes through no tunnel.
