@@ -226,6 +226,24 @@ class OutsideTest {
         }
     }
 
+    /** However long the call is: what still runs in it is not known yet to have run on. */
+    @Test
+    fun aRecordingOfALongCallIsNotTold() {
+        val phone = phone()
+        phone.mode(IN_CALL)
+        phone.recordings(sound(90, VOICE_COMMUNICATION))
+        for (hours in listOf(1, 6, 7, 7)) {
+            phone.screen(false)
+            phone.pass(hours * hour)
+            assertEquals(null to 0, phone.wake().let { it.line to it.new })
+        }
+        phone.recordings()
+        phone.mode(NORMAL)
+        phone.screen(false)
+        phone.pass(7 * hour)
+        assertEquals("both its edges are the call's", 0, phone.wake().new)
+    }
+
     /** What a call gave silence or sound is not told: a recording counts, through the call, with what it had just before. */
     @Test
     fun aCallsSilenceIsNotTold() {
