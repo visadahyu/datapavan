@@ -8,16 +8,20 @@
 
 Each stage is a folder with the dumps of a screen scrolled down it, `now/`, `microphone/` and `cameras/` (NN.xml, in order), and the
 product's own dump just before and after them (`before.txt`, `after.txt`: `sensor-now`, `sensor-use`, `sensor-beside`, and the pieces
-as Android told of them, `sensor-session`: ProductDump.kt), and by how much the log's clock was on (`ahead.txt`). The cards are held
+as Android told of them, `sensor-session`: ProductDump.kt), and by how much the log's clock was on (`ahead.txt`). One stage is of what
+shows outside the app, read from Android's own list of notifications. The cards are held
 **to the fixture's own log as well as to the product's dump**, and the dump's uses to its pieces, which criterion 1 holds to the
 fixture, so that a wrong log and a wrong page do not agree: start and end to the minute, silence, pieces, the screen, the word on a
-call, the apps and their group, and no card more. The stages (run.sh reads `pieces` and `work` before `hour`):
+call, the apps and their group, and no card more. The stages (run.sh reads `pieces`, `outside` and `work` before `hour`):
 
   run      after the run's cases: every use the fixture made is on a card that names the fixture in the right group; "Now" counts
            the cards and names no app; the safety words are the first on each page, above its first button.
   kept     a made-up day, sealed by `sensor-made-day` and read back: its uses, its two groups and what stands without a time.
   left     the fixture left out of the VPN, its history opened from a list: it says so, above the day's word on connections.
   pieces   a recorder in ninety pieces with the screen off: one card, as long as all of them.
+  outside  the summary and the notice after three recordings around a call: one through it counts whole, by its step and as one event, and
+           stands so a minute later; one that ended in it and one that began in it change neither. The notice is quiet, names no app, and
+           goes once "Now" was opened.
   work     the fixture in another profile records: its use is on a card, which does not name the fixture; and the limits say that
            such an app is never in the lists, as on every phone.
   hour     the log's clock an hour on (`sensor-ahead`): no card has an edge that lay in one of the run's calls or beside one, and
@@ -151,7 +155,7 @@ def read_dump(path):
                 beside.append(dict(base.fields(line), cands=base.parse_candidates(base.fields(line).get("candidates", "-"))))
             elif line.startswith("sensor-session "):
                 piece = base.fields(line)
-                pieces.append({"kind": piece["kind"], "sensor": piece["source"] if piece["kind"] == "mic" else piece["key"],
+                pieces.append({"use": piece.get("use"), "kind": piece["kind"], "sensor": piece["source"] if piece["kind"] == "mic" else piece["key"],
                                "start": int(piece["start"]), "end": None if piece["end"] == "open" else int(piece["end"])})
     return now, uses, beside, pieces
 
@@ -401,6 +405,82 @@ def work_faults(found, lines, made, offset):
     return faults
 
 
+SUMMARY, NOTICE = "7301", "7302"
+CALLS = 'A use that a phone call started or ended is not counted here. For one hour after a call, "Now" can show it.'
+SENSORS = re.compile(r"While the screen was off \((?:(\d+) h ?)?(?:(\d+) min)?\), (?:the microphone|a camera) was in use for up to (?:(\d+) h ?)?(?:(\d+) min)?.*\.")
+
+
+def notices(text):
+    """Of each notification in Android's list, by its id: its text whole, its flags, its importance and whom it shows to."""
+    found = {}
+    for record in re.split(r"(?=NotificationRecord\()", text):
+        head = re.match(r"NotificationRecord\(.*? id=(\d+) ", record)
+        if not head or head[1] in found:
+            continue
+        shown = re.search(r"android\.bigText=(?:String|SpannableString) \((.*?)\)\n(?=\s*(?:android\.|[}\]]|\Z))", record, re.S) or re.search(r"android\.text=(?:String|SpannableString) \((.*?)\)\n", record, re.S)
+        flags = re.search(r"flags=(\S+)", record)
+        flags = flags[1].rstrip(")") if flags else ""
+        found[head[1]] = {
+            "text": [x.strip() for x in shown[1].translate(CLEAN).split("\n")] if shown else [],
+            "local": "LOCAL_ONLY" in flags or flags.startswith("0x") and bool(int(flags, 16) & 0x100),
+            "low": bool(re.search(r"importance=2\b", record)), "secret": bool(re.search(r"vis=(?:-1|SECRET)\b", record)),
+        }
+    return found
+
+
+def outside_faults(readings, marks, pieces):
+    """What the summary and the notice say otherwise after the three recordings around a call; [readings], by their names, Android's list."""
+    faults, shown = [], {name: notices(text) for name, text in readings.items()}
+    uses = {}
+    for piece in pieces:
+        if piece["kind"] == "mic" and piece["end"] is not None:
+            start, end = uses.get(piece["use"], (piece["start"], piece["end"]))
+            uses[piece["use"]] = min(start, piece["start"]), max(end, piece["end"])
+    near = base.NEAR_CALL_MS
+    fits = {
+        "through": lambda s, e, rung, over: s < rung - near and e > over + near and e - s > 61_000 and e - s - (over - rung) < 60_000,
+        "cut": lambda s, e, rung, over: s < rung - near and rung < e <= over + near,
+        "begun": lambda s, e, rung, over: rung < s < over and over < e <= over + near,
+    }
+    for case, fit in fits.items():
+        if case not in marks or not any(fit(s, e, *marks[case]) for s, e in uses.values()):
+            faults.append(f"{case}: no recording lay to its call as it is to, so that it shows nothing: {sorted(uses.values())}, {marks.get(case)}")
+
+    def line(name):
+        """The summary's sentence on the sensors, with what stands after it; and its minutes."""
+        text = shown[name].get(SUMMARY, {"text": []})["text"]
+        at = next((i for i, x in enumerate(text) if SENSORS.fullmatch(x)), None)
+        return (None, None) if at is None else (text[at:at + 2], [int(h or 0) * 60 + int(m or 0) for h, m in (SENSORS.fullmatch(text[at]).group(1, 2), SENSORS.fullmatch(text[at]).group(3, 4))])
+
+    def number(name):
+        return shown[name].get(NOTICE, {"text": None})["text"]
+    said, minutes_ = line("through")
+    if said is None:
+        faults.append("through: the summary says nothing of the microphone just after the unlock")
+    else:
+        if minutes_[0] < 2 or minutes_[1] != min(5, minutes_[0]):
+            faults.append(f"through: up to 5 min, and never above the time with the screen off, was to be said: {said[0]}")
+        if said[1:] != [CALLS]:
+            faults.append(f"through: the sentence on phone calls does not stand after it: {said[1:]}")
+        if line("tick")[0] != said:
+            faults.append(f"through: a minute later it says otherwise: {line('tick')[0]}")
+    for case in ("cut", "begun"):
+        if line(case)[0] is not None:
+            faults.append(f"{case}: the summary tells of it: {line(case)[0][0]}")
+    one = ["1 event to look at. Tap to see it."]
+    for name, want in (("clean", None), ("through", one), ("tick", one), ("cut", one), ("begun", one), ("seen", None)):
+        if number(name) != want:
+            faults.append(f"{name}: the notice is to say {want}, and says {number(name)}")
+    for name, all_ in shown.items():
+        for which in (SUMMARY, NOTICE):
+            notice = all_.get(which)
+            if notice and not (notice["local"] and notice["low"] and notice["secret"]):
+                faults.append(f"{name}: {which} is not of low importance, local only and hidden on the lock screen: {notice}")
+            if notice and any(re.search(r"\b(?:org|com)\.\w+\.|[Ff]ixture", x) for x in notice["text"]):
+                faults.append(f"{name}: {which} names an app: {notice['text']}")
+    return faults
+
+
 def left_faults(lines):
     """The history of an app outside the VPN: it says so before any word on its connections."""
     at = next((i for i, x in enumerate(lines) if x.startswith("This app is left out of Datapavan's VPN.")), None)
@@ -488,9 +568,20 @@ def check(product):
                 faults.append(f"{screen} was not read whole: {gaps} gaps, {len(lines)} lines")
         return found, faults
 
-    for stage in ("run", "kept", "left", "hour", "pieces", "work", "six", "day", "profile"):
+    for stage in ("run", "kept", "left", "hour", "pieces", "outside", "work", "six", "day", "profile"):
         if not os.path.isdir(os.path.join(folder, stage)):
             results.append((stage, ["it is not in the run"]))
+            continue
+        if stage == "outside":
+            at = os.path.join(folder, stage)
+            names = ("clean", "through", "tick", "cut", "begun", "seen")
+            missing = [x for x in (*names, "marks", "after") if not os.path.exists(os.path.join(at, x + ".txt"))]
+            if missing:
+                results.append((stage, [f"it was not read whole: no {', '.join(missing)}"]))
+                continue
+            texts_ = {x: open(os.path.join(at, x + ".txt"), encoding="utf-8", errors="replace").read() for x in names}
+            marks = {p[1]: (int(p[2]), int(p[4])) for p in map(str.split, open(os.path.join(at, "marks.txt"), encoding="utf-8")) if len(p) == 5 and p[0] == "call"}
+            results.append((stage, outside_faults(texts_, marks, read_dump(os.path.join(at, "after.txt"))[3])))
             continue
         found, faults = screens(stage)
         if stage == "left":
@@ -682,6 +773,46 @@ def self_test():
     assert "names this user's" in work_faults(cards(page("microphone", [use(1, ten, ten + minute)])), [WORK], made[:1], offset)[0]
     assert "on no card" in work_faults([], [WORK], made[:1], offset)[0] and "never in the lists" in work_faults(other, [], made[:1], offset)[0]
     assert "shows nothing" in work_faults(other, [WORK], [], offset)[0]
+
+    # Outside the app: the summary and the notice after three recordings around a call, as Android 15 and Android 10 list them.
+    def listed(ident, *lines, flags="LOCAL_ONLY|ONLY_ALERT_ONCE", more=""):
+        return (f"    NotificationRecord(0x0a: pkg=org.visadahyu.datapavan.advanced user=UserHandle{{0}} id={ident} tag=null importance=2 key=0|a|{ident}|null|1: Notification(channel=c "
+                f"flags={flags} color=0x00000000 category=status vis=SECRET))\n      flags={flags}\n      extras={{\n        android.title=null\n        android.text=String ({lines[0]})\n"
+                + "        android.bigText=String (" + "\n".join(lines) + f")\n        android.showWhen=Boolean (false)\n      }}\n{more}")
+    traffic, event = "In the last 10 minutes, no app you were not using sent data.", "1 event to look at. Tap to see it."
+    night = "While the screen was off (2 min), the microphone was in use for up to 2 min."
+    good = {"clean": listed(SUMMARY, traffic), "seen": listed(SUMMARY, traffic)}
+    good.update({x: listed(SUMMARY, night, CALLS, traffic) + listed(NOTICE, event, flags="0x108") for x in ("through", "tick")})
+    good.update({x: listed(SUMMARY, traffic) + listed(NOTICE, event) for x in ("cut", "begun")})
+    marks = {"through": (100_000, 120_000), "cut": (400_000, 418_000), "begun": (500_000, 523_000)}
+    heard = [{"use": u, "kind": "mic", "start": s, "end": e} for u, s, e in (("1", 80_000, 100_000), ("1", 100_000, 120_000), ("1", 120_000, 151_000), ("2", 385_000, 410_000), ("3", 510_000, 527_000))]
+    assert outside_faults(good, marks, heard) == [], outside_faults(good, marks, heard)
+    assert notices(good["through"])[SUMMARY]["text"] == [night, CALLS, traffic]
+    long = night.replace("2 min)", "8 h 5 min)").replace("up to 2 min", "up to 5 min")
+    assert outside_faults(dict(good, **{x: listed(SUMMARY, long, CALLS) + listed(NOTICE, event) for x in ("through", "tick")}), marks, heard) == [], "without the traffic's sentence"
+    for name, changed, word in (
+        ("through", listed(SUMMARY, traffic) + listed(NOTICE, event), "says nothing of the microphone"),
+        ("through", good["through"].replace("up to 2 min", "up to 1 min"), "up to 5 min"),
+        ("through", good["through"].replace(CALLS + "\n", ""), "sentence on phone calls"),
+        ("tick", good["tick"].replace("up to 2 min", "up to 1 min"), "a minute later"),
+        ("cut", good["through"], "cut: the summary tells of it"),
+        ("begun", listed(SUMMARY, "While the screen was off (1 min), a camera was in use for up to 1 min.", CALLS) + listed(NOTICE, event), "begun: the summary tells of it"),
+        ("cut", good["cut"].replace(event, "2 events to look at. Tap to see them."), "cut: the notice"),
+        ("clean", good["clean"] + listed(NOTICE, event), "clean: the notice"),
+        ("seen", good["seen"] + listed(NOTICE, event), "seen: the notice"),
+        ("through", listed(SUMMARY, night, CALLS, traffic), "through: the notice"),
+        ("cut", good["cut"].replace("LOCAL_ONLY|", ""), "is not of low importance"),
+        ("tick", good["tick"].replace("0x108", "0x8"), "is not of low importance"),
+        ("cut", good["cut"].replace("importance=2", "importance=3"), "is not of low importance"),
+        ("begun", good["begun"].replace("vis=SECRET", "vis=PRIVATE"), "is not of low importance"),
+        ("begun", good["begun"].replace(event, f"{fix} used the microphone."), "names an app"),
+    ):
+        faults = outside_faults(dict(good, **{name: changed}), marks, heard)
+        assert any(word in f for f in faults), (word, faults)
+    for i, case in enumerate(("through", "cut", "begun")):
+        assert outside_faults(good, marks, [h for h in heard if h["use"] != str(i + 1)])[0].startswith(f"{case}: no recording lay to its call")
+    assert "through: no recording" in outside_faults(good, dict(marks, through=(100_000, 105_000)), heard)[0], "a call too short to change the step"
+
     left = ["History: Sensor fixture", "This app is left out of Datapavan's VPN. While it is, its connections do not show here, whatever it sends.", "No connections on this day."]
     assert left_faults(left) == [] and left_faults(left[:2]) == [] and left_faults(left[2:]) and left_faults([left[0], left[2], left[1]])
 
