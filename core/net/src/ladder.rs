@@ -23,9 +23,9 @@
 //! **What a failure says.** A connection refused or reset, or a certificate that does not check, speaks of the way, and holds
 //! it. A name that has no answer in time, or gets an error for one, may be the name's own doing: the servers of a dead
 //! tracker's name answer nobody. So for a step of the network beneath the engine asks a question of its own there, which any
-//! resolver answers (`ask_own` in `engine/resolver.rs`), and that one's failure holds the step, not the name's. Whatever a
-//! step answers, a name or that question, frees it ([`Ladder::heard`]). Until 2026-12-25 each such name held the ways it
-//! had been asked by, whatever they answered to others, and every app's names went by the ways below meanwhile.
+//! resolver answers (`ask_own` in `engine/resolver.rs`), and the step is held only where that one has no answer either.
+//! Whatever a step answers, a name or that question, frees it ([`Ladder::heard`]). Until 2026-12-25 each such name held the
+//! ways it had been asked by, whatever they answered to others, and every app's names went by the ways below meanwhile.
 //!
 //! **Holds.** A step that timed out, or was refused, or answered with an error, is held for a short back-off, doubling
 //! from [`BACKOFF_FIRST`] to [`BACKOFF_MOST`]; one whose connection was reset or whose answer was tampered with (a

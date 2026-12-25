@@ -65,9 +65,10 @@ pub const PAIRS_TIME: Duration = Duration::from_millis(3_400);
 /// How long a name has by a way before the engine asks its own question there too ([`ask_own`]), from when the name's
 /// exchange was handed over: well past an ODoH exchange's 250 to 300 ms on a cold connection (ADR 0042, point 4).
 pub const OWN_AFTER: Duration = Duration::from_secs(1);
-/// How long that question has. With [`OWN_AFTER`] it is the 3 s of the name's exchange: a way that answers nothing is held as
-/// that ends.
-pub const OWN_WAIT: Duration = Duration::from_secs(2);
+/// How long that question has before its silence counts. With [`OWN_AFTER`] it is the 2.5 s after which the Kotlin side gives up a
+/// connection that does not open: a way that lets nothing through is held as the name's own exchange ends, as it was by the
+/// name alone. The question's exchange runs on to its end, and a late answer frees the way.
+pub const OWN_WAIT: Duration = Duration::from_millis(1_500);
 /// How long past its time an answer is still served, stale, while a fresh one is asked (RFC 8767, bounded).
 pub const STALE_WINDOW: Duration = Duration::from_hours(24);
 /// How long the network's resolver has to answer.
@@ -436,9 +437,21 @@ pub(super) struct Resolver {
     /// How long the last answered exchanges of each carry took, in milliseconds, for the speed budget's check (ADR
     /// 0039): ODoH, DoH, DoT, the network's resolver. Durations only, never what was asked.
     times: Mutex<[Vec<u16>; 4]>,
-    /// The engine's own questions under way, each with the ladder's epoch it was asked at: one by each way at a time
-    /// ([`ask_own`]).
-    asking: Mutex<Vec<(Step, u64)>>,
+    /// The engine's own questions, the last one by each way ([`ask_own`]). Taken within the ladder's lock, never around it.
+    own: Mutex<Vec<Own>>,
+}
+
+/// One of the engine's own questions, and what it and the names beside it came to ([`ask_own`]).
+struct Own {
+    step: Step,
+    /// The ladder's as it was asked.
+    epoch: u64,
+    /// Its exchange has not ended.
+    under_way: bool,
+    /// A name asked by the same way had no answer to its own exchange's end.
+    silent: bool,
+    /// The question had none either, and since when, for a name that ends later.
+    failed: Option<(Failure, Instant)>,
 }
 
 /// How many durations are kept for each carry.
@@ -481,7 +494,7 @@ impl Resolver {
             tcp_routes: Mutex::default(),
             counts: Counts::default(),
             times: Mutex::default(),
-            asking: Mutex::default(),
+            own: Mutex::default(),
         }
     }
 
@@ -1296,7 +1309,7 @@ impl Counters {
 /// holds the pairs through the tool while a chain is on.
 ///
 /// A name that has no answer by a step holds nothing by itself: after [`OWN_AFTER`], and by a step on trial at once, the engine
-/// asks a question of its own there, and that one's failure holds the step ([`ask_own`]).
+/// asks a question of its own there, and the step is held where that one has none either ([`ask_own`]).
 async fn resolve(
     shared: &Arc<Shared>,
     config: &Arc<DnsConfig>,
@@ -1487,9 +1500,11 @@ struct Turn {
     epoch: Option<u64>,
 }
 
-/// Asks `asked` by `step`, and tells the ladder what that says of the step. A name that has no answer there says nothing of it:
-/// the engine asks its own question beside it, or once the name had an error for an answer, and holds the step by that
-/// ([`ask_own`]).
+/// Asks `asked` by `step`, and tells the ladder what that says of the step. A name that has no answer there says nothing of it
+/// alone: the engine asks its own question beside it, or once the name had an error for an answer, and only where both have none
+/// is the step held ([`ask_own`]). A name that is dropped before its end, since another pair answered first, says nothing, and
+/// the question beside it then holds nothing for its silence either: on a slow network its time can be too short for a way that
+/// answers names in their three seconds.
 async fn take_turn(
     shared: &Arc<Shared>,
     config: &Arc<DnsConfig>,
@@ -1514,7 +1529,7 @@ async fn take_turn(
             biased;
             got = &mut asking => got,
             () = silent(shared, config, step, turn.on_trial) => {
-                ask_own(shared, config, step, epoch);
+                ask_own(shared, config, step, epoch, false);
                 asking.await
             }
         }
@@ -1523,16 +1538,39 @@ async fn take_turn(
         match &got {
             Ok(_) => ladder.heard(step, instant()),
             Err(Failure::Timeout | Failure::Answerless) => {
-                return ladder.open(step, instant()) && !ladder.heard_since(step, began);
+                return !settled(shared, ladder, step, began);
             }
             Err(failure) => ladder.failed(step, *failure, instant()),
         }
         false
     });
     if unsettled == Some(true) {
-        ask_own(shared, config, step, epoch);
+        ask_own(shared, config, step, epoch, true);
     }
     got
+}
+
+/// A name asked by `step` at `began` had no answer to its end. Whether nothing is left to ask: the step is held, or has answered
+/// something since; or the engine's own question there had no answer either in the name's time, and the step is held now; or it
+/// is under way, and is told of the name.
+fn settled(shared: &Shared, ladder: &mut Ladder, step: Step, began: Instant) -> bool {
+    let now = instant();
+    if !ladder.open(step, now) || ladder.heard_since(step, began) {
+        return true;
+    }
+    let epoch = ladder.epoch();
+    let mut own = lock(&shared.resolver.own);
+    let Some(own) = own.iter_mut().find(|o| o.step == step && o.epoch == epoch) else {
+        return false;
+    };
+    own.silent = true;
+    match own.failed {
+        Some((failure, at)) if at >= began => {
+            ladder.failed(step, failure, now);
+            true
+        }
+        _ => own.under_way,
+    }
 }
 
 /// Waits until a name asked by `step` has had no answer for [`OWN_AFTER`], from when its exchange was handed over, which is
@@ -1556,36 +1594,74 @@ const OWN_QUESTION: [u8; 28] = [
 ];
 
 /// Asks the engine's own question by `step`, where a name has no answer there, once at a time: whether it is the name that
-/// nobody answers, or the way. Its answer frees the step, and its failure holds it as any did until 2026-12-25, unless the
-/// step has answered something since it began. Apart from any lookup, which does not wait for it. Nothing for a pair without
-/// its target's key, which no name was asked by, nor for a lookup through the tool alone, which has no `epoch` and records
-/// nothing.
-fn ask_own(shared: &Arc<Shared>, config: &Arc<DnsConfig>, step: Step, epoch: Option<u64>) {
+/// nobody answers, or the way. Its answer frees the step, a late one too. That it has none, or an error for one, holds the step
+/// once a name beside it had none to its end either (`silent`: one has already), unless the step has answered something since the
+/// question began; so nothing is held for silence that was not held for the name's alone until 2026-12-25. A connection refused
+/// or reset holds at once, as a name's does. Apart from any lookup, which does not wait for it. Nothing for a pair without its
+/// target's key, which no name was asked by, nor for a lookup through the tool alone, which has no `epoch` and records nothing.
+fn ask_own(
+    shared: &Arc<Shared>,
+    config: &Arc<DnsConfig>,
+    step: Step,
+    epoch: Option<u64>,
+    silent: bool,
+) {
     let (Some(epoch), Some(question)) = (epoch, hygiene::read(&OWN_QUESTION)) else {
         return;
     };
     if !has_key(shared, config, step) {
         return;
     }
+    let of_this = move |own: &Own| own.step == step && own.epoch == epoch;
     {
-        let mut asking = lock(&shared.resolver.asking);
-        if asking.contains(&(step, epoch)) {
+        let mut own = lock(&shared.resolver.own);
+        if let Some(own) = own.iter_mut().find(|o| of_this(o) && o.under_way) {
+            own.silent |= silent;
             return;
         }
-        asking.push((step, epoch));
+        own.retain(|o| o.step != step);
+        own.push(Own {
+            step,
+            epoch,
+            under_way: true,
+            silent,
+            failed: None,
+        });
     }
     let (shared, config) = (Arc::clone(shared), Arc::clone(config));
     super::spawn_task(async move {
         let began = instant();
+        let says = |got: Result<Vec<u8>, Failure>| {
+            learn(&shared, &config, Some(epoch), |ladder| match got {
+                Ok(_) => ladder.heard(step, instant()),
+                Err(failure @ (Failure::Timeout | Failure::Answerless)) => {
+                    if ladder.heard_since(step, began) {
+                        return;
+                    }
+                    let mut own = lock(&shared.resolver.own);
+                    if let Some(own) = own.iter_mut().find(|o| of_this(o)) {
+                        own.failed = Some((failure, instant()));
+                        if own.silent {
+                            ladder.failed(step, failure, instant());
+                        }
+                    }
+                }
+                Err(failure) => ladder.failed(step, failure, instant()),
+            });
+        };
         let asked = attempt(&shared, &config, step, &question, None, false, true);
-        let got = tokio::time::timeout(OWN_WAIT, asked).await;
-        let got = got.unwrap_or(Err(Failure::Timeout));
-        lock(&shared.resolver.asking).retain(|asked| *asked != (step, epoch));
-        learn(&shared, &config, Some(epoch), |ladder| match got {
-            Ok(_) => ladder.heard(step, instant()),
-            Err(Failure::Timeout | Failure::Answerless) if ladder.heard_since(step, began) => {}
-            Err(failure) => ladder.failed(step, failure, instant()),
-        });
+        let mut asked = std::pin::pin!(asked);
+        let got = if let Ok(got) = tokio::time::timeout(OWN_WAIT, &mut asked).await {
+            got
+        } else {
+            says(Err(Failure::Timeout));
+            asked.await
+        };
+        says(got);
+        let mut own = lock(&shared.resolver.own);
+        if let Some(own) = own.iter_mut().find(|o| of_this(o)) {
+            own.under_way = false;
+        }
     });
 }
 
@@ -5409,6 +5485,23 @@ mod tests {
         }
     }
 
+    /// The same where a connection does not open, which the Kotlin side says after 2.5 s: the way that the first name leaves behind
+    /// is held as its exchange ends, at 5.4 s, and not half a second later, so that a name 5.6 s after the first finds the
+    /// next way. Until the repair's review that name went to the network's resolver in plain, or in strict had no answer.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_way_whose_connection_does_not_open_is_held_as_the_names_exchange_ends() {
+        for setting in ["", "strict 1"] {
+            let (shared, fake) = resolving(setting);
+            *lock(&fake.dropped) = DROPPED.to_vec();
+            let (address, _) = look_up(&shared, "one").await;
+            assert_eq!(address.is_some(), setting.is_empty(), "every way dropped");
+            tokio::time::sleep_until(fake.began + Duration::from_millis(5_600)).await;
+            let began = tokio::time::Instant::now();
+            assert_eq!(look_up(&shared, "two").await.1, "preset pdoh");
+            assert_eq!(began.elapsed().as_millis(), 2_500);
+        }
+    }
+
     /// The engine's own question is asked once by each way at a time, however many names wait there, only where one had no
     /// answer for a second, and is no part of the ways' latencies.
     #[tokio::test(flavor = "current_thread", start_paused = true)]
@@ -5471,7 +5564,7 @@ mod tests {
                 tokio::time::sleep(Duration::from_secs(1)).await;
                 shared.resolver.network_moved();
             }
-            // The question goes out at a second, and has until the third.
+            // The question goes out at a second; the way is held as the name ends, at the third.
             tokio::time::sleep_until(fake.began + Duration::from_millis(1_999)).await;
             let early = holds(&shared);
             if what == "answers a name alone" {
@@ -5497,6 +5590,74 @@ mod tests {
             let own = fake.seen(Carry::Odoh).iter().filter(|e| e.own).count();
             assert_eq!(own, usize::from(what != "no key"), "{what}");
             assert_eq!(fake.fetches(), [], "{what}");
+        }
+    }
+
+    /// On a slow network, where each exchange takes 2.5 s, the first pair answers every name and the second is outrun each time.
+    /// The engine's own question there has its answer after its time ([`OWN_WAIT`]), and until the repair's review it held the pair, so
+    /// that a name that the first one lost went by its target's own DoH. A pair that was outrun is held for no silence.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn on_a_slow_network_the_pair_that_another_outran_is_there_when_that_one_fails() {
+        for late in [2_100, 2_500, 2_900] {
+            let (shared, fake) = resolving("");
+            *lock(&fake.direct_late) = Some(late);
+            for name in 0..5 {
+                assert_eq!(look_up(&shared, &format!("n{name}")).await.1, "odoh ra ta");
+                // The second pair was asked at 0.4 s, and the question there at 1.4 s.
+                for _ in 0..10 {
+                    tokio::time::sleep(Duration::from_millis(200)).await;
+                    assert_eq!(holds(&shared), "", "{late} ms");
+                }
+            }
+            *lock(&fake.dropped) = vec!["relay-a.test"];
+            assert_eq!(look_up(&shared, "last").await.1, "odoh rb tb");
+            assert_eq!(shown(&fake), Vec::<String>::new());
+        }
+    }
+
+    /// The same network and a name that nobody answers: the question beside it is answered after its time, and the pair,
+    /// held as the name ended, is free again then. And a question that had no answer in time says nothing of a name asked
+    /// long after it: that one has a question of its own.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_late_answer_to_the_engines_question_frees_and_an_old_silence_holds_nothing() {
+        let (shared, fake) = resolving("pairs ra>ta");
+        *lock(&fake.direct_late) = Some(2_500);
+        let _page = page(&shared, "dead", &[0]);
+        for (at, held) in [(2_900, ""), (3_100, "odoh ra ta failed 5;"), (3_600, "")] {
+            tokio::time::sleep_until(fake.began + Duration::from_millis(at)).await;
+            assert_eq!(holds(&shared), held, "at {at}");
+        }
+        let (shared, fake) = resolving("");
+        *lock(&fake.direct_late) = Some(2_900);
+        // The question beside the second pair, outrun at 2.9 s, has no answer to its exchange's end.
+        fake.own_silent.store(true, Ordering::Relaxed);
+        assert_eq!(look_up(&shared, "slow").await.1, "odoh ra ta");
+        tokio::time::sleep(Duration::from_secs(20)).await;
+        assert_eq!(holds(&shared), "");
+        fake.own_silent.store(false, Ordering::Relaxed);
+        *lock(&fake.direct_late) = None;
+        let _page = page(&shared, "odd", &[0]);
+        tokio::time::sleep(Duration::from_millis(100)).await;
+        assert_eq!(
+            holds(&shared),
+            "",
+            "the question is asked anew, and answered"
+        );
+        assert_eq!(look_up(&shared, "other").await.1, "odoh ra ta");
+        // A name that had an error for an answer, and a question that has none: held, unless another name was answered meanwhile.
+        for another in [true, false] {
+            let (shared, fake) = resolving("pairs ra>ta");
+            fake.own_silent.store(true, Ordering::Relaxed);
+            let _page = page(&shared, "odd", &[0]);
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            if another {
+                assert_eq!(look_up(&shared, "other").await.1, "odoh ra ta");
+            }
+            tokio::time::sleep_until(fake.began + Duration::from_millis(1_501)).await;
+            // The ways below had the same two, and no other name.
+            let now = holds(&shared);
+            assert!(now.contains("doh-target ta failed 5;"), "{now}");
+            assert_eq!(now.contains("odoh ra ta failed 5;"), !another, "{now}");
         }
     }
 
