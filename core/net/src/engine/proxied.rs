@@ -3676,6 +3676,15 @@ mod tests {
                 pieces.len()
             );
         }
+        // Another app's start is TLS's by its first byte, as before: that byte alone is not held back.
+        for proxies in [true, false] {
+            let mut other = Sniff::new(proxies, false);
+            assert!(other.feed(&hello[..1]).is_empty());
+            assert!(other.request.is_none() && other.hello.is_some());
+            assert!(
+                matches!(&other.feed(&hello[1..])[..], [Found::Hello(h, false)] if h.name == "www.google.com")
+            );
+        }
     }
 
     /// W9, part 3 (the coordinator's decision on the brief's question 1): the profile's clear at screen-off forgets
