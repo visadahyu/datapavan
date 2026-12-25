@@ -43,8 +43,12 @@
 //! never keyed by a network's name (a list of networks where encrypted DNS failed would be evidence in a phone search).
 //! An attempt planned before such a change and ended after it records nothing: it was asked on the network before, or
 //! ran out there what was left of its time ([`Ladder::epoch`]).
+//!
+//! **Its times** are since the phone started, its sleep included (`CLOCK_BOOTTIME`, [`crate::engine::Clock`]), as the
+//! targets' keys' are: a hold made at midnight is over in the morning. Until 2026-12-26 they stood still in a sleep, so that
+//! a relay that had failed for a moment before it was still held for up to a minute after it.
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 /// The first back-off after a timeout, a refusal or an error.
 pub const BACKOFF_FIRST: Duration = Duration::from_secs(5);
@@ -56,6 +60,9 @@ pub const BACKOFF_MOST: Duration = Duration::from_secs(60);
 pub const TRIAL: Duration = Duration::from_secs(1);
 /// How long a step whose connection was reset, or whose answer was tampered with, is held.
 pub const HOLD_TAMPERED: Duration = Duration::from_secs(360);
+/// How many domains' names in a row have no answer, though a way answers the engine's own question, before that way is
+/// taken for one that answers no name ([`Ladder::missed`]).
+pub const MISSES: usize = 3;
 
 /// One step of the ladder.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -132,7 +139,8 @@ pub struct Setup {
 
 impl Setup {
     /// Every step, in the order of privacy, before what was learned.
-    fn steps(&self) -> Vec<Step> {
+    #[must_use]
+    pub fn steps(&self) -> Vec<Step> {
         let mut steps = Vec::new();
         if self.choice != Choose::No {
             steps.push(Step::Choice);
@@ -170,7 +178,7 @@ pub enum Failure {
 /// What a held step waits for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Hold {
-    until: Instant,
+    until: Duration,
     backoff: Duration,
 }
 
@@ -182,9 +190,9 @@ pub enum Now {
     /// This step answered last.
     Way(Step),
     /// No encrypted way answered: the network's resolver did, outside the strict setting, since then.
-    Fallback(Instant),
-    /// No encrypted way answered, in the strict setting: the apps get "server failure", since then.
-    Failing(Instant),
+    Fallback(Duration),
+    /// No encrypted way is left that answers, in the strict setting: the apps get "server failure", since then.
+    Failing(Duration),
 }
 
 /// The ladder's state on the network the network part is on.
@@ -211,7 +219,10 @@ pub struct Ladder {
     /// Raised by each [`Ladder::reset`] and [`Ladder::forget`], and when the network becomes validated.
     epoch: u64,
     /// When each step last answered anything ([`Ladder::heard`]).
-    heard: Vec<(Step, Instant)>,
+    heard: Vec<(Step, Duration)>,
+    /// The domains whose names had no answer since a name last had one, as the caller's keyed hashes, [`MISSES`] at most
+    /// ([`Ladder::missed`]).
+    missed: Vec<u64>,
 }
 
 impl Default for Ladder {
@@ -227,6 +238,7 @@ impl Default for Ladder {
             now: Now::Unknown,
             epoch: 0,
             heard: Vec::new(),
+            missed: Vec::new(),
         }
     }
 }
@@ -242,7 +254,7 @@ impl Ladder {
 
     /// The steps to try now, in order: by rung, the one learned first within each, held ones left out.
     #[must_use]
-    pub fn plan(&self, setup: &Setup, now: Instant) -> Vec<Step> {
+    pub fn plan(&self, setup: &Setup, now: Duration) -> Vec<Step> {
         let open: Vec<Step> = setup
             .steps()
             .into_iter()
@@ -270,13 +282,13 @@ impl Ladder {
 
     /// Whether `step` may be asked at `now`: nothing holds it, or it is on trial.
     #[must_use]
-    pub fn open(&self, step: Step, now: Instant) -> bool {
+    pub fn open(&self, step: Step, now: Duration) -> bool {
         self.hold(step).is_none_or(|h| h.until <= now)
     }
 
     /// Whether `step` is on trial at `now`: its hold has ended, and it has not answered since.
     #[must_use]
-    pub fn on_trial(&self, step: Step, now: Instant) -> bool {
+    pub fn on_trial(&self, step: Step, now: Duration) -> bool {
         self.hold(step).is_some_and(|h| h.until <= now)
     }
 
@@ -293,7 +305,7 @@ impl Ladder {
     /// On its way down to a way known to answer the lookup stops at a pair, directly or through the tool, that has no hold:
     /// Oblivious DoH not asked yet, as once the tool is turned on, comes before a way whose operator sees address and name
     /// both.
-    pub fn overdue(&mut self, asked: &[Step], rest: &[Step], now: Instant) -> Option<usize> {
+    pub fn overdue(&mut self, asked: &[Step], rest: &[Step], now: Duration) -> Option<usize> {
         self.gone_on(asked, rest, now, false)
     }
 
@@ -305,7 +317,7 @@ impl Ladder {
         &mut self,
         asked: &[Step],
         rest: &[Step],
-        now: Instant,
+        now: Duration,
     ) -> Option<usize> {
         let below = self.last.is_some_and(|rung| rung > Rung::First);
         self.gone_on(asked, rest, now, below)
@@ -316,7 +328,7 @@ impl Ladder {
         &mut self,
         asked: &[Step],
         rest: &[Step],
-        now: Instant,
+        now: Duration,
         needed: bool,
     ) -> Option<usize> {
         if asked.iter().any(|s| self.unheld(*s)) {
@@ -361,7 +373,7 @@ impl Ladder {
     /// of an attempt already on its way when the step was held, and says nothing new. It neither cuts the hold short (a
     /// reset's to a timeout's) nor doubles it: until 2026-12-23 an app's A and AAAA lookups that failed together held a
     /// step 10 s for one outage, and five lookups at once a minute (CI run 51237755030).
-    pub fn failed(&mut self, step: Step, failure: Failure, now: Instant) {
+    pub fn failed(&mut self, step: Step, failure: Failure, now: Duration) {
         let failure = match failure {
             Failure::Key => return,
             Failure::Answerless => Failure::Refused,
@@ -375,13 +387,13 @@ impl Ladder {
         let longer = failure == Failure::Tampered;
         let hold = if longer {
             Hold {
-                until: now + HOLD_TAMPERED,
+                until: now.saturating_add(HOLD_TAMPERED),
                 backoff: before.unwrap_or(BACKOFF_FIRST),
             }
         } else {
             let backoff = before.map_or(BACKOFF_FIRST, |b| (b * 2).min(BACKOFF_MOST));
             Hold {
-                until: now + backoff,
+                until: now.saturating_add(backoff),
                 backoff,
             }
         };
@@ -396,8 +408,12 @@ impl Ladder {
     }
 
     /// `step` answered at `now`, a name or the engine's own question: it is no longer held. It may have done so after its
-    /// lookup went on, or to another one.
-    pub fn heard(&mut self, step: Step, now: Instant) {
+    /// lookup went on, or to another one. Names are no longer said to have no answer, unless several in a row had none though
+    /// that question had ([`Ladder::missed`]).
+    pub fn heard(&mut self, step: Step, now: Duration) {
+        if matches!(self.now, Now::Failing(_)) && self.missed.len() < MISSES {
+            self.now = Now::Unknown;
+        }
         self.release(step);
         self.heard.retain(|(s, _)| *s != step);
         self.heard.push((step, now));
@@ -405,8 +421,29 @@ impl Ladder {
 
     /// Whether `step` answered anything after `since`.
     #[must_use]
-    pub fn heard_since(&self, step: Step, since: Instant) -> bool {
+    pub fn heard_since(&self, step: Step, since: Duration) -> bool {
         self.heard.iter().any(|(s, at)| *s == step && *at > since)
+    }
+
+    /// Whether `step` has answered anything on this network.
+    #[must_use]
+    pub fn has_answered(&self, step: Step) -> bool {
+        self.heard.iter().any(|(s, _)| *s == step)
+    }
+
+    /// A name of `domain` (a keyed hash of it: the ladder holds no name) had no answer though a way is left that answers.
+    /// Whether that says no longer that the name is dead, but that the way answers no name: [`MISSES`] different domains in a
+    /// row had none, with no name answered between them. One page's dead names, however often it asks them, are of one domain.
+    pub fn missed(&mut self, domain: u64) -> bool {
+        if self.missed.len() < MISSES && !self.missed.contains(&domain) {
+            self.missed.push(domain);
+        }
+        self.missed.len() >= MISSES
+    }
+
+    /// Forgets which domains' names had no answer.
+    pub fn forget_missed(&mut self) {
+        self.missed.clear();
     }
 
     /// `step` is no longer held.
@@ -419,6 +456,7 @@ impl Ladder {
     /// old resolver's late failure would hold the one the user just chose, often because the old one failed.
     pub fn forget(&mut self, step: Step) {
         self.epoch = self.epoch.wrapping_add(1);
+        self.missed.clear();
         self.release(step);
         if self.learned(step.rung()) == Some(step) {
             self.learned[step.rung() as usize] = None;
@@ -437,6 +475,7 @@ impl Ladder {
         self.carried[rung] = true;
         self.carried[rung + 1..].fill(false);
         self.last = Some(step.rung());
+        self.missed.clear();
         self.now = Now::Way(step);
     }
 
@@ -452,14 +491,15 @@ impl Ladder {
     }
 
     /// No encrypted way answered, and the network's resolver was asked (outside strict).
-    pub fn fell_back(&mut self, now: Instant) {
+    pub fn fell_back(&mut self, now: Duration) {
         if !matches!(self.now, Now::Fallback(_)) {
             self.now = Now::Fallback(now);
         }
     }
 
-    /// No encrypted way answered, in the strict setting.
-    pub fn failing(&mut self, now: Instant) {
+    /// No encrypted way answered, in the strict setting, and none is left that would: one name without an answer does not
+    /// say so (`unanswered` in `engine/resolver.rs`).
+    pub fn failing(&mut self, now: Duration) {
         if !matches!(self.now, Now::Failing(_)) {
             self.now = Now::Failing(now);
         }
@@ -525,6 +565,7 @@ impl Ladder {
         self.last = None;
         self.now = Now::Unknown;
         self.heard.clear();
+        self.missed.clear();
         self.epoch = self.epoch.wrapping_add(1);
     }
 
@@ -546,21 +587,24 @@ impl Ladder {
 
     /// How many steps are held at `now`.
     #[must_use]
-    pub fn held(&self, now: Instant) -> usize {
+    pub fn held(&self, now: Duration) -> usize {
         self.holds.iter().filter(|(_, h)| h.until > now).count()
     }
 
     /// Every hold at `now`, for the status: its step, and how long it still lasts, none for a step on trial.
-    pub fn holds(&self, now: Instant) -> impl Iterator<Item = (Step, Duration)> {
+    pub fn holds(&self, now: Duration) -> impl Iterator<Item = (Step, Duration)> {
         self.holds
             .iter()
-            .map(move |(s, h)| (*s, h.until.saturating_duration_since(now)))
+            .map(move |(s, h)| (*s, h.until.saturating_sub(now)))
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The phone has run for ten days.
+    const START: Duration = Duration::from_hours(240);
 
     fn setup() -> Setup {
         Setup {
@@ -576,7 +620,7 @@ mod tests {
     #[test]
     fn a_reset_a_forgotten_step_or_validation_raises_the_epoch_and_nothing_else_does() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         let first = ladder.epoch();
         ladder.failed(Step::Pair(0), Failure::Tampered, at);
         ladder.answered(Step::Pair(1));
@@ -603,7 +647,7 @@ mod tests {
     #[test]
     fn an_answer_frees_a_step_and_is_remembered_on_this_network() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         let later = at + Duration::from_secs(1);
         assert!(!ladder.heard_since(Step::Pair(0), at), "nothing yet");
         ladder.failed(Step::Pair(0), Failure::Answerless, at);
@@ -628,7 +672,7 @@ mod tests {
     #[test]
     fn the_order_is_odoh_then_targets_operators_then_presets() {
         let ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         assert_eq!(
             ladder.plan(&setup(), at),
             [
@@ -652,7 +696,7 @@ mod tests {
             tool: true,
             ..setup()
         };
-        let at = Instant::now();
+        let at = START;
         assert_eq!(
             ladder.plan(&s, at)[..6],
             [
@@ -682,7 +726,7 @@ mod tests {
             ..setup()
         };
         assert_eq!(
-            Ladder::default().plan(&without_choice, Instant::now())[..3],
+            Ladder::default().plan(&without_choice, START)[..3],
             [Step::Pair(0), Step::Pair(1), Step::PairThroughTool(0)]
         );
     }
@@ -690,7 +734,7 @@ mod tests {
     #[test]
     fn a_timeout_backs_off_briefly_and_doubles_to_a_minute() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         ladder.failed(Step::Pair(0), Failure::Timeout, at);
         assert_eq!(ladder.plan(&setup(), at)[0], Step::Pair(1));
         assert_eq!(
@@ -726,7 +770,7 @@ mod tests {
     #[test]
     fn a_reset_holds_six_minutes() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         ladder.failed(Step::Pair(0), Failure::Tampered, at);
         assert_ne!(
             ladder.plan(&setup(), at + Duration::from_secs(359))[0],
@@ -739,7 +783,7 @@ mod tests {
     /// closes what it took, and is back sooner than a censor lets go.
     #[test]
     fn through_the_tool_a_reset_holds_as_briefly_as_a_refusal() {
-        let (mut ladder, at) = (Ladder::default(), Instant::now());
+        let (mut ladder, at) = (Ladder::default(), START);
         let (pair, by_tool) = (Step::Pair(0), Step::PairThroughTool(0));
         ladder.failed(pair, Failure::Tampered, at);
         ladder.failed(by_tool, Failure::Tampered, at);
@@ -756,7 +800,7 @@ mod tests {
     #[test]
     fn a_missing_key_holds_nothing() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         ladder.answered(Step::Pair(0));
         ladder.failed(Step::Pair(0), Failure::Key, at);
         assert_eq!(ladder.held(at), 0);
@@ -774,7 +818,7 @@ mod tests {
     #[test]
     fn behind_a_captive_portal_failures_count_and_a_reset_holds_as_briefly_as_a_refusal() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         ladder.network(true, false);
         assert!(ladder.portal() && !ladder.validated());
         ladder.failed(Step::Pair(0), Failure::Tampered, at);
@@ -834,7 +878,7 @@ mod tests {
     #[test]
     fn a_later_failure_never_cuts_a_running_hold_short() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         let soon = at + Duration::from_millis(100);
         ladder.failed(Step::Pair(0), Failure::Tampered, at);
         ladder.failed(Step::Pair(0), Failure::Refused, soon);
@@ -862,7 +906,7 @@ mod tests {
     #[test]
     fn lookups_that_fail_together_hold_a_step_as_one_failure() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         for (i, failure) in [Failure::Refused, Failure::Refused, Failure::Timeout]
             .into_iter()
             .enumerate()
@@ -893,7 +937,7 @@ mod tests {
     #[test]
     fn steps_on_trial_give_way_to_a_way_known_to_answer_and_are_held_again() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         assert!(!ladder.on_trial(Step::Pair(0), at), "never held");
         for step in [Step::Pair(0), Step::Pair(1), Step::TargetDoh(0)] {
             ladder.failed(step, Failure::Timeout, at);
@@ -936,7 +980,7 @@ mod tests {
     #[test]
     fn a_trial_stops_at_a_pair_through_the_tool_that_has_no_hold() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         let s = Setup {
             tool: true,
             ..setup()
@@ -963,7 +1007,7 @@ mod tests {
     #[test]
     fn a_trial_stops_at_a_direct_pair_that_has_no_hold() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         let s = Setup {
             choice: Choose::First,
             ..setup()
@@ -984,7 +1028,7 @@ mod tests {
     #[test]
     fn another_tool_frees_the_pairs_through_it_alone() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         let s = Setup {
             tool: true,
             ..setup()
@@ -1017,7 +1061,7 @@ mod tests {
     #[test]
     fn a_step_that_answered_another_lookup_is_not_held_again() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         for step in [Step::Pair(0), Step::Pair(1)] {
             ladder.failed(step, Failure::Timeout, at);
         }
@@ -1037,7 +1081,7 @@ mod tests {
     #[test]
     fn a_way_below_is_known_only_by_what_it_answered_since_the_way_above() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         ladder.answered(Step::Preset(5));
         ladder.answered(Step::Pair(0));
         ladder.failed(Step::Pair(0), Failure::Timeout, at);
@@ -1069,7 +1113,7 @@ mod tests {
             Step::TargetDoh(1),
         ];
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         for step in dropped {
             ladder.failed(step, Failure::Timeout, at);
         }
@@ -1111,7 +1155,7 @@ mod tests {
     #[test]
     fn steps_on_trial_are_waited_for_where_theirs_is_the_only_rung_above_that_failed() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         ladder.failed(Step::Pair(0), Failure::Timeout, at);
         ladder.failed(Step::Pair(1), Failure::Timeout, at);
         let after = at + BACKOFF_FIRST;
@@ -1142,7 +1186,7 @@ mod tests {
     #[test]
     fn for_the_tools_own_server_what_the_tool_answered_ends_a_trial() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         let fail = |ladder: &mut Ladder| {
             ladder.failed(Step::Pair(0), Failure::Timeout, at);
             ladder.failed(Step::Pair(1), Failure::Timeout, at);
@@ -1173,7 +1217,7 @@ mod tests {
     #[test]
     fn steps_on_trial_are_waited_for_where_no_way_below_is_known_to_answer() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         ladder.answered(Step::Preset(5));
         ladder.failed(Step::Preset(5), Failure::Timeout, at);
         ladder.failed(Step::Pair(0), Failure::Timeout, at);
@@ -1189,7 +1233,7 @@ mod tests {
     #[test]
     fn on_a_network_not_validated_and_not_behind_a_portal_failures_count() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         ladder.network(false, false);
         assert!(!ladder.portal() && !ladder.validated());
         for step in [
@@ -1217,7 +1261,7 @@ mod tests {
     #[test]
     fn the_holds_go_when_the_network_becomes_validated() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         // A new network, not validated yet: the first lookups meet a portal before Android finds it.
         ladder.network(false, false);
         ladder.failed(Step::Pair(0), Failure::Tampered, at);
@@ -1283,7 +1327,7 @@ mod tests {
     #[test]
     fn a_new_ladders_first_validation_clears_the_holds() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         ladder.network(false, false);
         ladder.failed(Step::Pair(0), Failure::Tampered, at);
         ladder.network(false, true);
@@ -1293,7 +1337,7 @@ mod tests {
     #[test]
     fn it_learns_within_a_rung_and_never_across() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         ladder.answered(Step::Pair(1));
         assert_eq!(
             ladder.plan(&setup(), at)[..2],
@@ -1315,7 +1359,7 @@ mod tests {
     #[test]
     fn it_climbs_back_as_soon_as_a_hold_ends() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         for step in [
             Step::Pair(0),
             Step::Pair(1),
@@ -1336,7 +1380,7 @@ mod tests {
     #[test]
     fn a_change_of_network_clears_holds_and_learning() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         ladder.failed(Step::Pair(0), Failure::Tampered, at);
         ladder.answered(Step::Pair(1));
         ladder.fell_back(at);
@@ -1357,7 +1401,7 @@ mod tests {
         assert!(!Ladder::network_allowed(&strict));
         assert!(Ladder::network_allowed(&setup()));
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         ladder.failing(at);
         ladder.failing(at + Duration::from_secs(3));
         assert_eq!(ladder.now(), Now::Failing(at), "since the first");
@@ -1365,10 +1409,66 @@ mod tests {
         assert_eq!(ladder.now(), Now::Way(Step::Pair(0)));
     }
 
+    /// Names have no answer until a way answers anything: a name, or the engine's own question.
+    #[test]
+    fn failing_ends_with_any_answer_of_a_way() {
+        let mut ladder = Ladder::default();
+        ladder.failing(START);
+        ladder.heard(Step::Pair(0), START);
+        assert_eq!(ladder.now(), Now::Unknown);
+        assert!(ladder.has_answered(Step::Pair(0)) && !ladder.has_answered(Step::Pair(1)));
+        // What it says of the way now it says alone: another state stays.
+        ladder.fell_back(START);
+        ladder.heard(Step::Pair(0), START);
+        assert_eq!(ladder.now(), Now::Fallback(START));
+    }
+
+    /// A way that answers the engine's own question and no name: told after names of three domains in a row, and then until
+    /// a name has an answer.
+    #[test]
+    fn names_of_three_domains_in_a_row_without_an_answer_say_that_the_way_answers_none() {
+        let mut ladder = Ladder::default();
+        for _ in 0..5 {
+            assert!(!ladder.missed(1), "one page's, however often");
+        }
+        assert!(!ladder.missed(2));
+        ladder.answered(Step::Pair(0));
+        assert!(!ladder.missed(3), "counted from the last name answered");
+        assert!(!ladder.missed(4));
+        assert!(ladder.missed(5));
+        assert!(ladder.missed(5), "and from then on");
+        ladder.failing(START);
+        ladder.heard(Step::Pair(0), START);
+        assert_eq!(ladder.now(), Now::Failing(START), "its own question's");
+        ladder.answered(Step::Pair(0));
+        assert_eq!(ladder.now(), Now::Way(Step::Pair(0)));
+        for forget in [Ladder::reset, Ladder::forget_missed] {
+            assert!(!ladder.missed(6) && !ladder.missed(7));
+            forget(&mut ladder);
+            assert!(!ladder.missed(8));
+            ladder.reset();
+        }
+        assert!(!ladder.missed(6) && !ladder.missed(7));
+        ladder.forget(Step::Choice);
+        assert!(!ladder.missed(8), "another resolver");
+    }
+
+    /// The phone sleeps through a hold: it is over once the phone wakes.
+    #[test]
+    fn a_hold_ends_in_a_sleep() {
+        let mut ladder = Ladder::default();
+        ladder.failed(Step::Pair(0), Failure::Tampered, START);
+        let morning = START + Duration::from_hours(8);
+        assert!(ladder.on_trial(Step::Pair(0), morning));
+        // A clock that cannot be read says the longest time there is: nothing overflows, and nothing is held.
+        ladder.failed(Step::Pair(1), Failure::Tampered, Duration::MAX);
+        assert!(ladder.open(Step::Pair(1), Duration::MAX));
+    }
+
     #[test]
     fn the_fallback_lasts_until_a_way_answers() {
         let mut ladder = Ladder::default();
-        let at = Instant::now();
+        let at = START;
         ladder.fell_back(at);
         ladder.fell_back(at + Duration::from_secs(9));
         assert_eq!(ladder.now(), Now::Fallback(at));
