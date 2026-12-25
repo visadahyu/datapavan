@@ -64,8 +64,8 @@ internal object SensorUses {
         val between: List<Say>,
         val anyTime: List<Listed>,
         val after: List<Say>,
-        /** Whether the reasons of the first group are told, "As it began:" once over them. */
-        val asItBegan: Boolean,
+        /** Of which moment the reasons of the first group are, once over them; null where none is told. */
+        val asOf: Say?,
     ) {
         val count: Int get() = active.size + anyTime.size
     }
@@ -136,7 +136,8 @@ internal object SensorUses {
         }
         val lines = listOfNotNull(
             use.camera?.let { camera(it, phone) },
-            start?.let { screen(it.interactive, it.locked, end?.interactive) },
+            // Of one that ran already how it began was not seen.
+            start?.takeIf { it.by != Edge.LOG }?.let { screen(it.interactive, it.locked, end?.interactive) },
             pieces(use.kind, use.pieces),
             when (use.during) {
                 SeenUse.During.NO -> null
@@ -149,7 +150,17 @@ internal object SensorUses {
             source(use.source),
         )
         val front = use.camera != null && phone.cameras[use.camera] == Facing.FRONT && start?.locked == true
-        return Card(use.number, dayAlone(day, phone).takeIf { heading.words !in SAYS_ITS_DAY }, heading, lines, listed(use.kind, use.inferred, phone, front, began = start != null))
+        return Card(use.number, dayAlone(day, phone).takeIf { heading.words !in SAYS_ITS_DAY }, heading, lines, listed(use.kind, use.inferred, phone, front, moment(start?.by, use.pieces == 1), forgotten = start == null))
+    }
+
+    /**
+     * Of which moment what the apps did is: the lists of a use's pieces are one, so an app that came on the screen at the last of them is
+     * not said to have been there as the first began; and of one in use already ([by] the log) Datapavan did not see how it began.
+     */
+    private fun moment(by: Edge?, onePiece: Boolean) = when {
+        by == Edge.LOG -> R.string.sensor_as_first_seen
+        onePiece -> R.string.sensor_as_it_began
+        else -> R.string.sensor_as_it_began_or_later
     }
 
     /** The headings that begin with their own day. */
@@ -168,13 +179,16 @@ internal object SensorUses {
                 Say(R.string.sensor_before_midnight).takeIf { start.by == null },
                 Say(R.string.sensor_after_midnight).takeIf { end.by == null },
                 use.camera?.let { camera(it, phone) },
-                start.interactive?.let { on -> screen(on, start.locked == true, end.interactive) },
-                silence(use.silence, null),
+                start.interactive?.takeIf { start.by != Edge.LOG }?.let { on -> screen(on, start.locked == true, end.interactive) },
+                // The log leaves out what a call changed, so it cannot say that there was no sound at all.
+                if (use.silence == Silence.THROUGHOUT) Say(R.string.sensor_silence_all_day) else silence(use.silence, null),
                 source(use.source),
                 Say(R.string.sensor_vpn_stopped).takeIf { end.by == Edge.LOG },
             )
             val front = use.camera != null && phone.cameras[use.camera] == Facing.FRONT && start.locked == true
-            Card(i.toLong(), Told.Date(day).takeIf { start.by == Edge.LOG }, heading, lines, listed(kind, use.inferred, phone, front, began = true))
+            // The log does not say of how many pieces a use is.
+            val moment = moment(start.by, onePiece = false)
+            Card(i.toLong(), Told.Date(day).takeIf { start.by == Edge.LOG }, heading, lines, listed(kind, use.inferred, phone, front, moment, forgotten = false))
         }
 
     /** What a kept day's record says of [kind] beside the uses with times. */
@@ -206,11 +220,14 @@ internal object SensorUses {
      * three kinds are, is the maintainer's to say (ADR 0060, amended on 2026-12-25, "What stays open").
      */
     private fun timeless(kind: SensorKind, inferred: Inferred, phone: Phone, ofDay: Boolean): Apps =
-        listed(kind, inferred, phone, front = false, began = false, timeless = true, ofDay = ofDay)
+        listed(kind, inferred, phone, front = false, moment = null, forgotten = true, ofDay = ofDay)
 
-    /** The two groups of [inferred]. [front]: a front camera that began with the phone locked; [began]: its beginning is told, and so is what the apps did then. */
+    /**
+     * The two groups of [inferred]. [front]: a front camera that began with the phone locked; [moment]: the words for when the apps did what
+     * is told of them; [forgotten]: what they did as it began is not told, since that was in a call.
+     */
     private fun listed(
-        kind: SensorKind, inferred: Inferred, phone: Phone, front: Boolean, began: Boolean, timeless: Boolean = false, ofDay: Boolean = false,
+        kind: SensorKind, inferred: Inferred, phone: Phone, front: Boolean, @StringRes moment: Int?, forgotten: Boolean, ofDay: Boolean = false,
     ): Apps {
         val why = when (inferred.basis) {
             Basis.EVENTS -> null
@@ -220,14 +237,14 @@ internal object SensorUses {
             Basis.REFUSED, Basis.NOT_TOLD -> R.string.sensor_not_learned
         }
         val android = Say(R.string.sensor_face_unlock).takeIf { front }
-        if (why != null) return Apps(listOf(Say(why)), emptyList(), emptyList(), emptyList(), listOfNotNull(android), asItBegan = false)
+        if (why != null) return Apps(listOf(Say(why)), emptyList(), emptyList(), emptyList(), listOfNotNull(android), asOf = null)
         val microphone = kind == SensorKind.MICROPHONE
         val (any, active) = inferred.candidates.partition(::atAnyTime)
         // Of those that can at any time none comes first: in the order of their names, which ranks nothing.
         val named = any.sortedWith(compareBy({ (phone.apps[it.app]?.label ?: it.app).lowercase() }, { it.app }))
         val before = when {
             // Where what they did is not kept, one of the others may have been active too.
-            active.isEmpty() -> if (timeless && any.isNotEmpty()) emptyList() else listOf(R.string.sensor_none_active)
+            active.isEmpty() -> if (forgotten && any.isNotEmpty()) emptyList() else listOf(R.string.sensor_none_active)
             active.none { it.granted } -> listOf(if (microphone) R.string.sensor_none_may_microphone else R.string.sensor_none_may_camera)
             active.size + inferred.more == 1 -> listOf(if (ofDay) R.string.sensor_may_be_one_day else R.string.sensor_may_be_one)
             else -> listOf(if (ofDay) R.string.sensor_may_be_day else R.string.sensor_may_be)
@@ -240,24 +257,26 @@ internal object SensorUses {
                     active.isEmpty() -> if (microphone) R.string.sensor_any_time_alone_microphone else R.string.sensor_any_time_alone_camera
                     else -> if (microphone) R.string.sensor_any_time_microphone else R.string.sensor_any_time_camera
                 },
+                R.string.sensor_any_time_permission.takeIf { any.any { !it.granted } },
                 // Else an app that was active then would look as if it were there for its setting alone (ADR 0060, amended on 2026-12-25).
-                R.string.sensor_active_too.takeIf { timeless || !began },
+                R.string.sensor_active_too.takeIf { forgotten },
             )
         }
         return Apps(
-            before.map { Say(it) }, active.map { app(it, kind, phone, ofDay) }, between.map { Say(it) }, named.map { app(it, kind, phone, ofDay) },
+            before.map { Say(it) }, active.map { app(it, kind, phone) }, between.map { Say(it) }, named.map { app(it, kind, phone) },
             listOfNotNull(
-                android, Say(R.string.sensor_or_android).takeIf { timeless && active.isEmpty() && any.isNotEmpty() },
+                android, Say(R.string.sensor_or_android).takeIf { forgotten && active.isEmpty() && any.isNotEmpty() },
                 Say.many(R.plurals.sensor_more_apps, inferred.more).takeIf { inferred.more > 0 },
             ),
-            asItBegan = began && active.any { it.reasons.isNotEmpty() },
+            asOf = moment?.takeIf { active.any { it.reasons.isNotEmpty() } }?.let { Say(it) },
         )
     }
 
     /** Whether [app] is there for what the phone was set to alone, and not for anything it did then: the second group. */
     fun atAnyTime(app: Candidate): Boolean = app.reasons.isNotEmpty() && Reason.AT_ANY_TIME.containsAll(app.reasons)
 
-    private fun app(one: Candidate, kind: SensorKind, phone: Phone, ofDay: Boolean): Listed {
+    /** Each line is of the time of the use: a service may have been turned off since, or its app be gone. */
+    private fun app(one: Candidate, kind: SensorKind, phone: Phone): Listed {
         val microphone = kind == SensorKind.MICROPHONE
         val shown = Reason.IN_USE in one.reasons
         val service = Reason.SERVICE_OF_SENSOR in one.reasons
@@ -271,9 +290,9 @@ internal object SensorUses {
                 }
                 Reason.SERVICE -> if (shown || service) R.string.sensor_why_ran else R.string.sensor_why_service
                 Reason.JUST_LEFT -> R.string.sensor_why_left
-                Reason.ACCESSIBILITY -> if (ofDay) R.string.sensor_why_accessibility_day else R.string.sensor_why_accessibility
-                Reason.ASSISTANT -> if (ofDay) R.string.sensor_why_assistant_day else R.string.sensor_why_assistant
-                Reason.KEYBOARD -> if (ofDay) R.string.sensor_why_keyboard_day else R.string.sensor_why_keyboard
+                Reason.ACCESSIBILITY -> R.string.sensor_why_accessibility
+                Reason.ASSISTANT -> R.string.sensor_why_assistant
+                Reason.KEYBOARD -> R.string.sensor_why_keyboard
             }
         }
         // Its lack clears nobody: Android takes a permission given once back as soon as the app is gone.

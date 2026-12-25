@@ -16,6 +16,9 @@ internal class HeldUses {
     /** How many the bound dropped of each kind, by the hour of the time since the phone started. */
     private val dropped = HashMap<Pair<Long, SensorKind>, Int>()
 
+    /** Of each kind, till when a use that went by steps of six hours may have ended within the last day. */
+    private val went = HashMap<SensorKind, Long>()
+
     /** The last number given to a use whose beginning was forgotten. */
     private var another = 0L
 
@@ -23,6 +26,7 @@ internal class HeldUses {
         over.clear()
         beside.clear()
         dropped.clear()
+        went.clear()
         another = 0
     }
 
@@ -65,11 +69,17 @@ internal class HeldUses {
 
     /** What ended a day ago goes, whether or not it still has its end. */
     fun expire(now: Long): Boolean {
+        val sure = went.values.removeAll { it <= now }
+        val steps = over.mapNotNull { use -> use.goes?.let { use.kind to it } } + beside.map { it.kind to it.goes }
+        for ((kind, goes) in steps) if (goes <= now && goes + HeldUse.WIDE_MS > now) went.merge(kind, goes + HeldUse.WIDE_MS, ::maxOf)
         val uses = over.removeAll { (it.goes ?: it.end.at?.elapsed?.plus(HeldUse.DAY_MS) ?: Long.MAX_VALUE) <= now }
         val names = beside.removeAll { it.goes <= now }
         val counts = dropped.keys.removeAll { (hour, _) -> now / HOUR_MS - hour > 24 }
-        return uses || names || counts
+        return uses || names || counts || sure
     }
+
+    /** The kinds of which nothing says that none was seen, though none is held: one may have gone before its day was over. */
+    fun went(): Set<SensorKind> = went.keys.toSet()
 
     /** Answers came: what is whole needs no question any more. */
     fun settle() = over.forEach { it.settle() }

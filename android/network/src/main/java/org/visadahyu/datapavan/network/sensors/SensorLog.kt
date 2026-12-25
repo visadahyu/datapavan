@@ -144,6 +144,10 @@ internal class SensorLog(
     var changes = 0L
         private set
 
+    /** How many times a call's hour ended ([forgetCall]). */
+    var forgotten = 0
+        private set
+
     /** The last event's moment, up to which the time in use is added up; and the last [clear]'s. */
     private var told: Moment? = null
     private var cleared: Moment? = null
@@ -456,7 +460,7 @@ internal class SensorLog(
         }
         return SensorSnapshot(
             now.wall, now.wall - (now.elapsed - since), now.elapsed - since, inUse(SensorKind.MICROPHONE), inUse(SensorKind.CAMERA),
-            uses, beside, dropped, off, day,
+            uses, beside, dropped, off, day, went = view.went(), forgotten = forgotten,
         )
     }
 
@@ -507,7 +511,7 @@ internal class SensorLog(
         for (use in uses.values) use.held?.let {
             if (inCall > from) it.ran(inCall - from, told, call.now, use.silenced)
             if (until > inCall) it.ran(until - inCall, null, InCall.NO, use.silenced)
-            if (until > away) it.away(away, use.silenced)
+            if (until > away) it.away(away, until, use.silenced)
             it.settledBy(open)
         }
     }
@@ -530,7 +534,10 @@ internal class SensorLog(
             it.forget()
             call.forget()
         }
-        if (any) changes++
+        if (any) {
+            changes++
+            forgotten++
+        }
     }
 
     /** From [from] to [until] no call was up nor had just ended: each use had sound then, or silence. */
@@ -687,7 +694,7 @@ internal class SensorLog(
             // Over in the moment it began.
             use.days += UseDay(clock.dayOf(at.wall))
             (if (use.silenced) use.silent else use.heard).seen(at.elapsed)
-            if (mine.end.call == null) mine.away(at.elapsed, use.silenced)
+            if (mine.end.call == null) mine.away(at.elapsed, at.elapsed, use.silenced)
         }
         // One over in the moment it began is one of the call's too.
         if (call.now == InCall.YES) use.inCall(at.elapsed, at.elapsed)

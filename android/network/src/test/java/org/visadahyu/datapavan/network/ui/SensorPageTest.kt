@@ -103,7 +103,7 @@ class SensorPageTest {
 
     private fun english(app: SensorUses.Listed): List<String> = app.lines.map(::english) + listOfNotNull(phone.apps[app.app]?.label, app.app)
 
-    private fun english(apps: SensorUses.Apps): List<String> = apps.before.map(::english) + listOf("As it began:").filter { apps.asItBegan } + apps.active.flatMap { english(it) } +
+    private fun english(apps: SensorUses.Apps): List<String> = apps.before.map(::english) + listOfNotNull(apps.asOf).map(::english) + apps.active.flatMap { english(it) } +
         apps.between.map(::english) + apps.anyTime.flatMap { english(it) } + apps.after.map(::english)
 
     private fun english(part: Part): List<String> = when (part) {
@@ -141,8 +141,8 @@ class SensorPageTest {
                 "As it began:",
                 "It was at work without its screen open, by a service that may use the microphone.", "It was installed later.", "Recorder", recorder,
                 "It can also be one of these. They can use the microphone at any time. That does not show that one of them did it, nor that none did.",
-                "It is the phone's assistant.", "It came with the phone.", "Google", google,
-                "Its accessibility service is on.", "It was installed later.", "Screen Helper", helper,
+                "It was the phone's assistant.", "It came with the phone.", "Google", google,
+                "Its accessibility service was on.", "It was installed later.", "Screen Helper", helper,
             ),
             card(use),
         )
@@ -158,7 +158,7 @@ class SensorPageTest {
         val both = page(view(log(use(side("2026-12-23T08:00:00"), side("2026-12-23T08:10:00"), events(app(helper, Reason.IN_USE, Reason.ACCESSIBILITY), app(google, Reason.ASSISTANT))))))
             .filterIsInstance<Part.Use>().single().card.apps
         assertEquals(listOf(helper) to listOf(google), both.active.map { it.app } to both.anyTime.map { it.app })
-        assertEquals(listOf("It was on the screen.", "Its accessibility service is on.", "It was installed later."), both.active.single().lines.map(::english))
+        assertEquals(listOf("It was on the screen.", "Its accessibility service was on.", "It was installed later."), both.active.single().lines.map(::english))
     }
 
     /** Several active then, in the log's order; those that can at any time in the order of their names, which ranks nothing. */
@@ -178,8 +178,8 @@ class SensorPageTest {
                 "It was at work without its screen open, by another service.", "It was installed later.", "Recorder", recorder,
                 "It had left the screen less than two minutes before.", "It did not have the microphone permission when Datapavan looked.", "com.example.gone",
                 "It can also be one of these. They can use the microphone at any time. That does not show that one of them did it, nor that none did.",
-                "It is the phone's assistant.", "It came with the phone.", "Google", google,
-                "Its accessibility service is on.", "It was installed later.", "Screen Helper", helper,
+                "It was the phone's assistant.", "It came with the phone.", "Google", google,
+                "Its accessibility service was on.", "It was installed later.", "Screen Helper", helper,
                 "3 more apps are not listed.",
             ),
             lines,
@@ -198,7 +198,7 @@ class SensorPageTest {
         assertEquals(
             listOf(
                 none, "These can use the microphone at any time. That does not show that one of them did it, nor that none did.",
-                "It is the phone's assistant.", "It came with the phone.", "Google", google,
+                "It was the phone's assistant.", "It came with the phone.", "Google", google,
             ),
             said(events(app(google, Reason.ASSISTANT))),
         )
@@ -261,7 +261,7 @@ class SensorPageTest {
         assertEquals("Android gave the app silence all that time, so this recording has no sound.", line(use(start, end, silence = Silence.THROUGHOUT, silencedMs = 10 * minute)))
         assertEquals("Android gave the app silence for 3 min of that time.", line(use(start, end, silence = Silence.PARTLY, silencedMs = 3 * minute)))
         assertEquals("while it runs the number would count", "Android gave the app silence for part of that time.", line(use(start, null, running = true, silence = Silence.PARTLY, silencedMs = 3 * minute)))
-        assertEquals("nor once a call is an hour past", "Android gave the app silence for part of that time.", line(use(start, end, silence = Silence.PARTLY, silencedMs = null)))
+        assertEquals("nor where the log does not say how long", "Android gave the app silence for part of that time.", line(use(start, end, silence = Silence.PARTLY, silencedMs = null)))
         assertEquals("This was during a phone call.", line(use(start, end, during = SeenUse.During.THROUGHOUT)))
         assertEquals("Part of this was during a phone call.", line(use(start, end, during = SeenUse.During.PARTLY)))
         assertEquals("This may have been during a phone call.", line(use(start, end, during = SeenUse.During.MAYBE)))
@@ -269,6 +269,104 @@ class SensorPageTest {
         assertEquals("In use 2 times, one after another. Datapavan shows them as one use.", card(use(start, end, camera = "0", pieces = 2))[3])
         assertEquals("The app asked for sound as for a call. Any app can ask for that.", line(use(start, end, source = 7)))
         assertEquals("The app asked for sound as for turning speech into text. Any app can ask for that.", line(use(start, end, source = 6)))
+    }
+
+    /**
+     * What an app did is said of the moment it is of: of a use in several pieces the lists of all of them are one, so an app that came on
+     * the screen at the last of them is not said to have been there as the first began.
+     */
+    @Test
+    fun whatAnAppDidIsSaidOfItsMoment() {
+        val end = side("2026-12-23T08:10:00")
+        val start = side("2026-12-22T23:00:00", on = false, locked = true)
+        assertTrue("As it began:" in card(use(start, end)))
+        card(use(start, end, pieces = 43)).let { assertTrue("$it", "As it began:" !in it && "As it began, or later in it:" in it) }
+        val day = kept(keptView(listOf(session("2026-12-22T10:00:00", "2026-12-22T10:20:00"))))
+        assertTrue("a day kept does not know how many they were", "As it began:" !in day && "As it began, or later in it:" in day)
+    }
+
+    /** In use already as the log began or was cleared: nothing is said of how it began, which Datapavan did not see. */
+    @Test
+    fun ofAUseThatRanAlreadyNothingIsSaidOfItsBeginning() {
+        val seen = side("2026-12-23T08:00:00", by = Edge.LOG, locked = true)
+        val end = side("2026-12-23T08:10:00", on = false)
+        val day = keptView(listOf(session("2026-12-22T10:00:00", "2026-12-22T10:20:00", start = Edge.LOG)))
+        for (lines in listOf(card(use(seen, end)), card(use(seen, null, running = true)), card(use(seen, end, camera = "0")), kept(day))) {
+            assertTrue("$lines", lines.none { "it began" in it || "As it began" in it })
+            assertTrue("$lines", "As Datapavan first saw it, or later in it:" in lines)
+        }
+    }
+
+    /** What an app did as a use began in a call is forgotten with that beginning, and is not said to have been nothing. */
+    @Test
+    fun aUseWithNoBeginningDoesNotSayThatNoAppWasActive() {
+        val use = use(null, side("2026-12-23T08:10:00"), events(app(helper, Reason.ACCESSIBILITY), app(google, Reason.ASSISTANT)))
+        for (lines in listOf(card(use), card(use.copy(end = null, running = true)))) {
+            assertTrue("$lines", lines.none { "saw no app active" in it })
+            assertTrue("One of these may have been active then too. Datapavan does not keep that." in lines)
+            assertTrue("It can also be Android itself, or an app that Datapavan cannot see." in lines)
+        }
+        assertTrue("no app at all is known still", card(use(null, side("2026-12-23T08:10:00"), events())).any { "saw no app active then" in it })
+    }
+
+    /** An accessibility service that was turned off since, or an app that is gone, is not said to be on: each line is of the time of the use. */
+    @Test
+    fun whatThePhoneWasSetToIsSaidOfThatTime() {
+        val lines = card(use(side("2026-12-22T23:00:00"), side("2026-12-22T23:10:00"), events(app(helper, Reason.ACCESSIBILITY), app(google, Reason.ASSISTANT), app(keys, Reason.KEYBOARD))))
+        for (said in listOf("Its accessibility service was on.", "It was the phone's assistant.", "It was the keyboard, which may type by voice.")) assertTrue("$said $lines", said in lines)
+        assertTrue(lines.none { it.startsWith("It is the ") || "service is on" in it })
+    }
+
+    /** One of the second group without the permission cannot use the sensor at any time, as most screen readers and password managers. */
+    @Test
+    fun oneThatHadNoPermissionIsNotSaidToBeAbleTo() {
+        val only = "Of these, only an app that has the permission can."
+        fun lines(granted: Boolean) = card(use(side("2026-12-23T08:00:00"), side("2026-12-23T08:10:00"), events(app(google, Reason.ASSISTANT), app(helper, Reason.ACCESSIBILITY, granted = granted))))
+        assertTrue(only !in lines(granted = true))
+        lines(granted = false).let { all ->
+            val at = all.indexOf(only)
+            assertTrue("$all", at > 0 && all[at - 1].startsWith("These can use the microphone at any time.") && "It did not have the microphone permission when Datapavan looked." in all)
+        }
+    }
+
+    /** The line of the screen-off time where the microphone was in use in calls alone, or kept silent alone: it says which time it is of. */
+    @Test
+    fun theLineOfTheScreenOffTimeAlwaysSaysWhichTimeItIsOf() {
+        fun lines(off: ScreenOffUse) = sensorRows(view(log(off = off)), null).lines.map(::english)
+        assertEquals(
+            listOf("The screen was off for 20 min.", "During phone calls in that time: the microphone for 18 min."),
+            lines(ScreenOffUse(0, 20 * minute, callMicrophoneMs = 18 * minute)),
+        )
+        assertEquals(
+            listOf("The screen was off for 20 min.", "Android kept the microphone silent for 5 min in that time."),
+            lines(ScreenOffUse(0, 20 * minute, silencedMs = 5 * minute)),
+        )
+        assertEquals("nothing was in use", emptyList<String>(), lines(ScreenOffUse(0, 20 * minute)))
+        assertEquals(
+            "a call with a picture is not twice as long",
+            listOf("The screen was off for 20 min.", "During phone calls in that time: the microphone for 18 min.", "During phone calls in that time: a camera for 17 min."),
+            lines(ScreenOffUse(0, 20 * minute, callMicrophoneMs = 18 * minute, callCameraMs = 17 * minute)),
+        )
+    }
+
+    /** Before the first reading nothing is said of the VPN: it is not known yet, and each return to the screen begins so. */
+    @Test
+    fun beforeTheFirstReadingNothingIsSaidOfTheVpn() {
+        val off = "Datapavan sees their use only while its VPN is on."
+        val held = SensorsHeld(SensorActions()).also { it.open(microphone) }
+        assertTrue(off !in read(held.view))
+        assertEquals(emptyList<Say>(), sensorRows(held.view, null).lines)
+        held.took(held.clears, null, null, phone, profile = false)
+        assertTrue(off in read(held.view))
+    }
+
+    /** "Keep nothing on this phone": the page does not say that it holds a day. */
+    @Test
+    fun underTheProfileThePageHoldsNoDay() {
+        val holds = "This page holds 24 hours."
+        val calls = "A use that a phone call touched keeps its times for one hour after the call."
+        read(view(log())).let { assertEquals(it.indexOf(holds) + 1, it.indexOf(calls)) }
+        read(view(log(), profile = true)).let { assertTrue(holds !in it && calls in it) }
     }
 
     // Section 6: the top of the page.
@@ -326,7 +424,7 @@ class SensorPageTest {
     fun aYoungPageSaysSinceWhenAndWhatItLeavesOut() {
         val begins = "What Datapavan holds here begins at %s. Its VPN started then, or what it held before was cleared."
         val leaves = "Until this page holds six hours, it leaves such uses out after that hour."
-        val holds = "This page holds 24 hours. A use that a phone call touched keeps its times for one hour after the call."
+        val holds = "This page holds 24 hours."
         fun said(held: Long) = read(view(log(held = held)))
         said(3 * hour).let { assertTrue(begins.format("06:30") in it && leaves in it && holds in it && "Uses of the microphone that Datapavan saw since 06:30, newest first." in it) }
         said(20 * hour).let { assertTrue(begins.format("yesterday, 13:30") in it && leaves !in it && holds in it) }
@@ -377,8 +475,8 @@ class SensorPageTest {
                 "It was installed later.", "Recorder", recorder,
                 "It can also be one of these. They can use the microphone at any time. That does not show that one of them did it, nor that none did.",
                 "One of these may have been active then too. Datapavan does not keep that.",
-                "It is the phone's assistant.", "It came with the phone.", "Google", google,
-                "Its accessibility service is on.", "It was installed later.", "Screen Helper", helper,
+                "It was the phone's assistant.", "It came with the phone.", "Google", google,
+                "Its accessibility service was on.", "It was installed later.", "Screen Helper", helper,
                 "What this page cannot see",
             ),
             read.subList(from + 1, from + 19),
@@ -437,7 +535,7 @@ class SensorPageTest {
         assertEquals(
             listOf(
                 "Microphone and cameras", "In use now.", "2 uses since yesterday, 13:30.", "Datapavan has seen no use since yesterday, 13:30.", "That does not mean that there was none.",
-                "While the screen was off (8 h 0 min), the microphone was in use for 30 min.", "During phone calls in that time: 13 min.", "Android kept the microphone silent for 5 min more.",
+                "While the screen was off (8 h 0 min), the microphone was in use for 30 min.", "During phone calls in that time: the microphone for 12 min.", "During phone calls in that time: a camera for 1 min.", "Android kept the microphone silent for 5 min more.",
             ),
             read.map(::english),
         )
@@ -500,11 +598,11 @@ class SensorPageTest {
         assertEquals(
             listOf(
                 "The microphone on 2026-12-22", "[Earlier day]", "[Later day]", "[See the last 24 hours]",
-                "In use already at 23:00, until 00:00", "It went on after midnight.", "The screen was off when it began.",
+                "In use already at 23:00, until 00:00", "It went on after midnight.",
                 "2026-12-22, 10:00 to 10:20 (20 min)", "The screen was off when it began and when it ended.", "Android gave the app silence for part of that time.",
                 "It was still in use when Datapavan's VPN stopped.", "2026-12-22, 00:00 to 01:00 (1 h 0 min)", "It began before midnight.",
             ),
-            kept(keptView(records)).filterNot { "Datapavan cannot tell" in it || it == "As it began:" || "at work" in it || "installed later" in it || "ecorder" in it },
+            kept(keptView(records)).filterNot { "Datapavan cannot tell" in it || it.startsWith("As ") || "at work" in it || "installed later" in it || "ecorder" in it },
         )
     }
 

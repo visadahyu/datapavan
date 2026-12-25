@@ -205,6 +205,16 @@ internal class SensorWatch(
         }
     }
 
+    /** As [look], for a view that keeps its copy, being paused: how many times a call's hour ended, after which no copy of before is to be shown. */
+    fun forgotten(): Int? {
+        val at = phone.times()
+        return synchronized(log) {
+            if (!running) return null
+            log.event(at)
+            log.forgotten
+        }
+    }
+
     /** The log now, for the network part's screens and its summary, from any thread; null once the tunnel stopped. */
     fun snapshot(): SensorSnapshot? {
         val at = phone.moment()

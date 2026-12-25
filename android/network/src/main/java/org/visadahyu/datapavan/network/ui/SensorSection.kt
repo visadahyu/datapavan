@@ -35,20 +35,20 @@ internal data class SensorRows(val title: Say, val rows: List<Pair<SensorKind, L
  */
 internal fun sensorRows(view: SensorsView, only: Set<String>?): SensorRows {
     if (only != null) return SensorRows(Say(R.string.sensors_of_app), SensorKind.entries.map { it to emptyList() }, emptyList())
-    val now = view.now?.takeIf { view.running }
+    val now = view.now?.takeIf { view.running == true }
     val rows = SensorKind.entries.map { kind -> kind to now?.let { sensorLines(it, kind, view.phone) }.orEmpty() }
     val off = now?.screenOff?.takeIf { it.until != null }
     val length = off?.let { Told.Length(checkNotNull(it.until) - it.from) }
     val lines = if (off == null || length == null) emptyList() else {
         fun told(words: Int, ms: Long, vararg before: Told) = Say(words, *before, Told.Length(ms)).takeIf { ms > 0 }
-        listOfNotNull(
-            told(R.string.sensors_off_microphone, off.microphoneMs, length),
-            told(R.string.sensors_off_camera, off.cameraMs, length),
-            told(R.string.sensors_off_calls, off.callMicrophoneMs + off.callCameraMs),
-            told(R.string.sensors_off_silent, off.silencedMs),
-        )
+        val used = listOfNotNull(told(R.string.sensors_off_microphone, off.microphoneMs, length), told(R.string.sensors_off_camera, off.cameraMs, length))
+        val calls = listOfNotNull(told(R.string.sensors_off_calls_microphone, off.callMicrophoneMs), told(R.string.sensors_off_calls_camera, off.callCameraMs))
+        val silent = told(if (used.isEmpty() && calls.isEmpty()) R.string.sensors_off_silent_alone else R.string.sensors_off_silent, off.silencedMs)
+        val all = used + calls + listOfNotNull(silent)
+        // "In that time" says which only after a line that does.
+        if (used.isEmpty() && all.isNotEmpty()) listOf(Say(R.string.sensors_off, length)) + all else all
     }
-    return SensorRows(Say(R.string.sensors_title), rows, listOfNotNull(Say(R.string.sensors_vpn_off).takeIf { !view.running }) + lines)
+    return SensorRows(Say(R.string.sensors_title), rows, listOfNotNull(Say(R.string.sensors_vpn_off).takeIf { view.running == false }) + lines)
 }
 
 private fun sensorLines(now: SensorSnapshot, kind: SensorKind, phone: SensorUses.Phone): List<Say> {
@@ -57,7 +57,7 @@ private fun sensorLines(now: SensorSnapshot, kind: SensorKind, phone: SensorUses
     val since = SensorUses.time(sinceOf(now), phone)
     val count = now.uses.count { it.kind == kind }
     // A use without its times is in no count, and a younger log may leave one out: then nothing says that none was seen.
-    val none = if (now.wide && now.beside.none { it.kind == kind }) R.string.sensors_none_since else R.string.sensors_none_shown
+    val none = if (now.showsAll(kind) && now.beside.none { it.kind == kind }) R.string.sensors_none_since else R.string.sensors_none_shown
     return listOfNotNull(
         when (inUse) {
             SensorSnapshot.InUse.NO -> null

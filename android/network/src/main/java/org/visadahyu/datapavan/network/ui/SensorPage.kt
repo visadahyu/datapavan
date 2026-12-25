@@ -65,7 +65,8 @@ internal data class SensorDay(val day: Long, val records: List<SensorRecord>? = 
 internal data class SensorsView(
     /** The sensor log as last read; null while it is not, and while the VPN is off. */
     val now: SensorSnapshot? = null,
-    val running: Boolean = false,
+    /** Whether the VPN runs; null until the first reading, and after each clear: nothing is said of it then. */
+    val running: Boolean? = null,
     val phone: SensorUses.Phone = SensorUses.Phone(emptyMap(), emptyMap(), 0, ZoneId.systemDefault()),
     /** ADR 0047's "Keep nothing on this phone". */
     val profile: Boolean = false,
@@ -140,15 +141,16 @@ internal fun sensorPage(view: SensorsView, asked: SensorsAsked, open: Boolean): 
 private fun MutableList<Part>.lastDay(view: SensorsView, asked: SensorsAsked) {
     val microphone = asked.kind == SensorKind.MICROPHONE
     fun line(words: Int, vararg with: Told) = add(Part.Line(Say(words, *with)))
-    if (!view.running) line(R.string.sensors_vpn_off)
+    if (view.running == false) line(R.string.sensors_vpn_off)
     val now = view.now
-    if (now != null && view.running) {
+    if (now != null && view.running == true) {
         val since = SensorUses.time(sinceOf(now), view.phone)
         val sees = if (microphone) now.seesMicrophone else now.seesCameras
         if (!sees) line(R.string.sensors_not_told)
         line(if (microphone) R.string.sensor_since_microphone else R.string.sensor_since_camera, since)
         if (now.heldMs < HeldUse.DAY_MS) line(R.string.sensor_begins, since)
-        line(R.string.sensor_holds)
+        if (!view.profile) line(R.string.sensor_holds)
+        line(R.string.sensor_holds_call)
         if (!now.wide) line(R.string.sensor_six_hours)
         if (view.profile) line(R.string.sensor_profile)
         val waiting = waiting(now, asked)
@@ -161,8 +163,8 @@ private fun MutableList<Part>.lastDay(view: SensorsView, asked: SensorsAsked) {
         if (days.isEmpty() && beside.isEmpty() && waiting == 0 && sees) {
             // A younger page leaves out what a call touched, so it does not say that nothing was seen; nor by that that something was.
             when {
-                asked.only != null -> line(if (now.wide) R.string.sensor_only_none else R.string.sensor_only_none_shown)
-                else -> line(if (now.wide) R.string.sensors_none_since else R.string.sensors_none_shown, since)
+                asked.only != null -> line(if (now.showsAll(asked.kind)) R.string.sensor_only_none else R.string.sensor_only_none_shown)
+                else -> line(if (now.showsAll(asked.kind)) R.string.sensors_none_since else R.string.sensors_none_shown, since)
             }
             line(R.string.sensors_none_means)
         }
@@ -357,7 +359,7 @@ private fun UseCard(card: SensorUses.Card, view: SensorsView) {
 private fun Apps(apps: SensorUses.Apps, view: SensorsView) {
     var all by rememberSaveable { mutableStateOf(false) }
     for (say in apps.before) Text(stringOf(say, view), style = MaterialTheme.typography.bodyMedium)
-    if (apps.asItBegan) Text(stringOf(Say(R.string.sensor_as_it_began), view), style = MaterialTheme.typography.bodySmall)
+    if (apps.asOf != null) Text(stringOf(apps.asOf, view), style = MaterialTheme.typography.bodySmall)
     val shown = if (all) apps.active else apps.active.take(FIRST_APPS)
     for (app in shown) AppLine(app, apps.count, view)
     if (shown.size < apps.active.size) {

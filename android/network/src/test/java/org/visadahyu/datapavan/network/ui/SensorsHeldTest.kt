@@ -67,7 +67,7 @@ class SensorsHeldTest {
         bench.watch.stop()
         assertTrue("the VPN went off", held.second(bench))
         assertNull(held.view.now)
-        assertFalse(held.view.running)
+        assertEquals(false, held.view.running)
         assertFalse("and is off still", held.second(bench))
     }
 
@@ -139,6 +139,45 @@ class SensorsHeldTest {
         assertEquals(null to null, held.view.asked!!.day to held.view.day)
         assertNull("no such day: the last 24 hours", held.askDay(7))
         assertNull(held.view.asked!!.day)
+    }
+
+    /** Over midnight the day shown is the second of those kept, and one that is kept no more leads back to the last 24 hours. */
+    @Test
+    fun aPageLeftOpenOverMidnightShowsTheSameDay() {
+        val bench = recorder()
+        val held = SensorsHeld(SensorActions())
+        held.open(microphone.copy(day = 0))
+        held.days(listOf(20_000, 19_999))
+        assertEquals("the place asked for stands till the day is known", 0, held.view.asked!!.day)
+        held.askDay(0)
+        held.tookDay(held.clears, 20_000, emptyList(), phone(bench, FIXTURE))
+        held.days(listOf(20_001, 20_000))
+        assertEquals(1 to 20_000L, held.view.asked!!.day to held.view.day!!.day)
+        held.days(listOf(20_002, 20_001))
+        assertEquals(null to null, held.view.asked!!.day to held.view.day)
+    }
+
+    /** A paused view keeps its copy for as long as it likes, but not what a phone call touched, once that is an hour past. */
+    @Test
+    fun aPausedViewDoesNotOutliveACallsHour() {
+        val bench = recorder()
+        val held = SensorsHeld(SensorActions())
+        assertFalse("nothing is held", held.outlives(bench.watch.forgotten()))
+        held.second(bench)
+        bench.pass(3 * hour)
+        assertFalse("no call", held.outlives(bench.watch.forgotten()))
+        bench.mode(SensorBench.IN_CALL)
+        bench.recordings(sound(18))
+        bench.pass(60_000)
+        bench.recordings()
+        bench.mode(SensorBench.NORMAL)
+        held.second(bench)
+        bench.pass(hour - 1)
+        assertFalse(held.outlives(bench.watch.forgotten()))
+        bench.pass(1)
+        assertTrue("the hour", held.outlives(bench.watch.forgotten()))
+        assertTrue(held.second(bench))
+        assertFalse(held.outlives(bench.watch.forgotten()))
     }
 
     /** An app gone or come is asked for again, though the log did not change; a day read does not put the log's own copy off. */

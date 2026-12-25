@@ -350,7 +350,7 @@ class NowActivity : ComponentActivity() {
                         org.visadahyu.datapavan.network.lock.LockGate.screenCleared(this@NowActivity, NetworkProcess.screen.value)
                     val page = sensors.view.asked != null
                     if (open && history.value == null && !page && (!paused.value || snapshot.value == null)) refresh()
-                    if (open && history.value == null && (page || !paused.value || sensors.view.now == null)) refreshSensors()
+                    if (open && history.value == null && (page || !paused.value || sensors.view.now == null)) refreshSensors() else if (open) forgetSensors()
                     if (renew) renewNames(names.keys + setOfNotNull(history.value?.app).map { it.uid })
                     renew = false
                     delay(REFRESH_MS)
@@ -425,16 +425,25 @@ class NowActivity : ComponentActivity() {
                 Triple(now, sensorFacts.of(now?.let(SensorUses::apps).orEmpty() + records?.let(SensorUses::apps).orEmpty() + only), Profile.on(this@NowActivity))
             }
             sensors.took(clears, changes.takeIf { now != null }, now, phone, profile)
+            // A page left open over midnight: the days kept are others.
+            if (sensors.view.asked != null) sensors.days(sensorDays())
         }
         sensors.missingDay()?.let(::showSensorDay)
     }
+
+    /** A paused view keeps its copy, and so does one beneath a history; but not what a phone call touched, once that is an hour past. */
+    private suspend fun forgetSensors() {
+        if (sensors.view.now != null && sensors.outlives(withContext(worker) { SensorWatch.current?.forgotten() })) refreshSensors()
+    }
+
+    private suspend fun sensorDays(): List<Long> = withContext(worker) { ConnectionLog.of(this@NowActivity).let { History.days(it.today(), it.retentionDays) } }
 
     /** Opens the page [asked] for, over "Now" and over the history it was asked for from. */
     private fun openSensors(asked: SensorsAsked) {
         history.value = null
         sensors.open(asked)
         lifecycleScope.launch {
-            sensors.days(withContext(worker) { ConnectionLog.of(this@NowActivity).let { History.days(it.today(), it.retentionDays) } })
+            sensors.days(sensorDays())
             asked.day?.let(::showSensorDay)
         }
     }

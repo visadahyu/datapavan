@@ -558,7 +558,7 @@ class NowUsesTest {
         val (through, ended, begun) = now.uses
         assertEquals("the whole of it: its two times, and no word of the call", listOf(at("2026-12-22T08:00:00"), at("2026-12-22T20:00:00")), listOf(through.start?.wall, through.end?.wall))
         assertEquals(SeenUse.During.NO to SensorUse.Silence.NEVER, through.during to through.silence)
-        assertNull("nor for how long, which would tell the call's length", through.silencedMs)
+        assertEquals("nor for how long, which would tell the call's length", 0L, through.silencedMs)
         assertTrue("its apps with their reasons", Reason.SERVICE_OF_SENSOR in through.inferred.candidates.first { it.app == FIXTURE }.reasons)
         assertEquals("its end is the call's: no end, no length", listOf(at("2026-12-22T08:00:00"), null, null), listOf(ended.start?.wall, ended.end?.wall, ended.lengthMs))
         assertFalse("nor does it look as if it ran", ended.running)
@@ -567,6 +567,55 @@ class NowUsesTest {
         assertEquals("both: its apps alone", listOf(SensorKind.CAMERA), now.beside.map { it.kind })
         assertEquals(setOf(FIXTURE, ASSISTANT, HELPER), apps(now.beside.single().inferred).toSet())
         assertTrue(now.beside.single().inferred.candidates.all { Reason.AT_ANY_TIME.containsAll(it.reasons) })
+    }
+
+    /**
+     * How long Android gave silence is told of a use that a call lay in as of any other: were it missing there, it would tell that a
+     * call lay between the use's two times, however near those are.
+     */
+    @Test
+    fun aSilenceIsToldAlikeWithACallAndWithout() {
+        fun told(call: Boolean): SeenUse {
+            listed.clear()
+            val phone = recorder()
+            phone.until("2026-12-22T08:00:00")
+            phone.record(17, sound(17))
+            phone.pass(minute)
+            phone.record(17, silence(17))
+            phone.pass(5 * minute)
+            phone.record(17, sound(17))
+            phone.pass(minute)
+            if (call) phone.call()
+            phone.until("2026-12-22T08:30:00")
+            phone.record(17, null)
+            phone.until("2026-12-22T18:00:00")
+            return phone.now().uses.single { it.source == MIC }.copy(number = 0)
+        }
+        assertEquals(SensorUse.Silence.PARTLY to 5 * minute, told(call = false).let { it.silence to it.silencedMs })
+        assertEquals(told(call = false), told(call = true))
+        listed.clear()
+    }
+
+    /** A recorder that Android gave sound in the call alone is not said to have had none, once the hour took the call from it. */
+    @Test
+    fun soundInACallAloneIsNotNoSound() {
+        listed.clear()
+        val phone = recorder()
+        phone.record(17, silence(17))
+        phone.pass(hour)
+        phone.mode(IN_CALL)
+        phone.record(17, sound(17))
+        phone.pass(10 * minute)
+        phone.record(17, silence(17))
+        phone.mode(NORMAL)
+        phone.pass(minute)
+        assertEquals("within the hour", SensorUse.Silence.PARTLY, phone.now().uses.single().silence)
+        phone.pass(3 * hour)
+        phone.record(17, null)
+        phone.pass(minute)
+        val use = phone.now().uses.single()
+        assertEquals("an hour after it", SeenUse.During.NO to SensorUse.Silence.PARTLY, use.during to use.silence)
+        listed.clear()
     }
 
     /** Within the hour a use says how it stood to the call, and has its times. */
@@ -764,7 +813,7 @@ class NowUsesTest {
             for ((time, view) in calls.zip(views)) assertEquals("$way, at $time", views.first().copy(uses = numbered(views.first())), view.copy(uses = numbered(view)))
             if (way.endsWith("all day") || way.startsWith("one that still")) {
                 val (with, without) = views.first() to views.last()
-                assertEquals("$way: as without a call", without.uses.map { it.copy(silencedMs = null) }, with.uses.map { it.copy(silencedMs = null) }.filter { it.source != VOICE_COMMUNICATION })
+                assertEquals("$way: as without a call", without.uses, with.uses.filter { it.source != VOICE_COMMUNICATION })
             }
         }
         listed.clear()
@@ -917,6 +966,31 @@ class NowUsesTest {
             gone
         }
         assertEquals("the first two calls lie in one stretch of six hours from the log's beginning, or the use's", listOf(listOf(360L, 361L), listOf(360L, 361L), listOf(720L, 721L)), went)
+    }
+
+    /** One that went before its day was over: till a day has passed for sure, nothing says that no use of its kind was seen. */
+    @Test
+    fun whatWentByStepsIsNotSaidToHaveNotBeen() {
+        val phone = recorder("2026-12-22T00:00:00")
+        phone.until("2026-12-22T11:00:00")
+        phone.mode(IN_CALL)
+        phone.camera("0", inUse = true)
+        phone.pass(minute)
+        phone.camera("0", inUse = false)
+        phone.mode(NORMAL)
+        val ended = phone.elapsed
+        phone.pass(2 * hour)
+        assertEquals(1 to true, phone.now().let { it.beside.size to it.showsAll(SensorKind.CAMERA) })
+        while (phone.now().beside.isNotEmpty()) phone.pass(minute)
+        assertTrue("it went before its day was over", phone.elapsed - ended < day)
+        assertEquals(false to true, phone.now().let { it.showsAll(SensorKind.CAMERA) to it.showsAll(SensorKind.MICROPHONE) })
+        var last = phone.watch.look()
+        while (!phone.now().showsAll(SensorKind.CAMERA)) {
+            last = phone.watch.look()
+            phone.pass(minute)
+        }
+        assertTrue("a day, and no more than six hours on it", phone.elapsed - ended in day..day + 6 * hour)
+        assertNotEquals("the page hears of it", last, phone.watch.look())
     }
 
     // L7: a look costs little.

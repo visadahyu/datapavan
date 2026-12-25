@@ -125,6 +125,13 @@ internal class HeldUse private constructor(
     /** How long it had sound and silence; null once a call it ran in is forgotten, since the call silenced it. */
     private var heardMs: Long? = 0
     private var silencedMs: Long? = 0
+
+    /**
+     * What is told in their place then: how long it had silence away from any call, as is told of a use that no call lay in, or its lack
+     * would tell of one; and whether it had sound at all, or one that had it in the call alone would be said to have none.
+     */
+    private var silencedAwayMs = 0L
+    private var sounded = false
     private var heard = Away()
     private var silent = Away()
 
@@ -168,10 +175,14 @@ internal class HeldUse private constructor(
     fun ran(ms: Long, call: Called?, how: InCall, silenced: Boolean) {
         if (call == null) outside = true else runs(call, how)
         if (silenced) silencedMs = silencedMs?.plus(ms) else heardMs = heardMs?.plus(ms)
+        if (!silenced) sounded = true
     }
 
-    /** Away from any call it was [silenced], or had sound, from [from] on. */
-    fun away(from: Long, silenced: Boolean) = (if (silenced) silent else heard).seen(from)
+    /** Away from any call it was [silenced], or had sound, from [from] to [until]. */
+    fun away(from: Long, until: Long, silenced: Boolean) {
+        (if (silenced) silent else heard).seen(from)
+        if (silenced) silencedAwayMs += until - from
+    }
 
     /** A call began, from [from] on. */
     fun callBegan(from: Long) {
@@ -191,6 +202,8 @@ internal class HeldUse private constructor(
         both.outside = outside || next.outside
         both.heardMs = heardMs?.let { ms -> next.heardMs?.plus(ms) }
         both.silencedMs = silencedMs?.let { ms -> next.silencedMs?.plus(ms) }
+        both.silencedAwayMs = silencedAwayMs + next.silencedAwayMs
+        both.sounded = sounded || next.sounded
         both.heard = next.heard.after(heard)
         both.silent = next.silent.after(silent)
         both.away = Names(away).add(next.away)
@@ -254,19 +267,19 @@ internal class HeldUse private constructor(
             else -> SeenUse.During.THROUGHOUT
         }
 
-    /** The recording's silence, for as long as it is told how long that was; then whether there was any, away from the calls. */
+    /** The recording's silence; once a call it ran in is forgotten, that away from the calls. */
     fun silence(silencedNow: Boolean): SensorUse.Silence? {
         if (kind == SensorKind.CAMERA) return null
         val (sound, silence) = heardMs to silencedMs
         val (some, all) = when {
-            sound == null || silence == null -> silent.held to !heard.held
+            sound == null || silence == null -> (silent.held && (silencedAwayMs > 0 || !sounded)) to (!heard.held && !sounded)
             sound + silence == 0L -> silencedNow to true
             else -> (silence > 0) to (sound == 0L)
         }
         return if (!some) SensorUse.Silence.NEVER else if (all) SensorUse.Silence.THROUGHOUT else SensorUse.Silence.PARTLY
     }
 
-    val silenceMs: Long? get() = silencedMs?.takeIf { kind == SensorKind.MICROPHONE }
+    val silenceMs: Long? get() = (silencedMs ?: silencedAwayMs).takeIf { kind == SensorKind.MICROPHONE }
 
     companion object {
         /** The most questions held of one use's pieces that no reading has answered, as without usage access. */

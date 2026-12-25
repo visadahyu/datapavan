@@ -181,7 +181,7 @@ data class SeenUse(
     val during: During,
     /** Whether Android gave the recording silence; null for a camera. */
     val silence: SensorUse.Silence?,
-    /** For how long, while that is told: not once a call it ran in is an hour past. */
+    /** For how long; once a call it ran in is an hour past, away from that alone. Null for a camera. */
     val silencedMs: Long?,
     val inferred: Inferred,
 ) {
@@ -233,9 +233,16 @@ data class SensorSnapshot(
     /** Whether Android told the log of recordings, and of cameras: false is "not seen", never "not used". */
     val seesMicrophone: Boolean = true,
     val seesCameras: Boolean = true,
+    /** The kinds of which a use whose end is not told may have gone before its day was over ([HeldUse.goes]). */
+    val went: Set<SensorKind> = emptySet(),
+    /** How many times a call's hour ended before it was taken: once there are more, it holds what is to be told no more ([SensorWatch.forgotten]). */
+    val forgotten: Int = 0,
 ) {
     enum class InUse { NO, SILENCED, YES }
 
     /** Whether a call could lie anywhere in six hours or more of it: only then is a word said of one that is an hour past. */
     val wide: Boolean get() = heldMs >= HeldUse.WIDE_MS
+
+    /** Whether every use of [kind] in the time it holds would show in it: else that there is none does not say that none was seen. */
+    fun showsAll(kind: SensorKind): Boolean = wide && kind !in went
 }
