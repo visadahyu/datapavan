@@ -596,6 +596,13 @@ screen, so the card says "as long as the app still runs".
 gives way, its older signs folded into totals, and no other app's list is touched. When 512 apps were in use since the VPN started, the one
 of which nothing was told for the longest is forgotten, and nothing before its last use counts for any app from then on.
 
+**What it takes in time,** in release builds on a busy computer, three runs each, on 2026-12-25 (the ignored tests of `standing.rs` and
+`activity.rs` print it): a count of bytes costs what it did before the rule, 15 to 17 ns; one that notes a new second 0.25 to 0.32 us, before
+the rule 0.20 to 0.26; a reading of a minute in which one app had bytes on 1,000 connections to one place, every five seconds on each, 3.5 to
+6.5 ms, and 1.7 ms where the rule follows none; a drawing of "Now" with all lists at their bound 0.85 ms. Until that day such a reading took
+seconds, under the lock that the user's traffic waits for: a list now follows 256 connections at once and no more, and finds each by its number.
+On a phone it is not measured yet: the A40's share of the battery is BH11's.
+
 ## Not covered
 
 - **A real night.** Android's own Doze has windows an hour apart and more, alarms of its own and, on a phone, a processor
