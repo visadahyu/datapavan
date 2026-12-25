@@ -553,7 +553,8 @@ fn find(haystack: &[u8], needle: &[u8]) -> Option<usize> {
 
 /// Whether the start of a stream is the header of Telegram's obfuscated transport, by its documented
 /// rules and its randomness (module comment); `None` until [`OBFUSCATED_HEADER`] bytes came. A stream that
-/// starts as TLS, HTTP or `WhatsApp`'s header is not.
+/// starts as TLS's first record in its usual shape, or as HTTP, is not. One that begins as `WhatsApp`'s header may be: whose
+/// flow it is says which of the two is asked for.
 #[must_use]
 pub fn obfuscated2(start: &[u8]) -> Option<bool> {
     const EXCLUDED: [[u8; 4]; 7] = [
@@ -568,9 +569,6 @@ pub fn obfuscated2(start: &[u8]) -> Option<bool> {
     let header = start.get(..OBFUSCATED_HEADER)?;
     if header[0] == 0xef || EXCLUDED.iter().any(|e| header[..4] == e[..]) || header[4..8] == [0; 4]
     {
-        return Some(false);
-    }
-    if whatsapp_header(header) == Some(true) {
         return Some(false);
     }
     // Between 3 and 5 bits set a byte, on average: 192 to 320 over the 64 bytes; 16 to 48 bytes with the high
@@ -985,13 +983,13 @@ pub(crate) mod tests {
         let mut x = h.clone();
         x[4..8].copy_from_slice(&[0; 4]);
         assert_eq!(obfuscated2(&x), Some(false));
-        // Mostly zeros, or WhatsApp's header, is not random.
+        // Mostly zeros is not random. A random one that begins as WhatsApp's header does is one all the same.
         let mut z = vec![0x41; 64];
         z[4] = 1;
         assert_eq!(obfuscated2(&z), Some(false));
         let mut w = h;
         w[..4].copy_from_slice(b"WA\x06\x03");
-        assert_eq!(obfuscated2(&w), Some(false));
+        assert_eq!(obfuscated2(&w), Some(true));
     }
 
     #[test]

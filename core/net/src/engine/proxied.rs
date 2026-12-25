@@ -2166,8 +2166,8 @@ fn private_address(address: IpAddr) -> bool {
 pub(super) struct Sniff {
     /// Whether the flow's bytes are read for a proxy at all: it went directly, and is not the user's tool's.
     proxies: bool,
-    /// Whether it is a messenger's flow, read for its proxy's shape.
-    messenger: bool,
+    /// The messenger whose flow it is, read for the shape of that one's proxy.
+    messenger: Option<Family>,
     request: Option<Zeroizing<Vec<u8>>>,
     hello: Option<Vec<u8>>,
     /// Whether the hello is the inner stream's, after a declared proxy's request.
@@ -2187,12 +2187,11 @@ pub(super) enum Found {
 }
 
 impl Sniff {
-    /// A sniff for a flow: `proxies` whether its bytes are read for a proxy, `messenger` whether for a
-    /// messenger's.
-    pub(super) fn new(proxies: bool, messenger: bool) -> Self {
+    /// A sniff for a flow: `proxies` whether its bytes are read for a proxy, `messenger` whose, if a messenger's.
+    pub(super) fn new(proxies: bool, messenger: Option<Family>) -> Self {
         Self {
             proxies,
-            messenger: proxies && messenger,
+            messenger: messenger.filter(|_| proxies),
             request: None,
             hello: None,
             inner: false,
@@ -2231,8 +2230,9 @@ impl Sniff {
 
     fn read_start(&mut self, bytes: &[u8], found: &mut Vec<Found>) {
         // A stream that starts as TLS is read for its hello alone, as before W8; any other, in a buffer that
-        // never moves and is zeroed, for a request and a shape. A messenger's start is TLS's by its second byte too:
-        // Telegram's header is random, and one in 256 begins with 22. Its first byte alone waits for the next.
+        // never moves and is zeroed, for a request and a shape. Telegram's start is TLS's by its second and third byte too, a
+        // record's version, 3 and 0 to 4: its header is random, and one in 256 begins with 22. A first byte or two alone
+        // wait here for the next, and go on to the server as they came.
         let held = self.request.as_ref().map_or(0, |r| r.len());
         let at = |i: usize| {
             self.request
@@ -2241,7 +2241,8 @@ impl Sniff {
                 .or_else(|| bytes.get(i.checked_sub(held)?))
                 .copied()
         };
-        if at(0) == Some(22) && (!self.messenger || at(1) == Some(3)) {
+        let version = || at(1) == Some(3) && at(2).is_some_and(|minor| minor <= 4);
+        if at(0) == Some(22) && (self.messenger != Some(Family::Telegram) || version()) {
             self.start = false;
             self.hello = Some(Vec::new());
             self.inner = false;
@@ -2265,20 +2266,14 @@ impl Sniff {
         let used = bytes.len().min(room);
         request.extend_from_slice(&bytes[..used]);
         let declared = proxies::declared(request);
-        // A messenger's shape: found, none, or not known yet.
-        let shape = if self.messenger {
-            match (
-                proxies::whatsapp_header(request),
-                proxies::obfuscated2(request),
-            ) {
-                (Some(true), _) => Ok(Some(Shape::WhatsApp)),
-                (_, Some(true)) => Ok(Some(Shape::Obfuscated)),
-                (Some(false), Some(false)) => Ok(None),
-                _ => Err(()),
-            }
-        } else {
-            Ok(None)
+        // A messenger's shape: found, none, or not known yet. Each is asked for its own alone, since a random header of
+        // Telegram's may begin as WhatsApp's does. Signal's proxy is TLS and has none.
+        let (is_it, shape) = match self.messenger {
+            Some(Family::Telegram) => (proxies::obfuscated2(request), Shape::Obfuscated),
+            Some(Family::WhatsApp) => (proxies::whatsapp_header(request), Shape::WhatsApp),
+            Some(Family::Signal) | None => (Some(false), Shape::Obfuscated),
         };
+        let shape = is_it.map(|is_it| is_it.then_some(shape)).ok_or(());
         match (declared, shape) {
             (Declared::Request(r), _) => {
                 // The inner stream's start is read for its hello, from the bytes after the request: those
@@ -2640,8 +2635,7 @@ mod tests {
         reads: &[&[u8]],
         reply: &[u8],
     ) {
-        let messenger = shared.family(opened.uid).is_some();
-        let mut sniff = Sniff::new(opened.sniffs, messenger);
+        let mut sniff = Sniff::new(opened.sniffs, shared.family(opened.uid));
         let handshake = Mutex::new(Handshake::default());
         for read in reads {
             for found in sniff.feed(read) {
@@ -3021,7 +3015,7 @@ mod tests {
         learn(&shared, "203.0.113.5", "proxy.example.net");
         let (opened, bytes) = open(&shared, UID, at([203, 0, 113, 5], 1080));
         let reads = socks5_reads();
-        let mut sniff = Sniff::new(true, false);
+        let mut sniff = Sniff::new(true, None);
         let handshake = Mutex::new(Handshake::default());
         for read in &reads[..3] {
             for found in sniff.feed(read) {
@@ -3067,7 +3061,7 @@ mod tests {
         let (shared, clock) = engine_at(false);
         learn(&shared, "203.0.113.5", "proxy.example.net");
         let (opened, bytes) = open(&shared, UID, at([203, 0, 113, 5], 1080));
-        let mut sniff = Sniff::new(true, false);
+        let mut sniff = Sniff::new(true, None);
         let handshake = Mutex::new(Handshake::default());
         for read in &socks5_reads() {
             for found in sniff.feed(read) {
@@ -3633,52 +3627,96 @@ mod tests {
         assert!(live(&shared, later.id).proxy.is_some(), "its window passed");
     }
 
+    /// Whether Telegram's flow that sends `pieces` is read as its proxy's, and the cover it is named by, if any.
+    fn telegrams_start(pieces: &[&[u8]]) -> (Option<Kind>, Option<String>) {
+        let shared = engine(true);
+        telegram(&shared);
+        // The network part sees Telegram's lookups, as in `a_fake_tls_cover_never_names_telegrams_flow`.
+        looked_up(&shared, UID, "web.example.org", [93, 184, 216, 99]);
+        let (flow, bytes) = open(&shared, UID, at([93, 184, 216, 34], 443));
+        relay(&shared, flow, &bytes, pieces);
+        let named = live(&shared, flow.id).proxy;
+        (named.as_ref().map(|n| n.kind), named.and_then(|n| n.cover))
+    }
+
+    /// `bytes` whole, and in pieces that end after the first, the second and the third byte, and one byte at a time.
+    fn in_pieces(bytes: &[u8]) -> Vec<Vec<&[u8]>> {
+        let mut all = vec![vec![bytes], bytes.chunks(1).collect()];
+        all.extend((1..=3).map(|at| vec![&bytes[..at], &bytes[at..]]));
+        all
+    }
+
     /// One header in 256 begins with the byte that begins a TLS record, 0x16, which Telegram's rules allow where the version
     /// does not follow (CI run 51708038137, Android 14: a flow whose header the engine did not read). It is told from TLS by
-    /// its second byte, also where the first comes alone; a TLS start is still read for its hello.
+    /// its second byte and its third, a version there is, also where they come alone; a TLS start of each such version is
+    /// still read for its hello.
     #[test]
     fn telegrams_obfuscated_start_that_begins_as_a_tls_record_does_is_its_proxy() {
         let mut header = obfuscated();
         header[0] = 0x16;
         assert_ne!(header[1], 0x03);
-        for pieces in [
-            vec![&header[..]],
-            vec![&header[..1], &header[1..]],
-            vec![&header[..2], &header[2..]],
+        for pieces in in_pieces(&header) {
+            assert_eq!(telegrams_start(&pieces).0, Some(Kind::MtProto));
+        }
+        header[1] = 0x03;
+        for minor in 0..=u8::MAX {
+            header[2] = minor;
+            // The header stays a random one by the rules, whatever this byte.
+            assert_eq!(proxies::obfuscated2(&header), Some(true));
+            let told = (minor > 4).then_some(Kind::MtProto);
+            for pieces in in_pieces(&header) {
+                let count = pieces.len();
+                assert_eq!(telegrams_start(&pieces).0, told, "{minor}, {count} pieces");
+            }
+        }
+        let mut hello = crate::tls::tests::hello("www.google.com", 1000);
+        for minor in 0..=4 {
+            hello[2] = minor;
+            for pieces in in_pieces(&hello) {
+                let (_, cover) = telegrams_start(&pieces);
+                assert_eq!(cover.as_deref(), Some("www.google.com"), "{minor}");
+            }
+        }
+    }
+
+    /// Telegram's header is random, and one in 65,536 begins with `WA` as WhatsApp's clear one does, and one in four billion with
+    /// that one's other start. Whose flow it is, is known: each messenger's start is asked for its own proxy's shape alone.
+    #[test]
+    fn each_messengers_start_is_read_for_its_own_proxys_shape_alone() {
+        for start in [&b"WA"[..], b"ED\x00\x01"] {
+            let mut header = obfuscated();
+            header[..start.len()].copy_from_slice(start);
+            for pieces in in_pieces(&header) {
+                assert_eq!(telegrams_start(&pieces).0, Some(Kind::MtProto));
+            }
+        }
+        for (family, header, shape) in [
+            (Family::Telegram, &obfuscated()[..], true),
+            (Family::Telegram, b"WA\x06\x03\x00\x00\x24", false),
+            (Family::WhatsApp, b"WA\x06\x03\x00\x00\x24", true),
+            (Family::WhatsApp, &obfuscated(), false),
+            (Family::Signal, b"WA\x06\x03\x00\x00\x24", false),
+            (Family::Signal, &obfuscated(), false),
         ] {
-            let shared = engine(true);
-            telegram(&shared);
-            let (proxy, bytes) = open(&shared, UID, at([93, 184, 216, 34], 443));
-            relay(&shared, proxy, &bytes, &pieces);
-            let named = live(&shared, proxy.id).proxy;
-            assert_eq!(
-                named.map(|n| n.kind),
-                Some(Kind::MtProto),
-                "{} pieces, the first of {}",
-                pieces.len(),
-                pieces[0].len()
-            );
+            let mut sniff = Sniff::new(true, Some(family));
+            let found = sniff.feed(header);
+            let found = found.iter().any(|f| matches!(f, Found::Shape(_)));
+            assert_eq!(found, shape, "{family:?}");
         }
-        // A TLS start keeps its reading, whole and with its first byte alone: its hello's name is the cover of a proxy that looks like TLS.
+    }
+
+    /// A TLS start but Telegram's is TLS's by its first byte alone, which waits for no other.
+    #[test]
+    fn a_tls_start_but_telegrams_is_read_from_its_first_byte() {
         let hello = crate::tls::tests::hello("www.google.com", 1000);
-        for pieces in [vec![&hello[..]], vec![&hello[..1], &hello[1..]]] {
-            let shared = engine(true);
-            telegram(&shared);
-            // The network part sees Telegram's lookups, as in `a_fake_tls_cover_never_names_telegrams_flow`.
-            looked_up(&shared, UID, "web.example.org", [93, 184, 216, 99]);
-            let (flow, bytes) = open(&shared, UID, at([93, 184, 216, 34], 443));
-            relay(&shared, flow, &bytes, &pieces);
-            let named = live(&shared, flow.id).proxy;
-            assert_eq!(
-                named.and_then(|n| n.cover).as_deref(),
-                Some("www.google.com"),
-                "{} pieces",
-                pieces.len()
-            );
-        }
-        // Another app's start is TLS's by its first byte, as before: that byte alone is not held back.
-        for proxies in [true, false] {
-            let mut other = Sniff::new(proxies, false);
+        // Another app's start is TLS's by its first byte, and so is that of a messenger whose own is no random one.
+        for (proxies, messenger) in [
+            (true, None),
+            (false, None),
+            (true, Some(Family::WhatsApp)),
+            (true, Some(Family::Signal)),
+        ] {
+            let mut other = Sniff::new(proxies, messenger);
             assert!(other.feed(&hello[..1]).is_empty());
             assert!(other.request.is_none() && other.hello.is_some());
             assert!(
@@ -4038,7 +4076,7 @@ mod tests {
     fn a_request_and_the_inner_hello_in_one_read_are_both_read() {
         let mut bytes = b"CONNECT example.org:443 HTTP/1.1\r\n\r\n".to_vec();
         bytes.extend_from_slice(&crate::tls::tests::hello("inner.example", 1000));
-        let found = Sniff::new(true, false).feed(&bytes);
+        let found = Sniff::new(true, None).feed(&bytes);
         assert!(
             matches!(&found[..], [Found::Request(_), Found::Hello(h, true)] if h.name == "inner.example")
         );
@@ -4088,7 +4126,7 @@ mod tests {
                     "placed under the proxy's name: {before:?}"
                 );
                 // The rest of the handshake, in the same flow's sniff: a new one reads it from the start.
-                let mut sniff = Sniff::new(true, false);
+                let mut sniff = Sniff::new(true, None);
                 for read in &reads {
                     for found in sniff.feed(read) {
                         if let Found::Request(request) = found {
@@ -4128,7 +4166,7 @@ mod tests {
 
     #[test]
     fn a_proxy_request_split_across_reads_and_past_the_bound_is_read_whole() {
-        let mut sniff = Sniff::new(true, false);
+        let mut sniff = Sniff::new(true, None);
         let mut request = b"CONNECT example.org:443 HTTP/1.1\r\n".to_vec();
         request.extend_from_slice(b"X-Pad: ");
         request.resize(proxies::MAX_REQUEST - 100, b'a');
@@ -4144,11 +4182,11 @@ mod tests {
         );
         assert!(sniff.done());
         // Past the bound with no request, nothing more is read.
-        let mut long = Sniff::new(true, false);
+        let mut long = Sniff::new(true, None);
         assert!(long.feed(&vec![b'A'; proxies::MAX_REQUEST + 10]).is_empty());
         assert!(long.done());
         // A stream that starts as TLS is read for its hello alone, as before.
-        let mut tls = Sniff::new(true, true);
+        let mut tls = Sniff::new(true, Some(Family::Telegram));
         assert!(
             matches!(&tls.feed(&hello)[..], [Found::Hello(h, false)] if h.name == "inner.example")
         );
@@ -4411,24 +4449,24 @@ mod tests {
     /// round's S-m6).
     #[test]
     fn only_a_stream_that_starts_as_tls_is_copied() {
-        let mut tool = Sniff::new(false, false);
+        let mut tool = Sniff::new(false, None);
         for read in socks5_reads() {
             tool.feed(&read);
         }
         assert_eq!(tool.copied, 0);
         assert!(tool.done());
-        let mut inner = Sniff::new(true, false);
+        let mut inner = Sniff::new(true, None);
         let mut bytes = b"CONNECT example.org:80 HTTP/1.1\r\n\r\n".to_vec();
         bytes.extend_from_slice(b"GET / HTTP/1.1\r\nAuthorization: Basic aHVudGVy\r\n\r\n");
         inner.feed(&bytes);
         inner.feed(b"more");
         assert_eq!(inner.copied, 0);
         // The request alone in one read, the inner stream's first bytes in the next.
-        let mut later = Sniff::new(true, false);
+        let mut later = Sniff::new(true, None);
         later.feed(b"CONNECT example.org:80 HTTP/1.1\r\n\r\n");
         later.feed(b"GET / HTTP/1.1\r\nAuthorization: Basic aHVudGVy\r\n\r\n");
         assert_eq!(later.copied, 0);
-        let mut tls = Sniff::new(false, false);
+        let mut tls = Sniff::new(false, None);
         let hello = crate::tls::tests::hello("example.com", 1000);
         assert!(matches!(&tls.feed(&hello)[..], [Found::Hello(..)]));
         assert_eq!(tls.copied, hello.len());
@@ -4547,7 +4585,7 @@ mod tests {
             bytes.up(&shared, 40, 80);
             cut_and_tell(&shared, &clock);
             let request: &[u8] = b"GET http://example.org/a HTTP/1.1\r\n\r\n";
-            let mut sniff = Sniff::new(true, false);
+            let mut sniff = Sniff::new(true, None);
             let handshake = Mutex::new(Handshake::default());
             for found in sniff.feed(request) {
                 shared.found(opened, found, &handshake);
@@ -5073,7 +5111,7 @@ mod tests {
         with_trackers(&shared);
         learn(&shared, "203.0.113.5", "proxy.example.net");
         let (opened, bytes) = open(&shared, UID, at([203, 0, 113, 5], 1080));
-        let mut sniff = Sniff::new(true, false);
+        let mut sniff = Sniff::new(true, None);
         let handshake = Mutex::new(Handshake::default());
         let reads = socks5_reads();
         for read in &reads[..3] {
@@ -5114,7 +5152,7 @@ mod tests {
         let (shared, clock) = engine_at(true);
         learn(&shared, "203.0.113.5", "proxy.example.net");
         let (opened, bytes) = open(&shared, UID, at([203, 0, 113, 5], 1080));
-        let mut sniff = Sniff::new(true, false);
+        let mut sniff = Sniff::new(true, None);
         let handshake = Mutex::new(Handshake::default());
         for read in &socks5_reads() {
             for found in sniff.feed(read) {
@@ -5298,7 +5336,7 @@ mod tests {
         with_trackers(&shared);
         learn(&shared, "203.0.113.5", "proxy.example.net");
         let (opened, bytes) = open(&shared, UID, at([203, 0, 113, 5], 1080));
-        let mut sniff = Sniff::new(true, false);
+        let mut sniff = Sniff::new(true, None);
         let handshake = Mutex::new(Handshake::default());
         let reads = socks5_reads();
         for read in &reads[..3] {
@@ -5583,7 +5621,7 @@ mod tests {
         for cut in 1..reply.len() {
             let shared = engine(false);
             let (control, _) = open(&shared, UID, server);
-            let mut sniff = Sniff::new(true, false);
+            let mut sniff = Sniff::new(true, None);
             let handshake = Mutex::new(Handshake::default());
             for read in [&[5, 1, 0][..], &[5, 3, 0, 1, 0, 0, 0, 0, 0, 0]] {
                 for found in sniff.feed(read) {
