@@ -49,6 +49,7 @@ import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.dns.DnsCatalogue
 import org.visadahyu.datapavan.network.dns.DnsSettings
 import org.visadahyu.datapavan.network.dns.DnsStatus
+import org.visadahyu.datapavan.network.dns.OnlyOdoh
 import org.visadahyu.datapavan.text.inAppLanguage
 
 /** What the network screen shows of the names of apps that go directly (W8, part 1). */
@@ -67,6 +68,13 @@ internal data class DnsView(
     val catalogue: DnsCatalogue?,
     /** The last check of the user's own resolver, while the screen shows it. */
     val probe: Probe?,
+    /** "Only Oblivious DoH", as the engine has it while one runs, else as it is set. */
+    val onlyOdoh: Boolean = false,
+    /** What is said of it now, and when the user's pause of it ends, on the wall clock. */
+    val says: OnlyOdoh.Says = OnlyOdoh.Says(),
+    val pausedUntil: Long? = null,
+    /** The user chose a resolver of their own a moment ago, which turned it off. */
+    val onlyOdohWentOff: Boolean = false,
 ) {
     /** The check of the user's own resolver before the network part saves it (review R-M1). */
     sealed interface Probe {
@@ -87,6 +95,19 @@ internal class DnsActions(
     val onOnly: (Boolean) -> Unit,
     val onNotify: (Boolean) -> Unit,
     val onPairs: (String) -> Unit,
+    val onOnlyOdoh: (Boolean) -> Unit = {},
+    /** Pauses "Only Oblivious DoH", or ends the pause. */
+    val onPause: (Boolean) -> Unit = {},
+)
+
+/** What else the names' section needs to know for "Only Oblivious DoH". */
+internal data class DnsAround(
+    /** A tool or a WireGuard configuration is in use, whose server may be known by its name alone. */
+    val servers: Boolean = false,
+    /** Android 10 is no longer asked whose a connection is, and every one goes through the tool (ADR 0066, decision 5). */
+    val stoppedTool: Boolean = false,
+    /** ADR 0047's profile, under which the switch leaves "Notify me" as it is. */
+    val profile: Boolean = false,
 )
 
 /**
@@ -94,10 +115,11 @@ internal class DnsActions(
  * while it lasts, when Android's strict Private DNS takes them past the network part (that note alone then), the user's
  * choice of resolver with each service's card and what happens if it fails, "only this resolver", the strict setting
  * with what it costs and what it cannot cover, the network's own domains, the ODoH pairs, and the fallback's
- * notification. Nothing of the names themselves is shown or kept.
+ * notification; and "Only Oblivious DoH", with the way back while names have no answer. Nothing of the names themselves is
+ * shown or kept.
  */
 @Composable
-internal fun DnsSection(view: DnsView, privateDns: PrivateDns?, actions: DnsActions) {
+internal fun DnsSection(view: DnsView, privateDns: PrivateDns?, actions: DnsActions, around: DnsAround = DnsAround()) {
     val bidi = BidiFormatter.getInstance()
     val catalogue = view.catalogue
     // Opened to type a resolver of the user's own: that row is the one selected meanwhile (review R-m6).
@@ -120,15 +142,25 @@ internal fun DnsSection(view: DnsView, privateDns: PrivateDns?, actions: DnsActi
             )
             AndroidLabelsNote("private_dns", "private_dns_off", "private_dns_automatic")
             Text(stringResource(R.string.private_dns_still_named), style = MaterialTheme.typography.bodyMedium)
+            if (view.onlyOdoh) {
+                Text(
+                    stringResource(R.string.dns_only_odoh_private_dns, bidi.unicodeWrap(privateDns.host)),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+            }
+            OnlyOdohLine(view.says, view.pausedUntil, actions.onPause)
         } else if (view.running) {
-            Now(view, catalogue)
+            OnlyOdohLine(view.says, view.pausedUntil, actions.onPause)
+            // While names have no answer the line above says it all.
+            if (view.status?.failingSeconds == null || view.says.line == OnlyOdoh.Line.NONE) Now(view, catalogue)
         }
         Text(stringResource(R.string.dns_choice), style = MaterialTheme.typography.bodyMedium)
         Column(Modifier.selectableGroup()) {
             Choice(
                 selected = view.choice == DnsSettings.Choice.Odoh && !typing,
                 label = stringResource(R.string.dns_odoh),
-                detail = stringResource(R.string.dns_odoh_detail),
+                // With the switch on no other operator is asked, but in its pause.
+                detail = stringResource(if (view.onlyOdoh && view.pausedUntil == null) R.string.dns_odoh_detail_only else R.string.dns_odoh_detail),
             ) {
                 typing = false
                 actions.onChoice(DnsSettings.Choice.Odoh)
@@ -139,12 +171,22 @@ internal fun DnsSection(view: DnsView, privateDns: PrivateDns?, actions: DnsActi
             }
             Custom(view, typing, actions) { typing = it }
         }
+        if (view.onlyOdohWentOff && view.choice != DnsSettings.Choice.Odoh) {
+            Text(
+                stringResource(R.string.dns_only_odoh_went_off),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("dns-only-odoh-went-off"),
+            )
+        }
         if (view.choice != DnsSettings.Choice.Odoh) {
             Toggle(stringResource(R.string.dns_only), view.only, actions.onOnly)
             Text(stringResource(R.string.dns_only_cost), style = MaterialTheme.typography.bodyMedium)
+        } else {
+            OnlyOdohRow(view, around, actions)
         }
-        Toggle(stringResource(R.string.dns_strict), view.strict, actions.onStrict)
-        Text(stringResource(R.string.dns_strict_cost), style = MaterialTheme.typography.bodyMedium)
+        // Strict is a part of the switch while that is on; what the user set here comes back once it is off.
+        Toggle(stringResource(R.string.dns_strict), view.strict || view.onlyOdoh, actions.onStrict, enabled = !view.onlyOdoh)
+        Text(stringResource(if (view.onlyOdoh) R.string.dns_strict_part else R.string.dns_strict_cost), style = MaterialTheme.typography.bodyMedium)
         Text(stringResource(R.string.dns_local_names), style = MaterialTheme.typography.bodyMedium)
         val search = view.status?.search.orEmpty()
         if (view.running && search.isNotEmpty()) {
@@ -156,7 +198,8 @@ internal fun DnsSection(view: DnsView, privateDns: PrivateDns?, actions: DnsActi
         // Android's own name for its always-on switch (ADR 0054).
         Text(stringResource(R.string.dns_strict_limits_quoted, quotedLabel("always_on_vpn")), style = MaterialTheme.typography.bodyMedium)
         AndroidLabelsNote("always_on_vpn")
-        Toggle(stringResource(R.string.dns_notify), view.notify, actions.onNotify)
+        Text(stringResource(R.string.dns_own_server), style = MaterialTheme.typography.bodyMedium)
+        Toggle(stringResource(if (view.onlyOdoh) R.string.dns_notify_no_answer else R.string.dns_notify), view.notify, actions.onNotify)
         if (view.notifyRefused) {
             Text(
                 stringResource(R.string.dns_notify_refused),
@@ -168,6 +211,64 @@ internal fun DnsSection(view: DnsView, privateDns: PrivateDns?, actions: DnsActi
         if (catalogue != null && view.choice == DnsSettings.Choice.Odoh) Pairs(view, catalogue, actions)
         Text(stringResource(R.string.dns_not_kept), style = MaterialTheme.typography.bodyMedium)
     }
+}
+
+/**
+ * What is said of "Only Oblivious DoH" now ([OnlyOdoh.says]) and the one tap under it, in the names' section and above the apps
+ * in "Now": that names have no answer, with the pause and what it lets through, or the pause with when it ends, as a time, and
+ * the way to end it.
+ */
+@Composable
+internal fun OnlyOdohLine(says: OnlyOdoh.Says, until: Long?, onPause: (Boolean) -> Unit) {
+    val context = LocalContext.current
+    val end = until?.let { whenText(context, it) }.orEmpty()
+    val text = when (says.line) {
+        OnlyOdoh.Line.NONE -> null
+        OnlyOdoh.Line.FAILING -> stringResource(R.string.dns_only_odoh_failing)
+        OnlyOdoh.Line.PAUSED -> stringResource(R.string.dns_only_odoh_paused, end)
+        OnlyOdoh.Line.PAUSED_FAILING -> stringResource(R.string.dns_only_odoh_paused_failing, end)
+    }
+    if (text != null) {
+        Text(
+            text,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (says.line == OnlyOdoh.Line.PAUSED) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.error,
+            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }.testTag("dns-only-odoh-line"),
+        )
+    }
+    when (says.button) {
+        OnlyOdoh.Button.NONE -> Unit
+        OnlyOdoh.Button.PAUSE -> PauseOnlyOdoh { onPause(true) }
+        OnlyOdoh.Button.END -> OutlinedButton(onClick = { onPause(false) }, modifier = Modifier.testTag("dns-only-odoh-end")) {
+            Text(stringResource(R.string.dns_only_odoh_end))
+        }
+    }
+}
+
+/** The way back while a name has no answer, with what it lets through, in the names' section, in "Now" and in a configuration's row. */
+@Composable
+internal fun PauseOnlyOdoh(onPause: () -> Unit) {
+    OutlinedButton(onClick = onPause, modifier = Modifier.testTag("dns-only-odoh-pause")) { Text(stringResource(R.string.dns_only_odoh_pause)) }
+    Text(stringResource(R.string.dns_only_odoh_pause_does), style = MaterialTheme.typography.bodyMedium)
+}
+
+/**
+ * The switch, under the choice Oblivious DoH alone, with what it does and what it costs: also for the names of the tool's and the
+ * configurations' servers where one is in use ([DnsAround.servers]). Once Android 10 is no longer asked and every connection goes
+ * through the tool, neither holds, and what the stop says stands in their place (ADR 0066).
+ */
+@Composable
+private fun OnlyOdohRow(view: DnsView, around: DnsAround, actions: DnsActions) {
+    Toggle(stringResource(R.string.dns_only_odoh), view.onlyOdoh, actions.onOnlyOdoh, tag = "dns-only-odoh")
+    val said = buildList {
+        add(R.string.dns_only_odoh_does)
+        when {
+            around.stoppedTool -> add(R.string.owners_stopped_tool)
+            around.servers -> add(R.string.dns_only_odoh_servers)
+        }
+        if (!around.profile) add(R.string.dns_only_odoh_notifies)
+    }
+    for (words in said) Text(stringResource(words), style = MaterialTheme.typography.bodyMedium)
 }
 
 /**
@@ -227,16 +328,17 @@ private fun party(parties: Map<String, DnsCatalogue.Party>?, id: String?): Strin
 }
 
 @Composable
-private fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit) {
+private fun Toggle(label: String, on: Boolean, onChange: (Boolean) -> Unit, enabled: Boolean = true, tag: String? = null) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .toggleable(value = on, role = Role.Switch, onValueChange = onChange)
-            .padding(vertical = 4.dp),
+            .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+            .padding(vertical = 4.dp)
+            .then(if (tag != null) Modifier.testTag(tag) else Modifier),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-        Switch(checked = on, onCheckedChange = null)
+        Switch(checked = on, onCheckedChange = null, enabled = enabled)
     }
 }
 

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The words of "Only Oblivious DoH" (ADR 0042, point 5 of its decision): the switch in the names' section with what it does and
+    costs, what is said while names have no answer, its pause, their notifications, a WireGuard configuration whose server's name
+    has no answer, and the lines where Android names no app for a lookup (ADR 0058). In English only until ADR 0030's next round
+    translates them into the seven other languages; the words then move into strings.xml. Until then the plain-language gate holds
+    this file (scripts/check.sh), and lint's check for missing translations is lifted for it alone. A release needs it gone
+    (docs/RELEASE.md, "Strings").
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- The switch, under the choice "Oblivious DoH", and what it does. Other strings here quote its label. -->
+    <string name="dns_only_odoh">Only Oblivious DoH</string>
+    <string name="dns_only_odoh_does">Names that apps going directly look up then go by Oblivious DoH, or get no answer. One operator sees your address, another the names. The second also sees your address when Datapavan fetches its key, without a name, and could guess which names are yours. Where the relays are blocked and no tool of yours carries them, those apps cannot look up names, and most do not work.</string>
+    <!-- Shown where a tool or a WireGuard configuration is in use. "Pause": dns_only_odoh_pause, below. -->
+    <string name="dns_only_odoh_servers">This holds for the names of your tool\'s and your WireGuard servers too. Where the relays are blocked, a tool or a tunnel that knows its server only by name cannot connect until you pause this. You pause it again on each such network.</string>
+    <!-- "Notify me": the first words of dns_notify and dns_notify_no_answer. -->
+    <string name="dns_only_odoh_notifies">It also turns on \"Notify me\" below. When you turn this off, Datapavan puts that back as it was.</string>
+    <!-- The choice's own line while the switch is on, in place of dns_odoh_detail: nothing else is asked then. -->
+    <string name="dns_odoh_detail_only">Two operators in different countries each see half: one sees your address, the other sees the names.</string>
+    <!-- Under "Strict", which cannot be turned then. -->
+    <string name="dns_strict_part">On, as a part of \"Only Oblivious DoH\".</string>
+    <!-- Under what strict does not cover: such an app's lookups go where it sends them. -->
+    <string name="dns_own_server">Some apps ask a DNS server of their own, with encryption or without it. Datapavan does not change that.</string>
+    <!-- After the user chose another resolver. -->
+    <string name="dns_only_odoh_went_off">\"Only Oblivious DoH\" is off now. The resolver you chose sees both your address and the names.</string>
+    <!-- Under Android's Private DNS set to a provider: %1$s is its host name. -->
+    <string name="dns_only_odoh_private_dns">For apps\' names, \"Only Oblivious DoH\" does nothing meanwhile: %1$s sees both your address and the names.</string>
+    <string name="dns_notify_no_answer">Notify me while names get no answer</string>
+
+    <!-- While names have no answer: the first line of the section, and above the apps in "Now", with the button under it. -->
+    <string name="dns_only_odoh_failing">Oblivious DoH does not answer on this network. \"Only Oblivious DoH\" is on, so apps that go directly cannot look up names until it does. Datapavan keeps trying.</string>
+    <string name="dns_only_odoh_pause">Use other encrypted ways for one hour</string>
+    <string name="dns_only_odoh_pause_does">Names then go to other operators, still encrypted, and each of them sees both your address and the names. That ends after an hour, or sooner: once Oblivious DoH answers again, or when the network changes.</string>
+    <!-- While it is paused. %1$s: when the pause ends, as the phone writes the time. -->
+    <string name="dns_only_odoh_paused">\"Only Oblivious DoH\" is paused until %1$s. Names may go to other operators, still encrypted, and each of them sees both your address and the names. The pause ends sooner once Oblivious DoH answers again, or when the network changes.</string>
+    <string name="dns_only_odoh_paused_failing">\"Only Oblivious DoH\" is paused until %1$s, but no other encrypted way answers on this network either. Apps that go directly cannot look up names until one does.</string>
+    <!-- The button, on the screens and in the notification. -->
+    <string name="dns_only_odoh_end">End the pause</string>
+
+    <!-- The two notifications and their channel. They name no setting: anyone who holds the unlocked phone reads them. A locked
+         screen shows the title alone. -->
+    <string name="dns_names_channel">How names are looked up</string>
+    <string name="dns_no_answer_title">Apps cannot look up names</string>
+    <string name="dns_no_answer_text">Names get no answer on this network. Open Datapavan to see what you can do.</string>
+    <string name="dns_paused_title">Names go to other operators for now</string>
+    <!-- %1$s: when it ends, as the phone writes the time. -->
+    <string name="dns_paused_text">Until %1$s, names go encrypted to operators that see both your address and the names. It may end sooner by itself.</string>
+
+    <!-- A WireGuard configuration whose server is known by its name alone, which has no answer; the second with the switch on, above
+         the button dns_only_odoh_pause. -->
+    <string name="tunnel_state_name_unanswered">The name of its server gets no answer. Its apps wait, and nothing of theirs goes out directly.</string>
+    <string name="tunnel_state_name_only_odoh">\"Only Oblivious DoH\" is on, so Datapavan asks no one else for that name.</string>
+
+    <!-- In place of the unnamed_lookups lines while the switch is on: on Android 10, and on a newer phone whose resolver names no app
+         either; then in the pause; then where a tunnel carries apps. -->
+    <string name="unnamed_lookups_only_odoh_android_10">Android 10 does not say which app a lookup is for, so every app\'s lookups go by Oblivious DoH or get no answer. Names on this network, such as a printer\'s, still go to the network.</string>
+    <string name="unnamed_lookups_only_odoh_this_phone">Android on this phone does not say which app a lookup is for, so every app\'s lookups go by Oblivious DoH or get no answer. Names on this network, such as a printer\'s, still go to the network.</string>
+    <string name="unnamed_lookups_only_odoh_paused">While that is paused, they may go by the other encrypted ways too.</string>
+    <string name="unnamed_lookups_only_odoh_tunnel">That holds for the apps in your tunnel too. A name that only the tunnel\'s own server knows is not found. Where the relays are blocked, the apps in your tunnel cannot look up names either, though the tunnel works.</string>
+</resources>

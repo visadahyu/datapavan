@@ -9,7 +9,7 @@ import org.visadahyu.datapavan.network.owner.OwnerStages.Line
 /** The words of Android 10's restart (ADR 0066), held to ADR 0025's list and to what each line says. */
 class OwnerWordsTest {
     private val strings = Regex("<string name=\"(owners_[a-z_]+)\">(.*?)</string>")
-        .findAll(File("src/main/res/values/strings_untranslated.xml").takeIf(File::isFile)?.readText() ?: File("src/main/res/values/strings.xml").readText())
+        .findAll(listOf("strings.xml", "strings_untranslated.xml").map { File("src/main/res/values/$it") }.filter(File::isFile).joinToString("\n") { it.readText() })
         .associate { it.groupValues[1] to it.groupValues[2].replace("\\'", "'").replace("\\\"", "\"") }
 
     private fun said(line: Line) = strings.getValue("owners_${line.name.lowercase()}")

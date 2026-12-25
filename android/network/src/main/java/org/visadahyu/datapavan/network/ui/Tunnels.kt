@@ -158,6 +158,12 @@ internal fun shownName(name: TunnelStore.Name?): String = when (name) {
 }
 
 /**
+ * How a configuration's server is looked up, where it is known by its name: with "Only Oblivious DoH" on and not paused nobody
+ * else is asked for it ([asksNoOther]), and its row offers the pause ([onPause]).
+ */
+internal class TunnelNames(val asksNoOther: Boolean = false, val onPause: () -> Unit = {})
+
+/**
  * The WireGuard configurations (W7, part 2; ADR 0035): each with its state, kept fresh while the screen shows,
  * its apps, the default and "Local network directly", and the three ways to add one, with the line that a
  * picture holds the key. Names keep their own direction; nothing here shows a key, and the server's address is
@@ -172,6 +178,7 @@ internal fun TunnelsSection(
     logSwitch: BringIntoViewRequester? = null,
     /** How many apps the user chose to log one by one (the proxy record's unit C), for the switch's note. */
     chosen: Int = 0,
+    onlyOdoh: TunnelNames = TunnelNames(),
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.semantics { testTagsAsResourceId = true }) {
         Text(
@@ -193,7 +200,7 @@ internal fun TunnelsSection(
         }?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
         if (view.configurations.isEmpty()) Text(stringResource(R.string.tunnels_none), style = MaterialTheme.typography.bodyMedium)
         view.configurations.forEachIndexed { index, configuration ->
-            ConfigurationCard(configuration, isDefault = index == 0, several = view.configurations.size > 1, actions = actions)
+            ConfigurationCard(configuration, isDefault = index == 0, several = view.configurations.size > 1, actions = actions, onlyOdoh = onlyOdoh)
         }
         view.defaultNote?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("tunnels-default-note")) }
         val waiting = view.waiting(leftOut).size
@@ -266,7 +273,13 @@ private fun LostCard(actions: TunnelActions) {
 }
 
 @Composable
-private fun ConfigurationCard(configuration: ConfigurationView, isDefault: Boolean, several: Boolean, actions: TunnelActions) {
+private fun ConfigurationCard(
+    configuration: ConfigurationView,
+    isDefault: Boolean,
+    several: Boolean,
+    actions: TunnelActions,
+    onlyOdoh: TunnelNames,
+) {
     var renaming by rememberSaveable(configuration.slot) { mutableStateOf(false) }
     var removing by rememberSaveable(configuration.slot) { mutableStateOf(false) }
     val name = shownName(configuration.name)
@@ -281,7 +294,7 @@ private fun ConfigurationCard(configuration: ConfigurationView, isDefault: Boole
                 stringResource(kindWords(kind)),
                 style = MaterialTheme.typography.bodyMedium,
                 color = when (kind) {
-                    TunnelStates.Kind.NOT_ANSWERING, TunnelStates.Kind.LOST, TunnelStates.Kind.LOCKED, TunnelStates.Kind.UNAVAILABLE,
+                    TunnelStates.Kind.NOT_ANSWERING, TunnelStates.Kind.NAME_UNANSWERED, TunnelStates.Kind.LOST, TunnelStates.Kind.LOCKED, TunnelStates.Kind.UNAVAILABLE,
                     TunnelStates.Kind.MISSING,
                     -> MaterialTheme.colorScheme.error
                     else -> MaterialTheme.colorScheme.onSurface
@@ -290,6 +303,10 @@ private fun ConfigurationCard(configuration: ConfigurationView, isDefault: Boole
             )
             (configuration.shown as? TunnelStates.Shown.Connected)?.let { connected ->
                 Text(handshakeWords(connected.seconds), style = MaterialTheme.typography.bodyMedium)
+            }
+            if (kind == TunnelStates.Kind.NAME_UNANSWERED && onlyOdoh.asksNoOther) {
+                Text(stringResource(R.string.tunnel_state_name_only_odoh), style = MaterialTheme.typography.bodyMedium)
+                PauseOnlyOdoh(onlyOdoh.onPause)
             }
             if (configuration.plainDns) Text(stringResource(R.string.tunnel_state_plain_dns), style = MaterialTheme.typography.bodyMedium)
             Text(
@@ -379,6 +396,7 @@ internal fun kindWords(kind: TunnelStates.Kind): Int = when (kind) {
     TunnelStates.Kind.OFF -> R.string.tunnel_state_off
     TunnelStates.Kind.IDLE -> R.string.tunnel_state_idle
     TunnelStates.Kind.NOT_ANSWERING -> R.string.tunnel_state_not_answering
+    TunnelStates.Kind.NAME_UNANSWERED -> R.string.tunnel_state_name_unanswered
     TunnelStates.Kind.MISSING -> R.string.tunnel_state_missing
     TunnelStates.Kind.LOCKED -> R.string.tunnel_state_locked
     TunnelStates.Kind.UNAVAILABLE -> R.string.tunnel_state_unavailable

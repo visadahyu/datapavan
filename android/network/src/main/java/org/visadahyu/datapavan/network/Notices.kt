@@ -40,6 +40,19 @@ internal object Notices {
         DNS_FALLBACK(7_203, R.string.dns_fallback_title, R.string.dns_fallback_text),
 
         /**
+         * With "Only Oblivious DoH" names get no answer on this network: only where the user has the names' notification on, and
+         * never under ADR 0047's profile or after a wipe ([org.visadahyu.datapavan.network.dns.OnlyOdoh.says]). Like every other
+         * here it names no setting: whoever holds the unlocked phone would read there what its owner chose.
+         */
+        DNS_NO_ANSWER(7_208, R.string.dns_no_answer_title, R.string.dns_no_answer_text),
+
+        /**
+         * The user's pause of it goes on: names go to operators that see the phone's address too, until a time it says. Shown
+         * whenever it does, since nothing else outside the app would say so; taken away by Android itself at its end.
+         */
+        DNS_PAUSED(7_209, R.string.dns_paused_title, R.string.dns_paused_text),
+
+        /**
          * The network part's small settings, sealed under key A, can no longer be opened (W9, part 3b; [SealedSettings]):
          * they went, and every app is held until the user has read so on the network screen, when it goes. Its title is
          * [LOST]'s, which names nothing either.
@@ -72,14 +85,20 @@ internal object Notices {
     private const val DNS_CHANNEL = "network-dns"
     private const val QUIET_GROUP = "quiet"
 
+    /** "Only Oblivious DoH": names without an answer, and its pause. */
+    private const val NAMES_CHANNEL = "network-names"
+
+    /** What a notification ends by itself, and by one tap on it: after [afterMs], and the button's [label] and [intent] of the service. */
+    class Ends(val afterMs: Long, val label: Int, val intent: Intent)
+
     /** Android 10's lost descriptors (ADR 0066), apart from the others too. */
     private const val OWNERS_CHANNEL = "network-android-10"
 
     /**
      * Shows the notification [kind] while [on], with no sound and no vibration where [quiet], and with [words] in place of its own
-     * where given; takes it away otherwise.
+     * where given, and with a button that ends what it tells of, and its own end, where [ends] is; takes it away otherwise.
      */
-    fun show(context: Context, kind: Kind, on: Boolean, quiet: Boolean = false, words: String? = null) {
+    fun show(context: Context, kind: Kind, on: Boolean, quiet: Boolean = false, words: String? = null, ends: Ends? = null) {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
         if (!on) {
             manager.cancel(kind.id)
@@ -92,6 +111,7 @@ internal object Notices {
         }
         val (channel, name, importance) = when (kind) {
             Kind.DNS_FALLBACK -> Triple(DNS_CHANNEL, R.string.dns_fallback_channel, NotificationManager.IMPORTANCE_LOW)
+            Kind.DNS_NO_ANSWER, Kind.DNS_PAUSED -> Triple(NAMES_CHANNEL, R.string.dns_names_channel, NotificationManager.IMPORTANCE_LOW)
             Kind.OWNERS -> Triple(OWNERS_CHANNEL, R.string.owners_channel, NotificationManager.IMPORTANCE_DEFAULT)
             else -> Triple(CHANNEL, R.string.unlock_channel, NotificationManager.IMPORTANCE_DEFAULT)
         }
@@ -104,10 +124,15 @@ internal object Notices {
             Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        // The lock screen's version: the title alone.
+        // The lock screen's version: the title alone, and the button, which only tightens.
+        val end = ends?.let {
+            val tap = PendingIntent.getService(context, kind.id, it.intent, PendingIntent.FLAG_IMMUTABLE)
+            Notification.Action.Builder(null, context.getString(it.label), tap).build()
+        }
         val locked = Notification.Builder(context, channel)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentTitle(title)
+            .apply { end?.let(::addAction) }
             .build()
         val notice = Notification.Builder(context, channel)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
@@ -118,6 +143,7 @@ internal object Notices {
             .setPublicVersion(locked)
             .setContentIntent(open)
             .setOnlyAlertOnce(true)
+        if (end != null) notice.addAction(end).setTimeoutAfter(ends.afterMs)
         // A channel's sound is its group's summary's alone here, and there is none (as androidx's `setSilent` does it).
         if (quiet) notice.setGroup(QUIET_GROUP).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
         manager.notify(kind.id, notice.build())

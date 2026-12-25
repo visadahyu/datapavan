@@ -55,6 +55,7 @@ import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.ProxyFacts
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.activity.TrackerMarks
+import org.visadahyu.datapavan.network.dns.OnlyOdoh
 import org.visadahyu.datapavan.network.log.AppState
 import org.visadahyu.datapavan.network.owner.Owners
 import org.visadahyu.datapavan.network.proxy.AndroidProxy
@@ -99,6 +100,10 @@ internal data class NowView(
     val stretches: Stretches.Told = Stretches.Told(),
     /** The taps of the network's own proxy's line (S2). */
     val networkProxy: NetworkProxyActions = NetworkProxyActions(),
+    /** What is said of "Only Oblivious DoH", and when its pause ends, with the tap under it. */
+    val onlyOdoh: OnlyOdoh.Says = OnlyOdoh.Says(),
+    val pausedUntil: Long? = null,
+    val onPauseNames: (Boolean) -> Unit = {},
 )
 
 /**
@@ -350,6 +355,8 @@ private fun Facts(view: NowView, snapshot: Snapshot?, onAllowAccess: () -> Unit)
     if (!view.running) {
         Text(stringResource(R.string.now_network_off), style = MaterialTheme.typography.bodyMedium)
     }
+    // Names without an answer, or the pause that brings them: here is where one looks when nothing connects.
+    if (view.running) OnlyOdohLine(view.onlyOdoh, view.pausedUntil, view.onPauseNames)
     // The global pause, which names no app (W8, part 3a); its end and the tap that ends it are on the network screen.
     val paused = view.blocking.pausedUntil
     if (view.running && view.blocking.on && paused != null) {

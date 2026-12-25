@@ -256,6 +256,8 @@ object NetworkProcess {
         // The summary follows the switch at once (W9, part 2). One that a process's end left behind is taken back at the
         // next start, where no tunnel runs, and wherever the profile is on (review T3): only a running tunnel posts it.
         if (on || !NetworkVpnService.running.value) org.visadahyu.datapavan.network.summary.SummaryNotice.cancel(context)
+        // What the names' notifications say of "Only Oblivious DoH" goes with the profile too (OnlyOdoh.says).
+        NetworkVpnService.noticeNames()
         org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
     }
 

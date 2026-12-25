@@ -466,6 +466,8 @@ class NetworkVpnService : VpnService() {
                 applyProxies()
                 recomputeResolverProxy()
             }
+            // From the notification of the pause of "Only Oblivious DoH", also on a locked phone: it only tightens.
+            ACTION_END_NAMES_PAUSE -> if (active) Engine.nativePauseOnlyOdoh(false)
             // The apps left out are part of the tunnel's own setup: it is set up again for them, when the user's word or a
             // quiet moment says so (ADR 0041, amended on 2026-12-22).
             ACTION_APPLY_LEFT_OUT -> if (active) changeLeftOut(LeftOutTurn.of(intent.getStringExtra(EXTRA_TURN)))
@@ -2751,6 +2753,9 @@ class NetworkVpnService : VpnService() {
         Notices.show(this, Notices.Kind.UNLOCK, false)
         Notices.show(this, Notices.Kind.LOST, false)
         Notices.show(this, Notices.Kind.DNS_FALLBACK, false)
+        main.removeCallbacksAndMessages(dnsNoticeAgain)
+        Notices.show(this, Notices.Kind.DNS_NO_ANSWER, false)
+        Notices.show(this, Notices.Kind.DNS_PAUSED, false)
         // What the user chose is no longer known to run, and nothing is asked: the notice of Android 10's restart goes with
         // the tunnel, and what was asked is kept as it stands (ADR 0066).
         main.removeCallbacksAndMessages(ownersLook)
@@ -2934,13 +2939,35 @@ class NetworkVpnService : VpnService() {
         main.post(::showDnsNotice)
     }
 
-    /** The fallback's notification, while names go to the network's resolver and the user asked for it. */
+    /**
+     * The names' notifications: the fallback's, while names go to the network's resolver and the user asked for it; and with "Only
+     * Oblivious DoH" ([org.visadahyu.datapavan.network.dns.OnlyOdoh.says]) that names have no answer, once that has lasted some
+     * seconds, or that the user's pause of it goes on, until when, with the way to end it from there. Main thread only.
+     */
     private fun showDnsNotice() {
+        main.removeCallbacksAndMessages(dnsNoticeAgain)
         if (!active) return
         val status = org.visadahyu.datapavan.network.dns.DnsStatus.parse(Engine.nativeDnsStatus())
-        val on = org.visadahyu.datapavan.network.dns.DnsSettings.of(this).notify && status.fallbackSeconds != null
-        Notices.show(this, Notices.Kind.DNS_FALLBACK, on)
+        val notify = org.visadahyu.datapavan.network.dns.DnsSettings.of(this).notify
+        Notices.show(this, Notices.Kind.DNS_FALLBACK, notify && status.fallbackSeconds != null)
+        val notice = org.visadahyu.datapavan.network.dns.OnlyOdoh.says(
+            status, dnsState.value is PrivateDns.Strict, held, notify, org.visadahyu.datapavan.safety.Profile.on(this), Frozen.on,
+        ).notice
+        Notices.show(this, Notices.Kind.DNS_NO_ANSWER, notice == org.visadahyu.datapavan.network.dns.OnlyOdoh.Notice.FAILING)
+        val left = (status.pausedSeconds ?: 0) * 1_000
+        val until = org.visadahyu.datapavan.network.ui.whenText(this, System.currentTimeMillis() + left)
+        Notices.show(
+            this, Notices.Kind.DNS_PAUSED, notice == org.visadahyu.datapavan.network.dns.OnlyOdoh.Notice.PAUSED,
+            words = getString(R.string.dns_paused_text, until),
+            ends = Notices.Ends(
+                left, R.string.dns_only_odoh_end, Intent(this, NetworkVpnService::class.java).setAction(ACTION_END_NAMES_PAUSE),
+            ),
+        )
+        org.visadahyu.datapavan.network.dns.OnlyOdoh.lookAgainMs(status)?.let { main.postDelayed(::showDnsNotice, dnsNoticeAgain, it) }
     }
+
+    /** The token of the next look at the names' notifications. */
+    private val dnsNoticeAgain = Any()
 
     /**
      * Tells the engine what changed of the network beneath, each null where unchanged: whether it is behind a captive
@@ -4447,6 +4474,8 @@ class NetworkVpnService : VpnService() {
          * From the network screens and the store itself: the user's choice for one app changed (the proxy record's unit
          * C, `proxy.LoggedApps`), handed to the engine again.
          */
+        /** Ends the user's pause of "Only Oblivious DoH", from its notification. */
+        const val ACTION_END_NAMES_PAUSE = "org.visadahyu.datapavan.network.END_NAMES_PAUSE"
         const val ACTION_APPLY_PROXIES = "org.visadahyu.datapavan.network.APPLY_PROXIES"
 
         /** Android 17's local-network grant (ADR 0034, decision 5), by name: no constant before API 37. */
@@ -4688,6 +4717,11 @@ class NetworkVpnService : VpnService() {
             val read = org.visadahyu.datapavan.network.dns.DnsSettings.apply(context)
             mainThread.post { instance?.takeIf { it.active }?.recomputeResolverProxy() }
             return read
+        }
+
+        /** Has the running service look at the names' notifications again: the setting, the profile or a leave changed. */
+        fun noticeNames() {
+            mainThread.post { instance?.showDnsNotice() }
         }
 
         /** Has the running service read blocking's facts again and hand them, as a change of what is covered does. */
