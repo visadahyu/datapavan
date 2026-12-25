@@ -4049,6 +4049,19 @@ mod tests {
         }
     }
 
+    /// BH4: a lookup to the network part's own DNS address and its answer are in their app's count, each by its packet's length: 70
+    /// bytes sent, which are 10 at the least, being 22 of payload in a piece of many, and 300 received.
+    #[test]
+    fn a_lookup_and_its_answer_are_in_their_apps_count() {
+        let shared = shared();
+        shared.lookup(Some(UID), 70);
+        shared.lookup_answered(Some(UID), 300);
+        shared.lookup_answered(None, 5);
+        let counted = shared.counted.now();
+        assert_eq!(counted.apps, vec![(None, 5, 0), (Some(UID), 300, 70)]);
+        assert_eq!(counted.placed, 10);
+    }
+
     /// Unit 12b, second round: once the listener stopped listening and another was bound, here on
     /// another port, only a connection the relay holds keeps the old port, both ways, since the engine's
     /// own socket holds its ends there; a segment from the new port to it is dropped. One rewritten to
@@ -4651,8 +4664,13 @@ mod tests {
         let (end, _app) = std::os::unix::net::UnixDatagram::pair()?;
         end.set_nonblocking(true)?;
         let engine = Engine::start(OwnedFd::from(end), config(), Arc::new(NoPlatform), None)?;
-        engine.shared.lookup(Some(UID), 70);
-        engine.shared.lookup_answered(Some(UID), 300);
+        // At the count itself: a lookup counted as one reads the log's clock, which is the engine's own thread's.
+        let app = engine.shared.counted.of(Some(UID));
+        engine
+            .shared
+            .counted
+            .sent(&app, counted::Kind::default(), (0, 70));
+        app.received(300);
         let before = engine.counted();
         assert_eq!(before.apps, vec![(Some(UID), 300, 70)]);
         let late = Arc::clone(&engine.shared.counted);
@@ -4668,7 +4686,7 @@ mod tests {
         )?;
         assert_eq!(next.counted(), before, "the count crossed the hand-over");
         late.answered_nobody(84);
-        next.shared.lookup_answered(Some(UID), 100);
+        next.shared.counted.of(Some(UID)).received(100);
         assert_eq!(
             next.counted().apps,
             vec![(None, 84, 0), (Some(UID), 400, 70)]

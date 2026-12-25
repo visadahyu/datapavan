@@ -8359,6 +8359,9 @@ fn no_byte_an_app_moved_in_the_tunnel_is_missing_from_its_count() -> Outcome {
                 }
             });
             engine.network_changed(Some(SERVER_IP), false);
+            // Everything here goes by IPv4: without IPv6 the kernel sends nothing of its own into the tunnel, as its router
+            // solicitations some seconds after the interface came up (48 bytes, beside the ping in one run under load).
+            std::fs::write("/proc/sys/net/ipv6/conf/tun0/disable_ipv6", "1")?;
             let mut missing = Vec::new();
             for what in [
                 "datagrams",
