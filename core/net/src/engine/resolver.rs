@@ -1539,20 +1539,13 @@ async fn take_turn(
 /// once its target's key is here; for a step `on_trial`, until then alone.
 async fn silent(shared: &Shared, config: &DnsConfig, step: Step, on_trial: bool) {
     let mut news = shared.resolver.key_news.subscribe();
-    loop {
-        while !has_key(shared, config, step) {
-            if news.changed().await.is_err() {
-                return std::future::pending().await;
-            }
+    while !has_key(shared, config, step) {
+        if news.changed().await.is_err() {
+            return std::future::pending().await;
         }
-        if on_trial {
-            return;
-        }
+    }
+    if !on_trial {
         tokio::time::sleep(OWN_AFTER).await;
-        // Gone meanwhile where the target refused it: the name is asked again with the next one.
-        if has_key(shared, config, step) {
-            return;
-        }
     }
 }
 
@@ -5429,6 +5422,12 @@ mod tests {
         *lock(&fake.direct_late) = Some(900);
         assert_eq!(look_up(&shared, "slow").await.1, "odoh ra ta");
         assert_eq!(own(&fake), Vec::<String>::new(), "each name had its answer");
+        // The second runs from when the name was asked, not from when its target's key was waited for.
+        let (late, by_late) = starting("pairs ra>ta");
+        *lock(&by_late.late_fetch) = [("target-a.test", 600)].into();
+        *lock(&by_late.direct_late) = Some(700);
+        assert_eq!(look_up(&late, "after-the-key").await.1, "odoh ra ta");
+        assert_eq!(own(&by_late), Vec::<String>::new(), "asked for 700 ms");
         lock(&shared.resolver.times)[0].clear();
         *lock(&fake.direct_late) = Some(100);
         let _page = page(&shared, "dead", &[0; 40]);
