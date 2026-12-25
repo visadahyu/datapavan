@@ -38,6 +38,7 @@ microphone 2 sensor-see-days See the days you keep
 cameras 0 - Cameras
 cameras 1 - No use
 days 0 sensor-earlier Earlier
+days 1 - Microphone
 history 0 - Fixture
 history 1 - Not in the VPN
 setlock 0 lock-set-code Code
@@ -71,6 +72,7 @@ ad() {
         "shell am start -f 0x10008000 -n $ADVANCED/$NETWORK_SCREEN --ez now true --ez screenshots_for_tests true")
             if [ "$MODE" = refused ]; then echo "java.lang.SecurityException: Permission Denial: starting Intent"; return 1; fi
             to now
+            if [ "$MODE" = lost-once ] && [ ! -e "$WORK/lost" ]; then touch "$WORK/lost"; to launcher; fi
             [ "$MODE" != locked ] && [ "$MODE" != deaf-lock ] || { [ -e "$WORK/code" ] && to lock || to setlock; : >"$WORK/typed"; }
             ;;
         "shell input text 271828") echo "$(tail -n 1 "$WORK/taps")" >>"$WORK/typed" ;;
@@ -80,7 +82,11 @@ ad() {
         "shell input swipe "*)
             echo swipe >>"$WORK/swipes"
             last=$(awk -v s="$(state front)" '$1 == s { n = $2 } END { print n }' "$WORK/screens")
-            [ "$(state place)" -ge "$last" ] || put place $(($(state place) + 1))
+            if [ "$5" -lt "$7" ]; then
+                [ "$(state place)" -le 0 ] || put place $(($(state place) - 1))
+            elif [ "$(state place)" -lt "$last" ]; then
+                put place $(($(state place) + 1))
+            fi
             case "$MODE $(state front)" in "gone microphone" | "gone-early now") to launcher ;; esac
             ;;
         "shell input tap "*)
@@ -88,7 +94,7 @@ ad() {
             tag=$(awk -v s="$(state front)" -v p="$(state place)" -v skip="$([ "$MODE" != no-cameras ] || echo now-cameras)" -v y="$y" \
                 '$1 == s && $2 == p && $3 != skip { n++; if (y > 100 * n && y < 100 * (n + 1)) print $3 }' "$WORK/screens")
             echo "$tag" >>"$WORK/taps"
-            case $tag in now-microphone) to microphone ;; now-cameras) to cameras ;; sensor-app) to history ;; sensor-see-days) to days ;;
+            case $tag in now-microphone) to microphone ;; now-cameras) to cameras ;; sensor-app) to history ;; sensor-see-days) to days; [ "$MODE" != late-page ] || put place 1 ;;
                 lock-set-save) [ "$(paste -sd ' ' "$WORK/typed")" != "lock-set-code lock-set-again" ] || { touch "$WORK/code"; to now; } ;;
                 lock-open) [ "$(cat "$WORK/typed")" != lock-code ] || to now ;;
             esac
@@ -142,14 +148,18 @@ name_now="Android refuses the screen"
 try "$name_now" refused 1 '^"Now" did not open \(java.lang.SecurityException: Permission Denial' 0 pages_of run
 grep -q '^Datapavan is not in front ("Now"): ActivityRecord{1 u0 launcher}$' "$WORK/said" || wrong "$name_now: what is in front is not said"
 holds run/after.txt
+name_now="the first start brings the launcher"
+rm -f "$WORK/lost"
+try "$name_now" lost-once 0 '^asked for once more$' 12 pages_of run
+dumps run/now 3; dumps run/microphone 3; dumps run/cameras 2
 name_now="another app comes to the front"
 try "$name_now" gone 1 '^Datapavan is not in front \(run/microphone\): ActivityRecord\{1 u0 launcher\}$' 8 pages_of run
 dumps run/cameras 2
 name_now="another app comes to the front before the page is found"
 try "$name_now" gone-early 1 '^Datapavan is not in front \(now-microphone\): ActivityRecord\{1 u0 launcher\}$' 3 pages_of run
 name_now="an element that is not there"
-try "$name_now" no-cameras 1 '^no now-cameras on the screen$' 11 pages_of run
-dumps run/now 3; dumps run/microphone 3
+try "$name_now" no-cameras 1 '^no now-cameras on the screen$' 17 pages_of run
+dumps run/now 3; dumps run/microphone 3; holds none-now-cameras.xml
 name_now="no dump"
 try "$name_now" no-dump 1 '^the screen gave no dump, five times$' 0 pages_of run
 name_now="behind the lock's code"
@@ -164,12 +174,15 @@ try "$name_now" deaf-lock 1 '^the lock did not take its code$' 0 pages_of run
 name_now="the made-up day"
 try "$name_now" plain 0 "" 6 kept_pages
 [ "$(paste -sd ' ' "$WORK/taps")" = "now-microphone sensor-see-days sensor-earlier sensor-earlier" ] || wrong "$name_now: tapped $(paste -sd ' ' "$WORK/taps")"
+name_now="the made-up day, its page opened late"
+try "$name_now" late-page 0 "" 9 kept_pages
+[ "$(paste -sd ' ' "$WORK/taps")" = "now-microphone sensor-see-days sensor-earlier sensor-earlier" ] || wrong "$name_now: tapped $(paste -sd ' ' "$WORK/taps")"
 name_now="the app left out"
 try "$name_now" plain 0 "" 5 left_out_pages
 dumps left/history 2
 [ "$(paste -sd ';' "$WORK/asked")" = "left-out-set $FIX on now;left-out-set $FIX off now" ] || wrong "$name_now: asked $(cat "$WORK/asked")"
 name_now="the app left out is in no list"
-try "$name_now" no-fixture 1 "^no app of the fixture's in a list on the screen$" 5 left_out_pages
+try "$name_now" no-fixture 1 "^no app of the fixture's in a list on the screen$" 10 left_out_pages
 [ "$(tail -n 1 "$WORK/asked")" = "left-out-set $FIX off now" ] || wrong "$name_now: it was not taken back in"
 # What records comes before the log's clock is set on.
 order=$(sed -n '/^read_pages() {$/,/^}$/p' "$WORK/pages.sh" | grep -oE '(pieces|work)_pages|ahead_by [0-9]+' | paste -sd ' ')

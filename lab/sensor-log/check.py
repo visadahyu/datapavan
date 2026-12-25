@@ -414,17 +414,20 @@ def verdict(session, timeline, events, exclude, rule=RULE, window=WINDOW_MS):
     return "no-call", "none"
 
 
-def silence_matches(own, observed, near=TOLERANCE_MS, glimpse=300, sound=None):
+def silence_matches(own, observed, near=TOLERANCE_MS, glimpse=300, sound=None, held=0):
     """Whether the log's silenced states are the ones Android gave the fixture's own recording: each state the fixture
     read is the log's within 1 s of when it read it, and each state of the log the fixture could have read is one it
     read within 1 s. The fixture reads its state after each 100 ms chunk, the first a little later still, so a state
     the log holds for less than `glimpse` ms before that first read is one the fixture could not see (two apps at once:
     Android gives the first app audio until the second's recording starts). Android 11 can hold the fixture's first read back for
     seconds while a call silences it: a silence that the log ends before that read is one the fixture's samples must bear out,
-    none of them having had sound (`sound` False)."""
+    none of them having had sound (`sound` False), or by the samples that it never got, `held` ms of them. A fixture that never found
+    its recording in Android's list (Android 12, run 51827754786) has its samples alone: sound in them is no silence throughout."""
     own = [(t, s) for t, s in own if s is not None]
     observed = [(t, s) for t, s in observed if s is not None]
-    if not own or not observed:
+    if observed and not own:
+        return bool(sound) and any(s is False for _, s in observed)
+    if not observed:
         return False
 
     def around(timeline, t):
@@ -445,11 +448,25 @@ def silence_matches(own, observed, near=TOLERANCE_MS, glimpse=300, sound=None):
         until = observed[i + 1][0] if i + 1 < len(observed) else None
         if t < first_read and until is not None and until - t < glimpse:
             continue
-        if s is True and sound is False and until is not None and until <= first_read:
+        if s is True and until is not None and until <= first_read and (sound is False or held and until - t <= held + glimpse):
             continue
         if s not in around(own, max(t, first_read)):
             return False
     return True
+
+
+def held_back(use):
+    """How many ms of a recording's time Android gave the fixture no samples for, at 16 kHz of 16 bits; 0 where it gave none at all,
+    since such a count would bear out any silence."""
+    got = int(use.get("bytes") or 0) // 32
+    return max(0, int(use.get("end") or 0) - int(use.get("started") or 0) - got) if got else 0
+
+
+def cut_short(use):
+    """Whether Android ended a recording that had run: samples were read, and then a read failed. It is a use, logged as any other, and
+    none that Android refused (run 51827754786, Android 10: two and a half seconds of one, as a phone call was taken)."""
+    return use.get("kind") == "mic" and (use.get("error") or "").startswith("read-") and int(use.get("started") or 0) > 0 and \
+        int(use.get("bytes") or 0) >= 3200
 
 
 def first_listed(use):
@@ -797,7 +814,7 @@ def check(out, quiet=False):
         meta = CASE.get(case, (case, True, False, "", ""))
         row = {k: u.get(k, "") for k in ("case", "pkg", "where", "kind", "source", "camera", "session", "result", "error")}
         row["fixture_silenced"] = u.get("silenced", "")
-        refused = u.get("result") != "ok"
+        refused = u.get("result") != "ok" and not cut_short(u)
         if not observed:
             rows.append(row)
             continue
@@ -884,7 +901,7 @@ def check(out, quiet=False):
             o_first, o_ever = silenced_summary(s["silenced_list"])
             row["observer_silenced"] = s.get("silenced", "")
             counts["silenced"][1] += 1
-            ok = silence_matches(own, s["silenced_list"], sound=int(u.get("nonzero") or 0) > 0)
+            ok = silence_matches(own, s["silenced_list"], sound=int(u.get("nonzero") or 0) > 0, held=held_back(u))
             row["silenced_ok"] = ok
             if ok:
                 counts["silenced"][0] += 1
@@ -1689,6 +1706,20 @@ def self_test():
         assert not silence_matches([(5698, False)], [(2, False), (4000, True), (6900, False)], sound=False)
         assert not silence_matches([(5698, True)], [(2, False), (5601, True)], sound=False), "a sound that the samples do not have"
         assert not silence_matches([(1000, False)], [(900, False), (3000, True), (6000, False)], sound=False), "a silence while the fixture read"
+        # Run 51827754786, Android 11: the first read held back by 1.1 s of a call's silence, the samples of that time never given.
+        held = ([(16974, False)], [(15778, True), (16897, False)])
+        assert held_back({"started": "15778", "end": "20875", "bytes": "128000"}) == 1097
+        assert held_back({"started": "15778", "end": "20875", "bytes": "0"}) == 0 and held_back({"started": "10", "end": "5010", "bytes": "160000"}) == 0
+        assert silence_matches(*held, sound=True, held=1097) and not silence_matches(*held, sound=True, held=8)
+        assert not silence_matches([(16974, False)], [(14000, True), (16897, False)], sound=True, held=1097), "longer than what was held back"
+        assert not silence_matches([(16974, True)], [(15778, False), (15900, True), (16897, False)], sound=True, held=1097)
+        # Android 12, the same run: the fixture never found its recording in Android's list; its samples had sound.
+        assert silence_matches([], [(9247, False)], sound=True) and not silence_matches([], [(9247, True)], sound=True)
+        assert not silence_matches([], [(9247, False)], sound=False) and not silence_matches([], [], sound=True)
+        # Android 10, the same run: a recording that ran and was cut is none that was refused.
+        cut = {"kind": "mic", "started": "853", "bytes": "32160", "result": "refused", "error": "read--3"}
+        assert cut_short(cut) and not cut_short({**cut, "bytes": "0"}) and not cut_short({**cut, "error": "SecurityException:x"})
+        assert not cut_short({**cut, "started": "0"}) and not cut_short({**cut, "kind": "camera"})
         # A manual call's session: the screen off, MODE_IN_COMMUNICATION, another app's two-way traffic in its windows.
         with open(os.path.join(out, "run.txt"), "a") as f:
             f.write(f"mark manual-call {t0 + 100000} {t0 + 112000}\n")
