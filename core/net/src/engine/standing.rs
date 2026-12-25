@@ -65,6 +65,9 @@ const BEGUN: u32 = 2;
 /// Signs of life a list holds: half of them last [`KEPT`] at the fastest beat there is, [`GAP`]. The older half of a full list is
 /// folded into its totals.
 pub(super) const FULL: usize = 256;
+/// The connections a list follows at once. An app that has more to one place at a time has those beyond it followed by none: each
+/// second of a connection is looked up among them, under a lock that the user's traffic waits for.
+const LINES: usize = 256;
 
 /// One of a connection's two ends.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -205,6 +208,8 @@ struct Line {
     ended: bool,
     /// The end of its last sign of life that a fold took from the list.
     before: Option<u32>,
+    /// How many of its signs of life the list holds.
+    listed: u32,
     signs: Signs,
 }
 
@@ -236,6 +241,7 @@ impl Signs {
 pub(super) struct List {
     kept: u32,
     full: usize,
+    /// By their numbers, at most [`LINES`].
     lines: Vec<Line>,
     signs: Vec<Sign>,
     /// What the signs folded away came to, and the last of them.
@@ -375,17 +381,25 @@ impl List {
         }
     }
 
+    /// Where the connection `id` is among the lines, or where it would be.
+    fn at(&self, id: u32) -> Result<usize, usize> {
+        self.lines.binary_search_by_key(&id, |line| line.id)
+    }
+
     fn line(&self, id: u32) -> Option<&Line> {
-        self.lines.iter().find(|line| line.id == id)
+        self.lines.get(self.at(id).ok()?)
+    }
+
+    fn line_mut(&mut self, id: u32) -> Option<&mut Line> {
+        let at = self.at(id).ok()?;
+        self.lines.get_mut(at)
     }
 
     // --- What happens ---
 
     /// The connection `id`, opened at `at`.
     pub(super) fn opened(&mut self, id: u32, at: u32) {
-        self.lines.retain(|line| line.id != id);
-        room(&mut self.lines, 4);
-        self.lines.push(Line {
+        let line = Line {
             id,
             opened: at,
             begun: at.max(self.floor),
@@ -396,8 +410,21 @@ impl List {
             owed: false,
             ended: false,
             before: None,
+            listed: 0,
             signs: Signs::default(),
-        });
+        };
+        match self.at(id) {
+            Ok(known) => {
+                if let Some(known) = self.lines.get_mut(known) {
+                    *known = line;
+                }
+            }
+            Err(place) if self.lines.len() < LINES => {
+                room(&mut self.lines, 4);
+                self.lines.insert(place, line);
+            }
+            Err(_) => {}
+        }
     }
 
     /// Whether it knows the connection `id`, so that its opening is told once.
@@ -417,11 +444,15 @@ impl List {
         if at.saturating_sub(last) >= GAP {
             self.finish(id);
         }
-        if let Some(line) = self.lines.iter_mut().find(|line| line.id == id) {
+        if let Ok(at) = self.at(id)
+            && let Some(line) = self.lines.get_mut(at)
+        {
             line.runs = None;
             line.ended = true;
+            if line.listed == 0 {
+                self.lines.remove(at);
+            }
         }
-        self.forget_ended();
     }
 
     /// The app was in use, or its state not known, from `begun` to `until`: each stretch ends.
@@ -448,11 +479,7 @@ impl List {
     /// A second of the connection `id`.
     pub(super) fn second(&mut self, id: u32, second: &Second) {
         let &Second { at, up, down, .. } = second;
-        let Some(line) = self
-            .lines
-            .iter_mut()
-            .find(|line| line.id == id && !line.ended)
-        else {
+        let Some(line) = self.line_mut(id).filter(|line| !line.ended) else {
             return;
         };
         let apart = at.saturating_sub(line.last);
@@ -472,7 +499,7 @@ impl List {
         }
         let (floor, carried) = (self.floor, self.carried);
         // Found again: a sign of life may have ended a stretch, which forgets the connections that ended.
-        let Some(line) = self.lines.iter_mut().find(|line| line.id == id) else {
+        let Some(line) = self.line_mut(id) else {
             return;
         };
         let began = match second.first {
@@ -524,7 +551,7 @@ impl List {
 
     /// The exchange that runs on the connection `id` is over: a sign of life, if the app or its network stack had a part in it.
     fn finish(&mut self, id: u32) {
-        let Some(line) = self.lines.iter_mut().find(|line| line.id == id) else {
+        let Some(line) = self.line_mut(id) else {
             return;
         };
         let Some(runs) = line.runs.as_mut().filter(|runs| !runs.spent) else {
@@ -554,7 +581,7 @@ impl List {
         {
             self.end(None);
         }
-        let Some(line) = self.lines.iter_mut().find(|line| line.id == id) else {
+        let Some(line) = self.line_mut(id) else {
             return;
         };
         let begun = line.begun;
@@ -573,6 +600,7 @@ impl List {
             return;
         }
         signs.small = signs.small.saturating_add(1);
+        line.listed = line.listed.saturating_add(1);
         sign.noted |= self.shown > self.signs.last().map_or(begun, |newest| newest.end);
         let place = self.signs.partition_point(|other| other.at <= sign.at);
         room(&mut self.signs, 16);
@@ -587,6 +615,11 @@ impl List {
     fn may_end(&self, silence: u32) -> bool {
         if silence > QUIET {
             return true;
+        }
+        // Two beats are two exchanges of one connection, so no rhythm is shorter than their gap: signs that come together, as of
+        // many connections at once, ask for no look.
+        if !ends(silence, Some(GAP)) {
+            return false;
         }
         let (mut short, mut count, mut total) = (0u64, 0u64, 0u64);
         let backwards = self.signs.iter().rev();
@@ -618,6 +651,7 @@ impl List {
                 line.base = line.signs.carried;
             }
             line.before = None;
+            line.listed = 0;
             line.signs = Signs::default();
         }
         self.signs.clear();
@@ -631,17 +665,16 @@ impl List {
         let going = std::mem::replace(&mut self.signs, stays);
         self.head = self.look(&going, 0).zip(newest(&going));
         for sign in going {
-            if let Some(line) = self.lines.iter_mut().find(|line| line.id == sign.line) {
+            if let Some(line) = self.line_mut(sign.line) {
                 line.before = Some(sign.end);
+                line.listed = line.listed.saturating_sub(1);
             }
         }
         self.forget_ended();
     }
 
     fn forget_ended(&mut self) {
-        let signs = &self.signs;
-        self.lines
-            .retain(|line| !line.ended || signs.iter().any(|sign| sign.line == line.id));
+        self.lines.retain(|line| !line.ended || line.listed > 0);
     }
 
     // --- The rule ---
@@ -674,31 +707,30 @@ impl List {
             .collect()
     }
 
-    /// For each sign of life, from when its connection was open to it: from the one before on that connection; for its first,
-    /// from when the connection counts, unless that is a silence too long. And which are such firsts.
-    fn since(&self, signs: &[Sign], rhythm: Option<u32>) -> Vec<(u32, bool)> {
+    /// For each sign of life, the end of the one before it on its connection, folded ones included; none for its first.
+    fn before(&self, signs: &[Sign]) -> Vec<Option<u32>> {
+        let mut last: HashMap<u32, u32> = crate::map();
         signs
             .iter()
-            .enumerate()
-            .map(|(i, sign)| {
-                let line = self.line(sign.line);
-                let before = signs
-                    .iter()
-                    .take(i)
-                    .rfind(|other| other.line == sign.line)
-                    .map(|other| other.end)
-                    .or_else(|| line.and_then(|line| line.before));
-                if let Some(before) = before {
-                    return (before, false);
-                }
-                let begun = line.map_or(sign.at, |line| line.begun);
-                if ends(sign.at.saturating_sub(begun), rhythm) {
-                    (sign.at, false)
-                } else {
-                    (begun, true)
-                }
+            .map(|sign| {
+                let before = last.insert(sign.line, sign.end);
+                before.or_else(|| self.line(sign.line).and_then(|line| line.before))
             })
             .collect()
+    }
+
+    /// From when a connection was open to its sign of life `sign`: from the one before on it, which ended at `before`; for its first,
+    /// from when the connection counts, unless that is a silence too long. And whether it is such a first.
+    fn since(&self, sign: &Sign, before: Option<u32>, rhythm: Option<u32>) -> (u32, bool) {
+        if let Some(before) = before {
+            return (before, false);
+        }
+        let begun = self.line(sign.line).map_or(sign.at, |line| line.begun);
+        if ends(sign.at.saturating_sub(begun), rhythm) {
+            (sign.at, false)
+        } else {
+            (begun, true)
+        }
     }
 
     /// The stretch with a rhythm, from the newest sign of life backwards: the shortest that has one says which, and it goes back
@@ -707,6 +739,7 @@ impl List {
     /// at its beginning.
     fn steady(&self, signs: &[Sign], by: Side, least: u32) -> Option<Said> {
         let to_next = to_next(signs, by);
+        let ended = self.before(signs);
         let silences = silences(signs);
         let oldest = to_next.iter().position(Option::is_some)?;
         let mut gaps: Vec<Gap> = Vec::new();
@@ -762,7 +795,7 @@ impl List {
                 i
             };
             let goes_on = self.head.is_some() && begins == 0;
-            let walked = self.walk(signs, begins, Some(top), None);
+            let walked = self.walk((signs, &ended), begins, Some(top), None);
             if !goes_on && walked.is_none_or(|(_, seconds)| seconds < least) {
                 continue;
             }
@@ -820,17 +853,18 @@ impl List {
     /// counted once; with `reached`, those after it alone.
     fn walk(
         &self,
-        signs: &[Sign],
+        (signs, ended): (&[Sign], &[Option<u32>]),
         start: usize,
         rhythm: Option<u32>,
         reached: Option<u32>,
     ) -> Option<(u32, u32)> {
-        let since = self.since(signs, rhythm);
-        let mut stretch = signs.iter().zip(since).skip(start).peekable();
-        let &(first, (since, counts)) = stretch.peek()?;
+        let mut stretch = signs.iter().zip(ended).skip(start).peekable();
+        let &(first, &ended) = stretch.peek()?;
+        let (since, counts) = self.since(first, ended, rhythm);
         let begun = if counts { since } else { first.at };
         let (mut seconds, mut reached) = (0u32, reached.unwrap_or(begun));
-        for (sign, (before, _)) in stretch {
+        for (sign, &ended) in stretch {
+            let (before, _) = self.since(sign, ended, rhythm);
             seconds = seconds.saturating_add(sign.end.saturating_sub(reached.max(before)));
             reached = reached.max(sign.end);
         }
@@ -853,7 +887,8 @@ impl List {
             .filter(|head| whole && goes_on(head, until, rhythm, (near, total)));
         let start = if head.is_some() { 0 } else { start };
         let reached = head.map(|(head, _)| head.until);
-        let (begun, seconds) = self.walk(signs, start, rhythm.map(|r| r.0), reached)?;
+        let ended = self.before(signs);
+        let (begun, seconds) = self.walk((signs, &ended), start, rhythm.map(|r| r.0), reached)?;
         let those = signs.get(start..)?;
         let first = those.first()?;
         let latest = newest(those)?;
@@ -976,12 +1011,64 @@ pub(super) enum Happened {
     Closed,
 }
 
+/// What happened, as it waits: small, since a minute's seconds of all an app's connections can wait at once. A second's bytes stay
+/// at the most that 32 bits hold, and the wall clock's seconds do until 2106.
+#[derive(Clone, Copy, Debug)]
+struct Wait {
+    at: u32,
+    line: u32,
+    /// The second the connection opened in, and its bytes in this one, for [`Happened::Second`].
+    born: u32,
+    up: u32,
+    down: u32,
+    what: What,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum What {
+    Second {
+        first: Side,
+        last: Side,
+        acked: bool,
+        noted: bool,
+    },
+    Unknown,
+    Closed,
+}
+
+impl Wait {
+    fn new(second: u64, line: u32, happened: Happened) -> Self {
+        let least = |n: u64| u32::try_from(n).unwrap_or(u32::MAX);
+        let (born, up, down, what) = match happened {
+            Happened::Second { born, second: s } => {
+                let what = What::Second {
+                    first: s.first,
+                    last: s.last,
+                    acked: s.acked,
+                    noted: s.noted,
+                };
+                (least(born), least(s.up), least(s.down), what)
+            }
+            Happened::Unknown => (0, 0, 0, What::Unknown),
+            Happened::Closed => (0, 0, 0, What::Closed),
+        };
+        Self {
+            at: least(second),
+            line,
+            born,
+            up,
+            down,
+            what,
+        }
+    }
+}
+
 /// What a destination of the live view keeps for the rule: its list, once it had a TCP connection, and what was counted since
 /// the list was told last, each with its second of the wall clock and its connection.
 #[derive(Debug, Default)]
 pub(super) struct Place {
     list: Option<Box<List>>,
-    waits: Vec<(u64, u32, Happened)>,
+    waits: Vec<Wait>,
     /// The latest time the list was told of: what comes later with an earlier one, as a second placed late or a clock that was
     /// set back leaves it, is told as of then, so that the list's time never goes back.
     told: u32,
@@ -989,7 +1076,7 @@ pub(super) struct Place {
 
 impl Place {
     pub(super) fn note(&mut self, second: u64, line: u32, what: Happened) {
-        self.waits.push((second, line, what));
+        self.waits.push(Wait::new(second, line, what));
     }
 
     /// How many bytes its list takes.
@@ -1046,19 +1133,19 @@ impl Place {
         enum Event {
             Used(u32),
             Noted(u32),
-            On(u32, Happened),
+            On(Wait),
         }
         if !self.follows() {
             return;
         }
         let mut events: Vec<(u32, u8, Event)> = Vec::new();
-        for (second, line, what) in std::mem::take(&mut self.waits) {
-            let order = if matches!(what, Happened::Closed) {
-                2
-            } else {
-                1
-            };
-            events.push((step.clocks.since_boot(second), order, Event::On(line, what)));
+        for wait in std::mem::take(&mut self.waits) {
+            let order = if wait.what == What::Closed { 2 } else { 1 };
+            events.push((
+                step.clocks.since_boot(wait.at.into()),
+                order,
+                Event::On(wait),
+            ));
         }
         for &(from, until) in &step.blind {
             events.push((from, 0, Event::Used(until)));
@@ -1081,20 +1168,43 @@ impl Place {
         let list = self
             .list
             .get_or_insert_with(|| Box::new(List::new(bounds(), before.0, before.1)));
+        // The last second whose state was not known: one of many connections at once ends each stretch as well as all do.
+        let mut unknown = None;
         for (at, _, event) in events {
             let at = at.max(self.told);
             self.told = at;
             match event {
                 Event::Used(until) => list.used(at, until),
                 Event::Noted(until) => list.noted(at, until),
-                Event::On(line, Happened::Second { born, second }) => {
-                    if !list.knows(line) {
-                        list.opened(line, step.clocks.since_boot(born).min(at));
+                Event::On(wait) => match wait.what {
+                    What::Second {
+                        first,
+                        last,
+                        acked,
+                        noted,
+                    } => {
+                        if !list.knows(wait.line) {
+                            let born = step.clocks.since_boot(wait.born.into());
+                            list.opened(wait.line, born.min(at));
+                        }
+                        let second = Second {
+                            at,
+                            up: wait.up.into(),
+                            down: wait.down.into(),
+                            first,
+                            last,
+                            acked,
+                            noted,
+                        };
+                        list.second(wait.line, &second);
                     }
-                    list.second(line, &Second { at, ..second });
-                }
-                Event::On(_, Happened::Unknown) => list.used(at, at.saturating_add(1)),
-                Event::On(line, Happened::Closed) => list.closed(line, at),
+                    What::Unknown if unknown == Some(at) => {}
+                    What::Unknown => {
+                        unknown = Some(at);
+                        list.used(at, at.saturating_add(1));
+                    }
+                    What::Closed => list.closed(wait.line, at),
+                },
             }
         }
         if self.spent() {
@@ -2243,7 +2353,7 @@ mod tests {
             list.read(100 + 30 * signs + 10);
             Place {
                 list: Some(Box::new(list)),
-                waits: vec![(u64::from(signs), 1, Happened::Closed)],
+                waits: vec![Wait::new(u64::from(signs), 1, Happened::Closed)],
                 told: 0,
             }
         };
@@ -2514,6 +2624,98 @@ mod tests {
             let each = began.elapsed().as_secs_f64() * 1e6 / 200.0;
             println!("a view: {each:.0} us, 100 destinations, {held} bytes of lists");
         }
+    }
+
+    /// What a reading costs where one app has a thousand connections to one place, each with bytes in every second of the minute it
+    /// tells of, in a known state and in none: printed, as the one above. It is under the lock that the traffic waits for.
+    #[test]
+    #[ignore = "a measurement, not a check: run it in a release build"]
+    fn what_a_reading_of_a_thousand_connections_costs() {
+        // A thousand connections, and ten, whose signs of life come as often as a list of them grows the dearest to look at.
+        for (known, follows, open) in [
+            (true, true, 1_000),
+            (false, true, 1_000),
+            (true, false, 1_000),
+            (true, true, 10),
+            (true, false, 10),
+        ] {
+            let phone = Phone::new();
+            let flows: Vec<_> = (1..=open)
+                .map(|id| {
+                    let mut flow = flow(id, Some(UID));
+                    flow.protocol = if follows { TCP } else { UDP };
+                    let Some(bytes) = phone.shared.record(flow) else {
+                        unreachable!("an open flow is live")
+                    };
+                    bytes
+                })
+                .collect();
+            let mut spent = Duration::ZERO;
+            for minute in 1..=5 {
+                for _ in 0..12 {
+                    phone.clock.pass(5_000);
+                    for bytes in &flows {
+                        bytes.up(&phone.shared, 28, 80);
+                    }
+                }
+                let now = T + minute * 60_000;
+                let mut told = told(now - 70_000, now - 2_000, &[]);
+                if !known {
+                    told.known = Known::NoAccess;
+                }
+                let began = std::time::Instant::now();
+                phone.shared.tell(&told);
+                spent += began.elapsed();
+            }
+            let each = spent.as_secs_f64() * 1e3 / 5.0;
+            let began = std::time::Instant::now();
+            for _ in 0..200 {
+                std::hint::black_box(phone.shared.now_view(phone.clock.wall_ms()));
+            }
+            let view = began.elapsed().as_secs_f64() * 1e3 / 200.0;
+            println!(
+                "a reading: {each:.2} ms, a view {view:.2} ms, {open} connections, known {known}, followed {follows}"
+            );
+        }
+    }
+
+    /// More connections to one place than a list follows: those beyond are followed by none until one goes, and the first are
+    /// told as before.
+    #[test]
+    fn a_list_follows_so_many_connections_and_no_more() {
+        let second = |at| Second {
+            at,
+            up: 28,
+            down: 24,
+            first: Side::App,
+            last: Side::Server,
+            acked: true,
+            noted: false,
+        };
+        let mut list = List::new((KEPT, FULL), 0, 0);
+        let most = u32::try_from(LINES).unwrap_or(0);
+        for id in (1..=most + 50).rev() {
+            list.opened(id, 100);
+        }
+        assert_eq!(list.lines.len(), LINES);
+        assert!(!list.knows(1) && list.knows(51) && list.knows(most + 50));
+        assert!(list.lines.is_sorted_by_key(|line| line.id));
+        for n in 1..=30 {
+            list.second(60, &second(100 + 30 * n));
+            list.second(1, &second(100 + 30 * n));
+        }
+        list.closed(51, 1_010);
+        list.opened(1, 1_010);
+        assert!(!list.knows(51) && list.knows(1), "one went");
+        let said = list
+            .read(1_010)
+            .map(|said| (said.lines, said.signs, said.seconds));
+        assert_eq!(said, Some((1, 30, 900)));
+        // An ended one stays as long as a sign of its is listed.
+        list.closed(60, 1_011);
+        assert!(list.knows(60) && list.line(60).is_some_and(|line| line.listed == 30));
+        list.used(1_020, 1_021);
+        assert!(!list.knows(60));
     }
 
     /// The lists of all apps stay under their bound. The app that holds the most gives way, and of its time what one rhythm goes
