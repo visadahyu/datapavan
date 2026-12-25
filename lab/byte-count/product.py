@@ -11,7 +11,8 @@ tunnel, against the lab's own server. The run is lab/byte-count/product.sh's.
     lab/byte-count/product.py --self-test      a made-up run passes, and each expectation below broken once fails by its own name
 
 The network part asks Android by itself, as on a user's phone: nothing here makes Android count, which would prove its readings for it.
-So the spike's own runs (run.sh), whose shell does, cannot stand for these.
+So the spike's own runs (run.sh), whose shell does, cannot stand for these. The verdict names the kernel: on one that counts sent
+bytes too high (Reading.kt, countsHigh; none of the pinned images has one) a stretch says what was received alone, and `enough` would fail.
 
 Judged, each by its name; every one in every case of its list (EXPECT), or the run is not whole:
 
@@ -331,7 +332,7 @@ def verdict(folder, skip=None):
                 missing.append(f"{case}: {name} was never judged")
     failed = [name for name in EXPECT if any(not ok for _, ok, _ in judged[name])]
     code = 1 if failed else 2 if missing else 0
-    lines = [f"Android {run.info.get('release', '?')} (API {run.info['sdk']}), at {run.info.get('commit', 'unknown')[:12]}: " + {
+    lines = [f"Android {run.info.get('release', '?')} (API {run.info['sdk']}, kernel {run.info.get('kernel') or '?'}), at {run.info.get('commit', 'unknown')[:12]}: " + {
         0: 'PASSES: what "Now" says went outside did', 1: f"FAILS: {', '.join(failed)}", 2: "NOT JUDGED: the run is not whole"}[code], ""]
     for name in EXPECT:
         lines += [f"{'ok  ' if ok else 'FAIL'} {name}: {detail}" for _, ok, detail in judged[name]]
@@ -424,7 +425,7 @@ def made_up(folder, broken="", sdk=PROFILE_SDK):
     answer("profile-a", [(OUT, 100, 70_000, (5_200_000, 9), (5_200_000, 9))])
     answer("profile-b", [(OUT, 100 if broken == "profile-early" else 80_500, 99_000, (0, 0), (6_300_000 if broken == "profile" else 1_036_000, 9))],
            stretches=[("user", 40_000, [9, 9])] if broken == "profile-stretch" else [], end=broken != "cut")
-    run = ["product 1", "commit 0123456789abcdef", f"sdk {sdk}", "release test", "cases " + ",".join(cases(sdk)), *marks]
+    run = ["product 1", "commit 0123456789abcdef", f"sdk {sdk}", "release test", "kernel 4.14.175-test", "cases " + ",".join(cases(sdk)), *marks]
     run += [f"uid {who} {uid}" for who, uid in {"in": 10_201, "out": 10_202, "reader": 10_203, "advanced": 10_204, "updated": 10_205}.items()]
     (folder / "run.txt").write_text("\n".join(run + ([] if broken == "end" else ["ended"])) + "\n")
     (folder / "server.jsonl").write_text("".join(json.dumps(r) + "\n" for r in server))
@@ -440,7 +441,7 @@ def self_test():
     assert code == 0, "\n".join(lines)
     code, others = of(sdk=PROFILE_SDK + 1)
     assert code == 0 and [line for line in lines[2:] if "work-profile" not in line] == others[2:], "without the work profile's case\n" + "\n".join(others)
-    assert "at 0123456789ab:" in lines[0], lines[0]
+    assert "kernel 4.14.175-test), at 0123456789ab:" in lines[0], lines[0]
     broken = [("left-out", "left-out"), ("moving-more", "moving"), ("moving-less", "moving"), ("download", "download"), ("no-line", "no-line"), ("no-line-held", "no-line"), ("unknown", "unknown"),
               ("elsewhere-app", "elsewhere"), ("elsewhere-stretch", "elsewhere"), ("profile-stretch", "profile"),
               ("access", "access"), ("access-said", "access"), ("access-early", "access"), ("profile", "profile"), ("profile-early", "profile")]
