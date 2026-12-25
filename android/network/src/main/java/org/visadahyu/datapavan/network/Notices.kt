@@ -132,7 +132,7 @@ internal object Notices {
         val locked = Notification.Builder(context, channel)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentTitle(title)
-            .apply { end?.let(::addAction) }
+            .apply { if (end != null) setActions(end) }
             .build()
         val notice = Notification.Builder(context, channel)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
@@ -143,7 +143,7 @@ internal object Notices {
             .setPublicVersion(locked)
             .setContentIntent(open)
             .setOnlyAlertOnce(true)
-        if (end != null) notice.addAction(end).setTimeoutAfter(ends.afterMs)
+        if (end != null) notice.setActions(end).setTimeoutAfter(ends.afterMs)
         // A channel's sound is its group's summary's alone here, and there is none (as androidx's `setSilent` does it).
         if (quiet) notice.setGroup(QUIET_GROUP).setGroupAlertBehavior(Notification.GROUP_ALERT_SUMMARY)
         manager.notify(kind.id, notice.build())

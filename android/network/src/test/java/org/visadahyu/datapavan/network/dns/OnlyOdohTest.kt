@@ -168,7 +168,7 @@ class OnlyOdohTest {
         service.has("Engine.nativeStop()", "Notices.show(this, Notices.Kind.DNS_NO_ANSWER, false)", "Notices.show(this, Notices.Kind.DNS_PAUSED, false)")
         service.has("fun handNames(context: android.content.Context): IntArray {", "DnsSettings.apply(context)", "it.active }?.recomputeResolverProxy()")
         service.has("NetworkProxy.of(globalProxy()), onlyOdoh = dns.DnsSettings.of(this).onlyOdoh,")
-        code("Notices.kt").has("end?.let(::addAction)", "notice.addAction(end).setTimeoutAfter(ends.afterMs)")
+        code("Notices.kt").has("if (end != null) setActions(end)", "notice.setActions(end).setTimeoutAfter(ends.afterMs)")
         val process = code("NetworkProcess.kt")
         process.has("endPause = { Engine.nativePauseOnlyOdoh(false) },")
         process.has("fun apply(context: Context)", "NetworkVpnService.noticeNames()", "fun wipeIfPending")
