@@ -226,22 +226,25 @@ class OutsideTest {
         }
     }
 
-    /** However long the call is: what still runs in it is not known yet to have run on. */
+    /** However long the call is: what still runs in it is not known yet to have run on, whether the screen was on or off as it began. */
     @Test
     fun aRecordingOfALongCallIsNotTold() {
-        val phone = phone()
-        phone.mode(IN_CALL)
-        phone.recordings(sound(90, VOICE_COMMUNICATION))
-        for (hours in listOf(1, 6, 7, 7)) {
+        for (dark in listOf(false, true)) {
+            val phone = phone()
+            if (dark) phone.screen(false)
+            phone.mode(IN_CALL)
+            phone.recordings(sound(90, VOICE_COMMUNICATION))
+            for (hours in listOf(1, 6, 7, 7)) {
+                phone.screen(false)
+                phone.pass(hours * hour)
+                assertEquals("begun with the screen off: $dark", null to 0, phone.wake().let { it.line to it.new })
+            }
+            phone.recordings()
+            phone.mode(NORMAL)
             phone.screen(false)
-            phone.pass(hours * hour)
-            assertEquals(null to 0, phone.wake().let { it.line to it.new })
+            phone.pass(7 * hour)
+            assertEquals("both its edges are the call's", 0, phone.wake().new)
         }
-        phone.recordings()
-        phone.mode(NORMAL)
-        phone.screen(false)
-        phone.pass(7 * hour)
-        assertEquals("both its edges are the call's", 0, phone.wake().new)
     }
 
     /** What a call gave silence or sound is not told: a recording counts, through the call and its ring, with what it had just before. */
@@ -360,6 +363,37 @@ class OutsideTest {
         phone.recordings()
         phone.pass(10 * minute)
         assertEquals("no pause is counted after the last", 1, phone.wake().line!!.microphone)
+
+        val justOver = phone()
+        justOver.screen(false)
+        justOver.pass(20 * minute)
+        justOver.recordings(sound(17))
+        justOver.pass(5 * minute)
+        justOver.recordings()
+        justOver.pass(10 * second + 500)
+        assertEquals("nor one of which it is only just known that no piece ended it: five minutes, no more", 5, justOver.wake().line!!.microphone)
+    }
+
+    /** Where one piece ends in the next, the one with sound and the other given silence, the moment both ran had sound. */
+    @Test
+    fun soundBesideSilenceInOneUseIsSound() {
+        val phone = phone()
+        phone.screen(false)
+        // Ten seconds of sound and ten of silence by turns, nine tenths of a second of both at each change.
+        repeat(16) { i ->
+            val (before, next) = if (i % 2 == 0) silence(100 + i) to sound(101 + i) else sound(100 + i) to silence(101 + i)
+            phone.recordings(before)
+            phone.pass(10 * second)
+            phone.recordings(before, next)
+            phone.pass(900)
+        }
+        phone.recordings()
+        phone.pass(30 * minute)
+        val line = phone.wake().let {
+            assertEquals("all of it is one use", 1, it.new)
+            it.line!!
+        }
+        assertEquals("eight times ten seconds, and sixteen of nine tenths", 5, line.microphone)
     }
 
     /**
@@ -529,6 +563,16 @@ class OutsideTest {
         phone.pass(minute)
         phone.recordings()
         assertEquals("the camera, and two recordings while it ran", 1, phone.wake().new)
+
+        val apart = phone()
+        apart.screen(false)
+        apart.camera("0", inUse = true)
+        apart.pass(minute)
+        apart.camera("0", inUse = false)
+        apart.pass(minute)
+        apart.recordings(sound(17))
+        apart.pass(minute)
+        assertEquals("the one a minute after the other, at one unlock", 2, apart.wake().new)
         phone.screen(false)
         phone.pass(minute)
         phone.recordings(sound(19))
@@ -644,6 +688,18 @@ class OutsideTest {
         val line = phone.wake()
         assertEquals(Triple(65, 65, 0), told(line.line))
         assertTrue("${line.new}", line.new >= 13)
+
+        // A quarter of an hour and six seconds, all of it the flood's: none of its time is lost with the groups that are let go.
+        val alone = phone()
+        alone.screen(false)
+        repeat(3_020) { i ->
+            alone.recordings(*(1..12).filter { it == 1 + i % 12 || random.nextBoolean() }.map { SensorLog.Recording(it, 100 + it, random.nextBoolean()) }.toTypedArray())
+            alone.pass(300)
+        }
+        alone.recordings()
+        alone.pass(hour)
+        val told = alone.wake().line!!
+        assertEquals("with sound or without, all of it", 30, maxOf(told.microphone, told.silent))
     }
 
     // The number, of the uses that a call began or cut.
