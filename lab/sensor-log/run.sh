@@ -1167,16 +1167,19 @@ for node in re.findall(r"<node [^>]*>", open(sys.argv[1], encoding="utf-8").read
             print((x1 + x2) // 2, (y1 + y2) // 2)
             break' "$1" "$2"
 }
-ui_down() { # Two fifths of a screen, slowly, so that it does not fling past a line.
-    local size width height
-    size=$(ad shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*x[0-9]*\)$/\1/p' | tail -n 1)
-    width=${size%x*} height=${size#*x}
-    ad shell input swipe $((width / 2)) $((height * 7 / 10)) $((width / 2)) $((height * 3 / 10)) 1500
-    sleep 1
+# Three fifths of a screen, slowly, so that it does not fling past a line: what two dumps share joins them (check_pages.py, joined).
+UI_SIZE=""
+ui_down() {
+    local width height
+    [ -n "$UI_SIZE" ] || UI_SIZE=$(ad shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*x[0-9]*\)$/\1/p' | tail -n 1)
+    width=${UI_SIZE%x*} height=${UI_SIZE#*x}
+    ad shell input swipe $((width / 2)) $((height * 8 / 10)) $((width / 2)) $((height * 2 / 10)) 1500
 }
+# How many of those a page may be long: after the cases "Microphone" has some 45 cards of half a screen and more each.
+UI_MOST=120
 ui_tap() { # $1 a tag, looked for down the screen
     local at
-    for _ in $(seq 1 25); do
+    for _ in $(seq 1 "$UI_MOST"); do
         ui_dump "$PRODUCT/pages/tap.xml" || return 1
         at=$(ui_at "$PRODUCT/pages/tap.xml" "$1")
         if [ -n "$at" ]; then
@@ -1189,16 +1192,17 @@ ui_tap() { # $1 a tag, looked for down the screen
     say "no $1 on the screen"
     return 1
 }
-read_down() { # $1 the folder of the screen's dumps, from where it stands to its end
+read_down() { # $1 the folder of the screen's dumps, from where it stands to its end, or $2 a text after which no more is wanted
     local n last=
     mkdir -p "$1"
-    for n in $(seq -w 0 40); do
+    for n in $(seq -w 0 "$UI_MOST"); do
         ui_dump "$1/$n.xml" || return 1
         [ "$last" != "$(md5sum <"$1/$n.xml")" ] || { rm -f "$1/$n.xml"; return 0; }
+        [ -z "${2:-}" ] || ! grep -qF "text=\"$2\"" "$1/$n.xml" || return 0
         last=$(md5sum <"$1/$n.xml")
         ui_down
     done
-    say "$1 did not end within 40 swipes"
+    say "$1 did not end within $UI_MOST swipes"
     return 1
 }
 open_now() {
@@ -1207,13 +1211,24 @@ open_now() {
     ad shell am start -W -f 0x10008000 -n "$ADVANCED/org.visadahyu.datapavan.network.NowActivity" --ez screenshots_for_tests true >/dev/null
     sleep 4
 }
-# The stage $1: the log's dump, "Now", each page, and the dump again.
+# How far on the lab has set the log's clock (`sensor-ahead`): what it logs since then has that clock's times, the fixture's log the phone's.
+AHEAD=0
+ahead_by() { # $1 ms more
+    local now
+    now=$(net "sensor-ahead=$1" | sed -n 's/^sensor-ahead \([0-9]*\)$/\1/p')
+    [ -n "$now" ] || { say "the log's clock did not go on"; return 1; }
+    AHEAD=$now
+}
+# The stage $1: the log's dump, "Now", each page, and the dump again. "Now" is paused first, since its rows change each second, and
+# read to the end of the sensors' section.
 pages_of() {
     local at="$PRODUCT/pages/$1" page
     mkdir -p "$at"
+    echo "$AHEAD" >"$at/ahead.txt"
     net sensor-log >"$at/before.txt"
     open_now
-    read_down "$at/now"
+    ui_tap now-pause
+    read_down "$at/now" "Show traffic of"
     for page in microphone cameras; do
         open_now
         ui_tap "now-$page"
@@ -1266,7 +1281,7 @@ left_out_pages() {
     sleep 5
     open_now
     ui_tap now-microphone
-    for _ in $(seq 1 30); do
+    for _ in $(seq 1 "$UI_MOST"); do
         ui_dump "$PRODUCT/pages/tap.xml" || return 1
         at=$(python3 -I "$HERE/check_pages.py" --app-at "$PRODUCT/pages/tap.xml" "$FIX")
         [ -z "$at" ] || break
@@ -1312,15 +1327,13 @@ read_pages() {
     pages_of run || say "the pages were not read whole"
     kept_pages || say "the made-up day was not read"
     left_out_pages || say "the history of an app left out was not read"
+    # A call's hour, before the next two stages, during which it would else end on its own; then the six hours after which a page tells
+    # what a call touched without its times, then the day.
+    ahead_by 3660000 && pages_of hour || say "the pages were not read whole (hour)"
     pieces_pages || say "the recorder in pieces was not read"
     work_pages || say "the other profile's recording was not read"
-    # A call's hour, then the six hours after which a page tells what a call touched without its times, then the day.
-    local stage ahead
-    for stage in "hour 3660000" "six 18000000" "day 90000000"; do
-        ahead=${stage#* }
-        net "sensor-ahead=$ahead" | grep -q '^sensor-ahead ' || say "the log's clock did not go on"
-        pages_of "${stage% *}" || say "the pages were not read whole (${stage% *})"
-    done
+    ahead_by 18000000 && pages_of six || say "the pages were not read whole (six)"
+    ahead_by 90000000 && pages_of day || say "the pages were not read whole (day)"
     profile_pages || say "the profile's session was not read"
     rm -f "$PRODUCT/pages/tap.xml"
     ad shell rm -f /data/local/tmp/sensor-page.xml
