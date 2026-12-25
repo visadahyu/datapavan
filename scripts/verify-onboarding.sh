@@ -517,6 +517,8 @@ onboard_no() {
 }
 onboard_no
 grep -q 'summary=on' <<<"$(setup_file)" || fail "No with the switch left on did not keep the summary on: $(setup_file)"
+# What the summary may say of the microphone and the cameras is a yes of its own, never given by leaving a switch as it was (ADR 0060).
+if grep -qE '^(sensors|events)=' <<<"$(setup_file)"; then fail "a yes on the sensors that nobody gave: $(setup_file)"; fi
 # Another VPN up as the start step shows (the claims review's minor): its first tap says so and waits for a second.
 observer_up
 tap_id setup-start-button || fail "no start button"
@@ -695,7 +697,8 @@ adb shell am start -a android.service.quicksettings.action.QS_TILE_PREFERENCES \
     -n "$PKG/org.visadahyu.datapavan.network.tiles.TilePreferencesActivity" >/dev/null </dev/null
 within 15 top_is "$PKG/org.visadahyu.datapavan.network.NowActivity" || fail "a long press's activity did not open Now: $(focused)"
 adb shell input keyevent KEYCODE_BACK
-# Without usage access the apps' states are not known, and no summary says anything (ADR 0046, check 6). With it, as the user
+# Without usage access the apps' states are not known, and the summary says nothing of what they sent; nor of the microphone and the
+# cameras, which needs a yes of its own that was not given here (ADR 0046, check 6; ADR 0060). With it, as the user
 # grants it in Settings (ADR 0022), the summary comes.
 summary_posted && fail "a summary was posted without usage access"
 adb shell appops set "$PKG" GET_USAGE_STATS allow </dev/null

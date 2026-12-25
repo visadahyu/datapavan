@@ -69,6 +69,19 @@
     <!-- Whole hours, beside summary_minutes and summary_hours_minutes. -->
     <string name="summary_hours">%1$d h</string>
 
+    <!--
+        The choice of it, at onboarding under the summary's switch (setup_summary_switch) and on the set-up checklist: off until turned on. The
+        first four stand before the switch. The third is a care and safety text (ADR 0039, gate 4), in the words of sensor_safety.
+    -->
+    <string name="setup_sensors_title">The microphone and the cameras in the summary</string>
+    <string name="setup_sensors_what">For five minutes after you unlock the phone, the summary can also say for how long the microphone and the cameras were in use while the screen was off. For example: While the screen was off (8 h 5 min), the microphone was in use for up to 8 h.</string>
+    <string name="setup_sensors_who">Anyone who unlocks the phone can read it, and so can apps you let read your notifications. If Android\'s notification history is on, Android keeps it there for 24 hours.</string>
+    <string name="setup_sensors_noticed">So someone who put a recording app on this phone may read it too, and may do more when they see that you were told. If that could be so, first talk to a support service for abuse, or to someone you trust, from a phone or computer that this person cannot reach.</string>
+    <string name="setup_sensors_gone">Whoever knows the phone\'s code can take it away: they unlock the phone first, and at your next unlock it is gone. If you or an app swipe the summary away, it does not come back until Datapavan\'s VPN starts again. The pages \"Microphone\" and \"Cameras\" in \"Now\" hold 24 hours all the same.</string>
+    <string name="setup_sensors_switch">Say for how long the microphone and the cameras were in use</string>
+    <string name="setup_sensors_profile">With Keep nothing on this phone on, the summary does not say this.</string>
+    <string name="setup_sensors_needs_summary">This is a part of the summary, so it shows only while the summary is on.</string>
+
     <!-- The pages "Microphone" and "Cameras". First the safety words, open, above every button. -->
     <string name="sensor_safety">Start here if someone else may have put an app on this phone. They may see what you do on it, and that you changed something. Change nothing yet. Taking an app or its access away can warn that person. It can also delete proof. First talk to a support service for abuse, or to someone you trust, from a phone or computer that this person cannot reach.</string>
     <string name="sensor_safety_other_ways">Someone can also know what you do without any app on this phone, such as with a password of yours. This page cannot show that.</string>

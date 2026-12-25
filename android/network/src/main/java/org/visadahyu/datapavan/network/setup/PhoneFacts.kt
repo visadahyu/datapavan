@@ -31,13 +31,15 @@ internal object PhoneFacts {
         val running = NetworkVpnService.running.value
         // Read again from the running tunnel, which Android does not restart when they change (review O5).
         val (alwaysOn, lockdown) = TunnelState.read(context)
+        val answers = Setup.read(context)
         return Checklist.Facts(
             losesDescriptors = org.visadahyu.datapavan.network.owner.Owners.view.value?.let { it.warned || it.unseen },
             sdk = Build.VERSION.SDK_INT,
             running = running,
             profile = Profile.on(context),
             retentionAsked = ConnectionLog.of(context).retentionAsked,
-            summary = Setup.read(context).summary,
+            summary = answers.summary,
+            sensors = answers.sensors,
             notificationsAllowed = notificationsAllowed(context),
             localNetwork = localNetwork(context),
             dns = Checklist.dns(running, NetworkVpnService.privateDns.value, strictBefore = strictBefore(context)),

@@ -298,12 +298,12 @@ class SetupActivity : ComponentActivity() {
     }
 
     /**
-     * The question answered, and the summary with it ([wanted], what its switch showed): with the profile on it is off
-     * (ADR 0047's table). The running summary reads the answer again at once.
+     * The question answered, and the summary with it ([wanted], what its switch showed), and whether it tells of the microphone and the cameras
+     * ([sensors], likewise): with the profile on both are off (ADR 0047's table). The running summary reads the answer again at once.
      */
-    private fun profileAnswered(@Suppress("UNUSED_PARAMETER") answer: ProfileAnswer, wanted: Boolean) {
-        val on = Profile.on(this)
-        Setup.update(this) { Steps.passed(it, SetupStep.PROFILE).copy(summary = Steps.summary(on, wanted)) }
+    private fun profileAnswered(@Suppress("UNUSED_PARAMETER") answer: ProfileAnswer, wanted: Boolean, sensors: Boolean) {
+        val summary = Steps.summary(Profile.on(this), wanted)
+        Setup.update(this) { Steps.passed(it, SetupStep.PROFILE).copy(summary = summary, sensors = sensors && summary == SummaryChoice.ON) }
         answerStored()
         SummaryNotice.current?.again()
         readProgress()
@@ -421,6 +421,11 @@ class SetupActivity : ComponentActivity() {
         },
         onSummary = { on ->
             Setup.update(this) { it.copy(summary = if (on && !Profile.on(this)) SummaryChoice.ON else SummaryChoice.OFF) }
+            SummaryNotice.current?.again()
+            readFacts()
+        },
+        onSensors = { on ->
+            Setup.update(this) { it.copy(sensors = on && !Profile.on(this)) }
             SummaryNotice.current?.again()
             readFacts()
         },
