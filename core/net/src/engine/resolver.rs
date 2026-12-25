@@ -839,18 +839,24 @@ async fn ask(shared: &Shared, request: &Exchange) -> Reply {
     reply
 }
 
-/// Tells the network part's Kotlin side when the way it shows changed kind: a way, the fallback, failing.
-fn told<T>(shared: &Shared, change: impl FnOnce(&mut Ladder) -> T) -> T {
-    let (before, after, out) = {
+/// Changes the way now by what a lookup with `config` came to, and tells the network part's Kotlin side when it changed
+/// kind: a way, the fallback, failing. Nothing where `config` is no longer the resolver's ([`current`]): a lookup ends up to
+/// [`LOOKUP_DEADLINE`] after it began, and one of the setting before says nothing of this one. Until 2026-12-25 one begun in
+/// strict put "failing" in place of the fallback of the setting after it, and took its notification down (CI run
+/// 51734703553).
+fn told(shared: &Shared, config: &Arc<DnsConfig>, change: impl FnOnce(&mut Ladder)) {
+    if !current(shared, config) {
+        return;
+    }
+    let changed = {
         let mut ladder = lock(&shared.resolver.ladder);
         let before = std::mem::discriminant(&ladder.now());
-        let out = change(&mut ladder);
-        (before, std::mem::discriminant(&ladder.now()), out)
+        change(&mut ladder);
+        before != std::mem::discriminant(&ladder.now())
     };
-    if before != after {
+    if changed {
         shared.platform.dns_changed();
     }
-    out
 }
 
 /// The answer to a direct app's `query` to the network part's DNS address, made the app's: over TCP (`tcp`) whole, over
@@ -945,11 +951,11 @@ pub(super) async fn answer(
         return mine(&upstream);
     }
     if config.strict {
-        told(shared, |l| l.failing(Instant::now()));
+        told(shared, &config, |l| l.failing(Instant::now()));
         Counters::add(&r.counts.failed);
         return asked.failure();
     }
-    told(shared, |l| l.fell_back(Instant::now()));
+    told(shared, &config, |l| l.fell_back(Instant::now()));
     if let Some(answer) = network(shared, &asked).await {
         Counters::add(&r.counts.network);
         shared.learn(&answer, None);
@@ -1162,7 +1168,6 @@ pub(super) async fn answer_unnamed(
         Counters::add(&r.counts.cached);
         return mine(&kept);
     }
-    let strict = config.as_ref().is_some_and(|c| c.strict);
     let rungs = rungs_for(shared, way, config.as_ref(), &asked.name);
     let kinds: Vec<u8> = rungs
         .iter()
@@ -1178,8 +1183,8 @@ pub(super) async fn answer_unnamed(
     let Some((upstream, i)) = answered.filter(|_| !shared.tunnels.holds_every_app()) else {
         Counters::add(&r.counts.unnamed_failed);
         Counters::add(&r.counts.failed);
-        if strict {
-            told(shared, |l| l.failing(Instant::now()));
+        if let Some(config) = config.filter(|c| c.strict) {
+            told(shared, &config, |l| l.failing(Instant::now()));
         }
         return asked.failure();
     };
@@ -1513,8 +1518,8 @@ async fn hedge_after(shared: &Shared, config: &DnsConfig, first: Step) {
 /// `step` answered a lookup planned at `epoch` with `config` ([`learn`] says when that counts): it is the way now, and
 /// the answer is counted by its kind.
 fn answered(shared: &Shared, config: &Arc<DnsConfig>, epoch: Option<u64>, step: Step) {
-    if let Some(epoch) = epoch.filter(|_| current(shared, config)) {
-        told(shared, |l| {
+    if let Some(epoch) = epoch {
+        told(shared, config, |l| {
             if l.epoch() == epoch {
                 l.answered(step);
             }
@@ -2078,7 +2083,7 @@ pub(super) async fn endpoint(shared: &Arc<Shared>, name: &str) -> Option<(IpAddr
             Some((answer, _)) => (answer, true),
             None if config.strict => continue,
             None => {
-                told(shared, |l| l.fell_back(Instant::now()));
+                told(shared, &config, |l| l.fell_back(Instant::now()));
                 let Some(answer) = network(shared, &asked).await else {
                     continue;
                 };
@@ -3138,6 +3143,35 @@ mod tests {
         let (address, _) = read(answer(&shared, &app_query("b.example.com", 1), false, None).await);
         assert_eq!(address, Some(v4(10, 53, 1, 1)));
         assert!(shared.resolver.status().starts_with("way odoh ra ta\n"));
+    }
+
+    /// CI run 51734703553, dns on Android 14: a lookup begun in strict ended after strict was turned off, and its "failing"
+    /// took the place of the fallback that another lookup had come to since, and its notification down. A lookup's end says
+    /// how names go only under the setting it began with, whichever way that was turned.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_lookup_of_the_setting_before_says_nothing_of_how_names_go_now() {
+        for (before, after, now) in [("strict 1", "", "fallback"), ("", "strict 1", "failing")] {
+            let (shared, fake) = resolving(before);
+            let every = [&DROPPED[..], &["p.test", "ta-dns.test"]].concat();
+            lock(&fake.dropped).clone_from(&every);
+            let first = {
+                let shared = Arc::clone(&shared);
+                tokio::spawn(async move { look_up(&shared, "one").await })
+            };
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            shared.resolver.set(Some(lab_config(after)));
+            // From here on every way fails at once: the second lookup ends before the first.
+            *lock(&fake.refused) = every;
+            let (_, way) = look_up(&shared, "two").await;
+            assert!(way.starts_with(now), "{way}");
+            assert!(!first.is_finished(), "the first lookup is under way");
+            assert_eq!(fake.changed.load(Ordering::Relaxed), 1);
+            let Ok((_, way)) = first.await else {
+                unreachable!("the first lookup ends")
+            };
+            assert!(way.starts_with(now), "after the first lookup's end: {way}");
+            assert_eq!(fake.changed.load(Ordering::Relaxed), 1, "told once");
+        }
     }
 
     #[tokio::test(flavor = "current_thread")]
