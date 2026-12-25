@@ -6,6 +6,7 @@ check can tell which way answered. On UDP and TCP port 53:
   odoh-server-go's, 10.53.3.3 for the plain DoH server, 10.53.4.4 for the DoT server, 10.53.5.5 for the
   network's resolver: docs in scripts/dnslab.sh);
 - name-N.dnslab.test A (any decimal N): 10.53.0.(N mod 256), for latency runs without caches;
+- silent-WORD.dnslab.test: no answer at all, on any transport, as the servers of a dead tracker's name give none;
 - each --extra NAME=ADDRESS (the network's resolver: printer.home.arpa=192.168.1.50), and its zone;
 - every other type of those names: no data (NOERROR, the zone's SOA in the authority section); every other name:
   NXDOMAIN. TTL 0 everywhere, so that no cache keeps an answer between two steps of a check.
@@ -192,6 +193,7 @@ def log(service, proto, query, size, said):
 
 
 def handle(data, service, proto, zone, limit_of):
+    """The reply to `data`; none for what is no query, and empty for a name that no server answers."""
     try:
         query = Query(data)
     except (ValueError, struct.error, UnicodeError):
@@ -199,6 +201,9 @@ def handle(data, service, proto, zone, limit_of):
             print(f"query service={service} proto={proto} malformed length={len(data)}", flush=True)
             return data[:2] + struct.pack(">HHHHH", 0x8081, 0, 0, 0, 0)
         return None
+    if query.name.startswith("silent-") and query.name.endswith(".dnslab.test"):
+        log(service, proto, query, len(data), "silent")
+        return b""
     reply, said = answer(query, zone, limit_of(query))
     log(service, proto, query, len(data), said)
     return reply
@@ -227,7 +232,8 @@ def serve_tcp_connection(connection, service, zone):
                 reply = handle(data, service, "tcp", zone, lambda query: 0)
                 if reply is None:
                     return
-                connection.sendall(struct.pack(">H", len(reply)) + reply)
+                if reply:
+                    connection.sendall(struct.pack(">H", len(reply)) + reply)
         except OSError:
             return
 
