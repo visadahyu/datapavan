@@ -60,6 +60,10 @@ class Server(socketserver.ThreadingTCPServer):
     allow_reuse_address = True
     daemon_threads = True
     address_family = socket.AF_INET
+    # The connections that wait to be taken. As Wi-Fi comes back behind the proxy, every app of the phone and each of the
+    # resolver's exchanges connects at once: with Python's own five the kernel drops the rest, whose next try comes one
+    # second later, then two, past the 3 s that the engine gives the proxy (docs/ci-flakes.md, run 51734694165).
+    request_queue_size = 256
 
 
 def main():
