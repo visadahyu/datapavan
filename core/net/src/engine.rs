@@ -1280,11 +1280,16 @@ async fn on_pool<R: Send + 'static>(job: impl FnOnce() -> R + Send + 'static) ->
 
 impl Shared {
     /// [`Engine::dns`]'s work. "Only Oblivious `DoH`" turned on forgets the answers that came by the tool's path too, as the
-    /// resolver does its own; and turned either way it has the open flows of lookups decided again, as a chain set anew does.
+    /// resolver does its own, and ends the open flows of lookups of no app in the tunnels; turned either way, it has the other
+    /// open flows of lookups decided again, as a chain set anew does.
     fn set_dns(&self, config: Option<Arc<DnsConfig>>) {
         if self.resolver.set(config) {
-            lock(&self.tool_answers).clear();
+            // After the setting itself: a flow that reads the new count reads the new setting too.
             self.chains.fetch_add(1, Ordering::Release);
+            if self.resolver.only_odoh() {
+                lock(&self.tool_answers).clear();
+                self.tunnels.end_lookups_of_no_app();
+            }
         }
     }
 

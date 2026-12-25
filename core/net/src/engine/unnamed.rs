@@ -14,8 +14,12 @@
 //! - while the chain sends any app through the tool, it goes by the network part's encrypted ways directly, Oblivious
 //!   DoH through the tool among them for a time, then also by the tool's path, and last, outside strict, to the network's
 //!   resolver in plain for a name the tool's own flows connected to in this run alone (decision 4, its rungs in
-//!   [`super::resolver::answer_unnamed`]);
-//! - else as before (decision 5).
+//!   [`super::resolver::answer_of_no_app`]);
+//! - else as before (decision 5);
+//! - with "Only Oblivious `DoH`" (since 2026-12-26) no lookup of no app goes through a tunnel: whose it is nobody can say, and
+//!   the tunnel's provider sees the phone's address. Every one goes by the pairs, as where the tunnel does not answer, and so
+//!   does a lookup whose owner Android does not name at all, as each on Android 10 once the network part no longer asks (ADR
+//!   0066), which goes through the default tunnel otherwise (ADR 0035, question 7).
 //!
 //! While every app is held (ADR 0047, decision 7, and the configurations' state that cannot be opened), they are held
 //! too. The engine counts which UIDs asked the network part's DNS address in the last minute, for the screen's line on
@@ -219,8 +223,9 @@ impl Shared {
         }
     }
 
-    /// Where a flow of decision 1 goes, decided before the rule for apps the network part did not name; `None` for any
-    /// other flow, which goes by [`Shared::route`].
+    /// Where a flow of decision 1 goes, decided before the rule for apps the network part did not name, or with "Only
+    /// Oblivious `DoH`" one of no owner to the network part's DNS address ([`Shared::ownerless_route`]); `None` for any other
+    /// flow, which goes by [`Shared::route`].
     pub(super) fn lookup_route(
         &self,
         uid: Option<u32>,
@@ -228,7 +233,7 @@ impl Shared {
         destination: SocketAddr,
     ) -> Option<LookupRoute> {
         if !self.is_unnamed(uid, protocol, destination) {
-            return None;
+            return self.ownerless_route(uid, protocol, destination);
         }
         // While every app is held, these are held too (decision 1; ADR 0047, decision 7).
         if self.tunnels.holds_every_app() {
@@ -241,7 +246,7 @@ impl Shared {
         let tool = self.chains_any_app().then(|| self.chain()).flatten();
         // Through the default tunnel while it answers (decision 3, as ADR 0035's question 7 sends a flow of no app).
         if let Some(t) = self.tunnels.route_of(None) {
-            if self.tunnels.answering(t) {
+            if self.tunnels.answering(t) && !self.resolver.only_odoh() {
                 return Some(LookupRoute::Tunnel(t));
             }
             return Some(LookupRoute::Encrypted(tool));
@@ -251,6 +256,32 @@ impl Shared {
         }
         // Nothing routed: the direct way, as before (decision 5).
         Some(LookupRoute::Route(Route::Direct))
+    }
+
+    /// Where a flow to the network part's DNS address that Android names no owner for goes with "Only Oblivious `DoH`", where
+    /// the default tunnel would take it ([`Shared::app_route`]): a lookup by the pairs, as Android's resolver's; anything else,
+    /// DNS over TLS and QUIC among it, nowhere, so that Android's resolver asks on port 53. `None` where no tunnel would take it:
+    /// it then goes as every flow of no owner, directly, through the tool once every flow is one (ADR 0066, decision 5), or
+    /// nowhere.
+    fn ownerless_route(
+        &self,
+        uid: Option<u32>,
+        protocol: u8,
+        destination: SocketAddr,
+    ) -> Option<LookupRoute> {
+        let taken = uid.is_none()
+            && self.is_tunnel_dns(destination.ip())
+            && self.resolver.only_odoh()
+            && matches!(self.app_route(None), Route::Tunnel(_));
+        if !taken {
+            return None;
+        }
+        let lookup = destination.port() == 53 && matches!(protocol, UDP | TCP);
+        if !lookup || self.tunnels.holds_every_app() {
+            return Some(LookupRoute::Route(Route::Refused));
+        }
+        let tool = self.chains_any_app().then(|| self.chain()).flatten();
+        Some(LookupRoute::Encrypted(tool))
     }
 
     /// Where a flow of lookups to the network part's DNS address goes: decision 1's way for Android's resolver's, else
@@ -715,6 +746,76 @@ mod tests {
             shared.route(Some(AID_DNS), dns(&shared, 53)),
             Route::Direct
         ));
+    }
+
+    /// "Only Oblivious `DoH`" while a tunnel carries an app: a lookup of Android's resolver, and one of no owner at all, over
+    /// UDP and TCP, goes by the pairs, whether the tunnel answers or not, with the tool beside it where one carries apps;
+    /// `DNS` over `TLS` of no owner to the network part's own address nowhere. An app's own lookups, and every other flow of no
+    /// owner, go on as without it; so does all where no tunnel would take them, and nothing goes while every app is held.
+    #[test]
+    fn with_only_odoh_no_lookup_of_no_app_goes_through_a_tunnel() {
+        let shared = shared();
+        tunnelled(&shared, false);
+        let only = |on: bool| {
+            let catalogue = crate::catalogue::tests::shipped();
+            let setting = format!("only-odoh {}", u8::from(on));
+            let config = super::super::DnsConfig::read(catalogue, &setting);
+            shared.set_dns(Some(Arc::new(config)));
+        };
+        let lookup = |uid: Option<u32>, protocol: u8, port: u16| {
+            shared.lookups_route(uid, protocol, dns(&shared, port))
+        };
+        let through = |route: LookupRoute| {
+            matches!(
+                route,
+                LookupRoute::Tunnel(1) | LookupRoute::Route(Route::Tunnel(1))
+            )
+        };
+        let refused = |route: LookupRoute| matches!(route, LookupRoute::Route(Route::Refused));
+        let nobodys = [None, Some(AID_DNS)];
+        only(false);
+        for uid in nobodys {
+            assert!(through(lookup(uid, UDP, 53)) && through(lookup(uid, TCP, 53)));
+        }
+        assert!(through(lookup(None, TCP, DOT)));
+        only(true);
+        for tool in [false, true] {
+            *lock(&shared.chain) = tool.then(|| Arc::new(chain(Some(&[OTHER]))));
+            for (uid, protocol) in nobodys.into_iter().flat_map(|u| [(u, UDP), (u, TCP)]) {
+                assert!(is_encrypted(Some(lookup(uid, protocol, 53)), tool));
+                // As a connection's way is asked, which reads no route but this first.
+                let route = shared.lookup_route(uid, protocol, dns(&shared, 53));
+                assert!(is_encrypted(route, tool));
+            }
+            assert!(refused(lookup(None, TCP, DOT)) && refused(lookup(None, UDP, DOT)));
+            assert!(through(lookup(Some(APP), UDP, 53)), "the app's own");
+            let server = SocketAddr::from(([192, 0, 2, 7], 443));
+            assert!(matches!(
+                shared.lookups_route(None, TCP, server),
+                LookupRoute::Route(Route::Tunnel(1))
+            ));
+        }
+        // After ADR 0066's stop, a tool and a configuration both in use: nowhere, as before.
+        *lock(&shared.chain) = Some(Arc::new(chain(Some(&[
+            OTHER,
+            super::super::blocks::UNNAMED,
+        ]))));
+        assert!(refused(lookup(None, UDP, 53)));
+        // With the tool alone every flow of no owner goes through it, the tool left out of the tunnel (decision 5 there).
+        shared.tunnels.set(&TunnelSetting::default());
+        assert!(matches!(
+            lookup(None, UDP, 53),
+            LookupRoute::Route(Route::Tool(_))
+        ));
+        *lock(&shared.chain) = None;
+        assert!(matches!(
+            lookup(None, UDP, 53),
+            LookupRoute::Route(Route::Direct)
+        ));
+        tunnelled(&shared, true);
+        for uid in nobodys {
+            assert!(refused(lookup(uid, UDP, 53)) && refused(lookup(uid, TCP, 53)));
+        }
     }
 
     /// Decision 8: the resolver's lookups alone in the last minute say so; an app's lookup in it, or none, does not.

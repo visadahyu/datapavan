@@ -422,9 +422,10 @@ pub(super) enum TcpLookups {
     Encrypted(Option<u32>),
     /// A chained app's: as its UDP lookups are (ADR 0038).
     Tool(Arc<Chain>, Option<u32>),
-    /// Android's resolver's own, to this address of the network part's (ADR 0058, decision 1): each query decided again
-    /// by the rule as it stands then, since a connection may stay open between queries.
-    Unnamed(SocketAddr),
+    /// Android's resolver's own, to this address of the network part's (ADR 0058, decision 1), or with "Only Oblivious `DoH`" one
+    /// of no owner, with the UID Android named, if any: each query decided again by the rule as it stands then, since a
+    /// connection may stay open between queries.
+    Unnamed(SocketAddr, Option<u32>),
 }
 
 /// The resolver's state in the engine.
@@ -613,6 +614,11 @@ impl Resolver {
     /// whose operators see the phone's address and the name both. Not with "Only Oblivious `DoH`".
     fn below(&self, config: &DnsConfig) -> bool {
         !config.only_odoh
+    }
+
+    /// Whether "Only Oblivious `DoH`" is on.
+    pub(super) fn only_odoh(&self) -> bool {
+        self.config().is_some_and(|now| now.only_odoh)
     }
 
     /// Whether `step` may be asked by the setting in force: a pair always; a way below while it lets one be ([`Resolver::below`]).
@@ -1131,7 +1137,7 @@ type Given = (Vec<u8>, Option<Step>);
 ///
 /// The tool's own lookup never goes through the tool: it may be of the server that the tool is to connect to, which it then
 /// cannot carry, and the time spent on it took the name to the network's resolver in plain. One that Android names no app
-/// for, as each on Android 10, may be the tool's own: it goes as where the tool has apps ([`answer_unnamed`]), waiting for
+/// for, as each on Android 10, may be the tool's own: it goes as where the tool has apps ([`answer_of_no_app`]), waiting for
 /// the pairs through the tool for a time only, and with the tool's own path beside the ladder after [`TOOL_AFTER`]. Without
 /// that path a tool that works is never asked where the direct pairs take their whole time.
 async fn by_the_ways(
@@ -1177,6 +1183,8 @@ impl Rung {
     /// minor 3).
     async fn ask(self, shared: Arc<Shared>, asked: Asked) -> Option<Given> {
         match self {
+            // Decided before "Only Oblivious `DoH`" came on: the tunnel's server sees the phone's address too.
+            Self::Tunnel(_) if shared.resolver.only_odoh() => None,
             Self::Tunnel(t) => Some((through_tunnel(&shared, t, &asked).await?, None)),
             Self::Encrypted(config, tool) => {
                 let by_tool = if tool {
@@ -1284,15 +1292,14 @@ async fn race(
 /// name the tool's own flows connected to in this run, by the network's resolver in plain, once neither answered
 /// ([`PLAIN_AFTER`]). Every other name never goes in plain. Either way, local names, and a name under the network's
 /// search domains that the tunnel's server or the internet does not know, go to the network's resolver as a direct
-/// app's do (decision 6). Tracker blocking decides first, as for a lookup of no app (ADR 0053, 5 b). `None` only for
-/// bytes too short to be a query with an ID.
-pub(super) async fn answer_unnamed(
+/// app's do (decision 6). Tracker blocking decides first, as for a lookup of no app (ADR 0053, 5 b), by the `uid` that Android
+/// named: its resolver's, or none. `None` only for bytes too short to be a query with an ID.
+pub(super) async fn answer_of_no_app(
     shared: &Arc<Shared>,
     query: &[u8],
     tcp: bool,
-    way: &LookupRoute,
+    (uid, way): (Option<u32>, &LookupRoute),
 ) -> Option<Vec<u8>> {
-    let uid = Some(AID_DNS);
     let Some(asked) = hygiene::read(query) else {
         return crate::answers::failure(query);
     };
@@ -2547,7 +2554,7 @@ async fn serve_connection(
         ) {
             break;
         }
-        if !matches!(route, TcpLookups::Unnamed(_))
+        if !matches!(route, TcpLookups::Unnamed(..))
             && shared.chains.load(Ordering::Acquire) != began
         {
             break;
@@ -2557,13 +2564,12 @@ async fn serve_connection(
             TcpLookups::Tool(chain, uid) => {
                 super::lookups::answer(&shared, chain, &query, *uid).await
             }
-            TcpLookups::Unnamed(at) => {
-                let uid = Some(AID_DNS);
-                match shared.lookups_route(uid, crate::packet::TCP, *at) {
+            TcpLookups::Unnamed(at, uid) => {
+                match shared.lookups_route(*uid, crate::packet::TCP, *at) {
                     way @ (LookupRoute::Encrypted(_) | LookupRoute::Tunnel(_)) => {
-                        answer_unnamed(&shared, &query, true, &way).await
+                        answer_of_no_app(&shared, &query, true, (*uid, &way)).await
                     }
-                    LookupRoute::Route(Route::Direct) => answer(&shared, &query, true, uid).await,
+                    LookupRoute::Route(Route::Direct) => answer(&shared, &query, true, *uid).await,
                     // Held: the connection ends, and Android's resolver opens another, which goes so (ADR 0058,
                     // decision 1).
                     LookupRoute::Route(_) => break,
@@ -4947,7 +4953,7 @@ mod tests {
         let (shared, fake) = resolving("");
         *lock(&shared.chain) = Some(tool_chain());
         let at = SocketAddr::new(IpAddr::V4(shared.addresses.dns4), 53);
-        let mut stream = connect_lookups(&shared, TcpLookups::Unnamed(at)).await?;
+        let mut stream = connect_lookups(&shared, TcpLookups::Unnamed(at, Some(AID_DNS))).await?;
         let ask = |name: &str| {
             let query = app_query(name, 1);
             let mut framed = u16::try_from(query.len())
@@ -5888,6 +5894,16 @@ mod tests {
         assert!(shared.resolver.status().contains("doh-target ta failed 5;"));
     }
 
+    /// [`answer_of_no_app`] for a lookup of Android's resolver.
+    async fn answer_unnamed(
+        shared: &Arc<Shared>,
+        query: &[u8],
+        tcp: bool,
+        way: &LookupRoute,
+    ) -> Option<Vec<u8>> {
+        answer_of_no_app(shared, query, tcp, (Some(AID_DNS), way)).await
+    }
+
     /// The way now, as the status says it, without how long.
     fn way(shared: &Shared) -> String {
         let status = shared.resolver.status();
@@ -6292,6 +6308,165 @@ mod tests {
                 soon,
                 "{setting}"
             );
+        }
+    }
+
+    /// How a lookup of `uid` over UDP or TCP goes, as `udp::way_for` and `tcp::upstream` send it, and what it gets: its
+    /// address, and its RCODE; `None` where it goes nowhere or into its app's own tunnel.
+    async fn asks(
+        shared: &Arc<Shared>,
+        uid: Option<u32>,
+        tcp: bool,
+        query: &[u8],
+    ) -> Option<(Option<IpAddr>, u8)> {
+        let to = SocketAddr::new(IpAddr::V4(shared.addresses.dns4), 53);
+        let protocol = if tcp { packet::TCP } else { packet::UDP };
+        let answer = match shared.lookups_route(uid, protocol, to) {
+            way @ (LookupRoute::Encrypted(_) | LookupRoute::Tunnel(_)) => {
+                answer_of_no_app(shared, query, tcp, (uid, &way)).await
+            }
+            LookupRoute::Route(Route::Direct) => answer(shared, query, tcp, uid).await,
+            LookupRoute::Route(Route::Tool(chain)) => {
+                super::super::lookups::answer(shared, &chain, query, uid).await
+            }
+            LookupRoute::Route(Route::Tunnel(_) | Route::Refused) => return None,
+        };
+        Some(read(answer))
+    }
+
+    const APP: u32 = 10_500;
+    const CHAINED: u32 = 10_123;
+    const TUNNELLED: u32 = 10_300;
+    const TOOL: u32 = 10_200;
+
+    /// A tunnel that carries every destination, with one app sent through it.
+    fn tunnel_of_an_app() -> super::super::TunnelSetting {
+        let all = super::super::tunnels::tests::configured(1, "0.0.0.0/0, ::/0", false);
+        super::super::TunnelSetting {
+            tunnels: vec![all],
+            routes: [(TUNNELLED, 1)].into_iter().collect(),
+            ..super::super::TunnelSetting::default()
+        }
+    }
+
+    /// The promise itself: whoever asks (an app that goes directly, one through the tool, the tool, Android's resolver, nobody
+    /// that Android names), whatever carries apps (nothing, a tool, a tunnel, both), whatever is down, over UDP and TCP, no
+    /// name but the network's own reaches anyone who sees the phone's address too; and who gets no answer is told so within
+    /// 4.5 s, never left waiting.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn with_only_odoh_no_name_reaches_who_sees_the_address_too() {
+        let relays = vec!["relay-a.test", "relay-b.test"];
+        for (tool, tunnel) in [(false, false), (true, false), (false, true), (true, true)] {
+            for down in ["nothing", "reset", "dropped", "no key", "all"] {
+                for tcp in [false, true] {
+                    let (shared, fake) = if down == "no key" {
+                        starting(ONLY)
+                    } else {
+                        resolving(ONLY)
+                    };
+                    if tool {
+                        *lock(&shared.chain) = Some(tool_chain());
+                    }
+                    if tunnel {
+                        shared.tunnels.set(&tunnel_of_an_app());
+                    }
+                    match down {
+                        "reset" => {
+                            fake.does(Carry::Odoh, Does::Fail(Failure::Tampered));
+                            *lock(&fake.through) = Some(Does::Answer);
+                        }
+                        "dropped" => lock(&fake.dropped).clone_from(&relays),
+                        "no key" => fake.does(Carry::Fetch, Does::Fail(Failure::Refused)),
+                        "all" => {
+                            ways_blocked(&fake);
+                            fake.does(Carry::Fetch, Does::Fail(Failure::Refused));
+                        }
+                        _ => {}
+                    }
+                    for round in 0..3 {
+                        for uid in [Some(APP), Some(CHAINED), Some(TOOL), Some(AID_DNS), None] {
+                            let what =
+                                format!("{uid:?}, tool {tool}, tunnel {tunnel}, {down}, tcp {tcp}");
+                            let chained = tool && uid == Some(CHAINED);
+                            let kind = if chained { 65 } else { 1 };
+                            let name = format!("n{round}-{}.example.com", uid.unwrap_or(0));
+                            let began = tokio::time::Instant::now();
+                            let got = asks(&shared, uid, tcp, &app_query(&name, kind)).await;
+                            let took = began.elapsed();
+                            assert!(
+                                took <= if chained {
+                                    TOOL_DEADLINE
+                                } else {
+                                    LOOKUP_DEADLINE
+                                },
+                                "{what}"
+                            );
+                            // A lookup of no owner beside a tool's apps goes nowhere, as it always has.
+                            let nowhere = uid.is_none() && tool && !tunnel;
+                            assert_eq!(got.is_none(), nowhere, "{what}");
+                            let Some((address, rcode)) = got else {
+                                continue;
+                            };
+                            if down == "nothing" {
+                                assert_eq!(rcode, 0, "{what}");
+                            } else if address.is_none() && !chained {
+                                assert_eq!(rcode, 2, "{what}: server failure");
+                            }
+                            assert_eq!(below(&fake), 0, "{what}");
+                        }
+                        tokio::time::sleep(Duration::from_secs(7)).await;
+                    }
+                    // The network's own names go to it, for each of them.
+                    for uid in [Some(APP), Some(TOOL), Some(AID_DNS)] {
+                        let query = app_query("printer.home.arpa", 1);
+                        let got = asks(&shared, uid, tcp, &query).await;
+                        assert_eq!(got, Some((Some(v4(10, 53, 5, 5)), 0)));
+                    }
+                    assert_eq!(fake.seen(Carry::Network).len(), 3);
+                    assert_eq!(below(&fake), 3);
+                }
+            }
+        }
+    }
+
+    /// A lookup that was to go through the tunnel a moment before the tap is not asked there after it.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn with_only_odoh_the_engine_asks_no_tunnels_server() {
+        for (setting, asked) in [("strict 1", true), (ONLY, false)] {
+            let (shared, _fake) = resolving(setting);
+            shared.tunnels.set(&tunnel_of_an_app());
+            let query = app_query("one.example.com", 1);
+            let _ = answer_unnamed(&shared, &query, false, &LookupRoute::Tunnel(1)).await;
+            let sent = shared.counters.bytes_up.load(Ordering::Relaxed);
+            assert_eq!(sent > 0, asked, "{setting}");
+        }
+    }
+
+    /// `DNS` over `TCP` on a connection of no owner, or of Android's resolver, that was opened before the tap: each question on
+    /// it is decided again.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn an_open_connection_of_lookups_of_no_app_follows_only_odoh() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        for uid in [None, Some(AID_DNS)] {
+            let (shared, fake) = resolving("strict 1");
+            shared.tunnels.set(&tunnel_of_an_app());
+            let at = SocketAddr::new(IpAddr::V4(shared.addresses.dns4), 53);
+            let stream = connect_lookups(&shared, TcpLookups::Unnamed(at, uid)).await;
+            let mut stream = stream.unwrap_or_else(|_| unreachable!("connects"));
+            sets(&shared, ONLY);
+            let query = app_query("tcp.example.com", 1);
+            let mut framed = u16::try_from(query.len())
+                .unwrap_or(0)
+                .to_be_bytes()
+                .to_vec();
+            framed.extend_from_slice(&query);
+            assert!(stream.write_all(&framed).await.is_ok());
+            let mut length = [0u8; 2];
+            assert!(stream.read_exact(&mut length).await.is_ok(), "{uid:?}");
+            let mut got = vec![0u8; usize::from(u16::from_be_bytes(length))];
+            assert!(stream.read_exact(&mut got).await.is_ok());
+            assert_eq!(read(Some(got)).0, Some(v4(10, 53, 1, 1)));
+            assert_eq!((fake.seen(Carry::Odoh).len(), below(&fake)), (1, 0));
         }
     }
 }

@@ -844,12 +844,12 @@ async fn upstream(
                 // network's resolver (decisions 3, 4 and 6); each query on the connection is decided again by the rule as
                 // it stands then (`TcpLookups::Unnamed`): a connection may stay open for ten seconds between queries.
                 LookupRoute::Encrypted(_) | LookupRoute::Tunnel(_) => (
-                    connect_lookups(shared, TcpLookups::Unnamed(destination)).await,
+                    connect_lookups(shared, TcpLookups::Unnamed(destination, uid)).await,
                     None,
                     false,
                 ),
                 LookupRoute::Route(Route::Direct) if lookup && shared.resolver.on() => (
-                    connect_lookups(shared, TcpLookups::Unnamed(destination)).await,
+                    connect_lookups(shared, TcpLookups::Unnamed(destination, uid)).await,
                     None,
                     false,
                 ),

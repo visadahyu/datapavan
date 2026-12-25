@@ -278,6 +278,11 @@ struct Tflow {
 }
 
 impl Tflow {
+    /// Whether it is of lookups that Android names no app for: its resolver's, or of no owner.
+    fn lookups_of_no_app(&self) -> bool {
+        self.lookups && self.uid.is_none_or(|uid| uid == super::unnamed::AID_DNS)
+    }
+
     /// A flow just opened, its first packet still to go. `first` is a TCP SYN's first sequence number.
     fn new(
         (tunnel, uid): (u32, Option<u32>),
@@ -765,6 +770,17 @@ impl Tunnels {
         };
         // Ended in the log by the engine's thread, when it next turns (`Loop::tunnels_changed`): the log's clock is
         // read there alone, and this runs on the network part's.
+        lock(&self.table).ended.extend(ended);
+        self.update_carrying();
+        self.changed.notify_one();
+    }
+
+    /// Ends the flows of lookups in the tunnels that are of no app, Android's resolver's and those of no owner, over UDP and
+    /// TCP, so that their next packet is decided again: "Only Oblivious `DoH`" was turned on. They are in no other table, and no
+    /// count of the chain's settings reaches them. An app's own go on through its tunnel.
+    pub(super) fn end_lookups_of_no_app(&self) {
+        let ended = lock(&self.table).end_where(|(_, flow, _)| flow.lookups_of_no_app());
+        // Ended in the log by the engine's thread, as [`Tunnels::set`]'s.
         lock(&self.table).ended.extend(ended);
         self.update_carrying();
         self.changed.notify_one();
@@ -1595,6 +1611,11 @@ fn carry_up(
     let boot = shared.clock.since_boot();
     let mut later = Later::default();
     let flow = table.flows.get_mut(&key)?;
+    // Opened by a way decided a moment before "Only Oblivious `DoH`" came on: nothing of it goes on into the tunnel, and the
+    // packet is decided again as one of no flow here.
+    if flow.lookups_of_no_app() && shared.resolver.only_odoh() {
+        return None;
+    }
     let t = flow.tunnel;
     flow.last = Instant::now();
     let (from, to, lookups, uid, bytes) = (
@@ -4603,6 +4624,65 @@ pub(super) mod tests {
                 .is_none_or(|uid| uid == super::super::unnamed::AID_DNS)),
             "none of no app's or the resolver's left"
         );
+    }
+
+    /// "Only Oblivious `DoH`": the open flows of lookups of no app, over UDP and TCP, end at the tap and are decided again; an
+    /// app's own lookups, and what else goes through the tunnel, go on. One that was opened by the way of a moment before
+    /// carries nothing.
+    #[test]
+    fn only_odoh_ends_the_flows_of_no_apps_lookups_in_the_tunnels() {
+        use super::super::unnamed::AID_DNS;
+        let shared = shared();
+        let tunnel = vec![configured(1, "0.0.0.0/0", false)];
+        shared.tunnels.set(&setting(tunnel, &[(10_300, 1)], false));
+        let at = shared.addresses;
+        let dns = SocketAddr::from((at.dns4, 53));
+        let server = SocketAddr::from(([192, 0, 2, 7], 443));
+        let open = |port: u16, uid: Option<u32>, protocol: u8, to: SocketAddr| {
+            let key = (protocol, SocketAddr::from((at.tun4, port)), to);
+            let ends = (SocketAddr::from(([10, 77, 0, 2], port)), to);
+            let flow = Tflow::new((1, uid), (0, None), ends, to == dns, 0);
+            assert!(shared.tunnels.open(key, flow, Instant::now()).is_ok());
+            key
+        };
+        let gone = [
+            open(5_001, None, UDP, dns),
+            open(5_002, Some(AID_DNS), UDP, dns),
+            open(5_003, None, TCP, dns),
+            open(5_004, Some(AID_DNS), TCP, dns),
+        ];
+        let stay = [
+            open(5_005, Some(10_300), UDP, dns),
+            open(5_006, Some(10_300), TCP, dns),
+            open(5_007, None, UDP, server),
+        ];
+        let asks = |key: FlowKey| {
+            let query = query("www.example.com", crate::answers::A).unwrap_or_default();
+            let mut packet = packet::udp(key.1, key.2, &query).unwrap_or_default();
+            let Ok(parsed) = packet::parse(&packet) else {
+                unreachable!("a datagram")
+            };
+            let mut table = lock(&shared.tunnels.table);
+            carry_up(&mut table, &shared, key, (&mut packet, &parsed), false).is_some()
+        };
+        assert!(asks(gone[0]) && asks(gone[1]) && asks(stay[0]));
+        let only = |on: bool| {
+            let setting = format!("only-odoh {}", u8::from(on));
+            let catalogue = crate::catalogue::tests::shipped();
+            let config = super::super::DnsConfig::read(catalogue, &setting);
+            shared.set_dns(Some(Arc::new(config)));
+        };
+        only(false);
+        assert_eq!(lock(&shared.tunnels.table).flows.len(), 7);
+        only(true);
+        let left = |key: &FlowKey| lock(&shared.tunnels.table).flows.contains_key(key);
+        assert!(!gone.iter().any(left));
+        assert!(stay.iter().all(left));
+        assert!(asks(stay[0]), "the app's own");
+        let late = open(5_008, None, UDP, dns);
+        assert!(!asks(late), "decided a moment before");
+        only(false);
+        assert!(asks(late));
     }
 
     #[test]
