@@ -326,10 +326,12 @@ echo "ok: the app's history holds the run's segments of its connection, in use a
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 1
 sleep 3
-within 15 screen_has "History of" || fail "a rotation closed the app's history"
+# By the page's own mark, not its title: a rotation keeps the place in the page, whose title can stand above the screen
+# since the section on the microphone and the cameras made it longer (CI run 51811546963).
+within 15 has_id history || fail "a rotation closed the app's history"
 adb shell settings put system user_rotation 0
 sleep 3
-within 15 screen_has "History of" || fail "a rotation back closed the app's history"
+within 15 has_id history || fail "a rotation back closed the app's history"
 adb shell input keyevent KEYCODE_BACK
 within 10 window_chosen "The last hour" || fail "back from the history, \"Now\" lost the window chosen"
 echo "ok: the history stays open over a rotation, and \"Now\" keeps its window after it"

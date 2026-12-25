@@ -9,6 +9,9 @@
                                                                          phone's trace drain (other apps' UIDs from N)
     lab/sensor-log/check.py --call-network OUT < log-dump                writes OUT/call-network.tsv: when the phone's own apps
                                                                          opened connections around the run's calls
+    lab/sensor-log/check.py --matrix ASKED < commit-message              the workflow's versions, as JSON: ASKED is one version or
+                                                                         "all"; empty, those of a line "Sensor-versions: 14" in the
+                                                                         message, and none where it has no such line
     lab/sensor-log/check.py --self-test
 
 A run (lab/sensor-log/run.sh) leaves in OUT: `run.txt` (key value lines: run, kind, sdk, the package of the Advanced
@@ -55,6 +58,7 @@ It writes `results.tsv` (one row per use), `rule.tsv` (each window of each sessi
 3 when one is not, 2 when the run's files are missing.
 """
 import argparse
+import json
 import math
 import os
 import re
@@ -1236,7 +1240,37 @@ def phone_trace(out, raw, base=1_000_000):
             f.write(struct.pack("<IQII", ms, flow, uid, bits))
 
 
+VERSIONS = ("10", "11", "12", "14", "15", "16")  # Of the table's: 13 is BH3's spike's, 17 does not hold up on GitHub's runners.
+
+
+def matrix(asked, message, table):
+    """The workflow's matrix: each version to run with its API level, from the table of pinned images (emulator-images.tsv)."""
+    known = dict(line.split("\t")[:2] for line in table.splitlines() if line and not line.startswith("#"))
+    named = re.search(r"^Sensor-versions: *(.+?) *$", message, re.M)
+    wanted = list(VERSIONS) if asked == "all" else [asked] if asked else re.split(r"[ ,]+", named[1]) if named else []
+    if unknown := [v for v in wanted if v not in VERSIONS]:
+        raise ValueError(f"no such version to run: {', '.join(unknown)} (of {', '.join(VERSIONS)})")
+    return json.dumps([{"android": v, "api": known[v]} for v in VERSIONS if v in wanted])
+
+
+def matrix_test():
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "emulator-images.tsv"), encoding="utf-8") as f:
+        table = f.read()
+    said = "The pages open\n\nSensor-versions: 14, 12\nSigned-off-by: a\n"
+    assert [r["android"] for r in json.loads(matrix("all", said, table))] == list(VERSIONS)
+    assert json.loads(matrix("", "A fix\n", table)) == []
+    assert json.loads(matrix("", said, table)) == [{"android": "12", "api": "31"}, {"android": "14", "api": "34"}]
+    assert json.loads(matrix("15", said, table)) == [{"android": "15", "api": "35"}]
+    for asked, message in (("17", ""), ("13", ""), ("", said.replace("12", "12; x"))):
+        try:
+            matrix(asked, message, table)
+        except ValueError:
+            continue
+        raise AssertionError(f"the matrix took {asked!r} {message!r}")
+
+
 def self_test():
+    matrix_test()
     t0 = 1_766_000_000_000
     with tempfile.TemporaryDirectory() as out:
         with open(os.path.join(out, "run.txt"), "w") as f:
@@ -1761,11 +1795,16 @@ def main():
     parser.add_argument("--phone-filter", action="store_true")
     parser.add_argument("--phone-trace", action="store_true")
     parser.add_argument("--call-network", action="store_true")
+    parser.add_argument("--matrix", metavar="ASKED")
     parser.add_argument("--base", type=int, default=1_000_000)
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
         self_test()
+        return 0
+    if args.matrix is not None:
+        with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "emulator-images.tsv"), encoding="utf-8") as f:
+            print(matrix(args.matrix, sys.stdin.read(), f.read()))
         return 0
     if args.cases:
         print("\n".join(cases_for(args.cases)))

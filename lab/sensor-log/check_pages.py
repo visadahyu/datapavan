@@ -11,7 +11,7 @@ product's own dump just before and after them (`before.txt`, `after.txt`: `senso
 as Android told of them, `sensor-session`: ProductDump.kt), and by how much the log's clock was on (`ahead.txt`). The cards are held
 **to the fixture's own log as well as to the product's dump**, and the dump's uses to its pieces, which criterion 1 holds to the
 fixture, so that a wrong log and a wrong page do not agree: start and end to the minute, silence, pieces, the screen, the word on a
-call, the apps and their group, and no card more. The stages (run.sh reads `hour` before `pieces`):
+call, the apps and their group, and no card more. The stages (run.sh reads `pieces` and `work` before `hour`):
 
   run      after the run's cases: every use the fixture made is on a card that names the fixture in the right group; "Now" counts
            the cards and names no app; the safety words are the first on each page, above its first button.
