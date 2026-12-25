@@ -51,8 +51,10 @@ import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.Stretches
 import org.visadahyu.datapavan.network.activity.AppNames
 import org.visadahyu.datapavan.network.activity.Companies
+import org.visadahyu.datapavan.network.activity.KeptRows
 import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.ProxyFacts
+import org.visadahyu.datapavan.network.activity.PushApp
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.activity.TrackerMarks
 import org.visadahyu.datapavan.network.log.AppState
@@ -101,6 +103,8 @@ internal data class NowView(
     val networkProxy: NetworkProxyActions = NetworkProxyActions(),
     /** The sensor log's section, and the page of it that is open (BH2; ADR 0060, decision 3). */
     val sensors: SensorsView = SensorsView(),
+    /** The apps that are push services, by package, told beside a connection that they kept open (BH7). */
+    val push: Map<String, PushApp> = emptyMap(),
 )
 
 /**
@@ -316,6 +320,7 @@ private fun NowList(
                 )
                 Text(stringResource(R.string.now_intro), style = MaterialTheme.typography.bodyLarge)
                 Facts(view, snapshot, onAllowAccess)
+                KeptWhileOff(view)
                 // The counts change every second; the user can stop them, and start them again (WCAG 2.2.2).
                 OutlinedButton(onClick = onPause, modifier = Modifier.testTag("now-pause")) {
                     Text(stringResource(if (view.paused) R.string.now_resume else R.string.now_pause))
@@ -606,7 +611,9 @@ private fun AppRow(
             val hideHosts = LogSwitch.hidesHosts(app, tool, switchOn, toolChosen)
             appBlocking(view.blocking, app.uid, packages, { names.name(it, hideHosts) }, names::company, hideHosts)
                 ?.let { AppBlockingLines(context, it, packages, blockingActions) }
+            KeptAloneLines(app, view)
             Destinations(context, app, window, view, onLogSwitch, onChoice, onToolChoice)
+            KeptMeaning(app, view)
         }
     }
 }
@@ -626,7 +633,7 @@ private fun Destinations(
         .filter { it.bytes[window * 2] + it.bytes[window * 2 + 1] > 0 }
         .sortedByDescending { it.bytes[window * 2] + it.bytes[window * 2 + 1] }
     var all by rememberSaveable(app.uid) { mutableStateOf(false) }
-    val shown = if (all) places else places.take(FIRST_PLACES)
+    val shown = if (all) places else view.snapshot?.let { KeptRows.first(places, FIRST_PLACES, it, window) }.orEmpty()
     val appName = label(view.names[app.uid], app.uid)
     for (place in shown) {
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
@@ -667,6 +674,7 @@ private fun Destinations(
             tool = toolPlaceRow(place, app.uid, appName, view.choices),
             onToolChoice = { onToolChoice(app.uid, it) },
         )
+        KeptPlaceLines(place.kept, view)
     }
     if (!all && places.size > FIRST_PLACES) {
         val more = places.size - FIRST_PLACES
@@ -1113,7 +1121,8 @@ private fun CannotSee() {
         for (line in listOf(
             R.string.cannot_see_sender, R.string.cannot_see_content, R.string.cannot_see_on_phone, R.string.cannot_see_sensors, R.string.cannot_see_together,
             R.string.cannot_see_gaps, R.string.cannot_see_sizes, R.string.cannot_see_notification, R.string.cannot_see_in_use,
-            R.string.cannot_see_proxy, R.string.cannot_see_installed,
+            R.string.cannot_see_proxy, R.string.cannot_see_installed, R.string.cannot_see_kept, R.string.cannot_see_kept_missed,
+            R.string.cannot_see_kept_time,
         )) {
             Text("• " + stringResource(line), style = MaterialTheme.typography.bodyMedium)
         }

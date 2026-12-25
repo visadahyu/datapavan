@@ -266,4 +266,53 @@
     <string name="sensor_limit_face_unlock">On some phones, face unlock and the torch use a camera.</string>
     <string name="sensor_limit_installed_later">\"Installed later\" is what Android says now. An app copied from another phone was installed later too. An app that came with the phone still says so after an update.</string>
     <string name="sensor_limit_vpn">Datapavan sees nothing while its VPN is off or another VPN is on.</string>
+
+    <!--
+        Connections that apps kept open while they were not in use (DESIGN section 13.3, BH7), in "Now". ADR 0025's list of words holds
+        for all of it: facts, no judgement and no purpose. Never "is open": the time ends at the last exchange. Never how many times the
+        server began: on a messenger that is close to the number of messages that came in (the maintainer, 2026-12-23).
+    -->
+    <!-- Under a destination. %1$s how long, as now_duration_hours or now_duration_minutes; %2$s a time of day. -->
+    <string name="kept_open">Kept a connection open for %1$s while you were not using the app, until %2$s.</string>
+    <!-- In its place where the app's notification could show at any time of it: a player, a map or a call may have been in use then. -->
+    <string name="kept_open_off_screen">Kept a connection open for %1$s while the app was not on your screen, until %2$s. Its notification could show in that time.</string>
+    <!-- Only where it is more than one. -->
+    <plurals name="kept_connections">
+        <item quantity="one">It used %1$d connection for this.</item>
+        <item quantity="other">It used %1$d connections for this.</item>
+    </plurals>
+    <!-- %1$s: now_seconds, or now_duration_minutes. -->
+    <string name="kept_rhythm">A little data passed about every %1$s.</string>
+    <string name="kept_rhythm_server">The server sent a little data about every %1$s. The app sent data now and then.</string>
+    <string name="kept_rhythm_server_alone">The server sent a little data about every %1$s. The app sent nothing back.</string>
+    <string name="kept_uneven">A little data passed at uneven times, and the server began some of it.</string>
+    <!-- %1$s and %2$s: sizes. All that these connections carried in the time of the first sentence. -->
+    <string name="kept_bytes">In that time: %1$s sent, %2$s received.</string>
+    <!-- Android 13 and later: of an app whose notifications are off. -->
+    <string name="kept_service">In that time the app ran a foreground service. It is not allowed to show notifications.</string>
+    <!-- Above the same sentences, where the destination is left out; %1$s in the second: the name of the user's WireGuard configuration. -->
+    <string name="kept_longest_tool">The longest of its connections through your tool:</string>
+    <string name="kept_longest_tunnel">The longest of its connections through %1$s:</string>
+    <!-- Once in each such row. -->
+    <string name="kept_meaning">Messengers, push services you chose, players, calls, maps and open web pages can do this. Datapavan cannot tell what the data was for.</string>
+    <!-- Beside it, where the app is itself a push service. -->
+    <string name="kept_push_google">Google Play services keeps a connection open for Google\'s push messages, and hands them to your other apps.</string>
+    <string name="kept_push_google_name">This app uses the name of Google Play services, but Datapavan cannot confirm that Google made it. microG is one app that uses this name.</string>
+    <string name="kept_push_huawei">HMS Core keeps a connection open for Huawei\'s push messages, and hands them to your other apps.</string>
+    <string name="kept_push_unified">This app says that it can be a push service for other apps (UnifiedPush). Datapavan does not know whether any app uses it.</string>
+    <!-- What ended while the screen was off, more than an hour ago: a heading, then for each its app and destination, and the sentences above. -->
+    <string name="kept_off_title">Kept open earlier, while the screen was off</string>
+    <!-- %1$s the app; %2$s its destination, a name or an address, or the name of the user's WireGuard configuration. -->
+    <string name="kept_off_to">%1$s: %2$s</string>
+    <string name="kept_off_tool">%1$s, through your tool</string>
+    <string name="kept_off_tunnel">%1$s, through %2$s</string>
+    <plurals name="kept_off_more">
+        <item quantity="one">Show %1$d more</item>
+        <item quantity="other">Show %1$d more</item>
+    </plurals>
+    <string name="kept_off_note">This list goes when the screen next goes off.</string>
+    <!-- Among "What this view cannot see". -->
+    <string name="cannot_see_kept">Datapavan says that an app kept a connection open once it did so for ten minutes without a break while you were not using it. A little data must pass at a steady rhythm, or the server must begin some of it. Datapavan does not say this of your circumvention tool, whose connections carry other apps\' traffic.</string>
+    <string name="cannot_see_kept_missed">An app that sends every few seconds, sends larger pieces, or sends at uneven times is not told as keeping a connection open, however long it stays connected. Nor is one that uses QUIC. An app can easily avoid that line. For apps that go through your tool or a tunnel with their destinations left out, each connection counts alone.</string>
+    <string name="cannot_see_kept_time">The time of a connection kept open counts from when Datapavan\'s VPN started, from when you last used the app, or from when data last passed again after a longer pause. So it can be shorter than the whole. With \"Keep nothing on this phone\" on, it counts from when the screen last came on.</string>
 </resources>
