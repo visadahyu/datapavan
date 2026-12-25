@@ -225,8 +225,18 @@ pub struct Ladder {
     /// The domains whose names had no answer since a name last had one, as the caller's keyed hashes, [`MISSES`] at most
     /// ([`Ladder::missed`]).
     missed: Vec<u64>,
-    /// Nothing is asked below the pairs ([`Ladder::alone`]).
-    alone: bool,
+    /// Whether anything is asked below the pairs ([`Ladder::alone`]).
+    below: Below,
+}
+
+/// What is asked below the pairs.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Below {
+    /// The ways whose operator sees address and name.
+    #[default]
+    Ways,
+    /// Nothing.
+    Nothing,
 }
 
 impl Default for Ladder {
@@ -243,7 +253,7 @@ impl Default for Ladder {
             epoch: 0,
             heard: Vec::new(),
             missed: Vec::new(),
-            alone: false,
+            below: Below::default(),
         }
     }
 }
@@ -390,7 +400,7 @@ impl Ladder {
         };
         let running = self.hold(step).filter(|h| h.until > now).map(|h| h.until);
         let before = self.hold(step).map(|h| h.backoff);
-        let longer = failure == Failure::Tampered && !self.alone;
+        let longer = failure == Failure::Tampered && self.below == Below::Ways;
         let hold = if longer {
             Hold {
                 until: now.saturating_add(HOLD_TAMPERED),
@@ -516,6 +526,14 @@ impl Ladder {
         }
     }
 
+    /// Whether names have an answer is asked anew: another way may be asked now. What was said of a way that answers stays.
+    pub fn unsay(&mut self) {
+        self.missed.clear();
+        if matches!(self.now, Now::Failing(_)) {
+            self.now = Now::Unknown;
+        }
+    }
+
     /// What Android says of the network beneath: whether it is behind a captive portal (`portal`), behind which a reset
     /// or a certificate that does not check holds a step only as long as a refusal ([`Ladder::failed`]), and whether
     /// Android validated it (`validated`). Failures count either way: Android's check of the network may be what is
@@ -552,7 +570,7 @@ impl Ladder {
     /// step for [`BACKOFF_FIRST`] instead, and each one after it twice as long, up to those six minutes, so that a network
     /// that resets the relays is not asked again and again within them. [`Ladder::reset`] leaves this as it is.
     pub fn alone(&mut self, alone: bool) {
-        self.alone = alone;
+        self.below = if alone { Below::Nothing } else { Below::Ways };
     }
 
     /// Whether nothing holds `step`, nor is it on trial.
@@ -810,7 +828,8 @@ mod tests {
             // Of an attempt under way when it was held: nothing new.
             ladder.failed(pair, Failure::Tampered, last + Duration::from_secs(1));
             let ends = last + Duration::from_secs(hold);
-            assert!(!ladder.open(pair, ends - Duration::from_secs(1)), "{hold}");
+            let before = last + Duration::from_secs(hold - 1);
+            assert!(!ladder.open(pair, before), "{hold}");
             assert!(ladder.open(pair, ends), "{hold}");
             last = ends;
         }
@@ -1480,6 +1499,20 @@ mod tests {
         ladder.fell_back(START);
         ladder.heard(Step::Pair(0), START);
         assert_eq!(ladder.now(), Now::Fallback(START));
+    }
+
+    /// Another way may be asked now: that names had no answer is no longer said, nor counted.
+    #[test]
+    fn what_was_said_without_a_way_is_unsaid_once_one_may_be_asked() {
+        let mut ladder = Ladder::default();
+        assert!(!ladder.missed(1) && !ladder.missed(2));
+        ladder.failing(START);
+        ladder.unsay();
+        assert_eq!(ladder.now(), Now::Unknown);
+        assert!(!ladder.missed(3));
+        ladder.answered(Step::Pair(0));
+        ladder.unsay();
+        assert_eq!(ladder.now(), Now::Way(Step::Pair(0)));
     }
 
     /// A way that answers the engine's own question and no name: told after names of three domains in a row, and then until

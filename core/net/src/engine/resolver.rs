@@ -103,6 +103,11 @@ pub const TOOL_ALONE: Duration = Duration::from_secs(1);
 pub const REFRESH_DELAY: (Duration, Duration) =
     (Duration::from_secs(120), Duration::from_secs(600));
 
+/// How long the user's pause of "Only Oblivious `DoH`" lasts at most (the maintainer, 2026-12-25). On the network that the
+/// switch is for, one that blocks the relays, nothing else would end it: neither a pair answers there nor does the network
+/// change.
+pub const PAUSE: Duration = Duration::from_hours(1);
+
 /// How an exchange travels, as the network part's Kotlin side carries it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Carry {
@@ -202,6 +207,35 @@ struct Ticket<'a>(&'a Exchanges, u64);
 impl Drop for Ticket<'_> {
     fn drop(&mut self) {
         lock(&self.0.pending).retain(|(t, _)| *t != self.1);
+    }
+}
+
+/// The user's pause of "Only Oblivious `DoH`": while it lasts, the ways below the pairs are asked after them, and nothing else
+/// changes; strict stays, so the network's resolver is not among them. It ends once a pair answers a name, on another network,
+/// by another setting, at the user's word, and [`PAUSE`] after it began at the latest. That end is a moment on the clock that
+/// runs on while the phone sleeps, compared as each exchange is handed over ([`Resolver::allows`]): with no timer, none can come
+/// late, and one that runs out in a sleep lets nothing through.
+///
+/// One for the engines of a run, which hand it on, so that it can be ended also in the moment between two of them. In memory
+/// alone: a restart of the network part ends it.
+#[derive(Debug, Default)]
+pub struct Pause(Mutex<Option<Duration>>);
+
+impl Pause {
+    /// It begins `now`, or anew.
+    fn begin(&self, now: Duration) {
+        *lock(&self.0) = Some(now.saturating_add(PAUSE));
+    }
+
+    /// Ends it, if it lasts or ran out. Whether there was one.
+    pub fn end(&self) -> bool {
+        lock(&self.0).take().is_some()
+    }
+
+    /// How long it still lasts, if it does. A clock that cannot be read says the longest time there is: none lasts then.
+    fn left(&self, now: Duration) -> Option<Duration> {
+        let until = (*lock(&self.0))?;
+        until.checked_sub(now).filter(|left| !left.is_zero())
     }
 }
 
@@ -463,6 +497,8 @@ pub(super) struct Resolver {
     own: Mutex<Vec<Own>>,
     /// Hashes the domains that the ladder tells apart ([`Resolver::domain`]).
     hasher: std::hash::RandomState,
+    /// The user's pause of "Only Oblivious `DoH`".
+    pub(super) pause: Arc<Pause>,
 }
 
 /// One of the engine's own questions, and what it and the names beside it came to ([`ask_own`]).
@@ -520,6 +556,7 @@ impl Resolver {
             times: Mutex::default(),
             own: Mutex::default(),
             hasher: crate::keys(),
+            pause: Arc::default(),
         }
     }
 
@@ -611,9 +648,21 @@ impl Resolver {
     }
 
     /// Whether the ways below the pairs are asked by `config`: the user's own resolver, the targets' own `DoH` and the presets,
-    /// whose operators see the phone's address and the name both. Not with "Only Oblivious `DoH`".
+    /// whose operators see the phone's address and the name both. Not with "Only Oblivious `DoH`", but in the user's pause of it
+    /// ([`Pause`]).
     fn below(&self, config: &DnsConfig) -> bool {
-        !config.only_odoh
+        !config.only_odoh || self.pause.left(self.now()).is_some()
+    }
+
+    /// The user pauses "Only Oblivious `DoH`", where it is on. That names had no answer is of before: whether they have one now
+    /// the next will say. Whether it is paused now.
+    pub(super) fn begin_pause(&self) -> bool {
+        if !self.only_odoh() {
+            return false;
+        }
+        self.pause.begin(self.now());
+        lock(&self.ladder).unsay();
+        self.pause.left(self.now()).is_some()
     }
 
     /// Whether "Only Oblivious `DoH`" is on.
@@ -634,7 +683,7 @@ impl Resolver {
     /// on this network stays (W8's fix round, review R-m1): the targets' keys and the answers always; the holds too
     /// when the pairs are the same, since steps name pairs by their place; a new choice forgets the old choice's
     /// hold and its answers. Other ways start everything afresh. "Only Oblivious `DoH`" turned on forgets the holds, what was
-    /// learned, the answers and the waits of the keys' fetches: the switch would else seem broken for as long as they last,
+    /// learned, the answers and the waits of the keys' fetches: the switch would seem broken for as long as they last,
     /// and answers of a way below would hide for a day that this network has no relay that answers. Turned off, it keeps them
     /// all, so that names go on at once by the next way. Whether it was turned, on or off.
     pub(super) fn set(&self, config: Option<Arc<DnsConfig>>) -> bool {
@@ -651,11 +700,17 @@ impl Resolver {
             _ => (false, false, false),
         };
         let alone = |config: Option<&Arc<DnsConfig>>| config.is_some_and(|c| c.only_odoh);
-        let (was, is) = (alone(kept.as_ref()), alone(config.as_ref()));
+        let (before, now) = (alone(kept.as_ref()), alone(config.as_ref()));
+        // Another setting ends the pause; the same one, handed again at each set-up of the tunnel, or to the engine that takes
+        // over, does not.
+        let another = kept.is_some() && !(ways && pairs && before == now);
         *kept = config;
         drop(kept);
-        lock(&self.keys).alone(is);
-        lock(&self.ladder).alone(is);
+        if another || !now {
+            self.pause.end();
+        }
+        lock(&self.keys).alone(now);
+        lock(&self.ladder).alone(now);
         if !ways {
             lock(&self.keys).clear();
             lock(&self.cache).clear();
@@ -666,21 +721,23 @@ impl Resolver {
             lock(&self.ladder).forget(Step::Choice);
             lock(&self.cache).clear();
         }
-        if is && !was {
+        if now && !before {
             lock(&self.ladder).reset();
             lock(&self.cache).clear();
             self.try_keys_again();
         }
-        is != was
+        now != before
     }
 
     pub(super) fn get(&self) -> Option<Arc<DnsConfig>> {
         self.config()
     }
 
-    /// The network beneath changed: holds, what was learned, the answers kept and the search domains go. The targets'
+    /// The network beneath changed: holds, what was learned, the answers kept, the search domains and a pause of "Only Oblivious
+    /// `DoH`" go. The targets'
     /// keys stay, and the fetches under way; those that failed are made again at once.
     pub(super) fn network_moved(&self) {
+        self.pause.end();
         lock(&self.ladder).reset();
         lock(&self.cache).clear();
         self.try_keys_again();
@@ -757,6 +814,8 @@ impl Resolver {
             let way = match (ladder.now(), &config) {
                 (_, None) => "off".to_owned(),
                 (Now::Unknown, _) => "none".to_owned(),
+                // Of a pause that is over: nothing goes that way now, and the next name says which it takes.
+                (Now::Way(step), _) if !self.allows(step) => "none".to_owned(),
                 (Now::Way(step), Some(config)) => config.name(step),
                 (Now::Fallback(since), _) => {
                     format!("fallback {}", now.saturating_sub(since).as_secs())
@@ -792,6 +851,16 @@ impl Resolver {
             }
             out
         });
+        let only_odoh = match (&config, self.pause.left(now)) {
+            (Some(config), Some(left)) if config.only_odoh => {
+                format!(
+                    "paused {}",
+                    left.as_secs() + u64::from(left.subsec_nanos() > 0)
+                )
+            }
+            (Some(config), None) if config.only_odoh => "on".to_owned(),
+            _ => "off".to_owned(),
+        };
         let c = &self.counts;
         let n = |a: &AtomicU64| a.load(Ordering::Relaxed);
         // The latencies copied under the lock and sorted after it: every encrypted answer takes the ladder and the
@@ -819,11 +888,7 @@ impl Resolver {
              local {} stale {} cached {}\nunnamed encrypted {} tool {} plain {} failed {}\nunnamed-tunnel {}\nsearch {}\n\
              {latency}",
             u8::from(config.as_ref().is_some_and(|c| c.strict)),
-            if config.as_ref().is_some_and(|c| c.only_odoh) {
-                "on"
-            } else {
-                "off"
-            },
+            only_odoh,
             u8::from(validated),
             u8::from(portal),
             held,
@@ -1594,16 +1659,8 @@ async fn resolve_with(
             () = pairs_over => {}
             () = tool_over => {}
             () = overdue => {
-                let known = learn(shared, config, epoch, |ladder| {
-                    let (asked, rest) = (&attempts.on_trial, &plan[next..]);
-                    let now = shared.resolver.now();
-                    if tool_pairs == ToolPairs::Own {
-                        ladder.overdue_for_the_tool(asked, rest, now)
-                    } else {
-                        ladder.overdue(asked, rest, now)
-                    }
-                });
-                if let Some(known) = known.flatten() {
+                let known = goes_on(shared, config, epoch, (&attempts, &plan[next..]), tool_pairs);
+                if let Some(known) = known {
                     plan[next..=next + known].rotate_right(1);
                     start(&mut attempts, plan[next], false);
                     next += 1;
@@ -1624,6 +1681,26 @@ async fn resolve_with(
             }
         }
     }
+}
+
+/// The place in `rest`, what is left of a lookup's plan, of the way that it goes on to without the steps on trial, which are
+/// held again; `None` where it waits for them ([`Ladder::overdue`]).
+fn goes_on(
+    shared: &Shared,
+    config: &Arc<DnsConfig>,
+    epoch: Option<u64>,
+    (attempts, rest): (&Attempts, &[Step]),
+    tool_pairs: ToolPairs,
+) -> Option<usize> {
+    let (asked, now) = (&attempts.on_trial, shared.resolver.now());
+    let known = learn(shared, config, epoch, |ladder| {
+        if tool_pairs == ToolPairs::Own {
+            ladder.overdue_for_the_tool(asked, rest, now)
+        } else {
+            ladder.overdue(asked, rest, now)
+        }
+    });
+    known.flatten()
 }
 
 /// A step's turn in a lookup.
@@ -1869,14 +1946,26 @@ async fn hedge_after(shared: &Shared, config: &DnsConfig, first: Step) {
 }
 
 /// `step` answered a lookup planned at `epoch` with `config` ([`learn`] says when that counts): it is the way now, and
-/// the answer is counted by its kind.
+/// the answer is counted by its kind. A pair's ends a pause of "Only Oblivious `DoH`", through the tool alone too: names go by it
+/// again. The engine's own question does not come here, since a target may answer that and no name. What a way below answers
+/// once the pause is over says nothing of now.
 fn answered(shared: &Shared, config: &Arc<DnsConfig>, epoch: Option<u64>, step: Step) {
-    if let Some(epoch) = epoch {
+    if let Some(epoch) = epoch
+        && shared.resolver.allows(step)
+    {
         told(shared, config, |l| {
             if l.epoch() == epoch {
                 l.answered(step);
             }
         });
+    }
+    let here = epoch.is_none_or(|epoch| lock(&shared.resolver.ladder).epoch() == epoch);
+    if matches!(step, Step::Pair(_) | Step::PairThroughTool(_))
+        && here
+        && current(shared, config)
+        && shared.resolver.pause.end()
+    {
+        shared.platform.dns_changed();
     }
     let counter = match step {
         Step::Pair(_) | Step::PairThroughTool(_) => &shared.resolver.counts.odoh,
@@ -6084,61 +6173,72 @@ mod tests {
         );
     }
 
-    /// The tap in the middle of an app's lookup, of a renewal, of a name of no app, of a server's name and of a chained app's
-    /// question: from then on nothing goes by a way below, the engine's own question to one among it, nor to the network's
-    /// resolver, though each lookup began with the ways below in its list.
+    /// The tap in the middle of an app's lookup, of a renewal, of a name of no app, of a server's name, of a chained app's
+    /// question and of the tool's own name: from then on nothing goes by a way below, the engine's own question to one among
+    /// it, nor to the network's resolver, though each lookup began with the ways below in its list. The same where the user's
+    /// pause ends in the middle of one, at their word or by its hour.
     #[tokio::test(flavor = "current_thread", start_paused = true)]
     async fn once_only_odoh_is_on_no_lookup_under_way_goes_by_a_way_below() {
-        // Long enough for each in turn: the pairs at 2.5 s, a target's own `DoH` after them, the presets, the network.
-        let mut asked = Vec::new();
-        for at in (0..4_400).step_by(200) {
+        for how in ["tap", "end", "hour"] {
+            // Each was tapped at before a way below was asked, and among them: else the test asks nothing.
             for what in ["app", "renewal", "no app", "server", "chained", "tool"] {
-                let (shared, fake) = resolving("");
-                if what == "renewal" {
-                    assert_eq!(look_up(&shared, "name").await.1, "odoh ra ta");
-                    fake.clock.pass(61_000);
+                let mut asked = Vec::new();
+                // Long enough for each in turn: the pairs, a target's own `DoH` after them, the presets, the network.
+                for at in (0..4_400).step_by(200) {
+                    asked.push(tapped_in_a_lookup(how, what, at).await);
                 }
-                if matches!(what, "no app" | "chained" | "tool") {
-                    *lock(&shared.chain) = Some(tool_chain());
-                    // Late enough that each step through the tool fails in its turn.
-                    *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
-                    *lock(&fake.through_late) = Some(700);
-                    shared.tool_name_for_tests("name.example.com");
-                }
-                *lock(&fake.dropped) = DROPPED[..2].to_vec();
-                fake.drop_after.store(900, Ordering::Relaxed);
-                fake.does(Carry::Doh, Does::Fail(Failure::Refused));
-                fake.does(Carry::Dot, Does::Fail(Failure::Refused));
-                *lock(&fake.direct_late) = Some(300);
-                lock(&fake.seen).clear();
-                let asking = {
-                    let shared = Arc::clone(&shared);
-                    tokio::spawn(async move {
-                        let query = app_query("name.example.com", 1);
-                        match what {
-                            "app" | "renewal" => _ = answer(&shared, &query, false, None).await,
-                            "tool" => _ = answer(&shared, &query, false, Some(10_200)).await,
-                            "no app" => _ = no_app(&shared, "name").await,
-                            "server" => _ = endpoint(&shared, "vpn.example.net").await,
-                            _ => _ = chained(&shared, "name").await,
-                        }
-                    })
-                };
-                tokio::time::sleep(Duration::from_millis(at)).await;
-                sets(&shared, ONLY);
-                let before = below(&fake);
-                tokio::time::sleep(Duration::from_secs(12)).await;
-                assert!(asking.is_finished());
-                assert_eq!(below(&fake), before, "{what}, tapped at {at} ms");
-                asked.push((what, before));
+                assert!(asked.contains(&0), "{how} {what}");
+                assert!(asked.iter().any(|n| *n > 0), "{how} {what}");
             }
         }
-        // Each was tapped at before a way below was asked, and among them: else the test asks nothing.
-        for what in ["app", "renewal", "no app", "server", "chained", "tool"] {
-            let mut of_it = asked.iter().filter(|(w, _)| *w == what).map(|a| a.1);
-            assert!(of_it.clone().any(|n| n == 0), "{what}");
-            assert!(of_it.any(|n| n > 0), "{what}");
+    }
+
+    /// A lookup of the kind `what`, and `at` milliseconds into it the end of what lets it go by a way below, as `how` says: how
+    /// many exchanges had gone so by then, after which none does.
+    async fn tapped_in_a_lookup(how: &str, what: &'static str, at: u64) -> usize {
+        let (shared, fake) = resolving(if how == "tap" { "" } else { ONLY });
+        if what == "renewal" {
+            assert_eq!(look_up(&shared, "name").await.1, "odoh ra ta");
+            fake.clock.pass(61_000);
         }
+        if matches!(what, "no app" | "chained" | "tool") {
+            *lock(&shared.chain) = Some(tool_chain());
+            // Late enough that each step through the tool fails in its turn.
+            *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+            *lock(&fake.through_late) = Some(700);
+            shared.tool_name_for_tests("name.example.com");
+        }
+        *lock(&fake.dropped) = DROPPED[..2].to_vec();
+        fake.drop_after.store(900, Ordering::Relaxed);
+        fake.does(Carry::Doh, Does::Fail(Failure::Refused));
+        fake.does(Carry::Dot, Does::Fail(Failure::Refused));
+        *lock(&fake.direct_late) = Some(300);
+        lock(&fake.seen).clear();
+        assert_eq!(shared.pause_only_odoh(true), how != "tap");
+        let asking = {
+            let shared = Arc::clone(&shared);
+            tokio::spawn(async move {
+                let query = app_query("name.example.com", 1);
+                match what {
+                    "app" | "renewal" => _ = answer(&shared, &query, false, None).await,
+                    "tool" => _ = answer(&shared, &query, false, Some(TOOL)).await,
+                    "no app" => _ = no_app(&shared, "name").await,
+                    "server" => _ = endpoint(&shared, "vpn.example.net").await,
+                    _ => _ = chained(&shared, "name").await,
+                }
+            })
+        };
+        tokio::time::sleep(Duration::from_millis(at)).await;
+        match how {
+            "tap" => sets(&shared, ONLY),
+            "end" => assert!(!shared.pause_only_odoh(false)),
+            _ => fake.clock.pass(3_600_000),
+        }
+        let before = below(&fake);
+        tokio::time::sleep(Duration::from_secs(12)).await;
+        assert!(asking.is_finished());
+        assert_eq!(below(&fake), before, "{how}: {what}, at {at} ms");
+        before
     }
 
     /// How many exchanges went by a way below the pairs, directly or through the tool, or to the network's resolver.
@@ -6177,7 +6277,7 @@ mod tests {
                             let uid = Some(10_123);
                             let answer =
                                 super::super::lookups::answer(&shared, &chain, &query, uid);
-                            answer.await.is_some_and(|a| a[3] & 0x0f == 0)
+                            answer.await.is_some_and(|a| a[3].trailing_zeros() >= 4)
                         }
                     }
                 })
@@ -6467,6 +6567,223 @@ mod tests {
             assert!(stream.read_exact(&mut got).await.is_ok());
             assert_eq!(read(Some(got)).0, Some(v4(10, 53, 1, 1)));
             assert_eq!((fake.seen(Carry::Odoh).len(), below(&fake)), (1, 0));
+        }
+    }
+
+    /// The status's line of the switch.
+    fn switch(shared: &Shared) -> String {
+        let status = shared.resolver.status();
+        let line = status.lines().find_map(|l| l.strip_prefix("only-odoh "));
+        line.unwrap_or_default().to_owned()
+    }
+
+    /// The network blocks the relays, and the user pauses the switch: names go by the ways below after the pairs, encrypted,
+    /// and never to the network's resolver; where none of those answers either, that is said. Without the switch there is
+    /// nothing to pause.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_pause_lets_names_go_by_the_other_encrypted_ways_and_never_in_plain() {
+        let (shared, fake) = resolving(ONLY);
+        fake.does(Carry::Odoh, Does::Fail(Failure::Tampered));
+        assert_eq!(look_up(&shared, "one").await.0, None);
+        assert!(way(&shared).starts_with("failing"));
+        assert_eq!(switch(&shared), "on");
+        let told = fake.changed.load(Ordering::Relaxed);
+        assert!(shared.pause_only_odoh(true));
+        assert_eq!(
+            way(&shared),
+            "none",
+            "that names had no answer is of before"
+        );
+        assert_eq!(switch(&shared), "paused 3600");
+        assert_eq!(
+            look_up(&shared, "two").await,
+            (Some(v4(10, 53, 3, 3)), "doh-target ta".into())
+        );
+        assert!(fake.changed.load(Ordering::Relaxed) > told);
+        assert_eq!(look_up(&shared, "three").await.1, "doh-target ta");
+        ways_blocked(&fake);
+        for name in ["four", "five", "six"] {
+            assert_eq!(look_up(&shared, name).await.0, None);
+            tokio::time::sleep(Duration::from_secs(5)).await;
+        }
+        assert!(way(&shared).starts_with("failing"));
+        assert!(switch(&shared).starts_with("paused"));
+        assert_eq!(fake.seen(Carry::Network).len(), 0);
+        for setting in ["", "strict 1"] {
+            let (shared, _) = resolving(setting);
+            assert!(!shared.pause_only_odoh(true));
+            assert_eq!(switch(&shared), "off");
+        }
+    }
+
+    /// The pause ends once a pair answers a name: directly, through the tool, for an app's name, for one of no app, for a
+    /// server's or for a chained app's question. Not once it answers the engine's own question, which a target answers also when
+    /// it answers no name.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_pause_ends_once_a_pair_answers_a_name() {
+        for what in ["app", "app by the tool", "no app", "server", "chained"] {
+            let (shared, fake) = resolving(ONLY);
+            *lock(&fake.refused) = vec!["relay-a.test", "relay-b.test"];
+            if matches!(what, "app by the tool" | "no app" | "chained") {
+                *lock(&shared.chain) = Some(tool_chain());
+                *lock(&fake.through) = Some(Does::Fail(Failure::Refused));
+            }
+            assert!(shared.pause_only_odoh(true));
+            assert_eq!(look_up(&shared, "before").await.1, "doh-target ta");
+            assert!(switch(&shared).starts_with("paused"), "{what}");
+            let told = fake.changed.load(Ordering::Relaxed);
+            tokio::time::sleep(Duration::from_secs(20)).await;
+            *lock(&fake.through) = None;
+            match what {
+                "app by the tool" => _ = look_up(&shared, "now").await,
+                "no app" => _ = no_app(&shared, "now").await,
+                "chained" => assert!(chained(&shared, "now").await),
+                _ => {
+                    lock(&fake.refused).clear();
+                    if what == "app" {
+                        _ = look_up(&shared, "now").await;
+                    } else {
+                        assert!(endpoint(&shared, "vpn.example.net").await.is_some());
+                    }
+                }
+            }
+            assert_eq!(switch(&shared), "on", "{what}");
+            assert!(fake.changed.load(Ordering::Relaxed) > told, "{what}: told");
+        }
+        let (shared, fake) = resolving(ONLY);
+        assert!(shared.pause_only_odoh(true));
+        assert!(!found(&shared, "dead.example.com").await);
+        assert!(fake.seen(Carry::Odoh).iter().any(|e| e.own));
+        assert!(switch(&shared).starts_with("paused"));
+    }
+
+    /// What may end a pause: its name, what does it, and the switch's line after it.
+    type Ends<'a> = (&'a str, &'a dyn Fn(&Shared), &'a str);
+
+    /// It ends on another network, by another setting and with the switch, not by the same setting handed again, nor by the
+    /// clear of what the engine keeps, as at a wipe: whoever holds the phone then would else see that something was cleared.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_pause_ends_on_another_network_and_by_another_setting() {
+        let other = format!("{ONLY}\npairs ra>ta");
+        let ends: [Ends; 6] = [
+            ("handed again", &|s| sets(s, ONLY), "paused 3600"),
+            ("cleared", &|s| s.clear_activity(), "paused 3600"),
+            (
+                "a proxy's way",
+                &|s| s.resolver.ways_changed(),
+                "paused 3600",
+            ),
+            ("network", &|s| s.resolver.network_moved(), "on"),
+            ("pairs", &|s| sets(s, &other), "on"),
+            ("off", &|s| sets(s, "strict 1"), "off"),
+        ];
+        for (what, end, left) in ends {
+            let (shared, _fake) = resolving(ONLY);
+            assert!(shared.pause_only_odoh(true));
+            end(&shared);
+            assert_eq!(switch(&shared), left, "{what}");
+            // Turned on again, it is on, whatever was before.
+            if what == "off" {
+                sets(&shared, ONLY);
+                assert_eq!(switch(&shared), "on");
+            }
+        }
+    }
+
+    /// The hour runs on while the phone sleeps, and ends the pause at its moment with no timer: nothing goes by a way below
+    /// from then on, and none is said to be the way now.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_pause_ends_after_an_hour_also_in_a_sleep() {
+        let (shared, fake) = resolving(ONLY);
+        fake.does(Carry::Odoh, Does::Fail(Failure::Refused));
+        assert!(shared.pause_only_odoh(true));
+        assert_eq!(look_up(&shared, "one").await.1, "doh-target ta");
+        fake.clock.pass(3_599_000);
+        assert_eq!(switch(&shared), "paused 1");
+        assert_eq!(look_up(&shared, "two").await.1, "doh-target ta");
+        let before = below(&fake);
+        fake.clock.pass(1_000);
+        assert_eq!(
+            (switch(&shared), way(&shared)),
+            ("on".into(), "none".into())
+        );
+        assert_eq!(look_up(&shared, "three").await.0, None);
+        assert_eq!(below(&fake), before);
+        // Tapped again, it is an hour from then.
+        assert!(shared.pause_only_odoh(true));
+        fake.clock.pass(60_000);
+        assert!(shared.pause_only_odoh(true));
+        assert_eq!(switch(&shared), "paused 3600");
+        // A clock that cannot be read lets nothing through.
+        fake.clock.fail_boot();
+        assert_eq!(switch(&shared), "on");
+        assert!(!shared.pause_only_odoh(true));
+    }
+
+    /// What a way below answers once the pause is over reaches its app, is not kept, and is not said to be the way now.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn an_answer_of_a_way_below_after_the_pause_is_not_kept_nor_the_way_now() {
+        let (shared, fake) = resolving(ONLY);
+        *lock(&fake.refused) = vec!["relay-a.test", "relay-b.test"];
+        assert!(shared.pause_only_odoh(true));
+        assert_eq!(look_up(&shared, "kept").await.1, "doh-target ta");
+        assert_eq!(shared.resolver.kept_for_tests().0, 1);
+        *lock(&fake.direct_late) = Some(1_000);
+        let asking = {
+            let shared = Arc::clone(&shared);
+            tokio::spawn(async move { found(&shared, "late.example.com").await })
+        };
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        shared.pause_only_odoh(false);
+        assert!(asking.await.unwrap_or(false), "the app has its answer");
+        assert_eq!(shared.resolver.kept_for_tests().0, 1);
+        assert_eq!(
+            (switch(&shared), way(&shared)),
+            ("on".into(), "none".into())
+        );
+    }
+
+    /// The pause changes the list of ways and nothing else: a lookup of no app still goes through no tunnel.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn in_a_pause_no_lookup_of_no_app_goes_through_a_tunnel() {
+        let (shared, fake) = resolving(ONLY);
+        shared.tunnels.set(&tunnel_of_an_app());
+        ways_blocked(&fake);
+        assert!(shared.pause_only_odoh(true));
+        for uid in [None, Some(AID_DNS)] {
+            for tcp in [false, true] {
+                let got = asks(&shared, uid, tcp, &app_query("name.example.com", 1)).await;
+                assert_eq!(got, Some((None, 2)));
+            }
+        }
+        assert_ne!(below(&fake), 0);
+        assert_eq!(shared.counters.bytes_up.load(Ordering::Relaxed), 0);
+    }
+
+    /// A configuration whose server is known by name, on a network that blocks the relays: once the user pauses the switch, or
+    /// turns it off, the tunnel asks for the name again within five seconds, not a minute later.
+    #[tokio::test(flavor = "current_thread", start_paused = true)]
+    async fn a_tunnel_that_waits_for_its_servers_name_asks_again_once_the_switch_is_paused() {
+        for off in [false, true] {
+            let (shared, fake) = resolving(ONLY);
+            *lock(&fake.refused) = vec!["relay-a.test", "relay-b.test"];
+            let connecting = super::super::tunnels::tests::connecting_by_name(&shared);
+            // Past its first tries, five, ten and twenty seconds apart: the next is forty after the third.
+            tokio::time::sleep(Duration::from_secs(40)).await;
+            assert_eq!(below(&fake), 0);
+            assert!(way(&shared).starts_with("failing"), "nothing else says why");
+            assert_eq!(
+                super::super::tunnels::tests::error_of(&shared),
+                Some("resolve")
+            );
+            if off {
+                sets(&shared, "strict 1");
+            } else {
+                assert!(shared.pause_only_odoh(true));
+            }
+            tokio::time::sleep(Duration::from_secs(1)).await;
+            assert!(below(&fake) > 0, "{off}");
+            connecting.abort();
         }
     }
 }

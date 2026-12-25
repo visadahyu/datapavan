@@ -608,6 +608,8 @@ pub(super) struct Tunnels {
     held: AtomicBool,
     /// Woken when the setting changed, for the engine's loop to start what must start.
     pub(super) changed: Notify,
+    /// Raised when a name may be asked by a way that was closed to it ([`Tunnels::names_open`]).
+    names: watch::Sender<u64>,
 }
 
 /// What a tunnelled packet from an app gave.
@@ -773,6 +775,12 @@ impl Tunnels {
         lock(&self.table).ended.extend(ended);
         self.update_carrying();
         self.changed.notify_one();
+    }
+
+    /// A server's name may be asked by more ways than before: "Only Oblivious `DoH`" was paused or turned off. The tunnels that
+    /// wait to ask theirs again do so now, not up to [`RESOLVE_AGAIN`] later, when the user has given up on the button.
+    pub(super) fn names_open(&self) {
+        self.names.send_modify(|n| *n = n.wrapping_add(1));
     }
 
     /// Ends the flows of lookups in the tunnels that are of no app, Android's resolver's and those of no owner, over UDP and
@@ -2361,7 +2369,8 @@ fn still(shared: &Shared, t: u32, generation: u64) -> bool {
 /// for it, then reads its server's datagrams, runs its timers while they must run, and on a network change
 /// makes its socket anew and tells the server at once (ADR 0035, "Roaming"). A name that does not resolve,
 /// or a socket that cannot be made, is tried again after a pause that doubles from [`FIRST_RETRY`] up to
-/// [`RESOLVE_AGAIN`], at once on a network change but never more often than [`FIRST_RETRY`]; the task waits
+/// [`RESOLVE_AGAIN`], at once on a network change, or once names may go by more ways ([`Tunnels::names_open`]), but never
+/// more often than [`FIRST_RETRY`]; the task waits
 /// meanwhile, still the tunnel's, so that its apps' packets start no other. It ends when the tunnel is set
 /// anew or removed.
 async fn carry(shared: Arc<Shared>, tun: Arc<Tun>, t: u32, changes: watch::Receiver<u64>) {
@@ -2385,8 +2394,11 @@ async fn connected(
     ready: &mut Ready,
 ) -> Option<Arc<UdpSocket>> {
     let mut pause = FIRST_RETRY;
+    let mut names = shared.tunnels.names.subscribe();
     loop {
         let tried = Instant::now();
+        // What opens from here on may come too late for this try.
+        names.borrow_and_update();
         if let Some(socket) = connect(shared, t, ready).await {
             return Some(socket);
         }
@@ -2406,6 +2418,12 @@ async fn connected(
                         return None;
                     }
                     // Another network may resolve it, or carry the socket: once the floor has passed.
+                    let floor = tokio::time::Instant::from_std(tried + FIRST_RETRY);
+                    tokio::time::sleep_until(floor.min(until)).await;
+                    break;
+                }
+                // The sender lives as long as the tunnels do.
+                Ok(()) = names.changed(), if ready.name.is_some() => {
                     let floor = tokio::time::Instant::from_std(tried + FIRST_RETRY);
                     tokio::time::sleep_until(floor.min(until)).await;
                     break;
@@ -2818,6 +2836,43 @@ pub(super) mod tests {
             config: Arc::new(config),
             local_network,
         }
+    }
+
+    /// The task of a tunnel whose server is known by name, as far as its socket ([`connected`]).
+    pub(in crate::engine) fn connecting_by_name(
+        shared: &Arc<Shared>,
+    ) -> tokio::task::JoinHandle<()> {
+        let text = format!(
+            "[Interface]\nPrivateKey = {KEY}\nAddress = 10.77.0.2/24\nDNS = 10.77.0.1\n[Peer]\nPublicKey = {PEER}\n\
+             AllowedIPs = 0.0.0.0/0\nEndpoint = vpn.example.net:51820\n"
+        );
+        let Ok(config) = Config::parse(text.as_bytes()) else {
+            unreachable!("refused")
+        };
+        let config = Arc::new(config);
+        shared.tunnels.set(&setting(
+            vec![Configured {
+                id: 1,
+                config,
+                local_network: false,
+            }],
+            &[(10_300, 1)],
+            false,
+        ));
+        let shared = Arc::clone(shared);
+        tokio::spawn(async move {
+            let (_moves, mut changes) = watch::channel(0);
+            let Some(mut ready) = ready(&shared, 1) else {
+                unreachable!("set")
+            };
+            connected(&shared, 1, &mut changes, &mut ready).await;
+        })
+    }
+
+    /// The last error of the tunnel 1.
+    pub(in crate::engine) fn error_of(shared: &Shared) -> Option<&'static str> {
+        let table = lock(&shared.tunnels.table);
+        table.tunnels.get(&1).and_then(|tunnel| tunnel.error)
     }
 
     fn fake(session: bool, keepalive: bool) -> (Tunnel, Arc<AtomicUsize>) {

@@ -26,7 +26,7 @@ use datapavan_net::trackers::NetworkSignatures;
 use datapavan_net::wireguard::Config as WgConfig;
 use datapavan_net::{
     Addresses, AppRoute, BlockSetting, Chain, ChainSetting, Config, DnsConfig, DnsUse, Ech, Engine,
-    Exchange, Exchanges, Flow, Handover, Limits, NamedBy, NetworkKind, Outcome, Platform,
+    Exchange, Exchanges, Flow, Handover, Limits, NamedBy, NetworkKind, Outcome, Pause, Platform,
     ProxySetting, Reply, TunnelSetting,
 };
 use jni::errors::{Error, ThrowRuntimeExAndDefault};
@@ -94,6 +94,30 @@ static EXCHANGES: Mutex<Option<Arc<Exchanges>>> = Mutex::new(None);
 
 fn exchanges() -> MutexGuard<'static, Option<Arc<Exchanges>>> {
     EXCHANGES.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The user's pause of "Only Oblivious DoH" (`datapavan_net::Pause`), one for the engines of a run: kept here so that it can
+/// be ended in the moment of a swap too, when no engine is in place and the next one takes it over. Cleared when the tunnel
+/// stops, which ends it.
+static ONLY_ODOH_PAUSE: Mutex<Option<Arc<Pause>>> = Mutex::new(None);
+
+fn only_odoh_pause() -> MutexGuard<'static, Option<Arc<Pause>>> {
+    ONLY_ODOH_PAUSE
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+}
+
+/// Pauses "Only Oblivious DoH" (`on`) in the engine that runs, or ends its pause, whether one runs or is only to come. Whether
+/// it is paused now. [`SET`] is held as [`set_dns`] holds it, so that neither meets a setting half handed over.
+fn pause_only_odoh(on: bool) -> bool {
+    let _set = setting();
+    if let Some(running) = engine().as_ref() {
+        return running.pause_only_odoh(on);
+    }
+    if !on && let Some(pause) = only_odoh_pause().as_ref() {
+        pause.end();
+    }
+    false
 }
 
 /// What Android last said of the network beneath, for the encrypted resolver: behind a captive portal, validated, and
@@ -406,6 +430,7 @@ fn start_next(
         started.clear_activity();
     }
     *exchanges() = Some(started.exchanges());
+    *only_odoh_pause() = Some(started.only_odoh_pause());
     if let Some((portal, validated, domains)) = dns_network().as_ref() {
         started.dns_network(*portal, *validated, domains);
     }
@@ -446,6 +471,7 @@ fn stop_running() {
         running.stop();
     }
     *exchanges() = None;
+    *only_odoh_pause() = None;
     let mut set = setting();
     *set = None;
     // The next run starts with nothing to clear.
@@ -1360,6 +1386,20 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeDnsNetw
         }
         Ok(())
     });
+}
+
+/// `Engine.nativePauseOnlyOdoh(on)`: the user pauses "Only Oblivious DoH", where it is on, or ends the pause
+/// ([`pause_only_odoh`]). Returns whether it is paused now.
+// SAFETY: exported under the JNI name of the Kotlin method `external fun nativePauseOnlyOdoh(on: Boolean): Boolean`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativePauseOnlyOdoh<'caller>(
+    unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    on: jboolean,
+) -> jboolean {
+    entry(unowned_env, &mut |_env| -> Result<_, Error> {
+        Ok(pause_only_odoh(on))
+    })
 }
 
 /// `Engine.nativeDnsStatus()`: the encrypted resolver's state ([`Engine::dns_status`]); `way off` when no engine
@@ -2574,6 +2614,56 @@ mod tests {
         clear_running();
         stop_running();
         assert!(!CLEAR_PENDING.load(Ordering::Relaxed));
+    }
+
+    /// The user's pause of "Only Oblivious DoH" goes to the engine that takes over, and is ended at their word also while none
+    /// is in place; the tunnel's stop ends it, and so does turning the switch off. Without the switch there is none.
+    #[test]
+    fn a_pause_of_only_odoh_crosses_a_swap_and_can_be_ended_in_it() {
+        let _process = process();
+        stop_running();
+        let mut seen = Vec::new();
+        let sets = |on: &str| {
+            let catalogue = Catalogue::parse("", "", "", "");
+            set_dns(Some(Arc::new(DnsConfig::read(catalogue, on))));
+        };
+        let switch = || {
+            let status = engine().as_ref().map(Engine::dns_status);
+            let status = status.unwrap_or_default();
+            let line = status.lines().find_map(|l| l.strip_prefix("only-odoh "));
+            line.map(|l| l.split(' ').next().unwrap_or_default().to_owned())
+        };
+        let mut swap = |between: &dyn Fn()| {
+            let handover = engine().take().map(Engine::hand_over);
+            between();
+            assert!(start_next(handover, |given| started(&mut seen, given)));
+        };
+        sets("only-odoh 1");
+        swap(&|| {});
+        assert_eq!(switch().as_deref(), Some("on"));
+        assert!(pause_only_odoh(true));
+        assert_eq!(switch().as_deref(), Some("paused"));
+        // As each set-up of the tunnel does before the next engine.
+        swap(&|| sets("only-odoh 1"));
+        assert_eq!(switch().as_deref(), Some("paused"));
+        swap(&|| assert!(!pause_only_odoh(false)));
+        assert_eq!(switch().as_deref(), Some("on"));
+        assert!(pause_only_odoh(true) && !pause_only_odoh(false));
+        assert_eq!(switch().as_deref(), Some("on"));
+        assert!(pause_only_odoh(true));
+        // Turned off and on while none is in place, and turned off while one is.
+        swap(&|| sets("only-odoh 0"));
+        assert_eq!(switch().as_deref(), Some("off"));
+        assert!(!pause_only_odoh(true));
+        sets("only-odoh 1");
+        assert_eq!(switch().as_deref(), Some("on"));
+        assert!(pause_only_odoh(true));
+        stop_running();
+        assert!(!pause_only_odoh(true), "none runs");
+        sets("only-odoh 1");
+        swap(&|| {});
+        assert_eq!(switch().as_deref(), Some("on"));
+        stop_running();
     }
 
     /// The proxy record's unit S2: the network's own proxy set while no engine runs is the next engine's, kept beside a
