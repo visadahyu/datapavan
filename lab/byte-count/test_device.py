@@ -40,6 +40,9 @@ class Device:
         # counts; the stretches, the newest first; and what moved outside the tunnel for each app.
         self.direct, self.windows, self.stretches, self.off = collections.Counter(), {}, [], None
         self.access, self.profile, self.pid = True, False, 4_000
+        # Whether onboarding is done; and whether every app is held, as after a start by itself while it is not.
+        self.onboarded, self.held = True, False
+        self.faults = os.environ.get("TEST_FAULT", "").split()
 
     @staticmethod
     def boot():
@@ -56,7 +59,7 @@ class Device:
     def outside(self):
         with self.lock:
             lines = [f"outside-access {str(self.access).lower()}"]
-            for package, (since, base, services) in sorted(self.windows.items()):
+            for package, (since, base, services) in sorted(self.windows.items()) if not self.held or "held" in self.faults else ():
                 most = [self.android["wifi", UIDS[package], way] - base[way] for way in (0, 1)]
                 least = [max(0, most[way] - self.services()[way] + services[way]) for way in (0, 1)]
                 lines.append(f"outside-app {package} from {since} " + (f"to {self.boot()} least {least[0]} {least[1]} most {most[0]} {most[1]}" if self.access
@@ -64,10 +67,11 @@ class Device:
             return "\n".join(f"  {line}" for line in lines + [f"outside-stretch {s}" for s in self.stretches] + ["outside-end"])
 
     def moved_outside(self):
-        return [sum(n for (p, w), n in self.direct.items() if w == way and p not in self.left_out) for way in (0, 1)]
+        return [sum(n for (p, w), n in self.direct.items() if w == way and p not in self.left_out and ("@" not in p or "elsewhere" in self.faults)) for way in (0, 1)]
 
     def inside(self, package):
-        return self.tunnel and package not in self.left_out and time.time() >= self.gap_until
+        # An app of another user of the phone, "PACKAGE@USER", is in no tunnel of this one's.
+        return self.tunnel and package not in self.left_out and "@" not in package and time.time() >= self.gap_until
 
     def way(self, package):
         return "inside" if self.inside(package) else "direct"
@@ -111,7 +115,7 @@ class Device:
                 self.off = self.boot(), self.moved_outside()
             elif self.off:
                 moved = [now - was for now, was in zip(self.moved_outside(), self.off[1])]
-                if os.environ.get("TEST_FAULT") == "stretches":
+                if "stretches" in self.faults:
                     moved[0] += 90_000_000
                 self.stretches.insert(0, f"user {self.boot() - self.off[0]} moved " + (f"{moved[0]} {moved[1]}" if any(moved) else "unknown"))
         self.tunnel = up
@@ -253,6 +257,7 @@ class Device:
         if "profile-apply" in words:
             return "  profile-applied true"
         said = [f"  setups kept {self.setups['kept']} anew {self.setups['anew']}", f"  routes {'whole' if self.whole else 'halves'}",
+                f"  routes-held {str(self.held).lower()}",
                 f"  mtu {self.mtu} first-hop 1500 -", f"  mtu-narrowest {self.narrowest if self.narrowest < 1500 else '-'}", "  counters " + " ".join(["1"] * 89)]
         if "setup-again" in words:
             self.set_up("kept")
@@ -276,7 +281,20 @@ class Device:
 
     def killed(self):
         self.pid += 1
-        self.stretches.insert(0, "itself 90 moved unknown")
+        # What was kept in its memory went with the process.
+        self.stretches = ["itself 90 moved unknown"]
+        self.held = not self.onboarded
+
+    def onboarding(self, done):
+        self.onboarded = done
+
+    def force_stopped(self):
+        self.set_tunnel(False)
+        self.held = False
+
+    def another_user(self):
+        UIDS.update({f"{package}@10": uid + 1_000_000 for package, uid in UIDS.items() if package.startswith(IN) and "@" not in package})
+        return "Success: created user id 10"
 
     def may_read(self, access):
         if access and not self.access:
@@ -287,6 +305,10 @@ class Device:
     def switched(self, on):
         self.profile = on
 
+    def slept(self):
+        if self.profile:
+            self.stretches = []
+
     def woke(self):
         for package in self.windows if self.profile else ():
             self.window(package)
@@ -296,7 +318,7 @@ class Device:
         said = " ".join(words)
         x = {words[i + 1]: words[i + 2] for i, w in enumerate(words) if w in ("--es", "--el", "--ez")}
         name = words[words.index("-n") + 1] if "-n" in words else ""
-        properties = {"ro.kernel.qemu": "1", "ro.boot.qemu": "1", "ro.build.version.sdk": "31"}
+        properties = {"ro.kernel.qemu": "1", "ro.boot.qemu": "1", "ro.build.version.sdk": os.environ.get("TEST_SDK", "31")}
         root = said.startswith("shell su 0 ")
         said = said.replace("shell su 0 ", "shell ", 1)
         for pattern, reply in (
@@ -310,7 +332,12 @@ class Device:
                 (r"shell pidof ", lambda: str(self.pid)),
                 (r"shell run-as \S+ kill -9", self.killed),
                 (r"shell run-as .*printf (on|off) ", lambda: self.switched("printf on" in said)),
+                (r"shell run-as \S+ rm no_backup/setup$", lambda: self.onboarding(False)),
+                (r"shell run-as .*echo seen=", lambda: self.onboarding(True)),
+                (r"shell am force-stop ", self.force_stopped),
+                (r"shell pm create-user ", self.another_user),
                 (r"shell input keyevent KEYCODE_WAKEUP", self.woke),
+                (r"shell input keyevent KEYCODE_SLEEP", self.slept),
                 (r"shell dumpsys package .*updated$", lambda: f"    versionCode={self.version} minSdk=29 targetSdk=35"),
                 (r"logcat .*-s ", lambda: "\n".join(self.log)),
                 (r"shell getprop ", lambda: properties.get(words[-1], "test")),
@@ -331,7 +358,8 @@ class Device:
                 (r"shell am start .*network\.MainActivity", lambda: self.set_tunnel(x.get("start") == "true")),
                 (r"shell am start .* halt ", lambda: self.halted.add(x["halt"])),
                 (r"shell am start -n \S+$", lambda: None),
-                (r"shell am start ", lambda: threading.Thread(target=self.work, args=(name.split("/")[0], x), daemon=True).start())):
+                (r"shell am start ", lambda: threading.Thread(
+                    target=self.work, args=(name.split("/")[0] + (f"@{words[words.index('--user') + 1]}" if "--user" in words else ""), x), daemon=True).start())):
             if re.match(pattern, said):
                 return reply() or ""
         return ""

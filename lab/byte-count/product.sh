@@ -8,13 +8,13 @@
 #   --serial     the emulator (emulator-NNNN); every adb command names it
 #   --out        where the run's files go (made; an existing run there is refused)
 #   --port       the port of the lab's server (server.py), which the run starts and stops; 8798 by default
-#   --cases      some of the cases, comma-separated (product.py --cases lists them); by default all
+#   --cases      some of the cases, comma-separated (product.py --cases SDK lists them); by default all
 #   --advanced   Advanced's debug APK; build/byte-count/advanced.apk by default (build.sh)
 #   --no-check   leaves the check to a later `lab/byte-count/product.py DIR`
 #
 # It never makes Android count (`dumpsys netstats --poll`), which would prove the network part's readings for it. It installs Advanced's
 # debug build and the byte fixtures, gives the VPN consent and usage access with adb, and leaves the fixture `out` out of the tunnel (ADR
-# 0041). No case has Android's "Block connections without VPN" on.
+# 0041). One version makes a work profile for its case, and removes it. No case has Android's "Block connections without VPN" on.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -63,7 +63,7 @@ mkdir -p "$OUT"
 : >"$OUT/run.log"
 RUN=p$(date -u +%Y%m%d%H%M%S)
 SDK_INT=$(ad shell getprop ro.build.version.sdk | tr -d '\r')
-[ -n "$CASES" ] || CASES=$(python3 -I "$HERE/product.py" --cases | paste -sd, -)
+[ -n "$CASES" ] || CASES=$(python3 -I "$HERE/product.py" --cases "$SDK_INT" | paste -sd, -)
 if [ "${GITHUB_ACTIONS:-}" = true ]; then
     mark=${PIN_MARK:-${RUNNER_TEMP:-/tmp}/emulator-image-pinned}
     [ -s "$mark" ] || die "the AVD was not set on the pinned image (scripts/emulator-image.sh pin's lines above)"
@@ -161,7 +161,7 @@ settled() {
     mv "$OUT/said-now.txt" "$OUT/said-$1.txt"
 }
 # What Android last counted of every app, as the shell sees it, without having it count.
-shell_counts() { ad shell dumpsys netstats --uid | tr -d '\r' >"$OUT/netstats-$1.txt"; }
+shell_counts() { ad shell 'dumpsys netstats --uid && echo end-of-dump' | tr -d '\r' >"$OUT/netstats-$1.txt"; }
 front() { ad shell am start -n "$1/$ACT" >/dev/null; }
 
 # --- The cases --------------------------------------------------------------------------------------------------------
@@ -191,6 +191,8 @@ case_download() {
 # The tunnel off for some $2 s, by the user's tap, with what the function $3 does meanwhile, and on again, with what $4 does at once after.
 stop_case() {
     local name=$1 begun
+    # Before the mark: the first stop of a run waits for minutes, which are none of the time without the tunnel.
+    routes_told
     shell_counts "$name-a"
     mark "$name-off"
     begun=$SECONDS
@@ -279,6 +281,46 @@ case_profile() {
     moved profile-after || code=1
     counted profile-b "$APP_OUT" || code=1
     profile_while_running "$ADVANCED" off || code=1
+    return $code
+}
+# Every app held, as after a start that the user did not make before onboarding is done (HeldStart.kt): onboarding's file goes and the network
+# part's process dies, so that the tunnel comes back by itself (scripts/verify-held-start.sh, 2c). It then leaves nobody out, whatever
+# the user's list says. The next case has onboarding done again, and a tunnel of the user's own start.
+held() { grep -q '^routes-held true$' <<<"$(net)"; }
+case_held() {
+    local pid code=0
+    counted held-a "$APP_OUT" || return 1
+    ad shell run-as "$ADVANCED" rm no_backup/setup || { say "onboarding's file did not go"; return 1; }
+    pid=$(network_pid)
+    kill_app_process "$ADVANCED" "$pid" || { say "the network part's process could not be killed"; code=1; }
+    if [ "$code" = 0 ] && within 60 another_process "$pid" && within 30 held; then
+        mark held-on
+        # As long as a line's first amount would take.
+        ! says "$PROVEN" '$1 == "outside-app" { found = 1 } END { exit !found }' || say "an app is said to be outside while every app is held"
+        mv "$OUT/said-now.txt" "$OUT/said-held-b.txt"
+    else
+        say "the tunnel did not come back holding every app"
+        code=1
+    fi
+    setup_done "$ADVANCED"
+    TUNNEL=0
+    return $code
+}
+# The same fixtures in a work profile of the phone's user, which the tunnel does not have (Android gives a profile a VPN of its own):
+# 2 MB of the one that is left out here, while the tunnel runs, and 2 MB of the other in a stretch without it.
+work_profile_in() { pause "$PROVEN"; moved work-profile-in --user "$PROFILE"; }
+case_work_profile() {
+    local app code=0
+    PROFILE=$(ad shell pm create-user --profileOf 0 --managed byte-lab | tr -d '\r' | sed -n 's/.*created user id \([0-9]*\).*/\1/p')
+    [ -n "$PROFILE" ] || { say "Android made no work profile"; return 1; }
+    ad shell am start-user -w "$PROFILE" >/dev/null || code=1
+    for app in "$IN" "$APP_OUT"; do ad shell cmd package install-existing --user "$PROFILE" "$app" >/dev/null || code=1; done
+    pause 5
+    counted work-profile-one "$APP_OUT" || code=1
+    moved work-profile-out --user "$PROFILE" || code=1
+    counted work-profile-two "$APP_OUT" || code=1
+    stop_case work-profile "$((MINUTE * 2 / 3))" work_profile_in in_front || code=1
+    ad shell pm remove-user "$PROFILE" >/dev/null || true
     return $code
 }
 # Installed anew while the tunnel runs, the app has another UID, which is inside; its name is still on the user's list.

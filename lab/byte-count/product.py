@@ -4,7 +4,7 @@
 tunnel, against the lab's own server. The run is lab/byte-count/product.sh's.
 
     lab/byte-count/product.py DIR              the run's files read, its summary printed and kept (product.txt)
-    lab/byte-count/product.py --cases          the cases, in order, one per line
+    lab/byte-count/product.py --cases SDK      the cases of the Android version with this API level, in order, one per line
     lab/byte-count/product.py --moves          what the fixtures move in each case: PART APP NETWORK OPERATIONS
     lab/byte-count/product.py --matrix ASKED   the workflow's versions, as check.py's: one, "all", or those of a line
                                                "Bytes-product-versions: 10 14" in the commit message on stdin
@@ -19,13 +19,15 @@ Judged, each by its name; every one in every case of its list (EXPECT), or the r
     moving     left out while it moves bytes: never more is said than went outside, and at least half of it
     download   an app left out for which Android's download provider fetches a file, through the tunnel: both bounds are said, and
                the lower one has none of it
-    no-line    an app installed anew while the tunnel runs, whose new UID is inside, is not said to be outside
+    no-line    an app that is inside though the user's list has it is not said to be outside: one installed anew while the tunnel runs, whose
+               new UID is inside, and the one left out while every app is held, as after a start before onboarding is done
+    elsewhere  what the same apps move in a work profile is in no app's amount here, and in no stretch's (one version, PROFILE_SDK)
     never-more a stretch without the tunnel: never more is said than the lab's apps moved in it and Android counted for all others
     enough     of a stretch long enough to be read, at least half is said; where all moved after its beginning was read, nine tenths
     length     the stretch said is this one: why it began, and for how long, to within 5 s
     unknown    after the network part's process was killed: the length, and that the amount is not known
     access     usage access taken away: no amount is said; given back: what is said begins after that
-    profile    under "Keep nothing on this phone", after the screen went off and on: nothing from before it
+    profile    under "Keep nothing on this phone", after the screen went off and on: nothing from before it, of no app and no stretch
 
 Exit: 0 passes, 1 fails, 2 the run is not whole.
 """
@@ -53,11 +55,16 @@ MOVES = {
     "off-tile": ("in", "direct", "tcp-down:2000000"),
     "killed": ("in", "any", "stream-down" + ON), "access": ("out", "direct", "tcp-down:1000000"),
     "profile-before": ("out", "direct", "tcp-down:5000000"), "profile-after": ("out", "direct", "tcp-down:1000000"),
+    "work-profile-out": ("out", "any", "tcp-down:2000000"), "work-profile-in": ("in", "any", "tcp-down:2000000"),
 }
-CASES = ["left-out", "moving", "download", "off-out", "off-minute", "off-short", "off-download", "off-flood", "off-tile", "killed", "access", "profile", "reinstalled"]
+CASES = ["left-out", "moving", "download", "off-out", "off-minute", "off-short", "off-download", "off-flood", "off-tile", "killed", "access", "profile", "held",
+         "work-profile", "reinstalled"]
+# The one version that makes a work profile: what the calls answer for another user of the phone is one rule in all of them.
+PROFILE_SDK = 33
 STOPS = ["off-out", "off-minute", "off-short", "off-download", "off-flood", "off-tile"]
 EXPECT = {
-    "left-out": ["left-out"], "moving": ["moving"], "download": ["download"], "no-line": ["reinstalled"], "never-more": STOPS,
+    "left-out": ["left-out"], "moving": ["moving"], "download": ["download"], "no-line": ["held", "reinstalled"],
+    "elsewhere": ["work-profile"], "never-more": STOPS,
     "enough": ["off-out", "off-minute"], "length": [*STOPS, "killed"], "unknown": ["killed"], "access": ["access"], "profile": ["profile"],
 }
 SLACK = check.LEAST
@@ -67,6 +74,10 @@ IN, OUT = "org.visadahyu.lab.bytefixture", "org.visadahyu.lab.bytefixture.out"
 Line = collections.namedtuple("Line", "since to least most")
 Stretch = collections.namedtuple("Stretch", "why lasted moved")
 Said = collections.namedtuple("Said", "access apps stretches")
+
+
+def cases(sdk):
+    return [case for case in CASES if case != "work-profile" or sdk == PROFILE_SDK]
 
 
 def said(text):
@@ -144,10 +155,20 @@ class Run:
                 total = [total[i] + self.server[part][way][i] for i in (0, 1)]
         return total
 
+    def went(self, part):
+        """Which way each operation of [part] went, as the fixture saw its own network: "inside" or "direct"."""
+        ways = {"inside" if m[1] == "true" else "direct" for m in re.finditer(rf" case={part} .* kind=op .* vpn=(true|false) .*result=ok", self.read("fixture.log"))}
+        if not ways:
+            raise check.NotWhole(f"the fixture says of no operation of {part} which way it went")
+        return ways
+
     def others(self, case):
         """What Android counted beneath for every app of the first user but the lab's and Datapavan, from before the stretch to after it: the
         most that those not known to the lab can have moved in it."""
-        one, two = (check.netstats(self.read(f"netstats-{case}-{side}.txt")) for side in ("a", "b"))
+        texts = [self.read(f"netstats-{case}-{side}.txt") for side in ("a", "b")]
+        if not all(text.rstrip().endswith("end-of-dump") for text in texts):
+            raise check.NotWhole("a snapshot of Android's counts is cut")
+        one, two = map(check.netstats, texts)
         lab = {self.uids[w] for w in ("in", "out", "reader", "updated", "advanced")}
         total = [0, 0]
         for (network, uid), count in two.items():
@@ -180,6 +201,8 @@ def look(run, skip=None):
             judged[name].append((case, ok, f"{case}: {detail}"))
 
     def attempt(case, work):
+        if case not in cases(int(run.info["sdk"])):
+            return
         if case not in run.cases:
             missing.append(f"{case}: not in this run")
         elif case in run.failed:
@@ -212,8 +235,29 @@ def look(run, skip=None):
         judge("download", "download", size > 5_000_000 and most[0] >= 0.95 * size and least[0] <= SLACK,
               f"between {check.kb(least[0])} and {check.kb(most[0])} received; {check.kb(size)} came through the tunnel, for the download provider")
 
+    def held():
+        if OUT not in run.said("held-a").apps:
+            raise check.NotWhole("the app had no line before every app was held")
+        run.mark("held-on")
+        apps = run.said("held-b").apps
+        judge("no-line", "held", not apps, f"said to be outside while every app is held: {', '.join(apps) or 'none'}")
+
+    def work_profile():
+        moved = [run.outside(part)[0] for part in ("work-profile-out", "work-profile-in")]
+        if min(moved) < 2_000_000:
+            raise check.NotWhole("the work profile's apps did not move their bytes")
+        _, most = grew(run.said("work-profile-one"), run.said("work-profile-two"), OUT)
+        after, others = run.said("work-profile-b").stretches, run.others("work-profile")
+        if not after or after[0].moved == "-":
+            raise check.NotWhole("nothing is said of the stretch")
+        stretch = [0, 0] if after[0].moved == "unknown" else after[0].moved
+        judge("elsewhere", "work-profile", all(most[i] <= SLACK and stretch[i] <= SLACK + others[i] for i in (0, 1)),
+              f"of {check.kb(moved[0])} and {check.kb(moved[1])} there, said here: {check.ways(most)} of the app left out, {check.ways(stretch)} of the stretch")
+
     def reinstalled():
         apps = run.said("reinstalled-b").apps
+        if run.went("reinstalled") != {"inside"}:
+            raise check.NotWhole("the app installed anew was not inside the tunnel")
         judge("no-line", "reinstalled", OUT not in apps, f"said to be outside: {', '.join(apps) or 'none'}")
 
     def stretch(case, why, parts, enough=None):
@@ -254,11 +298,13 @@ def look(run, skip=None):
         if line is None or line.most is None or before is None or before.most is None:
             raise check.NotWhole("nothing is said of the app before or after")
         truth = run.outside("profile-after")
-        judge("profile", "profile", line.since >= run.mark("profile-on") and all(line.most[i] <= loose(truth)[i] for i in (0, 1)),
+        stretches = sum(isinstance(stretch.moved, list) for stretch in run.said("profile-b").stretches)
+        judge("profile", "profile", line.since >= run.mark("profile-on") and all(line.most[i] <= loose(truth)[i] for i in (0, 1)) and not stretches,
               f"before {check.ways(before.most)}; after, from {line.since} (the screen came on at {run.mark('profile-on')}), {check.ways(line.most)} of "
-              f"{check.ways(truth)}")
+              f"{check.ways(truth)}, and the amounts of {stretches} stretches")
 
-    for case, work in (("left-out", left_out), ("moving", moving), ("download", download), ("reinstalled", reinstalled),
+    for case, work in (("left-out", left_out), ("moving", moving), ("download", download), ("held", held), ("work-profile", work_profile),
+                       ("reinstalled", reinstalled),
                        ("off-out", lambda: stretch("off-out", "user", ["off-out-in"], 0.9)),
                        ("off-minute", lambda: stretch("off-minute", "user", ["off-minute-down", "off-minute-up"], 0.5)),
                        ("off-short", lambda: stretch("off-short", "user", ["off-short"])),
@@ -294,7 +340,7 @@ def verdict(folder, skip=None):
 
 # --- The self-test ----------------------------------------------------------------------------------------------------
 
-def made_up(folder, broken=""):
+def made_up(folder, broken="", sdk=PROFILE_SDK):
     """A run in which all is as it should be, but for the fault [broken]."""
     folder = pathlib.Path(folder)
     server, marks = [], []
@@ -314,7 +360,8 @@ def made_up(folder, broken=""):
         for side, n in (("a", 1_000), ("b", 1_000 + grown)):
             rows = [(10_080, n), (10_201, 5_000 + (lab if side == "b" else 0)), (1_010_080, 9_000_000 if side == "b" else 0)]
             (folder / f"netstats-{case}-{side}.txt").write_text("\n".join(
-                line for uid, r in rows for line in (f"  ident=[{{type=1}}] uid={uid} set=DEFAULT tag=0x0", f"      st=1 rb={r} rp=1 tb=0 tp=1 op=0")))
+                [line for uid, r in rows for line in (f"  ident=[{{type=1}}] uid={uid} set=DEFAULT tag=0x0", f"      st=1 rb={r} rp=1 tb=0 tp=1 op=0")]
+                + ["end-of-dump"] * (broken != "cut-counts")))
 
     session = [(4_000_000 * TCP + 1_000_000 + 28 * 833, 3_000_000 * TCP + 2_000_000 + 28 * 1_666)]
     for op, n, d in (("tcp-down", 4_000_000, 0), ("tcp-up", 3_000_000, 0), ("udp-down", 1_000_000, 833), ("udp-up", 2_000_000, 1_666)):
@@ -332,6 +379,12 @@ def made_up(folder, broken=""):
     answer("download-a", [(OUT, 100, 900, (0, 0), (0, 0))])
     answer("download-b", [(OUT, 100, 1_900, (6_200_000 if broken == "download" else 0, 0), (6_200_000, 90_000))])
     answer("reinstalled-b", [(OUT, 100, 900, (0, 0), (0, 0))] if broken == "no-line" else [])
+    way = "false" if broken == "outside-anew" else "true"
+    (folder / "fixture.log").write_text(f"1.0 1 2 I ByteFixture: run=r case=reinstalled pkg={OUT} uid=10206 kind=op op=tcp-down asked=1 moved=1 datagrams=0 vpn={way} beneath=wifi "
+                                        "start=1 end=2 result=ok\n")
+    answer("held-a", [] if broken == "no-line-before" else [(OUT, 100, 900, (0, 0), (0, 0))])
+    answer("held-b", [(OUT, 950, None, (0, 0), None)] if broken == "no-line-held" else [])
+    marks.extend(["mark held-on 60000"] * (broken != "never-held"))
     stop = lambda case, lasted: marks.extend([f"mark {case}-off 1000", f"mark {case}-on {1_000 + lasted}"])
     wrong = 9_000_000 if broken.startswith("never-more:") else 0
     at = broken.partition(":")[2]
@@ -354,6 +407,12 @@ def made_up(folder, broken=""):
     served("off-minute-up", "stream-up", 25_000_000, "direct")
     served("off-short", "stream-down", 5_000_000, "direct")
     served("off-tile", "tcp-down", 2_000_000)
+    for part in ("work-profile-out", "work-profile-in"):
+        served(part, "tcp-down", 100_000 if broken == part else 2_000_000)
+    answer("work-profile-one", [(OUT, 100, 900, (0, 0), (0, 0))])
+    answer("work-profile-two", [(OUT, 100, 1_900, *[(2_000_000 if broken == "elsewhere-app" else 9_000, 0)] * 2)])
+    counted("work-profile", grown=30_000, lab=99_000_000)
+    answer("work-profile-b", stretches=[("user", 40_000, [2_000_000 * TCP, 50] if broken == "elsewhere-stretch" else [20_000, 50])])
     stop("killed", 1_500)
     answer("killed-b", stretches=[("itself", 1_600, [5, 5] if broken == "unknown" else "unknown")])
     marks.append("mark access-back 50000")
@@ -363,23 +422,27 @@ def made_up(folder, broken=""):
     served("profile-before", "tcp-down", 5_000_000)
     served("profile-after", "tcp-down", 1_000_000)
     answer("profile-a", [(OUT, 100, 70_000, (5_200_000, 9), (5_200_000, 9))])
-    answer("profile-b", [(OUT, 100 if broken == "profile-early" else 80_500, 99_000, (0, 0), (6_300_000 if broken == "profile" else 1_036_000, 9))], end=broken != "cut")
-    run = ["product 1", "commit 0123456789abcdef", "sdk 34", "release test", "cases " + ",".join(CASES), *marks]
+    answer("profile-b", [(OUT, 100 if broken == "profile-early" else 80_500, 99_000, (0, 0), (6_300_000 if broken == "profile" else 1_036_000, 9))],
+           stretches=[("user", 40_000, [9, 9])] if broken == "profile-stretch" else [], end=broken != "cut")
+    run = ["product 1", "commit 0123456789abcdef", f"sdk {sdk}", "release test", "cases " + ",".join(cases(sdk)), *marks]
     run += [f"uid {who} {uid}" for who, uid in {"in": 10_201, "out": 10_202, "reader": 10_203, "advanced": 10_204, "updated": 10_205}.items()]
     (folder / "run.txt").write_text("\n".join(run + ([] if broken == "end" else ["ended"])) + "\n")
     (folder / "server.jsonl").write_text("".join(json.dumps(r) + "\n" for r in server))
 
 
 def self_test():
-    def of(broken="", skip=None):
+    def of(broken="", skip=None, sdk=PROFILE_SDK):
         with tempfile.TemporaryDirectory() as d:
-            made_up(d, broken)
+            made_up(d, broken, sdk)
             return verdict(d, skip)
 
     code, lines = of()
     assert code == 0, "\n".join(lines)
+    code, others = of(sdk=PROFILE_SDK + 1)
+    assert code == 0 and [line for line in lines[2:] if "work-profile" not in line] == others[2:], "without the work profile's case\n" + "\n".join(others)
     assert "at 0123456789ab:" in lines[0], lines[0]
-    broken = [("left-out", "left-out"), ("moving-more", "moving"), ("moving-less", "moving"), ("download", "download"), ("no-line", "no-line"), ("unknown", "unknown"),
+    broken = [("left-out", "left-out"), ("moving-more", "moving"), ("moving-less", "moving"), ("download", "download"), ("no-line", "no-line"), ("no-line-held", "no-line"), ("unknown", "unknown"),
+              ("elsewhere-app", "elsewhere"), ("elsewhere-stretch", "elsewhere"), ("profile-stretch", "profile"),
               ("access", "access"), ("access-said", "access"), ("access-early", "access"), ("profile", "profile"), ("profile-early", "profile")]
     broken += [(f"never-more:{case}", "never-more") for case in STOPS] + [(f"enough:{case}", "enough") for case in EXPECT["enough"]]
     broken += [(f"{fault}:{case}", "length") for case in STOPS for fault in ("length", "why")]
@@ -387,7 +450,9 @@ def self_test():
         code, lines = of(fault)
         failing = {line.split()[1].rstrip(":") for line in lines if line.startswith("FAIL ")}
         assert (code, failing) == (1, {name}), f"{fault}: {code}, {failing}, not {name} alone\n" + "\n".join(lines)
-    for fault, why in (("anew", "began anew"), ("cut", "is cut"), ("end", "did not reach its end")):
+    for fault, why in (("anew", "began anew"), ("cut", "is cut"), ("cut-counts", "counts is cut"), ("end", "did not reach its end"), ("no-line-before", "had no line before"),
+                       ("never-held", "when held-on was"), ("work-profile-out", "did not move"), ("work-profile-in", "did not move"),
+                       ("outside-anew", "was not inside the tunnel")):
         code, lines = of(fault)
         assert code == 2 and any(why in line for line in lines), f"{fault}: {code}\n" + "\n".join(lines)
     for name, cases in EXPECT.items():
@@ -411,8 +476,8 @@ def main():
             print(matrix(asked, sys.stdin.read()))
         case ["--self-test"]:
             self_test()
-        case ["--cases"]:
-            print("\n".join(CASES))
+        case ["--cases", sdk] if sdk.isdigit():
+            print("\n".join(cases(int(sdk))))
         case ["--moves"]:
             print("\n".join(" ".join((part, *asked)) for part, asked in MOVES.items()))
         case [folder] if not folder.startswith("-"):

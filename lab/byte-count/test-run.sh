@@ -10,8 +10,8 @@
 #   stop; what went around while it was replaced is counted;
 # - an app's update is fetched for it and installed, while another app goes around; and the tunnel starts anew with a small MTU.
 #
-# And product.sh's, in all its cases, on a device whose network part says what it should of what went outside; and on one that is
-# wrong once, which fails by that name.
+# And product.sh's, in all its cases, on a device whose network part says what it should of what went outside, and whose routes are told
+# only after the first cases, so that the first stop waits; and on one that is wrong in four ways, each of which fails by its name.
 #
 #   lab/byte-count/test-run.sh
 set -euo pipefail
@@ -68,7 +68,7 @@ on_a_device flood root:forced-su inside,gap-kept,flood,flood-around,narrow 10 "g
 on_a_phone() {
     local out="$WORK/$1" port code=0 said device
     mkdir "$out"
-    export TEST_DEVICE="$out/device"
+    export TEST_DEVICE="$out/device" TEST_SDK=33
     TEST_FAULT=$2 python3 -I "$HERE/test_device.py" serve "$TEST_DEVICE" shell &
     device=$!
     # shellcheck disable=SC2064
@@ -85,8 +85,8 @@ on_a_phone() {
         }
     done
 }
-on_a_phone right "" 0 "PASSES" &
-on_a_phone wrong stretches 1 "FAILS: never-more" &
+BYTE_COUNT_SETTLED=30 on_a_phone right "" 0 "PASSES" "ok   no-line: held" "ok   elsewhere: work-profile" &
+on_a_phone wrong "stretches held elsewhere" 1 "FAILS: no-line, elsewhere, never-more" "FAIL no-line: held" &
 failed=0
 for job in $(jobs -p); do wait "$job" || failed=1; done
 [ "$failed" = 0 ] || exit 1

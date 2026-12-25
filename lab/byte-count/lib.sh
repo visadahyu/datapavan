@@ -39,11 +39,12 @@ start_tunnel() {
     within 30 tunnel_up || die "the network part's tunnel did not come up"
     note up
 }
+# A tunnel that starts soon after Advanced's install has its routes in halves, and is set up again some minutes later (ADR
+# 0034): the cases that stop it wait that out first.
+routes_told() { while [ $((SECONDS - INSTALLED)) -lt "$SETTLED" ]; do sleep 1; done; }
 stop_tunnel() {
     [ "$TUNNEL" = 1 ] || return 0
-    # A tunnel that starts soon after Advanced's install has its routes in halves, and is set up again some minutes later (ADR
-    # 0034): the cases that stop it wait that out first.
-    while [ $((SECONDS - INSTALLED)) -lt "$SETTLED" ]; do sleep 1; done
+    routes_told
     timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez stop true </dev/null >/dev/null || true
     within 30 tunnel_down || die "the network part's tunnel did not go down"
     TUNNEL=0
