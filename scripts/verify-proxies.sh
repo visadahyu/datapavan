@@ -224,6 +224,8 @@ cleanup() {
     "${compose[@]}" stop >/dev/null 2>&1 || true
     rm -rf "$WORK"
 }
+# shellcheck disable=SC2034 # adb-ui.sh's keep_evidence reads it
+CHECK_KEEPS=("$WORK/recorder.tsv" "$WORK/recorder.out" "$WORK/recorder-forwarder.tsv")
 check_evidence_on cleanup
 # It reads the connection log of the device's day: that day must not end while it runs.
 check_day_guard
@@ -240,9 +242,11 @@ fail() {
     dump | sed -n 's/^ *flow //p' | grep -F "$HOST:" >&2 || true
     echo "The fixture's lines:" >&2
     fixture_log | tail -20 >&2 || true
-    if [ -s "$WORK/recorder.tsv" ]; then
+    # Wherever the recorder has run: whether a request reached it, and what became of the connection it opened for it, whose
+    # error it writes (CI run 51698373064 could not say). The whole record is kept with the evidence.
+    if [ -f "$WORK/recorder.tsv" ]; then
         echo "The recorder's last lines (time, kind, request, Host, User-Agent):" >&2
-        tail -20 "$WORK/recorder.tsv" | cut -c1-200 >&2 || true
+        if [ -s "$WORK/recorder.tsv" ]; then tail -20 "$WORK/recorder.tsv" | cut -c1-200 >&2 || true; else echo "none: nothing reached it" >&2; fi
     fi
     adb logcat -d -b crash 2>/dev/null | tail -30 >&2 || true
     exit 1
