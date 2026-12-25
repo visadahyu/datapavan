@@ -85,7 +85,8 @@ case_programs() {
     PLAY="c15-a34-1 c16-a34-1 c21-a34-1 c17-a34-1" LIMIT=600 MORE="WITH_PROGRAMS=yes PROGRAMS=$T/programs" study put; code 0; says "4 of 4 sessions whole"
     [ "$(one c16-a34-1 'sorted(s["uids"].items())')" = "[('A', 10250), ('B', 10251)]" ] && [ "$(one c16-a34-1 'len(s["heard"]["A"])')" = 1 ] || bad "not both, or not what Android lists"
     [ "$(one c16-a34-1 's["beside"]')" = "nothing to compare" ] && [ "$(one c17-a34-1 's["beside"]')" = same ] || bad "not what the capture has to say"
-    [ "$(grep -c "input tap" "$ST/adb.log")" = 5 ] || bad "the certificate asked for more than once, or not: $(grep "input tap" "$ST/adb.log")"
+    [ "$(grep "input tap" "$ST/adb.log" | grep -vc "tap 1843 830\$")" = 5 ] || bad "the certificate asked for more than once, or not: $(grep "input tap" "$ST/adb.log")"
+    grep -q "input tap 1843 830\$" "$ST/adb.log" || bad "the game was not joined by its button"
     [ ! -e "$RUN/servers" ] && [ ! -e "$RUN/programs" ] && [ -z "$(pgrep -f "$RUN/servers")" ] || bad "servers or files of the programs left"
 }
 # One that cannot be played costs its own sessions, and those of the lab's app go on.

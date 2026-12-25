@@ -87,6 +87,7 @@ case "\$*" in
     "shell dumpsys wifi") if [ -e "\$S/wifi-on" ]; then echo "Wi-Fi is enabled"; else echo "Wi-Fi is disabled"; fi ;;
     "shell dumpsys connectivity") echo "  NetworkAgentInfo{network{100} ni{[type: MOBILE[LTE], state: CONNECTED/CONNECTED]} lp{{InterfaceName: eth0 LinkAddresses: [ 10.0.2.15/24 ]}}}"
         [ ! -e "\$S/vpn" ] || echo "  NetworkAgentInfo{network{101} ni{VPN CONNECTED extra: } lp{{InterfaceName: tun0 }} nc{[ Transports: CELLULAR|VPN OwnerUid: 10235 AdminUids: [10235]]}}" ;;
+    "shell wm size") echo "Physical size: 1080x2400" ;;
     "shell dumpsys power") if [ -e "\$S/asleep" ]; then echo "  mWakefulness=Asleep"; else echo "  mWakefulness=Awake"; fi ;;
     "shell input keyevent KEYCODE_SLEEP") touch "\$S/asleep" ;;
     "shell input keyevent KEYCODE_WAKEUP") rm -f "\$S/asleep" ;;
@@ -95,7 +96,7 @@ case "\$*" in
         "shell cat"* | "shell dumpsys activity"* | "shell dumpsys deviceidle"* | "shell run-as"* | "exec-out"* | "logcat"* | "shell cmd sensor_privacy"* | "shell am force-stop"*)
         [ ! -e $T/more.py ] || exec python3 -I -B $T/more.py "\$S" "\$@" ;;
     # The two programs of the microphone's study, and what is done at the screen for them.
-    "shell am start "*" se.lublin.mumla/"* | "shell am start "*" net.minetest.minetest/"* | "shell uiautomator"* | "shell input tap"* | "shell input keyevent KEYCODE_ENTER" | \\
+    "shell am start "*" se.lublin.mumla/"* | "shell am start "*" net.minetest.minetest/"* | "shell uiautomator"* | "shell input tap"* | \\
         "shell input keyevent KEYCODE_F" | "shell rm -f /data/local/tmp/"*)
         exec python3 -I -B $T/more.py "\$S" "\$@" ;;
     "shell am start"*)

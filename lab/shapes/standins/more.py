@@ -358,9 +358,12 @@ def at_the_screen(line):
         else:
             screen(trusted=True)
             connected()
-    elif "KEYCODE_ENTER" in line and now["luanti"] == "menu" and now["front"].startswith(LUANTI):
-        screen(luanti="in")
-        runs(LUANTI, PEER + 4)
+    elif "input tap" in line and now["luanti"] == "menu" and now["front"].startswith(LUANTI):
+        # The button "Login" of 5.18.1 on a screen of 2400 by 1080, from the picture of 2026-12-25.
+        x, y = map(int, WORDS[-2:])
+        if 1716 <= x <= 1971 and 793 <= y <= 867:
+            screen(luanti="in")
+            runs(LUANTI, PEER + 4)
     elif "KEYCODE_F" in line and now["luanti"] == "in" and now["front"].startswith(LUANTI) and not flag("luanti-idles"):
         open(os.path.join(STATE, "walks"), "w").close()
 

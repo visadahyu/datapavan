@@ -196,10 +196,17 @@ meet_mumla() {
     a shell am force-stop $MUMLA >/dev/null 2>&1
     return "$before"
 }
-# Luanti's game on our server. Its first start unpacks its files, which may take a minute; then Enter joins, as the button does, once its menu is there. The
+# Where the button "Login" stands in Luanti's menu, "X Y". The game draws its menu itself, so that the screen's own list has nothing of it: the place is that of a picture of 5.18.1's tab "Join
+# Game" at 2400 by 1080, the menu being in the middle and as large as the screen's short side lets it. Enter does not join there: the tab begins in the field that searches (the look of 2026-12-25).
+login_at() {
+    a shell wm size 2>/dev/null | grep -oE '[0-9]+x[0-9]+' | tail -1 | awk -Fx 'NF == 2 { w = $1 > $2 ? $1 : $2; h = $1 > $2 ? $2 : $1; printf "%d %d\n", w / 2 + 643 * h / 1080, 830 * h / 1080 }'
+}
+# Luanti's game on our server. Its first start unpacks its files, which may take a minute; then a tap on "Login" joins, once its menu is there. The
 # server is a new one for each time: an old one still has the player that was cut off, and refuses a second of its name.
 join_luanti() {
-    local _
+    local _ login
+    login=$(login_at)
+    [ -n "$login" ] || return 1
     a shell am force-stop $LUANTI >/dev/null 2>&1
     stop_server luanti
     serve_luanti || return 1
@@ -207,7 +214,7 @@ join_luanti() {
     for _ in $(seq 120); do ! on_top "$LUANTI/[a-z.]*GameActivity" || break; alive || return 1; sleep 1; done
     for _ in 1 2 3 4 5 6; do
         sleep "$MENU"
-        a shell input keyevent KEYCODE_ENTER
+        a shell input tap $login
         ! served luanti 'joins game' 0 6 || break
     done
     grep -q 'joins game' "$W/servers/luanti.log" || return 1
