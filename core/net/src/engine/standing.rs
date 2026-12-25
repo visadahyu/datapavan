@@ -300,9 +300,13 @@ fn ends(silence: u32, rhythm: Option<u32>) -> bool {
     times(100, silence) > longest(rhythm)
 }
 
-fn median(values: &mut [u32]) -> u32 {
-    values.sort_unstable();
-    values.get(values.len() / 2).copied().unwrap_or(0)
+fn median(values: &mut [u64]) -> u32 {
+    if values.is_empty() {
+        return 0;
+    }
+    let middle = values.len() / 2;
+    let (_, &mut found, _) = values.select_nth_unstable(middle);
+    u32::try_from(found).unwrap_or(u32::MAX)
 }
 
 /// Whether `part` is at least `percent` of `whole`.
@@ -559,7 +563,7 @@ impl List {
                 Some((runs.start, line.id))
             })
             .collect();
-        those.sort_unstable();
+        crate::sort(&mut those);
         for (_, id) in those {
             self.finish(id);
         }
@@ -836,10 +840,10 @@ impl List {
             if !goes_on && walked.is_none_or(|(_, seconds)| seconds < least) {
                 continue;
             }
-            let mut those: Vec<u32> = gaps
+            let mut those: Vec<u64> = gaps
                 .iter()
-                .map(|gap| gap.seconds)
-                .filter(|&g| near(g, top))
+                .filter(|gap| near(gap.seconds, top))
+                .map(|gap| gap.seconds.into())
                 .collect();
             let found = median(&mut those);
             rhythm = Some(found);
@@ -1205,7 +1209,9 @@ impl Place {
             };
             events.push((used.from, 0, what));
         }
-        events.sort_by_key(|(at, order, _)| (*at, *order));
+        crate::sort_by(&mut events, |(a, first, _), (b, second, _)| {
+            (a, first).cmp(&(b, second))
+        });
         // Made before anything is told, so that a use the same reading told of before its first second is not lost.
         let list = self
             .list
@@ -1492,7 +1498,7 @@ impl Standing {
             }));
         }
         // By app, each app's in the order told.
-        step.apps.sort_by_key(|used| used.uid);
+        crate::sort_by(&mut step.apps, |a, b| a.uid.cmp(&b.uid));
         Some(step)
     }
 
@@ -2893,6 +2899,66 @@ mod tests {
         phone.read(6_000, &[]);
         assert_eq!(phone.view(), (None, Vec::new()));
         assert_eq!(lock(&phone.shared.activity).counts.alone(UID), []);
+    }
+
+    /// Many apps and places at once: each statement stands beside its own place, and those with none by their routes, the tool's
+    /// first, then the tunnels by their numbers.
+    #[test]
+    fn each_statement_stands_beside_its_own_place() {
+        let mut phone = Phone::new();
+        let mut flows = Vec::new();
+        for n in 0..12_u32 {
+            let mut to = flow(u64::from(n) + 1, Some(UID + n % 4));
+            to.name = Some(format!("{n}.example"));
+            flows.push((n, phone.shared.record(to)));
+        }
+        let mut tunnelled = |id, tunnel| {
+            let to = flow(id, Some(UID));
+            flows.push((20, phone.shared.record_tunnelled(to, tunnel)));
+        };
+        tunnelled(21, 9);
+        tunnelled(22, 4);
+        for live in lock(&phone.shared.live).values_mut() {
+            live.hidden |= matches!(live.flow.via, Via::Tunnel(_));
+        }
+        flows.push((
+            20,
+            phone.shared.record_via(flow(23, Some(UID)), Some(&chain())),
+        ));
+        for beat in 1..30 {
+            phone.until(30 * beat);
+            for (n, bytes) in &flows {
+                let Some(bytes) = bytes else {
+                    unreachable!("an open flow is live")
+                };
+                bytes.up(&phone.shared, 28 + usize::try_from(*n).unwrap_or(0), 80);
+            }
+            phone.read(30 * beat + 7, &[]);
+        }
+        let snapshot = phone.shared.now_view(phone.clock.wall_ms());
+        let mut seen = 0;
+        for app in &snapshot.apps {
+            for place in &app.places {
+                let n: u64 = place
+                    .flow
+                    .name
+                    .as_deref()
+                    .and_then(|name| name.strip_suffix(".example"))
+                    .and_then(|n| n.parse().ok())
+                    .unwrap_or(99);
+                let sent = place.kept.map(|kept| kept.sent);
+                assert_eq!(sent, Some(29 * (28 + n)), "{n} of {:?}", app.uid);
+                assert_eq!(u64::from(app.uid.unwrap_or(0) - UID), n % 4);
+                seen += 1;
+            }
+            let routes: Vec<_> = app.alone.iter().map(|(via, _)| *via).collect();
+            if app.uid == Some(UID) {
+                assert_eq!(routes, [Via::Tool, Via::Tunnel(4), Via::Tunnel(9)]);
+            } else {
+                assert_eq!(routes, []);
+            }
+        }
+        assert_eq!(seen, 12);
     }
 
     /// One that ended leaves with its hour though the wall clock was set back by a day meanwhile, by which its last byte is later

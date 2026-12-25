@@ -1108,31 +1108,35 @@ impl Counts {
             };
             for (at, place) in app.places.iter_mut().enumerate() {
                 match self.standing.tells(of, &mut place.kept) {
-                    Some(kept) if kept.until >= first => {
-                        said.places.insert((uid, at), kept);
-                    }
+                    Some(kept) if kept.until >= first => said.places.push(((uid, at), kept)),
                     Some(kept) => ended.extend(place.ended(of, kept)),
                     None => {}
                 }
             }
-            let mut longest: BTreeMap<Option<u32>, Kept> = BTreeMap::new();
+            let mut longest: Vec<(Option<u32>, Kept)> = Vec::new();
             for alone in &mut app.alone {
                 match self.standing.tells(of, &mut alone.kept) {
                     Some(kept) if kept.until >= first => {
-                        let most = longest.entry(alone.tunnel).or_insert(kept);
-                        if (kept.seconds, kept.until) > (most.seconds, most.until) {
-                            *most = kept;
+                        match longest.iter_mut().find(|(t, _)| *t == alone.tunnel) {
+                            Some((_, most))
+                                if (kept.seconds, kept.until) > (most.seconds, most.until) =>
+                            {
+                                *most = kept;
+                            }
+                            Some(_) => {}
+                            None => longest.push((alone.tunnel, kept)),
                         }
                     }
                     Some(kept) => ended.push(alone.ended(of, kept)),
                     None => {}
                 }
             }
-            if !longest.is_empty() {
-                let by_route = longest.into_iter().map(|(t, kept)| (route(t), kept));
-                said.alone.insert(uid, by_route.collect());
-            }
+            // The tool's first, then the tunnels by their numbers.
+            crate::sort_by(&mut longest, |a, b| a.0.cmp(&b.0));
+            let by_route = longest.into_iter().map(|(t, kept)| (uid, route(t), kept));
+            said.alone.extend(by_route);
         }
+        crate::sort_by(&mut said.places, |a, b| a.0.cmp(&b.0));
         if let Some(off) = &self.off {
             let mut all = Off {
                 from: off.from,
@@ -1254,9 +1258,27 @@ const NO_BYTES: u64 = u64::MAX;
 /// What is said of the connections that apps kept open ([`Counts::say_kept`]).
 #[derive(Default)]
 struct SaidKept {
-    places: HashMap<(Option<u32>, usize), Kept>,
-    alone: HashMap<Option<u32>, Vec<(Via, Kept)>>,
+    /// By app and the place's number in it, in that order.
+    places: Vec<((Option<u32>, usize), Kept)>,
+    /// By app, each app's by route.
+    alone: Vec<(Option<u32>, Via, Kept)>,
     off: Vec<KeptOff>,
+}
+
+impl SaidKept {
+    /// What is said of the place numbered `at` of the app `uid`.
+    fn place(&self, uid: Option<u32>, at: usize) -> Option<Kept> {
+        let found = self
+            .places
+            .binary_search_by(|(place, _)| place.cmp(&(uid, at)));
+        found.ok().map(|i| self.places[i].1)
+    }
+
+    /// What is said of the connections of the app `uid` whose destinations are left out.
+    fn alone(&self, uid: Option<u32>) -> Vec<(Via, Kept)> {
+        let of = self.alone.iter().filter(|(app, ..)| *app == uid);
+        of.map(|&(_, via, kept)| (via, kept)).collect()
+    }
 }
 
 /// What leaves the view's memory ([`Counts::let_go`]).
@@ -1685,7 +1707,7 @@ impl View {
     /// An app's counts placed, with what is said of the connections it kept open.
     fn settled(&mut self, uid: Option<u32>, app: &App, kept: &SaidKept) {
         let mut view = AppView {
-            alone: kept.alone.get(&uid).cloned().unwrap_or_default(),
+            alone: kept.alone(uid),
             through_tool: app
                 .through_tool
                 .is_some_and(|second| self.windows(second).iter().any(|&w| w)),
@@ -1724,8 +1746,8 @@ impl View {
             add(&mut bytes[2], place.session);
             if bytes != [Ways::default(); 3] {
                 view.first_hops += usize::from(place.guarded());
-                let kept = kept.places.get(&(uid, at)).copied();
-                view.places.push((place.flow.clone(), bytes, kept));
+                view.places
+                    .push((place.flow.clone(), bytes, kept.place(uid, at)));
             }
         }
         if view.bytes != [[Ways::default(); COLUMNS]; VIEW_WINDOWS]
