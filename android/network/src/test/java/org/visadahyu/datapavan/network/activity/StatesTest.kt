@@ -14,6 +14,8 @@ class StatesTest {
                 t, t + 60_000,
                 listOf(
                     UsageStates.Interval(10_123, t, t + 30_000, States.IN_USE),
+                    // A service that no notification can show goes last, wherever it stands: the engine refuses it elsewhere.
+                    UsageStates.Interval(10_125, t + 7_000, t + 60_000, States.SERVICE),
                     UsageStates.Interval(10_124, t + 2_000, t + 60_000, States.NOTIFICATION),
                 ),
                 UsageStates.Screen(true, t - 5_000, t - 65_000),
@@ -33,7 +35,7 @@ class StatesTest {
     fun theEngineReadsWhatThisSideWrites() {
         val text = buildString {
             append("# Readings of the apps' states as the network part's Kotlin side writes them (States.kt; core/net/src/states.rs,\n")
-            append("# version 2), one a line, in hex. Written by StatesTest, which fails when this side writes otherwise;\n")
+            append("# version 3), one a line, in hex. Written by StatesTest, which fails when this side writes otherwise;\n")
             append("# run it with DATAPAVAN_WRITE_FIXTURE=1 to write it anew. Read by the engine's test\n")
             append("# the_kotlin_sides_states_are_read_as_written. Not edited by hand.\n")
             for (message in messages()) append(message.joinToString("") { "%02x".format(it) }).append('\n')
@@ -47,12 +49,12 @@ class StatesTest {
     @Test
     fun aReadingIsLaidOutFieldByField() {
         val message = messages()[0]
-        assertEquals(39 + 2 * 21, message.size)
-        assertEquals(listOf<Byte>(2), message.take(1))
+        assertEquals(39 + 3 * 21, message.size)
+        assertEquals(listOf<Byte>(3), message.take(1))
         assertEquals(0.toByte() to 1.toByte(), message[17] to message[18])
         assertEquals(t - 65_000, java.nio.ByteBuffer.wrap(message, 27, 8).order(java.nio.ByteOrder.LITTLE_ENDIAN).long)
-        assertEquals(2, message[35].toInt())
-        assertEquals(1.toByte() to 2.toByte(), message[39 + 20] to message[39 + 21 + 20])
+        assertEquals(3, message[35].toInt())
+        assertEquals(listOf<Byte>(1, 2, 3), (0..2).map { message[39 + it * 21 + 20] })
         val nothing = messages()[1]
         assertEquals(listOf(1, 0), listOf(nothing[17].toInt(), nothing[18].toInt()))
         // The screen is off: when it came on is not told, when it went off is.

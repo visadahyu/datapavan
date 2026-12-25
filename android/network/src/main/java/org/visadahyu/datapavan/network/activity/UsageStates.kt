@@ -23,7 +23,8 @@ package org.visadahyu.datapavan.network.activity
  *   [notificationDelay] after its start, as long as Android may wait before it shows the notification, and
  *   only for a package `notifies` names, as one allowed to post notifications (review b3, fresh, M1: a
  *   service whose notification Android never showed counted so);
- * - **in the background** otherwise.
+ * - **in the background** otherwise; the times in which it ran a foreground service there, its package not allowed to post
+ *   notifications, are told beside, and place nothing ([States.SERVICE]).
  *
  * `DEVICE_SHUTDOWN` and `DEVICE_STARTUP` end every open interval. Each reading covers the events from
  * [queryFrom], [LATE_MS] before the end of the last: an event that arrives late, or out of order, within
@@ -48,7 +49,7 @@ class UsageStates(
         SCREEN_ON, SCREEN_OFF, KEYGUARD_SHOWN, KEYGUARD_HIDDEN, SHUTDOWN, STARTUP,
     }
 
-    /** One interval of an app's state that is not the background: [States.IN_USE] or [States.NOTIFICATION]. */
+    /** One interval of an app's state that is not the background, [States.IN_USE] or [States.NOTIFICATION], or a [States.SERVICE]'s. */
     data class Interval(val uid: Int, val from: Long, val until: Long, val state: Int)
 
     /**
@@ -325,6 +326,7 @@ class UsageStates(
         private val visible = mutableListOf<Interval>()
         private val interactions = mutableListOf<Interval>()
         private val serving = mutableListOf<Interval>()
+        private val unshown = mutableListOf<Interval>()
         private val keyboardShown = mutableListOf<Interval>()
 
         init {
@@ -345,11 +347,14 @@ class UsageStates(
 
         /**
          * A service of `key` that ran from `start` to `end`: with its notification from [notificationDelay]
-         * after its start, if its package's notifications can show.
+         * after its start, if its package's notifications can show; else told as one that none shows.
          */
         private fun served(key: Pair<String, String?>, start: Long, end: Long) {
             val uid = uidOf(key.first) ?: return
-            if (!notifies(key.first)) return
+            if (!notifies(key.first)) {
+                unshown += Interval(uid, start, end, States.SERVICE)
+                return
+            }
             val from = start + notificationDelay
             if (from < end) serving += Interval(uid, from, end, States.NOTIFICATION)
         }
@@ -446,7 +451,7 @@ class UsageStates(
         /**
          * The intervals from `from` to `until`: in use while visible or interacted with and for the grace
          * after, but the keyboard's, which is in use while the screen is on and no longer; with its
-         * notification while a service runs.
+         * notification while a service runs; and the services that no notification can show, last.
          */
         fun finish(until: Long, from: Long): List<Interval> {
             now = maxOf(now, until)
@@ -456,7 +461,7 @@ class UsageStates(
             val inUse = keyboardShown.toMutableList()
             for (interval in visible + interactions) inUse += interval.copy(until = interval.until + grace)
             for ((uid, last) in lastInUse) inUse += Interval(uid, last, last + grace, States.IN_USE)
-            return (merged(inUse) + merged(serving)).mapNotNull { interval ->
+            return (merged(inUse) + merged(serving) + merged(unshown)).mapNotNull { interval ->
                 val a = maxOf(interval.from, from)
                 val b = minOf(interval.until, until)
                 if (a < b) interval.copy(from = a, until = b) else null

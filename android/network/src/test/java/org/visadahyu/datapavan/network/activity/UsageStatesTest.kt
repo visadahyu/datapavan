@@ -507,7 +507,17 @@ class UsageStatesTest {
             listOf(event(100, Kind.SERVICE_START, "c", "Player"), event(100, Kind.SERVICE_START, "b", "Player")),
             at(600), uidOf, null, startedAt = t, notifies = { it != "c" },
         )
-        assertEquals(listOf(serving(B, at(100), at(600))), refused.intervals)
+        // The service of the app whose notifications cannot show is told beside, last, and places nothing.
+        assertEquals(listOf(serving(B, at(100), at(600)), Interval(C, at(100), at(600), States.SERVICE)), refused.intervals)
+        // Two at once are one time, ended by the last; one of no length is none.
+        val two = UsageStates(notificationDelay = 10_000).read(
+            listOf(
+                event(100, Kind.SERVICE_START, "c", "Player"), event(150, Kind.SERVICE_START, "c", "Sync"), event(200, Kind.SERVICE_STOP, "c", "Player"),
+                event(300, Kind.SERVICE_STOP, "c", "Sync"), event(400, Kind.SERVICE_START, "c", "Sync"), event(400, Kind.SERVICE_STOP, "c", "Sync"),
+            ),
+            at(600), uidOf, null, startedAt = t, notifies = { false },
+        )
+        assertEquals(listOf(Interval(C, at(100), at(300), States.SERVICE)), two.intervals)
     }
 
     /**

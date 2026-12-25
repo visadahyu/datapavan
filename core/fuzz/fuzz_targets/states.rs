@@ -12,7 +12,9 @@ fuzz_target!(|data: &[u8]| {
     if let Some(told) = states::read(data) {
         assert_eq!(states::write(&told), data);
         assert!(told.from <= told.until);
-        assert!(told.known == Known::States || told.intervals.is_empty());
+        assert!(
+            told.known == Known::States || (told.intervals.is_empty() && told.services.is_empty())
+        );
         match (told.screen, told.screen_off) {
             (Screen::Unknown | Screen::On(None), off) => assert!(off.is_none()),
             (Screen::On(Some(on)), Some(off)) => assert!(off <= on),
@@ -22,6 +24,10 @@ fuzz_target!(|data: &[u8]| {
             assert!(told.from <= interval.from && interval.from < interval.until);
             assert!(interval.until <= told.until);
             assert!(interval.state != State::Background);
+        }
+        for service in &told.services {
+            assert!(told.from <= service.from && service.from < service.until);
+            assert!(service.until <= told.until);
         }
     }
 });

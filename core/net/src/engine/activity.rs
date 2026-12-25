@@ -1275,6 +1275,7 @@ pub(super) mod tests {
                     state,
                 })
                 .collect(),
+            services: Vec::new(),
         }
     }
 

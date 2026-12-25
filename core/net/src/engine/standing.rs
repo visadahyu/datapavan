@@ -26,6 +26,7 @@
     clippy::unreachable
 )]
 
+use crate::snapshot::Kept;
 use crate::states::{Known, State, Told};
 use std::collections::HashMap;
 use std::time::Duration;
@@ -253,6 +254,18 @@ fn times(a: u64, b: impl Into<u64>) -> u64 {
     a.saturating_mul(b.into())
 }
 
+/// Makes room for one more, `more` at a time: a list that doubles its room holds twice what is counted of it ([`MOST_BYTES`]).
+fn room<T>(list: &mut Vec<T>, more: usize) {
+    if list.len() == list.capacity() {
+        list.reserve_exact(more);
+    }
+}
+
+/// How many bytes a list has room for.
+fn bytes<T>(list: &Vec<T>) -> usize {
+    list.capacity().saturating_mul(size_of::<T>())
+}
+
 /// How many there are of something listed.
 fn many(n: usize) -> u64 {
     u64::try_from(n).unwrap_or(u64::MAX)
@@ -371,6 +384,7 @@ impl List {
     /// The connection `id`, opened at `at`.
     pub(super) fn opened(&mut self, id: u32, at: u32) {
         self.lines.retain(|line| line.id != id);
+        room(&mut self.lines, 4);
         self.lines.push(Line {
             id,
             opened: at,
@@ -561,6 +575,7 @@ impl List {
         signs.small = signs.small.saturating_add(1);
         sign.noted |= self.shown > self.signs.last().map_or(begun, |newest| newest.end);
         let place = self.signs.partition_point(|other| other.at <= sign.at);
+        room(&mut self.signs, 16);
         self.signs.insert(place, sign);
         if self.signs.len() >= self.full {
             self.fold();
@@ -632,8 +647,6 @@ impl List {
     // --- The rule ---
 
     /// The statement at `now`: of the stretch that the newest sign of life ends, or else of the last one before it.
-    // The lab and the tests alone read it until "Now" draws it (BH7's second step).
-    #[cfg_attr(not(any(test, feature = "lab-trace")), allow(dead_code))]
     pub(super) fn read(&mut self, now: u32) -> Option<Said> {
         self.over(now);
         self.look(&self.signs, self.kept).or(self.before)
@@ -979,6 +992,41 @@ impl Place {
         self.waits.push((second, line, what));
     }
 
+    /// How many bytes its list takes.
+    pub(super) fn weight(&self) -> usize {
+        self.list.as_ref().map_or(0, |list| {
+            size_of::<List>()
+                .saturating_add(bytes(&list.lines))
+                .saturating_add(bytes(&list.signs))
+        })
+    }
+
+    /// How many signs of life its list holds.
+    pub(super) fn signs(&self) -> usize {
+        self.list.as_ref().map_or(0, |list| list.signs.len())
+    }
+
+    /// Gives way, as one of the app whose lists take the most: the older half of its signs is folded away, whose time stays
+    /// told where one rhythm goes through it; and a list of few goes whole, so that what follows counts from there.
+    pub(super) fn lighten(&mut self) {
+        match self.list.as_mut() {
+            Some(list) if list.signs.len() >= FOLDED => {
+                list.fold();
+                list.signs.shrink_to_fit();
+                list.lines.shrink_to_fit();
+            }
+            _ => self.list = None,
+        }
+    }
+
+    /// Whether nothing is known of it any more: its connections ended, and none was kept.
+    pub(super) fn spent(&self) -> bool {
+        self.waits.is_empty()
+            && self.list.as_ref().is_none_or(|list| {
+                list.lines.is_empty() && list.signs.is_empty() && list.before.is_none()
+            })
+    }
+
     /// Whether a list or what waits for one is there, so that what happens later is noted too.
     pub(super) fn follows(&self) -> bool {
         self.list.is_some() || !self.waits.is_empty()
@@ -986,8 +1034,7 @@ impl Place {
 
     /// Two destinations came to be one: the list that holds more stays, since two cannot be told apart in one.
     pub(super) fn merge(&mut self, from: Self) {
-        let signs = |place: &Self| place.list.as_ref().map_or(0, |list| list.signs.len());
-        if signs(&from) > signs(self) {
+        if from.signs() > self.signs() {
             self.list = from.list;
         }
         self.waits.extend(from.waits);
@@ -1050,6 +1097,9 @@ impl Place {
                 Event::On(line, Happened::Closed) => list.closed(line, at),
             }
         }
+        if self.spent() {
+            self.list = None;
+        }
     }
 
     /// Whether its list was full once and went on.
@@ -1059,11 +1109,18 @@ impl Place {
     }
 
     /// What is stated of it at the moment `now`, in seconds since the phone started.
-    #[cfg(any(test, feature = "lab-trace"))]
     fn read(&mut self, now: u32) -> Option<Said> {
         self.list.as_mut()?.read(now)
     }
 }
+
+/// The signs of life a list has at least where its older half is folded to make room for others ([`Place::lighten`]): half of
+/// them still make a rhythm.
+const FOLDED: usize = 16;
+
+/// The most bytes that all lists take together, as they are left after each telling. At a beat each 30 s a night's list holds
+/// 128 to 256 signs, 5 to 10 kB: room for some fifty such places.
+pub(super) const MOST_BYTES: usize = 480 * 1024;
 
 /// How long a stretch lasts and how many signs of life a list holds. The lab's build folds its lists after half an hour of its
 /// fastest messenger, so that a night of an hour tries what a night of eight does (`lab/own-connection/check.py`).
@@ -1121,7 +1178,48 @@ struct Step {
     /// The times no reading covers, or in which one knew nothing.
     blind: Vec<(u32, u32)>,
     apps: Vec<Used>,
+    /// The services that no notification can show: the app, from when, until when.
+    services: Vec<(u32, u32, u32)>,
     until: u32,
+}
+
+/// What the readings told of an app: up to when it was in use, and up to when its notification could show; and the latest times
+/// in which it ran a foreground service that no notification can show.
+#[derive(Debug, Default)]
+struct Seen {
+    used: u32,
+    shown: u32,
+    served: Vec<(u32, u32)>,
+}
+
+/// The most apps [`Standing`] knows of, those told of the latest.
+const SEEN: usize = 512;
+
+/// The most services' times it keeps of an app, the latest.
+const SERVED: usize = 8;
+
+impl Seen {
+    /// The last moment anything was told of it.
+    fn last(&self) -> u32 {
+        let served = self.served.last().map_or(0, |served| served.1);
+        self.used.max(self.shown).max(served)
+    }
+
+    /// It ran a service from `from` to `until`: a time that the readings tell in pieces is one.
+    fn serves(&mut self, from: u32, until: u32) {
+        if let Some(last) = self.served.last_mut()
+            && from <= last.1.saturating_add(1)
+            && until >= last.0
+        {
+            *last = (last.0.min(from), last.1.max(until));
+            return;
+        }
+        if self.served.len() >= SERVED {
+            self.served.remove(0);
+        }
+        room(&mut self.served, 1);
+        self.served.push((from, until));
+    }
 }
 
 /// What the rule follows of every app: when it was last in use, and up to when its notification could show, so that a connection
@@ -1134,7 +1232,7 @@ pub(super) struct Standing {
     told: Vec<Told>,
     /// Up to when the readings told, since the phone started.
     until: Option<u32>,
-    seen: HashMap<u32, (u32, u32)>,
+    seen: HashMap<u32, Seen>,
     /// Nothing before this counts, whatever the app: the last clear of the live view.
     floor: u32,
     /// When the lab was told last.
@@ -1201,6 +1299,7 @@ impl Standing {
             clocks,
             blind: Vec::new(),
             apps: Vec::new(),
+            services: Vec::new(),
             until: self.until.unwrap_or(0),
         };
         for told in std::mem::take(&mut self.told) {
@@ -1225,6 +1324,10 @@ impl Standing {
                         shown: i.state == State::Notification,
                     }),
             );
+            step.services.extend(told.services.iter().map(|s| {
+                let until = clocks.since_boot(s.until.div_ceil(1_000));
+                (s.uid, clocks.since_boot(s.from / 1_000), until)
+            }));
         }
         // By app, each app's in the order told.
         step.apps.sort_by_key(|used| used.uid);
@@ -1244,19 +1347,68 @@ impl Standing {
             return;
         };
         for (uid, place) in places {
-            let (used, shown) = self.seen.get(&uid).copied().unwrap_or((0, 0));
+            let (used, shown) = self.seen.get(&uid).map_or((0, 0), |s| (s.used, s.shown));
             place.stand(uid, &step, (used.max(self.floor), shown));
         }
         // What came before a clear is told again by the first reading after it, and is not taken.
         for used in step.apps.iter().filter(|used| used.until > self.floor) {
             let seen = self.seen.entry(used.uid).or_default();
-            let of = if used.shown { &mut seen.1 } else { &mut seen.0 };
+            let of = if used.shown {
+                &mut seen.shown
+            } else {
+                &mut seen.used
+            };
             *of = (*of).max(used.until);
         }
+        for &(uid, from, until) in step.services.iter().filter(|s| s.2 > self.floor) {
+            let seen = self.seen.entry(uid).or_default();
+            seen.serves(from.max(self.floor), until);
+        }
+        self.forget_seen();
         for &(_, until) in &step.blind {
             self.floor = self.floor.max(until);
         }
         self.until = Some(step.until);
+    }
+
+    /// Past [`SEEN`] apps, the one of which nothing was told for the longest goes. What it is no longer known to have been used
+    /// in counts for no app then, so that nothing is ever stated over a use that was forgotten.
+    fn forget_seen(&mut self) {
+        while self.seen.len() > SEEN {
+            let oldest = self.seen.iter().min_by_key(|(uid, s)| (s.last(), **uid));
+            let Some(gone) = oldest.map(|(&uid, _)| uid) else {
+                return;
+            };
+            if let Some(gone) = self.seen.remove(&gone) {
+                self.floor = self.floor.max(gone.used);
+            }
+        }
+    }
+
+    /// The statement of `place`, of the app `uid`, as "Now" draws it: its times by the wall clock.
+    pub(super) fn tells(&self, uid: u32, place: &mut Place) -> Option<Kept> {
+        let said = self.read(place)?;
+        let offset = self.offset?;
+        let wall = |at: u32| {
+            let seconds = i64::from(at).saturating_add(offset);
+            u64::try_from(seconds).unwrap_or(0).saturating_mul(1_000)
+        };
+        let served = self.seen.get(&uid).is_some_and(|seen| {
+            let within = |&(from, until): &(u32, u32)| from < said.until && until > said.begun;
+            seen.served.iter().any(within)
+        });
+        Some(Kept {
+            begun: wall(said.begun),
+            until: wall(said.until),
+            seconds: said.seconds,
+            lines: said.lines,
+            rhythm: said.rhythm.map(|(gap, by)| (gap, by == Side::Server)),
+            sent: said.sent,
+            received: said.received,
+            noted: said.noted,
+            answered: said.answered,
+            served,
+        })
     }
 
     /// Up to when the lists were told, in seconds since the phone started and by the wall clock.
@@ -1268,7 +1420,6 @@ impl Standing {
     }
 
     /// The statement of `place` now.
-    #[cfg(any(test, feature = "lab-trace"))]
     pub(super) fn read(&self, place: &mut Place) -> Option<Said> {
         place.read(self.until?)
     }
@@ -1284,9 +1435,12 @@ mod tests {
     use super::super::activity::tests::{T, UID, flow, telling_at, told};
     use super::super::clock::{Clock, ManualClock};
     use super::super::logbook::FlowBytes;
+    use super::super::{Chain, Via};
     use super::super::{Shared, lock};
     use super::*;
-    use crate::packet::UDP;
+    use crate::packet::{TCP, UDP};
+    use crate::snapshot::KeptOff;
+    use crate::states::Screen;
     use std::sync::Arc;
 
     /// The rule answers every case as lab/own-connection/rule.py does, which wrote them (`cases.py`): the named ones, whose
@@ -1484,6 +1638,10 @@ mod tests {
         /// Seconds since [`T`], and up to when the states were told.
         now: u64,
         told: u64,
+        /// The times in which the app ran a service that no notification can show, in seconds since [`T`].
+        services: Vec<(u64, u64)>,
+        /// The screen as the readings tell it: off since that second, or on since then, having gone off before.
+        off: Option<(u64, Option<u64>)>,
     }
 
     impl Phone {
@@ -1494,7 +1652,27 @@ mod tests {
                 clock,
                 now: 0,
                 told: 0,
+                services: Vec::new(),
+                off: None,
             }
+        }
+
+        /// What "Now" draws of the app now, and what ended while the screen was off.
+        fn view(
+            &self,
+        ) -> (
+            Option<crate::snapshot::AppNow>,
+            Vec<crate::snapshot::KeptOff>,
+        ) {
+            let snapshot = self.shared.now_view(self.clock.wall_ms());
+            let app = |app: &crate::snapshot::AppNow| app.uid == Some(UID);
+            (snapshot.apps.into_iter().find(app), snapshot.kept_off)
+        }
+
+        /// A reading at `second`, the screen off since `off`, or on again since `on`.
+        fn screen(&mut self, second: u64, off: u64, on: Option<u64>) {
+            self.off = Some((off, on));
+            self.read(second, &[]);
         }
 
         fn until(&mut self, second: u64) {
@@ -1531,8 +1709,25 @@ mod tests {
                 .map(|&(a, b, state)| (T + a.max(from) * 1_000, T + b.min(until) * 1_000, state))
                 .filter(|(a, b, _)| a < b)
                 .collect();
-            self.shared
-                .tell(&told(T + from * 1_000, T + until * 1_000, &used));
+            let mut told = told(T + from * 1_000, T + until * 1_000, &used);
+            let clipped = self
+                .services
+                .iter()
+                .map(|&(a, b)| (a.max(from), b.min(until)));
+            told.services = clipped
+                .filter(|(a, b)| a < b)
+                .map(|(a, b)| crate::states::Service {
+                    uid: UID,
+                    from: T + a * 1_000,
+                    until: T + b * 1_000,
+                })
+                .collect();
+            if let Some((off, on)) = self.off {
+                let at = |second: u64| T + second * 1_000;
+                told.screen = on.map_or(Screen::Off, |on| Screen::On(Some(at(on))));
+                told.screen_off = Some(at(off));
+            }
+            self.shared.tell(&told);
             self.told = until;
         }
 
@@ -1821,6 +2016,7 @@ mod tests {
                 told: 0,
             },
             blind: Vec::new(),
+            services: Vec::new(),
             apps: Vec::new(),
             until,
         };
@@ -2057,5 +2253,401 @@ mod tests {
             assert_eq!(place.read(2_000).map(|said| said.signs), Some(30));
             assert_eq!(place.waits.len(), 2);
         }
+    }
+
+    /// The user's tool, through which [`UID`] goes with its destinations left out.
+    fn chain() -> Chain {
+        Chain {
+            proxy: std::net::SocketAddr::from(([127, 0, 0, 1], 9)),
+            credentials: None,
+            tool: 10_200,
+            apps: Some(std::collections::HashSet::from([UID])),
+            udp: true,
+            log_destinations: false,
+        }
+    }
+
+    /// "Now" gets the statement beside the destination's bytes, its times by the wall clock.
+    #[test]
+    fn now_has_the_statement_beside_its_place() {
+        let mut phone = Phone::new();
+        let bytes = phone.open(1, None);
+        phone.beats(&bytes, (30, 1_230, 30), &[(0, 45, USED)]);
+        let (app, off) = phone.view();
+        let app = app.map(|app| (app.places.iter().map(|p| p.kept).collect(), app.alone));
+        let kept = Kept {
+            begun: T + 45_000,
+            until: T + 1_200_000,
+            seconds: 1_155,
+            lines: 1,
+            rhythm: Some((30, false)),
+            // The first beat was still in use.
+            sent: 39 * 28,
+            received: 39 * 24,
+            noted: false,
+            answered: true,
+            served: false,
+        };
+        assert_eq!(app, Some((vec![Some(kept)], Vec::new())));
+        assert_eq!(off, []);
+    }
+
+    /// A foreground service that no notification can show is told where it ran within the stretch, however many readings told of
+    /// it, and not where it ran before.
+    #[test]
+    fn a_service_is_told_where_it_ran_in_the_stretch() {
+        for (services, served) in [
+            (vec![(200, 500)], true),
+            (vec![(3, 40)], false),
+            (vec![(3, 40), (1_190, 1_300)], true),
+            (vec![], false),
+        ] {
+            let mut phone = Phone::new();
+            phone.services.clone_from(&services);
+            let bytes = phone.open(1, None);
+            phone.beats(&bytes, (30, 1_230, 30), &[(0, 45, USED)]);
+            let kept = phone.view().0.and_then(|app| app.places[0].kept);
+            assert_eq!(kept.map(|k| k.served), Some(served), "{services:?}");
+            let activity = lock(&phone.shared.activity);
+            let seen = activity.counts.standing.seen.get(&UID);
+            assert_eq!(seen.map(|s| s.served.len()), Some(services.len()));
+        }
+    }
+
+    /// Connections whose destination is left out are told alone, the longest of each route; each has a list of its own, though
+    /// they would name one place; and none has a place.
+    #[test]
+    fn a_connection_with_its_destination_left_out_is_told_alone() {
+        let mut phone = Phone::new();
+        *lock(&phone.shared.chain) = Some(Arc::new(chain()));
+        let through = |id| {
+            let bytes = phone.shared.record_via(flow(id, Some(UID)), Some(&chain()));
+            let Some(bytes) = bytes else {
+                unreachable!("an open flow is live")
+            };
+            bytes
+        };
+        let (long, short) = (through(1), through(2));
+        for n in 1..60 {
+            phone.beat(&long, 30 * n);
+            if n > 30 {
+                short.up(&phone.shared, 5, 57);
+            }
+            phone.read(30 * n + 7, &[]);
+        }
+        let (app, off) = phone.view();
+        let Some(app) = app else {
+            unreachable!("the app has bytes")
+        };
+        assert!(app.places.is_empty() && app.through_tool && off.is_empty());
+        let [(Via::Tool, kept)] = app.alone[..] else {
+            unreachable!("{:?}", app.alone)
+        };
+        assert_eq!((kept.lines, kept.seconds, kept.sent), (1, 59 * 30, 59 * 28));
+        assert_eq!(kept.rhythm, Some((30, false)));
+        // Ended: it goes with its hour, and nothing of it was where the screen was off.
+        phone.shared.finish(1);
+        phone.shared.finish(2);
+        phone.read(1_900, &[]);
+        assert_eq!(phone.view().0.map(|app| app.alone.len()), Some(1));
+        phone.read(6_000, &[]);
+        assert_eq!(phone.view(), (None, Vec::new()));
+        assert_eq!(lock(&phone.shared.activity).counts.alone(UID), []);
+    }
+
+    /// Connection after connection with nothing kept leaves nothing behind, and pushes out none that is kept.
+    #[test]
+    fn short_connections_through_the_tool_push_out_none_that_is_kept() {
+        let mut phone = Phone::new();
+        let through = |phone: &Phone, id| {
+            let Some(bytes) = phone.shared.record_via(flow(id, Some(UID)), Some(&chain())) else {
+                unreachable!("an open flow is live")
+            };
+            bytes
+        };
+        let kept = through(&phone, 1);
+        for n in 1..60 {
+            phone.beat(&kept, 30 * n);
+            // From when the one that is kept has signs of life, which set it apart from the others.
+            for id in (0..40).filter(|_| n > 5) {
+                let id = 100 * n + id;
+                let short = through(&phone, id);
+                short.up(&phone.shared, 500, 552);
+            }
+            phone.read(30 * n + 7, &[]);
+        }
+        let alone = |phone: &Phone| lock(&phone.shared.activity).counts.alone(UID);
+        assert_eq!(alone(&phone).len(), 32);
+        assert!(alone(&phone).contains(&1));
+        let app = phone.view().0;
+        let seconds = app.and_then(|app| app.alone.first().map(|(_, kept)| kept.seconds));
+        assert_eq!(seconds, Some(59 * 30));
+        for id in 100..6_000 {
+            phone.shared.finish(id);
+        }
+        phone.read(1_800, &[]);
+        assert_eq!(alone(&phone), [1], "ended with nothing kept");
+    }
+
+    /// What ended while the screen was off is told in the morning, though its place left the view, until the screen next goes
+    /// off or the view is cleared; what goes on is told beside its place.
+    #[test]
+    fn a_night_is_told_until_the_screen_next_goes_off() {
+        let night = |until: u64| {
+            let mut phone = Phone::new();
+            let bytes = phone.open(1, None);
+            phone.off = Some((20, None));
+            phone.beats(&bytes, (60, until, 60), &[]);
+            phone.screen(25_203, 20, Some(25_200));
+            phone
+        };
+        let (cut_off, going_on) = (night(10_801), night(25_200));
+        let (app, off) = going_on.view();
+        let kept = app.and_then(|app| app.places[0].kept);
+        assert_eq!(
+            kept.map(|k| (k.until, k.seconds)),
+            Some((T + 25_140_000, 25_140))
+        );
+        assert_eq!(off, []);
+
+        for after in [0, 1, 2] {
+            let mut phone = night(10_801);
+            let (app, off) = phone.view();
+            let places = app.map(|app| (app.places.len(), app.alone.len()));
+            assert_eq!(places, Some((0, 0)), "nothing in the last hour");
+            let [
+                KeptOff {
+                    uid: UID,
+                    via: Via::Direct,
+                    to,
+                    kept,
+                },
+            ] = &off[..]
+            else {
+                unreachable!("{off:?}")
+            };
+            assert_eq!(to.as_deref(), Some("www.example.com"));
+            assert_eq!((kept.until, kept.seconds), (T + 10_800_000, 10_800));
+            assert_eq!(phone.view().1, off, "asked again");
+            match after {
+                0 => phone.screen(26_000, 25_990, None),
+                1 => phone.shared.clear_activity(),
+                _ => {
+                    // Its destination is left out from now on.
+                    *lock(&phone.shared.chain) = Some(Arc::new(chain()));
+                    phone.shared.hide_chained();
+                }
+            }
+            assert_eq!(phone.view().1, [], "{after}");
+        }
+        // Not opened before the screen went off again: nothing of it stays, seen or not.
+        let mut phone = cut_off;
+        assert_eq!(lock(&phone.shared.activity).counts.lists(), 1);
+        phone.screen(26_000, 25_990, None);
+        assert_eq!(lock(&phone.shared.activity).counts.lists(), 0);
+        phone.screen(26_100, 25_990, Some(26_090));
+        assert_eq!(phone.view().1, []);
+    }
+
+    /// The user's circumvention tool is told nowhere, also one named so later: its connections are other apps'.
+    #[test]
+    fn a_tools_connections_are_not_told() {
+        let tools = |phone: &Phone| {
+            let mut setting = lock(&phone.shared.proxies).setting().clone();
+            setting.tools = vec![UID];
+            phone.shared.apply_proxies(setting);
+        };
+        let kept = |phone: &Phone| {
+            let app = phone.view().0;
+            app.map(|app| app.places.iter().filter(|p| p.kept.is_some()).count())
+        };
+        let mut phone = Phone::new();
+        tools(&phone);
+        let bytes = phone.open(1, None);
+        phone.beats(&bytes, (30, 1_230, 30), &[]);
+        assert_eq!(kept(&phone), Some(0));
+        assert_eq!(lock(&phone.shared.activity).counts.lists(), 0);
+
+        let mut phone = Phone::new();
+        let bytes = phone.open(1, None);
+        phone.beats(&bytes, (30, 1_230, 30), &[]);
+        assert_eq!(kept(&phone), Some(1));
+        tools(&phone);
+        assert_eq!(kept(&phone), Some(0));
+        phone.beats(&bytes, (1_260, 2_430, 30), &[]);
+        assert_eq!(kept(&phone), Some(0));
+        assert_eq!(lock(&phone.shared.activity).counts.lists(), 0);
+    }
+
+    /// What one drawing of "Now" costs with the lists at their bound, and with none: printed, for the spike's record. Run it in a
+    /// release build: `cargo test -p datapavan-net --release --lib -- --ignored --nocapture what_a_view_of_full_lists_costs`.
+    #[test]
+    #[ignore = "a measurement, not a check: run it in a release build"]
+    fn what_a_view_of_full_lists_costs() {
+        for follows in [true, false] {
+            let phone = Phone::new();
+            let flows: Vec<_> = (0..100)
+                .map(|host| {
+                    let mut flow = flow(host + 1, Some(UID + u32::try_from(host / 5).unwrap_or(0)));
+                    flow.name = Some(format!("{host}.example"));
+                    // Over UDP nothing is followed.
+                    flow.protocol = if follows { TCP } else { UDP };
+                    let Some(bytes) = phone.shared.record(flow) else {
+                        unreachable!("an open flow is live")
+                    };
+                    bytes
+                })
+                .collect();
+            for n in 1..=240 {
+                phone.clock.pass(30_000);
+                for bytes in &flows {
+                    bytes.up(&phone.shared, 28, 80);
+                }
+                let now = T + n * 30_000;
+                phone.shared.tell(&told(now - 40_000, now - 2_000, &[]));
+            }
+            let held: usize = lock(&phone.shared.activity).counts.weights().values().sum();
+            let began = std::time::Instant::now();
+            for _ in 0..200 {
+                std::hint::black_box(phone.shared.now_view(phone.clock.wall_ms()));
+            }
+            let each = began.elapsed().as_secs_f64() * 1e6 / 200.0;
+            println!("a view: {each:.0} us, 100 destinations, {held} bytes of lists");
+        }
+    }
+
+    /// The lists of all apps stay under their bound. The app that holds the most gives way, and of its time what one rhythm goes
+    /// through stays told; another app's list keeps every sign.
+    #[test]
+    fn the_app_with_the_most_gives_way_at_the_bound() {
+        let phone = Phone::new();
+        let mut at = 0;
+        let mut open = |uid: u32, host: usize| {
+            at += 1;
+            let mut flow = flow(at, Some(uid));
+            flow.name = Some(format!("{host}.example"));
+            let Some(bytes) = phone.shared.record(flow) else {
+                unreachable!("an open flow is live")
+            };
+            bytes
+        };
+        let mut flows: Vec<_> = (0..100).map(|host| open(UID, host)).collect();
+        flows.push(open(UID + 1, 0));
+        let weight = |phone: &Phone| lock(&phone.shared.activity).counts.weights();
+        let mut most = 0;
+        for n in 1..=240 {
+            phone.clock.pass(30_000);
+            for bytes in &flows {
+                bytes.up(&phone.shared, 28, 80);
+            }
+            if n % 2 == 0 {
+                let now = T + n * 30_000;
+                phone.shared.tell(&told(now - 70_000, now - 2_000, &[]));
+                let all = weight(&phone).values().sum::<usize>();
+                assert!(all <= MOST_BYTES, "{all} bytes at {n}");
+                if n % 20 == 0 {
+                    // The view closes what is over as it reads, which adds a sign to each list.
+                    phone.shared.now_view(phone.clock.wall_ms() + 60_000);
+                    let all = weight(&phone).values().sum::<usize>();
+                    assert!(all <= MOST_BYTES, "{all} bytes read at {n}");
+                }
+                most = most.max(all);
+            }
+        }
+        assert!(most > MOST_BYTES * 9 / 10, "{most}");
+        let snapshot = phone.shared.now_view(phone.clock.wall_ms());
+        let seconds = |uid| -> Vec<u32> {
+            let app = snapshot.apps.iter().find(|app| app.uid == Some(uid));
+            let places = app.into_iter().flat_map(|app| &app.places);
+            places.filter_map(|p| p.kept.map(|k| k.seconds)).collect()
+        };
+        assert_eq!(seconds(UID + 1), [239 * 30]);
+        let theirs = seconds(UID);
+        let whole = theirs.iter().filter(|&&s| s == 239 * 30).count();
+        assert!(theirs.len() == 100 && whole > 90, "{whole} of {theirs:?}");
+        let signs = |uid| lock(&phone.shared.activity).counts.signs(uid);
+        assert_eq!(signs(UID + 1), 239);
+        assert!(signs(UID) < 100 * 200);
+    }
+
+    /// A list that gives way keeps its time where it has signs enough, and goes whole where it has not.
+    #[test]
+    fn a_list_that_gives_way_keeps_its_time_or_goes() {
+        let with = |signs: u32| {
+            let mut list = List::new((KEPT, FULL), 0, 0);
+            list.opened(1, 100);
+            for n in 1..=signs {
+                let second = Second {
+                    at: 100 + 60 * n,
+                    up: 28,
+                    down: 24,
+                    first: Side::App,
+                    last: Side::Server,
+                    acked: true,
+                    noted: false,
+                };
+                list.second(1, &second);
+            }
+            list.read(100 + 60 * signs + 10);
+            Place {
+                list: Some(Box::new(list)),
+                ..Place::default()
+            }
+        };
+        for (signs, seconds) in [(16, Some(960)), (40, Some(2_400)), (15, None)] {
+            let mut place = with(signs);
+            let before = place.weight();
+            place.lighten();
+            assert!(place.weight() < before);
+            assert_eq!(
+                place.read(9_000).map(|said| said.seconds),
+                seconds,
+                "{signs}"
+            );
+            assert_eq!(place.spent(), seconds.is_none());
+        }
+    }
+
+    /// The apps the readings told of are kept up to a bound: past it the one of which nothing was told for the longest goes, and
+    /// nothing before its last use counts for any app then.
+    #[test]
+    fn the_apps_known_are_bounded_and_none_is_told_over_a_use_forgotten() {
+        let phone = Phone::new();
+        let apps = u32::try_from(SEEN).unwrap_or(0) + 3;
+        for uid in 0..apps {
+            let from = T + u64::from(uid) * 2_000;
+            let mut told = told(from, from + 2_000, &[(from, from + 1_000, USED)]);
+            told.intervals[0].uid = uid;
+            phone.clock.pass(if uid == 0 { 4_000 } else { 2_000 });
+            phone.shared.tell(&told);
+        }
+        let activity = lock(&phone.shared.activity);
+        let standing = &activity.counts.standing;
+        assert_eq!(standing.seen.len(), SEEN);
+        assert!((0..3).all(|uid| !standing.seen.contains_key(&uid)));
+        assert_eq!(
+            standing.floor,
+            3_600 + 2 * 2 + 1,
+            "the last use of the third"
+        );
+    }
+
+    /// Of a service that comes and goes, the latest times stay.
+    #[test]
+    fn a_services_latest_times_stay() {
+        let mut seen = Seen::default();
+        for n in 0..20 {
+            seen.serves(100 * n, 100 * n + 50);
+        }
+        assert_eq!(
+            (seen.served.len(), seen.served[0]),
+            (SERVED, (1_200, 1_250))
+        );
+        seen.serves(1_940, 1_990);
+        seen.serves(1_991, 2_000);
+        assert_eq!(seen.served.last(), Some(&(1_900, 2_000)));
+        assert_eq!(seen.last(), 2_000);
+        seen.serves(2_002, 2_003);
+        assert_eq!(seen.served.len(), SERVED);
     }
 }
