@@ -79,6 +79,8 @@ data class AppFacts(
     val refuted: Refuted? = null,
     /** Nothing is on record, and something supports that the phone's own setup installed it ([InstallRecords.likeSetup]). */
     val likeSetup: Boolean = false,
+    /** The push services it is built for, by the components it declares ([PushBuilds]). */
+    val push: Set<PushBuild> = emptySet(),
 )
 
 /**
