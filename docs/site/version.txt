@@ -1,3 +1,3 @@
 Datapavan website, built by scripts/build-site.sh
-build 7427cf4c606ffc8b2212297a2dad0988392348350ab75d860b535d336ddd318a
-The commit that made this build is the oldest that git log --format=%H -S7427cf4c606ffc8b2212297a2dad0988392348350ab75d860b535d336ddd318a -- docs/site/version.txt lists
+build 1906f29e674140316a875a6cc527236b6222db7caf0728e6e9a28a45742a0cd4
+The commit that made this build is the oldest that git log --format=%H -S1906f29e674140316a875a6cc527236b6222db7caf0728e6e9a28a45742a0cd4 -- docs/site/version.txt lists

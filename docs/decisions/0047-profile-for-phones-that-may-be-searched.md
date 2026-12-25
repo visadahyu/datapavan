@@ -20,6 +20,9 @@
 - Amended by the maintainer on 2026-12-22: decision 7, after a wipe while the tunnel runs, a tunnel whose process dies goes on
   as it was, with the wipe's copy from Android's own memory, and holds every app where that copy is not there («بله، راه
   تازه», "yes, the new way", to the coordinator's proposal).
+- Amended on 2026-12-25 with DESIGN §13.3's BH7: decision 3 gains the row on connections that an app keeps open, decision 6
+  what the clear forgets of them, decision 11 their check. That they are kept in memory alone, and what ended while the
+  screen was off until it next goes off: by the maintainer on 2026-12-23.
 - Date: 2026-11-14
 
 ## Context
@@ -142,6 +145,7 @@ asks the question and keeps its own switch; each says that the other edition has
 | ADR 0046's Quick Settings tile | Its state and summary | On and off only, no count. Opening the "Now" view from it asks for the phone's unlock first (`unlockAndRun`) |
 | ADR 0046's "Now" view | As ADR 0046 decides | Shows only this screen-on session, behind Advanced's lock, and only while the phone is interactive and this screen-on's clear has run, checked at every drawing and not only at its first open (W9, part 3, review N6 of part 1); and, with the optional mode on Android 12 and later, Android's own record of the microphone's and cameras' use within Android's own window (ADR 0060) |
 | The sensor log (Advanced, ADR 0060) | In "Now", and with the retention in the history: sessions with no call with their times and candidates, sessions during calls as a day's count only | Memory for this screen-on session only, behind Advanced's lock, cleared with the live view; sessions while the screen is off not recorded; nothing in the history. "Now" points to Android's privacy dashboard on Android 12 and later |
+| Connections that an app kept open while it was not in use (Advanced, DESIGN §13.3's BH7) | In memory only: beside the destination for as long as it is in "Now"; what ended while the screen was off, until the screen next goes off | Memory for this screen-on session only, behind Advanced's lock, their time counted from the last clear and never from the connection's start; cleared at each screen-off and screen-on with the live view |
 | Android's record of each app's last use of the microphone and cameras, and of its last read of the clipboard (both editions, with the grant over USB; ADR 0060, the clipboard amended 2026-12-19) | As Android keeps it, read when shown, never kept by Datapavan; the clipboard's as a time only, never what it held | Only within the window Android's own privacy screens show: the past 24 hours on Android 12 and later, nothing on 10 and 11; in Basic, which has no lock, likewise. The clipboard's never, on any version: no screen of Android's shows a record of clipboard reads |
 | Apps' own proxies (Advanced, ADR 0052) | Where the proxy is (its address, name and network, and a messenger's cover name) is shown in "Now" while the connection is open and for ten minutes after it ends. It is logged, with where the app asked it to go, only with "Log where apps connect through your tool, WireGuard or a proxy", or for an app the user chose to log one by one (the row below). The history keeps the kind and the facts that name nothing | Nothing is recorded. The proxy's address, name and network are shown within the screen-on session only, behind Advanced's lock, for R2's window: the switch is off (the row on chained flows). The screen-off clear takes it with the table of the connections' ends, and sets back to nought every counter that tells a kind of app behaviour, the proxies' among them (ADR 0052, decision 8, R9; W9, part 3). It keeps the substitution's memory, the coordinator's decision of 2026-11-30, confirmed by the maintainer that day: forgetting it would name a messenger's next ordinary flow "through a proxy" for up to ten minutes after each screen-on, a false fact on screen, while none of it is shown and its entries expire by themselves |
 | The apps whose own proxies the user chose to log (Advanced, ADR 0052, decision 8, R3), and the tools whose own connections the user chose to log (R10) | Kept, by package and first install time, behind Advanced's lock (W9, part 1), listed one by one behind it with a "Stop" for each (W9, part 3), and wiped by a wipe (`LoggedApps.wipe`) | In memory only (`LoggedApps.setProfile`), cleared when the screen turns off (`LoggedApps.clearSession`, the running engine handed the choice without them before the live view is cleared) and by a wipe. Since nothing is recorded, a choice only changes what "Now" shows, a chosen app's destinations included, and a chosen tool's servers with no window, within the screen-on session, and is named for that: "Show in full where APP connects through a proxy", "Show where TOOL connects for itself" (W9, part 3). The list shows only this session's, and says it empties when the screen turns off. Turning the profile off writes nothing of them |
@@ -219,8 +223,8 @@ in them, and the profile's tests check them (decision 11).
 
 The engine has the call the profile's switch needs at each screen-off, `Engine::clear_activity`
 (`Engine.nativeClearActivity`), built and tested; W9 wires it to the switch. It
-forgets every app's bytes in every window of "Now", their destinations, the window while the screen was off and
-the organisations looked up, keeps only the moment the screen came on, and keeps out of the view every second
+forgets every app's bytes in every window of "Now", their destinations, the window while the screen was off,
+the organisations looked up, and what the rule of connections kept open knows, when each app was last in use among it; it keeps only the moment the screen came on, and keeps out of the view every second
 before it that is placed later. It cannot clear the flows still open, which the engine needs to carry them, nor
 what waits for the log, which retention "none" under the profile already keeps from being written. What it cannot
 reach holds an app's own proxy's first hop, its address, name and network (ADR 0052, decision 8): the open flows
@@ -482,6 +486,9 @@ On the Android 10, 15 and 17 emulators and the Galaxy A40, with debug builds whe
   - ADR 0046's flag notice and baseline for each app (with ADR 0061's numbers) left nothing in storage, and the
     sensor log, the counts by kind of destination and the hellos' hashes (ADRs 0060 and 0061) nothing in memory from
     before the screen turned off;
+  - a connection kept open before the screen turned off is stated nowhere, and twelve minutes later for no longer than
+    since the screen came on (read from the screen by the connections' own lab, `lab/own-connection`, on Android 10, 12, 15
+    and 16);
   - no chained destination appears on any screen or in logcat;
   - `dumpsys notification` shows no ongoing notification but the neutral one, hidden on the lock screen;
   - the widget provider is disabled, and a widget placed before shows only the mark;

@@ -17,8 +17,9 @@
   resolver's key is fetched, which names can go past the encrypted ways, what the summary says of data sent with no
   app's name, what of it goes through your default WireGuard configuration, what changes on Android 10, what stays in
   memory after "Delete everything now", and its new notices; and in both editions, what is asked of the phone's SIM;
-  and 2026-12-25, with what the sensor log's record of a day says of the apps in it (ADR 0060), and with the question
-  that Datapavan Advanced itself asks a resolver that is late to answer
+  and 2026-12-25, with what the sensor log's record of a day says of the apps in it (ADR 0060), with the question
+  that Datapavan Advanced itself asks a resolver that is late to answer, and with what it keeps in memory of
+  connections that apps keep open
 - **Responsible:** the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established
 
 **Datapavan collects no data about you.**
@@ -168,7 +169,12 @@ record. Datapavan Basic from Google Play does not ask for it.
   whether each came with the phone and which app last installed or updated it; it keeps the answer in memory while the
   view is open. From 0.3.0 it also counts in memory, for each app, its packets each way, the bytes it sent to each
   kind of destination (such as analytics or advertising trackers, the app's own company, or other destinations), and a
-  short code of each connection's first encrypted greeting, which names nothing and is never shown or written.
+  short code of each connection's first encrypted greeting, which names nothing and is never shown or written. And it
+  keeps in memory, for each app and place, when small exchanges passed on the app's connections while it was not on your
+  screen, with their sizes, and when each app was last on your screen, could show its notification or ran a service, so
+  that "Now" can say that an app kept a connection open, for how long, until when and at what rhythm. For apps whose
+  destinations are left out, it does so for each connection, with no place; for a circumvention tool, never. What ended
+  while the screen was off stays until the screen next goes off. Nothing of it is written anywhere.
 - **The sensor log** (from 0.3.0): when the microphone or a camera was in use, from what Android tells every app without
   naming the app; the audio source, whether Android gave the recording silence, whether a call was up, whether the
   screen was on and the phone locked, and the apps that may have recorded, inferred from what was on screen and which
