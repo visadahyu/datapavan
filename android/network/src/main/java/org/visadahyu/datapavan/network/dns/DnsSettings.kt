@@ -16,10 +16,47 @@ import org.visadahyu.datapavan.network.NetworkPacks
  * themselves is kept.
  */
 class DnsSettings private constructor(private val prefs: SharedPreferences) {
-    /** The user's resolver. */
+    /**
+     * The user's resolver. One of their own and "Only Oblivious DoH" exclude each other, and the last choice wins: choosing one
+     * turns the switch off, and going back to Oblivious DoH leaves it off.
+     */
     var choice: Choice
         get() = Choice.read(prefs.getString(CHOICE, null))
-        set(value) = prefs.edit { putString(CHOICE, value.written) }
+        set(value) = prefs.edit {
+            putString(CHOICE, value.written)
+            if (value != Choice.Odoh) onlyOdohOff()
+        }
+
+    /**
+     * "Only Oblivious DoH": a name of the internet goes by Oblivious DoH, directly or through the user's tool, or gets no
+     * answer. Strict is a part of it while it is on, whatever [strict] holds, which comes back once it is off.
+     */
+    val onlyOdoh: Boolean
+        get() = prefs.getBoolean(ONLY_ODOH, false)
+
+    /**
+     * Turns [onlyOdoh] on or off. On, it is of the choice Oblivious DoH, and "Notify me" goes on with it where [notifies]:
+     * names that have no answer are what the user would want to be told of. Not under ADR 0047's profile, where it stays as the
+     * user left it. Off, "Notify me" is as it was before, unless the user set it themselves meanwhile.
+     */
+    fun turnOnlyOdoh(on: Boolean, notifies: Boolean) = prefs.edit {
+        if (!on) {
+            onlyOdohOff()
+        } else if (!onlyOdoh) {
+            putBoolean(ONLY_ODOH, true)
+            putString(CHOICE, Choice.Odoh.written)
+            if (notifies) {
+                putBoolean(NOTIFY_BEFORE, notify)
+                putBoolean(NOTIFY, true)
+            }
+        }
+    }
+
+    private fun SharedPreferences.Editor.onlyOdohOff() {
+        putBoolean(ONLY_ODOH, false)
+        if (prefs.contains(NOTIFY_BEFORE)) putBoolean(NOTIFY, prefs.getBoolean(NOTIFY_BEFORE, false))
+        remove(NOTIFY_BEFORE)
+    }
 
     /** Never the network's resolver for a name of the internet. */
     var strict: Boolean
@@ -41,15 +78,22 @@ class DnsSettings private constructor(private val prefs: SharedPreferences) {
         get() = prefs.getString(PAIRS, "").orEmpty()
         set(value) = prefs.edit { putString(PAIRS, value) }
 
-    /** Whether a notification shows while names go to the network's resolver. Off unless the user turns it on. */
+    /**
+     * Whether a notification shows while names go to the network's resolver, or, with [onlyOdoh], while they get no answer. Off
+     * unless the user turns it on, or that switch does ([turnOnlyOdoh]); what the user sets here stays when the switch goes off.
+     */
     var notify: Boolean
         get() = prefs.getBoolean(NOTIFY, false)
-        set(value) = prefs.edit { putBoolean(NOTIFY, value) }
+        set(value) = prefs.edit {
+            putBoolean(NOTIFY, value)
+            remove(NOTIFY_BEFORE)
+        }
 
     /** The setting as the engine reads it (`DnsConfig::read`). */
     fun engineSetting(): String = buildString {
         append("strict ").append(if (strict) 1 else 0).append('\n')
         append("only ").append(if (only && choice != Choice.Odoh) 1 else 0).append('\n')
+        append("only-odoh ").append(if (onlyOdoh && choice == Choice.Odoh) 1 else 0).append('\n')
         append("choice ").append(choice.engine).append('\n')
         append("pairs ").append(pairs.ifEmpty { "default" }).append('\n')
         if (refreshForTests.isNotEmpty()) append("refresh ").append(refreshForTests).append('\n')
@@ -161,6 +205,8 @@ class DnsSettings private constructor(private val prefs: SharedPreferences) {
         private const val CHOICE = "choice"
         private const val STRICT = "strict"
         private const val ONLY = "only"
+        private const val ONLY_ODOH = "only-odoh"
+        private const val NOTIFY_BEFORE = "notify-before"
         private const val REFRESH = "refresh-for-tests"
         private const val PAIRS = "pairs"
         private const val NOTIFY = "notify"
@@ -238,10 +284,16 @@ class DnsSettings private constructor(private val prefs: SharedPreferences) {
             PublicSuffixes.parse("")
         }
 
-        /** Hands the engine the tables and the user's setting, for the engines to come and the one that runs. */
-        fun apply(context: Context): IntArray {
+        private val handing = Any()
+
+        /**
+         * Hands the engine the tables and the user's setting, for the engines to come and the one that runs. One at a time, the
+         * setting read and handed under one lock: of two hand-overs on two threads, the screen's and the service's, the later
+         * would else end with the setting it read first, and leave the engine on the one before while the screen draws the new.
+         */
+        fun apply(context: Context): IntArray = synchronized(handing) {
             val (relays, targets, pairs, presets) = tables(context)
-            return Engine.nativeDns(relays, targets, pairs, presets, of(context).engineSetting())
+            Engine.nativeDns(relays, targets, pairs, presets, of(context).engineSetting())
         }
 
         /** The ways the screen offers. */
@@ -342,6 +394,10 @@ data class DnsStatus(
     /** Seconds since, in the strict setting, no encrypted way answered, or null. */
     val failingSeconds: Long?,
     val strict: Boolean,
+    /** "Only Oblivious DoH" as the engine has it, which the setting may be ahead of. */
+    val onlyOdoh: Boolean,
+    /** How many seconds the user's pause of it still lasts, or null while none does. */
+    val pausedSeconds: Long?,
     val validated: Boolean,
     val held: Int,
     /** The network's search domains in use: names under them go to its resolver when the internet does not know them. */
@@ -357,11 +413,14 @@ data class DnsStatus(
             val lines = text.lines().associate { it.substringBefore(' ') to it.substringAfter(' ', "") }
             val way = lines["way"].orEmpty()
             val words = way.split(' ')
+            val only = lines["only-odoh"].orEmpty().split(' ')
             return DnsStatus(
                 way = way,
                 fallbackSeconds = words.getOrNull(1)?.toLongOrNull()?.takeIf { words[0] == "fallback" },
                 failingSeconds = words.getOrNull(1)?.toLongOrNull()?.takeIf { words[0] == "failing" },
                 strict = lines["strict"] == "1",
+                onlyOdoh = only[0] == "on" || only[0] == "paused",
+                pausedSeconds = only.getOrNull(1)?.toLongOrNull()?.takeIf { only[0] == "paused" },
                 validated = lines["validated"] != "0",
                 held = lines["held"]?.toIntOrNull() ?: 0,
                 search = lines["search"].orEmpty().split(' ').filter { it.isNotEmpty() },

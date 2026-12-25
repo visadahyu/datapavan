@@ -35,6 +35,11 @@ object NetworkProxy {
         NONE("none"),
         PAC("pac"),
         LOOPBACK("loopback"),
+        /**
+         * Android's global proxy, given by a name, while "Only Oblivious DoH" is on: its name is one of the internet, which only
+         * the network's resolver could look up here.
+         */
+        NAMED("named"),
         LINK_LOCAL("link-local"),
         OWN("own"),
         UNRESOLVED("unresolved"),
@@ -53,10 +58,14 @@ object NetworkProxy {
      * an app granted `WRITE_SECURE_SETTINGS`), so it is a way only once the network is closed to the resolver
      * ([DirectReach]): its operator then learns of the resolver only where the network lets nothing through directly,
      * such as the managed phone whose device owner forces that proxy and sees the phone's traffic already.
+     *
+     * With "Only Oblivious DoH" ([onlyOdoh]) a global proxy given by a name counts as none ([Why.NAMED]): its name would go to the
+     * network's resolver at each change of network, though the proxy may never be a way. The network's own is looked up there
+     * still: it is a name of the network that the phone is on.
      */
-    fun choose(network: Setting?, global: Setting? = null): Pair<Setting?, Why> {
+    fun choose(network: Setting?, global: Setting? = null, onlyOdoh: Boolean = false): Pair<Setting?, Why> {
         direct(network)?.let { return it to Why.NETWORK }
-        direct(global)?.let { return it to Why.GLOBAL }
+        direct(global)?.let { return if (onlyOdoh && Exchanger.numeric(bare(it.host)) == null) null to Why.NAMED else it to Why.GLOBAL }
         return null to if (network?.pac == true || global?.pac == true) Why.PAC else Why.NONE
     }
 

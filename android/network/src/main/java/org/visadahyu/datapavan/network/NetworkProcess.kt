@@ -173,6 +173,7 @@ object NetworkProcess {
                 off,
                 clearSession = { LoggedApps.of(context).clearSession(handOver = false) },
                 handOver = { after -> NetworkVpnService.handChoice(after) },
+                endPause = { Engine.nativePauseOnlyOdoh(false) },
                 clear = {
                     // What the user did before the screen went off; a stretch while it was off is the phone's own, and stays.
                     if (off) Stretches.forget()
@@ -187,18 +188,21 @@ object NetworkProcess {
 
     /**
      * [clearScreen]'s order, as a function the JVM tests hold: at a screen-off ([off], one missed included) the session's
-     * choices go first; then the hand-over, which runs what follows once it ran: the engine's clear, then the raise of
-     * [Screen.cleared].
+     * choices go first; then the hand-over, which runs what follows once it ran: at a screen-off the end of a pause of "Only
+     * Oblivious DoH", which would tell whoever takes the phone then what was tapped before; the engine's clear, then the raise of
+     * [Screen.cleared]. A wipe leaves such a pause to its end: one cut at that moment would be a sign of it (decision 7).
      */
     internal fun clearSequence(
         off: Boolean,
         clearSession: () -> Unit,
         handOver: (after: () -> Unit) -> Unit,
+        endPause: () -> Unit,
         clear: () -> Unit,
         raise: () -> Unit,
     ) {
         if (off) clearSession()
         handOver {
+            if (off) endPause()
             clear()
             raise()
         }

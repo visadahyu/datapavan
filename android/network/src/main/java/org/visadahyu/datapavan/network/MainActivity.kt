@@ -850,7 +850,11 @@ class MainActivity : ComponentActivity() {
     private fun changeDns(change: (org.visadahyu.datapavan.network.dns.DnsSettings) -> Unit) {
         change(org.visadahyu.datapavan.network.dns.DnsSettings.of(this))
         readDns()
-        worker.execute { org.visadahyu.datapavan.network.dns.DnsSettings.apply(this) }
+        worker.execute {
+            NetworkVpnService.handNames(this)
+            // The switch's row is drawn as the engine has it.
+            runOnUiThread(::readDns)
+        }
     }
 
     private val dnsActions = org.visadahyu.datapavan.network.ui.DnsActions(

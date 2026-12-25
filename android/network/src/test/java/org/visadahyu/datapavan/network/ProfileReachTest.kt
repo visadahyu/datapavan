@@ -32,6 +32,7 @@ class ProfileReachTest {
                 steps += "hand"
                 pending = after
             },
+            endPause = { steps += "end the pause" },
             clear = { steps += "clear" },
             raise = { steps += "raise" },
         )
@@ -39,7 +40,8 @@ class ProfileReachTest {
         // Nothing is cleared or raised until the hand-over has run on the main thread.
         assertEquals(listOf("session", "hand"), steps)
         pending?.invoke()
-        assertEquals(listOf("session", "hand", "clear", "raise"), steps)
+        // A pause of "Only Oblivious DoH" would tell whoever takes the phone then what was tapped before.
+        assertEquals(listOf("session", "hand", "end the pause", "clear", "raise"), steps)
         steps.clear()
         run(off = false)
         pending?.invoke()

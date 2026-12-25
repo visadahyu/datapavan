@@ -1145,6 +1145,7 @@ class NetworkVpnService : VpnService() {
         val (setting, why) = org.visadahyu.datapavan.network.dns.NetworkProxy.choose(
             org.visadahyu.datapavan.network.dns.NetworkProxy.of(properties.httpProxy),
             org.visadahyu.datapavan.network.dns.NetworkProxy.of(globalProxy()),
+            onlyOdoh = org.visadahyu.datapavan.network.dns.DnsSettings.of(this).onlyOdoh,
         )
         // What the engine's proxy needs of the network (S2): its handle, its transport and on-link prefixes for the
         // local-network grant, and whether it has IPv6 (audit C2).
@@ -3861,6 +3862,9 @@ class NetworkVpnService : VpnService() {
      * not, and behind a captive portal or not, in place of what Android says, or again what Android says now, and print
      * `dns-validated-set` and `dns-portal-set` with the override or `android`; the dump's `dns-validated` and `dns-portal`
      * lines say what the engine was told.
+     * `dns-only-odoh on|off` turns "Only Oblivious DoH" on or off as the screen's switch does, and `dns-pause on|off` pauses it or
+     * ends its pause, and prints `dns-pause-set on|off`; the dump's `dns-only-odoh` line says what the engine has: `on`, `off`, or
+     * `paused` and the seconds left.
      * `dns-times-clear` forgets the durations the engine kept, so that the dump's `dns-latency` lines read only the
      * exchanges after it (the speed budget's check, ADR 0039), and prints `dns-times-cleared`. For the DoT crash's
      * check: `dns-network-changed` raises the network beneath's generation, then tells the exchanger the network
@@ -3961,6 +3965,10 @@ class NetworkVpnService : VpnService() {
             settings.only = it.firstOrNull() == "on"
             changed = true
         }
+        after("dns-only-odoh", 1)?.let {
+            settings.turnOnlyOdoh(it.firstOrNull() == "on", notifies = !org.visadahyu.datapavan.safety.Profile.on(this))
+            changed = true
+        }
         after("dns-refresh", 2)?.let {
             val (low, high) = (it + listOf("", "")).take(2).map { n -> n.toIntOrNull() }
             settings.refreshForTests = if (low != null && high != null) "$low $high" else ""
@@ -3999,9 +4007,13 @@ class NetworkVpnService : VpnService() {
             changed = true
         }
         if (changed) {
-            val read = org.visadahyu.datapavan.network.dns.DnsSettings.apply(this)
+            val read = handNames(this)
             writer.println("dns-applied ${read.joinToString(" ")}")
             main.post(::showDnsNotice)
+        }
+        // After the setting, so that one call can turn the switch on and pause it.
+        after("dns-pause", 1)?.let {
+            writer.println("dns-pause-set ${if (Engine.nativePauseOnlyOdoh(it.firstOrNull() == "on")) "on" else "off"}")
         }
     }
 
@@ -4665,6 +4677,17 @@ class NetworkVpnService : VpnService() {
          */
         fun handLogSwitch() {
             mainThread.post { instance?.takeIf { it.active }?.rehandLogSwitch() }
+        }
+
+        /**
+         * The names' setting changed: the engine is handed it ([org.visadahyu.datapavan.network.dns.DnsSettings.apply]), then the
+         * running service settles the resolver's proxy again, which "Only Oblivious DoH" decides too, on the main thread. Off
+         * the main thread: it reads the data pack.
+         */
+        fun handNames(context: android.content.Context): IntArray {
+            val read = org.visadahyu.datapavan.network.dns.DnsSettings.apply(context)
+            mainThread.post { instance?.takeIf { it.active }?.recomputeResolverProxy() }
+            return read
         }
 
         /** Has the running service read blocking's facts again and hand them, as a change of what is covered does. */

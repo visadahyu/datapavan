@@ -162,6 +162,97 @@ class DnsSettingsTest {
         }
     }
 
+    private fun settings(vararg kept: Pair<String, Any>) = DnsSettings.over(org.visadahyu.datapavan.network.MemoryPreferences(mapOf(*kept)))
+
+    private fun DnsSettings.line(name: String) = engineSetting().lines().first { it.startsWith("$name ") }.removePrefix("$name ")
+
+    /** "Only Oblivious DoH" as the engine reads it (`DnsConfig::read`), off for everyone who never turned it on. */
+    @Test
+    fun onlyObliviousDohReachesTheEngine() {
+        assertEquals("0", settings().line("only-odoh"))
+        val settings = settings("strict" to false)
+        settings.turnOnlyOdoh(true, notifies = false)
+        assertTrue(settings.onlyOdoh)
+        assertEquals("1", settings.line("only-odoh"))
+        assertEquals("odoh", settings.line("choice"))
+        // Strict is the engine's to imply; what the user had set there is kept as it was, for when the switch goes off.
+        assertEquals("0", settings.line("strict"))
+        settings.turnOnlyOdoh(false, notifies = false)
+        assertEquals("0", settings.line("only-odoh"))
+        // A damaged setting that holds both: the engine is not told of the switch beside another resolver, which it would overrule.
+        val both = settings("only-odoh" to true, "choice" to "preset quad9-unsecured-doh")
+        assertEquals("0", both.line("only-odoh"))
+    }
+
+    /** It and a resolver of the user's own exclude each other, and the last choice wins; going back leaves it off. */
+    @Test
+    fun aResolverOfTheUsersOwnTurnsOnlyObliviousDohOff() {
+        val settings = settings()
+        val own = DnsSettings.Choice.Preset("quad9-unsecured-doh")
+        settings.turnOnlyOdoh(true, notifies = true)
+        settings.choice = own
+        assertFalse(settings.onlyOdoh)
+        assertFalse("as it was before the switch", settings.notify)
+        settings.choice = DnsSettings.Choice.Odoh
+        assertFalse(settings.onlyOdoh)
+        settings.choice = own
+        settings.turnOnlyOdoh(true, notifies = true)
+        assertEquals(DnsSettings.Choice.Odoh, settings.choice)
+        // Its own row tapped again changes nothing.
+        settings.choice = DnsSettings.Choice.Odoh
+        assertTrue(settings.onlyOdoh)
+    }
+
+    /**
+     * The switch turns "Notify me" on, and off puts it back as it was, but for what the user set themselves meanwhile; under
+     * ADR 0047's profile it stays as they left it.
+     */
+    @Test
+    fun onlyObliviousDohTurnsTheNoticeOnAndPutsItBack() {
+        for (before in listOf(false, true)) {
+            val settings = settings("notify" to before)
+            settings.turnOnlyOdoh(true, notifies = true)
+            assertTrue(settings.notify)
+            // On again, as from a second tap: what was before is not forgotten.
+            settings.turnOnlyOdoh(true, notifies = true)
+            settings.turnOnlyOdoh(false, notifies = true)
+            assertEquals(before, settings.notify)
+        }
+        val set = settings()
+        set.turnOnlyOdoh(true, notifies = true)
+        set.notify = false
+        set.turnOnlyOdoh(false, notifies = true)
+        assertFalse(set.notify)
+        val kept = settings()
+        kept.turnOnlyOdoh(true, notifies = true)
+        kept.notify = true
+        kept.turnOnlyOdoh(false, notifies = true)
+        assertTrue("the user's own word", kept.notify)
+        val profile = settings()
+        profile.turnOnlyOdoh(true, notifies = false)
+        assertFalse(profile.notify)
+        // On before the profile, off under it.
+        val under = settings()
+        under.turnOnlyOdoh(true, notifies = true)
+        under.turnOnlyOdoh(false, notifies = false)
+        assertFalse(under.notify)
+    }
+
+    @Test
+    fun theStateReadsOnlyObliviousDohAndItsPause() {
+        val on = DnsStatus.parse("way none\nstrict 1\nonly-odoh on\n")
+        assertTrue(on.onlyOdoh)
+        assertNull(on.pausedSeconds)
+        val paused = DnsStatus.parse("way failing 3\nstrict 1\nonly-odoh paused 3541\n")
+        assertTrue(paused.onlyOdoh)
+        assertEquals(3541L, paused.pausedSeconds)
+        for (text in listOf("way none\nonly-odoh off\n", "way off\n", "way none\nonly-odoh \n")) {
+            val off = DnsStatus.parse(text)
+            assertFalse(text, off.onlyOdoh)
+            assertNull(text, off.pausedSeconds)
+        }
+    }
+
     /** Review S-C1: the screen shows the network's domains in use. */
     @Test
     fun theStateReadsTheSearchDomains() {

@@ -66,6 +66,25 @@ class NetworkProxyTest {
         assertEquals("network", NetworkProxy.Why.NETWORK.word)
     }
 
+    /**
+     * "Only Oblivious DoH" (2026-12-26): the global proxy's name is one of the internet, which only the network's resolver could
+     * look up here, at each change of network. Given by a name it counts as none; by an address it stays, and so does the
+     * network's own, by either.
+     */
+    @Test
+    fun withOnlyObliviousDohAGlobalProxyGivenByNameIsNone() {
+        fun setting(host: String) = NetworkProxy.Setting(host, 8080, pac = false, exclusions = emptyList())
+        for (name in listOf("proxy.corp.example", "proxy")) {
+            assertEquals(null to NetworkProxy.Why.NAMED, NetworkProxy.choose(null, setting(name), onlyOdoh = true))
+            assertEquals(setting(name) to NetworkProxy.Why.GLOBAL, NetworkProxy.choose(null, setting(name)))
+            assertEquals(setting(name) to NetworkProxy.Why.NETWORK, NetworkProxy.choose(setting(name), null, onlyOdoh = true))
+        }
+        for (address in listOf("192.0.2.7", "2001:db8::7", "[2001:db8::7]")) {
+            assertEquals(setting(address) to NetworkProxy.Why.GLOBAL, NetworkProxy.choose(null, setting(address), onlyOdoh = true))
+        }
+        assertEquals(null to NetworkProxy.Why.NONE, NetworkProxy.choose(null, null, onlyOdoh = true))
+    }
+
     @Test
     fun aGlobalPacIsNoDirectProxy() {
         // Android reports a PAC set for the whole phone as its URL with `localhost` and the handler's port, as a network's.
