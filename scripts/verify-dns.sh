@@ -297,12 +297,25 @@ own_doh_in() { sed -n 's/^ *dns-answers odoh [0-9]* doh \([0-9]*\) .*/\1/p' <<<"
 started_with=$(own_doh_in "$applied_dump")
 [ -n "$started_with" ] || started_with=0
 took=""
+# Android may still change the network beneath in these seconds: its Wi-Fi was validated only then in CI run 51828983498, and
+# became the default network in place of mobile data 0.3 s after the first name's answer. The network part forgets with the
+# network which way its names went, as it should, and its dump says "none" until the next name. Such a name is asked for
+# again under another, twice in all at most, and only where a lab target was asked for it: by Oblivious DoH, since the count
+# of the targets' own DoH may not rise (below).
+moved=0
 for i in 1 2 3 4 5; do
-    name="name-$i-$RANDOM.dnslab.test"
-    lookup "$name" >/dev/null
-    took="$took $(sed -n "s/^resolve-ms $name \([0-9]*\)$/\1/p" <<<"$(workload_log)" | tail -1) ms"
-    [[ "$(way)" == "odoh lab-relay lab-target-"[ab] ]] ||
-        fail "a start with old keys: name $i went by '$(way)', not by Oblivious DoH; what is held or missing: $(holds | paste -sd, -)"
+    while :; do
+        name="name-$i-$RANDOM.dnslab.test"
+        marks=$(target_marks)
+        lookup "$name" >/dev/null
+        took="$took $(sed -n "s/^resolve-ms $name \([0-9]*\)$/\1/p" <<<"$(workload_log)" | tail -1) ms"
+        went=$(way)
+        [ "$went" = none ] && [ "$moved" -lt 2 ] && asked_target "$name" "$marks" || break
+        moved=$((moved + 1))
+        echo "  note: a start with old keys: name $i was answered, and the network beneath changed before its way was read; asked again" >&2
+    done
+    [[ "$went" == "odoh lab-relay lab-target-"[ab] ]] ||
+        fail "a start with old keys: name $i went by '$went', not by Oblivious DoH; what is held or missing: $(holds | paste -sd, -)"
 done
 own_doh=$(own_doh_in "$(dump)")
 [[ "$own_doh" =~ ^[0-9]+$ ]] || fail "a start with old keys: the dump does not say how many names went by a target's own DoH ('$own_doh')"
