@@ -171,6 +171,8 @@ pub enum Failure {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Hold {
     until: Instant,
+    /// How long it is in all, for the status.
+    whole: Duration,
     backoff: Duration,
 }
 
@@ -376,12 +378,14 @@ impl Ladder {
         let hold = if longer {
             Hold {
                 until: now + HOLD_TAMPERED,
+                whole: HOLD_TAMPERED,
                 backoff: before.unwrap_or(BACKOFF_FIRST),
             }
         } else {
             let backoff = before.map_or(BACKOFF_FIRST, |b| (b * 2).min(BACKOFF_MOST));
             Hold {
                 until: now + backoff,
+                whole: backoff,
                 backoff,
             }
         };
@@ -550,11 +554,11 @@ impl Ladder {
         self.holds.iter().filter(|(_, h)| h.until > now).count()
     }
 
-    /// Every hold at `now`, for the status: its step, and how long it still lasts, none for a step on trial.
-    pub fn holds(&self, now: Instant) -> impl Iterator<Item = (Step, Duration)> {
-        self.holds
-            .iter()
-            .map(move |(s, h)| (*s, h.until.saturating_duration_since(now)))
+    /// Every hold at `now`, for the status: its step, how long it still lasts, none for a step on trial, and how long it is in all,
+    /// which tells a reset's from a refusal's that grew.
+    pub fn holds(&self, now: Instant) -> impl Iterator<Item = (Step, Duration, Duration)> {
+        let left = move |h: &Hold| h.until.saturating_duration_since(now);
+        self.holds.iter().map(move |(s, h)| (*s, left(h), h.whole))
     }
 }
 
@@ -744,7 +748,12 @@ mod tests {
         ladder.failed(pair, Failure::Tampered, at);
         ladder.failed(by_tool, Failure::Tampered, at);
         let left = |ladder: &Ladder| {
-            let of = |step| ladder.holds(at).find(|(s, _)| *s == step).map(|(_, d)| d);
+            let of = |step| {
+                ladder
+                    .holds(at)
+                    .find(|(s, ..)| *s == step)
+                    .map(|(_, d, _)| d)
+            };
             (of(pair), of(by_tool))
         };
         assert_eq!(left(&ladder), (Some(HOLD_TAMPERED), Some(BACKOFF_FIRST)));
