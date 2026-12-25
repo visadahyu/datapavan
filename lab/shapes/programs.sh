@@ -7,7 +7,7 @@
 #
 # **One that cannot be played costs its own sessions and no other's:** DOWN says why, study.sh leaves those sessions unplayed, and the run goes on.
 #
-# **Not tried on Android yet.** What is read of the two programs is from their sources, Mumla 3.7.3 and Luanti 5.18.1; a trial shows whether it holds.
+# What is read of the two programs is from their sources, Mumla 3.7.3 and Luanti 5.18.1, and since the trial of 2026-12-25 from an emulator of Android 14, the one version that plays them.
 MUMLA=se.lublin.mumla LUANTI=net.minetest.minetest
 PROGRAMS=${PROGRAMS:-$HOME/.cache/datapavan/study1}
 declare -A SERVER=() DOWN=()

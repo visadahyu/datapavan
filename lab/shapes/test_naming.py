@@ -96,12 +96,12 @@ class Table(unittest.TestCase):
 
     def test_open_cells_name_both_outcomes(self):
         cell = situations.make("c21-a34-1")
-        self.assertEqual(set(naming.OPEN), {(16, "P"), (16, "K"), (21, "P"), (21, "K"), (10, "record")})
+        self.assertEqual(set(naming.OPEN), {*((number, way) for number in (16, 21) for way in ("4", "P", "K")), (10, "record")})
         self.assertEqual([naming.shown(situations.make(f"c10-a{v}-1"))["record"] for v in ("30", "31")], ["A**B** or A", "A"])
-        for way in ("P", "K"):
+        for way in ("4", "P", "K"):
             self.assertEqual({frozenset(x) for x in naming.may_be(cell)[way]}, {frozenset("B"), frozenset()})
             self.assertEqual(sorted(naming.shown(cell)[way].split(" or ")), ["**B**", "–"])
-        self.assertEqual(len(naming.may_be(cell)["L"]), 1)
+        self.assertEqual([len(naming.may_be(cell)[way]) for way in ("2", "6", "L")], [1, 1, 1])
 
     def test_android_s_record_holds_a_silenced_recording_before_12_alone(self):
         for name, apps in (("c10-a30-1", {"A", "B"}), ("c10-a31-1", {"A"})):

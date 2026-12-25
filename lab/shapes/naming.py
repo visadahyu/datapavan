@@ -203,8 +203,9 @@ def predict(cell):
 
 
 # What a plan cannot foretell, and on which versions of Android. Either outcome is foretold, with B or without. Luanti is a model from its source, and its own numbers
-# stand on a rule's bound. And Android 11's record names a silenced recording too, if it was there when the record was read at the other's open.
+# stand on a rule's bound: in the trial of 2026-12-25 it sent 10.08 packets a second, 52.6 bytes on average, 4.24 kbit/s. And Android 11's record names a silenced recording too, if it was there when the record was read at the other's open.
 OPEN = {**{(number, way): (situations.VERSIONS, why) for number in (16, 21) for way, why in (
+    ("4", "Luanti's place alone is 4.6 kbit/s, and a session in which it sent in nine of ten seconds stands"),
     ("P", "Luanti sends its place 10.0 times a second, and P asks for 10"),
     ("K", "Luanti's packet is of 57 bytes, and two acknowledgements a second bring the mean under K's 50"))},
     (10, "record"): (("30",), "on Android 11, whose record holds silenced recordings: without B where A's began first, by as much as its open takes to be read")}
