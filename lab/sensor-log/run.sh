@@ -1223,9 +1223,38 @@ read_down() { # $1 the folder of the screen's dumps, from where it stands to its
     return 1
 }
 # "Now" opened anew through the network part's screen, which debug builds export: NowActivity itself is not exported, and Android
-# refuses it to adb's shell. The task is cleared first: under "Keep nothing on this phone" a screen-off closes "Now", and Android then
-# only brought the network part's screen back as it stood (run 51811550521). Its own tag is waited for; then a moment more, since its
-# sections come as they are read.
+# refuses it to adb's shell. The task is cleared first, so that no screen is brought back as it stood. Its own tag is waited for; then a
+# moment more, since its sections come as they are read. Under "Keep nothing on this phone" the lock's code is asked for first (ADR 0047;
+# run 51811550521 stood before it): set at the first screen, and typed at each after it, since the lock closes as the screen is left.
+LOCK_CODE=271828 # The run's own, on an emulator.
+tap_tag() { # $1 a tag, on the screen as it stands
+    local at
+    ui_dump "$PRODUCT/pages/tap.xml" || return 1
+    at=$(ui_at "$PRODUCT/pages/tap.xml" "$1")
+    [ -n "$at" ] || return 1
+    # shellcheck disable=SC2086 # two numbers
+    ad shell input tap $at
+    sleep 1
+}
+type_code() {
+    ad shell input text "$LOCK_CODE"
+    sleep 1
+}
+open_lock() {
+    if tap_tag lock-set-code; then
+        type_code
+        tap_tag lock-set-again || return 1
+        type_code
+        ad shell input keyevent KEYCODE_ESCAPE
+        tap_tag lock-set-save || return 1
+    else
+        tap_tag lock-code || return 1
+        type_code
+        ad shell input keyevent KEYCODE_ESCAPE
+        tap_tag lock-open || return 1
+    fi
+    sleep 3
+}
 open_now() {
     local said
     ad shell am force-stop com.android.settings
@@ -1233,9 +1262,13 @@ open_now() {
     said=$(ad shell am start -f 0x10008000 -n "$ADVANCED/$NETWORK_SCREEN" --ez now true --ez screenshots_for_tests true 2>&1 | tr -d '\r' | paste -sd ' ') || true
     for _ in $(seq 1 10); do
         sleep 2
-        if ui_dump "$PRODUCT/pages/tap.xml" && grep -qF 'resource-id="now"' "$PRODUCT/pages/tap.xml"; then
+        ui_dump "$PRODUCT/pages/tap.xml" || continue
+        if grep -qF 'resource-id="now"' "$PRODUCT/pages/tap.xml"; then
             sleep 3
             return 0
+        fi
+        if grep -qE 'resource-id="lock-(set-)?code"' "$PRODUCT/pages/tap.xml"; then
+            open_lock || { say "the lock did not take its code"; return 1; }
         fi
     done
     say "\"Now\" did not open ($said)"

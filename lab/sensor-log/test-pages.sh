@@ -40,6 +40,11 @@ cameras 1 - No use
 days 0 sensor-earlier Earlier
 history 0 - Fixture
 history 1 - Not in the VPN
+setlock 0 lock-set-code Code
+setlock 0 lock-set-again Again
+setlock 0 lock-set-save Save
+lock 0 lock-code Code
+lock 0 lock-open Open
 S
 screen() {
     local front place tag text package=$ADVANCED top=100
@@ -66,7 +71,10 @@ ad() {
         "shell am start -f 0x10008000 -n $ADVANCED/$NETWORK_SCREEN --ez now true --ez screenshots_for_tests true")
             if [ "$MODE" = refused ]; then echo "java.lang.SecurityException: Permission Denial: starting Intent"; return 1; fi
             to now
+            [ "$MODE" != locked ] && [ "$MODE" != deaf-lock ] || { [ -e "$WORK/code" ] && to lock || to setlock; : >"$WORK/typed"; }
             ;;
+        "shell input text 271828") echo "$(tail -n 1 "$WORK/taps")" >>"$WORK/typed" ;;
+        "shell input keyevent KEYCODE_ESCAPE") ;;
         "shell am start "*) echo "test-pages.sh: opened another way: $*" >>"$WORK/wrong"; return 1 ;;
         "shell input keyevent KEYCODE_HOME") to launcher ;;
         "shell input swipe "*)
@@ -80,7 +88,11 @@ ad() {
             tag=$(awk -v s="$(state front)" -v p="$(state place)" -v skip="$([ "$MODE" != no-cameras ] || echo now-cameras)" -v y="$y" \
                 '$1 == s && $2 == p && $3 != skip { n++; if (y > 100 * n && y < 100 * (n + 1)) print $3 }' "$WORK/screens")
             echo "$tag" >>"$WORK/taps"
-            case $tag in now-microphone) to microphone ;; now-cameras) to cameras ;; sensor-app) to history ;; sensor-see-days) to days ;; esac
+            case $tag in now-microphone) to microphone ;; now-cameras) to cameras ;; sensor-app) to history ;; sensor-see-days) to days ;;
+                lock-set-save) [ "$(paste -sd ' ' "$WORK/typed")" != "lock-set-code lock-set-again" ] || { touch "$WORK/code"; to now; } ;;
+                lock-open) [ "$(cat "$WORK/typed")" != lock-code ] || to now ;;
+            esac
+            [ "$MODE" != deaf-lock ] || [ "$tag" != lock-set-code ] || to launcher
             ;;
         "shell dumpsys activity activities") printf '  topResumedActivity=ActivityRecord{1 u0 %s}\r\n' "$(state front)" ;;
         "shell wm size") echo "Physical size: 1000x2000" ;;
@@ -140,6 +152,15 @@ try "$name_now" no-cameras 1 '^no now-cameras on the screen$' 11 pages_of run
 dumps run/now 3; dumps run/microphone 3
 name_now="no dump"
 try "$name_now" no-dump 1 '^the screen gave no dump, five times$' 0 pages_of run
+name_now="behind the lock's code"
+rm -f "$WORK/code"
+try "$name_now" locked 0 "" 12 pages_of run
+dumps run/now 3; dumps run/microphone 3; dumps run/cameras 2
+[ "$(paste -sd ' ' "$WORK/taps")" = "lock-set-code lock-set-again lock-set-save now-pause lock-code lock-open now-microphone lock-code lock-open now-cameras" ] ||
+    wrong "$name_now: tapped $(paste -sd ' ' "$WORK/taps")"
+name_now="a lock that does not take its code"
+rm -f "$WORK/code"
+try "$name_now" deaf-lock 1 '^the lock did not take its code$' 0 pages_of run
 name_now="the made-up day"
 try "$name_now" plain 0 "" 6 kept_pages
 [ "$(paste -sd ' ' "$WORK/taps")" = "now-microphone sensor-see-days sensor-earlier sensor-earlier" ] || wrong "$name_now: tapped $(paste -sd ' ' "$WORK/taps")"
