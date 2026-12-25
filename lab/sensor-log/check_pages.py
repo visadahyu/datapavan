@@ -455,7 +455,7 @@ def kept_faults(lines):
         "During phone calls, or close to one", "2 uses during phone calls, 18 min in all.", "Outside phone calls: up to 1 h 0 min.",
         "org.visadahyu.datapavan.made.recorder", "It was the phone's assistant.", "org.visadahyu.datapavan.made.assistant", ACTIVE_TOO,
         "Still in use when the day ended", "It went on after midnight.", "It began before midnight.",
-        "Android gave the app silence all that time. What it gave during a phone call, the log does not say.", "As it began, or later in it:",
+        "Android gave the app silence all that time, so this recording has no sound, unless it has some from a phone call.", "As it began, or later in it:",
     )
     faults = [f"kept: it does not say \"{x}\"" for x in want if x not in lines]
     at = [lines.index(x) for x in ("During phone calls, or close to one", "Still in use when the day ended", "It went on after midnight.") if x in lines]
@@ -734,7 +734,7 @@ def self_test():
     day = ["The microphone on Dec 21, 2026", BESIDE, "2 uses during phone calls, 18 min in all.", "Outside phone calls: up to 1 h 0 min.", "org.visadahyu.datapavan.made.recorder",
            "These could use the microphone at any time that day.", ACTIVE_TOO, "It was the phone's assistant.", "org.visadahyu.datapavan.made.assistant",
            "Still in use when the day ended", "Dec 21, 2026, 11:00 PM to 12:00 AM (1 h 0 min)", "It went on after midnight.", "Dec 21, 2026, 10:00 AM to 10:20 AM (20 min)",
-           "Android gave the app silence all that time. What it gave during a phone call, the log does not say.", "As it began, or later in it:",
+           "Android gave the app silence all that time, so this recording has no sound, unless it has some from a phone call.", "As it began, or later in it:",
            "Dec 21, 2026, 12:00 AM to 1:00 AM (1 h 0 min)", "It began before midnight."]
     assert kept_faults(day) == [], kept_faults(day)
     for i in (1, 2, 4, 6, 7, 9, 10, 11, 13, 14):

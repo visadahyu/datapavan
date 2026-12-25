@@ -596,9 +596,12 @@ class NowUsesTest {
         listed.clear()
     }
 
-    /** A recorder that Android gave sound in the call alone is not said to have had none, once the hour took the call from it. */
+    /**
+     * What Android gave a recorder in the call alone goes with the hour, as the history never had it: the two say the same of the use, or
+     * they would tell together that a call lay in it. So the words for a silence throughout leave a call out (`sensor_silence_all`).
+     */
     @Test
-    fun soundInACallAloneIsNotNoSound() {
+    fun soundInACallAloneIsToldAsTheHistoryHasIt() {
         listed.clear()
         val phone = recorder()
         phone.record(17, silence(17))
@@ -614,20 +617,8 @@ class NowUsesTest {
         phone.record(17, null)
         phone.pass(minute)
         val use = phone.now().uses.single()
-        assertEquals("an hour after it", SeenUse.During.NO to SensorUse.Silence.PARTLY, use.during to use.silence)
-        // Nor one in pieces, the first of them in the call.
-        val other = recorder()
-        for (heard in listOf(true, false, false)) {
-            if (heard) other.mode(IN_CALL)
-            other.record(17, if (heard) sound(17) else silence(17))
-            other.pass(minute)
-            other.record(17, null)
-            if (heard) other.mode(NORMAL)
-            other.pass(1_000)
-        }
-        other.record(17, silence(17))
-        other.pass(8 * hour)
-        assertEquals(SensorUse.Silence.PARTLY, other.now().uses.single().silence)
+        assertEquals("an hour after it", SeenUse.During.NO to SensorUse.Silence.THROUGHOUT, use.during to use.silence)
+        assertEquals(use.silence, phone.uses.single { it.times != null }.silence)
         listed.clear()
     }
 

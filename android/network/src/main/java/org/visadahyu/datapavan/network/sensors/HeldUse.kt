@@ -135,12 +135,8 @@ internal class HeldUse private constructor(
     private var heardMs: Long? = 0
     private var silencedMs: Long? = 0
 
-    /**
-     * What is told in their place then: how long it had silence away from any call, as is told of a use that no call lay in, or its lack
-     * would tell of one; and whether it had sound at all, or one that had it in the call alone would be said to have none.
-     */
+    /** What is told in its place then: how long it had silence away from any call. Were nothing told, its lack would tell of one. */
     private var silencedAwayMs = 0L
-    private var sounded = false
     private var heard = Away()
     private var silent = Away()
 
@@ -184,7 +180,6 @@ internal class HeldUse private constructor(
     fun ran(ms: Long, call: Called?, how: InCall, silenced: Boolean) {
         if (call == null) outside = true else runs(call, how)
         if (silenced) silencedMs = silencedMs?.plus(ms) else heardMs = heardMs?.plus(ms)
-        if (!silenced) sounded = true
     }
 
     /** Away from any call it was [silenced], or had sound, from [from] to [until]. */
@@ -213,7 +208,6 @@ internal class HeldUse private constructor(
         both.heardMs = heardMs?.let { ms -> next.heardMs?.plus(ms) }
         both.silencedMs = silencedMs?.let { ms -> next.silencedMs?.plus(ms) }
         both.silencedAwayMs = silencedAwayMs + next.silencedAwayMs
-        both.sounded = sounded || next.sounded
         both.heard = next.heard.after(heard)
         both.silent = next.silent.after(silent)
         both.away = Names(away).add(next.away)
@@ -292,7 +286,7 @@ internal class HeldUse private constructor(
         if (kind == SensorKind.CAMERA) return null
         val (sound, silence) = heardMs to silencedMs
         val (some, all) = when {
-            sound == null || silence == null -> (silent.held && (silencedAwayMs > 0 || !sounded)) to (!heard.held && !sounded)
+            sound == null || silence == null -> (silent.held && (silencedAwayMs > 0 || !heard.held)) to !heard.held
             sound + silence == 0L -> silencedNow to true
             else -> (silence > 0) to (sound == 0L)
         }

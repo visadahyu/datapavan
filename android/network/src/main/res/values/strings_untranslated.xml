@@ -145,9 +145,8 @@
     <string name="sensor_screen_off">The screen was off when it began.</string>
     <string name="sensor_screen_off_both">The screen was off when it began and when it ended.</string>
     <string name="sensor_screen_off_end">The screen was on when it began and off when it ended.</string>
-    <string name="sensor_silence_all">Android gave the app silence all that time, so this recording has no sound.</string>
-    <!-- The same of a day kept, whose log leaves out what a call changed. -->
-    <string name="sensor_silence_all_day">Android gave the app silence all that time. What it gave during a phone call, the log does not say.</string>
+    <!-- Of every such use alike: what a call changed is not kept, and words of its own for one that a call lay in would tell of the call. -->
+    <string name="sensor_silence_all">Android gave the app silence all that time, so this recording has no sound, unless it has some from a phone call.</string>
     <string name="sensor_silence_part">Android gave the app silence for part of that time.</string>
     <string name="sensor_silence_for">Android gave the app silence for %1$s of that time.</string>
     <string name="sensor_call">This was during a phone call.</string>

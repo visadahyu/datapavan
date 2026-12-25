@@ -180,8 +180,7 @@ internal object SensorUses {
                 Say(R.string.sensor_after_midnight).takeIf { end.by == null },
                 use.camera?.let { camera(it, phone) },
                 start.interactive?.takeIf { start.by != Edge.LOG }?.let { on -> screen(on, start.locked == true, end.interactive) },
-                // The log leaves out what a call changed, so it cannot say that there was no sound at all.
-                if (use.silence == Silence.THROUGHOUT) Say(R.string.sensor_silence_all_day) else silence(use.silence, null),
+                silence(use.silence, null),
                 source(use.source),
                 Say(R.string.sensor_vpn_stopped).takeIf { end.by == Edge.LOG },
             )
