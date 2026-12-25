@@ -181,8 +181,11 @@ def _place(m):
 
 
 def _mumla(m):
-    # Two frames of 10 ms a packet at 40 kbit/s, constant, and about 8 bytes of Mumble's own: from its source, not measured.
-    m.every(20, plans.APP, "u", 108, plans.AUDIO)
+    # Two frames of 10 ms a packet at 40 kbit/s, constant, and about 8 bytes of Mumble's own. For 20 s they are datagrams; then it goes over to its connection, where each
+    # packet is two of TLS's records, of 1 and of 219 bytes: a server of 1.5 answers no ping of its old form, by which it judges the way (the trial of 2026-12-25).
+    m.every(20, plans.APP, "u", 108, plans.AUDIO, end=20_000)
+    m.every(20, plans.APP, "s", 1, begin=20_000)
+    m.every(20, plans.APP, "s", 219, plans.AUDIO, begin=20_000)
 
 
 def _luanti(m):
