@@ -338,7 +338,7 @@ private fun UseCard(card: SensorUses.Card, view: SensorsView) {
     val heading = stringOf(card.heading, view)
     // A screen reader goes from heading to heading, past the day's own.
     val withDay = card.day?.let { "${stringOf(it, view)}. $heading" }
-    Card(Modifier.fillMaxWidth().testTag("sensor-use")) {
+    Card(Modifier.fillMaxWidth().testTag("sensor-card")) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(
                 heading, style = MaterialTheme.typography.titleSmall,
