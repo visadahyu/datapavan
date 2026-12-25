@@ -7,6 +7,7 @@ came on; and that the card "Push messages and battery" says in both editions wha
     lab/own-connection/pages.py DIR              the run's pages/ checked against its kept.txt; the verdicts printed
     lab/own-connection/pages.py --apps           the lab's apps whose rows are read, one per line
     lab/own-connection/pages.py --at DUMP TEXT   where the element of that text stands in a dump, "X Y", or nothing
+    lab/own-connection/pages.py --id DUMP ID     the same for the element of that resource-id
     lab/own-connection/pages.py --self-test      a made-up run passes, and each expectation, broken once, fails by its own name
 
 pages/ holds a folder for each reading, its uiautomator dumps one screen on from the other: now-APP, clear-APP (under the profile, right
@@ -15,8 +16,8 @@ UTC; and screen-on.txt, when the screen came on, in seconds since 1970.
 
     said      an app that the engine stated at its last reading is stated on its row: for as long, to within three minutes, with the
               rhythm and whose it is; and one it did not state is not
-    noted     whether the app's notification could show is said as the engine has it, and "while you were not using the app" only where
-              it could not; a foreground service is said of the apps that ran one and may not show notifications (Android 13 and later)
+    noted     whether the app's notification could show is said as the engine has it; a foreground service is said of the apps that ran one
+              and may not show notifications (Android 13 and later); and "while you were not using the app" only where neither is
     meaning   every row with a statement says what such a connection can be, once, and no other does
     cleared   under the profile nothing is stated right after the screen came on, and twelve minutes later no more than since then
     push      the fixture that declares the components of UnifiedPush, Huawei, Amazon and Xiaomi is said to be built for these and no
@@ -36,7 +37,8 @@ PROFILE = ("fgs", "player")
 LAB = "org.visadahyu.lab.connfixture"
 CLEAN = dict.fromkeys(map(ord, "\u2066\u2067\u2068\u2069\u200e\u200f")) | {0x202F: " ", 0xA0: " "}
 KEPT = re.compile(r"Kept a connection open for (?:(\d+) h )?(\d+) min while (you were not using the app|the app was not on your screen), "
-                  r"until (\d{1,2}):(\d\d)(?: ([AP])M)?\.( Its notification could show in that time\.)?")
+                  r"until (\d{1,2}):(\d\d)(?: ([AP])M)?\.")
+NOTED = "Its notification could show in that time."
 RHYTHMS = (("a", re.compile(r"A little data passed about every (\d+) (seconds?|min)\.")),
            ("s+", re.compile(r"The server sent a little data about every (\d+) (seconds?|min)\. The app sent data now and then\.")),
            ("s-", re.compile(r"The server sent a little data about every (\d+) (seconds?|min)\. The app sent nothing back\.")))
@@ -45,6 +47,7 @@ SERVICE = "In that time the app ran a foreground service. It is not allowed to s
 MEANING = "Messengers, push services you chose, players, calls, maps and open web pages can do this."
 BUILT = "Built for push services that you choose (UnifiedPush), Huawei's push service, Amazon's push service, Xiaomi's push service."
 BATTERY = "\"Unrestricted battery use\" is on for this app:"
+END = "What this view cannot see"  # The heading of the last thing in "Now".
 OWN = {"advanced": "Whether it does shows in \"Now\".", "basic": "Datapavan Basic cannot see whether it does."}
 
 
@@ -52,12 +55,15 @@ class NotWhole(Exception):
     """The pages do not hold what the check needs."""
 
 
-def nodes(path):
+def elements(path):
     try:
-        root = ET.parse(path).getroot()
+        return ET.parse(path).getroot().iter("node")
     except ET.ParseError as e:
         raise NotWhole(f"{path} is no dump: {e}") from e
-    for node in root.iter("node"):
+
+
+def nodes(path):
+    for node in elements(path):
         text = (node.get("text") or node.get("content-desc") or "").translate(CLEAN)
         if text:
             yield text, node.get("bounds") or ""
@@ -78,11 +84,25 @@ def joined(folder):
     return lines
 
 
+def view(folder):
+    """The lines of "Now" for one app: whole only where it shows its end, which the screen that asks for the lock's code does not."""
+    lines = joined(folder)
+    if END not in lines:
+        raise NotWhole(f"{folder.name}: \"Now\" was not read to its end; the last line is {lines[-1]!r}" if lines else f"{folder.name}: the screen is empty")
+    return lines
+
+
+def middle(bounds):
+    n = list(map(int, re.findall(r"\d+", bounds)))
+    return ((n[0] + n[2]) // 2, (n[1] + n[3]) // 2) if len(n) == 4 and n[3] - n[1] > 20 else None
+
+
 def at(path, wanted):
-    for text, bounds in nodes(path):
-        if text == wanted and (n := list(map(int, re.findall(r"\d+", bounds)))) and n[3] - n[1] > 20:
-            return (n[0] + n[2]) // 2, (n[1] + n[3]) // 2
-    return None
+    return next((where for text, bounds in nodes(path) if text == wanted and (where := middle(bounds))), None)
+
+
+def tagged(path, wanted):
+    return next((where for node in elements(path) if node.get("resource-id") == wanted and (where := middle(node.get("bounds") or ""))), None)
 
 
 def statement(lines):
@@ -92,10 +112,11 @@ def statement(lines):
         if not (m := KEPT.fullmatch(line)):
             continue
         hour = int(m[4]) % 12 + (12 if m[6] == "P" else 0) if m[6] else int(m[4])
-        said = {"minutes": 60 * int(m[1] or 0) + int(m[2]), "until": 60 * hour + int(m[5]), "unused": m[3].startswith("you"), "noted": bool(m[7]), "by": None, "every": 0}
+        said = {"minutes": 60 * int(m[1] or 0) + int(m[2]), "until": 60 * hour + int(m[5]), "unused": m[3].startswith("you"), "noted": False, "by": None, "every": 0}
         for line in lines[i + 1:i + 6]:
             if KEPT.fullmatch(line):
                 break
+            said["noted"] |= line == NOTED
             said["service"] = said.get("service", False) or line == SERVICE
             said["bytes"] = said.get("bytes", False) or bool(re.fullmatch(r"In that time: \S+ \S+ sent, \S+ \S+ received\.", line))
             if line == UNEVEN:
@@ -159,10 +180,12 @@ def row_faults(run, app, lines):
         faults.append(("said", f"the rhythm {page['by']} {page['every']} s, and the engine had {engine['by']} {engine['every']} s"))
     if not page.get("bytes"):
         faults.append(("said", "no bytes are said"))
-    if page["noted"] != engine["noted"] or page["unused"] == engine["noted"]:
+    if page["noted"] != engine["noted"]:
         faults.append(("noted", f"that the notification could show is {'said' if page['noted'] else 'not said'}, and the engine had it {'so' if engine['noted'] else 'not so'}"))
     role = run.roles[app]
     service = role[1] == "fgs" and run.sdk >= 33 and "notify" not in role[2:4]
+    if page["unused"] == (engine["noted"] or service):
+        faults.append(("noted", f"\"while you were not using the app\" is {'said' if page['unused'] else 'not said'}"))
     if not engine["noted"] and page.get("service", False) != service:
         faults.append(("noted", f"a foreground service is {'said' if page.get('service') else 'not said'}"))
     return faults
@@ -171,14 +194,14 @@ def row_faults(run, app, lines):
 def check(folder):
     run, faults, told = Run(folder), [], []
     for app in APPS:
-        found = row_faults(run, app, joined(run.pages / f"now-{app}"))
+        found = row_faults(run, app, view(run.pages / f"now-{app}"))
         faults += [(name, f"{app}: {what}") for name, what in found]
         told.append(f"{app}: {'stated' if run.uids[app] in run.stated else 'not stated'} by the engine")
     on = run.minute(int(run.text("screen-on.txt")))
     for app in PROFILE:
-        if statement(joined(run.pages / f"clear-{app}")):
+        if statement(view(run.pages / f"clear-{app}")):
             faults.append(("cleared", f"{app}: a connection is stated right after the clear"))
-        page = statement(joined(run.pages / f"later-{app}"))
+        page = statement(view(run.pages / f"later-{app}"))
         if page is None:
             faults.append(("cleared", f"{app}: nothing is stated twelve minutes after the clear"))
         elif page["minutes"] < 10 or page["minutes"] > (page["until"] - on) % 1_440:
@@ -227,13 +250,13 @@ def made_up(folder):
     (folder / "kept.txt").write_text("\n".join(kept) + "\n")
     pages = folder / "pages"
     said = {
-        "fgs": ["Kept a connection open for 1 h 6 min while the app was not on your screen, until 2:01\u202fPM. Its notification could show in that time.",
-                "It used 9 connections for this.", "A little data passed about every \u206831 seconds\u2069.", "In that time: 3.4 kB sent, 2.9 kB received."],
-        "player": ["Kept a connection open for 51 min while the app was not on your screen, until 2:01 PM. Its notification could show in that time.",
-                   "A little data passed about every 60 seconds.", "In that time: 1.4 kB sent, 4.0 MB received."],
-        "heart": ["Kept a connection open for 50 min while you were not using the app, until 2:01 PM.", "The server sent a little data about every 45 seconds. The app sent data now and then.",
+        "fgs": ["Kept a connection open for 1 h 6 min while the app was not on your screen, until 2:01\u202fPM.",
+                "It used 9 connections for this.", "A little data passed about every \u206831 seconds\u2069.", "In that time: 3.4 kB sent, 2.9 kB received.", NOTED],
+        "player": ["Kept a connection open for 51 min while the app was not on your screen, until 2:01 PM.",
+                   "A little data passed about every 60 seconds.", "In that time: 1.4 kB sent, 4.0 MB received.", NOTED],
+        "heart": ["Kept a connection open for 50 min while the app was not on your screen, until 2:01 PM.", "The server sent a little data about every 45 seconds. The app sent data now and then.",
                   "In that time: 1.4 kB sent, 900 B received.", SERVICE],
-        "returns": ["Kept a connection open for 17 min while you were not using the app, until 2:01 PM.", "A little data passed about every 55 seconds.",
+        "returns": ["Kept a connection open for 17 min while the app was not on your screen, until 2:01 PM.", "A little data passed about every 55 seconds.",
                     "In that time: 1.4 kB sent, 900 B received.", SERVICE],
         "pool": [], "syncs": []}
     for name, lines in said.items():
@@ -242,7 +265,7 @@ def made_up(folder):
         dump(pages / f"now-{name}/01.xml", whole[3:])
     for name in PROFILE:
         dump(pages / f"clear-{name}/00.xml", ["Now", f"{name}.bh7.invalid", "What this view cannot see"])
-        dump(pages / f"later-{name}/00.xml", ["Now", "Kept a connection open for 11 min while the app was not on your screen, until 2:17 PM. Its notification could show in that time.", "What this view cannot see"])
+        dump(pages / f"later-{name}/00.xml", ["Now", "Kept a connection open for 11 min while the app was not on your screen, until 2:17 PM.", NOTED, "What this view cannot see"])
     (pages / "zone.txt").write_text("+0200\n")
     (pages / "screen-on.txt").write_text(f"{noon + 5 * 60 + 20}\n")
     for edition, own in OWN.items():
@@ -263,9 +286,8 @@ def self_test():
         ("said", edit("now-fgs", swap("1 h 6 min", "1 h 12 min"))), ("said", edit("now-fgs", swap("1 h 6 min", "2 h 6 min"))), ("said", edit("now-player", swap("60 seconds", "70 seconds"))),
         ("said", edit("now-heart", swap("sent data now and then", "sent nothing back"))), ("said", edit("now-returns", drop(("Kept", MEANING)))), ("said", edit("now-returns", drop("In that time: "))),
         ("said", edit("now-pool", lambda lines: [*lines, "Kept a connection open for 12 min while you were not using the app, until 2:00 PM.", MEANING])),
-        ("noted", edit("now-heart", lambda lines: [re.sub("while you were not using the app(.*)", r"while the app was not on your screen\1 Its notification could show in that time.", x) for x in lines])),
-        ("noted", edit("now-fgs", lambda lines: [x.replace(" Its notification could show in that time.", "") for x in lines])),
-        ("noted", edit("now-fgs", swap("the app was not on your screen", "you were not using the app"))), ("noted", edit("now-heart", drop(SERVICE))),
+        ("noted", edit("now-heart", swap(SERVICE, NOTED))), ("noted", edit("now-fgs", drop(NOTED))), ("noted", edit("now-fgs", swap("the app was not on your screen", "you were not using the app"))),
+        ("noted", edit("now-heart", drop(SERVICE))), ("noted", edit("now-heart", swap("the app was not on your screen", "you were not using the app"))),
         ("meaning", edit("now-fgs", drop(MEANING))), ("meaning", edit("now-syncs", lambda lines: [*lines, MEANING])),
         ("cleared", edit("clear-fgs", lambda lines: [*lines, "Kept a connection open for 1 h 6 min while you were not using the app, until 2:05 PM."])),
         ("cleared", edit("later-player", swap("11 min", "13 min"))), ("cleared", edit("later-player", swap("11 min", "9 min"))), ("cleared", edit("later-fgs", drop("Kept"))),
@@ -300,6 +322,15 @@ def self_test():
             for other in path.parent.glob("*.xml"):
                 other.unlink()
             assert main(folder) == 2, gone
+        # The screen that asks for the lock's code states nothing, and is not "Now": such a reading is not judged.
+        folder = pathlib.Path(made, "locked")
+        folder.mkdir()
+        made_up(folder)
+        dump(folder / "pages/clear-fgs/00.xml", ["Set a code", "Code", "Save"])
+        assert main(folder) == 2
+        tags = pathlib.Path(made, "tags.xml")
+        tags.write_text('<hierarchy><node resource-id="lock-code" text="" bounds="[0,100][900,190]" /><node resource-id="lock-open" bounds="[0,200][900,210]" /></hierarchy>')
+        assert (tagged(tags, "lock-code"), tagged(tags, "lock-open"), tagged(tags, "lock")) == ((450, 145), None, None)
         assert at(whole / "pages/audit-basic/00.xml", "Network") == (450, 45) and at(whole / "pages/audit-basic/00.xml", "Networ") is None
     print("== lab/own-connection/pages.py's self-test passed")
 
@@ -311,6 +342,8 @@ if __name__ == "__main__":
         print("\n".join(APPS))
     elif len(sys.argv) == 4 and sys.argv[1] == "--at":
         print(*(at(sys.argv[2], sys.argv[3]) or ()))
+    elif len(sys.argv) == 4 and sys.argv[1] == "--id":
+        print(*(tagged(sys.argv[2], sys.argv[3]) or ()))
     elif len(sys.argv) == 2 and not sys.argv[1].startswith("-"):
         sys.exit(main(pathlib.Path(sys.argv[1])))
     else:

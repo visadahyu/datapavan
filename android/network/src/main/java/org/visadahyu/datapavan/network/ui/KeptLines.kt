@@ -1,5 +1,6 @@
 package org.visadahyu.datapavan.network.ui
 
+import android.text.format.DateUtils
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.MaterialTheme
@@ -34,9 +35,10 @@ import org.visadahyu.datapavan.ui.isolateLtr
 /** Under a destination, what is said of a connection to it that the app kept open, in the window shown. */
 @Composable
 internal fun KeptPlaceLines(kept: Snapshot.Kept?, view: NowView) {
-    val said = view.snapshot?.let { KeptRows.shown(kept, it, view.window) } ?: return
+    val snapshot = view.snapshot ?: return
+    val said = KeptRows.shown(kept, snapshot, view.window) ?: return
     Column(Modifier.testTag("now-kept"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        for (say in KeptRows.lines(said)) Text(keptText(say, view), style = MaterialTheme.typography.bodySmall)
+        for (say in KeptRows.lines(said, snapshot.taken)) Text(keptText(say, view), style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -98,7 +100,13 @@ private fun valueText(value: KeptValue, view: NowView): String = when (value) {
         // Only a rhythm is this short, and then its seconds tell it from another.
         isolate(if (seconds < 180) pluralStringResource(R.plurals.now_seconds, seconds, seconds) else duration(value.ms))
     }
-    is KeptValue.Time -> isolate(android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(Date(value.wall)))
+    is KeptValue.Time -> isolate(
+        if (value.day) {
+            DateUtils.formatDateTime(LocalContext.current, value.wall, DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_WEEKDAY or DateUtils.FORMAT_SHOW_DATE)
+        } else {
+            android.text.format.DateFormat.getTimeFormat(LocalContext.current).format(Date(value.wall))
+        },
+    )
     is KeptValue.Size -> size(LocalContext.current, value.bytes)
     is KeptValue.App -> label(view.names[value.uid], value.uid)
     is KeptValue.Place -> isolateLtr(value.name)

@@ -60,6 +60,7 @@ class Device:
         self.exempt, self.log, self.files, self.number, self.refusals = set(), [], {}, 0, 1
         self.whole, self.visiting = False, None
         self.page, self.profile, self.cleared = None, False, None  # What is on the screen; and under the profile, since when it counts.
+        self.code, self.open, self.typed, self.field = None, False, {}, ""  # The lock's code, once set; whether it is open; what is typed where.
         self.begun, self.flows, self.context = clock(), [], ssl.create_default_context(cafile=pem)
         self.context.check_hostname = False
 
@@ -165,8 +166,17 @@ class Device:
         return self.did("page " + " ".join(page))
 
     def screen_dump(self):
-        """The page on the screen, as uiautomator writes it: "Now" of one app, which states a connection under the profile alone, ten minutes
-        after the clear; or the audit's page of the fixture that declares the push services, its section "Network" closed until it is tapped."""
+        """The page on the screen, as uiautomator writes it."""
+        quoted = self.check.module("pages", ROOT / "lab/own-connection/pages.py").quoteattr
+        return "".join(["<hierarchy>", *(f'<node resource-id={quoted(tag)} text={quoted(x)} bounds="[0,{90 * i}][900,{90 * i + 80}]" />' for i, (x, tag) in enumerate(self.on_screen())), "</hierarchy>"])
+
+    def on_screen(self):
+        """The page's lines, each with its resource-id: "Now" of one app, which states a connection under the profile alone, ten minutes
+        after the clear, and there only behind the lock's code; or the audit's page of the fixture that declares the push services, its
+        section "Network" closed until it is tapped."""
+        if self.page and self.page[0] == "now" and self.profile and not self.open:
+            tags = ("lock-code", "lock-open") if self.code else ("lock-set-code", "lock-set-again", "lock-set-save")
+            return [("A code", ""), *(("", tag) for tag in tags)]
         pages, lines = self.check.module("pages", ROOT / "lab/own-connection/pages.py"), ["nothing"]
         if self.page and self.page[0] == "now":
             lines = ["Now", self.page[1], "What this view cannot see"]
@@ -177,7 +187,18 @@ class Device:
         elif self.page:
             edition = "advanced" if self.page[1].endswith("advanced") else "basic"
             lines = [f"{LAB}.pushes", "Network"] + (["Push messages and battery", pages.BUILT, pages.OWN[edition], pages.BATTERY] if self.page[-1] == "open" else [])
-        return "".join(["<hierarchy>", *(f'<node text={pages.quoteattr(x)} bounds="[0,{90 * i}][900,{90 * i + 80}]" />' for i, x in enumerate(lines)), "</hierarchy>"])
+        return [(line, "") for line in lines]
+
+    def tapped(self, x, y):
+        text, self.field = self.on_screen()[int(y) // 90]
+        if text == "Network":
+            self.shown([*self.page, "open"])
+        elif self.field == "lock-set-save" and self.typed.get("lock-set-code") and self.typed["lock-set-code"] == self.typed.get("lock-set-again"):
+            self.code, self.open = self.typed["lock-set-code"], True
+            self.did("code set")
+        elif self.field == "lock-open" and self.typed.pop("lock-code", "") == self.code:
+            self.open = True
+            self.did("code typed")
 
     def reader(self):
         lines = ["sdk 35", f"service com.google.firebase.MESSAGING_EVENT {LAB}.push"]
@@ -199,6 +220,8 @@ class Device:
             if code in ("KEYCODE_SLEEP", "KEYCODE_WAKEUP"):
                 self.screen = code == "KEYCODE_WAKEUP"
                 self.cleared = clock() if self.profile else None
+            if code in ("KEYCODE_SLEEP", "KEYCODE_HOME"):
+                self.open = False
             if code == "KEYCODE_HOME" and self.visiting:
                 self.visit(self.visiting, "left")
             self.did(f"key {code}")
@@ -232,7 +255,8 @@ class Device:
                 (r"shell am start .*network\.MainActivity .*--ez now true", lambda: self.shown(["now", x["now_package"]])),
                 (r"shell am start .*network\.MainActivity", lambda: setattr(self, "tunnel", x.get("start") == "true")),
                 (r"shell am start .*screen_for_tests app:", lambda: self.shown(["audit", name.split("/")[0]])),
-                (r"shell input tap 450 130$", lambda: self.shown([*self.page, "open"])),
+                (r"shell input tap \d+ \d+$", lambda: self.tapped(*words[-2:])),
+                (r"shell input text ", lambda: self.typed.__setitem__(self.field, words[-1])),
                 (r"shell cat /data/local/tmp/kept-page\.xml", self.screen_dump),
                 (r"shell wm size", lambda: "Physical size: 1080x2400"),
                 (r"shell date \+%z$", lambda: "+0000"),

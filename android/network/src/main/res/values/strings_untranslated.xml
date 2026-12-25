@@ -274,8 +274,9 @@
     -->
     <!-- Under a destination. %1$s how long, as now_duration_hours or now_duration_minutes; %2$s a time of day. -->
     <string name="kept_open">Kept a connection open for %1$s while you were not using the app, until %2$s.</string>
-    <!-- In its place where the app's notification could show at any time of it: a player, a map or a call may have been in use then. -->
-    <string name="kept_open_off_screen">Kept a connection open for %1$s while the app was not on your screen, until %2$s. Its notification could show in that time.</string>
+    <!-- In its place where the app's notification could show at any time of it, or it ran a foreground service: a player, a map or a
+         call may have been in use then. -->
+    <string name="kept_open_off_screen">Kept a connection open for %1$s while the app was not on your screen, until %2$s.</string>
     <!-- Only where it is more than one. -->
     <plurals name="kept_connections">
         <item quantity="one">It used %1$d connection for this.</item>
@@ -288,7 +289,9 @@
     <string name="kept_uneven">A little data passed at uneven times, and the server began some of it.</string>
     <!-- %1$s and %2$s: sizes. All that these connections carried in the time of the first sentence. -->
     <string name="kept_bytes">In that time: %1$s sent, %2$s received.</string>
-    <!-- Android 13 and later: of an app whose notifications are off. -->
+    <!-- Beside kept_open_off_screen, the reason for it: this one, or the next. -->
+    <string name="kept_notification">Its notification could show in that time.</string>
+    <!-- Android 13 and later: of an app whose notifications are off. A player's can show all the same (cannot_see_notification). -->
     <string name="kept_service">In that time the app ran a foreground service. It is not allowed to show notifications.</string>
     <!-- Above the same sentences, where the destination is left out; %1$s in the second: the name of the user's WireGuard configuration. -->
     <string name="kept_longest_tool">The longest of its connections through your tool:</string>

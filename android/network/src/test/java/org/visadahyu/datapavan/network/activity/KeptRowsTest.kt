@@ -54,7 +54,7 @@ class KeptRowsTest {
         val with = say.with.map { value ->
             when (value) {
                 is KeptValue.Length -> (value.ms / 1_000).let { if (it < 180) "$it seconds" else if (it < 3_600) "${it / 60} min" else "${it / 3_600} h ${it % 3_600 / 60} min" }
-                is KeptValue.Time -> LocalDateTime.ofEpochSecond(value.wall / 1_000, 0, ZoneOffset.UTC).toLocalTime().toString().take(5)
+                is KeptValue.Time -> LocalDateTime.ofEpochSecond(value.wall / 1_000, 0, ZoneOffset.UTC).toString().replace('T', ' ').let { if (value.day) it else it.drop(11) }
                 is KeptValue.Size -> "${value.bytes} B"
                 is KeptValue.App -> names.getValue(value.uid)
                 is KeptValue.Place -> value.name
@@ -65,7 +65,7 @@ class KeptRowsTest {
         return String.format(Locale.ROOT, text, *(if (many == null) with.toTypedArray() else arrayOf(say.count)))
     }
 
-    private fun lines(kept: Snapshot.Kept) = KeptRows.lines(kept).map(::english)
+    private fun lines(kept: Snapshot.Kept) = KeptRows.lines(kept, taken).map(::english)
 
     /** A messenger's own beat: how long, until when, the rhythm and the bytes, and nothing of what for. */
     @Test
@@ -79,16 +79,35 @@ class KeptRowsTest {
             lines(kept()),
         )
         assertEquals("It used 7 connections for this.", lines(kept(connections = 7))[1])
-        assertEquals("In that time the app ran a foreground service. It is not allowed to show notifications.", lines(kept(service = true)).last())
     }
 
-    /** Where the notification could show, a player or a call may have been in use: never "while you were not using the app", nor of the service again. */
+    /**
+     * Where the notification could show, or a service ran that may show none, a player or a call may have been in use: never "while you were
+     * not using the app", and one reason for it, never both.
+     */
     @Test
-    fun anAppWhoseNotificationCouldShowIsNotSaidToBeUnused() {
-        val said = lines(kept(notification = true, service = true))
-        assertEquals("Kept a connection open for 2 h 1 min while the app was not on your screen, until 08:09. Its notification could show in that time.", said[0])
-        assertEquals(3, said.size)
-        assertFalse(said.any { "not using" in it || "foreground" in it })
+    fun anAppThatMayHaveBeenInUseIsNotSaidToBeUnused() {
+        val service = "In that time the app ran a foreground service. It is not allowed to show notifications."
+        val notification = "Its notification could show in that time."
+        for ((kept, reason) in listOf(kept(notification = true) to notification, kept(notification = true, service = true) to notification, kept(service = true) to service)) {
+            val said = lines(kept)
+            assertEquals("Kept a connection open for 2 h 1 min while the app was not on your screen, until 08:09.", said[0])
+            assertEquals(reason, said.last())
+            assertEquals(4, said.size)
+            assertFalse(said.any { "not using" in it })
+        }
+        assertEquals(3, lines(kept()).size)
+    }
+
+    /** A time of day names the latest such time: one a day ago or more has its day, as where the phone lay with its screen off for days. */
+    @Test
+    fun aTimeOfAnotherDayIsToldWithItsDay() {
+        fun until(at: String) = lines(kept(until = at))[0].substringAfter("until ")
+        assertEquals("08:10.", until("2026-12-25T08:10:00"))
+        assertEquals("08:11.", until("2026-12-24T08:11:00"))
+        assertEquals("2026-12-24 08:10.", until("2026-12-24T08:10:00"))
+        val ended = listOf(Snapshot.KeptOff(10_123, "chat.example", Snapshot.KeptRoute(0, 0, kept("2026-12-23T03:00:00"))))
+        assertEquals("2026-12-23 03:00.", english(KeptRows.ended(snapshot(keptOff = ended), null)[0].lines[0]).substringAfter("until "))
     }
 
     /** The server's beat, with and without the app's own data; and no rhythm, where the server began some, never how often. */

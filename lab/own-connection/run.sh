@@ -477,7 +477,7 @@ keep_lines
 
 # --- The screen (pages.py) --------------------------------------------------------------------------------------------
 
-PAGES="$OUT/pages" DUMP=/data/local/tmp/kept-page.xml UI_SIZE=""
+PAGES="$OUT/pages" DUMP=/data/local/tmp/kept-page.xml UI_SIZE="" CODE=271828
 page() { python3 -I "$HERE/pages.py" "$@"; }
 ui_dump() { # $1 the file the screen's dump goes to
     local try
@@ -511,11 +511,43 @@ read_down() {
     say "$1 did not end within 40 swipes"
     return 1
 }
-# "Now" for the lab's app $2 alone, in the folder $1.
+# Taps the element of the resource-id $1 on a new dump of the screen; fails where it is not there.
+tap_on() {
+    local at
+    ui_dump "$PAGES/tap.xml" || return 1
+    at=$(page --id "$PAGES/tap.xml" "$1")
+    [ -n "$at" ] || return 1
+    # shellcheck disable=SC2086 # two numbers
+    ad shell input tap $at
+    sleep 1
+}
+type_code() {
+    ad shell input text "$CODE"
+    sleep 1
+}
+# "Keep nothing on this phone" has every screen of the network part ask for the lock's code (ADR 0047): set at the first, and typed at
+# each one after it, since the lock closes as the screen is left. $CODE is the run's own, on an emulator.
+open_lock() {
+    if tap_on lock-set-code; then
+        type_code
+        tap_on lock-set-again || return 1
+        type_code
+        ad shell input keyevent KEYCODE_ESCAPE
+        tap_on lock-set-save || return 1
+    else
+        tap_on lock-code || return 1
+        type_code
+        ad shell input keyevent KEYCODE_ESCAPE
+        tap_on lock-open || return 1
+    fi
+    sleep 5
+}
+# "Now" for the lab's app $2 alone, in the folder $1; behind the lock's code but for the first reading, which is without the profile.
 read_now() {
     ad shell input keyevent KEYCODE_HOME
     ad shell am start -n "$ADVANCED/$NETWORK_SCREEN" --activity-clear-top --ez now true --es now_package "$LAB.$2" >/dev/null
     sleep 5
+    [ "$1" = now ] || open_lock || { say "the lock did not take its code"; return 1; }
     read_down "$PAGES/$1-$2" "What this view cannot see"
 }
 # The audit's page of the fixture that declares the push services' components, in the edition $2 ($1 its package), its section "Network" opened.

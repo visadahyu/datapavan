@@ -10,8 +10,8 @@ internal sealed interface KeptValue {
     /** A length of time, in milliseconds. */
     data class Length(val ms: Long) : KeptValue
 
-    /** A time of day by the wall clock. */
-    data class Time(val wall: Long) : KeptValue
+    /** A moment by the wall clock: a time of day, with its [day] where the time alone would name a later one. */
+    data class Time(val wall: Long, val day: Boolean = false) : KeptValue
 
     data class Size(val bytes: Long) : KeptValue
 
@@ -52,12 +52,13 @@ internal object KeptRows {
     fun any(app: Snapshot.App, snapshot: Snapshot, window: Int): Boolean =
         (app.destinations.map { it.kept } + app.keptAlone.map { it.kept }).any { shown(it, snapshot, window) != null }
 
-    /** The sentences on one connection, or on several one after another. */
-    fun lines(kept: Snapshot.Kept): List<KeptSay> = listOfNotNull(
-        // In the first of the two states the user may be using the app all the same: listening, calling, following a route.
+    /** The sentences on one connection, or on several one after another, at the moment [taken]. */
+    fun lines(kept: Snapshot.Kept, taken: Long): List<KeptSay> = listOfNotNull(
+        // Where its notification could show, or it ran a foreground service that may show none, the user may have used the app all the
+        // same: listening, calling, following a route. A player's notification shows though its app may show none.
         KeptSay(
-            if (kept.notification) R.string.kept_open_off_screen else R.string.kept_open,
-            KeptValue.Length(kept.seconds * 1_000L), KeptValue.Time(kept.until),
+            if (kept.notification || kept.service) R.string.kept_open_off_screen else R.string.kept_open,
+            KeptValue.Length(kept.seconds * 1_000L), KeptValue.Time(kept.until, day = taken - kept.until >= DAY),
         ),
         KeptSay(0, many = R.plurals.kept_connections, count = kept.connections).takeIf { kept.connections > 1 },
         when {
@@ -68,7 +69,11 @@ internal object KeptRows {
         },
         KeptSay(R.string.kept_bytes, KeptValue.Size(kept.sent), KeptValue.Size(kept.received)),
         // The notification's sentence says that a service ran already.
-        KeptSay(R.string.kept_service).takeIf { kept.service && !kept.notification },
+        when {
+            kept.notification -> KeptSay(R.string.kept_notification)
+            kept.service -> KeptSay(R.string.kept_service)
+            else -> null
+        },
     )
 
     /** A rhythm, which is "about" so long: in seconds under three minutes, else in whole minutes, the nearest. */
@@ -78,7 +83,7 @@ internal object KeptRows {
     fun alone(app: Snapshot.App, snapshot: Snapshot, window: Int): List<KeptSay> = app.keptAlone.flatMap { route ->
         val kept = shown(route.kept, snapshot, window) ?: return@flatMap emptyList()
         val of = if (route.via == LogRecord.VIA_TUNNEL) KeptSay(R.string.kept_longest_tunnel, KeptValue.Tunnel(route.tunnel)) else KeptSay(R.string.kept_longest_tool)
-        listOf(of) + lines(kept)
+        listOf(of) + lines(kept, snapshot.taken)
     }
 
     /** What the app is to other apps' push messages, by its [packages]: beside a connection that it kept open, and nowhere else. */
@@ -119,11 +124,12 @@ internal object KeptRows {
                     one.route.via == LogRecord.VIA_TUNNEL -> KeptSay(R.string.kept_off_tunnel, KeptValue.App(one.uid), KeptValue.Tunnel(one.route.tunnel))
                     else -> KeptSay(R.string.kept_off_tool, KeptValue.App(one.uid))
                 }
-                Ended(one.uid, to, lines(one.route.kept))
+                Ended(one.uid, to, lines(one.route.kept, snapshot.taken))
             }
     }
 
     private const val MINUTE = 60_000L
+    private const val DAY = 24 * 60 * MINUTE
 
     /** A rhythm of fewer seconds is said in seconds. */
     private const val SECONDS = 180

@@ -579,7 +579,7 @@ def by_stack(flows, at):
 class Verdict:
     def __init__(self):
         self.judged = collections.defaultdict(list)
-        self.facts, self.missing, self.rows = [], [], []
+        self.facts, self.missing, self.rows, self.unasked = [], [], [], []  # `unasked`: the apps that the truth had stated at no reading.
 
     def judge(self, name, ok, detail):
         self.judged[name].append((ok, detail))
@@ -626,6 +626,9 @@ def look(run):
         look_alike(run, v, r, mirror[r.name])
     if not any(seen.values()):
         v.missing.append("the server saw no app keep a connection, so that there was nothing to state")
+    elif v.unasked:
+        # What holds these is a foreground service, which nothing cuts off: such an app, or the network under it, broke.
+        v.missing.append(f"by the server's log these kept no connection for ten minutes at any reading, so that nothing was asked of them: {', '.join(v.unasked)}")
     look_at_stretches(run, v, seen)
     if run.plan == NIGHT:
         longest = max((s.signs for _, said in run.readings for r in run.roles if r.kind == "own" for s in said[run.uids[r.name]].values()), default=0)
@@ -723,6 +726,8 @@ def look_at_role(run, v, r):
         v.judge("never", not wrong["never"], f"{r.name}: stated at {len(wrong['never'])} of {count} readings"
                 + (f"; {wrong['never'][0]}" if wrong["never"] else ""))
     if r.kind == "own":
+        if not must and r.hold == "fgs":
+            v.unasked.append(r.name)
         v.judge("stated", not wrong["stated"], f"{r.name}: {must} of {count} readings had a connection kept by the truth, "
                 f"{len(wrong['stated'])} read wrongly" + (f"; {wrong['stated'][0]}" if wrong["stated"] else ""))
         if must:
@@ -1364,6 +1369,7 @@ def self_test():
                         (lambda n: setattr(n, "ended", False), "stopped before its end"), (lambda n: n.phases.pop(), "phases are not whole"),
                         (lambda n: n.conns.__setitem__("poll", []), "never reached the lab's server: poll"),
                         (lambda n: [c.update(said=c["said"][:1]) for r in n.roles if r.kind == "own" for c in n.conns[r.name]], "nothing to state"),
+                        (lambda n: [c.update(said=[s for s in c["said"] if s[0] < 400]) for c in n.conns["alone"]], "nothing was asked of them: alone"),
                         (lambda n: n.known.pop("pool"), "no UID of pool"), (lambda n: n.left.pop("svcx"), "never said that they left the screen: svcx"),
                         (lambda n: setattr(n, "clock", 9), "the device's clock was set"), (lambda n: n.lifts.append(700), "the freezer was lifted 1 times in the night"),
                         (lambda n: n.info.update({"setups-after": "3"}), "the tunnel was set up again during the run"), (lambda n: n.info.update(routes="halves"), "before the tunnel's routes were whole"),

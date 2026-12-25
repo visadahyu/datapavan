@@ -93,9 +93,9 @@ try_mode() (
         # Until the screen is read, which begins with a page and turns the screen off and on once, under the profile.
         ! sed '/^page /,$d' "$TEST_DEVICE.history" | grep -qE '^(battery|force-idle|key KEYCODE_SLEEP)' || fail "the visits forced Doze, or turned the screen off"
         [ "$(grep -c '^ok   pages ' "$out/run/pages.txt")" = 5 ] && ! grep -qE '^(FAIL|missing)' "$out/run/pages.txt" || fail "the screen was not read as it stood: $(paste -sd';' "$out/run/pages.txt")"
-        pages=$(sed -n 's/^\(page .*\|key KEYCODE_SLEEP\)$/\1/p' "$TEST_DEVICE.history" | sed 's/org\.visadahyu\.[a-z.]*\.//' | paste -sd, -)
+        pages=$(sed -n 's/^\(page .*\|code .*\|key KEYCODE_SLEEP\)$/\1/p' "$TEST_DEVICE.history" | sed 's/org\.visadahyu\.[a-z.]*\.//' | paste -sd, -)
         wanted="page now fgs,page now player,page now heart,page now returns,page now pool,page now syncs,page audit datapavan,page audit datapavan open"
-        wanted+=",page audit advanced,page audit advanced open,key KEYCODE_SLEEP,page now fgs,page now player,page now fgs,page now player"
+        wanted+=",page audit advanced,page audit advanced open,key KEYCODE_SLEEP,page now fgs,code set,page now player,code typed,page now fgs,code typed,page now player,code typed"
         [ "${pages//org.visadahyu./}" = "$wanted" ] || fail "the pages read were $pages"
         exit 0
     fi
