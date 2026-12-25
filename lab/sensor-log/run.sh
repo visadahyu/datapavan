@@ -1170,11 +1170,13 @@ for node in re.findall(r"<node [^>]*>", open(sys.argv[1], encoding="utf-8").read
 }
 # Three fifths of a screen, slowly, so that it does not fling past a line: what two dumps share joins them (check_pages.py, joined).
 UI_SIZE=""
-ui_down() {
+ui_down() { ui_swipe 8 2; }
+ui_up() { ui_swipe 2 8; }
+ui_swipe() { # from $1 tenths of the screen's height to $2
     local width height
     [ -n "$UI_SIZE" ] || UI_SIZE=$(ad shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*x[0-9]*\)$/\1/p' | tail -n 1)
     width=${UI_SIZE%x*} height=${UI_SIZE#*x}
-    ad shell input swipe $((width / 2)) $((height * 8 / 10)) $((width / 2)) $((height * 2 / 10)) 1500
+    ad shell input swipe $((width / 2)) $((height * $1 / 10)) $((width / 2)) $((height * $2 / 10)) 1500
 }
 # How many of those a page may be long: after the cases "Microphone" has some 45 cards of half a screen and more each.
 UI_MOST=120
@@ -1186,24 +1188,40 @@ ours() {
     return 1
 }
 # Looks down the screen, to its end at most, for what the command given finds in a dump (its place, "X Y"), and taps it. $1 says what.
+# Not found, the screen is looked down once more from its top: a page that opens a moment late stands at its top under the swipe meant for
+# the one before, and what stands first in it is passed by (inferred of run 51827754786, Android 15: "no sensor-earlier on the screen").
+# What a search in vain saw last is kept.
 tap_found() {
-    local what=$1 at last= now dump="$PRODUCT/pages/tap.xml"
+    local what=$1 at look n last now dump="$PRODUCT/pages/tap.xml"
     shift
-    for _ in $(seq 1 "$UI_MOST"); do
-        ui_dump "$dump" && ours "$dump" "$what" || return 1
-        at=$("$@" "$dump")
-        if [ -n "$at" ]; then
-            # shellcheck disable=SC2086 # two numbers
-            ad shell input tap $at
-            sleep 2
-            return 0
-        fi
-        now=$(md5sum <"$dump")
-        [ "$last" != "$now" ] || break
-        last=$now
-        ui_down
+    for look in 1 2; do
+        last=
+        for _ in $(seq 1 "$UI_MOST"); do
+            ui_dump "$dump" && ours "$dump" "$what" || return 1
+            at=$("$@" "$dump")
+            if [ -n "$at" ]; then
+                # shellcheck disable=SC2086 # two numbers
+                ad shell input tap $at
+                sleep 2
+                return 0
+            fi
+            now=$(md5sum <"$dump")
+            [ "$last" != "$now" ] || break
+            last=$now
+            ui_down
+        done
+        [ "$look" = 1 ] || break
+        n=0 last=
+        while [ "$n" -lt "$UI_MOST" ]; do
+            ui_up
+            ui_dump "$dump" && ours "$dump" "$what" || return 1
+            now=$(md5sum <"$dump")
+            [ "$last" != "$now" ] || break
+            last=$now n=$((n + 1))
+        done
     done
     say "no $what on the screen"
+    cp "$dump" "$PRODUCT/pages/none-${what//[^a-z-]/_}.xml"
     return 1
 }
 tag_in() { ui_at "$2" "$1"; }
@@ -1256,23 +1274,28 @@ open_lock() {
     sleep 3
 }
 open_now() {
-    local said
+    local said try
     ad shell am force-stop com.android.settings
-    ad shell input keyevent KEYCODE_HOME
-    said=$(ad shell am start -f 0x10008000 -n "$ADVANCED/$NETWORK_SCREEN" --ez now true --ez screenshots_for_tests true 2>&1 | tr -d '\r' | paste -sd ' ') || true
-    for _ in $(seq 1 10); do
-        sleep 2
-        ui_dump "$PRODUCT/pages/tap.xml" || continue
-        if grep -qF 'resource-id="now"' "$PRODUCT/pages/tap.xml"; then
-            sleep 3
-            return 0
-        fi
-        if grep -qE 'resource-id="lock-(set-)?code"' "$PRODUCT/pages/tap.xml"; then
-            open_lock || { say "the lock did not take its code"; return 1; }
-        fi
+    for try in 1 2; do
+        ad shell input keyevent KEYCODE_HOME
+        said=$(ad shell am start -f 0x10008000 -n "$ADVANCED/$NETWORK_SCREEN" --ez now true --ez screenshots_for_tests true 2>&1 | tr -d '\r' | paste -sd ' ') || true
+        for _ in $(seq 1 10); do
+            sleep 2
+            ui_dump "$PRODUCT/pages/tap.xml" || continue
+            if grep -qF 'resource-id="now"' "$PRODUCT/pages/tap.xml"; then
+                sleep 3
+                return 0
+            fi
+            if grep -qE 'resource-id="lock-(set-)?code"' "$PRODUCT/pages/tap.xml"; then
+                open_lock || { say "the lock did not take its code"; return 1; }
+            fi
+        done
+        say "\"Now\" did not open ($said)"
+        ours "$PRODUCT/pages/tap.xml" "\"Now\"" || true
+        # Once more where Android took the start and shows another app all the same: on Android 16 the launcher, once in nine stages.
+        case $said in *Exception* | *Error*) return 1 ;; esac
+        [ "$try" = 2 ] || say "asked for once more"
     done
-    say "\"Now\" did not open ($said)"
-    ours "$PRODUCT/pages/tap.xml" "\"Now\"" || true
     return 1
 }
 # How far on the lab has set the log's clock (`sensor-ahead`): what it logs since then has that clock's times, the fixture's log the phone's.
@@ -1304,8 +1327,12 @@ kept_pages() {
     read_down "$PRODUCT/pages/kept/microphone"
 }
 # A recorder in ninety pieces of a second, the screen off: one use, whatever the bound of the pieces.
+# The fixture as if never started: minutes after its last case Android has its process frozen, and Android 12 killed it as a stage started
+# it, made its screen again by the command of the run's first case, and the stage's own was lost (run 51827754786: "act-mic" once more).
+fresh_fixture() { ad shell am force-stop "$FIX"; }
 pieces_pages() {
     local RUN="$RUN-pieces"
+    fresh_fixture
     fgs pieces mic --es millis 1000 --es pieces 90 --es delay 3000
     screen_off
     wait_done pieces 1 180
@@ -1352,6 +1379,7 @@ profile_pages() {
     grep -q 'profile-applied true' <<<"$(net profile-apply)" || { say "the profile was not applied"; return 1; }
     screen_on
     home
+    fresh_fixture
     fgs profile-on mic --es seconds 5
     wait_done profile-on 1 20
     fgs profile-across mic --es seconds 600
