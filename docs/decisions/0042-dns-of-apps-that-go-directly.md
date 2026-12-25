@@ -566,7 +566,7 @@ configuration's server's; apps of another user or a work profile.
    fails alone. Until then a page that asked one such name every few seconds had the screen say it of all names, and would have
    shown the button that loosens the switch. Where both targets' resolvers answer the engine's question and no name, it is told
    after names of three domains in a row; three domains of one page's own could still bring that about while no other app asks.
-   It ends with any answer of a way. A configuration's server's name counts as an app's does.
+   It ends with any answer of a way that names may go by. A configuration's server's name counts as an app's does.
 6. **The pause** (`Pause`): the ways below are asked after the pairs again, still encrypted and never the network's resolver, and
    nothing else changes: a lookup of no app still goes through no tunnel. It ends once a pair answers a name, directly or through
    the tool (not the engine's own question, which a target may answer and no name), on another network, by another setting, at
