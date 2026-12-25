@@ -1348,6 +1348,29 @@ impl Flood {
         Some(before.1 && after.1)
     }
 
+    /// Waits until the peer has just come under load again: a probe answered right after one that was not, seen as the next
+    /// goes out. Where the peer answers a whole burst faster than it comes, only the burst that finds it out of load puts it
+    /// back, by the work of the handshakes, for a second; then it lapses once more, one probe in ten or so. A moment taken at
+    /// random stands next to a lapse one time in five, and the engine's second initiation, 5 s after its first, takes such a
+    /// chance too: from here the first takes none. At most 3 s, where the peer does not lapse at all.
+    async fn just_loaded(&self) {
+        let deadline = Instant::now() + Duration::from_secs(3);
+        while Instant::now() < deadline {
+            let probes = self.probes(
+                Instant::now()
+                    .checked_sub(FLOOD_PERIOD * 4)
+                    .unwrap_or_else(Instant::now),
+            );
+            if let [.., (_, before), (_, after)] = probes[..]
+                && !before
+                && after
+            {
+                return;
+            }
+            tokio::time::sleep(FLOOD_PERIOD / 5).await;
+        }
+    }
+
     /// The burst grows by half, up to `largest`, while a probe of the last `streak` went unanswered: until the peer
     /// stays under load. `Ok` with the burst once `streak` probes in a row since the last growth were answered, or, at
     /// the largest burst, nine in ten of them, the moments the peer lapsed out of load left to [`Flood::loaded_at`].
@@ -1393,8 +1416,8 @@ impl Flood {
 }
 
 /// How often the engine tries for a cookie reply while the peer may lapse out of load next to its initiations. Three until
-/// 2026-12-25: twice in CI (runs 50004168131 and 51682625292) the kernel lapsed next to all three on GitHub's runner, which
-/// says nothing of the engine.
+/// 2026-12-25, each begun at any moment: three times in CI (run 50004168131, and run 51682625292 twice) the kernel lapsed
+/// next to all three on GitHub's runner, which says nothing of the engine.
 const COOKIE_ATTEMPTS: u32 = 6;
 
 #[tokio::test(flavor = "current_thread")]
@@ -1436,6 +1459,7 @@ async fn long_a_cookie_reply_under_a_flood_of_initiations_with_each_reference() 
         // initiation the attempt shows nothing either way, and the engine tries again, `COOKIE_ATTEMPTS` times at most.
         let mut shown = None;
         for attempt in 1..=COOKIE_ATTEMPTS {
+            flood.just_loaded().await;
             let outcome = cookie_attempt(reference, &endpoint, &public, &flood).await;
             match outcome {
                 Ok(Some(found)) => {
