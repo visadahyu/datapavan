@@ -63,7 +63,7 @@ ad() {
     case "$*" in
         "shell uiautomator dump "*) screen >"$WORK/dump"; [ "$MODE" != no-dump ] || : >"$WORK/dump" ;;
         "shell cat /data/local/tmp/sensor-page.xml") cat "$WORK/dump" ;;
-        "shell am start -n $ADVANCED/$NETWORK_SCREEN --activity-clear-top --ez now true --ez screenshots_for_tests true")
+        "shell am start -f 0x10008000 -n $ADVANCED/$NETWORK_SCREEN --ez now true --ez screenshots_for_tests true")
             if [ "$MODE" = refused ]; then echo "java.lang.SecurityException: Permission Denial: starting Intent"; return 1; fi
             to now
             ;;
@@ -150,5 +150,8 @@ dumps left/history 2
 name_now="the app left out is in no list"
 try "$name_now" no-fixture 1 "^no app of the fixture's in a list on the screen$" 5 left_out_pages
 [ "$(tail -n 1 "$WORK/asked")" = "left-out-set $FIX off now" ] || wrong "$name_now: it was not taken back in"
+# What records comes before the log's clock is set on.
+order=$(sed -n '/^read_pages() {$/,/^}$/p' "$WORK/pages.sh" | grep -oE '(pieces|work)_pages|ahead_by [0-9]+' | paste -sd ' ')
+[ "$order" = "pieces_pages work_pages ahead_by 3660000 ahead_by 18000000 ahead_by 90000000" ] || wrong "the stages' order: $order"
 [ "$failed" = 0 ] || { echo "test-pages.sh: FAILED" >&2; exit 1; }
 echo "test-pages.sh: passed"

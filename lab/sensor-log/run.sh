@@ -1223,12 +1223,14 @@ read_down() { # $1 the folder of the screen's dumps, from where it stands to its
     return 1
 }
 # "Now" opened anew through the network part's screen, which debug builds export: NowActivity itself is not exported, and Android
-# refuses it to adb's shell. Its own tag is waited for; then a moment more, since its sections come as they are read.
+# refuses it to adb's shell. The task is cleared first: under "Keep nothing on this phone" a screen-off closes "Now", and Android then
+# only brought the network part's screen back as it stood (run 51811550521). Its own tag is waited for; then a moment more, since its
+# sections come as they are read.
 open_now() {
     local said
     ad shell am force-stop com.android.settings
     ad shell input keyevent KEYCODE_HOME
-    said=$(ad shell am start -n "$ADVANCED/$NETWORK_SCREEN" --activity-clear-top --ez now true --ez screenshots_for_tests true 2>&1 | tr -d '\r' | paste -sd ' ') || true
+    said=$(ad shell am start -f 0x10008000 -n "$ADVANCED/$NETWORK_SCREEN" --ez now true --ez screenshots_for_tests true 2>&1 | tr -d '\r' | paste -sd ' ') || true
     for _ in $(seq 1 10); do
         sleep 2
         if ui_dump "$PRODUCT/pages/tap.xml" && grep -qF 'resource-id="now"' "$PRODUCT/pages/tap.xml"; then
@@ -1342,11 +1344,12 @@ read_pages() {
     pages_of run || say "the pages were not read whole"
     kept_pages || say "the made-up day was not read"
     left_out_pages || say "the history of an app left out was not read"
-    # A call's hour, before the next two stages, during which it would else end on its own; then the six hours after which a page tells
-    # what a call touched without its times, then the day.
-    ahead_by 3660000 && pages_of hour || say "the pages were not read whole (hour)"
+    # The two stages that record come before the log's clock is set on: Android tells of the apps by its own clock, so that a use after
+    # it would wait for its apps for as long as the clocks differ (run 51811550521: the sixty pieces named no app, and stayed a day on).
     pieces_pages || say "the recorder in pieces was not read"
     work_pages || say "the other profile's recording was not read"
+    # A call's hour; then the six hours after which a page tells what a call touched without its times, then the day.
+    ahead_by 3660000 && pages_of hour || say "the pages were not read whole (hour)"
     ahead_by 18000000 && pages_of six || say "the pages were not read whole (six)"
     ahead_by 90000000 && pages_of day || say "the pages were not read whole (day)"
     profile_pages || say "the profile's session was not read"
