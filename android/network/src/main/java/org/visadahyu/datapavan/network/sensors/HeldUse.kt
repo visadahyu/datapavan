@@ -122,6 +122,7 @@ internal class HeldUse private constructor(
     constructor(number: Long, kind: SensorKind, source: Int?, camera: String?, at: Moment, by: Edge, call: Called?, asked: Asked, naming: Naming? = null) :
         this(number, kind, source, camera, End(at, by, call), End(), 1, arrayListOf(Part(asked, call)), listOfNotNull(naming).toCollection(ArrayList(1))) {
         if (call != null) naming?.beganIn(call)
+        if (naming == null) recordedOver.addUnread()
     }
 
     /**
@@ -196,6 +197,9 @@ internal class HeldUse private constructor(
 
         /** One was left out. */
         private var silent = false
+
+        /** One began with the mode off: a name for the others is none for the whole. */
+        fun addUnread() = listOf(all, away).forEach { it.add(null as Recorded?) }
 
         fun add(one: Naming) {
             all.add(one.now)

@@ -107,6 +107,29 @@ class RecordedDaysTest {
         }
     }
 
+    /** The yes, or the permission, comes or goes while a recorder writes its pieces: what was not read is no part of the answer for the whole. */
+    @Test
+    fun aPieceFromBeforeTheYesIsNotNamedByALaterOne() {
+        for (sdk in versions) for (read in listOf(listOf(false, true), listOf(true, false), listOf(false, true, true), listOf(true, false, true), listOf(false, false))) {
+            val phone = bench(sdk)
+            // What was not read may have been another app's, and the log joins the two all the same.
+            val record = BenchRecord(phone) { if (read[it as Int]) "app1" else "app2" }
+            phone.pass(minute)
+            for ((i, on) in read.withIndex()) {
+                phone.namedNow = phone.namedNow.copy(record = on)
+                record.recordings(listOf(sound(i)))
+                phone.pass(20 * minute)
+                record.recordings(emptyList())
+                phone.pass(300)
+            }
+            phone.pass(minute)
+            val told = word(phone.now().uses.single())
+            // On Android 10 the record has the app of just before as well.
+            if (sdk < RecordPhone.WHOLE_LIST && true in read) assertTrue("$sdk, $read: $told", told == "PART app1" || told == "SEVERAL app1 app2")
+            else assertEquals("$sdk, $read", if (true in read) "PART app1" else "-", told)
+        }
+    }
+
     /**
      * The audit's case: X records for two hours, having begun just after another app's recording ended, so that its opening does not name it; in the
      * middle a call, whose own screen records. An hour after the call X's card says what it says on the day without it; on Android 10, where the record alone
