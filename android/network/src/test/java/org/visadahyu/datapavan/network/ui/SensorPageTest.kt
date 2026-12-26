@@ -894,6 +894,34 @@ class SensorPageTest {
         }
     }
 
+    /** Several apps of a maker's under one UID: Android can have the use of one under the name of another, and each card with a name says so. */
+    @Test
+    fun anAppThatSharesItsIdentityIsNotAlone() {
+        val other = "org.example.sibling"
+        val phone = SensorUses.Phone(phone.apps + (recorder to phone.apps.getValue(recorder).copy(shares = listOf(other))), phone.cameras, phone.now, phone.zone)
+        val says = "It can also be another app of the same maker that shares its identity: $other."
+        val one = events(app(recorder, Reason.ACCESSIBILITY))
+        fun page(now: SensorSnapshot) = read(view(now).copy(phone = phone), microphone)
+        for (answer in listOf(Recorded.Answer.ONE, Recorded.Answer.PART, Recorded.Answer.BESIDE)) assertEquals("$answer", 1, page(log(recorded(answer, recorder))).count { it == says })
+        assertEquals(1, page(log(beside = listOf(SeenBeside(SensorKind.MICROPHONE, one, recorded = true)))).count { it == says })
+        assertEquals("not where it is told already", 0, page(log(recorded(Recorded.Answer.SEVERAL, recorder, other))).count { it == says })
+        for (none in listOf(log(recorded(Recorded.Answer.ONE, helper)), log(recorded(Recorded.Answer.UNSETTLED)), log(beside = listOf(SeenBeside(SensorKind.MICROPHONE, one))))) assertEquals(0, page(none).count { it == says })
+    }
+
+    /** Once the record is not read any more, the names it gave stay on their uses, and no line above them says that Datapavan cannot tell. */
+    @Test
+    fun namesThatStayAreNotDenied() {
+        val named = recorded(Recorded.Answer.ONE, recorder)
+        val one = events(app(recorder, Reason.ACCESSIBILITY))
+        for (now in listOf(log(named), log(beside = listOf(SeenBeside(SensorKind.MICROPHONE, one, recorded = true))))) for (sdk in listOf(30, 34)) {
+            val page = read(view(now, sdk = sdk), microphone)
+            assertTrue("$page", page.none { it.startsWith("Android does not tell Datapavan which app it was.") || "Datapavan cannot. The list" in it })
+            assertEquals("and how the record can be read again", 1, page.count { "one step with a computer" in it })
+            assertTrue("of the other sensor as ever", read(view(now, sdk = sdk), cameras).any { it.startsWith("Android does not tell Datapavan which app it was.") })
+        }
+        assertTrue(read(view(log(recorded(Recorded.Answer.UNSETTLED))), microphone).any { it.startsWith("Android does not tell Datapavan which app it was.") })
+    }
+
     /** How often the two agree goes by the cards on the page alone, and is said only where there is one to tell. */
     @Test
     fun howOftenTheTwoAgree() {

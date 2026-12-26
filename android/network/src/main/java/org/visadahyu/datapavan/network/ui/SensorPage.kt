@@ -125,9 +125,11 @@ internal fun sensorPage(view: SensorsView, asked: SensorsAsked, open: Boolean): 
     line(R.string.sensor_safety)
     line(R.string.sensor_safety_other_ways)
     add(Part.Button(Press.BACK, Say(R.string.history_back)))
-    if (view.sdk >= Build.VERSION_CODES.S) line(if (view.record) R.string.sensor_recorded_android_list else R.string.sensor_android_list) else line(R.string.sensor_android_no_list, android)
+    // Names that were learned stay on their uses once the record is not read any more: then too the page does not say that Datapavan cannot tell.
+    val named = view.record || SensorUses.named(view.now?.takeIf { asked.day == null }, view.day?.records.orEmpty().takeIf { asked.day != null }, asked.kind)
+    if (view.sdk >= Build.VERSION_CODES.S) line(if (named) R.string.sensor_recorded_android_list else R.string.sensor_android_list) else line(R.string.sensor_android_no_list, android)
     add(Part.Button(Press.PRIVACY, Say(R.string.sensor_open_privacy)))
-    line(if (view.record) R.string.sensor_recorded_which else R.string.sensor_which_app)
+    line(if (named) R.string.sensor_recorded_which else R.string.sensor_which_app)
     if (!view.record) line(R.string.sensor_recorded_offer)
     line(if (microphone) R.string.sensor_not_on_screen_microphone else R.string.sensor_not_on_screen_camera)
     line(if (microphone) R.string.sensor_sent_microphone else R.string.sensor_sent_camera)

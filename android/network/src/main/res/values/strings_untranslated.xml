@@ -337,6 +337,8 @@
     <string name="sensor_recorded_silent">Android gave this recording silence, so its record cannot tell whose it was.</string>
     <string name="sensor_recorded_unsettled">Android\'s record does not settle which app it was.</string>
     <string name="sensor_recorded_later">Android\'s record may name the app once this use is over.</string>
+    <!-- %1$s: a package's name. As last_shared in the audit. -->
+    <string name="sensor_recorded_shared">It can also be another app of the same maker that shares its identity: %1$s.</string>
     <string name="sensor_recorded_not_listed">Datapavan\'s own list, below, does not have this app.</string>
     <string name="sensor_recorded_not_all_listed">Datapavan\'s own list, below, does not have all of these apps.</string>
     <string name="sensor_own_list">Datapavan\'s own list, made without that record. These apps were active then:</string>
