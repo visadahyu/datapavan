@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: CC0-1.0
+# Which policy files are read, written by hand from sigsum-go's doc/policy.md and the project's own rules (ADR 0062, 3).
+# "tools" says where sigsum-verify takes what the engine refuses on purpose, and why:
+#   two-witnesses  the project asks that no policy be met by fewer than two
+#   limit          the text's own "implementation limits"
+#   line, number   sigsum-go reads lines and numbers with its library's readers, which take more than its text allows
+#   weak-key       a key of small order, or in a second form: sigsum-go checks none
+# policy	verdict	tools	what it rests on
+test	READ	-	one log, two of three witnesses: what debug builds trust
+nested	READ	-	groups of groups, each named above its use
+all	READ	-	"all" is as many as there are
+written-freely	READ	-	spaces and tabs in any number, comments, hex in either case, names as opaque bytes, a line after the quorum
+no-address	READ	-	an address is not needed offline
+two-logs	READ	-	any listed log is accepted
+log-is-a-witness	READ	-	one key may be both
+32-of-each	READ	-	"at least up to 32 logs, 32 witnesses, and 32 groups"
+sigsum-go	READ	-	sigsum-go's test, with a second witness
+33-logs	REFUSED	limit	over the limit the text allows a reader
+33-witnesses	REFUSED	limit	the same
+33-groups	REFUSED	limit	the same
+too-long	REFUSED	limit	over 16,384 bytes
+crlf	REFUSED	line	CR is no allowed octet; Go strips it unseen
+no-last-line-end	REFUSED	line	each line ends in LF; Go takes a last one without
+threshold-02	REFUSED	number	no leading zero
+threshold-plus	REFUSED	number	no sign
+threshold-0	REFUSED	-	at least one
+threshold-4	REFUSED	-	at most as many as there are
+threshold-word	REFUSED	-	a number, any or all
+quorum-none	REFUSED	two-witnesses	no witness is asked for
+quorum-one	REFUSED	two-witnesses	one witness is enough
+quorum-any	REFUSED	two-witnesses	the same, through a group
+quorum-one-through-groups	REFUSED	two-witnesses	the same, through one group of two
+no-quorum	REFUSED	-	exactly one quorum line
+two-quorums	REFUSED	-	exactly one
+quorum-before	REFUSED	-	a name is defined before its use
+log-twice	REFUSED	-	no log twice
+witness-twice	REFUSED	-	no witness key twice
+name-twice	REFUSED	-	no name twice
+name-of-group-twice	REFUSED	-	witnesses and groups share their names
+name-none	REFUSED	-	"none" is taken
+member-twice	REFUSED	-	a member at most once
+member-of-two	REFUSED	-	in one group alone
+member-unknown	REFUSED	-	a name that is defined
+member-later	REFUSED	-	and above its use
+member-none	REFUSED	-	"none" is no member
+vkey	REFUSED	-	keys in raw hex alone (v1.0.0)
+control-character	REFUSED	-	tab and LF alone
+delete-character	REFUSED	-	0x7F is none
+word-unknown	REFUSED	-	four words
+word-too-many	REFUSED	-	one name
+key-short	REFUSED	-	31 bytes
+key-small-order	REFUSED	weak-key	a key anyone can sign for
+key-not-canonical	REFUSED	weak-key	a point has one form
+empty	REFUSED	-	no quorum

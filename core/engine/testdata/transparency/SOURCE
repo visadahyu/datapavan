@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: CC0-1.0
+made-by: scripts/sigsum_ref.py --vectors, but for the .tsv files, written by hand, and proofs/sigsum-go.proof
+keys: public and thrown away, scripts/testdata/public-record-test.tsv
+sigsum-go.proof: the test proof of pkg/proof/proof_test.go in sigsum-go v1.0.0, https://git.glasklar.is/sigsum/core/sigsum-go
+sigsum-go.proof-licence: BSD-2-Clause, "Copyright (c) 2021, The Sigsum Project Authors", LICENSES/BSD-2-Clause-sigsum-go.txt

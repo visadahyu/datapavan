@@ -122,6 +122,10 @@ data_gates() {
     # A rotated release's lineage as verify-signed.py reads it (ADR 0049, decision 3): apksigner's own output, each
     # capability and the old signer's row checked, with each fault planted.
     python3 -I "$ROOT/scripts/verify-signed.py" --self-test || failed=1
+    # The proofs of the public record (ADR 0062): a second reading in Python with OpenSSL, apart from the engine's, gives
+    # the verdict that the tables hold for every vector; and two tools of others, asked before, agree with the tables.
+    python3 -I "$ROOT/scripts/sigsum_ref.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/proof-verdicts.py" --recorded || failed=1
     # The split backup of the signing keys (ADR 0049, decision 4): fixed vectors and round trips of key-shares.mjs, with
     # the vendored library it pins. Node is the one the offline system carries too (Debian's nodejs).
     if command -v node >/dev/null; then

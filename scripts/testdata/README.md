@@ -26,3 +26,8 @@ hardware, with the MAD of the runs, the commit, the image's fingerprint, the emu
 release check fails when the footprint rises over its row by max(10 %, 3 × MAD); PSS is reported against its row and
 never gated. On another image, emulator or device the rows are not compared, and the check says so. It moves only in a
 commit that says why.
+
+`public-record-test.tsv` holds the **public, thrown-away keys of a made-up log** in the form of Sigsum's, with its witnesses
+and submitters (ADR 0062), seeds included on purpose, and `policy-datapavan-test.txt` the policy that names them. Debug
+builds trust both, so that proofs can be made and checked with no network (`scripts/sigsum_ref.py --prove`); release builds
+never do. `scripts/sigsum_ref.py --vectors` writes the policy and the vectors of `core/engine/testdata/transparency`.

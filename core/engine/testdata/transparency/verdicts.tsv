@@ -1,0 +1,193 @@
+# SPDX-License-Identifier: CC0-1.0
+# What two tools of others answer for each vector (scripts/proof-verdicts.py --write). Not written by hand.
+# sigsum-verify (sigsum-go module) 1.0.0-4
+# sigsum-c-verify (sigsum-c) 1.1.0
+# kind	vector and what was asked	its SHA-256	sigsum-verify	sigsum-c-verify
+proof	tree-1-0 test this.bin 1	fd25939a0aaea81517810b22d89db909fbd8e6af294b53ad5c8adf40f70d7f43	yes	yes
+proof	tree-2-0 test this.bin 1	ce8316ca463932228d9466221d5b620e1285bb2ca015b153ad1e37d65db93945	yes	yes
+proof	tree-2-1 test this.bin 1	103e9d91130c8e5d0621f9ebb4299528825b93cd1eb6ad88b1aaf6a676f23307	yes	yes
+proof	tree-3-0 test this.bin 1	cd2083fe4cde58e4e459627fa8d63245e0c07d67dfd0360ec0d3b9f912b9aa32	yes	yes
+proof	tree-3-1 test this.bin 1	e1d2b114f1cb68323ba4709d84192a6d760f0bc79ac55071a7191b543c7bc7fd	yes	yes
+proof	tree-3-2 test this.bin 1	c20914b948c9648009cce4d9fa0de5591a87b0c960bb1bd4004cbaf1f2e463a3	yes	yes
+proof	tree-4-0 test this.bin 1	174a0bd31472b21b921d091cbe53a9fc4173e4ed71162becae6392bc655469c5	yes	yes
+proof	tree-4-2 test this.bin 1	24572d182e137b08390df8dd4ee3c96ac760ef3a4ebdb92a8a91a516976eb8f5	yes	yes
+proof	tree-4-3 test this.bin 1	7a4b8016d4d655fc7364228f83d0e1d392a403b166a117c35d6ee6d53d2af0f0	yes	yes
+proof	tree-5-0 test this.bin 1	a9fd57e314a6611a247611ad2b9533c7dcf80757900c81413213600fbce61b5b	yes	yes
+proof	tree-5-2 test this.bin 1	9d6bd24d9d5b64b111615448df4a912dd6e46a91d402b664257c2281c2451c95	yes	yes
+proof	tree-5-4 test this.bin 1	aed17e9f5147900acde0317c56505c0a689e2c13db19f8f1180edd5a2cdcef40	yes	yes
+proof	tree-7-0 test this.bin 1	dbe2ac1447016a296ae278a3a1191be0f2e9a575a26ac5970c172813cdd501bd	yes	yes
+proof	tree-7-3 test this.bin 1	9945f6401f1db3e3507956c89a209fdac45a859fd5642cd3fafb4360a1d6dd2d	yes	yes
+proof	tree-7-6 test this.bin 1	5285066ba8fb9599f678aa93076479a0c2a1ae81e80c490f80a243fe0eefd1e8	yes	yes
+proof	tree-8-0 test this.bin 1	a35f4bde4e17b4f6c67b5b9bcc717e53cebdc5c2bdb4fb2256caa906566a5cb0	yes	yes
+proof	tree-8-4 test this.bin 1	12128a55120f09fb52dedeeb7a49873138014ce93e7fbc84697961c81b0af118	yes	yes
+proof	tree-8-7 test this.bin 1	d516d75073d8cdd2e024d7ad3ab625081d49d704837c9dd9c01dd0b0c92105ed	yes	yes
+proof	tree-9-0 test this.bin 1	1c789bdae25e3da4c15532d48a0704ecb749247c653262e9461bd84558e25297	yes	yes
+proof	tree-9-4 test this.bin 1	5db9b858b7c53059b21beec50ec9b847e66b8df856d57cf02eb17476cc46e017	yes	yes
+proof	tree-9-8 test this.bin 1	860aba6ddb1c0a76b5090908b3db1cb8dc5314498d0d2405c98e323b68feba3a	yes	yes
+proof	tree-15-0 test this.bin 1	94979a454308ada29ac701a02d2b6ed9e303109160327c2d58177ca40f05dcba	yes	yes
+proof	tree-15-7 test this.bin 1	097139b72e93e3155a3d83e3f832865e145999e102249af132e2c115ea4ef3e2	yes	yes
+proof	tree-15-14 test this.bin 1	34043d011a3e6bfb0bab5cb9fc056cbd85fd0ca9e0df4bad186efd30d6375833	yes	yes
+proof	tree-16-0 test this.bin 1	32ddf242a11b2a94c3782205a9443c4e0915f0f1694dd445b1f304a10a4eb153	yes	yes
+proof	tree-16-8 test this.bin 1	2cf8a35e3cafce2ae15a16eed11f3ed5e8d18d405a066b346bcc3dee53aeeb92	yes	yes
+proof	tree-16-15 test this.bin 1	12047819f2155ac886020ab602a5799c7194c9992ca9fca824e100da1b46b3bb	yes	yes
+proof	tree-17-0 test this.bin 1	ba8856159f45cdb00e5a2dcf3e4483c76a09c9930ebf308c9184a8d176b3e69e	yes	yes
+proof	tree-17-8 test this.bin 1	31419308656b8d325a7680eb3d754216290e33ee43f0e1e94f5cb6b9abbd1fde	yes	yes
+proof	tree-17-16 test this.bin 1	fe2ab5c2df93bc84eee2461d2d7ebea6a4df3e38c1b6a71509295904e7bf287f	yes	yes
+proof	tree-127-0 test this.bin 1	2f1231a50aeea711441ab9615c7ed5464f45a0d491ed0417586230b04ef8a96d	yes	yes
+proof	tree-127-63 test this.bin 1	b13cfbb641ec19380b85bbba0105b531023985902d2eff93fcac47405348bf11	yes	yes
+proof	tree-127-126 test this.bin 1	414da14eb71083215bffa21e5f75e974c3a9b7138eaf0097a66e1eacb0d03d5f	yes	yes
+proof	tree-128-0 test this.bin 1	51f31d46f1c6e4e82fd31e4fbb7325c84307a65a97dece6b683c0080939585a8	yes	yes
+proof	tree-128-64 test this.bin 1	0d779bc51c1184aad48f22ac167926d8b767152d07ec94978e1dde452370219f	yes	yes
+proof	tree-128-127 test this.bin 1	11216ccf6b609c21f6e55b52036b6b23254ebd8c227632fb064c4f84e72ecf27	yes	yes
+proof	tree-129-0 test this.bin 1	058119dcb24a8b3d7172ff4140c704002db79e1587b33519ad976b92fba2ea3b	yes	yes
+proof	tree-129-64 test this.bin 1	082494469e3a3748f57b8cce3ab0994acd55db999f7273365532920806040ace	yes	yes
+proof	tree-129-128 test this.bin 1	9baf0253696a67d464e90a4d4eeec4fc0da3afa476b031b78560055467c3da20	yes	yes
+proof	tree-2-to-32 test this.bin 1	fe98091a7ebfdc1b3251ae122b4a30cc95746e01082a7e2fdd08787236bd3a78	yes	yes
+proof	tree-2-to-62 test this.bin 1	75802ddcce089a291075f8c10d04c4a32aa5d897231c8aea293c702db30af7d5	yes	yes
+proof	tree-2-to-63 test this.bin 1	8d80968edb38fabb37c2b8cf0d215ba9a52b884fbc3da74226f86f451fa1542a	yes	yes
+proof	tree-2-to-63-last test this.bin 1	7be51acdfbfc2d889e56a88713c40f14232c229d60037e779cbefa7edf9db9c8	yes	yes
+proof	tree-5-2 test other.bin 1	9d6bd24d9d5b64b111615448df4a912dd6e46a91d402b664257c2281c2451c95	no	no
+proof	tree-5-2 test other.bin,pack.bin,this.bin 1	9d6bd24d9d5b64b111615448df4a912dd6e46a91d402b664257c2281c2451c95	yes	yes
+proof	for-other test this.bin,other.bin 1	522cba7de25ac78023cf406042ba9a8834272e13f3c83821b5296fff12bd7ed0	yes	yes
+proof	for-pack test pack.bin 1	9dd0f5ec8ee4cb47c8c7afcddb5c4f14d2e426d55aa92eef70b0a364e702f4ea	yes	yes
+proof	by-another-key test this.bin 1	571b82eaa4f193dc670eb2be0a55a4a61b87d9e0f66f591b40c86c021e95ba82	no	no
+proof	by-another-key test this.bin 2	571b82eaa4f193dc670eb2be0a55a4a61b87d9e0f66f591b40c86c021e95ba82	yes	yes
+proof	by-another-key-as-ours test this.bin 1	3fb0d260677c16fd0cdfd4bcbc5e93882710aea0d3b27194b4d7e4d9026eb618	no	no
+proof	in-another-log test this.bin 1	e16b1e582b34de8a37e6c5a08446fcfbbd2124c41d806166b064a9279fc0c98d	no	no
+proof	in-another-log test,two-logs this.bin 1	e16b1e582b34de8a37e6c5a08446fcfbbd2124c41d806166b064a9279fc0c98d	yes	yes
+proof	tree-5-2 two-logs,test this.bin 1	9d6bd24d9d5b64b111615448df4a912dd6e46a91d402b664257c2281c2451c95	yes	yes
+proof	seen-nested-half nested,test this.bin 1	a47458508d41fa396d097d6123e1735f58e14d07b65b6b04cdc40ea7768e42fe	yes	yes
+proof	seen-nested-half nested this.bin 1	a47458508d41fa396d097d6123e1735f58e14d07b65b6b04cdc40ea7768e42fe	no	no
+proof	seen-three test this.bin 1	96999a46898a00de50ebf6f2c961b9785b1c86edbf5e8c31a5e365c2f3c72e0a	yes	yes
+proof	seen-three all this.bin 1	96999a46898a00de50ebf6f2c961b9785b1c86edbf5e8c31a5e365c2f3c72e0a	yes	yes
+proof	seen-same-time test this.bin 1	a47458508d41fa396d097d6123e1735f58e14d07b65b6b04cdc40ea7768e42fe	yes	yes
+proof	seen-nested nested this.bin 1	458ea2653f85e585bb1c2088f62803ee97c95a4bac85f0b3d7b963ed7c3f7005	yes	yes
+proof	seen-one test this.bin 1	8ad91903c26f0aadbff8750b59862a7eaf97c13b12fccaa7b38cb69496b7bd40	no	no
+proof	seen-none test this.bin 1	5eb55fb6bd96379c406a8534934983ccb082498faab19f7a50c19cf72652eaf1	no	no
+proof	seen-by-strangers test this.bin 1	27edd413c222711cdf14663c848ca318591a731a9e78a873c392ed286d19cc27	no	no
+proof	seen-with-strangers test this.bin 1	85b18b38196e30c1f1b11c623f4ce93057bb0db3b8269d3fa21e930651c0a677	yes	yes
+proof	seen-by-all test this.bin 1	446885ec4a210a69b701f3d12207308484b8c0a467575ce616cb2576bcbe9ba7	yes	yes
+proof	seen-one-not-valid test this.bin 1	ae3748ce647775918c5618560d8c373409a125641f8309f9254950e9c4344418	yes	yes
+proof	seen-one-not-valid all this.bin 1	ae3748ce647775918c5618560d8c373409a125641f8309f9254950e9c4344418	no	no
+proof	seen-64 test this.bin 1	177dfad447591f6cdc1a61125eba87100b69216923fdb1d9648f19bee5d93f39	yes	no
+proof	seen-65 test this.bin 1	c43833a9843407fae189a4abfa6fc4eaf8642bf3a8b5641368f61271812922a7	yes	no
+proof	seen-early test this.bin 1	03d4bbd22ad08f1f2aa58ca919208110e512c37e56cca3c4e0ff2eeb290578e8	yes	yes
+proof	seen-no-date test this.bin 1	d8f9558ad139e91ada516a1fec8f2acd6c0fd54c825f8a27dd77801c94f58b2b	yes	yes
+proof	seen-first-second test this.bin 1	c89d9beec3f5119705f202f2f711a27b1821cdc47acb791d5900cef1de092dcd	yes	yes
+proof	seen-last-second test this.bin 1	5e7db8400d3a7725edbb66a65f4681da44c467fc73ffa3d57c3072b50ba5e00e	yes	yes
+proof	seen-after-the-last test this.bin 1	4e81ad2377c53e87bafaacf47f303bd8f841b8450412537bb29af88c25fcad7d	yes	yes
+proof	seen-far-off test this.bin 1	cd0b4ef580119507c17cd97fa87228fc6a09dbff9f566e59ad8b37008635bdfe	yes	yes
+proof	tree-5-2 test@1798000100 this.bin 1	9d6bd24d9d5b64b111615448df4a912dd6e46a91d402b664257c2281c2451c95	yes	yes
+proof	tree-5-2 test@1798000099 this.bin 1	9d6bd24d9d5b64b111615448df4a912dd6e46a91d402b664257c2281c2451c95	yes	yes
+proof	seen-no-date test@1798000100 this.bin 1	d8f9558ad139e91ada516a1fec8f2acd6c0fd54c825f8a27dd77801c94f58b2b	yes	yes
+proof	tree-5-2 test@1798000099,two-logs this.bin 1	9d6bd24d9d5b64b111615448df4a912dd6e46a91d402b664257c2281c2451c95	yes	yes
+proof	seen-one test@1797999999 this.bin 1	8ad91903c26f0aadbff8750b59862a7eaf97c13b12fccaa7b38cb69496b7bd40	no	no
+proof	byte-version test this.bin 1	77886b14ff4a680daa704b51d4cf4ca0b09e661e1a763f34b3b44a829abb41a6	no	no
+proof	byte-log test this.bin 1	2abcc3b1194c175108cde6daf4c1cca9c17da847d8433df60add9397950ac855	no	no
+proof	byte-key test this.bin 1	703a4a390be83dabff796297da6e519c44636648e8abbe5276280489dbb432ca	no	no
+proof	byte-leaf-signature test this.bin 1	9e903b0ce16b0e053d44b722f0da9e2c65308fb5870a2343054c54ce692f784b	no	no
+proof	byte-size test this.bin 1	6d4fc22e530667f5fe4d1982133e3a6b720a87f62641fbcd80dfefbde9102d69	no	no
+proof	byte-root test this.bin 1	f4bda6dfbc6edfadee6b82d082d5a66c13107c79c2dc092e7977cb4c700421bb	no	no
+proof	byte-signature test this.bin 1	a9f8e8d005b0ceedf4086a1e97a4f9d9509a5bda2e77151e9aabc8aeab20edbf	no	no
+proof	byte-witness test this.bin 1	325f7f9d9735d5a569cf0c2ea7ae84394aca0f03fbc4fe007bfac36a829ef09a	no	no
+proof	byte-time test this.bin 1	ccf7f9bd3c7d26313d334bfe3dbaef660c7131f252ebec172cb5adb2d938075e	no	no
+proof	byte-cosignature test this.bin 1	50aa576e8263a564b1429883a386293a304212e3e8ec0d2be07e68de00582d5a	no	no
+proof	byte-index test this.bin 1	0534c47fdf5348506c1be34c5713b4b404fd9c9d077970052d63cce7f5b0404e	no	no
+proof	byte-node test this.bin 1	df3519b4ade3665bb36015487121372640ef332554ad84ac69c5ec90ef92fd5a	no	no
+proof	byte-last test this.bin 1	c42da399b45fb7dc1b7bef69f2182aa04bc68e7ff5c32723ba1546ad56b84d1d	no	no
+proof	moved-leaf test this.bin 1	d6b905f18ce20df8316aeb58733eab17eec27a9cfc77244693b09635440aaf66	no	no
+proof	moved-log test this.bin 1	f622f14a0f5a926af6670055611bcff4f2b02abea7c725882714b7abb888ad6d	no	no
+proof	moved-witness test this.bin 1	c59fc52b36a48410f907e8661743f76360221ae00b3f3031036fd4f93a8a1948	no	no
+proof	path-cut test this.bin 1	db561c4600c8099901f92c2552e7c206f007bb75ae5a78676bcacc3a30caa460	no	no
+proof	path-longer test this.bin 1	5181650258eeef9a1f1999d9f306e9ec18c899458f2ebf7bac2528390090625e	no	no
+proof	path-reordered test this.bin 1	b927cc5169716f6fb423c5d6f44f95fbe2e1381342d3b08abe14f74188790a30	no	no
+proof	path-index-is-size test this.bin 1	b1a4b284868bc525adb6b6f0dd34e0616a1989fdfe0908e7bc6048171d1dbaf3	no	no
+proof	path-64 test this.bin 1	6306cef009f43fedc4b0a141cc77530bfc4244938a1e519446d691ae3187173f	no	no
+proof	path-none test this.bin 1	d003fbcf745d412b7fd29f015ad0de924ba50d81c01651bb153f7c2dcf5dd902	no	no
+proof	one-with-path test this.bin 1	fd82a0043b0dce63c8c057e7b899555c2fd498e44ccd7295300f11f149f8dcfb	no	no
+proof	one-with-empty-line test this.bin 1	5818752eb9c82eae59782b1f231d7a5da63123217c6db8320e0510f5fecd7fad	no	yes
+proof	two-without-path test this.bin 1	913a884d9e64d3a5e32ed6eff788ecbfb02e1db447499e05a1d58412e4670224	no	no
+proof	size-0 test this.bin 1	f451f1fa2f8eb380207c3f5b467c457e6e903a136d3b0af1b0576cb3b9e79d72	no	no
+proof	upper-hex test this.bin 1	2f5eeec962bba0c7d3840b623930582dbbe40a300b6547f7101ef308c2f7f0c3	yes	yes
+proof	twice-witness test this.bin 1	d03dca2e6300ff9115989edfcbc5911104d08ea6db19e1f2fa381d1551eff3aa	no	no
+proof	twice-stranger test this.bin 1	e72320d63d16d494dda1f486be4624fa6947a9370108c2f7abe1c01161365361	no	no
+proof	twice-leaf test this.bin 1	e52b2f4de8eb6a36697485dd91018687c68f0a3315b8c1e2d33a167a7aad2ee0	no	no
+proof	order-of-lines test this.bin 1	c9764d1eb6aa723c7eb050708c1a57a61e5cf19b2ec69cfe46a58d8f48132539	no	no
+proof	no-leaf test this.bin 1	39c6af8b74454d2ddf9ccd0abd84bed44ad0e6efa540a89f0bed334d408eff2a	no	no
+proof	no-empty-line test this.bin 1	9274ff3d2ff5d4c4506d0889966ee11ecc16a8e9009221cd2e5e213904e5ce7d	no	no
+proof	two-empty-lines test this.bin 1	702772800c04c5e5bbb549ba8097e70b6114dc53b7d9ed80dcbef51bc6a12668	no	no
+proof	crlf test this.bin 1	dcdacd56deb34219116dcf29b15271a22cc45981d5d04699bad05eaa848f629b	no	no
+proof	cr-once test this.bin 1	0b0e4354b6c1551ef6309dbb631dbdf19e4627ade5effcfbf8d67eeb170955ac	no	no
+proof	no-last-line-end test this.bin 1	b1bfba153afa4c84f5fa2162c156a753d5d0e68cad7fcd07b62f0f838fb31f98	no	no
+proof	line-after test this.bin 1	92c0b5bdb98fa53f781030a9f9c30ab8150ad3537b6ec845dcbc83b8fe4d0e6f	no	no
+proof	text-after test this.bin 1	bca61914488f5434f52be7bbff635dada3eb50660b67166e5bf688851a551905	no	no
+proof	mark-before test this.bin 1	14ee2b07565766e9817fd4abd483d47e990576c84840f002255c6479fd9e6a16	no	no
+proof	space-before test this.bin 1	85272ca37af32346bd17a402bf9b2a72bd727df8d04c0b757f43860c023ce496	no	no
+proof	space-after test this.bin 1	7638c4acd423b8aa3b46eff211924cbd959d857f3aefb539b39ec3f6b139ca00	no	no
+proof	space-twice test this.bin 1	d4c11b212724a80269a7faeee4823cf4694eab0686da02ca14c4ae15ac478c76	no	no
+proof	tab-between test this.bin 1	e9c42f8cfd9a4b50da7350d6c2a16a64e0fac29b73d68f3203bae13d67974671	no	no
+proof	zero-byte test this.bin 1	712f260b238f464e9dc3ac6dd854b55265e264b9d1706b6d178937c5fe1800e2	no	no
+proof	number-zero-first test this.bin 1	b6c78b3448c39a57258e8bc3f017f3d4dda19edac9eff5575856ca5abd7af99e	no	no
+proof	number-index-zero-first test this.bin 1	171b2e24387ba483f5e29222f392e5abd24ceeb92ee28e58d809f5d9f33d8954	no	no
+proof	number-time-zero-first test this.bin 1	9488f10a932534754c6dc5dbfc43705bfe8a0383a2c0f491cbf0bb960fa194f6	no	no
+proof	number-plus test this.bin 1	81a7587dfb75d8c1bb0e3683c6e7469053384035564522b2b3679fa9055d27af	no	no
+proof	number-empty test this.bin 1	7c0eb37ccb7e489c3f701867c2b779aa54db5e69820088f2839a3304894624f0	no	no
+proof	number-2-to-63 test this.bin 1	9b48677786b2deafb51d520b277d3667580fb2528f4b32f60af01a8e9b48c97b	no	no
+proof	number-2-to-64-and-5 test this.bin 1	fb2b21b7ab913918ee7a89019fad4f8edd6ae90aa39ec50cb001d6dda5161746	no	no
+proof	number-time-2-to-63 test this.bin 1	3bf96c67b237843f5851e7c06253be91b3af191732301d5e5a5697b0d614e764	no	no
+proof	hex-short test this.bin 1	dbb05e4a8f4cb1c92f4924bb85ee508d2d219755731c4d924f5c72be12433b54	no	no
+proof	hex-long test this.bin 1	db7849ed593c80b8c5bf932bd9ff598eb2419d9b2463613c8c23d59e51e99287	no	no
+proof	hex-letter test this.bin 1	63e8fd839b86bea553d2c4cd4ea939769a7c5f543e76ddd690d0bfc2e3adf131	no	no
+proof	hex-short-signature test this.bin 1	0973c291e77194e9c6fa4c72db711c9e6bffa6cfde75b8d5a1de0ebb2c3915b0	no	no
+proof	empty test this.bin 1	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	no	no
+proof	version-03 test this.bin 1	c8f3ae2c08059cb63682deac684dfd1f68faced1b9fab610d22fbee7f96ad4bd	no	no
+proof	version-3 test this.bin 1	30695b10051e5ec75f7b78964e9f9021e13cc30ffd1d8f50f9cf5528cd2f1f90	no	no
+proof	other-form test this.bin 1	a860eec95675fa23e17b68573410b58050f886b6df0ba5966cb420554067b9f8	no	no
+proof	too-long test this.bin 1	5d1e97efbdb94322ab9d5d5c44491d0195f053a658d92574c359a5315f8ec457	yes	no
+proof	sigsum-go sigsum-go 2020202020202020202020202020202020202020202020202020666f6f2d340a 1	7f2eaeacb8e6afb24944802ca17c545901e3e2f0246d6c76147ca5f31525adb6	no	no
+policy	test	1bf2cafb963d54027f7f9a9cba4ac19616ef49395d4b637a6a9ea11fa6222de8	yes	yes
+policy	nested	23baeefc5b60adb5feca805f50431360585721d4ed779ad696b5d6801f16efc4	yes	yes
+policy	all	5754bf361b613608518bfd66dafb0573c5d899d13235c168570896a9b2477466	yes	yes
+policy	written-freely	733270d5364b086e775111b11abd434305915e0f48091b61bb5e895bed675b8f	yes	yes
+policy	no-address	7b4fdd86aa2dd79f91a37097f4faac6f22a92d9bb0fa0eecaaef740595582661	yes	yes
+policy	two-logs	96edf377225ea6b2017096f3d130b6fe360a79cf854aa15cf316d2b15a5a991c	yes	yes
+policy	log-is-a-witness	5c501e1d0b1584ac9b1573778c8f448ed5088bef3ee88e7ff41e9caf98e1288d	yes	yes
+policy	32-of-each	3e758e53df50d8266b84ad52caa618595a225eb646843dc69596df0541cc75f0	yes	yes
+policy	sigsum-go	fcc10c46be4c65b63185aa44690db0dd06528a4d4434134f624e329eaa2a795c	no	no
+policy	33-logs	1183e9efcb923f16d8bf4f0692a51e83bc2a46f0696a93794e1ab8dc7981a5a3	yes	yes
+policy	33-witnesses	056509d1603761f041df8e4e6dd08f795117ad2e905e4786b1cf0b2108752436	yes	yes
+policy	33-groups	eea334dfe7abe658ef1fcd1baff9265673089df68b1bc7f7f44933bfdb53b233	yes	yes
+policy	too-long	72f7f579ce8f45f698184184c3f3ffd1b15449cf7588895a8a6b8a69649e6977	yes	no
+policy	crlf	113d076f1a8d28c6256c7f30a20a4c0a4b9042efaea2a6d7b44e2ca698d2eaf1	yes	no
+policy	no-last-line-end	5549ca6b8d5ed78c674a187648f6c6d336a3889c6c62f2d7fbaa5de2fc142434	yes	yes
+policy	threshold-02	41a808656c3f85ad68a9d8f654d729053ca19d782c972d56f5b9f11ff721e488	yes	no
+policy	threshold-plus	5ad4f468b38b1d271db026aad9d397113663bdbab60e04c82df75d4a0b87c3d3	yes	no
+policy	threshold-0	0ca4783b2b287116efbb52c0d76e96c7222d52eab8735ea44d506863720e7531	no	no
+policy	threshold-4	f08efae7d0533ad93b4a732e31fd75d6cdb67e9b033fe671eb6191bd39013139	no	no
+policy	threshold-word	e3ae81fd3698936eb9dc12048f81b431750b61c740a49abed734931f18e4494a	no	no
+policy	quorum-none	fbc94c0abd0682e02aefeceaecf37f2ca7d3bfe8ae3a425c072152079c785065	yes	yes
+policy	quorum-one	419a859b59cdd208b1a75dbfb3af87c57bce882e34660d69853db44b136705cd	yes	yes
+policy	quorum-any	3e308682cfb1e67beae16e834c7316b7453d10c50551d38aabe5e473c8d68870	yes	yes
+policy	quorum-one-through-groups	23b9ddff0f6b5f7d65c7dcacac30ea34dd8b45e6f3d06315a830a6aee281bdf3	yes	yes
+policy	no-quorum	bf8cb0941669ac39803764484ec769410d4bfb3cc890bfb571a7d38513b55f73	no	no
+policy	two-quorums	4b29a32e5dbb85b0d4229233b076b68011c6cf569196be0868785f05abc1b254	no	no
+policy	quorum-before	4842bb3d56b35666363e1db773d768744c9d8ccca0ea63b9814594230b48422f	no	no
+policy	log-twice	a50a708f7d59c28d1a1e4e0a9f0ad626f3b2bff16abf96ce4e984496b73ba0a4	no	no
+policy	witness-twice	ce9495d63f2abb6fba5cf9aeb7bf8cd75c1a046d533f1305600f29ddbd10bea0	no	no
+policy	name-twice	e7038d5b37bbeb40f4b0a6622bedb67f90c9218a503cde3ece1b1b3bbeb07570	no	no
+policy	name-of-group-twice	ae0587bdf4ae6dde2bf30565dc68507716b3af643a1d5ff38566a60ce1973356	no	no
+policy	name-none	f649de24a3e3d493f75d30333d1f35ae6c6a3948ac2db6d3eba80b1f0c316d08	no	no
+policy	member-twice	749dc788a46a03a1e135450b37ba31e7e9c521a170cd9a81ebe458f3580de04b	no	no
+policy	member-of-two	a4159f132c9919ef98d616f5e618c50ad79579f9dff2d993e9383294dfd33965	no	no
+policy	member-unknown	29ed611789108fbee5fceada01b6020c52a3c417fef363bce9596f04dd6a95a7	no	no
+policy	member-later	821cb2a4fa645d53ee38718e2a34f6edc2a698582d0bd1b0e76b7f9b5a7c6a64	no	no
+policy	member-none	74ee53232d9277cb4a57d98c08d63187f8b7031e2248f5832381aeab3a4bd500	no	no
+policy	vkey	a821a02cafd7be1dd570a337cb99dd448ca2c99223fce0cef7b39460a52b00ec	no	no
+policy	control-character	330cb8449b7ec68c6dd02deb9b2447bb5c9fde30c5c304d318a31dda04c5df5e	no	no
+policy	delete-character	95ba4fe1dc55be736f2a28c0361f7d2286e7776bff3528af31bbf9e20a1c4560	no	no
+policy	word-unknown	593ebc8145fdf8e3f7f08743373b52689f8603eb8eb5535efc08decb1d1572ef	no	no
+policy	word-too-many	6c5bcb5f69960c67ddaf62a7c88a98a619b19bcaf7160ed0242d0fc5cef73f94	no	no
+policy	key-short	6b1ed0b4cb64f3d9874c8897db0343e61bf1c1a05a0e4b14e10aa94f226da78c	no	no
+policy	key-small-order	10375a0f2dd5cddad7a2afbbcda1c548eb5e0321ea8404ac2c3ca7581f42a0e3	yes	yes
+policy	key-not-canonical	79e44a23f255aafb91aace5a1ed14f751b3fa27ffa3f80ca215d95e67043b7fb	yes	yes
+policy	empty	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	no	no

@@ -1,0 +1,163 @@
+# SPDX-License-Identifier: CC0-1.0
+# What each proof must give, written by hand from the texts and never by a run of a verifier (docs/decisions/0062, 5).
+# "tools" says where sigsum-verify and sigsum-c-verify give another answer on purpose, and why:
+#   moved    they compare the bytes of a signature's R, the engine multiplies by the cofactor
+#   limit    the project's own limits: 16,384 bytes, 64 cosignatures
+#   ended    a policy file holds no end, so they cannot know of it
+#   c-length      sigsum-c-verify alone stops at 10,000 bytes
+#   c-empty-line  sigsum-c-verify alone takes an empty line after a tree of one
+# proof	policies, in their order	keys	files asked about	verdict	file	policy	time	witnesses	tools	what it rests on
+# Trees: RFC 9162, 2.1.3.2 (sizes of one, about each power of two, and as large as a size may be)
+tree-1-0	test	submit	this.bin	OK	0	0	1798000100	2	-	no path: the leaf is the root
+tree-2-0	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-2-1	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-3-0	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-3-1	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-3-2	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-4-0	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-4-2	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-4-3	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-5-0	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-5-2	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-5-4	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-7-0	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-7-3	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-7-6	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-8-0	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-8-4	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-8-7	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-9-0	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-9-4	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-9-8	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-15-0	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-15-7	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-15-14	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-16-0	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-16-8	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-16-15	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-17-0	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-17-8	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-17-16	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-127-0	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-127-63	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-127-126	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-128-0	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-128-64	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-128-127	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-129-0	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-129-64	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-129-128	test	submit	this.bin	OK	0	0	1798000100	2	-	the path leads from the leaf to the signed root
+tree-2-to-32	test	submit	this.bin	OK	0	0	1798000100	2	-	a size over 32 bits
+tree-2-to-62	test	submit	this.bin	OK	0	0	1798000100	2	-	a size of 2^62
+tree-2-to-63	test	submit	this.bin	OK	0	0	1798000100	2	-	2^63-1 is the largest number (log.md 2.2.1), and 63 the longest path
+tree-2-to-63-last	test	submit	this.bin	OK	0	0	1798000100	2	-	the last entry of the largest tree: 62 hashes
+# Which file: the leaf is signed over H(H(file)) (sigsum-proof.md; log.md 2.2.3)
+tree-5-2	test	submit	other.bin	OTHER_FILE	-	-	-	-	-	the proof is for another file
+tree-5-2	test	submit	other.bin,pack.bin,this.bin	OK	2	0	1798000100	2	-	the third of three files asked about
+for-other	test	submit	this.bin,other.bin	OK	1	0	1798000100	2	-	the second of two
+for-pack	test	submit	pack.bin	OK	0	0	1798000100	2	-	a data pack is a file as any other
+# Whose key: the leaf names the hash of the key that submitted it
+by-another-key	test	submit	this.bin	UNKNOWN_KEY	-	-	-	-	-	a key that is not pinned
+by-another-key	test	submit,other-submit	this.bin	OK	0	0	1798000100	2	-	the same key where it is pinned, beside another
+by-another-key-as-ours	test	submit	this.bin	OTHER_FILE	-	-	-	-	-	signed by another key, under the name of ours
+# Which log, and under which policy: tried in their order, one that passes is enough
+in-another-log	test	submit	this.bin	UNKNOWN_RECORD	-	-	-	-	-	no policy held names the log
+in-another-log	test,two-logs	submit	this.bin	OK	0	1	1798000100	2	-	the policy that names the log is the second
+tree-5-2	two-logs,test	submit	this.bin	OK	0	0	1798000100	2	-	both pass: the first is told
+seen-nested-half	nested,test	submit	this.bin	OK	0	1	1798000000	2	-	the first asks for more witnesses than it has, the second is met
+seen-nested-half	nested	submit	this.bin	FEW_WITNESSES	-	-	-	-	-	none of w4 and w5
+# The quorum, and the time at which it was first complete, cosignatures taken by time and then by key hash
+seen-three	test	submit	this.bin	OK	0	0	1798000100	2	-	two of three: the second earliest, whatever the order of the lines
+seen-three	all	submit	this.bin	OK	0	0	1798000200	3	-	all three asked for: the latest
+seen-same-time	test	submit	this.bin	OK	0	0	1798000000	2	-	all at one time: complete with the second
+seen-nested	nested	submit	this.bin	OK	0	0	1798000200	4	-	w1 and w4, then w5, then w3: the group a waits for w3
+seen-one	test	submit	this.bin	FEW_WITNESSES	-	-	-	-	-	one witness of three
+seen-none	test	submit	this.bin	FEW_WITNESSES	-	-	-	-	-	no cosignature at all: the grammar allows it
+seen-by-strangers	test	submit	this.bin	FEW_WITNESSES	-	-	-	-	-	cosignatures by keys the policy does not name count for nothing
+seen-with-strangers	test	submit	this.bin	OK	0	0	1798000200	2	-	they do no harm either: "cosignatures from unknown witnesses are ignored"
+seen-by-all	test	submit	this.bin	OK	0	0	1798000000	2	-	w4 and w5 are strangers to this policy
+seen-one-not-valid	test	submit	this.bin	OK	0	0	1798000200	2	-	a cosignature that does not verify is not counted, and w3 completes the quorum
+seen-one-not-valid	all	submit	this.bin	FEW_WITNESSES	-	-	-	-	-	all three are asked for, and one is not valid
+seen-64	test	submit	this.bin	OK	0	0	1798000100	2	c-length	64 cosignatures, 62 of them by strangers
+seen-65	test	submit	this.bin	DAMAGED	-	-	-	-	limit	one more than the project reads
+# A time is told only within 2026-01-01 to 2099-12-31
+seen-early	test	submit	this.bin	OK	0	0	1798000100	2	-	a time of 0 counts, and is not the one that completes the quorum
+seen-no-date	test	submit	this.bin	OK	0	0	-	2	-	the last second of 2025: no date to tell
+seen-first-second	test	submit	this.bin	OK	0	0	1767225600	2	-	the first second of 2026
+seen-last-second	test	submit	this.bin	OK	0	0	4102444799	2	-	the last second of 2099
+seen-after-the-last	test	submit	this.bin	OK	0	0	-	2	-	the first second of 2100
+seen-far-off	test	submit	this.bin	OK	0	0	-	2	-	2^63-1 seconds: no calendar has it
+# A policy with an end (written after @, the last second it accepts): ADR 0062, decision 3
+tree-5-2	test@1798000100	submit	this.bin	OK	0	0	1798000100	2	-	its last second is still accepted
+tree-5-2	test@1798000099	submit	this.bin	ENDED_POLICY	-	-	-	-	ended	seen one second after its end
+seen-no-date	test@1798000100	submit	this.bin	ENDED_POLICY	-	-	-	-	ended	a time that is no date does not come before an end
+tree-5-2	test@1798000099,two-logs	submit	this.bin	OK	0	1	1798000100	2	-	a policy that is not ended is beside it
+seen-one	test@1797999999	submit	this.bin	FEW_WITNESSES	-	-	-	-	-	ended or not, the quorum comes first
+# One byte changed in each field
+byte-version	test	submit	this.bin	DAMAGED	-	-	-	-	-	version=1 is read by sigsum-verify alone, with another form of leaf
+byte-log	test	submit	this.bin	UNKNOWN_RECORD	-	-	-	-	-	the hash of no log
+byte-key	test	submit	this.bin	UNKNOWN_KEY	-	-	-	-	-	the hash of no key
+byte-leaf-signature	test	submit	this.bin	OTHER_FILE	-	-	-	-	-	the signature fits no file
+byte-size	test	submit	this.bin	BROKEN	-	-	-	-	-	the size is in what the log signed
+byte-root	test	submit	this.bin	BROKEN	-	-	-	-	-	so is the root
+byte-signature	test	submit	this.bin	BROKEN	-	-	-	-	-	the log signature
+byte-witness	test	submit	this.bin	FEW_WITNESSES	-	-	-	-	-	a cosignature by nobody known
+byte-time	test	submit	this.bin	FEW_WITNESSES	-	-	-	-	-	the time is in what a witness signed
+byte-cosignature	test	submit	this.bin	FEW_WITNESSES	-	-	-	-	-	one of the two is not valid
+byte-index	test	submit	this.bin	BROKEN	-	-	-	-	-	another place in the tree
+byte-node	test	submit	this.bin	BROKEN	-	-	-	-	-	the path leads to another root
+byte-last	test	submit	this.bin	BROKEN	-	-	-	-	-	the last byte of the file
+# A signature whose R is moved by a point of small order: only the key's holder can make one, and Go, C and OpenSSL refuse it
+moved-leaf	test	submit	this.bin	OK	0	0	1798000100	2	moved	the leaf signature
+moved-log	test	submit	this.bin	OK	0	0	1798000100	2	moved	the log signature
+moved-witness	test	submit	this.bin	OK	0	0	1798000100	2	moved	one cosignature
+# The way up the tree: its length is set by the index and the size
+path-cut	test	submit	this.bin	BROKEN	-	-	-	-	-	one hash too few
+path-longer	test	submit	this.bin	BROKEN	-	-	-	-	-	one too many
+path-reordered	test	submit	this.bin	BROKEN	-	-	-	-	-	two hashes in the other order
+path-index-is-size	test	submit	this.bin	BROKEN	-	-	-	-	-	an index is smaller than the size
+path-64	test	submit	this.bin	DAMAGED	-	-	-	-	-	no tree has a path of 64
+path-none	test	submit	this.bin	DAMAGED	-	-	-	-	-	one node_hash line at least
+one-with-path	test	submit	this.bin	DAMAGED	-	-	-	-	-	a tree of one has no third block
+one-with-empty-line	test	submit	this.bin	DAMAGED	-	-	-	-	c-empty-line	nor an empty line
+two-without-path	test	submit	this.bin	DAMAGED	-	-	-	-	-	a tree of two has one
+size-0	test	submit	this.bin	DAMAGED	-	-	-	-	-	an empty tree holds nothing
+# The grammar (sigsum-proof.md; log.md 2.2.1)
+upper-hex	test	submit	this.bin	OK	0	0	1798000100	2	-	hex digits in either case
+twice-witness	test	submit	this.bin	DAMAGED	-	-	-	-	-	a key hash at most once
+twice-stranger	test	submit	this.bin	DAMAGED	-	-	-	-	-	one that no policy names too
+twice-leaf	test	submit	this.bin	DAMAGED	-	-	-	-	-	one leaf
+order-of-lines	test	submit	this.bin	DAMAGED	-	-	-	-	-	the lines have one order
+no-leaf	test	submit	this.bin	DAMAGED	-	-	-	-	-	no line may be missing
+no-empty-line	test	submit	this.bin	DAMAGED	-	-	-	-	-	the blocks are parted by an empty line
+two-empty-lines	test	submit	this.bin	DAMAGED	-	-	-	-	-	by one
+crlf	test	submit	this.bin	DAMAGED	-	-	-	-	-	a line ends in LF alone
+cr-once	test	submit	this.bin	DAMAGED	-	-	-	-	-	on every line
+no-last-line-end	test	submit	this.bin	DAMAGED	-	-	-	-	-	the last line too
+line-after	test	submit	this.bin	DAMAGED	-	-	-	-	-	nothing after the last line
+text-after	test	submit	this.bin	DAMAGED	-	-	-	-	-	nothing at all
+mark-before	test	submit	this.bin	DAMAGED	-	-	-	-	-	nor before the first
+space-before	test	submit	this.bin	DAMAGED	-	-	-	-	-	not even a space
+space-after	test	submit	this.bin	DAMAGED	-	-	-	-	-	a number is digits alone
+space-twice	test	submit	this.bin	DAMAGED	-	-	-	-	-	one space between fields
+tab-between	test	submit	this.bin	DAMAGED	-	-	-	-	-	a space and no tab
+zero-byte	test	submit	this.bin	DAMAGED	-	-	-	-	-	no other byte
+number-zero-first	test	submit	this.bin	DAMAGED	-	-	-	-	-	no leading zero
+number-index-zero-first	test	submit	this.bin	DAMAGED	-	-	-	-	-	in the index
+number-time-zero-first	test	submit	this.bin	DAMAGED	-	-	-	-	-	in the time
+number-plus	test	submit	this.bin	DAMAGED	-	-	-	-	-	no sign
+number-empty	test	submit	this.bin	DAMAGED	-	-	-	-	-	a digit at least
+number-2-to-63	test	submit	this.bin	DAMAGED	-	-	-	-	-	2^63 is too large
+number-2-to-64-and-5	test	submit	this.bin	DAMAGED	-	-	-	-	-	and does not wrap around
+number-time-2-to-63	test	submit	this.bin	DAMAGED	-	-	-	-	-	as a time too
+hex-short	test	submit	this.bin	DAMAGED	-	-	-	-	-	63 digits
+hex-long	test	submit	this.bin	DAMAGED	-	-	-	-	-	65 digits
+hex-letter	test	submit	this.bin	DAMAGED	-	-	-	-	-	g is no digit
+hex-short-signature	test	submit	this.bin	DAMAGED	-	-	-	-	-	126 digits for a signature
+empty	test	submit	this.bin	DAMAGED	-	-	-	-	-	no line
+version-03	test	submit	this.bin	DAMAGED	-	-	-	-	-	a version is a number too
+version-3	test	submit	this.bin	NEWER_FORM	-	-	-	-	-	a later version, whatever follows
+other-form	test	submit	this.bin	NEWER_FORM	-	-	-	-	-	C2SP's form, which Sigsum v1.1 is to use
+too-long	test	submit	this.bin	DAMAGED	-	-	-	-	limit	whole, and longer than the 16,384 bytes the project reads
+# sigsum-go's own test proof (BSD-2-Clause, SOURCE): one witness, where the project asks for two; its parts are checked by themselves
+sigsum-go	sigsum-go	c74b7315630804141db0f88c27c53fe7fcbf59e6ca35a4abaad789ec6b2bc208	2020202020202020202020202020202020202020202020202020666f6f2d340a	FEW_WITNESSES	-	-	-	-	-	its one cosignature is valid
