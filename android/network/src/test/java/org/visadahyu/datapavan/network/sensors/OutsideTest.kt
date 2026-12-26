@@ -647,7 +647,7 @@ class OutsideTest {
 
     /** "Now" tells the time with the screen off to the minute for fifty minutes, where it was one; else by the line, whether a call was or not. */
     @Test
-    fun nowTellsToTheMinuteWithinTheHourAlone() {
+    fun nowTellsToTheMinuteForFiftyMinutesAlone() {
         fun exact(off: List<Long>, call: Boolean, later: Long): Boolean {
             val phone = phone()
             for (ms in off) {

@@ -239,7 +239,7 @@ internal class HeldUse private constructor(
         both.silencedAwayMs = silencedAwayMs + pausedSilencedMs + next.silencedAwayMs
         both.pausedSilencedMs = next.pausedSilencedMs
         both.dark = dark
-        both.offMs = minOf(offMs + pausedOffMs + next.offMs, RAN_ON_MS)
+        both.offMs = offMs + pausedOffMs + next.offMs
         both.pausedOffMs = next.pausedOffMs
         both.counted = counted || next.counted
         both.later = next.later ?: later

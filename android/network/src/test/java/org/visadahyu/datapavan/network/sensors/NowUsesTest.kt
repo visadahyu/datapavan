@@ -1148,7 +1148,7 @@ class NowUsesTest {
      */
     @Test
     fun anHourAfterACallNoLengthInMemoryDatesIt() {
-        for (runsOn in listOf(true, false)) for (camera in listOf(false, true)) for (silent in listOf(false, true)) {
+        for (runsOn in listOf(true, false)) for (camera in listOf(false, true)) for (silent in listOf(false, true)) for (open in listOf(false, true)) {
             fun held(call: Long): Map<String, Long> {
                 val phone = SensorBench(heard = false)
                 phone.screen(false)
@@ -1159,7 +1159,8 @@ class NowUsesTest {
                 if (camera) phone.camera("0", inUse = true)
                 phone.pass(minute)
                 phone.mode(NORMAL)
-                phone.pass(8 * hour - call - 2 * minute)
+                // With a page open, that looks each second, what is added up only since the call's hour ended would tell of it as well.
+                while (phone.elapsed < 1_000_000 + 8 * hour) phone.pass(minute).also { if (open) phone.watch.look() }
                 if (!runsOn) phone.recordings().also { phone.camera("0", inUse = false) }
                 phone.pass(3 * minute)
                 phone.screen(true)
@@ -1169,7 +1170,7 @@ class NowUsesTest {
             val history = Regex("""watch\.log\.uses\.\d+\.(begun\.(wall|elapsed)|inCalls\.\d+\.(from|until)|(silent|heard)\.since|days\.\d+\.(outside|silenced)Ms)""")
             val (one, other) = held(hour) to held(hour + 40 * minute)
             assertTrue("something of it is held", one.keys.any { ".uses." in it || ".view." in it })
-            assertEquals("runs on: $runsOn, a camera: $camera, silent: $silent", emptyList<String>(), (one.keys + other.keys).filter { one[it] != other[it] && !history.matches(it) })
+            assertEquals("runs on: $runsOn, a camera: $camera, silent: $silent, a page open: $open", emptyList<String>(), (one.keys + other.keys).filter { one[it] != other[it] && !history.matches(it) })
         }
     }
 
