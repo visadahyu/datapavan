@@ -11,6 +11,8 @@
 #   5. the third with the lab's test tool: the tool is left out of the tunnel, adb's shell, which went directly, goes through
 #      it, each connection once (no loop), and its UDP, which the tool is not allowed, goes nowhere; with the tool stopped
 #      nothing of it leaves, which a sentinel on this computer sees; with the tool started again it goes through it again;
+#      Before it, "Only Oblivious DoH" (ADR 0042; scripts/only-odoh.sh): between the set-up that leaves the tool out and the stop
+#      the switch's row on the screen says that the tool is out and that the switch does not hold for its names;
 #   6. the third with a WireGuard configuration beside the tool: the tool is in the tunnel again and the shell goes nowhere,
 #      neither by the tool nor by the configuration nor directly, which the sentinel sees; without it, through the tool again;
 #   7. the bounds as they were: the tool is in the tunnel again, and the shell goes directly.
@@ -28,6 +30,8 @@ WORKLOAD=org.visadahyu.datapavan.workload
 TOOL_PORT=10870
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
+# shellcheck source=scripts/only-odoh.sh
+. "$ROOT/scripts/only-odoh.sh"
 is_emulator || { echo "verify-owner-stages.sh runs on an emulator only" >&2; exit 2; }
 HOST=10.0.2.2
 # shellcheck source=scripts/host-ports.sh
@@ -35,8 +39,10 @@ HOST=10.0.2.2
 WORK="$(mktemp -d)"
 SERVER=""
 dump() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" "$@" </dev/null | tr -d '\r' | sed 's/^ *//'; }
-fail() { echo "FAIL: $1" >&2; exit 1; }
+fail() { check_failed "$1"; echo "FAIL: $1" >&2; exit 1; }
+ok() { echo "ok: $1"; }
 cleanup() {
+    dump dns-only-odoh off >/dev/null 2>&1 || true
     dump owner-bounds off >/dev/null 2>&1 || true
     dump chain-stored off >/dev/null 2>&1 || true
     dump blocking-set off >/dev/null 2>&1 || true
@@ -146,6 +152,8 @@ dump owner-bounds off >/dev/null
 dump chain-stored on "$WORKLOAD" >/dev/null
 tool_found() { [[ "$(dump chain-tool | sed -n 's/^chain-tool //p')" =~ ^[0-9]+$ ]]; }
 within 60 tool_found || fail "the tool was not confirmed"
+only_odoh_with_the_tool_out
+within 60 tool_found || fail "the tool was not confirmed once it was in the VPN again"
 connects=$(tool_connects)
 within 10 pongs || fail "the shell has no answer while another app is chained"
 [ "$(tool_connects)" = "$connects" ] || fail "the shell, not chained, went through the tool before the stop"
