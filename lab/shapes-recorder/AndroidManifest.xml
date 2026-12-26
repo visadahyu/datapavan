@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    The recorder of the microphone's study (F2; lab/shapes/README.md): an app of the project's own that opens the microphone at a plan's
+    moments and, whether it does or not, sends made-up bytes to the lab's own peer, as the sender of lab/shapes-app does and with its code. It
+    is built twice, under two names, so that two apps of the project's can record or send at once. Nothing in it is shipped, and it does
+    nothing on a phone: it runs on the lab's emulators alone, which hear no room (lab/shapes/record.sh).
+
+    What it hears is dropped as it is read. The class that records (org.visadahyu.lab.shapesmic) can name no socket, file or log, and gives back times
+    and counts; the class that sends knows a plan. The build reads the compiled code for that.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.visadahyu.lab.recorder.a">
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+
+    <application android:label="Shapes recorder (lab)" android:hasCode="true" android:allowBackup="false">
+        <!-- Started by adb alone: only a caller that holds DUMP may, which the shell does and no installed app can. -->
+        <activity
+            android:name="org.visadahyu.lab.shapesapp.ShapesRecorderActivity"
+            android:exported="true"
+            android:launchMode="singleTask"
+            android:permission="android.permission.DUMP" />
+        <service
+            android:name="org.visadahyu.lab.shapesapp.ShapesRecorderService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+        <service
+            android:name="org.visadahyu.lab.shapesapp.ShapesLabService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+    </application>
+</manifest>

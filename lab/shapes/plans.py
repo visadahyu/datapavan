@@ -11,6 +11,8 @@ A plan is text, tab-separated, each line's first word saying what it is:
     detail KEY VALUE        a condition the plan makes: over, the transport its datagrams were moved to
     made KEY VALUE          how it was made, which is no condition: pool, seed, and what a class leaves to chance, as a step
     seconds N
+    record US FOR           the app opens the microphone at US and closes it FOR microseconds later (situations.py alone; the app of the
+                            classes refuses it)
     reply CHANNEL EVERY SIZE    the app answers every EVERY-th packet it receives on CHANNEL with SIZE bytes
     p US SIDE CHANNEL SIZE TAGS one send: microseconds since the start, a (the app) or p (its peer), the channel, the bytes
                             handed to the socket, and the labels it stands for: 1 steady and small, 2 audio, 3 both
@@ -43,7 +45,8 @@ NAME = re.compile(r"[A-Za-z0-9._-]{1,80}")
 # tag are RFC 3550's and RFC 3711's; one extension is an assumption, to be set beside libwebrtc's packets.
 RTP = 30
 LARGEST = 1200  # a datagram that passes any tunnel whole
-POOLS = ("training", "heldout", "trial")
+POOLS = ("training", "heldout", "trial", "study")  # study: the situations of situations.py, no session of a class
+STUDY = ("none", "file", "text", "place", "signal", "muted", "mumla", "luanti")  # what an app of a situation sends that is none of the classes
 
 
 class PlanError(ValueError):
@@ -68,12 +71,14 @@ class Plan:
     replies: list = field(default_factory=list)  # (channel, every, size)
     detail: dict = field(default_factory=dict)
     made: dict = field(default_factory=dict)
+    records: list = field(default_factory=list)  # (us, for how many us)
 
     def text(self):
         lines = ["shapes-plan\t1", f"session\t{self.session}", f"class\t{self.name}"]
         lines += [f"detail\t{k}\t{v}" for k, v in sorted(self.detail.items())]
         lines += [f"made\t{k}\t{v}" for k, v in sorted(self.made.items())]
         lines += [f"seconds\t{self.seconds}"]
+        lines += [f"record\t{us}\t{lasts}" for us, lasts in self.records]
         lines += [f"reply\t{c}\t{n}\t{size}" for c, n, size in self.replies]
         lines += [f"p\t{s.us}\t{s.side}\t{s.channel}\t{s.size}\t{s.tags}" for s in self.sends]
         return "\n".join(lines + [f"end\t{len(self.sends)}"]) + "\n"
@@ -109,6 +114,11 @@ def parse(text):
                 getattr(plan, kind)[key] = value
             elif kind == "seconds":
                 plan.seconds = int(*v)
+            elif kind == "record":
+                us, lasts = int(v[0]), int(v[1])
+                if len(v) != 2 or lasts < 1 or us < (sum(plan.records[-1]) + 1 if plan.records else 0) or plan.sends:
+                    raise PlanError(line)
+                plan.records.append((us, lasts))
             elif kind == "reply":
                 channel, every, size = v[0], int(v[1]), int(v[2])
                 if channel != "u" or every < 1 or not 1 <= size <= LARGEST or len(v) != 3:
@@ -122,7 +132,10 @@ def parse(text):
             raise PlanError(f"not a line of a plan: {line}") from e
     if plan.made.get("pool") not in POOLS:
         raise PlanError("a plan of no pool")
-    if ended != len(plan.sends) or not NAME.fullmatch(plan.session) or plan.name not in classes.CLASSES or plan.seconds < 1 or last >= plan.seconds * 1_000_000:
+    study = plan.made["pool"] == "study"
+    if plan.records and (not study or sum(plan.records[-1]) > plan.seconds * 1_000_000):
+        raise PlanError("a recording outside its session, or in one of a class")
+    if ended != len(plan.sends) or not NAME.fullmatch(plan.session) or plan.name not in (*classes.CLASSES, *(STUDY if study else ())) or plan.seconds < 1 or last >= plan.seconds * 1_000_000:
         raise PlanError("cut short, or without its session, class or time")
     return plan
 

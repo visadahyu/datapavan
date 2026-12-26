@@ -37,6 +37,9 @@ adb() {
         *) echo "vpn-up-test.sh: adb was asked for \"$*\"" >&2; return 9 ;;
     esac
 }
+# Unset, SECONDS is an ordinary variable that this alone moves: the shell's own counts the runner's seconds too.
+unset SECONDS
+SECONDS=0
 sleep() { SECONDS=$((SECONDS + $1)); }
 
 failed=0

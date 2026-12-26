@@ -16,6 +16,12 @@ The log is text, tab-separated; its times are microseconds since the plan's star
     f US INDEX WORD         the socket refused it
     r US CHANNEL SIZE       an answer the plan's reply line asked for
     q US CHANNEL WORD       such an answer that the socket refused
+    a READY ASKED           when a recording was made ready, and when Android was asked to begin it, before its `o`
+    o US SESSION            the app's recording began, by Android's own number of it (lab/shapes-recorder alone)
+    i US SESSION 1|0|-      Android said that it gives this recording silence, sound, or neither: at its first chunk and at each change
+    c US SESSION            it was closed
+    n SESSION BYTES         how much it read in all
+    x US WORD               a recording failed
     d CHANNEL COUNT BYTES   what the app received on a channel, up to the second mark
     end LINES               the lines before it
 
@@ -35,10 +41,34 @@ JOIN_MS = {plans.STEADY: 250, plans.AUDIO: 1000}
 TLS_RECORD, TLS_PADDING = 22, 16
 # How much longer after its send one mark may be counted than the other: Android may be asked first whose the socket is.
 SLACK_US = 2_000_000
+# How far a recording's edges may be from the plan's, and Android's list of it from the app's own word.
+RECORD_US = 1_000_000
 
 
 class LogError(ValueError):
     """A log that is not whole, or not of this plan."""
+
+
+@dataclass
+class Recording:
+    """One recording of the app's own, in us since the plan's start. `silenced`: (us, True, False or None) at each change."""
+
+    session: int
+    begun: int
+    asked: int | None = None  # when Android was asked to begin it
+    closed: int | None = None
+    silenced: list = field(default_factory=list)
+    read: int | None = None
+
+    def heard(self):
+        """[(from, to)] where Android gave it sound, by Android's own word: what the samples hold says nothing on an emulator."""
+        out = []
+        for k, (us, silent) in enumerate(self.silenced):
+            until = self.silenced[k + 1][0] if k + 1 < len(self.silenced) else self.closed
+            # The first word comes with the first chunk, a tenth of a second in: it holds from the beginning.
+            if silent is False and until is not None:
+                out.append((self.begun if k == 0 else us, until))
+        return out
 
 
 @dataclass
@@ -55,11 +85,13 @@ class Log:
     failed: list = field(default_factory=list)  # (us, index, word)
     replies: list = field(default_factory=list)  # (us, channel, size)
     received: dict = field(default_factory=dict)  # channel: (count, bytes)
+    recordings: list = field(default_factory=list)
+    unrecorded: list = field(default_factory=list)  # (us, word): recordings that failed
 
 
 def parse(text):
     """The log in `text`."""
-    log, lines = Log(), text.split("\n")
+    log, lines, asked = Log(), text.split("\n"), None
     if lines[0] != "shapes-log\t1" or lines[-1] != "" or lines[-2] != f"end\t{len(lines) - 2}":
         raise LogError("not a whole version-1 log")
     try:
@@ -90,12 +122,33 @@ def parse(text):
             elif kind == "r":
                 us, channel, size = v
                 log.replies.append((int(us), channel, int(size)))
+            elif kind == "a":
+                _, asked = map(int, v)
+            elif kind == "o":
+                us, session = v
+                log.recordings.append(Recording(int(session), int(us), asked))
+                asked = None
+            elif kind in ("i", "c", "n"):
+                session = int(v[0] if kind == "n" else v[1])
+                one = next(r for r in reversed(log.recordings) if r.session == session)
+                if kind == "i":
+                    us, _, word = v
+                    one.silenced.append((int(us), {"0": False, "1": True, "-": None}[word]))
+                elif kind == "c":
+                    us, _ = v
+                    one.closed = int(us)
+                else:
+                    _, size = v
+                    one.read = int(size)
+            elif kind == "x":
+                us, word = v
+                log.unrecorded.append((int(us), word))
             elif kind == "d":
                 channel, count, size = v
                 log.received[channel] = (int(count), int(size))
             else:
                 raise LogError(f"not a line of a log: {line}")
-    except (ValueError, TypeError, KeyError) as e:
+    except (ValueError, TypeError, KeyError, StopIteration) as e:
         raise LogError(f"not a line of a log: {line}") from e
     if not (log.session and log.plan and log.family) or len(log.clocks) != 2 or [m[0] > 0 for m in log.marks] != [False, True] or len(log.phone) != 2:
         raise LogError("without its session, plan, family, both clocks, both marks or both states of the phone")
@@ -113,6 +166,11 @@ def check(log, plan):
     told = sorted([i for _, i in log.sent] + [i for _, i in log.late] + [i for _, i, _ in log.failed])
     if told != [i for i, s in enumerate(plan.sends) if s.side == plans.APP]:
         raise LogError("the log leaves out some of the plan's sends, or tells one twice")
+    if log.unrecorded or len(log.recordings) != len(plan.records) or any(r.closed is None for r in log.recordings):
+        raise LogError(f"{len(log.recordings)} recordings of the plan's {len(plan.records)}" + "".join(f", {word}" for _, word in log.unrecorded))
+    for r, (at, lasts) in zip(log.recordings, plan.records):
+        if abs(r.begun - at) > RECORD_US or abs(r.closed - at - lasts) > RECORD_US:
+            raise LogError("a recording a second or more off its plan")
 
 
 def mark_sizes(sha256):
@@ -253,7 +311,7 @@ def behind_ms(log, plan, share=0.95):
     return round(late[min(len(late) - 1, int(share * len(late)))] / 1000, 1) if late else 0.0
 
 
-def label(log, plan, fit, uid, files, condition=None, split=None):
+def label(log, plan, fit, uid, files, condition=None, split=None, by=None):
     """The session's label for scoring.py, its times moved to the trace's clock by the match. The split is the plan's pool. What the phone
     said of itself is a condition: nobody types it."""
     ms = lambda us: max(0, (us + fit.offset_us) // 1000)
@@ -261,7 +319,7 @@ def label(log, plan, fit, uid, files, condition=None, split=None):
     phone = {**({"awake": "yes"} if held else {}), **({} if screen is None else {"screen": "on" if screen else "off"}), **({"doze": "yes"} if doze else {})}
     received = received_share(log, plan)
     return {
-        "format": 2, "session": plan.session, "class": plan.name, "split": split or plan.made["pool"], "family": log.family,
+        "format": 3, "session": plan.session, "class": plan.name, "split": split or plan.made["pool"], "family": log.family,
         "condition": {**plan.detail, **phone, **(condition or {})}, "made": plan.made, "plan": plan.sha256(), "uid": uid,
         "from_ms": ms(0), "to_ms": ms(plan.seconds * 1_000_000),
         "steady_ms": [[ms(a), ms(b)] for a, b in intervals(log, plan, plans.STEADY)],
@@ -269,5 +327,5 @@ def label(log, plan, fit, uid, files, condition=None, split=None):
         "sends": {"made": len(log.sent), "late": len(log.late), "failed": len(log.failed) + log.refused, "uncounted": fit.uncounted,
                   "received_pm": None if received is None else int(received * 1000), "resent_pm": round(fit.resent * 1000),
                   "lag_ms": round(fit.lag_us / 1000, 1), "behind_ms": behind_ms(log, plan)},
-        "files": files,
+        "by": {"engine": "-", "sender": "-", "tools": "-", **(by or {})}, "beside": None, "files": files,
     }

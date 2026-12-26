@@ -169,7 +169,7 @@ class Table(unittest.TestCase):
 
 
 class CommandLine(unittest.TestCase):
-    REGISTERED = {"registered_ms": scoring.FIRST_MS, "r1": rules.as_json(R1()), "r0": rules.as_json(R0()), "limits": rules.as_json(scoring.Limits()), "fitted_on": [["s", ["0" * 64]]]}
+    REGISTERED = {"registered_ms": scoring.FIRST_MS, "r1": rules.as_json(R1()), "r0": rules.as_json(R0()), "limits": rules.as_json(scoring.Limits()), "fitted_on": [["s", ["0" * 64]]], "sizes": [["mqtt", {}, 1]]}
 
     def setUp(self):
         folder = tempfile.TemporaryDirectory()

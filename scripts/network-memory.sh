@@ -609,8 +609,8 @@ nm_compare() {
 # on, each keeping two of the resolver's threads for 60 s, as its pool does.
 nm_self_test() {
     local failed=0 out
-    # Bash's clock made an ordinary variable, which only the stubbed sleep moves: on a loaded computer the test's own seconds
-    # moved the looks (check.sh data with its steps side by side, 2026-12-26).
+    # A clock of the test's own: unset, SECONDS is an ordinary variable that the stubbed sleep alone moves. The shell's
+    # own went on beside it, and a runner slow by a second read "at 6 s" for 5 (CI run 51913199221).
     unset SECONDS
     SECONDS=0
     NM_OUT=$(mktemp -d)
