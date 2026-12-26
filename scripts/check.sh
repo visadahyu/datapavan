@@ -182,6 +182,9 @@ data_gates() {
     # The emulator checks read a screen whole before they search it (adb-ui.sh's screen_has, has_id, selected_id), with an adb
     # that writes in two parts.
     "$ROOT/scripts/screen-has-test.sh" || failed=1
+    # The steps of "Only Oblivious DoH" that the review of 2026-12-26 found no phone had seen fail on a phone that says nothing, or
+    # too much, or that cannot be read: with a phone made up for the test and a fault of its own each time. Half a minute.
+    "$ROOT/scripts/only-odoh-test.sh" || failed=1
     # The proxies check makes a request again only where the emulator's Wi-Fi itself stood still while it ran, and never
     # hides the engine's own failure (CI run 51799159416): with an adb and a fixture made up for the test.
     "$ROOT/scripts/over-wifi-test.sh" || failed=1
