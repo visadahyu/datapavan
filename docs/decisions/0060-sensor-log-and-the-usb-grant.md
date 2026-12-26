@@ -262,8 +262,8 @@ once; so a call's minutes there would be a line of a call log. What the two may 
 - **a use with an edge that is a call's** is not in the line at all, and in the number only hours later, below.
 
 - **The summary's line** (ADR 0046's summary): up to how long the microphone and the cameras were in use while the screen was off, for
-  example "While the screen was off (8 h 5 min), the microphone was in use for up to 8 h. A use that a phone call started or ended is not
-  counted here. For one hour after a call, "Now" can show it." The second and third sentences are always there, call or not. It is of all
+  example "Before you last unlocked the phone, its screen was off for 8 h 5 min. In that time the microphone was in use for up to
+  8 h. A use that began or ended in a phone call, or close to one, is not counted here. For one hour after a call, "Now" can show it." The second and third sentences are always there, call or not. It is of all
   the time the screen was off since the phone was last unlocked, whose length it always gives, so that an alarm that lights the screen
   does not take the night away; in steps (1, 5, 15, 30 and 60 minutes, then whole hours, rounded up), never above that length; two uses
   at once count once; time in which Android gave silence is not in it, since nothing was heard. It is worked out once, at the unlock, or

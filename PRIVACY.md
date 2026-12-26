@@ -236,7 +236,7 @@ record. Datapavan Basic from Google Play does not ask for it.
   history is on, Android keeps it there for 24 hours, as it keeps every notification. From 0.3.0, if you turn that on, it
   also says for five minutes after you unlock the phone up to how long the microphone and the cameras were in use while the
   screen was off; and a notice, if you turn it on, says how many such uses there are to look at. Both come from the sensor
-  log in memory. Neither names an app or says anything of your phone calls: a use that a call started or ended is not in
+  log in memory. Neither names an app or says anything of your phone calls: a use that began or ended in a call, or close to one, is not in
   them then, and counts in the notice only hours later, or never if a call did both. Whoever unlocks the phone can read them, and so can the apps you let
   read your notifications. With "Keep nothing on this phone" there is neither.
 - **How those settings are kept:** your circumvention tool's settings, "Send apps through this proxy", the apps you

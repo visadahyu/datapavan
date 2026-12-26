@@ -378,16 +378,16 @@ class SensorPageTest {
      */
     @Test
     fun anOlderTimeWithTheScreenOffIsToldAsOutsideTheApp() {
-        val calls = "A use that a phone call started or ended is not counted here. For one hour after a call, \"Now\" can show it."
+        val calls = "A use that began or ended in a phone call, or close to one, is not counted here. For one hour after a call, \"Now\" can show it."
         fun lines(line: ScreenOffLine?, exact: Boolean = false) =
             sensorRows(view(log(off = ScreenOffUse(0, 20 * minute, callMicrophoneMs = 18 * minute)).copy(line = line, exact = exact)), null).lines.map(::english)
         assertEquals(
-            listOf("While the screen was off (8 h 5 min), the microphone was in use for up to 8 h.", calls),
+            listOf("Before you last unlocked the phone, its screen was off for 8 h 5 min. In that time the microphone was in use for up to 8 h.", calls),
             lines(ScreenOffLine(0, 485, microphone = 480)),
         )
         assertEquals(
             listOf(
-                "While the screen was off (8 h 5 min), a camera was in use for up to 5 min.",
+                "Before you last unlocked the phone, its screen was off for 8 h 5 min. In that time a camera was in use for up to 5 min.",
                 "Android kept the microphone silent for up to 1 h in that time. Silence that a phone call brought is not counted.", calls,
             ),
             lines(ScreenOffLine(0, 485, camera = 5, silent = 60)),
@@ -406,11 +406,11 @@ class SensorPageTest {
     @Test
     fun theLineOutsideTheAppAsItReads() {
         fun read(minutes: Int, microphone: Int = 0, camera: Int = 0) = SensorLine.of(ScreenOffLine(0, minutes, microphone, camera))?.let(::english)
-        assertEquals("While the screen was off (8 h 5 min), the microphone was in use for up to 8 h.", read(485, microphone = 480))
-        assertEquals("While the screen was off (3 min), a camera was in use for up to 3 min.", read(3, camera = 3))
-        assertEquals("While the screen was off (2 h), the microphone was in use for up to 1 h and a camera for up to 30 min.", read(120, 60, 30))
+        assertEquals("Before you last unlocked the phone, its screen was off for 8 h 5 min. In that time the microphone was in use for up to 8 h.", read(485, microphone = 480))
+        assertEquals("Before you last unlocked the phone, its screen was off for 3 min. In that time a camera was in use for up to 3 min.", read(3, camera = 3))
+        assertEquals("Before you last unlocked the phone, its screen was off for 2 h. In that time the microphone was in use for up to 1 h and a camera for up to 30 min.", read(120, 60, 30))
         assertNull(read(120))
-        assertEquals("A use that a phone call started or ended is not counted here. For one hour after a call, \"Now\" can show it.", english(SensorLine.calls))
+        assertEquals("A use that began or ended in a phone call, or close to one, is not counted here. For one hour after a call, \"Now\" can show it.", english(SensorLine.calls))
     }
 
     /** The notice's number alone; and in "Now" how many of the uses are new since the last look, with the way to the notice where it is off. */
