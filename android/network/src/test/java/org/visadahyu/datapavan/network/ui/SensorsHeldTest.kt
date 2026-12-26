@@ -9,6 +9,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.network.activity.SensorUses
 import org.visadahyu.datapavan.network.log.SensorRecord
+import org.visadahyu.datapavan.network.sensors.BenchRecord
 import org.visadahyu.datapavan.network.sensors.Candidates
 import org.visadahyu.datapavan.network.sensors.SensorBench
 import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.FIXTURE
@@ -299,5 +300,26 @@ class SensorsHeldTest {
         assertTrue("its limits are among those of the view", "cannot_see_sensors" in now && "cannot_see_on_phone" in now)
         val history = File("src/main/java/org/visadahyu/datapavan/network/ui/HistoryScreen.kt").readText()
         assertTrue("an app outside the VPN says so before any word on its connections", history.indexOf("history_left_out") in 1 until history.indexOf("history_empty"))
+    }
+
+    /** The answer of Android's record comes some seconds after a use began: that is a change of the log too, and the page then has its app. */
+    @Test
+    fun theRecordsAnswerIsCopiedAsItComes() {
+        val bench = SensorBench()
+        val record = BenchRecord(bench) { FIXTURE }
+        val held = SensorsHeld(SensorActions())
+        held.open(microphone)
+        held.second(bench)
+        record.recordings(listOf(sound(17)))
+        bench.pass(500)
+        held.second(bench)
+        bench.pass(5_000)
+        assertTrue("the answer came", held.second(bench))
+        assertEquals(listOf(FIXTURE), held.view.now?.uses?.single()?.recorded?.apps)
+        assertFalse(held.second(bench))
+        held.took(held.clears, 1, held.view.now, phone(bench, FIXTURE), profile = false, record = true)
+        assertTrue(held.view.record)
+        held.drop()
+        assertFalse("read anew as the view comes back", held.view.record)
     }
 }

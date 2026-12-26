@@ -362,7 +362,7 @@ private fun UseCard(card: SensorUses.Card, view: SensorsView) {
             for (say in card.lines) Text(stringOf(say, view), style = MaterialTheme.typography.bodyMedium)
             card.record?.let { record ->
                 for (say in record.lines) Text(stringOf(say, view), style = MaterialTheme.typography.bodyMedium)
-                for (app in record.apps) AppLine(app, record.apps.size, view)
+                for (app in record.apps) AppLine(app, null, view)
                 for (say in record.after) Text(stringOf(say, view), style = MaterialTheme.typography.bodyMedium)
             }
             Apps(card.apps, view)
@@ -391,14 +391,15 @@ private fun Apps(apps: SensorUses.Apps, view: SensorsView) {
 /**
  * One app of a list: why it is there and how it came first, its name and package after, all in one size, with no number, colour or
  * icon. A tap opens its own history, the same as anywhere else. One that is not on the phone any more has its package's name alone.
+ * [of]: how many possible apps the list has, for a screen reader; null for an app by Android's record, of which the sentence above it tells.
  */
 @Composable
-private fun AppLine(app: SensorUses.Listed, of: Int, view: SensorsView) {
+private fun AppLine(app: SensorUses.Listed, of: Int?, view: SensorsView) {
     val onPhone = view.phone.apps[app.app]
-    val oneOf = stringOf(Say.many(R.plurals.sensor_one_of, of), view)
+    val oneOf = of?.let { stringOf(Say.many(R.plurals.sensor_one_of, it), view) }
     val opens = if (onPhone == null) Modifier else Modifier.clickable(role = Role.Button) { view.actions.onApp(app.app) }
     Box(
-        Modifier.fillMaxWidth().then(opens).semantics(mergeDescendants = true) { stateDescription = oneOf }.heightIn(min = 48.dp).padding(vertical = 4.dp).testTag("sensor-app"),
+        Modifier.fillMaxWidth().then(opens).semantics(mergeDescendants = true) { if (oneOf != null) stateDescription = oneOf }.heightIn(min = 48.dp).padding(vertical = 4.dp).testTag("sensor-app"),
         contentAlignment = Alignment.CenterStart,
     ) {
         Column {

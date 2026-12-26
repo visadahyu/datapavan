@@ -887,7 +887,7 @@ class SensorPageTest {
             assertEquals("the safety words", off.take(3), on.take(3))
             assertTrue(off.any { it.startsWith("Android does not tell Datapavan which app it was.") } && on.none { it.startsWith("Android does not tell Datapavan which app it was.") })
             assertTrue("$on", on.none { "Datapavan cannot. The list" in it })
-            assertEquals(1, off.count { "one step with a computer" in it })
+            assertEquals(listOf(1, 0), listOf(off, on).map { page -> page.count { "one step with a computer" in it } })
             assertEquals(1, on.count { it.startsWith("Where Android's record leaves only one app possible") })
             val limits = on.drop(on.indexOf("What this page cannot see")) - off.toSet()
             assertEquals("its limits: $limits", 4, limits.size)
