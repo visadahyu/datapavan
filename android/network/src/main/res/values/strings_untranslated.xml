@@ -291,7 +291,11 @@
     <string name="now_stretch_sent">In that time the apps that Datapavan\'s VPN carries sent at least %1$s without it, as Android counted it.</string>
     <string name="now_stretch_received">In that time the apps that Datapavan\'s VPN carries received at least %1$s without it, as Android counted it.</string>
     <string name="now_stretch_moved_unknown">How much apps sent in that time is not known.</string>
-    <!-- What this view cannot see. cannot_see_around_old: on Android 10 and 11, %1$s its version. -->
+    <!-- In place of now_empty where "Now" shows apps left out, which used the network all the same. -->
+    <string name="now_empty_carried">No app that goes through Datapavan\'s VPN used the network in this time.</string>
+    <!-- What this view cannot see. Takes the place of cannot_see_sizes, whose first sentence is not so of what went outside the VPN. -->
+    <string name="cannot_see_size_counts">Sizes are what the apps sent and received through Datapavan. Android\'s data usage screen also counts headers and resent data, so it shows a little more. Where Now says that Android counted, the size is Android\'s own.</string>
+    <!-- cannot_see_around_old: on Android 10 and 11, %1$s its version. -->
     <string name="cannot_see_around_old">Traffic can also go around the VPN while it is on. Android %1$s gives Datapavan no way to tell if it did, or how much.</string>
     <string name="cannot_see_around">Traffic can also go around the VPN while it is on. Datapavan does not show yet if it did, or how much.</string>
     <string name="cannot_see_shared">On most phones, a computer or phone that uses this phone\'s connection does not go through the VPN.</string>
@@ -346,7 +350,7 @@
     <!-- Among "What this view cannot see". -->
     <string name="cannot_see_kept">Datapavan says that an app kept a connection open once it did so for ten minutes without a break while you were not using it. A little data must pass at a steady rhythm, or the server must begin some of it. Datapavan does not say this of your circumvention tool, whose connections carry other apps\' traffic.</string>
     <string name="cannot_see_kept_missed">An app that sends every few seconds, sends larger pieces, or sends at uneven times is not told as keeping a connection open, however long it stays connected. Nor is one that uses QUIC. An app can easily avoid that line. For apps that go through your tool or a tunnel with their destinations left out, each connection counts alone.</string>
-    <string name="cannot_see_kept_time">The time of a connection kept open counts from when Datapavan\'s VPN started, from when you last used the app, or from when data last passed again after a longer pause. So it can be shorter than the whole. With \"Keep nothing on this phone\" on, it counts from when the screen last came on.</string>
+    <string name="cannot_see_kept_time">The time of a connection kept open counts from when Datapavan\'s VPN started, from when you last used the app, or from when data last passed again after a longer pause. So it can be shorter than the whole. With Keep nothing on this phone on, it counts from when the screen last came on.</string>
 
     <!--
         "Only Oblivious DoH" (ADR 0042, point 5 of its decision): the switch in the names' section with what it does and costs, what is

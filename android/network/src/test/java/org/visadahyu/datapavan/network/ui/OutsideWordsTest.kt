@@ -66,6 +66,18 @@ class OutsideWordsTest {
         assertFalse(OutsideWords.shown(line, listOf("app", "its twin"), "another"))
     }
 
+    /** Beside apps left out, which used the network all the same, "Now" says of no window that no app did; the screen has both sentences from here alone. */
+    @Test
+    fun besideAppsLeftOutNothingIsSaidOfEveryApp() {
+        assertEquals(R.string.now_empty, OutsideWords.empty(outside = false))
+        assertEquals(R.string.now_empty_carried, OutsideWords.empty(outside = true))
+        assertEquals(R.string.now_off_none, OutsideWords.noneWhileOff(outside = false))
+        assertEquals(R.string.while_off_not_seen, OutsideWords.noneWhileOff(outside = true))
+        val screen = java.io.File("src/main/java/org/visadahyu/datapavan/network/ui/NowScreen.kt").readText()
+        for (every in listOf("R.string.now_empty", "R.string.now_off_none")) assertFalse(every, every in screen)
+        assertTrue("OutsideWords.empty(outsideLines(view).isNotEmpty())" in screen && "OutsideWords.noneWhileOff(view.outside.lines.isNotEmpty())" in screen)
+    }
+
     @Test
     fun anOldKernelsCountOfSentBytesIsAbout() {
         assertTrue("the lab's A40", countsHigh(30, "4.4.177-25902526"))

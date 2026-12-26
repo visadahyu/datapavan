@@ -350,7 +350,7 @@ private fun NowList(
                 Text(stringResource(R.string.now_sort_note), style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = onSort) { Text(stringResource(R.string.now_sort)) }
                 if (keys.none { byUid[it]?.let { app -> NowRows.hasTraffic(app, window) } == true }) {
-                    Text(stringResource(R.string.now_empty), style = MaterialTheme.typography.bodyMedium)
+                    Text(stringResource(OutsideWords.empty(outsideLines(view).isNotEmpty())), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -435,7 +435,7 @@ private fun Facts(view: NowView, snapshot: Snapshot?, onAllowAccess: () -> Unit)
             NowRows.Says.UNNAMED -> stringResource(R.string.while_off_unnamed, length, size(context, off.unnamed))
             NowRows.Says.UNASKED -> stringResource(R.string.while_off_unasked, length, size(context, off.unnamed))
             NowRows.Says.NOT_SEEN -> stringResource(R.string.while_off_not_seen, length)
-            NowRows.Says.NONE -> stringResource(R.string.now_off_none, length)
+            NowRows.Says.NONE -> stringResource(OutsideWords.noneWhileOff(view.outside.lines.isNotEmpty()), length)
         }
         Text(
             if (off.also > 0) stringResource(R.string.sent_and_unnamed, said, size(context, off.also)) else said,
@@ -1131,7 +1131,7 @@ private fun CannotSee() {
         )
         for (line in listOf(
             R.string.cannot_see_sender, R.string.cannot_see_content, R.string.cannot_see_on_phone, R.string.cannot_see_sensors, R.string.cannot_see_together,
-            R.string.cannot_see_gaps, R.string.cannot_see_sizes, R.string.cannot_see_notification, R.string.cannot_see_in_use,
+            R.string.cannot_see_gaps, R.string.cannot_see_size_counts, R.string.cannot_see_notification, R.string.cannot_see_in_use,
             R.string.cannot_see_proxy, R.string.cannot_see_installed, R.string.cannot_see_kept, R.string.cannot_see_kept_missed,
             R.string.cannot_see_kept_time,
         )) {

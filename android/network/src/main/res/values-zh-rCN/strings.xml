@@ -147,7 +147,6 @@
     <string name="cannot_see_content">Datapavan 看不到内容。对于加密流量，它能看到大小、目的地和时间，但从来看不到发送了什么。</string>
     <string name="cannot_see_together">有些应用无法区分开来。共用同一个编号的应用会合并统计。屏幕开启时，键盘计为使用中；屏幕关闭时，计为在后台。动态壁纸没有自己的界面。您用来绕过网络限制的工具承载着您设置为通过它连接的应用的流量。</string>
     <string name="cannot_see_gaps">另一个 VPN 开启时，Datapavan 看不到任何流量；来自您排除的应用、工作资料、私密空间或其他用户的流量，它也看不到。重启后首次解锁之前，或流量绕过 VPN 时，它同样看不到任何流量。手机上应用之间的流量永远不会到达它。</string>
-    <string name="cannot_see_sizes">大小是指应用通过 Datapavan 发送和接收的数据量。Android 的流量使用情况页面还会计入标头和重新发送的数据，因此显示的数值会略多一些。</string>
     <string name="cannot_see_notification">“伴有通知”是指 Android 允许该应用显示通知，而不是指您看到了通知。您关闭的通知类别仍计为伴有通知。会隐藏部分通知的手机也是如此；在 Android 12 及更低版本上，您关闭了通知的应用也是如此。不被允许显示通知的音乐播放器，在其通知显示时计为在后台。从 Android 12 起，运行不到 10 秒的服务也计为在后台。</string>
     <string name="cannot_see_in_use">“使用中”依据的是 Android 对每个应用界面的记录。在某些手机上，主屏幕左侧的信息流可能计为在后台。获准从后台打开界面的应用，可能看起来像在使用中。</string>
 

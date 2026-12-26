@@ -127,7 +127,7 @@ class SummaryTest {
             "Says.UNNAMED -> stringResource(R.string.while_off_unnamed, length, size(context, off.unnamed))",
             "Says.UNASKED -> stringResource(R.string.while_off_unasked, length, size(context, off.unnamed))",
             "Says.NOT_SEEN -> stringResource(R.string.while_off_not_seen, length)",
-            "Says.NONE -> stringResource(R.string.now_off_none, length)",
+            "Says.NONE -> stringResource(OutsideWords.noneWhileOff(view.outside.lines.isNotEmpty()), length)",
             "if (off.also > 0) stringResource(R.string.sent_and_unnamed, said, size(context, off.also)) else said",
         )
     }

@@ -17,6 +17,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.Stretches
+import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.outside.LeftOutLine
 import org.visadahyu.datapavan.network.outside.Ways
 import org.visadahyu.datapavan.network.outside.countsHigh
@@ -67,19 +68,29 @@ internal object OutsideWords {
     /** Whether the line of the app that [packages] shares its number with is shown in "Now" opened for [only]; every line is without one. */
     fun shown(line: LeftOutLine, packages: List<String>, only: String?): Boolean = only == null || only in line.packages || only in packages
 
+    /** What "Now" says where no row has traffic: beside apps left out ([outside]), which used the network all the same, of the others alone. */
+    fun empty(outside: Boolean): Int = if (outside) R.string.now_empty_carried else R.string.now_empty
+
+    /** That no app sent while the screen was off: beside apps left out ([outside]), whose traffic Datapavan does not see, only that it saw none. */
+    fun noneWhileOff(outside: Boolean): Int = if (outside) R.string.while_off_not_seen else R.string.now_off_none
+
     /** The limits of "Now" about what goes around the VPN: before Android 12 no app is told what a VPN's interface dropped. */
     fun limits(sdk: Int): List<Int> =
         listOf(if (sdk < Build.VERSION_CODES.S) R.string.cannot_see_around_old else R.string.cannot_see_around, R.string.cannot_see_shared)
 }
 
+/** The apps left out that [view] shows: all of them, or the one that "Now" shows alone; none while the tunnel is off, when every app is outside. */
+internal fun outsideLines(view: NowView): List<LeftOutLine> =
+    if (view.running) view.outside.lines.filter { OutsideWords.shown(it, view.names[it.uid]?.packages.orEmpty(), view.only) } else emptyList()
+
 /**
- * The apps the user left out of the running tunnel, in the order of their names, each with what Android counted of it outside: all of
- * them, or the one that "Now" shows alone. Nothing while the tunnel is off, when every app is outside.
+ * The apps the user left out of the running tunnel, in the order of their names, each with what Android counted of it outside
+ * ([outsideLines]).
  */
 @Composable
 internal fun OutsideApps(view: NowView, onAllowAccess: () -> Unit) {
-    val lines = view.outside.lines.filter { OutsideWords.shown(it, view.names[it.uid]?.packages.orEmpty(), view.only) }
-    if (!view.running || lines.isEmpty()) return
+    val lines = outsideLines(view)
+    if (lines.isEmpty()) return
     val context = LocalContext.current
     Column(Modifier.testTag("now-outside"), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
@@ -90,7 +101,10 @@ internal fun OutsideApps(view: NowView, onAllowAccess: () -> Unit) {
         Text(stringResource(R.string.outside_note), style = MaterialTheme.typography.bodyMedium)
         if (!view.outside.access) {
             Text(stringResource(R.string.outside_no_access), style = MaterialTheme.typography.bodyMedium)
-            OutlinedButton(onClick = onAllowAccess) { Text(stringResource(R.string.now_allow_access)) }
+            // Where the apps' states are missing for it too, the button stands at the top already.
+            if (view.snapshot?.known != Snapshot.NO_ACCESS) {
+                OutlinedButton(onClick = onAllowAccess) { Text(stringResource(R.string.now_allow_access)) }
+            }
         }
         for ((line, name) in lines.map { it to label(view.names[it.uid], it.uid) }.sortedWith(compareBy({ it.second.lowercase() }, { it.first.uid }))) {
             Column(Modifier.testTag("now-outside-app")) {
