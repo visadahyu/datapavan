@@ -97,7 +97,7 @@ NOT_RUN = {"17"}
 
 # How a card's sentence on the record begins, by the log's answer (network/src/main/res/values/strings_untranslated.xml), and what follows it.
 SAID = {
-    "ONE": "As Android recorded it, it was this app:", "PART": "As Android recorded it, it was this app for a part of this use.",
+    "ONE": "As Android recorded it, it was this app", "PART": "As Android recorded it, it was this app for a part of this use.",
     "SEVERAL": "Android's record does not settle which app it was. It has these apps using ", "BESIDE": "Android recorded this app using ",
     "SILENT": "Android gave this recording silence, so its record cannot tell whose it was.", "UNSETTLED": "Android's record does not settle which app it was.",
 }

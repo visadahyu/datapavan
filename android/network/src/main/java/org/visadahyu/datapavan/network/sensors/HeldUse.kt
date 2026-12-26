@@ -183,18 +183,27 @@ internal class HeldUse private constructor(
     private val recordedOver = Told()
     private var callForgotten = false
 
-    /** What the record says of pieces, by all that was; of those begun away from any call as if there had been none, and of the others by their end; and of what a call touched. */
+    /**
+     * What the record says of pieces, by all that was; of those begun away from any call as if there had been none, and of the others by their end; and of what a
+     * call touched. **A piece that a call touched and that had no sound at all is left out of the last two** (the maintainer, 2026-12-26): from Android 12 on the
+     * call silences a recorder, and the record holds no app for silence, so that it says nothing against the app of the other pieces.
+     */
     private class Told {
         private val all = Answers()
         private val away = Answers()
         private val beside = Answers()
         private val touched = Answers()
 
+        /** One was left out. */
+        private var silent = false
+
         fun add(one: Naming) {
             all.add(one.now)
             if (!one.read) return away.add(null as Recorded?)
-            if (one.beganInCall) beside.add(one.kept ?: Recorded.UNSETTLED) else one.kept?.let(away::add)
-            if (one.touched) touched.add(one.now)
+            val silenced = one.touched && one.now == Recorded.SILENT
+            if (silenced) silent = true
+            if (one.beganInCall) { if (!silenced) beside.add(one.kept ?: Recorded.UNSETTLED) } else one.kept?.let(away::add)
+            if (one.touched && !silenced) touched.add(one.now)
         }
 
         fun add(other: Told) {
@@ -202,20 +211,22 @@ internal class HeldUse private constructor(
             away.add(other.away)
             beside.add(other.beside)
             touched.add(other.touched)
+            silent = silent || other.silent
         }
 
         fun now(): Recorded? = all.whole
 
         /**
          * Once the call's hour is over. Of a use that has lost an [edge] to it, by all its pieces. Of one that has both, the answer of those the call did
-         * not touch, only where each of the others had that same app alone: else a name would stand for a piece that has none, and "for a part" would
-         * tell that something had happened.
+         * not touch, only where each of the others that had sound had that same app alone: else a name would stand for a piece that has another or none
+         * settled, and "for a part" would tell that something had happened. The words of one app speak of what had sound, with a call or without, so
+         * that they tell of none.
          */
         fun kept(edge: Boolean): Recorded? {
             val touched = touched.whole
-            if (edge) return Answers().also { it.add(away) }.also { it.add(beside) }.whole ?: Recorded.UNSETTLED.takeIf { touched != null }
+            if (edge) return Answers().also { it.add(away) }.also { it.add(beside) }.whole ?: Recorded.UNSETTLED.takeIf { touched != null || silent }
             val told = away.whole
-            return if (touched == null || touched == told && touched.answer == Recorded.Answer.ONE) told else Recorded.UNSETTLED
+            return if (touched == null || touched == told && touched.answer == Recorded.Answer.ONE) told ?: Recorded.UNSETTLED.takeIf { silent } else Recorded.UNSETTLED
         }
     }
 

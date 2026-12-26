@@ -264,7 +264,9 @@ class RecordedDaysTest {
 
     /**
      * **An answer never tells of a call.** On random days of recordings, silences, pieces and cameras, the call with a recording of its own at a
-     * random time of each: an hour after it each card that has its times has the answer of the same day without the call, or none is settled.
+     * random time of each: an hour after it each card that has its times has the answer of the same day without the call, or none is settled; or, from
+     * Android 12 on, one app alone, where the call silenced pieces that would have had another beside it. One app is an answer of a day without any
+     * call as well, so that it tells of none; "for a part", "several" and silence would.
      */
     @Test
     fun aCardHasTheAnswerOfTheSameDayWithoutTheCall() {
@@ -319,7 +321,8 @@ class RecordedDaysTest {
                     assertNotNull("$sdk, seed $seed, the call at $at for $length: $use", other)
                     assertTrue(
                         "$sdk, seed $seed, the call at $at for $length: ${word(use)}, without it ${word(other!!)}\n$use\n$other",
-                        use.recorded == other.recorded || use.recorded == Recorded.UNSETTLED,
+                        use.recorded == other.recorded || use.recorded == Recorded.UNSETTLED ||
+                            sdk >= Naming.SOUND_ONLY && use.recorded?.answer == Answer.ONE && other.recorded?.answer != Answer.ONE,
                     )
                     assertEquals("$sdk, seed $seed", other.recordWaits, use.recordWaits)
                     if (use.start!!.elapsed < 1_000_000 + at && (use.end?.elapsed ?: Long.MAX_VALUE) > 1_000_000 + at + length) {
@@ -330,6 +333,42 @@ class RecordedDaysTest {
             }
             println("recorded days on $sdk: $through uses that a call lay in, $same with their name")
             assertTrue("$sdk: $through uses that a call lay in, $same with their name", through > 100 && same > through / 10)
+        }
+    }
+
+    /**
+     * A recorder that writes in pieces, all day, with a call in the middle that silences it from Android 12 on: an hour later it has the name that its
+     * other pieces have (the maintainer, 2026-12-26), running still or over, in a day's record too; but not where a piece that the call touched had
+     * another app's sound.
+     */
+    @Test
+    fun aRecorderInPiecesKeepsItsNameThroughACall() {
+        for (sdk in versions) for (runsOn in listOf(true, false)) for (another in listOf(false, true)) {
+            fun told(call: Boolean): String {
+                val phone = bench(sdk)
+                val record = BenchRecord(phone) { if (it == 90) DIALER else "app$it" }
+                phone.pass(hour)
+                for (piece in 0 until 60) {
+                    val inCall = call && piece in 20..22
+                    if (call && piece == 20) phone.call(IN_CALL)
+                    if (call && piece == 23) phone.call(NORMAL)
+                    val silenced = inCall && !another && sdk >= Naming.SOUND_ONLY
+                    val own = if (inCall) listOf(sound(90, MIC)) else emptyList()
+                    record.recordings(listOf(SensorLog.Recording(if (another && piece in 20..22) 2 else 1, MIC, silenced)) + own)
+                    phone.pass(5 * minute)
+                    if (!runsOn || piece < 59) record.recordings(emptyList()).also { phone.pass(300) }
+                }
+                phone.pass(2 * hour)
+                return word(phone.now().uses.first { it.kind == SensorKind.MICROPHONE && it.start != null })
+            }
+            val (with, without) = told(call = true) to told(call = false)
+            val way = "$sdk, runs on: $runsOn, another app's sound in the call: $another: $with, without the call $without"
+            when {
+                another -> assertTrue(way, with.startsWith("UNSETTLED"))
+                // Before it no recording is silenced: each piece in the call has the call's own beside it, and the record does not say which was whose.
+                sdk < Naming.SOUND_ONLY -> assertTrue(way, with.startsWith("UNSETTLED"))
+                else -> assertEquals(way, if (runsOn) "PART app1, waits" else "ONE app1", with).also { assertEquals(way, without, with) }
+            }
         }
     }
 

@@ -810,7 +810,7 @@ class SensorPageTest {
         assertEquals(
             listOf(
                 "Today, 08:00 to 08:10 (10 min)", "The screen was on when it began.",
-                "As Android recorded it, it was this app:", "It was installed later.", "Recorder · $recorder",
+                "As Android recorded it, it was this app for all of this use that had sound:", "It was installed later.", "Recorder · $recorder",
                 "$own These apps were active then:", "As it began:",
                 "It was on the screen.", "It was installed later.", "Recorder · $recorder",
                 "These can use the microphone at any time. That does not show that one of them did it, nor that none did.",
@@ -844,7 +844,7 @@ class SensorPageTest {
             sentences += said
             for (one in apps) assertTrue("$card", card.any { it.endsWith("· $one") })
         }
-        assertEquals("${sentences.joinToString("\n")}", 8, sentences.size)
+        assertEquals("${sentences.joinToString("\n")}", 9, sentences.size)
         assertFalse("no other words for a cause that must not be told", card(recorded(Recorded.Answer.UNSETTLED)).any { "user" in it || "profile" in it || "space" in it })
     }
 
@@ -864,9 +864,9 @@ class SensorPageTest {
     fun whatACallTouchedHasTheRecordsAppAlone() {
         val one = events(app(recorder, Reason.ACCESSIBILITY))
         val lost = use(null, morning.second, one).copy(recorded = Recorded(Recorded.Answer.ONE, listOf(recorder)))
-        assertEquals(listOf("As Android recorded it, it was this app:", "It was installed later.", "Recorder · $recorder"), card(lost).takeLast(3))
+        assertEquals(listOf("As Android recorded it, it was this app for all of this use that had sound:", "It was installed later.", "Recorder · $recorder"), card(lost).takeLast(3))
         val beside = page(view(log(beside = listOf(SeenBeside(SensorKind.MICROPHONE, one, recorded = true))))).filterIsInstance<Part.NoTimes>().single().let(::english)
-        assertEquals(listOf("As Android recorded it, it was this app:", "Its accessibility service was on.", "It was installed later.", "Recorder · $recorder"), beside)
+        assertEquals(listOf("As Android recorded it, it was this app for all of this use that had sound:", "Its accessibility service was on.", "It was installed later.", "Recorder · $recorder"), beside)
         val touched = SensorRecord.Touched(SensorKind.MICROPHONE, 60, 0, 0, one, recorded = true)
         val record = SensorUses.record(SensorRecord.Day(0, 0, 0, 0, 0, listOf(touched), listOf(SensorRecord.Running(SensorKind.MICROPHONE, one, recorded = true))), SensorKind.MICROPHONE, null, phone)
         for (apps in listOf(record.lists.single().apps, record.running.single().apps)) assertEquals(beside, english(apps))
@@ -875,7 +875,7 @@ class SensorPageTest {
             SensorRecord.Side(morning.second.wall, Edge.SENSOR, interactive = true, locked = false), Silence.NEVER, events(app(helper, Reason.ACCESSIBILITY)), recorded = recorder,
         )
         val kept = SensorUses.cards(listOf(session), day("2026-12-23"), SensorKind.MICROPHONE, null, phone).single()
-        assertEquals("As Android recorded it, it was this app:", english(kept.record!!.lines.single()))
+        assertEquals("As Android recorded it, it was this app for all of this use that had sound:", english(kept.record!!.lines.single()))
         assertEquals(setOf(recorder, helper), SensorUses.apps(listOf(session)))
     }
 

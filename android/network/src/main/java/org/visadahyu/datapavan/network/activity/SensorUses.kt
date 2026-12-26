@@ -197,13 +197,15 @@ internal object SensorUses {
     /** No list at all. */
     private val NONE = Apps(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), asOf = null)
 
+    private fun one(kind: SensorKind) = if (kind == SensorKind.MICROPHONE) R.string.sensor_recorded_one_microphone else R.string.sensor_recorded_one_camera
+
     /** Android's record in words; null where it was not read. [inferred], the log's own list, which stands below and may lack the app. */
     private fun recorded(kind: SensorKind, told: Recorded?, waits: Boolean, inferred: Inferred, phone: Phone): Named? {
         val later = Say(R.string.sensor_recorded_later)
         if (told == null) return if (waits) Named(listOf(later), emptyList()) else null
         val microphone = kind == SensorKind.MICROPHONE
         val words = when (told.answer) {
-            Recorded.Answer.ONE -> R.string.sensor_recorded_one
+            Recorded.Answer.ONE -> one(kind)
             Recorded.Answer.PART -> R.string.sensor_recorded_part
             Recorded.Answer.SEVERAL -> if (microphone) R.string.sensor_recorded_several_microphone else R.string.sensor_recorded_several_camera
             Recorded.Answer.BESIDE -> if (microphone) R.string.sensor_recorded_beside_microphone else R.string.sensor_recorded_beside_camera
@@ -284,7 +286,7 @@ internal object SensorUses {
      * 2026-12-26).
      */
     private fun timeless(kind: SensorKind, inferred: Inferred, recorded: Boolean, phone: Phone, ofDay: Boolean): Apps =
-        if (recorded) Apps(listOf(Say(R.string.sensor_recorded_one)), inferred.candidates.map { app(it, kind, phone) }, emptyList(), emptyList(), emptyList(), asOf = null)
+        if (recorded) Apps(listOf(Say(one(kind))), inferred.candidates.map { app(it, kind, phone) }, emptyList(), emptyList(), emptyList(), asOf = null)
         else listed(kind, inferred, phone, front = false, moment = null, forgotten = true, ofDay = ofDay)
 
     /**

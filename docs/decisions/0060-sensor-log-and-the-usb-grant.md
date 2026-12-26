@@ -394,6 +394,9 @@ Basic's page only, where one is refused.
   - **The answer never tells of a call** (added 2026-12-26). It is worked out twice, and an hour after the call only the second is held: without the
     recordings that began in the call or its margin, and by the stretches away from it. Where the readings do not allow that, it is "not settled". A
     name learned by a reading in a call goes with the call's hour.
+    A recorder's pieces that a call touched and that had no sound, which is what a call makes of them from Android 12 on, say nothing against the
+    app of its other pieces (the maintainer, 2026-12-26): the name stays. So for the microphone the sentence of one app speaks always, with a call
+    or without, "of all of this use that had sound".
 
   The screen gives, on the user's own phone, how often the inferred first candidate was the app Android named: the
   cross-check of the sensor log against Android's record, counted over the sessions Advanced holds, never kept apart.
