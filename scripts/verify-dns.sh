@@ -697,7 +697,15 @@ expect "only ODoH: how many names of any app other ways answered (DoH DoT networ
 ok "only ODoH, the relay reset: the next name failed in $took ms"
 # The screen says so, and its button is the way back.
 start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
-scroll_to "Oblivious DoH does not answer on this network" || fail "only ODoH: the screen does not say that names have no answer"
+# What the names' section says, from its heading down, for a failure's words.
+names_section() {
+    scroll_to "How apps that go directly look up names" || { echo "(no such section)"; return 0; }
+    local screen
+    screen=$(adb shell cat "$DUMP" 2>/dev/null) || true
+    grep -o 'text="[^"]\{1,\}"' <<<"$screen" | sed -n '/How apps that go directly/,$p' | cut -c1-90 | sed -n 1,8p | paste -sd ' ' -
+}
+scroll_to "Oblivious DoH does not answer on this network" ||
+    fail "only ODoH: the screen does not say that names have no answer, the way being '$(way)'; it says $(names_section)"
 within 20 notice_shown 7208 || fail "only ODoH: the notification that names have no answer is not shown"
 scroll_to "Use other encrypted ways for one hour" && tap_starting "Use other encrypted ways for one hour" || fail "only ODoH: the screen has no button that pauses it, or it could not be tapped"
 paused() { [[ "$(only_odoh)" == paused* ]]; }
