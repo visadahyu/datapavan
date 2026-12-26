@@ -133,7 +133,7 @@ def damaged(chance, text):
 
 
 def at_random(count, engine, seed):
-    chance, made, failures, taken = random.Random(seed), ref.Made(), [], 0
+    chance, made, failures, taken, known = random.Random(seed), ref.Made(), [], 0, 0
     policies = {name: ref.policy_of(name) for name in ("test", "nested", "all", "two-logs")}
     print(f"seed {seed}")
     with tempfile.TemporaryDirectory() as folder:
@@ -147,11 +147,17 @@ def at_random(count, engine, seed):
             name = chance.choice(sorted(policies))
             asked = file_hash if chance.random() < 0.95 else ref.sha256(b"another")
             told = {tool: ask(tool, work, made.keys["submit"][1], policies[name], text, asked) for tool in TOOLS}
-            try:
-                found = ref.verify(text, [asked], [made.keys["submit"][1]], [(ref.Policy(policies[name]), None)])
-                told["sigsum_ref.py"], line = "yes", f"OK 0 0 {found[3] or '-'} {found[4]}"
-            except ref.Refused as refused:
-                told["sigsum_ref.py"], line = "no", str(refused)
+
+            def read(proof):
+                try:
+                    found = ref.verify(proof, [asked], [made.keys["submit"][1]], [(ref.Policy(policies[name]), None)])
+                    return "yes", f"OK 0 0 {found[3] or '-'} {found[4]}"
+                except ref.Refused as refused:
+                    return "no", str(refused)
+            told["sigsum_ref.py"], line = read(text)
+            if told["sigsum-c-verify"] == "yes" and line == "DAMAGED" and text.endswith(b"\n\n") and read(text[:-1])[0] == "yes":
+                # The one difference that damage can make here: "c-empty-line", an empty line after a tree of one.
+                known, told["sigsum-c-verify"] = known + 1, "no"
             if engine:
                 (work / "proof").write_bytes(text)
                 (work / "policy").write_bytes(policies[name])
@@ -165,7 +171,7 @@ def at_random(count, engine, seed):
     # A run in which nearly all pass, or none, asked little.
     if not count // 5 < taken < count * 9 // 10:
         failures.append(f"{taken} of {count} were taken: this run asked too little")
-    return failures, taken
+    return failures, taken, known
 
 
 def main():
@@ -179,8 +185,8 @@ def main():
     parser.add_argument("--seed", type=int, default=None)
     args = parser.parse_args()
     if args.random:
-        failures, taken = at_random(args.random, args.engine, args.seed if args.seed is not None else random.SystemRandom().randrange(1 << 32))
-        said = f"{args.random} made-up trees, {taken} of them taken, and every reading agrees"
+        failures, taken, known = at_random(args.random, args.engine, args.seed if args.seed is not None else random.SystemRandom().randrange(1 << 32))
+        said = f"{args.random} made-up trees, {taken} of them taken, and every reading agrees" + (f", but for sigsum-c-verify's empty line in {known}" if known else "")
     elif args.recorded:
         rows, wanted = read_record(), list(expected())
         # The judge itself: with any one answer turned round, it must fail.
