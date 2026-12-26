@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: CC0-1.0
+retrieved: 2026-12-26
+policy-sigsum-generic-2025-1: https://git.glasklar.is/sigsum/core/sigsum-go/-/raw/v1.0.0/pkg/policy/builtin/sigsum-generic-2025-1.builtin-policy
+policy-sigsum-generic-2025-1-licence: BSD-2-Clause (https://git.glasklar.is/sigsum/core/sigsum-go/-/blob/v1.0.0/LICENSE)
+proofs: of every file the project published in the two years before the pack, from transparency/ by scripts/check-published.py --write

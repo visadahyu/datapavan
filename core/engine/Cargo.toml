@@ -13,6 +13,9 @@ publish.workspace = true
 # arithmetic is called, not inlined everywhere; W8's fix round): a pack's signature is checked when the pack is read,
 # never per packet, and the check stays a few tens of microseconds (measured: ADR 0042, "The fix round").
 ed25519-compact = { version = "2.6.0", default-features = false, features = ["opt_size"] }
+# SHA-256 for the proofs of the public record (ADR 0062), the crate the network part has (reviewed: ADR 0044). No default
+# features: neither allocation nor object identifiers are needed.
+sha2 = { version = "0.11.1", default-features = false }
 
 [lints]
 workspace = true

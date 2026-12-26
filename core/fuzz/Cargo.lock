@@ -329,6 +329,7 @@ name = "datapavan-engine"
 version = "0.1.0"
 dependencies = [
  "ed25519-compact",
+ "sha2",
 ]
 
 [[package]]
@@ -337,8 +338,10 @@ version = "0.0.0"
 dependencies = [
  "datapavan-engine",
  "datapavan-net",
+ "ed25519-compact",
  "httparse",
  "libfuzzer-sys",
+ "sha2",
  "zeroize",
 ]
 

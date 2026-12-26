@@ -4,6 +4,7 @@ import android.app.Service
 import android.content.Intent
 import android.os.IBinder
 import android.os.ParcelFileDescriptor
+import android.os.SharedMemory
 import android.system.ErrnoException
 import android.system.Os
 import android.system.OsConstants
@@ -19,7 +20,7 @@ import java.nio.channels.FileChannel
  * files; it gets each APK as a read-only file descriptor and gives back only numbers and names. A parser
  * that some crafted APK could subvert then holds nothing worth taking, and cannot change the audit's
  * verdicts except for that one app. Bound only by the audit (Parsers.kt); an isolated service cannot be
- * exported.
+ * exported. The proofs of the public record (ADR 0062) are read here too, in an instance of their own.
  */
 class ParserService : Service() {
     override fun onBind(intent: Intent): IBinder = object : IParser.Stub() {
@@ -40,6 +41,24 @@ class ParserService : Service() {
             NativeCore.parseAttestation(extension)
         } catch (_: RuntimeException) {
             null
+        }
+
+        override fun checkProofs(
+            text: SharedMemory, files: ByteArray, names: String, keys: ByteArray, policies: ByteArray, table: String,
+        ): LongArray? = text.use { memory ->
+            try {
+                val mapped = memory.mapReadOnly()
+                val bytes = try {
+                    ByteArray(mapped.remaining()).also(mapped::get)
+                } finally {
+                    SharedMemory.unmap(mapped)
+                }
+                NativeCore.checkProofs(bytes, files, names, keys, policies, table)
+            } catch (_: ErrnoException) {
+                null
+            } catch (_: RuntimeException) {
+                null
+            }
         }
     }
 }

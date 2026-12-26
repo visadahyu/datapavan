@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: CC0-1.0
+# The policies by which a proof is checked (ADR 0062, decision 3), oldest first: name, the SHA-256 of policy-<name>.txt, and
+# the last day on which a proof made under it counts, or - while it is in use. A named policy never changes, and no row goes.
+sigsum-generic-2025-1	666d9d0b9ab2e4019769c42eaccd7d6d502a9abac45979bb9b08b7213e4f53e3	-

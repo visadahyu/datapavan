@@ -164,6 +164,9 @@ class TrustChangesTest {
                 "odoh/pairs.tsv" to "",
                 "dns-presets/presets.tsv" to "",
                 TrustChanges.SYSTEM_KEYS_PATH to "",
+                // A policy of the public record (RecordPoliciesTest), "log", with the SHA-256 of its text.
+                RecordPolicies.path("new") to "log",
+                RecordPolicies.TABLE to "new\t836ff184e7b41b1e13cb5fd89fa1de98dbbab99e9d2918913ff43b86a5c7c213\t-\n",
             ),
             keys = listOf(OLD_KEY, NEW_KEY),
         )

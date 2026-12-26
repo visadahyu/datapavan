@@ -5,7 +5,8 @@ package org.visadahyu.datapavan.datapack
  * the audit's J13; the review's O J1). Whoever holds the data-signing key, and persuades someone to import one file,
  * could otherwise make the hardware check trust a root of their own, take a leaked key off Google's revocation list,
  * stop the audit naming apps signed with a leaked or public system key, pair an ODoH relay and a target that are one
- * party, point a DNS service the user chose at a server of theirs, or name a key of their own for every later pack. The
+ * party, point a DNS service the user chose at a server of theirs, bring witnesses of their own for the public record of
+ * releases, or name a key of their own for every later pack. The
  * signature cannot tell these from the project's own updates, which make the same changes now and then; the user can,
  * by where the file came from.
  */
@@ -33,6 +34,13 @@ enum class TrustChange {
      * test keys, Google's development keys), whose apps the audit would no longer name.
      */
     SYSTEM_KEYS_REMOVED,
+
+    /**
+     * The policies by which a file is found in the public record (`transparency/policies.tsv` and its files): one added,
+     * changed, ended or dropped ([RecordPolicies.held]). With witnesses chosen by someone else, a file made for one person
+     * could look like a published one.
+     */
+    RECORD_POLICIES,
 
     /** A data-signing key trusted after the import that was not before: a new key announced, or one no longer revoked. */
     SIGNING_KEY,
@@ -65,6 +73,9 @@ object TrustChanges {
             if (!serials(after(REVOKED_PATH)).containsAll(serials(before(REVOKED_PATH)))) add(TrustChange.REVOCATIONS_REMOVED)
             if (!systemKeys(after(SYSTEM_KEYS_PATH)).containsAll(systemKeys(before(SYSTEM_KEYS_PATH)))) {
                 add(TrustChange.SYSTEM_KEYS_REMOVED)
+            }
+            if (RecordPolicies.held(bundled, installed).toSet() != RecordPolicies.held(bundled, candidate).toSet()) {
+                add(TrustChange.RECORD_POLICIES)
             }
             val trusted = DataPackRules.trustedKeys(bundled, installed).toSet()
             if (DataPackRules.trustedKeys(bundled, candidate).any { it !in trusted }) add(TrustChange.SIGNING_KEY)

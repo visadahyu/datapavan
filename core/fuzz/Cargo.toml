@@ -17,6 +17,9 @@ datapavan-net = { path = "../net" }
 # The forwarder's differential (the audit's m7): hyper's parser, in the fuzz crate only, never in a library.
 httparse = "=1.10.1"
 zeroize = "=1.9.2"
+# The proofs of the public record (ADR 0062): the target signs proofs of its own, to get past the signatures.
+ed25519-compact = { version = "2.6.0", default-features = false }
+sha2 = { version = "0.11.1", default-features = false }
 
 [[bin]]
 name = "attestation"
@@ -178,6 +181,13 @@ bench = false
 [[bin]]
 name = "forward"
 path = "fuzz_targets/forward.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "transparency"
+path = "fuzz_targets/transparency.rs"
 test = false
 doc = false
 bench = false

@@ -66,12 +66,27 @@ the same bytes.
 From 0.3.0 ([ADR 0062](decisions/0062-transparency-log-of-releases.md), built in DESIGN §13.3's BH9), every pack is
 logged to Sigsum before it is published, and two datasets serve the check of proofs on the phone; the format keeps its
 version 1:
-- **`transparency/policy`:** the Sigsum project's vetted trust policies, each kept by its name (first
-  `sigsum-generic-2025-1`), under the BSD 2-Clause licence of sigsum-go, from which they are copied. A pack that adds a
-  policy, or marks one no longer accepted for new proofs, makes a trust change that the app shows before it is taken.
-- **`transparency/proofs`:** for each file the project published in the two years before the pack, its name, its
-  SHA-256, the policy it was logged under and its proof, CC0. A pack never carries its own proof; its proof comes in a
-  later pack, or as the file beside it.
+- **`transparency/policy-<name>.txt`:** the Sigsum project's vetted trust policies, each kept by its name (first
+  `sigsum-generic-2025-1`), under the BSD 2-Clause licence of sigsum-go, from which they are copied byte for byte.
+  **`transparency/policies.tsv`** lists them, oldest first: the name, the file's SHA-256, and the last day on which a proof
+  made under it counts, or `-`. A named policy never changes: where a pack and the APK differ, the APK's file is used.
+  An end can only come earlier, and a pack cannot drop a policy that the APK holds. A pack that changes which policies
+  are held, or until when, makes a trust change that the app shows before it is taken.
+- **`transparency/proofs.txt`:** for each file the project published in the two years before the pack, its name, its
+  SHA-256, the policy it was logged under and its proof, CC0. A proof keeps only the lines of its policy's witnesses
+  there; the whole one is in `transparency/proofs/`. `scripts/check-published.py --write` writes the list from
+  `transparency/published.tsv`, and the repository's checks refuse one that lacks a published file. A pack never carries
+  its own proof; its proof comes in a later pack, or as the file beside it.
+
+  ```
+  datapavan-proofs 1
+  file datapavan-basic-0.3.0.apk <SHA-256> sigsum-generic-2025-1 2512
+  <the 2512 bytes of its proof>
+  end
+  ```
+
+  Names stand in strictly ascending order and no SHA-256 twice; at most 1,024 files, 16 KiB a proof and 4 MiB in all.
+  The same form, `datapavan-<version>.proofs`, is published beside a release's files.
 
 A pack never changes the Sigsum submit key: only an app release does.
 

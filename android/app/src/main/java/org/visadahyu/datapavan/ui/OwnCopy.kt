@@ -117,6 +117,7 @@ internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, ins
                 Text(stringResource(R.string.own_past_key), style = MaterialTheme.typography.bodyMedium)
             }
         }
+        item { RecordSection() }
         item { HostSection() }
         item { Note(stringResource(R.string.own_updates)) }
         item { Note(stringResource(R.string.own_limit)) }

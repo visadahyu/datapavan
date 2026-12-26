@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: CC0-1.0
+# Where the monitor of the public record starts (scripts/log-monitor.py --write-place, with each release): for each log its
+# key hash, the size of its tree and the tree's right edge; and each entry under the project's submit keys up to there, its
+# place, its checksum and whether it is the project's own. Anyone can work it out again with --from-zero.

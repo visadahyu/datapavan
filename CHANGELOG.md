@@ -33,6 +33,11 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   and one that uses QUIC never has it (ADR 0046).
 - An app's page says which push services it is built for, Google's, Huawei's, Amazon's, Xiaomi's or one that you choose
   (UnifiedPush), and whether Android lets it use the battery without limits.
+- Both editions: **whether a file of Datapavan was entered in a public record** (ADR 0062). From 0.3.0 on, the project enters each
+  file it publishes in a record that others watch (Sigsum), so a copy made for a few people would have to be entered in the open too.
+  "Is this copy genuine?" checks, on the phone and with no connection, the other edition of Datapavan, the data pack in use and
+  this copy. Its own copy is only a sign: a changed copy could show the same words. It does not say that a version is safe or the
+  newest. A proof comes with a later data pack, or as a file from the release page that you import.
 
 ### Changed
 
