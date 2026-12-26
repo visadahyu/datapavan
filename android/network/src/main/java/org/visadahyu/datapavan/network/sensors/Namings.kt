@@ -38,6 +38,9 @@ internal class Namings(private val sdk: Int, private val user: Int) {
     private var offset: Long? = null
     private var ahead = Long.MIN_VALUE
 
+    /** When the clock was last found set, by the time since the phone started. */
+    private var stepped = Long.MIN_VALUE
+
     fun clear() {
         together.clear()
         live.clear()
@@ -47,9 +50,9 @@ internal class Namings(private val sdk: Int, private val user: Int) {
         calls.clear()
     }
 
-    /** A use opens at [at]; or the log begins to hold one that runs [already]. */
-    fun began(kind: SensorKind, source: Int?, number: Long, at: Moment, silenced: Boolean, already: Boolean): Naming {
-        val naming = Naming(kind, source, number, at.elapsed, at.wall - at.elapsed, silenced, sdk, user, already, behind = at.wall < ahead + Naming.LATE_MS)
+    /** A use opens at [at], or the log begins to hold one that runs; it knows what else ran from [since] on. */
+    fun began(kind: SensorKind, source: Int?, number: Long, at: Moment, silenced: Boolean, since: Long): Naming {
+        val naming = Naming(kind, source, number, at.elapsed, at.wall - at.elapsed, silenced, sdk, user, maxOf(since, stepped), behind = at.wall < ahead + Naming.LATE_MS)
         live += naming
         if (sounds(kind, silenced)) together.began(kind, number, at.elapsed)
         val opening = Wanted(naming, Why.OPENING)
@@ -154,7 +157,10 @@ internal class Namings(private val sdk: Int, private val user: Int) {
     }
 
     private fun clock(now: Moment) {
-        offset?.let { if (now.wall - now.elapsed < it - Naming.MOVED_MS) ahead = maxOf(ahead, now.elapsed + it) }
+        offset?.let {
+            if (now.wall - now.elapsed < it - Naming.MOVED_MS) ahead = maxOf(ahead, now.elapsed + it)
+            if (kotlin.math.abs(now.wall - now.elapsed - it) > Naming.MOVED_MS) stepped = now.elapsed
+        }
         offset = now.wall - now.elapsed
     }
 

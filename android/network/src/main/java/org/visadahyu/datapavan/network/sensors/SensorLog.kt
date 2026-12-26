@@ -781,7 +781,7 @@ internal class SensorLog(
         use.asked = asked
         begin(use, at, by)
         val beside = callAt(at.elapsed, Candidates.RECENT_MS)
-        use.naming = if (named.record) namings.began(use.kind, use.source, use.number, at, use.silenced, already = by == Edge.LOG) else null
+        use.naming = if (named.record) namings.began(use.kind, use.source, use.number, at, use.silenced, since) else null
         use.held = HeldUse(use.number, use.kind, use.source, use.camera, at, by, beside, asked, use.naming).also {
             if (beside != null && beside.up(at.elapsed)) it.runs(beside, call.now)
         }

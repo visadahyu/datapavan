@@ -407,13 +407,17 @@ Basic's page only, where one is refused.
       `AudioPolicyInterfaceImpl.cpp`, android14-release; lab: every kept run]):
       - a recording that begins takes the sound from another some milliseconds before Android's list has it, so where the app that the record shows began only
         as this one ended, another recording is looked for up to a second after that;
-      - at an opening an access that was over by the reading names only where the recording's own sound was over by then too; and of what ran as the
-        log began, or was cleared, nothing is named by its opening, since what ran just before is not known;
-      - an app that may have opened the use and is not in the record any more was removed from the phone with it: "not settled";
-      - after the clock was set back, and until it reads again what it did, no access that was over at the opening counts, and a use whose opening was not read
-        in time is "not settled";
-      - an app stands among several only if it used the sensor by a second after the use's end: after a late reading, others are "not settled";
-      - on Android 10 a recording whose opening was never read is "not settled";
+      - an access names only if it went on to the end of the stretch, by what the log is mostly behind the record (50 ms, a choice; 1 to 20 ms in most of the kept
+        runs), and began that much before it: from Android 12 on an app that begins in silence has a moment's access as well, and its recording no sound by the
+        list. The same at an opening whose access was over by the reading;
+      - an access is over in the record up to 227 ms late [lab: BH3's spike], so beside a short stretch another recording is looked for as far back as the
+        access that is shown began;
+      - within a second after the log began, was cleared, or found the clock set, no opening names an app: what else ran just before is not known;
+      - after the clock was set back, and until it reads again what it did, a use is "not settled" whose opening was not read, or beside whose opening an access
+        seems just over, since that may be one of long ago;
+      - an app stands among several only if it began to use the sensor by a second after the use's end: after a late reading, others make it "not settled";
+      - on Android 10 a recording is "not settled" whose opening was not read while it ran, or had an app that the record lacks by its end: that one was removed
+        from the phone, and its record with it;
       - of a use in pieces, one that began with the mode off counts as not settled, so that the others' app is told "for a part";
       - where other packages run under the app's own identity, the page names them beside it: Android books what names no app under the first of them.
   - **The answer never tells of a call** (added 2026-12-26). It is worked out twice, and an hour after the call only the second is held: without the

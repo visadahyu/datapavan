@@ -13,10 +13,12 @@ import org.visadahyu.datapavan.record.RecordedAccess
  * step in the order in which Android does it, and lets happen between them what a phone's day has. `startInput` begins the app's operation, then takes the
  * sound from the others and says so, and only then has the new recording in the list; `stopInput` gives the sound back, ends the operation, and takes the
  * recording out of the list last [code: `AudioPolicyInterfaceImpl.cpp`, android14-release; lab: 4 to 12 ms between the two words, in every kept run]. An app is
- * removed with its record while its recording runs; the log begins in the middle of a use; a reading fails, or comes seconds late; the clock is set.
+ * removed with its record while its recording runs; the log begins in the middle of a use; a reading fails, or comes seconds late; the clock is set; and the
+ * record has the end of a use only after the log was told of it, as late as BH3's spike found an ended access whole (227 ms); or the log's own thread is
+ * behind, but by less than the second that the rule waits, so that each of its times is.
  */
 class RecordOrderTest {
-    private enum class Day { SYSTEM, REMOVED, RESTART, LATE, FAILS, CLOCK_BACK, CLOCK, STATE, NOTED, CAMERA }
+    private enum class Day { SYSTEM, REMOVED, RESTART, LATE, FAILS, CLOCK_BACK, CLOCK, STATE, NOTED, BEHIND, BUSY, CAMERA }
 
     private class Use(val app: String, val kind: SensorKind, val from: Long) {
         var until = Long.MAX_VALUE
@@ -60,6 +62,9 @@ class RecordOrderTest {
         /** Android's words that are under way to the log, and when its thread is free. */
         private var told = 0L
 
+        /** When the log began. */
+        private var began = 0L
+
         val time: Long get() = now
 
         fun at(at: Long, what: () -> Unit) {
@@ -82,6 +87,9 @@ class RecordOrderTest {
             runs[kind to app]?.let { it.count++; return }
             runs[kind to app] = Runs(now + offset, now, 1, state(app), false)
         }
+
+        /** An operation ends as the use does, or a moment later. */
+        private fun ended(kind: SensorKind, app: String) = if (Day.BEHIND in days) at(now + random.nextInt(227)) { stops(kind, app) } else stops(kind, app)
 
         private fun stops(kind: SensorKind, app: String) {
             val one = runs[kind to app] ?: return
@@ -153,7 +161,7 @@ class RecordOrderTest {
             if (use.until < Long.MAX_VALUE) return
             use.until = now
             if (silences()) list()
-            if (!use.silent || sdk < 31) stops(use.kind, use.app)
+            if (!use.silent || sdk < 31) ended(use.kind, use.app)
             at(maxOf(now, use.said) + 1 + random.nextInt(8)) {
                 out += use
                 list()
@@ -176,13 +184,13 @@ class RecordOrderTest {
             fun stream(on: Boolean) {
                 if (on == streams || on && use.until < Long.MAX_VALUE) return
                 streams = on
-                if (on) starts(use.kind, app) else stops(use.kind, app)
+                if (on) starts(use.kind, app) else ended(use.kind, app)
             }
             if (sdk < 31) stream(true) else if (stream != null) {
                 at(now + stream.first) { stream(true) }
                 at(now + stream.last) { stream(false) }
             }
-            word { opens(use, false) }
+            word { opens(use) }
             at(now + length) {
                 stream(false)
                 use.until = now
@@ -204,8 +212,10 @@ class RecordOrderTest {
 
         // The log, on its own thread; and its readings, on another.
         private fun word(what: () -> Unit) {
-            told = maxOf(told, now + 1 + random.nextInt(3))
-            at(told, what)
+            told = maxOf(told, now + 1 + random.nextInt(3) + if (Day.BUSY in days && random.nextInt(100) < 15) 50L + random.nextInt(700) else 0)
+            // What was under way to a log that is no more reaches none.
+            val to = began
+            at(told) { if (to == began) what() }
         }
 
         private fun moment() = Moment(now + offset, now, interactive = true, locked = false, mode = 0)
@@ -224,10 +234,8 @@ class RecordOrderTest {
             namings.next()?.let { at(maxOf(it, now) + 1) { log() } }
         }
 
-        private fun opens(use: Use, already: Boolean) = log {
-            // Its word was under way as the log began anew.
-            if (use in live) return@log
-            val one = Seen(use, namings.began(use.kind, if (use.kind == SensorKind.MICROPHONE) 1 else null, seen.size + 1L, moment(), use.kind == SensorKind.MICROPHONE && silent[use] == true, already), now)
+        private fun opens(use: Use) = log {
+            val one = Seen(use, namings.began(use.kind, if (use.kind == SensorKind.MICROPHONE) 1 else null, seen.size + 1L, moment(), use.kind == SensorKind.MICROPHONE && silent[use] == true, began), now)
             seen += one
             live[use] = one
         }
@@ -238,23 +246,24 @@ class RecordOrderTest {
             namings.ended(one.naming, now)
         }
 
-        private fun heard(listed: Map<Use, Boolean>, already: Boolean = false) {
+        private fun heard(listed: Map<Use, Boolean>) {
             for (use in live.keys.filter { it.kind == SensorKind.MICROPHONE && it !in listed }) closes(use)
             for ((use, silenced) in listed) {
                 val before = silent.put(use, silenced)
-                if (use !in live) opens(use, already) else if (before != silenced) log { namings.silence(live.getValue(use).naming, now, silenced) }
+                if (use !in live) opens(use) else if (before != silenced) log { namings.silence(live.getValue(use).naming, now, silenced) }
             }
         }
 
         /** The log begins anew: Datapavan was stopped, and starts while all this goes on. */
         fun restarts() {
             namings.clear()
+            began = now
             seen.removeAll { !it.naming.told }
             live.clear()
             silent.clear()
             told = now
-            for (use in made.filter { it.kind == SensorKind.CAMERA && it.until == Long.MAX_VALUE }) opens(use, already = true)
-            heard(made.filter { it.kind == SensorKind.MICROPHONE && it.listed && it !in out }.associateWith { it.silent }, already = true)
+            for (use in made.filter { it.kind == SensorKind.CAMERA && it.until == Long.MAX_VALUE }) opens(use)
+            heard(made.filter { it.kind == SensorKind.MICROPHONE && it.listed && it !in out }.associateWith { it.silent })
         }
     }
 
@@ -340,16 +349,106 @@ class RecordOrderTest {
     @Test
     fun nothingFalseIsToldOfAnApp() {
         val microphone = listOf(emptySet(), setOf(Day.SYSTEM)).flatMap { with ->
-            listOf(emptySet(), setOf(Day.STATE), setOf(Day.REMOVED), setOf(Day.RESTART), setOf(Day.LATE), setOf(Day.FAILS), setOf(Day.CLOCK_BACK), setOf(Day.CLOCK), setOf(Day.NOTED), setOf(Day.CLOCK_BACK, Day.FAILS), Day.entries.toSet() - Day.CAMERA).map { it + with }
+            listOf(emptySet(), setOf(Day.STATE), setOf(Day.REMOVED), setOf(Day.RESTART), setOf(Day.LATE), setOf(Day.FAILS), setOf(Day.CLOCK_BACK), setOf(Day.CLOCK), setOf(Day.NOTED), setOf(Day.CLOCK_BACK, Day.FAILS), setOf(Day.REMOVED, Day.FAILS), setOf(Day.BEHIND), setOf(Day.BEHIND, Day.RESTART), setOf(Day.BUSY), setOf(Day.BUSY, Day.LATE), Day.entries.toSet() - Day.CAMERA).map { it + with }
         }.distinct()
         val faults = ArrayList<String>()
         for (sdk in listOf(29, 30, 34)) for (days in microphone + microphone.map { it + Day.CAMERA }) {
-            val got = count(sdk, days, System.getenv("BH3_TABLE")?.toInt() ?: 300)
+            val got = count(sdk, days, System.getenv("BH3_TABLE")?.toInt() ?: 2_500)
             println("order $sdk $days: $got")
             if (got.faults.isNotEmpty()) faults += "$sdk $days: $got"
             if (days.size < 3) assertTrue("$sdk $days names some: $got", got.named > got.uses / 20)
         }
         assertEquals(faults.joinToString("\n"), 0, faults.size)
+    }
+
+    /** What is told, by whose use it was, of all that opened from [from] on, over [steps] with each of many delays. */
+    private fun told(sdk: Int, days: Set<Day>, from: Long, steps: Phone.(delay: Long) -> Unit): List<Pair<String, Recorded>> = (0..60L).flatMap { delay ->
+        val phone = Phone(sdk, Random(delay), days)
+        phone.steps(5 * delay)
+        phone.at(400_000) { }
+        phone.run()
+        phone.seen.filter { it.open >= from }.map { it.use.app to checkNotNull(it.naming.now) }
+    }
+
+    /**
+     * An app's short use that ends just as the log begins, or is cleared, and that the record still has as running: beside something of Android's own that goes
+     * on, whose list and record hold nothing else, it is no name.
+     */
+    @Test
+    fun whatEndedAsTheLogBeganNamesNothing() {
+        for (sdk in listOf(30, 34)) for (camera in listOf(false, true)) {
+            val all = told(sdk, setOf(Day.BEHIND), 100_600) { delay ->
+                at(90_000) { if (camera) camera(SYSTEM, 60_000, null) else begins(SYSTEM).also { use -> at(150_000) { ends(use) } } }
+                at(100_000) { if (camera) camera("A", 600, 20L..60_000L) else begins("A").also { use -> at(100_600) { ends(use) } } }
+                at(100_612 + delay / 2) { restarts() }
+            }
+            assertEquals(61, all.count { it.first == SYSTEM })
+            assertEquals("$sdk, a camera: $camera", emptySet<Any>(), all.filter { "A" in it.second.apps }.toSet())
+        }
+    }
+
+    /** Android 10: an app removed while it records, beside another that the list never had; its opening read in time, late or not at all. */
+    @Test
+    fun anAppRemovedInItsUseLeavesNoOtherAlone() {
+        for (day in listOf(null, Day.LATE, Day.FAILS)) {
+            val all = told(29, setOfNotNull(day), 100_000) { delay ->
+                at(100_000) { begins("A") }
+                at(101_000) { begins("B").also { use -> at(110_000) { ends(use) } } }
+                at(102_000 + delay) { removed("A") }
+            }.filter { it.first == "A" }
+            assertEquals(61, all.size)
+            assertEquals("$day", setOf(Recorded.UNSETTLED), all.map { it.second }.toSet())
+        }
+    }
+
+    /** An app's use that was over just before another recording, and that the record still has as going on until after that one's end. */
+    @Test
+    fun aUseThatTheRecordEndsLateIsNotTheNext() {
+        for (sdk in listOf(30, 34)) for (day in listOf(Day.FAILS, null)) {
+            val all = told(sdk, setOfNotNull(Day.BEHIND, day), 100_405) { delay ->
+                at(100_000) { begins("A").also { use -> at(100_400) { ends(use) } } }
+                at(100_410) { begins(SYSTEM).also { use -> at(100_420 + delay) { ends(use) } } }
+            }.filter { it.first == SYSTEM }
+            assertEquals(61, all.size)
+            assertEquals("$sdk, $day", emptySet<Any>(), all.filter { it.second.answer == Answer.ONE }.toSet())
+        }
+    }
+
+    /** A clock set back while an app records: from Android 11 on the end of that use is told by the clock as it was, which comes again some seconds after it. */
+    @Test
+    fun aUseThatTheClockWasSetBackInIsNoneOfLater() {
+        for (sdk in listOf(30, 34)) {
+            val all = told(sdk, emptySet(), 104_000) { delay ->
+                at(80_000) { begins("A").also { use -> at(100_000) { ends(use) } } }
+                at(90_000) { clock(-5_000) }
+                // The log hears of the clock by the next word of anything, long before that use is over.
+                at(91_000) { camera("C", 300, null) }
+                at(104_900 + 2 * delay) { begins("B").also { use -> at(105_200 + 2 * delay) { ends(use) } } }
+            }
+            assertEquals("$sdk", listOf("B"), all.map { it.first }.distinct())
+            assertEquals("$sdk", emptySet<Any>(), all.filter { "A" in it.second.apps }.toSet())
+        }
+    }
+
+    /**
+     * From Android 12 on an app that begins in silence has a moment's access all the same, and its recording had no sound by the list. Beside a recording of
+     * Android's own that keeps the sound, and whose opening was read late or not at all, it is not that one's app.
+     */
+    @Test
+    fun aTryThatAndroidSilencedNamesNoOther() {
+        // It begins just after the other, in its middle, just before its end; and as the opening of a long one is read late.
+        for (day in listOf(null, Day.LATE, Day.FAILS)) for ((length, at) in listOf(600L to 0L, 1_300L to 350L, 1_300L to 1_100L, 5_500L to 5_000L)) {
+            for (short in listOf(false, true)) told(34, setOfNotNull(day), 100_000) { delay ->
+                at(99_000) { toFront(SYSTEM) }
+                at(100_000) { begins(SYSTEM).also { use -> at(100_000 + length) { ends(use) } } }
+                // It is over before the other, having had no sound at all; or after it, whose sound it then has.
+                at(100_000 + at + delay) { begins("B").also { use -> at(if (short) maxOf(time + 1, 99_999 + length) else 101_000 + length) { ends(use) } } }
+            }.let { all ->
+                val system = all.filter { it.first == SYSTEM }.map { it.second }
+                assertEquals(61, system.size)
+                assertEquals("$day, $length, $short", emptyList<Recorded>(), system.filter { it.answer == Answer.ONE || it.answer == Answer.PART })
+            }
+        }
     }
 
     private companion object {

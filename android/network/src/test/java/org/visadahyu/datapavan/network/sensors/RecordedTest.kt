@@ -40,7 +40,7 @@ class RecordedTest {
         }
 
         private fun opens(n: Int, app: String, kind: SensorKind, source: Int?, silent: Boolean, at: Long) {
-            uses[n] = Use(app, kind, at, namings.began(kind, source, n.toLong(), moment(at), silent, already = false))
+            uses[n] = Use(app, kind, at, namings.began(kind, source, n.toLong(), moment(at), silent, since = 0))
         }
 
         private fun ends(n: Int, at: Long) {

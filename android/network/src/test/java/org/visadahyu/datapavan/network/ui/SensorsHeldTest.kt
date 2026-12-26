@@ -309,6 +309,8 @@ class SensorsHeldTest {
         val record = BenchRecord(bench) { FIXTURE }
         val held = SensorsHeld(SensorActions())
         held.open(microphone)
+        // In the log's first second no opening names an app.
+        bench.pass(2_000)
         held.second(bench)
         record.recordings(listOf(sound(17)))
         bench.pass(500)

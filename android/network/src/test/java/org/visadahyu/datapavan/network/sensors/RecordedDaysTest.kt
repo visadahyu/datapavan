@@ -15,6 +15,7 @@ import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.RINGTONE
 import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.VOICE_COMMUNICATION
 import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.silence
 import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.sound
+import org.visadahyu.datapavan.record.RecordedAccess
 
 /** The names from Android's record in the sensor log itself (ADR 0060, decision 4): what a card says, and that it never tells of a phone call. */
 class RecordedDaysTest {
@@ -127,6 +128,30 @@ class RecordedDaysTest {
             // On Android 10 the record has the app of just before as well.
             if (sdk < RecordPhone.WHOLE_LIST && true in read) assertTrue("$sdk, $read: $told", told == "PART app1" || told == "SEVERAL app1 app2")
             else assertEquals("$sdk, $read", if (true in read) "PART app1" else "-", told)
+        }
+    }
+
+    /** Under the profile the log is cleared as the screen goes on and off: an app whose use ended just then names nothing of what runs on. */
+    @Test
+    fun whatEndedAsTheLogWasClearedNamesNothing() {
+        for (sdk in versions) {
+            val phone = bench(sdk)
+            phone.namedNow = phone.namedNow.copy(record = true)
+            var ended = Long.MAX_VALUE
+            phone.recorded = { _ ->
+                val (began, until) = ended - 500 to minOf(ended, phone.elapsed)
+                val access = RecordedAccess("appX", 10_050, 200, 8, phone.wall - (phone.elapsed - began), phone.wall - (phone.elapsed - until), until - began, runs = phone.elapsed < ended)
+                Reading(if (ended == Long.MAX_VALUE) emptyList() else listOf(access), phone.wall, phone.elapsed)
+            }
+            phone.pass(minute)
+            phone.recordings(sound(90))
+            phone.pass(minute)
+            ended = phone.elapsed + 100
+            phone.clear()
+            phone.pass(minute)
+            phone.recordings()
+            phone.pass(minute)
+            assertEquals("$sdk", "UNSETTLED", word(phone.now().uses.single()))
         }
     }
 
