@@ -370,7 +370,11 @@ object NetworkProcess {
             Profile.tell(context, Profile.AUDIT_RECEIVER, Wipe.ACTION)
             return
         }
-        Wipe.sweepDue(context)?.let { Wipe.sweep(context, it) }
+        Wipe.sweepDue(context)?.let {
+            Wipe.sweep(context, it)
+            // The yes to it went with the sweep, and with that the channel's name in Android's settings.
+            EventsNotice.follow(context)
+        }
         AppLock.refresh(context)
     }
 
