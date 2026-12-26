@@ -393,6 +393,8 @@ private fun AuditApp(
     var reviewing by rememberSaveable { mutableStateOf(false) }
     var identityOpen by rememberSaveable { mutableStateOf(false) }
     var numberOpen by rememberSaveable { mutableStateOf(false) }
+    // The page on Android's record, opened from an app's page, to which it leads back.
+    var recordOpen by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(Destination.SUMMARY) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
@@ -450,7 +452,7 @@ private fun AuditApp(
     }
     val entry = audit?.apps?.firstOrNull { it.first.packageName == selected }
     val checked = audit?.apps?.firstOrNull { it.first.packageName == checking }?.first
-    val topLevel = audit != null && checked == null && entry == null && !reviewing && !identityOpen && !numberOpen && !planning && !journaling &&
+    val topLevel = audit != null && checked == null && entry == null && !recordOpen && !reviewing && !identityOpen && !numberOpen && !planning && !journaling &&
         !settingsOpen && settingsPage == null
 
     Scaffold(
@@ -476,6 +478,11 @@ private fun AuditApp(
                     )
                 }
             }
+            recordOpen && !BuildConfig.PLAY -> {
+                val back: () -> Unit = { recordOpen = false }
+                BackHandler(onBack = back)
+                Pane(stringResource(R.string.record_title)) { RecordScreen(insets, back) }
+            }
             entry != null -> {
                 BackHandler { selected = null }
                 val app = entry.first
@@ -499,6 +506,11 @@ private fun AuditApp(
                                 app, usage, days, sharedWith, app.isVpnApp || app.packageName in audit.signatures,
                                 onDays = { days = it }, onCheck = { checking = app.packageName },
                             )
+                        },
+                        lastUse = {
+                            if (!BuildConfig.PLAY) LastUseSection(app, sharedWith, onHow = { recordOpen = true })
+                            // Datapavan Basic, Google Play's too, on the page of Advanced, by its key and not its name alone.
+                            if (!BuildConfig.ADVANCED && app.packageName == ADVANCED_PACKAGE && audit.signatures[app.packageName] is SignatureVerdict.Genuine) AdvancedRecordLine(app.packageName)
                         },
                     )
                 }
@@ -550,6 +562,7 @@ private fun AuditApp(
                 BackHandler(onBack = back)
                 val pageTitle = when (settingsPage) {
                     SettingsPage.DATA_SOURCES -> R.string.data_sources_title
+                    SettingsPage.RECORD -> R.string.record_title
                     SettingsPage.OWN_COPY -> R.string.own_title
                     SettingsPage.PRIVACY -> R.string.privacy_title
                     SettingsPage.LICENCES -> R.string.licences_title
@@ -558,6 +571,7 @@ private fun AuditApp(
                 Pane(stringResource(pageTitle)) {
                     when (settingsPage) {
                         SettingsPage.DATA_SOURCES -> DataSources(insets, onBack = back, onImported = { dataVersion++ })
+                        SettingsPage.RECORD -> if (!BuildConfig.PLAY) RecordScreen(insets, back)
                         SettingsPage.OWN_COPY -> {
                             val own = audit.apps.firstOrNull { it.first.packageName == context.packageName }?.first
                             OwnCopyScreen(own?.signing, audit.signatures[context.packageName], insets, onBack = back)
@@ -769,7 +783,7 @@ internal fun AppRow(app: AppFacts, findings: List<FindingKind>, installedBy: Str
 @Composable
 private fun AppDetail(entry: AppEntry, trackers: AppTrackers?, trackerInfo: Map<Int, TrackerInfo>, signature: SignatureVerdict?,
     sdks: List<Sdk>, unavailable: List<Capability>, services: ServiceStates?, owners: OwnerNotes?, keys: KeyFacts?, labels: (String) -> String?,
-    installed: List<String>, insets: PaddingValues, onBack: () -> Unit, plain: @Composable () -> Unit, usage: @Composable () -> Unit) {
+    installed: List<String>, insets: PaddingValues, onBack: () -> Unit, plain: @Composable () -> Unit, usage: @Composable () -> Unit, lastUse: @Composable () -> Unit) {
     val (app, findings) = entry
     val context = LocalContext.current
     val collector = remember { AppCollector(context) }
@@ -842,6 +856,7 @@ private fun AppDetail(entry: AppEntry, trackers: AppTrackers?, trackerInfo: Map<
                 Spacer(Modifier.height(16.dp))
                 OutlinedButton(onClick = { context.startActivity(appSettings(app.packageName)) }) { Text(stringResource(R.string.open_app_settings)) }
             }
+            item { lastUse() }
         }
         item { GroupHeader(DetailGroup.TRACKERS, DetailGroup.TRACKERS.name in open, toggle) }
         if (DetailGroup.TRACKERS.name in open) {
