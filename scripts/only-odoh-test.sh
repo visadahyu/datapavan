@@ -222,6 +222,8 @@ tap_text() {
         "$TAP_PAUSE")
             fault dead-button && return 0
             put switch paused
+            # Datapavan tells Android at the tap to look the provider's name up at once; without its word Android waits as long again.
+            if fault not-told; then put next $(($(get clock) + 31)); else put next $(($(get clock) + 1)); fi
             put since ""
             put way none
             ;;
@@ -344,6 +346,7 @@ provider list-unread 'the notification that names have no answer is not shown'
 provider names-anyway 'said what is not so'
 provider in-plain 'another way answered a name'
 provider dead-button 'the button did not pause it'
+provider not-told 'names did not come back within 15 s'
 provider never-again 'names did not come back within [0-9]+ s, .*from the VPN on: 0 s failed, 1 s failed'
 provider pause-no-notice 'the notification of the pause is not shown'
 provider notice-stays 'the notification that names have no answer stayed'
