@@ -17,7 +17,8 @@
 # - The audit's state at `alone` and `after` is fixed: its screen in front and its process alive, read with pidof,
 #   and recorded in audit.tsv (finding 3).
 # - Five cycles, each from a force-stop; the medians across them and their spread (finding 6). On an emulator a cycle
-#   whose screen-open read a burst (more than 1.5 times the run's median at `alone`) runs once again, at most two a run,
+#   whose screen-open read a burst (more than 1.5 times the run's median at `alone`, its Java heap still holding over 2 MB
+#   beyond its size when the wait at `open` ended) runs once again, at most two a run,
 #   said in reruns.txt (the review of 2026-12-03, minor 3). The rule is unchanged by the wait at `open`, which leaves it
 #   only a heap still holding them at the wait's end.
 #
@@ -607,3 +608,7 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
         *) nm_main "$@" ;;
     esac
 fi
+    # Bash's clock made an ordinary variable, which only the stubbed sleep moves: on a loaded computer the test's own seconds
+    # moved the looks (check.sh data with its steps side by side, 2026-12-26).
+    unset SECONDS
+    SECONDS=0

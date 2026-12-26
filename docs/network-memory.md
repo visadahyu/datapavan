@@ -40,12 +40,14 @@ shard), and on a real phone (`scripts/network-memory.sh`). The network part runs
   (57 to 63 MB at `open`, against 27 to 29): freed Java heap of the network part's start, and a look at 5 s came before
   ART gave the pages back (BH1; "The screen-open bursts' cause" below). Since the wait at `open`, a burst is left only
   where the heap still holds them when the wait ends (steady, or at its bound). A cycle whose `open` reads more than 1.5
-  times the run's median at `alone`
-  is such a burst (the ratio is 1.0 to 1.2 otherwise, 2.2 or more in a burst). On an emulator its cycle runs once more,
-  at most two a run, and the cycle run in its place is kept whatever it reads; `reruns.txt` and the verdicts say which,
-  and `reruns.tsv` keeps the burst's reads. The reference is the run's median at `alone`, not the other cycles' median
-  at `open`, which three bursts of five would make a burst itself. Not on a phone, whose screen-open holds its GPU's
-  buffers too (the A40's is three times its `alone`) and whose verdicts gate nothing.
+  times the run's median at `alone`, and whose Java heap still held more than 2 MB beyond its size when the wait ended,
+  is such a burst (the ratio was 1.0 to 1.2 otherwise, 2.2 or more in a burst). The heap's part of the rule is of
+  2026-12-26: since the app gives its freed pages back, `alone` is 8 MB lower and an ordinary cycle's ratio 1.48 to 1.61
+  on Android 15, so that by the ratio alone two ordinary cycles were thrown out and run again in each of 29 runs. On an
+  emulator a burst's cycle runs once more, at most two a run, and the cycle run in its place is kept whatever it reads;
+  `reruns.txt` and the verdicts say which, and `reruns.tsv` keeps the burst's reads. The reference is the run's median at
+  `alone`, not the other cycles' median at `open`, which three bursts of five would make a burst itself. Not on a phone,
+  whose screen-open holds its GPU's buffers too (the A40's is three times its `alone`) and whose verdicts gate nothing.
 
 The results of a run go to `build/network-memory/<time>-release/`: `cycles.tsv` (every value), `summary.tsv`,
 `report.md`, `verdicts.txt`, `audit.tsv`, `trim.txt`, `workload.tsv`, `reruns.txt` and `reruns.tsv` when a cycle ran

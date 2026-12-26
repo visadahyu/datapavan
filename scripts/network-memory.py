@@ -47,9 +47,12 @@ lower it. A baseline taken on another image, emulator or device is not compared,
 not compared"); an environment value that could not be read fails, since then nothing says which (the review of
 2026-12-03, critical 1).
 
-A screen-open burst: a cycle whose footprint at `open` reads more than 1.5 times the run's median at `alone`. In 6 of
-the baseline's 50 cycles the screen's start held about 30 MB more of freed Java heap (57 to 63 MB against 27 to 29);
-the open/alone ratio is 1.0 to 1.2 otherwise and 2.2 or more in a burst. A run on an emulator runs each burst's cycle
+A screen-open burst: a cycle whose footprint at `open` reads more than 1.5 times the run's median at `alone`, and whose
+Java heap still held more than OPEN_HELD_KB beyond its size when the wait at `open` ended (by the ratio alone where no
+look was kept). In 6 of the baseline's 50 cycles the screen's start held about 30 MB more of freed Java heap (57 to 63 MB
+against 27 to 29); the open/alone ratio was 1.0 to 1.2 otherwise and 2.2 or more in a burst. Since the app gives its freed
+pages back (2026-12-19) `alone` is 8 MB lower and every ordinary cycle's ratio is 1.48 to 1.61 on Android 15: by the ratio
+alone two ordinary cycles were run again in each of 29 runs (2026-12-26). A run on an emulator runs each burst's cycle
 once again, at most two (`rerun`), so that three bursts in five cycles do not move the median at `open` over its budget
 (about 1 run in 100 before). The run's median at `alone` is the reference, not its other cycles' median at `open`,
 which three bursts of five make a burst itself.
@@ -430,22 +433,25 @@ def read_baseline(path):
     return rows
 
 
-def bursts(cycles):
+def bursts(cycles, looks=None):
     """The cycles whose footprint at `open` reads more than BURST_RATIO times the run's median at `alone`, the highest
-    first: the screen-open bursts (the top of this file)."""
+    first, less those whose Java heap held nothing when the wait at `open` ended (`looks`, load_looks): the screen-open
+    bursts (the top of this file)."""
     opened = cycles.get(("open", "footprint"), {})
     alone = list(cycles.get(("alone", "footprint"), {}).values())
     if not alone:
         return []
     bound = BURST_RATIO * statistics.median(alone)
-    return sorted((c for c, kb in opened.items() if kb > bound), key=lambda c: -opened[c])
+    last = {c: rows[-1][1] for c, rows in (looks or {}).items()}
+    settled = {c for c, heap in last.items() if heap is not None and heap["held"] <= OPEN_HELD_KB}
+    return sorted((c for c, kb in opened.items() if kb > bound and c not in settled), key=lambda c: -opened[c])
 
 
 def rerun(run):
     """Moves the run's bursts, at most BURST_RERUNS, from cycles.tsv to reruns.tsv, with a line each in reruns.txt; returns
     the numbers of the cycles to run in their place."""
     cycles, _ = load_run(run)
-    chosen = bursts(cycles)[:BURST_RERUNS]
+    chosen = bursts(cycles, load_looks(run))[:BURST_RERUNS]
     if not chosen:
         return []
     path = os.path.join(run, "cycles.tsv")
@@ -627,15 +633,15 @@ def holm(pvalues):
     return adjusted
 
 
-def calm(cycles):
+def calm(cycles, looks=None):
     """A side's cycles less its screen-open bursts, unless that would leave fewer than half of them."""
     every = sorted(cycles.get(("open", "footprint"), {}))
-    burst = set(bursts(cycles))
+    burst = set(bursts(cycles, looks))
     kept = [c for c in every if c not in burst]
     return kept if 2 * len(kept) >= len(every) else every
 
 
-def compare_cycles(a_cycles, b_cycles):
+def compare_cycles(a_cycles, b_cycles, a_looks=None, b_looks=None):
     """The relative gate of B against A (the top of this file), as lines, and whether it failed."""
     rows = []
     for point in GATED_POINTS:
@@ -646,7 +652,7 @@ def compare_cycles(a_cycles, b_cycles):
                 continue
             left = ""
             if point == "open":
-                a_kept, b_kept = calm(a_cycles), calm(b_cycles)
+                a_kept, b_kept = calm(a_cycles, a_looks), calm(b_cycles, b_looks)
                 out_a, out_b = len(a_by) - len(a_kept), len(b_by) - len(b_kept)
                 if out_a or out_b:
                     left = f"; screen-open bursts left out: {out_a} of A, {out_b} of B"
@@ -684,7 +690,7 @@ def compare_cycles(a_cycles, b_cycles):
 def compare(run_a, run_b):
     a_cycles, _ = load_run(run_a)
     b_cycles, _ = load_run(run_b)
-    out, failed = compare_cycles(a_cycles, b_cycles)
+    out, failed = compare_cycles(a_cycles, b_cycles, load_looks(run_a), load_looks(run_b))
     for side, run in (("A", run_a), ("B", run_b)):
         for line in wait_lines(load_looks(run)):
             verdict, said = line.split(": ", 1)
@@ -954,6 +960,26 @@ Uptime: 1 Realtime: 1
         with contextlib.redirect_stdout(io.StringIO()) as printed:
             expect("the look command", main(["look", waits, "6", "5", dumps[-7000], "--bound-s", "60"]), 0)
         expect("prints its decision", printed.getvalue(), "settled\n")
+
+        # A cycle over the ratio whose Java heap had settled is no burst (2026-12-26): the usual ratio passed 1.5 once the
+        # app gave its freed pages back. One whose heap still held pages when the wait ended is, and so is one with no look.
+        def looked(name, held_last):
+            run = run_dir(f"{tmp}/{name}", [cycle(27000, 17500), cycle(60000, 17500), cycle(26000, 17500)])
+            for number, held in enumerate(held_last, 1):
+                if held is not None:
+                    look(run, number, 5, dumps[held], 60)
+            return run
+        expect("a settled heap over the ratio is not run again", rerun(looked("ratio", (-7000, -7000, -7000))), [])
+        expect("a heap that still holds pages is", rerun(looked("holds", (-7000, 12900, -7000))), [4])
+        expect("a cycle with no look goes by the ratio", rerun(looked("no-look", (-7000, None, -7000))), [4])
+        expect("so does one whose look had no Java heap's row", bursts(load_run(looked("no-row", (-7000, -7000, -7000)))[0],
+                                                                        {1: [(5, None, "none")], 2: [(5, {"held": 0}, "settled")]}), [1])
+        near = run_dir(f"{tmp}/near", [cycle(kb, 17500) for kb in (26000, 26100, 26200, 26900, 27000)])
+        expect("the relative gate leaves a cycle over the ratio out with no look", any(
+            "bursts left out: 2 of A, 2 of B" in l for l in compare(near, near)[0]), True)
+        for number in range(1, 6):
+            look(near, number, 5, dumps[-7000], 60)
+        expect("and none whose heap had settled", any("bursts left out" in l for l in compare(near, near)[0]), False)
 
         # The relative gate: eight cycles a side, as --compare's four blocks of four give.
         afters = [27000, 27300, 26800, 27500, 26900, 27200, 27600, 26700]
