@@ -120,7 +120,7 @@ data class UseDay(
 )
 
 /**
- * The microphone's and the cameras' use while the screen was off to the minute, for "Now" within the hour (ADR 0060, decision 3): from
+ * The microphone's and the cameras' use while the screen was off to the minute, for "Now" within the last fifty minutes (ADR 0060, decision 3): from
  * the screen's last going off to its coming on, [until] null while it is off. Each length is the time at least one
  * recording, or one camera, was in use, two at once counted once; a call's minutes are apart until its early end
  * ([PhoneCall]).

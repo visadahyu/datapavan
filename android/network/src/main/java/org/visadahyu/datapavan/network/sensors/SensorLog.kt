@@ -173,8 +173,8 @@ internal class SensorLog(
         private set
 
     /**
-     * Until when "Now" tells that time to the minute, a call's apart, by the time since the phone started: where it was one stretch, till an
-     * hour after it began. A call that touches it is no hour past before; and it goes by that time's age, not by a call's. Null after.
+     * Until when "Now" tells that time to the minute, a call's apart, by the time since the phone started: where it was one stretch, till
+     * [EXACT_MS] after it began. No call that touches it is an hour past before; and it goes by that time's age, not by a call's. Null after.
      */
     private var exactUntil: Long? = null
 
@@ -380,7 +380,12 @@ internal class SensorLog(
         changes++
         together.screen(off = !on && !profile, now.elapsed)
         if (on) {
-            off = off?.let { if (it.until == null) it.copy(until = now.wall).also { offUntil = now.elapsed } else it }
+            off = off?.let {
+                if (it.until != null) return@let it
+                offUntil = now.elapsed
+                // Where it is told to the minute it began as [together] did: so long ago by the clock as it is now, set meanwhile or not.
+                it.copy(from = together.began?.takeIf { together.times == 1 }?.let { began -> now.wall - (now.elapsed - began) } ?: it.from, until = now.wall)
+            }
             if (offGone) offForgotten()
         } else if (!profile && (off == null || off?.until != null)) {
             exactUntil = null
@@ -419,7 +424,7 @@ internal class SensorLog(
         val (microphone, silent) = total(SensorKind.MICROPHONE)
         line = ScreenOffLine.of(now.elapsed, together.offMs, microphone, total(SensorKind.CAMERA).first, silent)
         count(now, view.held().map { listOf(it) to it } + chains.zip(wholes), counting, open)
-        exactUntil = (began + Called.HOUR_MS - NEAR_CALL_MS).takeIf { together.times == 1 && now.elapsed < it }
+        exactUntil = (began + EXACT_MS).takeIf { together.times == 1 && now.elapsed < it }
         together.unlocked()
         changes++
         return true
@@ -1106,6 +1111,12 @@ internal class SensorLog(
          * this off. Not measured: longer than a phone rings before its voice mail answers, as far as the project knows.
          */
         const val RING_MS = 120_000L
+
+        /**
+         * How long after its beginning "Now" tells a time with the screen off to the minute. A call that touches it was over ten minutes before that
+         * beginning at the earliest, where an app held its mode on ([Called.LATE_MS]): so no call's hour ends sooner, and nothing goes by it.
+         */
+        const val EXACT_MS = Called.HOUR_MS - Called.LATE_MS
 
         /** Whether [edge] is within [ms] before [of], or after it. */
         fun near(edge: Long?, of: Long, ms: Long = NEAR_CALL_MS) = edge != null && of - edge <= ms

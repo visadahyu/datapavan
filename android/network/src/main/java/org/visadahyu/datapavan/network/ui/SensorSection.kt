@@ -54,7 +54,7 @@ internal fun sensorRows(view: SensorsView, only: Set<String>?): SensorRows {
 }
 
 /**
- * The time while the screen was off. Begun within the hour, to the minute, with what phone calls had apart. Else, or where the screen was off more
+ * The time while the screen was off. Begun within the last fifty minutes ([SensorSnapshot.exact]), to the minute, with what phone calls had apart. Else, or where the screen was off more
  * than once since the last unlock, as the summary says it ([SensorLine]), the same for every such time whether a call was in it or not; and
  * Android's silence in a sentence of its own, which is why a notice can come with no such line.
  */

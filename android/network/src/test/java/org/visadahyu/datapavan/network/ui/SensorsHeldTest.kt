@@ -128,7 +128,7 @@ class SensorsHeldTest {
         assertFalse("there is none under the profile", held.view.offersNotice)
     }
 
-    /** A paused view keeps no time with the screen off to the minute past its hour, with a call in it and without: by that time's age, never by the call's. */
+    /** A paused view keeps no time with the screen off to the minute past its fifty minutes, with a call in it and without: by that time's age, never by the call's. */
     @Test
     fun aPausedViewLosesTheMinutesWithTheirHour() {
         val ages = listOf(false, true).map { call ->
@@ -150,7 +150,7 @@ class SensorsHeldTest {
             assertFalse(held.view.now!!.exact)
             age
         }
-        assertEquals("an hour after it began, less ten seconds", listOf(2_390, 2_390), ages)
+        assertEquals("fifty minutes after it began", listOf(1_800, 1_800), ages)
     }
 
     /** A clear empties what is held at once, and a copy taken before it does not come back; the page and its day stay asked for. */

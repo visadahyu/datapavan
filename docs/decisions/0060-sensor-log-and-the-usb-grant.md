@@ -286,7 +286,7 @@ once; so a call's minutes there would be a line of a call log. What the two may 
     that passed it over. One with both its edges in calls never counts. By the call's next step alone, one that ended just after a step and was
     not counted at it would tell the call to minutes.
 
-"Now" tells a time with the screen off that began within the hour to the minute, a call's apart, where it was the only one since the last
+"Now" tells a time with the screen off that began within the last fifty minutes to the minute, a call's apart, where it was the only one since the last
 unlock; any other by the summary's sentences, the same whether a call was in it or not, with Android's silence in one of its own, in steps.
 It says how many uses are new since the last look.
 

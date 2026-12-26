@@ -636,6 +636,7 @@ class OutsideTest {
         phone.setClock(-5 * hour)
         phone.pass(10 * minute)
         assertEquals(Triple(20, 20, 0), told(phone.wake().line))
+        assertEquals("nor that it was of twenty minutes", 20 * minute, phone.now().screenOff!!.let { it.until!! - it.from })
         phone.setClock(9 * hour)
         phone.pass(4 * minute)
         assertNotNull(phone.watch.line())
@@ -644,7 +645,7 @@ class OutsideTest {
         assertNull(phone.watch.line())
     }
 
-    /** "Now" tells the time with the screen off to the minute within the hour, where it was one; else by the line, whether a call was or not. */
+    /** "Now" tells the time with the screen off to the minute for fifty minutes, where it was one; else by the line, whether a call was or not. */
     @Test
     fun nowTellsToTheMinuteWithinTheHourAlone() {
         fun exact(off: List<Long>, call: Boolean, later: Long): Boolean {
@@ -666,10 +667,36 @@ class OutsideTest {
         }
         for (call in listOf(false, true)) {
             assertTrue(exact(listOf(20 * minute), call, second))
-            assertTrue("$call", exact(listOf(20 * minute), call, 40 * minute - 12 * second))
-            assertFalse("$call: begun an hour ago, less the seconds a call before it may have", exact(listOf(20 * minute), call, 40 * minute - 10 * second))
+            assertTrue("$call", exact(listOf(20 * minute), call, 30 * minute - 2 * second))
+            assertFalse("$call: begun an hour ago, less the ten minutes that a call before it may have", exact(listOf(20 * minute), call, 30 * minute - second))
             assertFalse(exact(listOf(61 * minute), call, second))
             assertFalse("two since the last unlock", exact(listOf(5 * minute, 5 * minute), call, second))
+        }
+    }
+
+    /**
+     * The form of it goes by that time's own age also where an app held the mode of a call on that was over minutes before the screen went off:
+     * were it lost with the call's hour, its lack would tell when the call ended.
+     */
+    @Test
+    fun theFormInNowTellsNoCallWhoseModeWasHeldOn() {
+        fun forms(call: Boolean, after: Long): List<Pair<Int, Boolean>> {
+            val phone = phone()
+            if (call) phone.mode(IN_CALL)
+            phone.pass(10 * minute)
+            phone.mode(IN_COMMUNICATION)
+            phone.pass(after)
+            phone.screen(false)
+            phone.pass(30 * minute)
+            phone.recordings(sound(17))
+            phone.pass(5 * minute)
+            phone.recordings()
+            phone.wake()
+            return (35..75).map { age -> phone.now().let { age to (it.exact && it.screenOff != null) }.also { phone.pass(minute) } }
+        }
+        for (after in listOf(0, 3 * minute, 8 * minute, 10 * minute - second)) {
+            assertEquals("$after", (35..75).map { it to (it < 50) }, forms(call = false, after))
+            assertEquals("$after", forms(call = false, after), forms(call = true, after))
         }
     }
 
