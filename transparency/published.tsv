@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: CC0-1.0
+# Every file the project entered in the public record, or meant to (ADR 0062), in the order of their days: its name in the
+# release, its SHA-256, the release or the pack, the day it was signed (UTC), the policy its proof is collected under, and its
+# state: published; withdrawn (published, then taken back); unpublished (entered, never published); unsent (never entered).
+# A row is added before its file is entered, and none is ever taken out (scripts/check-published.py).

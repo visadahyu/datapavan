@@ -114,8 +114,10 @@ tier() {
         lab/gaps-observer/*) echo emulator ;;
         # The lab's other tools build with the SDK and have gates in the build; no emulator check runs them.
         lab/*) echo build ;;
-        # Documents, brand files and the website, which the repository checks read and nothing else does.
-        docs/* | brand/* | site/* | *.md) echo none ;;
+        # Documents, brand files and the website, which the repository checks read and nothing else does; and the project's
+        # list of the files it entered in the public record (scripts/check-published.py, the monitor), so that a row
+        # added on a release's day does not wait for the emulators. What the phone reads of it is data/transparency.
+        docs/* | brand/* | site/* | transparency/* | *.md) echo none ;;
         *) echo emulator ;;
     esac
 }
@@ -390,6 +392,9 @@ none     brand/logo.svg
 none     site/content/_index.en.md
 none     site/hugo.toml
 none     spikes/notes.md
+none     transparency/published.tsv
+none     transparency/watch.tsv
+none     transparency/proofs/datapavan-basic-0.3.0.apk.proof
 none     scripts/check-site.py
 none     scripts/check-truth.py
 none     scripts/genuine-page.py
@@ -407,6 +412,7 @@ build    data/dbip-asn/SOURCE
 build    data/resolvers/sources.tsv
 build    data/resolvers/LICENSE
 emulator data/PACK
+emulator data/transparency/proofs.txt
 emulator data/exodus/trackers.tsv
 emulator data/exodus/LICENSE
 emulator data/attestation/google-roots.pem.license

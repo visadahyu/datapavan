@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    ADR 0062: the public record of releases, on "Is this copy genuine?" and on "Data sources". The words hold to ADR 0040 (a
+    copy's check of itself is a sign, never a proof) and ADR 0025, and to what a proof shows: that these bytes were entered
+    in the open and seen, not that a version is safe or the newest. In English only until ADR 0030's next round translates
+    them into the seven other languages; they then move into strings.xml, where scripts/check-translations.py holds them to
+    every language. Until then the plain-language gate holds this file (scripts/check.sh), and lint's check for missing
+    translations is lifted for it alone. A release needs it gone (docs/RELEASE.md, "Strings"; scripts/prepare-signing.sh).
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!-- The name of data/transparency on "Data sources". -->
+    <string name="dataset_transparency">The public record of releases: proofs, and the witnesses that count</string>
+    <!-- One of the changes of trust shown before a data pack is taken (data_trust_title). -->
+    <string name="data_trust_record">It changes which public records, or which witnesses, Datapavan accepts when it checks that a file was published. With witnesses chosen by someone else, a file made for you alone could look like a published one.</string>
+</resources>

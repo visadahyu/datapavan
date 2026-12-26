@@ -126,6 +126,9 @@ data_gates() {
     # the verdict that the tables hold for every vector; and two tools of others, asked before, agree with the tables.
     python3 -I "$ROOT/scripts/sigsum_ref.py" --self-test || failed=1
     python3 -I "$ROOT/scripts/proof-verdicts.py" --recorded || failed=1
+    # The project's list of the files it entered there, their proofs, and the list the data pack carries.
+    python3 -I "$ROOT/scripts/check-published.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/check-published.py" || failed=1
     # The split backup of the signing keys (ADR 0049, decision 4): fixed vectors and round trips of key-shares.mjs, with
     # the vendored library it pins. Node is the one the offline system carries too (Debian's nodejs).
     if command -v node >/dev/null; then

@@ -205,6 +205,7 @@ internal fun trustChangeText(change: TrustChange): Int = when (change) {
     TrustChange.ROOTS -> R.string.data_trust_roots
     TrustChange.REVOCATIONS_REMOVED -> R.string.data_trust_revocations
     TrustChange.SYSTEM_KEYS_REMOVED -> R.string.data_trust_system_keys
+    TrustChange.RECORD_POLICIES -> R.string.data_trust_record
     TrustChange.SIGNING_KEY -> R.string.data_trust_key
 }
 
@@ -252,6 +253,7 @@ private fun datasetName(dataset: String): Int? = when (dataset) {
     "owners" -> R.string.dataset_owners
     "system-keys" -> R.string.dataset_system_keys
     "remediation" -> R.string.dataset_remediation
+    "transparency" -> R.string.dataset_transparency
     else -> null
 }
 

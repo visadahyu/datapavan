@@ -39,6 +39,7 @@ class DataSourcesTest {
             TrustChange.ROOTS to R.string.data_trust_roots,
             TrustChange.REVOCATIONS_REMOVED to R.string.data_trust_revocations,
             TrustChange.SYSTEM_KEYS_REMOVED to R.string.data_trust_system_keys,
+            TrustChange.RECORD_POLICIES to R.string.data_trust_record,
             TrustChange.SIGNING_KEY to R.string.data_trust_key,
         )
         assertEquals(TrustChange.entries.toSet(), expected.keys)

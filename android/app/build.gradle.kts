@@ -2,6 +2,7 @@ import com.android.build.api.artifact.SingleArtifact
 import com.android.build.api.variant.BuiltArtifactsLoader
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.security.MessageDigest
 import java.time.LocalDate
 import java.time.format.DateTimeParseException
 import java.util.zip.ZipFile
@@ -546,6 +547,15 @@ abstract class BundledDataTask : DefaultTask() {
     abstract val extraKeys: ListProperty<String>
 
     /**
+     * A policy of the public record held in addition to those of `data/transparency` (ADR 0062, decision 5): the made-up
+     * log's, whose keys are public, in debug builds only. It gets a row of its own at the end of `policies.tsv`.
+     */
+    @get:Optional
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val extraPolicy: RegularFileProperty
+
+    /**
      * Whether this is a pack to publish (`dataPayload`), which must be dated no earlier than any dataset it holds:
      * the app refuses an imported pack whose attestation list is dated after the pack (ADR 0040), and no pack can
      * have been made before the data in it was fetched. The APK's own pack is not held to it, since `data/PACK`'s
@@ -616,13 +626,22 @@ abstract class BundledDataTask : DefaultTask() {
                 )
             }
         }
+        val contents = files.associateTo(sortedMapOf()) { (name, file) -> name to file.readBytes() }
+        extraPolicy.orNull?.asFile?.let { policy ->
+            val text = policy.readBytes()
+            val sha256 = MessageDigest.getInstance("SHA-256").digest(text).joinToString("") { "%02x".format(it) }
+            val table = "transparency/policies.tsv"
+            contents["transparency/${policy.name}"] = text
+            contents[table] = contents.getValue(table) +
+                "${policy.nameWithoutExtension.removePrefix("policy-")}\t$sha256\t-\n".toByteArray(Charsets.US_ASCII)
+        }
         val header = buildString {
             append("datapavan-data-pack 1\n")
             append("sequence ${single("sequence", Regex("[1-9][0-9]{0,8}"))}\n")
             append("date $date\n")
             keys.forEach { append("key $it\n") }
             revoked.forEach { append("revoked $it\n") }
-            files.forEach { (name, file) -> append("file $name ${file.length()}\n") }
+            contents.forEach { (name, bytes) -> append("file $name ${bytes.size}\n") }
             append("end\n")
         }
         outputDir.get().asFile.deleteRecursively()
@@ -630,7 +649,7 @@ abstract class BundledDataTask : DefaultTask() {
         target.parentFile.mkdirs()
         target.outputStream().use { out ->
             out.write(header.toByteArray(Charsets.US_ASCII))
-            files.forEach { (_, file) -> file.inputStream().use { it.copyTo(out) } }
+            contents.values.forEach(out::write)
         }
     }
 }
@@ -833,6 +852,16 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
     }.sorted()
 
     /**
+     * The name of the made-up log's policy (scripts/testdata), and whether this APK's own data pack holds it: a debug APK
+     * must, so that this check is shown to see it, and a release APK must not (ADR 0062, decision 5).
+     */
+    @get:Input
+    abstract val testPolicy: Property<String>
+
+    @get:Input
+    abstract val testPolicyExpected: Property<Boolean>
+
+    /**
      * Names the APK's code must hold: the positive control of [absentNames] for the words only a debug build has, so that
      * the release check is shown to look for words that exist (for Advanced's debug APK, the sensor log spike's dump).
      */
@@ -913,6 +942,16 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
                     )
                 }
                 lines += if (labTagExpected.get()) "OK $apk holds the lab record" else "OK $apk has no lab record"
+                val payload = zip.getEntry("assets/data/bundled.payload")
+                    ?: throw GradleException("${element.outputFile}: assets/data/bundled.payload is missing")
+                val data = String(zip.getInputStream(payload).use { it.readBytes() }, Charsets.ISO_8859_1)
+                if (data.contains(testPolicy.get()) != testPolicyExpected.get()) {
+                    throw GradleException(
+                        if (testPolicyExpected.get()) "${element.outputFile}: its data has no ${testPolicy.get()}, so this check cannot see it"
+                        else "${element.outputFile}: its data holds ${testPolicy.get()}, the made-up log that only debug builds may trust (ADR 0062)",
+                    )
+                }
+                lines += if (testPolicyExpected.get()) "OK $apk trusts the made-up log" else "OK $apk trusts no made-up log"
                 // The lab's trace: neither exported by a native library nor declared in the code of a release APK.
                 absentNames.get().forEach { name ->
                     zip.entries().asSequence().filter { it.name.startsWith("lib/") && !it.isDirectory }.forEach { entry ->
@@ -1075,6 +1114,8 @@ tasks.withType<Test>().configureEach {
 
 // The data-signing test key (scripts/testdata), whose secret half is public: debug builds trust it so
 // that imports can be tested, and release builds never do.
+// The made-up log whose proofs debug builds take, with public, thrown-away keys (scripts/testdata/README.md, ADR 0062).
+val testRecordPolicy = repositoryRoot.file("scripts/testdata/policy-datapavan-test.txt")
 val testDataKey = providers.fileContents(repositoryRoot.file("scripts/testdata/datapack-test.pub"))
     .asText.map { it.lines()[1] }
 
@@ -1133,6 +1174,7 @@ androidComponents {
         val dataTask = tasks.register<BundledDataTask>("bundledData$suffix") {
             dataDir.set(repositoryRoot.dir("data"))
             extraKeys.set(if (variant.buildType == "debug") testDataKey.map(::listOf) else provider { emptyList() })
+            if (variant.buildType == "debug") extraPolicy.set(testRecordPolicy)
             publishing.set(false)
         }
         variant.sources.assets?.addGeneratedSourceDirectory(dataTask, BundledDataTask::outputDir)
@@ -1161,6 +1203,8 @@ androidComponents {
             callbackClass.set(jniCallbackClass)
             labTag.set("DatapavanAttestationLab")
             labTagExpected.set(variant.buildType == "debug")
+            testPolicy.set("policy-datapavan-test")
+            testPolicyExpected.set(variant.buildType == "debug")
             // The lab's trace, and BH2's and BH3's spikes (network/src/debug/.../SensorSpike.kt and OpsSpike.kt): their
             // dump's words, and the record of use's permission and call, which BH3's build takes off this list.
             val spikes = listOf("sensor-session", "sensor-started", "sensor-ops-read", "GET_APP_OPS_STATS", "getPackagesForOps")
