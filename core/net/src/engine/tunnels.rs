@@ -62,6 +62,10 @@ use tokio::sync::{Notify, oneshot, watch};
 /// The timers' tick, and the pause after which they run before a packet (the spike, "Timers and the
 /// clock").
 pub const TICK: Duration = Duration::from_secs(1);
+
+/// How long a server has to send something once a keepalive told it of a new network ([`Tunnel::insist`]).
+const TOLD: Duration = Duration::from_secs(1);
+
 /// A handshake that did not complete this many times in a row makes the tunnel one that does not answer:
 /// about ten seconds of initiations (`REKEY_TIMEOUT` is 5 s).
 const UNANSWERED: u32 = 2;
@@ -397,6 +401,8 @@ struct Tunnel {
     handshaking: bool,
     unanswered: u32,
     received: Option<Duration>,
+    /// When a keepalive told the server of a new network, until it is known whether anything came since.
+    told: Option<Duration>,
     error: Option<&'static str>,
     plain_dns: bool,
     endpoint: Option<SocketAddr>,
@@ -435,6 +441,7 @@ impl Tunnel {
             handshaking: false,
             unanswered: 0,
             received: None,
+            told: None,
             error: None,
             plain_dns: false,
             endpoint,
@@ -462,6 +469,7 @@ impl Tunnel {
             }
             Timers::Idle => {}
         }
+        self.insist(counters, now);
     }
 
     /// The timers, if they have not run for [`TICK`]: before a packet either way after a pause, since the
@@ -474,15 +482,35 @@ impl Tunnel {
     }
 
     /// After a network change, the server learns the new address at once: a keepalive, or a handshake when
-    /// the session is old enough to be renewed (`REKEY_AFTER_TIME`, two minutes).
+    /// the session is old enough to be renewed (`REKEY_AFTER_TIME`, two minutes). Nobody answers a keepalive,
+    /// so [`Tunnel::insist`] follows it.
     fn roam(&mut self, counters: &Counters, now: Duration) {
         self.catch_up(counters, now);
+        self.told = None;
         let datagram = match self.core.session_age() {
-            Some(age) if age < Duration::from_secs(120) => self.core.keepalive(),
+            Some(age) if age < Duration::from_secs(120) => {
+                self.told = Some(now);
+                self.core.keepalive()
+            }
             Some(_) => self.core.handshake(),
             None => None,
         };
         if let Some(datagram) = datagram {
+            self.out(datagram, counters);
+        }
+    }
+
+    /// Where nothing came from the server in [`TOLD`] after the keepalive that told it of the new network, a
+    /// handshake: the server answers one, and until then the core repeats it, for 90 s. The keepalive may be lost,
+    /// as a first packet on a network that has just come up often is, and the server would go on sending to
+    /// the old address until an app sends something, which one that only listens never does.
+    fn insist(&mut self, counters: &Counters, now: Duration) {
+        let Some(told) = self.told.filter(|told| now.saturating_sub(*told) >= TOLD) else {
+            return;
+        };
+        self.told = None;
+        let heard = self.received.is_some_and(|received| received > told);
+        if !heard && let Some(datagram) = self.core.handshake() {
             self.out(datagram, counters);
         }
     }
@@ -495,6 +523,8 @@ impl Tunnel {
                 self.wake.notify_one();
             }
             self.handshaking = true;
+            // The server answers this one, whoever asked for it: no other is needed on the new network.
+            self.told = None;
             self.unanswered = self.unanswered.saturating_add(1);
             Counters::add(&counters.tunnel_handshakes, 1);
         }
@@ -3027,6 +3057,93 @@ pub(super) mod tests {
             );
             assert_eq!(tunnel.pending.len(), 1, "what it sent waits for the socket");
         }
+    }
+
+    /// The keepalive after a network change may be lost, and nobody answers one: where nothing came from the
+    /// server a second later, a handshake goes out, once; repeating it until it is answered is the core's.
+    #[test]
+    fn a_roam_the_server_says_nothing_after_is_followed_by_one_handshake() {
+        /// A session 30 s old, whose keepalives and handshakes are counted.
+        struct Young(Arc<AtomicUsize>, Arc<AtomicUsize>);
+        impl Core for Young {
+            fn send(&mut self, _: &[u8]) -> Sent {
+                Sent::Data(vec![4; 96])
+            }
+            fn receive(&mut self, _: SocketAddr, _: &[u8]) -> Received {
+                Received::Keepalive
+            }
+            fn timers(&mut self) -> Timers {
+                Timers::Idle
+            }
+            fn keepalive(&mut self) -> Option<Vec<u8>> {
+                self.0.fetch_add(1, Ordering::Relaxed);
+                Some(vec![4; 32])
+            }
+            fn handshake(&mut self) -> Option<Vec<u8>> {
+                self.1.fetch_add(1, Ordering::Relaxed);
+                Some(vec![1; 148])
+            }
+            fn session_age(&self) -> Option<Duration> {
+                Some(Duration::from_secs(30))
+            }
+            fn keeps_alive(&self) -> bool {
+                false
+            }
+        }
+        let shared = shared();
+        let moved = Duration::from_secs(3_600);
+        let millis = Duration::from_millis;
+        // What came from the server last, and the handshakes after the network change.
+        for (received, handshakes, what) in [
+            (None, 1, "nothing ever came"),
+            (
+                Some(moved.saturating_sub(millis(200))),
+                1,
+                "the last came on the old network",
+            ),
+            (
+                Some(moved + millis(300)),
+                0,
+                "something came on the new one",
+            ),
+        ] {
+            let (k, h) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+            let core = Young(Arc::clone(&k), Arc::clone(&h));
+            let mut tunnel =
+                Tunnel::with_core(&configured(1, "0.0.0.0/0", false), Box::new(core), 1);
+            tunnel.roam(&shared.counters, moved);
+            tunnel.received = received;
+            tunnel.tick(&shared.counters, moved + millis(900));
+            assert_eq!(h.load(Ordering::Relaxed), 0, "within the second: {what}");
+            for second in 1..=10 {
+                tunnel.tick(&shared.counters, moved + millis(1_000 * second));
+            }
+            assert_eq!(h.load(Ordering::Relaxed), handshakes, "{what}");
+            assert_eq!(k.load(Ordering::Relaxed), 1, "one keepalive: {what}");
+            assert_eq!(tunnel.handshaking, handshakes == 1, "{what}");
+            // An app that sends meanwhile runs the timers too, and its packets are no answer.
+            tunnel.received = None;
+            tunnel.handshaking = false;
+            tunnel.roam(&shared.counters, moved + millis(20_000));
+            tunnel.send(&[0x45; 20], &shared.counters, moved + millis(21_000));
+            assert_eq!(h.load(Ordering::Relaxed), handshakes + 1, "the next change");
+        }
+        // A handshake that goes out by itself on the new network, as for an app's packet, needs no other after it.
+        let (k, h) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let core = Young(Arc::clone(&k), Arc::clone(&h));
+        let mut tunnel = Tunnel::with_core(&configured(1, "0.0.0.0/0", false), Box::new(core), 1);
+        tunnel.roam(&shared.counters, moved);
+        tunnel.out(vec![1; 148], &shared.counters);
+        tunnel.tick(&shared.counters, moved + millis(1_000));
+        assert_eq!(h.load(Ordering::Relaxed), 0, "one went out already");
+        // Without a network change no handshake is asked for, whatever the server does not say.
+        let (k, h) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+        let core = Young(Arc::clone(&k), Arc::clone(&h));
+        let mut tunnel = Tunnel::with_core(&configured(1, "0.0.0.0/0", false), Box::new(core), 1);
+        for second in 0..10 {
+            tunnel.tick(&shared.counters, moved + millis(1_000 * second));
+        }
+        assert_eq!(h.load(Ordering::Relaxed), 0);
     }
 
     /// An idle tunnel, with no session, no handshake and no keepalive asked, costs no timer; each of the

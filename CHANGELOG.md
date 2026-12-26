@@ -40,6 +40,12 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
   the VPN: Datapavan does not see what that one sends. Until now they said it of every app (ADR 0046).
 - The policy says what of this stays in memory, for how long, and what a connection log keeps.
 
+### Fixed
+
+- Advanced: after the phone changed networks, an app that only waits for messages through WireGuard could hear nothing until
+  some app sent something. The one packet that told the server the phone's new address has no answer, and it could be lost.
+  Datapavan now also asks the server a second later, and again for up to a minute and a half, until it answers.
+
 ## [0.2.2] - 2026-12-26
 
 A small update of **Datapavan Basic** and **Datapavan Advanced**, from one commit under one tag. It repairs five
