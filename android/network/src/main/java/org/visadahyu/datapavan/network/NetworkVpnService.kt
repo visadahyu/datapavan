@@ -1150,7 +1150,8 @@ class NetworkVpnService : VpnService() {
         val (setting, why) = org.visadahyu.datapavan.network.dns.NetworkProxy.choose(
             org.visadahyu.datapavan.network.dns.NetworkProxy.of(properties.httpProxy),
             org.visadahyu.datapavan.network.dns.NetworkProxy.of(globalProxy()),
-            onlyOdoh = org.visadahyu.datapavan.network.dns.DnsSettings.of(this).onlyOdoh,
+            // While the sealed settings cannot be opened, nothing says that the switch is off.
+            onlyOdoh = org.visadahyu.datapavan.network.dns.DnsSettings.of(this).onlyOdoh || settingsHeld,
         )
         // What the engine's proxy needs of the network (S2): its handle, its transport and on-link prefixes for the
         // local-network grant, and whether it has IPv6 (audit C2).
@@ -2805,6 +2806,9 @@ class NetworkVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        // Before the process takes memory (docs/network-memory.md, "Huge pages"): the roots' reading below takes some at once, and
+        // where this service is the process's first component nothing asked for it yet.
+        SmallPages.ask()
         // Before anything else, beside it and off this thread: what a start's first names wait for longest.
         exchanger.readAhead()
         // ADR 0047's profile, a wipe left unfinished and the lock's screen watch (W9, part 1).
