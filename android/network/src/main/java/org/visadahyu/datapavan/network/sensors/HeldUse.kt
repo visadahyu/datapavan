@@ -35,6 +35,9 @@ internal class Away(private var sure: Boolean = false, private var since: Long? 
  * app that holds a call's mode all night does not take the times from its night.
  */
 internal class Called {
+    /** When it began, or the ring that became it, for what Android's record tells beside it ([Naming]). */
+    var from: Long? = null
+
     /** Its early end ([PhoneCall.overBy]), the next normal mode, and when the mode stopped being the phone's own, by the time since the phone started. */
     var early: Long? = null
     var ended: Long? = null
@@ -42,6 +45,9 @@ internal class Called {
 
     /** From when on no edge is its, though no normal mode came. */
     val limit: Long? get() = early?.plus(LATE_MS)
+
+    /** What may be its, the seconds before and after it among them; null once it is forgotten. */
+    val span: CallSpan? get() = from?.let { CallSpan(it - SensorLog.NEAR_CALL_MS, listOfNotNull(limit, ended?.plus(SensorLog.NEAR_CALL_MS)).minOrNull()) }
 
     /** Whether it still goes on at [at]. */
     fun up(at: Long) = ended == null && limit.let { it == null || at < it }
@@ -57,6 +63,7 @@ internal class Called {
 
     /** When it was is held no more; that it is over, or was the phone's own no longer, is. The phone started long before ([HOUR_MS]). */
     fun forget() {
+        from = null
         early = early?.let { 0 }
         ended = ended?.let { 0 }
         left = left?.let { 0 }
@@ -88,6 +95,8 @@ internal class HeldUse private constructor(
     val end: End,
     pieces: Int?,
     private val parts: ArrayList<Part>,
+    /** What Android's record tells of each piece, until it is told for good ([settle]); none of one that began with the mode off. */
+    private val namings: ArrayList<Naming>,
 ) {
     /** One edge: its moment, null while it is still to come and once it is [gone]; and the call it lies in or beside. */
     class End(var at: Moment? = null, var by: Edge? = null, var call: Called? = null) {
@@ -110,8 +119,10 @@ internal class HeldUse private constructor(
         var late = false
     }
 
-    constructor(number: Long, kind: SensorKind, source: Int?, camera: String?, at: Moment, by: Edge, call: Called?, asked: Asked) :
-        this(number, kind, source, camera, End(at, by, call), End(), 1, arrayListOf(Part(asked, call)))
+    constructor(number: Long, kind: SensorKind, source: Int?, camera: String?, at: Moment, by: Edge, call: Called?, asked: Asked, naming: Naming? = null) :
+        this(number, kind, source, camera, End(at, by, call), End(), 1, arrayListOf(Part(asked, call)), listOfNotNull(naming).toCollection(ArrayList(1))) {
+        if (call != null) naming?.beganIn(call)
+    }
 
     /**
      * Its place by its beginning, from 1 since the log began or was last cleared: the order of the uses held, and how a screen knows
@@ -168,6 +179,46 @@ internal class HeldUse private constructor(
     private var beside: Names? = null
     private var shown: Names? = null
 
+    /** The record's answers for the pieces that are told for good; and whether a call it ran in is forgotten. */
+    private val recordedOver = Told()
+    private var callForgotten = false
+
+    /** What the record says of pieces, by all that was; of those begun away from any call as if there had been none, and of the others by their end; and of what a call touched. */
+    private class Told {
+        private val all = Answers()
+        private val away = Answers()
+        private val beside = Answers()
+        private val touched = Answers()
+
+        fun add(one: Naming) {
+            all.add(one.now)
+            if (!one.read) return away.add(null as Recorded?)
+            if (one.beganInCall) beside.add(one.kept ?: Recorded.UNSETTLED) else one.kept?.let(away::add)
+            if (one.touched) touched.add(one.now)
+        }
+
+        fun add(other: Told) {
+            all.add(other.all)
+            away.add(other.away)
+            beside.add(other.beside)
+            touched.add(other.touched)
+        }
+
+        fun now(): Recorded? = all.whole
+
+        /**
+         * Once the call's hour is over. Of a use that has lost an [edge] to it, by all its pieces. Of one that has both, the answer of those the call did
+         * not touch, only where each of the others had that same app alone: else a name would stand for a piece that has none, and "for a part" would
+         * tell that something had happened.
+         */
+        fun kept(edge: Boolean): Recorded? {
+            val touched = touched.whole
+            if (edge) return Answers().also { it.add(away) }.also { it.add(beside) }.whole ?: Recorded.UNSETTLED.takeIf { touched != null }
+            val told = away.whole
+            return if (touched == null || touched == told && touched.answer == Recorded.Answer.ONE) told else Recorded.UNSETTLED
+        }
+    }
+
     /** Once its end is forgotten, when it goes: by steps of six hours, so that its going dates the call no closer. */
     var goes: Long? = null
         private set
@@ -182,6 +233,7 @@ internal class HeldUse private constructor(
     /** Its last piece begins beside [call], which came after it. */
     fun begunBeside(call: Called) {
         parts.lastOrNull()?.let { if (it.call == null) it.call = call }
+        namings.lastOrNull()?.takeIf { !it.beganInCall }?.beganIn(call)
         if (pieces == 1 && start.call == null && !start.gone) start.call = call
     }
 
@@ -189,11 +241,13 @@ internal class HeldUse private constructor(
 
     fun endedBeside(call: Called) {
         if (end.call == null) end.call = call
+        namings.lastOrNull()?.endedInCall = true
     }
 
     /** It runs in [call], now under [how]. */
     fun runs(call: Called, how: InCall) {
         calls[call] = calls[call].orEmpty() + how
+        namings.lastOrNull()?.ranIn(call)
     }
 
     /** It ran on for [ms], outside any call or in one, with sound or [silenced]. */
@@ -234,7 +288,7 @@ internal class HeldUse private constructor(
     }
 
     /** This one, which is over, and the [next], which it goes on in, as one: [next] may still run. */
-    fun goesOnIn(next: HeldUse) = HeldUse(number, kind, source, camera, start, next.end, pieces?.let { count -> next.pieces?.plus(count) }, ArrayList(parts + next.parts)).also { both ->
+    fun goesOnIn(next: HeldUse) = HeldUse(number, kind, source, camera, start, next.end, pieces?.let { count -> next.pieces?.plus(count) }, ArrayList(parts + next.parts), ArrayList(namings + next.namings)).also { both ->
         for (one in listOf(this, next)) for ((call, how) in one.calls) both.calls[call] = both.calls[call].orEmpty() + how
         both.outside = outside || next.outside
         both.heardMs = heardMs?.let { ms -> next.heardMs?.plus(ms) }
@@ -253,6 +307,10 @@ internal class HeldUse private constructor(
         both.beside = if (beside == null && next.beside == null) null else Names(beside ?: Names()).add(next.beside ?: Names())
         both.shown = if (shown == null && next.shown == null) null else Names(shown ?: away).add(next.shown ?: next.away)
         both.goes = next.goes
+        for (one in listOf(this, next)) {
+            both.recordedOver.add(one.recordedOver)
+        }
+        both.callForgotten = callForgotten || next.callForgotten
         both.forgetPieces()
     }
 
@@ -278,7 +336,23 @@ internal class HeldUse private constructor(
         val whole = parts.filterIndexed { i, part -> part.asked.open().isEmpty() && !part.late || parts.size - i > MOST_PARTS }
         whole.forEach(::take)
         parts.removeAll(whole.toSet())
+        for (one in namings.filter { it.told }) {
+            namings.remove(one)
+            recordedOver.add(one)
+        }
     }
+
+    /** What Android's record tells of the whole of it, as far as its pieces are told; null where it was read for none. */
+    val recorded: Recorded?
+        get() {
+            val told = Told().also { it.add(recordedOver) }
+            namings.filterNot { it.waits }.forEach(told::add)
+            // A name for the pieces before is not yet one for the whole.
+            return (if (callForgotten) told.kept(start.gone || end.gone) else told.now())?.let { if (recordWaits) it.and(Recorded.UNSETTLED) else it }
+        }
+
+    /** Whether the record may still name the app: it runs, or is just over. */
+    val recordWaits: Boolean get() = namings.any { it.waits }
 
     /** The apps of [part] are told, for good. */
     private fun take(part: Part) {
@@ -292,6 +366,7 @@ internal class HeldUse private constructor(
     fun forget(since: Long, another: () -> Long, over: (Called) -> Boolean): Boolean {
         val touched = calls.keys.any(over) || listOf(start.call, end.call).any { it != null && over(it) } || parts.any { it.call?.let(over) == true }
         if (!touched) return false
+        callForgotten = true
         calls.keys.removeAll(over)
         heardMs = null
         silencedMs = null

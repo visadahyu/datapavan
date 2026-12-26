@@ -28,9 +28,11 @@ data class RecordedAccess(
     val began: Long,
     /** Where it [runs], the moment of the reading. */
     val ended: Long,
-    /** Null where Android recorded none, as for an app's own word that it used it, or an impossible one. */
+    /** Null where Android recorded none, or an impossible one. */
     val lengthMs: Long?,
     val runs: Boolean,
+    /** An app's word at one moment that it used it, as any app may give of itself: Android marks it with a length of its own, and no use that went on has that. */
+    val noted: Boolean = false,
 ) {
     /** Whether Android recorded it in the background: above `UID_STATE_FOREGROUND`. */
     val background: Boolean get() = state > FOREGROUND
@@ -52,6 +54,9 @@ internal object UseRecord {
 
     /** `AppOpsManager.UID_STATE_*`, the same since Android 10. */
     private val STATES = listOf(100, 200, 300, 400, 500, 600, 700)
+
+    /** The length of an access that is only noted, and never began or ended (`AppOpsService`, android10- to android17-release). */
+    private const val NOTED = -1L
 
     /** What an access that runs may lack to the moment of the reading: as much as the clock may be set without a use's times being given up. */
     private const val REACH_MS = 500L
@@ -84,10 +89,11 @@ internal object UseRecord {
             val runs = it in running
             // On Android 10 nought is no length either: an app's state that changed leaves it (docs/spikes/2026-12-bh3-ops-record.md).
             val length = it.length.takeIf { ms -> ms > 0 || ms == 0L && sdk >= TAGS }
+            val noted = it.length == NOTED || it.length < 0 && sdk >= TAGS
             when {
                 runs -> RecordedAccess(name, uid, it.state, it.flag, it.time, maxOf(read, it.time), length ?: (read - it.time).coerceAtLeast(0), runs = true)
-                sdk >= TAGS -> RecordedAccess(name, uid, it.state, it.flag, it.time, it.time + (length ?: 0), length, runs = false)
-                else -> RecordedAccess(name, uid, it.state, it.flag, it.time - (length ?: 0), it.time, length, runs = false)
+                sdk >= TAGS -> RecordedAccess(name, uid, it.state, it.flag, it.time, it.time + (length ?: 0), length, runs = false, noted)
+                else -> RecordedAccess(name, uid, it.state, it.flag, it.time - (length ?: 0), it.time, length, runs = false, noted)
             }
         }
     }

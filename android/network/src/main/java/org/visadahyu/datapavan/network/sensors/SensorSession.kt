@@ -213,6 +213,12 @@ data class SeenUse(
     /** For how long; once a call it ran in is an hour past, away from that alone. Null for a camera, and where an edge is not told. */
     val silencedMs: Long?,
     val inferred: Inferred,
+    /**
+     * With the optional mode on, whose Android's own record says that it was, as far as it settles it; null where that was not read. [inferred] is the
+     * log's own list, made without it. And whether the record may yet name the app, the use going on or being just over.
+     */
+    val recorded: Recorded? = null,
+    val recordWaits: Boolean = false,
 ) {
     /** One edge: when, by the wall clock as it is set now and by the time since the phone started; why there; the screen and the lock then. */
     data class Side(val wall: Long, val elapsed: Long, val by: Edge, val interactive: Boolean, val locked: Boolean)

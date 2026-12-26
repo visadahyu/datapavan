@@ -101,17 +101,17 @@ class AndroidRecordTest {
         for (sdk in 30..37) {
             val by = of(sdk)
             assertEquals(RecordedAccess("a", 10_001, 200, 1, 50_000, 54_000, 4_000, runs = false), by[200])
-            assertEquals("no length", RecordedAccess("a", 10_001, 700, 1, 60_000, 60_000, null, runs = false), by[700])
+            assertEquals("no length", RecordedAccess("a", 10_001, 700, 1, 60_000, 60_000, null, runs = false, noted = true), by[700])
             assertEquals("a length of nought", RecordedAccess("a", 10_001, 500, 1, 70_000, 70_000, 0, runs = false), by[500])
             assertEquals(listOf(700), by.values.filter { it.background }.map { it.state })
         }
         val ten = of(29)
         assertEquals(RecordedAccess("a", 10_001, 200, 1, 46_000, 50_000, 4_000, runs = false), ten[200])
-        assertEquals(RecordedAccess("a", 10_001, 700, 1, 60_000, 60_000, null, runs = false), ten[700])
+        assertEquals(RecordedAccess("a", 10_001, 700, 1, 60_000, 60_000, null, runs = false, noted = true), ten[700])
         assertEquals("nought is none there", null, ten.getValue(500).lengthMs)
         // The impossible length that a change of the app's state leaves on Android 10.
         val odd = read(record(29) { listOf(app("a", 1, Made(200, 1, 50_000, -1_700_000_000_000))) }.all(RecordedOp.MICROPHONE)).single()
-        assertEquals(RecordedAccess("a", 1, 200, 1, 50_000, 50_000, null, runs = false), odd)
+        assertEquals("of a use all the same, and not of a moment", RecordedAccess("a", 1, 200, 1, 50_000, 50_000, null, runs = false, noted = false), odd)
     }
 
     @Test

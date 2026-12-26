@@ -40,6 +40,7 @@ internal object ProductDump {
             (side?.let { " ${which}ed_by=${it.by.name} screen_$which=${if (it.interactive) "on" else "off"} lock_$which=${if (it.locked) "locked" else "unlocked"}" } ?: "")
         return "sensor-use n=${use.number} kind=${kind(use.kind)} sensor=${use.camera ?: SensorFormat.source(use.source)}${side("start", use.start)}${side("end", use.end)} " +
             "running=${use.running} pieces=${use.pieces ?: "-"} during=${use.during.name} silence=${use.silence?.name ?: "-"} silenced_ms=${use.silencedMs ?: "-"} " +
+            "recorded=${use.recorded?.answer?.name ?: "-"} record_apps=${use.recorded?.apps?.joinToString(";", transform = name)?.ifEmpty { null } ?: "-"} record_waits=${use.recordWaits} " +
             "said=${use.inferred.said.name} more=${use.inferred.more} candidates=${candidates(use.inferred, name)}"
     }
 

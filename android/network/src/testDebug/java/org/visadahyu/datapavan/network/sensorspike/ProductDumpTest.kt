@@ -12,6 +12,7 @@ import org.visadahyu.datapavan.network.sensors.InCall
 import org.visadahyu.datapavan.network.sensors.Inferred
 import org.visadahyu.datapavan.network.sensors.Moment
 import org.visadahyu.datapavan.network.sensors.Reason
+import org.visadahyu.datapavan.network.sensors.Recorded
 import org.visadahyu.datapavan.network.sensors.ScreenOffLine
 import org.visadahyu.datapavan.network.sensors.ScreenOffUse
 import org.visadahyu.datapavan.network.sensors.SensorKind
@@ -46,6 +47,7 @@ class ProductDumpTest {
         val used = SeenUse(
             7, SensorKind.MICROPHONE, 7, null, SeenUse.Side(1_000, 1, Edge.SENSOR, interactive = false, locked = true), null, running = false, pieces = 2,
             SeenUse.During.PARTLY, SensorUse.Silence.PARTLY, 3_000, recording.inferred,
+            Recorded(Recorded.Answer.SEVERAL, listOf("com.example.other", "org.visadahyu.lab.sensorfixture")),
         )
         val log = SensorSnapshot(
             9_000, 400, 8_600, SensorSnapshot.InUse.NO, SensorSnapshot.InUse.YES, listOf(used), listOf(SeenBeside(SensorKind.CAMERA, Inferred(Basis.NO_ACCESS))),
@@ -66,7 +68,8 @@ class ProductDumpTest {
                 "sensor-outside minutes=485 microphone=480 camera=5 silent=60 events=3 seen=1",
                 "sensor-now taken=9000 since=400 held_ms=8600 microphone=NO cameras=YES dropped=5",
                 "sensor-use n=7 kind=mic sensor=VOICE_COMMUNICATION start=1000 started_by=SENSOR screen_start=off lock_start=locked end=- " +
-                    "running=false pieces=2 during=PARTLY silence=PARTLY silenced_ms=3000 said=ONE_OF_THESE more=0 " +
+                    "running=false pieces=2 during=PARTLY silence=PARTLY silenced_ms=3000 " +
+                    "recorded=SEVERAL record_apps=other;org.visadahyu.lab.sensorfixture record_waits=false said=ONE_OF_THESE more=0 " +
                     "candidates=org.visadahyu.lab.sensorfixture/fgs-typed+in-use/granted/1;other/keyboard/denied/6",
                 "sensor-beside kind=camera candidates=-",
             ),

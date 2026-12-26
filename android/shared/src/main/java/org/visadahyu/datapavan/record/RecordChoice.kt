@@ -88,6 +88,11 @@ data class RecordChoice(val answer: Answer = Answer.NONE, val seen: Boolean = fa
             return change(file) { it.with(held) }
         }
 
+        /** The permission is not held: what was said goes with it, where anything was. Nothing is written where there is no file. */
+        internal fun lost(context: Context) {
+            if (File(context.noBackupFilesDir, Stores.RECORD.name).exists()) now(context)
+        }
+
         /** Whether the person said yes, and the permission did not go since. */
         internal fun yes(context: Context): Boolean = now(context).answer == Answer.YES
 

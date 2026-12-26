@@ -68,6 +68,20 @@ internal class SensorBench(
     /** The moment the next word is of, for one that comes behind a later one. */
     private var late: Moment? = null
 
+    /** Android's record as the log is to read it, [RecordRead.Off] where the mode is; each reading is asked for here and comes at once. */
+    var recorded: (SensorKind) -> RecordRead = { RecordRead.Off }
+    val asked = mutableListOf<SensorKind>()
+    override var sdk = 34
+    override val user = 0
+    override fun record(kind: SensorKind, then: (RecordRead) -> Unit) {
+        asked += kind
+        val read = recorded(kind)
+        if (slow == 0L) then(read) else waiting += (elapsed + slow) to { then(read) }
+    }
+
+    /** How long an answer of Android's record takes to come. */
+    var slow = 0L
+
     override val own = "org.visadahyu.datapavan.advanced"
     override fun granted(app: String, kind: SensorKind): Boolean {
         whileAnswering?.also { whileAnswering = null }?.invoke()

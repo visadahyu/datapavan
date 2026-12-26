@@ -124,7 +124,7 @@ internal class HeldUses {
 
     private fun shown(use: HeldUse, silencedNow: Boolean, now: Moment) = SeenUse(
         use.number, use.kind, use.source, use.camera, side(use.start, now), side(use.end, now), use.running, use.pieces, use.during,
-        use.silence(silencedNow), use.silenceMs, use.inferred,
+        use.silence(silencedNow), use.silenceMs, use.inferred, use.recorded, use.recordWaits,
     )
 
     private fun side(end: HeldUse.End, now: Moment): SeenUse.Side? {

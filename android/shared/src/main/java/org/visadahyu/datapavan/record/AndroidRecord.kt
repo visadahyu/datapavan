@@ -99,12 +99,25 @@ class AndroidRecord internal constructor(
         /** Whether Datapavan holds the permission now. */
         fun permitted(context: Context): Boolean = context.checkSelfPermission(PERMISSION) == PackageManager.PERMISSION_GRANTED
 
+        /** Whether the record may be read now: the permission is held, and the person said yes in the app. */
+        fun on(context: Context): Boolean {
+            if (permitted(context)) return RecordChoice.yes(context).also { lost = false }
+            // The yes goes with it, as soon as a process sees that it is gone: once, since most phones never had it.
+            if (!lost) RecordChoice.lost(context)
+            lost = true
+            return false
+        }
+
+        /** Whether this process saw that the permission is not held. */
+        @Volatile
+        private var lost = false
+
         /** The record as the person allowed it: nothing is asked without the permission, and nothing before the yes in the app. */
         fun of(context: Context): AndroidRecord {
             val ops = context.getSystemService(AppOpsManager::class.java)
             return AndroidRecord(
                 sdk = Build.VERSION.SDK_INT,
-                held = { permitted(context) && RecordChoice.yes(context) },
+                held = { on(context) },
                 clock = System::currentTimeMillis,
                 ofAll = { names -> everyApp(ops, names) },
                 ofOne = { uid, app, names -> oneApp(ops, uid, app, names) },

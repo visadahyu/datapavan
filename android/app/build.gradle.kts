@@ -1192,8 +1192,9 @@ androidComponents {
             telephonyMethods.set(simCardCalls + if (advanced) sensorLogCalls else emptySet())
             telephonyPlanted.set(refusedTelephonyCalls)
             telephonyOfLibraries.set(if (variant.buildType == "debug") androidxTelephonyCalls else emptySet())
-            // Their positive control: Advanced's debug APK holds the spikes' words (Basic carries no network part).
-            presentNames.set(if (variant.buildType == "debug" && advanced) spikes else emptyList())
+            // Their positive control: Advanced's debug APK holds the spikes' words (Basic carries no network part), and its release
+            // APK the call its sensor log reads the record with, so that Play's check is shown to look for what is there.
+            presentNames.set(if (!advanced) emptyList() else if (variant.buildType == "debug") spikes else listOf("getPackagesForOps"))
             report.set(layout.buildDirectory.file("reports/apk-native/${variant.name}.txt"))
         }
     }

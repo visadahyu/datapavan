@@ -172,7 +172,13 @@ internal class Names() {
 }
 
 /** What an app's settings name at a session's start besides its usage events, by package; null or empty where not read. */
-data class Named(val assistant: String? = null, val accessibility: Set<String> = emptySet(), val keyboard: String? = null)
+data class Named(
+    val assistant: String? = null,
+    val accessibility: Set<String> = emptySet(),
+    val keyboard: String? = null,
+    /** Whether Android's own record may be read: its permission is held and the person said yes in the app (ADR 0060, decision 4). */
+    val record: Boolean = false,
+)
 
 /**
  * A moment, by the wall clock and by the time since the phone started, when two recordings ran at once and Android gave
