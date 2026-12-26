@@ -104,6 +104,11 @@ open_own_copy() {
     within 10 screen_has "Is this copy genuine" || fail "the page about this copy did not open"
 }
 
+# True where that page is on the screen, wherever it stands scrolled to: its title, or one of its two long sections. Back
+# comes to it where it was left, and since the public record's section stands on it (ADR 0062) that is below its title (CI
+# run 51952541510: the title was not found, and one more Back left the page).
+own_copy_open() { screen_has "Is this copy genuine" || has_id own-host || has_id record; }
+
 network_runs() { [ -n "$(adb shell pidof "$ADVANCED:network" </dev/null | tr -d '\r')" ]; }
 
 # Reads the page again ("Look again") and waits for the audit's part to read.
@@ -287,9 +292,9 @@ fi
 # Back leaves the screenshot's preview first where it still shows.
 for _ in 1 2 3; do
     adb shell input keyevent KEYCODE_BACK </dev/null
-    within 4 screen_has "Is this copy genuine" && break
+    within 4 own_copy_open && break
 done
-screen_has "Is this copy genuine" || fail "Back from the network screen did not return to the page about this copy"
+own_copy_open || fail "Back from the network screen did not return to the page about this copy"
 look_again
 section_has own-host-network "^None of these signs was found" 20 || fail "Advanced's network part did not answer that it found nothing"
 # The debugger first, while the network process is awake from the page's ask: Android 15 freezes a cached process about
