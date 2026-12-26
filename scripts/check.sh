@@ -79,9 +79,18 @@ log_clears() {
     return 1
 }
 
+# A data gate that failed, named where it ends and once more after the last of them, since what they print between is long. $1 is its
+# line in this file; `failed` and `reds` are data_gates' own.
+red() {
+    local gate
+    gate=$(sed -n "$1{s/^ *//;s/ || red .*//;p;}" "$ROOT/scripts/check.sh")
+    failed=1
+    reds+="    scripts/check.sh:$1: $gate"$'\n'
+    echo "RED: scripts/check.sh:$1: $gate" >&2
+}
 data_gates() {
     echo "== Data: licence and source of every bundled dataset (ADR 0015)"
-    local failed=0 dir file
+    local failed=0 reds="" dir file
     for dir in "$ROOT"/data/*/; do
         for file in LICENSE SOURCE; do
             if ! grep -q 'SPDX-License-Identifier:' "$dir$file" 2>/dev/null; then
@@ -99,7 +108,7 @@ data_gates() {
             fi
         done
     done
-    asn_table || failed=1
+    asn_table || red "$LINENO"
     # .gitmodules gives each submodule its path and url and nothing else: an "ignore" line would hide a move of the
     # pin from git diff and so from the scope rule (scripts/ci-scope.sh), and "update", "branch" or "shallow" would
     # change what a checkout takes.
@@ -117,122 +126,122 @@ data_gates() {
     fi
     # Every published copy of the project's keys (ADR 0024), both editions' (ADR 0049), and the check's own test with a
     # throwaway certificate for Advanced, whose real one is made offline.
-    python3 -I "$ROOT/scripts/check-keys.py" || failed=1
-    python3 -I "$ROOT/scripts/check-keys-test.py" || failed=1
+    python3 -I "$ROOT/scripts/check-keys.py" || red "$LINENO"
+    python3 -I "$ROOT/scripts/check-keys-test.py" || red "$LINENO"
     # A rotated release's lineage as verify-signed.py reads it (ADR 0049, decision 3): apksigner's own output, each
     # capability and the old signer's row checked, with each fault planted.
-    python3 -I "$ROOT/scripts/verify-signed.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/verify-signed.py" --self-test || red "$LINENO"
     # The proofs of the public record (ADR 0062): a second reading in Python with OpenSSL, apart from the engine's, gives
     # the verdict that the tables hold for every vector; and two tools of others, asked before, agree with the tables.
-    python3 -I "$ROOT/scripts/sigsum_ref.py" --self-test || failed=1
-    python3 -I "$ROOT/scripts/proof-verdicts.py" --recorded || failed=1
+    python3 -I "$ROOT/scripts/sigsum_ref.py" --self-test || red "$LINENO"
+    python3 -I "$ROOT/scripts/proof-verdicts.py" --recorded || red "$LINENO"
     # The project's list of the files it entered there, their proofs, and the list the data pack carries.
-    python3 -I "$ROOT/scripts/check-published.py" --self-test || failed=1
-    python3 -I "$ROOT/scripts/check-published.py" || failed=1
+    python3 -I "$ROOT/scripts/check-published.py" --self-test || red "$LINENO"
+    python3 -I "$ROOT/scripts/check-published.py" || red "$LINENO"
     # The release's entry in the record, from the offline system's requests (docs/RELEASE.md, step 8), on a made-up release.
-    "$ROOT/scripts/log-submit.sh" --self-test || failed=1
+    "$ROOT/scripts/log-submit.sh" --self-test || red "$LINENO"
     # The monitor of the public logs (.github/workflows/log-monitor.yml), against logs of the test's own that lie.
-    python3 -I "$ROOT/scripts/log-monitor.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/log-monitor.py" --self-test || red "$LINENO"
     # The split backup of the signing keys (ADR 0049, decision 4): fixed vectors and round trips of key-shares.mjs, with
     # the vendored library it pins. Node is the one the offline system carries too (Debian's nodejs).
     if command -v node >/dev/null; then
-        node "$ROOT/scripts/key-shares-test.mjs" || failed=1
+        node "$ROOT/scripts/key-shares-test.mjs" || red "$LINENO"
     else
         echo "no node here: scripts/key-shares-test.mjs needs Node.js" >&2
         failed=1
     fi
     # What the public documents say, against the code and the record (ADR 0039), and the check's own test.
-    python3 -I "$ROOT/scripts/check-truth.py" || failed=1
-    python3 -I "$ROOT/scripts/check-truth-test.py" || failed=1
+    python3 -I "$ROOT/scripts/check-truth.py" || red "$LINENO"
+    python3 -I "$ROOT/scripts/check-truth-test.py" || red "$LINENO"
     # The screens' accessibility check measures what it is for: contrast as ATF does, the raw capture, large text and
     # the keyboard walk, on made-up screens (docs/ACCESSIBILITY.md).
-    python3 -I "$ROOT/scripts/a11y-check-test.py" || failed=1
+    python3 -I "$ROOT/scripts/a11y-check-test.py" || red "$LINENO"
     # The per-tool guides for proxy mode against the table of tools and the network part's strings (W8, part 3b), and
     # the check's own test; build-site.sh below writes their pages from the same data.
-    python3 -I "$ROOT/scripts/guides.py" || failed=1
-    python3 -I "$ROOT/scripts/guides.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/guides.py" || red "$LINENO"
+    python3 -I "$ROOT/scripts/guides.py" --self-test || red "$LINENO"
     # The page "Your number and your SIM" (ADR 0050): every claim with its source and the day it was read, the same words in
     # the app and on the website, and the check's own test.
-    python3 -I "$ROOT/scripts/number-page.py" || failed=1
-    python3 -I "$ROOT/scripts/number-page.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/number-page.py" || red "$LINENO"
+    python3 -I "$ROOT/scripts/number-page.py" --self-test || red "$LINENO"
     # The page "Is this VPN app genuine?" (ADR 0018): its rows from data/app-signers, and the words each needs.
-    python3 -I "$ROOT/scripts/genuine-page.py" || failed=1
-    python3 -I "$ROOT/scripts/genuine-page.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/genuine-page.py" || red "$LINENO"
+    python3 -I "$ROOT/scripts/genuine-page.py" --self-test || red "$LINENO"
     # The judge of the SIM's card on an emulator (scripts/verify-sim.sh): right cards pass, and wrong ones do not.
-    python3 -I "$ROOT/scripts/sim-card.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/sim-card.py" --self-test || red "$LINENO"
     # The phone makers' battery guides of Advanced's setup checklist (W9, part 2): every step with its source and licence.
-    python3 -I "$ROOT/scripts/battery-guides.py" || failed=1
-    python3 -I "$ROOT/scripts/battery-guides.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/battery-guides.py" || red "$LINENO"
+    python3 -I "$ROOT/scripts/battery-guides.py" --self-test || red "$LINENO"
     # Android's own labels (ADR 0054): the rows of data/android-labels and every android_label_* fallback, in eight
     # languages, against AOSP's text as scripts/testdata/android-labels-aosp.tsv records it, and the check's own test.
-    python3 -I "$ROOT/scripts/android-labels.py" || failed=1
-    python3 -I "$ROOT/scripts/android-labels.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/android-labels.py" || red "$LINENO"
+    python3 -I "$ROOT/scripts/android-labels.py" --self-test || red "$LINENO"
     # Telegram's ranges' fetcher refuses too wide a range (ADR 0052, fix round).
-    python3 -I "$ROOT/data/messengers/update.py" --self-test || failed=1
-    python3 -I "$ROOT/data/app-signers/update.py" --self-test || failed=1
+    python3 -I "$ROOT/data/messengers/update.py" --self-test || red "$LINENO"
+    python3 -I "$ROOT/data/app-signers/update.py" --self-test || red "$LINENO"
     # What a translation can break without anyone reading it (ADR 0030).
-    python3 -I "$ROOT/scripts/check-translations.py" || failed=1
+    python3 -I "$ROOT/scripts/check-translations.py" || red "$LINENO"
     # The emulator checks read "Now" from the screen with now-screen.py, which must see a row's places.
-    python3 -I "$ROOT/scripts/now-screen.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/now-screen.py" --self-test || red "$LINENO"
     # How long the emulator's Wi-Fi stood still while the proxies check made a request, on made-up answers.
-    python3 -I "$ROOT/scripts/proxy-measure/way.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/proxy-measure/way.py" --self-test || red "$LINENO"
     # The speed budget's verdict for direct apps' names (ADR 0039), on made-up numbers: the measure itself needs the
     # public operators and runs before each release (docs/RELEASE.md).
-    python3 -I "$ROOT/scripts/dns-latency.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/dns-latency.py" --self-test || red "$LINENO"
     # The A40 real-apps lab's tools (scripts/real-apps): PREREG-2b's features on synthetic traces, the lane-2 gate, the
     # call check on synthetic dumps, the pool, the cover, the crossing, the split and the aggregate; no device.
-    python3 -I -B -m unittest discover -s "$ROOT/scripts/real-apps" -p 'test_*.py' || failed=1
+    python3 -I -B -m unittest discover -s "$ROOT/scripts/real-apps" -p 'test_*.py' || red "$LINENO"
     # The WireGuard import check finds a button on the network screen by half screens that do not fling (CI run
     # 51278494701), on a made-up list with adb stubbed: past none, at the gesture bar, at the list's foot, on a lost dump.
-    "$ROOT/scripts/tap-tag-test.sh" || failed=1
+    "$ROOT/scripts/tap-tag-test.sh" || red "$LINENO"
     # A row of "Now" is found and tapped the same way (adb-ui.sh's tap_holding; CI run 51326479041), on the same list.
-    "$ROOT/scripts/tap-holding-test.sh" || failed=1
+    "$ROOT/scripts/tap-holding-test.sh" || red "$LINENO"
     # The emulator checks ask in one way whether a tunnel is up (adb-ui.sh's vpn_is_up), where one look decides and the
     # failure says what it read (CI run 51326479041): with an adb made up for the test, and no script asking its own way.
-    "$ROOT/scripts/vpn-up-test.sh" || failed=1
+    "$ROOT/scripts/vpn-up-test.sh" || red "$LINENO"
     # The emulator checks read a screen whole before they search it (adb-ui.sh's screen_has, has_id, selected_id), with an adb
     # that writes in two parts.
-    "$ROOT/scripts/screen-has-test.sh" || failed=1
+    "$ROOT/scripts/screen-has-test.sh" || red "$LINENO"
     # The steps of "Only Oblivious DoH" that the review of 2026-12-26 found no phone had seen fail on a phone that says nothing, or
     # too much, or that cannot be read: with a phone made up for the test and a fault of its own each time. Half a minute.
-    "$ROOT/scripts/only-odoh-test.sh" || failed=1
+    "$ROOT/scripts/only-odoh-test.sh" || red "$LINENO"
     # The proxies check makes a request again only where the emulator's Wi-Fi itself stood still while it ran, and never
     # hides the engine's own failure (CI run 51799159416): with an adb and a fixture made up for the test.
-    "$ROOT/scripts/over-wifi-test.sh" || failed=1
+    "$ROOT/scripts/over-wifi-test.sh" || red "$LINENO"
     # The onboarding check taps the "Datapavan" tile once SystemUI shows it as its service drew it (CI run 51376831548), on
     # looks at the panel made up for the test.
-    "$ROOT/scripts/tile-shown-test.sh" || failed=1
-    "$ROOT/scripts/kept-files-test.sh" || failed=1
+    "$ROOT/scripts/tile-shown-test.sh" || red "$LINENO"
+    "$ROOT/scripts/kept-files-test.sh" || red "$LINENO"
     # The emulator checks that need root ask for it in one way (adb-ui.sh's adb_as_root), which reads adb's shell and not
     # what adb root returned (CI runs 51237755030 and 51278494701): with an adb made up for the test.
-    "$ROOT/scripts/adb-root-test.sh" || failed=1
+    "$ROOT/scripts/adb-root-test.sh" || red "$LINENO"
     # The emulator checks unlock a phone by its PIN in one way (adb-ui.sh's unlock_by_pin), which sees it unlocked and gets
     # past a keyguard Android left on its way out (CI run 51297487823): with a phone made up for the test.
-    "$ROOT/scripts/unlock-test.sh" || failed=1
+    "$ROOT/scripts/unlock-test.sh" || red "$LINENO"
     # The emulator checks find the ports of this computer their test servers take free before they start.
-    "$ROOT/scripts/host-ports.sh" --self-test || failed=1
+    "$ROOT/scripts/host-ports.sh" --self-test || red "$LINENO"
     # The pre-push check of the lab images' packages reads every Dockerfile: one it cannot read fails here, in CI,
     # rather than going unchecked before a push (check.sh prepush).
-    python3 -I "$ROOT/scripts/lab-pins.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/lab-pins.py" --self-test || red "$LINENO"
     # The release's gates that need no build (ADR 0039, gate 5; ADR 0043): the SBOM's check on made-up inputs, where a
     # library added to one edition fails until it is listed (the real classpath's check runs in the android gates), the
     # hash comparison's own test with a planted difference, and the shell scripts' syntax; and every action of every
     # workflow pinned by a full commit SHA.
-    python3 -I "$ROOT/scripts/sbom.py" --self-test || failed=1
-    python3 -I "$ROOT/scripts/compare-hashes.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/sbom.py" --self-test || red "$LINENO"
+    python3 -I "$ROOT/scripts/compare-hashes.py" --self-test || red "$LINENO"
     # What F-Droid's scanner refuses in the source, against each edition's recipe, before a tag and not on its day (v0.2.2).
-    python3 -I "$ROOT/scripts/fdroid-scan.py" --self-test || failed=1
-    python3 -I "$ROOT/scripts/fdroid-scan.py" || failed=1
+    python3 -I "$ROOT/scripts/fdroid-scan.py" --self-test || red "$LINENO"
+    python3 -I "$ROOT/scripts/fdroid-scan.py" || red "$LINENO"
     # The A56 battery windows' script reads dumps in the forms of Android 11 and 17 (docs/battery-windows.md): its parsing, on made-up dumps.
-    "$ROOT/scripts/battery-window.sh" --self-test || failed=1
+    "$ROOT/scripts/battery-window.sh" --self-test || red "$LINENO"
     # The network part's memory (W9 part 4): reading `dumpsys meminfo` in the forms of Android 11 (the A40's) and 15 and
     # with a "Swap Dirty" column, the medians, the baseline's rule (a rise, another image not compared, an environment
     # value not read, the ratchet), the return after the load, the screen-open bursts' re-run, and the relative gate's
     # exact rank-sum p-values and Holm's correction, on made-up runs; the wait at `open` (BH1), its decisions, report
     # and verdicts, and the shell's loop with adb stubbed; and the baseline beside the scripts readable.
-    python3 -I "$ROOT/scripts/network-memory.py" --self-test || failed=1
-    "$ROOT/scripts/network-memory.sh" --self-test || failed=1
-    python3 -I - "$ROOT/scripts/testdata/network-memory-baseline.tsv" <<'PY' || failed=1
+    python3 -I "$ROOT/scripts/network-memory.py" --self-test || red "$LINENO"
+    "$ROOT/scripts/network-memory.sh" --self-test || red "$LINENO"
+    python3 -I - "$ROOT/scripts/testdata/network-memory-baseline.tsv" <<'PY' || red "$LINENO"
 import importlib.util, sys
 spec = importlib.util.spec_from_file_location("network_memory", sys.argv[1].rsplit("/testdata/", 1)[0] + "/network-memory.py")
 module = importlib.util.module_from_spec(spec)
@@ -245,15 +254,16 @@ PY
     local script
     for script in release-build.sh fdroid-image-build.sh fdroid-image-inner.sh battery-window.sh reproducible.sh \
         network-memory.sh verify-network-release.sh verify-signed-release.sh; do
-        bash -n "$ROOT/scripts/$script" || failed=1
+        bash -n "$ROOT/scripts/$script" || red "$LINENO"
     done
-    log_clears || failed=1
+    log_clears || red "$LINENO"
     if grep -hn 'uses:' "$ROOT"/.github/workflows/*.yml | grep -vE 'uses: [^ ]+@[0-9a-f]{40}( |$)'; then
         echo "an action in .github/workflows is not pinned by a full commit SHA (above)" >&2
         failed=1
     fi
     # The website in docs/site is what site/ builds, and it keeps the site's rules.
-    "$ROOT/scripts/build-site.sh" --check || failed=1
+    "$ROOT/scripts/build-site.sh" --check || red "$LINENO"
+    [ -z "$reds" ] || printf '== The data gates that are red:\n%s' "$reds" >&2
     [ "$failed" -eq 0 ]
 }
 
