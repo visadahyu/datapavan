@@ -16,6 +16,11 @@
 #   `am send-trim-memory RUNNING_LOW`, reported apart with the command's output and never gated.
 # - The audit's state at `alone` and `after` is fixed: its screen in front and its process alive, read with pidof,
 #   and recorded in audit.tsv (finding 3).
+# - `alone` and `after` are read once none of the resolver's threads is left (2026-12-26, "A name asked before the read"
+#   in the document): another app's name asked in the minute before leaves 1.5 to 2 MB in the network process for a while,
+#   and the read then took a second state of it. Where a name came after the app gave its pages back, the screen is opened
+#   and closed again and the read comes 60 s after that, at most three times (six a run), then as it is; each look in
+#   quiet.tsv, the thread names at every point in dumps/. No cycle is left out for what it reads, and no gate moved.
 # - Five cycles, each from a force-stop; the medians across them and their spread (finding 6). On an emulator a cycle
 #   whose screen-open read a burst (more than 1.5 times the run's median at `alone`, its Java heap still holding over 2 MB
 #   beyond its size when the wait at `open` ended) runs once again, at most two a run,
@@ -45,7 +50,8 @@
 #
 #   scripts/network-memory.sh --self-test
 #       the wait at `open`'s loop, on made-up dumps and no device: given back, steady, its bound, and a dump with no
-#       Java heap's row (a failure on an emulator, a verdict on a phone).
+#       Java heap's row (a failure on an emulator, a verdict on a phone); the wait before `alone` and `after`, on made-up
+#       thread names; and that both waits' numbers are still the app's (Exchanger.kt, FreedPages.kt).
 #
 # NETWORK_MEMORY_OUT names the results' folder; NETWORK_MEMORY_CYCLES the cycles (5); NETWORK_MEMORY_COMMIT the
 # commit recorded where git cannot say it; NETWORK_MEMORY_OPEN_WAIT_S the wait at `open`'s bound in whole seconds from
@@ -73,6 +79,9 @@ case $NM_OPEN_HEAP_WAIT_S in
         ;;
 esac
 NM_TRIM_SETTLE_S=10
+# How many times the screen is opened and closed again before a read at `alone` or `after` that a name came before
+# (nm_settled). On a phone never, whose own apps ask names all the time and whose verdicts gate nothing.
+NM_QUIET_REOPEN=3
 NM_LOAD_FLOWS=16
 NM_LOAD_MB=64
 # The budget, on the footprint's median at `open` and at `alone`, in MB: 36, set by the maintainer on 2026-12-03 from
@@ -126,7 +135,15 @@ nm_wait_from() {
     [ "$left" -le 0 ] || sleep "$left"
 }
 
-# The network process's memory at point $2 of cycle $1: the dump kept, its measures added to the run's cycles.tsv.
+# The names of the threads of process $1, one a line, as the kernel keeps them (at most 15 letters); a thread that ends
+# meanwhile is left out. It reads /proc alone: nothing runs in the process, where `dumpsys meminfo` has the app collect its
+# Java heap (AOSP's ActivityThread.dumpMemInfo).
+nm_thread_names() {
+    { adb shell "cat /proc/$1/task/*/comm" </dev/null 2>/dev/null || true; } | tr -d '\r'
+}
+
+# The network process's memory at point $2 of cycle $1: the dump kept, its measures added to the run's cycles.tsv, and the
+# names of its threads beside it.
 nm_read() {
     local pid dump
     pid=$(nm_pid "$NM_PKG:network")
@@ -138,6 +155,49 @@ nm_read() {
     awk -v c="$1" -v p="$2" -v pid="$pid" '{ v[$1] = $2 } END {
         printf "  cycle %s, %s: footprint %.1f MB, PSS %.1f MB, Private Clean %.1f MB, RSS %.1f MB (pid %s)\n",
             c, p, v["footprint"] / 1024, v["pss"] / 1024, v["private_clean"] / 1024, v["rss"] / 1024, pid }' "$dump.kb"
+    nm_thread_names "$pid" >"${dump%.txt}.threads"
+}
+
+# The network screen closed over the audit, by Back: NM_CLOSED is then when (SECONDS).
+nm_close_screen() {
+    adb shell input keyevent KEYCODE_BACK </dev/null
+    NM_CLOSED=$SECONDS
+    within 10 nm_front_is "$NM_AUDIT" || { echo "the audit was not in front once the network screen closed (cycle $1)" >&2; return 1; }
+}
+
+# The wait before the read at point $2 of cycle $1: 60 s from the screen's close (NM_CLOSED), then until the network process
+# has none of its resolver's threads, which live 60 s after the last exchange (network-memory.py quiet decides). A name asked
+# after the app gave its freed pages back, 5 s after the close, left what nothing collected since: the network screen is
+# then opened and closed again, as a user does, for the app to give its pages back once more, and the wait begins anew, at
+# most NM_QUIET_REOPEN times, and six in the run. A list with no thread in it is a defect of the reading, as a dump with no Java heap's row is.
+nm_settled() {
+    local c=$1 point=$2 reopen=$NM_QUIET_REOPEN reopened=0 pid names said
+    [ -z "$NM_PHONE" ] || reopen=0
+    names="$NM_OUT/dumps/cycle$c-$point-look.threads"
+    while :; do
+        nm_wait_from "$NM_CLOSED" "$NM_SETTLE_S"
+        pid=$(nm_pid "$NM_PKG:network")
+        [ -n "$pid" ] || { echo "no network process before $point of cycle $c" >&2; return 1; }
+        nm_thread_names "$pid" >"$names"
+        said=$(python3 -I "$ROOT/scripts/network-memory.py" quiet "$NM_OUT" "$c" "$point" "$reopened" $((SECONDS - NM_CLOSED)) \
+            "$names" --reopen "$reopen") || return 1
+        [ "${said#* }" = "$said" ] || echo "  ${said#* }"
+        case ${said%% *} in
+            wait) sleep 1 ;;
+            again)
+                tap_id open-network || { echo "no way back to the network screen before $point of cycle $c" >&2; return 1; }
+                within 15 screen_has "Turn off" || { echo "the network screen did not open again before $point of cycle $c" >&2; return 1; }
+                nm_close_screen "$c" || return 1
+                reopened=$((reopened + 1))
+                ;;
+            none)
+                [ -n "$NM_PHONE" ] || { echo "no thread of the network process could be read before $point of cycle $c: the wait cannot look" >&2; return 1; }
+                break
+                ;;
+            *) break ;;
+        esac
+    done
+    rm -f "$names"
 }
 
 # The wait before the read at `open` in cycle $1, from $2 (SECONDS when the screen showed "Turn off"): the network
@@ -239,17 +299,15 @@ PY
 
 # One cycle, numbered $1, from a force-stop: the five points.
 nm_cycle() {
-    local c=$1 closed shown
+    local c=$1 shown
     nm_turn_on || { echo "the tunnel did not come up in cycle $c" >&2; return 1; }
     within 15 screen_has "Turn off" || { echo "the network screen did not show \"Turn off\" in cycle $c" >&2; return 1; }
     shown=$SECONDS
     sleep "$NM_OPEN_SETTLE_S"
     nm_open_settle "$c" "$shown" || return 1
     nm_read "$c" open || return 1
-    adb shell input keyevent KEYCODE_BACK </dev/null
-    closed=$SECONDS
-    within 10 nm_front_is "$NM_AUDIT" || { echo "the audit was not in front once the network screen closed (cycle $c)" >&2; return 1; }
-    nm_wait_from "$closed" "$NM_SETTLE_S"
+    nm_close_screen "$c" || return 1
+    nm_settled "$c" alone || return 1
     nm_audit_state "$c" alone || return 1
     nm_read "$c" alone || return 1
     [ -n "$NM_LOAD" ] || { nm_trim "$c"; return; }
@@ -263,10 +321,8 @@ nm_cycle() {
     nm_read "$c" load || return 1
     adb shell input keyevent KEYCODE_BACK </dev/null
     within 10 nm_front_is "$NM_NETWORK_SCREEN" || { echo "the network screen was not in front once \"Now\" closed (cycle $c)" >&2; return 1; }
-    adb shell input keyevent KEYCODE_BACK </dev/null
-    closed=$SECONDS
-    within 10 nm_front_is "$NM_AUDIT" || { echo "the audit was not in front after the load (cycle $c)" >&2; return 1; }
-    nm_wait_from "$closed" "$NM_SETTLE_S"
+    nm_close_screen "$c" || return 1
+    nm_settled "$c" after || return 1
     nm_audit_state "$c" after || return 1
     nm_read "$c" after || return 1
     nm_trim "$c"
@@ -390,17 +446,18 @@ nm_finish() {
                 sed 's/^/::warning title=Network memory baseline not compared::baseline not compared /'
         fi
     fi
-    # The wait at `open`'s warnings (a wait past 15 s, a first look over 30 MB): on the run's page and at the top of the
-    # job summary, never a failure (BH1's review, finding 1).
+    # The waits' warnings (at `open`, a wait past 15 s or a first look over 30 MB; at `alone` and `after`, a read taken with
+    # the resolver's threads there, or a wait that cannot see them): on the run's page and at the top of the job summary,
+    # never a failure (BH1's review, finding 1).
     if [ -n "${GITHUB_ACTIONS:-}" ] && [ -z "$NM_PHONE" ]; then
         sed -n 's/^warn: //p' "$NM_OUT/verdicts.txt" | sed 's/%/%25/g' |
-            sed 's/^/::warning title=Network memory, the wait at open::/'
+            sed 's/^/::warning title=Network memory, the waits::/'
     fi
     if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
         {
             if grep -q '^warn: ' "$NM_OUT/verdicts.txt"; then
-                echo "**The network part's memory, the wait at open:** $(sed -n 's/^warn: //p' "$NM_OUT/verdicts.txt" | paste -sd ' ' -)"
-                echo "What it means: docs/network-memory.md, \"The points\"."
+                echo "**The network part's memory, the waits before its reads:** $(sed -n 's/^warn: //p' "$NM_OUT/verdicts.txt" | paste -sd ' ' -)"
+                echo "What it means: docs/network-memory.md, \"The points\" and \"A name asked before the read\"."
                 echo
             fi
             if [ -n "$NM_NOT_COMPARED" ]; then
@@ -546,11 +603,16 @@ nm_compare() {
     echo "ok: the signed release's memory is the unsigned release's, by the relative gate, in $(((SECONDS - began) / 60)) min (${base#"$ROOT/"}/)"
 }
 
-# The self-test of the wait at `open`'s loop: adb and sleep stubbed, made-up dumps of the network process's Java heap
-# whose held pages (Private Dirty less Heap Size, Heap Size 12 MB) follow a list in KB, one a look; "x" is a dump with no
-# Java heap's row.
+# The self-test of the two waits' loops, adb, sleep and the screen's steps stubbed. At `open`: made-up dumps of the network
+# process's Java heap whose held pages (Private Dirty less Heap Size, Heap Size 12 MB) follow a list in KB, one a look; "x"
+# is a dump with no Java heap's row. Before `alone` and `after`: names asked at the seconds of a list, from the first close
+# on, each keeping two of the resolver's threads for 60 s, as its pool does.
 nm_self_test() {
     local failed=0 out
+    # Bash's clock made an ordinary variable, which only the stubbed sleep moves: on a loaded computer the test's own seconds
+    # moved the looks (check.sh data with its steps side by side, 2026-12-26).
+    unset SECONDS
+    SECONDS=0
     NM_OUT=$(mktemp -d)
     mkdir -p "$NM_OUT/dumps"
     NM_HELD_FILE="$NM_OUT/held.list"
@@ -568,6 +630,13 @@ nm_self_test() {
                     "                ------   ------   ------   ------   ------   ------   ------   ------" \
                     "  Dalvik Heap $((12288 + held)) $((12288 + held))        0       20     6000    12288     6000     6288" \
                     "         .LOS     9700     9700        0        0     9700"
+                ;;
+            *task*)
+                [ "$NM_ASKED" != x ] || return 0
+                printf '%s\n' network-engine network-dns-tim network-dns-pro
+                for held in $NM_ASKED; do
+                    [ "$SECONDS" -lt "$held" ] || [ "$SECONDS" -ge $((held + 60)) ] || printf '%s\n' network-dns network-dns
+                done
                 ;;
         esac
     }
@@ -596,8 +665,42 @@ nm_self_test() {
         "still held 31.2 MB beyond its size [0-9]* s .* the wait's bound" bound 5
     NM_TRY_STATUS=1 nm_try "no Java heap's row on an emulator fails" "x" "has no Java heap's row" none 1
     NM_PHONE=1 nm_try "no Java heap's row on a phone goes on" "x" "gives no Java heap's row" none 1
+    tap_id() { NM_OPENED=$((NM_OPENED + 1)); SECONDS=$((SECONDS + 4)); }
+    screen_has() { :; }
+    nm_front_is() { :; }
+    # $1 the case, $2 the seconds at which names are asked, $3 what the run's output must say ("" for nothing), $4 the last
+    # decision, $5 when the read comes (seconds from the first close), $6 how many times the screen was opened again.
+    nm_try_quiet() {
+        local want_status=${NM_TRY_STATUS:-0} status=0
+        NM_ASKED=$2 NM_OPENED=0
+        rm -f "$NM_OUT/quiet.tsv"
+        SECONDS=0 NM_CLOSED=0
+        nm_settled 1 after >"$NM_OUT/said" 2>&1 || status=$?
+        if [ "$status" != "$want_status" ] || ! grep -q -- "${3:-^\$}" <<<"$(cat "$NM_OUT/said")" || [ "$NM_OPENED" != "$6" ] ||
+            [ "$SECONDS" != "$5" ] ||
+            [ "$(awk -F'\t' 'END { print $7 }' "$NM_OUT/quiet.tsv")" != "$4" ]; then
+            echo "network-memory.sh self-test: $1: status $status at $SECONDS s, opened again $NM_OPENED times, said: $(cat "$NM_OUT/said"); quiet.tsv:" >&2
+            sed 's/^/    /' "$NM_OUT/quiet.tsv" >&2
+            failed=1
+        fi
+    }
+    : >"$NM_OUT/said"
+    nm_try_quiet "no name asked: read at 60 s" "" "" quiet 60 0
+    nm_try_quiet "a name before the app gave its pages back: read once its threads end" "3" "read 63 s after the screen closed" quiet 63 0
+    nm_try_quiet "a name after it: the screen opened and closed again, read 60 s later" "40" "2 of the resolver's threads 65 s after" quiet 129 1
+    nm_try_quiet "one more name in the second wait" "40 100" "opened and closed again" quiet 198 2
+    nm_try_quiet "names all along: read as it is after three times" "$(seq -s ' ' 1 20 400)" "after 3 more times .* read as it is" bound 272 3
+    NM_TRY_STATUS=1 nm_try_quiet "no thread read on an emulator fails" x "the wait cannot look" none 60 0
+    NM_PHONE=1 nm_try_quiet "no thread read on a phone goes on" x "no thread of the network process could be read" none 60 0
+    NM_PHONE=1 nm_try_quiet "on a phone the screen is not opened again" "40" "read as it is" bound 65 0
+    # What the wait takes from the app's code: the resolver's threads by their name, in a cached pool (60 s after their last
+    # work, Executors.newCachedThreadPool), warmed as the tunnel starts; and the give-back 5 s after the screens closed.
+    local code="$ROOT/android/network/src/main/java/org/visadahyu/datapavan/network"
+    grep -q 'val work = Executors.newCachedThreadPool { task -> Thread(task, "network-dns")' "$code/dns/Exchanger.kt" &&
+        grep -q 'const val AFTER_MS = 5_000L' "$code/FreedPages.kt" ||
+        { echo "network-memory.sh self-test: the resolver's pool (Exchanger.kt) or the give-back's time (FreedPages.kt) changed: the wait before alone and after counts on them (network-memory.py, RESOLVER_THREAD)" >&2; failed=1; }
     rm -rf "$NM_OUT"
-    unset -f adb sleep
+    unset -f adb sleep tap_id screen_has nm_front_is
     [ "$failed" = 0 ] || { echo "network-memory.sh: self-test FAILED" >&2; return 1; }
     echo "network-memory.sh: self-test passed"
 }
@@ -608,7 +711,3 @@ if [ "${BASH_SOURCE[0]}" = "$0" ]; then
         *) nm_main "$@" ;;
     esac
 fi
-    # Bash's clock made an ordinary variable, which only the stubbed sleep moves: on a loaded computer the test's own seconds
-    # moved the looks (check.sh data with its steps side by side, 2026-12-26).
-    unset SECONDS
-    SECONDS=0
