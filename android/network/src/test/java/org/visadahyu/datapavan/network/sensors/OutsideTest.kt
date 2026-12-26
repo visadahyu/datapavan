@@ -732,15 +732,19 @@ class OutsideTest {
     // The number, of the uses that a call began or cut.
 
     /** Plays [steps] by the time since the log began, whose screen is off, and wakes the phone at each of [unlocks]: the number at each. */
-    private fun numbers(unlocks: List<Long>, steps: SensorBench.() -> List<Pair<Long, () -> Unit>>): List<Int> {
+    private fun numbers(unlocks: List<Long>, steps: SensorBench.() -> List<Pair<Long, () -> Unit>>): List<Int> = tellings(unlocks, steps).map { it.first }
+
+    /** With the line as "Now" has it, silence too. */
+    private fun tellings(unlocks: List<Long>, steps: SensorBench.() -> List<Pair<Long, () -> Unit>>): List<Pair<Int, ScreenOffLine>> {
+        val told = ArrayList<Pair<Int, ScreenOffLine>>()
         val phone = SensorBench(heard = false).also { it.service(FIXTURE, Candidates.TYPE_MICROPHONE) }
         phone.screen(false)
-        val waking = unlocks.map { it to { phone.wake().also { phone.screen(false) }.let { } } }
+        val waking = unlocks.map { it to { told += phone.wake().new to phone.now().line!!.copy(at = 0).also { phone.screen(false) } } }
         for ((time, step) in (phone.steps() + waking).sortedBy { it.first }) {
             phone.pass(1_000_000 + time - phone.elapsed)
             step()
         }
-        return phone.outside.map { it.new }
+        return told
     }
 
     /** Of a use that a call began or cut the number rises by a step of six hours, and never at the unlock after the call. */
@@ -766,21 +770,30 @@ class OutsideTest {
     }
 
     /**
-     * **Who has the number of every unlock, and the edge that the card tells,** knows the call no closer than to six hours, or than the card
-     * and the first unlock without the use tell in any case: over each time at which the call can have been, those with the same numbers are
+     * **Who has the number and the line of every unlock, and the edge that the card tells,** knows the call no closer than to six hours, or than the card
+     * and the first unlock without the use tell in any case: over each time at which the call can have been, those with the same numbers and lines are
      * never all within less.
      */
     @Test
-    fun theNumberDatesACallNoCloserThanSixHours() {
+    fun theNumberAndTheLineDateACallNoCloserThanSixHours() {
         val step = 10 * minute
         fun check(what: String, calls: LongProgression, unlocks: List<Long>, steps: SensorBench.(call: Long) -> List<Pair<Long, () -> Unit>>) {
-            for ((numbers, same) in calls.groupBy { call -> numbers(unlocks) { listOf(call to { mode(IN_CALL) }, call + minute to { mode(NORMAL) }) + steps(call) } }) {
+            for ((numbers, same) in calls.groupBy { call ->
+                tellings(unlocks) { listOf(call to { mode(IN_CALL) }, call + minute to { mode(NORMAL) }) + steps(call) }
+            }) {
                 val width = same.last() - same.first() + step
                 assertTrue("$what: calls from ${same.first()} to ${same.last()} alone read $numbers", width >= 6 * hour || same.size == calls.count())
             }
         }
         val often = (1L..72).map { it * 37 * minute }
         check("it runs on", 0L..24 * hour - step step step, often) { call -> listOf(call + second to { recordings(sound(17)) }) }
+        // Unlocks as far apart as nights: how long the use ran in the time told is then the call's hour, were it told.
+        for (nights in listOf(List(4) { (it + 1) * 13 * hour + 20 * minute }, listOf(21 * hour, 45 * hour), List(8) { (it + 1) * 6 * hour + minute })) {
+            for (own in listOf(sound(17), silence(17))) check("it runs on, unlocked at $nights", 0L..24 * hour - step step step, nights) { call -> listOf(call + second to { recordings(own) }) }
+            for (edge in listOf(12 * hour + 5 * minute, 13 * hour, 20 * hour + 30 * minute)) check("over at $edge, unlocked at $nights", 0L..edge - 5 * minute step step, nights) { call ->
+                listOf(call + second to { recordings(sound(17)) }, edge to { recordings() })
+            }
+        }
         for (edge in listOf(40 * minute, 5 * hour + 50 * minute, 6 * hour + 10 * minute, 12 * hour + 5 * minute, 12 * hour + 40 * minute, 17 * hour)) {
             check("over at $edge", 0L..edge - 5 * minute step step, often) { call ->
                 listOf(call + second to { recordings(sound(17)) }, edge to { recordings() })
@@ -791,6 +804,47 @@ class OutsideTest {
                 }
             }
         }
+    }
+
+    /**
+     * A recorder that a call began, or that ran under a mode which looks like a call's as the log began, does not stay out of the line for good: once
+     * it ran for hours it is told, first as the whole time with the screen off, then for as long as it runs, until its own end.
+     */
+    @Test
+    fun aRecorderThatACallBeganIsInTheLineOnceItRanForHours() {
+        val unlocks = listOf(5 * hour, 11 * hour + 50 * minute, 15 * hour, 20 * hour, 24 * hour, 25 * hour)
+        fun lines(own: SensorLog.Recording, more: SensorBench.() -> List<Pair<Long, () -> Unit>> = { emptyList() }) =
+            tellings(unlocks) { listOf(hour to { mode(IN_CALL) }, hour + minute to { recordings(own) }, hour + 2 * minute to { mode(NORMAL) }) + more() }.map { it.second }
+        fun line(minutes: Int, microphone: Int = 0, silent: Int = 0) = ScreenOffLine(0, minutes, microphone, 0, silent)
+        val before = listOf(line(300), line(410))
+        assertEquals("over by itself at 21:00", before + line(190, 190) + line(300, 300) + line(240, 60) + line(60), lines(sound(17)) { listOf(21 * hour to { recordings() }) })
+        assertEquals("it ran on past the step, but not to the unlock", before + line(190, 190) + line(300) + line(240) + line(60), lines(sound(17)) { listOf(12 * hour + minute to { recordings() }) })
+        assertEquals("over before the step", before + line(190) + line(300) + line(240) + line(60), lines(sound(17)) { listOf(12 * hour - minute to { recordings() }) })
+        assertEquals("with silence alone", before + line(190, silent = 190) + line(300, silent = 300) + line(240, silent = 240) + line(60, silent = 60), lines(silence(17)))
+        assertEquals("another call cut it", before + line(190, 190) + line(300) + line(240) + line(60), lines(sound(17)) {
+            listOf(18 * hour to { mode(IN_CALL) }, 18 * hour + minute to { recordings() }, 18 * hour + 2 * minute to { mode(NORMAL) })
+        })
+
+        val held = SensorBench(heard = false, mode = IN_COMMUNICATION)
+        held.service(FIXTURE, Candidates.TYPE_MICROPHONE)
+        held.recordings(sound(17), already = true)
+        val told = (1..5).map {
+            held.screen(false)
+            held.pass(4 * hour)
+            held.wake().let { (told(it.line)?.second ?: 0) to it.new }
+        }
+        assertEquals("a mode held as the log began", listOf(0 to 0, 0 to 0, 240 to 1, 240 to 1, 240 to 1), told)
+    }
+
+    /** One in pieces likewise, whose first alone began in the call. */
+    @Test
+    fun aRecorderInPiecesThatACallBeganIsInTheLineOnceItRanForHours() {
+        val unlocks = listOf(5 * hour, 11 * hour, 13 * hour, 14 * hour, 16 * hour)
+        val told = tellings(unlocks) {
+            listOf(hour to { mode(IN_CALL) }, hour + 2 * minute to { mode(NORMAL) }) +
+                (0 until 280).flatMap { i -> listOf(hour + minute + i * 3 * minute to { recordings(sound(100 + i)) }, hour + minute + i * 3 * minute + 175 * second to { recordings() }) }
+        }
+        assertEquals("over at 15:01, the last an hour and a minute", listOf(0 to 0, 0 to 0, 120 to 1, 60 to 1, 120 to 1), told.map { (new, line) -> line.microphone to new })
     }
 
     // The test that decides.
@@ -946,6 +1000,22 @@ class OutsideTest {
         assertTrue("$lines", lines > 500)
     }
 
+    /** The first unlock at which the line has [use], which a call began, if it still ran at the step of six hours after its next one. */
+    private fun entersAt(use: List<Used>, unlocks: List<Long>): Long? {
+        val step = (use.first().from / (6 * hour) + 2) * 6 * hour
+        return if (use.last().until >= step) unlocks.firstOrNull { it >= step } else null
+    }
+
+    /** [told] is the line of the unlock at which a use of [entering] is first in it: for the whole of the time, whatever that adds to [without]. */
+    private fun assertEnters(where: String, entering: List<List<Used>>, without: ScreenOffLine?, told: ScreenOffLine?) {
+        val line = checkNotNull(told) { where }
+        for (use in entering) {
+            if (use.first().source < 0) assertEquals(where, line.minutes, line.camera) else assertTrue("$where: $line", line.microphone == line.minutes || line.silent > 0 && use.any { it.silent || it.flips.isNotEmpty() })
+        }
+        if (entering.none { it.first().source < 0 }) assertEquals(where, without?.camera ?: 0, line.camera)
+        if (entering.none { it.first().source > 0 }) assertEquals(where, without?.microphone ?: 0, line.microphone)
+    }
+
     /** What a card says of a use that keeps both its times, but for how long it had silence; and that, by when the use began. */
     private fun cards(now: SensorSnapshot) = now.uses.filter { it.start != null && it.end != null && it.source != VOICE_COMMUNICATION }.let { uses ->
         uses.map { listOf(it.kind, it.source, it.camera, it.start!!.elapsed, it.end!!.elapsed, it.pieces, it.silence) }.toSet() to
@@ -979,6 +1049,10 @@ class OutsideTest {
                 day.screens,
             )
             val (with, cards) = play(day, call)
+            val unlocks = with.map { it.at - 1_000_000 }
+            val long = (begun - cut.toSet()).mapNotNull { use -> entersAt(use, unlocks)?.let { it to use } }
+            val ranOn = if (long.isEmpty()) emptyMap() else unlocks.associateWith { at -> long.filter { it.first < at }.map { it.second } }
+                .filterValues { it.isNotEmpty() }.mapValues { (_, more) -> play(Day(after.used + more.flatten(), day.screens), null).first }
             val (until, _) = play(before, null)
             val (from, without) = play(after, null)
             val (told, silences) = cards(cards)
@@ -995,7 +1069,10 @@ class OutsideTest {
             with.indices.forEach { i ->
                 val at = with[i].at - 1_000_000
                 val same = if (at < taken) until else if (at > call.over + 20 * second) from else play(within(at), null).first
-                assertEquals("seed $seed, the call at $rings, the unlock at $at", same[i].line, with[i].line)
+                val where = "seed $seed, the call at $rings, the unlock at $at"
+                val entering = long.filter { it.first == at }.map { it.second }
+                val stays = ranOn[at]?.get(i) ?: same[i]
+                if (entering.isEmpty()) assertEquals(where, stays.line, with[i].line) else assertEnters(where, entering, stays.line, with[i].line)
                 fun more(all: List<SensorBench.Outside>) = all[i].new - if (i == 0) 0 else all[i - 1].new
                 val late = more(with) - more(same)
                 assertTrue("seed $seed, the call at $rings, the unlock at $at: ${more(with)}, not ${more(same)}", if (at < taken || touched == 0) late == 0 else late in 0..touched)
@@ -1106,12 +1183,13 @@ class OutsideTest {
     }
 
     /** [day] as it is to be told at an unlock at [at]: without what a call began or cut till then, and what lies too near to one that may come as one that runs. */
-    private fun untouched(day: Day, calls: List<AnyCall>, at: Long): Day = Day(
+    private fun untouched(day: Day, calls: List<AnyCall>, at: Long, unlocks: List<Long>): Day = Day(
         uses(day).flatMap { use ->
             val (from, until) = use.first().from to use.last().until
             val taken = calls.filter { it.taken != null && at >= it.rings }
             val ring = calls.firstOrNull { at in it.rings until (it.taken ?: it.over) }
-            if (taken.any { from in it.begins } || ring != null && from in ring.rings - 10 * second..at) return@flatMap emptyList()
+            val hasIt = taken.any { from in it.begins } && entersAt(use, unlocks)?.let { it < at } == true
+            if (!hasIt && taken.any { from in it.begins } || ring != null && from in ring.rings - 10 * second..at) return@flatMap emptyList()
             val near = ring != null && until in ring.rings - 10 * second..at
             if (!near && taken.none { until in it.cuts }) return@flatMap use
             if (!near && until < at - 10 * second) emptyList() else use.dropLast(1) + use.last().copy(until = maxOf(until, at + 1))
@@ -1135,11 +1213,16 @@ class OutsideTest {
                 val (day, calls) = anyDay(seed, kind)
                 val without = HashMap<Day, List<SensorBench.Outside>>()
                 val with = play(day, calls, there = true, kind)
+                val unlocks = with.map { it.at - 1_000_000 }
                 with.forEachIndexed { i, told ->
                     val at = told.at - 1_000_000
                     val where = "$kind, seed $seed, $calls, the unlock at $at"
-                    val same = untouched(day, calls, at).let { without.getOrPut(it) { play(it, calls, there = false, kind) } }
-                    assertEquals(where, same[i].copy(more = false, new = 0), told.copy(more = false, new = 0))
+                    val same = untouched(day, calls, at, unlocks).let { without.getOrPut(it) { play(it, calls, there = false, kind) } }
+                    val entering = uses(day).filter { use ->
+                        val (from, until) = use.first().from to use.last().until
+                        entersAt(use, unlocks) == at && calls.any { it.taken != null && from in it.begins } && calls.none { it.taken != null && it.rings <= at && until in it.cuts && until < at - 10 * second }
+                    }
+                    if (entering.isEmpty()) assertEquals(where, same[i].copy(more = false, new = 0), told.copy(more = false, new = 0)) else assertEnters(where, entering, same[i].line, told.line)
                     fun more(all: List<SensorBench.Outside>) = all[i].new - if (i == 0) 0 else all[i - 1].new
                     val touched = uses(day).count { use -> calls.any { it.taken != null && it.rings - 10 * second <= at && (use.first().from in it.begins || use.last().until in it.cuts) } }
                     assertTrue("$where: ${more(with)}, not ${more(same)}, $touched touched", more(with) - more(same) in 0..touched)

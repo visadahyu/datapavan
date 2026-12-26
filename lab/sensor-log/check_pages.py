@@ -409,8 +409,8 @@ def work_faults(found, lines, made, offset):
 
 
 SUMMARY, NOTICE = "7301", "7302"
-CALLS = 'A use that a phone call started or ended is not counted here. For one hour after a call, "Now" can show it.'
-SENSORS = re.compile(r"While the screen was off \((?:(\d+) h ?)?(?:(\d+) min)?\), (?:the microphone|a camera) was in use for up to (?:(\d+) h ?)?(?:(\d+) min)?.*\.")
+CALLS = 'A use that began or ended in a phone call, or close to one, is not counted here, or only hours later. For one hour after a call, "Now" can show it.'
+SENSORS = re.compile(r"Before you last unlocked the phone, its screen was off for (?:(\d+) h ?)?(?:(\d+) min)?\. In that time (?:the microphone|a camera) was in use for up to (?:(\d+) h ?)?(?:(\d+) min)?.*\.")
 
 
 def notices(text):
@@ -783,7 +783,7 @@ def self_test():
                 f"flags={flags} color=0x00000000 category=status vis=SECRET))\n      flags={flags}\n      extras={{\n        android.title=null\n        android.text=String ({lines[0]})\n"
                 + "        android.bigText=String (" + "\n".join(lines) + f")\n        android.showWhen=Boolean (false)\n      }}\n{more}")
     traffic, event = "In the last 10 minutes, no app you were not using sent data.", "1 event to look at. Tap to see it."
-    night = "While the screen was off (2 min), the microphone was in use for up to 2 min."
+    night = "Before you last unlocked the phone, its screen was off for 2 min. In that time the microphone was in use for up to 2 min."
     good = {"clean": listed(SUMMARY, traffic), "seen": listed(SUMMARY, traffic)}
     good.update({x: listed(SUMMARY, night, CALLS, traffic) + listed(NOTICE, event, flags="0x108") for x in ("through", "tick")})
     good.update({x: listed(SUMMARY, traffic) + listed(NOTICE, event) for x in ("cut", "begun")})
@@ -791,7 +791,7 @@ def self_test():
     heard = [{"use": u, "kind": "mic", "start": s, "end": e} for u, s, e in (("1", 80_000, 100_000), ("1", 100_000, 120_000), ("1", 120_000, 151_000), ("2", 385_000, 410_000), ("3", 510_000, 527_000))]
     assert outside_faults(good, marks, heard) == [], outside_faults(good, marks, heard)
     assert notices(good["through"])[SUMMARY]["text"] == [night, CALLS, traffic]
-    long = night.replace("2 min)", "8 h 5 min)").replace("up to 2 min", "up to 5 min")
+    long = night.replace("for 2 min.", "for 8 h 5 min.", 1).replace("up to 2 min", "up to 5 min")
     assert outside_faults(dict(good, **{x: listed(SUMMARY, long, CALLS) + listed(NOTICE, event) for x in ("through", "tick")}), marks, heard) == [], "without the traffic's sentence"
     for name, changed, word in (
         ("through", listed(SUMMARY, traffic) + listed(NOTICE, event), "says nothing of the microphone"),
@@ -799,7 +799,7 @@ def self_test():
         ("through", good["through"].replace(CALLS + "\n", ""), "sentence on phone calls"),
         ("tick", good["tick"].replace("up to 2 min", "up to 1 min"), "a minute later"),
         ("cut", good["through"], "cut: the summary tells of it"),
-        ("begun", listed(SUMMARY, "While the screen was off (1 min), a camera was in use for up to 1 min.", CALLS) + listed(NOTICE, event), "begun: the summary tells of it"),
+        ("begun", listed(SUMMARY, "Before you last unlocked the phone, its screen was off for 1 min. In that time a camera was in use for up to 1 min.", CALLS) + listed(NOTICE, event), "begun: the summary tells of it"),
         ("cut", good["cut"].replace(event, "2 events to look at. Tap to see them."), "cut: the notice"),
         ("clean", good["clean"] + listed(NOTICE, event), "clean: the notice"),
         ("seen", good["seen"] + listed(NOTICE, event), "seen: the notice"),

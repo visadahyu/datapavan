@@ -404,8 +404,9 @@ internal class SensorLog(
      * the last unlock: then nothing is new.
      *
      * **It says nothing that the cards of "Now" do not say an hour after a call.** A use counts whole where both its edges are its own, or
-     * where it still runs from such a beginning; one that a call began or cut is not in the line, and in the number only hours later
-     * ([HeldUse.countsFrom]). Where a call may yet begin and make what lies just before it its own, that counts as a call would leave it.
+     * where it still runs from such a beginning; one that a call cut is not in the line, one that a call began only once it ran for hours
+     * ([HeldUse.entersLine]), and either in the number only hours later ([HeldUse.countsFrom]). Where a call may yet begin and make what lies
+     * just before it its own, that counts as a call would leave it.
      */
     fun unlocked(at: Moment): Boolean {
         val now = event(at)
@@ -413,16 +414,23 @@ internal class SensorLog(
         val open = ringsSince(now.elapsed) ?: now.elapsed
         val chains = chains().map { chain -> chain.map { checkNotNull(it.held) } }
         val counting = java.util.IdentityHashMap<HeldUse, Boolean>()
+        val staying = java.util.IdentityHashMap<HeldUse, Boolean>()
         val wholes = chains.map { chain ->
             chain.reduce(HeldUse::goesOnIn).also { whole ->
                 val counts = whole.own(open) && whole.whileOff(chain.sumOf(together::openOff))
                 for (piece in chain) counting[piece] = counts
+                for (piece in chain) staying[piece] = whole.staysInLine(open)
             }
         }
         val last = chains.mapTo(java.util.Collections.newSetFromMap(java.util.IdentityHashMap())) { it.last() }
-        fun total(kind: SensorKind) = together.total(kind) { counting[it.use] == true && (it.within || it.use !in last) }
-        val (microphone, silent) = total(SensorKind.MICROPHONE)
-        line = ScreenOffLine.of(now.elapsed, together.offMs, microphone, total(SensorKind.CAMERA).first, silent)
+        fun total(kind: SensorKind) = together.total(kind) { (counting[it.use] == true || staying[it.use] == true) && (it.within || it.use !in last) }
+        val entering = (view.held().map { listOf(it) to it } + chains.zip(wholes)).filter { (_, whole) -> whole.entersLine(now.elapsed, began, since, open) }
+        // Where the line first has one that a call began it counts for all of the time: for how long of it that ran would tell the call's hour.
+        fun used(kind: SensorKind) = if (entering.any { (_, whole) -> whole.kind == kind && whole.sounded }) together.offMs else total(kind).first
+        val microphone = used(SensorKind.MICROPHONE)
+        val silent = if (entering.any { (_, whole) -> whole.kind == SensorKind.MICROPHONE }) together.offMs - microphone else total(SensorKind.MICROPHONE).second
+        line = ScreenOffLine.of(now.elapsed, together.offMs, microphone, used(SensorKind.CAMERA), silent)
+        for ((pieces, _) in entering) for (piece in pieces) piece.inLine = true
         count(now, view.held().map { listOf(it) to it } + chains.zip(wholes), counting, open)
         exactUntil = (began + EXACT_MS).takeIf { together.times == 1 && now.elapsed < it }
         together.unlocked()
@@ -895,7 +903,7 @@ internal class SensorLog(
 
     /** "Now" holds [use], which is over and goes on in no other: whether it counts outside the app is known then. */
     private fun keep(use: Use, at: Moment) = use.held?.let {
-        together.over(it, counts = it.own(Long.MAX_VALUE) && it.whileOff())
+        together.over(it, counts = it.own(Long.MAX_VALUE) && it.whileOff() || it.staysInLine(Long.MAX_VALUE))
         view.add(it, at.elapsed)
     }
 

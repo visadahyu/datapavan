@@ -1161,13 +1161,15 @@ class NowUsesTest {
                 phone.mode(NORMAL)
                 // With a page open, that looks each second, what is added up only since the call's hour ended would tell of it as well.
                 while (phone.elapsed < 1_000_000 + 8 * hour) phone.pass(minute).also { if (open) phone.watch.look() }
+                // A recorder in pieces goes on in others, the first of which alone began in the call.
+                repeat(3) { i -> phone.recordings(SensorLog.Recording(18 + i, SensorBench.MIC, silent)).also { phone.pass(5 * minute) } }
                 if (!runsOn) phone.recordings().also { phone.camera("0", inUse = false) }
                 phone.pass(3 * minute)
                 phone.screen(true)
                 assertNotNull(phone.watch.look())
                 return times(phone.watch)
             }
-            val history = Regex("""watch\.log\.uses\.\d+\.(begun\.(wall|elapsed)|inCalls\.\d+\.(from|until)|(silent|heard)\.since|days\.\d+\.(outside|silenced)Ms)""")
+            val history = Regex("""watch\.log\.uses\.\d+\.(before\.)?(begun\.(wall|elapsed)|inCalls\.\d+\.(from|until)|(silent|heard)\.since|days\.\d+\.(outside|silenced)Ms)""")
             val (one, other) = held(hour) to held(hour + 40 * minute)
             assertTrue("something of it is held", one.keys.any { ".uses." in it || ".view." in it })
             assertEquals("runs on: $runsOn, a camera: $camera, silent: $silent, a page open: $open", emptyList<String>(), (one.keys + other.keys).filter { one[it] != other[it] && !history.matches(it) })
@@ -1188,7 +1190,7 @@ class NowUsesTest {
         phone.pass(11 * hour)
         phone.screen(true)
         phone.unlock()
-        assertEquals(null to 1, phone.outside.single().let { it.line to it.new })
+        assertEquals("and in the line, by then", 660 to 1, phone.outside.single().let { it.line!!.microphone to it.new })
     }
 
     /** The line of a window with the screen off goes with the hour, if a call touched it; another stays. */

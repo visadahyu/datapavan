@@ -87,12 +87,12 @@ internal class RanTogether {
     private fun add(ran: Set<Ran>, ms: Long, window: Int?, inCall: Boolean = false) {
         for (one in ran) one.use.ranOn(ms, one, off = window != null, inCall)
         if (window != this.window) return
-        for (kind in SensorKind.entries) tally(kind).add(ran.filterTo(HashSet()) { it.use.kind == kind && !it.use.start.gone }, ms)
+        for (kind in SensorKind.entries) tally(kind).add(ran.filterTo(HashSet()) { it.use.kind == kind && !it.use.lengthUntold }, ms)
     }
 
-    /** A call's hour is over: a use that it began never counts here, and for how long it ran goes. */
+    /** A call's hour is over: a use that it began does not count here, and for how long it ran goes, until the line has it ([HeldUse.entersLine]). */
     fun forgetCall() {
-        for (one in listOf(microphone, cameras)) one.replace { it.takeUnless { ran -> ran.use.start.gone } }
+        for (one in listOf(microphone, cameras)) one.replace { it.takeUnless { ran -> ran.use.lengthUntold } }
     }
 
     private fun tally(kind: SensorKind) = if (kind == SensorKind.MICROPHONE) microphone else cameras
@@ -100,7 +100,7 @@ internal class RanTogether {
     /** [one] goes on in [next]: [both] is the two. */
     fun goesOn(one: HeldUse, next: HeldUse, both: HeldUse) = replace {
         if (it.use === one) it.copy(use = both, within = true) else if (it.use === next) it.copy(use = both) else it
-    }
+    }.also { if (both.lengthUntold) forgetCall() }
 
     /** [use] is over and goes on in no other: from here on it is known whether it [counts]. */
     fun over(use: HeldUse, counts: Boolean) {

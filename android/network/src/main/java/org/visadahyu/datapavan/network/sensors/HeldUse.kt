@@ -152,6 +152,9 @@ internal class HeldUse private constructor(
     /** Whether the notice's number has it ([SensorLog.unlocked]): once for good. */
     var counted = false
 
+    /** Whether the line has it though a call began it ([entersLine]): once for good. */
+    var inLine = false
+
     /** From when on it counts though a call began or cut it, where its own edge does not say so ([countsFrom]). */
     private var later: Long? = null
     private var heard = Away()
@@ -242,7 +245,8 @@ internal class HeldUse private constructor(
         both.offMs = offMs + pausedOffMs + next.offMs
         both.pausedOffMs = next.pausedOffMs
         both.counted = counted || next.counted
-        both.later = next.later ?: later
+        both.later = if (start.gone) later else next.later ?: later
+        both.inLine = inLine || next.inLine
         both.heard = next.heard.after(heard)
         both.silent = next.silent.after(silent)
         both.away = Names(away).add(next.away)
@@ -316,8 +320,31 @@ internal class HeldUse private constructor(
      */
     fun own(open: Long): Boolean {
         val began = start.at?.takeIf { start.call == null } ?: return false
-        return !SensorLog.near(began.elapsed, open) && (SensorLog.near(end.at?.elapsed, open) || end.call == null && !end.gone)
+        return !SensorLog.near(began.elapsed, open) && ownEnd(open)
     }
+
+    private fun ownEnd(open: Long) = SensorLog.near(end.at?.elapsed, open) || end.call == null && !end.gone
+
+    /** Whether one that a call began, and that the line has by now, goes on to count in it: until its own end, or a call's. */
+    fun staysInLine(open: Long): Boolean = inLine && ownEnd(open)
+
+    /**
+     * Whether one that a call began stands in the line from an unlock at [now] on, the screen having gone off at [off] first since the last: once the
+     * step after the call's own next one is over, six to twelve hours after it began, and only where it still ran then. So a recorder cannot stay out
+     * of the line by beginning in a call, or under a mode that looks like one as the log begins. That it is there, and that it was not before, tell the
+     * call no closer than to six hours, as in the number ([countsFrom]); by its own six hours they would tell it as close as two unlocks lie.
+     */
+    fun entersLine(now: Long, off: Long, since: Long, open: Long): Boolean {
+        val from = (if (start.gone) later else start.at?.takeIf { start.call != null }?.let { step(it.elapsed, since) + WIDE_MS }) ?: return false
+        val until = end.at?.elapsed ?: now
+        return !inLine && until >= maxOf(from, off) && ownEnd(open) && !besideCall(now) && whileOff()
+    }
+
+    /** Whether it had sound away from any call, as its card says; a camera has. */
+    val sounded: Boolean get() = kind == SensorKind.CAMERA || heard.held
+
+    /** It lost its beginning, and is not in the line: for how long it ran is held nowhere. */
+    val lengthUntold: Boolean get() = start.gone && !inLine
 
     /**
      * Whether it counts as a use while the screen was off, [more] milliseconds of it not told yet: it began so, or ran on for [RAN_ON_MS]. So

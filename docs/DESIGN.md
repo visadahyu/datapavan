@@ -1401,8 +1401,8 @@ project's audits.
   app becomes a notification, a badge, a colour, a score or a rank. What 0.3.0 finds is shown as facts on the app's
   page, in "Now" and in the history. Outside the app only counts appear, never an app's name or a destination
   ([ADR 0046](decisions/0046-live-activity.md), decision 3). ADR 0046's summary may carry one line, after a yes of its own: up to
-  how long the microphone and the cameras were in use while the screen was off, in steps, for example "While the screen was off
-  (8 h 5 min), the microphone was in use for up to 8 h." An opt-in notice,
+  how long the microphone and the cameras were in use while the screen was off, in steps, for example "Before you last unlocked the
+  phone, its screen was off for 8 h 5 min. In that time the microphone was in use for up to 8 h." An opt-in notice,
   off by default and never under the profile, may say "1 event to look at. Tap to see it." for the uses of the microphone and the cameras while
   the screen was off, besides ADR 0046's new flags. Neither says anything of a phone call: a use that a call began or cut is in neither at
   the unlock after it, and the line says so in the same words, call or not (ADR 0060, decision 3, amended 2026-12-25). ADR 0025's list of what may show outside the app
