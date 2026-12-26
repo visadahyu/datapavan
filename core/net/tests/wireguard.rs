@@ -809,6 +809,48 @@ async fn a_network_change_makes_the_socket_anew_and_tells_the_server_at_once() -
     Ok(())
 }
 
+/// A network that has no way to the server yet as Android tells of it, as one of IPv6 alone before its way for IPv4 is
+/// up: the socket is tried again by itself some seconds later, and the server then hears from it, with no other change of
+/// network and no packet of the app's. The platform refuses the sockets here, which ends in the same failed try.
+#[tokio::test(flavor = "current_thread")]
+async fn a_socket_the_new_network_refuses_is_tried_again() -> Outcome {
+    /// Whether the next socket is refused.
+    struct Refusing(std::sync::atomic::AtomicBool);
+    impl Platform for Refusing {
+        fn owner(&self, protocol: u8, local: SocketAddr, remote: SocketAddr) -> Option<u32> {
+            ByPort.owner(protocol, local, remote)
+        }
+        fn protect(&self, _: RawFd) -> bool {
+            !self.0.swap(false, std::sync::atomic::Ordering::Relaxed)
+        }
+        fn log(&self, _: &[u8]) {}
+    }
+    let mut server = Server::new(SERVER_KEY).await?;
+    let setting = one(&server, &[FIRST], "10.77.0.2/32", "0.0.0.0/0")?;
+    let platform = Arc::new(Refusing(std::sync::atomic::AtomicBool::new(false)));
+    let (engine, tunnel) = engine_on(&setting, Arc::clone(&platform) as Arc<dyn Platform>)?;
+    tunnel
+        .send(&syn(tun4(40_011), SocketAddr::from((WEB4, 443)))?)
+        .await?;
+    let _ = server.next().await?;
+    let before = server.phone.ok_or("the phone's port")?;
+    platform.0.store(true, std::sync::atomic::Ordering::Relaxed);
+    engine.network_changed(None, true);
+    let mut buffer = vec![0u8; 2_048];
+    let from = tokio::time::timeout(Duration::from_secs(12), async {
+        loop {
+            let (_, from) = server.socket.recv_from(&mut buffer).await?;
+            if from.port() != before.port() {
+                return io::Result::Ok(from);
+            }
+        }
+    })
+    .await??;
+    assert_ne!(from.port(), before.port(), "a new socket");
+    let _ = tunnel;
+    Ok(())
+}
+
 /// The CPU time of the engine's thread so far, from `/proc`, in clock ticks of 10 ms.
 fn engine_ticks() -> Result<u64, Box<dyn std::error::Error>> {
     for task in std::fs::read_dir("/proc/self/task")? {

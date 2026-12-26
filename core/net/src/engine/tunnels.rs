@@ -66,6 +66,10 @@ pub const TICK: Duration = Duration::from_secs(1);
 /// How long a server has to send something once a keepalive told it of a new network ([`Tunnel::insist`]).
 const TOLD: Duration = Duration::from_secs(1);
 
+/// A network that came less than this before the core gave its handshake up has one of its own ([`Tunnel::tick`]): the
+/// core counts its 90 s from the first try, whatever network that was on.
+const OWN_TRY: Duration = Duration::from_secs(85);
+
 /// A handshake that did not complete this many times in a row makes the tunnel one that does not answer:
 /// about ten seconds of initiations (`REKEY_TIMEOUT` is 5 s).
 const UNANSWERED: u32 = 2;
@@ -403,6 +407,8 @@ struct Tunnel {
     received: Option<Duration>,
     /// When a keepalive told the server of a new network, until it is known whether anything came since.
     told: Option<Duration>,
+    /// When the network last changed, until a handshake given up was begun anew for it.
+    moved: Option<Duration>,
     error: Option<&'static str>,
     plain_dns: bool,
     endpoint: Option<SocketAddr>,
@@ -442,6 +448,7 @@ impl Tunnel {
             unanswered: 0,
             received: None,
             told: None,
+            moved: None,
             error: None,
             plain_dns: false,
             endpoint,
@@ -464,8 +471,15 @@ impl Tunnel {
         match self.core.timers() {
             Timers::Send(datagram) => self.out(datagram, counters),
             Timers::Expired(lost) => {
-                self.handshaking = false;
+                let tried = std::mem::take(&mut self.handshaking);
                 Counters::add(&counters.tunnel_lost, lost as u64);
+                let moved = |at| now.saturating_sub(at) < OWN_TRY;
+                if tried
+                    && self.moved.take().is_some_and(moved)
+                    && let Some(datagram) = self.core.handshake()
+                {
+                    self.out(datagram, counters);
+                }
             }
             Timers::Idle => {}
         }
@@ -481,19 +495,32 @@ impl Tunnel {
         }
     }
 
-    /// After a network change, the server learns the new address at once: a keepalive, or a handshake when
-    /// the session is old enough to be renewed (`REKEY_AFTER_TIME`, two minutes). Nobody answers a keepalive,
-    /// so [`Tunnel::insist`] follows it.
-    fn roam(&mut self, counters: &Counters, now: Duration) {
-        self.catch_up(counters, now);
+    /// After a network change, the server learns the new address at once: by a keepalive, which nobody answers, so that
+    /// [`Tunnel::insist`] follows it; or by a handshake, once the session is old enough to be renewed
+    /// (`REKEY_AFTER_TIME`, two minutes). A session ends after three minutes without traffic, and sooner where a
+    /// handshake was given up: then by a handshake too, where something `waits` for the server, an app's flow or a
+    /// handshake under way. Else the server would go on asking at the old address for an app that only listens.
+    fn roam(&mut self, counters: &Counters, now: Duration, waits: bool) {
         self.told = None;
+        self.moved = Some(now);
+        // What the network before left unanswered says nothing of the server on this one; a server that did not answer
+        // before stays one that does not, until it does.
+        if self.unanswered < UNANSWERED {
+            self.unanswered = 0;
+        }
+        let before = self.unanswered;
+        self.catch_up(counters, now);
+        if self.unanswered != before {
+            // The timers sent a handshake just now, on this network already.
+            return;
+        }
         let datagram = match self.core.session_age() {
             Some(age) if age < Duration::from_secs(120) => {
                 self.told = Some(now);
                 self.core.keepalive()
             }
-            Some(_) => self.core.handshake(),
-            None => None,
+            None if !waits && !self.handshaking => None,
+            Some(_) | None => self.core.handshake(),
         };
         if let Some(datagram) = datagram {
             self.out(datagram, counters);
@@ -2520,6 +2547,8 @@ async fn carry_while(
         return;
     };
     let mut buffer = vec![0u8; LARGEST];
+    // Where the network changed and the socket on the new one could not be made: when to try again, and the pause after.
+    let mut later: Option<(tokio::time::Instant, Duration)> = None;
     loop {
         let (ticks, resolve) = {
             let mut table = lock(&shared.tunnels.table);
@@ -2542,16 +2571,17 @@ async fn carry_while(
             }
         }
         let wake = Arc::clone(&ready.wake);
+        let (at, next) = later.unwrap_or_else(|| (tokio::time::Instant::now(), FIRST_RETRY));
+        // The pause after this try, where one is due now.
+        let mut due = None;
         tokio::select! {
             moved = changes.changed() => {
                 if moved.is_err() {
                     return;
                 }
-                if let Some(again) = connect(shared, t, ready).await {
-                    socket = again;
-                    roamed(shared, t, ready.generation);
-                }
+                due = Some(FIRST_RETRY);
             }
+            () = tokio::time::sleep_until(at), if later.is_some() => due = Some(next),
             () = wake.notified() => {}
             () = tokio::time::sleep(TICK), if ticks => {
                 let now = shared.clock.since_boot();
@@ -2568,6 +2598,19 @@ async fn carry_while(
                 for packet in packets {
                     send_to_app(tun, shared, &packet).await;
                 }
+            }
+        }
+        if let Some(pause) = due {
+            if let Some(again) = connect(shared, t, ready).await {
+                socket = again;
+                later = None;
+                roamed(shared, t, ready.generation);
+            } else {
+                // Perhaps no route to the server yet: a network of IPv6 alone has its way for IPv4 some seconds after it
+                // came, and Android then tells of no other network. Tried for a little more than a minute, so that a
+                // phone without a network has no timer for it after.
+                later = (pause < RESOLVE_AGAIN)
+                    .then(|| (tokio::time::Instant::now() + pause, pause * 2));
             }
         }
     }
@@ -2664,8 +2707,10 @@ fn receive(
 fn roamed(shared: &Shared, t: u32, generation: u64) {
     let now = shared.clock.since_boot();
     let mut table = lock(&shared.tunnels.table);
+    let mut flows = table.flows.values();
+    let waits = flows.any(|flow| flow.tunnel == t && flow.closed.is_none());
     if let Some(tunnel) = current(&mut table, t, generation) {
-        tunnel.roam(&shared.counters, now);
+        tunnel.roam(&shared.counters, now, waits);
     }
 }
 
@@ -3049,7 +3094,7 @@ pub(super) mod tests {
             let core = Aged(Duration::from_secs(age), Arc::clone(&k), Arc::clone(&h));
             let mut tunnel =
                 Tunnel::with_core(&configured(1, "0.0.0.0/0", false), Box::new(core), 1);
-            tunnel.roam(&shared.counters, Duration::from_secs(3_600));
+            tunnel.roam(&shared.counters, Duration::from_secs(3_600), false);
             assert_eq!(
                 (k.load(Ordering::Relaxed), h.load(Ordering::Relaxed)),
                 (keepalives, handshakes),
@@ -3111,7 +3156,7 @@ pub(super) mod tests {
             let core = Young(Arc::clone(&k), Arc::clone(&h));
             let mut tunnel =
                 Tunnel::with_core(&configured(1, "0.0.0.0/0", false), Box::new(core), 1);
-            tunnel.roam(&shared.counters, moved);
+            tunnel.roam(&shared.counters, moved, false);
             tunnel.received = received;
             tunnel.tick(&shared.counters, moved + millis(900));
             assert_eq!(h.load(Ordering::Relaxed), 0, "within the second: {what}");
@@ -3124,7 +3169,7 @@ pub(super) mod tests {
             // An app that sends meanwhile runs the timers too, and its packets are no answer.
             tunnel.received = None;
             tunnel.handshaking = false;
-            tunnel.roam(&shared.counters, moved + millis(20_000));
+            tunnel.roam(&shared.counters, moved + millis(20_000), false);
             tunnel.send(&[0x45; 20], &shared.counters, moved + millis(21_000));
             assert_eq!(h.load(Ordering::Relaxed), handshakes + 1, "the next change");
         }
@@ -3132,7 +3177,7 @@ pub(super) mod tests {
         let (k, h) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
         let core = Young(Arc::clone(&k), Arc::clone(&h));
         let mut tunnel = Tunnel::with_core(&configured(1, "0.0.0.0/0", false), Box::new(core), 1);
-        tunnel.roam(&shared.counters, moved);
+        tunnel.roam(&shared.counters, moved, false);
         tunnel.out(vec![1; 148], &shared.counters);
         tunnel.tick(&shared.counters, moved + millis(1_000));
         assert_eq!(h.load(Ordering::Relaxed), 0, "one went out already");
@@ -3144,6 +3189,146 @@ pub(super) mod tests {
             tunnel.tick(&shared.counters, moved + millis(1_000 * second));
         }
         assert_eq!(h.load(Ordering::Relaxed), 0);
+    }
+
+    /// A core that counts its keepalives and handshakes, with a session of an age or none, whose timers say what is
+    /// next in a row, then nothing.
+    struct Counting {
+        age: Option<Duration>,
+        timers: VecDeque<Timers>,
+        keepalives: Arc<AtomicUsize>,
+        handshakes: Arc<AtomicUsize>,
+    }
+
+    impl Core for Counting {
+        fn send(&mut self, _: &[u8]) -> Sent {
+            Sent::Queued
+        }
+        fn receive(&mut self, _: SocketAddr, _: &[u8]) -> Received {
+            Received::Keepalive
+        }
+        fn timers(&mut self) -> Timers {
+            self.timers.pop_front().unwrap_or(Timers::Idle)
+        }
+        fn keepalive(&mut self) -> Option<Vec<u8>> {
+            self.keepalives.fetch_add(1, Ordering::Relaxed);
+            Some(vec![4; 32])
+        }
+        fn handshake(&mut self) -> Option<Vec<u8>> {
+            self.handshakes.fetch_add(1, Ordering::Relaxed);
+            Some(vec![1; 148])
+        }
+        fn session_age(&self) -> Option<Duration> {
+            self.age
+        }
+        fn keeps_alive(&self) -> bool {
+            false
+        }
+    }
+
+    /// The tunnel 1 over a [`Counting`] core, with its count of handshakes.
+    fn counting(age: Option<u64>, timers: Vec<Timers>) -> (Tunnel, Arc<AtomicUsize>) {
+        let handshakes = Arc::new(AtomicUsize::new(0));
+        let core = Counting {
+            age: age.map(Duration::from_secs),
+            timers: timers.into(),
+            keepalives: Arc::default(),
+            handshakes: Arc::clone(&handshakes),
+        };
+        (
+            Tunnel::with_core(&configured(1, "0.0.0.0/0", false), Box::new(core), 1),
+            handshakes,
+        )
+    }
+
+    /// Three minutes without traffic end a session, and an app that only listens is silent for longer: after a network
+    /// change the server is then told by a handshake, where an open flow waits for it. A tunnel that nothing waits for
+    /// says nothing.
+    #[test]
+    fn a_roam_with_no_session_asks_the_server_where_a_flow_waits() {
+        let shared = shared();
+        shared.tunnels.set(&setting(
+            vec![configured(1, "0.0.0.0/0", false)],
+            &[(10_300, 1)],
+            false,
+        ));
+        let (tunnel, handshakes) = counting(None, Vec::new());
+        lock(&shared.tunnels.table).tunnels.insert(1, tunnel);
+        let sent = || handshakes.load(Ordering::Relaxed);
+        roamed(&shared, 1, 1);
+        assert_eq!(sent(), 0, "nothing waits");
+        let app = SocketAddr::from((shared.addresses.tun4, 40_000));
+        let web = SocketAddr::from(([93, 184, 216, 34], 5_228));
+        let Some(admitted) = shared.tunnels.admit(1, app, web, &shared, true) else {
+            unreachable!("not admitted")
+        };
+        let flow = |tunnel| Tflow::new((tunnel, Some(10_300)), (0, None), admitted, false, 7);
+        let key = (TCP, app, web);
+        assert!(shared.tunnels.open(key, flow(1), Instant::now()).is_ok());
+        roamed(&shared, 1, 1);
+        assert_eq!(sent(), 1, "a connection waits");
+        if let Some(flow) = lock(&shared.tunnels.table).flows.get_mut(&key) {
+            flow.closed = Some(Instant::now());
+        }
+        if let Some(tunnel) = lock(&shared.tunnels.table).tunnels.get_mut(&1) {
+            assert!(tunnel.handshaking);
+            tunnel.handshaking = false;
+        }
+        roamed(&shared, 1, 1);
+        assert_eq!(sent(), 1, "it had closed");
+        assert!(shared.tunnels.open(key, flow(2), Instant::now()).is_ok());
+        roamed(&shared, 1, 1);
+        assert_eq!(sent(), 1, "another tunnel's");
+        // A handshake under way, for packets that wait in the core, goes out on the new network at once.
+        if let Some(tunnel) = lock(&shared.tunnels.table).tunnels.get_mut(&1) {
+            tunnel.handshaking = true;
+        }
+        roamed(&shared, 1, 1);
+        assert_eq!(sent(), 2, "one was under way");
+    }
+
+    /// The core gives a handshake up 90 s after its first try, on whatever network that was: one that came in between has
+    /// its own, once; without a change of network it is given up, as `WireGuard` has it.
+    #[test]
+    fn a_handshake_given_up_soon_after_a_network_change_is_begun_anew_once() {
+        let shared = shared();
+        let start = Duration::from_secs(3_600);
+        for (since, anew) in [(None, 0), (Some(90), 0), (Some(84), 1), (Some(1), 1)] {
+            let given_up = || Timers::Expired(3);
+            let (mut tunnel, handshakes) = counting(None, vec![given_up(), given_up(), given_up()]);
+            tunnel.last_timers = start;
+            tunnel.handshaking = true;
+            tunnel.moved = since.map(|seconds| start.saturating_sub(Duration::from_secs(seconds)));
+            tunnel.tick(&shared.counters, start);
+            assert_eq!(handshakes.load(Ordering::Relaxed), anew, "{since:?}");
+            assert_eq!(tunnel.handshaking, anew == 1, "{since:?}");
+            tunnel.tick(&shared.counters, start + TICK);
+            tunnel.tick(&shared.counters, start + TICK * 2);
+            assert_eq!(handshakes.load(Ordering::Relaxed), anew, "once: {since:?}");
+        }
+    }
+
+    /// A phone that goes from network to network asks the server on each, and what the ones before left unanswered makes
+    /// no server one that does not answer; one that did not before stays so.
+    #[test]
+    fn changes_of_network_alone_make_no_server_one_that_does_not_answer() {
+        let shared = shared();
+        let start = Duration::from_secs(3_600);
+        let (mut tunnel, handshakes) = counting(Some(150), Vec::new());
+        for change in 0..5 {
+            tunnel.roam(&shared.counters, start + TICK * change, true);
+            assert!(!tunnel.state(1, 0, start).not_answering, "{change}");
+        }
+        assert_eq!(handshakes.load(Ordering::Relaxed), 5, "one on each");
+        tunnel.out(vec![1; 148], &shared.counters);
+        assert!(tunnel.state(1, 0, start).not_answering, "two on one");
+        tunnel.roam(&shared.counters, start + TICK * 5, true);
+        assert!(tunnel.state(1, 0, start).not_answering, "it stays so");
+        // Where the timers, run first after a pause, send one themselves, a second beside it is not sent.
+        let (mut tunnel, handshakes) = counting(Some(150), vec![Timers::Send(vec![1; 148])]);
+        tunnel.roam(&shared.counters, start, true);
+        assert_eq!(handshakes.load(Ordering::Relaxed), 0);
+        assert_eq!(tunnel.pending.len(), 1, "the timers' own");
     }
 
     /// An idle tunnel, with no session, no handshake and no keepalive asked, costs no timer; each of the

@@ -476,8 +476,13 @@ provider. What was chosen where the decision left room, and why:
   is made anew and the server is told at once: a keepalive while the session is younger than two minutes, else a
   handshake. Nobody answers a keepalive, and a first packet on a network that has just come up may be lost:
   where nothing came from the server a second later, a handshake follows, which it answers and the core repeats
-  for up to 90 s (2026-12-26; before, an app that only listens could wait for ever). The server's address stays the
-  configured one. A host name is resolved before the tunnel by Android's own resolver on the network beneath
+  for up to 90 s. A session ends after three minutes without traffic, and with a handshake given up after those 90 s;
+  where there is none, a handshake goes out too, if an app's flow through the tunnel is open: a tunnel that nothing
+  waits for says nothing. The core counts its 90 s from the first try, on whatever network; one that came in the
+  middle has a try of its own. What the network before left unanswered does not count toward "does
+  not answer" on the next. Where the socket cannot be made as the network changes, as on one of IPv6 alone before its
+  way for IPv4 is up, it is tried again after 5, 10, 20 and 40 s (2026-12-26; before, an app that only listens could
+  wait until it, or another, sent something). The server's address stays the configured one. A host name is resolved before the tunnel by Android's own resolver on the network beneath
   (`Network.getAllByName`, from Kotlin on a thread of its own, at most 10 s), which uses the user's Private DNS
   where it is on: encrypted where Android says Private DNS is active on that network (strict, or "automatic"
   with a server that offers DNS over TLS), plain otherwise, and the state says which (the maintainer's answer 4,
