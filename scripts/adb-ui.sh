@@ -717,12 +717,12 @@ window_hides_overlays() {
 
 # True when an element whose text starts with $1 is on screen. The dump is read whole and then searched, here and below: a
 # grep -q at a pipe's end stops at the first find, and where adb had more to write then, pipefail made "found" a failure
-# (scripts/screen-has-test.sh).
+# (scripts/screen-has-test.sh). A text with a quotation mark in it stands between single quotes in Android 15's dumps.
 screen_has() {
     local screen
     dump_screen || return 1
     screen=$(adb shell cat "$DUMP" 2>/dev/null) || return 1
-    grep -q "text=\"$1" <<<"$screen"
+    grep -q "text=[\"']$1" <<<"$screen"
 }
 
 # Scrolls the list down by about half a screen. With $1 "dumped", from a caller whose last dump is of this screen: where

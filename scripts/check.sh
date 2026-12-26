@@ -206,6 +206,9 @@ data_gates() {
     # workflow pinned by a full commit SHA.
     python3 -I "$ROOT/scripts/sbom.py" --self-test || failed=1
     python3 -I "$ROOT/scripts/compare-hashes.py" --self-test || failed=1
+    # What F-Droid's scanner refuses in the source, against each edition's recipe, before a tag and not on its day (v0.2.2).
+    python3 -I "$ROOT/scripts/fdroid-scan.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/fdroid-scan.py" || failed=1
     # The A56 battery windows' script reads dumps in the forms of Android 11 and 17 (docs/battery-windows.md): its parsing, on made-up dumps.
     "$ROOT/scripts/battery-window.sh" --self-test || failed=1
     # The network part's memory (W9 part 4): reading `dumpsys meminfo` in the forms of Android 11 (the A40's) and 15 and
