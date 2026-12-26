@@ -1192,9 +1192,9 @@ androidComponents {
             telephonyMethods.set(simCardCalls + if (advanced) sensorLogCalls else emptySet())
             telephonyPlanted.set(refusedTelephonyCalls)
             telephonyOfLibraries.set(if (variant.buildType == "debug") androidxTelephonyCalls else emptySet())
-            // Their positive control: Advanced's debug APK holds the spikes' words (Basic carries no network part), and its release
-            // APK the call its sensor log reads the record with, so that Play's check is shown to look for what is there.
-            presentNames.set(if (!advanced) emptyList() else if (variant.buildType == "debug") spikes else listOf("getPackagesForOps"))
+            // Their positive control: Advanced's debug APK holds the spikes' words (Basic carries no network part), and the release APK
+            // of each edition but Play's the two calls, so that Play's check is shown to look for what is there.
+            presentNames.set(if (variant.buildType == "release") recordCalls.filter { !play } else if (advanced) spikes else emptyList())
             report.set(layout.buildDirectory.file("reports/apk-native/${variant.name}.txt"))
         }
     }

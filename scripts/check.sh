@@ -719,6 +719,10 @@ android_gates() {
     python3 -I "$ROOT/scripts/check-receivers.py" --apk \
         "$ROOT/android/app/build/outputs/apk/release/app-release-unsigned.apk" \
         "$ROOT/android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk"
+    echo "== Android: the record of each app's last use is read by one call of each kind in both release APKs (ADR 0060)"
+    python3 -I "$ROOT/scripts/check-record.py" --apk \
+        "$ROOT/android/app/build/outputs/apk/release/app-release-unsigned.apk" \
+        "$ROOT/android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk"
     echo "== Android: no release APK or bundle is profileable (W9 part 4, the network part's memory)"
     not_profileable "$ROOT/android/app/build/outputs/apk/release/app-release-unsigned.apk" \
         "$ROOT/android/app/build/outputs/bundle/release/app-release.aab" \
