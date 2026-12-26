@@ -102,19 +102,20 @@ kept or sent: each audit reads it again, and the SIM is read anew each time that
 
 **Android's record of each app's last use of the microphone and cameras, and of the clipboard** (from 0.3.0, only if you
 grant it): if you give Datapavan the permission `GET_APP_OPS_STATS` once over USB from a computer, with its guide, and
-then say yes in the app, each app's page shows when that app last used the microphone or a camera, as Android recorded it
-(from Android 11, when that use began; on Android 10, when it ended): the time for 24 hours, then the day alone. For the
-phone's own call apps it shows none, since their last use is your last call. The page also shows when Android last recorded
-that app reading the clipboard (on Android 10, asking for it, even if refused) or being told that it changed: the time
-only, never what the clipboard held, which Datapavan never reads. Of what an app's page shows Datapavan keeps nothing:
-Android keeps that record, and Datapavan reads it when it shows it, one kind of use at a time, only the microphone's, the
-cameras' and the clipboard's. Datapavan Advanced also reads the record as its sensor log sees the microphone or a camera
-used, and keeps with that use the name of the app, where the record rules out every other: for 24 hours in memory, and in
-your log if you keep one, as the rest of the sensor log. Datapavan reads nothing of the record before your yes, and you can
-stop it in the app at any time. What it keeps for this is your answer, and whether it ever had the permission. With "Keep
-nothing on this phone", an app's page shows only what Android's own privacy screens show to anyone who unlocks the phone: the
-past 24 hours on Android 12 and later, nothing on 10 and 11, and nothing of the clipboard, of which Android's screens show no
-record. Datapavan Basic from Google Play does not ask for the permission.
+then say yes in the app, each app's page shows when that app last used the microphone or a camera, as Android recorded
+it (from Android 11, when that use began; on Android 10, when it ended): the time for 24 hours, then the day alone. For
+the phone's own call apps it shows none, since their last use is your last call. The page also shows when Android last
+recorded that app reading the clipboard (on Android 10, asking for it, even if refused) or being told that it changed:
+the time only, never what the clipboard held, which Datapavan never reads. Of what an app's page shows Datapavan keeps
+nothing: Android keeps that record, and Datapavan reads it when it shows it, one kind of use at a time, only the
+microphone's, the cameras' and the clipboard's. Datapavan Advanced also reads the record as its sensor log sees the
+microphone or a camera used, and keeps with that use the app or apps that it leaves possible, for 24 hours in memory;
+and in your log, if you keep one, the app alone where it rules out every other. Datapavan reads nothing of the record
+before your yes, and you can stop it in the app at any time; the names that it has by then stay with their uses. What it
+keeps for this is your answer, and whether it ever had the permission. With "Keep nothing on this phone", an app's page
+shows only what Android's own privacy screens show to anyone who unlocks the phone: the past 24 hours on Android 12 and
+later, nothing on 10 and 11, and nothing of the clipboard, of which Android's screens show no record. Datapavan Basic
+from Google Play does not ask for the permission.
 
 **Datapavan Advanced, from 0.2.0, also keeps:**
 
