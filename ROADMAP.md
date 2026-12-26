@@ -155,7 +155,7 @@ time, and every release costs an offline signing session and texts reviewed in e
    is not in 0.2.0 either: it comes with 0.3.0, under an ADR that adds checking its proofs in the app and a monitor of
    the log (the maintainer's decision D3 of W9's part 4, 2026-11-30).
 2. **Datapavan Basic and Advanced 0.2.2, a small update** (the maintainer, 2026-12-23), whose changes
-   [CHANGELOG.md](CHANGELOG.md) lists. It repairs four weaknesses of Advanced 0.2.1. In Advanced, the tunnel also comes
+   [CHANGELOG.md](CHANGELOG.md) lists. It repairs five weaknesses of Advanced 0.2.1. In Advanced, the tunnel also comes
    back after its process died or after an update, an update's fault of Android's is passed by, Android 10's lost
    descriptors are counted ([ADR 0066](docs/decisions/0066-android-10s-lost-descriptors.md)), a clear forgets the names it
    left, and names are answered faster where a way of encrypted DNS is down; in both editions, what the phone's own
