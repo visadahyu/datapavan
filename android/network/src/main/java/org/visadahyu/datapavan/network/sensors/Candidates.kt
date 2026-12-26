@@ -120,6 +120,9 @@ data class Inferred(
         }
 }
 
+/** [app] in place of all of these, being the one that Android's own record had: with why the log has it in its list too, if it has. */
+internal fun Inferred.only(app: String) = Inferred(Basis.EVENTS, listOf(candidates.find { it.app == app } ?: Candidate(app, emptySet(), granted = true)))
+
 /**
  * The candidates of several uses told of as one: every app that was one of any of them, first the one in most of them, then
  * the one ranked higher where it was; an app without the permission after all that have it, as ever. Of one use alone it is
@@ -172,7 +175,13 @@ internal class Names() {
 }
 
 /** What an app's settings name at a session's start besides its usage events, by package; null or empty where not read. */
-data class Named(val assistant: String? = null, val accessibility: Set<String> = emptySet(), val keyboard: String? = null)
+data class Named(
+    val assistant: String? = null,
+    val accessibility: Set<String> = emptySet(),
+    val keyboard: String? = null,
+    /** Whether Android's own record may be read: its permission is held and the person said yes in the app (ADR 0060, decision 4). */
+    val record: Boolean = false,
+)
 
 /**
  * A moment, by the wall clock and by the time since the phone started, when two recordings ran at once and Android gave

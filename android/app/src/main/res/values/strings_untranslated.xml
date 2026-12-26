@@ -121,4 +121,158 @@
     <string name="record_refused_ended_policy">This proof was made under rules that Datapavan no longer accepts for new files. It says nothing about your copy.</string>
     <string name="record_refused_ended_key">This proof is signed with a key that the project has stopped using, and its file is not on the list of those it still stands behind. Do not rely on that file until you have checked it with a computer: datapavan.org/check.</string>
     <string name="record_refused_unreadable">The file could not be read, or not kept. Try again.</string>
+
+    <!--
+        On the phone's page, in the journal and, by the last, on the overview: Android 17 and later tell no app whether these are on. "Developer options" as
+        android_label_developer_options has it; the finding's button opens them.
+    -->
+    <string name="finding_debugging_untold_title">Android does not tell whether USB debugging is on</string>
+    <!-- %1$s: Android's version, 17 or later. -->
+    <string name="finding_debugging_untold_body">Android %1$s does not tell apps whether USB debugging or developer options are on. Open developer options and look.</string>
+    <string name="summary_phone_untold">Android does not tell whether USB debugging is on.</string>
+    <!--
+        The page "Android's record of last use", in the audit's settings (ADR 0060, decision 4; ui/RecordGuide.kt): the mode granted once over USB, in
+        both editions but Basic for Google Play. The first of them stands above every other and is a care text (ADR 0039, gate 4), as are those on who can see
+        it and on what the permission opens. Quoted names are the phone's own where a value stands for them (AndroidLabels).
+    -->
+    <string name="record_page_title">Android\'s record of last use</string>
+    <string name="record_safety">Start here if someone else may know this phone\'s code, or may have put an app on it. They may see what this page shows, and that you changed something. Change nothing yet. First talk to a support service for abuse, or to someone you trust, from a phone or computer that this person cannot reach.</string>
+    <string name="record_what_title">What this shows</string>
+    <string name="record_what">Android keeps a record of when each app last used the microphone or a camera, and when it last read the clipboard. Datapavan can show it to you. You allow that once, with a computer and a cable.</string>
+    <string name="record_what_advanced">In Datapavan Advanced, it can also name the app that used the microphone or a camera. It does so only where the record leaves one app possible.</string>
+    <!-- Android 12 and later. -->
+    <string name="record_dashboard">Without this step, Android\'s own privacy settings show the use of the microphone and the cameras in the past 24 hours.</string>
+    <string name="record_who_title">Who can see it</string>
+    <string name="record_who_sees">Anyone who opens Datapavan on this phone can then see when each app last used the microphone or a camera. That can show when you last had a call in an app such as WhatsApp, or last recorded something. The page of an app that records phone calls, or was recording when one came, can show when you last had a call.</string>
+    <string name="record_who_sees_advanced">The code of Datapavan Advanced does not cover an app\'s page.</string>
+    <!-- "Keep nothing on this phone": the switch's own name, profile_switch. -->
+    <string name="record_searched">If your phone may be searched: with \"Keep nothing on this phone\" on, only the past 24 hours show, as in Android\'s own settings, and nothing of the clipboard. On Android 10 and 11, nothing shows. A search can still find that Datapavan has this permission.</string>
+    <string name="record_opens_title">What the permission opens</string>
+    <string name="record_opens">The permission opens more than Datapavan reads. An app that has it can read when each app last used your location, contacts, messages, call log and more. On Android 11 to 16, an app built for it can also read older uses.</string>
+    <string name="record_reads">Datapavan reads only each app\'s last use of the microphone and the cameras, and its last read of the clipboard. It never reads what the clipboard holds.</string>
+    <string name="record_stays">The permission stays until you take it back. Each later version of Datapavan has it too, and Android does not ask you again. So you trust every update with it, not only this version.</string>
+    <string name="record_internet">Datapavan Advanced also uses the internet. If someone may want to harm you, give this permission to Datapavan Basic, which has no internet access, or to neither.</string>
+    <string name="record_computer_title">What the computer can do</string>
+    <string name="record_computer">During this step, the computer can control the phone. It can install apps and read files. Use only a computer that you trust, never one in a shop or one of a stranger.</string>
+    <string name="record_show_steps">Show the steps</string>
+    <string name="record_if_you_stop">If you stop before the end, do the last steps all the same: they turn off again what you turned on.</string>
+    <string name="record_phone_title">On the phone</string>
+    <!-- "Build number": Android's name of a line on the page about the phone. -->
+    <string name="record_phone_1">On the phone, open Android\'s settings and then the page about the phone. Tap \"Build number\" seven times. Enter the phone\'s code if it asks.</string>
+    <string name="record_phone_1_other">On some phones another line does this, such as the one with the version of the maker\'s own system.</string>
+    <!-- %1$s: "Developer options", %2$s: "USB debugging", as the phone names them. -->
+    <string name="record_phone_2">Open \"%1$s\" and turn on \"%2$s\".</string>
+    <!-- %1$s: "USB debugging". Auto Blocker is Samsung's name. -->
+    <string name="record_samsung">On a Samsung phone, \"%1$s\" may be grey. Then first turn off Auto Blocker, in the settings under security. The last steps turn it on again.</string>
+    <string name="record_xiaomi">On a Xiaomi, Redmi or POCO phone, also turn on the second switch for USB debugging, the one with \"Security\" in its name. The phone may ask for a Xiaomi account for it. Datapavan does not need one. If you do not want one, stop here and do the last steps.</string>
+    <string name="record_oppo">On an OPPO or OnePlus phone, also turn off \"Permission monitoring\".</string>
+    <string name="record_meizu">On a Meizu phone, also turn off \"Flyme payment protection\".</string>
+    <string name="record_makers_note">This name comes from the guide of another app, Shizuku, not from the phone\'s maker. Datapavan has not tried it on such a phone.</string>
+    <string name="record_makers_untried">Datapavan has not tried this on such a phone.</string>
+    <string name="record_on_computer_title">On the computer</string>
+    <!-- %1$s: an address. -->
+    <string name="record_computer_1">On the computer, get \"SDK Platform-Tools\" from Google\'s site for Android developers: %1$s. Unpack the file. On Linux, your system\'s own package \"adb\" works too.</string>
+    <string name="record_computer_2">Connect the phone with a cable and unlock it. Then open a terminal in the unpacked folder \"platform-tools\".</string>
+    <string name="record_windows">Windows 11: right-click in the folder and choose \"Open in Terminal\". Windows 10: hold Shift, right-click and choose PowerShell.</string>
+    <string name="record_mac">Mac: open Terminal, type \"cd\" and a space, drag the folder into the window and press Return.</string>
+    <string name="record_linux">Linux: open a terminal in the folder. With your system\'s own package, leave out the \"./\" at the start of the line.</string>
+    <string name="record_type_windows">On Windows, type this line:</string>
+    <string name="record_type_other">On a Mac or on Linux, type this line:</string>
+    <string name="record_asks">The first time, the phone asks whether to allow USB debugging. Leave \"Always allow from this computer\" empty and tap \"Allow\". Then type the line again.</string>
+    <string name="record_silent">No answer on the computer means that it worked. Lines with the word \"daemon\" may come first. They are no error. Then come back here.</string>
+    <string name="record_check">Check now</string>
+    <string name="record_trouble">If the computer shows an error</string>
+    <string name="record_not_found">\"not recognized\", \"not found\" or \"No such file\": the terminal is not in the folder \"platform-tools\". Open it there and type the line again.</string>
+    <string name="record_not_requested">\"has not requested permission\" or \"isn\'t requested by package\": the line names another Datapavan. Type the one that this page shows. Datapavan from Google Play cannot have this permission.</string>
+    <string name="record_unknown_package">\"package not found\" or \"Unknown package\": check the line, letter by letter.</string>
+    <string name="record_no_permissions">\"no permissions\" (Linux): your system does not let you use the phone yet. On Ubuntu, install \"android-sdk-platform-tools-common\", then connect the phone again.</string>
+    <!-- %1$s: "Developer options". -->
+    <string name="record_blocked">\"GRANT_RUNTIME_PERMISSIONS\": the phone\'s maker blocks this. Look for a second switch for USB debugging in \"%1$s\".</string>
+    <string name="record_unauthorized">\"unauthorized\": unlock the phone, tap \"Allow\", and type the line again.</string>
+    <string name="record_no_devices">\"no devices\": try another cable, since some only charge. On Windows, the phone may need a USB driver from its maker.</string>
+    <string name="record_more_devices">\"more than one device\": unplug other phones and close other emulators.</string>
+    <string name="record_undo_title">Now turn it off again</string>
+    <!-- %1$s: "Developer options". "Revoke USB debugging authorizations": Android's name of a line there. -->
+    <string name="record_undo_1">In \"%1$s\", tap \"Revoke USB debugging authorizations\". Then no computer keeps the right to control the phone.</string>
+    <string name="record_undo_2">Turn Auto Blocker on again.</string>
+    <string name="record_undo_2_maker">Set the maker\'s switch back to what it was.</string>
+    <!-- %1$s: "Developer options", %2$s: "USB debugging". -->
+    <string name="record_undo_3">Turn \"%1$s\" off at the top of its page. That turns off \"%2$s\" too. Then unplug the phone.</string>
+    <string name="record_debugging_on">\"%1$s\" is still on. While it is, a computer that you allow can control the phone.</string>
+    <string name="record_options_on">\"%1$s\" are still on.</string>
+    <string name="record_wireless_on">\"%1$s\" is on. This step did not need it.</string>
+    <string name="record_all_off">USB debugging and developer options are off.</string>
+    <!-- %1$s: Android's version, 17 or later; %2$s: "Developer options". -->
+    <string name="record_cannot_tell">Android %1$s does not tell apps whether USB debugging is on. Open \"%2$s\" and look.</string>
+    <string name="record_rights_unseen">Datapavan cannot see whether a computer still has the right to connect.</string>
+    <string name="record_looked">It is off</string>
+    <string name="record_not_now">Not now</string>
+    <string name="record_leave_on">Leave it on</string>
+    <string name="record_given_title">Android now lets Datapavan read its record</string>
+    <string name="record_given">Datapavan does not read it until you choose so here.</string>
+    <string name="record_given_not_you">If you did not do this step, someone did it who had this phone unlocked and a computer.</string>
+    <string name="record_use">Show Android\'s record</string>
+    <string name="record_use_not">Do not show it</string>
+    <string name="record_on">Datapavan shows Android\'s record on each app\'s page.</string>
+    <string name="record_on_advanced">\"Now\" also uses it to name the app that used the microphone or a camera.</string>
+    <string name="record_stop_seen">Whoever did this step can see that you stopped it.</string>
+    <string name="record_turn_off">Stop showing it</string>
+    <string name="record_off_stays">Datapavan does not read the record now, but it still has the permission.</string>
+    <!-- Datapavan Advanced, once the record is not read any more. "Now" is the name of a page. -->
+    <string name="record_names_stay">The apps that it already named stay with their uses: for 24 hours in \"Now\", and in your log if you keep one.</string>
+    <string name="record_take_back_title">Take the permission back</string>
+    <string name="record_take_back">To take the permission back, type this line on a computer, with the same steps. Uninstalling Datapavan takes it back too, and deletes what Datapavan keeps.</string>
+    <string name="record_gone">Android does not let Datapavan read its record any more. A computer can take the permission back, and so may the phone itself. Datapavan cannot tell which it was.</string>
+    <string name="record_none">Datapavan does not have this permission.</string>
+    <string name="record_not_here">Datapavan has the permission, but this phone does not give it the record. So this does not work here. You can take the permission back.</string>
+    <string name="record_other_space">This works only for the phone\'s first user, not in a work profile, a private space or a second user\'s part of the phone.</string>
+    <!--
+        An app's page: its last use of the microphone, the cameras and the clipboard, by Android's own record (ADR 0060, decision 4; audit/LastUse.kt).
+        %1$s, where a line is of a sensor: the name of it, last_microphone or last_cameras. A time is the phone's own form of date and time, or the day alone.
+    -->
+    <string name="last_title">Last use of the microphone, cameras and clipboard</string>
+    <string name="last_microphone">Microphone</string>
+    <string name="last_cameras">Cameras</string>
+    <string name="last_clipboard_name">Clipboard</string>
+    <string name="last_offer">Android keeps a record of this. Datapavan can show it after one step with a computer.</string>
+    <string name="last_see_how">See how</string>
+    <!-- Android 11 and later. %2$s: when it began, %3$s: how long, as "4 min". -->
+    <string name="last_began">%1$s: last use began %2$s and lasted at least %3$s, as Android recorded it.</string>
+    <string name="last_began_unknown">%1$s: last use began %2$s, for a time Android did not record.</string>
+    <string name="last_began_short">%1$s: last use began %2$s, for less than a second. Android may have given it no sound.</string>
+    <!-- Android 10. -->
+    <string name="last_ended">%1$s: last use ended %2$s, after at least %3$s, as Android recorded it.</string>
+    <string name="last_ended_unknown">%1$s: last use ended %2$s, after a time Android did not record.</string>
+    <!-- %2$s: the day alone. -->
+    <string name="last_day">%1$s: last use on %2$s, as Android recorded it.</string>
+    <string name="last_now">%1$s: in use now, as Android recorded it.</string>
+    <string name="last_none">%1$s: Android recorded none.</string>
+    <string name="last_ahead">%1$s: Android\'s record has a time that is still to come, so the phone\'s clock was changed since.</string>
+    <string name="last_background">It was in the background, as Android recorded it.</string>
+    <string name="last_background_note">Android can count an app as on the screen for a while after you leave it.</string>
+    <string name="last_system">This app runs as a part of Android itself. Android does not record its use of the microphone.</string>
+    <!-- %1$s: one or more apps' names. -->
+    <string name="last_shared">It can also be the use of another app of the same maker that shares its identity: %1$s.</string>
+    <!-- %1$s: a time or a day. -->
+    <string name="last_clipboard">Last read of the clipboard, or notice that it changed, as Android recorded it: %1$s.</string>
+    <string name="last_clipboard_10">Last ask for the clipboard, or notice that it changed, as Android recorded it: %1$s. Android 10 also records what it then refused.</string>
+    <string name="last_clipboard_none">Clipboard: Android recorded none.</string>
+    <string name="last_clipboard_keyboard">A keyboard is told of every copy, so this time changes each time you copy something.</string>
+    <string name="last_assistant_10">Android 10 also counts listening for its wake word here.</string>
+    <!-- Android 11 and later, which keep that in a record of its own, never read here. -->
+    <string name="last_assistant">Listening for its wake word may not show here.</string>
+    <string name="last_calls">This app takes part in phone calls. Its last use of the microphone or a camera could show when you last had one, so Datapavan leaves it out.</string>
+    <string name="last_kept">Android keeps this record, not Datapavan, and only the last use of each kind. If the phone stopped suddenly, the last half hour may be missing.</string>
+    <string name="last_failed">Android did not answer just now, so the last use does not show.</string>
+    <string name="last_profile">With \"Keep nothing on this phone\" on, only a use in the past 24 hours shows here, as in Android\'s own settings.</string>
+    <string name="last_profile_none">No use in the past 24 hours shows here.</string>
+    <!-- %1$s: Android's version, 10 or 11. -->
+    <string name="last_profile_no_list">With \"Keep nothing on this phone\" on, this does not show on Android %1$s, since Android itself does not show it.</string>
+    <!-- Datapavan Advanced's page in Datapavan Basic, where its key is genuine. -->
+    <string name="last_advanced_has">Datapavan Advanced on this phone has the permission to read Android\'s record of last use.</string>
+    <string name="last_advanced_has_not">Datapavan Advanced on this phone does not have the permission to read Android\'s record of last use.</string>
+    <!-- On the overview of Datapavan Basic, while it is open (ADR 0060, decision 4; ui/InUseNow.kt). That nothing is in use is never said. -->
+    <string name="now_microphone">The microphone is in use now.</string>
+    <string name="now_camera">A camera is in use now.</string>
+    <string name="now_not_by_whom">Android does not tell Datapavan by which app.</string>
 </resources>

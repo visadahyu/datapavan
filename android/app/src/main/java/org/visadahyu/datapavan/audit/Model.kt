@@ -193,7 +193,26 @@ data class DeviceFacts(
     val vendorBuild: PartitionBuild? = null,
     /** Whether developer options are on (`development_settings_enabled` is "1"; absent reads as off). */
     val developerOptions: Boolean = false,
-)
+) {
+    /** Whether Android says nothing of either: neither reads as on, on a version that may hide both ([Debugging.untold]). */
+    val debuggingUntold: Boolean get() = Debugging(usbDebugging, developerOptions, wirelessDebugging).untold(sdk)
+}
+
+/** What the phone's settings say of debugging now. */
+data class Debugging(val usb: Boolean, val options: Boolean, val wireless: Boolean) {
+    val any: Boolean get() = usb || options || wireless
+
+    /**
+     * From Android 17 every app but the system's reads "off" for USB debugging and developer options, whatever they are [code: `Settings.java` and
+     * `SettingsProvider.java`, android17-release]: a "1" is believed, a "0" is not. Wireless debugging is still told.
+     */
+    fun untold(sdk: Int): Boolean = sdk >= HIDDEN && !usb && !options
+
+    companion object {
+        /** Android 17. */
+        const val HIDDEN = 37
+    }
+}
 
 /** Why the hardware check gave no result. */
 enum class IntegrityFailure {

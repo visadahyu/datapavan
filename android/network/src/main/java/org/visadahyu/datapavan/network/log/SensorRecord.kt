@@ -45,6 +45,8 @@ internal sealed interface SensorRecord {
         /** Whether Android gave a recording silence; null for a camera. */
         val silence: Silence?,
         val inferred: Inferred,
+        /** The one app that Android's own record had for all of it, with the optional mode on (ADR 0060, decision 4); beside [inferred], the log's own list. */
+        val recorded: String? = null,
     ) : SensorRecord
 
     /**
@@ -78,10 +80,15 @@ internal sealed interface SensorRecord {
         /** Of those two, how long Android gave it silence. */
         val silencedMinutes: Int,
         val inferred: Inferred,
+        /**
+         * Whether the one app of [inferred] is by Android's own record, for each of these uses: it stands alone, in place of all that were active
+         * then, any of which could date a call beside the connection log.
+         */
+        val recorded: Boolean = false,
     )
 
-    /** What still ran as the day ended, by its most likely app: its times, if it has any, come when it is over. */
-    data class Running(val kind: SensorKind, val inferred: Inferred)
+    /** What still ran as the day ended, by its most likely app: its times, if it has any, come when it is over. [recorded] as in [Touched]. */
+    data class Running(val kind: SensorKind, val inferred: Inferred, val recorded: Boolean = false)
 
     /** The record as it is sealed. */
     fun bytes(): ByteArray {
@@ -94,6 +101,7 @@ internal sealed interface SensorRecord {
                 b.putLong(start.wall).putLong(end.wall).put(side(start)).put(side(end))
                 b.put(if (silence == null) 0 else code(SILENCES, silence))
                 apps(b, inferred)
+                text(b, recorded.orEmpty())
             }
             is Day -> {
                 b.put(DAY).putInt(recordings).putInt(microphoneMinutes).putInt(cameras).putInt(cameraMinutes).putInt(leftOut)
@@ -101,9 +109,13 @@ internal sealed interface SensorRecord {
                 for (one in touched) {
                     b.put(code(KINDS, one.kind)).putInt(one.outsideMinutes).putInt(one.maybeMinutes).putInt(one.silencedMinutes)
                     apps(b, undated(one.inferred))
+                    alone(b, one.recorded, one.inferred)
                 }
                 b.put(size(running))
-                for (one in running) apps(b.put(code(KINDS, one.kind)), undated(one.inferred))
+                for (one in running) {
+                    apps(b.put(code(KINDS, one.kind)), undated(one.inferred))
+                    alone(b, one.recorded, one.inferred)
+                }
                 return b.array().copyOf(lengthOf(b.position()))
             }
         }
@@ -115,7 +127,7 @@ internal sealed interface SensorRecord {
         fun of(text: String) = 2 + minOf(TEXT, 3 * text.length)
         fun of(inferred: Inferred) = inferred.candidates.sumOf { of(it.app) }
         return BESIDE_TEXTS + when (this) {
-            is Session -> of(camera.orEmpty()) + of(inferred)
+            is Session -> of(camera.orEmpty()) + of(inferred) + of(recorded.orEmpty())
             is Day -> touched.sumOf { BESIDE_TEXTS + of(it.inferred) } + running.sumOf { BESIDE_TEXTS + of(it.inferred) }
         }
     }
@@ -177,14 +189,17 @@ internal sealed interface SensorRecord {
                     Session(
                         kind, source, camera, sides.first, sides.second,
                         if (recording) of(SILENCES, silence) else null.also { require(silence.toInt() == 0) },
-                        apps(b).also { of -> require(of.candidates.all { it.reasons.isNotEmpty() }) },
+                        apps(b).also { of -> require(of.candidates.all { it.reasons.isNotEmpty() }) }, text(b).ifEmpty { null },
                     )
                 }
                 DAY -> {
                     val day = Day(
                         count(b), count(b), count(b), count(b), count(b),
-                        List(b.get().toInt() and 0xff) { Touched(of(KINDS, b.get()), count(b), count(b), count(b), undated(apps(b))) },
-                        List(b.get().toInt() and 0xff) { Running(of(KINDS, b.get()), undated(apps(b))) },
+                        List(b.get().toInt() and 0xff) {
+                            val one = Touched(of(KINDS, b.get()), count(b), count(b), count(b), undated(apps(b)))
+                            one.copy(recorded = alone(b, one.inferred))
+                        },
+                        List(b.get().toInt() and 0xff) { Running(of(KINDS, b.get()), undated(apps(b))).let { it.copy(recorded = alone(b, it.inferred)) } },
                     )
                     require(bytes.size == lengthOf(b.position()))
                     while (b.hasRemaining()) require(b.get().toInt() == 0)
@@ -241,6 +256,18 @@ internal sealed interface SensorRecord {
             }
             require(basis == Basis.EVENTS || (apps.isEmpty() && more == 0))
             return Inferred(basis, apps, more)
+        }
+
+        /** Whether the apps before it are the one that Android's record had. */
+        private fun alone(b: ByteBuffer, recorded: Boolean, inferred: Inferred) {
+            require(!recorded || inferred.candidates.size == 1 && inferred.more == 0)
+            b.put(if (recorded) 1 else 0)
+        }
+
+        private fun alone(b: ByteBuffer, inferred: Inferred): Boolean {
+            val code = b.get().toInt()
+            require(code == 0 || code == 1 && inferred.candidates.size == 1 && inferred.more == 0)
+            return code == 1
         }
 
         private fun text(b: ByteBuffer, text: String) {

@@ -140,7 +140,7 @@ internal fun applyNightMode(context: Context, mode: ThemeMode) {
 }
 
 /** What the settings screen leads to. */
-enum class SettingsPage { DATA_SOURCES, OWN_COPY, PRIVACY, LICENCES, ABOUT }
+enum class SettingsPage { DATA_SOURCES, RECORD, OWN_COPY, PRIVACY, LICENCES, ABOUT }
 
 /** Settings (ADR 0027, point 3): appearance, language, and the pages about the app itself. */
 @Composable
@@ -173,7 +173,8 @@ internal fun SettingsScreen(theme: ThemeMode, insets: PaddingValues, onTheme: (T
         item { HorizontalDivider() }
         item { ProfileSettings() }
         item { HorizontalDivider() }
-        items(SettingsPage.entries) { page ->
+        // Android's record of last use: not in Basic for Google Play, whose copy cannot have the permission (ADR 0060, decision 4).
+        items(SettingsPage.entries.filter { it != SettingsPage.RECORD || !BuildConfig.PLAY }) { page ->
             Text(
                 stringResource(pageName(page)),
                 style = MaterialTheme.typography.bodyLarge,
@@ -237,6 +238,7 @@ private fun themeName(mode: ThemeMode) = when (mode) {
 @StringRes
 private fun pageName(page: SettingsPage) = when (page) {
     SettingsPage.DATA_SOURCES -> R.string.data_sources_title
+    SettingsPage.RECORD -> R.string.record_page_title
     SettingsPage.OWN_COPY -> R.string.own_title
     SettingsPage.PRIVACY -> R.string.privacy_title
     SettingsPage.LICENCES -> R.string.licences_title

@@ -393,6 +393,8 @@ private fun AuditApp(
     var reviewing by rememberSaveable { mutableStateOf(false) }
     var identityOpen by rememberSaveable { mutableStateOf(false) }
     var numberOpen by rememberSaveable { mutableStateOf(false) }
+    // The page on Android's record, opened from an app's page, to which it leads back.
+    var recordOpen by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableStateOf(Destination.SUMMARY) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var settingsPage by rememberSaveable { mutableStateOf<SettingsPage?>(null) }
@@ -418,6 +420,7 @@ private fun AuditApp(
         identityOpen = false
         numberOpen = false
         journaling = false
+        recordOpen = false
         settingsOpen = false
         settingsPage = null
         planning = target == LaunchTarget.PLAN
@@ -450,7 +453,7 @@ private fun AuditApp(
     }
     val entry = audit?.apps?.firstOrNull { it.first.packageName == selected }
     val checked = audit?.apps?.firstOrNull { it.first.packageName == checking }?.first
-    val topLevel = audit != null && checked == null && entry == null && !reviewing && !identityOpen && !numberOpen && !planning && !journaling &&
+    val topLevel = audit != null && checked == null && entry == null && !recordOpen && !reviewing && !identityOpen && !numberOpen && !planning && !journaling &&
         !settingsOpen && settingsPage == null
 
     Scaffold(
@@ -476,6 +479,11 @@ private fun AuditApp(
                     )
                 }
             }
+            recordOpen && !BuildConfig.PLAY -> {
+                val back: () -> Unit = { recordOpen = false }
+                BackHandler(onBack = back)
+                Pane(stringResource(R.string.record_page_title)) { RecordScreen(insets, back) }
+            }
             entry != null -> {
                 BackHandler { selected = null }
                 val app = entry.first
@@ -499,6 +507,11 @@ private fun AuditApp(
                                 app, usage, days, sharedWith, app.isVpnApp || app.packageName in audit.signatures,
                                 onDays = { days = it }, onCheck = { checking = app.packageName },
                             )
+                        },
+                        lastUse = {
+                            if (!BuildConfig.PLAY) LastUseSection(app, sharedWith, onHow = { recordOpen = true })
+                            // Datapavan Basic, Google Play's too, on the page of Advanced, by its key and not its name alone.
+                            if (!BuildConfig.ADVANCED && app.packageName == ADVANCED_PACKAGE && audit.signatures[app.packageName] is SignatureVerdict.Genuine) AdvancedRecordLine(app.packageName)
                         },
                     )
                 }
@@ -550,6 +563,7 @@ private fun AuditApp(
                 BackHandler(onBack = back)
                 val pageTitle = when (settingsPage) {
                     SettingsPage.DATA_SOURCES -> R.string.data_sources_title
+                    SettingsPage.RECORD -> R.string.record_page_title
                     SettingsPage.OWN_COPY -> R.string.own_title
                     SettingsPage.PRIVACY -> R.string.privacy_title
                     SettingsPage.LICENCES -> R.string.licences_title
@@ -558,6 +572,7 @@ private fun AuditApp(
                 Pane(stringResource(pageTitle)) {
                     when (settingsPage) {
                         SettingsPage.DATA_SOURCES -> DataSources(insets, onBack = back, onImported = { dataVersion++ })
+                        SettingsPage.RECORD -> if (!BuildConfig.PLAY) RecordScreen(insets, back)
                         SettingsPage.OWN_COPY -> {
                             val own = audit.apps.firstOrNull { it.first.packageName == context.packageName }?.first
                             OwnCopyScreen(own?.signing, audit.signatures[context.packageName], insets, onBack = back)
@@ -769,7 +784,7 @@ internal fun AppRow(app: AppFacts, findings: List<FindingKind>, installedBy: Str
 @Composable
 private fun AppDetail(entry: AppEntry, trackers: AppTrackers?, trackerInfo: Map<Int, TrackerInfo>, signature: SignatureVerdict?,
     sdks: List<Sdk>, unavailable: List<Capability>, services: ServiceStates?, owners: OwnerNotes?, keys: KeyFacts?, labels: (String) -> String?,
-    installed: List<String>, insets: PaddingValues, onBack: () -> Unit, plain: @Composable () -> Unit, usage: @Composable () -> Unit) {
+    installed: List<String>, insets: PaddingValues, onBack: () -> Unit, plain: @Composable () -> Unit, usage: @Composable () -> Unit, lastUse: @Composable () -> Unit) {
     val (app, findings) = entry
     val context = LocalContext.current
     val collector = remember { AppCollector(context) }
@@ -842,6 +857,7 @@ private fun AppDetail(entry: AppEntry, trackers: AppTrackers?, trackerInfo: Map<
                 Spacer(Modifier.height(16.dp))
                 OutlinedButton(onClick = { context.startActivity(appSettings(app.packageName)) }) { Text(stringResource(R.string.open_app_settings)) }
             }
+            item { lastUse() }
         }
         item { GroupHeader(DetailGroup.TRACKERS, DetailGroup.TRACKERS.name in open, toggle) }
         if (DetailGroup.TRACKERS.name in open) {
@@ -1027,6 +1043,8 @@ internal fun deviceArguments(kind: FindingKind, device: DeviceFacts): List<Strin
         }
         FindingKind.PATCH_NOT_AS_ATTESTED -> listOf(device.securityPatch, device.integrity?.osPatchLevel).map { it?.let(yearMonth).orEmpty() }
         FindingKind.SYSTEM_NOT_FROM_VENDOR_BUILD -> listOf(build(device.systemBuild), build(device.vendorBuild))
+        // Android's version by its API level, from 13 on.
+        FindingKind.DEBUGGING_UNTOLD -> listOf(shownValue((device.sdk - 20).toString()))
         else -> emptyList()
     }
 }
@@ -1062,7 +1080,7 @@ private val IDENTITY_KINDS = setOf(
 )
 
 internal fun deviceAction(kind: FindingKind): DeviceAction? = when (kind) {
-    FindingKind.USB_DEBUGGING, FindingKind.WIRELESS_DEBUGGING, FindingKind.DEVELOPER_OPTIONS ->
+    FindingKind.USB_DEBUGGING, FindingKind.WIRELESS_DEBUGGING, FindingKind.DEVELOPER_OPTIONS, FindingKind.DEBUGGING_UNTOLD ->
         DeviceAction.Labelled("developer_options", Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
     FindingKind.USER_CERTIFICATE_AUTHORITY -> DeviceAction.Worded(R.string.action_security_settings, Intent(Settings.ACTION_SECURITY_SETTINGS))
     else -> null
@@ -1144,6 +1162,7 @@ private fun title(kind: FindingKind) = when (kind) {
     FindingKind.SYSTEM_KEY_LEAKED -> R.string.finding_system_key_leaked_title
     FindingKind.SYSTEM_KEY_DEVELOPMENT -> R.string.finding_system_key_development_title
     FindingKind.ACCESS_UNREAD -> R.string.finding_access_unread_title
+    FindingKind.DEBUGGING_UNTOLD -> R.string.finding_debugging_untold_title
 }
 
 @StringRes
@@ -1208,4 +1227,5 @@ private fun body(kind: FindingKind) = when (kind) {
     FindingKind.SYSTEM_KEY_LEAKED -> R.string.finding_system_key_leaked_body
     FindingKind.SYSTEM_KEY_DEVELOPMENT -> R.string.finding_system_key_development_body
     FindingKind.ACCESS_UNREAD -> R.string.finding_access_unread_body
+    FindingKind.DEBUGGING_UNTOLD -> R.string.finding_debugging_untold_body
 }

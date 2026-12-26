@@ -22,9 +22,10 @@ import org.visadahyu.datapavan.network.log.SensorRecord
  * What is held is lost at a death of the process. Guarded by the sensor log's lock, as the log that fills it is.
  */
 internal open class SensorHistory(private val clock: LogClock) {
-    /** The uses with no time whose most likely app is the same. */
+    /** The uses with no time whose most likely app is the same; [recorded], as long as each of them had it alone in Android's own record. */
     private class Touched(val kind: SensorKind) {
         val names = Names()
+        var recorded = true
         var outsideMs = 0L
         var maybeMs = 0L
         var silencedMs = 0L
@@ -54,7 +55,7 @@ internal open class SensorHistory(private val clock: LogClock) {
         var ranMs = 0L
         val counted = SensorKind.entries.associateWith { Counted() }
         val touched = LinkedHashMap<Pair<SensorKind, String>, Touched>()
-        val running = ArrayList<Pair<SensorKind, () -> Inferred>>()
+        val running = ArrayList<Triple<SensorKind, Boolean, () -> Inferred>>()
         var leftOut = 0
 
         fun touched(kind: SensorKind, names: Inferred): Touched? {
@@ -69,6 +70,7 @@ internal open class SensorHistory(private val clock: LogClock) {
             for ((kind, counted) in other.counted) this.counted.getValue(kind).add(counted)
             for ((_, more) in other.touched) touched(more.kind, more.names.inferred())?.let {
                 it.names.add(more.names)
+                it.recorded = it.recorded && more.recorded
                 it.outsideMs += more.outsideMs
                 it.maybeMs += more.maybeMs
                 it.silencedMs += more.silencedMs
@@ -125,9 +127,9 @@ internal open class SensorHistory(private val clock: LogClock) {
         over[day.day]?.add(day) ?: over.put(day.day, day)
     }
 
-    /** One of [kind] still ran as [day] ended; [names] gives its apps once they are told. */
-    open fun running(day: Long, kind: SensorKind, names: () -> Inferred) {
-        held(day)?.running?.add(kind to names)
+    /** One of [kind] still ran as [day] ended; [names] gives its apps once they are told, but where Android's record had [recorded] alone. */
+    open fun running(day: Long, kind: SensorKind, recorded: String? = null, names: () -> Inferred) {
+        held(day)?.running?.add(Triple(kind, recorded != null, if (recorded == null) names else ({ names().only(recorded) })))
     }
 
     /** [use] is over, and all that will be told of it is. */
@@ -135,8 +137,10 @@ internal open class SensorHistory(private val clock: LogClock) {
         if (use.times != null) return hold(use)
         val day = held(use.endDay) ?: return
         if (use.inCalls.isNotEmpty()) day.counted.getValue(use.kind).add(1, use.inCalls)
-        if (use.hasRow) day.touched(use.kind, use.inferred)?.let {
-            it.names.add(use.inferred)
+        val names = use.recorded?.let(use.inferred::only) ?: use.inferred
+        if (use.hasRow) day.touched(use.kind, names)?.let {
+            it.names.add(names)
+            it.recorded = it.recorded && use.recorded != null
             it.outsideMs += use.days.sumOf { day -> day.outsideMs }
             it.maybeMs += use.days.sumOf { day -> day.maybeMs }
             it.silencedMs += use.days.sumOf { day -> day.silencedMs }
@@ -207,7 +211,7 @@ internal open class SensorHistory(private val clock: LogClock) {
             val day = clock.dayOf(from.wall, zone)
             val midnight = SensorRecord.Side(startOf(day + 1, zone), null)
             val to = if (end <= midnight.wall) last else midnight
-            rows += HeldRow(day, SensorRecord.Session(use.kind, use.source, use.camera, from, to, use.silence, told(use.inferred)).bytes())
+            rows += HeldRow(day, SensorRecord.Session(use.kind, use.source, use.camera, from, to, use.silence, told(use.inferred), use.recorded).bytes())
             if (to === last) return rows
             from = midnight
         }
@@ -219,10 +223,11 @@ internal open class SensorHistory(private val clock: LogClock) {
     private fun record(day: Day): SensorRecord.Day {
         fun <T> inOrder(all: List<T>, kind: (T) -> SensorKind, names: (T) -> Inferred) = all.sortedWith(compareBy(kind).thenBy { most(names(it)) })
         val touched = day.touched.values.map {
-            SensorRecord.Touched(it.kind, coarse(it.outsideMs), coarse(it.maybeMs), coarse(it.silencedMs), undated(it.names.inferred()))
+            SensorRecord.Touched(it.kind, coarse(it.outsideMs), coarse(it.maybeMs), coarse(it.silencedMs), undated(it.names.inferred()), it.recorded)
         }
-        val running = day.running.map { (kind, names) -> kind to names() }.groupBy { (kind, names) -> kind to most(names) }
-            .map { (most, all) -> SensorRecord.Running(most.first, undated(Names().also { sum -> all.forEach { sum.add(it.second) } }.inferred())) }
+        val running = day.running.map { (kind, recorded, names) -> Triple(kind, recorded, names()) }.groupBy { (kind, _, names) -> kind to most(names) }.map { (most, all) ->
+            SensorRecord.Running(most.first, undated(Names().also { sum -> all.forEach { sum.add(it.third) } }.inferred()), all.all { it.second })
+        }
         val (microphone, camera) = day.counted.getValue(SensorKind.MICROPHONE) to day.counted.getValue(SensorKind.CAMERA)
         return SensorRecord.Day(
             microphone.uses, minutes(microphone.ms), camera.uses, minutes(camera.ms), day.leftOut + (running.size - MOST_APPS).coerceAtLeast(0),

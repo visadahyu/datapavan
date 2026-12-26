@@ -96,6 +96,11 @@ data class SensorUse(
     val days: List<UseDay>,
     /** Where it has no times, when it ran under the phone's own call mode, by the time since the phone started: for the day's count. */
     val inCalls: List<Span> = emptyList(),
+    /**
+     * The one app that Android's own record had for all of it, with the optional mode on, as if no call had been; null where it did not settle it to one.
+     * Of a use without times it is told alone, in place of every app that was active then (the maintainer, 2026-12-26).
+     */
+    val recorded: String? = null,
 ) {
     data class Times(val start: Moment, val startedBy: Edge, val end: Moment, val endedBy: Edge)
 
@@ -213,6 +218,12 @@ data class SeenUse(
     /** For how long; once a call it ran in is an hour past, away from that alone. Null for a camera, and where an edge is not told. */
     val silencedMs: Long?,
     val inferred: Inferred,
+    /**
+     * With the optional mode on, whose Android's own record says that it was, as far as it settles it; null where that was not read. [inferred] is the
+     * log's own list, made without it. And whether the record may yet name the app, the use going on or being just over.
+     */
+    val recorded: Recorded? = null,
+    val recordWaits: Boolean = false,
 ) {
     /** One edge: when, by the wall clock as it is set now and by the time since the phone started; why there; the screen and the lock then. */
     data class Side(val wall: Long, val elapsed: Long, val by: Edge, val interactive: Boolean, val locked: Boolean)
@@ -236,7 +247,12 @@ data class SeenUse(
  * Uses with no time, since a phone call touched both their edges, told together by their most likely app, as the day's record of the
  * history has them: how many they were is not told, and of none of the apps that it was active then.
  */
-data class SeenBeside(val kind: SensorKind, val inferred: Inferred)
+data class SeenBeside(
+    val kind: SensorKind,
+    val inferred: Inferred,
+    /** Whether its one app is by Android's own record, for each of these uses. */
+    val recorded: Boolean = false,
+)
 
 /** The sensor log at one moment, for the screens: a copy that no later event changes. */
 data class SensorSnapshot(

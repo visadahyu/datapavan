@@ -30,6 +30,11 @@
   since the last unlock, and is a choice of its own, off until turned on; the notice counts such a use hours later (decisions 1, 3
   and 8; «بله، شکل تازه», "yes, the new form"; the section "Amended by the maintainer on 2026-12-25: what shows outside the app"). And on
   2026-12-26, after that unit's review: the line counts a use that a call began once it ran on for hours, and its words (decision 3).
+- Amended by the maintainer on 2026-12-26, before BH3's build, after its design's audit: a stricter rule for naming a use's app; which
+  records are never read; a yes in the app after the grant; the hour of a last use for 24 hours, then its day; and where Android names one
+  app of a use that a phone call touched, that app alone (decisions 3, 4, 5, 7 and 8; «بله، هر پنج», "yes, all five", to the
+  coordinator's five questions; the section "Amended by the maintainer on 2026-12-26: Android's record as built"). And that night, after the first run on
+  Android 10 to 16: on Android 10 a recording's app is named once it is over, and only where no other app recorded in its time (decision 4).
 - Amended on 2026-12-26, with the screens as built: what "Now" holds of the log, on the maintainer's «بله، با تکمیل ها» ("yes, with
   the additions") and «بله، ممکن است» ("yes, may") of 2026-12-23 to the design of BH2's screens (decision 3).
 - The release's number: what this record calls 0.2.2 is **0.3.0** since 2026-12-23 (the maintainer); 0.2.2 is now a small
@@ -241,6 +246,9 @@ each use a call touched):
     time, so they do not say when a use was. Which of the others held (on screen, just left, or running a service) is not in it,
     nor that an app of the three was active as well: the connection log beside it says when an app was. That an app with none of
     the three was active as one of the uses began follows from its being in the list, as it did before (decision 8).
+  - **Where Android's own record had one app for a use that a call touched, that app stands alone** (the maintainer, 2026-12-26), in place of every
+    app that was active then, each of which could date a call beside the connection log. By a reading away from any call only, or as if the call had
+    not been (decision 4); and so for what still ran as the day ended, and an hour after the call in "Now".
   - **It is written once the day is over,** at the first write a quarter of an hour into the next, once Android's usage events
     of that time were read; or as the tunnel stops. There is one for each such day, with calls or without, and as long as any
     other (2 KB, the rest noughts), since the file shows on a locked phone too how many rows each day has and their sizes. It
@@ -364,8 +372,65 @@ Basic's page only, where one is refused.
   - **No camera is named from the reading at its open,** since from Android 12 its use begins with its stream: hence the
     second reading.
 
+  - **As built, stricter** (amended 2026-12-26: the rule above still named the wrong app in five kinds of case, shown on made-up phones by the
+    design's audit; where the two differ, this one holds):
+    - **at each opening, a camera's too, the record is read once, to name nobody.** An access it holds then that is over (of a recording: for
+      more than a second), or that begins after the reading, is never this use's, whatever time it bears later: so nothing hangs on the clock
+      having been right before;
+    - **every answer is worked out a second after its reading,** by that reading and what the log has heard by then. Another recording, or another
+      camera, is looked for up to that moment;
+    - **an access names only if it was a use with a length,** began before the use's or the stretch's end and ended after its beginning. An
+      app's own word that it used the sensor, for one moment, names nobody; without more the answer is "not settled";
+    - at a recording's opening an app is named only where no other recording had sound since that app's own access began; at its end only where none
+      had sound within the same stretch: else the page says that this app used the microphone then, and that another recording ran too. So each piece
+      of a recorder is named as it opens: some hundredths of a second after its end the next one stands in its place in the record, and whether the
+      reading comes before that is chance [lab: run 51979513584, "for a part" on 10, 12 and 14 and the app alone on the others]. From Android 12 one
+      that began in silence is read as its sound first comes, for the same reason;
+    - **on Android 10 a recording's app is named only once it is over, and only where the record has no other app's access that reaches into it,** or
+      ended less than a second before it (added 2026-12-26). Android 10's list leaves out a recording that begins while another runs, until Android
+      next gives that one sound or takes it away: its audio policy sends no configuration for it, and the list has only recordings with one [code:
+      `AudioInputDescriptor.cpp`, `updateClientRecordingConfiguration`, and `RecordingActivityMonitor.java`, `isActiveConfiguration`, android10-release;
+      lab: five recordings in each of two runs]. So the log cannot tell that a recording was alone, and the one it lacks may be the one with the sound,
+      while the one it has is silent. The record has both. In that case the page has all of these apps, as those that used the microphone at about that
+      time. Before this the page named the listed recording's app rightly, and said nothing of the other. From Android 11 the list had every
+      recording, on Google's images and the A40 [lab]; why it does was not found in the code read;
+    - **a camera's app** is one with an access that began no earlier than a second before the opening, a second after it or at its end, never one
+      ruled in or out by whether it streams at the end;
+    - from Android 12 a recording of the source `VOICE_DOWNLINK` is not settled, unread, since its app is in another record;
+    - entries Android marks as untrusted are left out;
+    - **an app of the phone's other users** (a work profile, a private space, a second copy) counts as possible and is never listed: the answer is
+      then "not settled", in the same words as for every other cause;
+    - a clock set by more than half a second while the use ran settles nothing, but for a name given at the opening;
+    - of uses of less than ten seconds twenty a minute are read, each at its opening and its end; one whose opening was not read is read once it has
+      lasted ten seconds, and that reading stands for the opening's; one of ten seconds or more always has a reading at its end.
+    - **and, by the review of the build** (2026-12-27, on a second set of made-up phones that take each step in Android's own order [code:
+      `AudioPolicyInterfaceImpl.cpp`, android14-release; lab: every kept run]):
+      - a recording that begins takes the sound from another some milliseconds before Android's list has it, so where the app that the record shows began only
+        as this one ended, another recording is looked for up to a second after that;
+      - an access names only if it went on to the end of the stretch, by what the log is mostly behind the record (50 ms, a choice; 1 to 20 ms in most of the kept
+        runs), and began that much before it: from Android 12 on an app that begins in silence has a moment's access as well, and its recording no sound by the
+        list. The same at an opening whose access was over by the reading;
+      - an access is over in the record up to 227 ms late [lab: BH3's spike], so beside a short stretch another recording is looked for as far back as the
+        access that is shown began;
+      - within a second after the log began, was cleared, or found the clock set, no opening names an app: what else ran just before is not known;
+      - after the clock was set back, and until it reads again what it did, a use is "not settled" whose opening was not read, or beside whose opening an access
+        seems just over, since that may be one of long ago;
+      - an app stands among several only if it began to use the sensor by a second after the use's end: after a late reading, others make it "not settled";
+      - on Android 10 a recording is "not settled" whose opening was not read while it ran, or had an app that the record lacks by its end: that one was removed
+        from the phone, and its record with it;
+      - of a use in pieces, one that began with the mode off counts as not settled, so that the others' app is told "for a part";
+      - where other packages run under the app's own identity, the page names them beside it: Android books what names no app under the first of them.
+  - **The answer never tells of a call** (added 2026-12-26). It is worked out twice, and an hour after the call only the second is held: without the
+    recordings that began in the call or its margin, and by the stretches away from it. Where the readings do not allow that, it is "not settled". A
+    name learned by a reading in a call goes with the call's hour.
+    A recorder's pieces that a call touched and that had no sound, which is what a call makes of them from Android 12 on, say nothing against the
+    app of its other pieces (the maintainer, 2026-12-26): the name stays. So for the microphone the sentence of one app speaks always, with a call
+    or without, "of all of this use that had sound". That holds before the call's hour is over as after it, and for a piece that anything else
+    silenced: the page does not name an app then that it did not name before, but for one whose only company was the call's own recording.
+
   The screen gives, on the user's own phone, how often the inferred first candidate was the app Android named: the
   cross-check of the sensor log against Android's record, counted over the sessions Advanced holds, never kept apart.
+  How often the two agree is counted (since 2026-12-26) by whether the app was **in** the log's own list, which claims no order.
 - **In Basic,** with no service running (Basic runs no long-running service: DESIGN §13.3, "Not in 0.2.2"), the audit's page of each
   app shows its last use of the microphone and the cameras from Android's record, "kept by Android, not by Datapavan", in
   the words below; Advanced's audit shows the same page. While Basic is open it also shows whether a recording or a
@@ -380,7 +445,14 @@ Basic's page only, where one is refused.
   - **The background** is said only where Android recorded it: "in the background, as Android recorded it". Otherwise the
     page says nothing of it, never "in the foreground", with one line on what it cannot see: "Android can count an app as
     on the screen for a while after you leave it."
-  - **On Android 10, on the assistant's page alone:** "Android 10 also counts listening for its wake word here."
+  - **On Android 10, on the assistant's page alone:** "Android 10 also counts listening for its wake word here." From Android 11 on that is in a record of its
+    own, and the page says (since the review of the build, 2026-12-27): "Listening for its wake word may not show here."
+  - **The hour of a use for 24 hours, then its day alone** (amended 2026-12-26): "last use on 22 December, as Android recorded it." In Advanced on
+    Android 10 and 11, where Android shows none of it, the day alone at any age: "Now" has the times its log saw. "In use now" never has a
+    "since", which from Android 12 can be the end of a call to the second. The clipboard likewise: the time for 24 hours, then the day. And a use that ended
+    within the 24 hours but began before them has the day of its end alone (2026-12-27): its beginning could be the end of a call of days before.
+  - **For the phone's own call apps no time of the microphone or the cameras** (amended 2026-12-26), only why: their last use is the last call. These are the
+    default phone app and the apps that take part in calls, of either only one that came with the phone, or a recorder could declare itself one and hide.
 - **The clipboard, on each app's page** (amended 2026-12-19). The audit's page of each app, in both editions that hold
   the grant, also shows when Android last recorded that app reading the clipboard (on Android 10, asking for it) or
   being told that it changed: the time only, the newest of the entry's times, with no duration and no foreground or
@@ -397,6 +469,21 @@ Basic's page only, where one is refused.
   2026-12-22).
 - **The same grant serves ADR 0059's later step,** the watcher of the operations on Android 10 (DESIGN's BH8): one grant,
   one guide, one check that debugging is off again.
+
+**What the build changes in this decision** (amended 2026-12-26):
+- **never the calls' nor the wake word's operations,** which the text above allows from Android 12: nothing here uses them, and the calls' is a record
+  of phone calls. The operations asked are three: the microphone's, the cameras' and, for an app's page alone, the clipboard's;
+- an app's page asks for that app alone (`getOpsForPackage`), and only where a phone refuses that for every app, of which it keeps the one;
+- **whether the permission is held is asked before each call and again after it,** since one taken back in between would give the caller's own entries;
+- **a yes in the app after the grant.** The permission alone shows nothing: somebody else may have given it, and the page says so for as long as it is
+  held. The yes comes after USB debugging is turned off again, or once the person leaves it on; it goes with the permission; and it can be taken back in the
+  app, without a computer. Two words, in a file that both processes read, kept under the profile, since they say no more than the permission does, and
+  deleted by every full wipe;
+- **from Android 17 no app is told whether USB debugging or developer options are on:** both settings read 0 for every other app [code:
+  `Settings.java` and `SettingsProvider.java`, android17-release]. There the guide says so and where to look, and a "1" is believed, a "0" never;
+- the guide names Samsung's Auto Blocker too, which stops commands over the cable, and turns it on again at the end; and Xiaomi's second switch by the word
+  "Security" in its name, since Google's page and Shizuku's guide do not agree on the rest;
+- **Basic on Google Play** is held to its own list, which has no such permission, by the build, and its APK and bundle are refused with the calls.
 
 **What Datapavan does not read with it,** and the screens say: Android's history, which the grant can open on Android 11
 to 16 only to an app built to instrument itself, as neither edition is (the register's `appops-closed`; amended
@@ -422,6 +509,8 @@ ADR 0047 decision 6 stands as it is.
 - **The window it may show** is the one Android's own privacy screens show: the past 24 hours on Android 12 and later
   (measured on Google's images; makers not measured), and nothing on 10 and 11, where Android shows none. On 10 and 11,
   or without the grant, it shows none of it, and the profile's limits say so.
+- Android's own record of that window, in Advanced, leaves out the phone's call apps and always says so, and may come with a later version than the rest
+  (amended 2026-12-26).
 - **Basic's last-use page** follows the same window under the profile: Basic has no lock, and an entry weeks old would
   hand a searcher what Android itself no longer shows.
 - **The clipboard's record is not shown under the profile** (amended 2026-12-19). No screen of Android's shows a
@@ -492,6 +581,13 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
   sessions' numbers come back, as on Android 11's emulator, and a call's own recording of the same audio source that ends some
   seconds after the call: the recorder has its times whole, or none.
 
+- **Added on 2026-12-26.** The rule as built is held on made-up phones, each hazard put in far more often than life has it (the clock set, the log's
+  thread behind, a camera idle, Android's own recordings, an app of another user), on Android 10, 11 and 12 and later: no wrong app with any one
+  of them. On 300 random days, a call with a recording of its own in each, every card has the answer of the same day without the call, or "not
+  settled". The emulators' run holds the log's own dump to what the fixtures say they used, with a second fixture in a work profile, before any page
+  of it is built. And a check in the place of a lint rule (`scripts/check-record.py`) holds the permission and the calls to one file, in the sources
+  and in what is built.
+
 ### 8. Accepted limits
 
 - **Calls are told from the audio mode** (amended 2026-12-21). `MODE_IN_COMMUNICATION` is set by voice and video apps,
@@ -538,6 +634,19 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
   assistant listens. On the audit's page a later use covers an earlier one. Whether an app on 16 and 17 can push its
   microphone use past the 2,000 accesses at which Android's answer stops (the Context) is to be tried or read before BH3
   is built.
+- **What the record does not tell apart** (added 2026-12-26). It holds the apps of every user of the phone, which the log and the pages never name nor hint
+  at. It has nothing of Android's own parts: from Android 11 of no app that shares the system's identity, on any version of a native camera client,
+  such as some face unlock, though the log sees both. So "another recording ran too" may be of something that no record names. Beside one of these
+  an app could still be named wrongly where the clock was set back to within a second of an old use of it; since the review of the build (2026-12-27) such an access
+  counts no more, and on made-up phones none is.
+- **The 2,000 accesses are settled** (2026-12-26, by reading [code: `AppOpsService.java`, `collectOps`, android16- and android17-release]): the count is
+  compared before each operation is added, so a question for one operation always gets that operation whole.
+- **Beside Android's record the log can date a call** (added 2026-12-26): for 24 hours an app's page, and from Android 12 Android's own dashboard, has the
+  minute of a use whose edge the log has forgotten as a call's.
+- **An app that stands alone in the history** (added 2026-12-26) and that is an accessibility service, the assistant or the keyboard is so said to have
+  been active in a use that a call touched, which the three reasons alone do not say.
+- **Whoever has the phone unlocked and a computer** (added 2026-12-26) can read the whole record, and more, without Datapavan. What the mode adds for them is
+  that they need the computer once.
 - **What a call takes from the history** (amended 2026-12-22 and 2026-12-23). A recorder that starts within a call and goes on
   for hours leaves its day, its candidates and its minutes in steps, not its times; "Now" has the times while it holds the
   session. So does a recording that begins within two minutes after a call, a call through WhatsApp among them, or within ten
@@ -1045,6 +1154,35 @@ and the line on wherever the summary is, since that question never spoke of it.
 Report name the app, to whoever looks at the moment or opens the page; nothing was found that tells afterwards of a use while the screen was off.
 **No frontier research is needed:** these are rules of counting. What stays open are measurements: a carrier's call with a headset change and on other
 makers' phones, face unlock, and how often the notice comes in a week.
+
+## Amended by the maintainer on 2026-12-26: Android's record as built
+
+«بله، هر پنج» ("yes, all five"), to the coordinator's five questions after the audit of the design of BH3's build. Drafted with AI help.
+
+**Why.** The rule accepted on 2026-12-22 still named the wrong app on made-up phones: from Android 12 a camera's entry follows its stream, so that one
+held open and idle at its end was ruled out and another app's named in its place; the clock set back before a use gave an old access a time of now;
+the record knew an app that the log had not heard of yet; and an app's word for one moment was taken for its recording. The audit found more: a page
+that gives back the minute of a call which the log forgets after an hour; and an answer that tells, by being another than without the call, that one lay in the use.
+
+**What changes,** in the text above and marked "2026-12-26":
+1. the stricter rule, which names fewer uses (decision 4);
+2. the calls' and the wake word's records are never read, and no time stands for the phone's call apps (decisions 4 and 5);
+3. a yes in the app after the grant, once debugging is off again, and a way to stop without a computer (decision 4);
+4. **both together or neither:** where Android names one app of what a phone call touched, that app stands alone in place of all that were active; and
+   in return an app's page gives the hour of a last use for 24 hours only and then its day (decisions 3 and 4);
+5. Android 17, which this record's tools do not run on GitHub, is to be tried once on an emulator of the project's own (decision 7).
+
+**Not taken:** naming at the end only and never while two uses overlap, which leaves unnamed what the log is for, a recorder beside the app in use, and stays
+the floor if a maker's phone shows a hole (Android 10 showed one the same night, in its own list of recordings, and has that floor: decision 4); the names out of the history and out of "Now" after a call's hour, which keeps every app that was active there,
+and the one that matters unknown; and the page's hour at any age, which dates calls.
+
+**What it changes elsewhere,** the same day: PRIVACY.md, its translations to follow by ADR 0030's process; DESIGN's rows on BH3 and ADR 0045's sentence on the
+grant, with the pages.
+
+**What stays open** are measurements: on Android 17, and on a maker's phone of Android 12 or later. The rule ran with the product's own log on Android 10 to 16
+that night (run 51979513584, and 51975013424 on 10 alone): each recording's name was its own app's, by the recording's own number; on 10 three cards of
+each run stood for one app alone while another recorded unlisted. Those eight runs' events are kept and played again through the log in the unit tests,
+each with five delays of the reading (`KeptRunsTest`); Android's record is in no file of a run, so the test makes it from the fixtures' own lines.
 
 ## Consequences
 

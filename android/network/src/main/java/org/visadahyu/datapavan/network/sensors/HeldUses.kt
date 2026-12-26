@@ -7,7 +7,7 @@ package org.visadahyu.datapavan.network.sensors
  */
 internal class HeldUses {
     /** Both edges a call's, and the hour over: the apps alone, together for each most likely one; it goes by steps of six hours ([HeldUse.goesAt]). */
-    private class Beside(val kind: SensorKind, val goes: Long, val names: Names)
+    private class Beside(val kind: SensorKind, val goes: Long, val names: Names, var recorded: Boolean)
 
     /** In the order they began. */
     private val over = ArrayList<HeldUse>()
@@ -53,8 +53,9 @@ internal class HeldUses {
         val names = use.undated
         val goes = use.goes ?: return
         val same = beside.find { it.kind == use.kind && it.goes == goes && most(it.names.inferred()) == most(names) }
-        if (same != null) same.names.add(names)
-        else if (beside.size < SensorHistory.MOST_APPS) beside += Beside(use.kind, goes, Names().add(names))
+        val recorded = use.alone != null
+        if (same != null) same.names.add(names).also { same.recorded = same.recorded && recorded }
+        else if (beside.size < SensorHistory.MOST_APPS) beside += Beside(use.kind, goes, Names().add(names), recorded)
         else dropped.merge(now / HOUR_MS to use.kind, 1, Int::plus)
     }
 
@@ -100,11 +101,12 @@ internal class HeldUses {
         val wide = now.elapsed - since >= HeldUse.WIDE_MS
         val order = compareBy<Pair<HeldUse, Boolean>>({ (use, _) -> (use.start.at ?: use.end.at ?: now).elapsed }, { it.first.number })
         val (cards, others) = (over.map { it to false } + live).sortedWith(order).partition { (use, _) -> tells(use, now.elapsed, since) }
-        val apps = LinkedHashMap<Pair<SensorKind, String>, Names>()
+        val apps = LinkedHashMap<Pair<SensorKind, String>, Pair<Names, Boolean>>()
         // A use that runs is in no such list: its page has it as in use now once it may say so.
-        val timeless = if (wide) beside.map { it.kind to it.names.inferred() } + others.filterNot { it.first.running }.map { it.first.kind to it.first.undated } else emptyList()
-        for ((kind, names) in timeless) apps.getOrPut(kind to most(names)) { Names() }.add(names)
-        val told = apps.entries.sortedWith(compareBy({ it.key.first }, { it.key.second })).map { (key, names) -> SeenBeside(key.first, names.inferred()) }
+        val timeless = if (!wide) emptyList() else beside.map { Triple(it.kind, it.names.inferred(), it.recorded) } +
+            others.filterNot { it.first.running }.map { (use, _) -> Triple(use.kind, use.undated, use.alone != null) }
+        for ((kind, names, recorded) in timeless) apps.merge(kind to most(names), Names().add(names) to recorded) { one, other -> one.first.add(other.first) to (one.second && other.second) }
+        val told = apps.entries.sortedWith(compareBy({ it.key.first }, { it.key.second })).map { (key, of) -> SeenBeside(key.first, of.first.inferred(), of.second) }
         val counts = SensorKind.entries.associateWith { kind -> dropped.entries.sumOf { (of, count) -> if (of.second == kind) count else 0 } }.filterValues { it > 0 }
         return Triple(cards.map { (use, silenced) -> shown(use, silenced, now) }, told, counts)
     }
@@ -124,7 +126,7 @@ internal class HeldUses {
 
     private fun shown(use: HeldUse, silencedNow: Boolean, now: Moment) = SeenUse(
         use.number, use.kind, use.source, use.camera, side(use.start, now), side(use.end, now), use.running, use.pieces, use.during,
-        use.silence(silencedNow), use.silenceMs, use.inferred,
+        use.silence(silencedNow), use.silenceMs, use.inferred, use.recorded, use.recordWaits,
     )
 
     private fun side(end: HeldUse.End, now: Moment): SeenUse.Side? {

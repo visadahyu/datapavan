@@ -12,6 +12,7 @@ import org.visadahyu.datapavan.network.sensors.InCall
 import org.visadahyu.datapavan.network.sensors.Inferred
 import org.visadahyu.datapavan.network.sensors.Moment
 import org.visadahyu.datapavan.network.sensors.Reason
+import org.visadahyu.datapavan.network.sensors.Recorded
 import org.visadahyu.datapavan.network.sensors.ScreenOffLine
 import org.visadahyu.datapavan.network.sensors.ScreenOffUse
 import org.visadahyu.datapavan.network.sensors.SensorKind
@@ -46,6 +47,7 @@ class ProductDumpTest {
         val used = SeenUse(
             7, SensorKind.MICROPHONE, 7, null, SeenUse.Side(1_000, 1, Edge.SENSOR, interactive = false, locked = true), null, running = false, pieces = 2,
             SeenUse.During.PARTLY, SensorUse.Silence.PARTLY, 3_000, recording.inferred,
+            Recorded(Recorded.Answer.SEVERAL, listOf("com.example.other", "org.visadahyu.lab.sensorfixture")),
         )
         val log = SensorSnapshot(
             9_000, 400, 8_600, SensorSnapshot.InUse.NO, SensorSnapshot.InUse.YES, listOf(used), listOf(SeenBeside(SensorKind.CAMERA, Inferred(Basis.NO_ACCESS))),
@@ -66,9 +68,10 @@ class ProductDumpTest {
                 "sensor-outside minutes=485 microphone=480 camera=5 silent=60 events=3 seen=1",
                 "sensor-now taken=9000 since=400 held_ms=8600 microphone=NO cameras=YES dropped=5",
                 "sensor-use n=7 kind=mic sensor=VOICE_COMMUNICATION start=1000 started_by=SENSOR screen_start=off lock_start=locked end=- " +
-                    "running=false pieces=2 during=PARTLY silence=PARTLY silenced_ms=3000 said=ONE_OF_THESE more=0 " +
+                    "running=false pieces=2 during=PARTLY silence=PARTLY silenced_ms=3000 " +
+                    "recorded=SEVERAL record_apps=other;org.visadahyu.lab.sensorfixture record_waits=false said=ONE_OF_THESE more=0 " +
                     "candidates=org.visadahyu.lab.sensorfixture/fgs-typed+in-use/granted/1;other/keyboard/denied/6",
-                "sensor-beside kind=camera candidates=-",
+                "sensor-beside kind=camera recorded=false candidates=-",
             ),
             ProductDump.lines(listOf(recording, camera), 2, log, SensorFormat::redacted),
         )
@@ -82,18 +85,18 @@ class ProductDumpTest {
         assertEquals(
             listOf(
                 "sensor-row what=session day=20000 kind=mic sensor=MIC start=5 end=9 started_by=SENSOR screen_start=on lock_start=unlocked " +
-                    "ended_by=- screen_end=- lock_end=- silence=PARTLY candidates=a.b/fgs+recently-used/granted/3",
+                    "ended_by=- screen_end=- lock_end=- silence=PARTLY recorded=c.d candidates=a.b/fgs+recently-used/granted/3",
             ),
             lines(
                 SensorRecord.Session(
-                    SensorKind.MICROPHONE, 1, null, SensorRecord.Side(5, Edge.SENSOR, interactive = true, locked = false), SensorRecord.Side(9, null), SensorUse.Silence.PARTLY, apps,
+                    SensorKind.MICROPHONE, 1, null, SensorRecord.Side(5, Edge.SENSOR, interactive = true, locked = false), SensorRecord.Side(9, null), SensorUse.Silence.PARTLY, apps, "c.d",
                 ),
             ),
         )
         assertEquals(
             listOf(
                 "sensor-row what=session day=20000 kind=camera sensor=0 start=5 end=9 started_by=- screen_start=- lock_start=- " +
-                    "ended_by=LOG screen_end=off lock_end=locked silence=- candidates=-",
+                    "ended_by=LOG screen_end=off lock_end=locked silence=- recorded=- candidates=-",
             ),
             lines(
                 SensorRecord.Session(
@@ -104,8 +107,8 @@ class ProductDumpTest {
         assertEquals(
             listOf(
                 "sensor-row what=day day=20000 recordings=1 microphone_min=2 cameras=3 camera_min=4 left_out=5 bytes=2048",
-                "sensor-row what=touched day=20000 kind=mic outside_min=1 maybe_min=5 silenced_min=15 candidates=-",
-                "sensor-row what=running day=20000 kind=camera candidates=-",
+                "sensor-row what=touched day=20000 kind=mic outside_min=1 maybe_min=5 silenced_min=15 recorded=false candidates=-",
+                "sensor-row what=running day=20000 kind=camera recorded=false candidates=-",
             ),
             lines(
                 SensorRecord.Day(

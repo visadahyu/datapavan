@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.PowerManager
+import android.os.Process
 import android.os.SystemClock
 import android.provider.Settings
 import android.telephony.PhoneStateListener
@@ -24,6 +25,9 @@ import android.telephony.TelephonyManager
 import android.util.Log
 import androidx.annotation.ChecksSdkIntAtLeast
 import java.util.concurrent.Executor
+import org.visadahyu.datapavan.record.AndroidRecord
+import org.visadahyu.datapavan.record.RecordAnswer
+import org.visadahyu.datapavan.record.RecordedOp
 import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.SystemBroadcasts
 
@@ -69,6 +73,16 @@ internal interface SensorPhone : Phone {
     /** The cameras there are now; null where Android does not say. */
     fun cameras(): Set<String>?
 
+    /** Android's API level, and the phone's user that Datapavan runs for: what Android's record means goes by them ([Naming]). */
+    val sdk: Int
+    val user: Int
+
+    /**
+     * Reads Android's own record of the last uses of [kind]'s sensor by every app, once, and tells [then] what came of it, both on a thread of its own: a
+     * reading took up to 0.2 s, and the next change's time would be late by it.
+     */
+    fun record(kind: SensorKind, then: (RecordRead) -> Unit)
+
     /** Tells [events] of each change from now on, what runs already first. Main thread. */
     fun watch(events: SensorEvents)
 
@@ -86,6 +100,8 @@ internal interface SensorPhone : Phone {
  *   with no permission [code: `TelephonyRegistry.checkListenerPermission`, android10- and android11-release]. The number that
  *   comes with it is empty without the call log's permission, which Advanced never asks for, and is never looked at;
  * - the screen's broadcasts.
+ *
+ * And with the optional mode on, Android's own record of the microphone's and the cameras' last uses ([record]; ADR 0060, decision 4).
  */
 internal class AndroidPhone(service: Context) : SensorPhone {
     /** The application's context only, which lives as long as the process. */
@@ -101,6 +117,27 @@ internal class AndroidPhone(service: Context) : SensorPhone {
      */
     private val thread = HandlerThread("network-sensors")
     private val handler by lazy { Handler(thread.looper) }
+
+    /** The thread Android's record is read on, begun with the first reading. */
+    private val recordThread = lazy { HandlerThread("network-record").apply { start() } }
+    private val recordHandler by lazy { Handler(recordThread.value.looper) }
+    private val androidRecord by lazy { AndroidRecord.of(context) }
+
+    override val sdk: Int get() = Build.VERSION.SDK_INT
+    override val user: Int get() = Process.myUid() / Naming.PER_USER
+
+    override fun record(kind: SensorKind, then: (RecordRead) -> Unit) {
+        recordHandler.post {
+            val answer = androidRecord.all(if (kind == SensorKind.MICROPHONE) RecordedOp.MICROPHONE else RecordedOp.CAMERA)
+            then(
+                when (answer) {
+                    is RecordAnswer.Read -> Reading(answer.accesses, System.currentTimeMillis(), SystemClock.elapsedRealtime())
+                    RecordAnswer.Failed -> RecordRead.Failed
+                    RecordAnswer.NotHeld, RecordAnswer.Refused, RecordAnswer.Unknown -> RecordRead.Off
+                },
+            )
+        }
+    }
 
     override val own: String get() = context.packageName
     @get:ChecksSdkIntAtLeast(api = Build.VERSION_CODES.S)
@@ -135,6 +172,7 @@ internal class AndroidPhone(service: Context) : SensorPhone {
         assistant = packages("assistant").firstOrNull() ?: packages("voice_interaction_service").firstOrNull(),
         accessibility = packages(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES).toSet(),
         keyboard = packages(Settings.Secure.DEFAULT_INPUT_METHOD).firstOrNull(),
+        record = AndroidRecord.on(context),
     )
 
     /** The packages of a secure setting that names components, `package/class:package/class`. */
@@ -250,6 +288,7 @@ internal class AndroidPhone(service: Context) : SensorPhone {
         handler.post(::unregister)
         // What is posted already, the line above last, still runs.
         thread.quitSafely()
+        if (recordThread.isInitialized()) recordThread.value.quitSafely()
     }
 
     /** Undoes [register], on the same thread. */

@@ -21,6 +21,7 @@ import org.visadahyu.datapavan.network.sensors.Edge
 import org.visadahyu.datapavan.network.sensors.HeldUse
 import org.visadahyu.datapavan.network.sensors.Inferred
 import org.visadahyu.datapavan.network.sensors.Reason
+import org.visadahyu.datapavan.network.sensors.Recorded
 import org.visadahyu.datapavan.network.sensors.ScreenOffLine
 import org.visadahyu.datapavan.network.sensors.ScreenOffUse
 import org.visadahyu.datapavan.network.sensors.SeenBeside
@@ -116,7 +117,8 @@ class SensorPageTest {
         is Part.Line -> listOf(english(part.say))
         is Part.Button -> listOf("[" + english(part.say) + "]")
         is Part.Aloud -> listOf("(" + english(part.say) + ")")
-        is Part.Use -> listOf(english(part.card.heading)) + part.card.lines.map(::english) + english(part.card.apps)
+        is Part.Use -> listOf(english(part.card.heading)) + part.card.lines.map(::english) + part.card.record?.let { of -> of.lines.map(::english) + of.apps.flatMap { english(it) } + of.after.map(::english) }.orEmpty() +
+            english(part.card.apps)
         is Part.NoTimes -> part.uses.lines.map(::english) + english(part.uses.apps)
     }
 
@@ -792,4 +794,152 @@ class SensorPageTest {
     /** The unit's reads of the day bound: what the page says of "24 hours" is what the log holds. */
     @Test
     fun aDayIsADay() = assertEquals(24 * hour, HeldUse.DAY_MS)
+
+    // Android's own record, with the optional mode on (BH3).
+
+    private val morning = side("2026-12-23T08:00:00") to side("2026-12-23T08:10:00")
+    private fun recorded(answer: Recorded.Answer, vararg apps: String, of: Inferred = events(app(recorder, Reason.IN_USE)), camera: String? = null) =
+        use(morning.first, morning.second, of, camera = camera).copy(recorded = Recorded(answer, apps.toList()))
+
+    private val cannot = "Datapavan cannot tell which app it was."
+    private val own = "Datapavan's own list, made without that record."
+
+    /** Android's answer stands first, and under it the log's own list, which says that it was made without it. */
+    @Test
+    fun aCardWithAnAppFromAndroidsRecord() {
+        assertEquals(
+            listOf(
+                "Today, 08:00 to 08:10 (10 min)", "The screen was on when it began.",
+                "As Android recorded it, it was this app for all of this use that had sound:", "It was installed later.", "Recorder · $recorder",
+                "$own These apps were active then:", "As it began:",
+                "It was on the screen.", "It was installed later.", "Recorder · $recorder",
+                "These can use the microphone at any time. That does not show that one of them did it, nor that none did.",
+                "Its accessibility service was on.", "It was installed later.", "Screen Helper · $helper",
+            ),
+            card(recorded(Recorded.Answer.ONE, recorder, of = events(app(recorder, Reason.IN_USE), app(helper, Reason.ACCESSIBILITY)))),
+        )
+        val missing = card(recorded(Recorded.Answer.ONE, helper))
+        assertTrue("$missing", "Datapavan's own list, below, does not have this app." in missing)
+        assertTrue("$missing", missing.indexOf("Screen Helper · $helper") in 0 until missing.indexOfFirst { it.startsWith(own) })
+        val none = card(recorded(Recorded.Answer.ONE, helper, of = events()))
+        assertTrue("$none", "$own".dropLast(1) + ", has no app that was active then." in none)
+    }
+
+    /** "Datapavan cannot tell which app it was" goes only from a card that has an app; each answer has its own sentence, of its own sensor. */
+    @Test
+    fun eachAnswerOfTheRecordHasItsSentence() {
+        val sentences = HashSet<String>()
+        for (answer in Recorded.Answer.entries) for (camera in listOf(null, "0")) {
+            val apps = when (answer) {
+                Recorded.Answer.SILENT, Recorded.Answer.UNSETTLED -> emptyArray()
+                Recorded.Answer.SEVERAL -> arrayOf(recorder, helper)
+                else -> arrayOf(recorder)
+            }
+            if (answer == Recorded.Answer.SILENT && camera != null) continue
+            val card = card(recorded(answer, *apps, camera = camera))
+            assertEquals("$answer: $card", apps.isEmpty(), card.any { it.startsWith(cannot) })
+            assertEquals("$answer: $card", apps.isNotEmpty(), card.any { it.startsWith(own) })
+            val said = card.first { "ndroid" in it }
+            if (answer in setOf(Recorded.Answer.SEVERAL, Recorded.Answer.BESIDE)) assertEquals("$said", camera != null, "camera" in said)
+            sentences += said
+            for (one in apps) assertTrue("$card", card.any { it.endsWith("· $one") })
+        }
+        assertEquals("${sentences.joinToString("\n")}", 9, sentences.size)
+        assertFalse("no other words for a cause that must not be told", card(recorded(Recorded.Answer.UNSETTLED)).any { "user" in it || "profile" in it || "space" in it })
+    }
+
+    /** While it runs, that the record may still tell; with the mode off, nothing of the record at all. */
+    @Test
+    fun aUseThatIsNotToldYetSaysSo() {
+        val later = "Android's record may name the app once this use is over."
+        val running = use(morning.first, null, running = true)
+        assertTrue(later in card(running.copy(recordWaits = true)))
+        assertTrue(card(running).none { "Android's record" in it || "As Android recorded" in it })
+        val part = card(running.copy(recordWaits = true, recorded = Recorded(Recorded.Answer.PART, listOf(recorder))))
+        assertTrue("$part", later in part && part.any { it.startsWith("As Android recorded it, it was this app for a part of this use.") })
+    }
+
+    /** Of one that a call touched the app that the record has stands alone, on its card, among the uses without times and in a kept day. */
+    @Test
+    fun whatACallTouchedHasTheRecordsAppAlone() {
+        val one = events(app(recorder, Reason.ACCESSIBILITY))
+        val lost = use(null, morning.second, one).copy(recorded = Recorded(Recorded.Answer.ONE, listOf(recorder)))
+        assertEquals(listOf("As Android recorded it, it was this app for all of this use that had sound:", "It was installed later.", "Recorder · $recorder"), card(lost).takeLast(3))
+        val beside = page(view(log(beside = listOf(SeenBeside(SensorKind.MICROPHONE, one, recorded = true))))).filterIsInstance<Part.NoTimes>().single().let(::english)
+        assertEquals(listOf("As Android recorded it, it was this app for all of this use that had sound:", "Its accessibility service was on.", "It was installed later.", "Recorder · $recorder"), beside)
+        val touched = SensorRecord.Touched(SensorKind.MICROPHONE, 60, 0, 0, one, recorded = true)
+        val record = SensorUses.record(SensorRecord.Day(0, 0, 0, 0, 0, listOf(touched), listOf(SensorRecord.Running(SensorKind.MICROPHONE, one, recorded = true))), SensorKind.MICROPHONE, null, phone)
+        for (apps in listOf(record.lists.single().apps, record.running.single().apps)) assertEquals(beside, english(apps))
+        val session = SensorRecord.Session(
+            SensorKind.MICROPHONE, 1, null, SensorRecord.Side(morning.first.wall, Edge.SENSOR, interactive = true, locked = false),
+            SensorRecord.Side(morning.second.wall, Edge.SENSOR, interactive = true, locked = false), Silence.NEVER, events(app(helper, Reason.ACCESSIBILITY)), recorded = recorder,
+        )
+        val kept = SensorUses.cards(listOf(session), day("2026-12-23"), SensorKind.MICROPHONE, null, phone).single()
+        assertEquals("As Android recorded it, it was this app for all of this use that had sound:", english(kept.record!!.lines.single()))
+        assertEquals(setOf(recorder, helper), SensorUses.apps(listOf(session)))
+    }
+
+    /** The page says what the record can do only with the mode on, and that Datapavan cannot only with it off; the safety words stand first in both. */
+    @Test
+    fun thePageWithTheModeOnAndOff() {
+        for (sdk in listOf(30, 34)) for (asked in listOf(microphone, cameras)) {
+            val (off, on) = listOf(false, true).map { read(view(log(), sdk = sdk).copy(record = it), asked) }
+            assertEquals("the safety words", off.take(3), on.take(3))
+            assertTrue(off.any { it.startsWith("Android does not tell Datapavan which app it was.") } && on.none { it.startsWith("Android does not tell Datapavan which app it was.") })
+            assertTrue("$on", on.none { "Datapavan cannot. The list" in it })
+            assertEquals(listOf(1, 0), listOf(off, on).map { page -> page.count { "one step with a computer" in it } })
+            assertEquals(1, on.count { it.startsWith("Where Android's record leaves only one app possible") })
+            val limits = on.drop(on.indexOf("What this page cannot see")) - off.toSet()
+            assertEquals("its limits: $limits", 4, limits.size)
+        }
+    }
+
+    /** Several apps of a maker's under one UID: Android can have the use of one under the name of another, and each card with a name says so. */
+    @Test
+    fun anAppThatSharesItsIdentityIsNotAlone() {
+        val other = "org.example.sibling"
+        val phone = SensorUses.Phone(phone.apps + (recorder to phone.apps.getValue(recorder).copy(shares = listOf(other))), phone.cameras, phone.now, phone.zone)
+        val says = "It can also be another app of the same maker that shares its identity: $other."
+        val one = events(app(recorder, Reason.ACCESSIBILITY))
+        fun page(now: SensorSnapshot) = read(view(now).copy(phone = phone), microphone)
+        for (answer in listOf(Recorded.Answer.ONE, Recorded.Answer.PART, Recorded.Answer.BESIDE)) assertEquals("$answer", 1, page(log(recorded(answer, recorder))).count { it == says })
+        assertEquals(1, page(log(beside = listOf(SeenBeside(SensorKind.MICROPHONE, one, recorded = true)))).count { it == says })
+        assertEquals("not where it is told already", 0, page(log(recorded(Recorded.Answer.SEVERAL, recorder, other))).count { it == says })
+        for (none in listOf(log(recorded(Recorded.Answer.ONE, helper)), log(recorded(Recorded.Answer.UNSETTLED)), log(beside = listOf(SeenBeside(SensorKind.MICROPHONE, one))))) assertEquals(0, page(none).count { it == says })
+    }
+
+    /** Once the record is not read any more, the names it gave stay on their uses, and no line above them says that Datapavan cannot tell. */
+    @Test
+    fun namesThatStayAreNotDenied() {
+        val named = recorded(Recorded.Answer.ONE, recorder)
+        val one = events(app(recorder, Reason.ACCESSIBILITY))
+        for (now in listOf(log(named), log(beside = listOf(SeenBeside(SensorKind.MICROPHONE, one, recorded = true))))) for (sdk in listOf(30, 34)) {
+            val page = read(view(now, sdk = sdk), microphone)
+            assertTrue("$page", page.none { it.startsWith("Android does not tell Datapavan which app it was.") || "Datapavan cannot. The list" in it })
+            assertEquals("and how the record can be read again", 1, page.count { "one step with a computer" in it })
+            assertTrue("of the other sensor as ever", read(view(now, sdk = sdk), cameras).any { it.startsWith("Android does not tell Datapavan which app it was.") })
+        }
+        assertTrue(read(view(log(recorded(Recorded.Answer.UNSETTLED))), microphone).any { it.startsWith("Android does not tell Datapavan which app it was.") })
+    }
+
+    /** How often the two agree goes by the cards on the page alone, and is said only where there is one to tell. */
+    @Test
+    fun howOftenTheTwoAgree() {
+        val uses = arrayOf(
+            recorded(Recorded.Answer.ONE, recorder), recorded(Recorded.Answer.ONE, helper).copy(number = 2), recorded(Recorded.Answer.SEVERAL, helper, recorder).copy(number = 3),
+            recorded(Recorded.Answer.ONE, recorder, of = Inferred(Basis.NO_ACCESS)).copy(number = 4),
+        )
+        val said = read(view(log(*uses)).copy(record = true))
+        assertTrue("$said", "Uses here with one app that Android recorded: 2. Uses where Datapavan's own list had that app too: 1." in said)
+        assertTrue(read(view(log(uses[2])).copy(record = true)).none { it.startsWith("Uses here with one app") })
+        assertEquals("with one app asked for, the uses that the record gives it too", 2, page(view(log(*uses)), microphone.copy(only = setOf(helper))).filterIsInstance<Part.Use>().size)
+    }
+
+    /** "Now" itself names no app, the record's neither. */
+    @Test
+    fun theSectionNamesNoAppOfTheRecord() {
+        val rows = sensorRows(view(log(recorded(Recorded.Answer.ONE, recorder), inUse = SensorSnapshot.InUse.YES)).copy(record = true), null)
+        val read = listOf(rows.title) + rows.rows.flatMap { it.second } + rows.lines
+        assertTrue(read.map(::english).none { recorder in it || "Recorder" in it })
+    }
 }

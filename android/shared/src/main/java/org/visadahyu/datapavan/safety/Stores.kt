@@ -81,6 +81,12 @@ object Stores {
     val PANIC = Store("panic", Place.NO_BACKUP, Owner.BOTH, Fate.LOCK_AND_PIN)
     val PANIC_LOCK = Store("panic.lock", Place.NO_BACKUP, Owner.BOTH, Fate.LOCK_AND_PIN)
 
+    // What the person said to showing Android's record of last use, and whether its permission was ever seen held (ADR 0060,
+    // decision 4; record/RecordChoice.kt): written and read by both processes. Kept by the profile, since it tells no more than the
+    // permission does; deleted by the full wipe.
+    val RECORD = Store("record", Place.NO_BACKUP, Owner.BOTH, Fate.WIPED)
+    val RECORD_LOCK = Store("record.lock", Place.NO_BACKUP, Owner.BOTH, Fate.WIPED)
+
     // Advanced's onboarding (W9, part 2): the steps passed and the summary's answer, written by the network part and read
     // by the audit's launcher. Nothing about what apps did; kept by the profile, deleted by the full wipe, which ADR 0047
     // decision 7 lets keep only the switch, the appearance, the language, the data packs, the code and the pin
@@ -152,7 +158,7 @@ object Stores {
     val TUNNELS_PROBE_KEY = Store("network-tunnels-probe", Place.KEY, Owner.NETWORK, Fate.LAB, advancedOnly = true)
 
     val all: List<Store> = listOf(
-        JOURNAL, SENSOR_REVIEW, TRACKER_SCAN, SETTINGS, DATAPACK, PROFILE, PROFILE_LOCK, PANIC, PANIC_LOCK, SETUP, SETUP_LOCK,
+        JOURNAL, SENSOR_REVIEW, TRACKER_SCAN, SETTINGS, DATAPACK, PROFILE, PROFILE_LOCK, PANIC, PANIC_LOCK, RECORD, RECORD_LOCK, SETUP, SETUP_LOCK,
         WIPE_AUDIT, WIPE_NETWORK, WIPE_SWEEP,
         LOG_DB, LOG_PREFS, LOG_KEY, SEALED_SETTINGS, SETTINGS_LOST, CHAIN, CHAIN_KEY, TUNNELS, TUNNELS_KEY_A, TUNNELS_KEY_B, LOGGED_PROXIES, LEFT_OUT,
         BLOCKING, NETWORK_PROXY, DNS, NOW_SCREEN, NETWORK_STATE, QR_CAPTURE, LOCK, LOCK_KEY,

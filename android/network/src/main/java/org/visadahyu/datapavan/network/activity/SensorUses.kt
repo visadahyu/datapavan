@@ -13,6 +13,7 @@ import org.visadahyu.datapavan.network.sensors.Candidate
 import org.visadahyu.datapavan.network.sensors.Edge
 import org.visadahyu.datapavan.network.sensors.Inferred
 import org.visadahyu.datapavan.network.sensors.Reason
+import org.visadahyu.datapavan.network.sensors.Recorded
 import org.visadahyu.datapavan.network.sensors.SeenUse
 import org.visadahyu.datapavan.network.sensors.SensorKind
 import org.visadahyu.datapavan.network.sensors.SensorSnapshot
@@ -74,8 +75,14 @@ internal object SensorUses {
         val count: Int get() = active.size + anyTime.size
     }
 
-    /** One use: its heading, with [day] before it for a screen reader where it says none; its lines; its apps. */
-    data class Card(val number: Long, val day: Told?, val heading: Say, val lines: List<Say>, val apps: Apps)
+    /** One use: its heading, with [day] before it for a screen reader where it says none; its lines; what Android's own record has; and the log's own apps. */
+    data class Card(val number: Long, val day: Told?, val heading: Say, val lines: List<Say>, val record: Named?, val apps: Apps)
+
+    /**
+     * What Android's own record tells of a use, with the optional mode on (ADR 0060, decision 4), which stands before the log's own list and never in it:
+     * the sentence, the apps it is of, if any, and where that list lacks one of them.
+     */
+    data class Named(val lines: List<Say>, val apps: List<Listed>, val after: List<Say> = emptyList())
 
     /** Uses with no time, told together; [lines] say for how long, of a kept day. */
     data class Beside(val lines: List<Say>, val apps: Apps)
@@ -83,12 +90,15 @@ internal object SensorUses {
     /** The cards of one day under its heading. */
     data class DayCards(val day: Told, val cards: List<Card>)
 
-    /** What this phone says of an app now: how it is called, by which UID its history opens, and whether it came with the phone. */
-    data class OnPhone(val label: String?, val uid: Int, val withPhone: Boolean) {
+    /**
+     * What this phone says of an app now: how it is called, by which UID its history opens, and whether it came with the phone; and the packages of its
+     * maker's that run under the same UID ([shares]), of which Android's record can have the use under this one's name.
+     */
+    data class OnPhone(val label: String?, val uid: Int, val withPhone: Boolean, val shares: List<String> = emptyList()) {
         companion object {
             /** By the name the app gives itself, made one short line: it could else write lines of the page, another app's package among them. */
-            fun of(label: CharSequence, uid: Int, withPhone: Boolean) =
-                OnPhone(OtherAppResources.clean(label.toString().replace(LINES, " ")).takeIf { it.isNotBlank() }, uid, withPhone)
+            fun of(label: CharSequence, uid: Int, withPhone: Boolean, shares: List<String> = emptyList()) =
+                OnPhone(OtherAppResources.clean(label.toString().replace(LINES, " ")).takeIf { it.isNotBlank() }, uid, withPhone, shares)
 
             /** The line and paragraph separators, which are no control characters. */
             private val LINES = Regex("[\u2028\u2029]")
@@ -111,22 +121,45 @@ internal object SensorUses {
     }
 
     /** Every app that a page may have to name. */
-    fun apps(now: SensorSnapshot): Set<String> = (now.uses.map { it.inferred } + now.beside.map { it.inferred }).packages()
+    fun apps(now: SensorSnapshot): Set<String> = (now.uses.map { it.inferred } + now.beside.map { it.inferred }).packages() + now.uses.flatMap { it.recorded?.apps.orEmpty() }
 
     fun apps(records: List<SensorRecord>): Set<String> = records.flatMap {
         when (it) {
             is SensorRecord.Session -> listOf(it.inferred)
             is SensorRecord.Day -> it.touched.map { one -> one.inferred } + it.running.map { one -> one.inferred }
         }
-    }.packages()
+    }.packages() + records.mapNotNull { (it as? SensorRecord.Session)?.recorded }
 
     private fun List<Inferred>.packages() = flatMapTo(HashSet()) { all -> all.candidates.map { it.app } }
 
     private fun Inferred.has(only: Set<String>?) = only == null || candidates.any { it.app in only }
 
+    /** Whether one of [only] is in the list of [use], or is an app that Android's record has for it. */
+    fun has(use: SeenUse, only: Set<String>?) = use.inferred.has(only) || only != null && use.recorded?.apps.orEmpty().any { it in only }
+
+    /** Whether [now], or the [records] of a day kept, has an app of [kind] by Android's own record. */
+    fun named(now: SensorSnapshot?, records: List<SensorRecord>?, kind: SensorKind): Boolean =
+        now != null && (now.uses.any { it.kind == kind && it.recorded?.apps.orEmpty().isNotEmpty() } || now.beside.any { it.kind == kind && it.recorded }) ||
+            records.orEmpty().any {
+                when (it) {
+                    is SensorRecord.Session -> it.kind == kind && it.recorded != null
+                    is SensorRecord.Day -> it.touched.any { one -> one.kind == kind && one.recorded } || it.running.any { one -> one.kind == kind && one.recorded }
+                }
+            }
+
+    /**
+     * Over the uses of [kind] on the page for which Android's record has one app: how many they are, and in how many of them the log's own list, made
+     * without that record, had it too. It goes by the cards alone, never by what a call touched.
+     */
+    fun agree(now: SensorSnapshot, kind: SensorKind): Say? {
+        val one = now.uses.filter { it.kind == kind && it.recorded?.answer == Recorded.Answer.ONE && it.inferred.basis == Basis.EVENTS }
+        if (one.isEmpty()) return null
+        return Say(R.string.sensor_recorded_agree, Told.Number(one.size), Told.Number(one.count { use -> use.inferred.candidates.any { it.app in use.recorded?.apps.orEmpty() } }))
+    }
+
     /** The uses of [kind] that [now] tells of, by the day each lies in, the newest first; with one of [only] in their list, where that is asked for. */
     fun days(now: SensorSnapshot, kind: SensorKind, only: Set<String>?, phone: Phone): List<DayCards> =
-        now.uses.filter { it.kind == kind && it.inferred.has(only) }.asReversed().map { use ->
+        now.uses.filter { it.kind == kind && has(it, only) }.asReversed().map { use ->
             // The day it ended in, or today; of one with no end that is told, the day it began in.
             val day = phone.dayOf((if (use.running) null else use.end ?: use.start)?.wall ?: phone.now)
             day to card(use, day, phone)
@@ -134,7 +167,7 @@ internal object SensorUses {
 
     /** Those of [kind] with no time. */
     fun beside(now: SensorSnapshot, kind: SensorKind, only: Set<String>?, phone: Phone): List<Beside> =
-        now.beside.filter { it.kind == kind && it.inferred.has(only) }.map { Beside(emptyList(), timeless(kind, it.inferred, phone, ofDay = false)) }
+        now.beside.filter { it.kind == kind && it.inferred.has(only) }.map { Beside(emptyList(), timeless(kind, it.inferred, it.recorded, phone, ofDay = false)) }
 
     private fun card(use: SeenUse, day: Long, phone: Phone): Card {
         val (start, end) = use.start to use.end
@@ -167,8 +200,41 @@ internal object SensorUses {
             source(use.source),
         )
         val front = use.camera != null && phone.cameras[use.camera] == Facing.FRONT && start?.locked == true
-        return Card(use.number, dayAlone(day, phone).takeIf { heading.words !in SAYS_ITS_DAY }, heading, lines, listed(use.kind, use.inferred, phone, front, moment(start?.by, use.pieces == 1), forgotten = start == null))
+        val record = recorded(use.kind, use.recorded, use.recordWaits, use.inferred, phone)
+        // Of one that lost an edge to a call the app that Android's record has stands alone.
+        val alone = use.recorded?.answer == Recorded.Answer.ONE && (start == null || end == null && !use.running)
+        val apps = if (alone) NONE else listed(use.kind, use.inferred, phone, front, moment(start?.by, use.pieces == 1), forgotten = start == null, named = record?.apps.orEmpty().isNotEmpty())
+        return Card(use.number, dayAlone(day, phone).takeIf { heading.words !in SAYS_ITS_DAY }, heading, lines, record, apps)
     }
+
+    /** No list at all. */
+    private val NONE = Apps(emptyList(), emptyList(), emptyList(), emptyList(), emptyList(), asOf = null)
+
+    private fun one(kind: SensorKind) = if (kind == SensorKind.MICROPHONE) R.string.sensor_recorded_one_microphone else R.string.sensor_recorded_one_camera
+
+    /** Android's record in words; null where it was not read. [inferred], the log's own list, which stands below and may lack the app. */
+    private fun recorded(kind: SensorKind, told: Recorded?, waits: Boolean, inferred: Inferred, phone: Phone): Named? {
+        val later = Say(R.string.sensor_recorded_later)
+        if (told == null) return if (waits) Named(listOf(later), emptyList()) else null
+        val microphone = kind == SensorKind.MICROPHONE
+        val words = when (told.answer) {
+            Recorded.Answer.ONE -> one(kind)
+            Recorded.Answer.PART -> R.string.sensor_recorded_part
+            Recorded.Answer.SEVERAL -> if (microphone) R.string.sensor_recorded_several_microphone else R.string.sensor_recorded_several_camera
+            Recorded.Answer.BESIDE -> if (microphone) R.string.sensor_recorded_beside_microphone else R.string.sensor_recorded_beside_camera
+            Recorded.Answer.SILENT -> R.string.sensor_recorded_silent
+            Recorded.Answer.UNSETTLED -> R.string.sensor_recorded_unsettled
+        }
+        val lacks = inferred.basis == Basis.EVENTS && told.apps.any { app -> inferred.candidates.none { it.app == app } }
+        return Named(
+            listOfNotNull(Say(words), later.takeIf { waits }), told.apps.map { app(Candidate(it, emptySet(), granted = true), kind, phone) },
+            shared(told.apps, phone) + listOfNotNull(Say(if (told.apps.size == 1) R.string.sensor_recorded_not_listed else R.string.sensor_recorded_not_all_listed).takeIf { lacks }),
+        )
+    }
+
+    /** That it can also have been one of those that share the identity of [apps]: Android books what names no app under the first of them. */
+    private fun shared(apps: List<String>, phone: Phone): List<Say> =
+        (apps.flatMap { phone.apps[it]?.shares.orEmpty() } - apps.toSet()).distinct().sorted().map { Say(R.string.sensor_recorded_shared, Told.Package(it)) }
 
     /**
      * Of which moment what the apps did is: the lists of a use's pieces are one, so an app that came on the screen at the last of them is
@@ -204,7 +270,8 @@ internal object SensorUses {
             val front = use.camera != null && phone.cameras[use.camera] == Facing.FRONT && start.locked == true
             // The log does not say of how many pieces a use is.
             val moment = moment(start.by, onePiece = false)
-            Card(i.toLong(), Told.Date(day).takeIf { start.by == Edge.LOG }, heading, lines, listed(kind, use.inferred, phone, front, moment, forgotten = false))
+            val record = recorded(kind, use.recorded?.let { Recorded(Recorded.Answer.ONE, listOf(it)) }, waits = false, use.inferred, phone)
+            Card(i.toLong(), Told.Date(day).takeIf { start.by == Edge.LOG }, heading, lines, record, listed(kind, use.inferred, phone, front, moment, forgotten = false, named = record != null))
         }
 
     /** What a kept day's record says of [kind] beside the uses with times. */
@@ -222,28 +289,30 @@ internal object SensorUses {
                         told(R.string.sensor_day_outside, it.outsideMinutes), told(R.string.sensor_day_maybe, it.maybeMinutes),
                         told(R.string.sensor_day_silent, it.silencedMinutes),
                     ),
-                    timeless(kind, it.inferred, phone, ofDay = true),
+                    timeless(kind, it.inferred, it.recorded, phone, ofDay = true),
                 )
             },
-            day.running.filter { it.kind == kind && it.inferred.has(only) }.map { Beside(emptyList(), timeless(kind, it.inferred, phone, ofDay = true)) },
+            day.running.filter { it.kind == kind && it.inferred.has(only) }.map { Beside(emptyList(), timeless(kind, it.inferred, it.recorded, phone, ofDay = true)) },
             Say.many(R.plurals.sensor_day_left_out, day.leftOut).takeIf { day.leftOut > 0 },
         )
     }
 
     /**
      * The apps of uses that have no time, of which only what the phone was set to is kept: **the one place that decides which of them a
-     * page lists.** Every app that was a candidate is; whether that stays so, or only the likeliest of those that were active and the
-     * three kinds are, is the maintainer's to say (ADR 0060, amended on 2026-12-25, "What stays open").
+     * page lists.** Every app that was a candidate is; but where Android's own record has one ([recorded]) that app stands alone (the maintainer,
+     * 2026-12-26).
      */
-    private fun timeless(kind: SensorKind, inferred: Inferred, phone: Phone, ofDay: Boolean): Apps =
-        listed(kind, inferred, phone, front = false, moment = null, forgotten = true, ofDay = ofDay)
+    private fun timeless(kind: SensorKind, inferred: Inferred, recorded: Boolean, phone: Phone, ofDay: Boolean): Apps =
+        if (recorded) Apps(listOf(Say(one(kind))), inferred.candidates.map { app(it, kind, phone) }, emptyList(), emptyList(), shared(inferred.candidates.map { it.app }, phone), asOf = null)
+        else listed(kind, inferred, phone, front = false, moment = null, forgotten = true, ofDay = ofDay)
 
     /**
      * The two groups of [inferred]. [front]: a front camera that began with the phone locked; [moment]: the words for when the apps did what
-     * is told of them; [forgotten]: what they did as it began is not told, since that was in a call.
+     * is told of them; [forgotten]: what they did as it began is not told, since that was in a call; [named]: Android's record stands above it with an
+     * app, so that it says only what it is, and no more who it may have been.
      */
     private fun listed(
-        kind: SensorKind, inferred: Inferred, phone: Phone, front: Boolean, @StringRes moment: Int?, forgotten: Boolean, ofDay: Boolean = false,
+        kind: SensorKind, inferred: Inferred, phone: Phone, front: Boolean, @StringRes moment: Int?, forgotten: Boolean, ofDay: Boolean = false, named: Boolean = false,
     ): Apps {
         val why = when (inferred.basis) {
             Basis.EVENTS -> null
@@ -252,13 +321,14 @@ internal object SensorUses {
             Basis.LOCKED -> R.string.sensor_before_unlock
             Basis.REFUSED, Basis.NOT_TOLD -> R.string.sensor_not_learned
         }
-        val android = Say(R.string.sensor_face_unlock).takeIf { front }
+        val android = Say(R.string.sensor_face_unlock).takeIf { front && !named }
         if (why != null) return Apps(listOf(Say(why)), emptyList(), emptyList(), emptyList(), listOfNotNull(android), asOf = null)
         val microphone = kind == SensorKind.MICROPHONE
         val (any, active) = inferred.candidates.partition(::atAnyTime)
         // Of those that can at any time none comes first: in the order of their names, which ranks nothing.
-        val named = any.sortedWith(compareBy({ (phone.apps[it.app]?.label ?: it.app).lowercase() }, { it.app }))
+        val inOrder = any.sortedWith(compareBy({ (phone.apps[it.app]?.label ?: it.app).lowercase() }, { it.app }))
         val before = when {
+            named -> listOf(if (active.isEmpty()) R.string.sensor_own_list_none else R.string.sensor_own_list)
             // Where what they did is not kept, one of the others may have been active too.
             active.isEmpty() -> if (forgotten && any.isNotEmpty()) emptyList() else listOf(R.string.sensor_none_active)
             active.none { it.granted } -> listOf(if (microphone) R.string.sensor_none_may_microphone else R.string.sensor_none_may_camera)
@@ -270,7 +340,7 @@ internal object SensorUses {
             else -> listOfNotNull(
                 when {
                     ofDay -> if (microphone) R.string.sensor_any_time_day_microphone else R.string.sensor_any_time_day_camera
-                    active.isEmpty() -> if (microphone) R.string.sensor_any_time_alone_microphone else R.string.sensor_any_time_alone_camera
+                    active.isEmpty() || named -> if (microphone) R.string.sensor_any_time_alone_microphone else R.string.sensor_any_time_alone_camera
                     else -> if (microphone) R.string.sensor_any_time_microphone else R.string.sensor_any_time_camera
                 },
                 R.string.sensor_any_time_permission.takeIf { any.any { !it.granted } },
@@ -279,9 +349,9 @@ internal object SensorUses {
             )
         }
         return Apps(
-            before.map { Say(it) }, active.map { app(it, kind, phone) }, between.map { Say(it) }, named.map { app(it, kind, phone) },
+            before.map { Say(it) }, active.map { app(it, kind, phone) }, between.map { Say(it) }, inOrder.map { app(it, kind, phone) },
             listOfNotNull(
-                android, Say(R.string.sensor_or_android).takeIf { forgotten && active.isEmpty() && any.isNotEmpty() },
+                android, Say(R.string.sensor_or_android).takeIf { !named && forgotten && active.isEmpty() && any.isNotEmpty() },
                 Say.many(R.plurals.sensor_more_apps, inferred.more).takeIf { inferred.more > 0 },
             ),
             asOf = moment?.takeIf { active.any { it.reasons.isNotEmpty() } }?.let { Say(it) },

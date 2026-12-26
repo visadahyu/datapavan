@@ -11,6 +11,7 @@ import org.visadahyu.datapavan.network.log.LogClock
  * - **A recording** is one client of Android's list of recordings, from the list's first holding it to its leaving, with
  *   each change of its silence. **A camera** is in use from its "unavailable" to its next "available".
  * - **Which app** is asked once for each ([Question]), at its start: the app that records is the same throughout.
+ * - **Whose it was, by Android's own record,** with the optional mode on ([Namings]): beside that list, never in it.
  * - **For "Now"** ([snapshot]): the uses of the last day, a call's among them, at most [MAX_SESSIONS] ([HeldUse], [HeldUses]).
  *   Pieces that follow each other at once are one use, joined by the history's own functions as they stand ([chains]), then for
  *   good as the history settles them ([handOver]); under the profile likewise, though nothing is handed over there. An edge is a
@@ -34,6 +35,8 @@ internal class SensorLog(
     toldEveryMode: Boolean = true,
     private val history: SensorHistory = SensorHistory(clock),
     private val pieces: Pieces? = null,
+    /** Names the apps from Android's own record, with the optional mode on. */
+    private val namings: Namings = Namings(sdk = 0, user = 0),
 ) {
     /** One client of Android's list of recordings, which names no app (`AudioRecordingConfiguration`). */
     data class Recording(val audioSession: Int, val source: Int, val silenced: Boolean)
@@ -45,6 +48,9 @@ internal class SensorLog(
 
         /** What "Now" holds of it, and of those it goes on from; null where it is not recorded. */
         var held: HeldUse? = null
+
+        /** What Android's record tells of it; null with the mode off as it began. */
+        var naming: Naming? = null
 
         /** The piece of it that runs, where one hears it ([Pieces]). */
         var piece: Session? = null
@@ -288,6 +294,8 @@ internal class SensorLog(
         called = one
         // What lies just before it, or since the ring that became it, is the call's too.
         val from = ringsSince(now.elapsed) ?: now.elapsed
+        one.from = from
+        namings.call(one)
         together.callBegan(now.elapsed - from + NEAR_CALL_MS)
         for (use in uses.values + over) use.held?.let {
             if (near(it.lastBegan, from)) it.begunBeside(one)
@@ -352,6 +360,7 @@ internal class SensorLog(
                 start(key, Use(SensorKind.MICROPHONE, recording.source, recording.audioSession, null, recording.silenced), now, named, already)
             } else if (use.silenced != recording.silenced) {
                 use.silenced = recording.silenced
+                use.naming?.let { namings.silence(it, now.elapsed, recording.silenced) }
                 use.piece?.stretches?.silence(now.wall, recording.silenced)
                 changes++
             }
@@ -490,6 +499,7 @@ internal class SensorLog(
         since = at.elapsed
         turns = Long.MAX_VALUE
         view.clear()
+        namings.clear()
         pieces?.cleared()
         over.clear()
         number = 0
@@ -588,6 +598,7 @@ internal class SensorLog(
         val length = now.elapsed - last.elapsed
         followCall(now)
         runOn(last.elapsed, now.elapsed)
+        if (namings.settle(now)) answered()
         val early = if (apart) call.overBy(now.elapsed) else null
         if (early == null) {
             whileOff(length)
@@ -662,6 +673,7 @@ internal class SensorLog(
             offCalls.clear()
             if (off?.until == null) offGone = true else offForgotten()
         }
+        namings.forget(now.wall - now.elapsed, gone)
         if (any) together.forgetCall()
         called?.takeIf(gone)?.let {
             it.forget()
@@ -722,7 +734,7 @@ internal class SensorLog(
     private fun runsOn(use: Use, over: Long) {
         val before = use.before
         val asked = use.asked ?: return
-        history.running(over, use.kind) { Names(before?.apps ?: Names()).add(asked.kept).inferred() }
+        history.running(over, use.kind, use.held?.recordedAlone(use.beganInCall)) { Names(before?.apps ?: Names()).add(asked.kept).inferred() }
     }
 
     private fun addToDay(length: Long) {
@@ -769,7 +781,8 @@ internal class SensorLog(
         use.asked = asked
         begin(use, at, by)
         val beside = callAt(at.elapsed, Candidates.RECENT_MS)
-        use.held = HeldUse(use.number, use.kind, use.source, use.camera, at, by, beside, asked).also {
+        use.naming = if (named.record) namings.began(use.kind, use.source, use.number, at, use.silenced, since) else null
+        use.held = HeldUse(use.number, use.kind, use.source, use.camera, at, by, beside, asked, use.naming).also {
             if (beside != null && beside.up(at.elapsed)) it.runs(beside, call.now)
         }
         open(use, at, by)
@@ -820,6 +833,10 @@ internal class SensorLog(
         mine.end.at = at
         mine.end.by = by
         mine.end.call = callAt(at.elapsed)
+        use.naming?.let {
+            it.endedInCall = mine.end.call != null
+            namings.ended(it, at.elapsed)
+        }
         changes++
         use.ended = at
         use.endedBy = by
@@ -978,6 +995,7 @@ internal class SensorLog(
                 use.kind, use.source, use.camera, (if (times != null) whole.away else whole.apps).inferred(), silence, times,
                 whole.startInCall, use.endInCall, use.days.last().day,
                 if (times == null) whole.days else emptyList(), if (times == null) whole.inCalls else emptyList(),
+                use.held?.recordedAlone(edge = times == null),
             ),
         )
     }
@@ -1068,6 +1086,18 @@ internal class SensorLog(
 
     /** Up to when a reading must tell for the next question to be answered; null when none waits for one. */
     fun nextQuestion(): Long? = asked().flatMap { it.waits() }.minOrNull()?.plus(Candidates.SETTLE_MS)
+
+    /** What is to be asked of Android's record now, and when the log is to be woken for it though nothing happens ([Namings]). */
+    fun recordAsks(): List<Namings.Ask> = namings.asks()
+
+    fun recordNext(): Long? = namings.next()
+
+    /** What came of [ask], by [at]. */
+    fun recorded(at: Moment, ask: Namings.Ask, read: RecordRead) {
+        val now = event(at)
+        namings.answered(ask, read, now.elapsed)
+        if (read == RecordRead.Off) answered()
+    }
 
     /** The oldest moment a question still waits for, which the timeline keeps the apps of. */
     fun oldestQuestion(): Long? = asked().flatMap { it.open() }.minOrNull()

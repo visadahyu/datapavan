@@ -34,8 +34,11 @@ internal class SensorWatch(
     private val outside: (more: Boolean) -> Unit = {},
 ) : EventsFollower, SensorEvents {
     /** Guards itself, [history], [pieces] and what follows it here; Android is asked outside it. */
-    private val log = SensorLog(clock, phone.toldEveryMode, history, pieces)
+    private val log = SensorLog(clock, phone.toldEveryMode, history, pieces, Namings(phone.sdk, phone.user))
     private var running = false
+
+    /** When the log is to be woken for what Android's record tells, by the time since the phone started, where that is asked of the phone already. */
+    private var woken: Long? = null
 
     /** Up to when the usage events were last read, or Android said that they cannot be. */
     private var readUntil = Long.MIN_VALUE
@@ -117,6 +120,35 @@ internal class SensorWatch(
             log.nextQuestion()
         }
         if (next != null) tracker?.wantedFor(next)
+        askRecord()
+    }
+
+    /**
+     * Asks Android's record what the log needs of it now, on the phone's own thread for it, and has the log woken when an answer falls due: each once,
+     * and nothing where the mode is off.
+     */
+    private fun askRecord() {
+        val at = phone.times().elapsed
+        val (asks, wake) = synchronized(log) {
+            if (!running) return
+            val next = log.recordNext()
+            val wake = next?.takeIf { woken.let { set -> set == null || it < set } }
+            if (wake != null) woken = wake
+            log.recordAsks() to wake
+        }
+        for (ask in asks) phone.record(ask.kind) { read ->
+            val now = phone.times()
+            synchronized(log) { if (running) log.recorded(now, ask, read) }
+            askRecord()
+        }
+        if (wake != null) phone.later((wake - at).coerceAtLeast(0) + 1) {
+            val now = phone.times()
+            synchronized(log) {
+                woken = null
+                if (running) log.event(now)
+            }
+            askRecord()
+        }
     }
 
     override fun recordings(listed: List<SensorLog.Recording>, already: Boolean) = told { at, named -> log.recordings(at, listed, named, already) }

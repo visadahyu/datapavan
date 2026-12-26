@@ -85,6 +85,7 @@ class SensorHistoryTest {
     private fun day(steps: List<Step>): Written {
         val phone = SensorBench(start = at("2026-12-22T00:20:00"), interactive = false)
         phone.service(FIXTURE, microphone)
+        follow = if (recordOn) BenchRecord(phone) { if (it == 90) DIALER else "app$it" } else null
         val file = Written(phone)
         for (step in steps.sortedBy { it.at }) {
             file.until(step.at)
@@ -99,8 +100,13 @@ class SensorHistoryTest {
 
     private fun SensorBench.recording(session: Int, now: SensorLog.Recording?) {
         if (now == null) listed.remove(session) else listed[session] = now
+        follow?.heard(listed.values.toList())
         recordings(*listed.values.toTypedArray())
     }
+
+    /** Whether the optional mode is on in [day], and Android's record beside it, of an app for each audio session. */
+    private var recordOn = false
+    private var follow: BenchRecord? = null
 
     private fun recorder(from: Long, to: Long, session: Int = 17, source: Int = SensorBench.MIC) = listOf(
         Step(from) { recording(session, sound(session, source)) },
@@ -1211,5 +1217,62 @@ class SensorHistoryTest {
         phone.recordings()
         file.until(at("2026-12-23T01:00:00"))
         assertEquals("the part of today alone", listOf(at("2026-12-23T00:00:00")), file.sensors.map { (it as SensorRecord.Session).start.wall })
+    }
+
+    /**
+     * With the optional mode on: a use that has its times has the app Android's record had for all of it, and one that a call touched has that app
+     * alone, in place of every app that was active then; the file is the same to the byte with the call at four times of the day, names in it.
+     */
+    @Test
+    fun aNameFromAndroidsRecordTellsOfNoCall() {
+        recordOn = true
+        val length = 600_000L
+        val (dawn, night) = at("2026-12-22T00:30:00") to at("2026-12-22T23:30:00")
+        fun timed(app: String?): (Written) -> Unit = { file -> assertEquals(listOf(app), file.sensors.filterIsInstance<SensorRecord.Session>().map { it.recorded }) }
+        fun touched(vararg apps: Pair<List<String>, Boolean>): (Written) -> Unit = { file ->
+            val day = checkNotNull(file.day("2026-12-22"))
+            assertEquals(apps.toList(), day.touched.map { one -> one.inferred.candidates.map { it.app } to one.recorded })
+            assertTrue("of none that it was active", day.touched.flatMap { it.inferred.candidates }.all { Reason.AT_ANY_TIME.containsAll(it.reasons) })
+        }
+        val ways = listOf<Triple<String, (Written) -> Unit, (Long) -> List<Step>>>(
+            Triple("one recording, all day", timed("app17")) { c -> call(c) + recorder(dawn, night) },
+            // A piece that the call silenced has no app, so the whole of them is not settled.
+            Triple("a recorder in pieces, all day", timed(null)) { c -> call(c) + pieces(dawn, night, 300_000) },
+            Triple("begins before it, ends in it", touched(listOf("app17") to true)) { c -> call(c) + recorder(c - hour / 2, c + 60_000) },
+            Triple("begins in it, ends hours after", touched(listOf("app17") to true)) { c -> call(c) + recorder(c + 60_000, c + length + 2 * hour) },
+            Triple("begins in it, ends within its hour", touched(listOf("app17") to true)) { c -> call(c) + recorder(c + 60_000, c + length + hour / 2) },
+            Triple("two apps, one after the other", touched(listOf("app17") to true, listOf("app21") to true)) { c ->
+                call(c) + recorder(c - hour / 2, c + 60_000) + recorder(c + 300_000, c + 2 * hour, session = 21)
+            },
+            Triple("wholly within it", touched()) { c -> call(c) + recorder(c + 60_000, c + 120_000) },
+        )
+        for ((way, told, steps) in ways) {
+            val files = calls.map { c -> day(steps(c)).also { listed.clear() } }
+            for ((file, c) in files.zip(calls)) assertEquals("$way, at $c", files.first().rows, file.rows)
+            told(files.first())
+        }
+    }
+
+    /** Only one app alone is a name; and one more use with none makes the list what it is without the record. */
+    @Test
+    fun onlyOneAppAloneIsAName() {
+        recordOn = true
+        val noon = at("2026-12-22T12:00:00")
+        fun names(vararg steps: List<Step>) = day(steps.flatMap { it }).also { listed.clear() }.sensors.filterIsInstance<SensorRecord.Session>().map { it.recorded }
+        assertEquals("app17", names(recorder(noon, noon + hour)).single())
+        assertEquals("one of two at once", listOf(null, null), names(recorder(noon, noon + hour), recorder(noon + 300, noon + hour, session = 18, source = SensorBench.CAMCORDER)))
+        val file = day(call(noon) + recorder(noon - hour, noon + 60_000) + Step(noon - 2 * hour) { follow?.let { namedNow = namedNow.copy(record = false) } }).also { listed.clear() }
+        val touched = checkNotNull(file.day("2026-12-22")).touched.single()
+        assertEquals("with the mode off then", listOf(FIXTURE) to false, touched.inferred.candidates.map { it.app } to touched.recorded)
+    }
+
+    /** What still ran as the day ended has its name, once the record gave it one. */
+    @Test
+    fun whatRunsOnHasItsName() {
+        recordOn = true
+        val file = day(recorder(at("2026-12-22T23:00:00"), at("2026-12-23T00:30:00")))
+        listed.clear()
+        val running = checkNotNull(file.day("2026-12-22")).running.single()
+        assertEquals(listOf("app17") to true, running.inferred.candidates.map { it.app } to running.recorded)
     }
 }

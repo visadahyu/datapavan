@@ -1334,6 +1334,9 @@ class NowUsesTest {
             override fun watch(events: SensorEvents) = Unit
             override fun unwatch() = Unit
             override fun later(ms: Long, work: () -> Unit) = Unit
+            override val sdk = 34
+            override val user = 0
+            override fun record(kind: SensorKind, then: (RecordRead) -> Unit) = Unit.also { asked += "record" }
         }
         val watch = SensorWatch(phone, object : LogClock {
             override fun now() = 10L
@@ -1385,7 +1388,7 @@ class NowUsesTest {
     }
 
     /** Every long number the log holds in memory, by the way to it; what the sealed history holds is its own. */
-    private fun times(watch: SensorWatch): Map<String, Long> {
+    internal fun times(watch: SensorWatch): Map<String, Long> {
         val found = LinkedHashMap<String, Long>()
         walk(watch) { path, value -> if (value is Long) found[path] = value }
         return found

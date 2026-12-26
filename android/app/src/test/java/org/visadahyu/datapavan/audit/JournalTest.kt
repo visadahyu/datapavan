@@ -85,4 +85,20 @@ class JournalTest {
         assertEquals(Journal(), JournalCodec.decode("datapavan-journal 99\n"))
         assertEquals(Journal(), JournalCodec.decode(""))
     }
+
+    /** On Android 17 the journal does not let it seem that USB debugging, once turned off or left on, is known to be off now. */
+    @Test
+    fun `on Android 17 the journal says that USB debugging is not told`() {
+        fun entry(before: ItemState, after: ItemState, outcome: Outcome) = JournalEntry(1, 2, PlanReason.USB_DEBUGGING, null, listOf(Screen.DEVELOPER_OPTIONS), before, after, outcome)
+        val off = entry(ItemState(usbDebugging = true), ItemState(), Outcome.CHANGED)
+        val kept = entry(ItemState(usbDebugging = true), ItemState(usbDebugging = true), Outcome.KEPT)
+        val wireless = entry(ItemState(wirelessDebugging = true), ItemState(), Outcome.CHANGED)
+        for (sdk in 29..36) for (one in listOf(off, kept, wireless)) assertFalse("$sdk", Journal.debuggingUntold(one, ItemState(), sdk))
+        for (sdk in 37..38) {
+            assertTrue(Journal.debuggingUntold(off, ItemState(), sdk))
+            assertTrue(Journal.debuggingUntold(kept, ItemState(), sdk))
+            assertFalse("another setting", Journal.debuggingUntold(wireless, ItemState(), sdk))
+            assertFalse("a 1 is believed", Journal.debuggingUntold(off, ItemState(usbDebugging = true), sdk))
+        }
+    }
 }

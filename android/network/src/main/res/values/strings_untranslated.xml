@@ -322,6 +322,38 @@
     <string name="sensor_limit_face_unlock">On some phones, face unlock and the torch use a camera.</string>
     <string name="sensor_limit_installed_later">\"Installed later\" is what Android says now. An app copied from another phone was installed later too. An app that came with the phone still says so after an update.</string>
     <string name="sensor_limit_vpn">Datapavan sees nothing while its VPN is off or another VPN is on.</string>
+    <!--
+        With the optional mode on (ADR 0060, decision 4): what Android's own record tells of a use, before the list above, which is made without it. An
+        app's line follows a sentence that ends in a colon. "Datapavan cannot tell which app it was" goes only from a use that has an app here.
+    -->
+    <!-- Of the microphone always so, though the use had no silence: a call silences a recorder, and words of their own for that would tell of it. -->
+    <string name="sensor_recorded_one_microphone">As Android recorded it, it was this app for all of this use that had sound:</string>
+    <string name="sensor_recorded_one_camera">As Android recorded it, it was this app:</string>
+    <string name="sensor_recorded_part">As Android recorded it, it was this app for a part of this use. For the rest, its record does not settle it.</string>
+    <string name="sensor_recorded_several_microphone">Android\'s record does not settle which app it was. It has these apps using the microphone at about that time:</string>
+    <string name="sensor_recorded_several_camera">Android\'s record does not settle which app it was. It has these apps using a camera at about that time:</string>
+    <string name="sensor_recorded_beside_microphone">Android recorded this app using the microphone at that time. Another recording ran too, and the record does not say which one was this app\'s.</string>
+    <string name="sensor_recorded_beside_camera">Android recorded this app using a camera at that time. Another camera was in use too, and the record does not say which one was this app\'s.</string>
+    <string name="sensor_recorded_silent">Android gave this recording silence, so its record cannot tell whose it was.</string>
+    <string name="sensor_recorded_unsettled">Android\'s record does not settle which app it was.</string>
+    <string name="sensor_recorded_later">Android\'s record may name the app once this use is over.</string>
+    <!-- %1$s: a package's name. As last_shared in the audit. -->
+    <string name="sensor_recorded_shared">It can also be another app of the same maker that shares its identity: %1$s.</string>
+    <string name="sensor_recorded_not_listed">Datapavan\'s own list, below, does not have this app.</string>
+    <string name="sensor_recorded_not_all_listed">Datapavan\'s own list, below, does not have all of these apps.</string>
+    <string name="sensor_own_list">Datapavan\'s own list, made without that record. These apps were active then:</string>
+    <string name="sensor_own_list_none">Datapavan\'s own list, made without that record, has no app that was active then.</string>
+    <!-- At the top of the page, in place of sensor_which_app and sensor_android_list. -->
+    <string name="sensor_recorded_which">Where Android\'s record leaves only one app possible, that app stands first. Under it is Datapavan\'s own list, made without the record.</string>
+    <string name="sensor_recorded_android_list">Android\'s own list of the past 24 hours may name the app too. It leaves out the phone\'s own apps until you choose to show system apps in its menu. A use that Android kept silent may be missing too.</string>
+    <!-- With the mode off. The quoted name is record_page_title's, a page of the audit's settings. -->
+    <string name="sensor_recorded_offer">Android\'s record can often name the app. Datapavan can read it after one step with a computer: see \"Android\'s record of last use\" in Datapavan\'s settings.</string>
+    <!-- Each a number of uses on this page. -->
+    <string name="sensor_recorded_agree">Uses here with one app that Android recorded: %1$s. Uses where Datapavan\'s own list had that app too: %2$s.</string>
+    <string name="sensor_limit_recorded_through">Android\'s record names the app that recorded. An app can let another app record for it, such as an assistant.</string>
+    <string name="sensor_limit_recorded_added">An app can make another one use the microphone at the same moment, so that more than one stands there.</string>
+    <string name="sensor_limit_recorded_system">Parts of Android itself are not in its record. If one of them recorded close to an app\'s own use, that app can stand there for it.</string>
+    <string name="sensor_limit_recorded_makers">Datapavan has tried this on Google\'s own versions of Android. On phones of other makers, from Android 12 on, it has not been tried.</string>
 
     <!--
         BH4 (DESIGN §13.3), in "Now": what went outside the VPN, as Android counted it. Held to ADR 0025's words. Never that nothing

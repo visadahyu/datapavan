@@ -411,6 +411,8 @@ lab_gates() {
     # check of a run, each of its expectations broken once, and its scripts' syntax.
     python3 -I "$ROOT/lab/sensor-log/check_ops.py" --self-test
     bash -n "$ROOT/lab/sensor-log/build-ops.sh"
+    # BH3's build: whose each use was, as the product's log tells it (run.sh --record), each expectation broken once.
+    python3 -I "$ROOT/lab/sensor-log/check_record.py" --self-test
     # What a question to Android costs its system process (lab/owner-descriptors): the measurement on a made-up phone,
     # each of its expectations broken once.
     python3 -I "$ROOT/lab/owner-descriptors/test_measure.py"
@@ -677,6 +679,9 @@ android_gates() {
     echo "== Android: receivers registered at run time take only protected system broadcasts (scripts/check-receivers.py)"
     python3 -I "$ROOT/scripts/check-receivers.py"
     python3 -I "$ROOT/scripts/check-receivers.py" --self-test
+    echo "== Android: the record of each app's last use is read in one place, one operation a call (scripts/check-record.py)"
+    python3 -I "$ROOT/scripts/check-record.py"
+    python3 -I "$ROOT/scripts/check-record.py" --self-test
     echo "== Android: the clipboard is written in one place (shared/.../safety/SensitiveCopy.kt)"
     local copies clipboards safety="android/shared/src/main/java/org/visadahyu/datapavan/safety"
     local excluded=(--exclude-dir=build --exclude-dir=build-advanced --exclude-dir=.gradle --exclude-dir=.gradle-advanced)
@@ -713,8 +718,13 @@ android_gates() {
     echo "== Android: the network part's colours are the audit app's (network/.../ui/Theme.kt)"
     diff <(grep -o 'Color(0x[0-9A-F]*)' "$ROOT/android/app/src/main/java/org/visadahyu/datapavan/ui/Theme.kt") \
         <(grep -o 'Color(0x[0-9A-F]*)' "$ROOT/android/network/src/main/java/org/visadahyu/datapavan/network/ui/Theme.kt")
-    echo "== Android: lint, unit tests, APK and bundle builds of Basic, its allowlist, native-library check"
+    # Basic for Google Play shares Basic's build directory, so it goes first and Basic's own build writes over it. Until
+    # BH3 no gate built it before the release's own build (ADR 0060: it never reads the record of use).
+    echo "== Android: Basic for Google Play: its allowlist, and nothing in its APK that reads the record of use (ADR 0060)"
     cd "$ROOT/android"
+    ./gradlew --no-daemon --stacktrace -Pdatapavan.edition=play :app:verifyApkRelease
+    python3 -I "$ROOT/scripts/check-record.py" --absent "$ROOT/android/app/build/outputs/apk/release/app-release-unsigned.apk"
+    echo "== Android: lint, unit tests, APK and bundle builds of Basic, its allowlist, native-library check"
     ./gradlew --no-daemon --stacktrace \
         lintDebug lintRelease testDebugUnitTest \
         assembleDebug assembleRelease bundleRelease \
@@ -728,6 +738,10 @@ android_gates() {
         :app:verifyApkDebug :app:verifyApkRelease
     echo "== Android: neither edition's release APK defines or uses a permission of its own (ADR 0049)"
     python3 -I "$ROOT/scripts/check-receivers.py" --apk \
+        "$ROOT/android/app/build/outputs/apk/release/app-release-unsigned.apk" \
+        "$ROOT/android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk"
+    echo "== Android: the record of each app's last use is read by one call of each kind in both release APKs (ADR 0060)"
+    python3 -I "$ROOT/scripts/check-record.py" --apk \
         "$ROOT/android/app/build/outputs/apk/release/app-release-unsigned.apk" \
         "$ROOT/android/app/build-advanced/outputs/apk/release/app-release-unsigned.apk"
     echo "== Android: no release APK or bundle is profileable (W9 part 4, the network part's memory)"

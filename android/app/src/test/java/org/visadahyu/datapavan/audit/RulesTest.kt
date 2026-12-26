@@ -329,7 +329,8 @@ class RulesTest {
         val software = Integrity(0, deviceLocked = true, verifiedBoot = 0, osPatchLevel = 202_608, trust = AttestationTrust.SOFTWARE_ROOT)
         val android12 = DeviceFacts(false, false, emptyList(), vpnActive = false, integrity = software, sdk = 31)
         assertEquals(listOf(FindingKind.ATTESTATION_SOFTWARE_ANDROID_12), Rules.forDevice(android12, nowYearMonth = 202_610))
-        assertEquals(listOf(FindingKind.ATTESTATION_SOFTWARE_ANDROID_12), Rules.forDevice(android12.copy(sdk = 37), nowYearMonth = 202_610))
+        // Android 17 also does not tell whether USB debugging is on, which is said beside it.
+        assertEquals(listOf(FindingKind.ATTESTATION_SOFTWARE_ANDROID_12, FindingKind.DEBUGGING_UNTOLD), Rules.forDevice(android12.copy(sdk = 37), nowYearMonth = 202_610).sortedBy { it.ordinal })
         // Declared or not: AOSP's own keystores declare the feature on virtual machines (Redroid, Waydroid), and
         // a system with root reaches medium already.
         assertEquals(listOf(FindingKind.ATTESTATION_SOFTWARE_ANDROID_12), Rules.forDevice(android12.copy(hardwareKeystore = true), nowYearMonth = 202_610))
@@ -570,5 +571,20 @@ class RulesTest {
         val on = device(usb = true).copy(developerOptions = true)
         assertEquals(listOf(FindingKind.USB_DEBUGGING, FindingKind.DEVELOPER_OPTIONS), Rules.forDevice(on, nowYearMonth = 202_610))
         assertEquals(listOf(FindingKind.USB_DEBUGGING), Rules.forDevice(device(usb = true), nowYearMonth = 202_610))
+    }
+
+    /** From Android 17 both settings read "off" for every app: then that they are not told is said, and a "1" is believed. */
+    @Test
+    fun `on Android 17 what reads as off is said not to be told`() {
+        assertEquals(Severity.INFO, FindingKind.DEBUGGING_UNTOLD.severity)
+        for (sdk in 29..36) assertEquals("$sdk", emptyList<FindingKind>(), Rules.forDevice(device().copy(sdk = sdk), nowYearMonth = 202_610).filter { "DEBUG" in it.name || "DEVELOPER" in it.name })
+        for (sdk in 37..38) {
+            fun told(usb: Boolean = false, options: Boolean = false, wireless: Boolean = false) =
+                Rules.forDevice(device(usb = usb).copy(sdk = sdk, developerOptions = options, wirelessDebugging = wireless), nowYearMonth = 202_610).filter { "DEBUG" in it.name || "DEVELOPER" in it.name }
+            assertEquals(listOf(FindingKind.DEBUGGING_UNTOLD), told())
+            assertEquals("wireless debugging is told there, and the two are not", listOf(FindingKind.WIRELESS_DEBUGGING, FindingKind.DEBUGGING_UNTOLD), told(wireless = true))
+            assertEquals(listOf(FindingKind.USB_DEBUGGING), told(usb = true))
+            assertEquals(listOf(FindingKind.DEVELOPER_OPTIONS), told(options = true))
+        }
     }
 }

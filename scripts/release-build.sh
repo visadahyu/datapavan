@@ -84,6 +84,9 @@ if grep -qi 'profileable' <<<"$manifest"; then
     exit 1
 fi
 
+# Nor does the Play edition ask for the record of each app's last use, or name the calls that read it (ADR 0060).
+python3 -I "$ROOT/scripts/check-record.py" --absent "$OUT/datapavan-basic-play-$play_version-unsigned.aab"
+
 echo "== The software bills of materials"
 python3 -I "$ROOT/scripts/sbom.py" "$OUT" \
     --classpath basic="$classpaths/basic.txt" --classpath advanced="$classpaths/advanced.txt" --classpath play="$classpaths/play.txt" \

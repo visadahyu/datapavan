@@ -508,6 +508,13 @@ class DeviceCollector(private val context: Context) {
         authorities = userCertificateAuthorities().size,
     )
 
+    /** The three settings of debugging as the phone tells them now ([Debugging.untold]), for the page on Android's record. */
+    fun debugging() = Debugging(
+        usb = global(Settings.Global.ADB_ENABLED) == "1",
+        options = global(Settings.Global.DEVELOPMENT_SETTINGS_ENABLED) == "1",
+        wireless = global(SETTING_ADB_WIFI) == "1",
+    )
+
     private fun global(key: String): String? = try {
         Settings.Global.getString(context.contentResolver, key)
     } catch (_: SecurityException) {

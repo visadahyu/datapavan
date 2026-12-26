@@ -12,7 +12,9 @@ import org.visadahyu.datapavan.network.sensors.Candidate
 import org.visadahyu.datapavan.network.sensors.Edge
 import org.visadahyu.datapavan.network.sensors.Inferred
 import org.visadahyu.datapavan.network.sensors.Moment
+import org.visadahyu.datapavan.network.sensors.Reading
 import org.visadahyu.datapavan.network.sensors.Reason
+import org.visadahyu.datapavan.network.sensors.RecordRead
 import org.visadahyu.datapavan.network.sensors.SensorKind
 import org.visadahyu.datapavan.network.sensors.SensorPhone
 import org.visadahyu.datapavan.network.sensors.SensorUse.Silence
@@ -25,6 +27,24 @@ import org.visadahyu.datapavan.network.sensors.SensorUse.Silence
 internal class AheadPhone(private val phone: SensorPhone) : SensorPhone by phone {
     @Volatile
     var ahead = 0L
+        set(value) {
+            steps = steps + (System.currentTimeMillis() to value - field)
+            field = value
+        }
+
+    /** When the clocks were set on, by Android's own, and by how much: Android's record knows nothing of it, so its times are set on alike. */
+    @Volatile
+    private var steps = emptyList<Pair<Long, Long>>()
+
+    private fun ahead(at: Long) = at + steps.sumOf { (since, by) -> if (since <= at) by else 0 }
+
+    override fun record(kind: SensorKind, then: (RecordRead) -> Unit) = phone.record(kind) { read ->
+        then(
+            if (read !is Reading) read else Reading(
+                read.accesses.map { it.copy(began = ahead(it.began), ended = ahead(it.ended)) }, read.wall(read.elapsed) + ahead, read.elapsed + ahead,
+            ),
+        )
+    }
 
     private fun Moment.ahead() = ahead.let { copy(wall = wall + it, elapsed = elapsed + it) }
 

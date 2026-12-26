@@ -107,14 +107,15 @@ grep -qi 'profileable' <<<"$manifest" && fail "the release APK is profileable"
 # The edition's allowlist (ADR 0045, decision 9), checked again on the signed APK, apart from the build's
 # own check (app/build.gradle.kts, basicPermissions and networkPermissions), so that a change to one is
 # caught by the other; and, by name, what the edition never requests (ADR 0045, decisions 1 and 3).
-# The two screen signals of ADR 0040 (decisions 1 and 4), in both editions since 2026-12-01 (ADR 0014).
+# The two screen signals of ADR 0040 (decisions 1 and 4), in both editions since 2026-12-01 (ADR 0014); the development permission
+# that only a computer's adb can give (ADR 0060, decision 4), and never DUMP, which another such grant would open.
 allowed="android.permission.QUERY_ALL_PACKAGES android.permission.PACKAGE_USAGE_STATS android.permission.ACCESS_NETWORK_STATE android.permission.HIDE_OVERLAY_WINDOWS"
-allowed="$allowed android.permission.DETECT_SCREEN_CAPTURE android.permission.DETECT_SCREEN_RECORDING"
+allowed="$allowed android.permission.DETECT_SCREEN_CAPTURE android.permission.DETECT_SCREEN_RECORDING android.permission.GET_APP_OPS_STATS"
 if [ "$EDITION" = basic ]; then
-    never="INTERNET"
+    never="INTERNET DUMP"
 else
     allowed="$allowed android.permission.INTERNET android.permission.CHANGE_NETWORK_STATE android.permission.POST_NOTIFICATIONS android.permission.ACCESS_LOCAL_NETWORK"
-    never="CAMERA RECORD_AUDIO ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACCESS_BACKGROUND_LOCATION READ_CONTACTS WRITE_CONTACTS GET_ACCOUNTS READ_SMS SEND_SMS RECEIVE_SMS RECEIVE_MMS RECEIVE_WAP_PUSH READ_CALL_LOG WRITE_CALL_LOG PROCESS_OUTGOING_CALLS"
+    never="CAMERA RECORD_AUDIO ACCESS_FINE_LOCATION ACCESS_COARSE_LOCATION ACCESS_BACKGROUND_LOCATION READ_CONTACTS WRITE_CONTACTS GET_ACCOUNTS READ_SMS SEND_SMS RECEIVE_SMS RECEIVE_MMS RECEIVE_WAP_PUSH READ_CALL_LOG WRITE_CALL_LOG PROCESS_OUTGOING_CALLS DUMP"
 fi
 permissions=$("$TOOLS/aapt2" dump permissions "$signed" | sed -n "s/^uses-permission: name='\([^']*\)'.*/\1/p")
 for permission in $never; do
