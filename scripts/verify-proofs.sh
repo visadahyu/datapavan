@@ -61,6 +61,22 @@ expect() {
     echo "ok: $1"
 }
 
+# A text under the page's part tagged $1 holds $2. What is said of this copy (record-own) and of the other edition
+# (record-other) is read apart, since the same sentence can stand under both.
+said_under() {
+    local texts=""
+    scroll_to_id_from_top "$1" || fail "the page has no part $1"
+    for _ in 1 2 3 4; do
+        texts=$(texts_under "$1") || texts=""
+        if grep -qF -- "$2" <<<"$texts"; then
+            echo "ok: $1: $2"
+            return 0
+        fi
+        drag_up
+    done
+    fail "under $1 the page does not say \"$2\": $(tr '\n' '|' <<<"$texts")"
+}
+
 # The paths of the app $1 on the emulator, one per line; none where it is not there.
 paths_of() { adb shell pm path "$1" </dev/null | tr -d '\r' | sed -n 's/^package://p'; }
 
@@ -180,31 +196,31 @@ for proof in "$WORK"/*.proof; do adb push "$proof" "$DOWNLOADS/" </dev/null >/de
 
 none=$(without_proof "$PKG" "No proof for this copy has come yet")
 open_own_copy
-expect "$none"
-expect "$(without_proof "$ADVANCED" "No proof for the Datapavan Advanced on this phone")"
+said_under record-own "$none"
+said_under record-other "$(without_proof "$ADVANCED" "No proof for the Datapavan Advanced on this phone")"
 import_proof datapavan-test-damaged.proof
 expect "This is not a proof file, or it was changed on its way"
 import_proof datapavan-test-stranger.proof
 expect "This proof is for another file"
-scroll_to_top
-expect "$none"
+said_under record-own "$none"
 
 import_proof datapavan-test-own.proof
 expect "The proof fits a file on this phone"
-scroll_to_top
-expect "A sign that this copy is in the public record of releases"
-# The made-up witnesses' times: 1798000000 and a minute later, of which the second completes the quorum.
-screen_has "2 witnesses outside the project had seen it by .*2026-12-23" || fail "the page does not say who saw the entry, and by when"
-expect "This does not say that the version is safe"
-expect "This copy checks itself here"
+said_under record-own "A sign that this copy is in the public record of releases"
+# The made-up witnesses' times: 1798000000 and a minute later, of which the second completes the quorum. The day stands
+# between marks of direction, so it is looked for by itself.
+said_under record-own "2 witnesses outside the project had seen it by"
+said_under record-own "2026-12-23"
+said_under record-own "This does not say that the version is safe"
+said_under record-own "This copy checks itself here"
 import_proof datapavan-test-other.proof
-scroll_to_top
-expect "The Datapavan Advanced on this phone is in the public record of releases"
+said_under record-other "The Datapavan Advanced on this phone is in the public record of releases"
+said_under record-own "A sign that this copy is in the public record of releases"
 
 open_own_copy
-expect "A sign that this copy is in the public record of releases"
-echo "ok: the proof is kept over a restart"
-expect "The Datapavan Advanced on this phone is in the public record of releases"
+said_under record-own "A sign that this copy is in the public record of releases"
+said_under record-other "The Datapavan Advanced on this phone is in the public record of releases"
+echo "ok: both proofs are kept over a restart"
 
 echo "== a part added to a copy under the copy's own signing key"
 proofs_away
@@ -217,18 +233,17 @@ adb push "$WORK/datapavan-test-again.proof" "$DOWNLOADS/" </dev/null >/dev/null
 basic_from "$WORK/again.apk"
 same_file "$PKG" "$WORK/again.apk"
 open_own_copy
-expect "$none"
-[ -z "$PUT_ADVANCED" ] || expect "Datapavan Advanced is not on this phone"
+said_under record-own "$none"
+[ -z "$PUT_ADVANCED" ] || said_under record-other "Datapavan Advanced is not on this phone"
 # First without the part, so that what the page says next comes of the part alone.
 import_proof datapavan-test-again.proof
 expect "The proof fits a file on this phone"
-scroll_to_top
-expect "A sign that this copy is in the public record of releases"
+said_under record-own "A sign that this copy is in the public record of releases"
 adb install-multiple -r -p "$PKG" "$WORK/part.apk" </dev/null >/dev/null || fail "Android did not add the part to $PKG"
 same_file "$PKG" "$WORK/again.apk" 2
 open_own_copy
-expect "This copy has more parts than its main file"
-screen_has "A sign that this copy" && fail "the page confirms a copy that has a part, by the proof of its main file"
+said_under record-own "This copy has more parts than its main file"
+grep -qF "A sign that" <<<"$(texts_under record-own)" && fail "the page confirms a copy that has a part, by the proof of its main file"
 echo "ok: with a part added, the same main file and the same proof confirm nothing"
 basic_from "$APK"
 same_file "$PKG" "$APK"

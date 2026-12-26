@@ -68,21 +68,6 @@ not_on_version() {
     echo "NOT RUN on API level $sdk: $1"
 }
 
-# The texts of the dumped elements inside the element tagged $1, one per line, from a fresh dump.
-texts_under() {
-    dump_screen || return 1
-    adb shell cat "$DUMP" </dev/null | python3 -I -c '
-import sys, xml.etree.ElementTree as ET
-root = ET.fromstring(sys.stdin.read())
-for node in root.iter("node"):
-    if node.get("resource-id") == sys.argv[1]:
-        for inner in node.iter("node"):
-            if inner.get("text"):
-                print(inner.get("text"))
-        break
-' "$1"
-}
-
 # Waits up to $3 s for a line of the texts under the element tagged $1 that matches the extended pattern $2, scrolled to
 # once: the section stays in its place while the page reads again.
 section_has() {
