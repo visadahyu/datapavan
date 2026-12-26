@@ -3432,7 +3432,7 @@ impl Loop {
             UdpWay::Unnamed(way) => {
                 super::spawn_task(answer_unnamed(
                     payload.to_vec(),
-                    (key, way.clone()),
+                    (key, uid, way.clone()),
                     (owed, Arc::clone(&self.udp)),
                     Arc::clone(&self.shared),
                     Arc::clone(&self.tun),
@@ -5295,7 +5295,7 @@ fn start_answers(
             for query in questions {
                 super::spawn_task(answer_unnamed(
                     query,
-                    (key, way.clone()),
+                    (key, uid, way.clone()),
                     ((id, Arc::clone(&owed)), Arc::clone(flows)),
                     Arc::clone(shared),
                     Arc::clone(tun),
@@ -5423,14 +5423,13 @@ async fn answer_resolved(
 /// the answer to the app; then one lookup fewer of its flow `id` waits, as for a direct app's ([`answer_resolved`]).
 async fn answer_unnamed(
     query: Vec<u8>,
-    (key, way): ((SocketAddr, SocketAddr), LookupRoute),
+    (key, uid, way): ((SocketAddr, SocketAddr), Option<u32>, LookupRoute),
     ((id, owed), flows): ((u64, Arc<Owed>), UdpFlows),
     shared: Arc<Shared>,
     tun: Arc<Tun>,
 ) {
     let (app, destination) = key;
-    let uid = Some(super::unnamed::AID_DNS);
-    let answer = super::resolver::answer_unnamed(&shared, &query, false, &way).await;
+    let answer = super::resolver::answer_of_no_app(&shared, &query, false, (uid, &way)).await;
     if let Some(answer) = &answer {
         shared.passed(uid, answer);
     }

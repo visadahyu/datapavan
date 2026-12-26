@@ -23,6 +23,11 @@
 #      network's resolver, the network part's state says so, and a local name (printer.home.arpa) still resolves;
 #   5. outside strict, the same: the network's resolver answers, the state says fallback, the notification shows;
 #      the ways come back, and once their back-off ends the names go by ODoH again;
+#  5b. "Only Oblivious DoH" (since 2026-12-26): a name goes by a pair, and one that no server answers takes none from the
+#      name beside it; with the relay's connections reset the app gets no address, at once, no server of the lab is asked
+#      for the name, no other way answers any app's, and a local name still resolves; the screen says so, and its button
+#      pauses the switch: a name then goes by another encrypted way, never by the network's resolver, with a notification
+#      while it lasts; and once the relay answers again the pause is over by itself, and its notification with it;
 #   6. the censor's methods one by one: a reset on the relay's server name holds ODoH for six minutes and the next
 #      way answers; port 853 blocked fails the DoT preset over to the next way, and with "only this resolver" to
 #      nothing at all; an injected answer reaches a name that goes encrypted never, and the app only through the
@@ -588,13 +593,15 @@ asked resolver "$name" "$resolver_mark" && fail "strict: the network's resolver 
 ok "strict sent nothing to the network's resolver, and the network part's state says $(way)"
 expect "strict: a local name still goes to the network's resolver" "$(lookup printer.home.arpa)" 192.168.1.50
 
-# Whether the fallback's notification (id 7203) is shown now: a NotificationRecord of the network part's, the list of the
-# notifications Android shows. The match on "id=7203" anywhere in the dump, as before, still found it a second after the
+# Whether the notification $1 of the network part's is shown now: a NotificationRecord of the network part's, the list of the
+# notifications Android shows. The match on "id=" anywhere in the dump, as before, still found it a second after the
 # fallback ended on dp-api29 (2026-12-09); a line of another section, or a removal that takes longer there, would do so.
-fallback_notice() {
+notice_shown() {
     adb shell dumpsys notification --noredact </dev/null | tr -d '\r' |
-        awk -v pkg="pkg=$PKG" 'index($0, "NotificationRecord(") && index($0, pkg) && / id=7203 / { found = 1 } END { exit !found }'
+        awk -v pkg="pkg=$PKG" -v id=" id=$1 " 'index($0, "NotificationRecord(") && index($0, pkg) && index($0, id) { found = 1 } END { exit !found }'
 }
+# The fallback's.
+fallback_notice() { notice_shown 7203; }
 
 # 5. Outside strict: the fallback, its notification, and its end.
 dump dns-strict off dns-notify on >/dev/null
@@ -620,6 +627,118 @@ ok "the network part's way once the ways came back ($(way))"
 notice_gone() { ! fallback_notice; }
 within 10 notice_gone || fail "the notification stayed after the fallback ended: $(adb shell dumpsys notification --noredact </dev/null | tr -d '\r' | grep -E 'NotificationRecord.* id=7203 ' | head -2)"
 ok "the fallback ended and its notification went"
+
+# 5b. "Only Oblivious DoH" (ADR 0042, "Only Oblivious DoH"; since 2026-12-26). Its line in the dump is the engine's own.
+only_odoh() { sed -n 's/^ *dns-only-odoh //p' <<<"$(dump)"; }
+# How many lookups a way below the pairs, or the network's resolver, has answered, of every app: a name of the internet alone,
+# since local ones are counted apart.
+by_others() { sed -n 's/^ *dns-answers odoh [0-9]* doh \([0-9]*\) dot \([0-9]*\) network \([0-9]*\) .*/\1 \2 \3/p' <<<"$(dump)" | tail -1; }
+# Asks a new name that every way answers, and sets ASKED to it, GOT to its address and WENT to the way after it. Android may
+# change the network beneath between the name and the reading of its way, which the network part then forgets, as it should,
+# and says "none" (CI run 51828983498): such a name is asked again under another, three times in all at most, each time with a
+# note. A name that got no address has no way to lose: that is told from its address alone.
+ask_name() {
+    local i
+    for i in 1 2 3; do
+        ASKED="name-$RANDOM$RANDOM.dnslab.test"
+        GOT=$(lookup "$ASKED")
+        WENT=$(way)
+        [ "$WENT" = none ] && [ "$GOT" != failed ] || return 0
+        echo "  note: $ASKED was answered ($GOT), and the network beneath changed before its way was read; asked again ($i)" >&2
+    done
+}
+dump dns-only-odoh on >/dev/null
+expect "\"Only Oblivious DoH\" is on in the engine" "$(only_odoh)" on
+others=$(by_others)
+[[ "$others" =~ ^[0-9]+\ [0-9]+\ [0-9]+$ ]] || fail "only ODoH: the dump does not say how many names went by other ways ('$others')"
+ask_name
+[[ "$WENT" == odoh* ]] || fail "only ODoH: $ASKED went by '$WENT' ($GOT)"
+ok "only ODoH: a name goes by a pair ($WENT)"
+# A name that no server answers, as a dead tracker's, asked by adb's shell, whose lookups go through the tunnel too, beside
+# one of the workload's that every server answers.
+silent="silent-$RANDOM$RANDOM.dnslab.test"
+targets=$(target_marks)
+adb shell "timeout 20 toybox ping -c 1 -W 1 $silent" </dev/null >/dev/null 2>&1 &
+silent_pid=$!
+silent_asked() { asked_target "$silent" "$targets"; }
+within 10 silent_asked || fail "only ODoH: no target was asked the name that nobody answers ($silent)"
+ask_name
+[ "$GOT" != failed ] && [[ "$WENT" == odoh* ]] || fail "only ODoH: beside a name that nobody answers, $ASKED got '$GOT', by '$WENT'"
+wait "$silent_pid" || true
+[[ "$(way)" != failing* ]] || fail "only ODoH: one name that nobody answers had the state say that names have no answer: $(way)"
+ok "only ODoH: a name that nobody answers took none from the name beside it ($GOT, $WENT)"
+# The relay's connections reset. The marks before the first name asked after it, of every server that a name could reach.
+"$LAB" censor relay reset >/dev/null
+marks="$(target_marks) $(mark doh) $(mark dot) $(mark resolver)"
+nobody_asked() {
+    local a b doh dot resolver
+    read -r a b doh dot resolver <<<"$marks"
+    ! { asked target-a "$1" "$a" || asked target-b "$1" "$b" || asked doh "$1" "$doh" || asked dot "$1" "$dot" || asked resolver "$1" "$resolver"; }
+}
+# Up to three names: a connection the phone had open before is reset with the first, and a change of the network beneath has
+# the network part begin anew.
+failing=""
+for _ in 1 2 3; do
+    ask_name
+    [ "$GOT" = failed ] || fail "only ODoH, the relay reset: $ASKED got '$GOT', by '$WENT'"
+    nobody_asked "$ASKED" || fail "only ODoH, the relay reset: a server of the lab was asked $ASKED"
+    [[ "$WENT" == failing* ]] && { failing=yes; break; }
+done
+[ -n "$failing" ] || fail "only ODoH, the relay reset: the state does not say that names have no answer: $WENT; $(holds | paste -sd, -)"
+ok "only ODoH, the relay reset: the app gets no address, no server of the lab is asked for the name, and the state says $WENT"
+# At once: Android waits five seconds and more for a lookup that nobody answers, where "server failure" ends it.
+ask_name
+took=$(sed -n "s/^resolve-ms $ASKED \([0-9]*\)$/\1/p" <<<"$(workload_log)" | tail -1)
+[ "$GOT" = failed ] && [[ "$took" =~ ^[0-9]+$ ]] && [ "$took" -lt 2500 ] ||
+    fail "only ODoH, the relay reset: the next name got '$GOT' after '$took' ms, not a failure within 2.5 s"
+nobody_asked "$ASKED" || fail "only ODoH, the relay reset: a server of the lab was asked $ASKED"
+expect "only ODoH, the relay reset: a local name still goes to the network's resolver" "$(lookup printer.home.arpa)" 192.168.1.50
+expect "only ODoH: how many names of any app other ways answered (DoH DoT network), as before it" "$(by_others)" "$others"
+ok "only ODoH, the relay reset: the next name failed in $took ms"
+# The screen says so, and its button is the way back.
+start_w -n "$PKG/$NETWORK_SCREEN" >/dev/null
+# What the names' section says, from its heading down, for a failure's words.
+names_section() {
+    scroll_to "How apps that go directly look up names" || { echo "(no such section)"; return 0; }
+    local screen
+    screen=$(adb shell cat "$DUMP" 2>/dev/null) || true
+    grep -oE "text=(\"[^\"]+\"|'[^']+')" <<<"$screen" | sed -n '/How apps that go directly/,$p' | cut -c1-90 | sed -n 1,8p | paste -sd ' ' -
+}
+scroll_to "Oblivious DoH does not answer on this network" ||
+    fail "only ODoH: the screen does not say that names have no answer, the way being '$(way)'; it says $(names_section)"
+within 20 notice_shown 7208 || fail "only ODoH: the notification that names have no answer is not shown"
+scroll_to "Use other encrypted ways for one hour" && tap_starting "Use other encrypted ways for one hour" || fail "only ODoH: the screen has no button that pauses it, or it could not be tapped"
+paused() { [[ "$(only_odoh)" == paused* ]]; }
+within 10 paused || fail "only ODoH: the button did not pause it: $(only_odoh)"
+left=$(only_odoh)
+[ "${left#paused }" -gt 3500 ] && [ "${left#paused }" -le 3600 ] || fail "only ODoH: the pause is not of an hour: $left"
+resolver_mark=$(mark resolver)
+ask_name
+[ "$GOT" != failed ] && [[ "$WENT" == doh-target* || "$WENT" == preset* ]] || fail "only ODoH, paused: $ASKED got '$GOT', by '$WENT'"
+asked resolver "$ASKED" "$resolver_mark" && fail "only ODoH, paused: the network's resolver saw $ASKED"
+within 10 notice_shown 7209 || fail "only ODoH: the notification of the pause is not shown"
+no_answer_gone() { ! notice_shown 7208; }
+within 10 no_answer_gone || fail "only ODoH: the notification that names have no answer stayed after the pause brought them"
+ok "only ODoH, paused with the screen's button ($left s left): a name goes by $WENT, not to the network's resolver, and the notification says so"
+# The relay answers again: its pairs are asked at their holds' end, and the first name they answer ends the pause.
+"$LAB" censor relay pass >/dev/null
+back=""
+for _ in $(seq 1 40); do
+    ask_name
+    [[ "$WENT" == odoh* ]] && { back=yes; break; }
+    sleep 3
+done
+[ -n "$back" ] || fail "only ODoH, paused: the names did not go by ODoH again once the relay answered: $WENT; $(holds | paste -sd, -)"
+expect "only ODoH: the pause is over once a pair answers" "$(only_odoh)" on
+pause_notice_gone() { ! notice_shown 7209; }
+within 10 pause_notice_gone || fail "only ODoH: the notification of the pause stayed after it"
+others=$(by_others)
+ask_name
+[[ "$WENT" == odoh* ]] || fail "only ODoH, after the pause: $ASKED went by '$WENT' ($GOT)"
+expect "only ODoH, after the pause: no other way answers a name of any app" "$(by_others)" "$others"
+ok "only ODoH: the pause ended by itself, and its notification with it"
+dump dns-only-odoh off >/dev/null
+expect "\"Only Oblivious DoH\" is off in the engine" "$(only_odoh)" off
 
 # 6. The censor's methods one by one.
 # Step 5's drops held the rungs below ODoH for their back-off (up to ladder::BACKOFF_MOST, a minute), and ODoH
@@ -694,7 +813,7 @@ made=$(held)
 [ "$made" -ge 1 ] || fail "behind a captive portal, the failures held no way"
 all_pass
 cleared() { [ "$(held)" = 0 ]; }
-within 40 cleared || fail "behind a captive portal, the resets' holds lasted longer than a refusal's: $(held) held after 40 s"
+within 40 cleared || fail "behind a captive portal, the resets' holds lasted longer than a refusal's: $(held) held after 40 s: $(holds | paste -sd, -)"
 ok "behind a captive portal, the failures held ways ($made held), the resets only as long as a refusal (none held within 40 s)"
 # No longer behind the portal, still not validated: the failures count (2026-12-11), as on any network.
 for front in relay target-a target-b doh dot; do "$LAB" censor "$front" reset >/dev/null; done
@@ -709,7 +828,7 @@ ok "not validated and not behind a captive portal, the failures held ways ($made
 # portal where the user signed in.
 all_pass
 dump dns-validated "$validated_again" dns-portal android >/dev/null
-within 10 cleared || fail "once the network was validated, the holds made before stayed: $(held) held"
+within 10 cleared || fail "once the network was validated, the holds made before stayed: $(held) held: $(holds | paste -sd, -)"
 ok "once the network was validated, the holds made before went ($made held before, $(held) now)"
 
 # 7b. Not validated, not behind a portal, ODoH dropped (2026-12-11): the relay and both targets, so that the dropped
@@ -770,9 +889,9 @@ a_trial() {
 dropped_on_trial() {
     local now
     now=$(holds)
-    grep -qx 'odoh lab-relay lab-target-a failed 0' <<<"$now" &&
-        grep -qxE 'odoh lab-relay lab-target-b (failed 0|key [1-9][0-9]*)' <<<"$now" &&
-        grep -qx 'doh-target lab-target-[ab] failed 0' <<<"$now"
+    grep -qxE 'odoh lab-relay lab-target-a failed 0 of [0-9]+' <<<"$now" &&
+        grep -qxE 'odoh lab-relay lab-target-b (failed 0 of [0-9]+|key [1-9][0-9]*)' <<<"$now" &&
+        grep -qxE 'doh-target lab-target-[ab] failed 0 of [0-9]+' <<<"$now"
 }
 control=""
 for i in 1 2 3; do

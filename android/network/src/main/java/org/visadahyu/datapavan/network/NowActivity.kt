@@ -103,6 +103,10 @@ class NowActivity : ComponentActivity() {
     /** Whether the network's own proxy asked the engine for a password, read with each snapshot (S2). */
     private val beneathPassword = mutableStateOf(false)
 
+    /** What is said of "Only Oblivious DoH", and when its pause ends, on the wall clock. */
+    private val onlyOdoh = mutableStateOf(org.visadahyu.datapavan.network.dns.OnlyOdoh.Says())
+    private val namesPausedUntil = mutableStateOf<Long?>(null)
+
     /**
      * The network's own proxy's taps (the proxy record's unit S2): the choice "Send apps through this proxy", which the
      * service hands the engine at once; the local-network grant, asked of Android, with Android's own page where it no
@@ -288,6 +292,9 @@ class NowActivity : ComponentActivity() {
                         proxies = proxies,
                         choices = choices.value,
                         beneathPassword = beneathPassword.value,
+                        onlyOdoh = onlyOdoh.value,
+                        pausedUntil = namesPausedUntil.value,
+                        onPauseNames = ::pauseNames,
                         stretches = stretches,
                         outside = outside,
                         networkProxy = networkProxy,
@@ -357,6 +364,8 @@ class NowActivity : ComponentActivity() {
                     val page = sensors.view.asked != null
                     if (open && history.value == null && !page && (!paused.value || snapshot.value == null)) refresh()
                     if (open && history.value == null && (page || !paused.value || sensors.view.now == null)) refreshSensors() else if (open) forgetSensors()
+                    // Also while the counts are stopped: it says why nothing connects.
+                    if (open) readOnlyOdoh()
                     if (renew) renewNames(names.keys + setOfNotNull(history.value?.app).map { it.uid })
                     renew = false
                     delay(REFRESH_MS)
@@ -534,6 +543,27 @@ class NowActivity : ComponentActivity() {
             kotlinx.coroutines.awaitCancellation()
         } finally {
             unregisterReceiver(packages)
+        }
+    }
+
+    /** What the engine has of "Only Oblivious DoH" now, off the main thread. */
+    private suspend fun readOnlyOdoh() {
+        val status = withContext(worker) {
+            if (NetworkVpnService.running.value) org.visadahyu.datapavan.network.dns.DnsStatus.parse(Engine.nativeDnsStatus()) else null
+        }
+        onlyOdoh.value = org.visadahyu.datapavan.network.dns.OnlyOdoh.says(
+            status, NetworkVpnService.privateDns.value is PrivateDns.Strict, NetworkVpnService.held.value, NetworkVpnService.beneath.value,
+            notify = false, profile = false, wiped = Frozen.on,
+        )
+        namesPausedUntil.value =
+            org.visadahyu.datapavan.network.dns.OnlyOdoh.until(System.currentTimeMillis(), status?.pausedSeconds, namesPausedUntil.value)
+    }
+
+    /** The user pauses "Only Oblivious DoH", or ends its pause, from the line above the apps. */
+    private fun pauseNames(on: Boolean) {
+        lifecycleScope.launch {
+            withContext(worker) { Engine.nativePauseOnlyOdoh(on) }
+            readOnlyOdoh()
         }
     }
 

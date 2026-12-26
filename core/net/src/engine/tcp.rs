@@ -866,12 +866,12 @@ async fn upstream(
                 // network's resolver (decisions 3, 4 and 6); each query on the connection is decided again by the rule as
                 // it stands then (`TcpLookups::Unnamed`): a connection may stay open for ten seconds between queries.
                 LookupRoute::Encrypted(_) | LookupRoute::Tunnel(_) => (
-                    connect_lookups(shared, TcpLookups::Unnamed(destination)).await,
+                    connect_lookups(shared, TcpLookups::Unnamed(destination, uid)).await,
                     None,
                     false,
                 ),
                 LookupRoute::Route(Route::Direct) if lookup && shared.resolver.on() => (
-                    connect_lookups(shared, TcpLookups::Unnamed(destination)).await,
+                    connect_lookups(shared, TcpLookups::Unnamed(destination, uid)).await,
                     None,
                     false,
                 ),
@@ -1278,7 +1278,7 @@ async fn relay(
             let end = async {
                 // Zeroed when dropped: a proxy's credentials may have passed through it (ADR 0052).
                 let mut buffer = Zeroizing::new(vec![0u8; 16 * 1024]);
-                let messenger = opened.sniffs && shared.family(opened.uid).is_some();
+                let messenger = opened.sniffs.then(|| shared.family(opened.uid)).flatten();
                 let mut sniff = Some(Sniff::new(opened.sniffs, messenger));
                 let mut gate = shared.gate(opened.uid, opened.destination.ip());
                 loop {

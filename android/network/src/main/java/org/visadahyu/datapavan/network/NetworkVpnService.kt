@@ -206,6 +206,9 @@ class NetworkVpnService : VpnService() {
 
             // The steps that failed without the proxy are tried again at once (the global proxy's review, m1).
             override fun proxyWayOpened() = Engine.nativeDnsWaysChanged()
+
+            // The same after a start on a slow phone: names would else wait 15 s for the next fetch of a key.
+            override fun rootsCameLate() = Engine.nativeDnsWaysChanged()
         },
     )
 
@@ -310,6 +313,7 @@ class NetworkVpnService : VpnService() {
                 // binds its sockets to the new network, and what one that read the old generation opens is never kept
                 // (the DoT crash's audit, finding 1).
                 current = network
+                beneathState.value = true
                 networkGeneration++
                 // The new network's proxy before the first client of its generation is built (the resolver's audit, M5).
                 // The engine's goes with the network before, before any lookup for this one (S2): the recompute hands this
@@ -367,6 +371,7 @@ class NetworkVpnService : VpnService() {
             if (network != current) return
             // In the same order as onAvailable's.
             current = null
+            beneathState.value = false
             networkGeneration++
             // The switch's hold where the switch was on, so that no app goes directly before the next network's own
             // settle (S2's review, m2); else none.
@@ -379,6 +384,8 @@ class NetworkVpnService : VpnService() {
             Engine.nativeNetworkChanged("", true)
             told = null
             toldDns = null
+            // What was said of the names on the network before goes with it.
+            showDnsNotice()
         }
     }
 
@@ -469,6 +476,8 @@ class NetworkVpnService : VpnService() {
                 applyProxies()
                 recomputeResolverProxy()
             }
+            // From the notification of the pause of "Only Oblivious DoH", also on a locked phone: it only tightens.
+            ACTION_END_NAMES_PAUSE -> if (active) Engine.nativePauseOnlyOdoh(false)
             // The apps left out are part of the tunnel's own setup: it is set up again for them, when the user's word or a
             // quiet moment says so (ADR 0041, amended on 2026-12-22).
             ACTION_APPLY_LEFT_OUT -> if (active) changeLeftOut(LeftOutTurn.of(intent.getStringExtra(EXTRA_TURN)))
@@ -1148,6 +1157,8 @@ class NetworkVpnService : VpnService() {
         val (setting, why) = org.visadahyu.datapavan.network.dns.NetworkProxy.choose(
             org.visadahyu.datapavan.network.dns.NetworkProxy.of(properties.httpProxy),
             org.visadahyu.datapavan.network.dns.NetworkProxy.of(globalProxy()),
+            // While the sealed settings cannot be opened, nothing says that the switch is off.
+            onlyOdoh = org.visadahyu.datapavan.network.dns.DnsSettings.of(this).onlyOdoh || settingsHeld,
         )
         // What the engine's proxy needs of the network (S2): its handle, its transport and on-link prefixes for the
         // local-network grant, and whether it has IPv6 (audit C2).
@@ -2801,6 +2812,9 @@ class NetworkVpnService : VpnService() {
         Notices.show(this, Notices.Kind.UNLOCK, false)
         Notices.show(this, Notices.Kind.LOST, false)
         Notices.show(this, Notices.Kind.DNS_FALLBACK, false)
+        main.removeCallbacksAndMessages(dnsNoticeAgain)
+        Notices.show(this, Notices.Kind.DNS_NO_ANSWER, false)
+        Notices.show(this, Notices.Kind.DNS_PAUSED, false)
         // What the user chose is no longer known to run, and nothing is asked: the notice of Android 10's restart goes with
         // the tunnel, and what was asked is kept as it stands (ADR 0066).
         main.removeCallbacksAndMessages(ownersLook)
@@ -2822,6 +2836,7 @@ class NetworkVpnService : VpnService() {
         chainTries = 0
         setup = null
         current = null
+        beneathState.value = false
         told = null
         toldDns = null
         active = false
@@ -2847,6 +2862,11 @@ class NetworkVpnService : VpnService() {
 
     override fun onCreate() {
         super.onCreate()
+        // Before the process takes memory (docs/network-memory.md, "Huge pages"): the roots' reading below takes some at once, and
+        // where this service is the process's first component nothing asked for it yet.
+        SmallPages.ask()
+        // Before anything else, beside it and off this thread: what a start's first names wait for longest.
+        exchanger.readAhead()
         // ADR 0047's profile, a wipe left unfinished and the lock's screen watch (W9, part 1).
         NetworkProcess.ensure(this)
         exchangerNow = exchanger
@@ -2984,13 +3004,36 @@ class NetworkVpnService : VpnService() {
         main.post(::showDnsNotice)
     }
 
-    /** The fallback's notification, while names go to the network's resolver and the user asked for it. */
+    /**
+     * The names' notifications: the fallback's, while names go to the network's resolver and the user asked for it; and with "Only
+     * Oblivious DoH" ([org.visadahyu.datapavan.network.dns.OnlyOdoh.says]) that names have no answer, once that has lasted some
+     * seconds, or that the user's pause of it goes on, until when, with the way to end it from there. Main thread only.
+     */
     private fun showDnsNotice() {
+        main.removeCallbacksAndMessages(dnsNoticeAgain)
         if (!active) return
         val status = org.visadahyu.datapavan.network.dns.DnsStatus.parse(Engine.nativeDnsStatus())
-        val on = org.visadahyu.datapavan.network.dns.DnsSettings.of(this).notify && status.fallbackSeconds != null
-        Notices.show(this, Notices.Kind.DNS_FALLBACK, on)
+        val notify = org.visadahyu.datapavan.network.dns.DnsSettings.of(this).notify
+        Notices.show(this, Notices.Kind.DNS_FALLBACK, notify && status.fallbackSeconds != null)
+        val notice = org.visadahyu.datapavan.network.dns.OnlyOdoh.says(
+            status, dnsState.value is PrivateDns.Strict, held, beneathState.value,
+            notify, org.visadahyu.datapavan.safety.Profile.on(this), Frozen.on,
+        ).notice
+        Notices.show(this, Notices.Kind.DNS_NO_ANSWER, notice == org.visadahyu.datapavan.network.dns.OnlyOdoh.Notice.FAILING)
+        val left = (status.pausedSeconds ?: 0) * 1_000
+        val until = org.visadahyu.datapavan.network.ui.whenText(this, System.currentTimeMillis() + left)
+        Notices.show(
+            this, Notices.Kind.DNS_PAUSED, notice == org.visadahyu.datapavan.network.dns.OnlyOdoh.Notice.PAUSED,
+            words = getString(R.string.dns_paused_text, until),
+            ends = Notices.Ends(
+                left, R.string.dns_only_odoh_end, Intent(this, NetworkVpnService::class.java).setAction(ACTION_END_NAMES_PAUSE),
+            ),
+        )
+        org.visadahyu.datapavan.network.dns.OnlyOdoh.lookAgainMs(status)?.let { main.postDelayed(::showDnsNotice, dnsNoticeAgain, it) }
     }
+
+    /** The token of the next look at the names' notifications. */
+    private val dnsNoticeAgain = Any()
 
     /**
      * Tells the engine what changed of the network beneath, each null where unchanged: whether it is behind a captive
@@ -3165,7 +3208,10 @@ class NetworkVpnService : VpnService() {
             }
             val stretches = Stretches.told.value
             writer.println("stretches ${stretches.stretches.size + stretches.dropped}")
-            for (one in stretches.stretches) writer.println("stretch ${one.why.name.lowercase()} ${one.lasted ?: "-"}")
+            // Each with when it began, by the phone's clock, for the check to lay beside what an app saw; and whether a setup again
+            // is still looked at, whose stretch is then not told yet.
+            for (one in stretches.stretches) writer.println("stretch ${one.why.name.lowercase()} ${one.lasted ?: "-"} ${one.at ?: "-"}")
+            writer.println("stretch-watched ${if (gaps.watched) "yes" else "no"}")
             // W6's DNS spike (docs/spikes/2026-11-shared-dns-cache.md): answers with a time to live of 0.
             val uncached = args.orEmpty().indexOf("dns-uncached").takeIf { it >= 0 }?.let { args?.getOrNull(it + 1) }
             when (uncached) {
@@ -3922,6 +3968,9 @@ class NetworkVpnService : VpnService() {
      * not, and behind a captive portal or not, in place of what Android says, or again what Android says now, and print
      * `dns-validated-set` and `dns-portal-set` with the override or `android`; the dump's `dns-validated` and `dns-portal`
      * lines say what the engine was told.
+     * `dns-only-odoh on|off` turns "Only Oblivious DoH" on or off as the screen's switch does, and `dns-pause on|off` pauses it or
+     * ends its pause, and prints `dns-pause-set on|off`; the dump's `dns-only-odoh` line says what the engine has: `on`, `off`, or
+     * `paused` and the seconds left.
      * `dns-times-clear` forgets the durations the engine kept, so that the dump's `dns-latency` lines read only the
      * exchanges after it (the speed budget's check, ADR 0039), and prints `dns-times-cleared`. For the DoT crash's
      * check: `dns-network-changed` raises the network beneath's generation, then tells the exchanger the network
@@ -4022,6 +4071,10 @@ class NetworkVpnService : VpnService() {
             settings.only = it.firstOrNull() == "on"
             changed = true
         }
+        after("dns-only-odoh", 1)?.let {
+            settings.turnOnlyOdoh(it.firstOrNull() == "on", notifies = !org.visadahyu.datapavan.safety.Profile.on(this))
+            changed = true
+        }
         after("dns-refresh", 2)?.let {
             val (low, high) = (it + listOf("", "")).take(2).map { n -> n.toIntOrNull() }
             settings.refreshForTests = if (low != null && high != null) "$low $high" else ""
@@ -4060,9 +4113,13 @@ class NetworkVpnService : VpnService() {
             changed = true
         }
         if (changed) {
-            val read = org.visadahyu.datapavan.network.dns.DnsSettings.apply(this)
+            val read = handNames(this)
             writer.println("dns-applied ${read.joinToString(" ")}")
             main.post(::showDnsNotice)
+        }
+        // After the setting, so that one call can turn the switch on and pause it.
+        after("dns-pause", 1)?.let {
+            writer.println("dns-pause-set ${if (Engine.nativePauseOnlyOdoh(it.firstOrNull() == "on")) "on" else "off"}")
         }
     }
 
@@ -4496,6 +4553,8 @@ class NetworkVpnService : VpnService() {
          * From the network screens and the store itself: the user's choice for one app changed (the proxy record's unit
          * C, `proxy.LoggedApps`), handed to the engine again.
          */
+        /** Ends the user's pause of "Only Oblivious DoH", from its notification. */
+        const val ACTION_END_NAMES_PAUSE = "org.visadahyu.datapavan.network.END_NAMES_PAUSE"
         const val ACTION_APPLY_PROXIES = "org.visadahyu.datapavan.network.APPLY_PROXIES"
 
         /** Android 17's local-network grant (ADR 0034, decision 5), by name: no constant before API 37. */
@@ -4689,6 +4748,11 @@ class NetworkVpnService : VpnService() {
          */
         val privateDns: StateFlow<PrivateDns?> = dnsState.asStateFlow()
 
+        private val beneathState = MutableStateFlow(false)
+
+        /** Whether the running tunnel has a network beneath it, as it has none in airplane mode. */
+        val beneath: StateFlow<Boolean> = beneathState.asStateFlow()
+
         /** The exchanger of the service that runs, for the screen's check of a resolver ([Exchanger.probe]); else null. */
         @Volatile
         internal var exchangerNow: org.visadahyu.datapavan.network.dns.Exchanger? = null
@@ -4726,6 +4790,22 @@ class NetworkVpnService : VpnService() {
          */
         fun handLogSwitch() {
             mainThread.post { instance?.takeIf { it.active }?.rehandLogSwitch() }
+        }
+
+        /**
+         * The names' setting changed: the engine is handed it ([org.visadahyu.datapavan.network.dns.DnsSettings.apply]), then the
+         * running service settles the resolver's proxy again, which "Only Oblivious DoH" decides too, on the main thread. Off
+         * the main thread: it reads the data pack.
+         */
+        fun handNames(context: android.content.Context): IntArray {
+            val read = org.visadahyu.datapavan.network.dns.DnsSettings.apply(context)
+            mainThread.post { instance?.takeIf { it.active }?.recomputeResolverProxy() }
+            return read
+        }
+
+        /** Has the running service look at the names' notifications again: the setting, the profile or a leave changed. */
+        fun noticeNames() {
+            mainThread.post { instance?.showDnsNotice() }
         }
 
         /** Has the running service read blocking's facts again and hand them, as a change of what is covered does. */

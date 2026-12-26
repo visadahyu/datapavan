@@ -40,6 +40,8 @@ pub const YOUNG: Duration = Duration::from_mins(10);
 pub const CALLED_EVERY: Duration = Duration::from_hours(4);
 /// How long after a fetch through the tool alone that failed the next one is made.
 pub const TOOL_AGAIN: Duration = Duration::from_secs(15);
+/// The most between a fetch that brought no key and the next one where no way is asked but the pairs ([`Keys::alone`]).
+pub const AGAIN_ALONE: Duration = Duration::from_mins(1);
 /// How long after a fetch that failed the next one is made, in seconds; the last again and again.
 const AGAIN_AFTER: [u64; 7] = [15, 60, 300, 600, 1_200, 2_400, 3_600];
 
@@ -110,9 +112,20 @@ impl One {
 pub struct Keys {
     targets: Vec<(usize, One)>,
     mark: Mark,
+    /// Nothing is asked below the pairs ([`Keys::alone`]).
+    alone: bool,
 }
 
 impl Keys {
+    /// Whether nothing is asked below the pairs ("Only Oblivious `DoH`"): names then wait for no way but the key, so a fetch
+    /// that brought none, as after a target's outage, is made again within [`AGAIN_ALONE`], not up to an hour later. Only
+    /// that: after a key that its target refused, the waits stay as they are. A target that refuses every key on purpose has
+    /// a name in its hands each time, beside the phone's address that the next fetch shows it, six times an hour at the most;
+    /// with a minute it would be sixty. [`Keys::clear`] leaves this as it is.
+    pub fn alone(&mut self, alone: bool) {
+        self.alone = alone;
+    }
+
     fn get(&self, target: usize) -> Option<&One> {
         self.targets
             .iter()
@@ -215,6 +228,11 @@ impl Keys {
             return;
         }
         let here = mark.network == self.mark.network;
+        let most = if self.alone {
+            AGAIN_ALONE
+        } else {
+            Duration::MAX
+        };
         let one = self.of(target);
         let slot = if tool_only {
             &mut one.by_tool
@@ -228,7 +246,10 @@ impl Keys {
         match (here, tool_only) {
             (false, _) => {}
             (true, true) => one.tool_again = Some(now.saturating_add(TOOL_AGAIN)),
-            (true, false) => one.fails(now),
+            (true, false) => {
+                one.fails(now);
+                one.again = one.again.map(|at| at.min(now.saturating_add(most)));
+            }
         }
     }
 
@@ -641,5 +662,36 @@ mod tests {
         keys.plan(1, MINUTES, Duration::MAX);
         keys.again(MINUTES, Duration::MAX);
         assert!(matches!(keys.want(0, NOW, Duration::MAX), Want::Fetch(..)));
+    }
+
+    /// With nothing below the pairs a fetch that brought no key is made again within a minute. A target that refuses every
+    /// key gets no more of them for it, each beside a name in its hands (the audit's trial D: 6 an hour, 61 with a cap there).
+    #[test]
+    fn with_nothing_below_only_a_fetch_that_brought_no_key_is_made_again_within_a_minute() {
+        let need = Need {
+            now: true,
+            tool_only: false,
+        };
+        let fetches = |alone: bool, brings: bool| {
+            let mut keys = Keys::default();
+            keys.alone(alone);
+            keys.clear();
+            let mut fetches = 0;
+            for n in 0..720 {
+                let now = START + Duration::from_secs(5 * n);
+                if let Want::Fetch(_, mark) = keys.want(0, need, now) {
+                    fetches += 1;
+                    if brings {
+                        assert!(keys.got(0, key(1), mark, now));
+                        keys.refused(0, &key(1), false, Duration::ZERO, now);
+                    } else {
+                        keys.failed(0, false, mark, now);
+                    }
+                }
+            }
+            fetches
+        };
+        assert_eq!((fetches(false, true), fetches(true, true)), (6, 6));
+        assert_eq!((fetches(false, false), fetches(true, false)), (6, 61));
     }
 }

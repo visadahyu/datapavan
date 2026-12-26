@@ -85,7 +85,7 @@ mod now;
 #[cfg(feature = "lab-trace")]
 pub mod packettrace;
 pub mod resolver;
-use resolver::{DnsConfig, Exchange, Exchanges};
+use resolver::{DnsConfig, Exchange, Exchanges, Pause};
 mod proxied;
 mod standing;
 #[cfg(test)]
@@ -1081,6 +1081,8 @@ pub struct Handover {
     /// keys, by host, which are of no network: without them the next engine's first name waits for a fetch.
     dns: Option<Arc<DnsConfig>>,
     dns_keys: Vec<(String, crate::odoh::TargetKey)>,
+    /// The user's pause of "Only Oblivious `DoH`", which a tunnel set up again on the same network does not end.
+    dns_pause: Arc<Pause>,
     /// The messengers' apps and Android's proxy setting (W8, part 2a).
     proxies: ProxySetting,
     /// Each messenger app's last direct connection to its maker's network (the fix round of W8 part 2a, S-M2).
@@ -1287,6 +1289,33 @@ async fn on_pool<R: Send + 'static>(job: impl FnOnce() -> R + Send + 'static) ->
 }
 
 impl Shared {
+    /// [`Engine::dns`]'s work. "Only Oblivious `DoH`" turned on forgets the answers that came by the tool's path too, as the
+    /// resolver does its own, and ends the open flows of lookups of no app in the tunnels; turned either way, it has the other
+    /// open flows of lookups decided again, as a chain set anew does.
+    fn set_dns(&self, config: Option<Arc<DnsConfig>>) {
+        if self.resolver.set(config) {
+            // After the setting itself: a flow that reads the new count reads the new setting too.
+            self.chains.fetch_add(1, Ordering::Release);
+            if self.resolver.only_odoh() {
+                lock(&self.tool_answers).clear();
+                self.tunnels.end_lookups_of_no_app();
+            } else {
+                self.tunnels.names_open();
+            }
+        }
+    }
+
+    /// [`Engine::pause_only_odoh`]'s work.
+    fn pause_only_odoh(&self, on: bool) -> bool {
+        let paused = on && self.resolver.begin_pause();
+        if paused {
+            self.tunnels.names_open();
+        } else {
+            self.resolver.pause.end();
+        }
+        paused
+    }
+
     /// [`Engine::clear_activity`]'s work: the live view, blocking's tallies, and the counters of the kinds of app
     /// behaviour.
     fn clear_activity(&self) {
@@ -1420,6 +1449,7 @@ impl Engine {
             mut tunnels,
             mut dns,
             dns_keys,
+            dns_pause,
             mut proxies,
             direct,
             mut blocking,
@@ -1438,6 +1468,7 @@ impl Engine {
             tunnels: TunnelSetting::default(),
             dns: None,
             dns_keys: Vec::new(),
+            dns_pause: Arc::default(),
             proxies: ProxySetting::default(),
             direct: Vec::new(),
             blocking: BlockSetting::default(),
@@ -1457,7 +1488,8 @@ impl Engine {
             beneath = setting.beneath;
         }
         let clock = platform.clock();
-        let resolver = resolver::Resolver::new(Arc::clone(&clock));
+        let mut resolver = resolver::Resolver::new(Arc::clone(&clock));
+        resolver.pause = dns_pause;
         // The live view counts from now on; a handed-over view keeps the moment its first engine began.
         activity.counts.begin(clock.wall_ms());
         let quarter = clock.wall_ms() / logbook::SEGMENT_MS;
@@ -1520,7 +1552,7 @@ impl Engine {
         });
         // In place before the thread reads its first packet: no direct app's lookup goes to the network's
         // resolver while the encrypted one is set.
-        shared.resolver.set(dns);
+        shared.set_dns(dns);
         shared.resolver.take_over(dns_keys);
         // In place before the thread reads its first packet: a messenger's first flow is read as one, and
         // substitution goes on from the engine before.
@@ -1638,6 +1670,7 @@ impl Engine {
             tunnels: shared.tunnels.setting(),
             dns: shared.resolver.get(),
             dns_keys: shared.resolver.keys_held(),
+            dns_pause: Arc::clone(&shared.resolver.pause),
             proxies,
             direct,
             blocking: shared.blocking(),
@@ -1667,8 +1700,22 @@ impl Engine {
     /// Sets the encrypted resolver for the names of apps that go directly (W8, part 1, ADR 0042), or `None` for
     /// the network's resolver, as before W8. What the resolver learned and kept goes.
     pub fn dns(&self, config: Option<Arc<DnsConfig>>) {
-        self.shared.resolver.set(config);
+        self.shared.set_dns(config);
         self.shared.platform.dns_changed();
+    }
+
+    /// Pauses "Only Oblivious `DoH`" (`on`), where it is on, or ends its pause ([`Pause`]). Whether it is paused now.
+    #[allow(clippy::must_use_candidate)] // Where it is ended there is nothing to read.
+    pub fn pause_only_odoh(&self, on: bool) -> bool {
+        let paused = self.shared.pause_only_odoh(on);
+        self.shared.platform.dns_changed();
+        paused
+    }
+
+    /// The pause itself, for the network part's native side, which can end it also while no engine is in place.
+    #[must_use]
+    pub fn only_odoh_pause(&self) -> Arc<Pause> {
+        Arc::clone(&self.shared.resolver.pause)
     }
 
     /// What Android says of the network beneath, for the encrypted resolver: whether it is behind a captive portal
@@ -1680,7 +1727,7 @@ impl Engine {
     }
 
     /// The encrypted resolver's state, one `key value` per line: `way` (`off`, `none`, the way that answered
-    /// last, `fallback SECONDS`, `failing SECONDS`), `strict`, `validated` and `portal` (as Android last said them),
+    /// last, `fallback SECONDS`, `failing SECONDS`), `strict`, `only-odoh` (`on`, `off`, `paused SECONDS` left), `validated` and `portal` (as Android last said them),
     /// `held`, and `answers` by way. It names no lookup.
     #[must_use]
     pub fn dns_status(&self) -> String {

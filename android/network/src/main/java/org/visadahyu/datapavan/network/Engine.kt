@@ -349,6 +349,14 @@ internal object Engine {
     external fun nativeDnsStatus(): String
 
     /**
+     * The user pauses "Only Oblivious DoH" ([on]), where it is on, or ends its pause: while it lasts, names go by the other
+     * encrypted ways after Oblivious DoH's, never to the network's resolver. It ends by itself once Oblivious DoH answers a
+     * name, on another network, by another setting, and after an hour at the latest, asleep or awake. Kept in the engine's
+     * memory alone. Whether it is paused now.
+     */
+    external fun nativePauseOnlyOdoh(on: Boolean): Boolean
+
+    /**
      * Forgets the durations of exchanges the encrypted resolver kept for [nativeDnsStatus]'s `latency` lines, so
      * that they read only the exchanges answered after it: debug builds' `dns-times-clear`, for the speed budget's
      * check (ADR 0039). Nothing when no engine runs.

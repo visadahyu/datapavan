@@ -176,6 +176,7 @@ object NetworkProcess {
                 off,
                 clearSession = { LoggedApps.of(context).clearSession(handOver = false) },
                 handOver = { after -> NetworkVpnService.handChoice(after) },
+                endPause = { Engine.nativePauseOnlyOdoh(false) },
                 clear = {
                     // Before the stretches: a reading under way tells none of them an amount after it.
                     forgetLive(context, goesOn = on)
@@ -207,18 +208,21 @@ object NetworkProcess {
 
     /**
      * [clearScreen]'s order, as a function the JVM tests hold: at a screen-off ([off], one missed included) the session's
-     * choices go first; then the hand-over, which runs what follows once it ran: the engine's clear, then the raise of
-     * [Screen.cleared].
+     * choices go first; then the hand-over, which runs what follows once it ran: at a screen-off the end of a pause of "Only
+     * Oblivious DoH", which would tell whoever takes the phone then what was tapped before; the engine's clear, then the raise of
+     * [Screen.cleared]. A wipe leaves such a pause to its end: one cut at that moment would be a sign of it (decision 7).
      */
     internal fun clearSequence(
         off: Boolean,
         clearSession: () -> Unit,
         handOver: (after: () -> Unit) -> Unit,
+        endPause: () -> Unit,
         clear: () -> Unit,
         raise: () -> Unit,
     ) {
         if (off) clearSession()
         handOver {
+            if (off) endPause()
             clear()
             raise()
         }
@@ -274,6 +278,8 @@ object NetworkProcess {
         // The summary follows the switch at once (W9, part 2). One that a process's end left behind is taken back at the
         // next start, where no tunnel runs, and wherever the profile is on (review T3): only a running tunnel posts it.
         if (on || !NetworkVpnService.running.value) org.visadahyu.datapavan.network.summary.SummaryNotice.cancel(context)
+        // What the names' notifications say of "Only Oblivious DoH" goes with the profile too (OnlyOdoh.says).
+        NetworkVpnService.noticeNames()
         org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
     }
 

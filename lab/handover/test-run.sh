@@ -64,6 +64,9 @@ print(*[port for port in random.sample(range(first, first + 2_000), 200) if free
     kill "$DEVICE"
     wait "$DEVICE" 2>/dev/null || true
     DEVICE=""
+    # The lab's own VPN has Android's leave before it is started, and before the network part's process is stopped for it.
+    [ "$fault" = breaks ] || ! grep -q "the lab's VPN is not up after its start" "$out/said.txt" "$out/run/run.log" ||
+        fail "the lab's VPN was started before Android's leave was read"
     code=0
     python3 -I "$HERE/check.py" "$out/run" --capture "$out/capture.pcap" >/dev/null || code=$?
     [ "$code" = "$want" ] || fail "the check ended with $code, not $want"

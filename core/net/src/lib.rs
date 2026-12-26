@@ -42,7 +42,7 @@ pub mod trackers;
 pub mod tun;
 pub mod wireguard;
 
-pub use engine::resolver::{Carry, Choice, DnsConfig, Exchange, Exchanges, Reply, Through};
+pub use engine::resolver::{Carry, Choice, DnsConfig, Exchange, Exchanges, Pause, Reply, Through};
 pub use engine::{
     ASK_BOUND, Addresses, AppRoute, Beneath, BeneathState, BlockSetting, BlockedBy, Chain,
     ChainSetting, Config, DnsUse, Ech, Engine, Flow, Handover, Limits, NamedBy, Network, Outcome,

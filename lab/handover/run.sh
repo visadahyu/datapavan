@@ -310,15 +310,16 @@ destroyed_since() {
         awk -v since="${1# @}" '$1 * 1000 >= since + 0 && /Destroyed [1-9][0-9]* sockets on [0-9]+\./ { four++ }
             $1 * 1000 >= since + 0 && /Destroyed [1-9][0-9]* sockets on [0-9a-f]*:/ { six++ } END { print four + 0, six + 0 }'
 }
-# What the network part itself says of the stretches without the tunnel in the case, for "Now": each one's cause and length, the
-# newest first; all it holds where its process is another since the case began. Nothing where it was not there to ask.
+# What the network part itself says of the stretches without the tunnel in the case, for "Now": each one's cause, length and begin by
+# the phone's clock, the newest first, and last whether it still looks at a setup, whose stretch it has not told yet; all it holds where its process is another since the case began. Nothing where it was not there to ask.
 SAID=0 SAID_BY=""
 stretches_said() { net 2>/dev/null | sed -n 's/^stretches \([0-9]*\)$/\1/p' | grep . || echo 0; }
 said_since() {
     local since=$SAID
     [ -n "$SAID_BY" ] || return 0
     [ "$(network_pid)" = "$SAID_BY" ] || since=0
-    net | awk -v since="$since" '$1 == "stretches" { left = $2 - since } $1 == "stretch" && left-- > 0 { printf " %s:%s", $2, $3 }'
+    net | awk -v since="$since" '$1 == "stretches" { left = $2 - since } $1 == "stretch" && left-- > 0 { printf " %s:%s:%s", $2, $3, $4 }
+        $1 == "stretch-watched" && $2 == "yes" { printf " watched" }'
 }
 # How many new flows the fixtures began in the VPN in the case $1: the routed app's, since the other's marks go in two.
 flows() {
@@ -665,12 +666,16 @@ force_stopped() {
     note "event $1 ${DOES[$1]}"
     stays_off "$1" "$at"
 }
+# Android's leave for the app $1 to set up a VPN, given and read back.
+consent() { ad shell appops set "$1" ACTIVATE_VPN allow >/dev/null 2>&1; grep -q 'ACTIVATE_VPN: allow' <<<"$(ad shell appops get "$1" ACTIVATE_VPN 2>/dev/null)"; }
 # The lab's own VPN (lab/gaps-observer) takes the slot, as a circumvention tool does; then the network part's process dies, and
 # Advanced is updated. Neither may take the slot back.
 observer_up() { vpn_owned_by "$(uid_of "$OBSERVER")" "$(vpns)"; }
 observer_ready() {
     install_apk "$ROOT/build/gaps-observer/gaps-observer.apk" || die "the lab's VPN did not install (lab/gaps-observer/build.sh)"
-    ad shell appops set "$OBSERVER" ACTIVATE_VPN allow
+    # Before anything of the case is done: given once more only as the network part's process stood stopped, on Android 15 the lab's
+    # VPN came up so late that Android had ended that process (run 51708038236).
+    within 10 consent "$OBSERVER" || die "the lab's VPN was not given Android's leave"
 }
 # Android 15 said once that the lab's VPN had not the user's consent, given half a second before, just after its install (run
 # 51357545187): it is given again then, and asked again.
@@ -1113,8 +1118,7 @@ grep -q DEBUGGABLE <<<"$(ad shell dumpsys package "$ADVANCED" | tr -d '\r' | gre
 UID_ADVANCED=$(uid_of "$ADVANCED")
 [[ $UID_ADVANCED =~ ^[0-9]+$ ]] || die "Advanced has no UID"
 note "sha256 $(sha256sum "$APK" | cut -d' ' -f1)"
-consent() { ad shell appops set "$ADVANCED" ACTIVATE_VPN allow >/dev/null 2>&1; grep -q 'ACTIVATE_VPN: allow' <<<"$(ad shell appops get "$ADVANCED" ACTIVATE_VPN 2>/dev/null)"; }
-within 10 consent || die "the VPN's consent was not given"
+within 10 consent "$ADVANCED" || die "the VPN's consent was not given"
 [ "$SDK_INT" -lt 33 ] || ad shell pm grant "$ADVANCED" android.permission.POST_NOTIFICATIONS
 prepare
 ask first

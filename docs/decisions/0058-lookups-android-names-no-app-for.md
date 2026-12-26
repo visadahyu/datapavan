@@ -4,6 +4,8 @@
   its decision A accepted on 2026-12-09, «الف حالا، ب بعدا»; revised the same
   day after its audit, whose two critical findings change it; point 4's plain rung for the tool's own server names
   accepted by the maintainer the same evening, «بله، فقط نام ابزار»)
+- Amended by the maintainer on 2026-12-25 («بله، هر سه», "yes, all three"), built on 2026-12-26: with "Only Oblivious DoH"
+  ([ADR 0042](0042-dns-of-apps-that-go-directly.md), decision 5) decision 3 does not hold, and decisions 4 and 8 change
 - Date: 2026-12-09
 - Decided by: the maintainer, 2026-12-09, on the options of F.2's second matrix run: A for 0.2.0, B after it. This
   record was drafted with AI help.
@@ -66,6 +68,16 @@ tunnel while any app is chosen, never directly.
    configuration's DNS server, as question 7 sends a flow of no app (`Tunnels::route_of(None)`). While the default
    tunnel does not answer, or no configuration is set, it goes by point 4's way instead. Never to the network's
    resolver in plain.
+
+   **Not with "Only Oblivious DoH", amended on 2026-12-25 by the maintainer's word.** The tunnel's provider sees the phone's
+   address, so on Android 10 it would see the names of the apps that go directly with it. While the switch is on, such a lookup
+   goes by point 4's way whatever the tunnel does. So does one whose owner Android does not name at all, over UDP and TCP,
+   which ADR 0035's question 7 sends through the default tunnel otherwise: on Android 10 that is each of them once Android is no
+   longer asked (ADR 0066). A flow of no owner to another port of the network part's DNS address, DNS over TLS among them, goes
+   nowhere, as point 1 has it for Android's resolver's. An app's own lookups on Android 11 and later stay with its tunnel.
+   **What it costs:** a name that only the tunnel's own server knows is not found; a relay sees the phone's address for the
+   tunnel's apps, without their names; and where the relays are blocked and the tunnel works, the tunnel's apps lose their names
+   too. ODoH through the tunnel would end that last one, and is a later unit.
 4. **Such a lookup while the chain sends any app through the tool,** or by point 3:
    - first the network part's encrypted ways directly, in ADR 0042's order, and in it, since 2026-12-24, ODoH through the
      tool, before the ways whose operator sees address and name (below);
@@ -77,6 +89,9 @@ tunnel while any app is chosen, never directly.
      tool's own lookups are the resolver's too, and a tool that reconnects where the encrypted ways are blocked must
      still find its server, whose address the network sees when it connects anyway;
    - every other name, never in plain.
+
+   With "Only Oblivious DoH" the first and the second hold the pairs alone, directly and through the tool, and there is no
+   third: strict is a part of the switch.
 
    This holds also for a chain of every app, where such lookups get stand-ins today.
 
@@ -126,6 +141,13 @@ tunnel while any app is chosen, never directly.
 
    The tunnel's line named the tunnel by "it", and there was no line for both; the translation round's review found
    both (2026-12-10).
+
+   With "Only Oblivious DoH" (since 2026-12-26) none of these lines is so, and others take their place: "Android 10 does not say
+   which app a lookup is for, so every app's lookups go by Oblivious DoH or get no answer. Names on this network, such as a
+   printer's, still go to the network."; in the switch's pause, that they may go by the other encrypted ways too; and with a
+   tunnel, that this holds for its apps too, with what it costs. Once Android 10 is no longer asked and every connection goes
+   through the tool, with the switch or without it, the stop's own line stands there instead (ADR 0066, decision 5): each lookup
+   then goes with it, and the tool's own to the network.
 
    On a newer phone the lines say "Android on this phone" instead of "Android 10". The six strings went through the
    translation round of [ADR 0030](0030-more-languages-reviewed-by-independent-models.md) on 2026-12-10, in the seven

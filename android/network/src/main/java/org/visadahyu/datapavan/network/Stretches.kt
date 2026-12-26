@@ -188,6 +188,10 @@ internal class GapThread(
     private var making = 0
     private var watching: Any? = null
 
+    /** Whether a setup again is still looked at: what it comes to is told once it is over, and one that begins until then is told with it. */
+    @get:Synchronized
+    val watched: Boolean get() = watching != null
+
     @Synchronized
     fun begin(why: Stretches.Why) {
         making++

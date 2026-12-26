@@ -108,8 +108,20 @@ class MainActivity : ComponentActivity() {
      * (W8's fix round, review R-M3).
      */
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) setNotify(true) else dns.value = dns.value.copy(notify = false, notifyRefused = true)
+        when {
+            !granted -> dns.value = dns.value.copy(notify = false, notifyRefused = true)
+            // Not the user's own word on "Notify me", which would stay when the switch goes off (DnsSettings.turnOnlyOdoh).
+            askedByOnlyOdoh -> {
+                dns.value = dns.value.copy(notifyRefused = false)
+                readDns()
+            }
+            else -> setNotify(true)
+        }
+        askedByOnlyOdoh = false
     }
+
+    /** Whether Android was asked for its leave to notify since "Only Oblivious DoH" turned "Notify me" on. */
+    private var askedByOnlyOdoh = false
 
     /** Whether Android lets the network part post notifications. */
     private fun notificationsAllowed(): Boolean = android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.TIRAMISU ||
@@ -122,7 +134,7 @@ class MainActivity : ComponentActivity() {
     private fun setNotify(on: Boolean) {
         org.visadahyu.datapavan.network.dns.DnsSettings.of(this).notify = on
         dns.value = dns.value.copy(notify = on, notifyRefused = false)
-        Notices.show(this, Notices.Kind.DNS_FALLBACK, on && dns.value.status?.fallbackSeconds != null)
+        NetworkVpnService.noticeNames()
     }
 
     /** The apps the user left out of the tunnel (ADR 0041). */
@@ -829,7 +841,15 @@ class MainActivity : ComponentActivity() {
         val status = if (running) org.visadahyu.datapavan.network.dns.DnsStatus.parse(Engine.nativeDnsStatus()) else null
         // A permission taken back in Android's settings turns "Notify me" off on the screen, and says why.
         val allowed = notificationsAllowed()
+        val now = System.currentTimeMillis()
         val view = dns.value.copy(
+            // The switch as the engine has it, which the setting is ahead of for a moment, and stays so if a hand-over failed.
+            onlyOdoh = status?.onlyOdoh ?: settings.onlyOdoh,
+            says = org.visadahyu.datapavan.network.dns.OnlyOdoh.says(
+                status, NetworkVpnService.privateDns.value is PrivateDns.Strict, NetworkVpnService.held.value, NetworkVpnService.beneath.value,
+                notify = settings.notify, profile = org.visadahyu.datapavan.safety.Profile.state.value, wiped = Frozen.on,
+            ),
+            pausedUntil = org.visadahyu.datapavan.network.dns.OnlyOdoh.until(now, status?.pausedSeconds, dns.value.pausedUntil),
             running = running, status = status, choice = settings.choice, strict = settings.strict, only = settings.only,
             notify = settings.notify && allowed, notifyRefused = dns.value.notifyRefused || (settings.notify && !allowed),
             pairs = settings.pairs,
@@ -850,13 +870,47 @@ class MainActivity : ComponentActivity() {
     private fun changeDns(change: (org.visadahyu.datapavan.network.dns.DnsSettings) -> Unit) {
         change(org.visadahyu.datapavan.network.dns.DnsSettings.of(this))
         readDns()
-        worker.execute { org.visadahyu.datapavan.network.dns.DnsSettings.apply(this) }
+        worker.execute {
+            NetworkVpnService.handNames(this)
+            // The switch's row is drawn as the engine has it.
+            runOnUiThread(::readDns)
+        }
+    }
+
+    /** The user's choice of resolver, kept and handed; one of their own turns "Only Oblivious DoH" off, which the screen says. */
+    private fun chooseResolver(choice: org.visadahyu.datapavan.network.dns.DnsSettings.Choice) {
+        val wasOnly = org.visadahyu.datapavan.network.dns.DnsSettings.of(this).onlyOdoh
+        val own = choice != org.visadahyu.datapavan.network.dns.DnsSettings.Choice.Odoh
+        dns.value = dns.value.copy(onlyOdohWentOff = own && (wasOnly || dns.value.onlyOdohWentOff))
+        changeDns { it.choice = choice }
+    }
+
+    /**
+     * "Only Oblivious DoH" (ADR 0042): on, "Notify me" goes on with it, but not under ADR 0047's profile, and Android is asked for
+     * its leave where it was not given.
+     */
+    private fun turnOnlyOdoh(on: Boolean) {
+        val profile = org.visadahyu.datapavan.safety.Profile.on(this)
+        changeDns { it.turnOnlyOdoh(on, notifies = !profile) }
+        NetworkVpnService.noticeNames()
+        if (on && !profile && !notificationsAllowed()) {
+            askedByOnlyOdoh = true
+            askNotifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
+
+    /** The user pauses "Only Oblivious DoH", or ends its pause: the engine's alone, kept nowhere. */
+    private fun pauseOnlyOdoh(on: Boolean) = worker.execute {
+        Engine.nativePauseOnlyOdoh(on)
+        runOnUiThread(::readDns)
     }
 
     private val dnsActions = org.visadahyu.datapavan.network.ui.DnsActions(
+        onOnlyOdoh = ::turnOnlyOdoh,
+        onPause = ::pauseOnlyOdoh,
         onChoice = { choice ->
             dns.value = dns.value.copy(probe = null)
-            changeDns { it.choice = choice }
+            chooseResolver(choice)
         },
         onCustom = { choice ->
             // Tested with one query before it is saved; saved only if it answers (W8's fix round, review R-M1).
@@ -865,7 +919,7 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread {
                     if (ms != null) {
                         dns.value = dns.value.copy(probe = org.visadahyu.datapavan.network.ui.DnsView.Probe.Answered(ms))
-                        changeDns { it.choice = choice }
+                        chooseResolver(choice)
                     } else {
                         val tampered = outcome == org.visadahyu.datapavan.network.dns.Exchanger.TAMPERED
                         dns.value = dns.value.copy(probe = org.visadahyu.datapavan.network.ui.DnsView.Probe.Failed(tampered))

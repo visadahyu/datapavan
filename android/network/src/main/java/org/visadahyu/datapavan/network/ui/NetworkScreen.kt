@@ -111,6 +111,8 @@ internal fun NetworkScreen(
     /** Whether another app held the tool's port since the VPN started, and was sent nothing (the review's E9). */
     portStranger: Boolean = false,
 ) {
+    val owners by org.visadahyu.datapavan.network.owner.Owners.view.collectAsState()
+    val stoppedTool = org.visadahyu.datapavan.network.owner.OwnerStages.Line.STOPPED_TOOL in owners?.lines.orEmpty()
     val search = chain.search as? org.visadahyu.datapavan.network.chain.ToolSearch.Answering
     val ways = org.visadahyu.datapavan.network.tunnel.Routes.Chain(chain.on, chain.allApps, chain.apps, search?.found?.tool?.packageName)
     val toolName = search?.found?.tool?.name ?: chain.chainedName
@@ -202,7 +204,13 @@ internal fun NetworkScreen(
             // user's settings, and every change of them is refused (W9 parts 3 and 3b's review, S1): they are not shown
             // until the settings open, as the line above says.
             if (!settingsClosed) {
-                DnsSection(dns, privateDns, dnsActions)
+                DnsSection(
+                    dns, privateDns, dnsActions,
+                    DnsAround(
+                        servers = chain.on || tunnels.configurations.isNotEmpty(), stoppedTool = stoppedTool,
+                        toolOut = owners?.toolOut == true, profile = profile,
+                    ),
+                )
                 BlockingSection(blocking, blockingActions)
             }
             if (refused && !running) {
@@ -232,6 +240,10 @@ internal fun NetworkScreen(
                 TunnelsSection(
                     tunnels.copy(logDestinations = chain.logDestinations), tunnelActions, outNow, logSwitch = at(LogSwitch.Place.TUNNELS),
                     chosen = logSwitch.chosen,
+                    onlyOdoh = TunnelNames(
+                        asksNoOther = dns.status?.onlyOdoh == true && dns.status.pausedSeconds == null,
+                        onPause = { dnsActions.onPause(true) },
+                    ),
                 )
                 RoutesSection(
                     view = tunnels,
@@ -249,10 +261,15 @@ internal fun NetworkScreen(
                 if (running && !held && privateDns !is PrivateDns.Strict) {
                     val defaultName = tunnels.configurations.firstOrNull()?.slot?.let { tunnels.names[it] }
                         ?: stringResource(R.string.tunnel_closed_name)
-                    UnnamedLookupsLine(
-                        UnnamedLookups.line(android.os.Build.VERSION.SDK_INT, dns.status?.onlyResolverAsks == true, tunnelCarries, toolCarries),
-                        defaultName,
+                    val only = when {
+                        dns.status?.onlyOdoh != true -> UnnamedLookups.OnlyOdoh.OFF
+                        dns.status.pausedSeconds != null -> UnnamedLookups.OnlyOdoh.PAUSED
+                        else -> UnnamedLookups.OnlyOdoh.ON
+                    }
+                    val lines = UnnamedLookups.lines(
+                        android.os.Build.VERSION.SDK_INT, dns.status?.onlyResolverAsks == true, tunnelCarries, toolCarries, only, stoppedTool,
                     )
+                    for (line in lines) UnnamedLookupsLine(line, defaultName)
                 }
                 LeftOutSection(
                     leftOut, choices, onLoadApps, onLeaveOut, chain.on, chainTool, chain.tools.keys,
@@ -282,9 +299,13 @@ internal fun NetworkScreen(
  * through the tool where it carries apps, and names on the network still go to the network.
  */
 @Composable
-private fun UnnamedLookupsLine(line: UnnamedLookups.Line?, tunnelName: String) {
+private fun UnnamedLookupsLine(line: UnnamedLookups.Line, tunnelName: String) {
     val text = when (line) {
-        null -> return
+        UnnamedLookups.Line.ONLY_ODOH_ANDROID_10 -> stringResource(R.string.unnamed_lookups_only_odoh_android_10)
+        UnnamedLookups.Line.ONLY_ODOH_THIS_PHONE -> stringResource(R.string.unnamed_lookups_only_odoh_this_phone)
+        UnnamedLookups.Line.ONLY_ODOH_TUNNEL -> stringResource(R.string.unnamed_lookups_only_odoh_tunnel)
+        UnnamedLookups.Line.ONLY_ODOH_PAUSED -> stringResource(R.string.unnamed_lookups_only_odoh_paused)
+        UnnamedLookups.Line.STOPPED_TOOL -> stringResource(R.string.owners_stopped_tool)
         UnnamedLookups.Line.TUNNEL_ANDROID_10 -> stringResource(R.string.unnamed_lookups_tunnel_android_10, isolate(tunnelName))
         UnnamedLookups.Line.TUNNEL_THIS_PHONE -> stringResource(R.string.unnamed_lookups_tunnel_this_phone, isolate(tunnelName))
         UnnamedLookups.Line.TOOL_ANDROID_10 -> stringResource(R.string.unnamed_lookups_tool_android_10)

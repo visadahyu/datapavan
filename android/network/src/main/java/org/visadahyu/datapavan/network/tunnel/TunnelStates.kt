@@ -67,6 +67,12 @@ object TunnelStates {
         /** The server does not answer: its apps wait, and nothing of theirs goes out directly. */
         data object NotAnswering : Shown
 
+        /**
+         * The server is known by its name alone, which has no answer, so that no socket was made to it: its apps wait. Where every
+         * app goes through a configuration no other name is looked up, and nothing else on the phone would say why.
+         */
+        data object NameUnanswered : Shown
+
         /** A session, its last handshake [seconds] ago. */
         data class Connected(val seconds: Long) : Shown
 
@@ -79,7 +85,7 @@ object TunnelStates {
      * one second to the next while a configuration stays connected; the handshake's age is said beside it, outside
      * the live region, so that TalkBack does not announce every configuration every second.
      */
-    enum class Kind { OFF, LOCKED, UNAVAILABLE, LOST, MISSING, NOT_ANSWERING, CONNECTED, IDLE }
+    enum class Kind { OFF, LOCKED, UNAVAILABLE, LOST, MISSING, NOT_ANSWERING, NAME_UNANSWERED, CONNECTED, IDLE }
 
     fun kind(shown: Shown): Kind = when (shown) {
         Shown.Off -> Kind.OFF
@@ -88,9 +94,13 @@ object TunnelStates {
         Shown.Lost -> Kind.LOST
         Shown.Missing -> Kind.MISSING
         Shown.NotAnswering -> Kind.NOT_ANSWERING
+        Shown.NameUnanswered -> Kind.NAME_UNANSWERED
         is Shown.Connected -> Kind.CONNECTED
         Shown.Idle -> Kind.IDLE
     }
+
+    /** The engine's word for the last error where a server's name had no answer (`TunnelState::error`). */
+    private const val NAME = "resolve"
 
     fun shown(running: Boolean, opened: TunnelStore.Name?, line: Line?): Shown = when {
         opened == TunnelStore.Name.Lost -> Shown.Lost
@@ -98,6 +108,8 @@ object TunnelStates {
         opened == TunnelStore.Name.Unavailable -> Shown.Unavailable
         !running -> Shown.Off
         line == null || !line.configured -> Shown.Missing
+        // A name that no longer resolves, of a server whose address is known, leaves its socket: that one goes on.
+        !line.connected && line.error == NAME -> Shown.NameUnanswered
         line.notAnswering -> Shown.NotAnswering
         line.handshakeMs != null -> Shown.Connected(line.handshakeMs / 1000)
         else -> Shown.Idle
