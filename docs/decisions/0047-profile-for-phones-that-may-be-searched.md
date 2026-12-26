@@ -25,7 +25,7 @@
   screen was off until it next goes off: by the maintainer on 2026-12-23.
 - Amended on 2026-12-26, as 0.3.0's units came into one tree: decision 3 gains the row on what went outside the tunnel (DESIGN
   §13.3's BH4), the switch "Only Oblivious DoH" in the names' row and the sensor log's 24 hours in its own; decision 6, what the
-  clear forgets of the first two; decision 8, what Android 10 and 11 show of the sensors (the maintainer, 2026-12-23).
+  clear forgets of the first; decision 8, what Android 10 and 11 show of the sensors (the maintainer, 2026-12-23).
 - Date: 2026-11-14
 
 ## Context
