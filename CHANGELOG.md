@@ -13,11 +13,11 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 - Advanced: **when the microphone and the cameras were in use** (ADR 0060). While its VPN is on, "Now" says for how long, with
   the time while the screen was off by itself, and the new pages "Microphone" and "Cameras" list each use of the last 24 hours.
   - Android tells apps that a microphone or a camera is in use, and never by which app. So each use lists the apps that may
-    have done it, and why each is there; Android's own list, which names the app from Android 12 on, is one tap away.
+    have done it, and why each is there; Android's own list, which can name the app from Android 12 on, is one tap away.
   - The page begins with what to do if someone else may have put an app on this phone.
   - What a phone call touched keeps its times for one hour, and in the connection log none at all: the log gives such uses only
-    as a day's count and minutes, so that it never becomes a record of your calls. A call through a messenger shows as any other
-    use, with its times.
+    as a day's count and minutes, so that it does not show when you had a call. A call through a messenger shows as any other use,
+    with its times.
   - The summary and a quiet notification can tell of uses while the screen was off. Both are off until you turn them on, and
     say first who else can read them.
   - It cannot see everything: listening for a wake word may not show, nor what parts of Android record, nor anything while the
@@ -36,8 +36,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 
 ### Changed
 
-- Advanced: "Now", the summary and the tile say that Datapavan saw no app send, and not that none did, while you leave an app out of
-  the VPN: Datapavan does not see what that one sends. Until now they said it of every app (ADR 0046).
+- Advanced: "Now", the summary and the tile say that Datapavan saw no app send, and not that none did, where an app was left out of the
+  VPN in the time they speak of: Datapavan does not see what that one sends. Until now they said it of every app (ADR 0046).
 - The policy says what of this stays in memory, for how long, and what a connection log keeps.
 
 ### Fixed

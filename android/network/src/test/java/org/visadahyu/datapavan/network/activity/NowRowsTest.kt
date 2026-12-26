@@ -1,6 +1,7 @@
 package org.visadahyu.datapavan.network.activity
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.visadahyu.datapavan.network.log.AppState
@@ -228,6 +229,27 @@ class NowRowsTest {
         for (asks in listOf(true, false)) assertEquals(more, NowRows.Senders(1, 10, unnamed = more, asks = asks).also)
         assertEquals(0, NowRows.Senders(1, 10, unnamed = floor, others = more).also)
         assertEquals("said already", 0, NowRows.Senders(0, 0, unnamed = more).also)
+    }
+
+    /** An app taken back into the VPN was outside for the part of a window before that: nothing is said of every app until the window is past it. */
+    @Test
+    fun anAppTakenBackCountsAsOutsideUntilTheWindowIsPastIt() {
+        val now = 1_800_000_000_000L
+        fun back(minutes: Long) = NowRows.outsideUntil(NowRows.outsideUntil(0, leavesOut = true, now = 5), leavesOut = false, now = now - minutes * 60_000)
+        val shown = Snapshot(now, Snapshot.STATES, now, Snapshot.SCREEN_ON, now - 3 * 60_000, now - 30 * 60_000, now - 3 * 60_000, emptyList())
+        for ((window, minutes) in listOf(Snapshot.TEN_MINUTES to 10L, Snapshot.HOUR to 60L, Snapshot.SINCE_SCREEN_ON to 3L, Snapshot.WHILE_OFF to 30L)) {
+            assertTrue("outside now", NowRows.outside(shown, window, NowRows.OUTSIDE))
+            assertFalse("never", NowRows.outside(shown, window, 0))
+            assertTrue("$window: back in it", NowRows.outside(shown, window, back(minutes - 1)))
+            assertFalse("$window: back before it", NowRows.outside(shown, window, back(minutes)))
+        }
+        assertEquals(NowRows.Says.NOT_SEEN, NowRows.senders(shown, ten, asks = true, outsideUntil = back(9))?.says)
+        assertEquals(NowRows.Says.NONE, NowRows.senders(shown, ten, asks = true, outsideUntil = back(10))?.says)
+        assertEquals(NowRows.Says.NOT_SEEN, NowRows.offLine(shown, asks = true, outsideUntil = back(10))?.says)
+        // Since when none is outside stays as it was, however often it is noted; and one left out anew is outside again.
+        assertEquals(back(9), NowRows.outsideUntil(back(9), leavesOut = false, now = now))
+        assertEquals(NowRows.OUTSIDE, NowRows.outsideUntil(back(9), leavesOut = true, now = now))
+        assertEquals("none was ever", 0, NowRows.outsideUntil(0, leavesOut = false, now = now))
     }
 
     /** Why bytes have no state: each why with its bytes, most first, none for the whys with none. */

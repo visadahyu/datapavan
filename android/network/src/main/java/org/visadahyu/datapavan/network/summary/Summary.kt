@@ -30,11 +30,11 @@ object Summary {
     }
 
     /**
-     * The line [now], Android being asked whose a flow is where [asks], an app being left out of the VPN where [outside]; null where
-     * the apps' states are not known.
+     * The line [now], Android being asked whose a flow is where [asks], an app that the user left out having been outside the VPN until
+     * [outsideUntil] ([NowRows.outside]); null where the apps' states are not known.
      */
-    fun line(snapshot: Snapshot, now: Long, asks: Boolean, outside: Boolean = false): Line? =
-        whileOff(snapshot, now, asks, outside) ?: NowRows.senders(snapshot, Snapshot.TEN_MINUTES, asks, outside)?.let(Line::TenMinutes)
+    fun line(snapshot: Snapshot, now: Long, asks: Boolean, outsideUntil: Long = 0): Line? =
+        whileOff(snapshot, now, asks, outsideUntil) ?: NowRows.senders(snapshot, Snapshot.TEN_MINUTES, asks, outsideUntil)?.let(Line::TenMinutes)
 
     /** A part of what the notification says. */
     internal sealed interface Part {
@@ -50,10 +50,10 @@ object Summary {
         sensors?.let(SensorLine::of)?.let { listOf(Part.Sensors(it), Part.Sensors(SensorLine.calls)) }.orEmpty() + listOfNotNull(traffic?.let(Part::Traffic))
 
     /** The window while the screen was off, once it came on again and for [WHILE_OFF_SHOWN_MS] after. */
-    private fun whileOff(snapshot: Snapshot, now: Long, asks: Boolean, outside: Boolean): Line.WhileOff? {
+    private fun whileOff(snapshot: Snapshot, now: Long, asks: Boolean, outsideUntil: Long): Line.WhileOff? {
         if (snapshot.offFrom == 0L || snapshot.offUntil == 0L || snapshot.offUntil < snapshot.offFrom) return null
         if (now - snapshot.offUntil !in 0 until WHILE_OFF_SHOWN_MS) return null
-        val sent = NowRows.offLine(snapshot, asks, outside) ?: return null
+        val sent = NowRows.offLine(snapshot, asks, outsideUntil) ?: return null
         return Line.WhileOff((snapshot.offUntil - snapshot.offFrom) / 60_000L, sent)
     }
 }

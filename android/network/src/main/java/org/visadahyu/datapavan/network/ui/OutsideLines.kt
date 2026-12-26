@@ -68,7 +68,10 @@ internal object OutsideWords {
     /** Whether the line of the app that [packages] shares its number with is shown in "Now" opened for [only]; every line is without one. */
     fun shown(line: LeftOutLine, packages: List<String>, only: String?): Boolean = only == null || only in line.packages || only in packages
 
-    /** What "Now" says where no row has traffic: beside apps left out ([outside]), which used the network all the same, of the others alone. */
+    /**
+     * What "Now" says where no row has traffic: beside apps that were left out in that time ([outside]), which used the network all the
+     * same, of the others alone.
+     */
     fun empty(outside: Boolean): Int = if (outside) R.string.now_empty_carried else R.string.now_empty
 
     /** The limits of "Now" about what goes around the VPN: before Android 12 no app is told what a VPN's interface dropped. */

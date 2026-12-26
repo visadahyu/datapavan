@@ -2669,6 +2669,7 @@ class NetworkVpnService : VpnService() {
             // Android reads the listed apps' UIDs only where the list itself is another ([TunnelSetup.changesNothing]).
             if (leftOutside == null || setup?.disallowedApps != disallowed) leftOutside = leftOutsideOf(allowed, disallowed)
             setup = wanted.copy(allowedApps = allowed, disallowedApps = disallowed)
+            noteOutside()
         }
         return tunnel
     }
@@ -2678,6 +2679,12 @@ class NetworkVpnService : VpnService() {
      * end-to-end test's list of the apps inside, which leaves every other app out.
      */
     private var leftOutside: org.visadahyu.datapavan.network.outside.LeftOutside? = null
+
+    /** Notes whether an app is outside from now on, as [leftOutside] has it. */
+    private fun noteOutside() {
+        val leavesOut = leftOutside?.leftOut?.isNotEmpty() == true
+        outsideUntil = org.visadahyu.datapavan.network.activity.NowRows.outsideUntil(outsideUntil, leavesOut, System.currentTimeMillis())
+    }
 
     /** Of the apps that Android took as left out, [disallowed], those the user chose are named; the tool that ADR 0066 leaves out is not. */
     private fun leftOutsideOf(allowed: List<String>, disallowed: List<String>): org.visadahyu.datapavan.network.outside.LeftOutside? {
@@ -2813,6 +2820,7 @@ class NetworkVpnService : VpnService() {
         }
         ending = null
         leftOutside = null
+        noteOutside()
         Engine.nativeStop()
         // The encrypted resolver's connections go with the run, closed off the main thread: the engine is gone.
         exchanger.stop()
@@ -4720,8 +4728,13 @@ class NetworkVpnService : VpnService() {
         /** The apps left out as the running tunnel has them, and when it takes the user's list; null while it is off. */
         internal val leftOutNow: StateFlow<LeftOutNow?> = leftOutState.asStateFlow()
 
-        /** Whether the running tunnel leaves an app out: of every app nothing can then be said. */
-        internal val leavesOut: Boolean get() = leftOutState.value?.apps?.isNotEmpty() == true
+        /**
+         * Until when an app that the user left out was outside the tunnel ([org.visadahyu.datapavan.network.activity.NowRows.outsideUntil]),
+         * by the list that Android took, which has no app that is not installed: of a time in it nothing can be said of every app.
+         */
+        @Volatile
+        internal var outsideUntil = 0L
+            private set
 
         /** Whether the tunnel runs in this process or a start of it is under way. Main thread only. */
         internal val meantNow: Boolean get() = instance?.meant == true

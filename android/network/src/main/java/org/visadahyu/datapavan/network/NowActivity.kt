@@ -299,6 +299,7 @@ class NowActivity : ComponentActivity() {
                         onPauseNames = ::pauseNames,
                         stretches = stretches,
                         outside = outside,
+                        outsideUntil = NetworkVpnService.outsideUntil,
                         networkProxy = networkProxy,
                         sensors = sensors.state.value,
                     ),

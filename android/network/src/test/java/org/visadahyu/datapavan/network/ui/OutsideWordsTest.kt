@@ -74,7 +74,8 @@ class OutsideWordsTest {
         val screen = java.io.File("src/main/java/org/visadahyu/datapavan/network/ui/NowScreen.kt").readText()
         assertFalse("R.string.now_empty" in screen)
         // The line of the time while the screen was off goes by the rule of the notification and the tile (NowRowsTest, SummaryTest).
-        assertTrue("OutsideWords.empty(outsideLines(view).isNotEmpty())" in screen && "view.outside.lines.isNotEmpty())" in screen)
+        assertTrue("val outside = outsideLines(view).isNotEmpty() || (snapshot != null && NowRows.outside(snapshot, window, view.outsideUntil))" in screen)
+        assertTrue("OutsideWords.empty(outside)" in screen && "NowRows.offLine(it, Owners.asks, view.outsideUntil)" in screen)
     }
 
     @Test

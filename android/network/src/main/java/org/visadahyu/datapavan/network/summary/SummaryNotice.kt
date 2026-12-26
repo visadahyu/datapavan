@@ -81,7 +81,7 @@ internal class SummaryNotice(service: Context) {
         if (posted && manager.activeNotifications.none { it.id == ID }) dismissed = true
         if (dismissed || !NetworkProcess.screen.value.on) return
         val snapshot = Snapshot.parse(Engine.nativeActivity()) ?: return
-        val line = Summary.line(snapshot, System.currentTimeMillis(), Owners.asks, NetworkVpnService.leavesOut)
+        val line = Summary.line(snapshot, System.currentTimeMillis(), Owners.asks, NetworkVpnService.outsideUntil)
         val sensors = SensorWatch.current?.line()?.takeIf { Steps.sensorsShown(progress, profile, allowed) }
         val parts = Summary.parts(line, sensors)
         if (parts.isEmpty()) {

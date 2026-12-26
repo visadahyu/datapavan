@@ -51,7 +51,7 @@ internal object Tiles {
         val blocking = BlockingSettings.of(service)
         val now = System.currentTimeMillis()
         val counts = running && !locked && !profile && answered
-        val line = if (counts) Snapshot.parse(Engine.nativeActivity())?.let { Summary.line(it, now, Owners.asks, NetworkVpnService.leavesOut) } else null
+        val line = if (counts) Snapshot.parse(Engine.nativeActivity())?.let { Summary.line(it, now, Owners.asks, NetworkVpnService.outsideUntil) } else null
         return TileModel.Facts(
             running = running,
             locked = locked,

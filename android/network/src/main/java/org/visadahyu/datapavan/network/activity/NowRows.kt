@@ -110,7 +110,7 @@ object NowRows {
      * What was sent in a window while the user was not using the app: by [apps] apps in the background, [bytes] in all;
      * [unnamed], what was sent, in any state, by flows Android named no app for, which it is asked of where [asks];
      * [others], what apps it named sent while their notification could show, or in a state not told; and [outside], whether
-     * the user left an app out of the VPN, whose traffic Datapavan does not see.
+     * an app that the user left out of the VPN was outside in that time, where Datapavan does not see what it sends.
      */
     data class Senders(
         val apps: Int,
@@ -143,27 +143,51 @@ object NowRows {
 
     /**
      * How many apps sent more than [SENT_FLOOR] in the background in [window], and how much, with what was sent under no
-     * app's name and what other apps sent, not in use; [asks], whether Android is asked whose a flow is; [outside], whether an
-     * app is left out of the running VPN. The user's tool is
+     * app's name and what other apps sent, not in use; [asks], whether Android is asked whose a flow is; [outsideUntil], until
+     * when an app that the user left out was outside ([outside]). The user's tool is
      * not counted: its bytes hold the chained apps' (decision 5; review c1 of W5's third part, screens, m2). Flows Android
      * named no app for have no state ([AppState.NO_APP]), so that theirs are never among the background's: every column of
      * theirs counts. Null where the states are not known, now or while an app sent in the window, without usage access or
      * before the first unlock: then nothing true can be said of it (ADR 0046, check 6).
      */
-    fun senders(snapshot: Snapshot, window: Int, asks: Boolean, outside: Boolean = false): Senders? {
+    fun senders(snapshot: Snapshot, window: Int, asks: Boolean, outsideUntil: Long = 0): Senders? {
         val named = snapshot.apps.filter { it.uid != null && !it.isTool }
         if (snapshot.known != Snapshot.STATES || named.any { app -> NOT_GIVEN.any { sent(app, window, Snapshot.reasonColumn(it)) > 0 } }) return null
         val senders = named.filter { sent(it, window, AppState.BACKGROUND) > SENT_FLOOR }
         val unnamed = snapshot.apps.filter { it.uid == null }.sumOf { app -> (AppState.NONE..AppState.NOT_YET).sumOf { sent(app, window, it) } }
         val others = named.sumOf { app -> listOf(AppState.NONE, AppState.NOTIFICATION, AppState.NOT_YET).sumOf { sent(app, window, it) } }
-        return Senders(senders.size, senders.sumOf { sent(it, window, AppState.BACKGROUND) }, unnamed, others, asks, outside)
+        return Senders(senders.size, senders.sumOf { sent(it, window, AppState.BACKGROUND) }, unnamed, others, asks, outside(snapshot, window, outsideUntil))
     }
 
     /** The line of the window while the screen was off, once it came on again ([senders]). Null for no window that ended. */
-    fun offLine(snapshot: Snapshot, asks: Boolean, outside: Boolean = false): Senders? {
+    fun offLine(snapshot: Snapshot, asks: Boolean, outsideUntil: Long = 0): Senders? {
         if (snapshot.offFrom == 0L || snapshot.offUntil == 0L || snapshot.offUntil < snapshot.offFrom) return null
-        return senders(snapshot, Snapshot.WHILE_OFF, asks, outside)
+        return senders(snapshot, Snapshot.WHILE_OFF, asks, outsideUntil)
     }
+
+    /**
+     * Whether an app that the user left out was outside at any time of [window]: what is said of a window is said of all of it, so an
+     * app taken back since is still in what went unseen. [until]: until when one was, by the phone's clock, 0 for never ([outsideUntil]).
+     */
+    fun outside(snapshot: Snapshot, window: Int, until: Long): Boolean {
+        val from = when (window) {
+            Snapshot.TEN_MINUTES -> snapshot.taken - 10 * 60_000L
+            Snapshot.HOUR -> snapshot.taken - 60 * 60_000L
+            Snapshot.SINCE_SCREEN_ON -> snapshot.screenOnSince
+            else -> snapshot.offFrom
+        }
+        return until > maxOf(0, from)
+    }
+
+    /** Until when an app was outside, as it stands [now] with one left out or not ([leavesOut]): it was [before], and [OUTSIDE] still is. */
+    fun outsideUntil(before: Long, leavesOut: Boolean, now: Long): Long = when {
+        leavesOut -> OUTSIDE
+        before == OUTSIDE -> now
+        else -> before
+    }
+
+    /** An app is outside now. */
+    const val OUTSIDE = Long.MAX_VALUE
 
     /**
      * The rows' keys in the order they keep while the view is open: the order sorted the last time the user

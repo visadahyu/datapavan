@@ -102,6 +102,8 @@ internal data class NowView(
     val stretches: Stretches.Told = Stretches.Told(),
     /** The apps the user left out of the tunnel, with what Android counted of each outside it (BH4). */
     val outside: org.visadahyu.datapavan.network.outside.Outside.Told = org.visadahyu.datapavan.network.outside.Outside.Told(),
+    /** Until when one of them was outside, those taken back since among them ([NowRows.outside]). */
+    val outsideUntil: Long = 0,
     /** The taps of the network's own proxy's line (S2). */
     val networkProxy: NetworkProxyActions = NetworkProxyActions(),
     /** The sensor log's section, and the page of it that is open (BH2; ADR 0060, decision 3). */
@@ -349,7 +351,8 @@ private fun NowList(
                 Text(stringResource(R.string.now_sort_note), style = MaterialTheme.typography.bodySmall)
                 OutlinedButton(onClick = onSort) { Text(stringResource(R.string.now_sort)) }
                 if (keys.none { byUid[it]?.let { app -> NowRows.hasTraffic(app, window) } == true }) {
-                    Text(stringResource(OutsideWords.empty(outsideLines(view).isNotEmpty())), style = MaterialTheme.typography.bodyMedium)
+                    val outside = outsideLines(view).isNotEmpty() || (snapshot != null && NowRows.outside(snapshot, window, view.outsideUntil))
+                    Text(stringResource(OutsideWords.empty(outside)), style = MaterialTheme.typography.bodyMedium)
                 }
             }
         }
@@ -424,7 +427,7 @@ private fun Facts(view: NowView, snapshot: Snapshot?, onAllowAccess: () -> Unit)
         else -> Unit
     }
     // The window while the screen was off, once it came on again: the apps that sent in the background then.
-    val off = snapshot?.let { NowRows.offLine(it, Owners.asks, view.outside.lines.isNotEmpty()) }
+    val off = snapshot?.let { NowRows.offLine(it, Owners.asks, view.outsideUntil) }
     if (snapshot != null && off != null) {
         val length = duration(snapshot.offUntil - snapshot.offFrom)
         val said = when (off.says) {
