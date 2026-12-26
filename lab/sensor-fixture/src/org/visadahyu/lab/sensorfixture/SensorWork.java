@@ -217,12 +217,13 @@ final class SensorWork {
         // emulated camera or of this app, not a refusal): the observer sees the use from the open, streaming or not.
         String[] failure = {null};
         String[] stream = {null};
+        CameraCaptureSession[] capture = {null};
         // Android may open the camera for an app out of sight and cut it a moment later (Android 12 to 16 on the
         // emulators, 2026-12-21): the use happened, from the open to the cut, and is no refusal.
         String[] cut = {null};
         AtomicLong cutAt = new AtomicLong();
         String id = "-";
-        long open = 0, streaming = 0, close = 0;
+        long open = 0, streaming = 0, idle = 0, close = 0;
         ImageReader reader = null;
         try {
             id = c.cameraId != null ? c.cameraId : firstBack(cameras);
@@ -285,6 +286,7 @@ final class SensorWork {
                                 new CameraCaptureSession.StateCallback() {
                                     @Override
                                     public void onConfigured(CameraCaptureSession session) {
+                                        capture[0] = session;
                                         try {
                                             CaptureRequest.Builder request = camera.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
                                             request.addTarget(target.getSurface());
@@ -306,9 +308,20 @@ final class SensorWork {
                         configured.countDown();
                     }
                 };
-                create.run();
-                configured.await(10, TimeUnit.SECONDS);
-                streaming = now();
+                if (c.stream != 0) {
+                    create.run();
+                    configured.await(10, TimeUnit.SECONDS);
+                    streaming = now();
+                }
+                if (c.stream > 0) {
+                    sleep(c.stream);
+                    // Held open and idle from here on: no request repeats, and the last ones are dropped.
+                    if (capture[0] != null) {
+                        capture[0].stopRepeating();
+                        capture[0].abortCaptures();
+                    }
+                    idle = now();
+                }
                 sleep(Math.max(0, open + c.millis - now()));
                 close = now();
                 camera.close();
@@ -332,7 +345,7 @@ final class SensorWork {
         }
         out(head + " camera=" + id + " open=" + open + " opened=" + openedAt.get() + " streaming=" + streaming
                 + " first_frame=" + firstFrame.get() + " close=" + close + " closed=" + closedAt.get() + " frames=" + frames.get()
-                + " stream=" + (stream[0] == null ? "ok" : stream[0])
+                + " idle=" + idle + " stream=" + (stream[0] == null ? "ok" : stream[0])
                 + " cut=" + (cut[0] == null ? "-" : cut[0]) + " cut_at=" + cutAt.get()
                 + (failure[0] == null && device[0] != null ? " result=ok" : " result=refused error=" + failure[0]));
     }

@@ -26,7 +26,8 @@ import android.os.Bundle;
  * - {@code seconds}: how long each use lasts, 1 to 900 (a watch may span a manual case);
  * - {@code delay}: milliseconds to wait before the case begins, so that the run can move the app out of sight or turn
  *   the screen off first, 0 to 30,000;
- * - {@code camera}: the camera's id, or the first back camera Android lists;
+ * - {@code camera}: the camera's id, or the first back camera Android lists; and {@code stream}, for how many milliseconds it
+ *   streams before it is held open and idle, 0 for never (BH3: from Android 12 the record follows the stream);
  * - {@code mode}: the audio mode set for the case, {@code none}, {@code communication}, {@code screening} or
  *   {@code in_call}, and set back to normal after;
  * - {@code traffic}: {@code none}, {@code echo} (two-way, 50 datagrams a second), {@code sparse} (two-way, one each 2 s),
@@ -54,6 +55,7 @@ final class SensorCase {
     final int seconds;
     final int delay;
     final String cameraId;
+    final int stream;
     final String mode;
     final String traffic;
     final String peer;
@@ -81,6 +83,7 @@ final class SensorCase {
         secondMillis = 1000 * Math.max(1, Math.min(60, number(e.get("second_seconds"), 5)));
         delay = Math.max(0, Math.min(30_000, number(e.get("delay"), 0)));
         cameraId = e.getString("camera");
+        stream = number(e.get("stream"), -1);
         mode = word(e.getString("mode"), "none");
         traffic = word(e.getString("traffic"), "none");
         peer = e.getString("peer");

@@ -4,7 +4,7 @@
 #
 #   lab/sensor-log/run.sh --serial SERIAL --out DIR [--peer HOST:PORT] [--cases LIST] [--package PKG]
 #                         [--phone (--fixture-only | --with-advanced [--attended] | --calls)] [--advanced APK] [--installed]
-#                         [--ops [--update APK]] [--no-check]
+#                         [--ops [--update APK] | --record] [--no-check]
 #
 #   --serial     the device: an emulator (emulator-NNNN), or with --phone the lab's phone; every adb command names it
 #   --out        where the run's files go (made; an existing run there is refused)
@@ -34,7 +34,10 @@
 #                BH2's sessions, and the clipboard's and the grant's cases (check_ops.py --cases; "BH3's spike" below)
 #   --update     with --ops, the same build with a higher version code, for the case grant-update
 #                (lab/sensor-log/build-ops.sh makes both); by default build/ops-spike/advanced-update.apk
-#   --no-check   leaves the check to a later `lab/sensor-log/check.py DIR` (with --ops, then check_ops.py DIR)
+#   --record     BH3's build instead: whose each use was by Android's own record, as the product's log tells it with the mode
+#                on, held to the fixtures' own lines (check_record.py --cases; "BH3's build" below)
+#   --no-check   leaves the check to a later `lab/sensor-log/check.py DIR` (with --ops, then check_ops.py DIR; with --record,
+#                check_record.py DIR alone)
 #
 # On an emulator it installs Advanced's debug build and the two fixtures, grants the VPN, usage access and the
 # fixtures' permissions with adb, starts the tunnel, starts the network part's observer (`sensor-start`) and the
@@ -52,6 +55,13 @@
 # on emulators only, Advanced is updated, Android's reset of unused apps' permissions and hibernation are forced as
 # Android's documentation says, and the device restarts, the grant read after each. On a phone it changes no setting: it
 # grants the permission to the debug build and replaces the clipboard's clip, nothing else.
+#
+# BH3's build (--record; ADR 0060, decision 4): the product's own log, no trace and no reading of the spike's. A recording is made
+# before the grant, one after it and before the yes in the app, and then, with the yes, the sessions that could make the rule
+# name another app than the one that used the sensor: cameras held open and idle, two apps at once, two uses of one app, an app
+# that only says it used the microphone, a copy of the second fixture in a work profile (on emulators, made and removed by
+# the run), and recordings around a phone call. The log's dump is kept after each part, once more with its clock set on by
+# more than an hour, and once after the grant was taken back. On a phone it leaves the debug build without the grant.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -71,10 +81,10 @@ GRANT=android.permission.GET_APP_OPS_STATS
 # The phone number the emulator's modem calls from (adb emu gsm): made up.
 CALLER=5551234
 
-SERIAL="" OUT="" PEER="" CASES="" PHONE=0 MODE="" ATTENDED=0 CHECK=1 INSTALLED=0 OPS=0
+SERIAL="" OUT="" PEER="" CASES="" PHONE=0 MODE="" ATTENDED=0 CHECK=1 INSTALLED=0 OPS=0 RECORD=0
 UPDATE_APK="$ROOT/build/ops-spike/advanced-update.apk"
 ADVANCED_APK="$ROOT/android/app/build-advanced/outputs/apk/debug/app-debug.apk"
-usage() { sed -n '4,37p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+usage() { sed -n '4,40p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case $1 in
         --serial) SERIAL=$2; shift 2 ;;
@@ -90,6 +100,8 @@ while [ $# -gt 0 ]; do
         --advanced) ADVANCED_APK=$2; shift 2 ;;
         --installed) INSTALLED=1; shift ;;
         --ops) OPS=1; shift ;;
+        # As the spike's run in what it installs, grants and leaves behind.
+        --record) OPS=1 RECORD=1; shift ;;
         --update) UPDATE_APK=$2; shift 2 ;;
         --no-check) CHECK=0; shift ;;
         *) usage ;;
@@ -151,6 +163,7 @@ RUN=r$(date -u +%Y%m%d%H%M%S)
 SDK_INT=$(ad shell getprop ro.build.version.sdk | tr -d '\r')
 CASE_LIST=check.py
 [ "$OPS" = 0 ] || CASE_LIST=check_ops.py
+[ "$RECORD" = 0 ] || CASE_LIST=check_record.py
 [ -n "$CASES" ] || CASES=$(python3 -I "$HERE/$CASE_LIST" --cases "$KIND" | paste -sd, -)
 case ,$CASES, in *,grant-update,*) [ -f "$UPDATE_APK" ] || die "no update of Advanced at $UPDATE_APK: lab/sensor-log/build-ops.sh" ;; esac
 if [ "$KIND" = emulator ]; then
@@ -407,6 +420,7 @@ stop_tunnel() {
 
 cleanup() {
     [ -z "${LOGCAT:-}" ] || kill "$LOGCAT" 2>/dev/null || true
+    [ -z "${PROFILE_USER:-}" ] || ad shell pm remove-user "$PROFILE_USER" >/dev/null 2>&1 || true
     if [ "$KIND" != phone-calls ]; then
         for pkg in "$FIX" "$FIX2"; do ad shell am broadcast -n "$pkg/$RCV" --es cmd stop >/dev/null 2>&1 || true; done
     fi
@@ -451,7 +465,7 @@ trap cleanup EXIT
     echo "advanced $ADVANCED"
     echo "cases $CASES"
 } >"$OUT/run.txt"
-say "$([ "$OPS" = 0 ] && echo "BH2's sensor log spike" || echo "BH3's spike of Android's record of use"): run $RUN, $KIND, API $SDK_INT"
+say "$([ "$OPS" = 0 ] && echo "BH2's sensor log spike" || { [ "$RECORD" = 0 ] && echo "BH3's spike of Android's record of use" || echo "the sensor log's names from Android's record"; }): run $RUN, $KIND, API $SDK_INT"
 
 if [ "$KIND" = emulator ]; then
     ad logcat -G 16M >/dev/null 2>&1 || true
@@ -530,7 +544,7 @@ if [ "$KIND" != phone-fixture-only ]; then
         named="named=$CALL_APPS"
     elif [ "$OPS" = 1 ]; then
         trace="none, not asked for"
-        named="ops"
+        named=$([ "$RECORD" = 1 ] || echo ops)
         # A run on a phone may find the grant of the run before.
         ad shell pm revoke "$ADVANCED" "$GRANT" >/dev/null 2>&1 || true
     else
@@ -1298,6 +1312,125 @@ open_now() {
     done
     return 1
 }
+# --- BH3's build (--record): whose each use was, as the product's own log tells it from Android's record. ---
+
+# The product's log as it stands, kept as $1 beside the run's other files: a use is told a second after the last reading of it.
+record_dump() {
+    mkdir -p "$PRODUCT"
+    sleep 4
+    if [ "$KIND" = emulator ]; then
+        net sensor-log | grep '^sensor-' >"$PRODUCT/$1" || true
+    else
+        product_files
+        net sensor-log | python3 -I "$HERE/check.py" --phone-filter "$PRODUCT"
+        mv "$PRODUCT/observer.txt" "$PRODUCT/$1"
+    fi
+    say "the product's log ($1) holds $(grep -c '^sensor-use ' "$PRODUCT/$1" || true) uses"
+}
+# What the app keeps of the yes and of the permission having been held (record/RecordChoice.kt), for the check.
+choice_now() {
+    echo "choice $1 $(ad shell run-as "$ADVANCED" cat "/data/data/$ADVANCED/no_backup/record" 2>/dev/null | tr -d '\r' || true)" >>"$OUT/run.txt"
+}
+record_mic() { # $1 case, the rest extras
+    local name=$1
+    shift
+    front "$FIX" "$name" --es do mic "$@"
+    wait_done "$name" 1 25
+}
+case_rec_ungranted() { record_mic rec-ungranted; record_dump ungranted.txt; }
+# The permission alone shows nothing: the log reads nothing before the yes.
+case_rec_granted() {
+    ad shell pm grant "$ADVANCED" "$GRANT"
+    record_mic rec-granted
+    grant_state granted
+    record_dump granted.txt
+    choice_now granted
+}
+# The yes, as the app's page will write it: both processes read the file at each look.
+case_rec_yes() {
+    ad shell run-as "$ADVANCED" sh -c "'printf \"yes seen\" > /data/data/$ADVANCED/no_backup/record'"
+    choice_now yes
+}
+case_rec_short() { record_mic rec-short --es millis 700; }
+case_rec_pieces() { record_mic rec-pieces --es millis 2000 --es pieces 5; }
+# A camera that streams for two seconds and is then held open, the other fixture's streaming as it closes; one that never
+# streams, beside the other's and alone; and two cameras of one app.
+camera_beside() { # $1 case, $2 how long the first streams
+    local at
+    at=$(soon 12000)
+    front "$FIX2" "$1" --ez fgs true --es do camera --es camera 1 --es at $((at + 4000)) --es seconds 9
+    sleep 1
+    front "$FIX" "$1" --es do camera --es camera 0 --es at "$at" --es seconds 9 --es stream "$2"
+    wait_done "$1" 2 50
+}
+case_rec_cam_idle() { camera_beside rec-cam-idle 2000; }
+case_rec_cam_silent() { camera_beside rec-cam-silent 0; }
+case_rec_cam_alone() { front "$FIX" rec-cam-alone --es do camera --es seconds 5 --es stream 0; wait_done rec-cam-alone 1 30; }
+case_rec_own_cams() {
+    local at
+    at=$(soon 12000)
+    front "$FIX" rec-own-cams --ez fgs true --es do camera --es camera 1 --es at "$at" --es seconds 9
+    sleep 1
+    front "$FIX" rec-own-cams --es do camera --es camera 0 --es at $((at + 3000)) --es seconds 3
+    wait_done rec-own-cams 2 50
+}
+# Two apps' recordings begun within a tenth of a second.
+case_rec_at_once() {
+    local at
+    at=$(soon 12000)
+    front "$FIX2" rec-at-once --ez fgs true --es do mic --es at "$at" --es seconds 6
+    sleep 1
+    front "$FIX" rec-at-once --es do mic --es at $((at + 60)) --es seconds 3
+    wait_done rec-at-once 2 50
+}
+# The second fixture's copy in a work profile, alone and beside the first fixture: an app of another of the phone's users, which the
+# log may never list. The profile is made for this and removed after it.
+PROFILE_USER=""
+case_rec_profile() {
+    local at permission
+    PROFILE_USER=$(ad shell pm create-user --profileOf 0 --managed sensorlab | tr -d '\r' | sed -n 's/^Success: created user id \([0-9]*\)$/\1/p')
+    [ -n "$PROFILE_USER" ] || { say "Android made no work profile"; return 1; }
+    ad shell am start-user -w "$PROFILE_USER" >/dev/null
+    ad shell cmd package install-existing --user "$PROFILE_USER" "$FIX2" >/dev/null
+    for permission in RECORD_AUDIO CAMERA POST_NOTIFICATIONS; do
+        ad shell pm grant --user "$PROFILE_USER" "$FIX2" "android.permission.$permission" >/dev/null 2>&1 || true
+    done
+    echo "profile $PROFILE_USER" >>"$OUT/run.txt"
+    in_profile() { local name=$1; shift; ad shell am start --user "$PROFILE_USER" -n "$FIX2/$ACT" --es run "$RUN" --es case "$name" "$@" >/dev/null; }
+    in_profile rec-profile --es do mic
+    wait_done rec-profile 1 30 || return 1
+    home
+    sleep 12
+    at=$(soon 12000)
+    in_profile rec-profile-beside --ez fgs true --es do mic --es at "$at" --es seconds 7
+    sleep 1
+    front "$FIX" rec-profile-beside --es do mic --es at $((at + 3000)) --es seconds 3
+    wait_done rec-profile-beside 2 50 || return 1
+    home
+    sleep 1
+    record_dump profile.txt
+    ad shell pm remove-user "$PROFILE_USER" >/dev/null
+    PROFILE_USER=""
+}
+# The log's clock set on by more than an hour, on an emulator: what a call touched is told by what is left of it then.
+case_rec_later() {
+    record_dump record.txt
+    ahead_by 4200000 || return 1
+    record_dump later.txt
+}
+# The permission taken back: what is used from then on is not read, and the yes went with it.
+case_rec_revoked() {
+    [ -s "$PRODUCT/record.txt" ] || record_dump record.txt
+    ad shell pm revoke "$ADVANCED" "$GRANT"
+    grant_state revoked
+    start_tunnel || say "the network part's tunnel did not come up after the grant was taken back"
+    screen_on
+    home
+    record_mic rec-revoked
+    record_dump revoked.txt
+    choice_now revoked
+}
+
 # How far on the lab has set the log's clock (`sensor-ahead`): what it logs since then has that clock's times, the fixture's log the phone's.
 AHEAD=0
 ahead_by() { # $1 ms more
@@ -1584,7 +1717,8 @@ for name in ${CASES//,/ }; do
     for pkg in "$FIX" "$FIX2"; do send "$pkg" "-" --es cmd stop || true; done
     screen_on
     home
-    sleep 2
+    # With --record each case's uses are cards of their own: the log joins what follows within ten seconds.
+    sleep $([ "$RECORD" = 1 ] && echo 12 || echo 2)
 done
 
 finish_observer
@@ -1598,6 +1732,11 @@ stop_tunnel
 [ "$CHECK" = 1 ] || exit "$failed"
 code=0
 if [ "$OPS" = 1 ]; then
+    if [ "$RECORD" = 1 ]; then
+        python3 -I "$HERE/check_record.py" "$OUT" || code=$?
+        [ "$code" != 0 ] || [ "$failed" = 0 ] || code=1
+        exit "$code"
+    fi
     # BH2's check joins each use to the observer's session (results.tsv); its criteria are BH2's, and only reported here.
     bh2=0
     python3 -I "$HERE/check.py" "$OUT" >/dev/null || bh2=$?
