@@ -15,6 +15,7 @@
 # them (rust-toolchain.toml, the Gradle wrapper's and verification-metadata.xml's hashes, data/dbip-asn/SOURCE's).
 #
 #   scripts/fdroid-image-build.sh COMMIT [--out DIRECTORY] [--ndk-zip FILE | --ndk-cache DIRECTORY] [--fdroidserver DIRECTORY]
+#                                        [--recipes COMMIT]
 #   scripts/fdroid-image-build.sh --ndk-hashes FILE
 #
 #   --out DIRECTORY        where the APKs, SHA256SUMS, BUILDINFO and the recipes as built go (a missing or empty
@@ -26,6 +27,11 @@
 #   --fdroidserver DIRECTORY
 #                          a clone of fdroidserver at FDROIDSERVER_COMMIT (below), mounted read-only; without it each
 #                          container clones FDROIDSERVER_URL and checks out that commit
+#   --recipes COMMIT       takes the two editions' recipes (docs/fdroid) from this commit in place of the one built: the source, its
+#                          inner script and everything compiled stay COMMIT's. F-Droid keeps its recipes in a repository of its
+#                          own, so a recipe repaired after a tag builds the tag there as here. BUILDINFO says which commit's they are.
+#                          Made for v0.2.2, whose own recipes did not yet have two files of the tests' data deleted, at which
+#                          F-Droid's scanner stops (scripts/fdroid-scan.py holds the recipes to it since)
 #   --ndk-hashes FILE      prints the SHA-1 and SHA-256 of a downloaded NDK zip, for pinning (below); it runs no container
 #
 # Without --ndk-zip or --ndk-cache the container fetches the NDK from NDK_URL on every run and checks it the same way.
@@ -105,11 +111,13 @@ OUT=""
 CACHE=""
 NDK_ZIP=""
 FDROIDSERVER=""
+RECIPES=""
 while [ $# -gt 0 ]; do
     case $1 in
         --fdroidserver) FDROIDSERVER=${2:?--fdroidserver needs a directory}; shift 2 ;;
         --out) OUT=${2:?--out needs a directory}; shift 2 ;;
         --ndk-cache) CACHE=${2:?--ndk-cache needs a directory}; shift 2 ;;
+        --recipes) RECIPES=${2:?--recipes needs a commit}; shift 2 ;;
         --ndk-zip) NDK_ZIP=${2:?--ndk-zip needs a file}; shift 2 ;;
         *) fail "unknown argument $1" ;;
     esac
@@ -128,6 +136,7 @@ if [ -n "$FDROIDSERVER" ]; then
 fi
 
 COMMIT="$(git -C "$ROOT" rev-parse --verify "$COMMIT_ARG^{commit}")"
+RECIPES="$(git -C "$ROOT" rev-parse --verify "${RECIPES:-$COMMIT}^{commit}")"
 gradle_text=$(git -C "$ROOT" show "$COMMIT:android/app/build.gradle.kts")
 NDK_VERSION=$(sed -n 's/^ *ndkVersion = "\(.*\)"/\1/p' <<<"$gradle_text")
 [ -n "$NDK_VERSION" ] || fail "no ndkVersion in the commit's android/app/build.gradle.kts"
@@ -176,15 +185,16 @@ trap cleanup EXIT
 git clone -q --no-local "$ROOT" "$WORK/source" || fail "could not clone the repository"
 git -C "$WORK/source" checkout -q "$COMMIT" || fail "$COMMIT is on no branch or tag of this repository"
 
-# The recipes and the inner script, from the commit itself: each edition's own recipe, its newest build item set to
-# this commit and version.
+# The inner script, from the commit itself, and the recipes, from it or from --recipes' commit: each edition's own recipe, its
+# newest build item set to this commit and version.
 inner="$WORK/source/scripts/fdroid-image-inner.sh"
 [ -f "$inner" ] || fail "the commit has no scripts/fdroid-image-inner.sh"
 for app in org.visadahyu.datapavan org.visadahyu.datapavan.advanced; do
-    [ -f "$WORK/source/docs/fdroid/$app.yml" ] || fail "the commit has no docs/fdroid/$app.yml"
+    mkdir -p "$WORK/recipes"
+    git -C "$ROOT" show "$RECIPES:docs/fdroid/$app.yml" >"$WORK/recipes/$app.yml" || fail "$RECIPES has no docs/fdroid/$app.yml"
 done
 mkdir -p "$WORK/metadata"
-python3 -I - "$WORK/source/docs/fdroid" "$WORK/metadata" "$COMMIT" "$NDK_VERSION" \
+python3 -I - "$WORK/recipes" "$WORK/metadata" "$COMMIT" "$NDK_VERSION" \
     org.visadahyu.datapavan "$version" "$code" org.visadahyu.datapavan.advanced "$advanced_version" "$advanced_code" <<'PY'
 import re
 import sys
@@ -256,6 +266,7 @@ cp "$WORK/metadata/"*.yml "$OUT/metadata/"
     echo "image-created $image_created"
     echo "fdroidserver $FDROIDSERVER_URL $FDROIDSERVER_COMMIT"
     echo "ndk $NDK_VERSION $NDK_URL sha256 $NDK_SHA256"
+    echo "recipes-from $RECIPES"
     for app in org.visadahyu.datapavan org.visadahyu.datapavan.advanced; do
         echo "recipe $app sha256 $(sha256sum "$OUT/metadata/$app.yml" | cut -d' ' -f1)"
     done
