@@ -347,6 +347,10 @@
     <string name="now_stretch_moved_unknown">How much apps sent in that time is not known.</string>
     <!-- In place of now_empty where "Now" shows apps left out, which used the network all the same. -->
     <string name="now_empty_carried">No app that goes through Datapavan\'s VPN used the network in this time.</string>
+    <!-- The tile's counts, after tile_on_with's "On, ", where summary_ten_minutes_not_seen and while_off_not_seen are said elsewhere: an
+         app sent while its notification could show, or one is left out. Datapavan is who saw none. -->
+    <string name="tile_counts_saw_none">saw no app send in the background</string>
+    <string name="tile_counts_while_off_saw_none">saw no app send in the background, screen off</string>
     <!-- What this view cannot see. Takes the place of cannot_see_sizes, whose first sentence is not so of what went outside the VPN. -->
     <string name="cannot_see_size_counts">Sizes are what the apps sent and received through Datapavan. Android\'s data usage screen also counts headers and resent data, so it shows a little more. Where Now says that Android counted, the size is Android\'s own.</string>
     <!-- cannot_see_around_old: on Android 10 and 11, %1$s its version. -->

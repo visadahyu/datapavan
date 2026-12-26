@@ -71,9 +71,6 @@ internal object OutsideWords {
     /** What "Now" says where no row has traffic: beside apps left out ([outside]), which used the network all the same, of the others alone. */
     fun empty(outside: Boolean): Int = if (outside) R.string.now_empty_carried else R.string.now_empty
 
-    /** That no app sent while the screen was off: beside apps left out ([outside]), whose traffic Datapavan does not see, only that it saw none. */
-    fun noneWhileOff(outside: Boolean): Int = if (outside) R.string.while_off_not_seen else R.string.now_off_none
-
     /** The limits of "Now" about what goes around the VPN: before Android 12 no app is told what a VPN's interface dropped. */
     fun limits(sdk: Int): List<Int> =
         listOf(if (sdk < Build.VERSION_CODES.S) R.string.cannot_see_around_old else R.string.cannot_see_around, R.string.cannot_see_shared)

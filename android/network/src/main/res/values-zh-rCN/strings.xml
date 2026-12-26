@@ -1147,7 +1147,6 @@
     <string name="tile_counts_and_unnamed">%1$s，另有 %2$s 数据没有应用名称</string>
     <string name="summary_ten_minutes_not_seen">过去 10 分钟内，Datapavan 没有看到任何应用在后台发送数据。通知可以显示的应用未计算在内。</string>
     <string name="while_off_not_seen">屏幕关闭期间（%1$s），Datapavan 没有看到任何应用在后台发送数据。通知可以显示的应用未计算在内。</string>
-    <string name="tile_counts_while_off_not_seen">屏幕关闭时没有应用在后台发送数据</string>
     <string name="blocking_unnamed">Android 未指明所属应用的流量也在涵盖范围内。它可能来自任何应用：也可能来自浏览器、绕过网络限制的工具，或您允许了跟踪器的应用。暂停拦截会让它通过。只要有任何应用经由 WireGuard 配置连接，这类流量也会经由该配置。经由配置的流量，是在查询跟踪器名称时被拦截的。Datapavan 不会在那里读取某个连接是发往哪个主机的，因此应用可以不经过这种查询就访问到跟踪器。</string>
     <string name="blocking_tool_dns_note">除非您开启，否则保持关闭。开启后，Datapavan 会以不含地址的应答回复您的工具自己对跟踪器主机的查询。对于 Android 指明属于您的工具的连接，它从不拦截：这些连接显示的名称可能是任何热门网站。在 Android 未指明应用时，Datapavan 只能通过您的工具查询过的服务器来识别它。如果您的工具不借助 Android 就能找到自己的服务器，或者在 Android 10 上，就无法识别。这时，显示跟踪器名称的连接会被拒绝，直到您暂停拦截。</string>
     <string name="blocking_kept_unnamed">未拦截：此主机可能也用于登录或分享，而 Android 没有说明是哪个应用。</string>

@@ -301,7 +301,8 @@ it 24 hours, as it keeps every notification): "In the last 10 minutes, N apps yo
 X", or for five minutes after the screen comes on, while it was off, and after it how much more was sent with no app's name.
 Where no app did but more than the floor went out with no app's name, it says how much, and that short connections often
 have none, or, on an Android 10 that is no longer asked, that Datapavan does not ask (ADR 0066). Where an app sent only while its notification could show, or its state was not read
-in time, it says that Datapavan saw no app send in the background, and that no app sent where nothing but apps in use did.
+in time, or an app is left out of the VPN, whose traffic Datapavan does not see, it says that Datapavan saw no app send in the
+background, and that no app sent where nothing but apps in use did.
 Without usage access, or for a time in which an app sent before the first unlock, it says nothing. The tile and "Now" say the
 same from the same numbers; counts and sizes only, the tool not counted, its
 floor 0 until the lab run sets it with "Now"'s, and the A40's paired battery measurement is that lab run's. It is posted

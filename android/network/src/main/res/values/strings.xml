@@ -1506,10 +1506,10 @@
     <string name="sent_and_unnamed">%1$s Another %2$s was sent with no app name.</string>
     <string name="tile_counts_and_unnamed">%1$s, %2$s with no app name</string>
     <!-- No app was seen to send in the background, but some sent while its notification could show (now_bytes_notification), or
-         while Datapavan had not read its state. On the tile, tile_counts_none says it of the last ten minutes. -->
+         while Datapavan had not read its state; or the user left an app out of the VPN, whose traffic Datapavan does not see. The
+         tile's words are tile_counts_saw_none and tile_counts_while_off_saw_none. -->
     <string name="summary_ten_minutes_not_seen">In the last 10 minutes, Datapavan saw no app send data in the background. Apps whose notification could show are not counted.</string>
     <string name="while_off_not_seen">While the screen was off (%1$s), Datapavan saw no app send data in the background. Apps whose notification could show are not counted.</string>
-    <string name="tile_counts_while_off_not_seen">no app sent in the background, screen off</string>
     <!-- Tracker blocking on the network screen, after what it does not cover and the browsers. "The pause" is the button
          blocking_pause. -->
     <string name="blocking_unnamed">Traffic Android names no app for is covered too. It can come from any app: also from a browser, from a circumvention tool, or from an app in which you allowed trackers. The pause lets it through. While any app goes through a WireGuard configuration, this traffic does too. What goes through a configuration is blocked where a tracker\'s name is looked up. Datapavan does not read there which host a connection is for, so an app can reach a tracker without that lookup.</string>

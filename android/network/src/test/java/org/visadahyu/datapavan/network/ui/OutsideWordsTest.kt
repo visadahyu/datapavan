@@ -71,11 +71,10 @@ class OutsideWordsTest {
     fun besideAppsLeftOutNothingIsSaidOfEveryApp() {
         assertEquals(R.string.now_empty, OutsideWords.empty(outside = false))
         assertEquals(R.string.now_empty_carried, OutsideWords.empty(outside = true))
-        assertEquals(R.string.now_off_none, OutsideWords.noneWhileOff(outside = false))
-        assertEquals(R.string.while_off_not_seen, OutsideWords.noneWhileOff(outside = true))
         val screen = java.io.File("src/main/java/org/visadahyu/datapavan/network/ui/NowScreen.kt").readText()
-        for (every in listOf("R.string.now_empty", "R.string.now_off_none")) assertFalse(every, every in screen)
-        assertTrue("OutsideWords.empty(outsideLines(view).isNotEmpty())" in screen && "OutsideWords.noneWhileOff(view.outside.lines.isNotEmpty())" in screen)
+        assertFalse("R.string.now_empty" in screen)
+        // The line of the time while the screen was off goes by the rule of the notification and the tile (NowRowsTest, SummaryTest).
+        assertTrue("OutsideWords.empty(outsideLines(view).isNotEmpty())" in screen && "view.outside.lines.isNotEmpty())" in screen)
     }
 
     @Test

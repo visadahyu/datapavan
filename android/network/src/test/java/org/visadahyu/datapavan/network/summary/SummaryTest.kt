@@ -85,6 +85,18 @@ class SummaryTest {
         assertEquals(NowRows.Says.NONE, Summary.line(snapshot(listOf(unnamed(ten = 0, off = 900))), NOW, asks = true)?.sent?.says)
     }
 
+    /** Beside an app that the user left out of the VPN neither line says that no app sent, only that none was seen to. */
+    @Test
+    fun beside_an_app_left_out_nothing_is_said_of_every_app() {
+        val offFrom = NOW - 130 * 60_000L
+        val offUntil = NOW - 60_000L
+        val quiet = listOf(app(3, background = 0, inUse = 5_000))
+        for (shown in listOf(snapshot(quiet), snapshot(quiet, offFrom, offUntil))) {
+            assertEquals(NowRows.Says.NONE, Summary.line(shown, NOW, asks = true, outside = false)?.sent?.says)
+            assertEquals(NowRows.Says.NOT_SEEN, Summary.line(shown, NOW, asks = true, outside = true)?.sent?.says)
+        }
+    }
+
     /** Nothing is said without the apps' states; where those of the time the screen was off are not known, the ten minutes are said. */
     @Test
     fun nothing_is_said_without_the_states() {
@@ -126,24 +138,24 @@ class SummaryTest {
             "return if (line.sent.also > 0) context.getString(R.string.sent_and_unnamed, said, unnamed) else said",
         )
         source("summary/SummaryNotice.kt").has(
-            "Summary.line(snapshot, System.currentTimeMillis(), Owners.asks)", "Summary.parts(line, sensors)", "if (parts.isEmpty()) {", "cancel(context)", "posted = false", "return",
+            "Summary.line(snapshot, System.currentTimeMillis(), Owners.asks, NetworkVpnService.leavesOut)", "Summary.parts(line, sensors)", "if (parts.isEmpty()) {", "cancel(context)", "posted = false", "return",
             "is Summary.Part.Traffic -> words(context, it.line)",
         )
-        source("tiles/Tiles.kt").has("Summary.line(it, now, Owners.asks)")
+        source("tiles/Tiles.kt").has("Summary.line(it, now, Owners.asks, NetworkVpnService.leavesOut)")
         source("tiles/Tiles.kt").has(
             "val off = line is Summary.Line.WhileOff", "when (line.sent.says)",
             "Says.UNNAMED, NowRows.Says.UNASKED -> context.getString( if (off) R.string.tile_counts_while_off_unnamed else R.string.tile_counts_unnamed, " +
                 "Formatter.formatShortFileSize(context, line.sent.unnamed), )",
-            "Says.NOT_SEEN -> context.getString(if (off) R.string.tile_counts_while_off_not_seen else R.string.tile_counts_none)",
+            "Says.NOT_SEEN -> context.getString(if (off) R.string.tile_counts_while_off_saw_none else R.string.tile_counts_saw_none)",
             "Says.NONE -> context.getString(if (off) R.string.tile_counts_while_off_none else R.string.tile_counts_none)",
             "return if (also > 0) context.getString(R.string.tile_counts_and_unnamed, said, Formatter.formatShortFileSize(context, also)) else said",
         )
         source("ui/NowScreen.kt").has(
-            "snapshot?.let { NowRows.offLine(it, Owners.asks) }", "when (off.says)",
+            "snapshot?.let { NowRows.offLine(it, Owners.asks, view.outside.lines.isNotEmpty()) }", "when (off.says)",
             "Says.UNNAMED -> stringResource(R.string.while_off_unnamed, length, size(context, off.unnamed))",
             "Says.UNASKED -> stringResource(R.string.while_off_unasked, length, size(context, off.unnamed))",
             "Says.NOT_SEEN -> stringResource(R.string.while_off_not_seen, length)",
-            "Says.NONE -> stringResource(OutsideWords.noneWhileOff(view.outside.lines.isNotEmpty()), length)",
+            "Says.NONE -> stringResource(R.string.now_off_none, length)",
             "if (off.also > 0) stringResource(R.string.sent_and_unnamed, said, size(context, off.also)) else said",
         )
     }
@@ -202,7 +214,7 @@ class SummaryTest {
             "suspicious", "unusual", "abnormal", "excessive", "leak", "spying", "secretly", "malicious", "threat", "risk", "normal", "expected",
             "safe", "dangerous", "bad", "harmful", "only", "just", "hidden", "unknown", "nothing to",
         )
-        for (name in names + tile + "tile_counts_while_off_not_seen") for (word in judging + "you were not using") {
+        for (name in names + tile) for (word in judging + "you were not using") {
             assertTrue("$name: $word", !Regex("\\b$word\\b", RegexOption.IGNORE_CASE).containsMatchIn(strings.getValue(name)))
         }
     }

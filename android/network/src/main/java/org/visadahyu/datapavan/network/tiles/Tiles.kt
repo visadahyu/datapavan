@@ -51,7 +51,7 @@ internal object Tiles {
         val blocking = BlockingSettings.of(service)
         val now = System.currentTimeMillis()
         val counts = running && !locked && !profile && answered
-        val line = if (counts) Snapshot.parse(Engine.nativeActivity())?.let { Summary.line(it, now, Owners.asks) } else null
+        val line = if (counts) Snapshot.parse(Engine.nativeActivity())?.let { Summary.line(it, now, Owners.asks, NetworkVpnService.leavesOut) } else null
         return TileModel.Facts(
             running = running,
             locked = locked,
@@ -113,7 +113,7 @@ internal object Tiles {
                 if (off) R.string.tile_counts_while_off_unnamed else R.string.tile_counts_unnamed,
                 Formatter.formatShortFileSize(context, line.sent.unnamed),
             )
-            NowRows.Says.NOT_SEEN -> context.getString(if (off) R.string.tile_counts_while_off_not_seen else R.string.tile_counts_none)
+            NowRows.Says.NOT_SEEN -> context.getString(if (off) R.string.tile_counts_while_off_saw_none else R.string.tile_counts_saw_none)
             NowRows.Says.NONE -> context.getString(if (off) R.string.tile_counts_while_off_none else R.string.tile_counts_none)
         }
         val also = line.sent.also

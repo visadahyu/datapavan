@@ -219,6 +219,10 @@ class NowRowsTest {
         assertEquals(NowRows.Says.UNNAMED, NowRows.Senders(0, 0, unnamed = more, others = more).says)
         assertEquals(NowRows.Says.UNASKED, NowRows.Senders(0, 0, unnamed = more, others = more, asks = false).says)
         assertEquals(NowRows.Says.NONE, NowRows.Senders(0, 0, asks = false).says)
+        // Beside an app left out of the VPN, whose traffic goes unseen, only that none was seen to; what was seen is said as ever.
+        assertEquals(NowRows.Says.NOT_SEEN, NowRows.Senders(0, 0, outside = true).says)
+        assertEquals(NowRows.Says.UNNAMED, NowRows.Senders(0, 0, unnamed = more, outside = true).says)
+        assertEquals(NowRows.Says.APPS, NowRows.Senders(1, 10, outside = true).says)
         assertEquals(NowRows.Says.APPS, NowRows.Senders(1, 10, unnamed = more, others = more, asks = false).says)
         // Beside the apps that sent, and there alone, what was sent with no app's name is said too, above the floor.
         for (asks in listOf(true, false)) assertEquals(more, NowRows.Senders(1, 10, unnamed = more, asks = asks).also)

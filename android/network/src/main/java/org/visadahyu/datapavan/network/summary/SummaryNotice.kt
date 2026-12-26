@@ -10,6 +10,7 @@ import android.os.Looper
 import android.text.format.Formatter
 import org.visadahyu.datapavan.network.Engine
 import org.visadahyu.datapavan.network.NetworkProcess
+import org.visadahyu.datapavan.network.NetworkVpnService
 import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.Snapshot
@@ -80,7 +81,7 @@ internal class SummaryNotice(service: Context) {
         if (posted && manager.activeNotifications.none { it.id == ID }) dismissed = true
         if (dismissed || !NetworkProcess.screen.value.on) return
         val snapshot = Snapshot.parse(Engine.nativeActivity()) ?: return
-        val line = Summary.line(snapshot, System.currentTimeMillis(), Owners.asks)
+        val line = Summary.line(snapshot, System.currentTimeMillis(), Owners.asks, NetworkVpnService.leavesOut)
         val sensors = SensorWatch.current?.line()?.takeIf { Steps.sensorsShown(progress, profile, allowed) }
         val parts = Summary.parts(line, sensors)
         if (parts.isEmpty()) {

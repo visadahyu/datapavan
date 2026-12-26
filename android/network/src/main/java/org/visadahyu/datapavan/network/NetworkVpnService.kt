@@ -4693,6 +4693,9 @@ class NetworkVpnService : VpnService() {
         /** The apps left out as the running tunnel has them, and when it takes the user's list; null while it is off. */
         internal val leftOutNow: StateFlow<LeftOutNow?> = leftOutState.asStateFlow()
 
+        /** Whether the running tunnel leaves an app out: of every app nothing can then be said. */
+        internal val leavesOut: Boolean get() = leftOutState.value?.apps?.isNotEmpty() == true
+
         /** Whether the tunnel runs in this process or a start of it is under way. Main thread only. */
         internal val meantNow: Boolean get() = instance?.meant == true
 

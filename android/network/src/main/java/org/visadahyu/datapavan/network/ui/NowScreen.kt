@@ -424,7 +424,7 @@ private fun Facts(view: NowView, snapshot: Snapshot?, onAllowAccess: () -> Unit)
         else -> Unit
     }
     // The window while the screen was off, once it came on again: the apps that sent in the background then.
-    val off = snapshot?.let { NowRows.offLine(it, Owners.asks) }
+    val off = snapshot?.let { NowRows.offLine(it, Owners.asks, view.outside.lines.isNotEmpty()) }
     if (snapshot != null && off != null) {
         val length = duration(snapshot.offUntil - snapshot.offFrom)
         val said = when (off.says) {
@@ -437,7 +437,7 @@ private fun Facts(view: NowView, snapshot: Snapshot?, onAllowAccess: () -> Unit)
             NowRows.Says.UNNAMED -> stringResource(R.string.while_off_unnamed, length, size(context, off.unnamed))
             NowRows.Says.UNASKED -> stringResource(R.string.while_off_unasked, length, size(context, off.unnamed))
             NowRows.Says.NOT_SEEN -> stringResource(R.string.while_off_not_seen, length)
-            NowRows.Says.NONE -> stringResource(OutsideWords.noneWhileOff(view.outside.lines.isNotEmpty()), length)
+            NowRows.Says.NONE -> stringResource(R.string.now_off_none, length)
         }
         Text(
             if (off.also > 0) stringResource(R.string.sent_and_unnamed, said, size(context, off.also)) else said,
