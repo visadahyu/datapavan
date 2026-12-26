@@ -1116,6 +1116,8 @@ tasks.withType<Test>().configureEach {
 // that imports can be tested, and release builds never do.
 // The made-up log whose proofs debug builds take, with public, thrown-away keys (scripts/testdata/README.md, ADR 0062).
 val testRecordPolicy = repositoryRoot.file("scripts/testdata/policy-datapavan-test.txt")
+val testSubmitKey = repositoryRoot.file("scripts/testdata/public-record-test.tsv").asFile.readLines()
+    .single { it.startsWith("submit\t") }.substringAfterLast('\t')
 val testDataKey = providers.fileContents(repositoryRoot.file("scripts/testdata/datapack-test.pub"))
     .asText.map { it.lines()[1] }
 
@@ -1208,7 +1210,7 @@ androidComponents {
             // The lab's trace, and BH2's and BH3's spikes (network/src/debug/.../SensorSpike.kt and OpsSpike.kt): their
             // dump's words, and the record of use's permission and call, which BH3's build takes off this list.
             val spikes = listOf("sensor-session", "sensor-started", "sensor-ops-read", "GET_APP_OPS_STATS", "getPackagesForOps")
-            absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace") + spikes)
+            absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace", testSubmitKey) + spikes)
             neverNames.set(
                 listOf("getHistoricalOps", "startInstrumentation").associateWith { "Android's history of use (ADR 0060)" } +
                     listOf("getLine1Number", "getSubscriberId", "getSimSerialNumber", "getIccId").associateWith { "a number of the user's SIM (ADR 0050)" },
@@ -1217,7 +1219,7 @@ androidComponents {
             telephonyPlanted.set(refusedTelephonyCalls)
             telephonyOfLibraries.set(if (variant.buildType == "debug") androidxTelephonyCalls else emptySet())
             // Their positive control: Advanced's debug APK holds the spikes' words (Basic carries no network part).
-            presentNames.set(if (variant.buildType == "debug" && advanced) spikes else emptyList())
+            presentNames.set(if (variant.buildType != "debug") emptyList() else listOf(testSubmitKey) + if (advanced) spikes else emptyList())
             report.set(layout.buildDirectory.file("reports/apk-native/${variant.name}.txt"))
         }
     }

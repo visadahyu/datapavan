@@ -1,6 +1,9 @@
 // The audit's parsers of untrusted input, which run in ParserService's isolated process (ADR 0045,
-// decision 9): the DEX files and ZIP directories of other apps' APKs, and the key-attestation extension.
+// decision 9): the DEX files and ZIP directories of other apps' APKs, and the key-attestation extension; and, in a process
+// apart from that one, the proofs of the public record of releases (ADR 0062).
 package org.visadahyu.datapavan.audit;
+
+import android.os.SharedMemory;
 
 interface IParser {
     /** Loads the tracker signatures into the parser's engine; false when the engine cannot read them. */
@@ -17,4 +20,10 @@ interface IParser {
 
     /** The record of a KeyDescription extension (NativeCore.parseAttestation), or null when it is malformed. */
     byte[] parseAttestation(in byte[] extension);
+
+    /**
+     * Checks a proof, or a list of them, in read-only shared memory (NativeCore.checkProofs), and closes it: numbers alone,
+     * which ProofAnswer.decode reads, or null when the text could not be read.
+     */
+    long[] checkProofs(in SharedMemory text, in byte[] files, String names, in byte[] keys, in byte[] policies, String table);
 }

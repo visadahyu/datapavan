@@ -54,6 +54,13 @@ class DataPackStore private constructor(
     /** Whether [active] was imported rather than shipped with the app. */
     val isImported: Boolean get() = installedPack() != null
 
+    /** The imported pack in use as it was imported, or null: for its place in the public record of releases (ADR 0062). */
+    fun importedBytes(): ByteArray? = try {
+        if (isImported) packFile.readBytes() else null
+    } catch (_: IOException) {
+        null
+    }
+
     /** The keys that may sign the next pack. Empty until the project's data-signing key exists. */
     val trustedKeys: List<String> get() = DataPackRules.trustedKeys(bundled, installedPack()?.pack)
 

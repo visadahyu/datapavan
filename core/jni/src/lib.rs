@@ -11,9 +11,10 @@
 use datapavan_engine::attestation::{self, SecurityLevel, VerifiedBootState};
 use datapavan_engine::datapack;
 use datapavan_engine::trackers::Signatures;
+use datapavan_engine::transparency::{self, Question};
 use jni::EnvUnowned;
 use jni::errors::{Error, ThrowRuntimeExAndDefault};
-use jni::objects::{JByteArray, JClass, JIntArray, JString};
+use jni::objects::{JByteArray, JClass, JIntArray, JLongArray, JString};
 use jni::sys::{jint, jlong};
 use std::sync::{Arc, RwLock};
 
@@ -256,6 +257,46 @@ pub extern "system" fn Java_org_visadahyu_datapavan_core_NativeCore_readDataPayl
         .with_env(|env| -> Result<_, Error> {
             let bytes = env.convert_byte_array(&payload)?;
             int_array(env, &datapack::read_payload(&bytes))
+        })
+        .resolve::<ThrowRuntimeExAndDefault>()
+}
+
+/// `org.visadahyu.datapavan.core.NativeCore.checkProofs(byte[], byte[], String, byte[], byte[], String)`: checks a proof
+/// of the public record of releases, or a list of them (ADR 0062). The question's parts are the fields of [`Question`],
+/// and the result is described on [`transparency::answer`].
+// SAFETY: `no_mangle` exports this function under the JNI-mangled name the JVM resolves for
+// `NativeCore.checkProofs`. The name is unique within this library, and the signature matches the static Kotlin
+// declaration `external fun checkProofs(text: ByteArray, files: ByteArray, names: String, keys: ByteArray, policies:
+// ByteArray, table: String): LongArray`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_visadahyu_datapavan_core_NativeCore_checkProofs<'caller>(
+    mut unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+    text: JByteArray<'caller>,
+    files: JByteArray<'caller>,
+    names: JString<'caller>,
+    keys: JByteArray<'caller>,
+    policies: JByteArray<'caller>,
+    table: JString<'caller>,
+) -> JLongArray<'caller> {
+    unowned_env
+        .with_env(|env| -> Result<_, Error> {
+            let text = env.convert_byte_array(&text)?;
+            let files = env.convert_byte_array(&files)?;
+            let keys = env.convert_byte_array(&keys)?;
+            let policies = env.convert_byte_array(&policies)?;
+            let (names, table) = (names.try_to_string(env)?, table.try_to_string(env)?);
+            let question = Question {
+                files: &files,
+                names: &names,
+                keys: &keys,
+                policies: &policies,
+                table: &table,
+            };
+            let answer = transparency::answer(&text, &question);
+            let array = JLongArray::new(env, answer.len())?;
+            array.set_region(env, 0, &answer)?;
+            Ok(array)
         })
         .resolve::<ThrowRuntimeExAndDefault>()
 }

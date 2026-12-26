@@ -269,33 +269,183 @@ fn a_list_gives_each_file_its_proof() {
     let list = List::parse(&text).unwrap();
     assert_eq!(list.to_text(), text);
     assert_eq!(list.records().len(), 3);
-    let keys = [submit_key("submit")];
-    let ours = held("test").remove(0);
-    let policies = [
-        ("another", held("nested").remove(0)),
-        ("test", ours.clone()),
-    ];
     for (name, file, _) in FILES {
-        let record = list.find(name).unwrap();
-        assert_eq!(record.hash, file_hash(file));
-        let seen = record.verify(&keys, &policies).unwrap();
-        assert_eq!((seen.file, seen.policy, seen.witnesses), (0, 1, 2));
+        assert_eq!(list.find(name).unwrap().hash, file_hash(file));
     }
     assert_eq!(list.find("datapavan-basic-0.3.1.apk"), None);
-    // The policy it names, and no other, though another would pass.
-    let record = list.find("datapavan-basic-0.3.0.apk").unwrap();
+}
+
+/// A question about files by their vectors' names, under the names given, with the policies `table` names.
+fn ask(text: &[u8], asked: &[(&str, &str)], table: &[(&str, &str, &str)]) -> Vec<i64> {
+    let files: Vec<u8> = asked.iter().flat_map(|(_, file)| file_hash(file)).collect();
+    let names: Vec<&str> = asked.iter().map(|(name, _)| *name).collect();
+    let texts: Vec<Vec<u8>> = table
+        .iter()
+        .map(|(_, file, _)| read(&format!("policies/{file}.txt")))
+        .collect();
+    let row = |((name, _, until), text): (&(&str, &str, &str), &Vec<u8>)| {
+        format!("{name} {} {until}", text.len())
+    };
+    let rows: Vec<String> = table.iter().zip(&texts).map(row).collect();
+    let keys = [
+        made_up_keys()["other-submit"],
+        [0; 32],
+        made_up_keys()["submit"],
+    ]
+    .concat();
+    let question = Question {
+        files: &files,
+        names: &names.join("\n"),
+        keys: &keys,
+        policies: &texts.concat(),
+        table: &rows.join("\n"),
+    };
+    answer(text, &question)
+}
+
+const TEST: [(&str, &str, &str); 1] = [("test", "test", "-")];
+
+#[test]
+fn an_answer_about_a_proof_gives_each_place_as_it_was_asked() {
+    let text = read("proofs/tree-5-2.proof");
+    let asked = [("a", "other.bin"), ("b", "this.bin")];
+    let seen = [0, 1, 0, 2, 0, 1_798_000_100, 2];
+    // The second key is none, and is left out: the third keeps its place. So does a policy after one that is refused.
+    assert_eq!(ask(&text, &asked, &TEST), seen);
+    let policies = [("none", "quorum-none", "-"), ("test", "test", "1798000100")];
     assert_eq!(
-        record.verify(&keys, &[("another", ours)]),
-        Err(Error::UnknownLog)
+        ask(&text, &asked, &policies),
+        [0, 1, 0, 2, 1, 1_798_000_100, 2]
     );
-    // The proof is for the record's own hash.
-    let wrong = [("datapavan-basic-0.3.0.apk", "other.bin", "tree-5-2")];
-    let text = list_of(&wrong);
-    let list = List::parse(&text).unwrap();
     assert_eq!(
-        list.records()[0].verify(&keys, &policies),
-        Err(Error::OtherFile)
+        ask(&text, &asked, &[("test", "test", "1798000099")]),
+        [0, -1, 8, -1, -1, -1, -1]
     );
+    assert_eq!(ask(&text, &asked[..1], &TEST), [0, -1, 4, -1, -1, -1, -1]);
+    assert_eq!(ask(b"x", &asked, &TEST), [0, -1, 1, -1, -1, -1, -1]);
+    assert_eq!(
+        ask(&read("proofs/seen-no-date.proof"), &asked, &TEST),
+        [0, 1, 0, 2, 0, -1, 2]
+    );
+}
+
+#[test]
+fn an_answer_about_a_list_says_where_each_file_stands() {
+    let text = list_of(&FILES);
+    let releases = [0, 3, 0, 0, 3, 0, 0, 3, 0, 0, 3, 0];
+    let seen = [0, 2, 0, 1_798_000_100, 2];
+    let none = |state| [state, -1, -1, -1, -1];
+    let whole = |states: &[[i64; 5]]| [&[1, 0], &states.concat()[..], &releases].concat();
+    let (basic, pack) = ("datapavan-basic-0.3.0.apk", "datapavan-data-4.pack");
+    // The bytes on the list, under their name or another; another file under a name that is on it; neither.
+    let asked = [(basic, "this.bin"), ("x", "pack.bin"), (pack, "pack.bin")];
+    assert_eq!(ask(&text, &asked, &TEST), whole(&[seen; 3]));
+    let unknown = "0000000000000000000000000000000000000000000000000000000000000001";
+    let asked = [(basic, unknown), ("datapavan-basic-0.3.1.apk", unknown)];
+    assert_eq!(ask(&text, &asked, &TEST), whole(&[none(101), none(100)]));
+    // The policy that a record names, and no other, though another would pass.
+    assert_eq!(
+        ask(&text, &asked[..1], &[("another", "test", "-")]),
+        whole(&[none(5)])
+    );
+    let two = [("another", "nested", "-"), ("test", "test", "-")];
+    assert_eq!(
+        ask(&text, &[(basic, "this.bin")], &two),
+        whole(&[[0, 2, 1, 1_798_000_100, 2]])
+    );
+    // A record whose proof is for other bytes than its own hash says nothing, of the bytes or of the name.
+    let wrong = list_of(&[(basic, "other.bin", "tree-5-2")]);
+    let said = ask(&wrong, &[(basic, "other.bin"), (basic, unknown)], &TEST);
+    assert_eq!(
+        said,
+        [&[1, 0], &none(4)[..], &none(4), &releases[..6], &[-1; 6]].concat()
+    );
+    assert_eq!(ask(b"datapavan-proofs 1\n", &[], &TEST), [1, 1]);
+    assert_eq!(ask(b"datapavan-proofs 2\n", &[], &TEST), [1, 2]);
+    assert_eq!(
+        ask(b"datapavan-proofs 1\nend\n", &[], &TEST),
+        [&[1, 0], &[-1; 12][..]].concat()
+    );
+}
+
+#[test]
+fn a_question_that_is_none_gets_no_answer() {
+    let text = read("proofs/tree-5-2.proof");
+    let policy = read("policies/test.txt");
+    let (hash, key) = (file_hash("this.bin"), made_up_keys()["submit"]);
+    let table = format!("test {} -", policy.len());
+    let whole = Question {
+        files: &hash,
+        names: "a",
+        keys: &key,
+        policies: &policy,
+        table: &table,
+    };
+    assert_eq!(answer(&text, &whole).len(), 7);
+    let shorter = format!("test {} -", policy.len() - 1);
+    let many = "a\n".repeat(17);
+    for (what, question) in [
+        (
+            "half a hash",
+            Question {
+                files: &hash[..31],
+                ..whole
+            },
+        ),
+        ("a name too few", Question { names: "", ..whole }),
+        (
+            "half a key",
+            Question {
+                keys: &key[..16],
+                ..whole
+            },
+        ),
+        (
+            "a policy longer than its row",
+            Question {
+                table: &shorter,
+                ..whole
+            },
+        ),
+        (
+            "a policy shorter than its row",
+            Question {
+                policies: &policy[1..],
+                ..whole
+            },
+        ),
+        (
+            "a row with no end",
+            Question {
+                table: "test 5",
+                ..whole
+            },
+        ),
+        (
+            "an end that is no number",
+            Question {
+                table: &table.replace('-', "soon"),
+                ..whole
+            },
+        ),
+        (
+            "too many files",
+            Question {
+                files: &hash.repeat(17),
+                names: &many,
+                ..whole
+            },
+        ),
+        (
+            "too many keys",
+            Question {
+                keys: &key.repeat(17),
+                ..whole
+            },
+        ),
+    ] {
+        assert_eq!(answer(&text, &question), [], "{what}");
+    }
 }
 
 #[test]

@@ -57,6 +57,15 @@ internal object NativeCore {
     /** Reads the header of a bare payload, the app's own data from the APK; as [readDataPack]. */
     @JvmStatic
     external fun readDataPayload(payload: ByteArray): IntArray
+
+    /**
+     * Checks a proof of the public record of releases, or a list of them (untrusted input, read in Rust; ADR 0062). [files]
+     * are the SHA-256 of the files asked about and [names] their names on a list, [keys] the submit keys, 32 bytes each,
+     * and [policies] the policies' texts with [table]'s row for each. Returns the numbers that
+     * [org.visadahyu.datapavan.audit.ProofAnswer.decode] reads.
+     */
+    @JvmStatic
+    external fun checkProofs(text: ByteArray, files: ByteArray, names: String, keys: ByteArray, policies: ByteArray, table: String): LongArray
 }
 
 /** The audit's Rust reader of data packs, for [org.visadahyu.datapavan.datapack.DataPackStore] in the shared module. */

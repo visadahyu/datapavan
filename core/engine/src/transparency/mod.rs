@@ -3,7 +3,8 @@
 //! The project enters each file it publishes in a Sigsum log, and a small text file proves it with no network: the
 //! project's submit key signed the file's checksum, a known log holds that entry, and enough witnesses that others run
 //! saw the log as it stood then. This module reads such a proof ([`verify`]), the policy that says which logs and
-//! witnesses count ([`Policy`]), and the list of proofs that a data pack carries ([`List`]).
+//! witnesses count ([`Policy`]), and the list of proofs that a data pack carries ([`List`]); [`answer`] is what the app
+//! asks of them.
 //!
 //! All of it is untrusted: a proof is read before anything about it is known, in the app's isolated process. The forms
 //! are those of Sigsum's proof version 2 (`doc/sigsum-proof.md`), its policy file (`doc/policy.md`) and its log
@@ -14,10 +15,12 @@ mod list;
 mod merkle;
 mod policy;
 mod proof;
+mod question;
 
 pub use list::{List, ListError, MAX_LIST_BYTES, MAX_RECORDS, Record, Version};
 pub use policy::{MAX_POLICY_BYTES, Policy, PolicyError};
 pub use proof::{Error, Held, MAX_PROOF_BYTES, Proof, Seen, SubmitKey, verify};
+pub use question::{Question, answer};
 
 use sha2::{Digest, Sha256};
 

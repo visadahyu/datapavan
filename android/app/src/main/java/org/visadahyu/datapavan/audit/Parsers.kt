@@ -9,6 +9,9 @@ import android.os.IBinder
 import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.RemoteException
+import android.os.SharedMemory
+import android.system.ErrnoException
+import android.system.OsConstants
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 
@@ -17,8 +20,9 @@ import java.util.concurrent.TimeUnit
  * that process dies (a crafted APK may crash it), loads the signatures again then, and unbinds on [close].
  * Every call blocks, so it must not be made on the main thread, where Android delivers the binding.
  * A call that fails throws a RemoteException; the caller reports what it was reading as unreadable.
+ * With an [instance] name it is a process of its own beside the one every other caller shares, isolated as that one is.
  */
-internal class Parsers(context: Context) : AutoCloseable {
+internal class Parsers(context: Context, private val instance: String? = null) : AutoCloseable {
     private val context = context.applicationContext
     private val lock = Any()
 
@@ -45,6 +49,26 @@ internal class Parsers(context: Context) : AutoCloseable {
     /** The fields of a KeyDescription extension (NativeCore.parseAttestation), or null when it is malformed. */
     fun parseAttestation(extension: ByteArray): AttestationFields? =
         call { it.parseAttestation(extension) }?.let(AttestationFields::decode)
+
+    /** The engine's numbers about a proof or a list of them (NativeCore.checkProofs), or null when it could not be read. */
+    fun checkProofs(text: ByteArray, question: RecordQuestion): LongArray? {
+        // Android makes no shared memory of no bytes, and no proof is empty.
+        if (text.isEmpty()) return null
+        return try {
+            SharedMemory.create("proof", text.size).use { memory ->
+                val mapped = memory.mapReadWrite()
+                try {
+                    mapped.put(text)
+                } finally {
+                    SharedMemory.unmap(mapped)
+                }
+                memory.setProtect(OsConstants.PROT_READ)
+                call { it.checkProofs(memory, question.files, question.names, question.keys, question.policies, question.table) }
+            }
+        } catch (_: ErrnoException) {
+            null
+        }
+    }
 
     override fun close() = synchronized(lock) { disconnect() }
 
@@ -82,7 +106,10 @@ internal class Parsers(context: Context) : AutoCloseable {
             }
         }
         connection = binding
-        if (!context.bindService(Intent(context, ParserService::class.java), binding, Context.BIND_AUTO_CREATE)) {
+        val service = Intent(context, ParserService::class.java)
+        val found = if (instance == null) context.bindService(service, binding, Context.BIND_AUTO_CREATE)
+        else context.bindIsolatedService(service, Context.BIND_AUTO_CREATE, instance, context.mainExecutor, binding)
+        if (!found) {
             disconnect()
             throw RemoteException("the parsers' service could not be bound")
         }

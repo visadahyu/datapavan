@@ -14,7 +14,7 @@
 use core::fmt;
 
 use super::lines::{Lines, fields, hex, number, to_hex};
-use super::{Error, Hash, Held, MAX_PROOF_BYTES, Seen, SubmitKey, verify};
+use super::{Hash, MAX_PROOF_BYTES};
 
 /// The longest list that is read.
 pub const MAX_LIST_BYTES: usize = 4 << 20;
@@ -56,25 +56,6 @@ pub struct Record<'a> {
     pub policy: &'a str,
     /// The proof's text.
     pub proof: &'a [u8],
-}
-
-impl Record<'_> {
-    /// Checks the record's proof for the record's own hash, under the policy it names alone. `policies` are held by name.
-    ///
-    /// # Errors
-    ///
-    /// As [`verify`]; [`Error::UnknownLog`] where no policy has the record's name for it.
-    pub fn verify(&self, keys: &[SubmitKey], policies: &[(&str, Held)]) -> Result<Seen, Error> {
-        let place = policies
-            .iter()
-            .position(|(name, _)| *name == self.policy)
-            .ok_or(Error::UnknownLog)?;
-        let held = policies.get(place).ok_or(Error::UnknownLog)?.1.clone();
-        verify(self.proof, &[self.hash], keys, &[held]).map(|seen| Seen {
-            policy: place,
-            ..seen
-        })
-    }
 }
 
 /// The version of a release: three numbers, compared as numbers.
@@ -192,7 +173,7 @@ impl<'a> List<'a> {
 }
 
 /// A name of letters, digits, `.`, `_` and `-` that does not start with `.`, as the paths of a data pack.
-fn is_name(name: &[u8]) -> Option<&str> {
+pub(super) fn is_name(name: &[u8]) -> Option<&str> {
     let plain = |&byte: &u8| byte.is_ascii_alphanumeric() || b"._-".contains(&byte);
     if name.len() > MAX_NAME_BYTES || !name.iter().all(plain) || name.starts_with(b".") {
         return None;

@@ -300,6 +300,18 @@ pub fn verify(
     keys: &[SubmitKey],
     policies: &[Held],
 ) -> Result<Seen, Error> {
+    let keys: Vec<&SubmitKey> = keys.iter().collect();
+    let policies: Vec<&Held> = policies.iter().collect();
+    parse_and_verify(text, files, &keys, &policies)
+}
+
+/// [`verify`], for keys and policies picked out of more.
+pub(super) fn parse_and_verify(
+    text: &[u8],
+    files: &[Hash],
+    keys: &[&SubmitKey],
+    policies: &[&Held],
+) -> Result<Seen, Error> {
     let proof = Proof::parse(text)?;
     let key = keys
         .iter()
