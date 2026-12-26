@@ -75,6 +75,9 @@ internal object OnlyOdoh {
         }
     }
 
+    /** Whether no name has a way by the engine's [status]: "Only Oblivious DoH" is on, has no answer, and is not paused. */
+    fun out(status: DnsStatus?): Boolean = status != null && status.onlyOdoh && status.failingSeconds != null && status.pausedSeconds == null
+
     /** In how many milliseconds the notification of names without an answer is to be looked at again; null where not at all. */
     fun lookAgainMs(status: DnsStatus?): Long? = status?.failingSeconds
         ?.takeIf { status.onlyOdoh && status.pausedSeconds == null && it < NOTICE_AFTER_S }

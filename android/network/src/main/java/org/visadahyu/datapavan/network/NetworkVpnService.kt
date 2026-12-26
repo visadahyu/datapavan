@@ -2852,6 +2852,7 @@ class NetworkVpnService : VpnService() {
         state.value = false
         strangerState.value = false
         dnsState.value = null
+        namesWereOut = false
         if (live === this) live = null
         summary.stop()
         events.stop()
@@ -3023,6 +3024,7 @@ class NetworkVpnService : VpnService() {
         main.removeCallbacksAndMessages(dnsNoticeAgain)
         if (!active) return
         val status = org.visadahyu.datapavan.network.dns.DnsStatus.parse(Engine.nativeDnsStatus())
+        namesOut(org.visadahyu.datapavan.network.dns.OnlyOdoh.out(status))
         val notify = org.visadahyu.datapavan.network.dns.DnsSettings.of(this).notify
         Notices.show(this, Notices.Kind.DNS_FALLBACK, notify && status.fallbackSeconds != null)
         val notice = org.visadahyu.datapavan.network.dns.OnlyOdoh.says(
@@ -3040,6 +3042,22 @@ class NetworkVpnService : VpnService() {
             ),
         )
         org.visadahyu.datapavan.network.dns.OnlyOdoh.lookAgainMs(status)?.let { main.postDelayed(::showDnsNotice, dnsNoticeAgain, it) }
+    }
+
+    /** Whether no name had a way when the names' state was last looked at ([org.visadahyu.datapavan.network.dns.OnlyOdoh.out]). */
+    private var namesWereOut = false
+
+    /**
+     * Under Private DNS set to a provider Android looks up the provider's own name through the tunnel, and where that has no answer it
+     * asks again after a wait that doubles up to ten minutes; until then no app has a name. So once names have a way again, by the
+     * user's pause or because Oblivious DoH answers, Android is told that the tunnel works: where it holds that it does not, it then
+     * looks at once (`ConnectivityManager.reportNetworkConnectivity`, a forced evaluation in its `NetworkMonitor`). Main thread only.
+     */
+    private fun namesOut(out: Boolean) {
+        val back = namesWereOut && !out
+        namesWereOut = out
+        if (!back || dnsState.value !is PrivateDns.Strict || !insideOwnTunnel()) return
+        connectivity.activeNetwork?.let { connectivity.reportNetworkConnectivity(it, true) }
     }
 
     /** The token of the next look at the names' notifications. */

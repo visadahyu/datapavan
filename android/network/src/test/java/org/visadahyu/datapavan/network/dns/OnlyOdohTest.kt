@@ -119,6 +119,16 @@ class OnlyOdohTest {
         assertNull(OnlyOdoh.lookAgainMs(null))
     }
 
+    /** No name has a way while the switch is on, unanswered and not paused; the pause or an answer gives one back, whatever is then said. */
+    @Test
+    fun namesAreOutUntilThePauseOrAnAnswer() {
+        assertTrue(OnlyOdoh.out(status("on", "failing 0")))
+        assertTrue(OnlyOdoh.out(status("on", "failing 300")))
+        assertFalse("answered", OnlyOdoh.out(status("on", "none")))
+        for (ways in listOf("none", "failing 3")) for (only in listOf("paused 60", "off")) assertFalse("$only, $ways", OnlyOdoh.out(status(only, ways)))
+        assertFalse(OnlyOdoh.out(null))
+    }
+
     /** The end as a time: the same from one second's reading to the next, and another where the phone's clock was set. */
     @Test
     fun theEndOfThePauseIsATimeThatDoesNotGoToAndFro() {
@@ -230,6 +240,12 @@ class OnlyOdohTest {
     fun theServiceActsByIt() {
         val service = code("NetworkVpnService.kt")
         service.has("fun dnsChanged() { main.post(::showDnsNotice)")
+        // Once names have a way again under a provider, Android looks up the provider's name at once, not after its own long wait.
+        service.has("private fun showDnsNotice()", "if (!active) return", "namesOut(dns.OnlyOdoh.out(status))", "OnlyOdoh.says(")
+        service.has(
+            "val back = namesWereOut && !out namesWereOut = out", "if (!back || dnsState.value !is PrivateDns.Strict || !insideOwnTunnel()) return",
+            "connectivity.reportNetworkConnectivity(it, true)",
+        )
         val notice = service.substring(service.indexOf("private fun showDnsNotice()"))
         notice.has(
             "if (!active) return", "OnlyOdoh.says( status, dnsState.value is PrivateDns.Strict, held, beneathState.value, notify, org.visadahyu.datapavan.safety.Profile.on(this), Frozen.on, )",
