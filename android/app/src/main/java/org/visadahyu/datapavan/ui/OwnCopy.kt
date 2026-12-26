@@ -76,6 +76,8 @@ internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, ins
                 stringResource(R.string.own_teach_advanced),
                 style = MaterialTheme.typography.bodyLarge,
             )
+            // The sentence on the grant over USB, which comes with it in 0.3.0 (ADR 0060, "Settled by the maintainer", item 1).
+            Text(stringResource(R.string.own_teach_usb), style = MaterialTheme.typography.bodyLarge)
         }
         item {
             val check = when {

@@ -37,6 +37,11 @@
     <!-- One of the changes of trust shown before a data pack is taken (data_trust_title). -->
     <string name="data_trust_record">It changes which public records, or which witnesses, Datapavan accepts when it checks that a file was published. With witnesses chosen by someone else, a file made for you alone could look like a published one.</string>
 
+    <!--
+        On "Is this copy genuine?", right after own_teach_advanced: the sentence that ADR 0045, decision 4, adds against fake copies, which could ask for more. The
+        guide is the page record_page_title names.
+    -->
+    <string name="own_teach_usb">Datapavan asks for a permission over USB only through its own guide, and only for one.</string>
     <!-- A section of "Is this copy genuine?", between the key and "Where this copy runs". -->
     <string name="record_title">In the public record of releases?</string>
     <string name="record_intro">From version 0.3.0 on, the project enters each file it publishes in a public record that others watch. A small proof file shows that a file is in it.</string>
