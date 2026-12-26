@@ -7,11 +7,13 @@
 #   file. Everything the page says of a copy rests on it;
 # - without a proof the page says so; a damaged file and another file's proof are refused in their own words, and change
 #   nothing; this copy's proof makes "a sign", with the limits under it, and is still there after a restart;
-# - the other edition, seen from outside, where Advanced's debug build is on the emulator too; else NOT RUN. This check puts
-#   no app on the emulator.
+# - the other edition, seen from outside: Advanced's debug build is put beside Basic for it;
+# - a part (a split) added to a copy under the copy's own signing key: its main file stays as it was and its proof still
+#   fits, and the page confirms nothing of it. Whoever holds a signing key can do this to an installed app, and the part's
+#   code then runs in it. The build's debug key is not where CI runs this, so the copy is Basic's debug build signed again
+#   here with a key made for this run and thrown away; the part holds no code and no resource.
 #
-# Not checked here: a copy with a part (a split) added under its own signing key, of which the page must confirm nothing.
-# ReleaseProofsTest and InstalledFileTest hold the rule; no phone has shown it yet.
+# Emulator only: it takes Basic off with its data, twice, and leaves the build's own there as smoke.sh does.
 #
 #   scripts/verify-proofs.sh
 set -euo pipefail
@@ -25,12 +27,22 @@ DOWNLOADS=/sdcard/Download
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
 
+is_emulator || {
+    echo "verify-proofs.sh runs on an emulator only: it takes Datapavan Basic off with its data" >&2
+    exit 2
+}
+
 WORK=$(mktemp -d)
-cleanup() {
+PUT_ADVANCED=""
+proofs_away() {
     local name
-    for name in own other stranger damaged; do
+    for name in own other stranger damaged again; do
         adb shell rm -f "$DOWNLOADS/datapavan-test-$name.proof" </dev/null >/dev/null 2>&1 || true
     done
+}
+cleanup() {
+    proofs_away
+    [ -z "$PUT_ADVANCED" ] || adb uninstall "$ADVANCED" </dev/null >/dev/null 2>&1 || true
     adb shell run-as "$PKG" rm -rf no_backup/datapack </dev/null >/dev/null 2>&1 || true
     adb shell rm -f "$DUMP" </dev/null >/dev/null 2>&1 || true
     rm -rf "$WORK"
@@ -49,18 +61,35 @@ expect() {
     echo "ok: $1"
 }
 
+# A text under the page's part tagged $1 holds $2. What is said of this copy (record-own) and of the other edition
+# (record-other) is read apart, since the same sentence can stand under both.
+said_under() {
+    local texts=""
+    scroll_to_id_from_top "$1" || fail "the page has no part $1"
+    for _ in 1 2 3 4; do
+        texts=$(texts_under "$1") || texts=""
+        if grep -qF -- "$2" <<<"$texts"; then
+            echo "ok: $1: $2"
+            return 0
+        fi
+        drag_up
+    done
+    fail "under $1 the page does not say \"$2\": $(tr '\n' '|' <<<"$texts")"
+}
+
 # The paths of the app $1 on the emulator, one per line; none where it is not there.
 paths_of() { adb shell pm path "$1" </dev/null | tr -d '\r' | sed -n 's/^package://p'; }
 
-# base.apk of $1 is the build's file $2, byte for byte, and its only one.
+# base.apk of $1 is the file $2 of this computer, byte for byte, and one of $3 files (1 where not said).
 same_file() {
-    local paths there wanted
+    local paths base there wanted
     paths=$(paths_of "$1")
-    [ "$(grep -c . <<<"$paths")" = 1 ] || fail "$1 has not one file: $paths"
-    there=$(adb shell sha256sum "$paths" </dev/null | cut -d' ' -f1)
+    [ "$(grep -c . <<<"$paths")" = "${3:-1}" ] || fail "$1 has not ${3:-1} file(s): $paths"
+    base=$(grep '/base\.apk$' <<<"$paths") || fail "$1 has no base.apk: $paths"
+    there=$(adb shell sha256sum "$base" </dev/null | cut -d' ' -f1)
     wanted=$(sha256sum "$2" | cut -d' ' -f1)
-    [ "$there" = "$wanted" ] || fail "the file of $1 on the emulator is $there, and the build's is $wanted"
-    echo "ok: the file of $1 on the emulator is the build's, byte for byte"
+    [ "$there" = "$wanted" ] || fail "the main file of $1 on the emulator is $there, and this computer's is $wanted"
+    echo "ok: the main file of $1 on the emulator is this computer's, byte for byte, and one of ${3:-1}"
 }
 
 open_own_copy() {
@@ -120,58 +149,104 @@ without_proof() {
     fi
 }
 
+# Basic's debug build signed again with a key made here ($WORK/again.apk), and a part for it under the same key
+# ($WORK/part.apk): a manifest that names a split, no code, no resource. The key's certificate says "Android Debug", as
+# every debug key's does, by which a debug build takes the copy for a test build, whose proofs count in it alone; under
+# another name the page would stop at the key, before it comes to the parts.
+make_copy_and_part() {
+    local sdk tools version
+    sdk=${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}
+    tools=$(find "$sdk/build-tools" -maxdepth 1 -mindepth 1 -type d | sort -V | tail -1)
+    keytool -genkeypair -keystore "$WORK/again.jks" -storepass throwaway -keypass throwaway -alias throwaway \
+        -keyalg RSA -keysize 2048 -validity 1 -dname "C=US, O=Android, CN=Android Debug" >/dev/null 2>&1
+    "$tools/apksigner" sign --ks "$WORK/again.jks" --ks-pass pass:throwaway --out "$WORK/again.apk" "$APK" 2>/dev/null
+    version=$("$tools/aapt2" dump badging "$WORK/again.apk" | sed -n "s/^package: .*versionCode='\([0-9]*\)'.*/\1/p")
+    [ -n "$version" ] || fail "aapt2 reads no version code from the copy"
+    cat >"$WORK/AndroidManifest.xml" <<MANIFEST
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="$PKG" split="part">
+    <application android:hasCode="false" />
+</manifest>
+MANIFEST
+    "$tools/aapt2" link -I "$sdk/platforms/android-37.0/android.jar" --manifest "$WORK/AndroidManifest.xml" \
+        --min-sdk-version 29 --version-code "$version" -o "$WORK/part-unsigned.apk"
+    "$tools/zipalign" -f 4 "$WORK/part-unsigned.apk" "$WORK/part-aligned.apk"
+    "$tools/apksigner" sign --ks "$WORK/again.jks" --ks-pass pass:throwaway --out "$WORK/part.apk" "$WORK/part-aligned.apk" 2>/dev/null
+}
+
+# Basic taken off with its data, and the APK $1 put there, ADR 0047's question answered as smoke.sh answers it.
+basic_from() {
+    adb uninstall "$PKG" </dev/null >/dev/null || fail "Android did not take $PKG off"
+    adb install "$1" </dev/null >/dev/null || fail "Android did not install $(basename "$1")"
+    profile_off "$PKG"
+}
+
 echo "== The public record of releases on Android $(adb shell getprop ro.build.version.release </dev/null | tr -d '\r')"
 adb shell run-as "$PKG" rm -rf no_backup/datapack </dev/null >/dev/null 2>&1 || true
 same_file "$PKG" "$APK"
+[ -f "$ADVANCED_APK" ] || fail "no debug build of Advanced at $ADVANCED_APK"
+installed "$ADVANCED" || PUT_ADVANCED=1
+adb install -r "$ADVANCED_APK" </dev/null >/dev/null || fail "Android did not install Advanced's debug build"
+same_file "$ADVANCED" "$ADVANCED_APK"
 
 python3 -I "$ROOT/scripts/sigsum_ref.py" --prove "$APK" >"$WORK/datapavan-test-own.proof"
+python3 -I "$ROOT/scripts/sigsum_ref.py" --prove "$ADVANCED_APK" >"$WORK/datapavan-test-other.proof"
 python3 -I "$ROOT/scripts/sigsum_ref.py" --prove "$ROOT/scripts/sigsum_ref.py" >"$WORK/datapavan-test-stranger.proof"
 head -c 700 "$WORK/datapavan-test-own.proof" >"$WORK/datapavan-test-damaged.proof"
-other=""
-if [ -n "$(paths_of "$ADVANCED")" ]; then
-    other=1
-    same_file "$ADVANCED" "$ADVANCED_APK"
-    python3 -I "$ROOT/scripts/sigsum_ref.py" --prove "$ADVANCED_APK" >"$WORK/datapavan-test-other.proof"
-fi
 for proof in "$WORK"/*.proof; do adb push "$proof" "$DOWNLOADS/" </dev/null >/dev/null; done
 
 none=$(without_proof "$PKG" "No proof for this copy has come yet")
 open_own_copy
-expect "$none"
-if [ -n "$other" ]; then
-    expect "$(without_proof "$ADVANCED" "No proof for the Datapavan Advanced on this phone")"
-else
-    expect "Datapavan Advanced is not on this phone"
-fi
+said_under record-own "$none"
+said_under record-other "$(without_proof "$ADVANCED" "No proof for the Datapavan Advanced on this phone")"
 import_proof datapavan-test-damaged.proof
 expect "This is not a proof file, or it was changed on its way"
 import_proof datapavan-test-stranger.proof
 expect "This proof is for another file"
-scroll_to_top
-expect "$none"
+said_under record-own "$none"
 
 import_proof datapavan-test-own.proof
 expect "The proof fits a file on this phone"
-scroll_to_top
-expect "A sign that this copy is in the public record of releases"
-# The made-up witnesses' times: 1798000000 and a minute later, of which the second completes the quorum.
-screen_has "2 witnesses outside the project had seen it by .*2026-12-23" || fail "the page does not say who saw the entry, and by when"
-expect "This does not say that the version is safe"
-expect "This copy checks itself here"
-if [ -n "$other" ]; then
-    import_proof datapavan-test-other.proof
-    scroll_to_top
-    expect "The Datapavan Advanced on this phone is in the public record of releases"
-fi
+said_under record-own "A sign that this copy is in the public record of releases"
+# The made-up witnesses' times: 1798000000 and a minute later, of which the second completes the quorum. The day stands
+# between marks of direction, so it is looked for by itself.
+said_under record-own "2 witnesses outside the project had seen it by"
+said_under record-own "2026-12-23"
+said_under record-own "This does not say that the version is safe"
+said_under record-own "This copy checks itself here"
+import_proof datapavan-test-other.proof
+said_under record-other "The Datapavan Advanced on this phone is in the public record of releases"
+said_under record-own "A sign that this copy is in the public record of releases"
 
 open_own_copy
-expect "A sign that this copy is in the public record of releases"
-echo "ok: the proof is kept over a restart"
-if [ -n "$other" ]; then
-    expect "The Datapavan Advanced on this phone is in the public record of releases"
-else
-    echo "NOT RUN: the other edition seen from outside: Advanced's debug build is not on the emulator"
+said_under record-own "A sign that this copy is in the public record of releases"
+said_under record-other "The Datapavan Advanced on this phone is in the public record of releases"
+echo "ok: both proofs are kept over a restart"
+
+echo "== a part added to a copy under the copy's own signing key"
+proofs_away
+if [ -n "$PUT_ADVANCED" ]; then
+    adb uninstall "$ADVANCED" </dev/null >/dev/null || fail "Android did not take Advanced off"
 fi
+make_copy_and_part
+python3 -I "$ROOT/scripts/sigsum_ref.py" --prove "$WORK/again.apk" >"$WORK/datapavan-test-again.proof"
+adb push "$WORK/datapavan-test-again.proof" "$DOWNLOADS/" </dev/null >/dev/null
+basic_from "$WORK/again.apk"
+same_file "$PKG" "$WORK/again.apk"
+open_own_copy
+said_under record-own "$none"
+[ -z "$PUT_ADVANCED" ] || said_under record-other "Datapavan Advanced is not on this phone"
+# First without the part, so that what the page says next comes of the part alone.
+import_proof datapavan-test-again.proof
+expect "The proof fits a file on this phone"
+said_under record-own "A sign that this copy is in the public record of releases"
+adb install-multiple -r -p "$PKG" "$WORK/part.apk" </dev/null >/dev/null || fail "Android did not add the part to $PKG"
+same_file "$PKG" "$WORK/again.apk" 2
+open_own_copy
+said_under record-own "This copy has more parts than its main file"
+grep -qF "A sign that" <<<"$(texts_under record-own)" && fail "the page confirms a copy that has a part, by the proof of its main file"
+echo "ok: with a part added, the same main file and the same proof confirm nothing"
+basic_from "$APK"
+same_file "$PKG" "$APK"
 
 no_crash_since "$run_mark" || fail "$(crash_said $? verify-proofs.sh "$PKG")"
 echo "ok: no crash"

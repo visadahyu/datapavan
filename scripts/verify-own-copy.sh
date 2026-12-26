@@ -68,21 +68,6 @@ not_on_version() {
     echo "NOT RUN on API level $sdk: $1"
 }
 
-# The texts of the dumped elements inside the element tagged $1, one per line, from a fresh dump.
-texts_under() {
-    dump_screen || return 1
-    adb shell cat "$DUMP" </dev/null | python3 -I -c '
-import sys, xml.etree.ElementTree as ET
-root = ET.fromstring(sys.stdin.read())
-for node in root.iter("node"):
-    if node.get("resource-id") == sys.argv[1]:
-        for inner in node.iter("node"):
-            if inner.get("text"):
-                print(inner.get("text"))
-        break
-' "$1"
-}
-
 # Waits up to $3 s for a line of the texts under the element tagged $1 that matches the extended pattern $2, scrolled to
 # once: the section stays in its place while the page reads again.
 section_has() {
@@ -103,6 +88,11 @@ open_own_copy() {
     tap_text "Is this copy genuine?" || fail "no way to the page about this copy"
     within 10 screen_has "Is this copy genuine" || fail "the page about this copy did not open"
 }
+
+# True where that page is on the screen, wherever it stands scrolled to: its title, or one of its two long sections. Back
+# comes to it where it was left, and since the public record's section stands on it (ADR 0062) that is below its title (CI
+# run 51952541510: the title was not found, and one more Back left the page).
+own_copy_open() { screen_has "Is this copy genuine" || has_id own-host || has_id record; }
 
 network_runs() { [ -n "$(adb shell pidof "$ADVANCED:network" </dev/null | tr -d '\r')" ]; }
 
@@ -287,9 +277,9 @@ fi
 # Back leaves the screenshot's preview first where it still shows.
 for _ in 1 2 3; do
     adb shell input keyevent KEYCODE_BACK </dev/null
-    within 4 screen_has "Is this copy genuine" && break
+    within 4 own_copy_open && break
 done
-screen_has "Is this copy genuine" || fail "Back from the network screen did not return to the page about this copy"
+own_copy_open || fail "Back from the network screen did not return to the page about this copy"
 look_again
 section_has own-host-network "^None of these signs was found" 20 || fail "Advanced's network part did not answer that it found nothing"
 # The debugger first, while the network process is awake from the page's ask: Android 15 freezes a cached process about

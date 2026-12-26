@@ -1344,6 +1344,21 @@ scroll_to_id() {
     return 1
 }
 
+# The texts of the dumped elements inside the element tagged $1, one per line, from a fresh dump.
+texts_under() {
+    dump_screen || return 1
+    adb shell cat "$DUMP" </dev/null | python3 -I -c '
+import sys, xml.etree.ElementTree as ET
+root = ET.fromstring(sys.stdin.read())
+for node in root.iter("node"):
+    if node.get("resource-id") == sys.argv[1]:
+        for inner in node.iter("node"):
+            if inner.get("text"):
+                print(inner.get("text"))
+        break
+' "$1"
+}
+
 # Scrolls a list until the element tagged $1 is on the screen, as scroll_to does for a text: on the screen as it is, else
 # from the list's top down in half screens that do not fling (drag_up), at most 40. For a long list whose place is not
 # known: scroll_to_id's swipes fling and go only down, the two ways scroll_to and tap_tag lost a row before (CI runs
