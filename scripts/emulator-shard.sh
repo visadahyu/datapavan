@@ -72,13 +72,14 @@ checks_of() {
         # shard's 44 on CI's Android 10.
         audit) echo smoke.sh verify-audit.sh ;;
         # Basic again from its smoke test, then the remediation plan and the launcher shortcuts (out of the audit shard since CI
-        # run 51473170970 cut it at its 44 minutes with every check passing), the data pack import, and Android's own labels with the screens that
+        # run 51473170970 cut it at its 44 minutes with every check passing), the data pack import, the public record of
+        # releases with the app's file byte for byte (ADR 0062), and Android's own labels with the screens that
         # quote them (ADR 0054), which also installs Advanced for its names' section; each skip there fails the shard
         # where LABELS_REQUIRED=1, as on CI. Then the phone's identity against the identity lab's probe (ADR 0056), and the
         # SIM's lines against Android's own properties, with airplane mode off and on (ADR 0050). Out of the audit shard
         # since the threat model's fixes: it took 34 min 21 s as a CI job on e2420480, the emulator step's bound being
         # 35, and the data pack's trust warning added to it.
-        audit-data) echo smoke.sh verify-plan.sh verify-shortcuts.sh verify-datapack.sh verify-labels.sh verify-identity.sh verify-sim.sh ;;
+        audit-data) echo smoke.sh verify-plan.sh verify-shortcuts.sh verify-datapack.sh verify-proofs.sh verify-labels.sh verify-identity.sh verify-sim.sh ;;
         # Basic's screens in every language with the accessibility check.
         screens) echo screenshots.sh ;;
         # The network part's WireGuard upstream against the lab's peers of the kernel's WireGuard, and the import of its
@@ -266,6 +267,7 @@ last_line_rule() {
         verify-private-dns.sh) [ "${DNSLAB_REQUIRED:-}" != 1 ] || echo '== Private DNS in strict mode checked on the emulator' ;;
         verify-proxies.sh) [ "${PROXYLAB_REQUIRED:-}" != 1 ] || echo "== Apps' built-in proxies checked on the emulator" ;;
         verify-labels.sh) [ "${LABELS_REQUIRED:-}" != 1 ] || echo "== Android's own labels checked on the emulator" ;;
+        verify-proofs.sh) echo "== the public record's check passed" ;;
         verify-blocking.sh) [ "${BLOCKING_REQUIRED:-}" != 1 ] || echo '== the blocking check passed' ;;
     esac
 }
