@@ -458,12 +458,26 @@ no_internet() {
 # compiled from lab/ and the strings of its sources. Each further argument is a release file the build must
 # have made.
 lab_class_check() {
-    local android=${1:-$ROOT/android} sdk work status=0
+    local android=${1:-$ROOT/android} sdk work standins status=0 apart=() others=()
     shift $(($# < 1 ? 0 : 1))
     sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-$HOME/Android/sdk}}"
     work=$(mktemp -d)
+    # A test folder that holds stand-ins for Android's own classes (test/android) is compiled apart and without Android's
+    # own, with the lab's sources that it names: among the others a stand-in took the real class's place for every lab (CI
+    # run 51913217630). The stand-ins themselves are left out.
+    for standins in $(find "$ROOT/lab" -type d -path '*/test/android'); do
+        apart+=("${standins%/android}")
+        others+=(! -path "${standins%/android}/*")
+    done
     javac --release 17 -XDsuppressNotes -nowarn -cp "$sdk/platforms/android-37.0/android.jar" \
-        -d "$work/classes" $(find "$ROOT/lab" -name '*.java') >/dev/null
+        -d "$work/classes" $(find "$ROOT/lab" -name '*.java' "${others[@]}") >/dev/null
+    for standins in "${apart[@]}"; do
+        javac --release 17 -XDsuppressNotes -nowarn -implicit:class -cp "$work/none" \
+            -sourcepath "$(find "$ROOT/lab" -type d -name src | paste -sd:)" -d "$work/apart" $(find "$standins" -name '*.java') >/dev/null
+        rm -rf "$work/apart/android"
+        cp -r "$work/apart/." "$work/classes/"
+        rm -rf "$work/apart"
+    done
     python3 -I "$ROOT/scripts/check-lab-classes.py" --android "$android" --lab "$ROOT/lab" --lab-classes "$work/classes" \
         --dexdump "$sdk/build-tools/37.0.0/dexdump" "$@" || status=$?
     rm -rf "$work"

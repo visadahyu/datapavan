@@ -550,6 +550,10 @@ nm_compare() {
 # Java heap's row.
 nm_self_test() {
     local failed=0 out
+    # A clock of the test's own: unset, SECONDS is an ordinary variable that the stubbed sleep alone moves. The shell's
+    # own went on beside it, and a runner slow by a second read "at 6 s" for 5 (CI run 51913199221).
+    unset SECONDS
+    SECONDS=0
     NM_OUT=$(mktemp -d)
     mkdir -p "$NM_OUT/dumps"
     NM_HELD_FILE="$NM_OUT/held.list"
