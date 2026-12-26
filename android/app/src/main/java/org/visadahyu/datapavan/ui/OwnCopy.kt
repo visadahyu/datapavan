@@ -55,8 +55,15 @@ import java.util.Locale
  * forger controls this screen too; the screen says that the real check compares the key from outside.
  */
 @Composable
-internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, insets: PaddingValues, onBack: () -> Unit) {
+internal fun OwnCopyScreen(
+    signing: AppSigning?,
+    signatures: Map<String, SignatureVerdict>,
+    debugSigned: Set<String>,
+    insets: PaddingValues,
+    onBack: () -> Unit,
+) {
     val context = LocalContext.current
+    val verdict = signatures[context.packageName]
     val requested = remember { requestedPermissions(context) }
     val refused = asksForWhatItNever(requested, neverRequested())
     // Advanced also compares the whole list with its build's allowlist; Basic keeps its own check line.
@@ -117,6 +124,7 @@ internal fun OwnCopyScreen(signing: AppSigning?, verdict: SignatureVerdict?, ins
                 Text(stringResource(R.string.own_past_key), style = MaterialTheme.typography.bodyMedium)
             }
         }
+        item { RecordSection(signatures, debugSigned) }
         item { HostSection() }
         item { Note(stringResource(R.string.own_updates)) }
         item { Note(stringResource(R.string.own_limit)) }

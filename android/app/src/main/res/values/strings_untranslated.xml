@@ -12,4 +12,87 @@
     <string name="dataset_transparency">The public record of releases: proofs, and the witnesses that count</string>
     <!-- One of the changes of trust shown before a data pack is taken (data_trust_title). -->
     <string name="data_trust_record">It changes which public records, or which witnesses, Datapavan accepts when it checks that a file was published. With witnesses chosen by someone else, a file made for you alone could look like a published one.</string>
+
+    <!-- A section of "Is this copy genuine?", between the key and "Where this copy runs". -->
+    <string name="record_title">In the public record of releases?</string>
+    <string name="record_intro">From version 0.3.0 on, the project enters each file it publishes in a public record that others watch. A small proof file shows that a file is in it.</string>
+    <string name="record_reading">Reading the files.</string>
+    <!-- The parts of the section: this copy; the other edition, under its name; and the data pack. -->
+    <string name="record_own">This copy</string>
+    <string name="record_pack">The data pack in use</string>
+
+    <!-- This copy, which checks itself here: a sign, never a proof (ADR 0040). %1$s is a file name. -->
+    <string name="record_own_none">No proof for this copy has come yet. A new version starts without one. Get the file %1$s from the release page and import it here, or wait for a later data pack.</string>
+    <!-- %1$d is how many witnesses, always two or more; %2$s a day. -->
+    <plurals name="record_own_seen">
+        <item quantity="one">A sign that this copy is in the public record of releases. The entry for its bytes is signed with the project\'s key, and %1$d witness outside the project had seen it by %2$s.</item>
+        <item quantity="other">A sign that this copy is in the public record of releases. The entry for its bytes is signed with the project\'s key, and %1$d witnesses outside the project had seen it by %2$s.</item>
+    </plurals>
+    <!-- The same where the time in the proof is no date. -->
+    <plurals name="record_own_seen_undated">
+        <item quantity="one">A sign that this copy is in the public record of releases. The entry for its bytes is signed with the project\'s key, and %1$d witness outside the project had seen it.</item>
+        <item quantity="other">A sign that this copy is in the public record of releases. The entry for its bytes is signed with the project\'s key, and %1$d witnesses outside the project had seen it.</item>
+    </plurals>
+    <!-- Always under any of the three that are in the record. -->
+    <string name="record_limit">This does not say that the version is safe, or that it is the newest.</string>
+    <!-- Always under this copy's. -->
+    <string name="record_own_limit">This copy checks itself here, so a changed copy could show the same words. The check that counts comes from outside: from the other edition of Datapavan, or from a computer. See datapavan.org/check.</string>
+    <!-- %1$s is a version. -->
+    <string name="record_own_other_bytes">The data in use has the proof of version %1$s, and this copy\'s bytes are not the ones in it. That can mean a copy made for a few people, or a file changed on its way to you. Check this copy with a computer before you rely on it: datapavan.org/check.</string>
+    <string name="record_own_parts">This copy has more parts than its main file. The project publishes one file, so the other parts did not come from its release page. Do not rely on it until you have checked it with a computer: datapavan.org/check.</string>
+    <string name="record_own_key">This copy is not signed with the project\'s key, so the record says nothing about it. Do not rely on it.</string>
+    <string name="record_own_strange">This copy has a version name that the project does not use. Do not rely on it until you have checked it with a computer: datapavan.org/check.</string>
+    <string name="record_own_play">Google Play packs and signs this copy itself, so its bytes are not the ones in the record. Its code has a check of its own. See datapavan.org/check.</string>
+    <string name="record_own_test">This is a test build. Test builds are not in the record.</string>
+
+    <!-- The other edition, seen from outside: %1$s is its name, "Datapavan Basic" or "Datapavan Advanced". -->
+    <string name="record_other_absent">%1$s is not on this phone. With both editions here, each one can check the other from outside.</string>
+    <!-- %2$s is a file name, %3$s a version. -->
+    <string name="record_other_none">No proof for the %1$s on this phone has come yet. Get the file %2$s from the release page and import it here. If the release page has no version %3$s, the project did not publish it: do not rely on it.</string>
+    <!-- %2$d is how many witnesses, always two or more; %3$s a day. -->
+    <plurals name="record_other_seen">
+        <item quantity="one">The %1$s on this phone is in the public record of releases. The entry for its bytes is signed with the project\'s key, and %2$d witness outside the project had seen it by %3$s.</item>
+        <item quantity="other">The %1$s on this phone is in the public record of releases. The entry for its bytes is signed with the project\'s key, and %2$d witnesses outside the project had seen it by %3$s.</item>
+    </plurals>
+    <plurals name="record_other_seen_undated">
+        <item quantity="one">The %1$s on this phone is in the public record of releases. The entry for its bytes is signed with the project\'s key, and %2$d witness outside the project had seen it.</item>
+        <item quantity="other">The %1$s on this phone is in the public record of releases. The entry for its bytes is signed with the project\'s key, and %2$d witnesses outside the project had seen it.</item>
+    </plurals>
+    <!-- %2$s is a version. -->
+    <string name="record_other_other_bytes">The %1$s on this phone is not the file that the project published as version %2$s. It may be a copy made for a few people, or a file changed on its way to you. Do not rely on it until you have checked it with a computer: datapavan.org/check.</string>
+    <string name="record_other_parts">%1$s on this phone has more parts than its main file. The project publishes one file, so the other parts did not come from its release page. Do not rely on it until you have checked it with a computer: datapavan.org/check.</string>
+    <string name="record_other_key">This %1$s is not signed with the project\'s key, so the record says nothing about it. Do not rely on it.</string>
+    <string name="record_other_strange">The %1$s on this phone has a version name that the project does not use. Do not rely on it until you have checked it with a computer: datapavan.org/check.</string>
+    <string name="record_other_play">The Datapavan Basic on this phone came from Google Play, which packs and signs it itself. Its bytes are not the ones in the record.</string>
+
+    <!-- Either copy. %1$s is the edition's name, %2$s and %3$s the oldest and the newest version on the list, %4$s this one. -->
+    <string name="record_not_listed">The data in use lists the versions of %1$s that the project published from %2$s to %3$s. Version %4$s is not one of them. Do not rely on it until you have checked it with a computer: datapavan.org/check.</string>
+    <string name="record_old">Versions before 0.3.0 are not in the record.</string>
+    <string name="record_unreadable">Android did not let Datapavan read this app\'s file, so it cannot compare it.</string>
+
+    <!-- The imported data pack: %1$d is its number, %2$s a file name. -->
+    <string name="record_pack_none">No proof has come yet for data pack %1$d. Get the file %2$s from the release page and import it here.</string>
+    <!-- %2$d is how many witnesses, always two or more; %3$s a day. -->
+    <plurals name="record_pack_seen">
+        <item quantity="one">Data pack %1$d is in the public record of releases. The entry is signed with the project\'s key, and %2$d witness outside the project had seen it by %3$s.</item>
+        <item quantity="other">Data pack %1$d is in the public record of releases. The entry is signed with the project\'s key, and %2$d witnesses outside the project had seen it by %3$s.</item>
+    </plurals>
+    <plurals name="record_pack_seen_undated">
+        <item quantity="one">Data pack %1$d is in the public record of releases. The entry is signed with the project\'s key, and %2$d witness outside the project had seen it.</item>
+        <item quantity="other">Data pack %1$d is in the public record of releases. The entry is signed with the project\'s key, and %2$d witnesses outside the project had seen it.</item>
+    </plurals>
+
+    <!-- The import, and why a file that was picked shows nothing. An import that fails changes nothing above. -->
+    <string name="record_import">Import a proof file</string>
+    <string name="record_import_done">The proof fits a file on this phone. What it shows stands above.</string>
+    <string name="record_refused_other_file">This proof is for another file. It does not fit this copy, the other edition on this phone or the data pack in use. Check that you took the file for your version, and get it again. If it still does not fit, the app may not be the file in the record. Check it with a computer before you rely on it: datapavan.org/check.</string>
+    <string name="record_refused_damaged">This is not a proof file, or it was changed on its way. Get it again from the release page.</string>
+    <string name="record_refused_newer">This proof is in a newer form that this version cannot read. Update Datapavan, then try again.</string>
+    <string name="record_refused_key">This proof is signed with a key that this version does not know. It says nothing about your copy. Update Datapavan, then try again.</string>
+    <string name="record_refused_record">This proof is from a record that this version does not know. It says nothing about your copy. A newer data pack or version may know it.</string>
+    <string name="record_refused_witnesses">This proof does not show that enough witnesses saw the record, so it was not used. Get it again from the release page.</string>
+    <string name="record_refused_broken">The parts of this proof do not fit together, so it was not used. Get it again from the release page.</string>
+    <string name="record_refused_ended_policy">This proof was made under rules that Datapavan no longer accepts for new files. It says nothing about your copy.</string>
+    <string name="record_refused_ended_key">This proof is signed with a key that the project has stopped using, and its file is not on the list of those it still stands behind. Do not rely on that file until you have checked it with a computer: datapavan.org/check.</string>
+    <string name="record_refused_unreadable">The file could not be read, or not kept. Try again.</string>
 </resources>
