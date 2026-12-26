@@ -593,6 +593,8 @@ configuration's server's and for the provider's own; apps of another user or a w
    Android say so while it carries the internet. Under Private DNS set to a provider it is said too, and notified, in words of its
    own: Android looks the provider's name up through the tunnel ([ci-flakes.md](../ci-flakes.md), 2026-12-13 and 2026-12-15), and
    while that has no answer no app has a name. Until the review of 2026-12-26 nothing was said there, and nothing led back.
+   Without a network beneath, as in airplane mode, nothing is said: apps ask for names there too, and the relays are not why none
+   has an answer.
 8. **The notifications** name no setting, and there is none under the profile or after a wipe: one that names get no answer, after
    ten seconds of it, where the user wants it; one while a pause goes on, always, with a button that ends it, also from a locked
    phone, since that only tightens. The switch turns "Notify me" on, asks for Android's leave, and puts it back as it was when it

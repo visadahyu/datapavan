@@ -43,15 +43,19 @@ internal object OnlyOdoh {
      *   answer, no app has a name, so that it is told as everywhere, in words of its own, with the same way back. A WireGuard
      *   server's name may be the one without an answer too: the words then say no more than what is so.
      * - While every app is held ([held]), the screens' first line says why nothing passes, and nothing is said here.
+     * - Without a network beneath ([network]), as in airplane mode, apps look names up all the same, and none has an answer: that is
+     *   the network's, and nothing is said of it, least of all a button that loosens the switch.
      * - The notification of names without an answer comes where the user wants it ([notify]), after [NOTICE_AFTER_S]; that of a
      *   pause always, since nothing else outside the app would say that it goes on. Neither under ADR 0047's profile ([profile]),
      *   nor after a wipe while the tunnel runs ([wiped]), when every screen shows the one neutral line: what the user set would
      *   be read off them.
      */
-    fun says(status: DnsStatus?, privateDnsStrict: Boolean, held: Boolean, notify: Boolean, profile: Boolean, wiped: Boolean): Says {
+    fun says(
+        status: DnsStatus?, privateDnsStrict: Boolean, held: Boolean, network: Boolean, notify: Boolean, profile: Boolean, wiped: Boolean,
+    ): Says {
         if (status == null || !status.onlyOdoh || held) return Says()
         val silent = profile || wiped
-        val failing = status.failingSeconds
+        val failing = status.failingSeconds.takeIf { network }
         return when {
             status.pausedSeconds != null -> Says(
                 when {

@@ -412,7 +412,7 @@ class NowActivity : ComponentActivity() {
             if (NetworkVpnService.running.value) org.visadahyu.datapavan.network.dns.DnsStatus.parse(Engine.nativeDnsStatus()) else null
         }
         onlyOdoh.value = org.visadahyu.datapavan.network.dns.OnlyOdoh.says(
-            status, NetworkVpnService.privateDns.value is PrivateDns.Strict, NetworkVpnService.held.value,
+            status, NetworkVpnService.privateDns.value is PrivateDns.Strict, NetworkVpnService.held.value, NetworkVpnService.beneath.value,
             notify = false, profile = false, wiped = Frozen.on,
         )
         namesPausedUntil.value =

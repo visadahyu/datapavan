@@ -846,7 +846,7 @@ class MainActivity : ComponentActivity() {
             // The switch as the engine has it, which the setting is ahead of for a moment, and stays so if a hand-over failed.
             onlyOdoh = status?.onlyOdoh ?: settings.onlyOdoh,
             says = org.visadahyu.datapavan.network.dns.OnlyOdoh.says(
-                status, NetworkVpnService.privateDns.value is PrivateDns.Strict, NetworkVpnService.held.value,
+                status, NetworkVpnService.privateDns.value is PrivateDns.Strict, NetworkVpnService.held.value, NetworkVpnService.beneath.value,
                 notify = settings.notify, profile = org.visadahyu.datapavan.safety.Profile.state.value, wiped = Frozen.on,
             ),
             pausedUntil = org.visadahyu.datapavan.network.dns.OnlyOdoh.until(now, status?.pausedSeconds, dns.value.pausedUntil),

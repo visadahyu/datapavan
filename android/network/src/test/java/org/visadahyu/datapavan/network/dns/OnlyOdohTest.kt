@@ -23,10 +23,11 @@ class OnlyOdohTest {
         status: DnsStatus?,
         privateDnsStrict: Boolean = false,
         held: Boolean = false,
+        network: Boolean = true,
         notify: Boolean = true,
         profile: Boolean = false,
         wiped: Boolean = false,
-    ) = OnlyOdoh.says(status, privateDnsStrict, held, notify, profile, wiped)
+    ) = OnlyOdoh.says(status, privateDnsStrict, held, network, notify, profile, wiped)
 
     @Test
     fun whileNamesHaveNoAnswerTheScreenSaysSoWithTheWayBack() {
@@ -62,26 +63,35 @@ class OnlyOdohTest {
         assertTrue("itself, which Android looks up through Datapavan" in said("dns_only_odoh_private_dns"))
     }
 
+    /** In airplane mode apps ask for names too, and none has an answer: nothing is said of the relays, nor a way offered to loosen the switch. */
+    @Test
+    fun withoutANetworkNothingIsSaidOfTheRelays() {
+        for (strict in listOf(false, true)) {
+            assertEquals(Says(), says(status("on", "failing 60"), privateDnsStrict = strict, network = false))
+            assertEquals(Says(Line.PAUSED, Button.END, Notice.PAUSED), says(status("paused 60", "failing 20"), privateDnsStrict = strict, network = false))
+        }
+    }
+
     /** Over every state: with the switch off, no engine, or every app held, nothing is said of it; and never a notification that would tell. */
     @Test
     fun nothingIsSaidThatTheEngineDoesNotHold() {
         val failing = setOf(Line.FAILING, Line.FAILING_PROVIDER)
         val paused = setOf(Line.PAUSED, Line.PAUSED_FAILING, Line.PAUSED_FAILING_PROVIDER)
         val ways = listOf("off", "none", "odoh a b", "odoh-tool a b", "doh-target a", "preset p", "choice", "fallback 30", "failing 0", "failing 30")
-        for (way in ways) for (only in listOf("on", "off", "paused 1", "paused 3600")) for (bits in 0 until 32) {
+        for (way in ways) for (only in listOf("on", "off", "paused 1", "paused 3600")) for (bits in 0 until 64) {
             fun bit(n: Int) = bits shr n and 1 == 1
-            val said = says(status(only, way), bit(0), bit(1), bit(2), bit(3), bit(4))
+            val said = says(status(only, way), bit(0), bit(1), bit(5), bit(2), bit(3), bit(4))
             val what = "$way, $only, $bits: $said"
             if (only == "off" || bit(1)) assertEquals(what, Says(), said)
             if (bit(3) || bit(4)) assertEquals("the profile, or after a wipe: $what", Notice.NONE, said.notice)
             assertEquals("the pause is ended where it is said: $what", said.button == Button.END, said.line in paused)
             assertEquals("and begun where names have no answer: $what", said.button == Button.PAUSE, said.line in failing)
             // Whoever is without an answer is told, whatever else is set.
-            assertEquals(what, only == "on" && way.startsWith("failing") && !bit(1), said.line in failing)
+            assertEquals(what, only == "on" && way.startsWith("failing") && !bit(1) && bit(5), said.line in failing)
             assertEquals(what, only.startsWith("paused") && !bit(1), said.line in paused)
             if (only.startsWith("paused") && !bit(1)) assertEquals("a pause is always said: $what", Button.END, said.button)
             // Under Private DNS set to a provider apps' names do not come here: in words of its own.
-            assertEquals(what, bit(0) && way.startsWith("failing") && said.line != Line.NONE, said.line in setOf(Line.FAILING_PROVIDER, Line.PAUSED_FAILING_PROVIDER))
+            assertEquals(what, bit(0) && bit(5) && way.startsWith("failing") && said.line != Line.NONE, said.line in setOf(Line.FAILING_PROVIDER, Line.PAUSED_FAILING_PROVIDER))
         }
         assertEquals(Says(), says(null))
     }
@@ -195,10 +205,11 @@ class OnlyOdohTest {
         service.has("fun dnsChanged() { main.post(::showDnsNotice)")
         val notice = service.substring(service.indexOf("private fun showDnsNotice()"))
         notice.has(
-            "if (!active) return", "OnlyOdoh.says( status, dnsState.value is PrivateDns.Strict, held, notify, org.visadahyu.datapavan.safety.Profile.on(this), Frozen.on, )",
+            "if (!active) return", "OnlyOdoh.says( status, dnsState.value is PrivateDns.Strict, held, beneathState.value, notify, org.visadahyu.datapavan.safety.Profile.on(this), Frozen.on, )",
             "Kind.DNS_NO_ANSWER, notice == dns.OnlyOdoh.Notice.FAILING", "Kind.DNS_PAUSED, notice == dns.OnlyOdoh.Notice.PAUSED",
             "ends = Notices.Ends( left, R.string.dns_only_odoh_end,", "setAction(ACTION_END_NAMES_PAUSE)", "OnlyOdoh.lookAgainMs(status)",
         )
+        service.has("current = network beneathState.value = true", "current = null beneathState.value = false", "Engine.nativeNetworkChanged(\"\", true)", "showDnsNotice()")
         service.has("ACTION_END_NAMES_PAUSE -> if (active) Engine.nativePauseOnlyOdoh(false)")
         service.has("Engine.nativeStop()", "Notices.show(this, Notices.Kind.DNS_NO_ANSWER, false)", "Notices.show(this, Notices.Kind.DNS_PAUSED, false)")
         service.has("fun handNames(context: android.content.Context): IntArray {", "DnsSettings.apply(context)", "it.active }?.recomputeResolverProxy()")

@@ -310,6 +310,7 @@ class NetworkVpnService : VpnService() {
                 // binds its sockets to the new network, and what one that read the old generation opens is never kept
                 // (the DoT crash's audit, finding 1).
                 current = network
+                beneathState.value = true
                 networkGeneration++
                 // The new network's proxy before the first client of its generation is built (the resolver's audit, M5).
                 // The engine's goes with the network before, before any lookup for this one (S2): the recompute hands this
@@ -367,6 +368,7 @@ class NetworkVpnService : VpnService() {
             if (network != current) return
             // In the same order as onAvailable's.
             current = null
+            beneathState.value = false
             networkGeneration++
             // The switch's hold where the switch was on, so that no app goes directly before the next network's own
             // settle (S2's review, m2); else none.
@@ -379,6 +381,8 @@ class NetworkVpnService : VpnService() {
             Engine.nativeNetworkChanged("", true)
             told = null
             toldDns = null
+            // What was said of the names on the network before goes with it.
+            showDnsNotice()
         }
     }
 
@@ -2781,6 +2785,7 @@ class NetworkVpnService : VpnService() {
         chainTries = 0
         setup = null
         current = null
+        beneathState.value = false
         told = null
         toldDns = null
         active = false
@@ -2960,7 +2965,8 @@ class NetworkVpnService : VpnService() {
         val notify = org.visadahyu.datapavan.network.dns.DnsSettings.of(this).notify
         Notices.show(this, Notices.Kind.DNS_FALLBACK, notify && status.fallbackSeconds != null)
         val notice = org.visadahyu.datapavan.network.dns.OnlyOdoh.says(
-            status, dnsState.value is PrivateDns.Strict, held, notify, org.visadahyu.datapavan.safety.Profile.on(this), Frozen.on,
+            status, dnsState.value is PrivateDns.Strict, held, beneathState.value,
+            notify, org.visadahyu.datapavan.safety.Profile.on(this), Frozen.on,
         ).notice
         Notices.show(this, Notices.Kind.DNS_NO_ANSWER, notice == org.visadahyu.datapavan.network.dns.OnlyOdoh.Notice.FAILING)
         val left = (status.pausedSeconds ?: 0) * 1_000
@@ -4680,6 +4686,11 @@ class NetworkVpnService : VpnService() {
          * screens.
          */
         val privateDns: StateFlow<PrivateDns?> = dnsState.asStateFlow()
+
+        private val beneathState = MutableStateFlow(false)
+
+        /** Whether the running tunnel has a network beneath it, as it has none in airplane mode. */
+        val beneath: StateFlow<Boolean> = beneathState.asStateFlow()
 
         /** The exchanger of the service that runs, for the screen's check of a resolver ([Exchanger.probe]); else null. */
         @Volatile
