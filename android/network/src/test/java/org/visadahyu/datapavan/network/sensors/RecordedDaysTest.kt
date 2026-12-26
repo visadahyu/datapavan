@@ -22,7 +22,7 @@ class RecordedDaysTest {
     private val hour = 60 * minute
     private val versions = listOf(29, 30, 34)
 
-    private fun bench(sdk: Int, start: Long = SensorBench.START) = SensorBench(toldEveryMode = sdk >= Naming.SOUND_ONLY, start = start, heard = false).also { it.sdk = sdk }
+    private fun bench(sdk: Int, start: Long = SensorBench.START) = SensorBench(toldEveryMode = sdk >= Naming.SOUND_ONLY, start = start, heard = false, sdk = sdk)
 
     private fun SensorBench.call(mode: Int) {
         mode(mode)
@@ -40,7 +40,8 @@ class RecordedDaysTest {
             record.recordings(listOf(sound(1)))
             assertEquals("$sdk: just begun", listOf("-, waits"), phone.now().uses.map(::word))
             phone.pass(3_000)
-            assertEquals("$sdk: a second after its opening", listOf("ONE app1"), phone.now().uses.map(::word))
+            // On Android 10 only once it is over: another app may join it, and the log would not hear of it.
+            assertEquals("$sdk: a second after its opening", listOf(if (sdk < RecordPhone.WHOLE_LIST) "-, waits" else "ONE app1"), phone.now().uses.map(::word))
             record.recordings(emptyList())
             phone.pass(minute)
             record.camera("0", inUse = true)
@@ -108,7 +109,8 @@ class RecordedDaysTest {
 
     /**
      * The audit's case: X records for two hours, having begun just after another app's recording ended, so that its opening does not name it; in the
-     * middle a call, whose own screen records. An hour after the call X's card says what it says on the day without it.
+     * middle a call, whose own screen records. An hour after the call X's card says what it says on the day without it; on Android 10, where the record alone
+     * tells what ran beside it, that is not settled.
      */
     @Test
     fun anHourAfterACallItsOwnRecordingIsNotToldOf() {
@@ -120,7 +122,7 @@ class RecordedDaysTest {
                 record.recordings(listOf(sound(1, SensorBench.CAMCORDER)))
                 phone.pass(minute)
                 record.recordings(emptyList())
-                phone.pass(400)
+                phone.pass(if (sdk < RecordPhone.WHOLE_LIST) 1_500 else 400)
                 record.recordings(listOf(sound(2)))
                 phone.pass(hour)
                 if (call) phone.call(IN_CALL)
@@ -138,7 +140,7 @@ class RecordedDaysTest {
                 return now + phone.now().uses.map(::word)
             }
             assertEquals("$sdk", listOf("ONE app1", "ONE app2"), told(call = false, late = false).takeLast(2))
-            assertEquals("$sdk: it ends within the call's hour", listOf("ONE app1", "ONE app2"), told(call = true, late = false).takeLast(2))
+            assertEquals("$sdk: it ends within the call's hour", listOf("ONE app1", if (sdk < RecordPhone.WHOLE_LIST) "UNSETTLED" else "ONE app2"), told(call = true, late = false).takeLast(2))
             // What it lay across is forgotten before it ends.
             assertEquals("$sdk: it ends after it", listOf("ONE app1", "UNSETTLED"), told(call = true, late = true).takeLast(2))
         }
@@ -186,7 +188,12 @@ class RecordedDaysTest {
     fun whatACallAddsToTheRecordIsNotTold() {
         for (sdk in versions) for ((way, steps) in mapOf<String, (SensorBench, BenchRecord, Boolean) -> Unit>(
             "a recorder of the call that goes on" to { phone, record, call ->
-                record.recordings(listOf(silence(1)))
+                // Another app has the sound before its first and its second stretch, so that no reading of its beginnings names it.
+                record.recordings(listOf(sound(5, SensorBench.CAMCORDER)))
+                phone.pass(10 * minute)
+                record.recordings(listOf(sound(1)))
+                phone.pass(10 * minute)
+                record.recordings(listOf(silence(1), sound(5, SensorBench.CAMCORDER)))
                 phone.pass(10 * minute)
                 record.recordings(listOf(sound(1)))
                 phone.pass(hour)
@@ -209,6 +216,17 @@ class RecordedDaysTest {
                 record.recordings(listOf(silence(1)) + if (call) listOf(sound(9, SensorBench.CAMCORDER)) else emptyList())
                 phone.pass(5 * minute)
                 record.recordings(listOf(silence(1)))
+                if (call) phone.call(NORMAL)
+                phone.pass(hour / 2)
+                record.recordings(emptyList())
+            },
+            "sound that comes as the call ends, another app's recording having ended with it" to { phone, record, call ->
+                record.recordings(listOf(silence(1), sound(5, SensorBench.CAMCORDER)))
+                phone.pass(hour)
+                if (call) phone.call(IN_CALL)
+                if (call) record.recordings(listOf(silence(1)))
+                phone.pass(5 * minute)
+                if (call) record.recordings(listOf(sound(1)))
                 if (call) phone.call(NORMAL)
                 phone.pass(hour / 2)
                 record.recordings(emptyList())
@@ -237,6 +255,8 @@ class RecordedDaysTest {
                 phone.pass(3 * hour)
                 return word(phone.now().uses.first { it.source == MIC || it.camera == "0" })
             }
+            // Before Android 12 the record has a silenced recording as any other: there the call only ended the other app's, and that day is another day.
+            if (sdk < Naming.SOUND_ONLY && way.startsWith("sound that comes")) continue
             val (with, without) = told(call = true) to told(call = false)
             assertTrue("$sdk, $way: $with, without the call $without", with == without || with == "UNSETTLED")
         }
@@ -263,10 +283,37 @@ class RecordedDaysTest {
     }
 
     /**
+     * Android 10: one that began in a call and went on, and beside it, long after the call, another app's recording that Android's list never had. Within the hour
+     * both are told; after it, when its own end is all that is held of it, not the one app that was left by then.
+     */
+    @Test
+    fun android10AnotherAppUnlistedAfterTheCallIsNotForgotten() {
+        for (another in listOf(false, true)) {
+            val phone = bench(29)
+            val record = BenchRecord(phone) { "app$it" }
+            phone.pass(8 * hour)
+            phone.call(IN_CALL)
+            record.recordings(listOf(sound(1)))
+            phone.pass(5 * minute)
+            phone.call(NORMAL)
+            phone.pass(10 * minute)
+            if (another) record.heard(listOf(sound(1), sound(2)))
+            phone.pass(5 * minute)
+            record.heard(listOf(sound(1)))
+            phone.pass(10 * minute)
+            record.recordings(emptyList())
+            phone.pass(minute)
+            assertEquals(if (another) "SEVERAL app1 app2" else "ONE app1", word(phone.now().uses.single()))
+            phone.pass(3 * hour)
+            assertEquals(if (another) "UNSETTLED" else "ONE app1", word(phone.now().uses.single()))
+        }
+    }
+
+    /**
      * **An answer never tells of a call.** On random days of recordings, silences, pieces and cameras, the call with a recording of its own at a
      * random time of each: an hour after it each card that has its times has the answer of the same day without the call, or none is settled; or, from
      * Android 12 on, one app alone, where the call silenced pieces that would have had another beside it. One app is an answer of a day without any
-     * call as well, so that it tells of none; "for a part", "several" and silence would.
+     * call as well, so that it tells of none; "for a part", "several" and silence would. And the page does not say more by then than it said before.
      */
     @Test
     fun aCardHasTheAnswerOfTheSameDayWithoutTheCall() {
@@ -274,6 +321,7 @@ class RecordedDaysTest {
             var through = 0
             var same = 0
             for (seed in 0 until 300) {
+                val early = HashMap<Triple<SensorKind, Long, Long>, Recorded>()
                 val random = Random(seed.toLong())
                 val steps = ArrayList<Pair<Long, (BenchRecord, SensorBench, MutableMap<Int, Boolean>) -> Unit>>()
                 var time = minute
@@ -311,11 +359,17 @@ class RecordedDaysTest {
                         phone.pass(from + whenever - phone.elapsed)
                         step(record, phone, now)
                         tell()
+                        if (call) for (use in phone.now().uses) if (use.end != null && !use.recordWaits) use.recorded?.takeIf { phone.elapsed < from + at + length + 50 * minute }?.let { early[Triple(use.kind, use.start!!.elapsed, use.end!!.elapsed)] = it }
                     }
                     phone.pass(from + 13 * hour - phone.elapsed)
                     return phone.now()
                 }
                 val (with, without) = view(call = true) to view(call = false)
+                for (use in with.uses.filter { it.start != null && it.end != null }) {
+                    val before = early[Triple(use.kind, use.start!!.elapsed, use.end!!.elapsed)] ?: continue
+                    // Nor does the page name an app only then: it did before, or it had the call's own recording beside it, which has no card any more.
+                    if (use.recorded?.answer == Answer.ONE) assertTrue("$sdk, seed $seed, the call at $at for $length: ${word(use)}, before the hour was over $before", use.recorded == before || DIALER in before.apps)
+                }
                 for (use in with.uses.filter { it.start != null && (it.end != null || it.running) }) {
                     val other = without.uses.find { it.kind == use.kind && it.source == use.source && it.camera == use.camera && it.start == use.start && it.end == use.end }
                     assertNotNull("$sdk, seed $seed, the call at $at for $length: $use", other)
@@ -367,7 +421,7 @@ class RecordedDaysTest {
                 another -> assertTrue(way, with.startsWith("UNSETTLED"))
                 // Before it no recording is silenced: each piece in the call has the call's own beside it, and the record does not say which was whose.
                 sdk < Naming.SOUND_ONLY -> assertTrue(way, with.startsWith("UNSETTLED"))
-                else -> assertEquals(way, if (runsOn) "PART app1, waits" else "ONE app1", with).also { assertEquals(way, without, with) }
+                else -> assertEquals(way, "ONE app1", with).also { assertEquals(way, without, with) }
             }
         }
     }

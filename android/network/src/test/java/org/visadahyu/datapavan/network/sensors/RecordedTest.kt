@@ -15,6 +15,9 @@ class RecordedTest {
 
         /** The name given while it ran, or by its opening alone. */
         var early: Recorded? = null
+
+        /** The other apps that recorded while it ran and were never in Android's list. */
+        var unlisted: List<String> = emptyList()
     }
 
     /** The log's part, by the product's own [Namings]: it tells of what opens and closes, reads as it is asked to, and wakes when it is due. */
@@ -64,6 +67,11 @@ class RecordedTest {
         log.phone = phone
         phone.steps()
         phone.run()
+        for (use in log.uses.values) if (use.kind == SensorKind.MICROPHONE) {
+            fun during(from: Long, until: Long) = from < use.end!! - 10 && until > use.open + 10
+            use.unlisted = phone.made.filter { (app, from, until) -> app != use.app && during(from, until) }.map { it.first } -
+                log.uses.values.filter { it !== use && it.kind == use.kind && during(it.open, it.end!!) }.map { it.app }.toSet()
+        }
         return log.uses
     }
 
@@ -72,8 +80,15 @@ class RecordedTest {
         val right = HashMap<Answer, Int>()
         val wrong = HashMap<Answer, Int>()
         var wrongEarly = 0
+
+        /** Told as one app's alone, or for a part, though another app recorded in its time and is on no card. */
+        var hides = 0
+
+        /** Recordings in whose time no other app recorded, and how many of them are told as their app's alone. */
+        var alone = 0
+        var aloneNamed = 0
         var example: String? = null
-        override fun toString() = "$uses uses; " + Answer.entries.joinToString("; ") { "$it ${right[it] ?: 0}" + (wrong[it]?.let { n -> "/WRONG $n" } ?: "") } + "; wrong while it ran $wrongEarly" + example?.let { "\n  $it" }.orEmpty()
+        override fun toString() = "$uses uses; " + Answer.entries.joinToString("; ") { "$it ${right[it] ?: 0}" + (wrong[it]?.let { n -> "/WRONG $n" } ?: "") } + "; wrong while it ran $wrongEarly; hides another $hides; alone $alone, named $aloneNamed" + example?.let { "\n  $it" }.orEmpty()
     }
 
     private fun count(sdk: Int, phones: Int, hazards: Set<Hazard>, seed: Long = 7): Count {
@@ -92,9 +107,16 @@ class RecordedTest {
                     else -> true
                 }
                 (if (right) count.right else count.wrong).merge(told.answer, 1, Int::plus)
-                if (!right && count.example == null) count.example = "phone $i: $told of ${uses.values.map { "${it.app} ${it.kind} ${it.open}..${it.end}" + if (it === use) " <" else "" }}"
+                val hides = told.answer in setOf(Answer.ONE, Answer.PART, Answer.BESIDE) && use.unlisted.isNotEmpty()
+                if (hides) count.hides++
+                if (use.kind == SensorKind.MICROPHONE && use.unlisted.isEmpty() && uses.values.none { it.app != use.app && it.open < use.end!! && it.end!! > use.open }) {
+                    count.alone++
+                    if (told.answer == Answer.ONE) count.aloneNamed++
+                }
+                if ((!right || hides) && count.example == null) count.example = "phone $i: $told of ${uses.values.map { "${it.app} ${it.kind} ${it.open}..${it.end}" + if (it === use) " <" else "" }}"
                 if (use.early?.answer == Answer.ONE && use.early?.apps != listOf(use.app)) count.wrongEarly++
                 if (use.early?.answer == Answer.ONE) assertEquals("a name that stands stays", use.early, told)
+                if (sdk < RecordPhone.WHOLE_LIST && use.kind == SensorKind.MICROPHONE) assertEquals("Android 10 names no recording while it runs", null, use.early)
                 assertTrue("another user's app is never listed", Hazard.OTHER_USER !in hazards || "C" !in told.apps)
             }
         }
@@ -133,6 +155,8 @@ class RecordedTest {
             val most = if (hazards.containsAll(setOf(Hazard.CLOCK_BEFORE, Hazard.SYSTEM)) || hazards.size > 5) got.uses / 100 else 0
             assertTrue("$sdk $hazards: $got", (got.wrong[Answer.ONE] ?: 0) <= most && got.wrongEarly <= most)
             assertTrue("$sdk $hazards: $got", (got.wrong[Answer.BESIDE] ?: 0) <= most)
+            // On Android 10, whose list leaves recordings out: no app stands alone over another that no card tells of, whatever the hazards.
+            if (sdk < RecordPhone.WHOLE_LIST) assertEquals("$sdk $hazards: $got", 0, got.hides)
             // Beside one of Android's own it is told as apps that the record has at about that time, and its words say no more; and an app that
             // opens a second camera has the first one's entry alone.
             if (Hazard.SYSTEM !in hazards && Hazard.NATIVE !in hazards && hazards.size <= 5) assertTrue("$sdk $hazards: $got", (got.wrong[Answer.SEVERAL] ?: 0) <= got.uses / 200)
@@ -140,7 +164,8 @@ class RecordedTest {
         }
     }
 
-    private fun Map<Int, Use>.told(n: Int) = checkNotNull(getValue(n).naming.now).let { "${it.answer} ${it.apps.joinToString(" ")}".trim() }
+    /** What is told of recording [n]; null where Android's list never had it. */
+    private fun Map<Int, Use>.told(n: Int) = get(n)?.let { checkNotNull(it.naming.now) }?.let { "${it.answer} ${it.apps.joinToString(" ")}".trim() }
 
     private val every = listOf(29, 30, 31, 34, 35, 36, 37)
     private val sounding = every.filter { it >= Naming.SOUND_ONLY }
@@ -177,14 +202,14 @@ class RecordedTest {
                 record(20_000, 2, "A", length = 10_000)
             }
             assertEquals("$sdk", "ONE A", alone.told(1))
-            assertEquals("$sdk: the record does not say which of the two is whose", "BESIDE A", alone.told(2))
+            assertEquals("$sdk: the record does not say which of the two is whose", if (sdk < RecordPhone.WHOLE_LIST) null else "BESIDE A", alone.told(2))
             val beside = phone(sdk, Hazard.ACCESSIBILITY) {
                 record(1_000, 1, "A", length = 60_000)
                 record(20_000, 2, "A", length = 10_000)
                 record(28_500, 3, "C", length = 1_400)
             }
-            assertEquals("$sdk", "ONE A", beside.told(1))
-            assertTrue("$sdk: ${beside.told(2)}", beside.told(2) == "BESIDE A" || beside.told(2) == "SEVERAL A C")
+            assertEquals("$sdk", if (sdk < RecordPhone.WHOLE_LIST) "SEVERAL A C" else "ONE A", beside.told(1))
+            assertTrue("$sdk: ${beside.told(2)}", beside.told(2) in if (sdk < RecordPhone.WHOLE_LIST) listOf(null) else listOf("BESIDE A", "SEVERAL A C"))
         }
     }
 
@@ -231,7 +256,7 @@ class RecordedTest {
                 record(1_100, 2, "C", length = 20_000)
             }
             assertTrue("$sdk: ${uses.told(1)}", uses.told(1) in listOf("SEVERAL A C", "BESIDE A"))
-            assertTrue("$sdk: ${uses.told(2)}", uses.told(2) in listOf("SEVERAL A C", "BESIDE C"))
+            assertTrue("$sdk: ${uses.told(2)}", uses.told(2) in if (sdk < RecordPhone.WHOLE_LIST) listOf(null) else listOf("SEVERAL A C", "BESIDE C"))
         }
     }
 
@@ -305,7 +330,7 @@ class RecordedTest {
                 record(1_000, 1, "A", length = 20_000)
                 clock(10_000, by)
             }
-            assertEquals("$sdk, $by: a name given before that stands", "ONE A", named.told(1))
+            assertEquals("$sdk, $by: a name given before that stands", if (sdk < RecordPhone.WHOLE_LIST) "UNSETTLED" else "ONE A", named.told(1))
         }
         for (sdk in every) assertEquals(
             "$sdk: an hour ahead as B used it, set back since, and then a camera of Android's own", "UNSETTLED",
@@ -328,7 +353,7 @@ class RecordedTest {
                 record(1_200, 2, "A", length = 19_900)
             }
             assertEquals("$sdk", "UNSETTLED", both.told(1))
-            assertEquals("$sdk", "UNSETTLED", both.told(2))
+            assertEquals("$sdk", if (sdk < RecordPhone.WHOLE_LIST) null else "UNSETTLED", both.told(2))
         }
     }
 
@@ -341,7 +366,7 @@ class RecordedTest {
         val part = Recorded(Answer.PART, listOf("a"))
         val several = Recorded(Answer.SEVERAL, listOf("a", "b"))
         for ((all, told) in listOf(
-            listOf(one("a"), one("a")) to one("a"), listOf(one("a"), silent) to part, listOf(one("a"), unsettled, one("a")) to part, listOf(one("a"), beside("a")) to part,
+            listOf(one("a"), one("a")) to one("a"), listOf(one("a"), silent) to one("a"), listOf(part, silent) to part, listOf(silent, several) to several, listOf(one("a"), unsettled, one("a")) to part, listOf(one("a"), beside("a")) to part,
             listOf(one("a"), one("b")) to several, listOf(one("a"), beside("b")) to several, listOf(several, unsettled) to several, listOf(several, one("a")) to several,
             listOf(beside("a"), beside("a"), unsettled) to beside("a"), listOf(beside("a"), silent) to beside("a"), listOf(silent, silent) to silent, listOf(silent, unsettled) to unsettled,
         )) {
@@ -352,7 +377,7 @@ class RecordedTest {
         assertEquals("not read for one", part, Answers().also { it.add(null as Recorded?) }.also { it.add(one("a")) }.whole)
     }
 
-    /** An app that begins and ends recordings in a loop: no more than twenty readings a minute are for such, and a long one keeps its name. */
+    /** An app that begins and ends recordings in a loop: no more than twenty such uses a minute are read, two times each at most, and a long one keeps its name. */
     @Test
     fun aLoopOfShortRecordingsAsksWithinItsBound() {
         for (sdk in every) {
@@ -361,11 +386,11 @@ class RecordedTest {
                 for (i in 0 until 100) record(1_000L + i * 1_000, i + 10, "B", length = 300)
                 record(30_500, 1, "A", Naming.VOICE_DOWNLINK + 1, 60_000)
             }
-            assertTrue("$sdk: ${asked.size}", asked.size in 20..45)
-            for (at in asked) assertTrue("$sdk: ${asked.count { it in at..at + 59_999 }}", asked.count { it in at..at + 59_999 } <= Namings.A_MINUTE + 2)
+            assertTrue("$sdk: ${asked.size}", asked.size in 40..90)
+            for (at in asked) assertTrue("$sdk: ${asked.count { it in at..at + 59_999 }}", asked.count { it in at..at + 59_999 } <= 2 * Namings.A_MINUTE + 2)
             assertEquals("$sdk", "A", uses.getValue(1).app)
-            assertTrue("$sdk: ${uses.told(1)}", "A" in uses.told(1))
-            assertEquals("$sdk: one that was not read", "UNSETTLED", uses.told(60))
+            assertTrue("$sdk: ${uses.told(1)}", "A" in uses.told(1).orEmpty())
+            assertEquals("$sdk: one that was not read", "UNSETTLED", uses.told(35))
         }
     }
 
@@ -378,8 +403,86 @@ class RecordedTest {
                 for (i in 0 until 25) record(1_000L + i * 1_000, i + 10, "B", length = 300)
                 record(30_000, 1, "A", length = 40_000)
             }
-            assertEquals("$sdk: the short ones used them up; named by this one, it needs none at its end", listOf(40L), asked.filter { it > 29_000 }.map { it / 1_000 })
+            val late = if (sdk < RecordPhone.WHOLE_LIST) listOf(40L, 70L) else listOf(40L)
+            assertEquals("$sdk: the short ones used them up; named by this one, it needs none at its end, but for Android 10", late, asked.filter { it > 29_000 }.map { it / 1_000 })
             assertEquals("$sdk", "ONE A", uses.told(1))
         }
+    }
+
+    /** Each order in which [n] recordings begin and end, as their numbers: the first time one stands there it begins, the second it ends. */
+    private fun orders(n: Int, left: IntArray = IntArray(n) { 2 }): List<List<Int>> = if (left.all { it == 0 }) listOf(emptyList()) else (0 until n).filter { left[it] > 0 }.flatMap { one ->
+        left[one]--
+        orders(n, left).map { listOf(one) + it }.also { left[one]++ }
+    }
+
+    private fun gaps(of: LongArray, n: Int): List<List<Long>> = if (n == 0) listOf(emptyList()) else gaps(of, n - 1).flatMap { all -> of.map { all + it } }
+
+    /**
+     * Every order of two and three recordings, of one app, two or three, with some milliseconds, less than a second or more between any two moments, and each
+     * app in front or none: no app is named that a recording was not of; and on Android 10, whose list leaves recordings out, none stands alone where another
+     * recorded in its time. Those that were alone are named, but for one that began or ended within a second of another app's.
+     */
+    @Test
+    fun everyOrderOfTwoAndThreeRecordings() {
+        for (sdk in listOf(29, 30, 34)) {
+            var phones = 0
+            var uses = 0
+            var named = 0
+            var alone = 0
+            for (n in 2..3) for (order in orders(n)) for (apps in listOf("AAA", "AAB", "ABA", "ABB", "ABC").map { it.take(n) }.distinct()) {
+                val near = if (sdk == 29) longArrayOf(8, 450, 2_500) else longArrayOf(8, 2_500)
+                for (between in gaps(near, 2 * n - 1)) for (front in listOf(null, "A", "B")) {
+                    val at = between.runningFold(3_000L) { sum, gap -> sum + gap }
+                    fun begins(one: Int) = at[order.indexOf(one)]
+                    fun ends(one: Int) = at[order.lastIndexOf(one)]
+                    val all = phone(sdk) {
+                        if (front != null) front(500, front)
+                        for (one in 0 until n) record(begins(one), one, apps[one].toString(), length = ends(one) - begins(one))
+                    }
+                    phones++
+                    for ((one, use) in all) {
+                        val told = checkNotNull(use.naming.now)
+                        fun way() = "$sdk, $order of $apps with $between between, $front in front, ${use.app}'s: $told"
+                        uses++
+                        val others = (0 until n).filter { apps[it].toString() != use.app }
+                        if (told.answer == Answer.ONE) {
+                            named++
+                            assertEquals(way(), listOf(use.app), told.apps)
+                            if (sdk < RecordPhone.WHOLE_LIST) assertTrue(way(), others.none { begins(it) < use.end!! - 10 && ends(it) > use.open + 10 })
+                        }
+                        if (told.answer == Answer.BESIDE) assertTrue(way(), told.apps.single() == use.app || others.any { apps[it].toString() in told.apps && begins(it) <= use.end!! + Naming.LATE_MS && ends(it) >= use.open - Naming.LATE_MS })
+                        if (told.answer == Answer.SEVERAL) assertTrue(way(), use.app in told.apps)
+                        // Alone, by more than a second on both sides and longer than a moment, and no other of the app's own beside it.
+                        if ((0 until n).none { it != one && begins(it) < ends(one) + 1_100 && ends(it) > use.open - 1_100 } && ends(one) - begins(one) > 100) {
+                            alone++
+                            assertEquals(way(), Answer.ONE, told.answer)
+                        }
+                    }
+                }
+            }
+            println("orders on $sdk: $phones phones, $uses uses, $alone of them alone and named, $named named in all")
+        }
+    }
+
+    /** Android 10: a recording that Android's list lacks has the sound, and the one it has is silent; both apps are told, and the one alone is not. */
+    @Test
+    fun android10TellsOfWhoIsNotInItsList() {
+        val uses = phone(29) {
+            record(1_000, 1, "A", length = 6_000)
+            // B begins a moment later and Android gives it the sound: its list has A's recording alone, to the end.
+            record(1_020, 2, "B", length = 6_100)
+            record(20_000, 3, "A", length = 5_000)
+        }
+        assertEquals("only the first is in the list", setOf(1, 3), uses.keys)
+        assertEquals("SEVERAL A B", uses.told(1))
+        assertEquals("ONE A", uses.told(3))
+        // One that is listed once the other stops: of what it says of that time, both.
+        val later = phone(29) {
+            front(500, "A")
+            record(1_000, 1, "A", length = 5_000)
+            record(3_000, 2, "B", length = 20_000)
+        }
+        assertEquals("SEVERAL A B", later.told(1))
+        assertEquals("SEVERAL A B", later.told(2))
     }
 }

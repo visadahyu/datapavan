@@ -1,0 +1,194 @@
+run 51979513584 android 11 sdk 30 from 1798305149886
+mic act-mic org.visadahyu.lab.sensorfixture 0 25 5005 9039
+list 5006 25:MIC:false
+mode 5006 NORMAL
+list 9040 -
+cam act-camera org.visadahyu.lab.sensorfixture 0 0 25922 30065 26228 30065
+camera 25964 0 used
+camera 30065 0 free
+mic act-mic-camera org.visadahyu.lab.sensorfixture 0 33 46912 50939
+list 46917 33:MIC:false
+cam act-mic-camera org.visadahyu.lab.sensorfixture 0 0 46948 51089 47110 51089
+camera 46963 0 used
+list 50939 -
+camera 51089 0 free
+mic act-mic-screenoff org.visadahyu.lab.sensorfixture 0 41 67908 76938
+list 67914 41:MIC:false
+list 76939 -
+list 97478 49:MIC:false
+mic fgs-mic-on org.visadahyu.lab.sensorfixture 0 49 97478 101509
+list 101510 -
+cam fgs-camera-on org.visadahyu.lab.sensorfixture 0 0 121814 125948 121906 125948
+camera 121819 0 used
+camera 125947 0 free
+list 147267 57:MIC:false
+mic fgs-mic-off org.visadahyu.lab.sensorfixture 0 57 147267 151296
+list 151296 -
+mic rec-short org.visadahyu.lab.sensorfixture 0 65 168313 169041
+list 168333 65:MIC:false
+list 169041 -
+mic rec-pieces org.visadahyu.lab.sensorfixture 0 73 186068 188100
+list 186090 73:MIC:false
+list 188101 -
+list 188114 81:MIC:false
+mic rec-pieces org.visadahyu.lab.sensorfixture 0 81 188114 190148
+list 190149 -
+mic rec-pieces org.visadahyu.lab.sensorfixture 0 89 190158 192184
+list 190159 89:MIC:false
+list 191261 89:MIC:false
+list 192184 -
+list 192197 9:MIC:false
+mic rec-pieces org.visadahyu.lab.sensorfixture 0 9 192197 196404
+list 196287 9:MIC:false
+list 196404 -
+list 196416 9:MIC:false
+mic rec-pieces org.visadahyu.lab.sensorfixture 0 9 196416 198460
+list 198461 -
+list 219739 17:MIC:false
+mic two-mic-on org.visadahyu.lab.sensorfixture 0 17 219739 223766
+mic two-mic-on org.visadahyu.lab.sensorfixture.second 0 25 220796 226816
+list 220797 17:MIC:false,25:MIC:true
+list 223766 17:MIC:false,25:MIC:false
+list 223767 25:MIC:false
+list 226817 -
+mic two-mic-off org.visadahyu.lab.sensorfixture.second 0 33 249431 255455
+list 249432 33:MIC:false
+list 249527 33:MIC:true
+list 249532 33:MIC:true,41:MIC:false
+mic two-mic-off org.visadahyu.lab.sensorfixture 0 41 249532 255552
+list 255456 41:MIC:false
+list 255553 -
+cam two-cam-mic org.visadahyu.lab.sensorfixture 0 0 275708 280837 275753 280837
+camera 275714 0 used
+mic two-cam-mic org.visadahyu.lab.sensorfixture.second 0 49 276842 282866
+list 276844 49:MIC:false
+camera 280837 0 free
+list 282867 -
+mic rec-at-once org.visadahyu.lab.sensorfixture.second 0 57 311128 317152
+list 311129 57:MIC:false
+list 311183 57:MIC:true
+mic rec-at-once org.visadahyu.lab.sensorfixture 0 65 311196 314317
+list 311197 57:MIC:true,65:MIC:false
+list 314317 57:MIC:false,65:MIC:false
+list 314318 57:MIC:false
+list 317153 -
+list 336766 73:MIC:false
+mic own-two-mics org.visadahyu.lab.sensorfixture 0 73 336766 340792
+mic own-two-mics org.visadahyu.lab.sensorfixture 0 81 338767 343798
+list 338768 73:MIC:false,81:MIC:false
+list 340792 81:MIC:false
+list 343799 -
+mic own-two-mics-beside org.visadahyu.lab.sensorfixture 0 89 372132 376159
+list 372133 89:MIC:false
+mic own-two-mics-beside org.visadahyu.lab.sensorfixture 0 97 374134 379165
+list 374135 89:MIC:false,97:MIC:false
+list 375521 89:MIC:true,97:MIC:false
+list 375522 89:MIC:true,97:MIC:true
+mic own-two-mics-beside org.visadahyu.lab.sensorfixture.second 0 105 375533 375964
+list 375534 89:MIC:true,97:MIC:true,105:MIC:false
+list 375964 89:MIC:false,97:MIC:true,105:MIC:false
+list 375969 89:MIC:false,97:MIC:false,105:MIC:false
+list 375969 89:MIC:false,97:MIC:false
+list 376160 97:MIC:false
+list 379166 -
+cam two-cams org.visadahyu.lab.sensorfixture.second 0 1 406115 409290 406198 409290
+camera 406123 1 used
+cam two-cams org.visadahyu.lab.sensorfixture 0 0 409115 412249 409365 412249
+camera 409290 1 free
+camera 409305 0 used
+camera 412249 0 free
+cam rec-cam-idle org.visadahyu.lab.sensorfixture 0 0 442115 451237 442176 444222
+camera 442119 0 used
+camera 451237 0 free
+cam rec-cam-silent org.visadahyu.lab.sensorfixture 0 0 480116 489190 - -
+camera 480121 0 used
+camera 489190 0 free
+cam rec-cam-alone org.visadahyu.lab.sensorfixture 0 0 506201 511260 - -
+camera 506208 0 used
+camera 511259 0 free
+cam rec-own-cams org.visadahyu.lab.sensorfixture 0 1 540116 549263 540164 549263
+camera 540122 1 used
+cam rec-own-cams org.visadahyu.lab.sensorfixture 0 0 543115 546249 543163 546249
+camera 543119 0 used
+camera 546248 0 free
+camera 549264 1 free
+says mic-masked org.visadahyu.lab.sensorfixture.second 0 575116 583119
+mic mic-masked org.visadahyu.lab.sensorfixture 0 113 577126 581159
+list 577127 113:MIC:false
+says mic-masked org.visadahyu.lab.sensorfixture 0 578115 578318
+list 581160 -
+mic rec-profile org.visadahyu.lab.sensorfixture.second 10 121 603925 607988
+list 603931 121:MIC:false
+list 607989 -
+list 634129 129:MIC:false
+mic rec-profile-beside org.visadahyu.lab.sensorfixture.second 10 129 634129 641162
+list 637137 129:MIC:true
+mic rec-profile-beside org.visadahyu.lab.sensorfixture 0 137 637154 640170
+list 637155 129:MIC:true,137:MIC:false
+list 640169 129:MIC:false,137:MIC:false
+list 640172 129:MIC:false
+list 641163 -
+call 668114 up
+list 673863 201:MIC:true
+mode 673863 IN_CALL
+mic gsm-call-mic org.visadahyu.lab.sensorfixture 0 201 673863 678899
+list 678901 -
+call 679114 over
+mic gsm-span org.visadahyu.lab.sensorfixture 0 233 805716 865765
+list 805733 233:MIC:false
+mode 805733 NORMAL
+call 825114 up
+list 828425 233:MIC:true
+mode 828425 IN_CALL
+call 838114 over
+list 840351 233:MIC:false
+mode 840351 NORMAL
+list 865766 -
+mic gsm-pieces org.visadahyu.lab.sensorfixture 0 313 965456 970492
+list 965473 313:MIC:false
+list 970493 -
+mic gsm-pieces org.visadahyu.lab.sensorfixture 0 321 970509 975600
+list 970510 321:MIC:false
+list 972679 321:MIC:false
+list 975601 -
+mic gsm-pieces org.visadahyu.lab.sensorfixture 0 9 975615 980673
+list 975616 9:MIC:false
+list 976762 9:MIC:false
+list 980674 -
+list 980694 9:MIC:false
+mic gsm-pieces org.visadahyu.lab.sensorfixture 0 9 980694 985762
+call 984114 up
+list 985764 -
+mode 985764 RINGTONE
+mic gsm-pieces org.visadahyu.lab.sensorfixture 0 73 985875 990937
+list 985883 73:MIC:false
+list 987659 73:MIC:true
+mode 987659 IN_CALL
+list 990938 -
+mic gsm-pieces org.visadahyu.lab.sensorfixture 0 81 990950 995991
+list 990951 81:MIC:true
+list 995992 -
+mic gsm-pieces org.visadahyu.lab.sensorfixture 0 89 996004 1001110
+list 996005 89:MIC:true
+call 997114 over
+list 997200 89:MIC:true
+list 998952 89:MIC:false
+mode 998952 NORMAL
+list 1001110 -
+mic gsm-pieces org.visadahyu.lab.sensorfixture 0 25 1001128 1006170
+list 1001129 25:MIC:false
+list 1006170 -
+mic gsm-pieces org.visadahyu.lab.sensorfixture 0 33 1006184 1011245
+list 1006185 33:MIC:false
+list 1007334 33:MIC:false
+list 1011246 -
+mic gsm-pieces org.visadahyu.lab.sensorfixture 0 9 1011266 1016316
+list 1011267 9:MIC:false
+list 1016317 -
+mic gsm-pieces org.visadahyu.lab.sensorfixture 0 17 1016334 1022076
+list 1016335 17:MIC:false
+list 1021961 17:MIC:false
+list 1022078 -
+mic gsm-pieces org.visadahyu.lab.sensorfixture 0 9 1022097 1027135
+list 1022099 9:MIC:false
+list 1027136 -

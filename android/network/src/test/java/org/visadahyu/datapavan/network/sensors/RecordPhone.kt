@@ -5,6 +5,70 @@ import java.util.Random
 import org.visadahyu.datapavan.record.RecordedAccess
 
 /**
+ * Android's record as it is kept, for the made-up phones and for a run that is played again ([KeptRunsTest]): by each app and state its last access, put there
+ * as that finishes; what runs shows in its place, so that of an app that begins again at once the access before is gone; and one operation by a count, however
+ * many of an app's recordings it is for. [wall]: the wall clock at a time since the phone started; [uid], an app's.
+ */
+internal class RecordStore(private val sdk: Int, private val wall: (Long) -> Long, private val name: (String) -> String = { it }, private val uid: (String) -> Int) {
+    private class Held(var began: Long, var beganElapsed: Long, val state: Int, var count: Int, val changed: Boolean)
+
+    private val over = HashMap<String, HashMap<Int, RecordedAccess>>()
+    private val runs = HashMap<String, HashMap<String, Held>>()
+    private val state = HashMap<String, Int>()
+
+    private fun stateOf(app: String) = state[app] ?: FIRST
+
+    fun start(app: String, client: String, at: Long) {
+        val held = runs.getOrPut(app) { HashMap() }
+        held[client]?.let { it.count++; return }
+        held[client] = Held(wall(at), at, stateOf(app), 1, changed = false)
+    }
+
+    fun finish(app: String, client: String, at: Long) {
+        val held = runs[app]?.get(client) ?: return
+        if (--held.count > 0) return
+        runs.getValue(app).remove(client)
+        put(app, held, at)
+    }
+
+    private fun put(app: String, held: Held, at: Long) {
+        val length = (at - held.beganElapsed).takeUnless { sdk < 30 && (held.changed || it == 0L) }
+        val access = if (sdk >= 30) access(app, held.state, held.began, held.began + (length ?: 0), length) else access(app, held.state, wall(at) - (length ?: 0), wall(at), length)
+        over.getOrPut(app) { HashMap() }[held.state] = access
+    }
+
+    private fun access(app: String, state: Int, began: Long, ended: Long, length: Long?, runs: Boolean = false) =
+        RecordedAccess(name(app), uid(app), state, if (app == "SYS") 1 else 8, began, ended, length, runs)
+
+    fun changed(app: String, at: Long, to: Int) {
+        if (stateOf(app) == to) return
+        state[app] = to
+        for ((client, held) in runs[app].orEmpty().toList()) {
+            put(app, held, at)
+            runs.getValue(app)[client] = Held(wall(at), at, to, held.count, changed = true)
+        }
+    }
+
+    /** [app]'s own word that it used the sensor, at one moment. */
+    fun noted(app: String, at: Long) {
+        over.getOrPut(app) { HashMap() }[stateOf(app)] = access(app, stateOf(app), wall(at), wall(at), null).copy(noted = true)
+    }
+
+    /** The record at [at], by the phone's clock. */
+    fun read(at: Long): Reading {
+        val all = over.flatMap { (app, by) -> by.entries.map { (app to it.key) to it.value } }.toMap(HashMap())
+        for ((app, held) in runs) for (one in held.values) {
+            all[app to one.state] = access(app, one.state, one.began, maxOf(wall(at), one.began), at - one.beganElapsed, runs = true)
+        }
+        return Reading(all.values.toList(), wall(at), at)
+    }
+
+    companion object {
+        const val FIRST = 200
+    }
+}
+
+/**
  * A made-up phone for the tests of the rule that names an app from Android's record (ADR 0060, decision 4): apps that record and use
  * cameras, Android that gives one of them sound, writes its record and tells the log, each a little late. Written from AOSP by the audit of
  * BH3's design and brought here from its script; **far busier than a phone is, so no count of it says anything of a phone's share.**
@@ -14,7 +78,9 @@ import org.visadahyu.datapavan.record.RecordedAccess
  * Android silences it and begins anew with the sound, and `stopInput` ends it once more on 12 to 15; nothing is written of the system's own from
  * 11 nor of the source VOICE_DOWNLINK from 12, though the log sees both; from 12 a camera's access follows its stream, on 10 and 11 it runs
  * from the opening, and a native client of the system has none. On Android 10 an access that is over has its end alone, and no length once
- * the app's state changed in it.
+ * the app's state changed in it; and **its list leaves out a recording that begins while another runs**, until Android next gives that one sound or takes it
+ * away: the audio policy sends no configuration for it, and the list has only those with one [code: `AudioInputDescriptor.cpp`,
+ * `updateClientRecordingConfiguration`, and `RecordingActivityMonitor.java`, `isActiveConfiguration`, android10-release; lab: both of its runs].
  */
 internal class RecordPhone(private val random: Random, val sdk: Int, private val hazards: Set<Hazard>, private val log: Told) {
     enum class Hazard {
@@ -61,16 +127,13 @@ internal class RecordPhone(private val random: Random, val sdk: Int, private val
         fun camera(at: Long, use: Int, app: String, inUse: Boolean)
     }
 
-    private class Held(var began: Long, var beganElapsed: Long, val state: Int, var count: Int, val changed: Boolean)
-    private class Client(val app: String, val source: Int, val since: Long, val camera: String? = null, var on: Boolean = true, var silent: Boolean = false, var streams: Boolean = false)
+    private class Client(val app: String, val source: Int, val since: Long, val camera: String? = null, var on: Boolean = true, var silent: Boolean = false, var streams: Boolean = false, var listed: Boolean = true)
     private class Event(val at: Long, val order: Int, val what: () -> Unit)
 
     private val events = PriorityQueue<Event>(compareBy({ it.at }, { it.order }))
     private var order = 0
     private val steps = ArrayList<Pair<Long, Long>>()
-    private val over = HashMap<String, HashMap<Int, RecordedAccess>>()
-    private val runs = HashMap<String, HashMap<String, Held>>()
-    private val state = HashMap<String, Int>()
+    private val record = RecordStore(sdk, ::wall, uid = ::uid)
     private val clients = LinkedHashMap<Int, Client>()
     private val open = HashMap<String, Int>()
     private var front: String? = null
@@ -84,53 +147,17 @@ internal class RecordPhone(private val random: Random, val sdk: Int, private val
         events += Event(at, order++, what)
     }
 
-    private fun stateOf(app: String) = state[app] ?: FIRST
-
-    private fun start(app: String, client: String, at: Long) {
-        val held = runs.getOrPut(app) { HashMap() }
-        held[client]?.let { it.count++; return }
-        held[client] = Held(wall(at), at, stateOf(app), 1, changed = false)
-    }
-
-    private fun finish(app: String, client: String, at: Long) {
-        val held = runs[app]?.get(client) ?: return
-        if (--held.count > 0) return
-        runs.getValue(app).remove(client)
-        put(app, held, at)
-    }
-
-    private fun put(app: String, held: Held, at: Long) {
-        val length = (at - held.beganElapsed).takeUnless { sdk < 30 && (held.changed || it == 0L) }
-        val access = if (sdk >= 30) access(app, held.state, held.began, held.began + (length ?: 0), length) else access(app, held.state, wall(at) - (length ?: 0), wall(at), length)
-        over.getOrPut(app) { HashMap() }[held.state] = access
-    }
-
-    private fun access(app: String, state: Int, began: Long, ended: Long, length: Long?, runs: Boolean = false) =
-        RecordedAccess(app, uid(app), state, if (app == "SYS") 1 else 8, began, ended, length, runs)
-
     fun uid(app: String) = when (app) {
         "SYS" -> 1_000
         "C" -> if (Hazard.OTHER_USER in hazards) 1_010_003 else 10_003
         else -> 10_001 + (app[0] - 'A')
     }
 
-    private fun changed(app: String, at: Long, to: Int) {
-        if (stateOf(app) == to) return
-        state[app] = to
-        for ((client, held) in runs[app].orEmpty().toList()) {
-            put(app, held, at)
-            runs.getValue(app)[client] = Held(wall(at), at, to, held.count, changed = true)
-        }
-    }
-
     /** The record at [at], by the phone's clock. */
-    fun read(at: Long): Reading {
-        val all = over.flatMap { (app, by) -> by.entries.map { (app to it.key) to it.value } }.toMap(HashMap())
-        for ((app, held) in runs) for (one in held.values) {
-            all[app to one.state] = access(app, one.state, one.began, maxOf(wall(at), one.began), at - one.beganElapsed, runs = true)
-        }
-        return Reading(all.values.toList(), wall(at), at)
-    }
+    fun read(at: Long): Reading = record.read(at)
+
+    private fun start(app: String, client: String, at: Long) = record.start(app, client, at)
+    private fun finish(app: String, client: String, at: Long) = record.finish(app, client, at)
 
     private fun writes(client: Client) = !(client.app == "SYS" && sdk >= 30) && !(client.source == Naming.VOICE_DOWNLINK && sdk >= 31)
 
@@ -143,6 +170,7 @@ internal class RecordPhone(private val random: Random, val sdk: Int, private val
             val silent = !beside(client) && client.app != best
             if (silent == client.silent) continue
             client.silent = silent
+            client.listed = true
             if (sdk >= 31 && writes(client)) if (silent) finish(client.app, "audio", at) else start(client.app, "audio", at)
         }
     }
@@ -158,7 +186,7 @@ internal class RecordPhone(private val random: Random, val sdk: Int, private val
     }
 
     private fun tell(at: Long) {
-        val listed = clients.filterValues { it.on && it.camera == null }.mapValues { (_, it) -> Listed(it.app, it.source, it.silent) }
+        val listed = clients.filterValues { it.on && it.camera == null && it.listed }.mapValues { (_, it) -> Listed(it.app, it.source, it.silent) }
         post(at) { log.listed(it, listed) }
     }
 
@@ -168,12 +196,18 @@ internal class RecordPhone(private val random: Random, val sdk: Int, private val
     /** Runs [what] at [at], on the log's behalf. */
     fun later(at: Long, what: () -> Unit) = push(at, what)
 
+    /** Every recording made, in Android's list or not: by whom, and from when until when. */
+    val made = ArrayList<Triple<String, Long, Long>>()
+
     fun record(at: Long, n: Int, app: String, source: Int = 1, length: Long) {
+        made += Triple(app, at, at + length)
         push(at) {
             val client = Client(app, source, at)
+            val first = clients.values.none { it.on && it.camera == null }
             clients[n] = client
             if (writes(client)) start(app, "audio", at)
             arbitrate(at)
+            if (sdk < WHOLE_LIST) client.listed = first
             tell(at)
         }
         push(at + length) {
@@ -223,7 +257,7 @@ internal class RecordPhone(private val random: Random, val sdk: Int, private val
 
     fun clock(at: Long, by: Long) = push(at) { steps += at to by }
 
-    fun state(at: Long, app: String, to: Int) = push(at) { changed(app, at, to) }
+    fun state(at: Long, app: String, to: Int) = push(at) { record.changed(app, at, to) }
 
     fun front(at: Long, app: String) = push(at) {
         front = app
@@ -232,9 +266,7 @@ internal class RecordPhone(private val random: Random, val sdk: Int, private val
     }
 
     /** [app]'s own word that it used the sensor, at one moment. */
-    fun noted(at: Long, app: String) = push(at) {
-        over.getOrPut(app) { HashMap() }[stateOf(app)] = access(app, stateOf(app), wall(at), wall(at), null).copy(noted = true)
-    }
+    fun noted(at: Long, app: String) = push(at) { record.noted(app, at) }
 
     /** A use by [app] that the log never saw, for [length]. */
     fun before(at: Long, app: String, length: Long) {
@@ -299,8 +331,9 @@ internal class RecordPhone(private val random: Random, val sdk: Int, private val
 
     companion object {
         const val WALL = 1_797_000_000_000L
-        const val FIRST = 200
 
+        /** The first version whose list has every recording, for the tests, apart from the product's own word for it. */
+        const val WHOLE_LIST = 30
         /** A client of Android's own, such as a maker's face unlock: the log sees its camera, and the record has nothing of it. */
         const val NATIVE = "NATIVE"
     }
