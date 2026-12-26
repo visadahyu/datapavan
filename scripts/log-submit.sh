@@ -74,9 +74,10 @@ submit() {
     check "$signed" "$log" "$version"
     [ -x "$ENGINE" ] || die "no $ENGINE: cargo build --locked --manifest-path core/Cargo.toml -p datapavan-engine --example proof"
     git -C "$ROOT" fetch --quiet origin main
-    # Step 7's record, which this asks for and cannot judge.
+    # Step 7's record, which this asks for and cannot judge. (grep reads to the end: with -q it stops at the first line, and
+    # under pipefail git's broken pipe would read as "nothing about it".)
     git -C "$ROOT" merge-base --is-ancestor "$step" FETCH_HEAD 2>/dev/null || die "$step is not on main: step 7's record comes first"
-    git -C "$ROOT" show --format= "$step" -- docs/network-memory.md | grep -q "^+.*${version//./\\.}" ||
+    git -C "$ROOT" show --format= "$step" -- docs/network-memory.md | grep "^+.*${version//./\\.}" >/dev/null ||
         die "$step adds nothing about $version to docs/network-memory.md: a release is entered only after every check of step 7"
     # The rows first, or the monitor would take the project's own entry for a stranger's.
     git -C "$ROOT" show FETCH_HEAD:transparency/published.tsv | cmp -s - "$ROOT/transparency/published.tsv" ||
@@ -167,7 +168,8 @@ PY
     printf '# rows\n' >"$repo/transparency/published.tsv"
     echo "a record" >"$repo/docs/network-memory.md"
     "${git[@]}" add -A && "${git[@]}" commit -q -m first
-    echo "0.3.0: every check passed" >>"$repo/docs/network-memory.md"
+    # A long record, the release's name in its first line.
+    { echo "0.3.0: every check passed"; seq 1 60000; } >>"$repo/docs/network-memory.md"
     "${git[@]}" commit -q -a -m "step 7"
     git -C "$repo" remote add origin "$repo"
 
