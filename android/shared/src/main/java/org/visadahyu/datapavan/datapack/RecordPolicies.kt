@@ -34,6 +34,7 @@ object RecordPolicies {
     /** The most that are held in all, as many as the engine takes in one question; the APK's own are never the ones left out. */
     private const val MAX_POLICIES = 16
     private val NAME = Regex("[a-z0-9][a-z0-9-]{0,63}")
+    private val END = Regex("-|20[0-9]{2}-[0-9]{2}-[0-9]{2}")
 
     fun path(name: String): String = "$DATASET/policy-$name.txt"
 
@@ -55,7 +56,7 @@ object RecordPolicies {
             .filter { it.isNotEmpty() && !it.startsWith("#") }
             .mapNotNull { line ->
                 val (name, sha256, until) = line.split('\t').takeIf { it.size == 3 } ?: return@mapNotNull null
-                val text = if (NAME.matches(name)) pack.file(path(name)) else null
+                val text = if (NAME.matches(name) && END.matches(until)) pack.file(path(name)) else null
                 if (text == null || sha256(text) != sha256) return@mapNotNull null
                 try {
                     RecordPolicy(name, text, if (until == "-") null else LocalDate.parse(until))

@@ -77,6 +77,9 @@ class RecordPoliciesTest {
             "generic-1\t${sha256("another")}\t-",
             "generic-1\t${sha256("log a")}\tnever",
             "generic-1\t${sha256("log a")}\t2027-02-30",
+            // Days a calendar has and no policy ends on: the first has none after it, and the second lies before 1970.
+            "generic-1\t${sha256("log a")}\t+999999999-12-31",
+            "generic-1\t${sha256("log a")}\t1969-12-31",
             "generic-1\t${sha256("log a")}\t",
             "generic-1\t${sha256("log a")}",
             "generic-9\t${sha256("log a")}\t-",
