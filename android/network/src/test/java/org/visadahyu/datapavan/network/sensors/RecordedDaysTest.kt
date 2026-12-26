@@ -178,6 +178,70 @@ class RecordedDaysTest {
         assertEquals("cut by the call, and named as it began", "ONE app2" to listOf("app2"), word(cut) to cut.inferred.candidates.map { it.app })
     }
 
+    /**
+     * What a call alone puts into Android's record: an app that records it, which goes on for hours, or whose use of it stands in the place of one it made
+     * hours before. Beside a use that its opening does not name, the answer is that of the day without the call, or none is settled.
+     */
+    @Test
+    fun whatACallAddsToTheRecordIsNotTold() {
+        for (sdk in versions) for ((way, steps) in mapOf<String, (SensorBench, BenchRecord, Boolean) -> Unit>(
+            "a recorder of the call that goes on" to { phone, record, call ->
+                record.recordings(listOf(silence(1)))
+                phone.pass(10 * minute)
+                record.recordings(listOf(sound(1)))
+                phone.pass(hour)
+                if (call) phone.call(IN_CALL)
+                val recorder = if (call) listOf(sound(9, SensorBench.CAMCORDER)) else emptyList()
+                record.recordings(listOf(sound(1)) + recorder)
+                phone.pass(5 * minute)
+                if (call) phone.call(NORMAL)
+                phone.pass(hour / 2)
+                record.recordings(recorder)
+            },
+            "one that recorded hours before too" to { phone, record, call ->
+                record.recordings(listOf(sound(1), sound(9, SensorBench.CAMCORDER)))
+                phone.pass(5 * minute)
+                record.recordings(listOf(sound(1)))
+                phone.pass(10 * minute)
+                record.recordings(listOf(silence(1)))
+                phone.pass(hour)
+                if (call) phone.call(IN_CALL)
+                record.recordings(listOf(silence(1)) + if (call) listOf(sound(9, SensorBench.CAMCORDER)) else emptyList())
+                phone.pass(5 * minute)
+                record.recordings(listOf(silence(1)))
+                if (call) phone.call(NORMAL)
+                phone.pass(hour / 2)
+                record.recordings(emptyList())
+            },
+            "a camera, and another in the call" to { phone, record, call ->
+                record.camera("0", inUse = true)
+                record.camera("1", inUse = true)
+                phone.pass(5 * minute)
+                record.camera("1", inUse = false)
+                phone.pass(hour)
+                if (call) phone.call(IN_CALL)
+                if (call) record.camera("2", inUse = true)
+                phone.pass(5 * minute)
+                if (call) record.camera("2", inUse = false)
+                if (call) phone.call(NORMAL)
+                phone.pass(hour / 2)
+                record.camera("0", inUse = false)
+            },
+        )) {
+            fun told(call: Boolean): String {
+                val phone = bench(sdk)
+                phone.there = setOf("0", "1", "2")
+                val record = BenchRecord(phone) { "app$it" }
+                phone.pass(8 * hour)
+                steps(phone, record, call)
+                phone.pass(3 * hour)
+                return word(phone.now().uses.first { it.source == MIC || it.camera == "0" })
+            }
+            val (with, without) = told(call = true) to told(call = false)
+            assertTrue("$sdk, $way: $with, without the call $without", with == without || with == "UNSETTLED")
+        }
+    }
+
     /** One that began in a call and went on: within the hour by all that is known, after it by its own end alone. */
     @Test
     fun oneThatBeganInACallIsNamedByItsEnd() {

@@ -235,6 +235,33 @@ class RecordedTest {
         }
     }
 
+    /** An app that came to use the microphone only later did not open the recording, though it still runs as that ends. */
+    @Test
+    fun whoCameLaterDidNotOpenIt() {
+        for (sdk in every.filter { it >= 30 }) {
+            val uses = phone(sdk, Hazard.ACCESSIBILITY) {
+                // Android's own recording, of which the record has nothing, keeps the opening from naming.
+                record(1_000, 1, "SYS", length = 40_000)
+                record(10_000, 2, "A", length = 10_000)
+                record(15_000, 3, "C", length = 20_000)
+            }
+            assertEquals("$sdk", "BESIDE A", uses.told(2))
+        }
+    }
+
+    /** One that another took the sound from, until its end: it goes by its last stretch with sound, not by who had it as it ended. */
+    @Test
+    fun aRecordingSilencedToItsEndGoesByItsLastSound() {
+        for (sdk in sounding) {
+            val uses = phone(sdk) {
+                record(1_000, 1, "SYS", length = 60_000)
+                record(10_000, 2, "A", length = 20_000)
+                record(20_000, 3, "B", length = 20_000)
+            }
+            assertEquals("$sdk", "BESIDE A", uses.told(2))
+        }
+    }
+
     /** What an app says of itself is a moment, not a use: it names nobody, and Android's own recording beside it is not that app's. */
     @Test
     fun anAppsOwnWordNamesNobody() {
@@ -251,7 +278,17 @@ class RecordedTest {
     /** From Android 12 a recording of the downlink alone is under another operation, while the log sees it as any other. */
     @Test
     fun theDownlinksRecordingIsNotSettled() {
-        for (sdk in sounding) assertEquals("$sdk", "UNSETTLED", phone(sdk) { record(1_000, 1, "A", Naming.VOICE_DOWNLINK, 10_000) }.told(1))
+        for (sdk in sounding) {
+            val asked = ArrayList<Long>()
+            assertEquals("$sdk", "UNSETTLED", phone(sdk, asked = asked) { record(1_000, 1, "A", Naming.VOICE_DOWNLINK, 10_000) }.told(1))
+            assertEquals("$sdk: unread", emptyList<Long>(), asked)
+            // Nor is it told beside the app whose own recording the record has.
+            val beside = phone(sdk) {
+                record(1_000, 1, "A", Naming.VOICE_DOWNLINK, 10_000)
+                record(3_000, 2, "B", length = 20_000)
+            }
+            assertEquals("$sdk", "UNSETTLED", beside.told(1))
+        }
         for (sdk in listOf(29, 30)) assertEquals("$sdk", "ONE A", phone(sdk) { record(1_000, 1, "A", Naming.VOICE_DOWNLINK, 10_000) }.told(1))
     }
 
@@ -329,6 +366,20 @@ class RecordedTest {
             assertEquals("$sdk", "A", uses.getValue(1).app)
             assertTrue("$sdk: ${uses.told(1)}", "A" in uses.told(1))
             assertEquals("$sdk: one that was not read", "UNSETTLED", uses.told(60))
+        }
+    }
+
+    /** A long recording whose opening came as the minute's readings were used up is read once it ran ten seconds, and that stands for its opening. */
+    @Test
+    fun aLongOneWhoseOpeningWasNotReadIsReadLater() {
+        for (sdk in every) {
+            val asked = ArrayList<Long>()
+            val uses = phone(sdk, asked = asked) {
+                for (i in 0 until 25) record(1_000L + i * 1_000, i + 10, "B", length = 300)
+                record(30_000, 1, "A", length = 40_000)
+            }
+            assertEquals("$sdk: the short ones used them up; named by this one, it needs none at its end", listOf(40L), asked.filter { it > 29_000 }.map { it / 1_000 })
+            assertEquals("$sdk", "ONE A", uses.told(1))
         }
     }
 }

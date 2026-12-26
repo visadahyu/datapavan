@@ -417,9 +417,7 @@ internal class Naming(
             val at = reading.wall(open)
             val covers = accesses.filter { it.began <= at && (it.runs || it.ended >= at) }.mapTo(HashSet(), ::app)
             left = left.filterTo(HashSet()) { it in opened || it in covers }
-            // One that the call cut may have gone on without it.
-            if (cut(accesses, reading, but).any { it in opened || it in covers }) return Recorded.UNSETTLED
-        } else if (cut(accesses, reading, but).isNotEmpty() || left.any { begunIn(it, accesses, reading, but) }) {
+        } else if (left.any { begunIn(it, accesses, reading, but) }) {
             return Recorded.UNSETTLED
         }
         return told(left, shown(accesses, reading, from, to), together.another(kind, number, last.from, until, but))
@@ -444,8 +442,8 @@ internal class Naming(
         val at = reading.wall(open)
         val until = reading.wall(end ?: reading.elapsed)
         val accesses = kept(reading)
-        // An app's use of a camera in a call may stand in the place of one before it, or have been cut there.
-        if (accesses.any { inCall(it.began, reading, but) } || cut(accesses, reading, but).isNotEmpty()) return Recorded.UNSETTLED
+        // An app's use of a camera in a call may stand in the place of one before it.
+        if (accesses.any { inCall(it.began, reading, but) }) return Recorded.UNSETTLED
         val since = accesses.filter { it.began >= at - LATE_MS }
         val left = since.mapTo(HashSet(), ::app)
         val shown = since.filter { !ahead(it, reading) && within(it, if (end == null) it.began else at, until) }.mapTo(HashSet(), ::app)
@@ -469,10 +467,6 @@ internal class Naming(
     /** Whether the record's first word of [app] is from within a call: it may have used it before that too, or not. */
     private fun begunIn(app: App, accesses: List<RecordedAccess>, reading: Reading, but: List<CallSpan>) =
         but.isNotEmpty() && inCall(accesses.filter { app(it) == app }.minOf { it.began }, reading, but)
-
-    /** The apps whose last access began before a call and ended in it. */
-    private fun cut(accesses: List<RecordedAccess>, reading: Reading, but: List<CallSpan>): Set<App> =
-        if (but.isEmpty()) emptySet() else accesses.groupBy(::app).filterValues { of -> of.none { it.runs } && inCall(of.maxOf { it.ended }, reading, but) }.keys
 
     private fun inCall(wall: Long, reading: Reading, but: List<CallSpan>) = but.any { wall - reading.wall(0) in it }
 

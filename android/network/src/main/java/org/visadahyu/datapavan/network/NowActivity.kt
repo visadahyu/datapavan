@@ -33,6 +33,7 @@ import org.visadahyu.datapavan.audit.Owners
 import org.visadahyu.datapavan.audit.ServiceNeeds
 import org.visadahyu.datapavan.audit.appSigning
 import org.visadahyu.datapavan.datapack.DataPackStore
+import org.visadahyu.datapavan.record.AndroidRecord
 import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.safety.ScreenProtection
 import org.visadahyu.datapavan.network.activity.AppNames
@@ -438,11 +439,12 @@ class NowActivity : ComponentActivity() {
             val records = sensors.view.day?.records
             val only = sensors.view.asked?.only.orEmpty()
             val noticeOn = withContext(worker) { Setup.read(this@NowActivity).events }
+            val record = withContext(worker) { AndroidRecord.on(applicationContext) }
             val (now, phone, profile) = withContext(worker) {
                 val now = if (changes == null) null else watch?.snapshot()
                 Triple(now, sensorFacts.of(now?.let(SensorUses::apps).orEmpty() + records?.let(SensorUses::apps).orEmpty() + only), Profile.on(this@NowActivity))
             }
-            sensors.took(clears, changes.takeIf { now != null }, now, phone, profile, noticeOn)
+            sensors.took(clears, changes.takeIf { now != null }, now, phone, profile, noticeOn, record)
             // A page left open over midnight: the days kept are others.
             if (sensors.view.asked != null) sensors.days(sensorDays())
         }

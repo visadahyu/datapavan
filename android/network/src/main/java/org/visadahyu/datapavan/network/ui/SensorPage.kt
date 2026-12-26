@@ -78,6 +78,8 @@ internal data class SensorsView(
     val seen: Int = 0,
     /** Whether the notice of them is off and may be turned on. */
     val offersNotice: Boolean = false,
+    /** Whether Android's own record is read, the optional mode being on (ADR 0060, decision 4). */
+    val record: Boolean = false,
     val actions: SensorActions = SensorActions(),
 )
 
@@ -123,9 +125,10 @@ internal fun sensorPage(view: SensorsView, asked: SensorsAsked, open: Boolean): 
     line(R.string.sensor_safety)
     line(R.string.sensor_safety_other_ways)
     add(Part.Button(Press.BACK, Say(R.string.history_back)))
-    if (view.sdk >= Build.VERSION_CODES.S) line(R.string.sensor_android_list) else line(R.string.sensor_android_no_list, android)
+    if (view.sdk >= Build.VERSION_CODES.S) line(if (view.record) R.string.sensor_recorded_android_list else R.string.sensor_android_list) else line(R.string.sensor_android_no_list, android)
     add(Part.Button(Press.PRIVACY, Say(R.string.sensor_open_privacy)))
-    line(R.string.sensor_which_app)
+    line(if (view.record) R.string.sensor_recorded_which else R.string.sensor_which_app)
+    if (!view.record) line(R.string.sensor_recorded_offer)
     line(if (microphone) R.string.sensor_not_on_screen_microphone else R.string.sensor_not_on_screen_camera)
     line(if (microphone) R.string.sensor_sent_microphone else R.string.sensor_sent_camera)
     add(Part.Button(Press.WHAT_TO_DO, Say(R.string.sensor_what_to_do)))
@@ -165,6 +168,7 @@ private fun MutableList<Part>.lastDay(view: SensorsView, asked: SensorsAsked) {
         }
         val days = SensorUses.days(now.copy(uses = now.uses.filter { it.number <= asked.upTo }), asked.kind, asked.only, view.phone)
         val beside = SensorUses.beside(now, asked.kind, asked.only, view.phone)
+        if (asked.only == null) SensorUses.agree(now, asked.kind)?.let { add(Part.Line(it)) }
         if (days.isEmpty() && beside.isEmpty() && waiting == 0 && sees) {
             // A younger page leaves out what a call touched, so it does not say that nothing was seen; nor by that that something was.
             when {
@@ -191,7 +195,7 @@ private fun MutableList<Part>.lastDay(view: SensorsView, asked: SensorsAsked) {
 
 /** How many uses of the page began since it was opened, or since they were last asked for: they wait for a tap. */
 private fun waiting(now: SensorSnapshot, asked: SensorsAsked) =
-    now.uses.count { it.kind == asked.kind && it.number > asked.upTo && (asked.only == null || it.inferred.candidates.any { app -> app.app in asked.only }) }
+    now.uses.count { it.kind == asked.kind && it.number > asked.upTo && SensorUses.has(it, asked.only) }
 
 /** The newest use of [now] by its number, up to which a page that opens shows them. */
 internal fun newest(now: SensorSnapshot): Long = now.uses.maxOfOrNull { it.number } ?: 0
@@ -261,6 +265,8 @@ private fun MutableList<Part>.limits(view: SensorsView) {
         R.string.sensor_limit_installed_later, R.string.sensor_limit_phone_call, R.string.sensor_limit_call_state.takeIf { before12 },
         R.string.sensor_limit_app_call, R.string.sensor_limit_wake_word, R.string.sensor_limit_playback, R.string.sensor_limit_headset,
         R.string.sensor_limit_face_unlock, R.string.sensor_limit_android_10.takeIf { view.sdk < Build.VERSION_CODES.R },
+        R.string.sensor_limit_recorded_through.takeIf { view.record }, R.string.sensor_limit_recorded_added.takeIf { view.record },
+        R.string.sensor_limit_recorded_system.takeIf { view.record }, R.string.sensor_limit_recorded_makers.takeIf { view.record },
     )) add(Part.Line(Say(words)))
 }
 
@@ -354,6 +360,11 @@ private fun UseCard(card: SensorUses.Card, view: SensorsView) {
                 },
             )
             for (say in card.lines) Text(stringOf(say, view), style = MaterialTheme.typography.bodyMedium)
+            card.record?.let { record ->
+                for (say in record.lines) Text(stringOf(say, view), style = MaterialTheme.typography.bodyMedium)
+                for (app in record.apps) AppLine(app, record.apps.size, view)
+                for (say in record.after) Text(stringOf(say, view), style = MaterialTheme.typography.bodyMedium)
+            }
             Apps(card.apps, view)
         }
     }
