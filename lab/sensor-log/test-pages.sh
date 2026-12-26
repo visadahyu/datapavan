@@ -100,7 +100,15 @@ ad() {
             esac
             [ "$MODE" != deaf-lock ] || [ "$tag" != lock-set-code ] || to launcher
             ;;
-        "shell dumpsys activity activities") printf '  topResumedActivity=ActivityRecord{1 u0 %s}\r\n' "$(state front)" ;;
+        "shell dumpsys activity activities")
+            printf '  topResumedActivity=ActivityRecord{1 u0 %s}\r\n' "$(state front)"
+            printf '  mKeyguardShowing=%s mAodShowing=false\r\n' "$([ -e "$WORK/keyguard" ] && echo true || echo false)"
+            ;;
+        "shell locksettings set-pin 2718") act "pin set" ;;
+        "shell locksettings clear --old 2718") act "pin away" ;;
+        "shell input keyevent KEYCODE_WAKEUP" | "shell wm dismiss-keyguard") ;;
+        "shell input text 2718") [ "$MODE" = deaf-pin ] || touch "$WORK/pin-typed" ;;
+        "shell input keyevent KEYCODE_ENTER") [ ! -e "$WORK/pin-typed" ] || { rm -f "$WORK/pin-typed" "$WORK/keyguard"; act unlocked; } ;;
         "shell wm size") echo "Physical size: 1000x2000" ;;
         "emu gsm "*) act "${all#emu gsm }" ;;
         "shell pm grant $ADVANCED android.permission.POST_NOTIFICATIONS") ;;
@@ -131,7 +139,7 @@ act() { echo "$*" >>"$WORK/acts"; }
 device_ms() { local now; now=$(($(cat "$WORK/clock" 2>/dev/null || echo 0) + 7000)); echo "$now" | tee "$WORK/clock"; }
 fgs() { act "record $1"; }
 wait_done() { act "done $1"; }
-screen_off() { act off; }
+screen_off() { act off; touch "$WORK/keyguard"; }
 screen_on() { act on; }
 home() { to launcher; }
 after_calls() { act "far from the last call"; }
@@ -207,8 +215,8 @@ try "$name_now" no-fixture 1 "^no app of the fixture's in a list on the screen$"
 name_now="what shows outside the app"
 rm -f "$WORK"/{acts,clock}
 try "$name_now" plain 0 "" 8 outside_pages
-call="call 5551234;accept 5551234;cancel 5551234"
-[ "$(paste -sd ';' "$WORK/acts")" = "answers seen=what,profile,retention,tool,start summary=on sensors=on events=on;far from the last call;list;record through;off;$call;done through;on;list;list;record cut;off;$call;done cut;on;list;record begun;off;$call;done begun;on;list;list;answers seen=what,profile,retention,tool,start summary=off" ] ||
+call="call 5551234;accept 5551234;off;cancel 5551234"
+[ "$(paste -sd ';' "$WORK/acts")" = "pin set;answers seen=what,profile,retention,tool,start summary=on sensors=on events=on;far from the last call;list;record through;off;$call;done through;unlocked;list;list;record cut;off;$call;done cut;unlocked;list;record begun;off;$call;done begun;unlocked;list;list;answers seen=what,profile,retention,tool,start summary=off;pin away" ] ||
     wrong "$name_now: $(paste -sd ';' "$WORK/acts")"
 for file in clean through tick cut begun seen; do
     holds "outside/$file.txt"
@@ -216,6 +224,11 @@ for file in clean through tick cut begun seen; do
 done
 [ "$(cut -d ' ' -f 1,2 "$PRODUCT/pages/outside/marks.txt" | paste -sd ';')" = "call through;call cut;call begun" ] || wrong "$name_now: the calls are not marked"
 holds outside/after.txt
+name_now="a phone that does not take its PIN, which is taken away all the same"
+rm -f "$WORK"/{acts,clock,keyguard}
+try "$name_now" deaf-pin 1 '^the phone did not take its PIN$' 8 outside_pages
+[ "$(tail -n 1 "$WORK/acts")" = "pin away" ] || wrong "$name_now: $(paste -sd ';' "$WORK/acts")"
+rm -f "$WORK/keyguard"
 # What records comes before the log's clock is set on.
 order=$(sed -n '/^read_pages() {$/,/^}$/p' "$WORK/pages.sh" | grep -oE '(pieces|outside|work)_pages|ahead_by [0-9]+' | paste -sd ' ')
 [ "$order" = "pieces_pages outside_pages work_pages ahead_by 3660000 ahead_by 18000000 ahead_by 90000000" ] || wrong "the stages' order: $order"

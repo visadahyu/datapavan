@@ -1355,6 +1355,8 @@ outside_call() { # $1 the case, $2 how long the call goes on, in seconds, after 
     sleep 2
     ad emu gsm accept "$CALLER" >/dev/null
     taken=$(device_ms)
+    # The ringing phone lights its screen; it goes off again as at an ear.
+    screen_off
     sleep "$2"
     ad emu gsm cancel "$CALLER" >/dev/null
     OUTSIDE_OVER=$(device_ms)
@@ -1363,7 +1365,38 @@ outside_call() { # $1 the case, $2 how long the call goes on, in seconds, after 
 outside_choices() { # $1 more lines of the answers' file, as the set-up checklist writes them
     ad shell run-as "$ADVANCED" sh -c "'printf \"seen=what,profile,retention,tool,start\\n$1\" > /data/data/$ADVANCED/no_backup/setup'"
 }
+# The phone has a PIN in this stage and is unlocked by it alone: with no lock Android takes the screen's coming on for the unlock, and a
+# ringing phone lights its screen, so that what is told at an unlock was told at each ring (run 51850042356).
+OUTSIDE_PIN=2718 # The run's own, on an emulator.
+# By the first word on it, the main screen's, as scripts/adb-ui.sh's keyguard_state reads it.
+keyguard_shows() {
+    [ "$(ad shell dumpsys activity activities | tr -d '\r' | awk 'match($0, /mKeyguardShowing=(true|false)/) && !says { says = substr($0, RSTART + 17, RLENGTH - 17) } END { print says }')" = true ]
+}
+outside_unlock() {
+    local try
+    for try in 1 2 3; do
+        ad shell input keyevent KEYCODE_WAKEUP
+        sleep 1
+        ad shell wm dismiss-keyguard >/dev/null 2>&1 || true
+        sleep "$try"
+        keyguard_shows || return 0
+        ad shell input text "$OUTSIDE_PIN"
+        ad shell input keyevent KEYCODE_ENTER
+        sleep 3
+        keyguard_shows || return 0
+    done
+    say "the phone did not take its PIN"
+    return 1
+}
 outside_pages() {
+    local whole=0
+    ad shell locksettings set-pin "$OUTSIDE_PIN" >/dev/null || { say "the phone took no PIN"; return 1; }
+    outside_read || whole=1
+    outside_unlock || whole=1
+    ad shell locksettings clear --old "$OUTSIDE_PIN" >/dev/null || { say "the phone's PIN could not be taken away"; whole=1; }
+    return "$whole"
+}
+outside_read() {
     local at="$PRODUCT/pages/outside" whole=0 RUN="$RUN-outside"
     mkdir -p "$at"
     : >"$at/marks.txt"
@@ -1382,7 +1415,7 @@ outside_pages() {
     outside_call through 18
     wait_done through 1 90 || whole=1
     sleep 60
-    screen_on
+    outside_unlock || whole=1
     sleep 3
     notices_to "$at/through.txt"
     sleep 65
@@ -1394,7 +1427,7 @@ outside_pages() {
     outside_call cut 16
     wait_done cut 1 60 || whole=1
     sleep 14
-    screen_on
+    outside_unlock || whole=1
     sleep 3
     notices_to "$at/cut.txt"
     fgs begun mic --es delay 16000 --es seconds 22
@@ -1403,7 +1436,7 @@ outside_pages() {
     outside_call begun 21
     wait_done begun 1 60 || whole=1
     sleep 14
-    screen_on
+    outside_unlock || whole=1
     sleep 3
     notices_to "$at/begun.txt"
     net sensor-log >"$at/after.txt"
