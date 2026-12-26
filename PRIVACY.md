@@ -22,7 +22,9 @@
   that Datapavan Advanced itself asks a resolver that is late to answer, and with what it keeps in memory of
   connections that apps keep open; and 2026-12-26, with the switch "Only Oblivious DoH", which 0.3.0 brings to
   Datapavan Advanced, with what that release reads of Android's own count of the traffic outside Datapavan's VPN, and
-  with how long "Now" holds the sensor log (ADR 0060)
+  with how long "Now" holds the sensor log (ADR 0060); and the same day, with what Datapavan Advanced keeps of Android's
+  record of last use, how exact a time an app's page gives, and the yes that Datapavan asks for before it reads any of it
+  (ADR 0060)
 - **Responsible:** the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established
 
 **Datapavan collects no data about you.**
@@ -98,16 +100,20 @@ Datapavan checks it and keeps none of it. None of this is kept or sent: each aud
 anew each time that list shows it.
 
 **Android's record of each app's last use of the microphone and cameras, and of the clipboard** (from 0.3.0, only if you
-grant it): if you give Datapavan the permission `GET_APP_OPS_STATS` once over USB from a computer, with its guide, each
-app's page shows when that app last used the microphone or a camera, as Android recorded it (from Android 11, when that
-use began; on Android 10, when it ended), and Datapavan Advanced names the app that used the microphone or a camera only
-where Android's record rules out every other app. The page also shows when Android last recorded that app reading the
-clipboard (on Android 10, asking for it, even if refused) or being told that it changed: the time only, never what the
-clipboard held, which Datapavan never reads. Datapavan keeps none of it: Android keeps that record, and Datapavan reads
-it when it shows it, one kind of use at a time, only the microphone's, the cameras' and the clipboard's. With "Keep
-nothing on this phone", it shows only what Android's own privacy screens show to anyone who unlocks the phone: the past
-24 hours on Android 12 and later, nothing on 10 and 11, and nothing of the clipboard, of which Android's screens show no
-record. Datapavan Basic from Google Play does not ask for it.
+grant it): if you give Datapavan the permission `GET_APP_OPS_STATS` once over USB from a computer, with its guide, and
+then say yes in the app, each app's page shows when that app last used the microphone or a camera, as Android recorded it
+(from Android 11, when that use began; on Android 10, when it ended): the time for 24 hours, then the day alone. For the
+phone's own call apps it shows none, since their last use is your last call. The page also shows when Android last recorded
+that app reading the clipboard (on Android 10, asking for it, even if refused) or being told that it changed: the time
+only, never what the clipboard held, which Datapavan never reads. Of what an app's page shows Datapavan keeps nothing:
+Android keeps that record, and Datapavan reads it when it shows it, one kind of use at a time, only the microphone's, the
+cameras' and the clipboard's. Datapavan Advanced also reads the record as its sensor log sees the microphone or a camera
+used, and keeps with that use the name of the app, where the record rules out every other: for 24 hours in memory, and in
+your log if you keep one, as the rest of the sensor log. Datapavan reads nothing of the record before your yes, and you can
+stop it in the app at any time. What it keeps for this is your answer, and whether it ever had the permission. With "Keep
+nothing on this phone", an app's page shows only what Android's own privacy screens show to anyone who unlocks the phone: the
+past 24 hours on Android 12 and later, nothing on 10 and 11, and nothing of the clipboard, of which Android's screens show no
+record. Datapavan Basic from Google Play does not ask for the permission.
 
 **Datapavan Advanced, from 0.2.0, also keeps:**
 
@@ -194,7 +200,8 @@ record. Datapavan Basic from Google Play does not ask for it.
   touches one of your phone's own calls (through your mobile carrier, Wi-Fi Calling included) has no time there. One
   record for each day says only how many such uses ran during calls and for how many minutes, which apps may have
   recorded, with their minutes in coarse steps, and what was still in use as the day ended; and of each of these apps,
-  whether it had an accessibility service on, was the phone's assistant or was the keyboard. A day on which Datapavan's
+  whether it had an accessibility service on, was the phone's assistant or was the keyboard. Where Android's record had one
+  app for such a use, with the grant above, it is that app alone. A day on which Datapavan's
   VPN ran for less than six hours has no such record, and with a log of one day there is none at all. So the sensor log
   does not show when you had a phone call; only an app that records in pieces, with pauses between them, can leave a gap
   where one was. The rest of the connection log can show it: it keeps when each app connected, and your phone app or
