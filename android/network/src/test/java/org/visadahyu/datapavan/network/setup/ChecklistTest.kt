@@ -45,6 +45,53 @@ class ChecklistTest {
         assertEquals(Checklist.State.ATTENTION, state(facts(notifications = false), Checklist.Kind.NOTIFICATIONS))
     }
 
+    /** What shows of the microphone and the cameras outside the app is recommended to nobody: chosen or not, there is nothing to look at. */
+    @Test
+    fun what_shows_of_the_sensors_is_never_recommended() {
+        for (chosen in listOf(false, true)) for (profile in listOf(false, true)) for (reach in Checklist.Reach.entries) {
+            assertEquals(Checklist.State.INFO, state(facts(profile = profile).copy(sensors = chosen, events = chosen, eventsReach = reach), Checklist.Kind.SUMMARY))
+        }
+    }
+
+    /** Under the notice's switch: that it does not show, and why, where it is on and Android keeps it back; and the profile's own word. */
+    @Test
+    fun a_notice_that_cannot_show_says_so() {
+        val strings = english()
+        fun words(events: Boolean, reach: Checklist.Reach, profile: Boolean = false) =
+            Checklist.eventsWords(facts(profile = profile).copy(events = events, eventsReach = reach))?.let(strings::getValue)
+        assertEquals(null, words(events = true, Checklist.Reach.SHOWS))
+        for (reach in Checklist.Reach.entries) assertEquals("off, there is nothing to say", null, words(events = false, reach))
+        assertEquals("Notifications are off for Datapavan, so this notice does not show.", words(events = true, Checklist.Reach.NOT_ALLOWED))
+        assertEquals("This notice is turned off in Android\\'s settings, so it does not show.", words(events = true, Checklist.Reach.CHANNEL_OFF))
+        for (events in listOf(false, true)) assertEquals("With Keep nothing on this phone on, there is no such notice.", words(events, Checklist.Reach.SHOWS, profile = true))
+        val question = strings.getValue(R.string.setup_events_who)
+        assertTrue(question.contains("Anyone who unlocks the phone can read it") && question.contains("keeps it there for 24 hours") && question.contains("No notice does not mean that nothing was in use."))
+        assertTrue("a recording of the call itself", strings.getValue(R.string.setup_events_what).contains("both started and ended, such as a recording of that call, never counts."))
+        assertTrue("a screen reader reads the switch alone", strings.getValue(R.string.setup_events_switch).let { "notice" in it && "microphone" in it })
+        val onboarding = File("src/main/java/org/visadahyu/datapavan/network/setup/SetupScreens.kt").readText().substringAfter("internal fun ProfileStep(").substringBefore("\n}\n")
+        assertFalse("never asked at onboarding", "EventsQuestion" in onboarding)
+    }
+
+    /**
+     * The summary's line on the sensors, at onboarding and on the checklist: its switch is off until turned on, and before it stands who else
+     * reads it, for how long Android may keep it, that it can be taken away, and where to turn first for who may be in danger by it.
+     */
+    @Test
+    fun the_choice_of_the_sensors_line_says_who_reads_it_first() {
+        val strings = english()
+        val before = SENSORS_WORDS.map { strings.getValue(it).replace("\\'", "'") }
+        assertTrue(before[0].contains("For five minutes after you unlock the phone") && before[0].contains("While the screen was off (8 h 5 min), the microphone was in use for up to 8 h."))
+        assertTrue("what is not in it, and that its lack says nothing", before[0].contains("A use that a phone call started or ended is not counted.") && before[0].endsWith("that does not mean that it was not in use."))
+        assertTrue(before[1].startsWith("Anyone who unlocks the phone can read it, and so can apps you let read your notifications.") && before[1].contains("keeps it there for 24 hours"))
+        assertTrue(before[2].contains("may do more when they see that you were told") && before[2].contains("first talk to a support service for abuse, or to someone you trust"))
+        assertTrue(before[3].contains("knows the phone's code") && before[3].contains("swipe the summary away") && before[3].contains("hold 24 hours all the same"))
+        val screens = File("src/main/java/org/visadahyu/datapavan/network/setup/SetupScreens.kt").readText()
+        assertTrue("never chosen beforehand", "var sensors by rememberSaveable { mutableStateOf(false) }" in screens)
+        val question = screens.substringAfter("internal fun SensorsQuestion(").substringBefore("\n}\n")
+        assertTrue(question.indexOf("for (words in SENSORS_WORDS)") in 1 until question.indexOf("Choice("))
+        for (own in listOf(R.string.setup_sensors_profile, R.string.setup_sensors_needs_summary)) assertTrue(strings.getValue(own), "summary" in strings.getValue(own))
+    }
+
     /** The retention comes back when it was never chosen without the profile (turned off later), never under it. */
     @Test
     fun the_retention_is_asked_again_only_without_the_profile() {
@@ -148,7 +195,7 @@ class ChecklistTest {
 
     /** The network part's English strings, by their R ids. */
     private fun english(): Map<Int, String> {
-        val text = File("src/main/res/values/strings.xml").readText()
+        val text = listOf("strings.xml", "strings_untranslated.xml").map { File("src/main/res/values/$it") }.filter(File::isFile).joinToString("") { it.readText() }
         val byName = Regex("""<string name="([a-z0-9_]+)">(.*?)</string>""").findAll(text).associate { it.groupValues[1] to it.groupValues[2] }
         return R.string::class.java.fields.mapNotNull { field -> byName[field.name]?.let { field.getInt(null) to it } }.toMap()
     }

@@ -1037,8 +1037,8 @@ class NowUsesTest {
                 assertNotNull("seed $seed, the call at $at: $use\nof ${without.uses.filter { it.kind == use.kind && it.start == use.start }}", same)
                 for (app in use.inferred.candidates) assertTrue("seed $seed: $app, $same", same!!.inferred.candidates.any { it.app == app.app && it.reasons.containsAll(app.reasons) })
                 if (use.kind == SensorKind.CAMERA) continue
-                // What it had in the call and beside it is left out, and nothing in the words says that something is.
-                assertTrue("seed $seed: $use, $same", same!!.silencedMs!! - use.silencedMs!! in -20_000..5 * minute + 20_000)
+                // The call's time, and the seconds beside it, count as what it had before, and nothing in the words says that something does.
+                assertTrue("seed $seed: $use, $same", kotlin.math.abs(same!!.silencedMs!! - use.silencedMs!!) <= 5 * minute + 20_000)
                 if (use.silence == SensorUse.Silence.PARTLY) assertTrue("$use", use.silencedMs > 0)
                 if (use.silence == SensorUse.Silence.NEVER) assertEquals("$use", 0L, use.silencedMs)
                 if (use.start!!.elapsed < 1_000_000 + minute + at && (use.end?.elapsed ?: Long.MAX_VALUE) > 1_000_000 + minute + at) through++
@@ -1139,6 +1139,56 @@ class NowUsesTest {
             assertEquals("$way, $runsOn", emptyList<String>(), held().filterNot { runsOn && history.matches(it) }.sorted())
         }
         listed.clear()
+    }
+
+    /**
+     * Nor does a length tell it: how long a use ran that lost its beginning, reckoned from now or from its end, would be that beginning. So at one
+     * moment, hours after, the screen on once since but the phone not unlocked, the memory is the same whenever the call was, but for the sealed
+     * history's own.
+     */
+    @Test
+    fun anHourAfterACallNoLengthInMemoryDatesIt() {
+        for (runsOn in listOf(true, false)) for (camera in listOf(false, true)) for (silent in listOf(false, true)) for (open in listOf(false, true)) {
+            fun held(call: Long): Map<String, Long> {
+                val phone = SensorBench(heard = false)
+                phone.screen(false)
+                phone.pass(call)
+                phone.mode(IN_CALL)
+                phone.pass(minute)
+                phone.recordings(SensorLog.Recording(17, SensorBench.MIC, silent))
+                if (camera) phone.camera("0", inUse = true)
+                phone.pass(minute)
+                phone.mode(NORMAL)
+                // With a page open, that looks each second, what is added up only since the call's hour ended would tell of it as well.
+                while (phone.elapsed < 1_000_000 + 8 * hour) phone.pass(minute).also { if (open) phone.watch.look() }
+                if (!runsOn) phone.recordings().also { phone.camera("0", inUse = false) }
+                phone.pass(3 * minute)
+                phone.screen(true)
+                assertNotNull(phone.watch.look())
+                return times(phone.watch)
+            }
+            val history = Regex("""watch\.log\.uses\.\d+\.(begun\.(wall|elapsed)|inCalls\.\d+\.(from|until)|(silent|heard)\.since|days\.\d+\.(outside|silenced)Ms)""")
+            val (one, other) = held(hour) to held(hour + 40 * minute)
+            assertTrue("something of it is held", one.keys.any { ".uses." in it || ".view." in it })
+            assertEquals("runs on: $runsOn, a camera: $camera, silent: $silent, a page open: $open", emptyList<String>(), (one.keys + other.keys).filter { one[it] != other[it] && !history.matches(it) })
+        }
+    }
+
+    /** One that a call began with the screen on, and that runs on with it off once the call's hour is over, still counts for the notice. */
+    @Test
+    fun aUseWhoseBeginningIsForgottenStillCountsOnceItRanOn() {
+        val phone = SensorBench(heard = false)
+        phone.mode(IN_CALL)
+        phone.pass(minute)
+        phone.recordings(sound(17))
+        phone.pass(minute)
+        phone.mode(NORMAL)
+        phone.pass(2 * hour)
+        phone.screen(false)
+        phone.pass(11 * hour)
+        phone.screen(true)
+        phone.unlock()
+        assertEquals(null to 1, phone.outside.single().let { it.line to it.new })
     }
 
     /** The line of a window with the screen off goes with the hour, if a call touched it; another stays. */

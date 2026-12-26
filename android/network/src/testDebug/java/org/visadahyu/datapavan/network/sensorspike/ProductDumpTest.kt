@@ -12,6 +12,7 @@ import org.visadahyu.datapavan.network.sensors.InCall
 import org.visadahyu.datapavan.network.sensors.Inferred
 import org.visadahyu.datapavan.network.sensors.Moment
 import org.visadahyu.datapavan.network.sensors.Reason
+import org.visadahyu.datapavan.network.sensors.ScreenOffLine
 import org.visadahyu.datapavan.network.sensors.ScreenOffUse
 import org.visadahyu.datapavan.network.sensors.SensorKind
 import org.visadahyu.datapavan.network.sensors.SensorLog
@@ -49,6 +50,7 @@ class ProductDumpTest {
         val log = SensorSnapshot(
             9_000, 400, 8_600, SensorSnapshot.InUse.NO, SensorSnapshot.InUse.YES, listOf(used), listOf(SeenBeside(SensorKind.CAMERA, Inferred(Basis.NO_ACCESS))),
             mapOf(SensorKind.CAMERA to 5), ScreenOffUse(500, null, 1, 3, 4, 5, 2, 6), CallDay(20_000, 1, 2, 3, 4), true, false,
+            line = ScreenOffLine(8_000, 485, 480, 5, 60), events = 3, seen = 1,
         )
         assertEquals(
             listOf(
@@ -61,6 +63,7 @@ class ProductDumpTest {
                 "sensor-totals dropped=2 sees_microphone=true sees_cameras=false",
                 "sensor-off from=500 until=- microphone_ms=1 silenced_ms=2 camera_ms=3 call_microphone_ms=4 call_camera_ms=5 events=6",
                 "sensor-calls day=20000 recordings=1 microphone_ms=2 cameras=3 camera_ms=4",
+                "sensor-outside minutes=485 microphone=480 camera=5 silent=60 events=3 seen=1",
                 "sensor-now taken=9000 since=400 held_ms=8600 microphone=NO cameras=YES dropped=5",
                 "sensor-use n=7 kind=mic sensor=VOICE_COMMUNICATION start=1000 started_by=SENSOR screen_start=off lock_start=locked end=- " +
                     "running=false pieces=2 during=PARTLY silence=PARTLY silenced_ms=3000 said=ONE_OF_THESE more=0 " +

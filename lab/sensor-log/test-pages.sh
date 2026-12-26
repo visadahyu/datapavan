@@ -13,7 +13,7 @@ trap 'rm -rf "${WORK:?}"' EXIT
 sed -n '/^PAGES_LEFT=1$/,/^product_files()/p' "${1:-$HERE/run.sh}" | sed '$d' >"$WORK/pages.sh"
 grep -q '^read_pages() {$' "$WORK/pages.sh" || { echo "test-pages.sh: run.sh's reading of the screen was not found" >&2; exit 1; }
 ADVANCED=org.visadahyu.datapavan.advanced NETWORK_SCREEN=org.visadahyu.datapavan.network.MainActivity FIX=org.visadahyu.lab.sensorfixture
-KIND=emulator PRODUCT="$WORK/product"
+KIND=emulator PRODUCT="$WORK/product" RUN=r1 SDK_INT=34 CALLER=5551234
 # shellcheck source=/dev/null
 . "$WORK/pages.sh"
 
@@ -65,7 +65,7 @@ screen() {
 }
 to() { put front "$1"; put place 0; }
 ad() {
-    local y tag last
+    local y tag last all="$*"
     case "$*" in
         "shell uiautomator dump "*) screen >"$WORK/dump"; [ "$MODE" != no-dump ] || : >"$WORK/dump" ;;
         "shell cat /data/local/tmp/sensor-page.xml") cat "$WORK/dump" ;;
@@ -100,9 +100,25 @@ ad() {
             esac
             [ "$MODE" != deaf-lock ] || [ "$tag" != lock-set-code ] || to launcher
             ;;
-        "shell dumpsys activity activities") printf '  topResumedActivity=ActivityRecord{1 u0 %s}\r\n' "$(state front)" ;;
+        "shell dumpsys activity activities")
+            printf '  topResumedActivity=ActivityRecord{1 u0 %s}\r\n' "$(state front)"
+            printf '  mKeyguardShowing=%s mAodShowing=false\r\n' "$([ -e "$WORK/keyguard" ] && echo true || echo false)"
+            ;;
+        "shell locksettings set-pin 2718") act "pin set" ;;
+        "shell locksettings clear --old 2718") act "pin away" ;;
+        "shell input keyevent KEYCODE_WAKEUP" | "shell wm dismiss-keyguard") ;;
+        "shell input text 2718") [ "$MODE" = deaf-pin ] || touch "$WORK/pin-typed" ;;
+        "shell input keyevent KEYCODE_ENTER") [ ! -e "$WORK/pin-typed" ] || { rm -f "$WORK/pin-typed" "$WORK/keyguard"; act unlocked; } ;;
         "shell wm size") echo "Physical size: 1000x2000" ;;
-        "shell am force-stop com.android.settings" | "shell rm -f /data/local/tmp/sensor-page.xml") ;;
+        "emu gsm "*) act "${all#emu gsm }" ;;
+        "shell pm grant $ADVANCED android.permission.POST_NOTIFICATIONS") ;;
+        # The answers' file, as the device's own shell writes it.
+        "shell run-as $ADVANCED sh -c '"*) eval "sh -c $(sed "s#/data/data/$ADVANCED/no_backup#$WORK#" <<<"${all#*sh -c }")" && act "answers $(paste -sd ' ' "$WORK/setup")" ;;
+        "shell dumpsys notification --noredact")
+            act "list"
+            printf '    NotificationRecord(0x1: pkg=com.example.other user=0 id=7302 tag=null)\r\n      theirs\r\n    NotificationRecord(0x2: pkg=%s user=0 id=7302 tag=null)\r\n      ours\r\n' "$ADVANCED"
+            ;;
+        "shell am force-stop com.android.settings" | "shell am force-stop $FIX" | "shell rm -f /data/local/tmp/sensor-page.xml") ;;
         *) echo "test-pages.sh: adb was asked for \"$*\"" >>"$WORK/wrong"; return 9 ;;
     esac
 }
@@ -117,6 +133,16 @@ net() {
     head -c 300000 /dev/zero | tr '\0' 'x'
     echo
 }
+
+# What the run itself has for the cases, for the stage that records around calls: each is noted in its order, and the time goes on by itself.
+act() { echo "$*" >>"$WORK/acts"; }
+device_ms() { local now; now=$(($(cat "$WORK/clock" 2>/dev/null || echo 0) + 7000)); echo "$now" | tee "$WORK/clock"; }
+fgs() { act "record $1"; }
+wait_done() { act "done $1"; }
+screen_off() { act off; touch "$WORK/keyguard"; }
+screen_on() { act on; }
+home() { to launcher; }
+after_calls() { act "far from the last call"; }
 
 failed=0
 wrong() { echo "test-pages.sh: $1; it said: $(cat "$WORK/said" 2>/dev/null)" >&2; failed=1; }
@@ -184,8 +210,27 @@ dumps left/history 2
 name_now="the app left out is in no list"
 try "$name_now" no-fixture 1 "^no app of the fixture's in a list on the screen$" 10 left_out_pages
 [ "$(tail -n 1 "$WORK/asked")" = "left-out-set $FIX off now" ] || wrong "$name_now: it was not taken back in"
+# Outside the app: the choices as the checklist writes them, a look at "Now", then each recording with its call between the screen's going off
+# and its coming on, and Android's list, of Datapavan's own notifications alone, only once it is on again.
+name_now="what shows outside the app"
+rm -f "$WORK"/{acts,clock}
+try "$name_now" plain 0 "" 8 outside_pages
+call="call 5551234;accept 5551234;off;cancel 5551234"
+[ "$(paste -sd ';' "$WORK/acts")" = "pin set;answers seen=what,profile,retention,tool,start summary=on sensors=on events=on;far from the last call;list;record through;off;$call;done through;unlocked;list;list;record cut;off;$call;done cut;unlocked;list;record begun;off;$call;done begun;unlocked;list;list;answers seen=what,profile,retention,tool,start summary=off;pin away" ] ||
+    wrong "$name_now: $(paste -sd ';' "$WORK/acts")"
+for file in clean through tick cut begun seen; do
+    holds "outside/$file.txt"
+    grep -q ours "$PRODUCT/pages/outside/$file.txt" && ! grep -q theirs "$PRODUCT/pages/outside/$file.txt" || wrong "$name_now: $file has not Datapavan's own alone"
+done
+[ "$(cut -d ' ' -f 1,2 "$PRODUCT/pages/outside/marks.txt" | paste -sd ';')" = "call through;call cut;call begun" ] || wrong "$name_now: the calls are not marked"
+holds outside/after.txt
+name_now="a phone that does not take its PIN, which is taken away all the same"
+rm -f "$WORK"/{acts,clock,keyguard}
+try "$name_now" deaf-pin 1 '^the phone did not take its PIN$' 8 outside_pages
+[ "$(tail -n 1 "$WORK/acts")" = "pin away" ] || wrong "$name_now: $(paste -sd ';' "$WORK/acts")"
+rm -f "$WORK/keyguard"
 # What records comes before the log's clock is set on.
-order=$(sed -n '/^read_pages() {$/,/^}$/p' "$WORK/pages.sh" | grep -oE '(pieces|work)_pages|ahead_by [0-9]+' | paste -sd ' ')
-[ "$order" = "pieces_pages work_pages ahead_by 3660000 ahead_by 18000000 ahead_by 90000000" ] || wrong "the stages' order: $order"
+order=$(sed -n '/^read_pages() {$/,/^}$/p' "$WORK/pages.sh" | grep -oE '(pieces|outside|work)_pages|ahead_by [0-9]+' | paste -sd ' ')
+[ "$order" = "pieces_pages outside_pages work_pages ahead_by 3660000 ahead_by 18000000 ahead_by 90000000" ] || wrong "the stages' order: $order"
 [ "$failed" = 0 ] || { echo "test-pages.sh: FAILED" >&2; exit 1; }
 echo "test-pages.sh: passed"

@@ -9,6 +9,7 @@ import org.visadahyu.datapavan.network.activity.UsageStates
 import org.visadahyu.datapavan.network.log.HeldRow
 import org.visadahyu.datapavan.network.log.HeldRows
 import org.visadahyu.datapavan.network.log.LogClock
+import org.visadahyu.datapavan.network.summary.Summary
 
 /**
  * What the network part observes for the sensor log (ADR 0060, decision 1), in its own process while its tunnel runs:
@@ -26,6 +27,11 @@ internal class SensorWatch(
     private val history: SensorHistory = SensorHistory(clock),
     /** Hears each piece, in debug builds alone. */
     private val pieces: Pieces? = null,
+    /**
+     * Shows outside the app what the log says there, called once the log has worked it out at an unlock, so that nobody asks for it before
+     * ([line], [new]); told whether there is more to look at than before. On the main thread.
+     */
+    private val outside: (more: Boolean) -> Unit = {},
 ) : EventsFollower, SensorEvents {
     /** Guards itself, [history], [pieces] and what follows it here; Android is asked outside it. */
     private val log = SensorLog(clock, phone.toldEveryMode, history, pieces)
@@ -155,12 +161,39 @@ internal class SensorWatch(
 
     override fun screen(on: Boolean) {
         val there = phone.cameras()
-        told { at, _ ->
-            log.screen(at, on)
-            endTakenOut(at, there)
-            if (on && forgetting) forget(at, interactive = true)
+        atUnlock { unlocked ->
+            told { at, _ ->
+                if (log.screen(at, on)) unlocked()
+                endTakenOut(at, there)
+                if (on && forgetting) forget(at, interactive = true)
+            }
         }
     }
+
+    override fun unlocked() {
+        val at = phone.moment()
+        atUnlock { unlocked -> synchronized(log) { if (running && log.unlocked(at)) unlocked() } }
+    }
+
+    /** Runs [work], and where the log worked out at an unlock what shows outside the app, has it shown. */
+    private fun atUnlock(work: (unlocked: () -> Unit) -> Unit) {
+        val before = new()
+        var came = false
+        work { came = true }
+        if (came) outside(new() > before)
+    }
+
+    /** What the summary says of the time with the screen off, for the first minutes after an unlock ([SHOWN_MS]). Android is asked nothing for it. */
+    fun line(): ScreenOffLine? {
+        val now = phone.times().elapsed
+        return synchronized(log) { log.line?.takeIf { running && it.tells && now - it.at < SHOWN_MS } }
+    }
+
+    /** How many uses while the screen was off there are to look at: the notice's number, and the one place where more would come in. */
+    fun new(): Int = synchronized(log) { if (running) log.new else 0 }
+
+    /** "Now" showed them, up to the [upTo]th ([SensorSnapshot.events]). */
+    fun looked(upTo: Int) = synchronized(log) { log.looked(upTo) }
 
     override fun sees(microphone: Boolean, cameras: Boolean) = synchronized(log) {
         seesMicrophone = microphone
@@ -284,6 +317,9 @@ internal class SensorWatch(
 
     companion object {
         private const val TAG = "NetworkSensors"
+
+        /** How long after an unlock the summary has its line on the sensors. */
+        const val SHOWN_MS = Summary.WHILE_OFF_SHOWN_MS
 
         /** When the audio mode is read after Android told of a call, Android 10 and 11 only. */
         internal val MODE_AFTER_CALL_MS = listOf(100L, 300L, 600L, 1_000L, 2_000L)

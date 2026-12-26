@@ -8,6 +8,7 @@ import org.junit.Test
 import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.log.AppState
+import org.visadahyu.datapavan.network.sensors.ScreenOffLine
 
 /** ADR 0046 (a)'s summary (W9, part 2): counts and sizes from the engine's memory, the tool not counted. */
 class SummaryTest {
@@ -50,6 +51,20 @@ class SummaryTest {
         assertEquals(tenMinutes(1, 10), Summary.line(snapshot(apps, offFrom, offUntil), offUntil + Summary.WHILE_OFF_SHOWN_MS, asks = true))
         // Still off (no end), or no window: the ten minutes.
         assertEquals(tenMinutes(1, 10), Summary.line(snapshot(apps, offFrom, 0), NOW, asks = true))
+    }
+
+    /** The sensors' line stands first, whole with what it leaves out, beside the traffic's sentence or alone; one with nothing to say is none. */
+    @Test
+    fun the_sensors_line_stands_beside_the_traffics_or_alone() {
+        val traffic = tenMinutes(apps = 2, bytes = 1_500)
+        val night = ScreenOffLine(at = 1, minutes = 485, microphone = 480, silent = 60)
+        val sensors = listOf(Summary.Part.Sensors(SensorLine.of(night)!!), Summary.Part.Sensors(SensorLine.calls))
+        assertEquals(sensors + Summary.Part.Traffic(traffic), Summary.parts(traffic, night))
+        assertEquals("without usage access", sensors, Summary.parts(null, night))
+        for (none in listOf(null, ScreenOffLine(at = 1, minutes = 485), ScreenOffLine(at = 1, minutes = 485, silent = 60))) {
+            assertEquals("never that there was none", listOf(Summary.Part.Traffic(traffic)), Summary.parts(traffic, none))
+            assertEquals("nothing to say: the notification goes", emptyList<Summary.Part>(), Summary.parts(null, none))
+        }
     }
 
     /** What was sent under no app's name comes with each line, of its own time, and changes what the line says only where no app sent. */
@@ -111,7 +126,8 @@ class SummaryTest {
             "return if (line.sent.also > 0) context.getString(R.string.sent_and_unnamed, said, unnamed) else said",
         )
         source("summary/SummaryNotice.kt").has(
-            "Summary.line(snapshot, System.currentTimeMillis(), Owners.asks)", "if (line == null) {", "cancel(context)", "posted = false", "return", "words(context, line)",
+            "Summary.line(snapshot, System.currentTimeMillis(), Owners.asks)", "Summary.parts(line, sensors)", "if (parts.isEmpty()) {", "cancel(context)", "posted = false", "return",
+            "is Summary.Part.Traffic -> words(context, it.line)",
         )
         source("tiles/Tiles.kt").has("Summary.line(it, now, Owners.asks)")
         source("tiles/Tiles.kt").has(
@@ -129,6 +145,32 @@ class SummaryTest {
             "Says.NOT_SEEN -> stringResource(R.string.while_off_not_seen, length)",
             "Says.NONE -> stringResource(OutsideWords.noneWhileOff(view.outside.lines.isNotEmpty()), length)",
             "if (off.also > 0) stringResource(R.string.sent_and_unnamed, said, size(context, off.also)) else said",
+        )
+    }
+
+    /**
+     * What shows of the sensors outside the app asks for its own yes where it is posted, and not only in [org.visadahyu.datapavan.network.setup.Steps]:
+     * the lab's stage has both yeses, so it would pass without. And the notice comes only where there is more to look at, and Android shows it.
+     */
+    @Test
+    fun what_shows_of_the_sensors_asks_for_its_yes_where_it_is_posted() {
+        fun source(name: String) = File("src/main/java/org/visadahyu/datapavan/network/$name").readText().replace(Regex("\\s+"), " ")
+        fun String.has(vararg parts: String) = parts.fold(0) { from, part ->
+            val at = indexOf(part, from)
+            assertTrue("\"$part\" is not there, or not in its place", at >= 0)
+            at + part.length
+        }
+        val summary = source("summary/SummaryNotice.kt")
+        summary.has("val sensors = SensorWatch.current?.line()?.takeIf { Steps.sensorsShown(progress, profile, allowed) }", "Summary.parts(line, sensors)")
+        assertEquals("asked of the log in that one place", 1, Regex("SensorWatch\\.current").findAll(summary).count())
+        val notice = source("summary/EventsNotice.kt")
+        notice.has("if (!more || !wanted(context) || reach(context) != Reach.SHOWS) return", "QuietNotice.post(", "if (watch.new() == 0) cancel(context)")
+        notice.has("private fun wanted(context: Context) = Steps.eventsShown(Setup.read(context), Profile.value(context))")
+        assertEquals("posted in one place", 1, Regex("QuietNotice\\.post\\(").findAll(notice).count())
+        source("NetworkVpnService.kt").has("outside = { more ->", "summary.again()", "events.unlocked(more, it.new())")
+        source("summary/QuietNotice.kt").has(
+            "NotificationManager.IMPORTANCE_LOW", "setShowBadge(false)", "setSound(null, null)", "enableVibration(false)", "lockscreenVisibility = Notification.VISIBILITY_SECRET",
+            ".setVisibility(Notification.VISIBILITY_SECRET)", ".setLocalOnly(true)", ".setOnlyAlertOnce(true)", ".setNumber(0)",
         )
     }
 

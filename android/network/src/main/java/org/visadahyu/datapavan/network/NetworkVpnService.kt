@@ -146,6 +146,9 @@ class NetworkVpnService : VpnService() {
     @Volatile
     private var tracker: org.visadahyu.datapavan.network.activity.StateTracker? = null
 
+    /** The opt-in notice of the sensors' uses (ADR 0046, decision 4), likewise. */
+    private val events by lazy { org.visadahyu.datapavan.network.summary.EventsNotice(this) }
+
     /** The sensor log's observer (ADR 0060, decision 1), beside [tracker], whose readings it follows. Main thread only. */
     private var sensors: org.visadahyu.datapavan.network.sensors.SensorWatch? = null
 
@@ -2159,8 +2162,14 @@ class NetworkVpnService : VpnService() {
         // be left out (ADR 0066, decision 5).
         ownersTurn()
         summary.start()
+        events.start()
         val watch = org.visadahyu.datapavan.network.sensors.SensorWatch(
             SensorSpike.phone(org.visadahyu.datapavan.network.sensors.AndroidPhone(this)), pieces = SensorSpike.pieces(),
+            // Only once the log has worked it out: the summary's own reading at the screen's coming on may be before that.
+            outside = { more ->
+                summary.again()
+                sensors?.let { events.unlocked(more, it.new()) }
+            },
         )
         val states = org.visadahyu.datapavan.network.activity.StateTracker(this, watch) { Engine.nativeStates(it) }
         tracker = states
@@ -2845,6 +2854,7 @@ class NetworkVpnService : VpnService() {
         dnsState.value = null
         if (live === this) live = null
         summary.stop()
+        events.stop()
     }
 
     /**
@@ -3173,7 +3183,9 @@ class NetworkVpnService : VpnService() {
         )
         val shown = (getSystemService(android.app.NotificationManager::class.java)?.activeNotifications.orEmpty())
             .any { it.id == org.visadahyu.datapavan.network.summary.SummaryNotice.ID }
-        writer.println("summary ${org.visadahyu.datapavan.setup.Setup.read(this).summary.name.lowercase()} shown $shown")
+        val answers = org.visadahyu.datapavan.setup.Setup.read(this)
+        writer.println("summary ${answers.summary.name.lowercase()} shown $shown sensors ${if (answers.sensors) "on" else "off"}")
+        writer.println("events ${if (answers.events) "on" else "off"} new ${sensors?.new() ?: "-"} reach ${org.visadahyu.datapavan.network.summary.EventsNotice.reach(this).name.lowercase()}")
         // The encrypted resolver's state (W8, part 1), which names its ways: debug builds alone come here, a release build
         // returned above with [ServiceDump.releaseLines].
         Engine.nativeDnsStatus().lineSequence().filter { it.isNotBlank() }.forEach { writer.println("dns-$it") }

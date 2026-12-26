@@ -1339,6 +1339,113 @@ pieces_pages() {
     screen_on
     pages_of pieces
 }
+# What shows of a recording outside the app, in the summary and the notice, after three recordings around a call (BH2's unit 3; check_pages.py,
+# `outside`), each with the screen off and read once the phone is unlocked: one that runs through the call and is just over a step of the
+# summary's, so that a call taken off it would give the step before; one that the call finds and that ends in it; and one that begins in
+# the call and ends seconds after it. After the first, once more a minute on, when the summary was read anew. At the start and the end "Now" is
+# opened down to its section on the sensors, a look that takes the notice away. Android's own list of what it shows is kept, of Datapavan's alone.
+notices_to() { # $1 the file
+    ad shell dumpsys notification --noredact | tr -d '\r' | awk -v pkg="pkg=$ADVANCED " 'index($0, "NotificationRecord(") { mine = index($0, pkg) > 0 } mine' >"$1"
+}
+OUTSIDE_OVER=0
+outside_call() { # $1 the case, $2 how long the call goes on, in seconds, after a ring of two
+    local rung taken
+    rung=$(device_ms)
+    ad emu gsm call "$CALLER" >/dev/null
+    sleep 2
+    ad emu gsm accept "$CALLER" >/dev/null
+    taken=$(device_ms)
+    # The ringing phone lights its screen; it goes off again as at an ear.
+    screen_off
+    sleep "$2"
+    ad emu gsm cancel "$CALLER" >/dev/null
+    OUTSIDE_OVER=$(device_ms)
+    echo "call $1 $rung $taken $OUTSIDE_OVER" >>"$PRODUCT/pages/outside/marks.txt"
+}
+outside_choices() { # $1 more lines of the answers' file, as the set-up checklist writes them
+    ad shell run-as "$ADVANCED" sh -c "'printf \"seen=what,profile,retention,tool,start\\n$1\" > /data/data/$ADVANCED/no_backup/setup'"
+}
+# The phone has a PIN in this stage and is unlocked by it alone: with no lock Android takes the screen's coming on for the unlock, and a
+# ringing phone lights its screen, so that what is told at an unlock was told at each ring (run 51850042356).
+OUTSIDE_PIN=2718 # The run's own, on an emulator.
+# By the first word on it, the main screen's, as scripts/adb-ui.sh's keyguard_state reads it.
+keyguard_shows() {
+    [ "$(ad shell dumpsys activity activities | tr -d '\r' | awk 'match($0, /mKeyguardShowing=(true|false)/) && !says { says = substr($0, RSTART + 17, RLENGTH - 17) } END { print says }')" = true ]
+}
+outside_unlock() {
+    local try
+    for try in 1 2 3; do
+        ad shell input keyevent KEYCODE_WAKEUP
+        sleep 1
+        ad shell wm dismiss-keyguard >/dev/null 2>&1 || true
+        sleep "$try"
+        keyguard_shows || return 0
+        ad shell input text "$OUTSIDE_PIN"
+        ad shell input keyevent KEYCODE_ENTER
+        sleep 3
+        keyguard_shows || return 0
+    done
+    say "the phone did not take its PIN"
+    return 1
+}
+outside_pages() {
+    local whole=0
+    ad shell locksettings set-pin "$OUTSIDE_PIN" >/dev/null || { say "the phone took no PIN"; return 1; }
+    outside_read || whole=1
+    outside_unlock || whole=1
+    ad shell locksettings clear --old "$OUTSIDE_PIN" >/dev/null || { say "the phone's PIN could not be taken away"; whole=1; }
+    return "$whole"
+}
+outside_read() {
+    local at="$PRODUCT/pages/outside" whole=0 RUN="$RUN-outside"
+    mkdir -p "$at"
+    : >"$at/marks.txt"
+    [ "$SDK_INT" -lt 33 ] || ad shell pm grant "$ADVANCED" android.permission.POST_NOTIFICATIONS
+    outside_choices "summary=on\\nsensors=on\\nevents=on\\n"
+    after_calls
+    open_now && read_down "$at/looked-first" "Show traffic of" || whole=1
+    home
+    notices_to "$at/clean.txt"
+    # The recording from the twelfth second on, the call in its middle, and the screen off for more than two minutes in all: the step before
+    # is one minute, and no step is told above that time.
+    fresh_fixture
+    fgs through mic --es delay 12000 --es seconds 70
+    screen_off
+    sleep 28
+    outside_call through 18
+    wait_done through 1 90 || whole=1
+    sleep 60
+    outside_unlock || whole=1
+    sleep 3
+    notices_to "$at/through.txt"
+    sleep 65
+    notices_to "$at/tick.txt"
+    while [ $(($(device_ms) - OUTSIDE_OVER)) -lt 126000 ]; do sleep 2; done
+    fgs cut mic --es delay 8000 --es seconds 27
+    screen_off
+    sleep 20
+    outside_call cut 16
+    wait_done cut 1 60 || whole=1
+    sleep 14
+    outside_unlock || whole=1
+    sleep 3
+    notices_to "$at/cut.txt"
+    fgs begun mic --es delay 16000 --es seconds 22
+    screen_off
+    sleep 5
+    outside_call begun 21
+    wait_done begun 1 60 || whole=1
+    sleep 14
+    outside_unlock || whole=1
+    sleep 3
+    notices_to "$at/begun.txt"
+    net sensor-log >"$at/after.txt"
+    open_now && read_down "$at/looked-last" "Show traffic of" || whole=1
+    home
+    notices_to "$at/seen.txt"
+    outside_choices "summary=off\\n"
+    return "$whole"
+}
 # The fixture in another profile of the phone's user records: its use is on the page, and the lists, which know this user's apps
 # alone, name no fixture for it. By now the fixture of this user has not been on the screen for longer than an app just left is told.
 work_pages() {
@@ -1405,9 +1512,10 @@ read_pages() {
     pages_of run || say "the pages were not read whole"
     kept_pages || say "the made-up day was not read"
     left_out_pages || say "the history of an app left out was not read"
-    # The two stages that record come before the log's clock is set on: Android tells of the apps by its own clock, so that a use after
+    # The stages that record come before the log's clock is set on: Android tells of the apps by its own clock, so that a use after
     # it would wait for its apps for as long as the clocks differ (run 51811550521: the sixty pieces named no app, and stayed a day on).
     pieces_pages || say "the recorder in pieces was not read"
+    outside_pages || say "what shows outside the app was not read whole"
     work_pages || say "the other profile's recording was not read"
     # A call's hour; then the six hours after which a page tells what a call touched without its times, then the day.
     ahead_by 3660000 && pages_of hour || say "the pages were not read whole (hour)"

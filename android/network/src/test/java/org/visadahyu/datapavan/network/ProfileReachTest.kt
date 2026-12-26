@@ -91,6 +91,20 @@ class ProfileReachTest {
     }
 
     /**
+     * What shows of the sensors outside the app, at the switch and at a wipe (ADR 0060, decision 3): the profile, turned on, takes both yeses first and then
+     * the notice with its channel; and a whole wipe, whose sweep takes the yeses, the channel too, whose name stood in Android's settings.
+     */
+    @Test
+    fun theProfileAndAWipeTakeTheNoticeOfTheSensorsAway() {
+        val source = File("src/main/java/org/visadahyu/datapavan/network/NetworkProcess.kt").readText()
+        fun inOrder(body: String, vararg parts: String) = parts.map { body.indexOf(it) }.let { at -> assertTrue("$at", at.all { it >= 0 } && at == at.sorted()) }
+        inOrder(source.substringAfter("fun apply(").substringBefore("\n    }\n"), "if (on) {", "SetupProgress::underProfile", "SensorWatch.current?.follow(on)", "EventsNotice.follow(context)")
+        inOrder(source.substringAfter("fun wipeIfPending(").substringBefore("\n    }\n"), "Wipe.sweepDue(context)?.let {", "Wipe.sweep(context, it)", "EventsNotice.follow(context)", "AppLock.refresh(context)")
+        val follow = File("src/main/java/org/visadahyu/datapavan/network/summary/EventsNotice.kt").readText().substringAfter("fun follow(").substringBefore("\n        }\n")
+        inOrder(follow, "if (wanted(context)) {", "createNotificationChannel", "} else {", "cancel(context)", "deleteNotificationChannel(CHANNEL)")
+    }
+
+    /**
      * The connection log asks the running tunnel's sensor log for its rows, and at the stop has what is left: after the last
      * reading of the usage events, which names the last recordings' apps, and before the engine's own last records.
      */

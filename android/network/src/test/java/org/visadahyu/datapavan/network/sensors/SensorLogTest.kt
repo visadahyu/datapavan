@@ -222,7 +222,7 @@ class SensorLogTest {
         assertEquals(ScreenOffUse(from + 240_000, null), phone.snapshot().screenOff)
     }
 
-    /** A recording that runs through two nights is an event of each. */
+    /** The log's own count, which the lab checks and nothing shows: a recording that runs through two nights is in each. Outside the app it counts once ([OutsideTest]). */
     @Test
     fun aRecordingIsAnEventOfEachTimeTheScreenWasOff() {
         val phone = SensorBench()

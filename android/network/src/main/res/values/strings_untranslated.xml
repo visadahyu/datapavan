@@ -46,6 +46,8 @@
     <string name="sensors_off_calls_microphone">During phone calls in that time: the microphone for %1$s.</string>
     <string name="sensors_off_calls_camera">During phone calls in that time: a camera for %1$s.</string>
     <string name="sensors_off_silent">Android kept the microphone silent for %1$s more.</string>
+    <!-- Of a time that began over fifty minutes ago, after summary_sensors_microphone and its like, or after sensors_off; %1$s as in these. -->
+    <string name="sensors_off_silent_up_to">Android kept the microphone silent for up to %1$s in that time. Silence that a phone call brought is not counted.</string>
     <string name="sensors_off_silent_alone">Android kept the microphone silent for %1$s in that time.</string>
     <!-- Where "Now" or a history is of one app: the two buttons under it lead to the uses that have the app in their lists. -->
     <string name="sensors_of_app">Microphone and camera uses with this app in the list</string>
@@ -57,6 +59,58 @@
     <string name="cannot_see_sensors">Which app used the microphone or a camera is inferred. The pages \"Microphone\" and \"Cameras\" say what Datapavan cannot see of them.</string>
     <!-- Takes the place of cannot_see_device, whose end, "Only the sending shows.", is not so any more. -->
     <string name="cannot_see_on_phone">Datapavan does not see what an app does on the phone, such as reading your contacts, files or photos. It sees what the app sends, and when the microphone or a camera is in use.</string>
+
+    <!--
+        Outside the app, for five minutes after an unlock (BH2's unit 3; ADR 0060, decision 3): in the summary notification, where the user said
+        yes to it, over the traffic's sentence or alone. "Now" says the same of a time with the screen off that began over fifty minutes ago.
+        %1$s how long the screen was off, the others up to how long of that: summary_minutes, summary_hours or summary_hours_minutes.
+    -->
+    <string name="summary_sensors_microphone">While the screen was off (%1$s), the microphone was in use for up to %2$s.</string>
+    <string name="summary_sensors_camera">While the screen was off (%1$s), a camera was in use for up to %2$s.</string>
+    <string name="summary_sensors_both">While the screen was off (%1$s), the microphone was in use for up to %2$s and a camera for up to %3$s.</string>
+    <!-- Always after one of the three, whether there was a call or not. "Now" is the name of a screen (now_title). -->
+    <string name="summary_sensors_calls">A use that a phone call started or ended is not counted here. For one hour after a call, \"Now\" can show it.</string>
+    <!-- Whole hours, beside summary_minutes and summary_hours_minutes. -->
+    <string name="summary_hours">%1$d h</string>
+
+    <!--
+        The choice of it, at onboarding under the summary's switch (setup_summary_switch) and on the set-up checklist: off until turned on. The
+        first four stand before the switch. The third is a care and safety text (ADR 0039, gate 4), in the words of sensor_safety.
+    -->
+    <string name="setup_sensors_title">The microphone and the cameras in the summary</string>
+    <string name="setup_sensors_what">For five minutes after you unlock the phone, the summary can also say for how long the microphone and the cameras were in use while the screen was off. For example: While the screen was off (8 h 5 min), the microphone was in use for up to 8 h. A use that a phone call started or ended is not counted. If the summary says nothing of the microphone or a camera, that does not mean that it was not in use.</string>
+    <string name="setup_sensors_who">Anyone who unlocks the phone can read it, and so can apps you let read your notifications. If Android\'s notification history is on, Android keeps it there for 24 hours.</string>
+    <string name="setup_sensors_noticed">So someone who put a recording app on this phone may read it too, and may do more when they see that you were told. If that could be so, first talk to a support service for abuse, or to someone you trust, from a phone or computer that this person cannot reach.</string>
+    <string name="setup_sensors_gone">Whoever knows the phone\'s code can take it away: they unlock the phone first, and at your next unlock it is gone. If you or an app swipe the summary away, it does not come back until Datapavan\'s VPN starts again. The pages \"Microphone\" and \"Cameras\" in \"Now\" hold 24 hours all the same.</string>
+    <string name="setup_sensors_switch">Say for how long the microphone and the cameras were in use</string>
+    <string name="setup_sensors_profile">With Keep nothing on this phone on, the summary does not say this.</string>
+    <string name="setup_sensors_needs_summary">This is a part of the summary, so it shows only while the summary is on.</string>
+
+    <!--
+        The opt-in notice (ADR 0046, decision 4): its channel's name in Android's settings, there only while the notice is on, and its text, a
+        number alone. Then its choice, on the set-up checklist only, off until turned on.
+    -->
+    <string name="events_channel">Microphone and camera events</string>
+    <plurals name="events_notice">
+        <item quantity="one">%1$d event to look at. Tap to see it.</item>
+        <item quantity="other">%1$d events to look at. Tap to see them.</item>
+    </plurals>
+    <string name="events_notice_many">More than 99 events to look at. Tap to see them.</string>
+    <string name="setup_events_title">A notice about the microphone and the cameras</string>
+    <string name="setup_events_what">If the microphone or a camera was in use while the screen was off, a quiet notification gives the number of uses once you unlock the phone, such as: 1 event to look at. It names no app. A call through a messenger or a recording that you started counts too. Phone calls do not count. A use that a phone call started or ended counts only hours later. One that a phone call both started and ended, such as a recording of that call, never counts. For one hour after the call, \"Now\" can show it.</string>
+    <string name="setup_events_who">Anyone who unlocks the phone can read it, and so can apps you let read your notifications. Such an app can also take it away before you see it. If Android\'s notification history is on, Android keeps it there for 24 hours. No notice does not mean that nothing was in use. \"Now\" shows what Datapavan saw.</string>
+    <string name="setup_events_switch">Show a notice about the microphone and the cameras</string>
+    <string name="setup_events_profile">With Keep nothing on this phone on, there is no such notice.</string>
+    <string name="setup_events_needs_notifications">Notifications are off for Datapavan, so this notice does not show.</string>
+    <string name="setup_events_channel_off">This notice is turned off in Android\'s settings, so it does not show.</string>
+    <string name="setup_events_open">Open Android\'s settings for it</string>
+    <!-- In "Now", in the section on the microphone and the cameras: the uses that the notice counts, and the way to it. -->
+    <plurals name="sensors_new">
+        <item quantity="one">%1$d new use while the screen was off, since you last looked here.</item>
+        <item quantity="other">%1$d new uses while the screen was off, since you last looked here.</item>
+    </plurals>
+    <!-- setup_checklist_title is the screen's name. -->
+    <string name="sensors_notice">A quiet notification can tell you of new uses. You can turn it on in the set-up checklist.</string>
 
     <!-- The pages "Microphone" and "Cameras". First the safety words, open, above every button. -->
     <string name="sensor_safety">Start here if someone else may have put an app on this phone. They may see what you do on it, and that you changed something. Change nothing yet. Taking an app or its access away can warn that person. It can also delete proof. First talk to a support service for abuse, or to someone you trust, from a phone or computer that this person cannot reach.</string>
@@ -150,7 +204,7 @@
     <!-- Of every such use alike: what a call changed is not kept, and words of its own for one that a call lay in would tell of the call. -->
     <string name="sensor_silence_all">Android gave the app silence all that time, so this recording has no sound, unless it has some from a phone call.</string>
     <string name="sensor_silence_part">Android gave the app silence for part of that time.</string>
-    <string name="sensor_silence_for">Android gave the app silence for %1$s of that time.</string>
+    <string name="sensor_silence_for">Android gave the app silence for %1$s of that time, unless a phone call changed that.</string>
     <string name="sensor_call">This was during a phone call.</string>
     <string name="sensor_call_part">Part of this was during a phone call.</string>
     <string name="sensor_call_maybe">This may have been during a phone call.</string>

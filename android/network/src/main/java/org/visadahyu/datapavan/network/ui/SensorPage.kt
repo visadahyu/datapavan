@@ -74,6 +74,10 @@ internal data class SensorsView(
     /** The days the connection log keeps, today first, and the one shown. */
     val days: List<Long> = emptyList(),
     val day: SensorDay? = null,
+    /** How many of the uses counted for the notice "Now" had shown before it came to the screen ([SensorSnapshot.seen]). */
+    val seen: Int = 0,
+    /** Whether the notice of them is off and may be turned on. */
+    val offersNotice: Boolean = false,
     val actions: SensorActions = SensorActions(),
 )
 
@@ -82,6 +86,8 @@ internal class SensorActions(
     val onOpen: (SensorsAsked) -> Unit = {},
     val onApp: (packageName: String) -> Unit = {},
     val onPress: (Press) -> Unit = {},
+    /** The section in "Now" stands on the screen, with as many uses counted ([SensorSnapshot.events]). */
+    val onSeen: (events: Int) -> Unit = {},
 )
 
 /** The buttons of the two pages; [tag] names each for the emulator's checks. */

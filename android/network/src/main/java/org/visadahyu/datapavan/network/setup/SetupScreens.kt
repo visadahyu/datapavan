@@ -118,24 +118,29 @@ internal fun WhatScreen(onNext: () -> Unit) = Page("setup-what") {
 
 /**
  * Step 2: ADR 0047's question (the shared [ProfileQuestion]), with ADR 0046 (a)'s summary below it on the same screen:
- * what it shows and who can see it; on unless turned off without the profile, off with it. [onDone] gets the answer and
- * what the summary's switch showed.
+ * what it shows and who can see it; on unless turned off without the profile, off with it. Below that its line on the microphone and the
+ * cameras, off until turned on. [onDone] gets the answer and what the two switches showed.
  */
 @Composable
 internal fun ProfileStep(
     gated: (ProfileAnswer) -> Boolean,
     gate: @Composable (proceed: () -> Unit, cancel: () -> Unit) -> Unit,
     onStored: (ProfileAnswer) -> Unit,
-    onDone: (ProfileAnswer, Boolean) -> Unit,
+    onDone: (ProfileAnswer, summary: Boolean, sensors: Boolean) -> Unit,
 ) = Page("setup-profile") {
     var wanted by rememberSaveable { mutableStateOf(true) }
+    var sensors by rememberSaveable { mutableStateOf(false) }
     ProfileQuestion(
         advanced = true,
-        onDone = { answer -> onDone(answer, wanted) },
+        onDone = { answer -> onDone(answer, wanted, sensors) },
         gated = gated,
         gate = gate,
         onStored = onStored,
-        below = { answer -> SummaryQuestion(profile = answer != null && answer != ProfileAnswer.NO, wanted = wanted, onWanted = { wanted = it }) },
+        below = { answer ->
+            val profile = answer != null && answer != ProfileAnswer.NO
+            SummaryQuestion(profile, wanted, onWanted = { wanted = it })
+            SensorsQuestion(profile, summary = wanted, wanted = sensors, onWanted = { sensors = it })
+        },
     )
 }
 
@@ -146,21 +151,62 @@ internal fun SummaryQuestion(profile: Boolean, wanted: Boolean, onWanted: (Boole
         if (title) Text(stringResource(R.string.setup_summary_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
         Note(stringResource(R.string.setup_summary_what))
         Note(stringResource(R.string.setup_summary_who))
-        val on = wanted && !profile
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .toggleable(value = on, enabled = !profile, role = Role.Switch, onValueChange = onWanted)
-                .padding(vertical = 4.dp)
-                .testTag("setup-summary-switch"),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(stringResource(R.string.setup_summary_switch), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-            Switch(checked = on, onCheckedChange = null, enabled = !profile)
-        }
+        Choice(R.string.setup_summary_switch, "setup-summary-switch", on = wanted && !profile, enabled = !profile, onWanted)
         if (profile) Note(stringResource(R.string.setup_summary_profile))
     }
 }
+
+/** A switch with its words, one element for a screen reader. */
+@Composable
+private fun Choice(words: Int, tag: String, on: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) = Row(
+    modifier = Modifier
+        .fillMaxWidth()
+        .toggleable(value = on, enabled = enabled, role = Role.Switch, onValueChange = onChange)
+        .padding(vertical = 4.dp)
+        .testTag(tag),
+    verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(stringResource(words), style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+    Switch(checked = on, onCheckedChange = null, enabled = enabled)
+}
+
+/**
+ * The summary's line on the microphone and the cameras, a choice of its own under the summary's (ADR 0060, decision 3): off for everybody until
+ * turned on. **What it says and who else can read it stand before the switch,** and what most people do not think of: who put an app on this
+ * phone may read it too, and see that it was noticed.
+ */
+@Composable
+internal fun SensorsQuestion(profile: Boolean, summary: Boolean, wanted: Boolean, onWanted: (Boolean) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.setup_sensors_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        for (words in SENSORS_WORDS) Note(stringResource(words))
+        val enabled = summary && !profile
+        Choice(R.string.setup_sensors_switch, "setup-sensors-switch", on = wanted && enabled, enabled = enabled, onWanted)
+        if (profile) Note(stringResource(R.string.setup_sensors_profile)) else if (!summary) Note(stringResource(R.string.setup_sensors_needs_summary))
+    }
+}
+
+/**
+ * The notice of the uses of the microphone and the cameras (ADR 0046, decision 4), on the checklist alone: never asked at onboarding, off until
+ * turned on, and with the way to Android's page where Android does not show it.
+ */
+@Composable
+private fun EventsQuestion(facts: Checklist.Facts, actions: ChecklistActions) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(stringResource(R.string.setup_events_title), style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+        Note(stringResource(R.string.setup_events_what))
+        Note(stringResource(R.string.setup_events_who))
+        Choice(R.string.setup_events_switch, "setup-events-switch", on = facts.events && !facts.profile, enabled = !facts.profile, actions.onEvents)
+        val words = Checklist.eventsWords(facts) ?: return@Column
+        Note(stringResource(words))
+        if (!facts.profile) OutlinedButton(onClick = actions.onEventsSettings, modifier = Modifier.testTag("setup-events-settings")) {
+            Text(stringResource(R.string.setup_events_open))
+        }
+    }
+}
+
+/** What is said before the switch of the summary's line on the sensors, in its order. */
+internal val SENSORS_WORDS = listOf(R.string.setup_sensors_what, R.string.setup_sensors_who, R.string.setup_sensors_noticed, R.string.setup_sensors_gone)
 
 /** Step 3: how long the log keeps flows, each choice explained, none chosen in advance (ADR 0040, decision 2). */
 @Composable
@@ -363,6 +409,9 @@ internal class ChecklistActions(
     val onRetention: (Int) -> Unit,
     val onNotifications: () -> Unit,
     val onSummary: (Boolean) -> Unit,
+    val onSensors: (Boolean) -> Unit,
+    val onEvents: (Boolean) -> Unit,
+    val onEventsSettings: () -> Unit,
     val onLocalNetwork: () -> Unit,
     val onPrivateDns: () -> Unit,
     val onVpnSettings: () -> Unit,
@@ -458,6 +507,8 @@ private fun Item(item: Checklist.Item, facts: Checklist.Facts, battery: List<Bat
                 ItemTitle(R.string.setup_item_summary, item.state, "summary")
                 SummaryQuestion(profile = facts.profile, wanted = facts.summary == SummaryChoice.ON, onWanted = actions.onSummary, title = false)
                 if (facts.summary == SummaryChoice.ON && !facts.notificationsAllowed) Note(stringResource(R.string.setup_summary_needs_notifications))
+                SensorsQuestion(facts.profile, summary = facts.summary == SummaryChoice.ON, wanted = facts.sensors, onWanted = actions.onSensors)
+                EventsQuestion(facts, actions)
             }
             Checklist.Kind.LOCAL_NETWORK -> {
                 ItemTitle(R.string.setup_item_local_network, item.state, "local-network")

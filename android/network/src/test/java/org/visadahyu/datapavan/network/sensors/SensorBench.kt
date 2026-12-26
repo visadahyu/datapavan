@@ -35,7 +35,6 @@ internal class SensorBench(
     var elapsed = 1_000_000L
         private set
     var interactive = interactive
-        private set
     var locked = !interactive
     var mode = mode
         private set
@@ -98,6 +97,11 @@ internal class SensorBench(
         }
     }
 
+    /** What was to be shown outside the app, at each unlock: whether there was more to look at, the summary's line, and the notice's number. */
+    val outside = mutableListOf<Outside>()
+
+    data class Outside(val at: Long, val more: Boolean, val line: ScreenOffLine?, val new: Int)
+
     /** Each piece as Android told of it, since the last clear: what a debug build's `sensor-log` prints. */
     private val pieces = mutableListOf<() -> SensorSession>()
 
@@ -110,7 +114,12 @@ internal class SensorBench(
 
             override fun cleared() = pieces.clear()
         }.takeIf { heard },
+        ::shown,
     )
+
+    private fun shown(more: Boolean) {
+        outside += Outside(elapsed, more, watch.line(), watch.new())
+    }
 
     init {
         events += Event(booted, Kind.STARTUP, "android")
@@ -197,9 +206,11 @@ internal class SensorBench(
         watch.screen(on)
     }
 
+    /** The user unlocks the phone, whose screen is on. */
     fun unlock() {
         locked = false
         event(Kind.KEYGUARD_HIDDEN, "android")
+        watch.unlocked()
     }
 
     /** ADR 0047's clear, as the network process runs it at each screen-off and screen-on under the profile, and a wipe. */

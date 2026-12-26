@@ -213,7 +213,7 @@ S-tier verdict's two checks (a TalkBack walk, and the screens in a right-to-left
 ("Set up again"); a step left unfinished resumes where it was, and every answer can be changed later. It asks the
 questions and starts the network part, nothing more: (1) what Advanced does and what other apps can see (ADR 0041,
 decision 1); (2) ADR 0047's question, the one screen both editions compose (`safety/ProfileQuestion.kt`), with ADR
-0046 (a)'s summary below it, "Yes" and "I'm not sure" asking for Advanced's own code first; (3) how long the log keeps
+0046 (a)'s summary below it, and the summary's line on the microphone and the cameras, off until turned on (from 0.3.0), "Yes" and "I'm not sure" asking for Advanced's own code first; (3) how long the log keeps
 flows, none chosen in advance and the step left out under the profile; (4) the tool found and every installed tool's
 guide; (5) the start, with Android's notifications asked in its context. While ADR 0047's switch is unasked and no code
 is set, the first two steps, the only ones shown then, are not behind Advanced's lock, since nothing is kept then and the
@@ -242,7 +242,8 @@ says that the VPN was last turned off by another VPN app or in Android's setting
 still connecting, starting turns it off (W9 part 2's review T2).
 
 **The setup checklist** follows the start, and is reachable from Settings and the network screen, which counts its
-items that need a look: notifications, the summary's own switch, Android 17's local-network grant (sharing "Now"'s flag
+items that need a look: notifications, the summary's own switch, under it from 0.3.0 that of its line on the microphone and the cameras and that
+of the notice of their uses, neither recommended nor on beforehand, Android 17's local-network grant (sharing "Now"'s flag
 that Android was asked once), Private DNS by mode (strict named as sending every lookup to the provider past Advanced,
 never asked to be turned off, a look needed only where a tool's chain needs off or automatic; before the tunnel only
 strict can be known, and under it automatic's encryption is refused, ADR 0042 decision 9), always-on with "Block
@@ -306,6 +307,15 @@ same from the same numbers; counts and sizes only, the tool not counted, its
 floor 0 until the lab run sets it with "Now"'s, and the A40's paired battery measurement is that lab run's. It is posted
 only after the question was answered "No" with it left on, never under the profile; a tap opens "Now" behind the lock;
 dismissed, it comes back at the next start.
+
+**What shows of the sensor log outside the app** (from 0.3.0; ADR 0060, decision 3, amended 2026-12-25), each after a yes of its own and neither
+saying anything of a phone call. For five minutes after an unlock the summary first says up to how long the microphone and the cameras were in
+use while the screen was off since the unlock before, in steps, over the traffic's sentence or, without usage access, alone. The log works it out
+once, as SystemUI tells of the unlock (`ACTION_USER_PRESENT`) or, with no lock, as the screen comes on, and only then asks for the summary's
+reading (`SensorWatch`), so that the line neither comes a minute late nor changes while it stands: Android's notification history keeps each
+change of a text with its time. And a notice of its own, on a channel that is there only while its switch is on, gives the number of uses since
+"Now" last showed them; where Android does not show it, by the switch for all of Datapavan's notifications or by the channel's, nothing is posted,
+the number goes on, and the checklist says so with the way to Android's page. Turning "Keep nothing on this phone" on takes both yeses away.
 
 **Two Quick Settings tiles,** "Datapavan" and "Pause blocking" (ADR 0046 (c); ADR 0053 decision 6 (c): one tile has one
 tap, and the pause's point is one tap), in the network process, exported with `BIND_QUICK_SETTINGS_TILE`, accepting

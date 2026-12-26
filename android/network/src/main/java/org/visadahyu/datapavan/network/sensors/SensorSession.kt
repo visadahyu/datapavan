@@ -120,7 +120,7 @@ data class UseDay(
 )
 
 /**
- * The microphone's and the cameras' use while the screen was off, for the summary's line (ADR 0060, decision 3): from
+ * The microphone's and the cameras' use while the screen was off to the minute, for "Now" within the last fifty minutes (ADR 0060, decision 3): from
  * the screen's last going off to its coming on, [until] null while it is off. Each length is the time at least one
  * recording, or one camera, was in use, two at once counted once; a call's minutes are apart until its early end
  * ([PhoneCall]).
@@ -139,9 +139,38 @@ data class ScreenOffUse(
      * heard (amended 2026-12-22).
      */
     val silencedMs: Long = 0,
-    /** The recordings, silenced ones too, and cameras in use in it with no call up, each once: the opt-in notice's count. */
+    /** The recordings, silenced ones too, and cameras in use in it with no call up, each once: the lab's to check, and shown nowhere. */
     val events: Int = 0,
 )
+
+/**
+ * What shows outside the app of the microphone's and the cameras' use while the screen was off, since the phone was unlocked before
+ * (ADR 0060, decision 3, amended 2026-12-25): in minutes, by steps, rounded up, and never above [minutes]. Worked out once, at the unlock.
+ * **It is of the uses alone that no phone call began or cut,** each with its whole time, a call's within it too ([SensorLog.unlocked]).
+ */
+data class ScreenOffLine(
+    /** When the phone was unlocked, by the time since the phone started. */
+    val at: Long,
+    /** How long the screen was off. */
+    val minutes: Int,
+    /** With sound, by one recording or several at once; and by the cameras. */
+    val microphone: Int = 0,
+    val camera: Int = 0,
+    /** With recordings that Android gave silence only: in "Now" alone. */
+    val silent: Int = 0,
+) {
+    /** Whether there is anything to say outside the app. */
+    val tells: Boolean get() = microphone > 0 || camera > 0
+
+    companion object {
+        fun of(at: Long, offMs: Long, microphoneMs: Long, cameraMs: Long, silentMs: Long): ScreenOffLine {
+            // As the sentence of the traffic beside it counts them: whole ones, and of less than one, one.
+            val minutes = (offMs / 60_000).toInt().coerceAtLeast(1)
+            fun step(ms: Long) = minOf(SensorHistory.coarse(ms), minutes)
+            return ScreenOffLine(at, minutes, step(microphoneMs), step(cameraMs), step(silentMs))
+        }
+    }
+}
 
 /**
  * The sessions under the phone's own call mode on one local day (days since 1970), for the screens, in memory alone: how many
@@ -235,8 +264,14 @@ data class SensorSnapshot(
     val seesCameras: Boolean = true,
     /** The kinds of which a use whose end is not told may have gone before its day was over ([HeldUse.goes]). */
     val went: Set<SensorKind> = emptySet(),
-    /** How many times a call's hour ended before it was taken: once there are more, it holds what is to be told no more ([SensorWatch.forgotten]). */
+    /** How many times a call's hour, or that of what is told to the minute, ended before it was taken: once there are more, it holds what is to be told no more ([SensorWatch.forgotten]). */
     val forgotten: Int = 0,
+    /** What was told of the time with the screen off at the last unlock; and whether [screenOff] is that time and may be told to the minute, in its place. */
+    val line: ScreenOffLine? = null,
+    val exact: Boolean = false,
+    /** The uses counted for the notice since the log began or was cleared, and how many of them "Now" had shown before. */
+    val events: Int = 0,
+    val seen: Int = 0,
 ) {
     enum class InUse { NO, SILENCED, YES }
 

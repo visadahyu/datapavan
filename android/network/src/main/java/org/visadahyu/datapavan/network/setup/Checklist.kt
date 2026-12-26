@@ -39,6 +39,9 @@ object Checklist {
         PLAIN,
     }
 
+    /** Whether Android shows a notification: the leave or the switch for all of Advanced's, or this one's own channel, can be off. */
+    enum class Reach { SHOWS, NOT_ALLOWED, CHANNEL_OFF }
+
     /** The phone's battery manager's hold on Advanced, each read without a permission. */
     data class Battery(
         /** `isIgnoringBatteryOptimizations`: the app is in Android's "not optimised" list. */
@@ -93,6 +96,11 @@ object Checklist {
          * where it does not, false while there is nothing to do yet, true once the user is told of it.
          */
         val losesDescriptors: Boolean? = null,
+        /** Whether the user said yes to the summary's line on the microphone and the cameras (ADR 0060, decision 3). */
+        val sensors: Boolean = false,
+        /** Whether the user turned on the notice of their uses, and whether Android shows it. */
+        val events: Boolean = false,
+        val eventsReach: Reach = Reach.SHOWS,
     )
 
     data class Item(val kind: Kind, val state: State)
@@ -102,7 +110,7 @@ object Checklist {
         facts.losesDescriptors?.let { add(Item(Kind.OWNERS, if (it) State.ATTENTION else State.INFO)) }
         if (!facts.profile && !facts.retentionAsked) add(Item(Kind.RETENTION, State.ATTENTION))
         add(Item(Kind.NOTIFICATIONS, if (facts.notificationsAllowed) State.OK else State.ATTENTION))
-        // The summary's own switch; under the profile it is off and greyed.
+        // The summary's own switch, and under it that of its line on the sensors; under the profile each is off and greyed. None is recommended.
         add(Item(Kind.SUMMARY, State.INFO))
         facts.localNetwork?.let { add(Item(Kind.LOCAL_NETWORK, if (it) State.OK else State.ATTENTION)) }
         add(Item(Kind.PRIVATE_DNS, privateDns(facts)))
@@ -183,6 +191,14 @@ object Checklist {
         facts.alwaysOn && facts.lockdown == true -> R.string.setup_always_on_set
         facts.alwaysOn -> R.string.setup_always_on_no_block
         else -> R.string.setup_always_on_off
+    }
+
+    /** What stands under the notice's switch while the notice cannot show, with the way to Android's page for it; null where it can. */
+    fun eventsWords(facts: Facts): Int? = when {
+        facts.profile -> R.string.setup_events_profile
+        !facts.events || facts.eventsReach == Reach.SHOWS -> null
+        facts.eventsReach == Reach.NOT_ALLOWED -> R.string.setup_events_needs_notifications
+        else -> R.string.setup_events_channel_off
     }
 
     /** `UsageStatsManager.STANDBY_BUCKET_RESTRICTED`. */

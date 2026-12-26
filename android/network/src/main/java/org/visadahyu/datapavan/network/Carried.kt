@@ -16,6 +16,7 @@ import android.util.Log
 import java.nio.ByteBuffer
 import kotlin.math.ln
 import kotlin.random.Random
+import org.visadahyu.datapavan.network.summary.EventsNotice
 import org.visadahyu.datapavan.network.summary.SummaryNotice
 
 /**
@@ -210,6 +211,7 @@ class CarriedJob : JobService() {
         Log.i("DatapavanCarried", "The tunnel is off and nothing said so")
         Notices.show(this, Notices.Kind.STOPPED, true, quiet = true)
         SummaryNotice.cancel(this)
+        EventsNotice.cancel(this)
         val binding = object : ServiceConnection {
             override fun onServiceConnected(name: ComponentName?, service: IBinder?) = Unit
             override fun onServiceDisconnected(name: ComponentName?) = Unit

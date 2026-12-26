@@ -25,6 +25,10 @@
 - Amended on 2026-12-25, with the build of the sealed history: the day's one record says of each app whether it was an
   accessibility service, the assistant or the keyboard, and no other reason; and what a day's list of apps can tell beside the
   connection log (decisions 3, 7 and 8; the section "Amended on 2026-12-25", which the maintainer reads before it is merged).
+- Amended by the maintainer on 2026-12-25, before BH2's third unit, after its design's audit: what shows outside the app says
+  nothing of a phone call. The summary's line leaves out each use that a call began or cut and counts every other whole, by steps,
+  since the last unlock, and is a choice of its own, off until turned on; the notice counts such a use hours later (decisions 1, 3
+  and 8; «بله، شکل تازه», "yes, the new form"; the section "Amended by the maintainer on 2026-12-25: what shows outside the app").
 - Amended on 2026-12-26, with the screens as built: what "Now" holds of the log, on the maintainer's «بله، با تکمیل ها» ("yes, with
   the additions") and «بله، ممکن است» ("yes, may") of 2026-12-23 to the design of BH2's screens (decision 3).
 - The release's number: what this record calls 0.2.2 is **0.3.0** since 2026-12-23 (the maintainer); 0.2.2 is now a small
@@ -169,7 +173,8 @@ first unit], so a recorder could pass hours off as "during a call". So the call 
 - **for the history, the careful one:** the next normal mode. Until then no time is written. Under a phone's own mode a session
   counts in the day's counts; while the mode is one any app can set, it keeps its day, its candidates and its minutes, said as
   "may have been during a call" (decision 3);
-- **for the screen-off minutes and the notice, the early one:** the first sign that the call is over: the mode goes from a phone's
+- **for the minutes with the screen off that "Now" tells within the hour, the early one** (until 2026-12-25 also for the
+  summary's and the notice, which go by a use's edges since; decision 3): the first sign that the call is over: the mode goes from a phone's
   to any app's after the call's first seconds (within them it is how the A56 shows a carrier's call), or the recording the call
   itself opened has ended and none of its kind began within seconds. On the A56 that recording ended 1.8 and 1.7 s before the
   mode was normal [lab: BH2's spike, two carrier calls].
@@ -252,16 +257,47 @@ Google's services may connect as the phone calls or is called; and an app in a d
 show it by its connections (decision 8 has what was seen, and the second). No time is taken off the connection log's rows for
 this, since that would hide traffic.
 
-**Outside the app, two surfaces only, and both opt-in or silent:**
-- **The summary's count line** (ADR 0046's summary, on by default for users without the profile, asked at
-  onboarding): with its "While the screen was off" form, the minutes the microphone and the cameras were in use while the screen was off, with the minutes
-  during a call given apart, for example "The microphone was in use for 4 min while the screen was off, and 12 min
-  during calls." Time in which Android gave a recording silence is not in the minutes, since nothing was heard; the session
-  stays in "Now" and the history with its silence said, and still feeds the opt-in notice below (amended 2026-12-22). Calls are counted apart, never left out: leaving them out would hide call recording, the classic
-  stalkerware feature. No app is named. The line never reaches the widget or the tile, which show traffic's counts
-  only (ADR 0046, decision 2 (b) and (c)).
-- **The opt-in notice** (ADR 0046's flag notice, off by default): one more input, a recording or a camera session
-  while the screen was off and no call was up. Its text stays a count: "1 event to look at."
+**Outside the app, two surfaces only, silent, and each a choice of its own, off until turned on** (this part as amended on
+2026-12-25; the text of 2026-12-15 had the minutes during calls apart in the summary, on wherever the summary was):
+
+**Neither says anything of a phone call.** Android's notification history, where the user turned it on, keeps each notification's
+text with its time for 24 hours, on a page that anyone with the open phone can read, and an app that reads notifications gets it at
+once; so a call's minutes there would be a line of a call log. What the two may say is what "Now" still says an hour after a call:
+- **a use whose two edges are its own,** or that still runs from such a beginning, counts whole, the time of a call within it too. A
+  call's time counts as what the use had just before it, with sound or with silence, and so does the time at the unlock in which a call
+  may still make an edge its own. Were a call's minutes or its silence taken off, what is missing beside the use's card would tell how
+  long the call was;
+- **a use with an edge that is a call's** is not in the line at all, and in the number only hours later, below.
+
+- **The summary's line** (ADR 0046's summary): up to how long the microphone and the cameras were in use while the screen was off, for
+  example "While the screen was off (8 h 5 min), the microphone was in use for up to 8 h. A use that a phone call started or ended is not
+  counted here. For one hour after a call, "Now" can show it." The second and third sentences are always there, call or not. It is of all
+  the time the screen was off since the phone was last unlocked, whose length it always gives, so that an alarm that lights the screen
+  does not take the night away; in steps (1, 5, 15, 30 and 60 minutes, then whole hours, rounded up), never above that length; two uses
+  at once count once; time in which Android gave silence is not in it, since nothing was heard. It is worked out once, at the unlock, or
+  as the screen comes on where there is no lock, and stands unchanged for five minutes, over the traffic's sentence, or alone where usage
+  access is missing, which it does not need. Nothing to tell is no line, never "not in use". No app is named. It never reaches the widget
+  or the tile, which show traffic's counts only (ADR 0046, decision 2 (b) and (c)).
+  - **It is a yes of its own, for everybody,** at onboarding beside the summary's question and on the set-up checklist, never chosen
+    beforehand. Before the switch stands who else can read it, and that who put an app on the phone may be one of them and do more on
+    seeing that it was told, with where to turn first: telling of surveillance can make an abuser go further, and almost nobody thinks of that (Gallardo and
+    others, SOUPS 2022, sections 2 and 4.2).
+- **The opt-in notice** (ADR 0046's flag notice): one more input, the uses while the screen was off. Its text stays a count, "1 event to
+  look at. Tap to see it.", of the uses since "Now" last showed them.
+  - It comes at the unlock where the number has grown, and never as a call or a message lights the screen; it goes once "Now" showed them.
+    Swiped off, it stays away until the number grows. On a phone with no lock the screen's coming on is the unlock, whatever lights it, a ring
+    too: were the two held back there while a phone rings, their lack at that one moment would tell of the ring.
+  - A use counts once, its pieces as one, though Android gave it silence. One begun with the screen on counts once it ran on for ten
+    seconds with it off, for the line too: so neither a camera closed as the phone is locked counts, nor one that opens as the screen comes on.
+    The microphone and a camera at one time, counted at one unlock, are one.
+  - **A use that a call began or cut** counts hours later, by the log's steps of six hours, so that the number tells the call no closer than the
+    use's card does: over, at the step after its own end; running, at the step after the call's next one; cut, at the step after the first unlock
+    that passed it over. One with both its edges in calls never counts. By the call's next step alone, one that ended just after a step and was
+    not counted at it would tell the call to minutes.
+
+"Now" tells a time with the screen off that began within the last fifty minutes to the minute, a call's apart, where it was the only one since the last
+unlock; any other by the summary's sentences, the same whether a call was in it or not, with Android's silence in one of its own, in steps.
+It says how many uses are new since the last look.
 
 Both can be read and dismissed by any app that holds notification access, as stalkerware often does
 (`NotificationListenerService.cancelNotification`) [doc]. They are a convenience, never a guarantee; "Now" holds the
@@ -463,8 +499,8 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
   user's retention and behind Advanced's lock, and nothing of it under the profile (ADR 0047, decision 6): the history
   shows when the user talked through WhatsApp, IMO or the like, which the text of 2026-12-15 meant to avoid, and the
   maintainer accepted it; such a call with the screen off counts in the minutes while the screen was off and can raise
-  the opt-in notice; a recording by any app during the phone's own call counts among that call's minutes, as before
-  (the summary gives them apart, never left out); the phone's call is told from its mode, so a maker whose phone call
+  the opt-in notice; a recording by any app during the phone's own call counts among that call's minutes in "Now" for an hour and in
+  the day's record, and, since 2026-12-25, not outside the app; the phone's call is told from its mode, so a maker whose phone call
   reports none of the phone's call modes would have its calls kept with their times (none measured did); its bearer
   (Wi-Fi Calling or VoLTE) is not told apart, and a call over the circuit-switched network is not yet measured; before
   Android 12 its end is read only at each session's change. "Now" keeps every session's candidates live, and the grant
@@ -509,6 +545,19 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
   piece lies within another app's run of pieces and within a call has its name in "Now" alone. (Added 2026-12-25:) a recording that
   began in a call and ends more than ten seconds after it, beside a recorder of the same audio source whose pieces each have an
   audio session of their own, can end the recorder's times with its own [a trial on the JVM: one of 540 made-up calls].
+- **What the line and the notice still tell of a call** (amended 2026-12-25). A recorder that a call ended for good stands in each line until
+  the call and in none after it, so where Android's notification history is on, or another app keeps what it read, the call lies between
+  two of these lines, and between two unlocks by the notice's number; no line for each unlock can avoid that. While a ring goes on it is not
+  known whether a call comes of it: what began since is left out then, also where nobody took the call.
+- **What leaving the calls out costs** (amended 2026-12-25). A recorder of calls, on a phone whose own call screen does not record, was the one
+  thing that "12 min during calls" could mean there; now "Now" alone tells it, for an hour, with the pages' lists for a day and the day's record. On
+  a phone whose call screen records, as the Galaxy A56's does, the old line did not tell the two apart.
+- **A recording that had silence before a phone call and sound in it** (added 2026-12-26) is told as silent for the call's time too, outside the app and an
+  hour later on its card, whose words leave a call open: any other word would tell how long the call was. "Now" has it as it was for the hour.
+- **Whoever knows the phone's code can take the line away** (amended 2026-12-25): by unlocking the phone first. The page holds 24 hours all the same.
+- **How often the notice comes is not measured** (added 2026-12-25). Five calls a day through a messenger with the screen off would bring it every
+  day, always explained; whether Android calls the screen off in a call at the ear is not measured, nor what face unlock opens before the
+  screen is on. The notices of a week on the A40 are counted before the release.
 - **What the three reasons tell** (amended 2026-12-25). That an app had an accessibility service on, or was the assistant or the
   keyboard, on a day kept, also where it no longer is: such as that someone used a screen reader or a password manager then. A use
   with its times says so already, and so does the app's name in the day's list. The keyboard is a candidate only while the screen
@@ -961,6 +1010,36 @@ and with it the names of apps that may have recorded.
 
 **Against the field.** As the amendment of 2026-12-23 says; not searched again. No frontier research is needed: it is a rule of writing.
 
+## Amended by the maintainer on 2026-12-25: what shows outside the app
+
+«بله، شکل تازه» ("yes, the new form"), to the design of BH2's third unit as it stood after its audit and a second look the same evening. Drafted with AI help.
+
+**Why.** The text of 2026-12-15 put the minutes during calls in a notification. A call of 12 minutes with the screen off, then the screen on
+at 14:32: "12 min during calls", kept by Android with 14:32 where its notification history is on, also once the call was taken out of the
+phone's own list. The log's promise is the opposite (decision 3). The first repair, the minutes without the calls', failed the audit: what is
+missing from a sum is told by the use's own card beside it, whose times a call leaves whole. So the line holds only what "Now" still shows
+an hour later. And a window that a call touched over an hour ago went whole as the screen came on: a phone called at 23:00 had no line for
+a recorder that ran from 02:00 to 03:00.
+
+**What changes,** in the text above and marked "2026-12-25": decision 1 (what the early end is for), decision 3 (what shows outside the app, and
+"Now"'s time with the screen off) and decision 8 (what stays, and what it costs). In the building three points came out sharper than the design
+had them, each held by a test: the step at which a use that a call touched counts, the call's time as what ran before it rather than as sound,
+and the ten seconds before the unlock. **Elsewhere,** the same day: ADR 0046, decisions 2 (a), 3, 4 and its checks; ADR 0025, decision 1; DESIGN
+§13.3; VPN.md; PRIVACY.md, its translations to follow by ADR 0030's process.
+
+**How it is checked.** On 300 random days a day with a call in it is told as the same day without it: the cards, the line, the number and when each
+comes. The line is held to a plain reading of a hundred others, and the number to a reader who has all of it. The emulators' run has a stage that
+reads both notifications after three recordings around a call: through it and just over a step, cut by it, and begun in it.
+
+**Not taken:** one sum with the calls in it, since on a phone whose call screen records it tells a call's length beside its time; a line of the last
+24 hours, which nobody could unlock away, but in which any messenger's call would stand every day, and a line that is always there is not read;
+and the line on wherever the summary is, since that question never spoke of it.
+
+**Against the field,** three searches on 2026-12-25, results alone: Android's green dot and Privacy dashboard, Apple's orange dot and App Privacy
+Report name the app, to whoever looks at the moment or opens the page; nothing was found that tells afterwards of a use while the screen was off.
+**No frontier research is needed:** these are rules of counting. What stays open are measurements: a carrier's call with a headset change and on other
+makers' phones, face unlock, and how often the notice comes in a week.
+
 ## Consequences
 
 - **Advanced and Basic gain one permission each** (not Basic on Play), which does nothing until the user grants it over
@@ -996,4 +1075,6 @@ the same refs: `services/core/java/com/android/server/clipboard/ClipboardService
 ([docs/platform-gaps/README.md](../platform-gaps/README.md)), rows `appops-closed` and `indicators`. For the amendment of
 2026-12-21: BH2's spike record ([docs/spikes/2026-12-bh2-sensor-log.md](../spikes/2026-12-bh2-sensor-log.md)), and Google's
 issue tracker, 250529027, as the platform gaps' G9 cites it
-([docs/platform-gaps/M4-PREREGISTRATION.md](../platform-gaps/M4-PREREGISTRATION.md)).
+([docs/platform-gaps/M4-PREREGISTRATION.md](../platform-gaps/M4-PREREGISTRATION.md)). For the amendment of 2026-12-25 on what shows
+outside the app: Gallardo and others, "Detecting iPhone Security Compromise in Simulated Stalking Scenarios", SOUPS 2022 (18
+interviews in the US with made-up cases, on iPhones, no victims).

@@ -17,6 +17,8 @@
 - Amended on 2026-12-25 with DESIGN §13.3's BH7: decision 2 (d), a connection that an app kept open while it was not in use,
   and decision 5, what of such connections is missed. Where it is kept, what is kept of a night, and that the server's part
   is told without a number: by the maintainer on 2026-12-23.
+- Amended by the maintainer on 2026-12-25, by ADR 0060's amendment of that day on what shows outside the app: decision 2 (a)'s line from the
+  sensor log, decision 3's table, decision 4's notice, and checks 2 and 6.
 - Amended on 2026-12-26 with DESIGN §13.3's BH4: decision 2 (d), what went outside the tunnel, as Android counted it, with its
   readings among the update rates, and decision 5, what of it is not told. In three parts, the third hidden until it has held on a
   phone, and the second as one sum that names no app: by the maintainer on 2026-12-22 and 2026-12-23.
@@ -164,10 +166,12 @@ channel of its own: low importance, silent, no badge, updated without alerting a
   app sent before the first unlock, it says nothing (the maintainer, 2026-12-23; amended on 2026-12-24). Where apps did send, and more than the
   floor was sent with no app's name too, the line says that amount after theirs (the maintainer, 2026-12-24). The tile and "Now"
   say the same, by one rule.
-- With the "While the screen was off" form, one more line from the sensor log ([ADR
-  0060](0060-sensor-log-and-the-usb-grant.md), decision 3): the minutes the microphone and the cameras were in use while
-  the screen was off, with the minutes during calls apart, for example "The microphone was in use for 4 min while the
-  screen was off, and 12 min during calls." No app is named; the line never reaches the widget or the tile.
+- For five minutes after the phone was unlocked, a line from the sensor log ([ADR
+  0060](0060-sensor-log-and-the-usb-grant.md), decision 3, amended 2026-12-25), only after a yes of its own: up to how long the microphone and
+  the cameras were in use while the screen was off since the unlock before, in steps, for example "While the screen was off (8 h 5 min), the
+  microphone was in use for up to 8 h. A use that a phone call started or ended is not counted here. For one hour after a call, "Now" can show
+  it." It stands over the traffic's sentence, or alone where that is not known, as without usage access; no app is named; it never reaches the
+  widget or the tile.
 
 Its window starts at 10 minutes, and the lab run of decision 4 sets it. It counts the apps "in the background" that
 sent more than a floor set by the lab run (a messenger's keep-alive is not news). A tap opens the "Now" view, behind
@@ -267,9 +271,9 @@ by:
 
 | Surface | Who can see it | What it may show |
 |---|---|---|
-| Summary notification | Anyone who unlocks the phone, notification listeners, the notification history | Counts and sizes only, and the minutes the microphone and cameras were in use while the screen was off, during calls apart (ADR 0060). Hidden on the lock screen (`VISIBILITY_SECRET`), local only (not sent to a smartwatch) |
+| Summary notification | Anyone who unlocks the phone, notification listeners, the notification history | Counts and sizes only, and, after a yes of its own, up to how long the microphone and cameras were in use while the screen was off, in steps and with nothing of a phone call (ADR 0060). Hidden on the lock screen (`VISIBILITY_SECRET`), local only (not sent to a smartwatch) |
 | Widget | Anyone at the home screen, the launcher | Counts, sizes and the network part's state |
-| Flag notice (opt-in) | As the summary | A count of new flags and of sensor sessions while the screen was off with no call up (ADR 0060) only. Hidden on the lock screen, local only |
+| Flag notice (opt-in) | As the summary | A count of new flags and of uses of the microphone and cameras while the screen was off, with nothing of a phone call (ADR 0060) only. Hidden on the lock screen, local only |
 | Tile | Anyone who pulls down Quick Settings, locked or not | The network part's state; counts only while unlocked |
 | "Now" and the history | Whoever unlocks the phone and passes Advanced's own lock, if set | Apps, destinations, sizes, times and flags; blocked from screenshots |
 
@@ -402,7 +406,10 @@ it or to remove what they need.
 notification on a channel of its own: a count only, with no app and no destination named, for example "1 event to
 look at. Tap to see it." It follows the summary's rules (hidden on the lock screen, local only, no colour, no
 badge), opens "Now" behind Advanced's own lock, and never exists under the inspection profile. Its one other input is
-a recording or a camera session while the screen was off and no call was up (ADR 0060); nothing else feeds it. The words avoid
+the uses of the microphone and the cameras while the screen was off, each once, and one that a phone call began or cut only hours later (ADR
+0060, decision 3, amended 2026-12-25); nothing else feeds it. It comes as the phone is unlocked and goes once "Now" showed what it counts; its
+channel is there only while it is on. Built first with that input alone, "Microphone and camera events" by its channel's name: whether the flags
+join it, or get a switch and a channel of their own, is decided with them, since who agreed to the one has not agreed to the other. The words avoid
 "unusual", which ADR 0025's list rules out.
 
 **What this changes in ADR 0025.** Decision 1 is amended for Advanced's live surfaces, and only so far as this:
@@ -410,8 +417,8 @@ a recording or a camera session while the screen was off and no call was up (ADR
   summary notification and the widget;
 - a count of new flags, with no app or destination named, may appear in the flag notice, once the user turned it
   on;
-- and, by ADR 0060, the sensor log's minutes while the screen was off (calls apart) in the summary, and its count of
-  sessions while the screen was off with no call up in the flag notice.
+- and, by ADR 0060, up to how long the microphone and the cameras were in use while the screen was off, in the summary, and a count of their
+  uses in the flag notice, each once the user turned it on, and neither saying anything of a phone call.
 
 Nothing about one app becomes a notification, a badge, a colour, a score or a rank, and decision 4's words hold
 everywhere.
@@ -487,14 +494,15 @@ On the emulators with Android 10, 11, 15 and 17, by script, with debug builds' s
    app on screen is "in use"; a foreground service is "with its notification".
 2. The summary shows the right count and size; it shows nothing on the lock screen; it is marked local only; it does
    not exist before onboarding has asked, nor under the inspection profile, and is gone with `POST_NOTIFICATIONS`
-   denied. The flag notice does not exist until the user turns it on, never under the inspection profile, and
-   carries only a count.
+   denied. The flag notice does not exist until the user turns it on, its channel neither, never under the inspection profile, and
+   carries only a count. The sensor log's line is not in the summary without its own yes; with it, a recording through a phone call is told as
+   without the call, and one that the call began or cut in neither (`lab/sensor-log/run.sh`, the stage `outside`).
 3. The tile shows counts only while unlocked; for 0.2.1, the widget shows the summary's numbers.
 4. Nothing outside the app names an app or a destination: the text of every notification, widget and tile is read
    over adb (`dumpsys notification`, the widget's views) and checked against every package and destination of the run.
 5. Chained apps' destinations do not appear in "Now" while the switch is off.
-6. Without usage access, and before the first unlock after a restart, flows show without a state and the summary is
-   off.
+6. Without usage access, and before the first unlock after a restart, flows show without a state and the summary says nothing of the traffic:
+   it is off, but for the sensor log's line where the user turned that on, which needs no usage access (amended 2026-12-25).
 7. The minimal baseline: off by default; with it on and retention "none", flags appear after the learning days;
    its file holds at most eleven numbers per app (ADR 0061) and no destination or time; it cannot be read while the phone is locked; it is
    gone after the log's wipe, after an app's removal (that app's number), and when the inspection profile is turned

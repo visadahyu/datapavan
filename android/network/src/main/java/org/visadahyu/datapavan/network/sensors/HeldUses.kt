@@ -33,6 +33,7 @@ internal class HeldUses {
     /** [use] is over, and goes on in no other. */
     fun add(use: HeldUse, now: Long) {
         use.settle()
+        use.ended()
         if (use.noTime) return putBeside(use, now)
         over.add(over.indexOfLast { it.number < use.number } + 1, use)
         if (over.size > SensorLog.MAX_SESSIONS) drop(now)
@@ -84,6 +85,9 @@ internal class HeldUses {
 
     /** Answers came: what is whole needs no question any more. */
     fun settle() = over.forEach { it.settle() }
+
+    /** Those that stand by themselves, for the count at an unlock. */
+    fun held(): List<HeldUse> = over
 
     /** The questions its uses still wait for. */
     fun asked(): List<Asked> = over.flatMap { it.asked() }

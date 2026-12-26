@@ -32,6 +32,22 @@ class SetupProgressTest {
         assertEquals(SummaryChoice.UNASKED, SetupProgress.decode("seen=what\nsummary=maybe\n".toByteArray()).summary)
     }
 
+    /** The two yeses on the sensors are off in every file that does not say so, one of before them among these, and the profile keeps neither. */
+    @Test
+    fun a_yes_on_the_sensors_is_never_taken_for_given() {
+        for (text in listOf("seen=start\nsummary=on\n", "seen=start\nsummary=on\nsensors=\nevents=yes\n", "summary=on\nsensors=off\n")) {
+            assertEquals(text, false to false, SetupProgress.decode(text.toByteArray()).let { it.sensors to it.events })
+        }
+        assertEquals(false to false, SetupProgress.NEW.let { it.sensors to it.events })
+        for ((sensors, events) in listOf(true to false, false to true, true to true)) {
+            val some = SetupProgress(setOf(SetupStep.START), SummaryChoice.ON, sensors = sensors, events = events)
+            assertEquals(some, SetupProgress.decode(SetupProgress.encode(some)))
+            assertEquals(SetupProgress(setOf(SetupStep.START), SummaryChoice.ON), some.underProfile())
+        }
+        val both = SetupProgress(setOf(SetupStep.START), SummaryChoice.ON, sensors = true, events = true)
+        assertEquals("seen=start\nsummary=on\nsensors=on\nevents=on\n", SetupProgress.encode(both).toString(Charsets.US_ASCII))
+    }
+
     /** A replay of "Set up again" round-trips apart from the steps passed, and a file without one has none. */
     @Test
     fun a_replay_is_kept_apart_from_the_steps_passed() {

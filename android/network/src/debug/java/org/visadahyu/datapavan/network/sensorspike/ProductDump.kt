@@ -30,6 +30,8 @@ internal object ProductDump {
             "sensor-calls day=${it?.day ?: "-"} recordings=${it?.recordings ?: 0} microphone_ms=${it?.microphoneMs ?: 0} " +
                 "cameras=${it?.cameras ?: 0} camera_ms=${it?.cameraMs ?: 0}"
         },
+        // What it says outside the app since the last unlock (criterion 7's stage `outside`), for a reader of a run that failed.
+        log.line.let { "sensor-outside minutes=${it?.minutes ?: "-"} microphone=${it?.microphone ?: 0} camera=${it?.camera ?: 0} silent=${it?.silent ?: 0} events=${log.events} seen=${log.seen}" },
         "sensor-now taken=${log.taken} since=${log.since} held_ms=${log.heldMs} microphone=${log.microphone} cameras=${log.cameras} dropped=${log.dropped.values.sum()}",
     ) + log.uses.map { use(it, name) } + log.beside.map { "sensor-beside kind=${kind(it.kind)} candidates=${candidates(it.inferred, name)}" }
 

@@ -68,6 +68,8 @@ import org.visadahyu.datapavan.network.proxy.LoggedApps
 import org.visadahyu.datapavan.network.proxy.ProxyChoice
 import org.visadahyu.datapavan.network.sensors.SensorKind
 import org.visadahyu.datapavan.network.sensors.SensorWatch
+import org.visadahyu.datapavan.network.summary.EventsNotice
+import org.visadahyu.datapavan.setup.Setup
 
 /**
  * The network part's view "Now" and each app's history (ADR 0046, decision 2 (d)), in the network process, opened by a
@@ -208,7 +210,7 @@ class NowActivity : ComponentActivity() {
     )
 
     /** The sensor log's section and its two pages (BH2), with the page that is open and the day it shows. */
-    private val sensors = SensorsHeld(SensorActions(onOpen = ::openSensors, onApp = ::openHistoryOf, onPress = ::pressed))
+    private val sensors = SensorsHeld(SensorActions(onOpen = ::openSensors, onApp = ::openHistoryOf, onPress = ::pressed, onSeen = ::sawSensors))
 
     /** What the phone says of the apps in their lists; worker only. */
     private val sensorFacts by lazy { SensorFacts(this) }
@@ -435,15 +437,23 @@ class NowActivity : ComponentActivity() {
         if (sensors.wants(changes, System.currentTimeMillis())) {
             val records = sensors.view.day?.records
             val only = sensors.view.asked?.only.orEmpty()
+            val noticeOn = withContext(worker) { Setup.read(this@NowActivity).events }
             val (now, phone, profile) = withContext(worker) {
                 val now = if (changes == null) null else watch?.snapshot()
                 Triple(now, sensorFacts.of(now?.let(SensorUses::apps).orEmpty() + records?.let(SensorUses::apps).orEmpty() + only), Profile.on(this@NowActivity))
             }
-            sensors.took(clears, changes.takeIf { now != null }, now, phone, profile)
+            sensors.took(clears, changes.takeIf { now != null }, now, phone, profile, noticeOn)
             // A page left open over midnight: the days kept are others.
             if (sensors.view.asked != null) sensors.days(sensorDays())
         }
         sensors.missingDay()?.let(::showSensorDay)
+    }
+
+    /** The section stood on the screen with [events] uses counted: the notice of them goes, unless there are more by now. */
+    private fun sawSensors(events: Int) {
+        val watch = SensorWatch.current ?: return
+        watch.looked(events)
+        EventsNotice.current?.looked(watch)
     }
 
     /** A paused view keeps its copy, and so does one beneath a history; but not what a phone call touched, once that is an hour past. */

@@ -21,12 +21,15 @@ import org.visadahyu.datapavan.network.sensors.Edge
 import org.visadahyu.datapavan.network.sensors.HeldUse
 import org.visadahyu.datapavan.network.sensors.Inferred
 import org.visadahyu.datapavan.network.sensors.Reason
+import org.visadahyu.datapavan.network.sensors.ScreenOffLine
 import org.visadahyu.datapavan.network.sensors.ScreenOffUse
 import org.visadahyu.datapavan.network.sensors.SeenBeside
 import org.visadahyu.datapavan.network.sensors.SeenUse
 import org.visadahyu.datapavan.network.sensors.SensorKind
 import org.visadahyu.datapavan.network.sensors.SensorSnapshot
 import org.visadahyu.datapavan.network.sensors.SensorUse.Silence
+import org.visadahyu.datapavan.network.summary.EventsNotice
+import org.visadahyu.datapavan.network.summary.SensorLine
 
 /**
  * The section in "Now" and the pages "Microphone" and "Cameras" as they read, in English, from what the log gives: every row of
@@ -70,7 +73,7 @@ class SensorPageTest {
     private fun log(
         vararg uses: SeenUse, beside: List<SeenBeside> = emptyList(), held: Long = 20 * hour, inUse: SensorSnapshot.InUse = SensorSnapshot.InUse.NO,
         off: ScreenOffUse? = null, dropped: Map<SensorKind, Int> = emptyMap(), sees: Boolean = true,
-    ) = SensorSnapshot(now, now - held, held, inUse, SensorSnapshot.InUse.NO, uses.toList(), beside, dropped, off, null, sees, sees)
+    ) = SensorSnapshot(now, now - held, held, inUse, SensorSnapshot.InUse.NO, uses.toList(), beside, dropped, off, null, sees, sees, exact = off != null)
 
     private fun view(log: SensorSnapshot?, sdk: Int = 34, profile: Boolean = false, running: Boolean = true) = SensorsView(log, running, phone, profile, sdk)
 
@@ -272,7 +275,7 @@ class SensorPageTest {
         val start = side("2026-12-23T08:00:00")
         assertEquals("Android gave the app silence all that time, so this recording has no sound, unless it has some from a phone call.", line(use(start, end, silence = Silence.THROUGHOUT, silencedMs = 10 * minute)))
         assertTrue("the same words on a day kept, which cannot tell more", line(use(start, end, silence = Silence.THROUGHOUT)) in kept(keptView(listOf(session("2026-12-22T10:00:00", "2026-12-22T10:20:00", silence = Silence.THROUGHOUT)))))
-        assertEquals("Android gave the app silence for 3 min of that time.", line(use(start, end, silence = Silence.PARTLY, silencedMs = 3 * minute)))
+        assertEquals("Android gave the app silence for 3 min of that time, unless a phone call changed that.", line(use(start, end, silence = Silence.PARTLY, silencedMs = 3 * minute)))
         assertEquals("while it runs the number would count", "Android gave the app silence for part of that time.", line(use(start, null, running = true, silence = Silence.PARTLY, silencedMs = 3 * minute)))
         assertEquals("nor where the log does not say how long", "Android gave the app silence for part of that time.", line(use(start, end, silence = Silence.PARTLY, silencedMs = null)))
         assertEquals("This was during a phone call.", line(use(start, end, during = SeenUse.During.THROUGHOUT)))
@@ -367,6 +370,62 @@ class SensorPageTest {
             listOf("The screen was off for 20 min.", "During phone calls in that time: the microphone for 18 min.", "During phone calls in that time: a camera for 17 min."),
             lines(ScreenOffUse(0, 20 * minute, callMicrophoneMs = 18 * minute, callCameraMs = 17 * minute)),
         )
+    }
+
+    /**
+     * A time with the screen off that began over an hour ago is told as outside the app, by steps, with Android's silence in a sentence of its own;
+     * what the log still has of it to the minute, a call's apart, stands nowhere.
+     */
+    @Test
+    fun anOlderTimeWithTheScreenOffIsToldAsOutsideTheApp() {
+        val calls = "A use that a phone call started or ended is not counted here. For one hour after a call, \"Now\" can show it."
+        fun lines(line: ScreenOffLine?, exact: Boolean = false) =
+            sensorRows(view(log(off = ScreenOffUse(0, 20 * minute, callMicrophoneMs = 18 * minute)).copy(line = line, exact = exact)), null).lines.map(::english)
+        assertEquals(
+            listOf("While the screen was off (8 h 5 min), the microphone was in use for up to 8 h.", calls),
+            lines(ScreenOffLine(0, 485, microphone = 480)),
+        )
+        assertEquals(
+            listOf(
+                "While the screen was off (8 h 5 min), a camera was in use for up to 5 min.",
+                "Android kept the microphone silent for up to 1 h in that time. Silence that a phone call brought is not counted.", calls,
+            ),
+            lines(ScreenOffLine(0, 485, camera = 5, silent = 60)),
+        )
+        assertEquals(
+            "a notice can come with this alone",
+            listOf("The screen was off for 8 h 5 min.", "Android kept the microphone silent for up to 15 min in that time. Silence that a phone call brought is not counted.", calls),
+            lines(ScreenOffLine(0, 485, silent = 15)),
+        )
+        assertEquals("nothing in place of nothing", emptyList<String>(), lines(ScreenOffLine(0, 485)))
+        assertEquals("no unlock yet", emptyList<String>(), lines(null))
+        assertEquals("within the hour", listOf("The screen was off for 20 min.", "During phone calls in that time: the microphone for 18 min."), lines(ScreenOffLine(0, 20), exact = true))
+    }
+
+    /** The line outside the app, as it reads: always how long the screen was off, hours by themselves where they are whole, and the call in constant words. */
+    @Test
+    fun theLineOutsideTheAppAsItReads() {
+        fun read(minutes: Int, microphone: Int = 0, camera: Int = 0) = SensorLine.of(ScreenOffLine(0, minutes, microphone, camera))?.let(::english)
+        assertEquals("While the screen was off (8 h 5 min), the microphone was in use for up to 8 h.", read(485, microphone = 480))
+        assertEquals("While the screen was off (3 min), a camera was in use for up to 3 min.", read(3, camera = 3))
+        assertEquals("While the screen was off (2 h), the microphone was in use for up to 1 h and a camera for up to 30 min.", read(120, 60, 30))
+        assertNull(read(120))
+        assertEquals("A use that a phone call started or ended is not counted here. For one hour after a call, \"Now\" can show it.", english(SensorLine.calls))
+    }
+
+    /** The notice's number alone; and in "Now" how many of the uses are new since the last look, with the way to the notice where it is off. */
+    @Test
+    fun theNumberAsItReads() {
+        assertEquals(
+            listOf("1 event to look at. Tap to see it.", "2 events to look at. Tap to see them.", "99 events to look at. Tap to see them.", "More than 99 events to look at. Tap to see them."),
+            listOf(1, 2, 99, 100).map { english(EventsNotice.words(it)) },
+        )
+        fun lines(events: Int, seen: Int, offers: Boolean = false) = sensorRows(view(log().copy(events = events)).copy(seen = seen, offersNotice = offers), null).lines.map(::english)
+        assertEquals(listOf("1 new use while the screen was off, since you last looked here."), lines(events = 4, seen = 3))
+        assertEquals(listOf("3 new uses while the screen was off, since you last looked here."), lines(events = 3, seen = 0))
+        assertEquals(emptyList<String>(), lines(events = 3, seen = 3))
+        assertEquals(listOf("A quiet notification can tell you of new uses. You can turn it on in the set-up checklist."), lines(events = 3, seen = 3, offers = true))
+        assertEquals("for one app there is no number", emptyList<Say>(), sensorRows(view(log().copy(events = 3)), setOf(recorder)).lines)
     }
 
     /** Before the first reading nothing is said of the VPN: it is not known yet, and each return to the screen begins so. */

@@ -1,7 +1,9 @@
 package org.visadahyu.datapavan.network.summary
 
 import org.visadahyu.datapavan.network.activity.NowRows
+import org.visadahyu.datapavan.network.activity.Say
 import org.visadahyu.datapavan.network.activity.Snapshot
+import org.visadahyu.datapavan.network.sensors.ScreenOffLine
 
 /**
  * What ADR 0046 (a)'s summary says, from the engine's memory alone (W9, part 2), as a pure function the JVM tests hold:
@@ -30,6 +32,19 @@ object Summary {
     /** The line [now], Android being asked whose a flow is where [asks]; null where the apps' states are not known. */
     fun line(snapshot: Snapshot, now: Long, asks: Boolean): Line? =
         whileOff(snapshot, now, asks) ?: NowRows.senders(snapshot, Snapshot.TEN_MINUTES, asks)?.let(Line::TenMinutes)
+
+    /** A part of what the notification says. */
+    internal sealed interface Part {
+        data class Traffic(val line: Line) : Part
+        data class Sensors(val say: Say) : Part
+    }
+
+    /**
+     * What the notification says, in its order; nothing where it goes. **The sensors' sentence first,** where there is one, since folded the
+     * notification shows but the first; it stands alone where the traffic's is not known, as without usage access, which it does not need.
+     */
+    internal fun parts(traffic: Line?, sensors: ScreenOffLine?): List<Part> =
+        sensors?.let(SensorLine::of)?.let { listOf(Part.Sensors(it), Part.Sensors(SensorLine.calls)) }.orEmpty() + listOfNotNull(traffic?.let(Part::Traffic))
 
     /** The window while the screen was off, once it came on again and for [WHILE_OFF_SHOWN_MS] after. */
     private fun whileOff(snapshot: Snapshot, now: Long, asks: Boolean): Line.WhileOff? {

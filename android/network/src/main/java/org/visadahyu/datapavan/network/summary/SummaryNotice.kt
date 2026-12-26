@@ -1,12 +1,8 @@
 package org.visadahyu.datapavan.network.summary
 
 import android.Manifest
-import android.app.Notification
-import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.content.Context
-import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Handler
@@ -14,25 +10,28 @@ import android.os.Looper
 import android.text.format.Formatter
 import org.visadahyu.datapavan.network.Engine
 import org.visadahyu.datapavan.network.NetworkProcess
-import org.visadahyu.datapavan.network.NowActivity
 import org.visadahyu.datapavan.network.R
 import org.visadahyu.datapavan.network.activity.NowRows
 import org.visadahyu.datapavan.network.activity.Snapshot
 import org.visadahyu.datapavan.network.owner.Owners
+import org.visadahyu.datapavan.network.sensors.SensorWatch
 import org.visadahyu.datapavan.network.setup.Steps
 import org.visadahyu.datapavan.safety.Profile
 import org.visadahyu.datapavan.setup.Setup
 
 /**
- * ADR 0046 (a)'s summary notification (W9, part 2), posted by the running tunnel: on a channel of its own, low
- * importance, silent, no badge, hidden on the lock screen (`VISIBILITY_SECRET`), local only (`FLAG_LOCAL_ONLY`, which
- * Wear OS's bridge honours: not sent to a paired Wear OS watch), computed on the phone from the engine's memory alone,
+ * ADR 0046 (a)'s summary notification (W9, part 2), posted by the running tunnel: on a channel of its own, in the quiet
+ * form that its kind has ([QuietNotice]), computed on the phone from the engine's memory alone,
  * never naming an app or a destination, and kept nowhere by Datapavan (Android's notification history, where the user
  * turned it on, keeps it 24 hours, as it keeps every notification). Only after onboarding's
  * question was answered "No" with the summary on, never under ADR 0047's profile, and only where Android lets
  * notifications show ([Steps.summaryShown]) and the apps' states are known ([Summary.line]). A tap opens "Now", behind Advanced's own lock. Read again each minute
  * while the screen is on and at each screen-on, not while it is off, when no one sees it. The user may dismiss it; it
  * then comes back only when the network part starts again (decision 2 (a)).
+ *
+ * **For five minutes after an unlock it also says for how long the microphone and the cameras were in use** while the screen was off, where the
+ * user said yes to that ([Steps.sensorsShown]; ADR 0060, decision 3), with the traffic's sentence or alone. The log works that out once and then
+ * asks for a reading here ([SensorWatch]); it stands unchanged until it goes, since Android's history keeps each change of the text with its time.
  */
 internal class SummaryNotice(service: Context) {
     /** The application's context only, which lives as long as the process: [current] keeps this while the tunnel runs. */
@@ -71,7 +70,8 @@ internal class SummaryNotice(service: Context) {
 
     private fun update() {
         val manager = context.getSystemService(NotificationManager::class.java) ?: return
-        if (!Steps.summaryShown(Setup.read(context), Profile.value(context), allowed(context))) {
+        val (progress, profile, allowed) = Triple(Setup.read(context), Profile.value(context), allowed(context))
+        if (!Steps.summaryShown(progress, profile, allowed)) {
             cancel(context)
             posted = false
             return
@@ -81,33 +81,21 @@ internal class SummaryNotice(service: Context) {
         if (dismissed || !NetworkProcess.screen.value.on) return
         val snapshot = Snapshot.parse(Engine.nativeActivity()) ?: return
         val line = Summary.line(snapshot, System.currentTimeMillis(), Owners.asks)
-        if (line == null) {
+        val sensors = SensorWatch.current?.line()?.takeIf { Steps.sensorsShown(progress, profile, allowed) }
+        val parts = Summary.parts(line, sensors)
+        if (parts.isEmpty()) {
             // The apps' states are not known, as without usage access (check 6): nothing is said, and what was said goes.
             cancel(context)
             posted = false
             return
         }
-        val text = words(context, line)
-        manager.createNotificationChannel(channel(context))
-        val open = PendingIntent.getActivity(
-            context,
-            ID,
-            NowActivity.intent(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val notice = Notification.Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_tile_datapavan)
-            .setContentText(text)
-            .setStyle(Notification.BigTextStyle().bigText(text))
-            .setVisibility(Notification.VISIBILITY_SECRET)
-            .setLocalOnly(true)
-            .setOnlyAlertOnce(true)
-            .setShowWhen(false)
-            .setNumber(0)
-            .setCategory(Notification.CATEGORY_STATUS)
-            .setContentIntent(open)
-            .build()
-        manager.notify(ID, notice)
+        val texts = parts.map {
+            when (it) {
+                is Summary.Part.Sensors -> SensorLine.text(context, it.say)
+                is Summary.Part.Traffic -> words(context, it.line)
+            }
+        }
+        QuietNotice.post(context, manager, ID, QuietNotice.channel(context, CHANNEL, R.string.summary_channel), texts)
         posted = true
     }
 
@@ -124,17 +112,6 @@ internal class SummaryNotice(service: Context) {
         @Volatile
         var current: SummaryNotice? = null
             private set
-
-        fun channel(context: Context) = NotificationChannel(
-            CHANNEL,
-            context.getString(R.string.summary_channel),
-            NotificationManager.IMPORTANCE_LOW,
-        ).apply {
-            setShowBadge(false)
-            setSound(null, null)
-            enableVibration(false)
-            lockscreenVisibility = Notification.VISIBILITY_SECRET
-        }
 
         fun cancel(context: Context) {
             context.getSystemService(NotificationManager::class.java)?.cancel(ID)
