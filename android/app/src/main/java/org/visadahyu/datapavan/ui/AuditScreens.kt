@@ -420,6 +420,7 @@ private fun AuditApp(
         identityOpen = false
         numberOpen = false
         journaling = false
+        recordOpen = false
         settingsOpen = false
         settingsPage = null
         planning = target == LaunchTarget.PLAN

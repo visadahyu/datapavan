@@ -74,7 +74,8 @@ object LastUse {
             }
         }
         if (about.profile && none == asked.size && asked.isNotEmpty()) add(Line(R.string.last_profile_none))
-        if (about.shares.isNotEmpty()) add(Line(R.string.last_shared, names = about.shares))
+        // Of a use that is told: beside "none" it would say nothing.
+        if (about.shares.isNotEmpty() && any { it.at != null || it.words == R.string.last_now }) add(Line(R.string.last_shared, names = about.shares))
         if (any { it.words == R.string.last_background }) add(Line(R.string.last_background_note))
         if (about.assistant && about.sdk < LENGTHS && RecordedOp.MICROPHONE in asked) add(Line(R.string.last_assistant_10))
         add(Line(R.string.last_kept))

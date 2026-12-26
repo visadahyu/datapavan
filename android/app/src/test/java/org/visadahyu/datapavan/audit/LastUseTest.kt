@@ -175,7 +175,11 @@ class LastUseTest {
             assertEquals("$sdk: its cameras as any app's", R.string.last_none, system.of(RecordedOp.CAMERA).words)
             assertEquals("$sdk", sdk == 29, R.string.last_assistant_10 in told(about(sdk).copy(assistant = true)).words())
         }
-        assertEquals(listOf("b", "c"), told(about().copy(shares = listOf("b", "c"))).single { it.words == R.string.last_shared }.names)
+        val shared = about().copy(shares = listOf("b", "c"))
+        for (one in listOf(use(hour), use(0, hour, runs = true), use(40 * 24 * hour))) {
+            assertEquals(listOf("b", "c"), told(shared, microphone = listOf(one)).single { it.words == R.string.last_shared }.names)
+        }
+        assertFalse("beside no use it would say nothing", R.string.last_shared in told(shared).words())
         assertFalse(R.string.last_shared in told(about()).words())
         assertTrue("whose record it is, last", every.all { told(about(it)).last().words == R.string.last_kept })
     }
