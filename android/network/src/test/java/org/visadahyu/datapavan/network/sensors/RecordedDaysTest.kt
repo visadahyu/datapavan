@@ -15,69 +15,12 @@ import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.RINGTONE
 import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.VOICE_COMMUNICATION
 import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.silence
 import org.visadahyu.datapavan.network.sensors.SensorBench.Companion.sound
-import org.visadahyu.datapavan.record.RecordedAccess
 
 /** The names from Android's record in the sensor log itself (ADR 0060, decision 4): what a card says, and that it never tells of a phone call. */
 class RecordedDaysTest {
     private val minute = 60_000L
     private val hour = 60 * minute
     private val versions = listOf(29, 30, 34)
-
-    /** Android's record beside a [SensorBench]: each recording and camera by the app it is of, an access from its beginning, or its sound, to its end. */
-    private class Record(private val phone: SensorBench, private val app: (Any) -> String) {
-        private class Runs(val began: Long, val since: Long, var count: Int)
-
-        private val over = HashMap<Pair<SensorKind, String>, RecordedAccess>()
-        private val runs = HashMap<Pair<SensorKind, String>, Runs>()
-        private var writing = emptySet<Int>()
-        private val streams = HashMap<String, Long>()
-
-        init {
-            phone.namedNow = phone.namedNow.copy(record = true)
-            phone.recorded = { kind -> Reading(read(kind), phone.wall, phone.elapsed) }
-            phone.slow = 5
-        }
-
-        fun recordings(listed: List<SensorLog.Recording>) {
-            val now = listed.filter { !it.silenced || phone.sdk < Naming.SOUND_ONLY }.map { it.audioSession }.toSet()
-            for (one in writing - now) ends(SensorKind.MICROPHONE, app(one))
-            for (one in now - writing) begins(SensorKind.MICROPHONE, app(one))
-            writing = now
-            phone.recordings(*listed.toTypedArray())
-        }
-
-        /** A camera's stream begins 0.3 s after its opening. */
-        fun camera(id: String, inUse: Boolean) {
-            if (inUse) streams[id] = phone.elapsed else streams.remove(id)?.let { if (phone.elapsed - it > STREAMS_MS) over[SensorKind.CAMERA to app(id)] = access(SensorKind.CAMERA, app(id), it + STREAMS_MS) }
-            phone.camera(id, inUse)
-        }
-
-        private fun begins(kind: SensorKind, app: String) {
-            runs[kind to app]?.let { it.count++; return }
-            runs[kind to app] = Runs(phone.wall, phone.elapsed, 1)
-        }
-
-        private fun ends(kind: SensorKind, app: String) {
-            val one = runs.getValue(kind to app)
-            if (--one.count > 0) return
-            runs.remove(kind to app)
-            over[kind to app] = access(kind, app, one.since)
-        }
-
-        private fun access(kind: SensorKind, app: String, since: Long, runs: Boolean = false) =
-            RecordedAccess(app, 10_000 + (app + kind).hashCode().mod(5_000), 200, 8, phone.wall - (phone.elapsed - since), phone.wall, phone.elapsed - since, runs)
-
-        private fun read(kind: SensorKind): List<RecordedAccess> {
-            val all = HashMap(over)
-            for ((key, one) in runs) all[key] = access(key.first, key.second, one.since, runs = true)
-            for ((id, at) in streams) if (phone.elapsed - at > STREAMS_MS) all[SensorKind.CAMERA to app(id)] = access(SensorKind.CAMERA, app(id), at + STREAMS_MS, runs = true)
-            return all.filterKeys { it.first == kind }.values.toList()
-        }
-
-        private companion object {
-            const val STREAMS_MS = 300L
-        }
-    }
 
     private fun bench(sdk: Int, start: Long = SensorBench.START) = SensorBench(toldEveryMode = sdk >= Naming.SOUND_ONLY, start = start, heard = false).also { it.sdk = sdk }
 
@@ -92,7 +35,7 @@ class RecordedDaysTest {
     fun aCardHasItsAppFromAndroidsRecord() {
         for (sdk in versions) {
             val phone = bench(sdk)
-            val record = Record(phone) { "app$it" }
+            val record = BenchRecord(phone) { "app$it" }
             phone.pass(minute)
             record.recordings(listOf(sound(1)))
             assertEquals("$sdk: just begun", listOf("-, waits"), phone.now().uses.map(::word))
@@ -121,7 +64,7 @@ class RecordedDaysTest {
         phone.recordings(sound(1))
         phone.pass(minute)
         assertTrue(phone.asked.isEmpty())
-        val record = Record(phone) { "app$it" }
+        val record = BenchRecord(phone) { "app$it" }
         record.recordings(listOf(sound(1), sound(2)))
         phone.pass(minute)
         record.recordings(emptyList())
@@ -148,7 +91,7 @@ class RecordedDaysTest {
         for (sdk in versions) {
             fun pieces(vararg apps: String): String {
                 val phone = bench(sdk)
-                val record = Record(phone) { apps[it as Int] }
+                val record = BenchRecord(phone) { apps[it as Int] }
                 for (i in apps.indices) {
                     record.recordings(listOf(sound(i)))
                     phone.pass(minute)
@@ -172,7 +115,7 @@ class RecordedDaysTest {
         for (sdk in versions) {
             fun told(call: Boolean, late: Boolean): List<String> {
                 val phone = bench(sdk)
-                val record = Record(phone) { if (it == 90) DIALER else "app$it" }
+                val record = BenchRecord(phone) { if (it == 90) DIALER else "app$it" }
                 phone.pass(minute)
                 record.recordings(listOf(sound(1, SensorBench.CAMCORDER)))
                 phone.pass(minute)
@@ -201,12 +144,46 @@ class RecordedDaysTest {
         }
     }
 
+    /** Android's record names one app of what a call touched: an hour after it that app stands alone in the lists of those without times too. */
+    @Test
+    fun whatACallTouchedHasThatAppAlone() {
+        val phone = bench(34)
+        val record = BenchRecord(phone) { if (it == 90) DIALER else "app$it" }
+        phone.namedNow = phone.namedNow.copy(assistant = SensorBench.ASSISTANT, accessibility = setOf(SensorBench.HELPER))
+        phone.pass(8 * hour)
+        fun callWith(session: Int) {
+            phone.call(IN_CALL)
+            record.recordings(listOf(sound(session)))
+            phone.pass(minute)
+            record.recordings(emptyList())
+            phone.pass(minute)
+            phone.call(NORMAL)
+            phone.pass(hour / 2)
+        }
+        callWith(1)
+        assertEquals("within the hour its card is as it was", "ONE app1", word(phone.now().uses.single()))
+        assertTrue(phone.now().uses.single().inferred.candidates.size > 1)
+        phone.pass(3 * hour)
+        // Both its edges were the call's, and its only name was learned in it.
+        assertEquals(listOf(false), phone.now().beside.map { it.recorded })
+        record.recordings(listOf(sound(2)))
+        phone.pass(hour)
+        phone.call(IN_CALL)
+        phone.pass(minute)
+        record.recordings(emptyList())
+        phone.pass(minute)
+        phone.call(NORMAL)
+        phone.pass(8 * hour)
+        val cut = phone.now().uses.single()
+        assertEquals("cut by the call, and named as it began", "ONE app2" to listOf("app2"), word(cut) to cut.inferred.candidates.map { it.app })
+    }
+
     /** One that began in a call and went on: within the hour by all that is known, after it by its own end alone. */
     @Test
     fun oneThatBeganInACallIsNamedByItsEnd() {
         for (sdk in versions) for (length in listOf(20 * minute, 8 * hour)) {
             val phone = bench(sdk)
-            val record = Record(phone) { if (it == 90) DIALER else "app$it" }
+            val record = BenchRecord(phone) { if (it == 90) DIALER else "app$it" }
             phone.pass(8 * hour)
             phone.call(IN_CALL)
             record.recordings(listOf(sound(1)))
@@ -232,7 +209,7 @@ class RecordedDaysTest {
             var same = 0
             for (seed in 0 until 300) {
                 val random = Random(seed.toLong())
-                val steps = ArrayList<Pair<Long, (Record, SensorBench, MutableMap<Int, Boolean>) -> Unit>>()
+                val steps = ArrayList<Pair<Long, (BenchRecord, SensorBench, MutableMap<Int, Boolean>) -> Unit>>()
                 var time = minute
                 while (time < 10 * hour) {
                     val session = 1 + random.nextInt(4)
@@ -252,7 +229,7 @@ class RecordedDaysTest {
                 fun view(call: Boolean): SensorSnapshot {
                     val phone = bench(sdk)
                     // Sessions 3 and 4 are one app's, so that it has two recordings at once.
-                    val record = Record(phone) { if (it == 90) DIALER else if (it == 4) "app3" else "app$it" }
+                    val record = BenchRecord(phone) { if (it == 90) DIALER else if (it == 4) "app3" else "app$it" }
                     val from = phone.elapsed
                     val now = HashMap<Int, Boolean>()
                     var up = false
@@ -260,7 +237,7 @@ class RecordedDaysTest {
                         val own = if (up) listOf(sound(90, MIC)) else emptyList()
                         record.recordings(now.toSortedMap().map { (session, silent) -> SensorLog.Recording(session, MIC, if (up) !opposite || !silent else silent) } + own)
                     }
-                    val calls = if (!call) emptyList() else listOf<Pair<Long, (Record, SensorBench, MutableMap<Int, Boolean>) -> Unit>>(
+                    val calls = if (!call) emptyList() else listOf<Pair<Long, (BenchRecord, SensorBench, MutableMap<Int, Boolean>) -> Unit>>(
                         at to { _, one, _ -> one.call(IN_CALL).also { up = true } },
                         at + length to { _, one, _ -> up = false.also { tell() }.also { one.call(NORMAL) } },
                     )
@@ -297,7 +274,7 @@ class RecordedDaysTest {
     fun anHourAfterACallNothingOfTheRecordInMemoryDatesIt() {
         for (sdk in versions) for (runsOn in listOf(false, true)) for (named in listOf(false, true)) {
             val phone = bench(sdk, start = SensorBench.START - 10 * hour)
-            val record = Record(phone) { if (it == 90) DIALER else "app$it" }
+            val record = BenchRecord(phone) { if (it == 90) DIALER else "app$it" }
             phone.pass(hour)
             if (!named) record.recordings(listOf(sound(16, SensorBench.CAMCORDER))).also { phone.pass(minute) }.also { record.recordings(emptyList()) }.also { phone.pass(300) }
             record.recordings(listOf(sound(17)))

@@ -734,7 +734,7 @@ internal class SensorLog(
     private fun runsOn(use: Use, over: Long) {
         val before = use.before
         val asked = use.asked ?: return
-        history.running(over, use.kind) { Names(before?.apps ?: Names()).add(asked.kept).inferred() }
+        history.running(over, use.kind, use.held?.recordedAlone(use.beganInCall)) { Names(before?.apps ?: Names()).add(asked.kept).inferred() }
     }
 
     private fun addToDay(length: Long) {
@@ -995,6 +995,7 @@ internal class SensorLog(
                 use.kind, use.source, use.camera, (if (times != null) whole.away else whole.apps).inferred(), silence, times,
                 whole.startInCall, use.endInCall, use.days.last().day,
                 if (times == null) whole.days else emptyList(), if (times == null) whole.inCalls else emptyList(),
+                use.held?.recordedAlone(edge = times == null),
             ),
         )
     }

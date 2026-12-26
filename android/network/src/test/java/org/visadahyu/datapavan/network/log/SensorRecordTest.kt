@@ -23,12 +23,15 @@ class SensorRecordTest {
     private val t = 1_797_933_600_000L
     private val everyReason = Candidate("a.recorder", Reason.entries.toSet(), granted = true)
 
+    /** The one app that Android's own record had. */
+    private val alone = Inferred(Basis.EVENTS, listOf(Candidate("c.recorded", setOf(Reason.ACCESSIBILITY), granted = true)))
+
     /** One of each kind of record, with every code in one of them. */
     private val records = listOf(
         SensorRecord.Session(
             SensorKind.MICROPHONE, 7, null, SensorRecord.Side(t, Edge.SENSOR, interactive = false, locked = true),
             SensorRecord.Side(t + 5_400_000, Edge.LOG, interactive = true, locked = false), Silence.PARTLY,
-            Inferred(Basis.EVENTS, listOf(everyReason, Candidate("b.shown", setOf(Reason.IN_USE), granted = false)), more = 3),
+            Inferred(Basis.EVENTS, listOf(everyReason, Candidate("b.shown", setOf(Reason.IN_USE), granted = false)), more = 3), recorded = "c.recorded",
         ),
         SensorRecord.Session(
             SensorKind.CAMERA, null, "0", SensorRecord.Side(t, null), SensorRecord.Side(t + 86_400_000, null), null, Inferred(Basis.LOCKED),
@@ -49,8 +52,12 @@ class SensorRecordTest {
                     Inferred(Basis.EVENTS, listOf(Candidate("a.recorder", Reason.AT_ANY_TIME, true), Candidate("b.shown", emptySet(), false)), 1),
                 ),
                 SensorRecord.Touched(SensorKind.CAMERA, 0, 70_020, 0, Inferred(Basis.NO_ACCESS)),
+                SensorRecord.Touched(SensorKind.CAMERA, 5, 0, 0, alone, recorded = true),
             ),
-            listOf(SensorRecord.Running(SensorKind.CAMERA, Inferred(Basis.NOT_TOLD)), SensorRecord.Running(SensorKind.MICROPHONE, Inferred(Basis.EVENTS))),
+            listOf(
+                SensorRecord.Running(SensorKind.CAMERA, Inferred(Basis.NOT_TOLD)), SensorRecord.Running(SensorKind.MICROPHONE, Inferred(Basis.EVENTS)),
+                SensorRecord.Running(SensorKind.MICROPHONE, alone, recorded = true),
+            ),
         ),
         SensorRecord.Day(0, 0, 0, 0, 0, emptyList(), emptyList()),
     )
@@ -88,6 +95,28 @@ class SensorRecordTest {
     @Test
     fun theFixtureIsReadBack() = assertEquals(records, fixture.map(SensorRecord::parse))
 
+    /** An app that Android's record had stands alone in a day's record: beside another it is neither written nor read. */
+    @Test
+    fun anAppByAndroidsRecordStandsAlone() {
+        val two = Inferred(Basis.EVENTS, listOf(everyReason, everyReason).map { it.copy(reasons = emptySet()) })
+        for (of in listOf(two, alone.copy(more = 1), Inferred(Basis.EVENTS), Inferred(Basis.NO_ACCESS))) for (record in listOf(
+            SensorRecord.Day(0, 0, 0, 0, 0, listOf(SensorRecord.Touched(SensorKind.MICROPHONE, 1, 0, 0, of)), emptyList()),
+            SensorRecord.Day(0, 0, 0, 0, 0, emptyList(), listOf(SensorRecord.Running(SensorKind.MICROPHONE, of))),
+        )) {
+            val bytes = record.bytes()
+            assertNotNull(SensorRecord.parse(bytes))
+            // The code that says so is the last before the next list, or before the noughts.
+            val at = bytes.indexOfLast { it.toInt() != 0 }.let { last -> if (of.candidates.isEmpty()) (if (record.touched.isEmpty()) 25 else 36) + 7 else last + 1 }
+            assertNull("$of at $at", SensorRecord.parse(bytes.copyOf().also { it[at] = 1 }))
+            val named = if (record.touched.isEmpty()) record.copy(running = record.running.map { it.copy(recorded = true) }) else record.copy(touched = record.touched.map { it.copy(recorded = true) })
+            assertTrue("$of", runCatching { named.bytes() }.exceptionOrNull() is IllegalArgumentException)
+        }
+        for (code in 2..255) {
+            val bytes = SensorRecord.Day(0, 0, 0, 0, 0, emptyList(), listOf(SensorRecord.Running(SensorKind.MICROPHONE, alone, recorded = true))).bytes()
+            assertNull("$code", SensorRecord.parse(bytes.also { it[bytes.indexOfLast { one -> one.toInt() != 0 }] = code.toByte() }))
+        }
+    }
+
     /** A record cut short, with a byte over, or with any one byte a code this does not know, is not read; never as another. */
     @Test
     fun whatIsNotARecordOfThisVersionIsNotRead() {
@@ -108,7 +137,7 @@ class SensorRecordTest {
         for (code in listOf(0, 2, 6)) assertNull("basis $code, with apps", with(start + 3, code))
         assertNull("an end before the start", SensorRecord.parse(session.copyOf().also { it[21] = 0 }))
         assertNull("a candidate for no reason", with(start + 9, 0x80))
-        assertNull("a camera with a silence", SensorRecord.parse(fixture[1].copyOf().also { it[it.size - 7] = 1 }))
+        assertNull("a camera with a silence", SensorRecord.parse(fixture[1].copyOf().also { it[it.size - 8] = 1 }))
         // A day's: its five numbers, how many were touched, the first one's sensor, three numbers, basis, more, count, then its first app.
         val day = fixture[4]
         fun day(at: Int, code: Int) = SensorRecord.parse(day.copyOf().also { it[at] = code.toByte() })
@@ -117,7 +146,7 @@ class SensorRecordTest {
         for (code in listOf(0x80, 0x90, 0xa0, 0xc0, 0x70)) assertNotNull("reasons %02x".format(code), day(43, code))
         for (active in listOf(0x01, 0x02, 0x04, 0x08)) for (code in listOf(0x80, 0xf0)) assertNull("reasons %02x".format(code or active), day(43, code or active))
         assertNull("minutes below nought", day(28, 0x80))
-        assertNull("more touched than there are", day(23, 3))
+        assertNull("more touched than there are", day(23, 4))
         assertNull("something in the noughts", day(day.size - 1, 1))
         assertNull("a length that is not the first to hold it", SensorRecord.parse(day.copyOf(8_192)))
         assertNull(SensorRecord.parse(day.copyOf(2_000)))
@@ -137,8 +166,8 @@ class SensorRecordTest {
     @Test
     fun aDaysRecordHasNoPlaceForATimeAndOneLength() {
         fun fields(of: Class<*>) = of.declaredFields.map { it.name }.filterNot { it.startsWith("$") }.toSet()
-        assertEquals(setOf("kind", "outsideMinutes", "maybeMinutes", "silencedMinutes", "inferred"), fields(SensorRecord.Touched::class.java))
-        assertEquals(setOf("kind", "inferred"), fields(SensorRecord.Running::class.java))
+        assertEquals(setOf("kind", "outsideMinutes", "maybeMinutes", "silencedMinutes", "inferred", "recorded"), fields(SensorRecord.Touched::class.java))
+        assertEquals(setOf("kind", "inferred", "recorded"), fields(SensorRecord.Running::class.java))
         assertEquals(
             setOf("recordings", "microphoneMinutes", "cameras", "cameraMinutes", "leftOut", "touched", "running"),
             fields(SensorRecord.Day::class.java),

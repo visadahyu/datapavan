@@ -120,6 +120,9 @@ data class Inferred(
         }
 }
 
+/** [app] in place of all of these, being the one that Android's own record had: with why the log has it in its list too, if it has. */
+internal fun Inferred.only(app: String) = Inferred(Basis.EVENTS, listOf(candidates.find { it.app == app } ?: Candidate(app, emptySet(), granted = true)))
+
 /**
  * The candidates of several uses told of as one: every app that was one of any of them, first the one in most of them, then
  * the one ranked higher where it was; an app without the permission after all that have it, as ever. Of one use alone it is

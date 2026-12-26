@@ -343,13 +343,20 @@ internal class HeldUse private constructor(
     }
 
     /** What Android's record tells of the whole of it, as far as its pieces are told; null where it was read for none. */
-    val recorded: Recorded?
-        get() {
-            val told = Told().also { it.add(recordedOver) }
-            namings.filterNot { it.waits }.forEach(told::add)
-            // A name for the pieces before is not yet one for the whole.
-            return (if (callForgotten) told.kept(start.gone || end.gone) else told.now())?.let { if (recordWaits) it.and(Recorded.UNSETTLED) else it }
-        }
+    val recorded: Recorded? get() = recorded { if (callForgotten) it.kept(start.gone || end.gone) else it.now() }
+
+    private fun recorded(what: (Told) -> Recorded?): Recorded? {
+        val told = Told().also { it.add(recordedOver) }
+        namings.filterNot { it.waits }.forEach(told::add)
+        // A name for the pieces before is not yet one for the whole.
+        return what(told)?.let { if (recordWaits) it.and(Recorded.UNSETTLED) else it }
+    }
+
+    /** The one app that the record has for the whole of it, as if no call had been: what the history may name. [edge], where one of its edges is a call's there. */
+    fun recordedAlone(edge: Boolean): String? = recorded { it.kept(edge) }?.takeIf { it.answer == Recorded.Answer.ONE }?.apps?.single()
+
+    /** Of one that lost an edge to a call, where Android's record has one app: it stands alone, in place of all that were active then. */
+    val alone: String? get() = if (start.gone || end.gone) recordedAlone(edge = true) else null
 
     /** Whether the record may still name the app: it runs, or is just over. */
     val recordWaits: Boolean get() = namings.any { it.waits }
@@ -459,11 +466,11 @@ internal class HeldUse private constructor(
     fun besideCall(now: Long): Boolean = start.call?.touches(now, SensorLog.NEAR_CALL_MS) == true
 
     val inferred: Inferred
-        get() = parts.fold(Names(shown ?: away)) { names, part -> names.add(part.asked.shown) }.inferred()
+        get() = parts.fold(Names(shown ?: away)) { names, part -> names.add(part.asked.shown) }.inferred().let { names -> alone?.let { undated(names.only(it)) } ?: names }
 
     /** Its apps where it has no time at all: of none is told that it was active then. */
     val undated: Inferred
-        get() = parts.fold(Names(away).add(beside ?: Names())) { names, part -> names.add(part.asked.kept) }.inferred().let(::undated)
+        get() = parts.fold(Names(away).add(beside ?: Names())) { names, part -> names.add(part.asked.kept) }.inferred().let { names -> undated(alone?.let(names::only) ?: names) }
 
     val during: SeenUse.During
         get() = when {

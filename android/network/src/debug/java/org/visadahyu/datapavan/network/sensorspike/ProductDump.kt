@@ -33,7 +33,7 @@ internal object ProductDump {
         // What it says outside the app since the last unlock (criterion 7's stage `outside`), for a reader of a run that failed.
         log.line.let { "sensor-outside minutes=${it?.minutes ?: "-"} microphone=${it?.microphone ?: 0} camera=${it?.camera ?: 0} silent=${it?.silent ?: 0} events=${log.events} seen=${log.seen}" },
         "sensor-now taken=${log.taken} since=${log.since} held_ms=${log.heldMs} microphone=${log.microphone} cameras=${log.cameras} dropped=${log.dropped.values.sum()}",
-    ) + log.uses.map { use(it, name) } + log.beside.map { "sensor-beside kind=${kind(it.kind)} candidates=${candidates(it.inferred, name)}" }
+    ) + log.uses.map { use(it, name) } + log.beside.map { "sensor-beside kind=${kind(it.kind)} recorded=${it.recorded} candidates=${candidates(it.inferred, name)}" }
 
     private fun use(use: SeenUse, name: (String) -> String): String {
         fun side(which: String, side: SeenUse.Side?) = " $which=${side?.wall ?: "-"}" +
@@ -49,15 +49,15 @@ internal object ProductDump {
         is SensorRecord.Session -> listOf(
             "what=session day=$day kind=${kind(record.kind)} sensor=${record.camera ?: SensorFormat.source(record.source)} " +
                 "start=${record.start.wall} end=${record.end.wall}${side("start", record.start)}${side("end", record.end)} " +
-                "silence=${record.silence?.name ?: "-"} candidates=${candidates(record.inferred, name)}",
+                "silence=${record.silence?.name ?: "-"} recorded=${record.recorded?.let(name) ?: "-"} candidates=${candidates(record.inferred, name)}",
         )
         is SensorRecord.Day -> listOf(
             "what=day day=$day recordings=${record.recordings} microphone_min=${record.microphoneMinutes} " +
                 "cameras=${record.cameras} camera_min=${record.cameraMinutes} left_out=${record.leftOut} bytes=${record.bytes().size}",
         ) + record.touched.map {
             "what=touched day=$day kind=${kind(it.kind)} outside_min=${it.outsideMinutes} maybe_min=${it.maybeMinutes} " +
-                "silenced_min=${it.silencedMinutes} candidates=${candidates(it.inferred, name)}"
-        } + record.running.map { "what=running day=$day kind=${kind(it.kind)} candidates=${candidates(it.inferred, name)}" }
+                "silenced_min=${it.silencedMinutes} recorded=${it.recorded} candidates=${candidates(it.inferred, name)}"
+        } + record.running.map { "what=running day=$day kind=${kind(it.kind)} recorded=${it.recorded} candidates=${candidates(it.inferred, name)}" }
     }.map { "sensor-row $it" }
 
     private fun side(which: String, side: SensorRecord.Side): String {

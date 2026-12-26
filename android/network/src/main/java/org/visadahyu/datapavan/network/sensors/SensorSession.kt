@@ -96,6 +96,11 @@ data class SensorUse(
     val days: List<UseDay>,
     /** Where it has no times, when it ran under the phone's own call mode, by the time since the phone started: for the day's count. */
     val inCalls: List<Span> = emptyList(),
+    /**
+     * The one app that Android's own record had for all of it, with the optional mode on, as if no call had been; null where it did not settle it to one.
+     * Of a use without times it is told alone, in place of every app that was active then (the maintainer, 2026-12-26).
+     */
+    val recorded: String? = null,
 ) {
     data class Times(val start: Moment, val startedBy: Edge, val end: Moment, val endedBy: Edge)
 
@@ -242,7 +247,12 @@ data class SeenUse(
  * Uses with no time, since a phone call touched both their edges, told together by their most likely app, as the day's record of the
  * history has them: how many they were is not told, and of none of the apps that it was active then.
  */
-data class SeenBeside(val kind: SensorKind, val inferred: Inferred)
+data class SeenBeside(
+    val kind: SensorKind,
+    val inferred: Inferred,
+    /** Whether its one app is by Android's own record, for each of these uses. */
+    val recorded: Boolean = false,
+)
 
 /** The sensor log at one moment, for the screens: a copy that no later event changes. */
 data class SensorSnapshot(
