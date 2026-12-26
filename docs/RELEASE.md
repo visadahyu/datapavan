@@ -318,7 +318,9 @@ or more, written on paper, never typed on an online computer; no dice and no pri
    proof follows; the proof must exist before the next pack is built. The whole proofs go into `transparency/proofs/` and the
    monitor's place forward (`scripts/log-monitor.py --write-place`), in a commit. A release that failed after its rows were
    written keeps them: `unsent` where nothing was entered, `unpublished` where it was; one signed again gets new rows; a
-   withdrawn one's become `withdrawn`. The proofs go beside the files, outside `SHA256SUMS`, which was written before them.
+   withdrawn one's become `withdrawn`. An edition's published versions only go up: a repair of an older line after a higher
+   version is refused by `scripts/check-published.py`, since phones would warn that the project did not publish it. The proofs
+   go beside the files, outside `SHA256SUMS`, which was written before them.
    Then, on the main system, the tag run's attestations: for each of its three unsigned files,
    `gh attestation verify <file> --repo visadahyu/datapavan --signer-workflow
    visadahyu/datapavan/.github/workflows/release-build.yml --source-ref refs/tags/v<version> --source-digest <commit>
