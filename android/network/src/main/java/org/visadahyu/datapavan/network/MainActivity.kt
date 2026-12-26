@@ -852,7 +852,7 @@ class MainActivity : ComponentActivity() {
             pausedUntil = org.visadahyu.datapavan.network.dns.OnlyOdoh.until(now, status?.pausedSeconds, dns.value.pausedUntil),
             running = running, status = status, choice = settings.choice, strict = settings.strict, only = settings.only,
             notify = settings.notify && allowed, notifyRefused = dns.value.notifyRefused || (settings.notify && !allowed),
-            pairs = settings.pairs,
+            pairs = settings.pairs, network = NetworkVpnService.beneath.value,
         )
         if (view != dns.value) dns.value = view
         if (view.catalogue == null && !catalogueAsked) {

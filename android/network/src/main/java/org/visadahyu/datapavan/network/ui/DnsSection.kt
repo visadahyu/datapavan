@@ -77,6 +77,8 @@ internal data class DnsView(
     val pausedUntil: Long? = null,
     /** The user chose a resolver of their own a moment ago, which turned it off. */
     val onlyOdohWentOff: Boolean = false,
+    /** Whether the running tunnel has a network beneath it, as it has none in airplane mode. */
+    val network: Boolean = true,
 ) {
     /** The check of the user's own resolver before the network part saves it (review R-M1). */
     sealed interface Probe {
@@ -155,8 +157,9 @@ internal fun DnsSection(view: DnsView, privateDns: PrivateDns?, actions: DnsActi
             OnlyOdohLine(view.says, view.pausedUntil, actions.onPause)
         } else if (view.running) {
             OnlyOdohLine(view.says, view.pausedUntil, actions.onPause)
-            // While names have no answer the line above says it all.
-            if (view.status?.failingSeconds == null || view.says.line == OnlyOdoh.Line.NONE) Now(view, catalogue)
+            // While names have no answer the line above says it all. Without a network beneath, as in airplane mode, none has one, and
+            // that is not the encrypted ways' doing: nothing is said of where names go.
+            if (view.network && (view.status?.failingSeconds == null || view.says.line == OnlyOdoh.Line.NONE)) Now(view, catalogue)
         }
         Text(stringResource(R.string.dns_choice), style = MaterialTheme.typography.bodyMedium)
         Column(Modifier.selectableGroup()) {
