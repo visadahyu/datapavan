@@ -54,6 +54,29 @@ final class ShapesLabTest {
         return sent;
     }
 
+    /** A plan with a recording: the sender refuses it, the recorder's build reads it, and both read the same sends. */
+    static void testARecordingIsForTheRecorderAlone() throws Exception {
+        String line = "record\t1000000\t2000000\n";
+        ShapesLabPlan without = ShapesLabPlan.parse(plan(40, 10_000, "")), with = ShapesLabPlan.parse(plan(40, 10_000, line + "record\t4000000\t1\n"), true);
+        equal(List.of(1_000_000L, 2_000_000L, 4_000_000L, 1L), List.of(with.besideAt[0], with.besideFor[0], with.besideAt[1], with.besideFor[1]));
+        equal(play(new Hand(), without, new ShapesLabLog()), play(new Hand(), with, new ShapesLabLog()));
+        for (String bad : new String[] {line, "record\t1\t1\n"}) refused(() -> ShapesLabPlan.parse(plan(4, 10_000, bad)));
+        for (String bad : new String[] {line + line, "record\t0\t0\n", "record\t59000000\t1000001\n", "record\t1\n", "record\t-1\t5\n"}) refused(() -> ShapesLabPlan.parse(plan(4, 10_000, bad), true));
+        ShapesLabLog log = new ShapesLabLog();
+        for (String good : new String[] {"a\t-3\t5", "o\t5\t33", "i\t5\t33\t-", "n\t33\t32000", "x\t5\tread-3"}) log.beside(good);
+        for (String bad : new String[] {"s\t5\t3", "o\t5\t33\ns\t1\t1", "n\t33\t1,2,3,4", "o", "x\t5\ta b"}) refused(() -> log.beside(bad));
+    }
+
+    private static void refused(Runnable what) {
+        try {
+            what.run();
+        } catch (IllegalArgumentException e) {
+            check(true, "");
+            return;
+        }
+        check(false, "not refused");
+    }
+
     static void testOnTimeWithNoDrift() throws Exception {
         Hand clock = new Hand();
         clock.sendTakes = 3_000_000;
@@ -209,6 +232,7 @@ final class ShapesLabTest {
         testOnlyItsChannel();
         testTheLogsText(Path.of(args[0]));
         testPlansRefused();
+        testARecordingIsForTheRecorderAlone();
         testAddresses();
         testSessionNames();
         System.out.println("the shapes sender's tests passed: " + checks + " checks");

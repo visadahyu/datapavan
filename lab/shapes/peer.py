@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: Apache-2.0
 """The shell app's other end (lab/shapes-app): gives it its plan, plays the peer's side of it, and keeps the app's log.
 
-    python3 -I lab/shapes/peer.py --plans DIR --out DIR [--bind 127.0.0.1] [--port 18850] [--count N] [--tls DIR]
+    python3 -I lab/shapes/peer.py --plans DIR --out DIR [--bind 127.0.0.1] [--port 18850] [--also PORT] [--count N] [--tls DIR]
 
 --plans: a folder of NAME.plan files (plans.py). --out: a folder that gets one folder a session, NAME/, with the plan as it was
 given, the app's log and a line on what the peer sent and received; a session it holds already is refused. One that
@@ -14,6 +14,9 @@ Ports, all on --bind, which must be a private or loopback IPv4 address (an emula
 one, whose certificate is made anew at each start and named to the app by its hash. One session at a time. --tls: a folder with
 key.pem and cert.pem to use instead, for a place without openssl; `--tls DIR --make-tls` makes them there and ends.
 
+--also: a second peer on this port and the three after it, for a second app at the same time. Where a plan says that several apps are played
+in its session (situations.py: `made cell`, `made apps`), the peers say `go` to all of them at once, or to none.
+
 A session: the app says `shapes 1 NAME`; the peer answers `plan LENGTH SHA256 CERTIFICATE_SHA256` and the plan, or `no WORDS`; the app
 opens the channels the plan uses, says `ready`, and the peer `go`: both begin half a second later. At the end the app sends
 `log LENGTH` and its log, and the peer says `bye`. All of it is before or after the session's own time.
@@ -22,6 +25,7 @@ import argparse
 import hashlib
 import ipaddress
 import os
+import select
 import signal
 import socket
 import ssl
@@ -56,13 +60,51 @@ class Refused(Exception):
     """A session the peer does not play."""
 
 
+class Gone(Exception):
+    """A connection whose app went away before its turn came: no session."""
+
+
+def left(conn):
+    """Whether the other side has ended the connection, and nothing it said is waiting."""
+    try:
+        return bool(select.select([conn], [], [], 0)[0]) and not conn.recv(1, socket.MSG_PEEK)
+    except OSError:
+        return True
+
+
+class Together:
+    """Where the apps of one session wait for each other before they begin."""
+
+    WAIT_S = 15  # an app waits 20 for the peer's word
+
+    def __init__(self):
+        self.lock, self.barriers = threading.Lock(), {}
+
+    def wait(self, plan):
+        n = int(plan.made.get("apps", 1))
+        if n < 2:
+            return
+        name = plan.made["cell"]
+        with self.lock:
+            barrier = self.barriers.get(name)
+            if barrier is None or barrier.broken:
+                barrier = self.barriers[name] = threading.Barrier(n)
+        try:
+            barrier.wait(self.WAIT_S)
+        except threading.BrokenBarrierError:
+            raise Refused(f"not all {n} apps of {name} came") from None
+
+
 class Peer:
-    def __init__(self, plans_dir, out, bind="127.0.0.1", port=PORT, say=lambda words: None, tls=None):
+    def __init__(self, plans_dir, out, bind="127.0.0.1", port=PORT, say=lambda words: None, tls=None, together=None, refused=None):
+        self.refused = refused  # where the log of a session goes that does not fit its plan; None: nowhere
+        self.together = together or Together()
         self.plans, self.out, self.say = plans_dir, out, say
         self.bind = private(bind)
         self.stopping = threading.Event()
         self.done = 0
         self.playing = None  # the plan of the session being played
+        self.named = "-"  # the session that the app asked for
         self.app = None  # the address the session's datagrams come from
         self.received = {}
         self.lock = threading.Lock()
@@ -108,8 +150,11 @@ class Peer:
                     try:
                         self._session(conn)
                         self.done += 1
+                    except Gone:
+                        self.say(f"gone before its turn: {self.named}")
                     except (Refused, OSError, ValueError) as e:
-                        self.say(f"session failed: {type(e).__name__}: {e}")
+                        # By its name: a runner that waits for another session is not to take it for that one's.
+                        self.say(f"session failed: {self.named}: {type(e).__name__}: {e}")
                         if self.playing:
                             scoring.write_ledger(os.path.join(self.out, self.playing.session), self.playing.session, self.playing.name,
                                                  self.playing.made["pool"], f"not whole: {type(e).__name__}: {e}")
@@ -138,10 +183,15 @@ class Peer:
             self.received[channel] = (n + 1, total + size)
 
     def _session(self, conn):
-        self.playing = None
+        self.playing, self.named = None, "-"
         conn.settimeout(15)
         words = conn.makefile("rb")
         hello = words.readline(200).decode("ascii", "replace").split()
+        if len(hello) == 3 and plans.NAME.fullmatch(hello[2]):
+            self.named = hello[2]
+        # It waited while another was played, and its app was ended meanwhile: its second try is not to be taken for begun by it.
+        if left(conn):
+            raise Gone
         try:
             plan, text = self._plan(hello)
         except Refused as e:
@@ -162,19 +212,38 @@ class Peer:
                 raise Refused("the app was not ready")
             if self.app is None:
                 raise Refused("no greeting on the datagrams' port")
+            self.together.wait(plan)
             conn.sendall(b"go\n")
+            if "cell" in plan.made:  # when the plan's time begins, for a runner that acts within it
+                self.say(f"session goes: {plan.session} {time.time_ns() // 1_000_000 + int(START_AFTER * 1000)}")
             start = time.monotonic() + START_AFTER
-            players = [threading.Thread(target=self._play, args=(plan, c, streams.get(c), start)) for c in sorted(used)]
+            over = threading.Event()
+            players = [threading.Thread(target=self._play, args=(plan, c, streams.get(c), start, over)) for c in sorted(used)]
             for p in players:
                 p.start()
-            conn.settimeout(plan.seconds + 60)
-            line = words.readline(200).decode("ascii", "replace").split()
-            for p in players:
-                p.join()
-            if len(line) != 2 or line[0] != "log" or not line[1].isdigit() or int(line[1]) > LARGEST_LOG:
-                raise Refused("no log came")
+            try:
+                conn.settimeout(plan.seconds + 60)
+                line = words.readline(200).decode("ascii", "replace").split()
+                if len(line) != 2 or line[0] != "log" or not line[1].isdigit() or int(line[1]) > LARGEST_LOG:
+                    raise Refused("no log came")
+                for p in players:
+                    p.join()
+            finally:
+                # An app that went away has nobody to be played to. A datagram has no connection to fail with, so the players would go on to the plan's end, and
+                # keep the peer from every session that comes meanwhile (the trial of 2026-12-24: for as long as six minutes).
+                over.set()
+                for p in players:
+                    p.join()
             log = words.read(int(line[1]))
-            applog.check(applog.parse(log.decode("ascii")), plan)
+            try:
+                applog.check(applog.parse(log.decode("ascii")), plan)
+            except ValueError:
+                if self.refused:
+                    kept = os.path.join(self.refused, f"{plan.session}-{time.strftime('%H%M%S', time.gmtime())}.log")
+                    os.makedirs(self.refused, exist_ok=True)
+                    with open(kept, "wb") as f:
+                        f.write(log)
+                raise
             os.makedirs(folder)
             for name, content in (("session.plan", text), ("app.log", log), ("peer.txt", self._told(plan))):
                 with open(os.path.join(folder, name), "wb") as f:
@@ -235,15 +304,15 @@ class Peer:
                 return
             self._count(channel, len(data))
 
-    def _play(self, plan, channel, stream, start):
-        """The peer's sends on one channel, each at its time; one that is late by more than the app's own bound is left out."""
+    def _play(self, plan, channel, stream, start, over):
+        """The peer's sends on one channel, each at its time, until the session is over; one that is late by more than the app's own bound is left out."""
         for s in plan.sends:
             if s.side != plans.PEER or s.channel != channel:
                 continue
             due = start + s.us / 1e6
             while (wait := due - time.monotonic()) > 0:
                 time.sleep(min(wait, 0.25))
-                if self.stopping.is_set():
+                if self.stopping.is_set() or over.is_set():
                     return
             if -wait > applog.LATE_MS / 1000:
                 self._count("late", 1)
@@ -287,7 +356,9 @@ def main():
     parser.add_argument("--out")
     parser.add_argument("--bind", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=PORT)
+    parser.add_argument("--also", type=int)
     parser.add_argument("--count", type=int, default=0)
+    parser.add_argument("--refused")
     parser.add_argument("--tls")
     parser.add_argument("--make-tls", action="store_true")
     args = parser.parse_args()
@@ -297,13 +368,18 @@ def main():
     if args.make_tls or not (args.plans and args.out):
         parser.error("--plans and --out, or --tls and --make-tls")
     os.makedirs(args.out, exist_ok=True)
+    say, together, second = lambda words: print(words, flush=True), Together(), None
     try:
-        peer = Peer(args.plans, args.out, args.bind, args.port, lambda words: print(words, flush=True), args.tls)
+        peer = Peer(args.plans, args.out, args.bind, args.port, say, args.tls, together, args.refused)
+        if args.also:
+            second = Peer(args.plans, args.out, args.bind, args.also, say, args.tls, together, args.refused)
     except (OSError, ValueError, OverflowError) as e:
         print(f"peer.py: {type(e).__name__}: {e}", file=sys.stderr)
         return 1
     for number in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(number, lambda *_: peer.stopping.set())
+        signal.signal(number, lambda *_: [p.stopping.set() for p in (peer, second) if p])
+    if second:
+        threading.Thread(target=second.run, daemon=True).start()
     print(f"peer ready on {args.bind}:{peer.port}", flush=True)
     peer.run(args.count)
     return 0 if not args.count or peer.done >= args.count else 1
