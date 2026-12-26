@@ -66,6 +66,7 @@ class ChecklistTest {
         for (events in listOf(false, true)) assertEquals("With Keep nothing on this phone on, there is no such notice.", words(events, Checklist.Reach.SHOWS, profile = true))
         val question = strings.getValue(R.string.setup_events_who)
         assertTrue(question.contains("Anyone who unlocks the phone can read it") && question.contains("keeps it there for 24 hours") && question.contains("No notice does not mean that nothing was in use."))
+        assertTrue("a recording of the call itself", strings.getValue(R.string.setup_events_what).contains("both started and ended, such as a recording of that call, never counts."))
         assertTrue("a screen reader reads the switch alone", strings.getValue(R.string.setup_events_switch).let { "notice" in it && "microphone" in it })
         val onboarding = File("src/main/java/org/visadahyu/datapavan/network/setup/SetupScreens.kt").readText().substringAfter("internal fun ProfileStep(").substringBefore("\n}\n")
         assertFalse("never asked at onboarding", "EventsQuestion" in onboarding)
@@ -80,6 +81,7 @@ class ChecklistTest {
         val strings = english()
         val before = SENSORS_WORDS.map { strings.getValue(it).replace("\\'", "'") }
         assertTrue(before[0].contains("For five minutes after you unlock the phone") && before[0].contains("While the screen was off (8 h 5 min), the microphone was in use for up to 8 h."))
+        assertTrue("what is not in it, and that its lack says nothing", before[0].contains("A use that a phone call started or ended is not counted.") && before[0].endsWith("that does not mean that it was not in use."))
         assertTrue(before[1].startsWith("Anyone who unlocks the phone can read it, and so can apps you let read your notifications.") && before[1].contains("keeps it there for 24 hours"))
         assertTrue(before[2].contains("may do more when they see that you were told") && before[2].contains("first talk to a support service for abuse, or to someone you trust"))
         assertTrue(before[3].contains("knows the phone's code") && before[3].contains("swipe the summary away") && before[3].contains("hold 24 hours all the same"))

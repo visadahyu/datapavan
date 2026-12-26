@@ -543,6 +543,8 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
 - **What leaving the calls out costs** (amended 2026-12-25). A recorder of calls, on a phone whose own call screen does not record, was the one
   thing that "12 min during calls" could mean there; now "Now" alone tells it, for an hour, with the pages' lists for a day and the day's record. On
   a phone whose call screen records, as the Galaxy A56's does, the old line did not tell the two apart.
+- **A recording that had silence before a phone call and sound in it** (added 2026-12-26) is told as silent for the call's time too, outside the app and an
+  hour later on its card, whose words leave a call open: any other word would tell how long the call was. "Now" has it as it was for the hour.
 - **Whoever knows the phone's code can take the line away** (amended 2026-12-25): by unlocking the phone first. The page holds 24 hours all the same.
 - **How often the notice comes is not measured** (added 2026-12-25). Five calls a day through a messenger with the screen off would bring it every
   day, always explained; whether Android calls the screen off in a call at the ear is not measured, nor what face unlock opens before the

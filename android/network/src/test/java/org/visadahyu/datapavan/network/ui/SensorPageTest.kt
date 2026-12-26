@@ -275,7 +275,7 @@ class SensorPageTest {
         val start = side("2026-12-23T08:00:00")
         assertEquals("Android gave the app silence all that time, so this recording has no sound, unless it has some from a phone call.", line(use(start, end, silence = Silence.THROUGHOUT, silencedMs = 10 * minute)))
         assertTrue("the same words on a day kept, which cannot tell more", line(use(start, end, silence = Silence.THROUGHOUT)) in kept(keptView(listOf(session("2026-12-22T10:00:00", "2026-12-22T10:20:00", silence = Silence.THROUGHOUT)))))
-        assertEquals("Android gave the app silence for 3 min of that time.", line(use(start, end, silence = Silence.PARTLY, silencedMs = 3 * minute)))
+        assertEquals("Android gave the app silence for 3 min of that time, unless a phone call changed that.", line(use(start, end, silence = Silence.PARTLY, silencedMs = 3 * minute)))
         assertEquals("while it runs the number would count", "Android gave the app silence for part of that time.", line(use(start, null, running = true, silence = Silence.PARTLY, silencedMs = 3 * minute)))
         assertEquals("nor where the log does not say how long", "Android gave the app silence for part of that time.", line(use(start, end, silence = Silence.PARTLY, silencedMs = null)))
         assertEquals("This was during a phone call.", line(use(start, end, during = SeenUse.During.THROUGHOUT)))
