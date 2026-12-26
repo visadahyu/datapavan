@@ -1141,6 +1141,55 @@ class NowUsesTest {
         listed.clear()
     }
 
+    /**
+     * Nor does a length tell it: how long a use ran that lost its beginning, reckoned from now or from its end, would be that beginning. So at one
+     * moment, hours after, the screen on once since but the phone not unlocked, the memory is the same whenever the call was, but for the sealed
+     * history's own.
+     */
+    @Test
+    fun anHourAfterACallNoLengthInMemoryDatesIt() {
+        for (runsOn in listOf(true, false)) for (camera in listOf(false, true)) for (silent in listOf(false, true)) {
+            fun held(call: Long): Map<String, Long> {
+                val phone = SensorBench(heard = false)
+                phone.screen(false)
+                phone.pass(call)
+                phone.mode(IN_CALL)
+                phone.pass(minute)
+                phone.recordings(SensorLog.Recording(17, SensorBench.MIC, silent))
+                if (camera) phone.camera("0", inUse = true)
+                phone.pass(minute)
+                phone.mode(NORMAL)
+                phone.pass(8 * hour - call - 2 * minute)
+                if (!runsOn) phone.recordings().also { phone.camera("0", inUse = false) }
+                phone.pass(3 * minute)
+                phone.screen(true)
+                assertNotNull(phone.watch.look())
+                return times(phone.watch)
+            }
+            val history = Regex("""watch\.log\.uses\.\d+\.(begun\.(wall|elapsed)|inCalls\.\d+\.(from|until)|(silent|heard)\.since|days\.\d+\.(outside|silenced)Ms)""")
+            val (one, other) = held(hour) to held(hour + 40 * minute)
+            assertTrue("something of it is held", one.keys.any { ".uses." in it || ".view." in it })
+            assertEquals("runs on: $runsOn, a camera: $camera, silent: $silent", emptyList<String>(), (one.keys + other.keys).filter { one[it] != other[it] && !history.matches(it) })
+        }
+    }
+
+    /** One that a call began with the screen on, and that runs on with it off once the call's hour is over, still counts for the notice. */
+    @Test
+    fun aUseWhoseBeginningIsForgottenStillCountsOnceItRanOn() {
+        val phone = SensorBench(heard = false)
+        phone.mode(IN_CALL)
+        phone.pass(minute)
+        phone.recordings(sound(17))
+        phone.pass(minute)
+        phone.mode(NORMAL)
+        phone.pass(2 * hour)
+        phone.screen(false)
+        phone.pass(11 * hour)
+        phone.screen(true)
+        phone.unlock()
+        assertEquals(null to 1, phone.outside.single().let { it.line to it.new })
+    }
+
     /** The line of a window with the screen off goes with the hour, if a call touched it; another stays. */
     @Test
     fun theLineOfTheScreenOffTimeGoesIfACallTouchedIt() {

@@ -15,7 +15,7 @@ internal data class Ran(val use: HeldUse, val silenced: Boolean, val paused: Boo
  *   ran just before, with the sound or the silence it had then. So what a use has here is the same with a call in it and without; were a
  *   call's minutes taken off, or its silence, what is missing would tell how long it was. The silence a card tells of once the call's hour
  *   is over is of here too ([HeldUse.silencedAwayMs]), or the two together would tell it.
- * - **No moment is held, only lengths,** so nothing here says when a call was.
+ * - **No moment of a call is held,** nor how long a use ran that lost its beginning with the call's hour ([forgetCall]), which would tell it.
  */
 internal class RanTogether {
     /** A stretch over which the same ran; [window], which screen-off time since an unlock it lies in, null while the screen was on. */
@@ -87,7 +87,12 @@ internal class RanTogether {
     private fun add(ran: Set<Ran>, ms: Long, window: Int?, inCall: Boolean = false) {
         for (one in ran) one.use.ranOn(ms, one, off = window != null, inCall)
         if (window != this.window) return
-        for (kind in SensorKind.entries) tally(kind).add(ran.filterTo(HashSet()) { it.use.kind == kind }, ms)
+        for (kind in SensorKind.entries) tally(kind).add(ran.filterTo(HashSet()) { it.use.kind == kind && !it.use.start.gone }, ms)
+    }
+
+    /** A call's hour is over: a use that it began never counts here, and for how long it ran goes. */
+    fun forgetCall() {
+        for (one in listOf(microphone, cameras)) one.replace { it.takeUnless { ran -> ran.use.start.gone } }
     }
 
     private fun tally(kind: SensorKind) = if (kind == SensorKind.MICROPHONE) microphone else cameras

@@ -654,6 +654,7 @@ internal class SensorLog(
             offCalls.clear()
             if (off?.until == null) offGone = true else offForgotten()
         }
+        if (any) together.forgetCall()
         called?.takeIf(gone)?.let {
             it.forget()
             call.forget()

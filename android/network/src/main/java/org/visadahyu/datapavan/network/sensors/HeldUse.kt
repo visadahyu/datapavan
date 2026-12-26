@@ -141,7 +141,7 @@ internal class HeldUse private constructor(
      */
     private var silencedAwayMs = 0L
 
-    /** Whether it began with the screen off, and how long it ran on with it off. */
+    /** Whether it began with the screen off, and how long it ran on with it off, up to [RAN_ON_MS]: more would tell when one began that a call did. */
     private var dark = start.at?.interactive == false
     private var offMs = 0L
 
@@ -208,7 +208,14 @@ internal class HeldUse private constructor(
      */
     fun ranOn(ms: Long, how: Ran, off: Boolean, inCall: Boolean) {
         if (how.silenced && (inCall || !how.paused)) if (how.within) silencedAwayMs += ms else pausedSilencedMs += ms
-        if (off) if (how.within) offMs += ms else pausedOffMs += ms
+        if (off) if (how.within) offMs = minOf(offMs + ms, RAN_ON_MS) else pausedOffMs = minOf(pausedOffMs + ms, RAN_ON_MS)
+        forgetLength()
+    }
+
+    /** It goes on in no other: its last pause was none of its own. */
+    fun ended() {
+        pausedSilencedMs = 0
+        pausedOffMs = 0
     }
 
     /** A call began, from [from] on. */
@@ -225,7 +232,6 @@ internal class HeldUse private constructor(
 
     /** This one, which is over, and the [next], which it goes on in, as one: [next] may still run. */
     fun goesOnIn(next: HeldUse) = HeldUse(number, kind, source, camera, start, next.end, pieces?.let { count -> next.pieces?.plus(count) }, ArrayList(parts + next.parts)).also { both ->
-        both.forgetPieces()
         for (one in listOf(this, next)) for ((call, how) in one.calls) both.calls[call] = both.calls[call].orEmpty() + how
         both.outside = outside || next.outside
         both.heardMs = heardMs?.let { ms -> next.heardMs?.plus(ms) }
@@ -233,7 +239,7 @@ internal class HeldUse private constructor(
         both.silencedAwayMs = silencedAwayMs + pausedSilencedMs + next.silencedAwayMs
         both.pausedSilencedMs = next.pausedSilencedMs
         both.dark = dark
-        both.offMs = offMs + pausedOffMs + next.offMs
+        both.offMs = minOf(offMs + pausedOffMs + next.offMs, RAN_ON_MS)
         both.pausedOffMs = next.pausedOffMs
         both.counted = counted || next.counted
         both.later = next.later ?: later
@@ -243,10 +249,17 @@ internal class HeldUse private constructor(
         both.beside = if (beside == null && next.beside == null) null else Names(beside ?: Names()).add(next.beside ?: Names())
         both.shown = if (shown == null && next.shown == null) null else Names(shown ?: away).add(next.shown ?: next.away)
         both.goes = next.goes
+        both.forgetPieces()
     }
 
     private fun forgetPieces() {
         if ((start.gone || end.gone) && pieces != 1) pieces = null
+        forgetLength()
+    }
+
+    /** Of one that lost an edge only that it had silence is kept: for how long would tell where the edge was. */
+    private fun forgetLength() {
+        if (start.gone || end.gone) silencedAwayMs = minOf(silencedAwayMs, 1)
     }
 
     /** The questions it still waits for, of its pieces that are over and of the one that runs. */
