@@ -6,6 +6,7 @@
     lab/sensor-log/check_record.py OUT                       checks the run in OUT, writes its table
     lab/sensor-log/check_record.py --matrix [VERSION|all]    the versions .github/workflows/record-check.yml runs, as its matrix; those a
                                                              pushed commit's message, on stdin, names in a line "Record-check-versions: 10, 12"
+    lab/sensor-log/check_record.py --keep OUT NAME           the run's events as one small file, which the JVM tests replay (KeptRunsTest)
     lab/sensor-log/check_record.py --text-at DUMP.xml TEXT   where a screen's dump shows this text, if it does (run.sh)
     lab/sensor-log/check_record.py --self-test
 
@@ -15,9 +16,13 @@ cannot agree with each other. Beside the fixtures' log a run holds, in product/:
 `record.txt` (the sessions with the mode on), `later.txt` (the same log, its clock set on by more than an hour) and `revoked.txt`.
 
   1. nothing is read without the grant, nothing before the yes, and nothing after the grant was taken back; and the yes goes with the grant;
-  2. a use that one app alone made is told as that app's (ALONE), on every version;
-  3. no use is told as another app's alone, nor as beside an app that did not use the sensor within a second of it;
-  4. from Android 12 a recording that Android gave silence throughout names no app;
+  2. a use that one app alone made is told as that app's (ALONE), on every version. A recorder in pieces too: that the next piece has begun as the
+     record is read, some hundredths of a second after the last one's end, is no reason to lose its name, and "for a part" would hang on chance;
+  3. no use is told as another app's alone, nor as beside an app that did not use the sensor within a second of it. A recording is found by its own
+     number (`sensor-session key=`), not by its times: two at once are else taken for each other. And on Android 10, whose list leaves out a recording
+     that begins while another runs, no card stands for one app alone over a recording that it does not know of;
+  4. from Android 12 a use that Android gave silence throughout names no app: by Android's own list, which says it at once, while the fixture first looks a
+     tenth of a second after its start. One that had sound for its first moment is its app's, and one silent piece of a use takes no name from the others;
   5. a camera that never streams names no app from Android 12 on;
   6. the second fixture's copy in the work profile is named in no answer;
   7. an hour after the calls each use that has its times is told as before, or not settled;
@@ -49,6 +54,7 @@ _spec.loader.exec_module(pages)
 FIX, FIX2, NEAR_MS = base.FIX, base.FIX2, base.TOLERANCE_MS
 SOUND_ONLY = 31  # Android 12: the record holds a recording only while it has sound, a camera only while it streams.
 BOTH, EMULATOR = "emulator phone", "emulator"
+CLOCKS_MS = 50  # The log works out a time from two clocks as it is asked for it, so that one moment is told a few ms apart.
 
 # In run.sh's order: name, devices, the uses it makes by app and sensor, what it shows.
 CASES = [
@@ -138,14 +144,24 @@ def silent(use):
     return use["kind"] == "mic" and bool(states) and set(states) == {"true"}
 
 
+class Dump(list):
+    """The uses "Now" holds; and beside them each recording and camera as Android told the log of it."""
+    def __init__(self):
+        super().__init__()
+        self.sessions = []
+
+
 def read_dump(path):
     """The uses "Now" holds, as the product dumped them, or None where the dump is not there or holds no log."""
     if not os.path.exists(path):
         return None
-    cards, seen = [], False
+    cards, seen = Dump(), False
     with open(path, encoding="utf-8", errors="replace") as f:
         for line in f:
             seen = seen or line.startswith("sensor-now ")
+            if line.startswith("sensor-session "):
+                d = base.fields(line.strip())
+                cards.sessions.append(d | {"start": int(d["start"]), "end": int(d["end"]) if d["end"].isdigit() else None})
             if line.startswith("sensor-use "):
                 d = base.fields(line.strip())
                 for key in ("start", "end"):
@@ -167,6 +183,31 @@ def best(cards, use):
     """Of the cards that hold it the one nearest to its times: two at once of one sensor each have their own."""
     start, end, _ = span(use)
     return min(cards, key=lambda c: abs(c["start"] - start) + abs((c["end"] or end) - end), default=None)
+
+
+def listed(dump, use):
+    """The parts of the fixture's own recording in the log, by its audio session's number, which Android gives again to later ones."""
+    start, _, end = span(use)
+    return [s for s in dump.sessions if s["kind"] == "mic" and s["key"] == use.get("session") and s["start"] <= end + NEAR_MS and (s["end"] or s["start"]) >= start - NEAR_MS]
+
+
+def card_of(dump, use):
+    """The card that holds the fixture's [use]: of a recording by what Android told of it, of a camera by its id and times."""
+    if use["kind"] == "camera":
+        return best(cards_of(dump, use), use)
+    parts = listed(dump, use)
+    if not parts:
+        return None
+    start, end = parts[0]["start"], parts[-1]["end"]
+    whole = [c for c in dump if c["kind"] == "mic" and c["start"] is not None and c["start"] <= start + CLOCKS_MS and (c["end"] is None or end is not None and c["end"] >= end - CLOCKS_MS)]
+    return min(whole, key=lambda c: abs(start - c["start"]) + (abs(c["end"] - end) if c["end"] and end else 0), default=None)
+
+
+def silent_use(dump, card):
+    """Whether Android's list had silence for all of the recordings of a [card], from the first moment to the last."""
+    parts = [s for s in dump.sessions if s["kind"] == "mic" and s["start"] >= card["start"] - CLOCKS_MS and
+             (card["end"] is None or s["end"] is not None and s["end"] <= card["end"] + CLOCKS_MS)]
+    return bool(parts) and all("false" not in s.get("silenced", "false") for s in parts)
 
 
 def text_at(path, text):
@@ -262,12 +303,14 @@ def check(out, quiet=False):
     run = base.read_run(out)
     sdk = int(run.get("sdk", "0") or 0)
     cases = [c for c in run.get("cases", "").split(",") if c]
-    choices, skipped = {}, set()
+    choices, skipped, ahead = {}, set(), {}
     with open(os.path.join(out, "run.txt"), encoding="utf-8") as f:
         for line in f:
             p = line.split()
             if len(p) >= 2 and p[0] == "choice":
                 choices[p[1]] = " ".join(p[2:])
+            elif len(p) == 3 and p[0] == "ahead":
+                ahead[p[1]] = int(p[2])
             elif len(p) == 2 and p[0] == "skipped":
                 skipped.add(p[1])
     cases = [c for c in cases if c not in skipped]
@@ -275,6 +318,11 @@ def check(out, quiet=False):
         cases.insert(cases.index("rec-profile") + 1, "rec-profile-beside")
     made = [u for u in base.read_fixture(os.path.join(out, "fixture.log"), run.get("run", "")) if u.get("kind") in ("mic", "camera")]
     dumps = {name: read_dump(os.path.join(out, "product", name)) for name in ("ungranted.txt", "granted.txt", "profile.txt", "record.txt", "later.txt", "revoked.txt")}
+    # The log's clock may still be on from the hour that rec-later set; the fixtures' is the phone's.
+    for label, by in ahead.items():
+        dump = dumps.get(f"{label}.txt") or Dump()
+        for one in (*dump, *dump.sessions):
+            one.update({key: one[key] - by for key in ("start", "end") if one[key] is not None})
     judged, problems, rows = {}, [], []
 
     def expect(key, ok, text):
@@ -299,13 +347,18 @@ def check(out, quiet=False):
             expect("0 each case's uses were made and logged", False, f"{case}: no log in product/{name}")
             continue
         for use in used:
-            who, card = use.get("pkg", "?"), best(cards_of(dumps[name], use), use)
+            who, card = use.get("pkg", "?"), card_of(dumps[name], use)
             rows.append({"case": case, "app": who, "kind": use["kind"], "camera": use.get("camera", "-"), "start": span(use)[0], "end": span(use)[1],
                          "silent": silent(use), "told": word(card), "pieces": card.get("pieces", "-") if card else "-"})
             if card is None:
-                # On Android 10 its own list leaves some recordings out (BH2's spike): nothing the log could tell of.
+                # On Android 10 its own list leaves some recordings out (BH2's spike), so that the log has no card of it: but one that it has of the same
+                # time is not to stand for another app alone.
                 if not (run.get("sdk") == base.ANDROID_10 and use["kind"] == "mic"):
                     expect("0 each case's uses were made and logged", False, f"{case}: the log has no use of {who}'s {use['kind']} at {span(use)[0]}")
+                    continue
+                for over in (c for c in dumps[name] if c["kind"] == "mic" and c["start"] is not None and c["start"] < span(use)[1] and (c["end"] is None or c["end"] > span(use)[0])):
+                    expect("3 none stands alone over a recording that Android's list left out", not over["apps"] or who in over["apps"] or case in PROFILE,
+                           f"{case}, {who}'s {use['kind']} from {span(use)[0]} is in no list, and the card of that time is told as {word(over)}")
                 continue
             told, apps = card.get("recorded", "?"), card["apps"]
             here = f"{case}, {who}'s {use['kind']}: told as {word(card)}"
@@ -319,8 +372,8 @@ def check(out, quiet=False):
             expect("3 no use is told as another app's alone", told not in ("ONE", "PART") or apps == [who], here)
             if told == "BESIDE":
                 expect("3 none is told beside an app that did not use it then", set(apps) <= near, here)
-            if sdk >= SOUND_ONLY and silent(use):
-                expect("4 a recording with silence throughout names no app", not apps, here)
+            if sdk >= SOUND_ONLY and use["kind"] == "mic" and silent_use(dumps[name], card):
+                expect("4 a use with silence throughout names no app", not apps, here)
             if case == "rec-cam-alone":
                 expect("5 a camera that never streams names no app from Android 12 on, and its app before", (told == "UNSETTLED") if sdk >= SOUND_ONLY else (told, apps) == ("ONE", [who]), here)
             if case in PROFILE:
@@ -381,6 +434,55 @@ def check(out, quiet=False):
     return 3 if problems else 0
 
 
+def kept_run(out, name):
+    """What Android told in a run and what the fixtures did, from the yes to the revoke, for a replay of the product's log (KeptRunsTest.kt): Android's list of
+    recordings, its word on cameras and the audio mode, as the observer beside the log heard them (observer.txt); and each use by the fixtures' own lines.
+    Android's record itself is in no file of a run: the replay makes it from these uses. Times are in ms from the first line's."""
+    run = base.read_run(out)
+    cases = [c for c in run.get("cases", "").split(",") if c]
+    of = cases[cases.index("rec-yes") + 1:cases.index("rec-later") if "rec-later" in cases else None]
+    made = [u for u in base.read_fixture(os.path.join(out, "fixture.log"), run.get("run", "")) if u.get("kind") in ("mic", "camera", "report")
+            and (u.get("case") in of or u.get("case") == "rec-profile-beside")]
+    first = min(int(u.get("start") or u.get("open") or u["at"]) for u in made) - 5_000
+    last = max(int(u.get("stopped") or u.get("closed") or u["at"]) for u in made) + 5_000
+    with open(os.path.join(out, "run.txt"), encoding="utf-8") as f:
+        told = [line.split() for line in f if line.strip()]
+    user = next((p[1] for p in told if p[0] == "profile" and len(p) == 2), "10")
+    lines, mode, used = [], None, set()
+    with open(os.path.join(out, "observer.txt"), encoding="utf-8", errors="replace") as f:
+        for line in f:
+            d = base.fields(line.strip())
+            at = int(d["at"]) - first if d.get("at", "").isdigit() else None
+            if at is None or not 0 <= at <= last - first:
+                continue
+            if line.startswith("sensor-recordings "):
+                lines.append((at, f"list {at} {d['list']}"))
+            elif line.startswith("sensor-camera ") and (d["available"] == "false") != (d["camera"] in used):
+                used ^= {d["camera"]}
+                lines.append((at, f"camera {at} {d['camera']} {'used' if d['camera'] in used else 'free'}"))
+            elif line.startswith("sensor-mode ") and d["mode"] != mode:
+                mode = d["mode"]
+                lines.append((at, f"mode {at} {mode}"))
+    for p in told:
+        if p[0] == "phone-call" and p[2].isdigit():
+            lines += [(int(p[2]) - first, f"call {int(p[2]) - first} up"), (int(p[4]) - first, f"call {int(p[4]) - first} over")]
+    for u in made:
+        here = user if u["case"] in PROFILE and u["pkg"] == FIX2 else "0"
+        head = f"{u['case']} {u['pkg']} {here}"
+        if u["kind"] == "mic" and u.get("result") == "ok":
+            times = [int(u[k]) - first for k in ("started", "stopped")]
+            lines.append((times[0], f"mic {head} {u['session']} {times[0]} {times[1]}"))
+        elif u["kind"] == "camera" and int(u.get("opened") or 0) > 0:
+            cut = int(u.get("cut_at") or 0)
+            closed = min(int(u["closed"]) or cut, cut or int(u["closed"]))
+            stream, idle = int(u.get("streaming") or 0), int(u.get("idle") or 0)
+            lines.append((int(u["open"]) - first, f"cam {head} {u['camera']} {int(u['open']) - first} {closed - first} "
+                                                  f"{stream - first if stream else '-'} {(idle or closed) - first if stream else '-'}"))
+        elif u["kind"] == "report" and u.get("result") == "ok":
+            lines.append((int(u["at"]) - first, f"says {head} {int(u['at']) - first} {int(u['end']) - first}"))
+    return "\n".join([f"run {name} android {run['release']} sdk {run['sdk']} from {first}"] + [text for _, text in sorted(lines, key=lambda x: x[0])]) + "\n"
+
+
 T0 = 1_798_000_000_000
 
 
@@ -424,6 +526,9 @@ def made_up(sdk):
             told, apps = ("-", "-") if case in UNREAD else ("SILENT", "-") if hushed else ("UNSETTLED", "-") if unsettled else ("ONE", pkg)
             if case in ("rec-at-once", "own-two-mics") and i:
                 told, apps = ("SEVERAL", f"{FIX};{FIX2}") if case == "rec-at-once" else ("BESIDE", FIX)
+            if kind == "mic":
+                dumps[DUMP.get(case, "record.txt")].append(
+                    f"sensor-session n={n} kind=mic key={n} source=MIC start={start + 5} end={end + 5} silenced={start + 5}:{'true' if hushed else 'false'} use={n}")
             dumps[DUMP.get(case, "record.txt")].append(
                 f"sensor-use n={n} kind={kind} sensor={'MIC' if kind == 'mic' else i % 2} start={start + 5} end={end + 5} running=false pieces=1 "
                 f"recorded={told} record_apps={apps} record_waits=false said=ONE_OF_THESE more=0 candidates=-")
@@ -491,6 +596,26 @@ def self_test():
     broken("the other app named for a camera that is idle", 34, told("rec-cam-idle", FIX, "ONE", FIX2), 3)
     broken("the other app named for a part", 34, told("two-mic-on", FIX, "PART", FIX2), 3)
     broken("an app that only says it used it, beside", 34, told("mic-masked", FIX, "BESIDE", FIX2), 3)
+
+    def left_out(answer, apps):
+        """Android 10's list has the first app's recording alone of the two at once, whose card is told so."""
+        def change(files):
+            if (answer, apps) != ("ONE", FIX):  # As it is made up already.
+                told("two-mic-off", FIX, answer, apps)(files)
+            line = next(x for x in files["fixture.log"] if f"case=two-mic-off pkg={FIX2} " in x)
+            key = base.fields(line.split("fixture ", 1)[1])["session"]
+            files["product/record.txt"] = [x for x in files["product/record.txt"] if f" key={key} " not in x and f"sensor-use n={key} " not in x]
+        return change
+
+    broken("one app alone over a recording that is in no list", 29, left_out("ONE", FIX), 3)
+    broken("the same for a part", 29, left_out("PART", FIX), 3)
+    for right in (("SEVERAL", f"{FIX};{FIX2}"), ("UNSETTLED", "-")):
+        files = made_up(29)
+        left_out(*right)(files)
+        code, summary = run_made_up(files)
+        assert not any(line.startswith(("FAIL 0", "FAIL 3")) for line in summary.splitlines()), summary
+    broken("a recording that is in no list on Android 11", 30, left_out("SEVERAL", f"{FIX};{FIX2}"), 0)
+    broken("two at once, each told as the other's", 34, lambda f: (told("rec-at-once", FIX, "ONE", FIX2)(f), told("rec-at-once", FIX2, "ONE", FIX)(f)), 3)
     broken("a name for a silent recording", 31, told("two-mic-off", FIX2, "SEVERAL", f"{FIX};{FIX2}"), 4)
     broken("a name for a camera that never streams", 34, told("rec-cam-alone", FIX, "ONE", FIX), 5)
     broken("none for it on Android 11, where it is open", 30, told("rec-cam-alone", FIX, "UNSETTLED", "-"), 5)
@@ -500,6 +625,18 @@ def self_test():
     broken("no log an hour later", 34, lines("product/later.txt", lambda x: False), 7)
     broken("a use that the log lacks", 34, lines("product/record.txt", lambda x: " n=4 " not in x), 0)
     broken("a use the fixture did not make", 34, lines("fixture.log", lambda x: "case=rec-short " not in x), 0)
+    def clock_on(told):
+        """The log's clock an hour on as the last recording is made, and the run's word of it."""
+        def change(files):
+            files["product/revoked.txt"] = [re.sub(r"\b(start|end)=(\d+)", lambda m: f"{m[1]}={int(m[2]) + 4_200_000}", x) for x in files["product/revoked.txt"]]
+            files["run.txt"] = files["run.txt"] + ([f"ahead revoked {4_200_000}"] if told else [])
+        return change
+
+    files = made_up(34)
+    clock_on(True)(files)
+    code, summary = run_made_up(files)
+    assert code == 0, summary
+    broken("a log whose clock is on, and nothing says so", 34, clock_on(False), 0)
     broken("a part of the run that was not kept", 34, lines("product/profile.txt", lambda x: False), 0)
     broken("an answer that never came", 34, lambda f: f.update({"product/record.txt": [x.replace("record_waits=false", "record_waits=true", 1) for x in f["product/record.txt"]]}), 0)
 
@@ -544,11 +681,15 @@ def main():
     parser.add_argument("out", nargs="?")
     parser.add_argument("--cases", choices=["emulator", "phone"])
     parser.add_argument("--matrix", metavar="ASKED")
+    parser.add_argument("--keep", nargs=2, metavar=("OUT", "NAME"))
     parser.add_argument("--text-at", nargs=2, metavar=("DUMP", "TEXT"))
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
         self_test()
+        return 0
+    if args.keep:
+        sys.stdout.write(kept_run(*args.keep))
         return 0
     if args.text_at:
         at = text_at(*args.text_at)

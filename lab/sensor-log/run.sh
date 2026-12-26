@@ -1415,13 +1415,13 @@ case_rec_profile() {
 }
 # The screen, while every use still has its answer: the two pages of the log, the page about the record, and the first fixture's own page,
 # its access opened (check_record.py, 8 and 9). A page that was not read is the check's to tell, so that the cases after it are run all the same.
-audit_page() { # $1 the folder of its dumps, $2 the screen, as MainActivity's debug build takes it, $3 a text on it, $4 one to tap first
+audit_page() { # $1 the folder of its dumps, $2 the screen, as MainActivity's debug build takes it, $3 a text at its top, $4 one to tap first, further down
     local _
     ad shell am start -f 0x10008000 -n "$ADVANCED/org.visadahyu.datapavan.MainActivity" --ez screenshots_for_tests true --es screen_for_tests "$2" >/dev/null
     for _ in $(seq 1 20); do
         sleep 3
         ui_dump "$PRODUCT/pages/tap.xml" || continue
-        grep -qF "text=\"$3\"" "$PRODUCT/pages/tap.xml" || continue
+        [ -n "$(text_in "$3" "$PRODUCT/pages/tap.xml")" ] || continue
         [ -z "${4:-}" ] || tap_found "$4" text_in "$4" || return 1
         read_down "$1"
         return
@@ -1435,7 +1435,7 @@ case_rec_pages() {
     mkdir -p "$PRODUCT/pages"
     pages_of record || say "the log's pages were not read whole"
     audit_page "$PRODUCT/pages/guide" settings:record "Android's record of last use" || say "the page about the record was not read"
-    audit_page "$PRODUCT/pages/app" "app:$FIX" "Access and permissions" "Access and permissions" || say "the fixture's page was not read"
+    audit_page "$PRODUCT/pages/app" "app:$FIX" "$FIX" "Access and permissions" || say "the fixture's page was not read"
     rm -f "$PRODUCT/pages/tap.xml"
     ad shell rm -f /data/local/tmp/sensor-page.xml
     home
@@ -1456,6 +1456,8 @@ case_rec_revoked() {
     home
     record_mic rec-revoked
     record_dump revoked.txt
+    # By how much this log's clock is on: from Android 11 the revoke leaves its process alive, with the hour that rec-later set.
+    [ "$KIND" != emulator ] || { ahead_by 1 && echo "ahead revoked $((AHEAD - 1))" >>"$OUT/run.txt"; }
     choice_now revoked
 }
 
