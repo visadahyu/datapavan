@@ -7,13 +7,15 @@
 #   file. Everything the page says of a copy rests on it;
 # - without a proof the page says so; a damaged file and another file's proof are refused in their own words, and change
 #   nothing; this copy's proof makes "a sign", with the limits under it, and is still there after a restart;
-# - the other edition, seen from outside: Advanced's debug build is put beside Basic for it;
+# - the other edition, seen from outside: Advanced's debug build is put beside Basic while the page is open behind Android's
+#   documents screen, and the page says so as it comes back;
 # - a part (a split) added to a copy under the copy's own signing key: its main file stays as it was and its proof still
 #   fits, and the page confirms nothing of it. Whoever holds a signing key can do this to an installed app, and the part's
 #   code then runs in it. The build's debug key is not where CI runs this, so the copy is Basic's debug build signed again
 #   here with a key made for this run and thrown away; the part holds no code and no resource.
 #
-# Emulator only: it takes Basic off with its data, twice, and leaves the build's own there as smoke.sh does.
+# Emulator only: it takes Basic off with its data, twice, and leaves the build's own there as smoke.sh does; Advanced is off
+# after it.
 #
 #   scripts/verify-proofs.sh
 set -euo pipefail
@@ -33,7 +35,6 @@ is_emulator || {
 }
 
 WORK=$(mktemp -d)
-PUT_ADVANCED=""
 proofs_away() {
     local name
     for name in own other stranger damaged again; do
@@ -42,7 +43,7 @@ proofs_away() {
 }
 cleanup() {
     proofs_away
-    [ -z "$PUT_ADVANCED" ] || adb uninstall "$ADVANCED" </dev/null >/dev/null 2>&1 || true
+    adb uninstall "$ADVANCED" </dev/null >/dev/null 2>&1 || true
     adb shell run-as "$PKG" rm -rf no_backup/datapack </dev/null >/dev/null 2>&1 || true
     adb shell rm -f "$DUMP" </dev/null >/dev/null 2>&1 || true
     rm -rf "$WORK"
@@ -62,16 +63,20 @@ expect() {
 }
 
 # A text under the page's part tagged $1 holds $2. What is said of this copy (record-own) and of the other edition
-# (record-other) is read apart, since the same sentence can stand under both.
+# (record-other) is read apart, since the same sentence can stand under both. The page keeps what it said until its files are
+# read again, after an import or a return to it: so each place is read for some seconds before the page is moved on.
 said_under() {
     local texts=""
     scroll_to_id_from_top "$1" || fail "the page has no part $1"
-    for _ in 1 2 3 4; do
-        texts=$(texts_under "$1") || texts=""
-        if grep -qF -- "$2" <<<"$texts"; then
-            echo "ok: $1: $2"
-            return 0
-        fi
+    for _ in 1 2 3; do
+        for _ in 1 2 3 4; do
+            texts=$(texts_under "$1") || texts=""
+            if grep -qF -- "$2" <<<"$texts"; then
+                echo "ok: $1: $2"
+                return 0
+            fi
+            sleep 1
+        done
         drag_up
     done
     fail "under $1 the page does not say \"$2\": $(tr '\n' '|' <<<"$texts")"
@@ -184,9 +189,7 @@ echo "== The public record of releases on Android $(adb shell getprop ro.build.v
 adb shell run-as "$PKG" rm -rf no_backup/datapack </dev/null >/dev/null 2>&1 || true
 same_file "$PKG" "$APK"
 [ -f "$ADVANCED_APK" ] || fail "no debug build of Advanced at $ADVANCED_APK"
-installed "$ADVANCED" || PUT_ADVANCED=1
-adb install -r "$ADVANCED_APK" </dev/null >/dev/null || fail "Android did not install Advanced's debug build"
-same_file "$ADVANCED" "$ADVANCED_APK"
+adb uninstall "$ADVANCED" </dev/null >/dev/null 2>&1 || true
 
 python3 -I "$ROOT/scripts/sigsum_ref.py" --prove "$APK" >"$WORK/datapavan-test-own.proof"
 python3 -I "$ROOT/scripts/sigsum_ref.py" --prove "$ADVANCED_APK" >"$WORK/datapavan-test-other.proof"
@@ -197,7 +200,20 @@ for proof in "$WORK"/*.proof; do adb push "$proof" "$DOWNLOADS/" </dev/null >/de
 none=$(without_proof "$PKG" "No proof for this copy has come yet")
 open_own_copy
 said_under record-own "$none"
+said_under record-other "Datapavan Advanced is not on this phone"
+# The page itself sends its reader away, to a proof or to the other edition, so it is read again at each return: the other
+# edition is put there while Android's documents screen stands in front of the page, and Back comes to the same page.
+tap_text "Import a proof file" || fail "no way to import a proof"
+within 10 gone_id record || fail "Android's documents screen did not open over the page"
+adb install -r "$ADVANCED_APK" </dev/null >/dev/null || fail "Android did not install Advanced's debug build"
+for _ in 1 2 3; do
+    adb shell input keyevent KEYCODE_BACK </dev/null
+    within 5 has_id record && break
+done
+has_id record || fail "Back from Android's documents screen did not return to the page about this copy"
+same_file "$ADVANCED" "$ADVANCED_APK"
 said_under record-other "$(without_proof "$ADVANCED" "No proof for the Datapavan Advanced on this phone")"
+echo "ok: the page came back with the other edition that was put there meanwhile"
 import_proof datapavan-test-damaged.proof
 expect "This is not a proof file, or it was changed on its way"
 import_proof datapavan-test-stranger.proof
@@ -224,9 +240,7 @@ echo "ok: both proofs are kept over a restart"
 
 echo "== a part added to a copy under the copy's own signing key"
 proofs_away
-if [ -n "$PUT_ADVANCED" ]; then
-    adb uninstall "$ADVANCED" </dev/null >/dev/null || fail "Android did not take Advanced off"
-fi
+adb uninstall "$ADVANCED" </dev/null >/dev/null || fail "Android did not take Advanced off"
 make_copy_and_part
 python3 -I "$ROOT/scripts/sigsum_ref.py" --prove "$WORK/again.apk" >"$WORK/datapavan-test-again.proof"
 adb push "$WORK/datapavan-test-again.proof" "$DOWNLOADS/" </dev/null >/dev/null
@@ -234,7 +248,7 @@ basic_from "$WORK/again.apk"
 same_file "$PKG" "$WORK/again.apk"
 open_own_copy
 said_under record-own "$none"
-[ -z "$PUT_ADVANCED" ] || said_under record-other "Datapavan Advanced is not on this phone"
+said_under record-other "Datapavan Advanced is not on this phone"
 # First without the part, so that what the page says next comes of the part alone.
 import_proof datapavan-test-again.proof
 expect "The proof fits a file on this phone"

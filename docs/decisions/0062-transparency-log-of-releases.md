@@ -366,7 +366,9 @@ or behind an agent.
   `published`, `withdrawn` (published, then taken back), `unpublished` (logged, never published) or `unsent` (never
   submitted). For the monitor the first three are known entries; an entry for an `unsent` row is a finding, and only
   `published` and `withdrawn` rows are looked for in the logs. The phone's list holds `published` and `withdrawn` alone. A
-  release signed a second time gets new rows; no row is ever deleted.
+  release signed a second time gets new rows; no row is ever deleted. An edition's published versions only go up, which
+  `check-published.py` holds: a phone calls a version between the oldest and the newest on its list, and not on it, none of the
+  project's, so a lower one published after a higher one would be warned about on every phone whose list is older.
 - **The monitor is the project's own small program** (`scripts/log-monitor.py`), not `sigsum-monitor`: it reads every entry
   and works the signed root out of them, so that it needs no other proof that it saw them all. Four times a day. Its place is
   `transparency/watch.tsv`, moved by a commit with each release; once a week it reads from the first entry, so that a changed
