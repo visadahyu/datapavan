@@ -32,7 +32,7 @@ cannot agree with each other. Beside the fixtures' log a run holds, in product/:
   9. the first fixture's own page tells its last use of the microphone, from Android 12 on with its time, and in Advanced on 10 and 11 with
      the day alone; and the page about the record says that it is on (product/pages/app and guide).
 
-It writes `record-check.tsv`, one row per use, and `record-summary.txt`; exits 0 when every expectation of the run's cases is met, 3 when one is
+It writes `record-check.tsv`, one row per use, and `record-summary.txt`, which names what an emulator could not ask (NOT ASKED); exits 0 when every expectation of the run's cases is met, 3 when one is
 not or was not measured, 2 when files are missing.
 """
 import argparse
@@ -97,6 +97,9 @@ USES = {name: uses for name, _, uses, _ in CASES} | {"rec-profile-beside": [(FIX
 # One app alone used that sensor then: it is named, whatever the version.
 ALONE = {"act-mic", "act-camera", "act-mic-camera", "act-mic-screenoff", "fgs-mic-on", "fgs-camera-on", "fgs-mic-off", "rec-short", "rec-pieces", "two-cam-mic"}
 PROFILE = {"rec-profile", "rec-profile-beside"}
+# Two apps' cameras at once, which no emulator's Android lets be: the app behind is refused (run 51979513584, each version). There what the case is for is not
+# asked, and the summary says so; only a phone whose cameras can run together asks it.
+TWO_CAMERAS = {"rec-cam-idle", "rec-cam-silent"}
 # Which dump tells of a case's uses: the others are in record.txt.
 DUMP = {"rec-ungranted": "ungranted.txt", "rec-granted": "granted.txt", "rec-revoked": "revoked.txt", "rec-profile": "profile.txt", "rec-profile-beside": "profile.txt"}
 UNREAD = {"rec-ungranted", "rec-granted", "rec-revoked"}
@@ -324,7 +327,7 @@ def check(out, quiet=False):
         dump = dumps.get(f"{label}.txt") or Dump()
         for one in (*dump, *dump.sessions):
             one.update({key: one[key] - by for key in ("start", "end") if one[key] is not None})
-    judged, problems, rows, whose = {}, [], [], set()
+    judged, problems, rows, whose, unasked = {}, [], [], set(), []
 
     def expect(key, ok, text):
         got = judged.setdefault(key, [0, 0])
@@ -340,6 +343,12 @@ def check(out, quiet=False):
             continue
         uses = [u for u in made if u.get("case") == case]
         used = [u for u in uses if u.get("result") == "ok" or base.cut_short(u)]
+        for use in (u for u in uses if u not in used):
+            what = f"{case}: {use.get('pkg')}'s {use['kind']} was {use.get('result')} ({use.get('error', '-')[:60]})"
+            if case in TWO_CAMERAS and use["kind"] == "camera" and run.get("kind") == EMULATOR:
+                unasked.append(what)
+            else:
+                expect("0 each case's uses were made and logged", False, what)
         for pkg, kind in sorted(set(USES[case])):
             lacking = USES[case].count((pkg, kind)) - sum(u.get("pkg") == pkg and u["kind"] == kind for u in uses)
             if lacking > 0:
@@ -438,6 +447,7 @@ def check(out, quiet=False):
     lines = [f"BH3's names in the sensor log, Android {run.get('release', '?')} (API {sdk}), {run.get('kind', '?')}: {len(rows)} uses"]
     lines += [f"{'PASS' if met == of else 'FAIL'} {key}: {met} of {of}" for key, (met, of) in sorted(judged.items())]
     lines += [f"  {p}" for p in problems]
+    lines += [f"NOT ASKED {x}" for x in unasked]
     answers = {}
     for row in rows:
         if row["case"] not in UNREAD:
@@ -644,6 +654,21 @@ def self_test():
     broken("another answer an hour later", 34, told("gsm-span", FIX, "PART", FIX, dump="later.txt"), 7)
     broken("no log an hour later", 34, lines("product/later.txt", lambda x: False), 7)
     broken("a use that the log lacks", 34, lines("product/record.txt", lambda x: " n=4 " not in x), 0)
+    def refused(case, pkg):
+        """Android refuses the use of [pkg] in [case], which the log then lacks."""
+        def change(files):
+            line = next(x for x in files["fixture.log"] if f"case={case} pkg={pkg} " in x)
+            start = int(base.fields(line.split("fixture ", 1)[1]).get("started") or base.fields(line.split("fixture ", 1)[1])["open"]) + 5
+            files["fixture.log"] = [x.replace("result=ok", "result=refused error=error-2") if x == line else x for x in files["fixture.log"]]
+            files["product/record.txt"] = [x for x in files["product/record.txt"] if f" start={start} " not in x]
+        return change
+
+    broken("a use that Android refused", 34, refused("fgs-mic-on", FIX), 0)
+    files = made_up(34)
+    refused("rec-cam-idle", FIX2)(files)
+    files = {name: lines for name, lines in files.items() if not name.startswith("product/pages/")}
+    code, summary = run_made_up(files)
+    assert f"NOT ASKED rec-cam-idle: {FIX2}'s camera was refused" in summary and not any(line.startswith("FAIL 0") for line in summary.splitlines()), summary
     broken("a use the fixture did not make", 34, lines("fixture.log", lambda x: "case=rec-short " not in x), 0)
     def clock_on(told):
         """The log's clock an hour on as the last recording is made, and the run's word of it."""
