@@ -121,6 +121,8 @@
     <string name="record_stop_seen">Whoever did this step can see that you stopped it.</string>
     <string name="record_turn_off">Stop showing it</string>
     <string name="record_off_stays">Datapavan does not read the record now, but it still has the permission.</string>
+    <!-- Datapavan Advanced, once the record is not read any more. "Now" is the name of a page. -->
+    <string name="record_names_stay">The apps that it already named stay with their uses: for 24 hours in \"Now\", and in your log if you keep one.</string>
     <string name="record_take_back_title">Take the permission back</string>
     <string name="record_take_back">To take the permission back, type this line on a computer, with the same steps. Uninstalling Datapavan takes it back too, and deletes what Datapavan keeps.</string>
     <string name="record_gone">Android does not let Datapavan read its record any more. A computer can take the permission back, and so may the phone itself. Datapavan cannot tell which it was.</string>
@@ -160,6 +162,8 @@
     <string name="last_clipboard_none">Clipboard: Android recorded none.</string>
     <string name="last_clipboard_keyboard">A keyboard is told of every copy, so this time changes each time you copy something.</string>
     <string name="last_assistant_10">Android 10 also counts listening for its wake word here.</string>
+    <!-- Android 11 and later, which keep that in a record of its own, never read here. -->
+    <string name="last_assistant">Listening for its wake word may not show here.</string>
     <string name="last_calls">This app takes part in phone calls. Its last use of the microphone or a camera could show when you last had one, so Datapavan leaves it out.</string>
     <string name="last_kept">Android keeps this record, not Datapavan, and only the last use of each kind. If the phone stopped suddenly, the last half hour may be missing.</string>
     <string name="last_failed">Android did not answer just now, so the last use does not show.</string>

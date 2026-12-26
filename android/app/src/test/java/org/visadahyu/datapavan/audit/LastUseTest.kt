@@ -53,6 +53,17 @@ class LastUseTest {
         }
     }
 
+    /** One that ended within the day and began before it: its beginning would date what came then, as a call that gave its sound back by its end. */
+    @Test
+    fun oneThatBeganBeforeTheDayHasNoBeginning() {
+        for (sdk in every) for (advanced in listOf(true, false)) for (profile in listOf(true, false)) {
+            if (profile && sdk < 31) continue
+            val lines = told(about(sdk, advanced, profile), microphone = listOf(use(hour, 23 * hour + minute)), camera = listOf(use(hour, 22 * hour)))
+            assertEquals("$sdk", LastUse.Line(R.string.last_day, RecordedOp.MICROPHONE, now - hour, Form.DAY), lines.of(RecordedOp.MICROPHONE))
+            assertEquals("$sdk", if (advanced && sdk < 31) Form.DAY else Form.TIME, lines.of(RecordedOp.CAMERA).form)
+        }
+    }
+
     /** In Advanced on Android 10 and 11 the day alone at any age: Android itself shows none of it, and "Now" has the times its log saw. */
     @Test
     fun inAdvancedBeforeAndroid12TheDayAlone() {
@@ -148,7 +159,7 @@ class LastUseTest {
                 continue
             }
             assertEquals("$sdk", listOf(RecordedOp.MICROPHONE, RecordedOp.CAMERA), LastUse.asks(about))
-            val lines = told(about, microphone = listOf(use(23 * hour, 5 * hour)), camera = listOf(use(25 * hour)))
+            val lines = told(about, microphone = listOf(use(23 * hour, hour / 2)), camera = listOf(use(25 * hour)))
             assertEquals("$sdk", Form.TIME, lines.of(RecordedOp.MICROPHONE).form)
             assertTrue("nothing of the older one, not even that there is one", lines.none { it.of == RecordedOp.CAMERA })
             assertEquals(1, told(about, camera = listOf(use(25 * hour))).count { it.words == R.string.last_profile_none })
@@ -173,7 +184,12 @@ class LastUseTest {
             val system = told(about(sdk).copy(system = true))
             assertEquals("$sdk", sdk >= 30, R.string.last_system in system.words())
             assertEquals("$sdk: its cameras as any app's", R.string.last_none, system.of(RecordedOp.CAMERA).words)
-            assertEquals("$sdk", sdk == 29, R.string.last_assistant_10 in told(about(sdk).copy(assistant = true)).words())
+            // That its listening for the wake word is not here is said beside "none" above all, which would else read as that it does not listen.
+            for (with in listOf(emptyList(), listOf(use(hour)))) for (profile in listOf(true, false)) {
+                val words = told(about(sdk, profile = profile).copy(assistant = true), microphone = with).words()
+                assertEquals("$sdk", if (profile && sdk < 31) emptyList() else listOf(if (sdk == 29) R.string.last_assistant_10 else R.string.last_assistant), words.filter { it == R.string.last_assistant_10 || it == R.string.last_assistant })
+            }
+            assertFalse(told(about(sdk)).words().any { it == R.string.last_assistant_10 || it == R.string.last_assistant })
         }
         val shared = about().copy(shares = listOf("b", "c"))
         for (one in listOf(use(hour), use(0, hour, runs = true), use(40 * 24 * hour))) {

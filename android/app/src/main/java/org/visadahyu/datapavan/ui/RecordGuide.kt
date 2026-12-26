@@ -107,9 +107,15 @@ internal object RecordGuide {
                 line(R.string.record_on)
                 if (phone.advanced) line(R.string.record_on_advanced)
             }
-            State.OFF -> line(R.string.record_off_stays)
+            State.OFF -> {
+                line(R.string.record_off_stays)
+                if (phone.advanced) line(R.string.record_names_stay)
+            }
             State.CLOSED -> line(R.string.record_not_here)
-            State.GONE -> line(R.string.record_gone)
+            State.GONE -> {
+                line(R.string.record_gone)
+                if (phone.advanced) line(R.string.record_names_stay)
+            }
         }
     }
 
@@ -135,11 +141,16 @@ internal object RecordGuide {
         line(R.string.record_asks)
         line(R.string.record_silent)
         button(R.string.record_check, GuideAct.CHECK, main = true)
-        if (!asked.trouble) return button(R.string.record_trouble, GuideAct.SHOW_TROUBLE)
-        heading(R.string.record_trouble)
-        for (words in TROUBLE) line(words)
-        line(R.string.record_blocked, "developer_options")
-        for (words in TROUBLE_PHONE) line(words)
+        if (asked.trouble) {
+            heading(R.string.record_trouble)
+            for (words in TROUBLE) line(words)
+            line(R.string.record_blocked, "developer_options")
+            for (words in TROUBLE_PHONE) line(words)
+        } else {
+            button(R.string.record_trouble, GuideAct.SHOW_TROUBLE)
+        }
+        // The last steps, for who stops before the permission is there: once something is on, and from Android 17 always, which never tells.
+        if (phone.untold || phone.debugging.any) undo(phone)
     }
 
     private val TROUBLE = listOf(R.string.record_not_found, R.string.record_not_requested, R.string.record_unknown_package, R.string.record_no_permissions)

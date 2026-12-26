@@ -414,7 +414,8 @@ Basic's page only, where one is refused.
         in time is "not settled";
       - an app stands among several only if it used the sensor by a second after the use's end: after a late reading, others are "not settled";
       - on Android 10 a recording whose opening was never read is "not settled";
-      - of a use in pieces, one that began with the mode off counts as not settled, so that the others' app is told "for a part".
+      - of a use in pieces, one that began with the mode off counts as not settled, so that the others' app is told "for a part";
+      - where other packages run under the app's own identity, the page names them beside it: Android books what names no app under the first of them.
   - **The answer never tells of a call** (added 2026-12-26). It is worked out twice, and an hour after the call only the second is held: without the
     recordings that began in the call or its margin, and by the stretches away from it. Where the readings do not allow that, it is "not settled". A
     name learned by a reading in a call goes with the call's hour.
@@ -440,10 +441,12 @@ Basic's page only, where one is refused.
   - **The background** is said only where Android recorded it: "in the background, as Android recorded it". Otherwise the
     page says nothing of it, never "in the foreground", with one line on what it cannot see: "Android can count an app as
     on the screen for a while after you leave it."
-  - **On Android 10, on the assistant's page alone:** "Android 10 also counts listening for its wake word here."
+  - **On Android 10, on the assistant's page alone:** "Android 10 also counts listening for its wake word here." From Android 11 on that is in a record of its
+    own, and the page says (since the review of the build, 2026-12-27): "Listening for its wake word may not show here."
   - **The hour of a use for 24 hours, then its day alone** (amended 2026-12-26): "last use on 22 December, as Android recorded it." In Advanced on
     Android 10 and 11, where Android shows none of it, the day alone at any age: "Now" has the times its log saw. "In use now" never has a
-    "since", which from Android 12 can be the end of a call to the second. The clipboard likewise: the time for 24 hours, then the day.
+    "since", which from Android 12 can be the end of a call to the second. The clipboard likewise: the time for 24 hours, then the day. And a use that ended
+    within the 24 hours but began before them has the day of its end alone (2026-12-27): its beginning could be the end of a call of days before.
   - **For the phone's own call apps no time of the microphone or the cameras** (amended 2026-12-26), only why: their last use is the last call. These are the
     default phone app and the apps that take part in calls, of either only one that came with the phone, or a recorder could declare itself one and hide.
 - **The clipboard, on each app's page** (amended 2026-12-19). The audit's page of each app, in both editions that hold

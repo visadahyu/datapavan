@@ -77,7 +77,7 @@ object LastUse {
         // Of a use that is told: beside "none" it would say nothing.
         if (about.shares.isNotEmpty() && any { it.at != null || it.words == R.string.last_now }) add(Line(R.string.last_shared, names = about.shares))
         if (any { it.words == R.string.last_background }) add(Line(R.string.last_background_note))
-        if (about.assistant && about.sdk < LENGTHS && RecordedOp.MICROPHONE in asked) add(Line(R.string.last_assistant_10))
+        if (about.assistant && RecordedOp.MICROPHONE in asked) add(Line(if (about.sdk < LENGTHS) R.string.last_assistant_10 else R.string.last_assistant))
         add(Line(R.string.last_kept))
     }
 
@@ -88,7 +88,8 @@ object LastUse {
             last.runs -> add(Line(R.string.last_now, op))
             ahead(about, last.ended) -> add(Line(R.string.last_ahead, op))
             // Advanced has its own log beside it, which forgets when a call was: and on Android 10 and 11 Android itself shows none of this.
-            !recent(about, last) || about.advanced && about.sdk < DASHBOARD -> add(Line(R.string.last_day, op, last.ended, Form.DAY))
+            // And one that began longer ago than a day, as a recorder whose sound came back after a call the day before, would date that call by its beginning.
+            !recent(about, last) || about.now - last.began > DAY_MS || about.advanced && about.sdk < DASHBOARD -> add(Line(R.string.last_day, op, last.ended, Form.DAY))
             about.sdk < LENGTHS -> add(Line(if (length == null) R.string.last_ended_unknown else R.string.last_ended, op, last.ended, forMs = length))
             length == null -> add(Line(R.string.last_began_unknown, op, last.began))
             about.sdk >= DASHBOARD && length < 1_000 -> add(Line(R.string.last_began_short, op, last.began))

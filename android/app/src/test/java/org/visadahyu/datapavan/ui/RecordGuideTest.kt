@@ -114,6 +114,25 @@ class RecordGuideTest {
         assertTrue("said above the first step", steps.place(R.string.record_if_you_stop) in 0 until steps.place(R.string.record_phone_1))
     }
 
+    /** "Do the last steps all the same" is said above the steps: so they stand below them, before the permission is there too, once something is on. */
+    @Test
+    fun whoStopsHalfWayHasTheLastSteps() {
+        for (state in listOf(State.NEVER, State.GONE)) for (phone in phones) for (trouble in listOf(true, false)) {
+            val page = RecordGuide.page(state, phone, Asked(steps = true, trouble = trouble))
+            val undo = page.place(R.string.record_undo_title)
+            assertEquals("$phone", phone.untold || phone.debugging.any, undo > page.indexOfFirst { it is GuideItem.Button && it.act == GuideAct.CHECK })
+            assertEquals("once", if (undo < 0) 0 else 1, page.count { it is GuideItem.Heading && it.words == R.string.record_undo_title })
+        }
+    }
+
+    /** Whoever stops it, or finds it stopped, reads that the names already given stay; Basic has none. */
+    @Test
+    fun namesAlreadyGivenAreToldOf() {
+        for (state in State.entries) for (phone in phones) {
+            assertEquals("$state", phone.advanced && state in setOf(State.OFF, State.GONE), R.string.record_names_stay in RecordGuide.page(state, phone).words())
+        }
+    }
+
     /** The line for the computer names the copy that shows it, for each system, in the steps and nowhere before them. */
     @Test
     fun theLineNamesThisCopy() {
