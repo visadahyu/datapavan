@@ -702,7 +702,7 @@ names_section() {
     scroll_to "How apps that go directly look up names" || { echo "(no such section)"; return 0; }
     local screen
     screen=$(adb shell cat "$DUMP" 2>/dev/null) || true
-    grep -o 'text="[^"]\{1,\}"' <<<"$screen" | sed -n '/How apps that go directly/,$p' | cut -c1-90 | sed -n 1,8p | paste -sd ' ' -
+    grep -oE "text=(\"[^\"]+\"|'[^']+')" <<<"$screen" | sed -n '/How apps that go directly/,$p' | cut -c1-90 | sed -n 1,8p | paste -sd ' ' -
 }
 scroll_to "Oblivious DoH does not answer on this network" ||
     fail "only ODoH: the screen does not say that names have no answer, the way being '$(way)'; it says $(names_section)"
