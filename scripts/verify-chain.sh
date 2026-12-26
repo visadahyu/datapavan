@@ -158,8 +158,8 @@ TOOL_UID=$(adb shell cmd package list packages -U "$TOOL" | tr -d '\r' | sed -n 
 clear_log
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" \
     --es user datapavan --es password "$PASSWORD" --es map "network.test=$HOST" >/dev/null
-for _ in $(seq 1 10); do tool_log | grep -q "^listening" && break; sleep 1; done
-tool_log | grep -q "^listening $TOOL_PORT" || fail "the test tool does not listen"
+for _ in $(seq 1 10); do tool_log | grep_whole -q "^listening" && break; sleep 1; done
+tool_log | grep_whole -q "^listening $TOOL_PORT" || fail "the test tool does not listen"
 
 allow_vpn "$PKG" || fail "Android did not take the VPN consent for $PKG"
 # ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
@@ -695,7 +695,7 @@ now_row() {
         echo "  note: \"Now\" did not pause its updates for the reading of $app's row" >&2
     fi
     for i in $(seq 1 16); do
-        [ -n "$want" ] && grep -qxF "place $want" <<<"$read" && { [ -z "$also" ] || grep -qxF "$also" <<<"$read"; } && break
+        [ -n "$want" ] && grep -qxF "place $want" <<<"$read" && { [ -z "$also" ] || grep_whole -qxF "$also" <<<"$read"; } && break
         more=$(sed -n 's/^more-places //p' <<<"$read" | head -1)
         if [ -n "$want" ] && [ -n "$more" ] && [ -z "$expanded" ]; then
             expanded=1
@@ -1011,7 +1011,7 @@ workload_reaches() {
 }
 # A change of the list is made at its end, "Done", or as the screen is left (ADR 0041, amended on 2026-12-22): the app's own start
 # would else race with it (Android 14, CI run 51209061008).
-left_out_made() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" </dev/null | tr -d '\r' | grep -q '^ *left-out-turn none waits false$'; }
+left_out_made() { adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" </dev/null | tr -d '\r' | grep_whole -q '^ *left-out-turn none waits false$'; }
 left_out_done() {
     # The button that opened the list, above it.
     scroll_to_top

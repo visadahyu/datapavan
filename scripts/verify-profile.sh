@@ -223,7 +223,7 @@ copy_from_field() {
     adb shell input text "$word"
     sleep 1
     dump_screen || fail "the screen could not be read"
-    adb shell cat "$DUMP" | grep -q "text=\"$word\"" || fail "the custom resolver's address does not hold $word"
+    adb shell cat "$DUMP" | grep_whole -q "text=\"$word\"" || fail "the custom resolver's address does not hold $word"
     bounds=$(adb shell cat "$DUMP" | grep -o 'resource-id="dns-custom-at"[^>]*bounds="[^"]*"' | head -1 | grep -o 'bounds="[^"]*"' |
         grep -o '[0-9]\+' | tr '\n' ' ')
     [ -n "$bounds" ] || fail "the custom resolver's address field has no bounds"
@@ -554,7 +554,7 @@ for try in 1 2 3 4 5; do
     sleep 2
 done
 dump_screen
-adb shell cat "$DUMP" | grep -q "Try again in [0-9]* seconds" || fail "five wrong codes asked for no wait"
+adb shell cat "$DUMP" | grep_whole -q "Try again in [0-9]* seconds" || fail "five wrong codes asked for no wait"
 type_code lock-code lock-open "$CODE"
 sleep 2
 locked_screen || fail "the right code opened during the wait"

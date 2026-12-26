@@ -144,7 +144,7 @@ lab_done() { adb logcat -d -s "$LAB_TAG:I" | grep ' end$' >/dev/null; }
 
 # Fails when the phone's page, as read_phone_page read it, holds a text that starts with $1.
 expect_absent() {
-    if grep -q -F -x -e "$1" <<<"$PAGE_TEXTS" || grep -q "^$1" <<<"$PAGE_TEXTS"; then
+    if grep -q -F -x -e "$1" <<<"$PAGE_TEXTS" || grep_whole -q "^$1" <<<"$PAGE_TEXTS"; then
         fail "\"$1\" is on the phone's page"
     fi
     echo "ok: no \"$1\""

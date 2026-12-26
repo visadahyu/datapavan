@@ -101,8 +101,8 @@ clear_log
 
 # The stranger takes the tool's port; the tool is not running.
 adb shell am start-foreground-service -n "$STRANGER/.StrangerService" --ei port "$TOOL_PORT" >/dev/null </dev/null
-for _ in $(seq 1 10); do stranger_log | grep -q "^listening $TOOL_PORT$" && break; sleep 1; done
-stranger_log | grep -q "^listening $TOOL_PORT$" || fail "the stranger does not hold the port"
+for _ in $(seq 1 10); do stranger_log | grep_whole -q "^listening $TOOL_PORT$" && break; sleep 1; done
+stranger_log | grep_whole -q "^listening $TOOL_PORT$" || fail "the stranger does not hold the port"
 before=$(counter "$STRANGER_PLACE")
 chained=$(dump chain 127.0.0.1 "$TOOL_PORT" "$TOOL_UID" udp "$SHELL_UID" datapavan "$PASSWORD")
 grep -q "chain on" <<<"$chained" || fail "the chain did not turn on: ${chained:-nothing}"
@@ -137,8 +137,8 @@ echo "ok: the stranger accepted $accepted connections and received no byte; $ref
 adb shell am force-stop "$STRANGER" </dev/null
 adb shell am start-foreground-service -n "$TOOL/.ToolService" --ei port "$TOOL_PORT" \
     --es user datapavan --es password "$PASSWORD" >/dev/null </dev/null
-for _ in $(seq 1 10); do tool_log | grep -q "^listening $TOOL_PORT" && break; sleep 1; done
-tool_log | grep -q "^listening $TOOL_PORT" || fail "the test tool does not listen"
+for _ in $(seq 1 10); do tool_log | grep_whole -q "^listening $TOOL_PORT" && break; sleep 1; done
+tool_log | grep_whole -q "^listening $TOOL_PORT" || fail "the test tool does not listen"
 device 10 "printf 'hello' | toybox nc -w 4 $TARGET 9" >/dev/null
 within 10 tool_asked || fail "the tool was not asked for the shell's destination once back on its port"
 echo "ok: the tool back on its port carries the shell through the same chain"

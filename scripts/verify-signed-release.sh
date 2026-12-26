@@ -53,7 +53,7 @@ block_field() {
         $0 == "" { inside = 0 }
         inside && index($0, name) == 1 { print substr($0, length(name) + 1); found = 1; exit }
         END { if (!found) exit 1 }' "$OUT/notes.txt" && return 0
-    head -1 "$OUT/notes.txt" | grep -q "^Datapavan [0-9]" && field "$2"
+    head -1 "$OUT/notes.txt" | grep_whole -q "^Datapavan [0-9]" && field "$2"
 }
 
 case $EDITION in
@@ -137,7 +137,7 @@ import_pack "$pack_name"
 expect "This pack is not newer than the one in use."
 adb shell rm -f "$DOWNLOADS/$pack_name" "$DOWNLOADS/datapavan-damaged.pack"
 if [ "$EDITION" = basic ]; then
-    if adb shell dumpsys package "$PKG" | grep -q "android.permission.INTERNET"; then
+    if adb shell dumpsys package "$PKG" | grep_whole -q "android.permission.INTERNET"; then
         fail "the release holds the INTERNET permission"
     fi
     adb uninstall "$PKG" >/dev/null

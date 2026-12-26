@@ -219,6 +219,13 @@ refused() {
     fi
 }
 
+# As adb-ui.sh's: read whole, or a find under a closed pipe counts as none.
+grep_whole() {
+    local all
+    all=$(cat)
+    grep "$@" <<<"$all"
+}
+
 log_lines() { in_relay cat /var/log/caddy.log | wc -l; }
 # Whether Caddy's log since line $1 carries an address of the client's or its claimed one.
 log_since() { in_relay cat /var/log/caddy.log | tail -n +$(($1 + 1)); }
@@ -244,7 +251,7 @@ abort_mid_response() {
             -X POST 'https://datapavan.org/odoh/proxy?$CF' -H 'Content-Type: $ODOH' --data-binary @/tmp/big |
             head -c 100000 >/dev/null; true"
         sleep 1
-        log_since "$ABORT_MARK" | grep -q 'incomplete response","error":"write ' && return 0
+        log_since "$ABORT_MARK" | grep_whole -q 'incomplete response","error":"write ' && return 0
     done
     return 1
 }
@@ -334,7 +341,7 @@ if [ -n "$STRATEGY" ]; then
     sleep 2
     for run in first second; do
         before=$(sum)
-        if out=$(in_relay bash /tmp/odoh-relay.sh 2>&1) && tail -1 <<<"$out" | grep -qx RELAY_DONE; then
+        if out=$(in_relay bash /tmp/odoh-relay.sh 2>&1) && tail -1 <<<"$out" | grep_whole -qx RELAY_DONE; then
             pass "odoh-relay.sh, its $run run: $(grep -E '^(ok|==)' <<<"$out" | tr '\n' ' ' | cut -c1-700)"
         else
             fail "odoh-relay.sh, its $run run: $(tail -25 <<<"$out" | tr '\n' ' ')"
@@ -348,14 +355,14 @@ if [ -n "$STRATEGY" ]; then
     installed=$(sum)
     no_access_log "after odoh-relay.sh"
     # --remove takes every part out, to the byte; then it goes back in for the checks below.
-    if out=$(in_relay bash /tmp/odoh-relay.sh --remove 2>&1) && tail -1 <<<"$out" | grep -qx RELAY_REMOVED &&
+    if out=$(in_relay bash /tmp/odoh-relay.sh --remove 2>&1) && tail -1 <<<"$out" | grep_whole -qx RELAY_REMOVED &&
         [ "$(sum)" = "$original" ]; then
         pass "odoh-relay.sh --remove: the Caddyfile as it was before, to the byte: $(grep -E '^ok' <<<"$out" | tr '\n' ' ' | cut -c1-300)"
     else
         fail "odoh-relay.sh --remove: $(tail -8 <<<"$out" | tr '\n' ' ')"
     fi
     out=$(in_relay bash /tmp/odoh-relay.sh 2>&1) || true
-    tail -1 <<<"$out" | grep -qx RELAY_DONE && [ "$(sum)" = "$installed" ] &&
+    tail -1 <<<"$out" | grep_whole -qx RELAY_DONE && [ "$(sum)" = "$installed" ] &&
         pass "odoh-relay.sh after --remove: the same Caddyfile again" || fail "odoh-relay.sh after --remove: $(tail -6 <<<"$out" | tr '\n' ' ')"
     in_relay test -f /etc/caddy/Caddyfile.before-odoh-relay && pass "the Caddyfile before it is kept as Caddyfile.before-odoh-relay" ||
         fail "no backup of the Caddyfile"
@@ -534,11 +541,11 @@ else
     mark=$(log_lines)
     req http1.1 -X POST "https://datapavan.org/odoh/proxy?$SX" -H "Content-Type: $ODOH" "${CLIENT_HEADERS[@]}" --data-binary @/tmp/q
     sleep 1
-    log_since "$mark" | grep -q "\"remote_ip\":\"$CLIENT\"" && pass "the control: without the filter, Caddy's error log names $CLIENT, so the check above can see it" ||
+    log_since "$mark" | grep_whole -q "\"remote_ip\":\"$CLIENT\"" && pass "the control: without the filter, Caddy's error log names $CLIENT, so the check above can see it" ||
         fail "the control: even without the filter no address was logged, so the check above proves nothing"
     "${compose[@]}" start crypto-sx >/dev/null 2>&1
     sleep 2
-    if abort_mid_response http1.1 && log_since "$ABORT_MARK" | grep -q "\"error\":\"[^\"]*$CLIENT:[0-9]"; then
+    if abort_mid_response http1.1 && log_since "$ABORT_MARK" | grep_whole -q "\"error\":\"[^\"]*$CLIENT:[0-9]"; then
         pass "the control: without the filter, an abort mid-response logs $CLIENT and its port in the error's text"
     else
         fail "the control: without the filter, the abort's error did not name $CLIENT, so its check proves nothing"

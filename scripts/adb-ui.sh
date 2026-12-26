@@ -761,6 +761,15 @@ window_hides_overlays() {
     grep -o -E 'pfl=[A-Z_ ]+' <<<"$attrs" | grep -w HIDE_NON_SYSTEM_OVERLAY_WINDOWS >/dev/null
 }
 
+# Whether what comes through the pipe holds a line of the pattern: grep's arguments, with -q. The answer is read whole first: a
+# `grep -q` ends at its first find, what is still writing (adb, tr) dies of the closed pipe, and pipefail then calls the find a
+# failure, so that a check of what must not be there passes (CI run 51916465891, and the finds of 2026-12-25).
+grep_whole() {
+    local all
+    all=$(cat)
+    grep "$@" <<<"$all"
+}
+
 # True when an element whose text starts with $1 is on screen. The dump is read whole and then searched, here and below: a
 # grep -q at a pipe's end stops at the first find, and where adb had more to write then, pipefail made "found" a failure
 # (scripts/screen-has-test.sh). A text with a quotation mark in it stands between single quotes in Android 15's dumps.

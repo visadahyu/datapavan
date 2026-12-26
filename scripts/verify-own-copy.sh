@@ -89,7 +89,7 @@ section_has() {
     local tag=$1 pattern=$2 seconds=${3:-15}
     scroll_to_id "$tag" >/dev/null 2>&1 || true
     for _ in $(seq 1 "$seconds"); do
-        texts_under "$tag" | grep -qE -- "$pattern" && return 0
+        texts_under "$tag" | grep_whole -qE -- "$pattern" && return 0
         sleep 1
     done
     return 1
@@ -148,7 +148,7 @@ open_own_copy "$PKG"
 section_has own-host-audit "^None of these signs was found" || fail "Basic's page did not say that it found nothing"
 # The main profile's copy is told no plain fact of a space of its own (scripts/verify-private-space.sh checks the
 # space's copy, which is).
-! texts_under own-host | grep -q "runs in a space of its own" || fail "the main profile's page says that it runs in a space of its own"
+! texts_under own-host | grep_whole -q "runs in a space of its own" || fail "the main profile's page says that it runs in a space of its own"
 echo "ok: nothing found in Basic's own process"
 
 # A Java debugger, and none once it has left.
@@ -253,10 +253,10 @@ if [ "$sdk" -ge 35 ]; then
     fi
     adb shell am force-stop "$FIXTURE" </dev/null
     for _ in $(seq 1 15); do
-        texts_under own-host | grep -q "being recorded now" || break
+        texts_under own-host | grep_whole -q "being recorded now" || break
         sleep 1
     done
-    ! texts_under own-host | grep -q "being recorded now" || fail "the page still says the screen is recorded after the recording stopped"
+    ! texts_under own-host | grep_whole -q "being recorded now" || fail "the page still says the screen is recorded after the recording stopped"
     adb uninstall "$FIXTURE" >/dev/null
     echo "ok: a recording through MediaProjection is shown while it runs"
 else
@@ -304,7 +304,7 @@ echo "ok: Advanced's network part reads itself and answers the page"
 if [ "$sdk" -ge 34 ]; then
     section_has own-host-network "^Android said a screenshot was taken while the network part was on screen, once since" 10 ||
         fail "a screenshot of the network screen is not on the page under the network part"
-    ! texts_under own-host | grep -q "while Datapavan.s audit was on screen" || fail "a screenshot of the network screen was counted as the audit's"
+    ! texts_under own-host | grep_whole -q "while Datapavan.s audit was on screen" || fail "a screenshot of the network screen was counted as the audit's"
     echo "ok: a screenshot of the network part's screen is counted under the network part"
 else
     not_on_version "a screenshot of the network part's screen: Android tells apps of screenshots from Android 14"

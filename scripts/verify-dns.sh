@@ -134,7 +134,7 @@ lookup() {
     esac
 }
 # Whether the lab's server $1 was asked the name $2 since the mark $3 (a count of its log's lines).
-asked() { tail -n +$(($3 + 1)) <<<"$("$LAB" log "$1" 2>/dev/null | tr -d '\000')" | grep -q "$2"; }
+asked() { tail -n +$(($3 + 1)) <<<"$("$LAB" log "$1" 2>/dev/null | tr -d '\000')" | grep_whole -q "$2"; }
 mark() { "$LAB" log "$1" 2>/dev/null | tr -d '\000' | wc -l; }
 # Both lab targets' marks, and whether either was asked $1 since: the order of the pairs is learned per network and
 # the hedge asks the second after 400 ms, so which target a name reaches is a race, not a property (CI run

@@ -57,7 +57,7 @@ XML="$ROOT/android/app/src/main/res/xml/shortcuts.xml"
 STATIC_FLAGS=0x1000c000 # FLAG_ACTIVITY_NEW_TASK | FLAG_ACTIVITY_CLEAR_TASK | FLAG_ACTIVITY_TASK_ON_HOME
 
 check_label() {
-    grep -A6 "ShortcutInfo {id=$1," <<<"$listed" | grep -q "$2=$3, " || fail "shortcut $1: $2 is not \"$3\""
+    grep -A6 "ShortcutInfo {id=$1," <<<"$listed" | grep_whole -q "$2=$3, " || fail "shortcut $1: $2 is not \"$3\""
 }
 
 open_shortcut() {

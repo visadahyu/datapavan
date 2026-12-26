@@ -347,7 +347,7 @@ PY
 
     # A flow to an address no DNS answer gave is named after its network's organisation, when this
     # build carries the table (the submodule data/asn-table; a checkout without it has none, ADR 0036).
-    if adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" | grep -q 'organisations 20'; then
+    if adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" | grep_whole -q 'organisations 20'; then
         # One of Google's name servers' addresses: apps rarely look its name up, and a name from DNS
         # would come first (Android or an app may look up dns.google, which names 8.8.8.8).
         device 6 "echo probe | nc -u -w 1 216.239.32.10 9" >/dev/null
@@ -558,7 +558,7 @@ esac
 # be made to clash, so a debug command takes the same path: the tunnel is set up again and traffic passes
 # with the spare addresses. Left to the networks again, it keeps them until its next start, although none clashes (ADR
 # 0041, amended on 2026-12-22): it is not set up again for it. The debug command then takes the common ones back.
-adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" addresses-force spare </dev/null | grep -q '^ *addresses-forced spare' ||
+adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" addresses-force spare </dev/null | grep_whole -q '^ *addresses-forced spare' ||
     fail "the debug command to force the spare addresses failed"
 within 20 tunnel_on spare || fail "the tunnel did not run with the spare addresses within 20 s: $(addresses_line)"
 case "$(addresses_line)" in
@@ -568,11 +568,11 @@ esac
 tunnel_records 30 || fail "with the spare addresses, the tunnel recorded no flow of the shell within 30 s"
 answer=$(timeout 15 adb shell "printf 'GET /ping HTTP/1.0\r\n\r\n' | nc -w 5 $HOST $PORT" | tr -d '\r' || true)
 grep -q '^pong$' <<<"$answer" || fail "no answer over TCP with the spare addresses"
-adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" addresses-force auto </dev/null | grep -q '^ *addresses-forced auto' ||
+adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" addresses-force auto </dev/null | grep_whole -q '^ *addresses-forced auto' ||
     fail "the debug command that leaves the addresses to the networks failed"
 sleep 3
 tunnel_on spare || fail "the tunnel gave the spare addresses back while it ran: $(addresses_line)"
-adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" addresses-force common </dev/null | grep -q '^ *addresses-forced common' ||
+adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" addresses-force common </dev/null | grep_whole -q '^ *addresses-forced common' ||
     fail "the debug command to force the common addresses failed"
 within 20 tunnel_on common || fail "the tunnel did not run with the common addresses again within 20 s: $(addresses_line)"
 tunnel_records 30 || fail "back on the common addresses, the tunnel recorded no flow of the shell within 30 s"
@@ -746,7 +746,7 @@ kept_answered 1 || fail "a connection kept open through the network part got no 
 # Android's log is read from here on, by the device's own clock, and the network part's count of setups.
 setup_since=$(adb shell date +%s </dev/null | tr -d '\r')
 setups_before=$(numbers_from setups_counts) || fail "the network part's count of setups could not be read before the tunnel was set up again"
-adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" setup-again </dev/null | grep -q '^ *setup-again' ||
+adb shell dumpsys activity service "$PKG/org.visadahyu.datapavan.network.NetworkVpnService" setup-again </dev/null | grep_whole -q '^ *setup-again' ||
     fail "the debug command to set the tunnel up again failed"
 moved=""
 for _ in $(seq 1 20); do
@@ -892,7 +892,7 @@ if is_emulator; then
     vpn_still_up "$PKG" || fail "the tunnel went down when the network beneath switched: $VPN_READ"
     # As without a VPN, a connection during the switch may fail (ADR 0012); the next ones must pass.
     for _ in $(seq 1 15); do
-        timeout 8 adb shell "printf 'GET /ping HTTP/1.0\r\n\r\n' | nc -w 5 $HOST $PORT" 2>/dev/null | tr -d '\r' | grep -q '^pong$' && break
+        timeout 8 adb shell "printf 'GET /ping HTTP/1.0\r\n\r\n' | nc -w 5 $HOST $PORT" 2>/dev/null | tr -d '\r' | grep_whole -q '^pong$' && break
         sleep 2
     done
     sleep 2
@@ -948,7 +948,7 @@ else
     echo "skipped: Private DNS, on a phone"
 fi
 
-if flows | awk -v host="$HOST" 'index($3, host) && $4 == "-"' | grep -q .; then
+if flows | awk -v host="$HOST" 'index($3, host) && $4 == "-"' | grep_whole -q .; then
     fail "a flow to the test server has no owner"
 fi
 no_crash_since "$run_mark" || fail "$(crash_said $? verify-network.sh "$PKG")"

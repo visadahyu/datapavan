@@ -178,10 +178,10 @@ start_w -n "$PKG/$NETWORK_SCREEN" --ez start true >/dev/null
 within 25 vpn_up || fail "the network part's tunnel did not come up: $VPN_READ"
 echo "ok: the tunnel is up"
 # The network part's debug commands need its service running; the test starts from an empty log.
-network_dump log-wipe | grep -q '^log-wiped true$' || fail "the log could not be wiped before the test"
+network_dump log-wipe | grep_whole -q '^log-wiped true$' || fail "the log could not be wiped before the test"
 # The log keeps nothing until the user chooses (ADR 0040). The checks below keep 30 days.
-log_line | grep -qE '^0 days ' || fail "a new install's log keeps records: $(log_line)"
-network_dump log-retention 30 | grep -q '^log-retention 30 set$' || fail "retention could not be set to 30 days"
+log_line | grep_whole -qE '^0 days ' || fail "a new install's log keeps records: $(log_line)"
+network_dump log-retention 30 | grep_whole -q '^log-retention 30 set$' || fail "retention could not be set to 30 days"
 # The screen reads the retention when it opens: it opens afresh, as after the user chose 30 days there.
 start_w -n "$PKG/$NETWORK_SCREEN" -f 0x10008000 >/dev/null
 echo "ok: a new install's log keeps nothing until the user chooses"
@@ -194,7 +194,7 @@ grep -q '^probe-log$' <<<"$answer" || fail "no UDP echo"
 
 # The TCP flow has ended, but its rewriting stays for half a minute, for what Android's stack still
 # sends, and the UDP flow stays open for a minute: the log gets each one's segment so far.
-network_dump log-flush | grep -q '^log-flushed$' || fail "the log did not take the engine's records"
+network_dump log-flush | grep_whole -q '^log-flushed$' || fail "the log did not take the engine's records"
 today=$(network_dump log-today | sed -n 's/^log-record //p')
 grep -qE "^tcp $SHELL_UID $HOST:$PORT up=22 down=[1-9][0-9]* (continues|ended) " <<<"$today" ||
     fail "the log has no TCP flow of the shell with its 22 bytes up: $(grep -c . <<<"$today") records"
@@ -330,15 +330,15 @@ echo "ok: the log's files hold no destination in the clear"
 uid=$(adb shell cmd package list packages -U "$PKG" | tr -d '\r' | sed -n "s/^package:$PKG uid:\([0-9]*\)$/\1/p")
 # The log read: the system and crash buffers since this check began, so that another check's lines in the same shard
 # can neither fail nor pass it, and the main buffer since the check's clear_log before the tunnel started.
-if adb logcat -d -T "$run_mark" --uid="$uid" 2>/dev/null | grep -qE "10\.0\.2\.2|network\.test|example\.(com|org)|8\.8\.8\.8"; then
+if adb logcat -d -T "$run_mark" --uid="$uid" 2>/dev/null | grep_whole -qE "10\.0\.2\.2|network\.test|example\.(com|org)|8\.8\.8\.8"; then
     fail "a destination reached logcat"
 fi
 echo "ok: no destination in the network part's logcat"
 
 # An earlier day opens only on an unlocked phone. Only today's day key stays in memory.
 earlier=$(($(local_day) - 3))
-network_dump log-test-day "$earlier" | grep -q "^log-test-day $earlier written$" || fail "no test record for an earlier day"
-network_dump log-day "$earlier" | grep -q "^log-day $earlier open 1$" || fail "the earlier day did not open on an unlocked phone"
+network_dump log-test-day "$earlier" | grep_whole -q "^log-test-day $earlier written$" || fail "no test record for an earlier day"
+network_dump log-day "$earlier" | grep_whole -q "^log-day $earlier open 1$" || fail "the earlier day did not open on an unlocked phone"
 adb shell locksettings set-pin "$PIN" >/dev/null
 PIN_SET=1
 adb shell input keyevent KEYCODE_SLEEP
@@ -380,40 +380,40 @@ adb shell locksettings clear --old "$PIN" >/dev/null
 PIN_SET=""
 echo "ok: an earlier day is locked with the phone, and opens once it is unlocked"
 
-network_dump log-wipe | grep -q '^log-wiped true$' || fail "the wipe did not finish"
+network_dump log-wipe | grep_whole -q '^log-wiped true$' || fail "the wipe did not finish"
 left=$(adb shell run-as "$PKG" ls databases 2>/dev/null | tr -d '\r' | grep -E '^log\.db' || true)
 [ -z "$left" ] || fail "the wipe left files: $left"
-log_line | grep -qE ' records 0 key-rows 0 key false ' || fail "the wipe left records or the key: $(log_line)"
+log_line | grep_whole -qE ' records 0 key-rows 0 key false ' || fail "the wipe left records or the key: $(log_line)"
 echo "ok: the wipe leaves no file and no key"
 
 # Expiry does not wait for traffic (ADR 0037). A record put back past retention (30
 # days) is never read, and leaves the file, with its key row, when the network process starts again.
 now=$(local_day)
 past=$((now - 40))
-network_dump log-put-day "$past" | grep -q "^log-put-day $past written$" || fail "no record put back for day $past"
-raw_days records | grep -qx "$past" && raw_days keys | grep -qx "$past" || fail "the record put back for day $past is not in the file"
+network_dump log-put-day "$past" | grep_whole -q "^log-put-day $past written$" || fail "no record put back for day $past"
+raw_days records | grep_whole -qx "$past" && raw_days keys | grep_whole -qx "$past" || fail "the record put back for day $past is not in the file"
 result=$(network_dump log-day "$past" | sed -n "s/^log-day $past //p")
 [ "$result" = "open 0" ] || fail "day $past, past retention, gave '$result'"
-raw_days records | grep -qx "$past" || fail "reading day $past deleted it: the read alone must not be what keeps it out"
+raw_days records | grep_whole -qx "$past" || fail "reading day $past deleted it: the read alone must not be what keeps it out"
 adb shell am force-stop "$PKG"
 start_network
-! raw_days records | grep -qx "$past" && ! raw_days keys | grep -qx "$past" || fail "day $past, past retention, is still in the file after the network part started again"
+! raw_days records | grep_whole -qx "$past" && ! raw_days keys | grep_whole -qx "$past" || fail "day $past, past retention, is still in the file after the network part started again"
 echo "ok: a day past retention is never read, and leaves the file when the network part starts again"
 
 # A shorter retention deletes at once what it no longer keeps; "none" leaves no file and no key.
 earlier=$((now - 3))
 for day in "$earlier" "$now"; do
-    network_dump log-test-day "$day" | grep -q "^log-test-day $day written$" || fail "no test record for day $day"
+    network_dump log-test-day "$day" | grep_whole -q "^log-test-day $day written$" || fail "no test record for day $day"
 done
-network_dump log-retention 1 | grep -q '^log-retention 1 set$' || fail "retention could not be set to 1 day"
+network_dump log-retention 1 | grep_whole -q '^log-retention 1 set$' || fail "retention could not be set to 1 day"
 days=$(raw_days records; raw_days keys)
 grep -qx "$now" <<<"$days" || fail "retention 1 deleted today's records"
 ! grep -qvx "$now" <<<"$days" || fail "retention 1 left earlier days in the file: $(sort -u <<<"$days" | tr '\n' ' ')"
-network_dump log-retention 0 | grep -q '^log-retention 0 set$' || fail "retention could not be set to none"
+network_dump log-retention 0 | grep_whole -q '^log-retention 0 set$' || fail "retention could not be set to none"
 left=$(adb shell run-as "$PKG" ls databases 2>/dev/null | tr -d '\r' | grep -E '^log\.db' || true)
 [ -z "$left" ] || fail "retention none left files: $left"
-log_line | grep -qE '^0 days 0 records 0 key-rows 0 key false ' || fail "retention none left records or the key: $(log_line)"
-network_dump log-retention 30 | grep -q '^log-retention 30 set$' || fail "retention could not be set back to 30 days"
+log_line | grep_whole -qE '^0 days 0 records 0 key-rows 0 key false ' || fail "retention none left records or the key: $(log_line)"
+network_dump log-retention 30 | grep_whole -q '^log-retention 30 set$' || fail "retention could not be set back to 30 days"
 echo "ok: a shorter retention deletes at once, and none leaves no file and no key"
 
 # The log's model test (LogModel): random sequences of writes, reads, clock and time-zone changes,
@@ -426,7 +426,7 @@ echo "ok: a shorter retention deletes at once, and none leaves no file and no ke
 # could not open.
 steps=${LOG_MODEL_STEPS:-300}
 for seed in ${LOG_MODEL_SEED:-3273579274 3819427472 $(od -An -N4 -tu4 /dev/urandom | tr -d ' ')}; do
-    network_dump log-model "$seed" "$steps" | grep -q "^log-model started seed $seed steps $steps$" ||
+    network_dump log-model "$seed" "$steps" | grep_whole -q "^log-model started seed $seed steps $steps$" ||
         fail "the model test did not start"
     result=""
     for _ in $(seq 1 360); do

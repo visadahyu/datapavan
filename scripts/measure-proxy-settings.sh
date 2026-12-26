@@ -329,7 +329,7 @@ wifi_connected() {
         grep -qE 'ni\{\[type: WIFI\[\], state: CONNECTED/CONNECTED.*InterfaceName: wlan0 ' <<<"$(adb shell dumpsys connectivity | tr -d '\r')"
         return
     fi
-    adb shell cmd wifi status | tr -d '\r' | grep -q 'Wifi is connected to "AndroidWifi"'
+    adb shell cmd wifi status | tr -d '\r' | grep_whole -q 'Wifi is connected to "AndroidWifi"'
 }
 wifi_default() {
     local dc default
@@ -595,7 +595,7 @@ measure() {
         # A PAC file is fetched once it is set: up to 20 s for the recorder to see it.
         if [[ $setting == *pac ]]; then
             for _ in $(seq 1 20); do
-                tail -n +"$((RECORDS_BEFORE + 1))" "$RECORDS" | grep -q $'\tpac\t' && break
+                tail -n +"$((RECORDS_BEFORE + 1))" "$RECORDS" | grep_whole -q $'\tpac\t' && break
                 sleep 1
             done
         fi
@@ -700,7 +700,7 @@ beneath_word() { dump beneath-proxy | sed -n 's/^ *beneath-proxy \([^ ]*\) .*/\1
 beneath_holds() { [ "$(beneath_word)" = hold ]; }
 beneath_none() { [ "$(beneath_word)" = none ]; }
 # The settle of the name that does not resolve, whose key the dump's `proxy-through` sets the switch for.
-beneath_unresolved() { dump beneath-proxy | grep -qE '^ *beneath-proxy none unresolved '; }
+beneath_unresolved() { dump beneath-proxy | grep_whole -qE '^ *beneath-proxy none unresolved '; }
 # The fixture's new TCP flows since the step's mark, by outcome, and its new flows through a proxy.
 fixture_outcomes() {
     local state

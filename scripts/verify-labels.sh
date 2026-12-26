@@ -299,7 +299,7 @@ echo "ok: phone in Persian, Datapavan in English: the plan's card says '$card'"
 
 # Advanced's network part, both ways: its names' section quotes Android's always-on switch.
 if [ -f "$ADVANCED_APK" ]; then
-    adb shell pm list packages "$ADVANCED" | grep -q "package:$ADVANCED\$" || INSTALLED_ADVANCED=1
+    adb shell pm list packages "$ADVANCED" | grep_whole -q "package:$ADVANCED\$" || INSTALLED_ADVANCED=1
     adb install -r "$ADVANCED_APK" >/dev/null
     # ADR 0047's switch as a user who answered "No" has it (W9, part 1; adb-ui.sh's profile_off).
     profile_off "$ADVANCED"

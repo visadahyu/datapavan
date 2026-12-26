@@ -188,7 +188,7 @@ tap_desc_prefix() {
     adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
 }
 # Whether the element whose resource-id is $1 is ticked.
-ticked() { grep -o "<node[^>]*resource-id=\"$1\"[^>]*>" <<<"$(screen_text)" | grep -q 'checked="true"'; }
+ticked() { grep -o "<node[^>]*resource-id=\"$1\"[^>]*>" <<<"$(screen_text)" | grep_whole -q 'checked="true"'; }
 config() {
     # $1 key, $2 IPv4, $3 IPv6, $4 port on this computer, $5 the peer's public key, $6 more [Interface] lines
     printf '[Interface]\nPrivateKey = %s\nAddress = %s/32, %s/128\nDNS = 10.77.0.1\n%s\n[Peer]\nPublicKey = %s\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = %s:%s\n' \
