@@ -15,6 +15,7 @@ import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -106,7 +107,7 @@ class ExchangerTest {
             override val extraRoots = emptyList<X509Certificate>()
         },
         replies = { ticket, outcome, body -> replies.put(Triple(ticket, outcome, body)) },
-        given = SystemTrust.manager(trust),
+        android = { trust },
     )
 
     /** An exchanger whose network beneath has [route] as its proxy, for generation 0; [opened] counts the ways opened. */
@@ -120,7 +121,7 @@ class ExchangerTest {
             override fun proxyWayOpened() = opened()
         },
         replies = { ticket, outcome, body -> replies.put(Triple(ticket, outcome, body)) },
-        given = SystemTrust.manager(trust),
+        android = { trust },
     )
 
     /**
@@ -408,7 +409,7 @@ class ExchangerTest {
             override val extraRoots = emptyList<X509Certificate>()
         },
         replies = { ticket, outcome, _ -> heard += Triple(ticket, outcome, System.nanoTime()) },
-        given = SystemTrust.manager(listOf(certificate("ca"))),
+        android = { listOf(certificate("ca")) },
         liveMs = liveMs,
     )
 
@@ -577,12 +578,149 @@ class ExchangerTest {
                 override val extraRoots = emptyList<X509Certificate>()
             },
             replies = { ticket, outcome, body -> replies.put(Triple(ticket, outcome, body)) },
-            given = SystemTrust.manager(listOf(certificate("ca"))),
+            android = { listOf(certificate("ca")) },
         )
         val started = System.nanoTime()
         slow.exchange(29, Exchanger.CARRY_DOH, "https://doh.dnslab.test:9/dns-query", "doh.dnslab.test", "127.0.0.1", "", "", ByteArray(0), ByteArray(0), query)
         assertTrue("returned at once", System.nanoTime() - started < 500_000_000L)
         assertEquals(29L, reply().first)
+    }
+
+    /**
+     * CI runs 51849376754 and 51850032905: on a slow phone Android's roots take over two seconds to read, and the first
+     * connection waited for all of it. They are read once, ahead of the first exchange and with nothing asked of the
+     * network, and an exchange that comes meanwhile returns at once, waits for that reading and starts no second.
+     */
+    @Test
+    fun theRootsAreReadAheadOnceAndAnExchangeMeanwhileWaitsForThem() {
+        val server = webServer().also { it.enqueue(MockResponse.Builder().code(200).body(Buffer().write(ByteArray(3))).build()) }
+        val readings = AtomicInteger()
+        val asked = AtomicInteger()
+        val begun = CountDownLatch(1)
+        val read = CountDownLatch(1)
+        val exchanger = Exchanger(
+            object : Exchanger.Host {
+                override fun protect(socket: Socket) = true
+                override val network: Network? = null
+                override val generation: Int get() = 0.also { asked.incrementAndGet() }
+                override val extraRoots: List<X509Certificate> get() = emptyList<X509Certificate>().also { asked.incrementAndGet() }
+            },
+            replies = { ticket, outcome, body -> replies.put(Triple(ticket, outcome, body)) },
+            android = {
+                readings.incrementAndGet()
+                begun.countDown()
+                assertTrue(read.await(10, TimeUnit.SECONDS))
+                listOf(certificate("ca"))
+            },
+        )
+        val started = System.nanoTime()
+        exchanger.readAhead()
+        assertTrue("begun with no exchange", begun.await(5, TimeUnit.SECONDS))
+        assertEquals("nothing asked of the service or its files", 0, asked.get())
+        exchanger.warm()
+        http(exchanger, 31, Exchanger.CARRY_DOH, server)
+        assertTrue("both return at once", System.nanoTime() - started < 5_000_000_000L)
+        assertNull("it waits for the roots", replies.poll(300, TimeUnit.MILLISECONDS))
+        read.countDown()
+        val (ticket, outcome, _) = reply()
+        assertEquals(31L to Exchanger.OK, ticket to outcome)
+        assertEquals("read once", 1, readings.get())
+    }
+
+    /**
+     * An exchange that waited for the roots until the engine had given it up: the engine is told once they are there, once, or
+     * names would wait 15 s for the next fetch of a key. Not where none waited so long, nor for one of the network's resolver,
+     * which needs no roots.
+     */
+    @Test
+    fun theEngineIsToldOfRootsThatCameLate() {
+        fun told(lateMs: Long, carry: Int?): Int {
+            val told = AtomicInteger()
+            val done = CountDownLatch(1)
+            val begun = CountDownLatch(1)
+            val exchanger = Exchanger(
+                object : Exchanger.Host {
+                    override fun protect(socket: Socket) = true
+                    override val network: Network? = null
+                    override val generation = 0
+                    override val extraRoots = emptyList<X509Certificate>()
+                    override fun rootsCameLate() {
+                        told.incrementAndGet()
+                    }
+                },
+                replies = { ticket, outcome, body -> replies.put(Triple(ticket, outcome, body)) },
+                android = {
+                    begun.countDown()
+                    assertTrue(done.await(10, TimeUnit.SECONDS))
+                    listOf(certificate("ca"))
+                },
+                lateMs = lateMs,
+            )
+            exchanger.readAhead()
+            assertTrue(begun.await(5, TimeUnit.SECONDS))
+            for (ticket in 41L..42L) {
+                if (carry != null) exchanger.exchange(ticket, carry, "https://doh.dnslab.test:9/dns-query", "doh.dnslab.test", "127.0.0.1", "", "", ByteArray(0), ByteArray(0), query)
+            }
+            Thread.sleep(100)
+            done.countDown()
+            // The replies come once the roots are there, and so after the word.
+            if (carry == null || carry == Exchanger.CARRY_NETWORK) Thread.sleep(200) else repeat(2) { reply() }
+            replies.clear()
+            return told.get()
+        }
+        assertEquals(1, told(50, Exchanger.CARRY_FETCH))
+        assertEquals(1, told(50, Exchanger.CARRY_ODOH + Exchanger.OWN))
+        assertEquals("in time", 0, told(5_000, Exchanger.CARRY_FETCH))
+        assertEquals("none waited", 0, told(0, null))
+        assertEquals("it needs no roots", 0, told(50, Exchanger.CARRY_NETWORK))
+    }
+
+    /** A reading that failed is made again by the first exchange, and ends no process. */
+    @Test
+    fun rootsThatCouldNotBeReadAheadAreReadAgain() {
+        val server = webServer().also { it.enqueue(MockResponse.Builder().code(200).body(Buffer().write(ByteArray(3))).build()) }
+        val failures = ArrayBlockingQueue<Throwable>(4)
+        val before = Thread.getDefaultUncaughtExceptionHandler()
+        Thread.setDefaultUncaughtExceptionHandler { _, e -> failures.offer(e) }
+        try {
+            for (failure in listOf(java.security.KeyStoreException("no store"), java.io.IOException("no file"), IllegalStateException("no reading"))) {
+                val first = CountDownLatch(1)
+                val exchanger = Exchanger(
+                    object : Exchanger.Host {
+                        override fun protect(socket: Socket) = true
+                        override val network: Network? = null
+                        override val generation = 0
+                        override val extraRoots = emptyList<X509Certificate>()
+                    },
+                    replies = { ticket, outcome, body -> replies.put(Triple(ticket, outcome, body)) },
+                    android = {
+                        if (first.count > 0) {
+                            first.countDown()
+                            throw failure
+                        }
+                        listOf(certificate("ca"))
+                    },
+                )
+                exchanger.readAhead()
+                assertTrue(first.await(5, TimeUnit.SECONDS))
+                assertNull("$failure", failures.poll(200, TimeUnit.MILLISECONDS))
+                if (failure is java.security.KeyStoreException) {
+                    http(exchanger, 32, Exchanger.CARRY_DOH, server)
+                    assertEquals(Exchanger.OK, reply().second)
+                }
+            }
+        } finally {
+            Thread.setDefaultUncaughtExceptionHandler(before)
+        }
+    }
+
+    /** The reading begins with the service, before its work on the stores that the tunnel's start waits for. */
+    @Test
+    fun theServiceReadsTheRootsFirst() {
+        val service = File("src/main/java/org/visadahyu/datapavan/network/NetworkVpnService.kt").readText()
+        val created = service.substringAfter("override fun onCreate() {").substringBefore("\n    }\n")
+        val calls = created.lines().map(String::trim).filter { it.isNotEmpty() && !it.startsWith("//") }
+        assertEquals(listOf("super.onCreate()", "exchanger.readAhead()", "NetworkProcess.ensure(this)"), calls.take(3))
     }
 
     /**
@@ -600,7 +738,7 @@ class ExchangerTest {
                 override val extraRoots = emptyList<X509Certificate>()
             },
             replies = { _, _, _ -> },
-            given = SystemTrust.manager(listOf(certificate("ca"))),
+            android = { listOf(certificate("ca")) },
         )
         val lan = exchanger.socketFor(Exchanger.Through(InetSocketAddress(InetAddress.getByName("192.0.2.1"), 1080), ByteArray(0), ByteArray(0), 10_200))
         assertTrue(lan is ToolSocket)

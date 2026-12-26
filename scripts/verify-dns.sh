@@ -805,7 +805,7 @@ made=$(held)
 [ "$made" -ge 1 ] || fail "behind a captive portal, the failures held no way"
 all_pass
 cleared() { [ "$(held)" = 0 ]; }
-within 40 cleared || fail "behind a captive portal, the resets' holds lasted longer than a refusal's: $(held) held after 40 s"
+within 40 cleared || fail "behind a captive portal, the resets' holds lasted longer than a refusal's: $(held) held after 40 s: $(holds | paste -sd, -)"
 ok "behind a captive portal, the failures held ways ($made held), the resets only as long as a refusal (none held within 40 s)"
 # No longer behind the portal, still not validated: the failures count (2026-12-11), as on any network.
 for front in relay target-a target-b doh dot; do "$LAB" censor "$front" reset >/dev/null; done
@@ -820,7 +820,7 @@ ok "not validated and not behind a captive portal, the failures held ways ($made
 # portal where the user signed in.
 all_pass
 dump dns-validated "$validated_again" dns-portal android >/dev/null
-within 10 cleared || fail "once the network was validated, the holds made before stayed: $(held) held"
+within 10 cleared || fail "once the network was validated, the holds made before stayed: $(held) held: $(holds | paste -sd, -)"
 ok "once the network was validated, the holds made before went ($made held before, $(held) now)"
 
 # 7b. Not validated, not behind a portal, ODoH dropped (2026-12-11): the relay and both targets, so that the dropped
@@ -881,9 +881,9 @@ a_trial() {
 dropped_on_trial() {
     local now
     now=$(holds)
-    grep -qx 'odoh lab-relay lab-target-a failed 0' <<<"$now" &&
-        grep -qxE 'odoh lab-relay lab-target-b (failed 0|key [1-9][0-9]*)' <<<"$now" &&
-        grep -qx 'doh-target lab-target-[ab] failed 0' <<<"$now"
+    grep -qxE 'odoh lab-relay lab-target-a failed 0 of [0-9]+' <<<"$now" &&
+        grep -qxE 'odoh lab-relay lab-target-b (failed 0 of [0-9]+|key [1-9][0-9]*)' <<<"$now" &&
+        grep -qxE 'doh-target lab-target-[ab] failed 0 of [0-9]+' <<<"$now"
 }
 control=""
 for i in 1 2 3; do

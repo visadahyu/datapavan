@@ -55,16 +55,19 @@ import org.visadahyu.datapavan.network.Engine
  * (W8's fix round). One client per network beneath, so that TLS sessions are resumed only on the network they began on;
  * no 0-RTT (Conscrypt sends no early data); connections idle for 60 s are closed and opened again on demand. Nothing of
  * an exchange runs on the caller's thread, the engine's only one (review S-m5): the clients, the TLS context and
- * Android's roots are built on [work], and [warm] builds them ahead, when the service starts and the network changes.
+ * Android's roots are built on [work]. [readAhead] has the roots read from the service's first moment on, and [warm] builds
+ * the rest ahead, when the tunnel is up and when the network changes.
  */
 class Exchanger(
     private val host: Host,
     /** Where each reply goes: the engine's [Engine.nativeExchanged], or a test's. */
     private val replies: (Long, Int, ByteArray?) -> Unit = { ticket, outcome, body -> Engine.nativeExchanged(ticket, outcome, body) },
-    /** The certificates accepted: Android's own roots and [Host.extraRoots] ([SystemTrust]), or a test's. */
-    private val given: X509TrustManager? = null,
+    /** Reads Android's own roots ([SystemTrust]), which are accepted with [Host.extraRoots]; or gives a test's. */
+    private val android: () -> List<X509Certificate> = SystemTrust::android,
     /** How long after a server's last answer its connection is taken to stand ([Lane]); a test's is shorter. */
     private val liveMs: Long = LIVE_MS,
+    /** How long an exchange waited for the roots at the least for [Host.rootsCameLate]; a test's is shorter. */
+    private val lateMs: Long = LATE_MS,
 ) {
     /** What the exchanger needs of the network part's VPN service. */
     interface Host {
@@ -97,6 +100,13 @@ class Exchanger(
          * may answer now, so the engine's holds on them go ([Engine.nativeDnsWaysChanged]). Any thread.
          */
         fun proxyWayOpened() {}
+
+        /**
+         * Android's roots are read only now, and an exchange waited so long for them that the engine had given it up: the
+         * fetches of the targets' keys that failed so may come through now, so their waits and the holds go
+         * ([Engine.nativeDnsWaysChanged]). Any thread.
+         */
+        fun rootsCameLate() {}
 
         /**
          * Android's owner of the TCP connection from [local] to [remote] (`getConnectionOwnerUid`), or null when it
@@ -145,7 +155,22 @@ class Exchanger(
         Thread(task, "network-dns-timer").apply { isDaemon = true }
     }
     private val work = Executors.newCachedThreadPool { task -> Thread(task, "network-dns").apply { isDaemon = true } }
-    private val trust: X509TrustManager by lazy { given ?: SystemTrust.android(host.extraRoots) }
+
+    /** When the first exchange over TLS came, by [System.nanoTime], where it came before the roots were read; else [NONE]. */
+    private val waitsForRoots = java.util.concurrent.atomic.AtomicLong(NONE)
+
+    @Volatile
+    private var rootsRead = false
+
+    /** Android's roots, read once: who comes while they are read waits for that reading. */
+    private val roots: List<X509Certificate> by lazy {
+        val read = android()
+        rootsRead = true
+        val since = waitsForRoots.get()
+        if (since != NONE && System.nanoTime() - since >= lateMs * 1_000_000) host.rootsCameLate()
+        read
+    }
+    private val trust: X509TrustManager by lazy { SystemTrust.manager(roots + host.extraRoots) }
     private val dot by lazy { DotClient(::socketFor, ::sslFor, timers, work, ::reply) { host.generation } }
 
     /**
@@ -171,6 +196,7 @@ class Exchanger(
         val own = carry > OWN
         val by = if (own) carry - OWN else carry
         if (by !in CARRY_ODOH..CARRY_FETCH) return false
+        if (by != CARRY_NETWORK && !rootsRead) waitsForRoots.compareAndSet(NONE, System.nanoTime())
         work.execute {
             try {
                 val through = proxy.takeIf { it.isNotEmpty() }?.let { parseAddress(it) }?.let { Through(it, user, password, tool) }
@@ -191,6 +217,25 @@ class Exchanger(
             }
         }
         return true
+    }
+
+    /**
+     * Reads Android's roots now, on [work]: the first connection to any server waits for them, and a start's first names have
+     * their answer only once they are read. They are Android's own files: nothing of this app's is read here, nor of the
+     * network's, so it goes before a wipe left unfinished is done, and the same under the profile that keeps nothing.
+     */
+    fun readAhead() {
+        work.execute {
+            try {
+                roots
+            } catch (e: java.security.GeneralSecurityException) {
+                // The first exchange reads them again and says what failed.
+            } catch (e: java.io.IOException) {
+                // Likewise.
+            } catch (e: RuntimeException) {
+                // Likewise.
+            }
+        }
     }
 
     /**
@@ -714,6 +759,10 @@ class Exchanger(
 
         /** [liveMs], but in tests. */
         const val LIVE_MS = 10_000L
+
+        /** [lateMs], but in tests: from here on the engine gives the exchange up before its answer can be there (`EXCHANGE_WAIT`, 3.5 s). */
+        const val LATE_MS = 3_000L
+        private const val NONE = Long.MIN_VALUE
 
         const val IDLE_SECONDS = 60L
         const val IDLE_CONNECTIONS = 4

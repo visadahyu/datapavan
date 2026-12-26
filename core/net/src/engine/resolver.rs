@@ -824,7 +824,7 @@ impl Resolver {
                     format!("failing {}", now.saturating_sub(since).as_secs())
                 }
             };
-            let held: Vec<(Step, Duration)> = ladder.holds(now).collect();
+            let held: Vec<(Step, Duration, Duration)> = ladder.holds(now).collect();
             (
                 way,
                 ladder.portal(),
@@ -833,7 +833,8 @@ impl Resolver {
                 held,
             )
         };
-        // Each step held and what is left of it, 0 for a step on trial, then each pair whose target's key is missing and how
+        // Each step held, what is left of it, 0 for a step on trial, and of how long a hold (CI run 50513032917 could not tell a
+        // refusal's that had grown from a reset's), then each pair whose target's key is missing and how
         // long until it may be fetched again: why a lookup went by the way it did, for the checks and their evidence (CI run
         // 51237755030's hold was not the 401 its check took it for).
         let holds = config.as_ref().map_or_else(String::new, |config| {
@@ -842,12 +843,15 @@ impl Resolver {
                 .pairs
                 .iter()
                 .enumerate()
-                .filter_map(|(i, &(_, t))| Some((Step::Pair(i), "key", keys.missing(t, now)?)));
-            let failed = holds.into_iter().map(|(step, left)| (step, "failed", left));
+                .filter_map(|(i, &(_, t))| Some((Step::Pair(i), keys.missing(t, now)?)));
+            let up = |time: Duration| time.as_secs() + u64::from(time.subsec_nanos() > 0);
             let mut out = String::new();
-            for (step, why, left) in failed.chain(missing) {
-                let left = left.as_secs() + u64::from(left.subsec_nanos() > 0);
-                let _ = write!(out, "{} {why} {left};", config.name(step));
+            for (step, left, whole) in holds {
+                let (left, whole) = (up(left), up(whole));
+                let _ = write!(out, "{} failed {left} of {whole};", config.name(step));
+            }
+            for (step, left) in missing {
+                let _ = write!(out, "{} key {};", config.name(step), up(left));
             }
             out
         });
@@ -4287,7 +4291,7 @@ mod tests {
         assert_eq!(fake.fetches().len(), 1);
         // The engine's own question has the same answer, and holds the pair.
         wait_for(|| !holds(&shared).is_empty()).await;
-        assert_eq!(holds(&shared), "odoh ra ta failed 5;");
+        assert_eq!(holds(&shared), "odoh ra ta failed 5 of 5;");
     }
 
     /// The review's minor 9: a phone's clock that stands still in its sleep would call a key of the evening young in the
@@ -5359,7 +5363,7 @@ mod tests {
         tokio::time::sleep(Duration::from_millis(1_700)).await;
         let longest = lock(&shared.resolver.ladder)
             .holds(shared.resolver.now())
-            .map(|(_, left)| left)
+            .map(|(_, left, _)| left)
             .max();
         assert!(
             longest.is_some_and(|left| left < Duration::from_secs(10)),
@@ -5400,7 +5404,7 @@ mod tests {
         let status = shared.resolver.status();
         assert!(status.starts_with("way odoh ra ta\n"), "{status}");
         assert!(
-            status.contains("\nheld 0\nholds doh-target ta failed 0;\n"),
+            status.contains("\nheld 0\nholds doh-target ta failed 0 of 5;\n"),
             "{status}"
         );
     }
@@ -5420,7 +5424,7 @@ mod tests {
             shared
                 .resolver
                 .status()
-                .contains("\nholds odoh ra ta failed 10;\n"),
+                .contains("\nholds odoh ra ta failed 10 of 10;\n"),
             "held meanwhile"
         );
         wait_for(|| shared.resolver.status().contains("\nholds \n")).await;
@@ -5441,7 +5445,7 @@ mod tests {
         let (address, _) =
             read(answer(&shared, &app_query("one.example.com", 1), false, None).await);
         assert_eq!(address, Some(v4(10, 53, 3, 3)));
-        let reset = "\nholds odoh ra ta failed 360;\n";
+        let reset = "\nholds odoh ra ta failed 360 of 360;\n";
         wait_for(|| shared.resolver.status().contains(reset)).await;
         assert!(shared.resolver.status().contains(reset));
     }
@@ -5611,7 +5615,8 @@ mod tests {
         assert_eq!(direct_pairs(), 2);
         let both = || {
             let status = shared.resolver.status();
-            status.contains("odoh ra ta failed 5;") && status.contains("odoh rb tb failed 5;")
+            status.contains("odoh ra ta failed 5 of 5;")
+                && status.contains("odoh rb tb failed 5 of 5;")
         };
         // Their own 2.5 s: past the lookup's end, which came at about one.
         wait_for(both).await;
@@ -5792,9 +5797,9 @@ mod tests {
     async fn the_engines_own_question_holds_a_way_by_how_it_fails() {
         for (what, held) in [
             ("answers", ""),
-            ("says nothing", "odoh ra ta failed 5;"),
-            ("refuses", "odoh ra ta failed 4;"),
-            ("resets", "odoh ra ta failed 359;"),
+            ("says nothing", "odoh ra ta failed 5 of 5;"),
+            ("refuses", "odoh ra ta failed 4 of 5;"),
+            ("resets", "odoh ra ta failed 359 of 360;"),
             ("answers a name alone", ""),
             ("no key", ""),
             ("another network", ""),
@@ -5833,11 +5838,10 @@ mod tests {
             let before_the_end = what == "refuses" || what == "resets";
             let now = holds(&shared);
             if before_the_end {
-                assert_eq!(
-                    now.split(' ').take(4).collect::<Vec<_>>().join(" "),
-                    "odoh ra ta failed",
-                    "{what}"
-                );
+                // What is left of it is the machine's to say; how long it is in all tells a reset's from a refusal's.
+                let of = |line: &str| line.split_once(" of ").map(|(_, whole)| whole.to_owned());
+                assert!(now.starts_with("odoh ra ta failed "), "{what}: {now}");
+                assert_eq!(of(&now), of(held), "{what}: {now}");
             } else {
                 assert_eq!(now, held, "{what}");
             }
@@ -5877,7 +5881,11 @@ mod tests {
         let (shared, fake) = resolving("pairs ra>ta");
         *lock(&fake.direct_late) = Some(2_500);
         let _page = page(&shared, "dead", &[0]);
-        for (at, held) in [(2_900, ""), (3_100, "odoh ra ta failed 5;"), (3_600, "")] {
+        for (at, held) in [
+            (2_900, ""),
+            (3_100, "odoh ra ta failed 5 of 5;"),
+            (3_600, ""),
+        ] {
             tokio::time::sleep_until(fake.began + Duration::from_millis(at)).await;
             assert_eq!(holds(&shared), held, "at {at}");
         }
@@ -5910,8 +5918,8 @@ mod tests {
             tokio::time::sleep_until(fake.began + Duration::from_millis(1_501)).await;
             // The ways below had the same two, and no other name.
             let now = holds(&shared);
-            assert!(now.contains("doh-target ta failed 5;"), "{now}");
-            assert_eq!(now.contains("odoh ra ta failed 5;"), !another, "{now}");
+            assert!(now.contains("doh-target ta failed 5 of 5;"), "{now}");
+            assert_eq!(now.contains("odoh ra ta failed 5 of 5;"), !another, "{now}");
         }
     }
 
@@ -5987,8 +5995,19 @@ mod tests {
         assert_eq!((address, rcode), (None, 2), "server failure");
         assert!(started.elapsed() >= LOOKUP_DEADLINE);
         assert!(!shared.resolver.status().contains("doh-target ta failed"));
-        wait_for(|| shared.resolver.status().contains("doh-target ta failed 5;")).await;
-        assert!(shared.resolver.status().contains("doh-target ta failed 5;"));
+        wait_for(|| {
+            shared
+                .resolver
+                .status()
+                .contains("doh-target ta failed 5 of 5;")
+        })
+        .await;
+        assert!(
+            shared
+                .resolver
+                .status()
+                .contains("doh-target ta failed 5 of 5;")
+        );
     }
 
     /// [`answer_of_no_app`] for a lookup of Android's resolver.
@@ -6316,7 +6335,7 @@ mod tests {
         let (shared, fake) = resolving("");
         fake.does(Carry::Odoh, Does::Fail(Failure::Tampered));
         assert_eq!(look_up(&shared, "one").await.1, "doh-target ta");
-        assert!(holds(&shared).contains("odoh ra ta failed 360;"));
+        assert!(holds(&shared).contains("odoh ra ta failed 360 of 360;"));
         fake.does(Carry::Odoh, Does::Answer);
         sets(&shared, ONLY);
         assert_eq!(holds(&shared), "");

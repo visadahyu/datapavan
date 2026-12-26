@@ -1256,7 +1256,7 @@ async fn relay(
             let end = async {
                 // Zeroed when dropped: a proxy's credentials may have passed through it (ADR 0052).
                 let mut buffer = Zeroizing::new(vec![0u8; 16 * 1024]);
-                let messenger = opened.sniffs && shared.family(opened.uid).is_some();
+                let messenger = opened.sniffs.then(|| shared.family(opened.uid)).flatten();
                 let mut sniff = Some(Sniff::new(opened.sniffs, messenger));
                 let mut gate = shared.gate(opened.uid, opened.destination.ip());
                 loop {

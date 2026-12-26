@@ -509,7 +509,8 @@ evidence_adb() {
 # window is on top, which shows that too); the task stack with the resumed activity, and the windows with the focus
 # (focus.txt holds their lines); the network part's own dump, when Advanced is installed; the log since the check began,
 # with the events buffer, which records each activity resumed and finished; the device's memory and last crashes
-# (device_story); and the check's own folder of screen dumps, if it named one in CHECK_DUMPS, its dumps only. Only on an
+# (device_story); the check's own folder of screen dumps, if it named one in CHECK_DUMPS, its dumps only; and the files of
+# its own that it named in the array CHECK_KEEPS, the last 2 MB of each, as what a server of the lab recorded. Only on an
 # emulator, only with EVIDENCE_DIR set (scripts/emulator-shard.sh sets it), at most five failures of a script in one
 # folder, gzipped (the log cut at 6 MB before gzip, a screencap about 1.5 MB, the dumps' folder about 3 MB at worst). It
 # never stops the check: it runs as "|| true", once, with nothing piped into grep -q, and each adb call is bounded, the
@@ -544,6 +545,9 @@ keep_evidence() {
             [ -f "$file" ] && cp "$file" "$dir/dumps/"
         done
     fi
+    for file in ${CHECK_KEEPS[@]+"${CHECK_KEEPS[@]}"}; do
+        [ ! -s "$file" ] || tail -c 2000000 "$file" >"$dir/$(basename "$file")"
+    done
     # The screen first, as it was at the end, then how Android holds it.
     evidence_adb 5 exec-out cat "$DUMP" >"$dir/last-dump.xml"
     evidence_adb 8 exec-out screencap -p >"$dir/screen.png"

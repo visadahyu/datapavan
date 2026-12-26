@@ -58,7 +58,7 @@ class Device:
         self.installed, self.tunnel, self.gone_until, self.setups = set(), False, 0.0, {"kept": 0, "anew": 0}
         self.settings, self.always_on, self.locked, self.address = {}, False, False, "common"
         self.link, self.narrowest, self.mtu = 1500, 1500, 1500
-        self.meant, self.returns, self.observer, self.pid = False, 0, False, 4321
+        self.meant, self.returns, self.observer, self.pid, self.unsaid = False, 0, False, 4321, 0
         # The service beside the tunnel's; a new process stopped before its tunnel is up, and whether that one was due; a tunnel
         # that only the job can bring back; how often the lab's VPN was started.
         self.keeper, self.stopped, self.due, self.untold, self.observed = False, False, False, False, 0
@@ -138,7 +138,7 @@ class Device:
     def set_up(self, how, seconds, why):
         self.gone_until = time.time() + seconds
         self.setups[how] += 1
-        self.stretches.insert(0, (why, int(seconds * 1000)))
+        self.stretches.insert(0, (why, int(seconds * 1000), int(time.time() * 1000)))
         if how == "anew":
             self.netd.append(f"{time.time():.3f}  1  2 I Netd    : Destroyed 1 sockets on fd00:1:fd00:1:fd00:1:fd00:1 in 270us")
 
@@ -152,7 +152,7 @@ class Device:
 
     def end_tunnel(self, comes_back):
         self.pid += 1
-        self.stretches, self.taken, self.quiet = [("itself", 1000)] if comes_back else [], {}, None
+        self.stretches, self.taken, self.quiet = [("itself", 1000, int(time.time() * 1000))] if comes_back else [], {}, None
         self.tunnel, self.setups, self.mtu, self.address = False, {"kept": 0, "anew": 0}, self.narrowest, "common"
         self.untold = comes_back and self.meant and self.job and not self.keeper
         if comes_back and self.meant and not self.observer and self.returns < 3 and self.keeper:
@@ -212,7 +212,7 @@ class Device:
 
     def off_on(self):
         self.tunnel = False
-        self.stretches.insert(0, ("user", 100))
+        self.stretches.insert(0, ("user", 100, int(time.time() * 1000)))
         threading.Timer(0.1, self.up).start()
 
     def session(self):
@@ -267,7 +267,18 @@ class Device:
             threading.Timer(0.3, self.back).start()
         return "Running job [FORCED]"
 
+    def leave(self, package):
+        """Android's leave for a VPN: the lab's own VPN has it only at the third time it is asked for after its install."""
+        if package != ADVANCED and self.unsaid > 0:
+            self.unsaid -= 1
+            return "ACTIVATE_VPN: ignore"
+        return "ACTIVATE_VPN: allow"
+
     def observe(self):
+        # Without it the lab's VPN does not come up, as on Android 15 (run 51708038236).
+        if self.unsaid > 0:
+            self.unsaid -= 1
+            return
         self.observed += 1
         if self.fault == "breaks" and self.observed > 1:
             return
@@ -294,6 +305,8 @@ class Device:
         self.end_tunnel(self.always_on)
 
     def install(self, name):
+        if "gaps-observer" in name:
+            self.unsaid = 2
         if "advanced" in name:
             self.fresh = True
             if ADVANCED in self.installed:
@@ -360,7 +373,7 @@ class Device:
             return f"  profile-frozen {str(self.frozen).lower()}"
         if "profile-apply" in words:
             return "  profile-applied true"
-        said += [f"  stretches {len(self.stretches)}"] + [f"  stretch {why} {ms}" for why, ms in self.stretches]
+        said += [f"  stretches {len(self.stretches)}"] + [f"  stretch {why} {ms} {at}" for why, ms, at in self.stretches] + ["  stretch-watched no"]
         if "first-hop-measure" in words:
             # The kernel's answer does not follow the link the first time.
             told = words[-1] if words[-1].isdigit() else ""
@@ -393,7 +406,7 @@ class Device:
                 (r"shell dumpsys jobscheduler", lambda: "  JOB #u0a204/7300: 1a2b3c org/org.visadahyu.datapavan.network.CarriedJob\n"
                     "      Transient extras: mParcelledData.dataSize=65600\n" if self.job else ""),
                 (r"shell dumpsys package", lambda: "    pkgFlags=[ DEBUGGABLE HAS_CODE ]"),
-                (r"shell appops get", lambda: "ACTIVATE_VPN: allow"),
+                (r"shell appops get", lambda: self.leave(words[-2])),
                 (r"shell (dumpsys connectivity|su 0 dumpsys netd) trafficcontroller", lambda: f"mUidOwnerMap:\n    10204 HAPPY_BOX_MATCH IIF_MATCH BACKGROUND_MATCH {48 if self.cut else 0}"),
                 # Told of the install while the tunnel is up, by the broadcast that root sends; the made-up
                 # Android 10 by netd's own call alone, so that the run's second way is tried.

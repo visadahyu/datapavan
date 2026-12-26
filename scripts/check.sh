@@ -185,6 +185,7 @@ data_gates() {
     # The onboarding check taps the "Datapavan" tile once SystemUI shows it as its service drew it (CI run 51376831548), on
     # looks at the panel made up for the test.
     "$ROOT/scripts/tile-shown-test.sh" || failed=1
+    "$ROOT/scripts/kept-files-test.sh" || failed=1
     # The emulator checks that need root ask for it in one way (adb-ui.sh's adb_as_root), which reads adb's shell and not
     # what adb root returned (CI runs 51237755030 and 51278494701): with an adb made up for the test.
     "$ROOT/scripts/adb-root-test.sh" || failed=1

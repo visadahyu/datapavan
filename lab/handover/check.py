@@ -269,8 +269,9 @@ class Run:
         self.done_at = {}
         # The cases between two starts of the emulator, in their order.
         self.starts = [[]]
-        # By case: what the network part said of the stretches without the tunnel, (cause, ms or None).
-        self.said = {}
+        # By case: what the network part said of the stretches without the tunnel, (cause, ms or None, its begin by the phone's clock
+        # or None); and the cases in which it still looked at a setup then, and had not told of it.
+        self.said, self.watched = {}, set()
         # By case: when the straight app opened its UDP socket, by the phone's clock; every packet Advanced carried, by the capture's.
         self.opened, self.carried_at, self.state, self.ended = {}, defaultdict(list), {}, {}
         # By case: why it broke off, as run.sh says.
@@ -294,7 +295,12 @@ class Run:
                 self.state[name] = tuple(said)
             elif word == "said":
                 name, *said = rest.split()
-                self.said[name] = [(why, None if ms == "-" else int(ms)) for why, ms in (one.split(":") for one in said)]
+                if said[-1:] == ["watched"]:
+                    said.pop()
+                    self.watched.add(name)
+                # The begin is there since 2026-12-26.
+                ends = [(*one.split(":"), "-")[:3] for one in said]
+                self.said[name] = [(why, *(None if n == "-" else int(n) for n in (ms, at))) for why, ms, at in ends]
             elif word == "started":
                 self.starts.append([])
             elif word == "event":
@@ -426,8 +432,9 @@ def taken(run):
                for names in run.starts)
 
 
-def stretches(turns):
-    """Each stretch in which the app had not the VPN: its length in ms, None where it had not ended, and the ways it had."""
+def gaps(turns):
+    """Each stretch in which the app had not the VPN: when it began, by the phone's clock, its length in ms, None where it had not ended,
+    and the ways it had."""
     found, begun, ways = [], None, []
     for at, was, now in turns:
         if now != "inside":
@@ -436,11 +443,39 @@ def stretches(turns):
             if begun is not None:
                 ways.append(now)
         elif begun is not None:
-            found.append((at - begun, ways))
+            found.append((begun, at - begun, ways))
             begun = None
     if begun is not None:
-        found.append((None, ways))
+        found.append((begun, None, ways))
     return found
+
+
+def stretches(turns):
+    """[gaps], without when each began."""
+    return [(ms, ways) for _, ms, ways in gaps(turns)]
+
+
+def matched(run, name):
+    """Beside each stretch that the app saw, the one of the network part's that lies over it, in words: for a count that does not come
+    out. A setup that begins within SETTLED seconds of the last one's end is watched with it, and both are told as one, of their
+    lengths together and with the first one's begin (`GapThread`, GapWatch.SETTLED_MS)."""
+    said, words, last, end = run.said.get(name, []), [], None, None
+    if any(at is None for _, _, at in said):
+        return "it does not say when each began"
+    for at, ms, _ in gaps(run.turns[name]):
+        if ms is None or ms < TOLD_FROM:
+            continue
+        over = next((one for one in said if one[2] <= at + ms and at <= one[2] + (one[1] or 0)), None)
+        soon = last is not None and at - end < SETTLED * 1000
+        if over is not None and over is not last:
+            words.append(f"{over[0]} {over[1]} ms for the one at {at}, {ms} ms")
+        elif soon:
+            over = last
+            words.append(f"none of its own for the one at {at}, {ms} ms, which began {at - end} ms after the last one's end: told with it as one")
+        else:
+            words.append(f"none for the one at {at}, {ms} ms")
+        last, end = over, at + ms
+    return "; ".join(words) + ("; it still looked at a setup" if name in run.watched else "")
 
 
 def since_back(run, name):
@@ -547,7 +582,7 @@ def said_words(run, name):
     said = run.said.get(name)
     if not said:
         return "" if not stretches(run.turns[name]) else "; the network part says none"
-    return "; the network part says " + ", ".join(f"{why} {'of a length not known' if ms is None else f'{ms} ms'}" for why, ms in said)
+    return "; the network part says " + ", ".join(f"{why} {'of a length not known' if ms is None else f'{ms} ms'}" for why, ms, _ in said)
 
 
 def came_back(run, name):
@@ -595,7 +630,7 @@ def check(run):
                 bad = done in TELLS and len(run.said[name]) < seen
                 failed |= bad
                 if bad:
-                    lines.append(f"FAIL {name}: the network part says {len(run.said[name])} stretches without the VPN, not the {seen} that the app saw")
+                    lines.append(f"FAIL {name}: the network part says {len(run.said[name])} stretches without the VPN, not the {seen} that the app saw: {matched(run, name)}")
         if done in SETUPS:
             broke = {kind: max(run.totals[name, kind]["opened"] - 1, 0) for kind in STRAIGHT}
             lines.append(f"fact: {name}: the straight app's open connection broke off {broke['tcp-open']} times, its open UDP socket {broke['udp-open']} times")
@@ -1004,8 +1039,14 @@ class MadeUp:
             self.ask(name, "c", 960)
         self.clock += 3
         if inside and fault != "not-asked":
-            lengths = [ms for ms in self.lengths if ms >= 20]
-            events.append(f"said {name}" + "".join(f" list:{ms + 3}" for ms in lengths[fault == "untold":]) + (" itself:-" if fault == "unknown" else ""))
+            told = [(ms + 3, at - 1) for at, ms in self.lengths if ms >= 20][fault == "untold":]
+            if fault == "as-one":
+                # Its third and fourth were watched as one: their lengths together, with the third one's begin.
+                told[2:4] = [(told[2][0] + told[3][0] - 3, told[2][1])]
+            begun = (lambda at: "") if fault == "old-form" else (lambda at: f":{at}")
+            told = told[1:] if fault == "old-form" else told
+            events.append(f"said {name}" + "".join(f" list:{ms}{begun(at)}" for ms, at in told) + (" itself:-:-" if fault == "unknown" else "")
+                          + (" watched" if fault == "untold" else ""))
         if fault == "broke":
             # Its traffic was halted, and the rest of it is not told; a second word of the same case is none.
             return [f"begin {name}", *events[:1], f"broke {name} the lab's VPN did not come up", f"broke {name} again"]
@@ -1013,7 +1054,7 @@ class MadeUp:
 
     def turned(self, name, way, ms):
         at = int(self.clock * 1000)
-        self.lengths.append(ms)
+        self.lengths.append((at, ms))
         self.clock += ms / 1000
         self.say(name, "routed", f"kind=turn at={at} from=inside to={way}")
         self.say(name, "routed", f"kind=turn at={at + ms} from={way} to=inside")
@@ -1185,8 +1226,10 @@ def self_test():
                        ("job-size:wiped", "wiped: the job in Android's memory is as large before the wipe as after it (65600, 40)"),
                        ("apart:together", "together: two changes of the list set the tunnel up again 2 times"),
                        ("early:together", "together: two changes of the list set the tunnel up again 1 times, once being right, and 1 times"),
-                       ("untold:list", "list: the network part says 5 stretches without the VPN, not the 6 that the app saw"),
-                       ("untold:death", "death: the network part says 0 stretches without the VPN, not the 1 that the app saw"),
+                       ("untold:list", "list: the network part says 5 stretches without the VPN, not the 6 that the app saw: none for the one at "),
+                       ("untold:death", "death: the network part says 0 stretches without the VPN, not the 1 that the app saw: none for the one at "),
+                       ("as-one:list", "list: the network part says 5 stretches without the VPN, not the 6 that the app saw: list "),
+                       ("old-form:list", "list: the network part says 5 stretches without the VPN, not the 6 that the app saw: it does not say when each began"),
                        ("stands:death", "death: the notice says that the VPN is off once it is on again"),
                        ("stands:crash-loop", "crash-loop: the notice says that the VPN is off once it is on again"),
                        ("other-way:unkept", "unkept: the tunnel comes back by itself"), ("other-way:off-on", "off-on: the tunnel comes back by itself"),
@@ -1249,6 +1292,13 @@ def self_test():
     assert stretches([(1, "start", "inside"), (5, "inside", "none"), (9, "none", "direct"), (30, "direct", "inside"),
                       (50, "inside", "direct")]) == [(25, ["none", "direct"]), (None, ["direct"])]
     assert stretches([(1, "start", "direct")]) == []
+    # Four that the app saw: one told by itself, two told as one, by their lengths together, and one that is not told, long after.
+    turns = [(at + n, *way) for at, ms in ((10_000, 100), (20_000, 100), (21_000, 60), (40_000, 80))
+             for n, way in ((0, ("inside", "none")), (ms, ("none", "inside")))]
+    of = argparse.Namespace(turns={"x": turns}, said={"x": [("list", 160, 19_998), ("set_up", 101, 9_999)]}, watched={"x"})
+    assert matched(of, "x") == ("set_up 101 ms for the one at 10000, 100 ms; list 160 ms for the one at 20000, 100 ms; none of its own for the one at "
+                                "21000, 60 ms, which began 900 ms after the last one's end: told with it as one; none for the one at 40000, 80 ms; "
+                                "it still looked at a setup"), matched(of, "x")
     print("the handover check's self-test passed")
 
 
