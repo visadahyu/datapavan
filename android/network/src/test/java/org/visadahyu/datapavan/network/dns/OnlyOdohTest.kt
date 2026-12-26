@@ -72,6 +72,19 @@ class OnlyOdohTest {
         }
     }
 
+    /**
+     * Nor does the line of the names' way take its place: until 2026-12-26 it said there, in airplane mode, that no encrypted way
+     * answers on this network and that strict is on.
+     */
+    @Test
+    fun withoutANetworkTheLineOfTheNamesWayIsNotShown() {
+        assertTrue(said("dns_now_failing").startsWith("No encrypted way answers on this network"))
+        val section = code("ui/DnsSection.kt")
+        section.has("OnlyOdohLine(view.says, view.pausedUntil, actions.onPause)", "if (view.network && (view.status?.failingSeconds == null || view.says.line == OnlyOdoh.Line.NONE)) Now(view, catalogue)")
+        assertEquals("the one place that shows it", 1, Regex("(?<!fun )\\bNow\\(view, catalogue\\)").findAll(section).count())
+        code("MainActivity.kt").has("private fun readDns() {", "network = NetworkVpnService.beneath.value, )")
+    }
+
     /** Over every state: with the switch off, no engine, or every app held, nothing is said of it; and never a notification that would tell. */
     @Test
     fun nothingIsSaidThatTheEngineDoesNotHold() {

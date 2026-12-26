@@ -21,6 +21,11 @@
 # Before it, with Private DNS off, a case of the network part's own ladder, here since this check has the lab and a tool:
 # Oblivious DoH through the user's tool, for an app that goes directly, where the network resets the relay.
 #
+# After it, "Only Oblivious DoH" under a provider (ADR 0042; scripts/only-odoh.sh, since 2026-12-26): with the switch on and the relay
+# reset as the VPN is turned on, Android learns no address of the provider's and no app has a name. The screen says so and the
+# notification comes, the screen's button gives names back, and after the pause's end they are gone once Android asks anew. How long
+# Android takes to ask for the provider's name again is measured and said. Not with PRIVATE_DNS_DOH=1, whose names are not the lab's.
+#
 #   scripts/verify-private-dns.sh [path/to/Datapavan-Advanced-debug.apk]
 #
 #   PRIVATE_DNS_DOH=1            the provider is dns.google instead of the lab: Android 13 and later ask it by DNS over
@@ -49,6 +54,8 @@ case $EXPECT in names | nothing) ;; *) echo "PRIVATE_DNS_EXPECT is nothing or un
 . "$ROOT/scripts/adb-ui.sh"
 # shellcheck source=scripts/emulator-networks.sh
 . "$ROOT/scripts/emulator-networks.sh"
+# shellcheck source=scripts/only-odoh.sh
+. "$ROOT/scripts/only-odoh.sh"
 
 [ -n "${ANDROID_SERIAL:-}" ] || { echo "set ANDROID_SERIAL to the emulator's serial" >&2; exit 2; }
 is_emulator || { echo "verify-private-dns.sh runs on an emulator only" >&2; exit 2; }
@@ -61,6 +68,7 @@ ROOTED=""
 BESIDE=""
 
 cleanup() {
+    asks_end
     [ -z "$BESIDE" ] || kill "$BESIDE" 2>/dev/null || true
     if [ -n "$PRIVATE_MODE" ]; then
         adb shell settings put global private_dns_mode "${PRIVATE_MODE/null/off}" >/dev/null 2>&1 || true
@@ -94,11 +102,13 @@ fail() {
     check_failed "$*"
     echo "PRIVATE DNS CHECK FAILED: $*" >&2
     echo "the network part's state:" >&2
-    grep -E '^ *(private-dns|dns-|known-apps|chain-tool|flow tcp .*:853 )' <<<"$(dump chain-tool)" >&2 || true
+    grep -E '^ *(running|private-dns|dns-|known-apps|chain-tool|flow tcp .*:853 )' <<<"$(dump chain-tool)" >&2 || true
     echo "Android's resolver: $(android_private_dns)" >&2
     adb logcat -d -b crash 2>/dev/null | tail -30 >&2 || true
     exit 1
 }
+ok() { echo "ok: $1"; }
+way() { sed -n 's/^ *dns-way //p' <<<"$(dump)"; }
 vpn_up() { vpn_is_up "$PKG"; }
 # What Android's connectivity service says of Private DNS on its networks: the provider's name and its validation.
 android_private_dns() {
@@ -268,7 +278,6 @@ chained() { [ "$(dump chain-tool | sed -n 's/^ *chain-tool //p')" = "$TOOL_PORT"
 # the user's way (the chain's stored setting and the service's own search), so that the workload app still goes directly: the way is ODoH through the tool, and the tool's own log says
 # that it was asked for the relay, which the network part asked for directly until this case was written.
 if [ -z "$DOH" ]; then
-    way() { sed -n 's/^ *dns-way //p' <<<"$(dump)"; }
     # A change of pairs starts the ways afresh, no hold left.
     ways_afresh() {
         dump dns-pairs "'lab-relay>lab-target-b'" >/dev/null
@@ -427,6 +436,10 @@ if [ -n "$own_dns" ] && grep -qE "^tcp [^ ]+ ${own_dns//./\\.}:853 [0-9]+ opened
     fail "a flow to port 853 of the network part's own address was let through"
 fi
 echo "ok: Android's resolver's flows to the provider's port 853 went directly ($opened opened, none refused)"
+
+# "Only Oblivious DoH" under the same provider, with no app sent through the tool any more, whose relay's pairs would answer.
+grep -q "chain-stored off" <<<"$(dump chain-stored off)" || fail "the chain's stored setting could not be turned off"
+only_odoh_under_a_provider resolver.dnslab.test "$TOOL"
 
 no_crash_since "$run_mark" || fail "$(crash_said $? verify-private-dns.sh "$PKG")"
 echo "ok: no crash"

@@ -91,6 +91,8 @@ checks_of() {
         # debug command, so any emulator serves; skipped, and saying so, where Docker does not run, unless
         # DNSLAB_REQUIRED=1, as on CI. Then Android's Private DNS in strict mode with an app routed the user's way, to the
         # lab's DNS over TLS (ADR 0058, decision 2), which makes the lab's test CA one of the system's for the run alone.
+        # Each ends with a step of "Only Oblivious DoH" (scripts/only-odoh.sh): airplane mode, some two minutes, and a provider whose
+        # own name has no answer, some four.
         dns) echo verify-dns.sh verify-private-dns.sh ;;
         # Apps' built-in proxies named (W8, part 2a, ADR 0052): the proxy lab's own check, then the project's proxy
         # fixture through the lab's SOCKS5, HTTP and MTProto proxies on this computer, skipped, and saying so, where
@@ -125,7 +127,8 @@ checks_of() {
         onboarding) echo verify-own-copy.sh verify-onboarding.sh ;;
         # What the network part still asks an Android 10 that loses a descriptor at each question whose a connection is, and
         # where flows without a name go once it asks no more (ADR 0066), with the lab's test tool. On Android 10 alone, the one
-        # version it holds on, which is also where the phone's own code is read as losing them.
+        # version it holds on, which is also where the phone's own code is read as losing them. In it, what the row of "Only
+        # Oblivious DoH" says once the tool is out of the VPN (scripts/only-odoh.sh), some two minutes.
         owners) echo verify-owner-stages.sh ;;
         *) return 1 ;;
     esac

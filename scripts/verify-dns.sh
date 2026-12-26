@@ -48,7 +48,11 @@
 #   9. a network's search domains (review S-C1): `com` is refused; a name under the network's own domain goes the
 #      encrypted way first and to the network's resolver only when the internet does not know it;
 #  10. a target's key rotated (review S-M1): its pair is held, the other carries the names, the key is fetched
-#      later at the target's own addresses, and the pair answers again.
+#      later at the target's own addresses, and the pair answers again;
+#  11. "Only Oblivious DoH" in airplane mode (since 2026-12-26; scripts/only-odoh.sh): with the relay reset the screen and the
+#      notification say that names have no answer; without a network both are gone and stay so while apps look up names in
+#      vain; with a network again names go by a pair and nothing is left standing. On Android 10, where adb cannot set
+#      airplane mode, Wi-Fi and mobile data are turned off. Last, since the emulator's networks come back one after another.
 #
 # Once the tunnel is up, a step's result is said only while the network part runs: a step that finds its process gone
 # or started again, or its service's dump with no way or the way off, fails at once and names it, rather than going on
@@ -72,6 +76,10 @@ WORKLOAD=org.visadahyu.datapavan.workload
 LAB="$ROOT/scripts/dnslab.sh"
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
+# shellcheck source=scripts/emulator-networks.sh
+. "$ROOT/scripts/emulator-networks.sh"
+# shellcheck source=scripts/only-odoh.sh
+. "$ROOT/scripts/only-odoh.sh"
 
 ONLY="${DNSLAB_ONLY:-}"
 case $ONLY in "" | odoh) ;; *) echo "DNSLAB_ONLY is odoh or unset, not $ONLY" >&2; exit 2 ;; esac
@@ -89,6 +97,7 @@ all_pass() {
 }
 
 cleanup() {
+    [ -z "$RADIOS_OFF" ] || radios_on >/dev/null 2>&1 || true
     all_pass
     "$LAB" portal open >/dev/null 2>&1 || true
     [ -z "$PRIVATE_MODE" ] || adb shell settings put global private_dns_mode "$PRIVATE_MODE" >/dev/null 2>&1 || true
@@ -593,15 +602,8 @@ asked resolver "$name" "$resolver_mark" && fail "strict: the network's resolver 
 ok "strict sent nothing to the network's resolver, and the network part's state says $(way)"
 expect "strict: a local name still goes to the network's resolver" "$(lookup printer.home.arpa)" 192.168.1.50
 
-# Whether the notification $1 of the network part's is shown now: a NotificationRecord of the network part's, the list of the
-# notifications Android shows. The match on "id=" anywhere in the dump, as before, still found it a second after the
-# fallback ended on dp-api29 (2026-12-09); a line of another section, or a removal that takes longer there, would do so.
-notice_shown() {
-    adb shell dumpsys notification --noredact </dev/null | tr -d '\r' |
-        awk -v pkg="pkg=$PKG" -v id=" id=$1 " 'index($0, "NotificationRecord(") && index($0, pkg) && index($0, id) { found = 1 } END { exit !found }'
-}
 # The fallback's.
-fallback_notice() { notice_shown 7203; }
+fallback_notice() { notice_shown "$NOTICE_PLAIN"; }
 
 # 5. Outside strict: the fallback, its notification, and its end.
 dump dns-strict off dns-notify on >/dev/null
@@ -624,29 +626,11 @@ done
 [ -n "$climbed" ] || fail "the names did not climb back to ODoH once the ways answered"
 [[ "$(way)" == "odoh lab-relay lab-target-"[ab] ]] || fail "the network part's way once the ways came back is not ODoH through a lab pair: $(way)"
 ok "the network part's way once the ways came back ($(way))"
-notice_gone() { ! fallback_notice; }
-within 10 notice_gone || fail "the notification stayed after the fallback ended: $(adb shell dumpsys notification --noredact </dev/null | tr -d '\r' | grep -E 'NotificationRecord.* id=7203 ' | head -2)"
+within 10 notice_gone "$NOTICE_PLAIN" || fail "the notification stayed after the fallback ended: $(adb shell dumpsys notification --noredact </dev/null | tr -d '\r' | grep -E 'NotificationRecord.* id=7203 ' | head -2)"
 ok "the fallback ended and its notification went"
 
-# 5b. "Only Oblivious DoH" (ADR 0042, "Only Oblivious DoH"; since 2026-12-26). Its line in the dump is the engine's own.
-only_odoh() { sed -n 's/^ *dns-only-odoh //p' <<<"$(dump)"; }
-# How many lookups a way below the pairs, or the network's resolver, has answered, of every app: a name of the internet alone,
-# since local ones are counted apart.
-by_others() { sed -n 's/^ *dns-answers odoh [0-9]* doh \([0-9]*\) dot \([0-9]*\) network \([0-9]*\) .*/\1 \2 \3/p' <<<"$(dump)" | tail -1; }
-# Asks a new name that every way answers, and sets ASKED to it, GOT to its address and WENT to the way after it. Android may
-# change the network beneath between the name and the reading of its way, which the network part then forgets, as it should,
-# and says "none" (CI run 51828983498): such a name is asked again under another, three times in all at most, each time with a
-# note. A name that got no address has no way to lose: that is told from its address alone.
-ask_name() {
-    local i
-    for i in 1 2 3; do
-        ASKED="name-$RANDOM$RANDOM.dnslab.test"
-        GOT=$(lookup "$ASKED")
-        WENT=$(way)
-        [ "$WENT" = none ] && [ "$GOT" != failed ] || return 0
-        echo "  note: $ASKED was answered ($GOT), and the network beneath changed before its way was read; asked again ($i)" >&2
-    done
-}
+# 5b. "Only Oblivious DoH" (ADR 0042, "Only Oblivious DoH"; since 2026-12-26). Its line in the dump is the engine's own. What it is
+# read with (only_odoh, by_others, ask_name, notice_shown) is in scripts/only-odoh.sh.
 dump dns-only-odoh on >/dev/null
 expect "\"Only Oblivious DoH\" is on in the engine" "$(only_odoh)" on
 others=$(by_others)
@@ -708,8 +692,7 @@ scroll_to "Oblivious DoH does not answer on this network" ||
     fail "only ODoH: the screen does not say that names have no answer, the way being '$(way)'; it says $(names_section)"
 within 20 notice_shown 7208 || fail "only ODoH: the notification that names have no answer is not shown"
 scroll_to "Use other encrypted ways for one hour" && tap_starting "Use other encrypted ways for one hour" || fail "only ODoH: the screen has no button that pauses it, or it could not be tapped"
-paused() { [[ "$(only_odoh)" == paused* ]]; }
-within 10 paused || fail "only ODoH: the button did not pause it: $(only_odoh)"
+within 10 switch_is_paused || fail "only ODoH: the button did not pause it: $(only_odoh)"
 left=$(only_odoh)
 [ "${left#paused }" -gt 3500 ] && [ "${left#paused }" -le 3600 ] || fail "only ODoH: the pause is not of an hour: $left"
 resolver_mark=$(mark resolver)
@@ -717,8 +700,7 @@ ask_name
 [ "$GOT" != failed ] && [[ "$WENT" == doh-target* || "$WENT" == preset* ]] || fail "only ODoH, paused: $ASKED got '$GOT', by '$WENT'"
 asked resolver "$ASKED" "$resolver_mark" && fail "only ODoH, paused: the network's resolver saw $ASKED"
 within 10 notice_shown 7209 || fail "only ODoH: the notification of the pause is not shown"
-no_answer_gone() { ! notice_shown 7208; }
-within 10 no_answer_gone || fail "only ODoH: the notification that names have no answer stayed after the pause brought them"
+within 10 notice_gone 7208 || fail "only ODoH: the notification that names have no answer stayed after the pause brought them"
 ok "only ODoH, paused with the screen's button ($left s left): a name goes by $WENT, not to the network's resolver, and the notification says so"
 # The relay answers again: its pairs are asked at their holds' end, and the first name they answer ends the pause.
 "$LAB" censor relay pass >/dev/null
@@ -730,8 +712,7 @@ for _ in $(seq 1 40); do
 done
 [ -n "$back" ] || fail "only ODoH, paused: the names did not go by ODoH again once the relay answered: $WENT; $(holds | paste -sd, -)"
 expect "only ODoH: the pause is over once a pair answers" "$(only_odoh)" on
-pause_notice_gone() { ! notice_shown 7209; }
-within 10 pause_notice_gone || fail "only ODoH: the notification of the pause stayed after it"
+within 10 notice_gone 7209 || fail "only ODoH: the notification of the pause stayed after it"
 others=$(by_others)
 ask_name
 [[ "$WENT" == odoh* ]] || fail "only ODoH, after the pause: $ASKED went by '$WENT' ($GOT)"
@@ -1060,6 +1041,14 @@ asked target-a "$name" "$target_mark" || fail "target-a's pair did not answer ag
 expect "the way after target-a's new key" "$(way)" "odoh lab-relay lab-target-a"
 dump dns-pairs default >/dev/null
 ok "target-a's new key was fetched apart from the lookup, and its pair answers again"
+
+# 11. "Only Oblivious DoH" in airplane mode.
+if all_steps; then
+    fresh_resolver
+    only_odoh_without_a_network
+    # The next check starts over networks that have stopped changing.
+    wait_settled 60 || echo "  note: the emulator's networks had not settled a minute after airplane mode ($(networks))" >&2
+fi
 
 no_crash_since "$run_mark" || fail "$(crash_said $? verify-dns.sh "$PKG")"
 ok "no crash"
