@@ -306,7 +306,8 @@ diesem Tag 0.2.2 hieß: 0.2.2 ist jetzt eine kleinere Aktualisierung, die zuerst
 geholt wird, welche Namen an den verschlüsselten Wegen vorbeigehen können, was die Zusammenfassung über Daten sagt,
 die ohne App-Namen gesendet wurden, was davon durch Ihre WireGuard-Standardkonfiguration geht, was sich unter
 Android 10 ändert, was nach „Jetzt alles löschen“ im Arbeitsspeicher bleibt, und seine neuen Hinweise; und in beiden
-Editionen, was über die SIM des Telefons gefragt wird</li>
+Editionen, was über die SIM des Telefons gefragt wird; und 2026-12-25, mit der Anfrage, die Datapavan Advanced
+selbst an einen Resolver stellt, wenn er spät antwortet</li>
 <li><strong>Verantwortlich:</strong> der Maintainer von Datapavan (mehdashti), bis die Visadahyu-Stiftung gegründet ist</li>
 </ul>
 <p><strong>Datapavan sammelt keine Daten über Sie.</strong></p>
@@ -617,7 +618,9 @@ die Namen, die ein Relay Augenblicke später bringt, von Ihnen sind. Stattdessen
 Umgehen von Netzsperren, wenn es eingeschaltet ist und den Schlüssel innerhalb einer Sekunde bringt. Die ersten Namen
 warten auf den Schlüssel und gehen nach höchstens 3,4 Sekunden zum nächsten verschlüsselten Weg weiter. Andere
 Schlüssel und solche, die sich seitdem geändert haben, werden Minuten später geholt, oder sofort, wenn Namen sie
-brauchen.</p>
+brauchen. Wenn ein Resolver länger als eine Sekunde für eine Antwort braucht, fragt Datapavan ihn auf demselben Weg
+auch nach der Liste der Root-Server des Internets, um zu erfahren, ob dieser Weg noch funktioniert. Diese Anfrage ist
+auf jedem Telefon gleich und enthält keinen Namen, den Ihre Apps nachgeschlagen haben.</p>
 <p>Wenn Sie Apps durch Ihr Tool zum Umgehen von Netzsperren senden, gehen ihre Namensabfragen an das Tool, und ihre
 übrigen DNS-Anfragen gehen auf denselben verschlüsselten Wegen durch das Tool, sodass der Resolver die Adresse des
 Tools sieht, nicht Ihre. Android 10 sagt nicht, zu welcher App eine Namensabfrage gehört, daher gehen die

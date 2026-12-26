@@ -163,6 +163,8 @@ data_gates() {
     python3 -I "$ROOT/scripts/check-translations.py" || failed=1
     # The emulator checks read "Now" from the screen with now-screen.py, which must see a row's places.
     python3 -I "$ROOT/scripts/now-screen.py" --self-test || failed=1
+    # How long the emulator's Wi-Fi stood still while the proxies check made a request, on made-up answers.
+    python3 -I "$ROOT/scripts/proxy-measure/way.py" --self-test || failed=1
     # The speed budget's verdict for direct apps' names (ADR 0039), on made-up numbers: the measure itself needs the
     # public operators and runs before each release (docs/RELEASE.md).
     python3 -I "$ROOT/scripts/dns-latency.py" --self-test || failed=1
@@ -177,6 +179,9 @@ data_gates() {
     # The emulator checks ask in one way whether a tunnel is up (adb-ui.sh's vpn_is_up), where one look decides and the
     # failure says what it read (CI run 51326479041): with an adb made up for the test, and no script asking its own way.
     "$ROOT/scripts/vpn-up-test.sh" || failed=1
+    # The proxies check makes a request again only where the emulator's Wi-Fi itself stood still while it ran, and never
+    # hides the engine's own failure (CI run 51799159416): with an adb and a fixture made up for the test.
+    "$ROOT/scripts/over-wifi-test.sh" || failed=1
     # The onboarding check taps the "Datapavan" tile once SystemUI shows it as its service drew it (CI run 51376831548), on
     # looks at the panel made up for the test.
     "$ROOT/scripts/tile-shown-test.sh" || failed=1
