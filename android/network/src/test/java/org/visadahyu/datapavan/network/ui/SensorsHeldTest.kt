@@ -294,6 +294,8 @@ class SensorsHeldTest {
         val now = File("src/main/java/org/visadahyu/datapavan/network/ui/NowScreen.kt").readText()
         assertEquals(1, Regex("\\bSensorSection\\(").findAll(now).count())
         assertTrue(now.indexOf("SensorSection(") in now.indexOf("now-pause")..now.indexOf("                WindowChoice(window"))
+        assertEquals("one list of what ended while the screen was off, with apps' names", 1, Regex("\\bKeptWhileOff\\(").findAll(now).count())
+        assertTrue("it stands below the apps' rows, never beside the section", now.indexOf("KeptWhileOff(view)") in now.indexOf("items(keys, key = ") until now.indexOf("item { OutsideApps("))
         assertTrue("its limits are among those of the view", "cannot_see_sensors" in now && "cannot_see_on_phone" in now)
         val history = File("src/main/java/org/visadahyu/datapavan/network/ui/HistoryScreen.kt").readText()
         assertTrue("an app outside the VPN says so before any word on its connections", history.indexOf("history_left_out") in 1 until history.indexOf("history_empty"))

@@ -327,7 +327,6 @@ private fun NowList(
                 )
                 Text(stringResource(R.string.now_intro), style = MaterialTheme.typography.bodyLarge)
                 Facts(view, snapshot, onAllowAccess)
-                KeptWhileOff(view)
                 // The counts change every second; the user can stop them, and start them again (WCAG 2.2.2).
                 OutlinedButton(onClick = onPause, modifier = Modifier.testTag("now-pause")) {
                     Text(stringResource(if (view.paused) R.string.now_resume else R.string.now_pause))
@@ -358,6 +357,9 @@ private fun NowList(
             val app = byUid[uid]
             if (app != null) AppRow(context, app, window, view, onHistory, onLogSwitch, blockingActions, onChoice, onToolChoice)
         }
+        // Below the apps, of whom it speaks: beside the section on the microphone and the cameras, which tells of the same time with the
+        // screen off, its names would read as the answer to who recorded (ADR 0060; the maintainer, 2026-12-26).
+        item { KeptWhileOff(view) }
         item { OutsideApps(view, onAllowAccess) }
         item { OwnerLines(always = false) }
         item { CannotSee() }

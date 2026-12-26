@@ -331,7 +331,7 @@
         read.
     -->
     <string name="outside_title">Outside Datapavan\'s VPN, by your choice</string>
-    <string name="outside_note">You left these apps out. Android counts what they send over Wi-Fi and mobile data. Datapavan does not see where they connect.</string>
+    <string name="outside_note">You left these apps out. Android counts what they send over Wi-Fi and mobile data. Datapavan does not see where they connect. Files that Android downloads for such an app also go outside.</string>
     <string name="outside_app">Sent %1$s and received %2$s. Counted from %3$s to %4$s.</string>
     <string name="outside_app_about">Sent about %1$s and received %2$s. Counted from %3$s to %4$s.</string>
     <string name="outside_app_between">Sent between %1$s and %2$s, and received between %3$s and %4$s. Counted from %5$s to %6$s. Android may count downloads it made for this app here too.</string>
