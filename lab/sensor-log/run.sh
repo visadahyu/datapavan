@@ -39,7 +39,8 @@
 # On an emulator it installs Advanced's debug build and the two fixtures, grants the VPN, usage access and the
 # fixtures' permissions with adb, starts the tunnel, starts the network part's observer (`sensor-start`) and the
 # engine's trace, runs each case (one per line of `check.py --cases`), then keeps the observer's dump, the trace, the
-# fixture's lines and the log of the emulator. On the lab's phone it keeps only the fixture's lines, the observer's
+# fixture's lines and the log of the emulator. The product's own sensor log runs with the tunnel: its dump (`sensor-log`)
+# is kept in product/ beside the run's other files, held to the same criteria, and what the run is judged by. On the lab's phone it keeps only the fixture's lines, the observer's
 # sessions within the fixture's own uses (check.py --phone-filter), never the phone's log, and every package that is not
 # the project's shows as "other" in the observer's dump (SensorSpike.kt); it checks the call state before each step
 # that drives the screen and stops if a call is up; it changes no setting of the phone.
@@ -520,6 +521,8 @@ if [ "$KIND" != phone-fixture-only ]; then
     fi
     start_tunnel || die "the network part's tunnel did not come up"
     say "the tunnel is up"
+    # The history the product's log is held to (check.py, criterion 6): an emulator's alone, since a phone's is its user's.
+    [ "$KIND" != emulator ] || grep -q '^log-retention 30 set$' <<<"$(net log-retention 30)" || die "the log did not take its retention"
     # Only the commands' own lines: the rest of the service's dump names the phone's networks and other apps' UIDs.
     if [ "$KIND" = phone-calls ]; then
         # Room for a run of calls (the engine's most, 1048576 events, 24 MiB): the trace is drained after each call too.
@@ -621,8 +624,27 @@ case_two_cam_mic() {
     front "$FIX" two-cam-mic --es do camera --es delay 2000 --es seconds 5
     wait_done two-cam-mic 2 30
 }
+# The phone's own call from the emulator's modem, rung for $2 s, answered and kept for $3 s ($3 0: never answered), and its
+# times noted by the device's clock for the check, to the second: from the ring, or 0 from the answer, to the end.
+ring_and_end() { # $1 case
+    local rung taken=0
+    rung=$(device_ms)
+    ad emu gsm call "$CALLER" >/dev/null
+    sleep "$2"
+    if [ "$3" -gt 0 ]; then
+        ad emu gsm accept "$CALLER" >/dev/null
+        taken=$(device_ms)
+        sleep 1
+        echo "call $1 $(ad shell dumpsys telephony.registry | tr -d '\r' | sed -n 's/.*mCallState=\([0-9]*\).*/\1/p' | sort -u | paste -sd, -)" >>"$OUT/run.txt"
+        sleep "$3"
+    fi
+    ad emu gsm cancel "$CALLER" >/dev/null
+    echo "phone-call $1 $rung $taken $(device_ms)" >>"$OUT/run.txt"
+}
 gsm_call() { # $1 case, $2 source: the phone's own call from the emulator's modem, answered, the screen off
     fgs "$1" mic --es source "$2" --es delay 8000 --es seconds 5
+    local rung
+    rung=$(device_ms)
     ad emu gsm call "$CALLER" >/dev/null
     sleep 2
     ad emu gsm accept "$CALLER" >/dev/null
@@ -632,10 +654,63 @@ gsm_call() { # $1 case, $2 source: the phone's own call from the emulator's mode
     screen_off
     wait_done "$1" 1 30 || true
     ad emu gsm cancel "$CALLER" >/dev/null
+    echo "phone-call $1 $rung $rung $(device_ms)" >>"$OUT/run.txt"
     sleep 2
 }
 case_gsm_call_voice() { gsm_call gsm-call-voice voice; }
 case_gsm_call_mic() { gsm_call gsm-call-mic mic; }
+# What the sealed history must not tell (check.py, criterion 6; the review of the history, 2026-12-23): a recording that runs on
+# both sides of a call; a recorder in pieces of five seconds, some of them in the call; and one recording that ends seconds
+# before a call and one that begins seconds after it.
+# Each waits first until the last call lies so far back that it touches nothing of it: two minutes, and the seconds by which the
+# run's times can be off (check.py, SURE_MS). In run 51299149039 they did not, and none of the three showed anything. And the last
+# waits at its end too, until the next case's call can be none of its second recording's: ten seconds, those same three, and one for
+# the second a ring is noted to. In run 51315879941 it did not, and the next rang 7 to 8 s after that recording's end.
+after_calls() {
+    local last
+    last=$(awk '$1 == "phone-call" { print $5 }' "$OUT/run.txt" | tail -n 1)
+    [ -n "$last" ] || return 0
+    while [ $(($(device_ms) - last)) -lt 126000 ]; do sleep 2; done
+}
+case_gsm_span() {
+    after_calls
+    fgs gsm-span mic --es seconds 60
+    sleep 17
+    ring_and_end gsm-span 2 10
+    wait_done gsm-span 1 60
+}
+case_gsm_pieces() {
+    after_calls
+    fgs gsm-pieces mic --es millis 5000 --es pieces 12
+    sleep 17
+    ring_and_end gsm-pieces 2 10
+    wait_done gsm-pieces 1 70
+}
+case_gsm_near() {
+    after_calls
+    fgs gsm-near mic --es seconds 12
+    wait_done gsm-near 1 30
+    sleep 2
+    ring_and_end gsm-near 2 8
+    sleep 3
+    fgs gsm-near mic --es seconds 12
+    wait_done gsm-near 2 30
+    sleep 16
+}
+# What the phone's own apps connect to around a call from a number that is in no contacts, taken and not taken, beside a quiet
+# stretch as long (ADR 0060, decision 3, amended 2026-12-23; check.py --call-network): no recording, and the home screen.
+NETWORK_STRETCH=80
+network_stretch() { # $1 case, the rest what happens in it
+    local name=$1 from
+    shift
+    from=$(device_ms)
+    "$@"
+    while [ $(($(device_ms) - from)) -lt $((NETWORK_STRETCH * 1000)) ]; do sleep 1; done
+    echo "stretch $name $from $((from + NETWORK_STRETCH * 1000))" >>"$OUT/run.txt"
+}
+case_net_quiet() { network_stretch net-quiet true; }
+case_net_taken() { network_stretch net-taken ring_and_end net-taken 5 14; }
+case_net_missed() { network_stretch net-missed ring_and_end net-missed 20 0; }
 comm() { # $1 case, $2 traffic, $3 mode, $4 screen (on|off), the rest extras
     local name=$1 traffic=$2 mode=$3 screen=$4
     shift 4
@@ -1051,6 +1126,314 @@ drain_trace() {
     say "the engine's trace: $drain"
 }
 
+# The product's own sensor log of the same run (`sensor-log`), in product/ with the files check.py reads beside it: the
+# last session's apps are told by a reading of the usage events a few seconds after its start (ADR 0046's rates), and its
+# row is due once ten seconds have shown that no call began beside its end.
+PRODUCT="$OUT/product"
+# Which of the phone's own apps opened connections around the calls, by the connection log: read straight into the check, which
+# keeps the app, the time and the number of them, and never where to.
+call_network() {
+    local pkg uid
+    grep -q '^stretch ' "$OUT/run.txt" || return 0
+    for pkg in $(ad shell cmd package list packages | tr -d '\r' | sed -n 's/^package:\(.*\(dialer\|telecom\|incallui\).*\)$/\1/p') com.google.android.gms com.android.phone; do
+        uid=$(uid_of "$pkg")
+        [ -z "$uid" ] || echo "phone-app $pkg $uid" >>"$OUT/run.txt"
+    done
+    net log-flush >/dev/null
+    net log-today | python3 -I "$HERE/check.py" --call-network "$OUT"
+}
+# What the screen says of that log (check_pages.py, criterion 7), read with uiautomator: "Now" and its two pages, each scrolled
+# down, with the log's own dump just before and after. Then a made-up day of the history; the log's clock an hour, six hours and a
+# day on, which only the debug build's `sensor-ahead` can do; and "Keep nothing on this phone". Each stage in a folder of its own.
+PAGES_LEFT=1
+ui_dump() { # $1 the file the screen's dump goes to
+    local try
+    for try in 1 2 3 4 5; do
+        ad shell rm -f /data/local/tmp/sensor-page.xml
+        ad shell uiautomator dump /data/local/tmp/sensor-page.xml >/dev/null 2>&1 || true
+        ad shell cat /data/local/tmp/sensor-page.xml 2>/dev/null | tr -d '\r' >"$1"
+        ! grep -q '</hierarchy>' "$1" || return 0
+        sleep 1
+    done
+    say "the screen gave no dump, five times"
+    return 1
+}
+ui_at() { # $1 a dump, $2 a tag: where its element is, if it is on the screen
+    python3 -I -c '
+import re, sys
+for node in re.findall(r"<node [^>]*>", open(sys.argv[1], encoding="utf-8").read()):
+    if f"resource-id=\"{sys.argv[2]}\"" in node:
+        x1, y1, x2, y2 = map(int, re.search(r"bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]\"", node).groups())
+        if y2 - y1 > 20:
+            print((x1 + x2) // 2, (y1 + y2) // 2)
+            break' "$1" "$2"
+}
+# Three fifths of a screen, slowly, so that it does not fling past a line: what two dumps share joins them (check_pages.py, joined).
+UI_SIZE=""
+ui_down() { ui_swipe 8 2; }
+ui_up() { ui_swipe 2 8; }
+ui_swipe() { # from $1 tenths of the screen's height to $2
+    local width height
+    [ -n "$UI_SIZE" ] || UI_SIZE=$(ad shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*x[0-9]*\)$/\1/p' | tail -n 1)
+    width=${UI_SIZE%x*} height=${UI_SIZE#*x}
+    ad shell input swipe $((width / 2)) $((height * $1 / 10)) $((width / 2)) $((height * $2 / 10)) 1500
+}
+# How many of those a page may be long: after the cases "Microphone" has some 45 cards of half a screen and more each.
+UI_MOST=120
+# Whether the dump $1 is a screen of Datapavan's. Another in front is told at once, not swiped through: in the first run on an emulator
+# (51775421164) the launcher was, and each stage went down its list of apps for eight minutes.
+ours() {
+    ! grep -qF "package=\"$ADVANCED\"" "$1" || return 0
+    say "Datapavan is not in front ($2): $(ad shell dumpsys activity activities 2>/dev/null | tr -d '\r' | sed -n 's/^ *\(topResumedActivity\|mResumedActivity\)[=:] *//p' | head -n 1)"
+    return 1
+}
+# Looks down the screen, to its end at most, for what the command given finds in a dump (its place, "X Y"), and taps it. $1 says what.
+# Not found, the screen is looked down once more from its top: a page that opens a moment late stands at its top under the swipe meant for
+# the one before, and what stands first in it is passed by (inferred of run 51827754786, Android 15: "no sensor-earlier on the screen").
+# What a search in vain saw last is kept.
+tap_found() {
+    local what=$1 at look n last now dump="$PRODUCT/pages/tap.xml"
+    shift
+    for look in 1 2; do
+        last=
+        for _ in $(seq 1 "$UI_MOST"); do
+            ui_dump "$dump" && ours "$dump" "$what" || return 1
+            at=$("$@" "$dump")
+            if [ -n "$at" ]; then
+                # shellcheck disable=SC2086 # two numbers
+                ad shell input tap $at
+                sleep 2
+                return 0
+            fi
+            now=$(md5sum <"$dump")
+            [ "$last" != "$now" ] || break
+            last=$now
+            ui_down
+        done
+        [ "$look" = 1 ] || break
+        n=0 last=
+        while [ "$n" -lt "$UI_MOST" ]; do
+            ui_up
+            ui_dump "$dump" && ours "$dump" "$what" || return 1
+            now=$(md5sum <"$dump")
+            [ "$last" != "$now" ] || break
+            last=$now n=$((n + 1))
+        done
+    done
+    say "no $what on the screen"
+    cp "$dump" "$PRODUCT/pages/none-${what//[^a-z-]/_}.xml"
+    return 1
+}
+tag_in() { ui_at "$2" "$1"; }
+app_in() { python3 -I "$HERE/check_pages.py" --app-at "$2" "$1"; }
+ui_tap() { tap_found "$1" tag_in "$1"; } # $1 a tag
+read_down() { # $1 the folder of the screen's dumps, from where it stands to its end, or $2 a text after which no more is wanted
+    local n last=
+    mkdir -p "$1"
+    for n in $(seq -w 0 "$UI_MOST"); do
+        ui_dump "$1/$n.xml" && ours "$1/$n.xml" "${1#"$PRODUCT/pages/"}" || return 1
+        [ "$last" != "$(md5sum <"$1/$n.xml")" ] || { rm -f "$1/$n.xml"; return 0; }
+        [ -z "${2:-}" ] || ! grep -qF "text=\"$2\"" "$1/$n.xml" || return 0
+        last=$(md5sum <"$1/$n.xml")
+        ui_down
+    done
+    say "$1 did not end within $UI_MOST swipes"
+    return 1
+}
+# "Now" opened anew through the network part's screen, which debug builds export: NowActivity itself is not exported, and Android
+# refuses it to adb's shell. The task is cleared first, so that no screen is brought back as it stood. Its own tag is waited for; then a
+# moment more, since its sections come as they are read. Under "Keep nothing on this phone" the lock's code is asked for first (ADR 0047;
+# run 51811550521 stood before it): set at the first screen, and typed at each after it, since the lock closes as the screen is left.
+LOCK_CODE=271828 # The run's own, on an emulator.
+tap_tag() { # $1 a tag, on the screen as it stands
+    local at
+    ui_dump "$PRODUCT/pages/tap.xml" || return 1
+    at=$(ui_at "$PRODUCT/pages/tap.xml" "$1")
+    [ -n "$at" ] || return 1
+    # shellcheck disable=SC2086 # two numbers
+    ad shell input tap $at
+    sleep 1
+}
+type_code() {
+    ad shell input text "$LOCK_CODE"
+    sleep 1
+}
+open_lock() {
+    if tap_tag lock-set-code; then
+        type_code
+        tap_tag lock-set-again || return 1
+        type_code
+        ad shell input keyevent KEYCODE_ESCAPE
+        tap_tag lock-set-save || return 1
+    else
+        tap_tag lock-code || return 1
+        type_code
+        ad shell input keyevent KEYCODE_ESCAPE
+        tap_tag lock-open || return 1
+    fi
+    sleep 3
+}
+open_now() {
+    local said try
+    ad shell am force-stop com.android.settings
+    for try in 1 2; do
+        ad shell input keyevent KEYCODE_HOME
+        said=$(ad shell am start -f 0x10008000 -n "$ADVANCED/$NETWORK_SCREEN" --ez now true --ez screenshots_for_tests true 2>&1 | tr -d '\r' | paste -sd ' ') || true
+        for _ in $(seq 1 10); do
+            sleep 2
+            ui_dump "$PRODUCT/pages/tap.xml" || continue
+            if grep -qF 'resource-id="now"' "$PRODUCT/pages/tap.xml"; then
+                sleep 3
+                return 0
+            fi
+            if grep -qE 'resource-id="lock-(set-)?code"' "$PRODUCT/pages/tap.xml"; then
+                open_lock || { say "the lock did not take its code"; return 1; }
+            fi
+        done
+        say "\"Now\" did not open ($said)"
+        ours "$PRODUCT/pages/tap.xml" "\"Now\"" || true
+        # Once more where Android took the start and shows another app all the same: on Android 16 the launcher, once in nine stages.
+        case $said in *Exception* | *Error*) return 1 ;; esac
+        [ "$try" = 2 ] || say "asked for once more"
+    done
+    return 1
+}
+# How far on the lab has set the log's clock (`sensor-ahead`): what it logs since then has that clock's times, the fixture's log the phone's.
+AHEAD=0
+ahead_by() { # $1 ms more
+    local now
+    now=$(net "sensor-ahead=$1" | sed -n 's/^sensor-ahead \([0-9]*\)$/\1/p')
+    [ -n "$now" ] || { say "the log's clock did not go on"; return 1; }
+    AHEAD=$now
+}
+# The stage $1: the log's dump, "Now", each page, and the dump again. "Now" is paused first, since its rows change each second, and
+# read to the end of the sensors' section. A screen that was not read whole does not keep the others from being read.
+pages_of() {
+    local at="$PRODUCT/pages/$1" page whole=0
+    mkdir -p "$at"
+    echo "$AHEAD" >"$at/ahead.txt"
+    net sensor-log >"$at/before.txt"
+    open_now && ui_tap now-pause && read_down "$at/now" "Show traffic of" || whole=1
+    for page in microphone cameras; do
+        open_now && ui_tap "now-$page" && read_down "$at/$page" || whole=1
+    done
+    net sensor-log >"$at/after.txt"
+    return "$whole"
+}
+kept_pages() {
+    grep -q '^sensor-made-day ' <<<"$(net sensor-made-day)" || { say "no made-up day was sealed"; return 1; }
+    # Each of the last three brings the page to the day it asks for: the made-up one is two days ago.
+    open_now && ui_tap now-microphone && ui_tap sensor-see-days && ui_tap sensor-earlier && ui_tap sensor-earlier || return 1
+    read_down "$PRODUCT/pages/kept/microphone"
+}
+# A recorder in ninety pieces of a second, the screen off: one use, whatever the bound of the pieces.
+# The fixture as if never started: minutes after its last case Android has its process frozen, and Android 12 killed it as a stage started
+# it, made its screen again by the command of the run's first case, and the stage's own was lost (run 51827754786: "act-mic" once more).
+fresh_fixture() { ad shell am force-stop "$FIX"; }
+pieces_pages() {
+    local RUN="$RUN-pieces"
+    fresh_fixture
+    fgs pieces mic --es millis 1000 --es pieces 90 --es delay 3000
+    screen_off
+    wait_done pieces 1 180
+    screen_on
+    pages_of pieces
+}
+# The fixture in another profile of the phone's user records: its use is on the page, and the lists, which know this user's apps
+# alone, name no fixture for it. By now the fixture of this user has not been on the screen for longer than an app just left is told.
+work_pages() {
+    local user permission whole=0 RUN="$RUN-work"
+    sleep 125
+    user=$(ad shell pm create-user --profileOf 0 --managed sensor-lab | tr -d '\r' | sed -n 's/.*created user id \([0-9]*\).*/\1/p')
+    [ -n "$user" ] || { say "Android made no other profile"; return 1; }
+    ad shell am start-user "$user" >/dev/null
+    ad shell cmd package install-existing --user "$user" "$FIX" >/dev/null
+    for permission in RECORD_AUDIO CAMERA POST_NOTIFICATIONS; do
+        ad shell pm grant --user "$user" "$FIX" "android.permission.$permission" >/dev/null 2>&1 || true
+    done
+    sleep 3
+    ad shell am start --user "$user" -n "$FIX/$ACT" --es run "$RUN" --es case work --es do mic --es seconds 6 >/dev/null
+    wait_done work 1 30 || true
+    home
+    pages_of work || whole=1
+    ad shell pm remove-user "$user" >/dev/null
+    return "$whole"
+}
+# The history of an app left out of the VPN, opened from a list as any app of one: it says so, over a day with no connections.
+left_out_pages() {
+    local whole=0
+    grep -q '^left-out-set ' <<<"$(net left-out-set "$FIX" on now)" || { say "the fixture was not left out"; return 1; }
+    sleep 5
+    open_now && ui_tap now-microphone && tap_found "app of the fixture's in a list" app_in "$FIX" && sleep 1 &&
+        read_down "$PRODUCT/pages/left/history" || whole=1
+    net left-out-set "$FIX" off now >/dev/null
+    sleep 5
+    return "$whole"
+}
+profile_pages() {
+    local at="$PRODUCT/pages/profile" whole=0
+    # A run of its own in the fixture's log: the criteria on the cases know nothing of these three.
+    local RUN="$RUN-profile"
+    mkdir -p "$at"
+    ad shell run-as "$ADVANCED" sh -c "'printf on > /data/data/$ADVANCED/no_backup/profile'"
+    grep -q 'profile-applied true' <<<"$(net profile-apply)" || { say "the profile was not applied"; return 1; }
+    screen_on
+    home
+    fresh_fixture
+    fgs profile-on mic --es seconds 5
+    wait_done profile-on 1 20
+    fgs profile-across mic --es seconds 600
+    sleep 5
+    screen_off
+    sleep 3
+    send "$FIX2" profile-off --es do mic --es seconds 5
+    wait_done profile-off 1 20 || true
+    screen_on
+    echo "screen-on $(device_ms)" >"$at/marks.txt"
+    sleep 3
+    pages_of profile || whole=1
+    send "$FIX" "-" --es cmd stop || true
+    ad shell run-as "$ADVANCED" sh -c "'printf off > /data/data/$ADVANCED/no_backup/profile'"
+    net profile-apply >/dev/null
+    return "$whole"
+}
+read_pages() {
+    [ "$KIND" = emulator ] && [ "$PAGES_LEFT" = 1 ] || return 0
+    PAGES_LEFT=0
+    say "the screen of the product's log"
+    mkdir -p "$PRODUCT/pages"
+    pages_of run || say "the pages were not read whole"
+    kept_pages || say "the made-up day was not read"
+    left_out_pages || say "the history of an app left out was not read"
+    # The two stages that record come before the log's clock is set on: Android tells of the apps by its own clock, so that a use after
+    # it would wait for its apps for as long as the clocks differ (run 51811550521: the sixty pieces named no app, and stayed a day on).
+    pieces_pages || say "the recorder in pieces was not read"
+    work_pages || say "the other profile's recording was not read"
+    # A call's hour; then the six hours after which a page tells what a call touched without its times, then the day.
+    ahead_by 3660000 && pages_of hour || say "the pages were not read whole (hour)"
+    ahead_by 18000000 && pages_of six || say "the pages were not read whole (six)"
+    ahead_by 90000000 && pages_of day || say "the pages were not read whole (day)"
+    profile_pages || say "the profile's session was not read"
+    rm -f "$PRODUCT/pages/tap.xml"
+    ad shell rm -f /data/local/tmp/sensor-page.xml
+    home
+}
+product_files() { cp "$OUT/run.txt" "$OUT"/fixture*.log "$PRODUCT/"; }
+product_log() {
+    sleep 16
+    mkdir -p "$PRODUCT"
+    product_files
+    if [ "$KIND" = emulator ]; then
+        net sensor-log >"$PRODUCT/observer.txt"
+        # The same log's sealed history, written and read back (check.py, criterion 6).
+        net sensor-history >"$PRODUCT/history.txt"
+        call_network
+    else
+        net sensor-log | python3 -I "$HERE/check.py" --phone-filter "$PRODUCT"
+    fi
+    say "the product's log holds $(grep -c '^sensor-session ' "$PRODUCT/observer.txt" || true) sessions"
+}
+
 # The observer's sessions and timeline kept, the trace drained and both stopped: at the run's end, or before the first of
 # BH3's cases that stop the network part.
 FINISHED=0
@@ -1063,7 +1446,9 @@ finish_observer() {
         net sensor-dump | python3 -I "$HERE/check.py" --phone-filter "$OUT"
     fi
     say "the observer logged $(grep -c '^sensor-session ' "$OUT/observer.txt" || true) sessions"
+    [ "$KIND" = phone-calls ] || [ "$OPS" = 1 ] || product_log
     [ "$KIND" = phone-calls ] || [ "$OPS" = 1 ] || drain_trace end
+    [ "$OPS" = 1 ] || read_pages
     net sensor-stop >/dev/null
     net lab-trace stop >/dev/null
 }
@@ -1112,6 +1497,21 @@ if [ "$OPS" = 1 ]; then
     python3 -I "$HERE/check_ops.py" "$OUT" || code=$?
 else
     python3 -I "$HERE/check.py" "$OUT" || code=$?
+    if [ -d "$PRODUCT" ]; then
+        # The run is the product's log's. The spike's observer beside it is reported: it reads its candidates once, at the
+        # session's open, when Android may not have written yet that the recorder's screen came up (act-mic, on Android 11
+        # on 2026-12-21 and on 14 in run 51009849916), which the product's log asks a moment later.
+        say "the spike's observer: $([ "$code" = 0 ] && echo "every criterion met" || echo "not every criterion met (summary.txt; exit $code)"), reported and not judged"
+        product_files
+        say "the product's own log, by the same criteria:"
+        code=0
+        python3 -I "$HERE/check.py" "$PRODUCT" || code=$?
+        if [ -d "$PRODUCT/pages" ]; then
+            say "what the screen says of it:"
+            python3 -I "$HERE/check_pages.py" "$PRODUCT" | tee "$PRODUCT/pages-summary.txt"
+            [ "${PIPESTATUS[0]}" = 0 ] || code=1
+        fi
+    fi
 fi
 [ "$code" != 0 ] || [ "$failed" = 0 ] || code=1
 exit "$code"

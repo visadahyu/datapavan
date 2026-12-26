@@ -103,7 +103,9 @@ final class SensorWork {
                 sleep(1000);
             }
             List<Thread> uses = new ArrayList<>();
-            if (c.mic) uses.add(new Thread(() -> record(context, c, where, 0, c.millis), "fixture-mic"));
+            if (c.mic) uses.add(new Thread(() -> {
+                for (int piece = 0; piece < c.pieces; piece++) record(context, c, where, 0, c.millis);
+            }, "fixture-mic"));
             if (c.mic2) uses.add(new Thread(() -> record(context, c, where, c.second, c.secondMillis), "fixture-mic-2"));
             if (c.camera) uses.add(new Thread(() -> camera(context, c, where), "fixture-camera"));
             if (c.watch) uses.add(new Thread(() -> watch(context, c, where), "fixture-watch"));

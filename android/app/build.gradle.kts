@@ -887,7 +887,7 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
                 val methods = dexes.flatMapTo(HashSet()) { dexMethods(it) }
                 val refused = telephonyRefused(methods)
                 if (refused.isNotEmpty()) {
-                    throw GradleException("${element.outputFile}: its code calls Android's telephony beyond what ADR 0050's card of the SIM reads: $refused")
+                    throw GradleException("${element.outputFile}: its code calls Android's telephony beyond what ADR 0050's card of the SIM reads, and in Advanced ADR 0060's sensor log: $refused")
                 }
                 val missing = telephonyMethods.get() - methods
                 if (missing.isNotEmpty()) throw GradleException("${element.outputFile}: its code does not call $missing, so this check may not see its telephony")
@@ -993,7 +993,7 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
     }
 }
 
-// Every call of Android's telephony that either edition makes: the card of the SIM's (audit/Sim.kt, SimCollector;
+// Every call of Android's telephony that both editions make: the card of the SIM's (audit/Sim.kt, SimCollector;
 // docs/YOUR-NUMBER.md). None needs a permission. A new one is a decision of ADR 0050's kind, and is added here.
 val simCardCalls = setOf(
     "Landroid/telephony/SubscriptionManager;->getDefaultSubscriptionId()I",
@@ -1005,6 +1005,15 @@ val simCardCalls = setOf(
     "Landroid/telephony/TelephonyManager;->getSimOperator()Ljava/lang/String;",
     "Landroid/telephony/TelephonyManager;->getSimCountryIso()Ljava/lang/String;",
     "Landroid/telephony/TelephonyManager;->hasCarrierPrivileges()Z",
+)
+
+// Advanced's alone, for its sensor log on Android 10 and 11 (SensorPhone.kt; ADR 0060, decision 1): whether any call rings or
+// runs, which a listener is told with no permission. A number comes with it only for an app that holds READ_CALL_LOG, which
+// this build refuses, or carrier privileges (Android's reference of onCallStateChanged; the class's note has the code read);
+// the listener reads the state alone.
+val sensorLogCalls = setOf(
+    "Landroid/telephony/PhoneStateListener;-><init>(Ljava/util/concurrent/Executor;)V",
+    "Landroid/telephony/TelephonyManager;->listen(Landroid/telephony/PhoneStateListener;I)V",
 )
 
 // AndroidX Core's own helpers for telephony (androidx.core.telephony), which nothing here calls: in debug APKs alone, since R8
@@ -1030,6 +1039,8 @@ val refusedTelephonyCalls = setOf(
     "Landroid/telephony/SubscriptionInfo;->getIccId()Ljava/lang/String;",
     "[Landroid/telephony/SubscriptionInfo;->clone()Ljava/lang/Object;",
     "Landroid/telephony/euicc/EuiccManager;->getEid()Ljava/lang/String;",
+    "Landroid/telephony/TelephonyManager;->getCallState()I",
+    "Landroid/telephony/TelephonyManager;->registerTelephonyCallback(Ljava/util/concurrent/Executor;Landroid/telephony/TelephonyCallback;)V",
 )
 
 val repositoryRoot = rootProject.layout.projectDirectory.dir("..")
@@ -1163,13 +1174,13 @@ androidComponents {
             labTagExpected.set(variant.buildType == "debug")
             // The lab's trace, and BH2's and BH3's spikes (network/src/debug/.../SensorSpike.kt and OpsSpike.kt): their
             // dump's words, and the record of use's permission and call, which BH3's build takes off this list.
-            val spikes = listOf("sensor-session", "sensor-started", "sensor-ops-read", "GET_APP_OPS_STATS", "getPackagesForOps")
+            val spikes = listOf("sensor-session", "sensor-row", "sensor-use", "sensor-ahead", "sensor-made-day", "sensor-started", "sensor-ops-read", "GET_APP_OPS_STATS", "getPackagesForOps")
             absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace") + spikes)
             neverNames.set(
                 listOf("getHistoricalOps", "startInstrumentation").associateWith { "Android's history of use (ADR 0060)" } +
                     listOf("getLine1Number", "getSubscriberId", "getSimSerialNumber", "getIccId").associateWith { "a number of the user's SIM (ADR 0050)" },
             )
-            telephonyMethods.set(simCardCalls)
+            telephonyMethods.set(simCardCalls + if (advanced) sensorLogCalls else emptySet())
             telephonyPlanted.set(refusedTelephonyCalls)
             telephonyOfLibraries.set(if (variant.buildType == "debug") androidxTelephonyCalls else emptySet())
             // Their positive control: Advanced's debug APK holds the spikes' words (Basic carries no network part).

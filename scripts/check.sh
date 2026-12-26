@@ -366,8 +366,11 @@ lab_gates() {
     python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/sensor-fixture/sensor-fixture.apk \
         "$ROOT"/build/sensor-fixture/sensor-fixture-second.apk
     python3 -I "$ROOT/lab/sensor-log/check.py" --self-test
+    python3 -I "$ROOT/lab/sensor-log/check_pages.py" --self-test
     python3 -I "$ROOT/lab/sensor-log/peer.py" --self-test
     bash -n "$ROOT/lab/sensor-log/run.sh"
+    # The run's reading of the screen, on a made-up device: what it opens, where it gives up, what it leaves as it was.
+    "$ROOT/lab/sensor-log/test-pages.sh"
     # BH3's spike of Android's record of use, by the same run and fixture (docs/spikes/2026-12-bh3-ops-record.md): the
     # check of a run, each of its expectations broken once, and its scripts' syntax.
     python3 -I "$ROOT/lab/sensor-log/check_ops.py" --self-test

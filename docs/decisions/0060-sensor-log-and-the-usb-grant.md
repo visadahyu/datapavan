@@ -18,6 +18,13 @@
   (decisions 3, 7 and 8; «بله، هر دو», "yes, both"); and a phone's call that a mode any app can set holds up has two ends,
   one for the history and one for the minutes and the notice (decisions 1, 3, 7 and 8; «بله، شکل تازه», "yes, the new
   form"; the section "Amended again on 2026-12-22").
+- Amended by the maintainer on 2026-12-23, after the review of the sealed history: one record a day for all that has no time,
+  only for a day the log ran six hours or more of; a recorder's pieces as one use; what still ran as a day ended; and what the
+  history promises about calls, which is the sensor log's alone (decisions 3, 7 and 8; «بله، با تکمیل ها», "yes, with the
+  additions"; the section "Amended by the maintainer on 2026-12-23").
+- Amended on 2026-12-25, with the build of the sealed history: the day's one record says of each app whether it was an
+  accessibility service, the assistant or the keyboard, and no other reason; and what a day's list of apps can tell beside the
+  connection log (decisions 3, 7 and 8; the section "Amended on 2026-12-25", which the maintainer reads before it is merged).
 - The release's number: what this record calls 0.2.2 is **0.3.0** since 2026-12-23 (the maintainer); 0.2.2 is now a small
   update that comes first and holds none of this ([DESIGN §13.3](../DESIGN.md#133-v030-behaviour)). The text below keeps the
   number of its day.
@@ -40,7 +47,8 @@
   amendment of that day (its section says each change): ADRs 0014, 0034 (item 7), 0046 (decision 5) and 0047
   (decisions 3 and 8); DESIGN §8 and §13.3's BH3; PRIVACY.md; ROADMAP.md. And on 2026-12-21, by the amendment of that
   day: ADR 0046 (decision 5), DESIGN §13.3's BH2, PRIVACY.md. And on 2026-12-22, by the amendment of that day: ADRs 0034
-  (item 7) and 0046 (decision 5); DESIGN (the optional mode, §8.2 and §13.3); PRIVACY.md; ROADMAP.md.
+  (item 7) and 0046 (decision 5); DESIGN (the optional mode, §8.2 and §13.3); PRIVACY.md; ROADMAP.md. And on 2026-12-23, by
+  the amendment of that day: ADR 0037 (decision 7) and PRIVACY.md.
 
 ## Context
 
@@ -192,23 +200,49 @@ Android gave it silence, whether a call was up, the screen's state and the lock 
 candidates, or the app Android's record names (decision 4). Bounded as the live view's other windows; its bound is set
 by BH2 within the network part's memory gate (36 MB of footprint, [docs/network-memory.md](../network-memory.md)).
 
-**In the history,** only with the user's retention, sealed as ADR 0037's records are, under the same day keys:
+**In the history,** only with the user's retention, sealed as ADR 0037's records are, under the same day keys (the points on
+calls as amended on 2026-12-23; the text of 2026-12-15 kept a count and minutes for each day, that of 2026-12-22 a row for
+each use a call touched):
 - **a session with no call up:** its times, its source or camera, silence, the screen and the lock, and its candidates
   (or the named app); the history's whole point is this record; a call through an app is one (amended 2026-12-21);
-- **a session during the phone's own call** (decision 1, amended 2026-12-21): only a count and minutes
-  for the day, for the microphone and for the cameras, with no time and no candidate, so that the history never becomes
-  a record of the user's calls. ADR 0037's rows are appended in batches about 30 seconds apart, and the file shows how
-  many rows each day has and their sizes, so a row written at a call's end would date the call by its place among the
-  flows of its batch, and a run of such rows would give each call's length. So the day's counts are **held in
-  `:network`'s memory** and written as **one record per day, once the day is over**: at the first write after the day's
-  end, as a late record of an earlier day is, under a key of its own (ADR 0037, decision 2). Its place in the file then
-  says only that a day ended. **A session that a call only touches** (amended 2026-12-22): one that began before the call
-  and ended after it is one session with its own two times, and nothing is said of a call; one with an edge inside the call
-  gets no time at all, only its day, its candidates (or the named app) and its minutes outside the call, written with the
-  day's record, since its other edge would be the call's. The stretch inside the call counts in the day's counts either
-  way. "Now", in memory, keeps the session split where the call began or ended. What it costs: a stop or a death of the network part before the day ends loses that day's
-  counts so far, as any record not yet handed to the log is lost (ADR 0037); they are not written at a stop, since
-  several stops a day would each leave a partial count and so date the calls between them. Under retention "none" and the profile, nothing is written.
+- **a use that no call touches** (amended 2026-12-22 and 2026-12-23) is a session with its times, also where it began before a
+  call and ended after it: then with its own two times, and nothing is said of a call, nor of what the call changed (a silence
+  within ten seconds of it, or the order of the candidates beside the call's own recording). **Recordings that follow each
+  other within ten seconds, of one audio source and by what may be one app, are one use,** and so are the uses of one camera:
+  from the first one's start to the last one's end, with every app that was a candidate of any of them. Without this a recorder
+  that writes its recording in pieces would show when a call was by the pieces missing among the others;
+- **a use that a call touches** has no time at all: one that ran within the phone's own call (decision 1), one with an edge
+  inside it or within ten seconds of it, the ring before it being part of it (for at most two minutes of ring), one begun
+  within two minutes after it, since the call's own screen is then still a candidate and its name beside a time would tell of
+  the call, and one under a call held up by a mode any app can set;
+- **the day's one record** (amended 2026-12-23) holds all else of a day, with no time in it: how many uses ran under the phone's
+  own call mode and for how many minutes, for the microphone and for the cameras, of the uses above alone, so that the number
+  does not point at a session that has its times; for each most likely app, the uses that a call touched, told together: the
+  candidates of all of them, and their minutes outside the call, where they "may have been during a call",
+  and in silence, in steps (1, 5, 15, 30 and 60, then whole hours, rounded up), never how many they were; and each app
+  that still ran a recording or a camera as the day ended, so that a recorder that never stops is in the history too.
+  - **Of why an app is a candidate it keeps three reasons alone** (amended 2026-12-25; the text of 2026-12-23 kept none): that
+    it had an accessibility service on, was the assistant, or was the keyboard in use. By these an app can use a sensor at any
+    time, so they do not say when a use was. Which of the others held (on screen, just left, or running a service) is not in it,
+    nor that an app of the three was active as well: the connection log beside it says when an app was. That an app with none of
+    the three was active as one of the uses began follows from its being in the list, as it did before (decision 8).
+  - **It is written once the day is over,** at the first write a quarter of an hour into the next, once Android's usage events
+    of that time were read; or as the tunnel stops. There is one for each such day, with calls or without, and as long as any
+    other (2 KB, the rest noughts), since the file shows on a locked phone too how many rows each day has and their sizes. It
+    is held in `:network`'s memory until then, so a death of the process loses that day's.
+  - **Only where the log ran for six hours or more of that day,** at midnight and at a stop alike: a record of ten minutes would
+    date a call to them. The hours count anew from a wipe and from a retention chosen after none.
+  - **Not with a retention of one day,** since the day it is of is past by then. The choice says so.
+
+  "Now", in memory, keeps each session as it was, split where a call began or ended. Under retention "none" and the profile,
+  nothing is written.
+
+**What this promises** (amended 2026-12-23): the sensor log never tells when a call of the phone was: no row of it does, alone or
+with the others, but for the gap that decision 8 names, where a recorder that pauses between its pieces was cut by a call. The
+connection log, where the user keeps one, can tell: it holds each app's connections with their times, and the phone app or
+Google's services may connect as the phone calls or is called; and an app in a day's list that was in use only once that day can
+show it by its connections (decision 8 has what was seen, and the second). No time is taken off the connection log's rows for
+this, since that would hide traffic.
 
 **Outside the app, two surfaces only, and both opt-in or silent:**
 - **The summary's count line** (ADR 0046's summary, on by default for users without the profile, asked at
@@ -393,6 +427,20 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
   **The history's test of calls** gains recordings that begin before a call and end after it, that begin in one and end
   after, that begin before and end in one, and that begin within seconds of its start or end: the file holds the same rows
   wherever in the day the call was, but for a session's own two times where both lie outside it.
+- **Added on 2026-12-23, after the review of the sealed history.** The history's test of calls holds the files to be the same
+  to the byte with the call at four times of the day, and the same but for the day's record with no call, one or three, and
+  gains: a recorder in pieces, all day and until a call; a call beside which nothing else records; three calls on a phone that
+  shows them as the Galaxy A56 does; a day the log ran a minute less than six hours of, from a start, a wipe and to a stop; an
+  app that holds a mode all day; and a recording that never ends. ADR 0037's model has the day's record among its writes, and
+  the emulators' run holds what was sealed to the log's own sessions, with a recording across a call, one in pieces, and one
+  seconds before and after it. The same run notes which connections the phone app and Google Play services open around a call
+  from an unknown number, taken and not taken, beside a quiet stretch as long: the app, the time and the number of them alone.
+- **Added on 2026-12-25.** The history's test of calls gains a recording beside an accessibility service, an assistant and a
+  keyboard, the same to the byte with the call at four times of the day. The day's record holds those three reasons and no other,
+  whether the app was on screen, ran a service, had just left or was none of these: neither its writer nor its reader takes one
+  that says an app was active. ADR 0037's model draws every reason. And the test of a recorder in pieces gains pieces whose audio
+  sessions' numbers come back, as on Android 11's emulator, and a call's own recording of the same audio source that ends some
+  seconds after the call: the recorder has its times whole, or none.
 
 ### 8. Accepted limits
 
@@ -440,10 +488,37 @@ apps that may have recorded (amended 2026-12-21; decision 8's limits).
   assistant listens. On the audit's page a later use covers an earlier one. Whether an app on 16 and 17 can push its
   microphone use past the 2,000 accesses at which Android's answer stops (the Context) is to be tried or read before BH3
   is built.
-- **What a call takes from the history** (amended 2026-12-22). A recorder that starts within a call and goes on for hours
-  leaves its day, its candidates and its minutes, not its times; "Now" has the times while it holds the session. A recording
-  that begins or ends within seconds of a call, outside it, keeps its times, which then lie near the call's: a recorder
-  that waits for the phone to ring does this. BH2 measures how near, and treats an edge that near as inside.
+- **What a call takes from the history** (amended 2026-12-22 and 2026-12-23). A recorder that starts within a call and goes on
+  for hours leaves its day, its candidates and its minutes in steps, not its times; "Now" has the times while it holds the
+  session. So does a recording that begins within two minutes after a call, a call through WhatsApp among them, or within ten
+  seconds of it or of its ring on either side. Both numbers, and the ring's two minutes, are choices and not measurements.
+- **What a day of few hours loses** (amended 2026-12-23). A day the tunnel ran less than six hours of has no record: neither its
+  count of calls, nor the apps of the recordings a call touched. Six hours is a choice and not a measurement: more would date a
+  call less, and lose the days of everyone who turns the tunnel off once a day.
+- **What still tells of a call** (amended 2026-12-23). A recorder that pauses for more than ten seconds between its pieces leaves
+  a gap among their times where a call was, as long as the call and a pause. A call that nobody took is none here, so an app
+  that records while the phone rings keeps its times. A day's record says that there was a call that day. And an app whose
+  piece lies within another app's run of pieces and within a call has its name in "Now" alone. (Added 2026-12-25:) a recording that
+  began in a call and ends more than ten seconds after it, beside a recorder of the same audio source whose pieces each have an
+  audio session of their own, can end the recorder's times with its own [a trial on the JVM: one of 540 made-up calls].
+- **What the three reasons tell** (amended 2026-12-25). That an app had an accessibility service on, or was the assistant or the
+  keyboard, on a day kept, also where it no longer is: such as that someone used a screen reader or a password manager then. A use
+  with its times says so already, and so does the app's name in the day's list. The keyboard is a candidate only while the screen
+  is on, so a list with the keyboard in it says that the screen was on as one of its uses began, as it did before. And where it is
+  known from elsewhere when an app's service was turned on, a day's list tells on which side of that moment a use began that a call
+  touched. None of it gives a time by itself.
+- **A day's list of apps can date a call beside the connection log** (found 2026-12-25; so since 2026-12-23). An app in the list by
+  none of the three reasons was on screen, had just left it or ran a service as one of the uses began that a call touched. If the
+  connection log shows that app in use only once that day, it shows about when that use began, and with it the call: the list
+  holds the app that was on screen before a call that the phone's own call screen records. The three reasons make it a little surer,
+  since the phone's settings told them apart only for the apps set so today. The sensor log alone does not tell it.
+- **The connection log tells more than the sensor log** (amended 2026-12-23). What the phone app and Google's services send as the
+  phone calls or is called has its time there. Google's phone app asks about numbers outside the contacts [doc:
+  support.google.com/phoneapp/answer/3459196, read for this amendment]. On Android 14's emulator Google Play services opened a
+  connection within 1.3 s of the ring in seven of seven calls, taken or not; on 10, 11, 12, 15 and 16 nothing was seen [lab: the
+  spike's record, run 51299149039]. The emulators have no account, so nothing seen there is no proof for a phone.
+- **Two apps can be in one row** (amended 2026-12-23). Android names no app, so recordings of one source by two apps that both may
+  have made either, within ten seconds of each other, can be one use; its row names both.
 - **A crash can take the record's last half hour,** since Android writes it at most every 30 minutes; a clean restart keeps
   it [lab: BH3's spike; amended 2026-12-22].
 - **The rarely opened Basic:** neither Android's reset of unused apps' permissions (11 to 16) nor hibernation (12 to 16)
@@ -800,6 +875,83 @@ phone permission in a privacy tool; and the rule as it was, with a limit beside 
 decision 7's test of calls, which gains a recorder that holds the mode over a call, a call whose mode changes in its middle, and
 a call-like recording opened at the call's end. The evidence is two calls on one Samsung phone: other makers' are to be measured.
 No frontier research is needed.
+
+## Amended by the maintainer on 2026-12-23: the history's one record a day, and what it promises
+
+«بله، با تکمیل ها» ("yes, with the additions"), to the coordinator's proposal of six points after the one review of the sealed
+history, and two additions found while trying to break them. Drafted with AI help.
+
+**Why.** The review ran the history as built on 2026-12-22 against made-up phones. No single row told when a call was, but the rows
+together did: a recorder that writes pieces of a minute left a gap of a quarter of an hour where the call was; the day's five minutes
+of calls pointed at the one recording of that day that was longer; and a phone that shows its calls as the Galaxy A56 does left
+a row for each call, with its length. And a recorder that never stops was in no row at all, as was any app a call touched on a day
+the tunnel was stopped.
+
+**What changes,** made in the text above and marked "amended 2026-12-23":
+1. A day's record is written only for a day the log ran six hours or more of, at midnight and at a stop alike.
+2. Recordings of one app that follow each other within ten seconds are one use.
+3. The day's counts take only the uses that have no times of their own.
+4. The uses without times are told together, for each most likely app, their minutes in steps and not their number, inside the
+   day's one record, which is always as long. The proposal said "for each kind and set of candidates"; the sets differ from call
+   to call, by the app that was on screen before each, so that a row for each call would have stayed: hence the most likely app.
+5. What still ran as a day ended is in that day's record.
+6. The choice of a retention of one day says that recordings during calls are not kept with it.
+7. The promise is the sensor log's: it never tells when a call was, but for the gap below. The connection log can show what the
+   phone app and Google's services send.
+8. One measurement of that on the emulators, in BH2's run.
+
+**What the user loses:** the times of a recording that begins within two minutes of a call; the day's record on days with less than
+six hours' running; and the times of each piece of a recorder that writes many, which are one row now.
+
+**What stays:** a recorder that pauses between its pieces still leaves a gap, and six hours is a choice (decision 8).
+
+**Not taken:** a record for whole days alone, which loses the days of everyone who stops the tunnel once a day, to gain from six
+hours to twenty-four; a row at a recording's start, which would keep the start of one that a call ends; and the connection log's
+rows without their times near a call, which would hide traffic.
+
+**What it changes elsewhere,** made the same day: ADR 0037, decision 7; PRIVACY.md, its translations to follow by ADR 0030's process.
+
+**Against the field.** Android's privacy dashboard and iOS's App Privacy Report keep the times of apps' use of the microphone, and none
+known to the project says what its record tells of the calls beside them; not searched again for this amendment. **No frontier
+research is needed:** that traffic can show a call even when encrypted is long known (Wright and others, USENIX Security 2007; arXiv
+2301.02487), and the rest are rules of writing. What stays open are measurements: the phone app's connections on a phone with an
+account, and how a real recorder of calls writes its pieces.
+
+## Amended on 2026-12-25: three reasons in the day's record
+
+Made with the build of the sealed history, for the screen that shows a kept day. **The maintainer reads this amendment before it
+is merged.** Drafted with AI help.
+
+**Why.** The screen tells two groups of apps apart: those that were active as a use began, and those that can use a sensor at any
+time, as an accessibility service, the assistant and the keyboard can. A use with its times keeps every reason. The day's record of
+2026-12-23 kept none, so a kept day could only have put all its apps in one list, a stalker's accessibility service among them with
+nothing to say what it is.
+
+**What it tells:** of each app in the day's record, whether it was an accessibility service, the assistant or the keyboard at any of
+the uses told together, or as the day ended for what still ran.
+
+**What it does not tell:**
+- when any of it was, or which of the other reasons an app is there for. That an app with none of the three was active as a use
+  began follows from its being in the list, with the three reasons or without them, and beside the connection log it can date a call
+  (decision 8);
+- **that an app of the three was active too.** So a kept day's screen cannot say of such an app "it can use the microphone at any
+  time" as if that were all: it has to say that the record does not tell whether the app was active then. Otherwise a recorder
+  with an accessibility service would look more harmless in a kept day than it was;
+- how an app was installed, or anything of an app that was not in the list before.
+
+**What changes,** in the text above: decision 3 (the day's one record), decision 7 (the tests) and decision 8 (what the three reasons
+tell). A day's record is as long as before, and its format keeps its number, since no release has written one. **Elsewhere,** the same
+day: ADR 0037, decision 7; PRIVACY.md, its translations to follow by ADR 0030's process; DESIGN §13.3's row BH2, which now says of the
+history what this record has promised since 2026-12-23.
+
+**Not taken:** every reason, and that an app of the three was active too, either of which would date a call beside the connection log
+more often than the list alone does; and none, as it was.
+
+**What stays open,** for the maintainer: whether a day's list goes on naming every app that was active as a use began, as since
+2026-12-23, or only the most likely one of each and those of the three reasons. The second takes away most of what the list can date,
+and with it the names of apps that may have recorded.
+
+**Against the field.** As the amendment of 2026-12-23 says; not searched again. No frontier research is needed: it is a rule of writing.
 
 ## Consequences
 
