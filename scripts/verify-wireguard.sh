@@ -273,6 +273,10 @@ device 60 "(echo start; sleep 50) | toybox nc -u -w 55 10.77.0.1 9002" >"$WORK/t
 held=$!
 started=$SECONDS
 sleep 15
+# What the peer knows of its clients, their address among it, before the switch and after the ticks: said where they do
+# not arrive, since the peers' logs hold nothing of it.
+peer_knows() { in_peer peer2 sh -c 'date -u +%T; wg show all endpoints; wg show all latest-handshakes; wg show all transfer' 2>&1 | sed 's/^/  /' || true; }
+peer_knows >"$WORK/peer-before"
 adb shell svc "$radio" disable
 moved=""
 for _ in $(seq 1 30); do
@@ -290,6 +294,10 @@ adb shell svc "$radio" enable
 if grep -qx end "$WORK/ticks" && grep -qx "tick 1" "$WORK/ticks"; then
     echo "ok: across the network switch ($radio off, the default moved ${moved} s in), the peer's last answers reached the routed app"
 else
+    echo "The peer before the switch:" >&2
+    cat "$WORK/peer-before" >&2
+    echo "The peer now, ${SECONDS} s into the check, the default moved ${moved} s after the first tick:" >&2
+    peer_knows >&2
     fail "the peer's answers after the network switch did not reach the routed app: $(tr '\n' ' ' <"$WORK/ticks")"
 fi
 if ! wait_settled 90; then

@@ -473,17 +473,20 @@ provider. What was chosen where the decision left room, and why:
   socket, the endpoint's name, or the core, as a word). The timers' pause is measured on `CLOCK_BOOTTIME`, so a
   phone that slept runs them before its next packet.
 - **Roaming and the endpoint.** Each tunnel has its own protected, connected UDP socket. On a network change it
-  is made anew and the server is told at once: a keepalive while the session is younger than two minutes, else
-  a handshake; the server's address stays the configured one. A host name is resolved before the tunnel by
-  Android's own resolver on the network beneath (`Network.getAllByName`, from Kotlin on a thread of its own, at
-  most 10 s), which uses the user's Private DNS where it is on: encrypted where Android says Private DNS is
-  active on that network (strict, or "automatic" with a server that offers DNS over TLS), plain otherwise, and
-  the state says which (the maintainer's answer 4, below). Only where Android has no network to ask does the
-  engine ask the network's resolver itself, in plain DNS through a protected socket, and says so. An IPv4 address
-  first, never a loopback or multicast one. It is resolved again after four unanswered initiations, at most once
-  a minute; a name that does not resolve, or a socket that cannot be made, is tried again after a pause that
-  doubles from 5 s to a minute, its apps' packets waiting meanwhile, never asking again per packet (the engine
-  reviewer's second finding); the state counts the resolutions.
+  is made anew and the server is told at once: a keepalive while the session is younger than two minutes, else a
+  handshake. Nobody answers a keepalive, and a first packet on a network that has just come up may be lost:
+  where nothing came from the server a second later, a handshake follows, which it answers and the core repeats
+  for up to 90 s (2026-12-26; before, an app that only listens could wait for ever). The server's address stays the
+  configured one. A host name is resolved before the tunnel by Android's own resolver on the network beneath
+  (`Network.getAllByName`, from Kotlin on a thread of its own, at most 10 s), which uses the user's Private DNS
+  where it is on: encrypted where Android says Private DNS is active on that network (strict, or "automatic"
+  with a server that offers DNS over TLS), plain otherwise, and the state says which (the maintainer's answer 4,
+  below). Only where Android has no network to ask does the engine ask the network's resolver itself, in plain
+  DNS through a protected socket, and says so. An IPv4 address first, never a loopback or multicast one. It is
+  resolved again after four unanswered initiations, at most once a minute; a name that does not resolve, or a
+  socket that cannot be made, is tried again after a pause that doubles from 5 s to a minute, its apps' packets
+  waiting meanwhile, never asking again per packet (the engine reviewer's second finding); the state counts the
+  resolutions.
 - **Local network directly**, per configuration, off by default: a tunnelled app's RFC 1918, link-local,
   unique-local and multicast destinations go directly, but not the configuration's own networks, its DNS
   servers (Proton's 10.2.0.1 beside 10.2.0.2/32), Advanced's own addresses, or a private range the configuration's
