@@ -59,8 +59,8 @@ The steps stay here for the day a key must be replaced. Step 4 was done on the s
 ## Once, before 0.2.0: Advanced's key, the backups and Play's keys
 
 From 0.2.0 each edition has a signing key of its own, every key is copied onto encrypted backup sticks (step 8; backup
-1 is not made yet on 2026-12-24; 0.2.1 was signed before it, at the maintainer's word of 2026-12-11, and it is planned
-for the offline session that signs 0.2.2, so until then each key has one copy), a rotation is rehearsed before it is
+1 is not made yet on 2026-12-26; 0.2.1 and 0.2.2 were signed before it, at the maintainer's word of 2026-12-11 and
+2026-12-26, and it is made once a new stick for it is there, so until then each key has one copy), a rotation is rehearsed before it is
 needed ([ADR 0049](decisions/0049-signing-keys-of-the-editions.md)), and Basic's bundle for Google Play carries a code
 transparency file ([ADR 0057](decisions/0057-code-transparency-on-google-play.md)). These steps need the maintainer in
 person and the offline system, in the strategy repository's start files, one command each. Bundletool's jars go to
