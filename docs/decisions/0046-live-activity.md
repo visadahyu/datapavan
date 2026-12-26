@@ -163,7 +163,7 @@ channel of its own: low importance, silent, no badge, updated without alerting a
 - For five minutes after the phone was unlocked, a line from the sensor log ([ADR
   0060](0060-sensor-log-and-the-usb-grant.md), decision 3, amended 2026-12-25), only after a yes of its own: up to how long the microphone and
   the cameras were in use while the screen was off since the unlock before, in steps, for example "Before you last unlocked the phone, its screen was off for 8 h
-  5 min. In that time the microphone was in use for up to 8 h. A use that began or ended in a phone call, or close to one, is not counted here. For one hour after a call, "Now" can show
+  5 min. In that time the microphone was in use for up to 8 h. A use that began or ended in a phone call, or close to one, is not counted here, or only hours later. For one hour after a call, "Now" can show
   it." It stands over the traffic's sentence, or alone where that is not known, as without usage access; no app is named; it never reaches the
   widget or the tile.
 

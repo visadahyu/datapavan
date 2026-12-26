@@ -28,7 +28,8 @@
 - Amended by the maintainer on 2026-12-25, before BH2's third unit, after its design's audit: what shows outside the app says
   nothing of a phone call. The summary's line leaves out each use that a call began or cut and counts every other whole, by steps,
   since the last unlock, and is a choice of its own, off until turned on; the notice counts such a use hours later (decisions 1, 3
-  and 8; «بله، شکل تازه», "yes, the new form"; the section "Amended by the maintainer on 2026-12-25: what shows outside the app").
+  and 8; «بله، شکل تازه», "yes, the new form"; the section "Amended by the maintainer on 2026-12-25: what shows outside the app"). And on
+  2026-12-26, after that unit's review: the line counts a use that a call began once it ran on for hours, and its words (decision 3).
 - The release's number: what this record calls 0.2.2 is **0.3.0** since 2026-12-23 (the maintainer); 0.2.2 is now a small
   update that comes first and holds none of this ([DESIGN §13.3](../DESIGN.md#133-v030-behaviour)). The text below keeps the
   number of its day.
@@ -259,17 +260,22 @@ once; so a call's minutes there would be a line of a call log. What the two may 
   call's time counts as what the use had just before it, with sound or with silence, and so does the time at the unlock in which a call
   may still make an edge its own. Were a call's minutes or its silence taken off, what is missing beside the use's card would tell how
   long the call was;
-- **a use with an edge that is a call's** is not in the line at all, and in the number only hours later, below.
+- **a use with an edge that is a call's** is not in them then, and hours later only as said below.
 
 - **The summary's line** (ADR 0046's summary): up to how long the microphone and the cameras were in use while the screen was off, for
   example "Before you last unlocked the phone, its screen was off for 8 h 5 min. In that time the microphone was in use for up to
-  8 h. A use that began or ended in a phone call, or close to one, is not counted here. For one hour after a call, "Now" can show it." The second and third sentences are always there, call or not. It is of all
+  8 h. A use that began or ended in a phone call, or close to one, is not counted here, or only hours later. For one hour after a call, "Now" can show it." The second and third sentences are always there, call or not. It is of all
   the time the screen was off since the phone was last unlocked, whose length it always gives, so that an alarm that lights the screen
   does not take the night away; in steps (1, 5, 15, 30 and 60 minutes, then whole hours, rounded up), never above that length; two uses
   at once count once; time in which Android gave silence is not in it, since nothing was heard. It is worked out once, at the unlock, or
   as the screen comes on where there is no lock, and stands unchanged for five minutes, over the traffic's sentence, or alone where usage
   access is missing, which it does not need. Nothing to tell is no line, never "not in use". No app is named. It never reaches the widget
   or the tile, which show traffic's counts only (ADR 0046, decision 2 (b) and (c)).
+  - **A use that a call began is in it once it ran on for hours** (the maintainer, 2026-12-26), so that no recorder stays out of it for good by beginning in
+    a call, or under a mode that looks like one as Datapavan's VPN starts: from the first unlock after the step of six hours that follows the call's next one,
+    six to twelve hours after it began, where it still ran at that step. That line counts it for the whole time the screen was off, since for how long of that
+    it ran would tell the call's hour; the ones after it as any other use, until its end. So the line, with the number and the card, tells the call no closer
+    than to six hours; by the use's own six hours it would tell it as close as two unlocks lie. One that a call cut is never in it.
   - **It is a yes of its own, for everybody,** at onboarding beside the summary's question and on the set-up checklist, never chosen
     beforehand. Before the switch stands who else can read it, and that who put an app on the phone may be one of them and do more on
     seeing that it was told, with where to turn first: telling of surveillance can make an abuser go further, and almost nobody thinks of that (Gallardo and
@@ -283,7 +289,7 @@ once; so a call's minutes there would be a line of a call log. What the two may 
     seconds with it off, for the line too: so neither a camera closed as the phone is locked counts, nor one that opens as the screen comes on.
     The microphone and a camera at one time, counted at one unlock, are one.
   - **A use that a call began or cut** counts hours later, by the log's steps of six hours, so that the number tells the call no closer than the
-    use's card does: over, at the step after its own end; running, at the step after the call's next one; cut, at the step after the first unlock
+    use's card does: over, at the step after its own end; running, at the step after the call's next one, as in the line; cut, at the step after the first unlock
     that passed it over. One with both its edges in calls never counts. By the call's next step alone, one that ended just after a step and was
     not counted at it would tell the call to minutes.
 

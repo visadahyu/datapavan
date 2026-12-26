@@ -67,7 +67,7 @@
     <string name="summary_sensors_camera">Before you last unlocked the phone, its screen was off for %1$s. In that time a camera was in use for up to %2$s.</string>
     <string name="summary_sensors_both">Before you last unlocked the phone, its screen was off for %1$s. In that time the microphone was in use for up to %2$s and a camera for up to %3$s.</string>
     <!-- Always after one of the three, whether there was a call or not. "Now" is the name of a screen (now_title). -->
-    <string name="summary_sensors_calls">A use that began or ended in a phone call, or close to one, is not counted here. For one hour after a call, \"Now\" can show it.</string>
+    <string name="summary_sensors_calls">A use that began or ended in a phone call, or close to one, is not counted here, or only hours later. For one hour after a call, \"Now\" can show it.</string>
     <!-- Whole hours, beside summary_minutes and summary_hours_minutes. -->
     <string name="summary_hours">%1$d h</string>
 
@@ -76,7 +76,7 @@
         first four stand before the switch. The third is a care and safety text (ADR 0039, gate 4), in the words of sensor_safety.
     -->
     <string name="setup_sensors_title">The microphone and the cameras in the summary</string>
-    <string name="setup_sensors_what">For five minutes after you unlock the phone, the summary can also say for how long the microphone and the cameras were in use while the screen was off. For example: Before you last unlocked the phone, its screen was off for 8 h 5 min. In that time the microphone was in use for up to 8 h. A use that began or ended in a phone call, or close to one, is not counted. If the summary says nothing of the microphone or a camera, that does not mean that it was not in use.</string>
+    <string name="setup_sensors_what">For five minutes after you unlock the phone, the summary can also say for how long the microphone and the cameras were in use while the screen was off. For example: Before you last unlocked the phone, its screen was off for 8 h 5 min. In that time the microphone was in use for up to 8 h. A use that began or ended in a phone call, or close to one, is not counted, or only hours later. If the summary says nothing of the microphone or a camera, that does not mean that it was not in use.</string>
     <string name="setup_sensors_who">Anyone who unlocks the phone can read it, and so can apps you let read your notifications. If Android\'s notification history is on, Android keeps it there for 24 hours.</string>
     <string name="setup_sensors_noticed">So someone who put a recording app on this phone may read it too, and may do more when they see that you were told. If that could be so, first talk to a support service for abuse, or to someone you trust, from a phone or computer that this person cannot reach.</string>
     <string name="setup_sensors_gone">Whoever knows the phone\'s code can take it away: they unlock the phone first, and at your next unlock it is gone. If you or an app swipe the summary away, it does not come back until Datapavan\'s VPN starts again. The pages \"Microphone\" and \"Cameras\" in \"Now\" hold 24 hours all the same.</string>

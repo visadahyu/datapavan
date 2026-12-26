@@ -81,7 +81,7 @@ class ChecklistTest {
         val strings = english()
         val before = SENSORS_WORDS.map { strings.getValue(it).replace("\\'", "'") }
         assertTrue(before[0].contains("For five minutes after you unlock the phone") && before[0].contains("Before you last unlocked the phone, its screen was off for 8 h 5 min. In that time the microphone was in use for up to 8 h."))
-        assertTrue("what is not in it, and that its lack says nothing", before[0].contains("A use that began or ended in a phone call, or close to one, is not counted.") && before[0].endsWith("that does not mean that it was not in use."))
+        assertTrue("what is not in it, and that its lack says nothing", before[0].contains("A use that began or ended in a phone call, or close to one, is not counted, or only hours later.") && before[0].endsWith("that does not mean that it was not in use."))
         assertTrue(before[1].startsWith("Anyone who unlocks the phone can read it, and so can apps you let read your notifications.") && before[1].contains("keeps it there for 24 hours"))
         assertTrue(before[2].contains("may do more when they see that you were told") && before[2].contains("first talk to a support service for abuse, or to someone you trust"))
         assertTrue(before[3].contains("knows the phone's code") && before[3].contains("swipe the summary away") && before[3].contains("hold 24 hours all the same"))

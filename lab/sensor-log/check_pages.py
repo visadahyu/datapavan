@@ -409,7 +409,7 @@ def work_faults(found, lines, made, offset):
 
 
 SUMMARY, NOTICE = "7301", "7302"
-CALLS = 'A use that began or ended in a phone call, or close to one, is not counted here. For one hour after a call, "Now" can show it.'
+CALLS = 'A use that began or ended in a phone call, or close to one, is not counted here, or only hours later. For one hour after a call, "Now" can show it.'
 SENSORS = re.compile(r"Before you last unlocked the phone, its screen was off for (?:(\d+) h ?)?(?:(\d+) min)?\. In that time (?:the microphone|a camera) was in use for up to (?:(\d+) h ?)?(?:(\d+) min)?.*\.")
 
 
