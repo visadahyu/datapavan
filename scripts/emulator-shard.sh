@@ -49,7 +49,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Its log helpers (log_mark, no_crash_since); sourcing it changes nothing else.
 # shellcheck source=scripts/adb-ui.sh
 . "$ROOT/scripts/adb-ui.sh"
-SHARDS="network chain activity audit audit-data screens dns proxies blocking profile onboarding wireguard"
+SHARDS="network chain chain-off activity audit audit-data screens dns proxies blocking profile onboarding wireguard"
 
 # The shards of Android version $1, one per line: every version's, and Android 10's own, which is about an error that only
 # that version has.
@@ -65,8 +65,10 @@ checks_of() {
         network) echo smoke-network.sh verify-network.sh ;;
         # Its chaining through a test tool, which walks the long network screen some twenty times: out of the network shard since
         # CI run 51958581811, where it was cut at the shard's 44 minutes on Android 14 with every step passing; 0.3.0's texts make
-        # that screen longer, and on Android 10 it took 38 minutes by itself.
+        # that screen longer, and on Android 10 it took 38 minutes by itself. Its second half, with the chain off, an app left out
+        # and the profile, has a shard of its own since run 51979512863, where Android 10 took the whole past 44 minutes again.
         chain) echo verify-chain.sh ;;
+        chain-off) echo verify-chain-off.sh ;;
         # The network part's live counters by the apps' states, its connection log, and its release build as users get
         # it: out of the network shard since W9 parts 3 and 3b, whose CI run (46591677927) reached the emulator step's 35
         # minutes in it with every check passing (the chain's check alone takes 18).
