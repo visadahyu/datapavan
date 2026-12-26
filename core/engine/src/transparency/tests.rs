@@ -279,7 +279,7 @@ fn a_list_gives_each_file_its_proof() {
         let record = list.find(name).unwrap();
         assert_eq!(record.hash, file_hash(file));
         let seen = record.verify(&keys, &policies).unwrap();
-        assert_eq!((seen.policy, seen.witnesses), (1, 2));
+        assert_eq!((seen.file, seen.policy, seen.witnesses), (0, 1, 2));
     }
     assert_eq!(list.find("datapavan-basic-0.3.1.apk"), None);
     // The policy it names, and no other, though another would pass.
@@ -304,7 +304,10 @@ fn a_list_is_read_strictly() {
     let is_read = |text: &str| List::parse(text.as_bytes()).is_ok();
     assert!(is_read(&whole));
     assert!(is_read("datapavan-proofs 1\nend\n"));
-    let twice = [FILES[1], FILES[1]];
+    let twice = [
+        FILES[1],
+        ("datapavan-basic-0.3.0.apk", "other.bin", "for-other"),
+    ];
     let backwards = [FILES[1], FILES[0]];
     let one_hash = [
         FILES[1],
@@ -320,7 +323,7 @@ fn a_list_is_read_strictly() {
         ("CRLF", whole.replace('\n', "\r\n").into_bytes()),
         ("a short proof", whole.replace("version=2\nlog=", "version=2\nlog").into_bytes()),
         ("a name with a slash", whole.replace("datapavan-data", "datapavan/data").into_bytes()),
-        ("a hidden name", whole.replace("datapavan-data", ".datapavan-data").into_bytes()),
+        ("a hidden name", whole.replace("datapavan-advanced", ".datapavan-advanced").into_bytes()),
         ("a field more", whole.replace(" test ", " test 1 ").into_bytes()),
         ("no proof", b"datapavan-proofs 1\nfile a 0000000000000000000000000000000000000000000000000000000000000000 test 0\nend\n".to_vec()),
         ("another file", b"datapavan-data-pack 1\nend\n".to_vec()),

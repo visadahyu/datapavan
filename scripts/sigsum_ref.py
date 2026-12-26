@@ -537,6 +537,8 @@ def proofs():
     out["number-time-2-to-63"] = good.replace(f" {T1} ", f" {1 << 63} ")
     out["hex-short"] = good.replace(lines[5], lines[5][:-1])
     out["hex-long"] = good.replace(lines[5], lines[5] + "0")
+    out["hex-two-more"] = good.replace(lines[5], lines[5] + "00")
+    out["field-more"] = good.replace(lines[2], lines[2] + " 00")
     out["hex-letter"] = good.replace(lines[5], lines[5][:-1] + "g")
     out["hex-short-signature"] = good.replace(lines[6], lines[6][:-2])
     out["empty"] = ""
@@ -585,6 +587,7 @@ def policies():
         "threshold-02": test.replace(" 2 w1", " 02 w1"),
         "threshold-plus": test.replace(" 2 w1", " +2 w1"),
         "threshold-0": test.replace(" 2 w1", " 0 w1"),
+        "threshold-0-inside": log + three + "group nobody 0 w3\ngroup each all nobody w1 w2\nquorum each\n",
         "threshold-4": test.replace(" 2 w1", " 4 w1"),
         "threshold-word": test.replace(" 2 w1", " most w1"),
         "quorum-none": log + three + "quorum none\n",

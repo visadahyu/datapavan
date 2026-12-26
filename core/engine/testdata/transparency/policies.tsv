@@ -24,6 +24,7 @@ no-last-line-end	REFUSED	line	each line ends in LF; Go takes a last one without
 threshold-02	REFUSED	number	no leading zero
 threshold-plus	REFUSED	number	no sign
 threshold-0	REFUSED	-	at least one
+threshold-0-inside	REFUSED	-	in any group, though two others are asked for
 threshold-4	REFUSED	-	at most as many as there are
 threshold-word	REFUSED	-	a number, any or all
 quorum-none	REFUSED	two-witnesses	no witness is asked for

@@ -152,6 +152,8 @@ number-2-to-64-and-5	test	submit	this.bin	DAMAGED	-	-	-	-	-	and does not wrap ar
 number-time-2-to-63	test	submit	this.bin	DAMAGED	-	-	-	-	-	as a time too
 hex-short	test	submit	this.bin	DAMAGED	-	-	-	-	-	63 digits
 hex-long	test	submit	this.bin	DAMAGED	-	-	-	-	-	65 digits
+hex-two-more	test	submit	this.bin	DAMAGED	-	-	-	-	-	66 digits
+field-more	test	submit	this.bin	DAMAGED	-	-	-	-	-	a leaf has two fields
 hex-letter	test	submit	this.bin	DAMAGED	-	-	-	-	-	g is no digit
 hex-short-signature	test	submit	this.bin	DAMAGED	-	-	-	-	-	126 digits for a signature
 empty	test	submit	this.bin	DAMAGED	-	-	-	-	-	no line

@@ -137,6 +137,8 @@ proof	number-2-to-64-and-5 test this.bin 1	fb2b21b7ab913918ee7a89019fad4f8edd6ae
 proof	number-time-2-to-63 test this.bin 1	3bf96c67b237843f5851e7c06253be91b3af191732301d5e5a5697b0d614e764	no	no
 proof	hex-short test this.bin 1	dbb05e4a8f4cb1c92f4924bb85ee508d2d219755731c4d924f5c72be12433b54	no	no
 proof	hex-long test this.bin 1	db7849ed593c80b8c5bf932bd9ff598eb2419d9b2463613c8c23d59e51e99287	no	no
+proof	hex-two-more test this.bin 1	536e38ef1346f64c34bc00becec84cfd992f69e6173f69fae93d8e17bc58dceb	no	no
+proof	field-more test this.bin 1	4d4f8357d1a2e3c4d1baacd7748820cf63b59a0590c28062df1de4286d0fe602	no	no
 proof	hex-letter test this.bin 1	63e8fd839b86bea553d2c4cd4ea939769a7c5f543e76ddd690d0bfc2e3adf131	no	no
 proof	hex-short-signature test this.bin 1	0973c291e77194e9c6fa4c72db711c9e6bffa6cfde75b8d5a1de0ebb2c3915b0	no	no
 proof	empty test this.bin 1	e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855	no	no
@@ -163,6 +165,7 @@ policy	no-last-line-end	5549ca6b8d5ed78c674a187648f6c6d336a3889c6c62f2d7fbaa5de2
 policy	threshold-02	41a808656c3f85ad68a9d8f654d729053ca19d782c972d56f5b9f11ff721e488	yes	no
 policy	threshold-plus	5ad4f468b38b1d271db026aad9d397113663bdbab60e04c82df75d4a0b87c3d3	yes	no
 policy	threshold-0	0ca4783b2b287116efbb52c0d76e96c7222d52eab8735ea44d506863720e7531	no	no
+policy	threshold-0-inside	cc02b8ab2aa7818303280e0511947fe4452a9c4e84a7ceb771732e175bed18c3	no	no
 policy	threshold-4	f08efae7d0533ad93b4a732e31fd75d6cdb67e9b033fe671eb6191bd39013139	no	no
 policy	threshold-word	e3ae81fd3698936eb9dc12048f81b431750b61c740a49abed734931f18e4494a	no	no
 policy	quorum-none	fbc94c0abd0682e02aefeceaecf37f2ca7d3bfe8ae3a425c072152079c785065	yes	yes
