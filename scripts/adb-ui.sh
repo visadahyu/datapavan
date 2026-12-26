@@ -612,6 +612,55 @@ keep_filter() {
     fi
 }
 
+# The window Android's window manager asked the focus for and its input has not had for seven seconds, from the device's own
+# record (the events buffer's input_focus lines, from Android 12 on), or nothing. No tap and no key reaches an app then,
+# though its screen is shown and can be read. Seen on CI's Android 15 three times (docs/ci-flakes.md, 2026-12-22 to
+# 2026-12-25), once with Google's launcher in the same state before the app's own screen opened. A window has the focus
+# within 0.8 s on a phone at work, and took 6.3 s at the longest in the first seconds after a boot, in the three logs read.
+input_without_window() {
+    local now
+    sdk_below 31 && return 0
+    now=$(adb shell date +%s </dev/null 2>/dev/null | tr -d '\r')
+    [[ $now =~ ^[0-9]+$ ]] || return 0
+    { adb logcat -b events -v epoch -d -s input_focus </dev/null 2>/dev/null || true; } | tr -d '\r' | focus_never_came "$now"
+}
+# The reading of those lines, on its own so that scripts/input-focus-test.sh holds it to kept logs: $1 is now, in seconds.
+focus_never_came() {
+    awk -v now="$1" '
+        match($0, /Focus request [0-9a-f]+ /) { asked = substr($0, RSTART + 14, RLENGTH - 15); name = $0
+            sub(/.*Focus request [0-9a-f]+ /, "", name); sub(/,reason=.*/, "", name); at = $1; came = (has == asked); next }
+        match($0, /Focus entering [0-9a-f]+ /) { has = substr($0, RSTART + 15, RLENGTH - 16); if (has == asked) came = 1; next }
+        /Focus leaving / { has = "" }
+        /Requesting to set focus to null window/ { asked = "" }
+        END { if (asked != "" && !came && now - at >= 7) print name }'
+}
+# Where Android's input has no window (above), says so once and tries what may bring it back: the screen on top left and
+# opened again, then the phone's screen off and on. Whether either helps is not known yet: the run's log tells it.
+wake_input() {
+    local lost
+    [ -z "${INPUT_WOKEN:-}" ] || return 0
+    lost=$(input_without_window) || return 0
+    [ -n "$lost" ] || return 0
+    # On an emulator alone, and never during a call: what follows leaves the screen in front and turns it off.
+    is_emulator || return 0
+    call_idle || return 0
+    INPUT_WOKEN=1
+    echo "::warning title=no window in Android's input::$lost is shown and Android's input has not had it; it is left and opened again" >&2
+    adb shell input keyevent KEYCODE_HOME </dev/null || true
+    sleep 3
+    timeout 30 adb shell am start -W -n "$lost" </dev/null >/dev/null 2>&1 || true
+    sleep 8
+    lost=$(input_without_window) || return 0
+    [ -n "$lost" ] || { echo "  note: Android's input has the window again" >&2; return 0; }
+    echo "  note: still none; the phone's screen is turned off and on" >&2
+    adb shell input keyevent KEYCODE_SLEEP </dev/null || true
+    sleep 2
+    adb shell input keyevent KEYCODE_WAKEUP </dev/null || true
+    adb shell wm dismiss-keyguard </dev/null >/dev/null 2>&1 || true
+    sleep 8
+    lost=$(input_without_window) || return 0
+    echo "  note: Android's input ${lost:+still }has ${lost:+no window}${lost:-the window again}" >&2
+}
 # Reads the screen into $DUMP. On a slow emulator Android can put an "isn't responding" dialog over
 # anything: on CI the launcher hangs behind the app in about half the runs. For another app's process
 # that says nothing about ours, so the dialog is answered and the screen read again. Wait only closes
@@ -626,6 +675,7 @@ keep_filter() {
 # checks' robustness, H3).
 dump_screen() {
     local screen owner button kind
+    wake_input
     for _ in 1 2 3; do
         fresh_dump || return 1
         screen=$(adb shell cat "$DUMP" 2>/dev/null) || return 1
@@ -809,23 +859,8 @@ scroll_to() {
     screen_has "$1"
 }
 
-# Scrolls back to the top of a list: as many flings as scroll_to may have gone down in half screens, halved. Where Android
-# gave them to no window (touches_lost_since), the screen on top is left and brought back, once, and they are sent again.
+# Scrolls back to the top of a list: as many flings as scroll_to may have gone down in half screens, halved.
 scroll_to_top() {
-    local mark screen
-    mark=$(log_mark 2>/dev/null) || mark=""
-    fling_to_top
-    [ -n "$mark" ] && touches_lost_since "$mark" || return 0
-    screen=$(window_dump_now | sed -n 's/.*mCurrentFocus=Window{[^ ]* [^ ]* \([^ }]*\/[^ }]*\)}.*/\1/p' | head -1) || screen=""
-    [ -n "$screen" ] || return 0
-    echo "::warning title=touches lost::Android gave the swipes to no window, with $screen shown and in focus; it is left and brought back" >&2
-    adb shell input keyevent KEYCODE_HOME </dev/null || true
-    sleep 3
-    timeout 30 adb shell am start -W -n "$screen" </dev/null >/dev/null 2>&1 || true
-    sleep 2
-    fling_to_top
-}
-fling_to_top() {
     local size width height
     size=$(adb shell wm size </dev/null | tr -d '\r' | sed -n 's/.*: \([0-9]*\)x\([0-9]*\)$/\1 \2/p' | tail -1)
     width=${size% *}
@@ -833,14 +868,6 @@ fling_to_top() {
     for _ in $(seq 1 16); do
         adb shell input swipe $((width / 2)) $((height / 4)) $((width / 2)) $((height * 3 / 4)) 200 </dev/null
     done
-}
-# Whether Android has said since the device's time $1 (log_mark) that a gesture reached no window but the sink it keeps
-# behind an activity's own. On CI run 51668848340 (Android 15) the network screen was shown, by Android's window manager,
-# and had the focus, and yet every swipe for 160 s went to that sink: another app's screen had opened over it and
-# finished at once, half a second before, and Android's input had not taken the window back.
-touches_lost_since() {
-    grep -q 'Not sending touch gesture to .* ActivityRecordInputSink ' \
-        <<<"$(adb logcat -d -T "$1" -s InputDispatcher </dev/null 2>/dev/null | tr -d '\r')"
 }
 
 # Bounds of the first element whose text is exactly $1 in the last dump, as "left top right bottom".
