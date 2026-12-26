@@ -37,7 +37,8 @@ The work for 0.3.0, "behaviour", as far as it is built. Nothing of it is in a re
 ### Changed
 
 - Advanced: "Now", the summary and the tile say that Datapavan saw no app send, and not that none did, where an app was left out of the
-  VPN in the time they speak of: Datapavan does not see what that one sends. Until now they said it of every app (ADR 0046).
+  VPN in the time they speak of, or the VPN came up only within it: Datapavan does not see what is sent then. Until now they said it
+  of every app (ADR 0046).
 - The policy says what of this stays in memory, for how long, and what a connection log keeps.
 
 ### Fixed

@@ -250,6 +250,10 @@ class NowRowsTest {
         assertEquals(back(9), NowRows.outsideUntil(back(9), leavesOut = false, now = now))
         assertEquals(NowRows.OUTSIDE, NowRows.outsideUntil(back(9), leavesOut = true, now = now))
         assertEquals("none was ever", 0, NowRows.outsideUntil(0, leavesOut = false, now = now))
+        // As the tunnel starts, with none left out: every app was outside until that moment, which is told as the moment before it.
+        val started = NowRows.outsideUntil(now - 4 * 60_000, leavesOut = false, now = now - 4 * 60_000)
+        assertEquals("four minutes after the start", NowRows.Says.NOT_SEEN, NowRows.senders(shown, ten, asks = true, outsideUntil = started)?.says)
+        assertEquals("the screen came on after it", NowRows.Says.NONE, NowRows.senders(shown, Snapshot.SINCE_SCREEN_ON, asks = true, outsideUntil = started)?.says)
     }
 
     /** Why bytes have no state: each why with its bytes, most first, none for the whys with none. */

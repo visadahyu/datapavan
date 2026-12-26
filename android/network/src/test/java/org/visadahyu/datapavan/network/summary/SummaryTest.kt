@@ -151,7 +151,8 @@ class SummaryTest {
         // By the list that Android took, as each tunnel is set up and as it ends: an app in it that is not installed is not outside.
         source("NetworkVpnService.kt").has("ending = null leftOutside = null noteOutside()")
         source("NetworkVpnService.kt").has(
-            "leftOutside = leftOutsideOf(allowed, disallowed)", "noteOutside()", "val leavesOut = leftOutside?.leftOut?.isNotEmpty() == true",
+            "leftOutside = leftOutsideOf(allowed, disallowed)", "val starts = setup == null", "setup = wanted.copy(", "noteOutside(starts)",
+            "val leavesOut = leftOutside?.leftOut?.isNotEmpty() == true", "NowRows.outsideUntil(if (starts) now else outsideUntil, leavesOut, now)",
         )
         source("NowActivity.kt").has("outsideUntil = NetworkVpnService.outsideUntil,")
         source("tiles/Tiles.kt").has(

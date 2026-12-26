@@ -2668,8 +2668,9 @@ class NetworkVpnService : VpnService() {
         if (tunnel != null) {
             // Android reads the listed apps' UIDs only where the list itself is another ([TunnelSetup.changesNothing]).
             if (leftOutside == null || setup?.disallowedApps != disallowed) leftOutside = leftOutsideOf(allowed, disallowed)
+            val starts = setup == null
             setup = wanted.copy(allowedApps = allowed, disallowedApps = disallowed)
-            noteOutside()
+            noteOutside(starts)
         }
         return tunnel
     }
@@ -2680,10 +2681,11 @@ class NetworkVpnService : VpnService() {
      */
     private var leftOutside: org.visadahyu.datapavan.network.outside.LeftOutside? = null
 
-    /** Notes whether an app is outside from now on, as [leftOutside] has it. */
-    private fun noteOutside() {
+    /** Notes whether an app is outside from now on, as [leftOutside] has it; where the tunnel [starts], every app was until now. */
+    private fun noteOutside(starts: Boolean = false) {
         val leavesOut = leftOutside?.leftOut?.isNotEmpty() == true
-        outsideUntil = org.visadahyu.datapavan.network.activity.NowRows.outsideUntil(outsideUntil, leavesOut, System.currentTimeMillis())
+        val now = System.currentTimeMillis()
+        outsideUntil = org.visadahyu.datapavan.network.activity.NowRows.outsideUntil(if (starts) now else outsideUntil, leavesOut, now)
     }
 
     /** Of the apps that Android took as left out, [disallowed], those the user chose are named; the tool that ADR 0066 leaves out is not. */
@@ -4730,7 +4732,8 @@ class NetworkVpnService : VpnService() {
 
         /**
          * Until when an app that the user left out was outside the tunnel ([org.visadahyu.datapavan.network.activity.NowRows.outsideUntil]),
-         * by the list that Android took, which has no app that is not installed: of a time in it nothing can be said of every app.
+         * by the list that Android took, which has no app that is not installed; or every app, until the tunnel started: of a time in
+         * it nothing can be said of every app.
          */
         @Volatile
         internal var outsideUntil = 0L
