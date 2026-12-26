@@ -542,6 +542,7 @@ looks up. Who asks whom, with the switch on:
 | A lookup of no app while the tool or a tunnel carries some app, or of no owner at all beside a tunnel | pairs, pairs through the tool for a time, then beside them the tool's path, which has the same pairs alone; never the tunnel, never in plain | relay or tool · target |
 | Any lookup on Android 10 once Android is no longer asked, with a tool (ADR 0066, decision 5) | through the tool, as a connection of the tool's apps; **the tool's own to the network's resolver**, since it is left out of the VPN | the tool and its server: both; the network: the tool's server. The screen says so in place of the switch's words |
 | The tool's own names; a configuration's server's | pairs; the tool's never through the tool | relay · target |
+| The name of a provider that Android's Private DNS is set to, which Android looks up through the tunnel | pairs, as an app's | relay · target |
 | A target's key | through the tool, else directly; no name in it | target · nobody. The accepted limit of point 5 stays: it could guess that names the relay brings moments later are the phone's, and the switch's own words say so |
 | The engine's own question (`.` NS) | by a pair that a name has just been asked by | relay · nothing to see |
 | A local name; one under the network's domain that the internet does not know; the name of the network's own proxy | the network's resolver | the network: both |
@@ -553,7 +554,7 @@ looks up. Who asks whom, with the switch on:
 **Outside it,** and the screen names all but the last: Android's own check of the network and its sign-in page; apps left out; an
 app that asks a DNS server of its own, encrypted or in plain, which Datapavan sees and does not stop; the moments in which the VPN
 is set up again; Private DNS set to a provider, where the switch does nothing for apps' names and still holds for a
-configuration's server's; apps of another user or a work profile.
+configuration's server's and for the provider's own; apps of another user or a work profile.
 
 1. **One gate.** The list of ways holds the pairs alone (`DnsConfig::setup`), and a way below is asked only while the setting in
    force lets it, read as each exchange is handed over (`Resolver::allows`, in `attempt`), not as the lookup began, up to 4.5 s
@@ -589,7 +590,9 @@ configuration's server's; apps of another user or a work profile.
 7. **The screen** says all of this from the engine's state, never from the setting (`dns/OnlyOdoh.kt`, one pure function over every
    state): in the names' section and above the apps in "Now", that names have no answer, with the button "Use other encrypted ways
    for one hour"; the pause, until when, and "End the pause". Behind a captive portal the button shows too: a network can make
-   Android say so while it carries the internet.
+   Android say so while it carries the internet. Under Private DNS set to a provider it is said too, and notified, in words of its
+   own: Android looks the provider's name up through the tunnel ([ci-flakes.md](../ci-flakes.md), 2026-12-13 and 2026-12-15), and
+   while that has no answer no app has a name. Until the review of 2026-12-26 nothing was said there, and nothing led back.
 8. **The notifications** name no setting, and there is none under the profile or after a wipe: one that names get no answer, after
    ten seconds of it, where the user wants it; one while a pause goes on, always, with a button that ends it, also from a locked
    phone, since that only tightens. The switch turns "Notify me" on, asks for Android's leave, and puts it back as it was when it

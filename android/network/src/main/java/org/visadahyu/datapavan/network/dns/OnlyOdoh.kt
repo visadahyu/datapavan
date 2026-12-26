@@ -13,11 +13,17 @@ internal object OnlyOdoh {
         /** Names have no answer, and nothing else is asked. */
         FAILING,
 
+        /** The same under Private DNS set to a provider, whose own name Android looks up through Datapavan. */
+        FAILING_PROVIDER,
+
         /** The user's pause: other encrypted ways are asked too. */
         PAUSED,
 
         /** The pause, and none of those answers either. */
         PAUSED_FAILING,
+
+        /** The same under Private DNS set to a provider. */
+        PAUSED_FAILING_PROVIDER,
     }
 
     /** The one tap under it. */
@@ -32,9 +38,10 @@ internal object OnlyOdoh {
 
     /**
      * What is said by the engine's [status], null while no engine runs.
-     * - Under Android's own Private DNS set to a provider ([privateDnsStrict]) apps' names go there, past Datapavan: names that
-     *   have no answer are then a WireGuard server's alone, whose own row says so, and the section keeps to Private DNS's note. A
-     *   pause is still said: that server's name may go by it.
+     * - Under Android's own Private DNS set to a provider ([privateDnsStrict]) apps' names go there, past Datapavan, but the
+     *   provider's own name does not: Android looks that up through the tunnel, as it comes up and again later. Where it has no
+     *   answer, no app has a name, so that it is told as everywhere, in words of its own, with the same way back. A WireGuard
+     *   server's name may be the one without an answer too: the words then say no more than what is so.
      * - While every app is held ([held]), the screens' first line says why nothing passes, and nothing is said here.
      * - The notification of names without an answer comes where the user wants it ([notify]), after [NOTICE_AFTER_S]; that of a
      *   pause always, since nothing else outside the app would say that it goes on. Neither under ADR 0047's profile ([profile]),
@@ -47,14 +54,18 @@ internal object OnlyOdoh {
         val failing = status.failingSeconds
         return when {
             status.pausedSeconds != null -> Says(
-                if (failing != null && !privateDnsStrict) Line.PAUSED_FAILING else Line.PAUSED,
+                when {
+                    failing == null -> Line.PAUSED
+                    privateDnsStrict -> Line.PAUSED_FAILING_PROVIDER
+                    else -> Line.PAUSED_FAILING
+                },
                 Button.END,
                 if (silent) Notice.NONE else Notice.PAUSED,
             )
             failing != null -> Says(
-                if (privateDnsStrict) Line.NONE else Line.FAILING,
-                if (privateDnsStrict) Button.NONE else Button.PAUSE,
-                if (!silent && notify && !privateDnsStrict && failing >= NOTICE_AFTER_S) Notice.FAILING else Notice.NONE,
+                if (privateDnsStrict) Line.FAILING_PROVIDER else Line.FAILING,
+                Button.PAUSE,
+                if (!silent && notify && failing >= NOTICE_AFTER_S) Notice.FAILING else Notice.NONE,
             )
             else -> Says()
         }

@@ -131,8 +131,8 @@ internal fun DnsSection(view: DnsView, privateDns: PrivateDns?, actions: DnsActi
             modifier = Modifier.semantics { heading() },
         )
         if (privateDns is PrivateDns.Strict) {
-            // Android sends every name past the network part: this note alone, not what the network part would do
-            // (review R-m5).
+            // Android sends every app's names past the network part: this note alone, not what the network part would do
+            // (review R-m5), but for "Only Oblivious DoH", by which the provider's own name goes.
             Text(
                 stringResource(
                     R.string.dns_private_dns_strict_quoted, bidi.unicodeWrap(privateDns.host),
@@ -225,8 +225,10 @@ internal fun OnlyOdohLine(says: OnlyOdoh.Says, until: Long?, onPause: (Boolean) 
     val text = when (says.line) {
         OnlyOdoh.Line.NONE -> null
         OnlyOdoh.Line.FAILING -> stringResource(R.string.dns_only_odoh_failing)
+        OnlyOdoh.Line.FAILING_PROVIDER -> stringResource(R.string.dns_only_odoh_failing_provider)
         OnlyOdoh.Line.PAUSED -> stringResource(R.string.dns_only_odoh_paused, end)
         OnlyOdoh.Line.PAUSED_FAILING -> stringResource(R.string.dns_only_odoh_paused_failing, end)
+        OnlyOdoh.Line.PAUSED_FAILING_PROVIDER -> stringResource(R.string.dns_only_odoh_paused_failing_provider, end)
     }
     if (text != null) {
         Text(

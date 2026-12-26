@@ -44,9 +44,29 @@ class OnlyOdohTest {
         assertEquals("nothing else answers either", Says(Line.PAUSED_FAILING, Button.END, Notice.PAUSED), says(status("paused 3000", "failing 20")))
     }
 
+    /**
+     * Private DNS set to a provider: apps' names go past Datapavan, the provider's own does not. Android looks it up through the
+     * tunnel (docs/ci-flakes.md, CI runs 49141156253 and 49556583015: no answer to it, and the phone resolved nothing), so that
+     * with no answer there no app has a name; the review of 2026-12-26 found that nothing said so and nothing led back.
+     */
+    @Test
+    fun underPrivateDnsSetToAProviderNamesWithoutAnAnswerAreSaidToo() {
+        assertEquals(Says(Line.FAILING_PROVIDER, Button.PAUSE, Notice.FAILING), says(status("on", "failing 12"), privateDnsStrict = true))
+        assertEquals(Says(Line.PAUSED_FAILING_PROVIDER, Button.END, Notice.PAUSED), says(status("paused 60", "failing 12"), privateDnsStrict = true))
+        assertEquals(Says(Line.PAUSED, Button.END, Notice.PAUSED), says(status("paused 60", "doh-target a"), privateDnsStrict = true))
+        assertEquals(Says(), says(status("on", "odoh a b"), privateDnsStrict = true))
+        for (name in listOf("dns_only_odoh_failing_provider", "dns_only_odoh_paused_failing_provider")) {
+            // Only while Android has no address of the provider: with one, apps' names go there whatever Datapavan can do.
+            assertTrue(name, said(name).contains("while it has none, no app can look up names"))
+        }
+        assertTrue("itself, which Android looks up through Datapavan" in said("dns_only_odoh_private_dns"))
+    }
+
     /** Over every state: with the switch off, no engine, or every app held, nothing is said of it; and never a notification that would tell. */
     @Test
     fun nothingIsSaidThatTheEngineDoesNotHold() {
+        val failing = setOf(Line.FAILING, Line.FAILING_PROVIDER)
+        val paused = setOf(Line.PAUSED, Line.PAUSED_FAILING, Line.PAUSED_FAILING_PROVIDER)
         val ways = listOf("off", "none", "odoh a b", "odoh-tool a b", "doh-target a", "preset p", "choice", "fallback 30", "failing 0", "failing 30")
         for (way in ways) for (only in listOf("on", "off", "paused 1", "paused 3600")) for (bits in 0 until 32) {
             fun bit(n: Int) = bits shr n and 1 == 1
@@ -54,13 +74,14 @@ class OnlyOdohTest {
             val what = "$way, $only, $bits: $said"
             if (only == "off" || bit(1)) assertEquals(what, Says(), said)
             if (bit(3) || bit(4)) assertEquals("the profile, or after a wipe: $what", Notice.NONE, said.notice)
-            assertEquals("the pause is ended where it is said: $what", said.button == Button.END, said.line in setOf(Line.PAUSED, Line.PAUSED_FAILING))
-            assertEquals("and begun where names have no answer: $what", said.button == Button.PAUSE, said.line == Line.FAILING)
-            if (said.line == Line.FAILING) assertTrue(what, only == "on" && way.startsWith("failing"))
-            if (said.line == Line.PAUSED || said.line == Line.PAUSED_FAILING) assertTrue(what, only.startsWith("paused"))
+            assertEquals("the pause is ended where it is said: $what", said.button == Button.END, said.line in paused)
+            assertEquals("and begun where names have no answer: $what", said.button == Button.PAUSE, said.line in failing)
+            // Whoever is without an answer is told, whatever else is set.
+            assertEquals(what, only == "on" && way.startsWith("failing") && !bit(1), said.line in failing)
+            assertEquals(what, only.startsWith("paused") && !bit(1), said.line in paused)
             if (only.startsWith("paused") && !bit(1)) assertEquals("a pause is always said: $what", Button.END, said.button)
-            // Under Private DNS set to a provider apps' names do not come here: that they have no answer is not said.
-            if (bit(0)) assertFalse(what, said.line == Line.FAILING || said.line == Line.PAUSED_FAILING || said.notice == Notice.FAILING)
+            // Under Private DNS set to a provider apps' names do not come here: in words of its own.
+            assertEquals(what, bit(0) && way.startsWith("failing") && said.line != Line.NONE, said.line in setOf(Line.FAILING_PROVIDER, Line.PAUSED_FAILING_PROVIDER))
         }
         assertEquals(Says(), says(null))
     }
@@ -104,7 +125,7 @@ class OnlyOdohTest {
             it.startsWith("dns_only_odoh") || it.startsWith("dns_no_answer") || it.startsWith("dns_paused") || it.startsWith("unnamed_lookups_only") ||
                 it.startsWith("tunnel_state_name") || it in setOf("dns_odoh_detail_only", "dns_strict_part", "dns_own_server", "dns_notify_no_answer", "dns_names_channel")
         }
-        assertEquals("a string of the switch that no test reads", 27, ours.size)
+        assertEquals("a string of the switch that no test reads", 29, ours.size)
         val judging = listOf(
             "suspicious", "unusual", "abnormal", "excessive", "leak", "spying", "secretly", "malicious", "threat", "risk", "normal", "expected",
             "safe", "secure", "private", "anonymous", "dangerous", "always", "never",
@@ -123,7 +144,7 @@ class OnlyOdohTest {
         for (name in listOf("dns_only_odoh_pause_does", "dns_only_odoh_paused", "dns_paused_text")) {
             assertTrue(name, "both your address and the names" in said(name))
         }
-        for (name in listOf("dns_only_odoh_paused", "dns_only_odoh_paused_failing", "dns_paused_text")) assertTrue(name, "%1\$s" in said(name))
+        for (name in listOf("dns_only_odoh_paused", "dns_only_odoh_paused_failing", "dns_only_odoh_paused_failing_provider", "dns_paused_text")) assertTrue(name, "%1\$s" in said(name))
     }
 
     /** Whoever holds the phone reads the notifications: none names a setting, a tool, a configuration or a word of this switch (the audit's M10). */
