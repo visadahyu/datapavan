@@ -128,8 +128,10 @@ def read_policies(root):
             raise Bad(f"policy-{name}.txt is not the file that policies.tsv names: a named policy never changes")
         try:
             found[name] = (ref.Policy(text), None if until == "-" else datetime.date.fromisoformat(until))
-        except ref.Refused as refused:
+        except (ref.Refused, ValueError) as refused:
             raise Bad(f"policy-{name}.txt: {refused}") from None
+        if until != "-" and (until != found[name][1].isoformat() or not until.startswith("20")):
+            raise Bad(f"policies.tsv: {until!r} is a day that the phone does not read, so that {name} would have no end there")
     files = {path.name for path in folder.glob("policy-*.txt")}
     if files != {f"policy-{name}.txt" for name in found}:
         raise Bad(f"policies.tsv names {sorted(found)}, and the folder holds {sorted(files)}")
@@ -314,6 +316,9 @@ def self_test():
             "a policy changed": edit("data/transparency/policy-test.txt", "record.example", "record2.example"),
             "a policy without its row": lambda: write("data/transparency/policy-other.txt", ref.policies()["nested"]),
             "a policy that ended before": edit(POLICIES, "\t-", "\t2026-12-22"),
+            "an end written otherwise": edit(POLICIES, "\t-", "\t20271231"),
+            "an end by its week": edit(POLICIES, "\t-", "\t2027-W52-5"),
+            "an end that is no day": edit(POLICIES, "\t-", "\tnever"),
         }
         for what, breaks in broken.items():
             lay_out()
