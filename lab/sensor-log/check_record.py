@@ -6,6 +6,7 @@
     lab/sensor-log/check_record.py OUT                       checks the run in OUT, writes its table
     lab/sensor-log/check_record.py --matrix [VERSION|all]    the versions .github/workflows/record-check.yml runs, as its matrix; those a
                                                              pushed commit's message, on stdin, names in a line "Record-check-versions: 10, 12"
+    lab/sensor-log/check_record.py --text-at DUMP.xml TEXT   where a screen's dump shows this text, if it does (run.sh)
     lab/sensor-log/check_record.py --self-test
 
 What is held to what: the product's own dumps (`sensor-use`: ProductDump.kt), to the fixtures' own lines, which say who used the microphone or a
@@ -19,7 +20,11 @@ cannot agree with each other. Beside the fixtures' log a run holds, in product/:
   4. from Android 12 a recording that Android gave silence throughout names no app;
   5. a camera that never streams names no app from Android 12 on;
   6. the second fixture's copy in the work profile is named in no answer;
-  7. an hour after the calls each use that has its times is told as before, or not settled.
+  7. an hour after the calls each use that has its times is told as before, or not settled;
+  8. each card of the pages "Microphone" and "Cameras" says what the log holds of the record, names those apps and no other in that place,
+     and then has the log's own list (product/pages/record);
+  9. the first fixture's own page tells its last use of the microphone, from Android 12 on with its time, and in Advanced on 10 and 11 with
+     the day alone; and the page about the record says that it is on (product/pages/app and guide).
 
 It writes `record-check.tsv`, one row per use, and `record-summary.txt`; exits 0 when every expectation of the run's cases is met, 3 when one is
 not or was not measured, 2 when files are missing.
@@ -37,6 +42,9 @@ sys.dont_write_bytecode = True
 _spec = importlib.util.spec_from_file_location("sensor_check", os.path.join(os.path.dirname(os.path.abspath(__file__)), "check.py"))
 base = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(base)
+_spec = importlib.util.spec_from_file_location("sensor_pages", os.path.join(os.path.dirname(os.path.abspath(__file__)), "check_pages.py"))
+pages = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(pages)
 
 FIX, FIX2, NEAR_MS = base.FIX, base.FIX2, base.TOLERANCE_MS
 SOUND_ONLY = 31  # Android 12: the record holds a recording only while it has sound, a camera only while it streams.
@@ -74,6 +82,7 @@ CASES = [
     ("gsm-call-mic", EMULATOR, [(FIX, "mic")], "a recording during the phone's own call"),
     ("gsm-span", EMULATOR, [(FIX, "mic")], "a recording that runs on both sides of a call"),
     ("gsm-pieces", EMULATOR, [(FIX, "mic")] * 12, "a recorder in pieces, some of them in a call"),
+    ("rec-pages", EMULATOR, [], "the pages, with the record on"),
     ("rec-later", EMULATOR, [], "the same log more than an hour later"),
     ("rec-revoked", BOTH, [(FIX, "mic")], "a recording after the grant was taken back"),
 ]
@@ -85,6 +94,16 @@ PROFILE = {"rec-profile", "rec-profile-beside"}
 DUMP = {"rec-ungranted": "ungranted.txt", "rec-granted": "granted.txt", "rec-revoked": "revoked.txt", "rec-profile": "profile.txt", "rec-profile-beside": "profile.txt"}
 UNREAD = {"rec-ungranted", "rec-granted", "rec-revoked"}
 NOT_RUN = {"17"}
+
+# How a card's sentence on the record begins, by the log's answer (network/src/main/res/values/strings_untranslated.xml), and what follows it.
+SAID = {
+    "ONE": "As Android recorded it, it was this app:", "PART": "As Android recorded it, it was this app for a part of this use.",
+    "SEVERAL": "Android's record does not settle which app it was. It has these apps using ", "BESIDE": "Android recorded this app using ",
+    "SILENT": "Android gave this recording silence, so its record cannot tell whose it was.", "UNSETTLED": "Android's record does not settle which app it was.",
+}
+WAITS, OWN, CANNOT = "Android's record may name the app once this use is over.", "Datapavan's own list, made without that record", "Datapavan cannot tell which app it was."
+GUIDE_ON = "Datapavan shows Android's record on each app's page."
+LAST = re.compile(r"Microphone: last use (began|on) (.*), as Android recorded it\.")
 
 
 def cases_for(kind):
@@ -148,6 +167,91 @@ def best(cards, use):
     """Of the cards that hold it the one nearest to its times: two at once of one sensor each have their own."""
     start, end, _ = span(use)
     return min(cards, key=lambda c: abs(c["start"] - start) + abs((c["end"] or end) - end), default=None)
+
+
+def text_at(path, text):
+    """Where the middle of [text] is on a dumped screen, or None."""
+    for node in pages.ET.parse(path).getroot().iter("node"):
+        if (node.get("text") or "").translate(pages.CLEAN) == text:
+            x1, y1, x2, y2 = map(int, re.fullmatch(r"\[(\d+),(\d+)\]\[(\d+),(\d+)\]", node.get("bounds")).groups())
+            if y2 - y1 > 20:
+                return (x1 + x2) // 2, (y1 + y2) // 2
+    return None
+
+
+def read_screen(folder):
+    """The lines of a page from its dumps, or None where it was not read whole."""
+    if not os.path.isdir(folder):
+        return None
+    lines, gaps = pages.joined([pages.texts(os.path.join(folder, name)) for name in sorted(os.listdir(folder)) if name.endswith(".xml")])
+    return lines if lines and not gaps else None
+
+
+def answer_of(line):
+    """Which answer a line of a card tells, if any: the longest beginning that fits, since one is the beginning of another."""
+    return max((k for k, begins in SAID.items() if line.startswith(begins)), key=lambda k: len(SAID[k]), default=None)
+
+
+def card_faults(card, use):
+    """What a page's card says of the record otherwise than the log's own dump of that use."""
+    lines, told, faults = card["lines"], use.get("recorded", "-"), []
+    said = [(i, answer_of(line)) for i, line in enumerate(lines) if answer_of(line)]
+    if [a for _, a in said] != ([] if told == "-" else [told]):
+        faults.append(f"it says {[a for _, a in said]}, the log {told}")
+    if (use.get("record_waits") == "true") != (WAITS in lines):
+        faults.append(f"it {'says' if WAITS in lines else 'does not say'} that the record may still tell")
+    own = next((i for i, line in enumerate(lines) if line.startswith(OWN)), None)
+    # Of one that lost an edge to a call the record's one app stands alone.
+    alone = told == "ONE" and (use["start"] is None or use["end"] is None and use.get("running") != "true")
+    if (own is not None) != (bool(use["apps"]) and not alone):
+        faults.append(f"the log's own list is {'' if own is not None else 'not '}said to be made without the record")
+    if use["apps"]:
+        named = [m[1] for m in (pages.PACKAGE.fullmatch(x) for x in lines[said[0][0] if said else 0:own]) if m]
+        if named != use["apps"]:
+            faults.append(f"by the record it names {named}, the log {use['apps']}")
+        if any(x.startswith(CANNOT) for x in lines):
+            faults.append("it has an app and says that Datapavan cannot tell which it was")
+    return faults
+
+
+def screen_faults(folder):
+    """The two pages of the log against its dump beside them (8)."""
+    faults, uses = [], read_dump(os.path.join(folder, "before.txt"))
+    if not uses:
+        return ["the log gave no dump beside its pages"]
+    for page, kind in pages.KINDS.items():
+        lines = read_screen(os.path.join(folder, page))
+        if lines is None:
+            faults.append(f"{page}: it was not read whole")
+            continue
+        shown, want = pages.cards(lines), [u for u in uses if u["kind"] == kind][::-1]
+        if len(shown) != len(want):
+            faults.append(f"{page}: {len(shown)} cards, the log's uses {len(want)}")
+            continue
+        for card, use in zip(shown, want):
+            faults += [f"{page}, \"{card['heading']}\": {x}" for x in card_faults(card, use)]
+    return faults
+
+
+def audit_faults(folder, sdk, last):
+    """The page about the record, and the first fixture's own (9): [last], when its last recording began."""
+    faults = []
+    guide, app = read_screen(os.path.join(folder, "guide")), read_screen(os.path.join(folder, "app"))
+    if guide is None or GUIDE_ON not in guide:
+        faults.append("the page about the record was not read whole" if guide is None else "the page about the record does not say that it is on")
+    if app is None:
+        return faults + ["the fixture's page was not read whole"]
+    told = next((m for m in map(LAST.fullmatch, app) if m), None)
+    if told is None:
+        return faults + [f"the fixture's page tells no last use of the microphone: {[x for x in app if x.startswith('Microphone')]}"]
+    times = [int(m[2]) for m in re.finditer(pages.TIME, told[2])]
+    if sdk < SOUND_ONLY:
+        if times or told[1] != "on":
+            faults.append(f"on Android 10 and 11 Advanced's page has more than the day: {told[0]}")
+    elif not times or min((times[0] - last // 60_000) % 60, (last // 60_000 - times[0]) % 60) > 1:
+        # By the minute alone: the phone's hour is of its own zone.
+        faults.append(f"the page's time is not the fixture's last recording's, {last // 60_000 % 60} past the hour: {told[0]}")
+    return faults
 
 
 def word(card):
@@ -246,6 +350,14 @@ def check(out, quiet=False):
                        f"the {card['kind']} from {card['start']} is told as {word(card)}, before as {word(was)}")
             expect(seven, kept > 0, "no use has its times after the hour")
 
+    if "rec-pages" in cases:
+        folder = os.path.join(out, "product", "pages")
+        faults = screen_faults(os.path.join(folder, "record"))
+        expect("8 the two pages say of each use what the log holds of the record", not faults, "; ".join(faults[:12]))
+        last = max((span(u)[0] for u in made if u["kind"] == "mic" and u.get("pkg") == FIX and u.get("case") in cases[:cases.index("rec-pages")]), default=0)
+        faults = audit_faults(folder, sdk, last)
+        expect("9 the fixture's own page and the page about the record", not faults, "; ".join(faults))
+
     if not rows:
         expect("0 each case's uses were made and logged", False, "no use was told of at all")
     with open(os.path.join(out, "record-check.tsv"), "w", encoding="utf-8", newline="") as f:
@@ -272,12 +384,29 @@ def check(out, quiet=False):
 T0 = 1_798_000_000_000
 
 
+def drawn(lines):
+    """A made-up screen's dump with these lines."""
+    root = pages.ET.Element("hierarchy")
+    for i, line in enumerate(lines):
+        pages.ET.SubElement(root, "node", {"package": "org.visadahyu.datapavan.advanced", "text": line, "bounds": f"[0,{i * 50}][900,{i * 50 + 40}]"})
+    return [pages.ET.tostring(root, encoding="unicode")]
+
+
+def drawn_card(use):
+    """A card as the product draws it for a line of its dump."""
+    told, waits = use["recorded"], [WAITS] if use.get("record_waits") == "true" else []
+    clock = [f"{(use[k] // 60_000 // 60 % 24 + 11) % 12 + 1}:{use[k] // 60_000 % 60:02} {'PM' if use[k] // 3_600_000 % 24 >= 12 else 'AM'}" for k in ("start", "end")]
+    lines = [f"Today, {clock[0]} to {clock[1]} (1 min)", "The screen was on when it began."] + ([SAID[told] + ("the microphone at about that time:" if told == "SEVERAL" else "")] if told != "-" else []) + waits
+    lines += [x for app in use["apps"] for x in ("It was installed later.", "Sensor fixture · " + app)]
+    return lines + ([OWN + ". These apps were active then:"] if use["apps"] else [CANNOT + " This app was active then."]) + ["As it began:", "It was on the screen.", "Sensor fixture · " + FIX]
+
+
 def made_up(sdk):
     """The files of a made-up run in which every expectation is met: a list of lines each, by name."""
     run = ["run r1", "kind emulator", f"sdk {sdk}", "release X", "cases " + ",".join(cases_for("emulator")), "choice granted", "choice yes yes seen", "choice revoked none seen"]
     fixture, dumps, n = [], {name: [f"sensor-now taken={T0} since={T0} held_ms=1"] for name in ("ungranted.txt", "granted.txt", "profile.txt", "record.txt", "revoked.txt")}, 0
     at = T0
-    for case in [c for c in cases_for("emulator") if USES[c]] + ["rec-profile-beside"]:
+    for case in [x for c in cases_for("emulator") if USES[c] for x in ([c, "rec-profile-beside"] if c == "rec-profile" else [c])]:
         at += 100_000
         for i, (pkg, kind) in enumerate(USES[case]):
             n += 1
@@ -299,13 +428,23 @@ def made_up(sdk):
                 f"sensor-use n={n} kind={kind} sensor={'MIC' if kind == 'mic' else i % 2} start={start + 5} end={end + 5} running=false pieces=1 "
                 f"recorded={told} record_apps={apps} record_waits=false said=ONE_OF_THESE more=0 candidates=-")
     dumps["later.txt"] = [line for line in dumps["record.txt"]]
-    return {"run.txt": run, "fixture.log": fixture} | {f"product/{name}": lines for name, lines in dumps.items()}
+    screens = {"record/before.txt": dumps["record.txt"]}
+    uses = [base.fields(line) for line in dumps["record.txt"] if line.startswith("sensor-use ")]
+    uses = [u | {"start": int(u["start"]), "end": int(u["end"]), "apps": [a for a in u["record_apps"].split(";") if a != "-"]} for u in uses]
+    for page, kind in pages.KINDS.items():
+        shown = [x for u in reversed(uses) if u["kind"] == kind for x in drawn_card(u)]
+        # In two dumps, each scrolled on from the last.
+        screens |= {f"record/{page}/00.xml": drawn([pages.TITLES[page], "Today"] + shown[:-10]), f"record/{page}/01.xml": drawn(shown[-20:] + [pages.LIMITS])}
+    last = [u for u in uses if u["kind"] == "mic"][-1]["start"] // 60_000
+    told = f"began December 23, 2026 at {(last // 60 % 24 + 11) % 12 + 1}:{last % 60:02} PM and lasted at least 2 sec" if sdk >= SOUND_ONLY else "on December 23, 2026"
+    screens |= {"guide/00.xml": drawn(["Android's record of last use", GUIDE_ON]), "app/00.xml": drawn(["Access and permissions", f"Microphone: last use {told}, as Android recorded it."])}
+    return {"run.txt": run, "fixture.log": fixture} | {f"product/{name}": lines for name, lines in dumps.items()} | {f"product/pages/{name}": lines for name, lines in screens.items()}
 
 
 def run_made_up(files):
     with tempfile.TemporaryDirectory() as out:
-        os.makedirs(os.path.join(out, "product"))
         for name, lines in files.items():
+            os.makedirs(os.path.dirname(os.path.join(out, name)), exist_ok=True)
             with open(os.path.join(out, name), "w", encoding="utf-8") as f:
                 f.write("\n".join(lines) + "\n")
         code = check(out, quiet=True)
@@ -363,6 +502,30 @@ def self_test():
     broken("a use the fixture did not make", 34, lines("fixture.log", lambda x: "case=rec-short " not in x), 0)
     broken("a part of the run that was not kept", 34, lines("product/profile.txt", lambda x: False), 0)
     broken("an answer that never came", 34, lambda f: f.update({"product/record.txt": [x.replace("record_waits=false", "record_waits=true", 1) for x in f["product/record.txt"]]}), 0)
+
+    def drawn_otherwise(name, old, new):
+        def change(files):
+            text = files[f"product/pages/{name}"][0]
+            assert old in text, (name, old)
+            files[f"product/pages/{name}"] = [text.replace(old, new, 1)]
+        return change
+
+    first = "record/microphone/00.xml"
+    broken("a card with another app by the record", 34, drawn_otherwise(first, f"Sensor fixture · {FIX}", f"Sensor fixture · {FIX2}"), 8)
+    broken("a card that says less than the log", 34, drawn_otherwise(first, SAID["ONE"], SAID["UNSETTLED"]), 8)
+    broken("a card with an app that says it cannot tell", 30, drawn_otherwise(first, OWN + ". These apps were active then:", CANNOT), 8)
+    broken("a page that lacks a card", 34, drawn_otherwise("record/cameras/00.xml", "Today, ", "Then, "), 8)
+    broken("a page that was not read", 34, lambda f: f.pop("product/pages/record/cameras/00.xml") and f.pop("product/pages/record/cameras/01.xml"), 8)
+    broken("a page with a gap", 34, lambda f: f.update({"product/pages/record/microphone/01.xml": drawn(["Something else", pages.LIMITS])}), 8)
+    broken("a guide that does not say it is on", 34, drawn_otherwise("guide/00.xml", GUIDE_ON, "Datapavan does not have this permission."), 9)
+    broken("an app's page without its last use", 34, drawn_otherwise("app/00.xml", "last use", "Android recorded none"), 9)
+    broken("a time in Advanced on Android 11", 30, drawn_otherwise("app/00.xml", "on December 23, 2026", "on December 23, 2026 at 10:05 AM"), 9)
+    broken("another time than the fixture's", 34, lambda f: f.update({"product/pages/app/00.xml": [re.sub(r":(\d\d) PM", lambda m: f":{(int(m[1]) + 5) % 60:02} PM", f["product/pages/app/00.xml"][0])]}), 9)
+    with tempfile.TemporaryDirectory() as folder:
+        at = os.path.join(folder, "a.xml")
+        with open(at, "w", encoding="utf-8") as f:
+            f.write(drawn(["One", "Two"])[0])
+        assert text_at(at, "Two") == (450, 70) and text_at(at, "Three") is None
     assert cases_for("emulator")[:2] == ["hotword-off", "rec-ungranted"] and cases_for("phone")[0] == "rec-ungranted" and cases_for("emulator")[-1] == "rec-revoked" and "gsm-span" not in cases_for("phone")
     table = "# android\tapi\n10\t29\tx\n12\t31\tx\n17\t37.0\tx\n"
     assert json.loads(versions("", "a message\nRecord-check-versions: 12\n", table)) == [{"android": "12", "api": "31"}]
@@ -381,10 +544,16 @@ def main():
     parser.add_argument("out", nargs="?")
     parser.add_argument("--cases", choices=["emulator", "phone"])
     parser.add_argument("--matrix", metavar="ASKED")
+    parser.add_argument("--text-at", nargs=2, metavar=("DUMP", "TEXT"))
     parser.add_argument("--self-test", action="store_true")
     args = parser.parse_args()
     if args.self_test:
         self_test()
+        return 0
+    if args.text_at:
+        at = text_at(*args.text_at)
+        if at:
+            print(*at)
         return 0
     if args.matrix is not None:
         with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "emulator-images.tsv"), encoding="utf-8") as f:

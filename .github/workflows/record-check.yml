@@ -141,7 +141,7 @@ jobs:
     name: Android ${{ matrix.android }}
     needs: build
     runs-on: ubuntu-24.04
-    timeout-minutes: 50
+    timeout-minutes: 65
     strategy:
       fail-fast: false
       matrix:
@@ -183,7 +183,7 @@ jobs:
         run: scripts/emulator-image.sh install ${{ matrix.api }}
 
       - name: The scripted cases
-        timeout-minutes: 40
+        timeout-minutes: 50
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api }}
@@ -199,7 +199,7 @@ jobs:
           # One line, as ci.yml's: the runner runs each line apart and stops at the first that fails, so the emulator's
           # stop is on the run's line, and the step ends with the run's status.
           script: |
-            timeout -k 30 32m lab/sensor-log/run.sh --record --serial emulator-5554 --advanced build/ops-spike/advanced.apk --out "build/record-log/android-${{ matrix.android }}"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
+            timeout -k 30 42m lab/sensor-log/run.sh --record --serial emulator-5554 --advanced build/ops-spike/advanced.apk --out "build/record-log/android-${{ matrix.android }}"; run=$?; scripts/emulator-stop.sh emulator-5554; exit $run
 
       - name: Keep the run's files
         if: always()

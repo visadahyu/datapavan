@@ -60,8 +60,9 @@
 # before the grant, one after it and before the yes in the app, and then, with the yes, the sessions that could make the rule
 # name another app than the one that used the sensor: cameras held open and idle, two apps at once, two uses of one app, an app
 # that only says it used the microphone, a copy of the second fixture in a work profile (on emulators, made and removed by
-# the run), and recordings around a phone call. The log's dump is kept after each part, once more with its clock set on by
-# more than an hour, and once after the grant was taken back. On a phone it leaves the debug build without the grant.
+# the run), and recordings around a phone call. The log's dump is kept after each part; its two pages, the page about the record and the
+# first fixture's own are read from the screen, on emulators; and the dump once more with the log's clock set on by more than an hour,
+# and once after the grant was taken back. On a phone it leaves the debug build without the grant.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -1411,6 +1412,33 @@ case_rec_profile() {
     record_dump profile.txt
     ad shell pm remove-user "$PROFILE_USER" >/dev/null
     PROFILE_USER=""
+}
+# The screen, while every use still has its answer: the two pages of the log, the page about the record, and the first fixture's own page,
+# its access opened (check_record.py, 8 and 9). A page that was not read is the check's to tell, so that the cases after it are run all the same.
+audit_page() { # $1 the folder of its dumps, $2 the screen, as MainActivity's debug build takes it, $3 a text on it, $4 one to tap first
+    local _
+    ad shell am start -f 0x10008000 -n "$ADVANCED/org.visadahyu.datapavan.MainActivity" --ez screenshots_for_tests true --es screen_for_tests "$2" >/dev/null
+    for _ in $(seq 1 20); do
+        sleep 3
+        ui_dump "$PRODUCT/pages/tap.xml" || continue
+        grep -qF "text=\"$3\"" "$PRODUCT/pages/tap.xml" || continue
+        [ -z "${4:-}" ] || tap_found "$4" text_in "$4" || return 1
+        read_down "$1"
+        return
+    done
+    ours "$PRODUCT/pages/tap.xml" "$2" || true
+    say "the page $2 did not open"
+    return 1
+}
+text_in() { python3 -I "$HERE/check_record.py" --text-at "$2" "$1"; }
+case_rec_pages() {
+    mkdir -p "$PRODUCT/pages"
+    pages_of record || say "the log's pages were not read whole"
+    audit_page "$PRODUCT/pages/guide" settings:record "Android's record of last use" || say "the page about the record was not read"
+    audit_page "$PRODUCT/pages/app" "app:$FIX" "Access and permissions" "Access and permissions" || say "the fixture's page was not read"
+    rm -f "$PRODUCT/pages/tap.xml"
+    ad shell rm -f /data/local/tmp/sensor-page.xml
+    home
 }
 # The log's clock set on by more than an hour, on an emulator: what a call touched is told by what is left of it then.
 case_rec_later() {
