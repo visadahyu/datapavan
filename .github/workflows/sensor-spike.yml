@@ -21,7 +21,7 @@ on:
   push:
     # The spike's branch; the build of the product's log, which run.sh holds to the same criteria (product/); and that of its
     # screen, which run.sh reads after the cases (product/pages/, check_pages.py).
-    branches: [bh2-spike, bh2-sensor-log, bh2-screens]
+    branches: [bh2-spike, bh2-sensor-log, bh2-screens, next-030]
     paths:
       - ".github/workflows/sensor-spike.yml"
       - "lab/sensor-fixture/**"

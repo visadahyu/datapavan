@@ -16,7 +16,7 @@ name: Byte count spike (BH4)
 
 on:
   push:
-    branches: [bh4-spike, bh4-build]
+    branches: [bh4-spike, bh4-build, next-030]
     paths:
       - ".github/workflows/bytes-spike.yml"
       - "lab/byte-count/**"
