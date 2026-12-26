@@ -535,6 +535,7 @@ private fun JournalCard(entry: JournalEntry, name: String, latest: Boolean, curr
                 }
                 if (changes.any { it.kind == ChangeKind.UNINSTALLED } && !current.installed) Note(stringResource(R.string.journal_uninstalled))
             }
+            if (latest && Journal.debuggingUntold(entry, current, Build.VERSION.SDK_INT)) Note(stringResource(R.string.finding_debugging_untold_body, isolateLtr(Build.VERSION.RELEASE)))
         }
     }
 }

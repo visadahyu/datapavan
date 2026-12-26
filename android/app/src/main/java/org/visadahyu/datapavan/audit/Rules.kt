@@ -120,6 +120,9 @@ enum class FindingKind(val severity: Severity) {
      * (ADR 0059, point 4): one item among the phone's own, with each kind's count ([UnreadCounts]); no plan item.
      */
     ACCESS_UNREAD(Severity.INFO),
+
+    /** Android 17 and later tell no app whether USB debugging and developer options are on ([Debugging.untold]); no plan item. */
+    DEBUGGING_UNTOLD(Severity.INFO),
 }
 
 /**
@@ -283,6 +286,8 @@ object Rules {
         // The system's word, beside USB and wireless debugging, which stay their own facts: no plan item, since
         // nothing an action removes is medium or above (Plan.deviceItems).
         if (device.developerOptions) add(FindingKind.DEVELOPER_OPTIONS)
+        // Else that neither shows here would read as "off".
+        if (device.debuggingUntold) add(FindingKind.DEBUGGING_UNTOLD)
         // A check that should work and did not is reported, so that a system cannot hide the bootloader's
         // state by breaking the check, and a fault on a sound phone comes to light. What the keystore says of
         // the cause (waiting for Google, a system update needed, keys refused) is told apart, so that the owner

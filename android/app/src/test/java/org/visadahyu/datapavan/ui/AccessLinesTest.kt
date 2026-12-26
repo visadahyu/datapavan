@@ -140,6 +140,7 @@ class AccessLinesTest {
         assertEquals(listOf(R.string.device_all_clear), phoneLine(emptyList()))
         assertEquals(listOf(R.string.device_all_clear), phoneLine(listOf(FindingKind.VPN_ACTIVE)))
         assertEquals(listOf(R.string.device_all_clear, R.string.summary_phone_unread), phoneLine(listOf(FindingKind.ACCESS_UNREAD)))
+        assertEquals(listOf(R.string.device_all_clear, R.string.summary_phone_untold), phoneLine(listOf(FindingKind.DEBUGGING_UNTOLD)))
         assertEquals(
             listOf(R.string.summary_phone_look, R.string.summary_phone_unread),
             phoneLine(listOf(FindingKind.USB_DEBUGGING, FindingKind.ACCESS_UNREAD)),

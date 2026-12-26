@@ -25,4 +25,12 @@
     <!-- "Unrestricted battery use": as special_battery_exempt has it. -->
     <string name="push_battery_on">\"Unrestricted battery use\" is on for this app: Android does not hold back its network while the phone sleeps, as long as the app still runs. You, the phone\'s maker or Android can have set this.</string>
     <string name="push_battery_off">\"Unrestricted battery use\" is off for this app.</string>
+    <!--
+        On the phone's page, in the journal and, by the last, on the overview: Android 17 and later tell no app whether these are on. "Developer options" as
+        android_label_developer_options has it; the finding's button opens them.
+    -->
+    <string name="finding_debugging_untold_title">Android does not tell whether USB debugging is on</string>
+    <!-- %1$s: Android's version, 17 or later. -->
+    <string name="finding_debugging_untold_body">Android %1$s does not tell apps whether USB debugging or developer options are on. Open developer options and look.</string>
+    <string name="summary_phone_untold">Android does not tell whether USB debugging is on.</string>
 </resources>

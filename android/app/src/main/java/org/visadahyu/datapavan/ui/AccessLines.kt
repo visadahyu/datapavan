@@ -115,11 +115,12 @@ internal fun dormantLine(dormant: Dormant): DormantLine {
 
 /**
  * The overview's phone line (ADR 0026, point 7): never "No phone-wide risks found." alone while the phone's page says
- * that some access cannot be read on this phone (ADR 0059, point 4).
+ * that some access cannot be read on this phone (ADR 0059, point 4), or that Android does not tell whether USB debugging is on.
  */
 internal fun phoneLine(findings: List<FindingKind>): List<Int> = listOfNotNull(
     if (findings.any { it.severity != Severity.INFO }) R.string.summary_phone_look else R.string.device_all_clear,
     R.string.summary_phone_unread.takeIf { FindingKind.ACCESS_UNREAD in findings },
+    R.string.summary_phone_untold.takeIf { FindingKind.DEBUGGING_UNTOLD in findings },
 )
 
 /**

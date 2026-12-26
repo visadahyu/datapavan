@@ -133,6 +133,13 @@ data class Journal(val sessions: List<JournalSession> = emptyList(), val entries
                 else -> false
             }
 
+        /**
+         * Whether [entry] turned USB debugging off, or left it on, and Android [sdk] no longer tells whether it is on now ([current]): then neither that it
+         * came back nor that it did not is known.
+         */
+        fun debuggingUntold(entry: JournalEntry, current: ItemState, sdk: Int): Boolean =
+            entry.before.usbDebugging && Debugging(current.usbDebugging, options = false, wireless = current.wirelessDebugging).untold(sdk)
+
         /** Whether [change], recorded when the state was [after], has come back in [current], for example after an update. */
         fun cameBack(change: Change, after: ItemState, current: ItemState): Boolean = when (change.kind) {
             ChangeKind.UNINSTALLED -> current.installed

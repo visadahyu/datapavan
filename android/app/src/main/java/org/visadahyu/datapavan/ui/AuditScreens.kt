@@ -1027,6 +1027,8 @@ internal fun deviceArguments(kind: FindingKind, device: DeviceFacts): List<Strin
         }
         FindingKind.PATCH_NOT_AS_ATTESTED -> listOf(device.securityPatch, device.integrity?.osPatchLevel).map { it?.let(yearMonth).orEmpty() }
         FindingKind.SYSTEM_NOT_FROM_VENDOR_BUILD -> listOf(build(device.systemBuild), build(device.vendorBuild))
+        // Android's version by its API level, from 13 on.
+        FindingKind.DEBUGGING_UNTOLD -> listOf(shownValue((device.sdk - 20).toString()))
         else -> emptyList()
     }
 }
@@ -1062,7 +1064,7 @@ private val IDENTITY_KINDS = setOf(
 )
 
 internal fun deviceAction(kind: FindingKind): DeviceAction? = when (kind) {
-    FindingKind.USB_DEBUGGING, FindingKind.WIRELESS_DEBUGGING, FindingKind.DEVELOPER_OPTIONS ->
+    FindingKind.USB_DEBUGGING, FindingKind.WIRELESS_DEBUGGING, FindingKind.DEVELOPER_OPTIONS, FindingKind.DEBUGGING_UNTOLD ->
         DeviceAction.Labelled("developer_options", Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
     FindingKind.USER_CERTIFICATE_AUTHORITY -> DeviceAction.Worded(R.string.action_security_settings, Intent(Settings.ACTION_SECURITY_SETTINGS))
     else -> null
@@ -1144,6 +1146,7 @@ private fun title(kind: FindingKind) = when (kind) {
     FindingKind.SYSTEM_KEY_LEAKED -> R.string.finding_system_key_leaked_title
     FindingKind.SYSTEM_KEY_DEVELOPMENT -> R.string.finding_system_key_development_title
     FindingKind.ACCESS_UNREAD -> R.string.finding_access_unread_title
+    FindingKind.DEBUGGING_UNTOLD -> R.string.finding_debugging_untold_title
 }
 
 @StringRes
@@ -1208,4 +1211,5 @@ private fun body(kind: FindingKind) = when (kind) {
     FindingKind.SYSTEM_KEY_LEAKED -> R.string.finding_system_key_leaked_body
     FindingKind.SYSTEM_KEY_DEVELOPMENT -> R.string.finding_system_key_development_body
     FindingKind.ACCESS_UNREAD -> R.string.finding_access_unread_body
+    FindingKind.DEBUGGING_UNTOLD -> R.string.finding_debugging_untold_body
 }
