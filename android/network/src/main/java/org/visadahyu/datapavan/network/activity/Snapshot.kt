@@ -7,11 +7,12 @@ import org.visadahyu.datapavan.network.log.AppState
 
 /**
  * What the live view "Now" draws (ADR 0046, decision 2 (d)), as the engine hands it over
- * ([org.visadahyu.datapavan.network.Engine.nativeActivity]; core/net/src/snapshot.rs, version 5): each app
+ * ([org.visadahyu.datapavan.network.Engine.nativeActivity]; core/net/src/snapshot.rs, version 8): each app
  * that sent or received in a window, with its bytes by state, those in no state by why, the window while
  * the screen was off, the destinations it reached with each one's route and proxy, and the WireGuard tunnel it went
- * through with its destinations not kept (W7). From the engine's memory only; nothing of it is kept. Both
- * sides ship in one build, so earlier versions are refused.
+ * through with its destinations not kept (W7); and what is said of the connections that apps kept open while they were not in
+ * use (DESIGN §13.3, BH7). From the engine's memory only; nothing of it is kept. Both sides ship in one build, so earlier versions
+ * are refused.
  */
 data class Snapshot(
     /** When it was taken, in milliseconds since 1970 (UTC). */
@@ -31,7 +32,42 @@ data class Snapshot(
     val offFrom: Long,
     val offUntil: Long,
     val apps: List<App>,
+    /** What apps kept open to places that no other window reaches any more, ended in the window [WHILE_OFF]. */
+    val keptOff: List<KeptOff> = emptyList(),
 ) {
+    /**
+     * What is said of an app that kept a connection open while it was not in use, by the engine's rule
+     * (core/net/src/engine/standing.rs). How many of the exchanges the server began is not told: on a messenger that is close to
+     * the number of messages that came in (the maintainer, 2026-12-23).
+     */
+    data class Kept(
+        /** From when to when, the last exchange, in milliseconds since 1970. */
+        val begun: Long,
+        val until: Long,
+        /** The seconds in which a connection was open in that time, and how many connections. */
+        val seconds: Int,
+        val connections: Int,
+        /** The seconds between two beats; 0 where there was no rhythm, and the server began some of the exchanges. */
+        val rhythm: Int,
+        /** Whether the beats are the server's, not the app's. */
+        val serversBeat: Boolean,
+        /** The bytes of these connections in that time. */
+        val sent: Long,
+        val received: Long,
+        /** Whether the app's notification could show at any time of it. */
+        val notification: Boolean,
+        /** Whether the app sent anything in it. */
+        val appSent: Boolean,
+        /** Whether the app ran a foreground service in it, and may not show notifications. */
+        val service: Boolean,
+    )
+
+    /** A route as the log codes it (LogRecord.Segment.via), for a tunnel with its number, and what is said of the longest connection on it. */
+    data class KeptRoute(val via: Int, val tunnel: Long, val kept: Kept)
+
+    /** What the app [uid] kept open to [to], a name or an address, empty where it was left out. */
+    data class KeptOff(val uid: Int, val to: String, val route: KeptRoute)
+
     /** An app, by UID; null for flows Android named no app for. */
     data class App(
         val uid: Int?,
@@ -64,6 +100,8 @@ data class Snapshot(
          * none.
          */
         val throughTunnel: Long = 0,
+        /** What it kept open with the destination not kept, the longest connection of each route. */
+        val keptAlone: List<KeptRoute> = emptyList(),
     ) {
         fun up(window: Int, column: Int): Long = bytes[(window * COLUMNS + column) * 2]
         fun down(window: Int, column: Int): Long = bytes[(window * COLUMNS + column) * 2 + 1]
@@ -71,10 +109,10 @@ data class Snapshot(
         override fun equals(other: Any?) = other is App && uid == other.uid && now == other.now &&
             isTool == other.isTool && throughTool == other.throughTool && bytes.contentEquals(other.bytes) &&
             destinations == other.destinations && serversHidden == other.serversHidden &&
-            throughTunnel == other.throughTunnel
+            throughTunnel == other.throughTunnel && keptAlone == other.keptAlone
 
         override fun hashCode() =
-            listOf(uid, now, isTool, throughTool, bytes.contentHashCode(), destinations, serversHidden, throughTunnel).hashCode()
+            listOf(uid, now, isTool, throughTool, bytes.contentHashCode(), destinations, serversHidden, throughTunnel, keptAlone).hashCode()
     }
 
     /** A destination as W3 names it, with its bytes up and down in each window. */
@@ -108,15 +146,18 @@ data class Snapshot(
          * no proxy (unit D, R10): the engine decides it, so the screen repeats no rule.
          */
         val shownOnly: Boolean = false,
+        /** What is said of a connection to it that the app kept open; null for nothing. */
+        val kept: Kept? = null,
     )
 
     companion object {
         /**
-         * Version 7 (the proxy record's unit S2): a flow's route may be the network's own proxy
+         * Version 8 (DESIGN §13.3, BH7): after each destination, after each app and at the end, what is said of the
+         * connections kept open. In version 7 (the proxy record's unit S2) a flow's route may be the network's own proxy
          * (LogRecord.VIA_NETWORK_PROXY), with the shape of version 6 (unit B), whose proxy block's flags are as the log's
          * version 7 writes them.
          */
-        const val VERSION: Byte = 7
+        const val VERSION: Byte = 8
 
         const val NOTHING_YET = 0
         const val STATES = 1
@@ -156,12 +197,13 @@ data class Snapshot(
                 val offFrom = b.long
                 val offUntil = b.long
                 val apps = List(count(b.int, b.remaining())) { app(b) }
+                val keptOff = List(count(b.short.toInt() and 0xffff, b.remaining())) { keptOff(b) }
                 // One row per UID: a UID twice would be two rows with one key (review c1 of W5's third part,
                 // screens, nit 10).
                 require(apps.map { it.uid }.toSet().size == apps.size)
                 // A window that came to an end has a start, and does not end before it.
                 val off = offUntil == 0L || (offFrom != 0L && offUntil >= offFrom)
-                Snapshot(taken, known, toldUntil, screen, since, offFrom, offUntil, apps).takeIf {
+                Snapshot(taken, known, toldUntil, screen, since, offFrom, offUntil, apps, keptOff).takeIf {
                     !b.hasRemaining() && known <= LOCKED && screen <= SCREEN_UNKNOWN && off
                 }
             }
@@ -194,9 +236,40 @@ data class Snapshot(
             }
             val destinations = List(count(b.short.toInt() and 0xffff, b.remaining())) { destination(b) }
             val throughTunnel = b.int.toLong() and 0xffffffffL
+            val keptAlone = List(count(b.get().toInt() and 0xff, b.remaining())) { route(b).let { (via, tunnel) -> KeptRoute(via, tunnel, kept(b)) } }
             return App(
                 uid, now, flags and 1 != 0, flags and 2 != 0, bytes, destinations, serversHidden = flags and 4 != 0,
-                throughTunnel = throughTunnel,
+                throughTunnel = throughTunnel, keptAlone = keptAlone,
+            )
+        }
+
+        /** A route's code and its tunnel's number: a code the engine never writes, or a number beside no tunnel, is refused. */
+        private fun route(b: ByteBuffer): Pair<Int, Long> {
+            val via = b.get().toInt() and 0xff
+            val tunnel = b.int.toLong() and 0xffffffffL
+            require(via <= org.visadahyu.datapavan.network.log.LogRecord.VIA_NETWORK_PROXY)
+            require((via == org.visadahyu.datapavan.network.log.LogRecord.VIA_TUNNEL) == (tunnel != 0L))
+            return via to tunnel
+        }
+
+        private fun keptOff(b: ByteBuffer): KeptOff {
+            val uid = b.int
+            val (via, tunnel) = route(b)
+            val to = text(b)
+            return KeptOff(uid, to, KeptRoute(via, tunnel, kept(b)))
+        }
+
+        private fun kept(b: ByteBuffer): Kept {
+            val flags = b.get().toInt() and 0xff
+            val begun = b.long
+            val until = b.long
+            val (seconds, connections, rhythm) = List(3) { b.int }
+            // A flag above the fifth, a rhythm said and not given or the other way round, whose it is without one, or a time
+            // that does not end after it begins, is none the engine writes.
+            require(flags < 32 && (flags and 1 != 0) == (rhythm > 0) && flags and 3 != 2 && begun < until && seconds > 0 && connections > 0)
+            return Kept(
+                begun, until, seconds, connections, rhythm, serversBeat = flags and 2 != 0, sent = b.long, received = b.long,
+                notification = flags and 4 != 0, appSent = flags and 8 != 0, service = flags and 16 != 0,
             )
         }
 
@@ -217,11 +290,7 @@ data class Snapshot(
             val resolver = text(b)
             val organisation = text(b)
             val bytes = List(6) { b.long }
-            val via = b.get().toInt() and 0xff
-            val tunnel = b.int.toLong() and 0xffffffffL
-            // A code the engine never writes, or a tunnel number beside no tunnel, is refused.
-            require(via <= org.visadahyu.datapavan.network.log.LogRecord.VIA_NETWORK_PROXY)
-            require((via == org.visadahyu.datapavan.network.log.LogRecord.VIA_TUNNEL) == (tunnel != 0L))
+            val (via, tunnel) = route(b)
             // The proxy block is the log's of version 7 (`log::push_proxy`), its local flag included.
             val proxy = org.visadahyu.datapavan.network.log.LogRecord.Proxy.read(b, org.visadahyu.datapavan.network.log.LogRecord.VERSION_7)
             // "Unsure" marks records only: "Now" shows a flow as it is.
@@ -237,9 +306,11 @@ data class Snapshot(
                     !proxy.leftOut && (proxy.kind != org.visadahyu.datapavan.network.log.LogRecord.PROXY_FORWARD || proxy.setting)
                 },
             )
+            val said = b.get().toInt()
+            require(said in 0..1)
             return Destination(
                 protocol, namedBy, ech, dns, flags and 1 != 0, address, port, asn, network,
-                name, dnsName, resolver, organisation, bytes, via, tunnel, proxy, shownOnly,
+                name, dnsName, resolver, organisation, bytes, via, tunnel, proxy, shownOnly, if (said == 1) kept(b) else null,
             )
         }
 

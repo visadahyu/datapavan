@@ -634,6 +634,8 @@ struct Later {
     /// app's count alone (`counted`).
     unlogged_up: Option<(Segments, usize, usize)>,
     unlogged_down: Option<(Segments, usize)>,
+    /// Whether a side of the flow of `up` or `down` closed with this packet, or a reset that seemed to close it is taken back.
+    closes: Option<bool>,
     lookup: Option<(Option<u32>, usize)>,
     answered: Option<(Option<u32>, usize)>,
     learn: Option<Vec<u8>>,
@@ -645,9 +647,17 @@ impl Later {
     fn run(self, shared: &Shared) {
         if let Some((bytes, app, wire)) = self.up {
             bytes.up(shared, app, wire);
+            match self.closes {
+                Some(true) => bytes.closes(shared),
+                Some(false) => bytes.goes_on(),
+                None => {}
+            }
         }
         if let Some((bytes, app, wire)) = self.down {
             bytes.down(shared, app, wire);
+            if self.closes == Some(true) {
+                bytes.closes(shared);
+            }
         }
         if let Some((segments, app, wire)) = self.unlogged_up {
             segments.up(shared, app, wire);
@@ -1541,13 +1551,18 @@ fn forward(
         // server's reset, the linger begins anew.
         let end = packet::tcp_sequence(packet, parsed)
             .wrapping_add(u32::try_from(tcp_payload(packet, parsed)).unwrap_or(0));
-        if flow.answered && reaches(end, flow.acknowledged) {
+        let ours = flow.answered && reaches(end, flow.acknowledged);
+        let mut closes = (ours && flags & (FIN | RST) != 0).then_some(true);
+        if ours {
             flow.fin_up |= flags & FIN != 0;
             if flags & RST != 0 {
                 flow.reset_up |= !flow.reset;
                 flow.reset = true;
             } else if flow.reset_up {
                 (flow.reset, flow.reset_up, flow.closed) = (false, false, None);
+                if !flow.fin_up && !flow.fin_down {
+                    closes = Some(false);
+                }
             } else if flow.closed.is_some() {
                 flow.closed = Some(now);
             }
@@ -1555,7 +1570,8 @@ fn forward(
         if flow.closed.is_none() && (flow.reset || (flow.fin_up && flow.fin_down)) {
             flow.closed = Some(now);
         }
-        return carry_up(table, shared, key, (packet, parsed), reassembled);
+        return carry_up(table, shared, key, (packet, parsed), reassembled)
+            .map(|(forwarded, later)| (forwarded, Later { closes, ..later }));
     }
     let socket = table.sockets.get_mut(&key.1)?;
     let reask = shared.limits.udp_reask;
@@ -1780,6 +1796,7 @@ fn back(
                 }
                 flow.fin_down |= ours && flags & FIN != 0;
                 flow.reset |= ours && flags & RST != 0;
+                later.closes = (ours && flags & (FIN | RST) != 0).then_some(true);
                 if flow.closed.is_none() && (flow.reset || (flow.fin_up && flow.fin_down)) {
                     flow.closed = Some(now);
                 }
@@ -3938,7 +3955,12 @@ pub(super) mod tests {
             let key = (parsed.protocol, parsed.source, parsed.destination);
             let mut table = lock(&self.shared.tunnels.table);
             let forwarded = forward(&mut table, &self.shared, key, (&mut packet, &parsed), false);
-            match forwarded.map(|(forwarded, _)| forwarded) {
+            drop(table);
+            let forwarded = forwarded.map(|(forwarded, later)| {
+                later.run(&self.shared);
+                forwarded
+            });
+            match forwarded {
                 None => ("no flow", None),
                 Some(Forwarded::Sent(_)) => ("sent", None),
                 Some(Forwarded::Answer(_)) => ("answered", None),
@@ -3973,7 +3995,16 @@ pub(super) mod tests {
             let numbers = (9_000, Some(acknowledges));
             let segment = Self::segment((SERVER, inside), flags, numbers);
             let mut table = lock(&self.shared.tunnels.table);
-            back(&mut table, &self.shared, 1, segment).0.is_some()
+            let (passed, later) = back(&mut table, &self.shared, 1, segment);
+            drop(table);
+            later.run(&self.shared);
+            passed.is_some()
+        }
+
+        /// Whether the count of the connection's bytes has a second in which its first side closed (`standing`).
+        fn first_side_closed(&self) -> bool {
+            let live = lock(&self.shared.live);
+            live.values().any(|live| live.bytes.closed().is_some())
         }
 
         /// A connection whose SYN had the sequence number `first`, just gone into the tunnel.
@@ -4196,6 +4227,47 @@ pub(super) mod tests {
         assert_eq!(lab.connection(), Some(true));
     }
 
+    /// The first side's close is noted from either side's FIN or reset, where it is this connection's own; one by a reset that
+    /// the app's next segment takes back goes with it, but not one by a FIN of before.
+    #[test]
+    fn the_first_sides_close_is_noted_and_taken_back_with_the_reset() {
+        for ends in [FIN | ACK, RST | ACK] {
+            let lab = Lab::new();
+            lab.open_tcp(8_000);
+            assert!(lab.down(ends, 7_001));
+            assert!(lab.down(SYN | ACK, 8_001));
+            assert_eq!(lab.tcp(ends, 7_001).0, "sent");
+            assert_eq!(lab.tcp(ACK, 8_001).0, "sent");
+            assert!(!lab.first_side_closed(), "by another socket's end");
+            assert!(lab.down(ends, 8_001));
+            assert!(lab.first_side_closed(), "the server's own");
+            assert_eq!(lab.tcp(ACK, 8_001).0, "sent");
+            assert!(lab.first_side_closed(), "the app sends on");
+
+            let lab = Lab::new();
+            lab.open_tcp(8_000);
+            assert!(lab.down(SYN | ACK, 8_001));
+            assert_eq!(lab.tcp(ends, 8_001).0, "sent");
+            assert!(lab.first_side_closed(), "the app's own");
+            assert_eq!(lab.tcp(ACK, 8_001).0, "sent");
+            assert_eq!(lab.first_side_closed(), ends & RST == 0);
+        }
+        // A FIN of either side before the reset: the side stays closed.
+        for up in [true, false] {
+            let lab = Lab::new();
+            lab.open_tcp(8_000);
+            assert!(lab.down(SYN | ACK, 8_001));
+            if up {
+                assert_eq!(lab.tcp(FIN | ACK, 8_001).0, "sent");
+            } else {
+                assert!(lab.down(FIN | ACK, 8_001));
+            }
+            assert_eq!(lab.tcp(RST, 8_001).0, "sent");
+            assert_eq!(lab.tcp(ACK, 8_001).0, "sent");
+            assert!(lab.first_side_closed(), "up {up}");
+        }
+    }
+
     /// A flow that closed by a FIN each way, the app's another socket's, or by a reset from the server's side lingers for as
     /// long as its app sends: thirty seconds from its last segment, and no longer.
     #[test]
@@ -4332,9 +4404,10 @@ pub(super) mod tests {
             // BH4: a SYN that goes on in the connection is its app's; one that begins its own is none of that app's.
             let counted = lab.shared.counted.now();
             let syns = if stays { 80 } else { 40 };
+            // Received: the server's SYN-ACK.
             assert_eq!(
                 (counted.placed, counted.apps),
-                (syns, vec![(GIVES, 0, syns)])
+                (syns, vec![(GIVES, 40, syns)])
             );
             if stays {
                 assert_eq!(lab.connection(), Some(false));

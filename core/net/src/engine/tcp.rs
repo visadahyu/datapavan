@@ -1408,6 +1408,10 @@ async fn relay(
                 end = &mut down, if down_end.is_none() => down_end = Some(end),
                 () = gone(closed.as_ref()), if closed.is_some() => up_end = Some(End::Failed),
             }
+            // Whichever side closes first, what it sent just before is the connection's end, no sign that it is kept.
+            if let Some(bytes) = bytes {
+                bytes.closes(shared);
+            }
             for end in [up_end, down_end] {
                 if let Some(End::Blocked(entry)) = end {
                     break 'ends (true, Some(entry));
@@ -1653,6 +1657,45 @@ mod tests {
         assert!(matches!(over, Ok(Ok(()))), "not over: {over:?}");
         assert!(!task.is_finished(), "nothing was left to wait for");
         let _ = task.await;
+        Ok(())
+    }
+
+    /// The first side of a relayed connection that closes, whichever it is, is noted with its second for the rule of connections
+    /// kept open (`standing`), while the other side goes on; and nothing is while both are open.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_relay_notes_when_its_first_side_closes() -> io::Result<()> {
+        for the_app in [true, false] {
+            let clock = ManualClock::at(EVENING);
+            let mut shared = shared();
+            shared.clock = clock.clone();
+            let shared = Arc::new(shared);
+            let (mut app, mut server, bytes) = relayed(&shared).await?;
+            let mut got = [0u8; 8];
+            server.write_all(b"hello").await?;
+            app.read_exact(&mut got[..5]).await?;
+            assert_eq!(bytes.closed(), None);
+            clock.set(EVENING + 7_000);
+            let (closing, open) = if the_app {
+                (&mut app, &mut server)
+            } else {
+                (&mut server, &mut app)
+            };
+            closing.shutdown().await?;
+            assert_eq!(open.read(&mut got).await?, 0, "its FIN");
+            for _ in 0..100 {
+                if bytes.closed().is_some() {
+                    break;
+                }
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+            assert_eq!(bytes.closed(), Some(EVENING / 1_000 + 7), "{the_app}");
+            // The other side ends later: the first stays.
+            clock.set(EVENING + 60_000);
+            open.shutdown().await?;
+            assert_eq!(closing.read(&mut got).await?, 0);
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            assert_eq!(bytes.closed(), Some(EVENING / 1_000 + 7));
+        }
         Ok(())
     }
 

@@ -484,6 +484,29 @@ pub fn status() -> Status {
     TRACE.status()
 }
 
+/// What the product's own rule stated of the apps that kept a connection open (`standing`), a line for each reading of it, for
+/// lab/own-connection/check.py: written by the engine itself, since a question over the dump would lift Android's freezer.
+static KEPT: Mutex<String> = Mutex::new(String::new());
+
+/// The most bytes of it: some days of the lab's apps. Past it nothing more is written, and the check finds no last reading.
+const KEPT_MOST: usize = 1 << 20;
+
+/// One reading's lines.
+pub(super) fn keeps(lines: &str) {
+    let mut kept = KEPT.lock().unwrap_or_else(PoisonError::into_inner);
+    if kept.len() + lines.len() <= KEPT_MOST {
+        kept.push_str(lines);
+    }
+}
+
+/// `lab-kept`: every line since the process started.
+pub fn kept() -> Vec<u8> {
+    KEPT.lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .as_bytes()
+        .to_vec()
+}
+
 /// `lab-trace drain`: the file of the events since the last drain.
 pub fn drain() -> Vec<u8> {
     TRACE.drain()

@@ -1082,6 +1082,9 @@ tasks.withType<Test>().configureEach {
         .withPropertyName("appStrings")
     inputs.files(fileTree(repositoryRoot.dir("docs/site")) { include("your-number/index.html", "*/your-number/index.html") })
         .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("numberPages")
+    // What the lab's fixtures declare of the push services' components (audit/PushBuildsTest.kt).
+    inputs.files(fileTree(repositoryRoot.dir("lab/own-connection/fixture")) { include("push/AndroidManifest.xml", "pushes/AndroidManifest.xml") })
+        .withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("pushFixtures")
 }
 
 // The data-signing test key (scripts/testdata), whose secret half is public: debug builds trust it so

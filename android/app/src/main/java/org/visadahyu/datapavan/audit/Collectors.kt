@@ -93,6 +93,7 @@ class AppCollector(private val context: Context) {
         val launchable = launchablePackages()
         val roles = roleHolders()
         val quiet = quietRoles()
+        val push = PushBuilds.of(::found)
         val vpns = vpnInUse()
         val packages = installedPackages()
         val apps = packages.inParallel { info ->
@@ -101,6 +102,7 @@ class AppCollector(private val context: Context) {
                     launcherIcon = app.packageName in launchable,
                     worksUnopened = app.packageName in roles || app.isVpnApp || app.special.any { it in BOUND_ACCESS },
                     quietRole = quiet[app.packageName],
+                    push = push[app.packageName].orEmpty(),
                 )
             }
         }
@@ -308,6 +310,24 @@ class AppCollector(private val context: Context) {
         for (wallpaper in services(Intent(WallpaperService.SERVICE_INTERFACE))) put(wallpaper.serviceInfo.packageName, QuietRole.LIVE_WALLPAPER)
         for (keyboard in services(Intent(InputMethod.SERVICE_INTERFACE))) put(keyboard.serviceInfo.packageName, QuietRole.KEYBOARD)
     }
+
+    /** The apps that declare a component for a push service's messages, exported or not, as Android's package manager gives them. */
+    private fun found(one: PushBuilds.Component): List<PushBuilds.Found> {
+        val intent = Intent(one.action)
+        return if (one.service) {
+            services(intent).mapNotNull { it.serviceInfo }.map { PushBuilds.Found(it.packageName, it.permission) }
+        } else {
+            receivers(intent).mapNotNull { it.activityInfo }.map { PushBuilds.Found(it.packageName, it.permission) }
+        }
+    }
+
+    private fun receivers(intent: Intent): List<ResolveInfo> =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryBroadcastReceivers(intent, PackageManager.ResolveInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryBroadcastReceivers(intent, 0)
+        }
 
     private fun services(intent: Intent): List<ResolveInfo> =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

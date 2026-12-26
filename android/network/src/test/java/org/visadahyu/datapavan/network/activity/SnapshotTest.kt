@@ -11,10 +11,15 @@ class SnapshotTest {
      * resources): its Rust test `the_kotlin_sides_snapshot_fixture_is_what_the_engine_writes` fails when the
      * engine writes otherwise, so that the reader here and the writer there cannot drift apart unseen.
      */
-    private val fixture: ByteArray by lazy {
-        val text = checkNotNull(SnapshotTest::class.java.getResource("snapshot.hex")) { "snapshot.hex is missing" }.readText()
+    private val fixture: ByteArray by lazy { read("snapshot.hex") }
+
+    /** The same with connections kept open (`snapshot-kept.hex`), by its test `the_kotlin_sides_kept_fixture_is_what_the_engine_writes`. */
+    private val kept: ByteArray by lazy { read("snapshot-kept.hex") }
+
+    private fun read(name: String): ByteArray {
+        val text = checkNotNull(SnapshotTest::class.java.getResource(name)) { "$name is missing" }.readText()
         val hex = text.lineSequence().filterNot { it.startsWith("#") }.joinToString("") { it.trim() }
-        ByteArray(hex.length / 2) { hex.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
+        return ByteArray(hex.length / 2) { hex.substring(2 * it, 2 * it + 2).toInt(16).toByte() }
     }
 
     /** 2026-11-17, 22:10 UTC, the engine's test's start. */
@@ -87,6 +92,55 @@ class SnapshotTest {
         )
         assertEquals(true, proxied.shownOnly)
         assertEquals(listOf(false, false), listOf(encrypted.shownOnly, web.shownOnly))
+        // Version 8: no app kept a connection open.
+        assertEquals(List(3) { null }, listOf(encrypted, web, proxied).map { it.kept })
+        assertEquals(emptyList<Any>(), snapshot.apps.flatMap { it.keptAlone } + snapshot.keptOff)
+    }
+
+    /** Version 8 (DESIGN §13.3, BH7): what is said of connections kept open, at each of its three places, as the engine writes it. */
+    @Test
+    fun readsWhatIsSaidOfConnectionsKeptOpen() {
+        val snapshot = checkNotNull(Snapshot.parse(kept)) { "the engine's snapshot is not read" }
+        val beat = Snapshot.Kept(
+            begun = 1_000, until = 700_000, seconds = 690, connections = 2, rhythm = 30, serversBeat = true, sent = 11, received = 12,
+            notification = true, appSent = false, service = true,
+        )
+        val uneven = beat.copy(rhythm = 0, serversBeat = false, notification = false, appSent = true, service = false)
+        val app = snapshot.apps.single()
+        assertEquals(beat, app.destinations.single().kept)
+        assertEquals(listOf(Snapshot.KeptRoute(2, 3, uneven)), app.keptAlone)
+        assertEquals(
+            listOf(
+                Snapshot.KeptOff(10_124, "a.example", Snapshot.KeptRoute(0, 0, uneven)),
+                Snapshot.KeptOff(10_124, "", Snapshot.KeptRoute(1, 0, uneven)),
+            ),
+            snapshot.keptOff,
+        )
+        // The last block: its flags, its times, the seconds and the connections, the rhythm, the bytes.
+        val last = kept.size - (1 + 8 + 8 + 3 * 4 + 8 + 8)
+        val buffer = { bytes: ByteArray -> java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN) }
+        val with = { change: (ByteArray) -> Unit -> Snapshot.parse(kept.copyOf().also(change)) }
+        assertEquals(true, with { it[last] = 0b11100 }?.keptOff?.get(1)?.route?.kept?.run { notification && appSent && service })
+        val apps = with { it[last] = 0b01; buffer(it).putInt(last + 1 + 16 + 8, 60) }?.keptOff?.get(1)?.route?.kept
+        assertEquals(60 to false, apps?.rhythm to apps?.serversBeat)
+        assertNull("a flag the engine never writes", with { it[last] = 0b101000 })
+        assertNull("a rhythm of nothing", with { it[last] = 0b01 })
+        assertNull("a rhythm not said", with { buffer(it).putInt(last + 1 + 16 + 8, 60) })
+        assertNull("the server's beat with no rhythm", with { it[last] = 0b10 })
+        assertNull("ended before it began", with { buffer(it).putLong(last + 1, 700_001) })
+        assertNull("ended as it began", with { buffer(it).putLong(last + 1, 700_000) })
+        // The byte before the destination's own says 1 or 0, and no other.
+        val block = 1 + 8 + 8 + 3 * 4 + 8 + 8
+        val said = kept.size - block - (4 + 5 + 1) - block - (4 + 5 + 1 + "a.example".length) - 2 - block - 5 - AFTER - block - 1
+        assertEquals(1, kept[said].toInt())
+        assertNull("said twice", with { it[said] = 2 })
+        assertEquals("two apps are not the same with another statement", false, app == app.copy(keptAlone = emptyList()))
+        assertNull("for no time", with { buffer(it).putInt(last + 1 + 16, 0) })
+        assertNull("on no connection", with { buffer(it).putInt(last + 1 + 16 + 4, 0) })
+        assertNull("no such route", with { it[last - 1 - 5] = 4 })
+        assertNull("a number beside no tunnel", with { it[last - 1 - 4] = 9 })
+        for (length in 0..kept.size) if (length < kept.size) assertNull(Snapshot.parse(kept.copyOf(length)))
+        for (at in kept.indices) for (value in listOf(0, 1, 2, 4, 16, 0x7f, 0x80, 0xff)) with { it[at] = value.toByte() }
     }
 
     /**
@@ -101,9 +155,10 @@ class SnapshotTest {
         val app = 4 + 1 + 1 + Snapshot.WINDOWS * Snapshot.COLUMNS * 2 * 8 + 2
         // The flags byte of the first app's destination, which has no proxy, and of the third app's, a first hop.
         val noProxy = header + app + 4
-        val third = header + (0..1).sumOf { app + destinationsOf(it) + 4 } + app + 4
+        val third = header + (0..1).sumOf { app + destinationsOf(it) + AFTER } + app + 4
         val proxied = checkNotNull(Snapshot.parse(fixture)).apps[2].destinations.single()
-        val kind = fixture.size - 4 - proxyBytes(proxied.proxy)
+        // The last destination's proxy: after it whether anything is said of a connection kept open, then the app's end and the snapshot's.
+        val kind = fixture.size - 2 - AFTER - 1 - proxyBytes(proxied.proxy)
         val set = { bytes: ByteArray, at: Int, value: Int -> bytes.copyOf().also { it[at] = value.toByte() } }
         assertEquals(0b10, fixture[third].toInt())
         assertEquals(false, Snapshot.parse(set(fixture, third, 0))?.apps?.get(2)?.destinations?.single()?.shownOnly)
@@ -188,7 +243,7 @@ class SnapshotTest {
     @Test
     fun refusesAUidListedTwice() {
         val first = 1 + 8 + 1 + 8 + 1 + 3 * 8 + 4
-        val second = first + 4 + 1 + 1 + Snapshot.WINDOWS * Snapshot.COLUMNS * 2 * 8 + 2 + destinationsOf(0) + 4
+        val second = first + 4 + 1 + 1 + Snapshot.WINDOWS * Snapshot.COLUMNS * 2 * 8 + 2 + destinationsOf(0) + AFTER
         val twice = fixture.copyOf().also { java.nio.ByteBuffer.wrap(it).order(java.nio.ByteOrder.LITTLE_ENDIAN).putInt(second, -1) }
         assertNull(Snapshot.parse(twice))
         // The same place given another UID reads: it is the second app's UID.
@@ -205,7 +260,7 @@ class SnapshotTest {
     fun readsTheToolsServersHidden() {
         assertEquals(listOf(false, false, false), checkNotNull(Snapshot.parse(fixture)).apps.map { it.serversHidden })
         val first = 1 + 8 + 1 + 8 + 1 + 3 * 8 + 4
-        val second = first + 4 + 1 + 1 + Snapshot.WINDOWS * Snapshot.COLUMNS * 2 * 8 + 2 + destinationsOf(0) + 4
+        val second = first + 4 + 1 + 1 + Snapshot.WINDOWS * Snapshot.COLUMNS * 2 * 8 + 2 + destinationsOf(0) + AFTER
         val hidden = fixture.copyOf().also { it[second + 5] = (it[second + 5].toInt() or 0b101).toByte() }
         val app = checkNotNull(Snapshot.parse(hidden)).apps
         assertEquals(listOf(false, true, false), app.map { it.serversHidden })
@@ -225,13 +280,13 @@ class SnapshotTest {
     fun readsEachDestinationsRouteAndAnAppsTunnel() {
         val buffer = { bytes: ByteArray -> java.nio.ByteBuffer.wrap(bytes).order(java.nio.ByteOrder.LITTLE_ENDIAN) }
         val first = 1 + 8 + 1 + 8 + 1 + 3 * 8 + 4
-        // The route's five bytes, then the destination's proxy, none: one byte.
-        val route = first + 4 + 1 + 1 + Snapshot.WINDOWS * Snapshot.COLUMNS * 2 * 8 + 2 + destinationsOf(0) - 6
-        val appTunnel = route + 6
+        // The route's five bytes, then the destination's proxy, none, and nothing said of it (version 8): a byte each.
+        val route = first + 4 + 1 + 1 + Snapshot.WINDOWS * Snapshot.COLUMNS * 2 * 8 + 2 + destinationsOf(0) - 7
+        val appTunnel = route + 7
         val routed = fixture.copyOf().also {
             it[route] = 2
             buffer(it).putInt(route + 1, 5)
-            buffer(it).putInt(fixture.size - 4, 9)
+            buffer(it).putInt(fixture.size - 2 - AFTER, 9)
         }
         val snapshot = checkNotNull(Snapshot.parse(routed))
         val destination = snapshot.apps[0].destinations.single()
@@ -255,7 +310,7 @@ class SnapshotTest {
         return snapshot.apps[app].destinations.sumOf { d ->
             5 + 1 + d.address.address.size + 2 + 4 + 1 +
                 listOf(d.name, d.dnsName, d.resolver, d.organisation).sumOf { 1 + it.toByteArray().size } + 6 * 8 + 5 +
-                proxyBytes(d.proxy)
+                proxyBytes(d.proxy) + 1
         }
     }
 
@@ -289,7 +344,13 @@ class SnapshotTest {
         assertNull("version 4", Snapshot.parse(fixture.copyOf().also { it[0] = 4 }))
         assertNull("version 5", Snapshot.parse(fixture.copyOf().also { it[0] = 5 }))
         assertNull("version 6", Snapshot.parse(fixture.copyOf().also { it[0] = 6 }))
-        assertNull(Snapshot.parse(fixture.copyOf().also { it[0] = 8 }))
+        assertNull("version 7", Snapshot.parse(fixture.copyOf().also { it[0] = 7 }))
+        assertNull(Snapshot.parse(fixture.copyOf().also { it[0] = 9 }))
         assertNull("no engine runs", Snapshot.parse(ByteArray(0)))
+    }
+
+    private companion object {
+        /** After an app's destinations: its tunnel's number, and the count of what is said of its connections kept open (version 8). */
+        const val AFTER = 4 + 1
     }
 }

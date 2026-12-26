@@ -30,6 +30,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.visadahyu.datapavan.audit.Owners
+import org.visadahyu.datapavan.audit.ServiceNeeds
 import org.visadahyu.datapavan.audit.appSigning
 import org.visadahyu.datapavan.datapack.DataPackStore
 import org.visadahyu.datapavan.safety.Profile
@@ -38,6 +39,8 @@ import org.visadahyu.datapavan.network.activity.AppNames
 import org.visadahyu.datapavan.network.activity.Companies
 import org.visadahyu.datapavan.network.activity.History
 import org.visadahyu.datapavan.network.activity.NowRows
+import org.visadahyu.datapavan.network.activity.PushApp
+import org.visadahyu.datapavan.network.activity.PushApps
 import org.visadahyu.datapavan.network.activity.SensorFacts
 import org.visadahyu.datapavan.network.activity.SensorUses
 import org.visadahyu.datapavan.network.activity.Snapshot
@@ -274,6 +277,7 @@ class NowActivity : ComponentActivity() {
                         groups = groups,
                         trackers = trackers,
                         companies = companies,
+                        push = push,
                         only = only.value,
                         window = window.intValue,
                         order = order,
@@ -543,8 +547,10 @@ class NowActivity : ComponentActivity() {
             val read = Snapshot.parse(Engine.nativeActivity())
             val password = (Engine.nativeBeneathState().toIntOrNull() ?: 0) and 4 != 0
             // An SDK Runtime UID's app too, whose name its choice's confirmation shows (unit C).
-            val uids = read?.apps.orEmpty().map { it.uid } +
-                org.visadahyu.datapavan.network.outside.Outside.told.value.lines.map { it.uid }
+            val uids = (
+                read?.apps.orEmpty().map { it.uid } + read?.keptOff.orEmpty().map { it.uid } +
+                    org.visadahyu.datapavan.network.outside.Outside.told.value.lines.map { it.uid }
+                ).distinct()
             val named = (uids + uids.map { it?.let(ProxyChoice::appOf) }).distinct().filter { it !in known }.associateWith(appNames::of)
             val grouped = named.mapValues { (_, app) -> groupOf(app) }
             val blocked = readBlocking()
@@ -693,7 +699,8 @@ class NowActivity : ComponentActivity() {
 
     /** The tunnels a snapshot names, by number. */
     private fun tunnelsOf(snapshot: Snapshot?): Set<Long> = snapshot?.apps.orEmpty()
-        .flatMap { app -> listOf(app.throughTunnel) + app.destinations.map { it.tunnel } }
+        .flatMap { app -> listOf(app.throughTunnel) + app.destinations.map { it.tunnel } + app.keptAlone.map { it.tunnel } }
+        .plus(snapshot?.keptOff.orEmpty().map { it.route.tunnel })
         .filter { it != 0L }.toSet()
 
     /**
@@ -868,12 +875,17 @@ class NowActivity : ComponentActivity() {
         internal var companies: Companies? = null
             private set
 
+        /** The apps that are push services, by package ([PushApps]), as they were when this screen opened. */
+        @Volatile
+        internal var push: Map<String, PushApp> = emptyMap()
+            private set
+
         /**
          * Hands the engine's library the network signatures of `exodus/trackers.tsv` in the data pack the audit
-         * verifies, the current one, and reads the owners' tables (ADR 0020) from the same pack, once each time
-         * this screen opens; no copy of the pack is kept. The network process only reads the pack's files: it never
-         * deletes them, which the audit's process does for a pack that no longer applies (review c1, engine,
-         * m5). Returns what the library read: how many trackers have a network signature, how many alternatives
+         * verifies, the current one, and reads the owners' tables (ADR 0020) and which apps are push services ([PushApps])
+         * from the same pack, once each time this screen opens; no copy of the pack is kept. The network process only
+         * reads the pack's files: it never deletes them, which the audit's process does for a pack that no longer applies
+         * (review c1, engine, m5). Returns what the library read: how many trackers have a network signature, how many alternatives
          * it read and how many it refused; empty for none.
          */
         internal fun loadTables(context: Context): IntArray {
@@ -888,6 +900,11 @@ class NowActivity : ComponentActivity() {
                 Companies(owners, text(PUBLISHER_SOURCES).orEmpty(), LocalDate.now().toString(), text(ASNS).orEmpty())
             } catch (e: RuntimeException) {
                 null
+            }
+            push = try {
+                PushApps.read(context, ServiceNeeds.parse(text(ServiceNeeds.SERVICES_PATH).orEmpty(), "", text(ServiceNeeds.SIGNERS_PATH).orEmpty()))
+            } catch (e: RuntimeException) {
+                emptyMap()
             }
             val table = store.file(TRACKERS) ?: return IntArray(0)
             trackersById = TrackerMarks.byId(String(table, Charsets.UTF_8))

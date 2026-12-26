@@ -1,25 +1,28 @@
 //! What the network part's Kotlin side tells the engine of the apps' states (ADR 0046, decision 1): one reading of
-//! Android's usage events, as the states each app had over a span of the wall clock. Version 2,
+//! Android's usage events, as the states each app had over a span of the wall clock. Version 3,
 //! little-endian:
 //!
-//! - version (2), the span's start and end in milliseconds since 1970 (UTC), what is known over it (0:
+//! - version (3), the span's start and end in milliseconds since 1970 (UTC), what is known over it (0:
 //!   the states below; 1: nothing, the network part has no usage access; 2: nothing, Android gave no events, as
 //!   before the first unlock after a restart), the screen at the span's end (0 off, 1 on, 2 not known),
 //!   when it last came on (0 for not known, and always 0 for a screen not on) and when it last went off
 //!   (0 for not known, always 0 for a screen not known or on since a moment not known, and for a screen on
 //!   never after it came on), then
 //!   a count (u32) of intervals, each an app's UID (u32), its start and end, and its state in it (1 in
-//!   use, 2 with its notification). An app with no interval in a known span was in the background
-//!   throughout it; intervals of one app may overlap, and "in use" wins where they do.
+//!   use, 2 with its notification, 3 no state: the app ran a foreground service and may not show notifications; these
+//!   come after the others). An app with no interval of the first two in a known span was in the background throughout it; intervals of one app may
+//!   overlap, and "in use" wins where they do.
 //!
 //! Version 2 (W5's third part) added when the screen last went off, for the window "while the screen was
-//! off" ([`crate::snapshot`]). Both sides ship in one build, so version 1 is refused.
+//! off" ([`crate::snapshot`]); version 3 (DESIGN §13.3, BH7) the intervals of a foreground service that no notification can
+//! show, which place nothing: an app that keeps a connection open is told with them. Both sides ship in one build, so earlier
+//! versions are refused.
 //!
 //! Nothing in it names a destination: UIDs, times and states only. The engine reads it with [`read`],
 //! which takes any bytes and refuses what is not exactly one message of this version.
 
 /// The version of the message.
-pub const VERSION: u8 = 2;
+pub const VERSION: u8 = 3;
 
 /// The fixed part of a message: version, start, end, what is known, the screen, when it came on, when it
 /// went off, the count of intervals.
@@ -168,6 +171,17 @@ pub struct Interval {
     pub state: State,
 }
 
+/// A time in which an app ran a foreground service while it may not show notifications: it stays "in the background".
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Service {
+    /// The app's UID.
+    pub uid: u32,
+    /// Its start, in milliseconds since 1970 (UTC).
+    pub from: u64,
+    /// Its end.
+    pub until: u64,
+}
+
 /// One reading, as told.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Told {
@@ -184,6 +198,8 @@ pub struct Told {
     pub screen_off: Option<u64>,
     /// The apps' intervals in use and with their notification, within the span.
     pub intervals: Vec<Interval>,
+    /// The apps' foreground services that no notification can show, within the span.
+    pub services: Vec<Service>,
 }
 
 /// Reads one message: `None` for anything that is not exactly one of this version, a span that ends
@@ -229,21 +245,34 @@ pub fn read(bytes: &[u8]) -> Option<Told> {
         return None;
     }
     let mut intervals = Vec::with_capacity(count);
+    let mut services = Vec::new();
     for part in rest.as_chunks::<INTERVAL>().0 {
-        let interval = Interval {
-            uid: u32::from_le_bytes(part[..4].try_into().ok()?),
-            from: u64_at(part, 4)?,
-            until: u64_at(part, 12)?,
-            state: match part[20] {
-                1 => State::InUse,
-                2 => State::Notification,
-                _ => return None,
-            },
-        };
-        if interval.from >= interval.until || interval.from < from || interval.until > until {
+        let uid = u32::from_le_bytes(part[..4].try_into().ok()?);
+        let (begun, ended) = (u64_at(part, 4)?, u64_at(part, 12)?);
+        if begun >= ended || begun < from || ended > until {
             return None;
         }
-        intervals.push(interval);
+        let state = match part[20] {
+            // One message says one thing one way: a state after a service is refused.
+            1 | 2 if !services.is_empty() => return None,
+            1 => State::InUse,
+            2 => State::Notification,
+            3 => {
+                services.push(Service {
+                    uid,
+                    from: begun,
+                    until: ended,
+                });
+                continue;
+            }
+            _ => return None,
+        };
+        intervals.push(Interval {
+            uid,
+            from: begun,
+            until: ended,
+            state,
+        });
     }
     Some(Told {
         from,
@@ -252,6 +281,7 @@ pub fn read(bytes: &[u8]) -> Option<Told> {
         screen,
         screen_off,
         intervals,
+        services,
     })
 }
 
@@ -259,7 +289,8 @@ pub fn read(bytes: &[u8]) -> Option<Told> {
 /// fixture both sides read.
 #[must_use]
 pub fn write(told: &Told) -> Vec<u8> {
-    let mut out = Vec::with_capacity(HEAD + told.intervals.len() * INTERVAL);
+    let count = told.intervals.len() + told.services.len();
+    let mut out = Vec::with_capacity(HEAD + count * INTERVAL);
     out.push(VERSION);
     out.extend_from_slice(&told.from.to_le_bytes());
     out.extend_from_slice(&told.until.to_le_bytes());
@@ -276,20 +307,23 @@ pub fn write(told: &Told) -> Vec<u8> {
     out.push(screen);
     out.extend_from_slice(&since.to_le_bytes());
     out.extend_from_slice(&told.screen_off.unwrap_or(0).to_le_bytes());
-    out.extend_from_slice(
-        &u32::try_from(told.intervals.len())
-            .unwrap_or(u32::MAX)
-            .to_le_bytes(),
-    );
+    out.extend_from_slice(&u32::try_from(count).unwrap_or(u32::MAX).to_le_bytes());
+    let mut push = |(uid, from, until, code): (u32, u64, u64, u8)| {
+        out.extend_from_slice(&uid.to_le_bytes());
+        out.extend_from_slice(&from.to_le_bytes());
+        out.extend_from_slice(&until.to_le_bytes());
+        out.push(code);
+    };
     for interval in &told.intervals {
-        out.extend_from_slice(&interval.uid.to_le_bytes());
-        out.extend_from_slice(&interval.from.to_le_bytes());
-        out.extend_from_slice(&interval.until.to_le_bytes());
-        out.push(match interval.state {
+        let code = match interval.state {
             State::InUse => 1,
             State::Notification => 2,
             State::Background => 0,
-        });
+        };
+        push((interval.uid, interval.from, interval.until, code));
+    }
+    for service in &told.services {
+        push((service.uid, service.from, service.until, 3));
     }
     out
 }
@@ -323,13 +357,18 @@ mod tests {
                     state: State::Notification,
                 },
             ],
+            services: vec![Service {
+                uid: 10_125,
+                from: 3_000,
+                until: 4_000,
+            }],
         }
     }
 
     #[test]
     fn a_message_reads_back_as_written() {
         let message = write(&told());
-        assert_eq!(message.len(), HEAD + 2 * INTERVAL);
+        assert_eq!(message.len(), HEAD + 3 * INTERVAL);
         assert_eq!(read(&message), Some(told()));
         for (screen, screen_off) in [
             (Screen::Off, Some(900)),
@@ -350,6 +389,7 @@ mod tests {
         let empty = Told {
             until: 1_000,
             intervals: Vec::new(),
+            services: Vec::new(),
             ..told()
         };
         assert_eq!(read(&write(&empty)), Some(empty));
@@ -357,6 +397,7 @@ mod tests {
             let nothing = Told {
                 known,
                 intervals: Vec::new(),
+                services: Vec::new(),
                 ..told()
             };
             assert_eq!(read(&write(&nothing)), Some(nothing));
@@ -367,13 +408,13 @@ mod tests {
     #[test]
     fn a_message_is_laid_out_field_by_field() {
         let message = write(&told());
-        let mut expected = vec![2];
+        let mut expected = vec![3];
         expected.extend_from_slice(&1_000u64.to_le_bytes());
         expected.extend_from_slice(&61_000u64.to_le_bytes());
         expected.extend_from_slice(&[0, 1]);
         expected.extend_from_slice(&500u64.to_le_bytes());
         expected.extend_from_slice(&400u64.to_le_bytes());
-        expected.extend_from_slice(&2u32.to_le_bytes());
+        expected.extend_from_slice(&3u32.to_le_bytes());
         expected.extend_from_slice(&10_123u32.to_le_bytes());
         expected.extend_from_slice(&1_000u64.to_le_bytes());
         expected.extend_from_slice(&31_000u64.to_le_bytes());
@@ -382,6 +423,10 @@ mod tests {
         expected.extend_from_slice(&2_000u64.to_le_bytes());
         expected.extend_from_slice(&61_000u64.to_le_bytes());
         expected.push(2);
+        expected.extend_from_slice(&10_125u32.to_le_bytes());
+        expected.extend_from_slice(&3_000u64.to_le_bytes());
+        expected.extend_from_slice(&4_000u64.to_le_bytes());
+        expected.push(3);
         assert_eq!(message, expected);
     }
 
@@ -431,13 +476,13 @@ mod tests {
             ..told()
         });
         // Another version (the first included), an unknown kind or screen, an unknown state.
-        for (at, value) in [(0, 1), (0, 3), (17, 3), (18, 3), (39 + 20, 0), (39 + 20, 3)] {
+        for (at, value) in [(0, 2), (0, 4), (17, 3), (18, 3), (39 + 20, 0), (39 + 20, 4)] {
             let mut bad = good.clone();
             bad[at] = value;
             assert_eq!(read(&bad), None, "byte {at} = {value}");
         }
         // A count that says more or fewer intervals than there are, or more than memory holds.
-        for count in [1u32, 3, u32::MAX] {
+        for count in [2u32, 4, u32::MAX] {
             let mut bad = good.clone();
             bad[35..39].copy_from_slice(&count.to_le_bytes());
             assert_eq!(read(&bad), None, "count {count}");
@@ -457,10 +502,24 @@ mod tests {
             wrong.intervals[0].from = from;
             wrong.intervals[0].until = until;
             bad(wrong);
+            let mut wrong = told();
+            wrong.services[0].from = from;
+            wrong.services[0].until = until;
+            bad(wrong);
         }
-        // Intervals where nothing is known.
+        // A state after a service.
+        let mut turned = good.clone();
+        turned[39 + INTERVAL..].rotate_left(INTERVAL);
+        assert_eq!(read(&turned), None);
+        // Intervals where nothing is known, of either kind.
         bad(Told {
             known: Known::NoAccess,
+            services: Vec::new(),
+            ..told()
+        });
+        bad(Told {
+            known: Known::NoAccess,
+            intervals: Vec::new(),
             ..told()
         });
     }
@@ -511,6 +570,11 @@ mod tests {
                             state: State::Notification,
                         },
                     ],
+                    services: vec![Service {
+                        uid: 10_125,
+                        from: t + 7_000,
+                        until: t + 60_000,
+                    }],
                 }),
                 Some(Told {
                     from: t + 60_000,
@@ -519,6 +583,7 @@ mod tests {
                     screen: Screen::Off,
                     screen_off: Some(t + 61_000),
                     intervals: Vec::new(),
+                    services: Vec::new(),
                 }),
                 Some(Told {
                     from: t + 120_000,
@@ -527,6 +592,7 @@ mod tests {
                     screen: Screen::Unknown,
                     screen_off: None,
                     intervals: Vec::new(),
+                    services: Vec::new(),
                 }),
             ]
         );

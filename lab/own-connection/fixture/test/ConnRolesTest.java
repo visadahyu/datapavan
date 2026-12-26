@@ -83,6 +83,13 @@ public final class ConnRolesTest {
                 Map.of("role", "download", "do", "download", "pace", "20000"),
                 Map.of("role", "idle", "do", "idle", "idle", "2", "again", "1", "size", "2000"),
                 Map.of("role", "pool", "do", "pool", "asks", "0.1_0.2.3", "leaves", "1", "again", "1", "size", "400"),
+                Map.of("role", "ticks", "do", "ws", "beat", "none", "ticks", "1"),
+                Map.of("role", "pinged", "do", "ws", "beat", "none", "pings", "1"),
+                Map.of("role", "talks", "do", "ws", "beat", "none", "ticks", "1", "talks", "1.2.4"),
+                Map.of("role", "steps", "do", "ws", "beat", "ping", "every", "1", "steps", "4:60"),
+                Map.of("role", "rates", "do", "ws", "beat", "ping", "rates", "60.1"),
+                Map.of("role", "syncs", "do", "syncs", "beat", "ping", "every", "1", "lasts", "3", "again", "5"),
+                Map.of("role", "late", "do", "pool", "asks", "0.1.2.5", "waits", "0.3.0.0", "leaves", "1", "again", "60", "size", "400"),
                 Map.of("role", "stranger", "do", "ws", "every", "1"))) {
             Map<String, String> whole = new java.util.HashMap<>(asked);
             whole.put("server", server);
@@ -90,6 +97,8 @@ public final class ConnRolesTest {
             said.put(asked.get("role"), log);
             ConnRole role = new ConnRole(whole, asked.get("role").equals("stranger") ? stranger : certificate, () -> System.nanoTime() / 1_000_000, log);
             roles.add(role);
+            // Its first period is a minute: only a return to the screen gives it the next.
+            if (asked.get("role").equals("rates")) role.visited();
             Thread thread = new Thread(role, asked.get("role"));
             thread.setDaemon(true);
             thread.start();
@@ -110,6 +119,15 @@ public final class ConnRolesTest {
         check(() -> said.get("idle").count("why=again") >= 2, "left idle, closed by the server, and again", said.get("idle"));
         check(() -> said.get("pool").count("why=left-idle") >= 2 && said.get("pool").count("kind=beat conn=1 ") == 2
                 && said.get("pool").count("kind=beat conn=2 ") == 3, "asked at its own times, then let go", said.get("pool"));
+        check(() -> said.get("ticks").count("kind=tick") >= 3 && said.get("ticks").count("kind=beat") == 0 && said.get("ticks").count("kind=message") == 0,
+                "the server alone speaks", said.get("ticks"));
+        check(() -> said.get("pinged").count("kind=message") >= 3 && said.get("pinged").count("kind=open") == 1, "a server's ping is answered", said.get("pinged"));
+        check(() -> said.get("talks").count("kind=talk") == 3 && said.get("talks").count("kind=tick") >= 5 && said.get("talks").count("kind=open") == 1,
+                "three messages of its own beside the server's", said.get("talks"));
+        check(() -> said.get("steps").count("kind=beat") == 4 && said.get("ping").count("kind=beat") >= 7, "four pings, then one a minute", said.get("steps"));
+        check(() -> said.get("rates").count("kind=beat") >= 4, "the period of its second time on the screen", said.get("rates"));
+        check(() -> said.get("syncs").count("why=enough") >= 2 && said.get("syncs").count("kind=open") >= 2, "a sync on a new connection each time", said.get("syncs"));
+        check(() -> said.get("late").count("kind=beat") == 4 && said.get("late").count("why=left-idle") == 1, "an answer that comes late", said.get("late"));
         check(() -> said.get("stranger").count("kind=open") == 0 && said.get("stranger").count("SSLHandshakeException") >= 1,
                 "a server with another certificate is refused", said.get("stranger"));
         long until = System.nanoTime() + 120_000_000_000L;

@@ -855,6 +855,7 @@ private fun AppDetail(entry: AppEntry, trackers: AppTrackers?, trackerInfo: Map<
         item { GroupHeader(DetailGroup.NETWORK, DetailGroup.NETWORK.name in open, toggle) }
         if (DetailGroup.NETWORK.name in open) {
             item { usage() }
+            item { PushSection(app) }
             // Datapavan Advanced: what this app sends now, and whether the user was using it (ADR 0046).
             if (BuildConfig.ADVANCED) item { NetworkNowEntry(app.packageName) }
         }

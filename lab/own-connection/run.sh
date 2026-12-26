@@ -1,15 +1,18 @@
 #!/usr/bin/env bash
-# BH7's spike of apps that keep a connection of their own (DESIGN §13.3, BH7): runs a night of forced Doze, an hour long, on
-# one device and checks it (lab/own-connection/check.py); docs/spikes/2026-12-bh7-own-connection.md says how, where, and what
-# came out.
+# BH7's lab of apps that keep a connection of their own (DESIGN §13.3, BH7): runs a night of forced Doze, an hour long, or the
+# visits, one app coming back to the screen, on one device and checks it (lab/own-connection/check.py);
+# docs/spikes/2026-12-bh7-own-connection.md says how, where, and what came out.
 #
-#   lab/own-connection/run.sh --serial SERIAL --out DIR [--port PORT] [--advanced APK] [--no-check]
+#   lab/own-connection/run.sh --serial SERIAL --out DIR [--plan night|visits] [--seed N] [--port PORT] [--advanced APK] [--basic APK] [--no-check]
 #                             [--phone --bind ADDRESS --installed --package PKG]
 #
 #   --serial     the device: an emulator (emulator-NNNN), or with --phone the lab's phone; every adb command names it
 #   --out        where the run's files go (made; an existing run there is refused)
+#   --plan       the night by default (check.py --phases)
+#   --seed       what the apps' schedules are drawn from (check.py --roles); drawn anew by default, said and kept either way
 #   --port       the port of the lab's server (lab/own-connection/server.py), which the run starts and stops; 8805 by default
 #   --advanced   Advanced's debug APK with the engine's trace; build/own-connection/advanced.apk by default (build.sh)
+#   --basic      Basic's debug APK, whose page of an app the visits read; build/own-connection/basic.apk by default (build.sh)
 #   --no-check   leaves the check to a later `lab/own-connection/check.py DIR`
 #   --phone      the device is the lab's phone, not an emulator, and then:
 #     --bind       this computer's address on the phone's network, where the server listens
@@ -18,14 +21,17 @@
 #     --package    the lab's build beside the released Advanced: org.visadahyu.datapavan.advanced.lab
 #
 # It installs Advanced's debug build and one fixture for each role of `check.py --roles`, exempts some of them from battery
-# optimisation, starts the tunnel, the connection log and the engine's trace, opens each app once and leaves it, and then
-# forces the phases of `check.py --night`: the screen off, light Doze, its window, deep Doze, its window, deep Doze again,
-# and the device awake. In each it reads Doze's state and each process's every 30 s, and wakes the app built for push once, as
-# a push would. In the night it asks nothing of Advanced: `dumpsys activity service` lifts Android's freezer for every app
-# while it runs (run 51005703202). After the night it drains the trace, exports the log, cuts the log's records every few
-# seconds for two minutes, so that a keep-alive without a byte shows its rhythm, and asks the reader what an app can tell
-# without the network. On the lab's phone it keeps the counts of the project's own apps alone, checks the call state before it drives the
-# screen, stops if a call is up or a VPN is on, and gives Doze, the battery's state and the exemptions back at its end.
+# optimisation, starts the tunnel, and once its routes are whole (some minutes after an install the tunnel is set up again for
+# them, which can cut a connection) the connection log and the engine's trace, opens each app once and leaves it, and then goes
+# through the phases of `check.py --phases`: in the night the screen off, light Doze, its window, deep Doze, its window, deep Doze
+# again, and the device awake; in the visits the screen on throughout. In each it reads Doze's state and each process's every 30 s,
+# and in the night wakes the app built for push once, as a push would. Until the last phase is over it asks nothing of Advanced:
+# `dumpsys activity service` lifts Android's freezer for every app while it runs (run 51005703202), so the engine's lab build writes
+# down by itself what its rule states. After it the run drains the trace, takes those statements, exports the log, and asks the reader
+# what an app can tell without the network. After the visits, on an emulator, it reads the screen (pages.py): "Now" of six of the apps,
+# a page of the audit in both editions, and "Now" again under "Keep nothing on this phone", as the screen came on and twelve minutes
+# later. On the lab's phone it keeps the counts of the project's own apps alone, checks the call state before it drives the screen,
+# stops if a call is up or a VPN is on, and gives Doze, the battery's state and the exemptions back at its end.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,15 +45,18 @@ ACT=$LAB.ConnFixture
 CMD=$LAB.ConnCommand
 READER=$LAB.ConnReader
 
-SERIAL="" OUT="" PORT=8805 CHECK=1 PHONE=0 BIND=127.0.0.1 INSTALLED=0
-ADVANCED_APK="$ROOT/build/own-connection/advanced.apk"
-usage() { sed -n '6,20p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
+SERIAL="" OUT="" PORT=8805 CHECK=1 PHONE=0 BIND=127.0.0.1 INSTALLED=0 PLAN=night SEED=$((RANDOM * 32768 + RANDOM))
+ADVANCED_APK="$ROOT/build/own-connection/advanced.apk" BASIC_APK="$ROOT/build/own-connection/basic.apk"
+usage() { sed -n '6,23p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//' >&2; exit 2; }
 while [ $# -gt 0 ]; do
     case $1 in
         --serial) SERIAL=$2; shift 2 ;;
         --out) OUT=$2; shift 2 ;;
+        --plan) PLAN=$2; shift 2 ;;
+        --seed) SEED=$2; shift 2 ;;
         --port) PORT=$2; shift 2 ;;
         --advanced) ADVANCED_APK=$2; shift 2 ;;
+        --basic) BASIC_APK=$2; shift 2 ;;
         --no-check) CHECK=0; shift ;;
         --phone) PHONE=1; shift ;;
         --bind) BIND=$2; shift 2 ;;
@@ -56,7 +65,7 @@ while [ $# -gt 0 ]; do
         *) usage ;;
     esac
 done
-[ -n "$SERIAL" ] && [ -n "$OUT" ] || usage
+[ -n "$SERIAL" ] && [ -n "$OUT" ] && [[ $PLAN =~ ^(night|visits)$ && $SEED =~ ^[0-9]+$ ]] || usage
 [[ $ADVANCED =~ ^org\.visadahyu\.datapavan\.advanced(\.lab)?$ ]] || { echo "--package names an Advanced build of the project's" >&2; exit 2; }
 NETWORK_SERVICE=$ADVANCED/org.visadahyu.datapavan.network.NetworkVpnService
 export ANDROID_SERIAL=$SERIAL
@@ -90,9 +99,9 @@ mkdir -p "$OUT"
 : >"$OUT/fixture-all.log"
 RUN=k$(date -u +%Y%m%d%H%M%S)
 SDK_INT=$(ad shell getprop ro.build.version.sdk | tr -d '\r')
-mapfile -t ROLES < <(python3 -I "$HERE/check.py" --roles)
-mapfile -t NIGHT < <(python3 -I "$HERE/check.py" --night)
-[ "${#ROLES[@]}" -gt 0 ] && [ "${#NIGHT[@]}" -gt 0 ] || die "check.py gave no roles or no night"
+mapfile -t ROLES < <(python3 -I "$HERE/check.py" --roles "$PLAN" "$SEED")
+mapfile -t PHASES < <(python3 -I "$HERE/check.py" --phases "$PLAN")
+[ "${#ROLES[@]}" -gt 0 ] && [ "${#PHASES[@]}" -gt 0 ] || die "check.py gave no roles or no phases"
 
 # On CI, the image is the one pinned for its version (lab/own-connection/emulator-images.tsv; scripts/emulator-image.sh pin
 # leaves its mark before the emulator starts), as scripts/emulator-shard.sh requires of the shards.
@@ -154,6 +163,8 @@ trap cleanup EXIT
 {
     echo "run $RUN"
     echo "kind $KIND"
+    echo "plan $PLAN"
+    echo "seed $SEED"
     echo "sdk $SDK_INT"
     echo "release $(ad shell getprop ro.build.version.release | tr -d '\r')"
     echo "model $(ad shell getprop ro.product.model | tr -d '\r' | tr ' ' _)"
@@ -164,9 +175,10 @@ trap cleanup EXIT
         echo "build $(ad shell getprop ro.build.display.id | tr -d '\r' | tr ' ' _)"
     fi
 } >"$OUT/run.txt"
-say "BH7's own connection spike: run $RUN, $KIND, API $SDK_INT"
+say "BH7's own connection lab: the $PLAN, run $RUN, seed $SEED, $KIND, API $SDK_INT"
+printf '%s\n' "${ROLES[@]}" >"$OUT/roles.txt"
 
-python3 -I "$HERE/server.py" --port "$PORT" --bind "$BIND" --pem "$PEM" --log "$OUT/server.jsonl" >>"$OUT/run.log" 2>&1 &
+python3 -I "$HERE/server.py" --port "$PORT" --bind "$BIND" --pem "$PEM" --log "$OUT/server.jsonl" --seed "$SEED" >>"$OUT/run.log" 2>&1 &
 SERVER_PID=$!
 sleep 1
 kill -0 "$SERVER_PID" 2>/dev/null || die "the lab's server did not start on port $PORT"
@@ -203,6 +215,10 @@ if [ "$INSTALLED" = 0 ]; then
         install_apk "$apk" || die "$apk did not install"
         echo "sha256 $(basename "$apk") $(sha256sum "$apk" | cut -d' ' -f1)" >>"$OUT/run.txt"
     done
+    if [ "$PLAN" = visits ]; then
+        [ -f "$BASIC_APK" ] || die "no Basic debug build at $BASIC_APK (lab/own-connection/build.sh)"
+        install_apk "$BASIC_APK" || die "$BASIC_APK did not install"
+    fi
 fi
 grep -q 'DEBUGGABLE' <<<"$(ad shell dumpsys package "$ADVANCED" | tr -d '\r' | grep -m1 'pkgFlags=' || true)" ||
     die "$ADVANCED is not installed as a debug build"
@@ -272,6 +288,25 @@ ad shell appops set "$ADVANCED" GET_USAGE_STATS allow
 timeout -k 5 60 adb -s "$SERIAL" shell am start -W -n "$ADVANCED/$NETWORK_SCREEN" --ez start true </dev/null >/dev/null || true
 TUNNEL=1
 within 30 tunnel_up || die "the network part's tunnel did not come up"
+# Some minutes after an install the tunnel is set up again, its routes in halves until then made whole, at a moment in which no app
+# sends, or ten minutes later at the most; a connection in which an app sends just then is cut (TunnelRoutes.kt). The run begins after
+# that. On an emulator it is asked for once Android has told of the install.
+routes() { net | sed -n 's/^routes \([a-z]*\)$/\1/p'; }
+routes_whole() { [ "$(routes)" = whole ]; }
+setups() { net | awk '/^setups kept [0-9]+ anew [0-9]+$/ { print $3 + $5 }'; }
+if ! routes_whole; then
+    if [ "$KIND" = emulator ]; then
+        install_told 60 2>>"$OUT/run.log"
+        grep -q '^routes-whole asked$' <<<"$(net routes-whole)" || die "the network part was not asked for whole routes"
+        within 30 routes_whole || die "the tunnel's routes were not made whole"
+    else
+        within 1020 routes_whole || die "the tunnel's routes were not made whole within seventeen minutes"
+    fi
+fi
+within 30 tunnel_up || die "the network part's tunnel did not come back with whole routes"
+sleep 5
+echo "routes $(routes)" >>"$OUT/run.txt"
+echo "setups-before $(setups)" >>"$OUT/run.txt"
 grep -q '^log-retention 30 set$' <<<"$(net log-retention 30)" || die "the connection log's retention could not be set"
 grep -q '^lab-trace started ' <<<"$(net lab-trace start 1048576)" || die "the engine has no trace: build Advanced by lab/own-connection/build.sh"
 say "the tunnel, the connection log and the engine's trace are on"
@@ -330,7 +365,7 @@ ad shell input keyevent KEYCODE_HOME
 echo "background $(device_s)000" >>"$OUT/run.txt"
 say "every app has its connection and is off the screen"
 
-# --- The night --------------------------------------------------------------------------------------------------------
+# --- The phases -------------------------------------------------------------------------------------------------------
 
 # A line of states.tsv: the device's time, light and deep Doze, the screen and the charger, and each of the lab's processes.
 sample() {
@@ -383,6 +418,15 @@ enter() {
             ad shell input keyevent KEYCODE_WAKEUP
             [ "$KIND" = phone ] || ad shell wm dismiss-keyguard >/dev/null 2>&1 || true
             ;;
+        away) ;;
+        away-2 | away-3)
+            idle
+            ad shell input keyevent KEYCODE_HOME
+            ;;
+        visit | moment)
+            idle
+            ad shell am start -n "$LAB.returns/$ACT" >/dev/null
+            ;;
         *) die "no phase $1 in run.sh" ;;
     esac
 }
@@ -393,7 +437,7 @@ wake_push() {
         --es server "$SERVER" --es size 2000 >/dev/null
 }
 samples=0
-for line in "${NIGHT[@]}"; do
+for line in "${PHASES[@]}"; do
     read -r phase seconds wake <<<"$line"
     enter "$phase"
     begun=$(device_s)
@@ -416,21 +460,175 @@ keep_lines
 
 # --- After it ---------------------------------------------------------------------------------------------------------
 
-# The whole night's trace: some thousands of counts, far below its room of a million.
-drain night
+# The whole run's trace: some thousands of counts, far below its room of a million.
+drain "$PLAN"
+echo "setups-after $(setups)" >>"$OUT/run.txt"
+# What the engine's own rule stated, a reading each five minutes.
+net lab-kept | grep '^kept' >"$OUT/kept-all.txt" || die "the engine wrote down nothing of its rule: build Advanced by lab/own-connection/build.sh"
+if [ "$KIND" = emulator ]; then mv "$OUT/kept-all.txt" "$OUT/kept.txt"; else
+    python3 -I "$HERE/check.py" --own-kept "$OWN_UIDS" <"$OUT/kept-all.txt" >"$OUT/kept.txt"
+    rm -f "${OUT:?}/kept-all.txt"
+fi
 # The seconds not told yet get their app's state (ADR 0046: a reading at most every 5 s, with the screen on), then the log.
 sleep 12
 export_log "$FROM" log-night.jsonl
-# The records cut every few seconds: what the engine counts of a keep-alive that carries no byte, by its time.
-kinds=$(device_s)000
-echo "kinds $kinds" >>"$OUT/run.txt"
-for _ in $(seq 1 24); do
-    net log-flush >/dev/null
-    sleep 4
-done
-export_log "$kinds" log-kinds.jsonl
 facts end
 keep_lines
+
+# --- The screen (pages.py) --------------------------------------------------------------------------------------------
+
+PAGES="$OUT/pages" DUMP=/data/local/tmp/kept-page.xml UI_SIZE="" CODE=271828
+page() { python3 -I "$HERE/pages.py" "$@"; }
+ui_dump() { # $1 the file the screen's dump goes to
+    local try
+    for try in 1 2 3 4 5; do
+        ad shell rm -f "$DUMP"
+        ad shell uiautomator dump "$DUMP" >/dev/null 2>&1 || true
+        ad shell cat "$DUMP" 2>/dev/null | tr -d '\r' >"$1"
+        ! grep -q '</hierarchy>' "$1" || return 0
+        sleep 1
+    done
+    echo "== no dump of the screen after $try tries" >>"$OUT/run.log"
+    return 1
+}
+# Half a screen, slowly, so that it does not fling past a line: what two dumps share joins them.
+ui_down() {
+    [ -n "$UI_SIZE" ] || UI_SIZE=$(ad shell wm size | tr -d '\r' | sed -n 's/.*: \([0-9]*x[0-9]*\)$/\1/p' | tail -n 1)
+    local width=${UI_SIZE%x*} height=${UI_SIZE#*x}
+    ad shell input swipe $((width / 2)) $((height * 75 / 100)) $((width / 2)) $((height * 25 / 100)) 1500
+}
+# The screen's dumps from where it stands down to the text $2, or to its end, in the folder $1.
+read_down() {
+    local n last=""
+    mkdir -p "$1"
+    for n in $(seq -w 0 40); do
+        ui_dump "$1/$n.xml" || return 1
+        [ "$last" != "$(md5sum <"$1/$n.xml")" ] || { rm -f "$1/$n.xml"; return 0; }
+        ! grep -qF "text=\"$2" "$1/$n.xml" || return 0
+        last=$(md5sum <"$1/$n.xml")
+        ui_down
+    done
+    say "$1 did not end within 40 swipes"
+    return 1
+}
+# Taps the element of the resource-id $1 on a new dump of the screen; fails where it is not there.
+tap_on() {
+    local at
+    ui_dump "$PAGES/tap.xml" || return 1
+    at=$(page --id "$PAGES/tap.xml" "$1")
+    [ -n "$at" ] || return 1
+    # shellcheck disable=SC2086 # two numbers
+    ad shell input tap $at
+    sleep 1
+}
+type_code() {
+    ad shell input text "$CODE"
+    sleep 1
+}
+# "Keep nothing on this phone" has every screen of the network part ask for the lock's code (ADR 0047): set at the first, and typed at
+# each one after it, since the lock closes as the screen is left. $CODE is the run's own, on an emulator.
+open_lock() {
+    if tap_on lock-set-code; then
+        type_code
+        tap_on lock-set-again || return 1
+        type_code
+        ad shell input keyevent KEYCODE_ESCAPE
+        tap_on lock-set-save || return 1
+    else
+        tap_on lock-code || return 1
+        type_code
+        ad shell input keyevent KEYCODE_ESCAPE
+        tap_on lock-open || return 1
+    fi
+    # The code's key is stretched for as long as this device takes; "Now" opens behind the network screen, which the lock covers too.
+    for _ in $(seq 1 15); do
+        sleep 2
+        ui_dump "$PAGES/tap.xml" || return 1
+        if ! grep -q 'resource-id="lock-' "$PAGES/tap.xml"; then sleep 5; return 0; fi
+    done
+    return 1
+}
+# "Now" for the lab's app $2 alone, in the folder $1. The screen is left first, and seen left: in run 51829321553 it was started
+# again 0.2 s after Home, before it had stopped, so the lock rightly asked for no code and the reading waited for its field. So the
+# lock is answered where it asks, and "Now" itself says that it is open; under the profile ($1 is not "now") the first field must come.
+read_now() {
+    local asked=""
+    ad shell input keyevent KEYCODE_HOME
+    sleep 3
+    ad shell am start -f 0x10008000 -n "$ADVANCED/$NETWORK_SCREEN" --ez now true --es now_package "$LAB.$2" >/dev/null
+    for _ in $(seq 1 10); do
+        sleep 2
+        ui_dump "$PAGES/tap.xml" || continue
+        if grep -qF 'resource-id="now"' "$PAGES/tap.xml"; then
+            [ "$1" = now ] || [ -n "$asked" ] || { say "\"Now\" opened under the profile and asked for no code"; keep_tap "$1-$2"; return 1; }
+            sleep 3
+            read_down "$PAGES/$1-$2" "What this view cannot see"
+            return
+        fi
+        if grep -qE 'resource-id="lock-(set-)?code"' "$PAGES/tap.xml"; then
+            asked=yes
+            open_lock || { say "the lock did not take its code"; keep_tap "$1-$2"; return 1; }
+        fi
+    done
+    say "\"Now\" did not open"
+    keep_tap "$1-$2"
+    return 1
+}
+# The screen as it stood at a failure, beside the pages.
+keep_tap() { cp "$PAGES/tap.xml" "$PAGES/failed-$1.xml" 2>/dev/null || true; }
+# The audit's page of the fixture that declares the push services' components, in the edition $2 ($1 its package), its section "Network" opened.
+read_audit() {
+    local at="" n
+    ad shell input keyevent KEYCODE_HOME
+    ad shell am start -n "$1/org.visadahyu.datapavan.MainActivity" --es screen_for_tests "app:$LAB.pushes" >/dev/null
+    for n in $(seq 1 40); do
+        sleep 3
+        ui_dump "$PAGES/tap.xml" || return 1
+        ! grep -qF "$LAB.pushes" "$PAGES/tap.xml" || break
+    done
+    for n in $(seq 1 15); do
+        at=$(page --at "$PAGES/tap.xml" Network)
+        [ -z "$at" ] || break
+        ui_down
+        ui_dump "$PAGES/tap.xml" || return 1
+    done
+    [ -n "$at" ] || { say "no section \"Network\" on the audit's page ($2)"; return 1; }
+    # shellcheck disable=SC2086 # two numbers
+    ad shell input tap $at
+    sleep 2
+    read_down "$PAGES/audit-$2" "&quot;Unrestricted battery use&quot;"
+}
+profile() { # $1 on or off, taken by the running network part
+    ad shell run-as "$ADVANCED" sh -c "'mkdir -p /data/data/$ADVANCED/no_backup && printf $1 > /data/data/$ADVANCED/no_backup/profile'"
+    grep -q 'profile-applied true' <<<"$(net profile-apply)"
+}
+read_pages() {
+    local app
+    mkdir -p "$PAGES"
+    ad shell date +%z | tr -d '\r' >"$PAGES/zone.txt"
+    for app in $(page --apps); do read_now now "$app" || say "the row of $app was not read whole"; done
+    ad shell cmd deviceidle whitelist "+$LAB.pushes" >/dev/null
+    profile_off org.visadahyu.datapavan
+    setup_done org.visadahyu.datapavan
+    read_audit org.visadahyu.datapavan basic || say "Basic's page was not read whole"
+    read_audit "$ADVANCED" advanced || say "Advanced's page was not read whole"
+    # Under "Keep nothing on this phone" the live view is cleared as the screen goes off and as it comes on.
+    profile on || { say "the profile was not applied"; return 0; }
+    ad shell input keyevent KEYCODE_SLEEP
+    sleep 5
+    ad shell input keyevent KEYCODE_WAKEUP
+    device_s >"$PAGES/screen-on.txt"
+    ad shell wm dismiss-keyguard >/dev/null 2>&1 || true
+    for app in fgs player; do read_now clear "$app" || say "the row of $app was not read whole under the profile"; done
+    app=$(($(<"$PAGES/screen-on.txt") + 720 - $(device_s)))
+    [ "$app" -le 0 ] || sleep "$app"
+    for app in fgs player; do read_now later "$app" || say "the row of $app was not read whole, twelve minutes on"; done
+    rm -f "$PAGES/tap.xml"
+}
+if [ "$KIND" = emulator ] && [ "$PLAN" = visits ]; then
+    say "the screen"
+    read_pages
+fi
 sort -u "$OUT/fixture-all.log" >"$OUT/fixture.log"
 rm -f "${OUT:?}/fixture-all.log"
 if [ "$KIND" = emulator ]; then
@@ -446,4 +644,13 @@ wait "$SERVER_PID" 2>/dev/null || true
 SERVER_PID=""
 echo "ended" >>"$OUT/run.txt"
 [ "$CHECK" = 1 ] || exit 0
-python3 -I "$HERE/check.py" "$OUT"
+code=0
+python3 -I "$HERE/check.py" "$OUT" || code=$?
+if [ -d "$PAGES" ]; then
+    pages=0
+    page "$OUT" >"$OUT/pages.txt" || pages=$?
+    tee -a "$OUT/summary.txt" <"$OUT/pages.txt"
+    # A run not whole is not judged, whatever else was found; else one fault is enough.
+    if [ "$code" = 2 ] || [ "$pages" = 2 ]; then code=2; elif [ "$pages" != 0 ]; then code=1; fi
+fi
+exit "$code"

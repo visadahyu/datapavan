@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    In English only until ADR 0030's next round translates them into the seven other languages; the words then move into
+    strings.xml. Until then the plain-language gate holds this file (scripts/check.sh), and lint's check for missing translations is
+    lifted for it alone. A release needs it gone (docs/RELEASE.md, "Strings").
+-->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:ignore="MissingTranslation">
+    <!--
+        The card "Push messages and battery" on an app's page, in its section "Network" (DESIGN section 13.3, BH7), in both editions.
+        Two facts read from the phone, no finding and no judgement (ADR 0025).
+    -->
+    <string name="push_title">Push messages and battery</string>
+    <!-- %1$s: one or more of the five names below, as a list. -->
+    <string name="push_built">Built for %1$s.</string>
+    <string name="push_google">Google\'s push service (Firebase Cloud Messaging)</string>
+    <string name="push_unified">push services that you choose (UnifiedPush)</string>
+    <string name="push_huawei">Huawei\'s push service</string>
+    <string name="push_amazon">Amazon\'s push service</string>
+    <string name="push_xiaomi">Xiaomi\'s push service</string>
+    <string name="push_none">Datapavan found no push service that it knows in this app.</string>
+    <string name="push_note">A push service keeps one connection open and hands messages to many apps. Being built for one does not show that the app uses it. The app can also keep a connection of its own.</string>
+    <string name="push_own_basic">Datapavan Basic cannot see whether it does.</string>
+    <!-- "Now": the view that network_now_open opens. -->
+    <string name="push_own_advanced">Whether it does shows in \"Now\".</string>
+    <!-- "Unrestricted battery use": as special_battery_exempt has it. -->
+    <string name="push_battery_on">\"Unrestricted battery use\" is on for this app: Android does not hold back its network while the phone sleeps, as long as the app still runs. You, the phone\'s maker or Android can have set this.</string>
+    <string name="push_battery_off">\"Unrestricted battery use\" is off for this app.</string>
+</resources>

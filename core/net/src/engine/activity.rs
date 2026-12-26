@@ -149,11 +149,27 @@ const SPANS: usize = 256;
 const INTERVALS: usize = 256;
 
 /// The first count of a second in a flow, or in an app's lookups: the second of the wall clock, and the
-/// counts before it.
+/// counts before it; and who sent the first and the last of the app's bytes in it (`logbook`'s `spoke`, for
+/// [`super::standing`]). In 32 bits the second lasts until 2106, and the mark is as small as without it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) struct Mark {
-    pub(super) second: u64,
+    second: u32,
+    pub(super) spoke: u8,
     pub(super) counts: [u64; 4],
+}
+
+impl Mark {
+    pub(super) fn new(second: u64, counts: [u64; 4]) -> Self {
+        Self {
+            second: u32::try_from(second).unwrap_or(u32::MAX),
+            spoke: 0,
+            counts,
+        }
+    }
+
+    pub(super) fn second(&self) -> u64 {
+        self.second.into()
+    }
 }
 
 /// Which seconds are placed now in no state, whatever was told: those before `before` not placed yet,
@@ -220,6 +236,10 @@ pub(super) struct Piece {
     pub(super) end: u64,
     pub(super) last: [u64; 4],
     pub(super) continues: bool,
+    /// The second its flow opened in, none for an app's lookups; and of its last segment alone, the one in which its first side
+    /// closed, if known.
+    pub(super) born: Option<u64>,
+    pub(super) closed: Option<u64>,
     /// Its seconds not placed yet.
     pub(super) marks: VecDeque<Mark>,
 }
@@ -286,21 +306,21 @@ fn settle_marks(
     (start, base, state, after): (&mut u64, &mut [u64; 4], &mut Option<Placed>, &mut u64),
     marks: &mut VecDeque<Mark>,
     (now, end): ([u64; 4], u64),
-    mut each: impl FnMut(u64, [u64; 4], Placed),
+    mut each: impl FnMut(Mark, [u64; 4], Placed),
     mut cut: impl FnMut(u64, u64, [u64; 4], Placed),
 ) -> usize {
     let mut settled = 0;
     while let Some(&mark) = marks.front() {
-        let Some(placed) = place(mark.second) else {
+        let Some(placed) = place(mark.second()) else {
             break;
         };
         let next = marks.get(1).map_or(now, |m| m.counts);
-        each(mark.second, delta(next, mark.counts), placed);
+        each(mark, delta(next, mark.counts), placed);
         match *state {
             None => *state = Some(placed),
             Some(was) if was == placed => {}
             Some(was) => {
-                let at = change(place, mark.second, placed, (*start, *after))
+                let at = change(place, mark.second(), placed, (*start, *after))
                     .saturating_mul(1000)
                     .clamp(*start, end.max(*start));
                 cut(*start, at, delta(mark.counts, *base), was);
@@ -309,7 +329,7 @@ fn settle_marks(
                 *state = Some(placed);
             }
         }
-        *after = mark.second.saturating_add(1);
+        *after = mark.second().saturating_add(1);
         marks.pop_front();
         settled += 1;
     }
@@ -596,6 +616,31 @@ impl Activity {
         self.screen = told.screen;
         self.known = Some(told.known);
         self.timeline.tell(told);
+        self.counts.standing.tell(told);
+    }
+
+    /// Counts a flow's, or an app's lookups', seconds placed now, in the live view.
+    fn count(
+        &mut self,
+        uid: Option<u32>,
+        seconds: &[(Mark, [u64; 4], Placed)],
+        seen: Seen<'_>,
+        born: Option<u64>,
+    ) {
+        for &(mark, bytes, placed) in seconds {
+            if placed == Placed::Unknown(Unknown::Late) {
+                self.late += 1;
+            }
+            self.counts
+                .count_mark(uid, (mark, born), bytes, placed, seen);
+        }
+    }
+
+    /// Tells the lists of connections kept open what was counted since the last time, in the order of time
+    /// ([`super::standing`]): once every second a reading told is counted. `now` is the wall clock and the time since the
+    /// phone started, `None` where the seconds were placed by force, by the clock of before.
+    fn stand(&mut self, now: Option<(u64, Duration)>) {
+        self.counts.stand(now);
     }
 
     /// Where the second `second` of the app `uid` falls now: placed by what was told, by `force`, or not
@@ -624,7 +669,7 @@ impl Activity {
     /// marks it settled.
     pub(super) fn settle_open(
         &mut self,
-        (uid, seen): (Option<u32>, Seen<'_>),
+        (uid, seen, born): (Option<u32>, Seen<'_>, Option<u64>),
         open: (&mut u64, &mut [u64; 4], &mut Option<Placed>, &mut u64),
         (marks, now, running): (&mut VecDeque<Mark>, [u64; 4], u64),
         force: Option<Force>,
@@ -643,16 +688,11 @@ impl Activity {
                 open,
                 marks,
                 (now, u64::MAX),
-                |second, bytes, placed| seconds.push((second, bytes, placed)),
+                |mark, bytes, placed| seconds.push((mark, bytes, placed)),
                 cut,
             )
         };
-        for (second, bytes, placed) in seconds {
-            if placed == Placed::Unknown(Unknown::Late) {
-                self.late += 1;
-            }
-            self.counts.count(uid, second, bytes, placed, seen);
-        }
+        self.count(uid, &seconds, seen, born);
         settled
     }
 
@@ -685,6 +725,7 @@ impl Activity {
         records: &mut Vec<Record>,
     ) -> (bool, usize) {
         let uid = piece.uid;
+        let (born, closed) = (piece.born, piece.closed);
         let mut parts = Vec::new();
         let mut seconds = Vec::new();
         let settled = {
@@ -704,19 +745,14 @@ impl Activity {
                 (start, base, state, after),
                 marks,
                 (*last, *end),
-                |second, bytes, placed| seconds.push((second, bytes, placed)),
+                |mark, bytes, placed| seconds.push((mark, bytes, placed)),
                 |from, to, bytes, placed| parts.push((from, to, bytes, placed)),
             )
         };
         // A segment held gives back its marks' room as a live flow does (review b1, engine, nit 5).
         give_back(&mut piece.marks);
         let seen = Seen::of(&piece.of);
-        for (second, bytes, placed) in seconds {
-            if placed == Placed::Unknown(Unknown::Late) {
-                self.late += 1;
-            }
-            self.counts.count(uid, second, bytes, placed, seen);
-        }
+        self.count(uid, &seconds, seen, born);
         // The parts before a change of state, each written with the flow as it was cut.
         for (from, to, bytes, placed) in parts {
             records.push(piece.record((from, to), bytes, true, placed));
@@ -735,6 +771,13 @@ impl Activity {
         let state = piece.state.unwrap_or(at_end);
         if state == Placed::Unknown(Unknown::Late) {
             self.late += 1;
+        }
+        // Its last segment: every second of it was counted, and the flow's end follows them.
+        if let Of::Flow { flow, .. } = &piece.of
+            && !piece.continues
+        {
+            self.counts
+                .closes(uid, flow, closed.unwrap_or(piece.end / 1000));
         }
         let bytes = delta(piece.last, piece.base);
         let cut = match at_end {
@@ -797,7 +840,7 @@ impl Activity {
         let held = self
             .held
             .iter()
-            .map(|piece| piece.marks.front().map_or(piece.instant(), |m| m.second))
+            .map(|piece| piece.marks.front().map_or(piece.instant(), Mark::second))
             .min();
         // The seconds of the window before the oldest second still waiting, or before the end of what
         // was told, stay for the cuts ([`change`]).
@@ -813,6 +856,11 @@ impl Activity {
 }
 
 impl Shared {
+    /// The wall clock, in milliseconds since 1970, and the time since the phone started, its sleep included.
+    fn now(&self) -> (u64, Duration) {
+        (self.clock.wall_ms(), self.clock.since_boot())
+    }
+
     /// A flow, or an app's lookups, of the app `uid` noted a new second, `second`, whose seconds held
     /// now number `held`: counted with all marks and the app's. Past the flow's window, the app's seconds
     /// before the window are placed as told too late; past its share, only as many of its own oldest as
@@ -849,13 +897,13 @@ impl Shared {
             let lookups = lock(&self.lookups);
             let activity = lock(&self.activity);
             for live in live.values().filter(|live| live.flow.uid == uid) {
-                seconds.extend(lock(&live.bytes.marks).iter().map(|mark| mark.second));
+                seconds.extend(lock(&live.bytes.marks).iter().map(Mark::second));
             }
             if let Some(entry) = lookups.get(&uid) {
-                seconds.extend(entry.marks.iter().map(|mark| mark.second));
+                seconds.extend(entry.marks.iter().map(Mark::second));
             }
             for piece in activity.held.iter().filter(|piece| piece.uid == uid) {
-                seconds.extend(piece.marks.iter().map(|mark| mark.second));
+                seconds.extend(piece.marks.iter().map(Mark::second));
             }
         }
         let Some(nth) = n.min(seconds.len()).checked_sub(1) else {
@@ -900,6 +948,10 @@ impl Shared {
     pub(super) fn tell(&self, told: &Told) {
         lock(&self.activity).tell(told);
         self.settle(None);
+        #[cfg(feature = "lab-trace")]
+        if let Some(lines) = lock(&self.activity).counts.lab_kept() {
+            super::labtrace::keeps(&lines);
+        }
         // A reading comes every 5 s with the screen on and every minute with it off, whether "Now" is drawn or
         // not: what passed its window leaves memory then too (audit-A 8).
         self.sweep_first_hops();
@@ -988,6 +1040,7 @@ impl Shared {
             activity.settle_held(force, &mut records, &mut settled);
             for live in live.values_mut() {
                 let mut marks = lock(&live.bytes.marks);
+                live.bytes.spoken(&mut marks);
                 if !marks.is_empty() {
                     let now = live.bytes.now();
                     let flow = &live.flow;
@@ -995,6 +1048,7 @@ impl Shared {
                         (
                             flow.uid,
                             Seen::live(flow, live.hidden, live.direct, live.tied),
+                            Some(live.born),
                         ),
                         (
                             &mut live.start,
@@ -1018,7 +1072,10 @@ impl Shared {
                 }
                 give_back(&mut marks);
                 if let Some(mark) = marks.front() {
-                    oldest = Some(oldest.map_or(mark.second, |o| o.min(mark.second)));
+                    oldest = Some(oldest.map_or(mark.second(), |o| o.min(mark.second())));
+                } else if let Some(closed) = live.bytes.closed() {
+                    // Its first side closed: told once every second of before was counted.
+                    activity.counts.closes(live.flow.uid, &live.flow, closed);
                 }
             }
             for (&uid, entry) in lookups.iter_mut() {
@@ -1032,7 +1089,7 @@ impl Shared {
                     ..
                 } = entry;
                 *settled.entry(uid).or_default() += activity.settle_open(
-                    (uid, Seen::Lookups),
+                    (uid, Seen::Lookups, None),
                     (start, base, state, after),
                     (marks, counts, running),
                     force,
@@ -1042,9 +1099,10 @@ impl Shared {
                 );
                 give_back(&mut entry.marks);
                 if let Some(mark) = entry.marks.front() {
-                    oldest = Some(oldest.map_or(mark.second, |o| o.min(mark.second)));
+                    oldest = Some(oldest.map_or(mark.second(), |o| o.min(mark.second())));
                 }
             }
+            activity.stand(force.is_none().then(|| self.now()));
             activity.forget_told_before(oldest);
             self.count_late(&mut activity);
             written = !records.is_empty();
@@ -1218,6 +1276,7 @@ pub(super) mod tests {
                     state,
                 })
                 .collect(),
+            services: Vec::new(),
         }
     }
 
@@ -1970,7 +2029,7 @@ pub(super) mod tests {
         assert_eq!(
             marks
                 .iter()
-                .map(|m| (m.second, m.counts[0]))
+                .map(|m| (m.second(), m.counts[0]))
                 .collect::<Vec<_>>(),
             vec![(T / 1000 + 1, 10)]
         );
@@ -2123,7 +2182,7 @@ pub(super) mod tests {
         for flow in &bytes {
             let marks = lock(&flow.marks);
             assert!(
-                marks.back().is_some_and(|m| m.second == T / 1000 + 99),
+                marks.back().is_some_and(|m| m.second() == T / 1000 + 99),
                 "the newest stay"
             );
         }
@@ -2927,10 +2986,7 @@ pub(super) mod tests {
         let marks = |seconds: &[(u64, u64)]| -> VecDeque<Mark> {
             seconds
                 .iter()
-                .map(|&(second, up)| Mark {
-                    second,
-                    counts: [up, 0, 0, 0],
-                })
+                .map(|&(second, up)| Mark::new(second, [up, 0, 0, 0]))
                 .collect()
         };
         let states = [IN_USE, IN_USE, BACKGROUND, NOTIFICATION];
@@ -2943,7 +2999,7 @@ pub(super) mod tests {
             (&mut start, &mut base, &mut state, &mut after),
             &mut held,
             ([40, 0, 0, 0], 13_500),
-            |second, bytes, placed| each.push((second, bytes[0], placed)),
+            |mark, bytes, placed| each.push((mark.second(), bytes[0], placed)),
             |from, to, bytes, placed| parts.push((from, to, bytes[0], placed)),
         );
         assert_eq!(settled, 4);

@@ -14,6 +14,9 @@
   that day (the same bullet, on Android's history, and the next one, on when an app is named).
 - Amended by the maintainer on 2026-12-23: decision 2 (a), what the line says where no app sent; on 2026-12-24, from that
   change's review, when it says nothing.
+- Amended on 2026-12-25 with DESIGN §13.3's BH7: decision 2 (d), a connection that an app kept open while it was not in use,
+  and decision 5, what of such connections is missed. Where it is kept, what is kept of a night, and that the server's part
+  is told without a number: by the maintainer on 2026-12-23.
 - See also: [ADR 0053](0053-tracker-blocking.md), decision 1 (e), Proposed, not accepted: it would change decision 4's
   "Trackers are named only from the εxodus network signatures" so that εxodus names the tracker, and its hosts come
   from εxodus's signature or from Datapavan's graded table with a primary source; decision 2 (d)'s same-company rule
@@ -209,6 +212,11 @@ and go as the panel closes ([VPN.md](../VPN.md), "Onboarding, the checklist and 
 - per app and state, its bytes sent by kind of destination, and a steady upload stated by its rhythm and size only
   ([ADR 0061](0061-traffic-shapes-and-the-destination-split.md), decisions 2 and 3); and the sensor log's sessions with
   their candidates ([ADR 0060](0060-sensor-log-and-the-usb-grant.md));
+- that the app kept a connection open while it was not in use, under its destination: how long, until when, its rhythm or that
+  the server began some of it, and its bytes, by the engine's rule
+  ([the record](../spikes/2026-12-bh7-own-connection.md)); that the user was not using the app is said only where its
+  notification could not show and it ran no foreground service; no notice, no count of such apps and no place in the rows'
+  order follows from it; and, once the screen came on, what of it ended while the screen was off, until it next goes off;
 - a tap on an app opens its history: W5's "who did this app talk to?" as a timeline from the log, with the state of
   each segment, for the days the user chose to keep.
 
@@ -424,6 +432,10 @@ A short section "What this view cannot see" sits at the end of "Now", in plain w
   app shows as any other use (ADR 0060, amended 2026-12-21).
 - **An upload's rhythm and size do not say what it carries;** a tracker reached under a name Datapavan cannot read, or
   through the app's own servers, counts as another destination (ADR 0061).
+- **A connection kept open is stated by a rule that misses some.** It takes ten unbroken minutes and small exchanges at a
+  steady rhythm, or some that the server began. Data every few seconds, larger pieces, uneven times of the app's own, and
+  QUIC are not told, and an app can easily stay out. The time counts from the VPN's start, the app's last use, or data that
+  passed again after a longer pause, so it can be shorter than the whole.
 - **Some apps cannot be told apart.** Apps that share one UID count together (ADR 0022). Keyboards, live
   wallpapers and other services that the system binds have no activity of their own: a keyboard is counted "in use"
   while the screen is on, since it may be shown, and "in the background" while the screen is off (ADR 0025's

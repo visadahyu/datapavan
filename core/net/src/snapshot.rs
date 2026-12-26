@@ -1,8 +1,8 @@
 //! What the live view "Now" draws (ADR 0046, decision 2 (d)), as the engine hands it to the network part's Kotlin
 //! side once a second while the view is open: each app's bytes by its state in each window, and the
-//! destinations it reached, from memory only. Version 5, little-endian:
+//! destinations it reached, from memory only. Version 8, little-endian:
 //!
-//! - version (5), when it was taken (milliseconds since 1970, UTC), what the latest reading of the
+//! - version (8), when it was taken (milliseconds since 1970, UTC), what the latest reading of the
 //!   states knew (0 none came yet, 1 the states, 2 nothing: the network part has no usage access, 3 nothing: Android
 //!   gave no events, as before the first unlock after a restart), the end of what was told, the screen
 //!   (0 off, 1 on, 2 not known), when it last came on (0 not known), the window "while the screen was
@@ -23,9 +23,19 @@
 //!   organisation behind its network, each a length byte and UTF-8, and its bytes up and down for each
 //!   window: 6 numbers; then its route, as the log writes it: a byte (0 directly, 1 through the tool, 2
 //!   through a `WireGuard` tunnel, 3 through the network's own proxy) and the tunnel's number (u32, 0 for none); then its proxy, as the log writes it
-//!   (`log::push_proxy`, a byte 0 for none);
+//!   (`log::push_proxy`, a byte 0 for none); then a byte, 1 where the app kept a connection to it open while it was not in
+//!   use, and what is said of that ([`Kept`]), else 0;
 //! - after each app's destinations, the `WireGuard` tunnel it went through with its destinations left out
-//!   ("Log where these apps connect" off), in a window: its number (u32), 0 for none.
+//!   ("Log where these apps connect" off), in a window: its number (u32), 0 for none; then a count (u8) of what is said of
+//!   connections it kept open with their destinations left out, each a route as above and a [`Kept`];
+//! - after the apps, a count (u16) of what is said of connections kept open to places that no window reaches any more, that
+//!   ended while the screen was off: the app's UID, the route, the destination's name or address (a length byte and UTF-8,
+//!   empty where it was left out), and a [`Kept`];
+//! - a [`Kept`]: flags (bit 0: it had a rhythm, else the server began some of its exchanges; bit 1: the rhythm is the
+//!   server's; bit 2: the app's notification could show in that time; bit 3: the app sent something in it; bit 4: it ran a
+//!   foreground service in it, and may not show notifications), from when and until when, in milliseconds since 1970, the
+//!   seconds in which a connection was open, how many connections, the rhythm in seconds (u32 each, 0 for none), and the bytes
+//!   sent and received.
 //!
 //! The windows of 10 minutes and an hour are whole minutes: the current one and the 9, or the 59, before
 //! it, so that they reach back at least 9 and 59 minutes and never more than 10 and 60. The window while
@@ -37,17 +47,17 @@
 //! each destination's proxy; version 5 (the proxy record's unit A, ADR 0052 decision 9) the flag of a first hop
 //! shown here only; version 6 (the proxy record's unit B) the proxy block of the log's version 7, with its local flag
 //! (its unsure flag is the log's alone: "Now" shows a flow as it is); version 7 (the proxy record's unit S2) the route 3,
-//! through the network's own proxy, in the same shape. Both sides ship in one build, so the Kotlin side reads version 7
-//! only.
+//! through the network's own proxy, in the same shape; version 8 (DESIGN §13.3, BH7) the connections kept open while their app
+//! was not in use. Both sides ship in one build, so the Kotlin side reads version 8 only.
 
-use crate::engine::{Flow, Network};
+use crate::engine::{Flow, Network, Via};
 use crate::log::{
     dns_code, ech_code, named_by_code, push_address, push_network, push_proxy, push_text, push_via,
 };
 use crate::states::{Known, Placed, Screen};
 
 /// The version of the snapshot.
-pub const VERSION: u8 = 7;
+pub const VERSION: u8 = 8;
 
 /// Bytes up and down.
 pub type Ways = [u64; 2];
@@ -81,6 +91,49 @@ pub struct Snapshot {
     pub off: Option<(u64, Option<u64>)>,
     /// The apps with bytes in a window, by UID.
     pub apps: Vec<AppNow>,
+    /// What apps kept open to places that no window reaches any more, ended while the screen was off.
+    pub kept_off: Vec<KeptOff>,
+}
+
+/// What is said of an app that kept a connection open while it was not in use (`engine::standing`; DESIGN §13.3, BH7). How many
+/// of the exchanges the server began is not in it: on a messenger that is close to the number of messages that came in (the
+/// maintainer, 2026-12-23).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Kept {
+    /// From when, in milliseconds since 1970.
+    pub begun: u64,
+    /// Until when: the last exchange.
+    pub until: u64,
+    /// The seconds in which a connection was open in it.
+    pub seconds: u32,
+    /// How many connections, one after another or side by side.
+    pub lines: u32,
+    /// The time between two beats in seconds, and whether they are the server's; none where the server began some of the
+    /// exchanges, at uneven times.
+    pub rhythm: Option<(u32, bool)>,
+    /// The bytes that the app sent on these connections in that time.
+    pub sent: u64,
+    /// The bytes that it received on them.
+    pub received: u64,
+    /// Whether the app's notification could show at any time of it.
+    pub noted: bool,
+    /// Whether the app sent anything in it.
+    pub answered: bool,
+    /// Whether the app ran a foreground service in it while it may not show notifications.
+    pub served: bool,
+}
+
+/// What an app kept open, and is told once its place is gone.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct KeptOff {
+    /// The app's UID.
+    pub uid: u32,
+    /// The route of the connection.
+    pub via: Via,
+    /// The destination's name, or its address; none where it was left out.
+    pub to: Option<String>,
+    /// What is said of it.
+    pub kept: Kept,
 }
 
 /// An app in the live view.
@@ -105,6 +158,8 @@ pub struct AppNow {
     pub bytes: [[Ways; COLUMNS]; WINDOWS],
     /// The destinations it reached in a window.
     pub places: Vec<PlaceNow>,
+    /// What it kept open with the destination left out, by the route: the longest of each.
+    pub alone: Vec<(Via, Kept)>,
 }
 
 /// A destination in the live view.
@@ -120,6 +175,8 @@ pub struct PlaceNow {
     /// Whether it is an app's own proxy's first hop that "Now" shows only for its window, its app's first hops not
     /// being logged (ADR 0052, R2): the engine decides it, so that the screens say so without the rule.
     pub shown_only: bool,
+    /// What is said of a connection to it that the app kept open.
+    pub kept: Option<Kept>,
 }
 
 /// The snapshot in its stored form.
@@ -184,10 +241,44 @@ pub fn encode(snapshot: &Snapshot) -> Vec<u8> {
             }
             push_via(&mut out, flow.via);
             push_proxy(&mut out, flow.proxy.as_deref());
+            out.push(u8::from(place.kept.is_some()));
+            if let Some(kept) = &place.kept {
+                push_kept(&mut out, kept);
+            }
         }
         out.extend_from_slice(&app.through_tunnel.unwrap_or(0).to_le_bytes());
+        let alone = app.alone.len().min(usize::from(u8::MAX));
+        out.push(u8::try_from(alone).unwrap_or(u8::MAX));
+        for (via, kept) in &app.alone[..alone] {
+            push_via(&mut out, *via);
+            push_kept(&mut out, kept);
+        }
+    }
+    let off = snapshot.kept_off.len().min(usize::from(u16::MAX));
+    out.extend_from_slice(&u16::try_from(off).unwrap_or(u16::MAX).to_le_bytes());
+    for one in &snapshot.kept_off[..off] {
+        out.extend_from_slice(&one.uid.to_le_bytes());
+        push_via(&mut out, one.via);
+        push_text(&mut out, one.to.as_deref());
+        push_kept(&mut out, &one.kept);
     }
     out
+}
+
+fn push_kept(out: &mut Vec<u8>, kept: &Kept) {
+    let (rhythm, servers) = kept.rhythm.unwrap_or((0, false));
+    out.push(
+        u8::from(kept.rhythm.is_some())
+            | u8::from(servers) << 1
+            | u8::from(kept.noted) << 2
+            | u8::from(kept.answered) << 3
+            | u8::from(kept.served) << 4,
+    );
+    push_ways(out, [kept.begun, kept.until]);
+    for number in [kept.seconds, kept.lines, rhythm] {
+        out.extend_from_slice(&number.to_le_bytes());
+    }
+    push_ways(out, [kept.sent, kept.received]);
 }
 
 fn push_ways(out: &mut Vec<u8>, ways: Ways) {
@@ -233,6 +324,22 @@ mod tests {
             )),
             bytes: [[1, 2], [3, 4], [5, 6]],
             shown_only: false,
+            kept: None,
+        }
+    }
+
+    fn kept() -> Kept {
+        Kept {
+            begun: 1_000,
+            until: 700_000,
+            seconds: 690,
+            lines: 2,
+            rhythm: Some((30, true)),
+            sent: 11,
+            received: 12,
+            noted: true,
+            answered: false,
+            served: true,
         }
     }
 
@@ -258,7 +365,9 @@ mod tests {
                 servers_hidden: false,
                 bytes,
                 places: vec![place()],
+                alone: Vec::new(),
             }],
+            kept_off: Vec::new(),
         };
         let out = encode(&snapshot);
         let mut expected = vec![VERSION];
@@ -295,10 +404,13 @@ mod tests {
         for value in [1u64, 2, 3, 4, 5, 6] {
             expected.extend_from_slice(&value.to_le_bytes());
         }
-        // Version 3: the destination's route, directly; version 4: its proxy, none; and the app's tunnel, none.
+        // Version 3: the destination's route, directly; version 4: its proxy, none; version 8: nothing kept open; then the
+        // app's tunnel, none, and nothing kept open with its destination left out; and nothing that ended before.
         expected.extend_from_slice(&[0, 0, 0, 0, 0]);
         expected.push(0);
+        expected.push(0);
         expected.extend_from_slice(&0u32.to_le_bytes());
+        expected.extend_from_slice(&[0, 0, 0]);
         assert_eq!(out, expected);
         // Version 5: a first hop shown here only sets the destination's flags' bit 1, beside bit 0, came in.
         let flags = 1 + 8 + 1 + 8 + 1 + 3 * 8 + 4 + 4 + 1 + 1 + 80 * 8 + 2 + 4;
@@ -320,13 +432,175 @@ mod tests {
         assert_eq!(out.len(), expected.len());
         // Version 7 (the proxy record's unit S2): a destination through the network's own proxy has the route 3, in
         // the same place, before its proxy's byte and the app's tunnel; the layout is the same.
-        let route = expected.len() - 4 - 1 - 5;
+        let route = expected.len() - 3 - 4 - 1 - 1 - 5;
         assert_eq!(out[route..route + 5], [0, 0, 0, 0, 0]);
         let mut proxied = tool;
         proxied.apps[0].places[0].flow.via = crate::engine::Via::NetworkProxy;
         let out = encode(&proxied);
         assert_eq!(out[route..route + 5], [3, 0, 0, 0, 0]);
-        assert_eq!((out[0], out.len()), (7, expected.len()));
+        assert_eq!((out[0], out.len()), (8, expected.len()));
+    }
+
+    /// Version 8 (BH7): what is said of a connection kept open, at each of its three places, field by field.
+    #[test]
+    fn a_connection_kept_open_is_laid_out_field_by_field() {
+        let app = |place: PlaceNow, alone| AppNow {
+            uid: Some(10_123),
+            now: None,
+            tool: false,
+            through_tool: false,
+            through_tunnel: None,
+            servers_hidden: false,
+            bytes: [[[0; 2]; COLUMNS]; WINDOWS],
+            places: vec![place],
+            alone,
+        };
+        let snapshot = |place, alone, kept_off| Snapshot {
+            taken: 1,
+            known: None,
+            told_until: 0,
+            screen: Screen::Off,
+            session: None,
+            off: None,
+            apps: vec![app(place, alone)],
+            kept_off,
+        };
+        let block = |flags: u8, rhythm: u32| {
+            let mut block = vec![flags];
+            for time in [1_000u64, 700_000] {
+                block.extend_from_slice(&time.to_le_bytes());
+            }
+            for number in [690u32, 2, rhythm] {
+                block.extend_from_slice(&number.to_le_bytes());
+            }
+            for bytes in [11u64, 12] {
+                block.extend_from_slice(&bytes.to_le_bytes());
+            }
+            block
+        };
+        let none = encode(&snapshot(place(), Vec::new(), Vec::new()));
+        let (before, after) = none.split_at(none.len() - 8);
+        assert_eq!(
+            after, [0; 8],
+            "the place's, the tunnel, the app's, the ended"
+        );
+        let told = PlaceNow {
+            kept: Some(kept()),
+            ..place()
+        };
+        let uneven = Kept {
+            rhythm: None,
+            noted: false,
+            answered: true,
+            served: false,
+            ..kept()
+        };
+        let ended = |via, to: Option<&str>| KeptOff {
+            uid: 10_124,
+            via,
+            to: to.map(Into::into),
+            kept: uneven,
+        };
+        let out = encode(&snapshot(
+            told,
+            vec![(Via::Tunnel(3), uneven)],
+            vec![
+                ended(Via::Direct, Some("a.example")),
+                ended(Via::Tool, None),
+            ],
+        ));
+        let mut expected = before.to_vec();
+        expected.push(1);
+        expected.extend_from_slice(&block(0b1_0111, 30));
+        expected.extend_from_slice(&[0, 0, 0, 0]);
+        expected.extend_from_slice(&[1, 2, 3, 0, 0, 0]);
+        expected.extend_from_slice(&block(0b0_1000, 0));
+        expected.extend_from_slice(&[2, 0]);
+        for (via, to) in [(0, "a.example"), (1, "")] {
+            expected.extend_from_slice(&10_124u32.to_le_bytes());
+            expected.extend_from_slice(&[via, 0, 0, 0, 0]);
+            expected.push(u8::try_from(to.len()).unwrap_or(0));
+            expected.extend_from_slice(to.as_bytes());
+            expected.extend_from_slice(&block(0b0_1000, 0));
+        }
+        assert_eq!(out, expected);
+        // An app's rhythm, not the server's.
+        let apps = Kept {
+            rhythm: Some((30, false)),
+            ..uneven
+        };
+        let mut out = Vec::new();
+        push_kept(&mut out, &apps);
+        assert_eq!(out, block(0b0_1001, 30));
+    }
+
+    /// Where the network part's Kotlin side reads a snapshot with connections kept open.
+    const FIXTURE: &str = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../android/network/src/test/resources/org/visadahyu/datapavan/network/activity/snapshot-kept.hex"
+    );
+
+    /// The fixture the Kotlin side reads is what [`encode`] writes, byte for byte, of what the test above lays out.
+    #[test]
+    fn the_kotlin_sides_kept_fixture_is_what_the_engine_writes() -> std::io::Result<()> {
+        let uneven = Kept {
+            rhythm: None,
+            noted: false,
+            answered: true,
+            served: false,
+            ..kept()
+        };
+        let ended = |via, to: Option<&str>| KeptOff {
+            uid: 10_124,
+            via,
+            to: to.map(Into::into),
+            kept: uneven,
+        };
+        let snapshot = Snapshot {
+            taken: 1_000_000,
+            known: Some(Known::States),
+            told_until: 999_000,
+            screen: Screen::On(Some(900_000)),
+            session: Some(900_000),
+            off: Some((1_000, Some(900_000))),
+            apps: vec![AppNow {
+                uid: Some(10_123),
+                now: Some(Placed::Known(State::Background)),
+                tool: false,
+                through_tool: false,
+                through_tunnel: Some(3),
+                servers_hidden: false,
+                bytes: [[[0; 2]; COLUMNS]; WINDOWS],
+                places: vec![PlaceNow {
+                    kept: Some(kept()),
+                    ..place()
+                }],
+                alone: vec![(Via::Tunnel(3), uneven)],
+            }],
+            kept_off: vec![
+                ended(Via::Direct, Some("a.example")),
+                ended(Via::Tool, None),
+            ],
+        };
+        let mut text = String::from(
+            "# The network part's live view with connections kept open: a snapshot as the engine writes it\n\
+             # (core/net/src/snapshot.rs, version 8), in hex. Written by its test\n\
+             # the_kotlin_sides_kept_fixture_is_what_the_engine_writes, which fails when the engine writes otherwise;\n\
+             # run it with DATAPAVAN_WRITE_FIXTURE=1 to write it anew. Read by SnapshotTest. Not edited by hand.\n",
+        );
+        for line in encode(&snapshot).chunks(48) {
+            text.extend(line.iter().map(|b| format!("{b:02x}")));
+            text.push('\n');
+        }
+        if std::env::var_os("DATAPAVAN_WRITE_FIXTURE").is_some() {
+            std::fs::write(FIXTURE, &text)?;
+        }
+        assert!(
+            std::fs::read_to_string(FIXTURE)? == text,
+            "{FIXTURE} is not what the engine writes: run this test with DATAPAVAN_WRITE_FIXTURE=1, then the Kotlin side's \
+             SnapshotTest"
+        );
+        Ok(())
     }
 
     /// An app with no UID, a state not told yet, the tool, nothing known, the screen off: each in its
@@ -350,6 +624,7 @@ mod tests {
                     servers_hidden: false,
                     bytes: [[[0; 2]; COLUMNS]; WINDOWS],
                     places: Vec::new(),
+                    alone: Vec::new(),
                 },
                 AppNow {
                     uid: Some(10_200),
@@ -360,8 +635,10 @@ mod tests {
                     servers_hidden: true,
                     bytes: [[[0; 2]; COLUMNS]; WINDOWS],
                     places: Vec::new(),
+                    alone: Vec::new(),
                 },
             ],
+            kept_off: Vec::new(),
         };
         let out = encode(&snapshot);
         assert_eq!(
@@ -376,15 +653,15 @@ mod tests {
         );
         assert_eq!(&out[27..35], &700u64.to_le_bytes()[..]);
         let first = 1 + 8 + 1 + 8 + 1 + 8 + 8 + 8 + 4;
-        // An app of no destinations ends with its tunnel's number, none (version 3).
-        let app = 4 + 1 + 1 + 80 * 8 + 2 + 4;
+        // An app of no destinations ends with its tunnel's number, none (version 3), and nothing kept open (version 8).
+        let app = 4 + 1 + 1 + 80 * 8 + 2 + 4 + 1;
         assert_eq!(out[first..first + 6], [0xff, 0xff, 0xff, 0xff, 0x40, 0]);
         assert_eq!(
             out[first + app + 4..first + app + 6],
             [4, 0b101],
             "not placed yet; the tool, its servers left out"
         );
-        assert_eq!(out.len(), first + 2 * app);
+        assert_eq!(out.len(), first + 2 * app + 2);
         // No window while the screen was off: both times 0.
         let none = encode(&Snapshot {
             off: None,

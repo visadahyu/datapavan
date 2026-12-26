@@ -103,6 +103,8 @@ class LabCommandsTest {
         assertEquals(LabCommand.Force(listOf("firebaseinstallations.googleapis.com", "graph.facebook.com")), parse("blocking-force firebaseinstallations.googleapis.com graph.facebook.com"))
         assertEquals(LabCommand.ForceClear, parse("blocking-force-clear"))
         assertEquals(LabCommand.State, parse("lab-state"))
+        assertEquals(LabCommand.Kept, parse("lab-kept"))
+        assertEquals(LabCommand.Usage("lab-usage lab-kept (no arguments)"), parse("lab-kept now"))
         assertEquals("lab-usage blocking-force HOST...", usage("blocking-force"))
         assertEquals("lab-usage blocking-force-clear (no arguments)", usage("blocking-force-clear now"))
         assertEquals("lab-usage lab-state (no arguments)", usage("lab-state trace"))

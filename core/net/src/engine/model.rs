@@ -172,6 +172,7 @@ impl Truth {
             screen,
             screen_off,
             intervals,
+            services: Vec::new(),
         }
     }
 }

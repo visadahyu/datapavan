@@ -4,7 +4,11 @@ DESIGN §13.3's BH7 asks, before an app's page and "Now" state that an app kept 
 background, for a spike: through a forced Doze night, is a lab app that keeps a WebSocket open stated, with its rhythm, and
 is one that relies on the system's push service never stated?
 
-**Status: done on the emulators. Three runs on 2026-12-22, each on Android 10, 12, 15 and 16, one emulator a version; the rule
+**The product's rule is another since its audit** ("The rule as corrected after its audit", below), and its first run passed on all four
+versions ("The runs that will judge it"). What the product says on the screen is under "On the screen". What follows up to there is the
+spike as it was.
+
+**Status of the spike: done on the emulators. Three runs on 2026-12-22, each on Android 10, 12, 15 and 16, one emulator a version; the rule
 was corrected on the first two, and the third, which it had not seen, passed on all four.** A review then found four faults
 that no night held, by made-up data; they are corrected, and what the rule says of the twelve nights changed in one statement of
 62 ("What the review found"). **The corrected parts have met no night yet:** they are conditions
@@ -205,10 +209,9 @@ lab/own-connection/fixture/build.sh --lab-phone
 # From the maintainer's own terminal, one at a time (the lane guard reads each path): the lab's build, then each fixture.
 adb -s SERIAL install -r android/app/build-advanced/outputs/apk/debug/app-debug.apk
 adb -s SERIAL install -r build/connection-fixture-lab-phone/connection-fixture-lab-phone-fgs.apk
-#   ... and so for fgsx, none, nonex, svcx, irregular, stack, pollk, push, poll, download, stream, idle, pool, pushes
-#   and reader.
-# The run; ADDRESS is this computer's on the phone's Wi-Fi.
-lab/own-connection/run.sh --phone --installed --serial SERIAL --bind ADDRESS \
+#   ... and so for each other name that `lab/own-connection/check.py --roles all 0` lists, pushes and reader.
+# The run; ADDRESS is this computer's on the phone's Wi-Fi. `--plan visits` for the other one.
+lab/own-connection/run.sh --phone --installed --serial SERIAL --bind ADDRESS --plan night \
     --package org.visadahyu.datapavan.advanced.lab --out build/connection-log/a40
 ```
 
@@ -454,6 +457,163 @@ emulator run before the statement ships:
 | A client at uneven times for more than ten minutes on one connection, whose server answers late, twice and more | stated at no reading |
 
 The log's record can miss a short visit to the screen between two bytes, so the first needs the tracker's state, as above.
+
+## The rule as corrected after its audit (2026-12-23)
+
+The product's unit was audited before it was built. The audit fed the rule above made-up connections and found what no night
+had shown: a "steady rhythm" is found by chance in ordinary requests, and some of what would have been said on screen was
+false. This section is the rule the product has. **It was written, with the roles and the expectations below, before any run
+of it.** The sections before this one tell the spike as it was.
+
+**Where it is.** The product's: `core/net/src/engine/standing.rs`, fed from the marks the engine keeps for each second of a
+flow, and from the readings of the apps' states. The lab's: `lab/own-connection/rule.py`, the same rule written a
+second time by the same hand, so that what both get wrong shows only against the truth of a run. Both answer the same cases, 85 named ones whose answers were set down by hand and 40 made-up ones (`core/net/testdata/standing-cases.txt`, by
+`cases.py`), so that a change of one alone fails. On 600 more made-up histories (`cases.py --random 5000 600`), 31,467 readings, they gave
+the same answers.
+
+| What was wrong | What the rule does now |
+|---|---|
+| A gap that came twice and filled half of the time was a rhythm: 3 to 35 of a hundred random clients were stated within an hour | it came four times and fills nine tenths of the time between the beats, or eight times and fills seven tenths; and it is half of the gaps at least |
+| One rhythm was looked for over all stretches, and the latest told with an earlier one's | from the newest sign of life backwards, over one stretch, with that stretch's own. Where the rhythm changed, the part with the newest one, once it came eight times: the rule chose that part itself, and chance has more tries there |
+| A message of the other side split the gap between two beats | the beats of one side alone make the gaps: the app's, else the server's |
+| The bytes told were those of the signs of life | all that the destination's connections carried from the stretch's beginning on |
+| "The app sent nothing" could be said where it had sent | each sign of life says whether the app sent |
+| "Not using the app" was said of a player and a call | each sign of life has its second's state, and whether the notification could show since the one before |
+| A short visit to the screen could be lost behind a later one | each time in use ends the stretch where it falls, in the order of time |
+
+Three more faults came out of the lab's own made-up runs while this was built. Large answers beside a beat pushed it out of a
+full list (they are counted now, not listed). A beat that slowed down was told from its first gap's end on, though the
+connection was open in that gap. And a message that fell within 5 s of a beat hid it, and with it the stretch's first
+minutes.
+
+The review of the product's unit (2026-12-25) found two more, by reading, each now a named case. A connection's last exchange was
+taken only when that connection spoke again: after another's, a stretch could be told a beat short, or a pause that the first had
+bridged could end it. And that the notification could show was lost where a sign of life that the statement is not of, another
+connection's or the server's alone, was the first after it. No other case's answer changed, so the first run stands, and the next is
+the first of these.
+
+**How often it is wrong by chance.** One connection on which the app asks at random (exponential gaps, means of 20 s to 15
+min, 7,000 of each), read every five minutes from the tenth:
+
+| | Connections stated at one reading or more | Readings that state one |
+|---|---|---|
+| An hour | 0.8 of a thousand | 0.17 of a thousand |
+| An hour, 15 % of the answers late | 0.5 of a thousand | 0.11 of a thousand |
+| Eight hours (300 of each) | 5 of a thousand | 0.7 of a thousand |
+
+For the audit's four means (90 to 420 s) it is 1.2 of a thousand hours; the audit's own repair (four times, seven tenths, over
+the whole list) gave 7.5. `cargo test` holds
+3,500 such hours of each kind to at most 7. **What is wrong then is the rhythm, not the connection:** it was open, and the
+app did send. A messenger whose server speaks at uneven times between two bounds is given a rhythm at some reading in 1 to 5
+of a hundred hours (gaps drawn evenly from 20 to 600 s, and from 60 to 240 s); with exponential gaps, in 0.3 to 0.5 of a
+thousand.
+
+**What it costs.** A beat each 30 or 60 s is told after 11 minutes, as before; each 240 s after 21, not 12; each 550 s after
+46, not 28. On the twelve kept nights `fgs`, `fgsx`, `nonex`, `pollk` and `irregular` are stated at every reading they were;
+`svcx` at 42 of 48, and Google Play services' push connection at 19 of 50, both told later. Nothing is stated that was not. A
+beat each 60 s whose gaps are off by up to 15 % each way is always told; by up to 30 %, in 39 of 200 hours; by up to 50 %, in
+6.
+
+**What it misses, however long the connection lasts:** data every four seconds or oftener, which is one exchange without an
+end; mostly large messages; an app's own signs of life at uneven times; and anything over UDP. An app that wants to stay out
+of it needs one line, a random delay, and pays nothing for it.
+
+**A stall starts the time anew.** A silence of more than two and a half beats ends a stretch, and only the newest is told. In
+a forced night on an emulator no network changes; on a phone that moves between networks, a night may be told as its last
+part. The A40's night will show how often. What is told then is true, and less than the whole: the connection was open for
+that time, up to that moment. So the view must not say that it counts from when the app was last used, without the third
+beginning: "or from when data last passed again after a longer pause".
+
+**It cannot end the network part.** The release build ends the process on a panic and on a sum past its type. In the rule's
+file every sum saturates and no index is taken unchecked, and the lints that refuse the others are errors there. `cargo test`
+feeds the rule arbitrary histories, and the engine arbitrary marks, readings, clears and clocks, set back, ahead, to nought and to
+the end of time, with lists that fill. (While it was built, three of the engine's model tests ended in such a sum: their wall
+clock is set at every step, so a second came to be told after a later one. Such a second is now told as of the later one.)
+
+### The runs that will judge it
+
+`lab/own-connection/check.py`, on Android 10, 12, 15 and 16, two jobs a version: the **night**, 54 minutes of forced Doze
+with 23 apps, and the **visits**, 54 minutes with the screen on, in which one app comes back to the screen twice, for three
+minutes and for a moment.
+
+- **The schedules are drawn anew for each run** from a seed that the run says and keeps: when each client asks and how late
+  its server is, when a messenger's server speaks, every beat's gap. A run that makes us change the rule is a trial, and the
+  next, with other schedules, counts.
+- **A run can be red by chance alone:** a client that asks at random is stated, or a rhythm is found where none was set, in 9 of
+  3,000 made-up runs (`check.py --chance 0 3000`), so in about one set of eight jobs in forty. It is red all the same, and
+  counted as the rule's error; the next run, of other schedules, tells it from a fault, which comes again.
+- **The product's own statements are judged,** a reading each five minutes, which the engine's lab build writes down itself,
+  since a question over the dump lifts Android's freezer. They are held to the lab server's log, to the bytes its kernel
+  counted, to the apps' own lines of when they were on the screen and what they heard, and to rule.py fed from the engine's
+  trace.
+- **A full list is tried:** the lab build folds its lists at 64 signs of life, half an hour of its fastest beats, where the
+  product's hold 256.
+- **A run begins once the tunnel's routes are whole.** Some minutes after an install the tunnel is set up again for them,
+  which can cut a connection; a run in which that happens is not judged.
+
+| App (new, or drawn anew) | What it does | Expected |
+|---|---|---|
+| `pool`, `pool2`, `pool3` | a client that asks at random on one connection, for up to 55 minutes | stated at no reading |
+| `late` | the same, and three answers in ten come 6 to 18 s late, some with the next request behind them | stated at no reading |
+| `syncs` | a minute of small exchanges each 4 to 7 minutes, on a new connection each time | stated at no reading |
+| `irregular` | a messenger whose server speaks at random times | stated, with no rhythm |
+| `alone`, `alonecut` | the server alone speaks; the second app is held by nothing, and Android cuts it off | stated by the server's rhythm, the app having sent nothing; the second up to where it was cut off |
+| `heart`, `pinged` | a server's heartbeat beside the app's own requests; a server that pings an idle connection, which the app's library answers | stated by the server's rhythm, the app having sent |
+| `player` | a beat, its notification showing, beside large answers from the same place | stated with its beat, every byte, and its notification |
+| `slows` | a beat that gets some two to four times slower after 16 minutes | with its new rhythm, of its new part |
+| `returns` (visits) | another rhythm after each time on the screen | each of its three stretches, with its own rhythm |
+| `chatty` | a beat each 3 s | told, not judged |
+
+A stretch of five minutes is read beside the ten in the same runs, told and not used, so that the bound under "Keep nothing
+on this phone" can be decided from data.
+
+**The first run,** 51543679138 on 17bf02dd (2026-12-24), with the rule and the expectations as they were written before it, passed in all
+eight jobs. After the visits a run now also reads the screen (`lab/own-connection/pages.py`), which no run has judged yet.
+
+**Open:** a run with the screen; Android 17; the A40, and on it one night with its usual apps, each statement explained. Until that night
+is read, how often the rule is wrong on real phones is not known.
+
+## On the screen (2026-12-25)
+
+**In "Now", in Datapavan Advanced.** Under a destination: that the app kept a connection open, for how long and until when, over how many
+connections, with what rhythm and whose, and every byte of these connections in that time. The words are `KeptRows.kt`'s, and a test holds each.
+
+- **"While you were not using the app"** is said only where its notification could not show and it ran no foreground service; else "while
+  the app was not on your screen", since a player, a map or a call may have been in use. From Android 13 on, a player's notification
+  shows though its app may show none.
+- **The server's part** is that it began some of the exchanges, where there is no rhythm. How many is kept out of what the engine hands
+  the screen: on a messenger that is close to the number of messages that came in (the maintainer, 2026-12-23).
+- **An app that goes through a tool or a tunnel with its destinations left out** is told on its own row, the longest connection of each
+  route. Each connection stands alone there, since nothing may say that two went to one place: a messenger whose server ends its
+  connection every few minutes is missed.
+- **The user's circumvention tool is not told of:** its connections carry other apps' traffic.
+- **The night in the morning:** what ended while the screen was off, longer ago than the last hour, stays in memory until the screen next
+  goes off, in a list of its own, at most 64 of them. Under "Keep nothing on this phone" it goes as the screen comes on, with everything
+  else.
+- **A foreground service** is said where the app ran one and may not show notifications (from Android 13 on); where it may, the
+  notification's sentence says as much. That there was none is never said: a service that began before Android's record does is unknown.
+- **A push service** is told as one beside a connection that it kept open: Google Play services and HMS Core by their signature, another
+  app under Google's name as one that cannot be confirmed, and a UnifiedPush distributor as one that says it can be.
+
+**On an app's page of the audit, in both editions,** the card "Push messages and battery": which push services the app is built for, by the
+components in the table under question 3 (Honor's, OPPO's and vivo's are left out, their actions being known from others' guides alone),
+and whether its battery use is unrestricted. The spike saw on Android 15 and 16 that this alone keeps no connection once the app has left the
+screen, so the card says "as long as the app still runs".
+
+**What it takes in memory.** What waits to be told to the lists between two readings, at most 16,384 things of one app, 24 bytes each: an
+app that opens and closes connections by the thousand loses its own lists then, no other app's. The lists of all apps together at most 480 kB, held by a test: past it the app whose lists take the most
+gives way, its older signs folded into totals, and no other app's list is touched. When 512 apps were in use since the VPN started, the one
+of which nothing was told for the longest is forgotten, and nothing before its last use counts for any app from then on.
+
+**What it takes in time,** in release builds on a busy computer, three runs each, on 2026-12-25 (the ignored tests of `standing.rs` and
+`activity.rs` print it): a count of bytes costs what it did before the rule, 15 to 17 ns; one that notes a new second 0.25 to 0.32 us, before
+the rule 0.20 to 0.26; a reading of a minute in which one app had bytes on 1,000 connections to one place, every five seconds on each, 3.5 to
+6.5 ms, and 1.7 ms where the rule follows none; a drawing of "Now" with all lists at their bound 0.85 ms. Until that day such a reading took
+seconds, under the lock that the user's traffic waits for: a list now follows 256 connections at once and no more, and finds each by its number.
+The review of that day found a like of it: 0.25 to 0.87 s for each minute's reading where one app had large exchanges on 150 connections
+beside an old list of 254 signs, since the rule looked at the whole list at each of them. It looks once after each sign of life now, and the
+same takes 0.1 to 0.3 ms.
+On a phone it is not measured yet: the A40's share of the battery is BH11's.
 
 ## Not covered
 

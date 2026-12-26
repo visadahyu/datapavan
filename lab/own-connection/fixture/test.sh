@@ -36,6 +36,7 @@ wait "$SERVER" 2>/dev/null || true
 SERVER=""
 seen() { grep -c "\"role\": \"$1\".*\"what\": \"$2\"" "$WORK/server.jsonl" || true; }
 [ "$(seen ping beat)" -ge 7 ] && [ "$(seen message open)" -ge 2 ] && [ "$(seen stack open)" = 1 ] && [ "$(seen stack beat)" = 0 ] &&
-    [ "$(seen poll open)" -ge 2 ] && [ "$(seen kept open)" = 1 ] && [ "$(seen pool open)" -ge 2 ] && [ "$(seen stranger open)" = 0 ] ||
+    [ "$(seen poll open)" -ge 2 ] && [ "$(seen kept open)" = 1 ] && [ "$(seen pool open)" -ge 2 ] && [ "$(seen stranger open)" = 0 ] &&
+    [ "$(seen ticks beat)" = 0 ] && [ "$(seen pinged beat)" -ge 3 ] && [ "$(seen talks beat)" = 3 ] && [ "$(seen late asked)" = 1 ] ||
     { cat "$WORK/server.jsonl" >>"$WORK/said.txt"; fail "the server saw other than what the roles say"; }
 echo "== lab/own-connection/fixture/test.sh passed: each role against the lab's server"

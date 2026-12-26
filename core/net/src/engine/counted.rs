@@ -36,7 +36,8 @@ pub(super) struct AppCount {
     up: AtomicU64,
 }
 
-/// What a packet is, for its two counts: which headers Android adds to a large piece of it.
+/// What a packet is, for its two counts: which headers Android adds to a large piece of it. Its arithmetic saturates: a packet is
+/// 64 KB at most, but a sum past its type would end the process, and `standing`'s test counts sizes that no packet has.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) struct Kind {
     pub(super) v6: bool,
@@ -52,7 +53,7 @@ impl Kind {
     /// `payload` with those headers for each piece, rounded up or down.
     fn cut(self, payload: u64, up: bool) -> u64 {
         let piece = CUT - self.headers();
-        let whole = payload * CUT;
+        let whole = payload.saturating_mul(CUT);
         if up {
             whole.div_ceil(piece)
         } else {
@@ -74,7 +75,9 @@ impl Kind {
             .headers()
             .saturating_sub(length.saturating_sub(payload));
         let cut = if !self.tcp {
-            (payload * if self.v6 { 1_083 } else { 1_055 }).div_ceil(1_000)
+            payload
+                .saturating_mul(if self.v6 { 1_083 } else { 1_055 })
+                .div_ceil(1_000)
         } else if missing > 0 {
             self.cut(payload, true) + self.headers() / 2
         } else {

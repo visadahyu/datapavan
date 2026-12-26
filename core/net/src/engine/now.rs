@@ -23,13 +23,16 @@
 //! (ADR 0046, decision 2 (a)). [`Counts::clear`] forgets all of it at once, for ADR 0047's profile.
 
 use super::activity::{Mark, Of};
-use super::logbook::without_destination;
+use super::logbook::{FlowBytes, without_destination};
 use super::proxied::{
-    Keeps, holds_destination, own_first_hop, own_proxy, strips, tool_own, windowed,
+    Keeps, app_of, holds_destination, own_first_hop, own_proxy, strips, tool_own, windowed,
 };
-use super::{Flow, NamedBy, Network, Shared, lock};
-use crate::snapshot::{AppNow, COLUMNS, OFF, PlaceNow, Snapshot, WINDOWS as VIEW_WINDOWS, Ways};
-use crate::states::Placed;
+use super::standing::{self, Happened, Side, Standing};
+use super::{Flow, NamedBy, Network, Shared, TCP, Via, lock};
+use crate::snapshot::{
+    AppNow, COLUMNS, Kept, KeptOff, OFF, PlaceNow, Snapshot, WINDOWS as VIEW_WINDOWS, Ways,
+};
+use crate::states::{Placed, State};
 use std::collections::{BTreeMap, HashMap, VecDeque};
 use std::time::Duration;
 
@@ -131,15 +134,33 @@ pub(super) enum Seen<'a> {
     /// not guarded, as it is a chained app's destination (review-D-engine major 2).
     Tied(&'a Flow),
     Routed(&'a Flow),
-    Hidden,
+    /// The flow is told for its number and protocol alone, here and below: where it goes is kept nowhere.
+    Hidden(&'a Flow),
     /// A flow not through the tool whose destination stays out: through a `WireGuard` tunnel (W7) with
     /// "Log where these apps connect" off, with its number, or one that went directly before a chain left
     /// its destination out, or a circumvention tool's own segment held past its window (R10).
-    HiddenDirect(Option<u32>),
+    HiddenDirect(Option<u32>, &'a Flow),
     Lookups,
 }
 
 impl<'a> Seen<'a> {
+    /// The flow it was on, where its destination is kept.
+    fn flow(self) -> Option<&'a Flow> {
+        match self {
+            Self::Flow(flow) | Self::Tied(flow) | Self::Routed(flow) => Some(flow),
+            Self::Hidden(_) | Self::HiddenDirect(..) | Self::Lookups => None,
+        }
+    }
+
+    /// The flow it was on, and the way of one whose destination stays out: `None` for the tool's, or the tunnel's number.
+    fn alone(self) -> Option<(&'a Flow, Option<u32>)> {
+        match self {
+            Self::Hidden(flow) => Some((flow, None)),
+            Self::HiddenDirect(Some(t), flow) => Some((flow, Some(t))),
+            _ => None,
+        }
+    }
+
     pub(super) fn of(of: &'a Of) -> Self {
         match of {
             Of::Flow {
@@ -161,13 +182,14 @@ impl<'a> Seen<'a> {
             // An app's own proxy with its destination left out keeps a place of its own: its kind, with no
             // address or name (ADR 0052).
             (true, true) if flow.proxy.is_some() => Self::Flow(flow),
-            (true, false) => Self::Hidden,
-            (true, true) => Self::HiddenDirect(match flow.via {
-                crate::engine::Via::Tunnel(t) => Some(t),
-                crate::engine::Via::Direct
-                | crate::engine::Via::Tool
-                | crate::engine::Via::NetworkProxy => None,
-            }),
+            (true, false) => Self::Hidden(flow),
+            (true, true) => Self::HiddenDirect(
+                match flow.via {
+                    Via::Tunnel(t) => Some(t),
+                    Via::Direct | Via::Tool | Via::NetworkProxy => None,
+                },
+                flow,
+            ),
             (false, true) => Self::Flow(flow),
             (false, false) => Self::Routed(flow),
         }
@@ -186,9 +208,24 @@ struct Place {
     /// Whether it was made as a circumvention tool's own first hop (R10, `proxied::tool_own`), from the tools read at
     /// the top of the count: guarded against floods as an own proxy's first hop is (audit-D m3).
     tool: bool,
+    /// What the rule of connections kept open knows of its TCP connections, and what it was not told yet
+    /// ([`super::standing`]).
+    kept: standing::Place,
 }
 
 impl Place {
+    /// The latest flow's address, ECH, resolver and network, for a destination named alike.
+    fn latest(&mut self, flow: &Flow) {
+        self.flow.destination = flow.destination;
+        self.flow.protocol = flow.protocol;
+        self.flow.ech = flow.ech;
+        self.flow.came_in = flow.came_in;
+        self.flow.network = flow.network;
+        if self.flow.resolver != flow.resolver {
+            self.flow.resolver.clone_from(&flow.resolver);
+        }
+    }
+
     /// Whether a flood of other places must not push it out (R8): an own proxy's first hop, or a tool's own while it
     /// has no own proxy of its own and its address.
     fn guarded(&self) -> bool {
@@ -229,7 +266,32 @@ struct App {
     /// For a circumvention tool (R10): the last second of its bytes with no place, as a place of its own dropped
     /// after its window, or a flow of its hidden, so that "Now" says some of its connections are not shown.
     left_out: Option<u64>,
+    /// Its connections whose destination stays out, each with a list of its own, since nothing may say that two went to one
+    /// place: at most [`ALONE`].
+    alone: Vec<Alone>,
+    /// How much was noted for its lists since they were told last: past [`NOTED`] they go ([`App::noting`]).
+    noted: usize,
 }
+
+/// A connection through the user's tool, or through the `WireGuard` tunnel `tunnel`, whose destination stays out.
+struct Alone {
+    line: u32,
+    tunnel: Option<u32>,
+    /// The last second with bytes on it.
+    last: u64,
+    kept: standing::Place,
+}
+
+/// The most such connections kept of one app: those whose lists hold the least give way first, then the one longest silent.
+const ALONE: usize = 32;
+
+/// The most that waits to be told to one app's lists, some 400 kB. A reading tells them, but an app that opens and closes
+/// connections as fast as it can brings thousands of ends a second between two, of no bound but its own speed; no app that keeps
+/// one open comes near it.
+pub(super) const NOTED: usize = 16_384;
+
+/// The most places kept with the window while the screen was off ([`Off::kept`]): the ones with the longest times.
+const KEPT_OFF: usize = 64;
 
 /// One minute of an app: its bytes by state, and those in no state by why, only where it holds some.
 #[derive(Default)]
@@ -255,6 +317,8 @@ pub(super) struct Off {
     pub(super) from: u64,
     pub(super) until: Option<u64>,
     apps: HashMap<Option<u32>, OffApp>,
+    /// What apps kept open in it, to places that no other window reaches any more: at most [`KEPT_OFF`].
+    kept: Vec<KeptOff>,
 }
 
 impl Off {
@@ -262,6 +326,24 @@ impl Off {
     fn holds(&self, second: u64) -> bool {
         let at = second.saturating_mul(1000);
         at >= self.from && self.until.is_none_or(|until| at < until)
+    }
+
+    /// Keeps what an app kept open to a place that goes, if it ended in this window: one for a place, the longer.
+    fn keep(&mut self, one: KeptOff) {
+        if !self.holds(one.kept.until / 1000) {
+            return;
+        }
+        let same = |k: &KeptOff| k.uid == one.uid && k.via == one.via && k.to == one.to;
+        match self.kept.iter_mut().find(|k| same(k)) {
+            Some(before) if before.kept.seconds >= one.kept.seconds => return,
+            Some(before) => *before = one,
+            None => self.kept.push(one),
+        }
+        if self.kept.len() > KEPT_OFF
+            && let Some(shortest) = (0..self.kept.len()).min_by_key(|&i| self.kept[i].kept.seconds)
+        {
+            self.kept.swap_remove(shortest);
+        }
     }
 
     fn count(&mut self, uid: Option<u32>, second: u64, placed: Placed, ways: Ways) {
@@ -339,6 +421,8 @@ pub(super) struct Counts {
     /// Who is a tool and whose first hops are kept, as read at the top of each settling and view (`Shared::settle`,
     /// `Shared::hold`, `Shared::now_view`): a new place is marked a tool's by it (audit-D m3). None by default.
     pub(super) keeps: Keeps,
+    /// What the rule of connections kept open follows of every app ([`super::standing`]).
+    pub(super) standing: Standing,
 }
 
 impl Default for Counts {
@@ -355,6 +439,7 @@ impl Default for Counts {
             ended: Vec::new(),
             joined: Vec::new(),
             keeps: Keeps::default(),
+            standing: Standing::default(),
         }
     }
 }
@@ -395,7 +480,10 @@ impl Counts {
             from,
             until: None,
             apps: crate::map(),
+            kept: Vec::new(),
         });
+        // What was kept of the window before went with it; what no window reaches goes too, though nobody opens the view.
+        self.forget_old(from);
     }
 
     /// The engine began counting at `now`, in milliseconds since 1970: kept from the first engine of the run,
@@ -420,6 +508,7 @@ impl Counts {
             off_floor: off_floor.max(self.off_floor),
             began: now,
             keeps: std::mem::take(&mut self.keeps),
+            standing: std::mem::take(&mut self.standing).cleared(now),
             ..Self::default()
         };
     }
@@ -451,6 +540,10 @@ impl Counts {
                 gone += usize::from(!keep);
                 keep
             });
+            // A later one would outlive its hour.
+            for alone in &mut app.alone {
+                alone.last = alone.last.min(now / 1000);
+            }
         }
         self.places -= gone;
         // The window "while the screen was off" of the old clock, if it reaches past the new clock's now.
@@ -481,6 +574,10 @@ impl Counts {
     /// it would have been (the fix round's S-M2). Its bytes stay, merged into a place that already is `to`, and
     /// what was said of it goes.
     pub(super) fn rename_place(&mut self, uid: Option<u32>, from: &Flow, to: &Flow) {
+        if let Some(off) = self.off.as_mut() {
+            let named = Some(name_of(from));
+            off.kept.retain(|k| Some(k.uid) != uid || k.to != named);
+        }
         let Some(app) = self.apps.get_mut(&uid) else {
             return;
         };
@@ -623,7 +720,12 @@ impl Counts {
             if let Some(app) = self.apps.get_mut(&Some(uid)) {
                 for place in &mut app.places {
                     place.tool |= tool_own(&place.flow, keeps);
+                    place.kept = standing::Place::default();
                 }
+                app.alone.clear();
+            }
+            if let Some(off) = self.off.as_mut() {
+                off.kept.retain(|k| k.uid != uid);
             }
         }
     }
@@ -657,6 +759,9 @@ impl Counts {
     /// the tool from the last second with bytes to a destination reached through it; and forgets the
     /// organisations looked up, which name destinations too (review b2 of W5's second part, N8).
     pub(super) fn hide(&mut self, hidden: impl Fn(Option<u32>) -> bool) {
+        if let Some(off) = self.off.as_mut() {
+            off.kept.retain(|k| k.to.is_none() || !hidden(Some(k.uid)));
+        }
         for (uid, app) in &mut self.apps {
             if !app.places.is_empty() && hidden(*uid) {
                 let routed = app.places.iter().filter_map(|p| p.routed).max();
@@ -682,31 +787,38 @@ impl Counts {
     }
 
     /// Counts one placed second of the app `uid`, `bytes` its counts (as the app sent and received
-    /// them, then the tunnel's), for the live view.
-    pub(super) fn count(
+    /// them, then the tunnel's), for the live view: `mark` its beginning, and `born` the second its flow opened in.
+    pub(super) fn count_mark(
         &mut self,
         uid: Option<u32>,
-        second: u64,
+        (mark, born): (Mark, Option<u64>),
         bytes: [u64; 4],
         placed: Placed,
         seen: Seen<'_>,
     ) {
+        let second = mark.second();
         let (up, down) = (bytes[0], bytes[1]);
-        if (up == 0 && down == 0) || matches!(seen, Seen::Lookups) || !self.counted(second) {
+        if matches!(seen, Seen::Lookups) || !self.counted(second) {
+            return;
+        }
+        // Never the user's circumvention tool's, whose connections carry other apps' traffic: they say nothing of the tool. Nor an
+        // SDK Runtime's, whose app can be on the screen while Android records no use under its number.
+        let happened = born
+            .filter(|_| uid.is_some_and(|uid| app_of(uid) == uid) && !self.keeps.tool(uid))
+            .map(|born| happened(&mark, born, bytes, placed));
+        if up == 0 && down == 0 {
+            // Packets alone may acknowledge what the server sent the second before (`standing`).
+            let flow = seen.flow().or(seen.alone().map(|(flow, _)| flow));
+            if let (Some(flow), Some(happened)) = (flow, happened) {
+                self.follow(uid, flow, second, happened);
+            }
             return;
         }
         if let Some(off) = self.off.as_mut().filter(|off| off.holds(second)) {
             off.count(uid, second, placed, [up, down]);
         }
         if !self.apps.contains_key(&uid) && self.apps.len() >= APPS {
-            let oldest = self
-                .apps
-                .iter()
-                .min_by_key(|(_, app)| app.last)
-                .map(|(uid, _)| *uid);
-            if let Some(gone) = oldest.and_then(|uid| self.apps.remove(&uid)) {
-                self.places -= gone.places.len();
-            }
+            self.forget_oldest_app();
         }
         let in_session = self
             .session
@@ -715,20 +827,26 @@ impl Counts {
         let app = self.apps.entry(uid).or_default();
         app.add(minute, placed, [up, down], in_session);
         app.last = app.last.max(second);
+        if let (Some((flow, tunnel)), Some(happened)) = (seen.alone(), happened)
+            && flow.protocol == TCP
+            && app.noting()
+        {
+            app.note_alone((line(flow), tunnel), second, happened);
+        }
         let (flow, routed, tied) = match seen {
             Seen::Flow(flow) => (flow, false, false),
             Seen::Tied(flow) => (flow, false, true),
             Seen::Routed(flow) => (flow, true, false),
-            Seen::Hidden => {
+            Seen::Hidden(_) => {
                 app.through_tool = Some(app.through_tool.map_or(second, |s| s.max(second)));
                 return;
             }
-            Seen::HiddenDirect(Some(t)) => {
+            Seen::HiddenDirect(Some(t), _) => {
                 app.through_tunnel = app.through_tunnel.max(Some((second, t)));
                 return;
             }
             // Bytes with no place: a tool's that "Now" says are not all shown (R10), read for tools only.
-            Seen::HiddenDirect(None) => {
+            Seen::HiddenDirect(None, _) => {
                 app.left_out = app.left_out.max(Some(second));
                 return;
             }
@@ -738,53 +856,26 @@ impl Counts {
             .places
             .iter()
             .position(|place| same_place(&place.flow, flow));
-        let at = if let Some(at) = known {
-            at
-        } else {
-            // A tied place is a chained app's destination, no tool's own to guard (review-D-engine major 2).
-            let tool = !tied && tool_own(flow, &self.keeps);
-            if app.places.len() >= PLACES_PER_APP {
-                if let Some(oldest) = oldest_place(&app.places) {
-                    app.places.swap_remove(oldest);
-                    self.places -= 1;
-                }
-            } else if self.places >= PLACES {
-                self.forget_oldest_place();
-            }
-            let Some(app) = self.apps.get_mut(&uid) else {
-                return;
-            };
-            app.places.push(Place {
-                flow: flow.clone(),
-                minutes: VecDeque::new(),
-                session: Ways::default(),
-                last: second,
-                routed: None,
-                tool,
-            });
-            self.places += 1;
-            app.places.len() - 1
+        let Some(at) = known.or_else(|| self.new_place(uid, flow, second, tied)) else {
+            return;
         };
-        let Some(place) = self
-            .apps
-            .get_mut(&uid)
-            .and_then(|app| app.places.get_mut(at))
-        else {
+        let Some(app) = self.apps.get_mut(&uid) else {
+            return;
+        };
+        // A proxy's destination left out stands for more than one place.
+        let happened = happened.filter(|_| {
+            flow.protocol == TCP && !flow.destination.ip().is_unspecified() && app.noting()
+        });
+        // One followed alone until now, its destination left out, is followed here from now on.
+        app.alone.retain(|alone| alone.line != line(flow));
+        let Some(place) = app.places.get_mut(at) else {
             return;
         };
         // Any flow through the tool marks it, not only the first (review b3 of W5's second part, R6).
         if routed {
             place.routed = Some(place.routed.map_or(second, |s| s.max(second)));
         }
-        // The latest flow's address, ECH, resolver and network, for a destination named alike.
-        place.flow.destination = flow.destination;
-        place.flow.protocol = flow.protocol;
-        place.flow.ech = flow.ech;
-        place.flow.came_in = flow.came_in;
-        place.flow.network = flow.network;
-        if place.flow.resolver != flow.resolver {
-            place.flow.resolver.clone_from(&flow.resolver);
-        }
+        place.latest(flow);
         add_minute(&mut place.minutes, minute, |counts: &mut Ways| {
             counts[0] += up;
             counts[1] += down;
@@ -794,6 +885,314 @@ impl Counts {
             place.session[1] += down;
         }
         place.last = place.last.max(second);
+        if let Some(happened) = happened {
+            place.kept.note(second, line(flow), happened);
+        }
+    }
+
+    /// Makes a place for the destination of `flow`, of the app `uid`, first seen in the second `second`; another gives way past the
+    /// app's bound, or past that of all. Where it is among the app's.
+    fn new_place(
+        &mut self,
+        uid: Option<u32>,
+        flow: &Flow,
+        second: u64,
+        tied: bool,
+    ) -> Option<usize> {
+        // A tied place is a chained app's destination, no tool's own to guard (review-D-engine major 2).
+        let tool = !tied && tool_own(flow, &self.keeps);
+        let app = self.apps.get_mut(&uid)?;
+        if app.places.len() >= PLACES_PER_APP {
+            if let Some(oldest) = oldest_place(&app.places) {
+                let gone = app.places.swap_remove(oldest);
+                self.places -= 1;
+                self.let_go(uid, vec![gone.into()]);
+            }
+        } else if self.places >= PLACES {
+            self.forget_oldest_place();
+        }
+        let app = self.apps.get_mut(&uid)?;
+        app.places.push(Place {
+            flow: flow.clone(),
+            minutes: VecDeque::new(),
+            session: Ways::default(),
+            last: second,
+            routed: None,
+            tool,
+            kept: standing::Place::default(),
+        });
+        self.places += 1;
+        Some(app.places.len() - 1)
+    }
+
+    /// [`Counts::count_mark`] for a second alone, with nothing for the rule of connections kept open.
+    #[cfg(test)]
+    pub(super) fn count(
+        &mut self,
+        uid: Option<u32>,
+        second: u64,
+        bytes: [u64; 4],
+        placed: Placed,
+        seen: Seen<'_>,
+    ) {
+        self.count_mark(uid, (Mark::new(second, bytes), None), bytes, placed, seen);
+    }
+
+    /// The first side of the flow `flow` of the app `uid` closed in the second `second` (`standing`).
+    pub(super) fn closes(&mut self, uid: Option<u32>, flow: &Flow, second: u64) {
+        if self.counted(second) {
+            self.follow(uid, flow, second, Happened::Closed);
+        }
+    }
+
+    /// Notes what happened on a TCP flow to a destination whose connections are followed already (`standing`).
+    fn follow(&mut self, uid: Option<u32>, flow: &Flow, second: u64, happened: Happened) {
+        if flow.protocol != TCP {
+            return;
+        }
+        let Some(app) = self.apps.get_mut(&uid).filter(|app| app.noted < NOTED) else {
+            return;
+        };
+        // One connection is followed in one place: alone, or with its destination.
+        let line = line(flow);
+        let alone = app.alone.iter_mut().find(|alone| alone.line == line);
+        let kept = alone.map(|alone| &mut alone.kept).or_else(|| {
+            let mut places = app.places.iter_mut();
+            let place = places.find(|place| same_place(&place.flow, flow));
+            place.map(|place| &mut place.kept)
+        });
+        if let Some(kept) = kept.filter(|kept| kept.follows()) {
+            kept.note(second, line, happened);
+            app.noting();
+        }
+    }
+
+    /// How many destinations have a list of signs of life.
+    #[cfg(test)]
+    pub(super) fn lists(&self) -> usize {
+        let places = self.apps.values().flat_map(|app| &app.places);
+        places.filter(|place| place.kept.follows()).count()
+    }
+
+    /// How much waits to be told to the lists of all apps.
+    #[cfg(test)]
+    pub(super) fn waits(&mut self) -> usize {
+        let kept = self.apps.values_mut().flat_map(App::kept);
+        kept.map(|kept| kept.waits()).sum()
+    }
+
+    /// The connections of the app `uid` that are followed alone, by their number.
+    #[cfg(test)]
+    pub(super) fn alone(&self, uid: u32) -> Vec<u32> {
+        let app = self.apps.get(&Some(uid));
+        app.map_or_else(Vec::new, |app| app.alone.iter().map(|a| a.line).collect())
+    }
+
+    /// The bytes that the lists of each app take.
+    #[cfg(test)]
+    pub(super) fn weights(&self) -> HashMap<Option<u32>, usize> {
+        let of = |(&uid, app): (&Option<u32>, &App)| (uid, app.weight());
+        self.apps.iter().map(of).collect()
+    }
+
+    /// The signs of life that the lists of the app `uid` hold.
+    #[cfg(test)]
+    pub(super) fn signs(&self, uid: u32) -> usize {
+        let app = self.apps.get(&Some(uid)).into_iter();
+        app.flat_map(|app| &app.places)
+            .map(|p| p.kept.signs())
+            .sum()
+    }
+
+    /// The first destination that has a list.
+    #[cfg(test)]
+    pub(super) fn first_kept(&self) -> Option<&standing::Place> {
+        let mut places = self.apps.values().flat_map(|app| &app.places);
+        places
+            .find(|place| place.kept.follows())
+            .map(|place| &place.kept)
+    }
+
+    /// What the rule states of every app now: the app, its destination, and the statement (`standing`).
+    #[cfg(any(test, feature = "lab-trace"))]
+    pub(super) fn kept_open(&mut self) -> Vec<(u32, Flow, standing::Said)> {
+        let mut found = Vec::new();
+        for (uid, app) in &mut self.apps {
+            for place in &mut app.places {
+                if let (Some(uid), Some(said)) = (uid, self.standing.read(&mut place.kept)) {
+                    found.push((*uid, place.flow.clone(), said));
+                }
+            }
+        }
+        self.bound_lists();
+        found
+    }
+
+    /// The same for the lab, at most every five minutes: `kept-read BOOT WALL`, the moment in seconds since the phone started
+    /// and by the wall clock, then for each destination `kept BOOT UID PORT NAME` and the statement, its times as `BOOT`'s, as
+    /// lab/own-connection/cases.py writes one.
+    #[cfg(feature = "lab-trace")]
+    pub(super) fn lab_kept(&mut self) -> Option<String> {
+        use std::fmt::Write;
+        let (boot, wall) = self.standing.lab()?;
+        let mut lines = format!("kept-read {boot} {wall}\n");
+        for (uid, flow, said) in self.kept_open() {
+            let to = flow.destination;
+            let name = flow.name.unwrap_or_else(|| to.ip().to_string());
+            let _ = writeln!(lines, "kept {boot} {uid} {} {name} {said}", to.port());
+        }
+        Some(lines)
+    }
+
+    /// Tells every destination's list what was counted since the last time, and when its app was in use (`standing`).
+    pub(super) fn stand(&mut self, now: Option<(u64, Duration)>) {
+        let places = self
+            .apps
+            .iter_mut()
+            .filter_map(|(uid, app)| uid.map(|uid| (uid, app)));
+        self.standing.stand(
+            now,
+            places.flat_map(|(uid, app)| app.kept().map(move |kept| (uid, kept))),
+        );
+        for app in self.apps.values_mut() {
+            app.noted = 0;
+            app.alone.retain(|alone| !alone.kept.spent());
+        }
+        self.bound_lists();
+    }
+
+    /// The bytes that all lists take stay under [`standing::MOST_BYTES`], after each telling and each reading: the app whose lists take the most gives way, its longest
+    /// first, never another app.
+    fn bound_lists(&mut self) {
+        loop {
+            let (mut all, mut most) = (0, None);
+            for (uid, app) in &self.apps {
+                let weight = app.weight();
+                all += weight;
+                if weight > 0 {
+                    most = most.max(Some((weight, *uid)));
+                }
+            }
+            if all <= standing::MOST_BYTES {
+                return;
+            }
+            let Some(app) = most.and_then(|(_, uid)| self.apps.get_mut(&uid)) else {
+                return;
+            };
+            // One with nothing to give would be asked for ever, under the lock.
+            let Some(kept) = app
+                .kept()
+                .max_by_key(|kept| kept.weight())
+                .filter(|kept| kept.weight() > 0)
+            else {
+                return;
+            };
+            kept.lighten();
+            app.alone.retain(|alone| alone.kept.follows());
+            app.alone.shrink_to_fit();
+        }
+    }
+
+    /// What is said of the connections that apps kept open, for "Now" at `now`, in milliseconds since 1970: of each place, by
+    /// its app and its number, and of each app's connections with no place, the longest of each route, where the last exchange
+    /// is in a window that shows places; and of those that ended before, while the screen was off, with what [`Off::kept`]
+    /// has. Nothing of a tool's.
+    fn say_kept(&mut self, now: u64) -> SaidKept {
+        let first = (now / 60_000).saturating_sub(WINDOWS[1] - 1) * 60_000;
+        let first = self.session.map_or(first, |since| since.min(first));
+        let mut said = SaidKept::default();
+        let mut ended = Vec::new();
+        for (&uid, app) in &mut self.apps {
+            let Some(of) = uid.filter(|_| !self.keeps.tool(uid)) else {
+                continue;
+            };
+            for (at, place) in app.places.iter_mut().enumerate() {
+                match self.standing.tells(of, &mut place.kept) {
+                    Some(kept) if kept.until >= first => said.places.push(((uid, at), kept)),
+                    Some(kept) => ended.extend(place.ended(of, kept)),
+                    None => {}
+                }
+            }
+            let mut longest: Vec<(Option<u32>, Kept)> = Vec::new();
+            for alone in &mut app.alone {
+                match self.standing.tells(of, &mut alone.kept) {
+                    Some(kept) if kept.until >= first => {
+                        match longest.iter_mut().find(|(t, _)| *t == alone.tunnel) {
+                            Some((_, most))
+                                if (kept.seconds, kept.until) > (most.seconds, most.until) =>
+                            {
+                                *most = kept;
+                            }
+                            Some(_) => {}
+                            None => longest.push((alone.tunnel, kept)),
+                        }
+                    }
+                    Some(kept) => ended.push(alone.ended(of, kept)),
+                    None => {}
+                }
+            }
+            // The tool's first, then the tunnels by their numbers.
+            crate::sort_by(&mut longest, |a, b| a.0.cmp(&b.0));
+            let by_route = longest.into_iter().map(|(t, kept)| (uid, route(t), kept));
+            said.alone.extend(by_route);
+        }
+        crate::sort_by(&mut said.places, |a, b| a.0.cmp(&b.0));
+        if let Some(off) = &self.off {
+            let mut all = Off {
+                from: off.from,
+                until: off.until,
+                apps: crate::map(),
+                kept: off.kept.clone(),
+            };
+            for one in ended {
+                all.keep(one);
+            }
+            said.off = all.kept;
+        }
+        // A list that is read takes the exchanges that are over by then.
+        self.bound_lists();
+        said
+    }
+
+    /// Places and connections of the app `uid` leave the view's memory: what is said of them stays with the window while the
+    /// screen was off, if it ended in it.
+    fn let_go(&mut self, uid: Option<u32>, gone: Vec<Gone>) {
+        let Some(of) = uid.filter(|_| !self.keeps.tool(uid)) else {
+            return;
+        };
+        let Some(off) = self.off.as_mut() else {
+            return;
+        };
+        for one in gone {
+            let ended = match one {
+                Gone::Place(mut place) => {
+                    let kept = self.standing.tells(of, &mut place.kept);
+                    kept.and_then(|kept| place.ended(of, kept))
+                }
+                Gone::Alone(mut alone) => {
+                    let kept = self.standing.tells(of, &mut alone.kept);
+                    kept.map(|kept| alone.ended(of, kept))
+                }
+            };
+            if let Some(one) = ended {
+                off.keep(one);
+            }
+        }
+    }
+
+    /// Forgets the app whose last byte is the oldest, with its destinations.
+    fn forget_oldest_app(&mut self) {
+        let oldest = self
+            .apps
+            .iter()
+            .min_by_key(|(_, app)| app.last)
+            .map(|(uid, _)| *uid);
+        if let Some(uid) = oldest
+            && let Some(gone) = self.apps.remove(&uid)
+        {
+            self.places -= gone.places.len();
+            self.let_go(uid, gone.gone());
+        }
     }
 
     /// Forgets the destination, of any app, that gives way first ([`oldest_place`]).
@@ -811,8 +1210,9 @@ impl Counts {
         if let Some((_, uid, at)) = oldest
             && let Some(app) = self.apps.get_mut(&uid)
         {
-            app.places.swap_remove(at);
+            let gone = app.places.swap_remove(at);
             self.places -= 1;
+            self.let_go(uid, vec![gone.into()]);
         }
     }
 
@@ -820,22 +1220,171 @@ impl Counts {
     /// longest window, and apps and destinations with no bytes left in it nor since the screen came on.
     fn forget_old(&mut self, now: u64) {
         let first = (now / 60_000).saturating_sub(WINDOWS[1] - 1);
-        let mut gone = 0;
-        self.apps.retain(|_, app| {
+        let session = self.session.map(|since| since.div_ceil(1000));
+        let mut gone: Vec<(Option<u32>, Vec<Gone>)> = Vec::new();
+        for (&uid, app) in &mut self.apps {
             app.minutes.retain(|(minute, _)| *minute >= first);
-            app.places.retain_mut(|place| {
+            let mut left = Vec::new();
+            let goes = |place: &mut Place| {
                 place.minutes.retain(|(minute, _)| *minute >= first);
-                let keep = !place.minutes.is_empty() || place.session != Ways::default();
-                gone += usize::from(!keep);
-                keep
-            });
-            let keep = !app.minutes.is_empty() || app.session != ByState::default();
-            if !keep {
-                gone += app.places.len();
+                place.minutes.is_empty() && place.session == Ways::default()
+            };
+            left.extend(app.places.extract_if(.., goes).map(Gone::from));
+            self.places -= left.len();
+            let goes = |alone: &mut Alone| {
+                alone.last / 60 < first && session.is_none_or(|since| alone.last < since)
+            };
+            left.extend(app.alone.extract_if(.., goes).map(Gone::Alone));
+            if app.minutes.is_empty() && app.session == ByState::default() {
+                let all = std::mem::take(app);
+                self.places -= all.places.len();
+                left.extend(all.gone());
+                app.last = NO_BYTES;
             }
-            keep
+            if !left.is_empty() {
+                gone.push((uid, left));
+            }
+        }
+        for (uid, left) in gone {
+            self.let_go(uid, left);
+        }
+        self.apps.retain(|_, app| app.last != NO_BYTES);
+    }
+}
+
+/// An app's last second once nothing of it is left ([`Counts::forget_old`]): no second has it.
+const NO_BYTES: u64 = u64::MAX;
+
+/// What is said of the connections that apps kept open ([`Counts::say_kept`]).
+#[derive(Default)]
+struct SaidKept {
+    /// By app and the place's number in it, in that order.
+    places: Vec<((Option<u32>, usize), Kept)>,
+    /// By app, each app's by route.
+    alone: Vec<(Option<u32>, Via, Kept)>,
+    off: Vec<KeptOff>,
+}
+
+impl SaidKept {
+    /// What is said of the place numbered `at` of the app `uid`.
+    fn place(&self, uid: Option<u32>, at: usize) -> Option<Kept> {
+        let found = self
+            .places
+            .binary_search_by(|(place, _)| place.cmp(&(uid, at)));
+        found.ok().map(|i| self.places[i].1)
+    }
+
+    /// What is said of the connections of the app `uid` whose destinations are left out.
+    fn alone(&self, uid: Option<u32>) -> Vec<(Via, Kept)> {
+        let of = self.alone.iter().filter(|(app, ..)| *app == uid);
+        of.map(|&(_, via, kept)| (via, kept)).collect()
+    }
+}
+
+/// What leaves the view's memory ([`Counts::let_go`]).
+enum Gone {
+    Place(Box<Place>),
+    Alone(Alone),
+}
+
+impl From<Place> for Gone {
+    fn from(place: Place) -> Self {
+        Self::Place(Box::new(place))
+    }
+}
+
+/// The route of a connection whose destination stays out.
+fn route(tunnel: Option<u32>) -> Via {
+    tunnel.map_or(Via::Tool, Via::Tunnel)
+}
+
+/// What a destination is called once its place is gone: its name, or its address.
+fn name_of(flow: &Flow) -> String {
+    let address = || flow.destination.ip().to_string();
+    flow.name.clone().unwrap_or_else(address)
+}
+
+impl Place {
+    /// What is kept of it once it is gone. Nothing of a place through an app's own proxy, whose first hop and destination
+    /// have windows and choices of their own (ADR 0052).
+    fn ended(&self, uid: u32, kept: Kept) -> Option<KeptOff> {
+        self.flow.proxy.is_none().then(|| KeptOff {
+            uid,
+            via: self.flow.via,
+            to: Some(name_of(&self.flow)),
+            kept,
+        })
+    }
+}
+
+impl Alone {
+    fn ended(&self, uid: u32, kept: Kept) -> KeptOff {
+        KeptOff {
+            uid,
+            via: route(self.tunnel),
+            to: None,
+            kept,
+        }
+    }
+}
+
+impl App {
+    /// What the rule of connections kept open knows of each of its places and connections.
+    fn kept(&mut self) -> impl Iterator<Item = &mut standing::Place> {
+        let places = self.places.iter_mut().map(|place| &mut place.kept);
+        places.chain(self.alone.iter_mut().map(|alone| &mut alone.kept))
+    }
+
+    /// How many bytes its lists take.
+    fn weight(&self) -> usize {
+        let places: usize = self.places.iter().map(|place| place.kept.weight()).sum();
+        let alone = self.alone.iter().map(|alone| alone.kept.weight());
+        places + alone.sum::<usize>() + self.alone.capacity() * size_of::<Alone>()
+    }
+
+    /// Everything of it that leaves with it.
+    fn gone(self) -> Vec<Gone> {
+        let alone = self.alone.into_iter().map(Gone::Alone);
+        self.places
+            .into_iter()
+            .map(Gone::from)
+            .chain(alone)
+            .collect()
+    }
+
+    /// Notes what happened on the connection `line`, whose destination stays out ([`Alone`]).
+    fn note_alone(&mut self, (line, tunnel): (u32, Option<u32>), second: u64, happened: Happened) {
+        let known = |alone: &Alone| (alone.line, alone.tunnel) == (line, tunnel);
+        let at = self.alone.iter().position(known).unwrap_or_else(|| {
+            if self.alone.len() >= ALONE
+                && let Some(least) = (0..self.alone.len())
+                    .min_by_key(|&i| (self.alone[i].kept.signs(), self.alone[i].last))
+            {
+                self.alone.swap_remove(least);
+            }
+            self.alone.push(Alone {
+                line,
+                tunnel,
+                last: second,
+                kept: standing::Place::default(),
+            });
+            self.alone.len() - 1
         });
-        self.places -= gone;
+        let alone = &mut self.alone[at];
+        alone.last = alone.last.max(second);
+        alone.kept.note(second, line, happened);
+    }
+
+    /// Whether one more thing may be noted for its lists before they are told. Past the bound all of its lists go, so that what
+    /// follows counts from after, and nothing more is noted until then; no other app's is touched.
+    fn noting(&mut self) -> bool {
+        self.noted = self.noted.saturating_add(1);
+        if self.noted == NOTED {
+            self.kept()
+                .for_each(|kept| *kept = standing::Place::default());
+            self.alone = Vec::new();
+        }
+        self.noted < NOTED
     }
 }
 
@@ -876,7 +1425,39 @@ fn merge(into: &mut Place, from: Place) {
     into.last = into.last.max(from.last);
     into.routed = into.routed.max(from.routed);
     into.tool |= from.tool;
+    into.kept.merge(from.kept);
 }
+
+/// A flow's number as the lists hold it: two of one destination's that are 2^32 flows apart never meet.
+fn line(flow: &Flow) -> u32 {
+    #[allow(clippy::cast_possible_truncation)]
+    let number = flow.id as u32;
+    number
+}
+
+/// A second placed, as the lists take it (`standing`): `mark` its beginning, `born` the second its flow opened in.
+fn happened(mark: &Mark, born: u64, bytes: [u64; 4], placed: Placed) -> Happened {
+    let Placed::Known(state) = placed else {
+        return Happened::Unknown;
+    };
+    let side = |server| if server { Side::Server } else { Side::App };
+    let (first, last) = FlowBytes::who(mark.spoke).unwrap_or((false, false));
+    Happened::Second {
+        born,
+        second: standing::Second {
+            at: 0,
+            up: bytes[0],
+            down: bytes[1],
+            first: side(first),
+            last: side(last),
+            acked: bytes[2].saturating_sub(bytes[0]) >= ACKNOWLEDGES,
+            noted: state == State::Notification,
+        },
+    }
+}
+
+/// The least a packet of the app's takes in the tunnel beyond the app's bytes: 20 of IP and 20 of TCP.
+const ACKNOWLEDGES: u64 = 40;
 
 impl Shared {
     /// What the live view "Now" draws at the wall clock's `now`: each app's bytes by state in each
@@ -892,12 +1473,16 @@ impl Shared {
             // and with it who is a tool (R10).
             let keeps = self.keeps_first_hops();
             self.sweep(&mut live, &mut activity, boot, &keeps);
+            // The apps that are tools now, before any is told of.
+            activity.counts.keeps = keeps.clone();
+            let kept = activity.counts.say_kept(now);
             let counts = &activity.counts;
             let off = counts.off.as_ref().map(|off| (off.from, off.until));
             let mut view = View::new(now, counts.session, off, counts.cleared);
             for (&uid, app) in &counts.apps {
-                view.settled(uid, app);
+                view.settled(uid, app, &kept);
             }
+            view.kept_off = kept.off;
             if let Some(off) = &counts.off {
                 for (&uid, app) in &off.apps {
                     view.settled_off(uid, app);
@@ -925,23 +1510,13 @@ impl Shared {
                 },
             );
             // The organisations already known; the others to look up, out of the locks.
-            let mut found = crate::map();
-            for app in view.apps.values() {
-                for (flow, _) in &app.places {
-                    let address = flow.destination.ip();
-                    if flow.named_by != NamedBy::Organisation
-                        && let Some(known) = activity.counts.organisations.get(&address)
-                    {
-                        found.insert(address, known.clone());
-                    }
-                }
-            }
+            let found = view.known(&activity.counts.organisations);
             (view, head, found, keeps)
         };
         self.prune_inferred(boot);
         self.look_up(&view, &mut found);
         let (known, told_until, screen, session, states) = head;
-        let off = view.off;
+        let (off, kept_off) = (view.off, view.kept_off);
         let apps = view
             .apps
             .into_iter()
@@ -949,7 +1524,7 @@ impl Shared {
                 let places = app
                     .places
                     .into_iter()
-                    .map(|(flow, bytes)| {
+                    .map(|(flow, bytes, kept)| {
                         let organisation = if flow.named_by == NamedBy::Organisation {
                             self.organisation_of(&flow)
                         } else {
@@ -962,6 +1537,7 @@ impl Shared {
                             flow,
                             organisation,
                             bytes,
+                            kept,
                         }
                     })
                     .collect();
@@ -975,6 +1551,7 @@ impl Shared {
                     servers_hidden: app.servers_hidden && keeps.tool(uid),
                     bytes: app.bytes,
                     places,
+                    alone: app.alone,
                 }
             })
             .collect();
@@ -986,6 +1563,7 @@ impl Shared {
             session,
             off,
             apps,
+            kept_off,
         }
     }
 
@@ -1036,8 +1614,8 @@ fn wanted(
     view.apps
         .values()
         .flat_map(|app| app.places.iter())
-        .filter(|(flow, _)| flow.named_by != NamedBy::Organisation)
-        .map(|(flow, _)| flow.destination.ip())
+        .filter(|(flow, ..)| flow.named_by != NamedBy::Organisation)
+        .map(|(flow, ..)| flow.destination.ip())
         .filter(|address| !found.contains_key(address))
         .collect::<std::collections::BTreeSet<_>>()
         .into_iter()
@@ -1055,6 +1633,7 @@ struct View {
     /// The first second counted since the live memory was last cleared.
     cleared: u64,
     apps: BTreeMap<Option<u32>, AppView>,
+    kept_off: Vec<KeptOff>,
 }
 
 /// The column of the seconds not told yet.
@@ -1074,7 +1653,9 @@ struct AppView {
     through_tunnel: Option<u32>,
     /// Whether some of its bytes in a window have no place, as a circumvention tool's left out (R10).
     servers_hidden: bool,
-    places: Vec<(Flow, [Ways; 3])>,
+    places: Vec<(Flow, [Ways; 3], Option<Kept>)>,
+    /// What it kept open with the destination left out.
+    alone: Vec<(Via, Kept)>,
     /// How many of them show an own proxy's first hop, or a tool's own: they have a cap of their own (audit-A 9).
     first_hops: usize,
 }
@@ -1088,7 +1669,25 @@ impl View {
             off,
             cleared,
             apps: BTreeMap::new(),
+            kept_off: Vec::new(),
         }
+    }
+
+    /// Of the organisations looked up before, `kept`, those behind its destinations.
+    fn known(
+        &self,
+        kept: &HashMap<std::net::IpAddr, Option<(Network, String)>>,
+    ) -> HashMap<std::net::IpAddr, Option<(Network, String)>> {
+        let mut found = crate::map();
+        for (flow, ..) in self.apps.values().flat_map(|app| &app.places) {
+            let address = flow.destination.ip();
+            if flow.named_by != NamedBy::Organisation
+                && let Some(known) = kept.get(&address)
+            {
+                found.insert(address, known.clone());
+            }
+        }
+        found
     }
 
     /// The windows a second falls in: the 10 minutes, the hour, since the screen came on, while the screen
@@ -1105,9 +1704,10 @@ impl View {
         ]
     }
 
-    /// An app's counts placed.
-    fn settled(&mut self, uid: Option<u32>, app: &App) {
+    /// An app's counts placed, with what is said of the connections it kept open.
+    fn settled(&mut self, uid: Option<u32>, app: &App, kept: &SaidKept) {
         let mut view = AppView {
+            alone: kept.alone(uid),
             through_tool: app
                 .through_tool
                 .is_some_and(|second| self.windows(second).iter().any(|&w| w)),
@@ -1133,7 +1733,7 @@ impl View {
         }
         add_columns(&mut view.bytes[2], &app.session);
         add_reasons(&mut view.bytes[2], &app.session_reasons);
-        for place in &app.places {
+        for (at, place) in app.places.iter().enumerate() {
             let mut bytes = [Ways::default(); 3];
             for (minute, counts) in &place.minutes {
                 let windows = self.windows(minute * 60);
@@ -1146,7 +1746,8 @@ impl View {
             add(&mut bytes[2], place.session);
             if bytes != [Ways::default(); 3] {
                 view.first_hops += usize::from(place.guarded());
-                view.places.push((place.flow.clone(), bytes));
+                view.places
+                    .push((place.flow.clone(), bytes, kept.place(uid, at)));
             }
         }
         if view.bytes != [[Ways::default(); COLUMNS]; VIEW_WINDOWS]
@@ -1185,10 +1786,10 @@ impl View {
                 next[1].saturating_sub(mark.counts[1]),
             ];
             // A second before the last clear stays out of the view, though the log may still get it.
-            if ways == Ways::default() || mark.second < self.cleared {
+            if ways == Ways::default() || mark.second() < self.cleared {
                 continue;
             }
-            let windows = self.windows(mark.second);
+            let windows = self.windows(mark.second());
             let app = self.apps.entry(uid).or_default();
             for (w, inside) in windows.into_iter().enumerate() {
                 if inside {
@@ -1196,16 +1797,16 @@ impl View {
                 }
             }
             let flow = match seen {
-                Seen::Hidden => {
+                Seen::Hidden(_) => {
                     app.through_tool = true;
                     continue;
                 }
                 Seen::Flow(flow) | Seen::Tied(flow) | Seen::Routed(flow) => flow,
-                Seen::HiddenDirect(Some(t)) => {
+                Seen::HiddenDirect(Some(t), _) => {
                     app.through_tunnel = Some(t);
                     continue;
                 }
-                Seen::HiddenDirect(None) => {
+                Seen::HiddenDirect(None, _) => {
                     app.servers_hidden = true;
                     continue;
                 }
@@ -1217,7 +1818,7 @@ impl View {
             let at = *place.get_or_insert_with(|| {
                 app.places
                     .iter()
-                    .position(|(f, _)| same_place(f, flow))
+                    .position(|(f, ..)| same_place(f, flow))
                     .or_else(|| {
                         let first_hop = own_first_hop(flow)
                             || (!matches!(seen, Seen::Tied(_)) && tool_own(flow, keeps));
@@ -1228,7 +1829,7 @@ impl View {
                         };
                         (held < PLACES_PER_APP).then(|| {
                             app.first_hops += usize::from(first_hop);
-                            app.places.push((flow.clone(), [Ways::default(); 3]));
+                            app.places.push((flow.clone(), [Ways::default(); 3], None));
                             app.places.len() - 1
                         })
                     })
@@ -2840,9 +3441,16 @@ mod tests {
         assert_eq!(total, PLACES);
         // An app's minutes reach back an hour at most.
         let mut counts = Counts::default();
+        let hidden = named(1, "hidden.example".into());
         for minute in 0..200u64 {
             counts.count(Some(UID), minute * 60, [1, 0, 0, 0], IN_USE, Seen::Lookups);
-            counts.count(Some(UID), minute * 60, [1, 0, 0, 0], IN_USE, Seen::Hidden);
+            counts.count(
+                Some(UID),
+                minute * 60,
+                [1, 0, 0, 0],
+                IN_USE,
+                Seen::Hidden(&hidden),
+            );
         }
         assert_eq!(counts.apps[&Some(UID)].minutes.len(), 60);
     }
@@ -3121,7 +3729,7 @@ mod tests {
                     .entry(Some(uid))
                     .or_default()
                     .places
-                    .push((place, [[0; 2]; 3]));
+                    .push((place, [[0; 2]; 3], None));
             }
             let found = crate::map();
             let mut each: Vec<std::time::Duration> = (0..400)
@@ -3155,6 +3763,96 @@ mod tests {
             minutes,
             VecDeque::from([(3, 2), (5, 1), (6, 1), (7, 1), (61, 1)])
         );
+    }
+
+    /// A packet of the app's with none of its bytes acknowledges what the server sent: 40 bytes at the least, IPv4's and TCP's own.
+    #[test]
+    fn a_bare_acknowledgement_is_told_by_its_size() {
+        for (app, wire, acked) in [
+            (0, 40, true),
+            (0, 39, false),
+            (28, 68, true),
+            (28, 67, false),
+        ] {
+            let mark = Mark::new(5, [0; 4]);
+            let told = happened(&mark, 1, [app, 0, wire, 0], BACKGROUND);
+            let Happened::Second { second, .. } = told else {
+                unreachable!("its state is known")
+            };
+            assert_eq!(second.acked, acked, "{app} of {wire}");
+        }
+    }
+
+    /// What is kept with the window while the screen was off: one of each app, route and place, the longer, of what ended in the
+    /// window; and at most so many, the shortest giving way.
+    #[test]
+    fn what_ended_in_the_night_is_kept_once_and_bounded() {
+        let mut off = Off {
+            from: T,
+            until: Some(T + 60 * MINUTE),
+            apps: crate::map(),
+            kept: Vec::new(),
+        };
+        let one = |uid, via, to: &str, until: u64, seconds| KeptOff {
+            uid,
+            via,
+            to: (!to.is_empty()).then(|| to.into()),
+            kept: Kept {
+                begun: 0,
+                until,
+                seconds,
+                lines: 1,
+                rhythm: None,
+                sent: 0,
+                received: 0,
+                noted: false,
+                answered: true,
+                served: false,
+            },
+        };
+        off.keep(one(1, Via::Direct, "a", T - 1_000, 900));
+        off.keep(one(1, Via::Direct, "a", T + 60 * MINUTE, 900));
+        assert!(off.kept.is_empty(), "before the window, and after it");
+        off.keep(one(1, Via::Direct, "a", T, 900));
+        off.keep(one(1, Via::Direct, "a", T + 5_000, 800));
+        off.keep(one(1, Via::Direct, "a", T + 6_000, 900));
+        let kept = |off: &Off| -> Vec<_> {
+            let of = |k: &KeptOff| (k.uid, k.kept.until - T, k.kept.seconds);
+            off.kept.iter().map(of).collect()
+        };
+        assert_eq!(kept(&off), [(1, 0, 900)]);
+        off.keep(one(1, Via::Direct, "a", T + 7_000, 1_000));
+        assert_eq!(kept(&off), [(1, 7_000, 1_000)]);
+        off.keep(one(2, Via::Direct, "a", T, 700));
+        off.keep(one(1, Via::Tool, "a", T, 700));
+        off.keep(one(1, Via::Direct, "b", T, 700));
+        off.keep(one(1, Via::Direct, "", T, 700));
+        assert_eq!(off.kept.len(), 5);
+        for uid in 10..100 {
+            off.keep(one(uid, Via::Direct, "a", T, 2_000 + uid));
+        }
+        assert_eq!(off.kept.len(), KEPT_OFF);
+        let shortest = off.kept.iter().map(|k| k.kept.seconds).min();
+        assert_eq!(shortest, Some(2_000 + 100 - 64));
+        off.keep(one(9, Via::Direct, "a", T, 600));
+        assert!(off.kept.iter().all(|k| k.uid != 9), "the shortest itself");
+
+        // What turns out to be an app's own proxy, or anything else by another name, is not told by the name of before; nor is
+        // anything of an app that turns out to be a circumvention tool.
+        let mut counts = Counts {
+            off: Some(off),
+            ..Counts::default()
+        };
+        let named = |name: &str| Flow {
+            name: Some(name.into()),
+            ..flow(1, Some(99))
+        };
+        counts.rename_place(Some(99), &named("b"), &named("c"));
+        counts.rename_place(Some(98), &named("a"), &named("c"));
+        counts.tools_joined(&[97], Duration::ZERO, &Keeps::default());
+        let left = counts.off.map(|off| off.kept).unwrap_or_default();
+        let of: Vec<_> = left.iter().map(|k| k.uid).filter(|&u| u > 95).collect();
+        assert_eq!((left.len(), of), (KEPT_OFF - 2, vec![96, 99]));
     }
 
     /// A reading of the states over `from` to `until`, every app in the background, with the screen as
@@ -3759,6 +4457,7 @@ mod tests {
                     state: State::Notification,
                 },
             ],
+            services: Vec::new(),
         });
         shared.tell(&Told {
             from: T + 3_000,
@@ -3767,6 +4466,7 @@ mod tests {
             screen: crate::states::Screen::Off,
             screen_off: None,
             intervals: Vec::new(),
+            services: Vec::new(),
         });
         let snapshot = shared.now_view(T + 4_000);
         let all = bytes_of(&snapshot, Some(UID));
@@ -3781,7 +4481,7 @@ mod tests {
         assert_eq!(bytes_of(&snapshot, None)[0][8], [50, 0], "no app");
         let mut text = String::from(
             "# The network part's live view: one snapshot as the engine writes it (core/net/src/snapshot.rs,\n\
-             # version 7), in hex. Written by the engine's test the_kotlin_sides_snapshot_fixture_is_what_the_engine_writes\n\
+             # version 8), in hex. Written by the engine's test the_kotlin_sides_snapshot_fixture_is_what_the_engine_writes\n\
              # (core/net/src/engine/now.rs), which fails when the engine writes otherwise; run it with\n\
              # DATAPAVAN_WRITE_FIXTURE=1 to write it anew. Read by SnapshotTest. Not edited by hand.\n",
         );
