@@ -23,10 +23,11 @@ CLASSES=("$@"); [ $# -gt 0 ] || CLASSES=(all)
 label_all() {
     local folder done whole
     for folder in "$W"/sessions/*/; do
-        [ ! -d "$folder" ] || label_one "${folder%/}" --capture "$W/capture.pcap" --port "$PEER"
+        [ ! -d "$folder" ] || [ -f "$folder/session.json" ] || label_one "${folder%/}" --capture "$W/capture.pcap" --port "$PEER"
     done | tee "$W/labels.txt"
     mapfile -t done < <(labelled)
-    whole=$(grep -c ': whole$' "$W/labels.txt")
+    close_ledger
+    whole=$WHOLE
     [ "${#done[@]}" -eq 0 ] || timeout -k 5 1800 python3 -I "$TOOL/shapes.py" score "${done[@]}" >"$W/table.tsv" || note "no table"
     note "== ${#done[@]} of $PLANNED sessions fit their capture, $whole of them whole; $W"
     [ "$whole" -eq "$PLANNED" ]

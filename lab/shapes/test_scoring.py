@@ -16,6 +16,7 @@ import intervals
 import plans
 import rules
 import scoring
+import sets
 import shapes
 import synthetic
 from rules import R0, R1
@@ -24,6 +25,7 @@ from tracefile import FRESH_ENGINE, Marker, Packet, Trace, encode
 
 APP = 10001
 WALL = 1_000_000_000_000
+BY = {"engine": "e", "sender": "s", "tools": "t"}
 SENDS = {**dict.fromkeys(scoring.SENDS, 0), "received_pm": None}
 RULE = R1(window_s=4, spread_pm=100, min_per_s=10)
 
@@ -35,7 +37,7 @@ def packets(spans, down=False, uid=APP, size=100, start=WALL):
 
 
 def session(name, events, steady=(), audio=(), to=40, split="training", start=WALL, dropped=0, **more):
-    label = {"format": 2, "session": "s", "class": name, "split": split, "family": "own", "condition": {}, "made": {"pool": split}, "plan": "p", "uid": APP, "from_ms": 0,
+    label = {"format": 3, "by": BY, "beside": None, "session": "s", "class": name, "split": split, "family": "own", "condition": {}, "made": {"pool": split}, "plan": "p", "uid": APP, "from_ms": 0,
              "to_ms": to * 1000, "steady_ms": [[a * 1000, b * 1000] for a, b in steady], "audio_ms": [[a * 1000, b * 1000] for a, b in audio],
              "sends": SENDS, "files": [], **more}
     scoring.check_label(label)
@@ -222,6 +224,20 @@ class Table(unittest.TestCase):
         with self.assertRaises(ValueError):
             scoring.Limits(least_made_pm=1001)
 
+    def test_a_count_that_the_capture_contradicts_is_void(self):
+        why = lambda beside, **condition: scoring.void(session("telemetry", [], beside=beside, condition=condition))
+        self.assertIn("the engine's count is not the capture's: 90 datagrams came, 89 counted", why("90 datagrams came, 89 counted", via="direct"))
+        for fine in (why(None), why("same"), why("cannot be compared: no mark"), why("9 of 90 datagrams counted never left", link="uplink-500")):
+            self.assertIsNone(fine)
+        # How many of a row the capture agrees with is told: one that nobody compared is not among them.
+        r, = self.row(session("telemetry", [], beside="same"), session("telemetry", []), session("telemetry", [], beside="cannot be compared: no mark"))
+        self.assertEqual((r["sessions"], r["same_as_capture"]), ("3", "1"))
+
+    def test_the_sessions_that_miss_beside_the_episodes(self):
+        # One session broken in three, all missed, and one found: three of four episodes, one of two sessions.
+        r, = self.row(session("game-sync-30", [], [(0, 10), (12, 22), (24, 40)]), session("game-sync-30", packets([(0, 40)]), [(0, 40)]))
+        self.assertEqual([r[k] for k in ("episodes", "missed", "episode_sessions", "missed_sessions")], ["4", "3", "2", "1"])
+
     def test_a_class_that_could_not_be_stated_has_no_bound(self):
         r, = self.row(session("upload", [], to=7200), session("upload", [], to=3600))
         self.assertEqual([r[k] for k in ("basis", "outside_hours", "false_per_hour", "poisson_high", "cited_high", "false_sessions_high")], ["arithmetic", "3.00", "0.000", "-", "-", "-"])
@@ -268,6 +284,9 @@ class Labels(unittest.TestCase):
             lambda: session("mqtt", [], sends={**SENDS, "made": None}),
             lambda: session("mqtt", [], split="heldout", made={"pool": "training"}),
             lambda: session("mqtt", [], split="training", made={"pool": "trial"}),
+            lambda: session("mqtt", [], by={"engine": "e", "sender": "s"}),
+            lambda: session("mqtt", [], by={**BY, "tools": ""}),
+            lambda: session("mqtt", [], beside=1),
         ):
             with self.assertRaises(SessionError):
                 bad()
@@ -301,7 +320,8 @@ class Labels(unittest.TestCase):
         now = scoring.FIRST_MS + 1000
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "r.json")
-            good = {"registered_ms": now, "r1": rules.as_json(R1()), "r0": rules.as_json(R0()), "limits": rules.as_json(scoring.Limits(least_made_pm=900)), "fitted_on": [["a", ["x", "y"]], ["b", ["z"]]]}
+            good = {"registered_ms": now, "r1": rules.as_json(R1()), "r0": rules.as_json(R0()), "limits": rules.as_json(scoring.Limits(least_made_pm=900)), "fitted_on": [["a", ["x", "y"]], ["b", ["z"]]],
+                    "sizes": [["mqtt", {"android": "34"}, 4]]}
 
             def read(**change):
                 with open(path, "w", encoding="utf-8") as f:
@@ -309,9 +329,10 @@ class Labels(unittest.TestCase):
                 return scoring.registration(path, now)
 
             got = read()
+            self.assertEqual(got.sizes, (("mqtt", {"android": "34"}, 4),))
             self.assertEqual((got.registered_ms, got.r1, got.limits.least_made_pm, got.fitted_on), (now, R1(), 900, {"x", "y", "z"}))
             for bad in ({"registered_ms": 0}, {"registered_ms": None}, {"registered_ms": True}, {"registered_ms": float(now)}, {"registered_ms": str(now)}, {"registered_ms": now + 1},
-                        {"registered_ms": scoring.FIRST_MS - 1}, {"fitted_on": []}, {"limits": {}}):
+                        {"registered_ms": scoring.FIRST_MS - 1}, {"fitted_on": []}, {"limits": {}}, {"sizes": []}, {"sizes": [["walkie", {}, 1]]}, {"sizes": [["mqtt", {}, 0]]}):
                 with self.assertRaises(ValueError):
                     read(**bad)
 
@@ -370,17 +391,21 @@ class CommandLine(unittest.TestCase):
         self.assertIn("synthetic traces are for the split test", self.run_("score", os.path.join(made, "mqtt-2"))[2])
 
     def held_out(self):
-        """A held-out session's folder, and a registration one second before it."""
+        """A held-out session's folder in a run of its set, which has no other, and a registration one second before it."""
         start = scoring.FIRST_MS + 5000
         blob = encode(Trace(start, 0, packets([(0, 40)], start=start)))
-        folder = os.path.join(self.folder, "s")
+        rows = sets.make([{"classes": ["game-sync-30"], "sessions": 1, "seconds": 40, "conditions": [{}]}], 1, 1)
+        self.set = os.path.join(self.folder, "set")
+        sets.write(self.set, "heldout", rows, {"sessions": 1})
+        folder = os.path.join(self.set, "runs", "api34-20270101T000000Z-5580", "sessions", rows[0].session)
         os.makedirs(folder)
+        scoring.write_ledger(folder, rows[0].session, "game-sync-30", "heldout", "whole")
         with open(os.path.join(folder, "t.bin"), "wb") as f:
             f.write(blob)
-        s = session("game-sync-30", [], [(0, 40)], split="heldout", files=[{"name": "t.bin", "sha256": hashlib.sha256(blob).hexdigest()}])
+        s = session("game-sync-30", [], [(0, 40)], split="heldout", session=rows[0].session, files=[{"name": "t.bin", "sha256": hashlib.sha256(blob).hexdigest()}])
         with open(os.path.join(folder, "session.json"), "w", encoding="utf-8") as f:
             json.dump(s.label, f)
-        registered = {"registered_ms": start - 1000, **json.loads(self.run_("rules")[1]), "fitted_on": [["a", ["0"]]]}
+        registered = {"registered_ms": start - 1000, **json.loads(self.run_("rules")[1]), "fitted_on": [["a", ["0"]]], "sizes": sets.registered(rows)}
         registered["r1"]["window_s"]["value"] = 4
         path = os.path.join(self.folder, "registration.json")
         with open(path, "w", encoding="utf-8") as f:
@@ -391,12 +416,35 @@ class CommandLine(unittest.TestCase):
         folder, path, _ = self.held_out()
         self.assertIn("--registration", self.run_("score", folder)[2])
         self.assertIn("--registration", self.run_("score", "--rules", path, folder)[2])
-        status, out, _ = self.run_("score", "--registration", path, folder)
+        # Named by itself it is no set, and nobody says that it is all of one.
+        self.assertIn("not the sessions that were registered", self.run_("score", "--registration", path, folder)[2])
+        status, out, _ = self.run_("score", "--registration", path, "--set", self.set)
         self.assertEqual((status, out.splitlines()[0]), (0, "# Held-out sessions, by rules registered before them."))
         self.assertIn('"window_s": 4', out)
         row = dict(zip(scoring.COLUMNS, next(line for line in out.splitlines() if line.startswith("heldout\t")).split("\t")[1:]))
         self.assertEqual((row["first_median_s"], row["missed"]), ("4.0", "0"))
         self.assertIn("given twice", self.run_("score", "--registration", path, folder, folder)[2])
+
+    def test_nothing_is_read_before_all_are_in(self):
+        folder, path, _ = self.held_out()
+        ledger = os.path.join(os.path.dirname(folder), scoring.LEDGER)
+        name = os.path.basename(folder)
+        for what, said in (("not played: time is up", "missing: game-sync-30 1"), ("void: 2 packets dropped", "missing: game-sync-30 1")):
+            with open(ledger, "w", encoding="utf-8") as f:
+                f.write(f"{name}\tgame-sync-30\theldout\t{what}\n")
+            for args in (("score",), ("counts", os.path.join(folder, "t.bin"))):
+                status, out, err = self.run_(args[0], "--registration", path, "--set", self.set, *args[1:])
+                self.assertEqual((status, out), (1, ""))
+                self.assertIn(said if args[0] == "counts" else "", err)
+        # Another number than was registered, more or fewer.
+        with open(path, encoding="utf-8") as f:
+            data = json.load(f)
+        with open(ledger, "w", encoding="utf-8") as f:
+            f.write(f"{name}\tgame-sync-30\theldout\twhole\n")
+        for sizes in ([[*data["sizes"][0][:2], 2]], [*data["sizes"], ["mqtt", {}, 1]], [["game-sync-30", {"android": "30"}, 1]]):
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({**data, "sizes": sizes}, f)
+            self.assertIn("not the sessions that were registered", self.run_("score", "--registration", path, "--set", self.set)[2])
 
     def test_no_command_reads_a_held_out_trace_without_one(self):
         folder, path, start = self.held_out()
@@ -406,7 +454,8 @@ class CommandLine(unittest.TestCase):
                 status, out, err = self.run_(command, *args, trace)
                 self.assertEqual((status, out), (1, ""))
                 self.assertIn("read only by rules registered before it", err)
-            self.assertEqual(self.run_(command, "--registration", path, trace)[0], 0)
+            self.assertEqual(self.run_(command, "--registration", path, "--set", self.set, trace)[0], 0)
+            self.assertEqual(self.run_(command, "--registration", path, trace)[0], 1)
         # Played and not labelled yet: its plan says what it is.
         os.remove(os.path.join(folder, "session.json"))
         with open(os.path.join(folder, "session.plan"), "w", encoding="ascii") as f:
@@ -455,6 +504,20 @@ class CommandLine(unittest.TestCase):
         self.assertTrue(table.startswith("# Training sessions"))
         row = dict(zip(scoring.COLUMNS, table.splitlines()[-1].split("\t")[1:]))
         self.assertEqual((row["class"], row["condition"], row["family"], row["missed"], row["false"]), ("game-sync-30", "network=wifi,screen=on", "shell", "0", "0"))
+        # What a void session is void for stands in the ledger; and who made one, in its label.
+        empty = os.path.join(self.folder, "void")
+        shutil.copytree(folder, empty)
+        for name in ("session.json", "trace-0.bin"):
+            os.remove(os.path.join(empty, name))
+        lossy = os.path.join(self.folder, "lossy.bin")
+        with open(lossy, "wb") as f:
+            f.write(encode(Trace(trace.wall_start, 0, trace.events, 2)))
+        self.assertTrue(self.run_("label", empty, "--trace", lossy, "--by", "engine=abc")[1].endswith("game-sync-30-3: void: 2 packets dropped\n"))
+        self.assertEqual(scoring.load_label(empty)["by"], {"engine": "abc", "sender": "-", "tools": "-"})
+        with open(os.path.join(self.folder, scoring.LEDGER), encoding="utf-8") as f:
+            self.assertIn("void: 2 packets dropped", f.read())
+        os.remove(os.path.join(self.folder, scoring.LEDGER))
+        scoring.write_ledger(folder, plan.session, plan.name, "training", "whole")
         # A second label would hide the first.
         self.assertIn("FileExistsError", self.run_("label", folder, "--trace", whole)[2])
         with open(whole, "wb") as f:
@@ -467,6 +530,54 @@ class CommandLine(unittest.TestCase):
             self.assertEqual([line.split("\t")[0:3] for line in f], [["game-sync-30-3", "game-sync-30", "training"]] * 3)
         scoring.write_ledger(folder, "mqtt-9", "mqtt", "training", "no label:\nthe log\tis cut")
         self.assertIn("# played and not in this table: mqtt-9: mqtt training no label: the log is cut", self.run_("score", folder)[1].splitlines())
+
+    def keep(self, run, name, what="whole", **more):
+        """A session's folder in the folder of a run, and its line in the run's ledger."""
+        folder = os.path.join(self.folder, run, name)
+        os.makedirs(folder)
+        trace = Trace(WALL, 0, packets([(0, 40)]))
+        blob = encode(trace)
+        with open(os.path.join(folder, "t.bin"), "wb") as f:
+            f.write(blob)
+        s = session("game-sync-30", [], [(0, 40)], **{"session": name, "plan": name, "files": [{"name": "t.bin", "sha256": hashlib.sha256(blob).hexdigest()}], **more})
+        with open(os.path.join(folder, "session.json"), "w", encoding="utf-8") as f:
+            json.dump(s.label, f)
+        scoring.write_ledger(folder, name, "game-sync-30", "training", what)
+        return folder
+
+    def test_every_try_is_told(self):
+        # One that failed and came whole the second time; one that never got a label; and one played whole in another night too.
+        one = os.path.join(self.folder, "a", "s-1")
+        scoring.write_ledger(one, "s-1", "game-sync-30", "training", "not kept: the engine started afresh")
+        self.keep("a", "s-1")
+        scoring.write_ledger(one, "s-2", "game-sync-30", "training", "not labelled: its network changed")
+        self.keep("b", "s-1")
+        self.keep("b", "s-3")
+        out = self.run_("score", one, os.path.join(self.folder, "b", "s-3"))[1].splitlines()
+        self.assertEqual([line for line in out if "another try" in line or "not in this" in line], [
+            "# another try of one in this table: s-1: game-sync-30 training not kept: the engine started afresh",
+            "# played and not in this table: s-2: game-sync-30 training not labelled: its network changed",
+            "# another try of one in this table: s-1: game-sync-30 training whole"])
+        # The ledger lies among the sessions' folders: SESSIONS/* is taken for what it means.
+        self.assertEqual(self.run_("score", one, os.path.join(self.folder, "a", scoring.LEDGER))[0], 0)
+        self.assertIn("FileNotFoundError", self.run_("score", one, os.path.join(self.folder, "a", "s-9"))[2])
+
+    def test_two_makes_are_not_read_together_unsaid(self):
+        one, other = self.keep("a", "s-1"), self.keep("a", "s-2", by={**BY, "engine": "e2"})
+        status, out, err = self.run_("score", one, other)
+        self.assertEqual((status, out), (1, ""))
+        self.assertIn("more than one engine, sender or set of tools", err)
+        out = self.run_("score", "--mixed", one, other)[1].splitlines()
+        self.assertEqual([line for line in out if line.startswith("# made by")], ["# made by: engine e, sender s, tools t", "# made by: engine e2, sender s, tools t"])
+        # The first trials' labels said neither, and are read as what they are.
+        path = os.path.join(one, "session.json")
+        with open(path, encoding="utf-8") as f:
+            label = json.load(f)
+        del label["by"], label["beside"]
+        for split, status in (("trial", 0), ("training", 1)):
+            with open(path, "w", encoding="utf-8") as f:
+                json.dump({**label, "format": 2, "split": split, "made": {"pool": split}}, f)
+            self.assertEqual(self.run_("score", one)[0], status)
 
     def test_a_file_outside_the_sessions_folder(self):
         s = session("mqtt", [], files=[{"name": "../t.bin", "sha256": ""}])

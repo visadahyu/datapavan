@@ -43,22 +43,29 @@ final class ShapesLabSession {
     private final InetSocketAddress peer;
     private final ShapesLabClock clock;
     private final Phone phone;
+    private final ShapesLabBeside beside;
     private final ShapesLabLog log = new ShapesLabLog();
     private final AtomicLong[] counts = new AtomicLong[2 * ShapesLabPlan.CHANNELS.length()];
     private volatile boolean over;
 
-    private ShapesLabSession(InetSocketAddress peer, ShapesLabClock clock, Phone phone) {
+    private ShapesLabSession(InetSocketAddress peer, ShapesLabClock clock, Phone phone, ShapesLabBeside beside) {
         this.peer = peer;
         this.clock = clock;
         this.phone = phone;
+        this.beside = beside;
         Arrays.setAll(counts, i -> new AtomicLong());
     }
 
     /** Plays the session `name`; `phone` says its state when asked. One line on how it went. */
     static String play(InetSocketAddress peer, String name, String family, ShapesLabClock clock, Phone phone)
             throws IOException, GeneralSecurityException, InterruptedException {
+        return play(peer, name, family, clock, phone, ShapesLabBeside.NONE);
+    }
+
+    static String play(InetSocketAddress peer, String name, String family, ShapesLabClock clock, Phone phone, ShapesLabBeside beside)
+            throws IOException, GeneralSecurityException, InterruptedException {
         if (name == null || !name.matches("[A-Za-z0-9_-][A-Za-z0-9._-]{0,79}")) throw new IllegalArgumentException("not a session's name");
-        return new ShapesLabSession(peer, clock, phone).play(name, family);
+        return new ShapesLabSession(peer, clock, phone, beside).play(name, family);
     }
 
     private String play(String name, String family) throws IOException, GeneralSecurityException, InterruptedException {
@@ -73,7 +80,7 @@ final class ShapesLabSession {
             if (answer.length != 4 || !answer[0].equals("plan") || !answer[1].matches("[0-9]{1,8}")) throw new IOException("the peer said: " + String.join(" ", answer));
             byte[] text = whole(in, Integer.parseInt(answer[1]));
             if (!hex(text).equals(answer[2])) throw new IOException("a plan of another hash");
-            ShapesLabPlan plan = ShapesLabPlan.parse(new String(text, StandardCharsets.US_ASCII));
+            ShapesLabPlan plan = ShapesLabPlan.parse(new String(text, StandardCharsets.US_ASCII), beside != null);
             if (!plan.session.equals(name)) throw new IOException("a plan of another session");
 
             // The connections in the order of their names, as the peer takes them.
@@ -94,6 +101,7 @@ final class ShapesLabSession {
             threads.add(reader(() -> receive(datagrams, plan, start)));
             log.head(name, answer[2], family);
             mark(datagrams, start, start - START_AFTER / 2, markSize(answer[2], 0));
+            if (beside != null) beside.begin(plan.besideAt, plan.besideFor, start);
             ShapesLabPacer.waitUntil(clock, start);
             log.clock(clock);
             log.phone((clock.nanos() - start) / 1000, phone.state());
@@ -117,6 +125,7 @@ final class ShapesLabSession {
             }
             // The session's own seconds end before the log's bytes cross the tunnel.
             ShapesLabPacer.waitUntil(clock, start + plan.seconds * 1_000_000_000L + 2 * START_AFTER);
+            if (beside != null) for (String line : beside.lines()) log.beside(line);
             byte[] kept = ascii(log.end());
             out.write(ascii("log " + kept.length + "\n"));
             out.write(kept);

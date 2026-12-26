@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
 <url>
 <loc>https://datapavan.org/news/category/spyware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/spyware/"/>
@@ -15,7 +15,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/category/malware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/malware/"/>
@@ -28,7 +28,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/category/flaws/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/flaws/"/>
@@ -41,7 +41,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/category/data/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/data/"/>
@@ -67,7 +67,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/category/law/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/law/"/>
@@ -132,7 +132,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/"/>
@@ -196,8 +196,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/v2rayng-tasker-receiver/"/>
 </url>
 <url>
+<loc>https://datapavan.org/news/meta-muse-interests-ads/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+</url>
+<url>
 <loc>https://datapavan.org/news/candiru-wechat-zero-click/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/candiru-wechat-zero-click/"/>
@@ -210,7 +223,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/iphone-exploit-kits-ads/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/iphone-exploit-kits-ads/"/>
@@ -223,7 +236,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/adfection-targeted-ads/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/adfection-targeted-ads/"/>
@@ -235,8 +248,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/adfection-targeted-ads/"/>
 </url>
 <url>
+<loc>https://datapavan.org/news/fake-meta-apps-app-store/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+</url>
+<url>
 <loc>https://datapavan.org/news/ghostbroker-android-rooting/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ghostbroker-android-rooting/"/>
@@ -248,8 +274,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/ghostbroker-android-rooting/"/>
 </url>
 <url>
+<loc>https://datapavan.org/news/google-play-malicious-apps-2026/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+</url>
+<url>
 <loc>https://datapavan.org/news/keenadu-bsi-device-notice/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-bsi-device-notice/"/>
@@ -261,8 +300,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/keenadu-bsi-device-notice/"/>
 </url>
 <url>
+<loc>https://datapavan.org/news/whatsapp-iphone-ios-update/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+</url>
+<url>
 <loc>https://datapavan.org/news/canada-lawful-access-vpns/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/canada-lawful-access-vpns/"/>
@@ -275,7 +327,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/kryptos-logic-intellexa-exploits/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/kryptos-logic-intellexa-exploits/"/>
@@ -287,8 +339,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 </url>
 <url>
+<loc>https://datapavan.org/news/india-sim-binding-messengers/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+</url>
+<url>
 <loc>https://datapavan.org/news/paragon-thai-opposition-leader/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-thai-opposition-leader/"/>
@@ -301,7 +366,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/tzrat-android-rat/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/tzrat-android-rat/"/>
@@ -314,7 +379,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/greedyrat-tv-boxes/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/greedyrat-tv-boxes/"/>
@@ -324,6 +389,19 @@
 <xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
+</url>
+<url>
+<loc>https://datapavan.org/news/ultramob-app-store-spyware/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
 </url>
 <url>
 <loc>https://datapavan.org/news/whatsapp-november-flaws/</loc>
@@ -340,7 +418,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/bazuka-android-framework/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/bazuka-android-framework/"/>
@@ -353,7 +431,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/meta-facebook-gallery-fine/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-facebook-gallery-fine/"/>
@@ -392,7 +470,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/xandr-grindr-norway/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/xandr-grindr-norway/"/>
@@ -405,7 +483,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/webloc-ad-surveillance/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/webloc-ad-surveillance/"/>
@@ -418,7 +496,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/keenadu-signed-firmware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-signed-firmware/"/>
@@ -431,7 +509,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/ipidea-takedown/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ipidea-takedown/"/>
@@ -444,7 +522,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/landfall-samsung-spyware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/landfall-samsung-spyware/"/>
@@ -483,7 +561,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/catwatchful-stalkerware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/catwatchful-stalkerware/"/>
@@ -496,7 +574,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/android-idle-data-verdict/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-idle-data-verdict/"/>
@@ -509,7 +587,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/badbox-2/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/badbox-2/"/>
@@ -522,7 +600,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/meta-yandex-localhost/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-yandex-localhost/"/>
@@ -535,7 +613,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/paragon-graphite-whatsapp/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-graphite-whatsapp/"/>
@@ -548,7 +626,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/gravy-analytics-breach/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/gravy-analytics-breach/"/>
@@ -561,7 +639,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/databroker-files/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/databroker-files/"/>
@@ -587,7 +665,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/ftc-x-mode-location/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ftc-x-mode-location/"/>
@@ -600,7 +678,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/push-notification-records/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/push-notification-records/"/>
@@ -613,7 +691,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/spinok-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/spinok-sdk/"/>
@@ -626,7 +704,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/mozilla-data-safety-labels/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/mozilla-data-safety-labels/"/>
@@ -639,7 +717,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/android-platform-keys/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-platform-keys/"/>
@@ -652,7 +730,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/news/measurement-systems-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/measurement-systems-sdk/"/>
@@ -825,7 +903,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/map/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/map/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/map/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/map/"/>
@@ -926,7 +1004,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/category/spyware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/spyware/"/>
@@ -939,7 +1017,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/category/malware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/malware/"/>
@@ -952,7 +1030,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/category/flaws/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/flaws/"/>
@@ -965,7 +1043,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/category/data/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/data/"/>
@@ -991,7 +1069,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/category/law/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/law/"/>
@@ -1017,7 +1095,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/"/>
@@ -1120,8 +1198,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/vpn-clients-default-dns/"/>
 </url>
 <url>
+<loc>https://datapavan.org/fr/news/meta-muse-interests-ads/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+</url>
+<url>
 <loc>https://datapavan.org/fr/news/candiru-wechat-zero-click/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/candiru-wechat-zero-click/"/>
@@ -1134,7 +1225,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/iphone-exploit-kits-ads/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/iphone-exploit-kits-ads/"/>
@@ -1146,8 +1237,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/iphone-exploit-kits-ads/"/>
 </url>
 <url>
+<loc>https://datapavan.org/fr/news/fake-meta-apps-app-store/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+</url>
+<url>
 <loc>https://datapavan.org/fr/news/ghostbroker-android-rooting/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ghostbroker-android-rooting/"/>
@@ -1159,8 +1263,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/ghostbroker-android-rooting/"/>
 </url>
 <url>
+<loc>https://datapavan.org/fr/news/google-play-malicious-apps-2026/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+</url>
+<url>
 <loc>https://datapavan.org/fr/news/adfection-targeted-ads/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/adfection-targeted-ads/"/>
@@ -1173,7 +1290,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/keenadu-bsi-device-notice/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-bsi-device-notice/"/>
@@ -1185,8 +1302,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/keenadu-bsi-device-notice/"/>
 </url>
 <url>
+<loc>https://datapavan.org/fr/news/whatsapp-iphone-ios-update/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+</url>
+<url>
 <loc>https://datapavan.org/fr/news/canada-lawful-access-vpns/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/canada-lawful-access-vpns/"/>
@@ -1199,7 +1329,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/kryptos-logic-intellexa-exploits/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/kryptos-logic-intellexa-exploits/"/>
@@ -1211,8 +1341,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 </url>
 <url>
+<loc>https://datapavan.org/fr/news/india-sim-binding-messengers/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+</url>
+<url>
 <loc>https://datapavan.org/fr/news/paragon-thai-opposition-leader/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-thai-opposition-leader/"/>
@@ -1225,7 +1368,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/tzrat-android-rat/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/tzrat-android-rat/"/>
@@ -1238,7 +1381,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/greedyrat-tv-boxes/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/greedyrat-tv-boxes/"/>
@@ -1248,6 +1391,19 @@
 <xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fr/news/ultramob-app-store-spyware/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/whatsapp-november-flaws/</loc>
@@ -1264,7 +1420,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/bazuka-android-framework/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/bazuka-android-framework/"/>
@@ -1277,7 +1433,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/meta-facebook-gallery-fine/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-facebook-gallery-fine/"/>
@@ -1316,7 +1472,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/xandr-grindr-norway/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/xandr-grindr-norway/"/>
@@ -1329,7 +1485,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/webloc-ad-surveillance/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/webloc-ad-surveillance/"/>
@@ -1342,7 +1498,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/keenadu-signed-firmware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-signed-firmware/"/>
@@ -1355,7 +1511,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/ipidea-takedown/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ipidea-takedown/"/>
@@ -1368,7 +1524,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/landfall-samsung-spyware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/landfall-samsung-spyware/"/>
@@ -1407,7 +1563,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/catwatchful-stalkerware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/catwatchful-stalkerware/"/>
@@ -1420,7 +1576,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/android-idle-data-verdict/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-idle-data-verdict/"/>
@@ -1433,7 +1589,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/badbox-2/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/badbox-2/"/>
@@ -1446,7 +1602,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/meta-yandex-localhost/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-yandex-localhost/"/>
@@ -1459,7 +1615,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/paragon-graphite-whatsapp/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-graphite-whatsapp/"/>
@@ -1472,7 +1628,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/gravy-analytics-breach/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/gravy-analytics-breach/"/>
@@ -1485,7 +1641,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/databroker-files/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/databroker-files/"/>
@@ -1511,7 +1667,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/ftc-x-mode-location/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ftc-x-mode-location/"/>
@@ -1524,7 +1680,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/push-notification-records/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/push-notification-records/"/>
@@ -1537,7 +1693,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/spinok-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/spinok-sdk/"/>
@@ -1550,7 +1706,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/mozilla-data-safety-labels/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/mozilla-data-safety-labels/"/>
@@ -1563,7 +1719,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/android-platform-keys/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-platform-keys/"/>
@@ -1576,7 +1732,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/news/measurement-systems-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/measurement-systems-sdk/"/>
@@ -1628,7 +1784,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fr/map/</loc>
-<lastmod>2026-12-24</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/map/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/map/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/map/"/>
@@ -1706,7 +1862,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/category/spyware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/spyware/"/>
@@ -1719,7 +1875,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/category/malware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/malware/"/>
@@ -1732,7 +1888,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/category/flaws/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/flaws/"/>
@@ -1745,7 +1901,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/category/data/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/data/"/>
@@ -1771,7 +1927,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/category/law/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/law/"/>
@@ -1836,7 +1992,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/"/>
@@ -1900,8 +2056,34 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/vpn-clients-default-dns/"/>
 </url>
 <url>
+<loc>https://datapavan.org/de/news/meta-muse-interests-ads/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+</url>
+<url>
+<loc>https://datapavan.org/de/news/google-play-malicious-apps-2026/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+</url>
+<url>
 <loc>https://datapavan.org/de/news/candiru-wechat-zero-click/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/candiru-wechat-zero-click/"/>
@@ -1914,7 +2096,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/iphone-exploit-kits-ads/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/iphone-exploit-kits-ads/"/>
@@ -1927,7 +2109,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/adfection-targeted-ads/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/adfection-targeted-ads/"/>
@@ -1939,8 +2121,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/adfection-targeted-ads/"/>
 </url>
 <url>
+<loc>https://datapavan.org/de/news/fake-meta-apps-app-store/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+</url>
+<url>
 <loc>https://datapavan.org/de/news/ghostbroker-android-rooting/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ghostbroker-android-rooting/"/>
@@ -1953,7 +2148,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/keenadu-bsi-device-notice/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-bsi-device-notice/"/>
@@ -1965,8 +2160,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/keenadu-bsi-device-notice/"/>
 </url>
 <url>
+<loc>https://datapavan.org/de/news/whatsapp-iphone-ios-update/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+</url>
+<url>
 <loc>https://datapavan.org/de/news/canada-lawful-access-vpns/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/canada-lawful-access-vpns/"/>
@@ -1979,7 +2187,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/kryptos-logic-intellexa-exploits/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/kryptos-logic-intellexa-exploits/"/>
@@ -1991,8 +2199,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 </url>
 <url>
+<loc>https://datapavan.org/de/news/india-sim-binding-messengers/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+</url>
+<url>
 <loc>https://datapavan.org/de/news/paragon-thai-opposition-leader/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-thai-opposition-leader/"/>
@@ -2005,7 +2226,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/tzrat-android-rat/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/tzrat-android-rat/"/>
@@ -2018,7 +2239,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/greedyrat-tv-boxes/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/greedyrat-tv-boxes/"/>
@@ -2028,6 +2249,19 @@
 <xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
+</url>
+<url>
+<loc>https://datapavan.org/de/news/ultramob-app-store-spyware/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
 </url>
 <url>
 <loc>https://datapavan.org/de/news/whatsapp-november-flaws/</loc>
@@ -2044,7 +2278,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/bazuka-android-framework/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/bazuka-android-framework/"/>
@@ -2057,7 +2291,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/meta-facebook-gallery-fine/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-facebook-gallery-fine/"/>
@@ -2096,7 +2330,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/xandr-grindr-norway/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/xandr-grindr-norway/"/>
@@ -2109,7 +2343,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/webloc-ad-surveillance/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/webloc-ad-surveillance/"/>
@@ -2122,7 +2356,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/keenadu-signed-firmware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-signed-firmware/"/>
@@ -2135,7 +2369,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/ipidea-takedown/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ipidea-takedown/"/>
@@ -2148,7 +2382,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/landfall-samsung-spyware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/landfall-samsung-spyware/"/>
@@ -2187,7 +2421,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/catwatchful-stalkerware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/catwatchful-stalkerware/"/>
@@ -2200,7 +2434,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/android-idle-data-verdict/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-idle-data-verdict/"/>
@@ -2213,7 +2447,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/badbox-2/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/badbox-2/"/>
@@ -2226,7 +2460,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/meta-yandex-localhost/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-yandex-localhost/"/>
@@ -2239,7 +2473,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/paragon-graphite-whatsapp/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-graphite-whatsapp/"/>
@@ -2252,7 +2486,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/gravy-analytics-breach/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/gravy-analytics-breach/"/>
@@ -2265,7 +2499,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/databroker-files/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/databroker-files/"/>
@@ -2291,7 +2525,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/ftc-x-mode-location/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ftc-x-mode-location/"/>
@@ -2304,7 +2538,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/push-notification-records/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/push-notification-records/"/>
@@ -2317,7 +2551,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/spinok-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/spinok-sdk/"/>
@@ -2330,7 +2564,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/mozilla-data-safety-labels/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/mozilla-data-safety-labels/"/>
@@ -2343,7 +2577,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/android-platform-keys/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-platform-keys/"/>
@@ -2356,7 +2590,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/news/measurement-systems-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/measurement-systems-sdk/"/>
@@ -2421,7 +2655,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/de/map/</loc>
-<lastmod>2026-12-24</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/map/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/map/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/map/"/>
@@ -2486,7 +2720,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/category/spyware/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/spyware/"/>
@@ -2499,7 +2733,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/category/malware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/malware/"/>
@@ -2512,7 +2746,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/category/flaws/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/flaws/"/>
@@ -2525,7 +2759,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/category/data/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/data/"/>
@@ -2551,7 +2785,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/category/law/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/law/"/>
@@ -2616,7 +2850,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/"/>
@@ -2680,8 +2914,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/vpn-clients-default-dns/"/>
 </url>
 <url>
+<loc>https://datapavan.org/es/news/meta-muse-interests-ads/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+</url>
+<url>
 <loc>https://datapavan.org/es/news/candiru-wechat-zero-click/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/candiru-wechat-zero-click/"/>
@@ -2694,7 +2941,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/iphone-exploit-kits-ads/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/iphone-exploit-kits-ads/"/>
@@ -2707,7 +2954,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/adfection-targeted-ads/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/adfection-targeted-ads/"/>
@@ -2719,8 +2966,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/adfection-targeted-ads/"/>
 </url>
 <url>
+<loc>https://datapavan.org/es/news/fake-meta-apps-app-store/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+</url>
+<url>
 <loc>https://datapavan.org/es/news/ghostbroker-android-rooting/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ghostbroker-android-rooting/"/>
@@ -2732,8 +2992,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/ghostbroker-android-rooting/"/>
 </url>
 <url>
+<loc>https://datapavan.org/es/news/google-play-malicious-apps-2026/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+</url>
+<url>
 <loc>https://datapavan.org/es/news/keenadu-bsi-device-notice/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-bsi-device-notice/"/>
@@ -2745,8 +3018,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/keenadu-bsi-device-notice/"/>
 </url>
 <url>
+<loc>https://datapavan.org/es/news/whatsapp-iphone-ios-update/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+</url>
+<url>
 <loc>https://datapavan.org/es/news/canada-lawful-access-vpns/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/canada-lawful-access-vpns/"/>
@@ -2759,7 +3045,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/kryptos-logic-intellexa-exploits/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/kryptos-logic-intellexa-exploits/"/>
@@ -2771,8 +3057,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 </url>
 <url>
+<loc>https://datapavan.org/es/news/india-sim-binding-messengers/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+</url>
+<url>
 <loc>https://datapavan.org/es/news/paragon-thai-opposition-leader/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-thai-opposition-leader/"/>
@@ -2785,7 +3084,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/tzrat-android-rat/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/tzrat-android-rat/"/>
@@ -2798,7 +3097,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/greedyrat-tv-boxes/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/greedyrat-tv-boxes/"/>
@@ -2808,6 +3107,19 @@
 <xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
+</url>
+<url>
+<loc>https://datapavan.org/es/news/ultramob-app-store-spyware/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
 </url>
 <url>
 <loc>https://datapavan.org/es/news/whatsapp-november-flaws/</loc>
@@ -2824,7 +3136,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/bazuka-android-framework/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/bazuka-android-framework/"/>
@@ -2837,7 +3149,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/meta-facebook-gallery-fine/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-facebook-gallery-fine/"/>
@@ -2876,7 +3188,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/xandr-grindr-norway/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/xandr-grindr-norway/"/>
@@ -2889,7 +3201,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/webloc-ad-surveillance/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/webloc-ad-surveillance/"/>
@@ -2902,7 +3214,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/keenadu-signed-firmware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-signed-firmware/"/>
@@ -2915,7 +3227,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/ipidea-takedown/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ipidea-takedown/"/>
@@ -2928,7 +3240,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/landfall-samsung-spyware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/landfall-samsung-spyware/"/>
@@ -2967,7 +3279,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/catwatchful-stalkerware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/catwatchful-stalkerware/"/>
@@ -2980,7 +3292,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/android-idle-data-verdict/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-idle-data-verdict/"/>
@@ -2993,7 +3305,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/badbox-2/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/badbox-2/"/>
@@ -3006,7 +3318,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/meta-yandex-localhost/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-yandex-localhost/"/>
@@ -3019,7 +3331,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/paragon-graphite-whatsapp/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-graphite-whatsapp/"/>
@@ -3032,7 +3344,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/gravy-analytics-breach/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/gravy-analytics-breach/"/>
@@ -3045,7 +3357,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/databroker-files/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/databroker-files/"/>
@@ -3071,7 +3383,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/ftc-x-mode-location/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ftc-x-mode-location/"/>
@@ -3084,7 +3396,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/push-notification-records/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/push-notification-records/"/>
@@ -3097,7 +3409,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/spinok-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/spinok-sdk/"/>
@@ -3110,7 +3422,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/mozilla-data-safety-labels/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/mozilla-data-safety-labels/"/>
@@ -3123,7 +3435,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/android-platform-keys/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-platform-keys/"/>
@@ -3136,7 +3448,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/news/measurement-systems-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/measurement-systems-sdk/"/>
@@ -3201,7 +3513,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/es/map/</loc>
-<lastmod>2026-12-24</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/map/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/map/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/map/"/>
@@ -3266,7 +3578,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/category/spyware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/spyware/"/>
@@ -3279,7 +3591,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/category/malware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/malware/"/>
@@ -3292,7 +3604,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/category/flaws/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/flaws/"/>
@@ -3305,7 +3617,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/category/data/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/data/"/>
@@ -3331,7 +3643,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/category/law/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/law/"/>
@@ -3396,7 +3708,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/"/>
@@ -3460,8 +3772,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/blu-bank-app/"/>
 </url>
 <url>
+<loc>https://datapavan.org/ru/news/meta-muse-interests-ads/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+</url>
+<url>
 <loc>https://datapavan.org/ru/news/candiru-wechat-zero-click/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/candiru-wechat-zero-click/"/>
@@ -3474,7 +3799,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/iphone-exploit-kits-ads/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/iphone-exploit-kits-ads/"/>
@@ -3487,7 +3812,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/ghostbroker-android-rooting/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ghostbroker-android-rooting/"/>
@@ -3499,8 +3824,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/ghostbroker-android-rooting/"/>
 </url>
 <url>
+<loc>https://datapavan.org/ru/news/google-play-malicious-apps-2026/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+</url>
+<url>
 <loc>https://datapavan.org/ru/news/adfection-targeted-ads/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/adfection-targeted-ads/"/>
@@ -3512,8 +3850,34 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/adfection-targeted-ads/"/>
 </url>
 <url>
+<loc>https://datapavan.org/ru/news/fake-meta-apps-app-store/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/news/whatsapp-iphone-ios-update/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+</url>
+<url>
 <loc>https://datapavan.org/ru/news/canada-lawful-access-vpns/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/canada-lawful-access-vpns/"/>
@@ -3526,7 +3890,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/keenadu-bsi-device-notice/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-bsi-device-notice/"/>
@@ -3539,7 +3903,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/kryptos-logic-intellexa-exploits/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/kryptos-logic-intellexa-exploits/"/>
@@ -3551,8 +3915,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 </url>
 <url>
+<loc>https://datapavan.org/ru/news/india-sim-binding-messengers/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+</url>
+<url>
 <loc>https://datapavan.org/ru/news/paragon-thai-opposition-leader/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-thai-opposition-leader/"/>
@@ -3565,7 +3942,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/tzrat-android-rat/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/tzrat-android-rat/"/>
@@ -3578,7 +3955,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/greedyrat-tv-boxes/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/greedyrat-tv-boxes/"/>
@@ -3588,6 +3965,19 @@
 <xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ru/news/ultramob-app-store-spyware/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/whatsapp-november-flaws/</loc>
@@ -3604,7 +3994,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/bazuka-android-framework/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/bazuka-android-framework/"/>
@@ -3617,7 +4007,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/meta-facebook-gallery-fine/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-facebook-gallery-fine/"/>
@@ -3656,7 +4046,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/xandr-grindr-norway/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/xandr-grindr-norway/"/>
@@ -3669,7 +4059,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/webloc-ad-surveillance/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/webloc-ad-surveillance/"/>
@@ -3682,7 +4072,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/keenadu-signed-firmware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-signed-firmware/"/>
@@ -3695,7 +4085,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/ipidea-takedown/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ipidea-takedown/"/>
@@ -3708,7 +4098,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/landfall-samsung-spyware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/landfall-samsung-spyware/"/>
@@ -3747,7 +4137,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/catwatchful-stalkerware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/catwatchful-stalkerware/"/>
@@ -3760,7 +4150,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/android-idle-data-verdict/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-idle-data-verdict/"/>
@@ -3773,7 +4163,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/badbox-2/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/badbox-2/"/>
@@ -3786,7 +4176,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/meta-yandex-localhost/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-yandex-localhost/"/>
@@ -3799,7 +4189,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/paragon-graphite-whatsapp/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-graphite-whatsapp/"/>
@@ -3812,7 +4202,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/gravy-analytics-breach/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/gravy-analytics-breach/"/>
@@ -3825,7 +4215,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/databroker-files/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/databroker-files/"/>
@@ -3851,7 +4241,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/ftc-x-mode-location/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ftc-x-mode-location/"/>
@@ -3864,7 +4254,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/push-notification-records/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/push-notification-records/"/>
@@ -3877,7 +4267,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/spinok-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/spinok-sdk/"/>
@@ -3890,7 +4280,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/mozilla-data-safety-labels/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/mozilla-data-safety-labels/"/>
@@ -3903,7 +4293,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/android-platform-keys/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-platform-keys/"/>
@@ -3916,7 +4306,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/news/measurement-systems-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/measurement-systems-sdk/"/>
@@ -3968,7 +4358,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ru/map/</loc>
-<lastmod>2026-12-24</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/map/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/map/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/map/"/>
@@ -4046,7 +4436,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/category/spyware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/spyware/"/>
@@ -4059,7 +4449,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/category/malware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/malware/"/>
@@ -4072,7 +4462,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/category/flaws/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/flaws/"/>
@@ -4085,7 +4475,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/category/data/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/data/"/>
@@ -4111,7 +4501,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/category/law/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/law/"/>
@@ -4176,7 +4566,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/"/>
@@ -4240,8 +4630,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/vpn-clients-default-dns/"/>
 </url>
 <url>
+<loc>https://datapavan.org/zh/news/meta-muse-interests-ads/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+</url>
+<url>
 <loc>https://datapavan.org/zh/news/ghostbroker-android-rooting/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ghostbroker-android-rooting/"/>
@@ -4254,7 +4657,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/iphone-exploit-kits-ads/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/iphone-exploit-kits-ads/"/>
@@ -4266,8 +4669,34 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/iphone-exploit-kits-ads/"/>
 </url>
 <url>
+<loc>https://datapavan.org/zh/news/google-play-malicious-apps-2026/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+</url>
+<url>
+<loc>https://datapavan.org/zh/news/fake-meta-apps-app-store/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+</url>
+<url>
 <loc>https://datapavan.org/zh/news/candiru-wechat-zero-click/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/candiru-wechat-zero-click/"/>
@@ -4280,7 +4709,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/adfection-targeted-ads/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/adfection-targeted-ads/"/>
@@ -4292,8 +4721,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/adfection-targeted-ads/"/>
 </url>
 <url>
+<loc>https://datapavan.org/zh/news/whatsapp-iphone-ios-update/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+</url>
+<url>
 <loc>https://datapavan.org/zh/news/canada-lawful-access-vpns/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/canada-lawful-access-vpns/"/>
@@ -4306,7 +4748,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/keenadu-bsi-device-notice/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-bsi-device-notice/"/>
@@ -4319,7 +4761,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/kryptos-logic-intellexa-exploits/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/kryptos-logic-intellexa-exploits/"/>
@@ -4331,8 +4773,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 </url>
 <url>
+<loc>https://datapavan.org/zh/news/india-sim-binding-messengers/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+</url>
+<url>
 <loc>https://datapavan.org/zh/news/paragon-thai-opposition-leader/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-thai-opposition-leader/"/>
@@ -4345,7 +4800,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/tzrat-android-rat/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/tzrat-android-rat/"/>
@@ -4358,7 +4813,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/greedyrat-tv-boxes/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/greedyrat-tv-boxes/"/>
@@ -4368,6 +4823,19 @@
 <xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
+</url>
+<url>
+<loc>https://datapavan.org/zh/news/ultramob-app-store-spyware/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/whatsapp-november-flaws/</loc>
@@ -4384,7 +4852,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/bazuka-android-framework/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/bazuka-android-framework/"/>
@@ -4397,7 +4865,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/meta-facebook-gallery-fine/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-facebook-gallery-fine/"/>
@@ -4436,7 +4904,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/xandr-grindr-norway/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/xandr-grindr-norway/"/>
@@ -4449,7 +4917,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/webloc-ad-surveillance/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/webloc-ad-surveillance/"/>
@@ -4462,7 +4930,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/keenadu-signed-firmware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-signed-firmware/"/>
@@ -4475,7 +4943,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/ipidea-takedown/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ipidea-takedown/"/>
@@ -4488,7 +4956,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/landfall-samsung-spyware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/landfall-samsung-spyware/"/>
@@ -4527,7 +4995,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/catwatchful-stalkerware/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/catwatchful-stalkerware/"/>
@@ -4540,7 +5008,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/android-idle-data-verdict/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-idle-data-verdict/"/>
@@ -4553,7 +5021,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/badbox-2/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/badbox-2/"/>
@@ -4566,7 +5034,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/meta-yandex-localhost/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-yandex-localhost/"/>
@@ -4579,7 +5047,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/paragon-graphite-whatsapp/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-graphite-whatsapp/"/>
@@ -4592,7 +5060,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/gravy-analytics-breach/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/gravy-analytics-breach/"/>
@@ -4605,7 +5073,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/databroker-files/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/databroker-files/"/>
@@ -4631,7 +5099,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/ftc-x-mode-location/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ftc-x-mode-location/"/>
@@ -4644,7 +5112,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/push-notification-records/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/push-notification-records/"/>
@@ -4657,7 +5125,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/spinok-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/spinok-sdk/"/>
@@ -4670,7 +5138,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/mozilla-data-safety-labels/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/mozilla-data-safety-labels/"/>
@@ -4683,7 +5151,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/android-platform-keys/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-platform-keys/"/>
@@ -4696,7 +5164,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/news/measurement-systems-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/measurement-systems-sdk/"/>
@@ -4787,7 +5255,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/zh/map/</loc>
-<lastmod>2026-12-24</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/map/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/map/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/map/"/>
@@ -4826,7 +5294,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/category/spyware/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/spyware/"/>
@@ -4839,7 +5307,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/category/malware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/malware/"/>
@@ -4852,7 +5320,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/category/flaws/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/flaws/"/>
@@ -4865,7 +5333,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/category/data/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/data/"/>
@@ -4891,7 +5359,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/category/law/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/law/"/>
@@ -4956,7 +5424,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/"/>
@@ -5020,8 +5488,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/blu-bank-app/"/>
 </url>
 <url>
+<loc>https://datapavan.org/ar/news/meta-muse-interests-ads/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+</url>
+<url>
 <loc>https://datapavan.org/ar/news/candiru-wechat-zero-click/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/candiru-wechat-zero-click/"/>
@@ -5034,7 +5515,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/iphone-exploit-kits-ads/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/iphone-exploit-kits-ads/"/>
@@ -5047,7 +5528,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/ghostbroker-android-rooting/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ghostbroker-android-rooting/"/>
@@ -5060,7 +5541,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/adfection-targeted-ads/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/adfection-targeted-ads/"/>
@@ -5072,8 +5553,47 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/adfection-targeted-ads/"/>
 </url>
 <url>
+<loc>https://datapavan.org/ar/news/fake-meta-apps-app-store/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ar/news/google-play-malicious-apps-2026/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ar/news/whatsapp-iphone-ios-update/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+</url>
+<url>
 <loc>https://datapavan.org/ar/news/canada-lawful-access-vpns/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/canada-lawful-access-vpns/"/>
@@ -5086,7 +5606,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/keenadu-bsi-device-notice/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-bsi-device-notice/"/>
@@ -5099,7 +5619,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/kryptos-logic-intellexa-exploits/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/kryptos-logic-intellexa-exploits/"/>
@@ -5111,8 +5631,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 </url>
 <url>
+<loc>https://datapavan.org/ar/news/india-sim-binding-messengers/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+</url>
+<url>
 <loc>https://datapavan.org/ar/news/paragon-thai-opposition-leader/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-thai-opposition-leader/"/>
@@ -5125,7 +5658,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/tzrat-android-rat/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/tzrat-android-rat/"/>
@@ -5138,7 +5671,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/greedyrat-tv-boxes/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/greedyrat-tv-boxes/"/>
@@ -5148,6 +5681,19 @@
 <xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
+</url>
+<url>
+<loc>https://datapavan.org/ar/news/ultramob-app-store-spyware/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/whatsapp-november-flaws/</loc>
@@ -5164,7 +5710,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/bazuka-android-framework/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/bazuka-android-framework/"/>
@@ -5177,7 +5723,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/meta-facebook-gallery-fine/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-facebook-gallery-fine/"/>
@@ -5216,7 +5762,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/xandr-grindr-norway/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/xandr-grindr-norway/"/>
@@ -5229,7 +5775,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/webloc-ad-surveillance/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/webloc-ad-surveillance/"/>
@@ -5242,7 +5788,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/keenadu-signed-firmware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-signed-firmware/"/>
@@ -5255,7 +5801,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/ipidea-takedown/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ipidea-takedown/"/>
@@ -5268,7 +5814,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/landfall-samsung-spyware/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/landfall-samsung-spyware/"/>
@@ -5307,7 +5853,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/catwatchful-stalkerware/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/catwatchful-stalkerware/"/>
@@ -5320,7 +5866,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/android-idle-data-verdict/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-idle-data-verdict/"/>
@@ -5333,7 +5879,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/badbox-2/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/badbox-2/"/>
@@ -5346,7 +5892,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/meta-yandex-localhost/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-yandex-localhost/"/>
@@ -5359,7 +5905,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/paragon-graphite-whatsapp/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-graphite-whatsapp/"/>
@@ -5372,7 +5918,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/gravy-analytics-breach/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/gravy-analytics-breach/"/>
@@ -5385,7 +5931,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/databroker-files/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/databroker-files/"/>
@@ -5411,7 +5957,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/ftc-x-mode-location/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ftc-x-mode-location/"/>
@@ -5424,7 +5970,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/push-notification-records/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/push-notification-records/"/>
@@ -5437,7 +5983,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/spinok-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/spinok-sdk/"/>
@@ -5450,7 +5996,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/mozilla-data-safety-labels/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/mozilla-data-safety-labels/"/>
@@ -5463,7 +6009,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/android-platform-keys/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-platform-keys/"/>
@@ -5476,7 +6022,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/news/measurement-systems-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/measurement-systems-sdk/"/>
@@ -5515,7 +6061,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/ar/map/</loc>
-<lastmod>2026-12-24</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/map/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/map/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/map/"/>
@@ -5606,7 +6152,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/category/spyware/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/spyware/"/>
@@ -5619,7 +6165,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/category/malware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/malware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/malware/"/>
@@ -5632,7 +6178,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/category/flaws/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/flaws/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/flaws/"/>
@@ -5645,7 +6191,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/category/data/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/data/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/data/"/>
@@ -5671,7 +6217,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/category/law/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/category/law/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/category/law/"/>
@@ -5736,7 +6282,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/"/>
@@ -5800,8 +6346,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/v2rayng-tasker-receiver/"/>
 </url>
 <url>
+<loc>https://datapavan.org/fa/news/meta-muse-interests-ads/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/meta-muse-interests-ads/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/meta-muse-interests-ads/"/>
+</url>
+<url>
 <loc>https://datapavan.org/fa/news/iphone-exploit-kits-ads/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/iphone-exploit-kits-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/iphone-exploit-kits-ads/"/>
@@ -5814,7 +6373,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/ghostbroker-android-rooting/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ghostbroker-android-rooting/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ghostbroker-android-rooting/"/>
@@ -5826,8 +6385,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/ghostbroker-android-rooting/"/>
 </url>
 <url>
+<loc>https://datapavan.org/fa/news/fake-meta-apps-app-store/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/fake-meta-apps-app-store/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/fake-meta-apps-app-store/"/>
+</url>
+<url>
 <loc>https://datapavan.org/fa/news/adfection-targeted-ads/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/adfection-targeted-ads/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/adfection-targeted-ads/"/>
@@ -5840,7 +6412,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/candiru-wechat-zero-click/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/candiru-wechat-zero-click/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/candiru-wechat-zero-click/"/>
@@ -5852,8 +6424,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/candiru-wechat-zero-click/"/>
 </url>
 <url>
+<loc>https://datapavan.org/fa/news/google-play-malicious-apps-2026/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/google-play-malicious-apps-2026/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/google-play-malicious-apps-2026/"/>
+</url>
+<url>
 <loc>https://datapavan.org/fa/news/canada-lawful-access-vpns/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/canada-lawful-access-vpns/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/canada-lawful-access-vpns/"/>
@@ -5866,7 +6451,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/keenadu-bsi-device-notice/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-bsi-device-notice/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-bsi-device-notice/"/>
@@ -5878,8 +6463,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/keenadu-bsi-device-notice/"/>
 </url>
 <url>
+<loc>https://datapavan.org/fa/news/whatsapp-iphone-ios-update/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/whatsapp-iphone-ios-update/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/whatsapp-iphone-ios-update/"/>
+</url>
+<url>
 <loc>https://datapavan.org/fa/news/kryptos-logic-intellexa-exploits/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/kryptos-logic-intellexa-exploits/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/kryptos-logic-intellexa-exploits/"/>
@@ -5891,8 +6489,21 @@
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/kryptos-logic-intellexa-exploits/"/>
 </url>
 <url>
+<loc>https://datapavan.org/fa/news/india-sim-binding-messengers/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/india-sim-binding-messengers/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/india-sim-binding-messengers/"/>
+</url>
+<url>
 <loc>https://datapavan.org/fa/news/paragon-thai-opposition-leader/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-thai-opposition-leader/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-thai-opposition-leader/"/>
@@ -5905,7 +6516,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/tzrat-android-rat/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/tzrat-android-rat/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/tzrat-android-rat/"/>
@@ -5918,7 +6529,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/greedyrat-tv-boxes/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/greedyrat-tv-boxes/"/>
@@ -5928,6 +6539,19 @@
 <xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/greedyrat-tv-boxes/"/>
 <xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/greedyrat-tv-boxes/"/>
+</url>
+<url>
+<loc>https://datapavan.org/fa/news/ultramob-app-store-spyware/</loc>
+<lastmod>2026-12-26</lastmod>
+<xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="es" href="https://datapavan.org/es/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ru" href="https://datapavan.org/ru/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="zh" href="https://datapavan.org/zh/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="ar" href="https://datapavan.org/ar/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="fa" href="https://datapavan.org/fa/news/ultramob-app-store-spyware/"/>
+<xhtml:link rel="alternate" hreflang="x-default" href="https://datapavan.org/news/ultramob-app-store-spyware/"/>
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/whatsapp-november-flaws/</loc>
@@ -5944,7 +6568,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/bazuka-android-framework/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/bazuka-android-framework/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/bazuka-android-framework/"/>
@@ -5957,7 +6581,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/meta-facebook-gallery-fine/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-facebook-gallery-fine/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-facebook-gallery-fine/"/>
@@ -5996,7 +6620,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/xandr-grindr-norway/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/xandr-grindr-norway/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/xandr-grindr-norway/"/>
@@ -6009,7 +6633,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/webloc-ad-surveillance/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/webloc-ad-surveillance/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/webloc-ad-surveillance/"/>
@@ -6022,7 +6646,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/keenadu-signed-firmware/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/keenadu-signed-firmware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/keenadu-signed-firmware/"/>
@@ -6035,7 +6659,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/ipidea-takedown/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ipidea-takedown/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ipidea-takedown/"/>
@@ -6048,7 +6672,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/landfall-samsung-spyware/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/landfall-samsung-spyware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/landfall-samsung-spyware/"/>
@@ -6087,7 +6711,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/catwatchful-stalkerware/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/catwatchful-stalkerware/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/catwatchful-stalkerware/"/>
@@ -6100,7 +6724,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/android-idle-data-verdict/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-idle-data-verdict/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-idle-data-verdict/"/>
@@ -6113,7 +6737,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/badbox-2/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/badbox-2/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/badbox-2/"/>
@@ -6126,7 +6750,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/meta-yandex-localhost/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/meta-yandex-localhost/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/meta-yandex-localhost/"/>
@@ -6139,7 +6763,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/paragon-graphite-whatsapp/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/paragon-graphite-whatsapp/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/paragon-graphite-whatsapp/"/>
@@ -6152,7 +6776,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/gravy-analytics-breach/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/gravy-analytics-breach/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/gravy-analytics-breach/"/>
@@ -6165,7 +6789,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/databroker-files/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/databroker-files/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/databroker-files/"/>
@@ -6191,7 +6815,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/ftc-x-mode-location/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/ftc-x-mode-location/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/ftc-x-mode-location/"/>
@@ -6204,7 +6828,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/push-notification-records/</loc>
-<lastmod>2026-12-22</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/push-notification-records/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/push-notification-records/"/>
@@ -6217,7 +6841,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/spinok-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/spinok-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/spinok-sdk/"/>
@@ -6230,7 +6854,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/mozilla-data-safety-labels/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/mozilla-data-safety-labels/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/mozilla-data-safety-labels/"/>
@@ -6243,7 +6867,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/android-platform-keys/</loc>
-<lastmod>2026-12-23</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/android-platform-keys/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/android-platform-keys/"/>
@@ -6256,7 +6880,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/news/measurement-systems-sdk/</loc>
-<lastmod>2026-12-21</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/news/measurement-systems-sdk/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/news/measurement-systems-sdk/"/>
@@ -6373,7 +6997,7 @@
 </url>
 <url>
 <loc>https://datapavan.org/fa/map/</loc>
-<lastmod>2026-12-24</lastmod>
+<lastmod>2026-12-26</lastmod>
 <xhtml:link rel="alternate" hreflang="en" href="https://datapavan.org/map/"/>
 <xhtml:link rel="alternate" hreflang="fr" href="https://datapavan.org/fr/map/"/>
 <xhtml:link rel="alternate" hreflang="de" href="https://datapavan.org/de/map/"/>

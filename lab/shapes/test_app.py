@@ -9,6 +9,7 @@ import ssl
 import struct
 import tempfile
 import threading
+import time
 import unittest
 
 import applog
@@ -381,7 +382,7 @@ class Peer(unittest.TestCase):
         control.sendall(b"ready\nlog 5\nnever")
         self.assertEqual((lines.readline(), lines.readline()), (b"go\n", b""))
         self.assertFalse(os.path.exists(os.path.join(self.folder, "out", "t-2")))
-        self.assertTrue(self.said[-1].startswith("session failed: LogError"), self.said)
+        self.assertTrue(self.said[-1].startswith("session failed: t-2: LogError"), self.said)
         self.assertEqual(self.said[-2], "session begun: t-2")
         # Played and not kept: the ledger has it all the same.
         with open(os.path.join(self.folder, "out", "ledger.tsv"), encoding="utf-8") as f:
@@ -401,6 +402,53 @@ class Peer(unittest.TestCase):
             datagrams.recv(1)
         control.sendall(b"ready\n")
         self.assertEqual((lines.readline(), own.recv(10)), (b"go\n", b"DDDDD"))
+
+    def begun(self, name):
+        """A session that the peer has begun and said `go` to: its connection, and the socket its datagrams go to."""
+        control, lines = self.greet(f"shapes 1 {name}\n".encode())
+        lines.read(int(lines.readline().split()[1]))
+        datagrams = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.addCleanup(datagrams.close)
+        datagrams.settimeout(10)
+        datagrams.sendto(b"H", ("127.0.0.1", self.peer.port + 1))
+        self.assertEqual(datagrams.recv(1), b"h")
+        control.sendall(b"ready\n")
+        self.assertEqual(lines.readline(), b"go\n")
+        return control, lines, datagrams
+
+    def test_an_app_that_went_away_keeps_nobody_waiting(self):
+        """An app that Android stops ends its connections (the kernel closes a dead process's sockets), and its datagrams' port just falls silent: so the
+        peer's own logs of 2026-12-24 have it, from real emulators. The peer is then free at once, whatever its plan still had to send in datagrams."""
+        frames = [plans.Send(us, "p", "u", 60) for us in range(0, 60_000_000, 50_000)]
+        for name in ("t-4", "t-5"):
+            self.keep(plans.Plan(name, "datachannel-40", 60, frames, made={"pool": "trial"}))
+        control, lines, _ = self.begun("t-4")
+        lines.close()
+        control.close()
+        since = time.monotonic()
+        _, _, datagrams = self.begun("t-5")
+        self.assertLess(time.monotonic() - since, 5)
+        self.assertIn("session failed: t-4: Refused: no log came", self.said)
+        # And nothing of the first one's comes to the second: 20 frames a second, and not 40.
+        first = datagrams.recv(100)
+        since, n = time.monotonic(), 0
+        while time.monotonic() - since < 1:
+            n += len(datagrams.recv(100)) == len(first)
+        self.assertLess(n, 30)
+
+    def test_one_that_went_away_before_its_turn_is_no_session(self):
+        """A try given up while the peer was at another's leaves a connection behind that says the session's name: the runner, at its second try, took it for
+        that one's beginning (2026-12-24, c04-a34-1)."""
+        for name in ("t-6", "t-7"):
+            self.keep(plans.Plan(name, "mqtt", 1, [], made={"pool": "trial"}))
+        first, first_lines, _ = self.begun("t-6")
+        stale, stale_lines = self.greet(b"shapes 1 t-7\n")
+        stale_lines.close()
+        stale.close()
+        first_lines.close()
+        first.close()
+        self.begun("t-7")
+        self.assertEqual([one for one in self.said if "t-7" in one][:2], ["gone before its turn: t-7", "session begun: t-7"])
 
     def test_where_it_listens(self):
         for good in ("127.0.0.1", "10.0.0.1", "172.31.0.1", "192.168.1.1"):

@@ -22,12 +22,19 @@ final class ShapesLabPlan {
     int sends;
     /** The app answers every replyEvery-th datagram it receives with replySize bytes; 0 for never. */
     int replyEvery, replySize;
+    /** When something beside the sends begins and how long it lasts, in microseconds: a line only a plan of a situation has. */
+    long[] besideAt = {}, besideFor = {};
     /** The channels of either side's sends. */
     String used = "";
 
     private ShapesLabPlan() {}
 
+    /** Refuses a plan that asks for anything but sends and answers. */
     static ShapesLabPlan parse(String text) {
+        return parse(text, false);
+    }
+
+    static ShapesLabPlan parse(String text, boolean beside) {
         ShapesLabPlan plan = new ShapesLabPlan();
         String[] lines = text.split("\n", -1);
         if (lines.length < 3 || !lines[0].equals("shapes-plan\t1") || !lines[lines.length - 1].isEmpty()) throw bad("not a version-1 plan");
@@ -52,6 +59,17 @@ final class ShapesLabPlan {
                 }
                 case "session": want(f, 2, lines[n]); plan.session = f[1]; break;
                 case "seconds": want(f, 2, lines[n]); plan.seconds = number(f[1], 86_400); break;
+                case "record": {
+                    want(f, 3, lines[n]);
+                    int k = plan.besideAt.length;
+                    long at = number(f[1], Long.MAX_VALUE / 2000), lasts = number(f[2], 86_400_000_000L);
+                    if (!beside || all > 0 || lasts < 1 || (k > 0 && at <= plan.besideAt[k - 1] + plan.besideFor[k - 1])) throw bad(lines[n]);
+                    plan.besideAt = Arrays.copyOf(plan.besideAt, k + 1);
+                    plan.besideFor = Arrays.copyOf(plan.besideFor, k + 1);
+                    plan.besideAt[k] = at;
+                    plan.besideFor[k] = lasts;
+                    break;
+                }
                 case "class": case "detail": case "made": break;
                 case "reply":
                     want(f, 4, lines[n]);
@@ -67,6 +85,8 @@ final class ShapesLabPlan {
                 default: throw bad(lines[n]);
             }
         }
+        int k = plan.besideAt.length;
+        if (k > 0 && plan.besideAt[k - 1] + plan.besideFor[k - 1] > plan.seconds * 1_000_000) throw bad("something beside it outlasts it");
         if (!ended || plan.session.isEmpty() || plan.seconds < 1 || last >= plan.seconds * 1_000_000) throw bad("cut short, or without its session or time");
         return plan;
     }
