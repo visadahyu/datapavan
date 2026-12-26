@@ -102,6 +102,8 @@ compare basic || ok=1
 compare advanced || ok=1
 [ -z "${4:-}" ] || compare play || ok=1
 [ "$ok" = 0 ] || exit 1
+# The file that Google Play gets never asks for the record of each app's last use, nor names the calls that read it (ADR 0060).
+[ -z "${4:-}" ] || python3 -I "$ROOT/scripts/check-record.py" --absent "$WORK/first-play.aab"
 [ -z "${2:-}" ] || cp "$WORK/first-basic.apk" "$2"
 [ -z "${3:-}" ] || cp "$WORK/first-advanced.apk" "$3"
 [ -z "${4:-}" ] || cp "$WORK/first-play.aab" "$4"

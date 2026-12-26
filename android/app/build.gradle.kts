@@ -82,12 +82,12 @@ val networkPermissions = mapOf(
     // Android 17: other apps' traffic to the local network leaves through the network part's sockets.
     "android.permission.ACCESS_LOCAL_NETWORK" to "",
 )
-val allowedPermissions = if (advanced) basicPermissions + networkPermissions else basicPermissions
-// What Advanced's debug build alone declares besides (network/src/debug/AndroidManifest.xml): the development permission
-// of BH3's spike, which reads Android's own record of use once adb has granted it (ADR 0060, decision 4). The release
-// build's list above does not hold it, so a release that declares it fails the build.
-val allowedPermissionsInDebug: Map<String, String> =
-    if (advanced) mapOf("android.permission.GET_APP_OPS_STATS" to "") else emptyMap()
+// The development permission of Android's own record of last use, which the user gives once over USB (ADR 0060, decision 4), and
+// the manifest that declares it. Not in Basic for Google Play: its list does not hold it, so an upload that declares it cannot be
+// built, and its release APK may name neither call it opens (below; scripts/check-record.py --absent reads the bundle itself).
+val grantPermissions: Map<String, String> = if (play) emptyMap() else mapOf("android.permission.GET_APP_OPS_STATS" to "")
+val grantManifest = "src/grant/AndroidManifest.xml"
+val allowedPermissions = basicPermissions + grantPermissions + if (advanced) networkPermissions else emptyMap()
 // What users are taught each edition never holds (ADR 0045, decisions 1, 3 and 4). The build refuses them by
 // name as well, so that a wider allowlist cannot quietly break the sentence.
 val neverRequested = if (advanced) {
@@ -101,7 +101,10 @@ val neverRequested = if (advanced) {
 } else {
     listOf("android.permission.INTERNET")
 }
-check(neverRequested.none { it in allowedPermissions }) { "The $edition allowlist holds a permission the edition never requests" }
+// And what no edition asks for, by name: DUMP opens every system service's own dump, notifications and accounts among them, to a
+// computer's grant as the one above does (ADR 0060, decision 4). The profile installer is guarded by it, which is no request.
+val refusedPermissions = neverRequested + "android.permission.DUMP"
+check(refusedPermissions.none { it in allowedPermissions }) { "The $edition allowlist holds a permission the edition never requests" }
 // The permissions the editions define: none (ADR 0049, decision 3, as decided on 2026-11-30). A permission the app
 // defines is one its old signing key must keep through a key rotation, or Android refuses the update; with none, a
 // rotation takes from a key that leaked every capability but installed data, on each phone that installs the rotated
@@ -793,7 +796,7 @@ abstract class ApkNativeLibraryCheck : DefaultTask() {
      * Names neither the APK's native libraries nor its code may hold: for a release APK the A40 real-apps lab's trace
      * (`nativeLabTrace`), which only the lab's debug build has (android/network/build.gradle.kts, -Pdatapavan.labTrace),
      * and the words of BH2's spike of the sensor log and of BH3's of Android's record of use, which only debug builds
-     * carry (network/src/debug), the record's permission and its call among them.
+     * carry (network/src/debug); and in Basic for Google Play the calls that read that record (ADR 0060, decision 4).
      */
     @get:Input
     abstract val absentNames: ListProperty<String>
@@ -1151,10 +1154,11 @@ androidComponents {
         }
         variant.sources.assets?.addGeneratedSourceDirectory(dataTask, BundledDataTask::outputDir)
 
+        if (!play) variant.sources.manifests.addStaticManifestFile(grantManifest)
         val manifestCheck = tasks.register<ManifestAllowlistCheck>("checkManifest$suffix") {
             edition.set(editionName)
-            permissions.set(if (variant.buildType == "debug") allowedPermissions + allowedPermissionsInDebug else allowedPermissions)
-            never.set(neverRequested)
+            permissions.set(allowedPermissions)
+            never.set(refusedPermissions)
             definitions.set(allowedPermissionDefinitions)
             val shipped = allowedExported + if (advanced) allowedExportedAdvanced else emptyMap()
             exported.set(if (variant.buildType == "debug") shipped + allowedExportedInDebug else shipped)
@@ -1176,9 +1180,11 @@ androidComponents {
             labTag.set("DatapavanAttestationLab")
             labTagExpected.set(variant.buildType == "debug")
             // The lab's trace, and BH2's and BH3's spikes (network/src/debug/.../SensorSpike.kt and OpsSpike.kt): their
-            // dump's words, and the record of use's permission and call, which BH3's build takes off this list.
-            val spikes = listOf("sensor-session", "sensor-row", "sensor-use", "sensor-ahead", "sensor-made-day", "sensor-started", "sensor-ops-read", "GET_APP_OPS_STATS", "getPackagesForOps")
-            absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace") + spikes)
+            // dump's words; and in Basic for Google Play the two calls that read the record of use, not the permission's name,
+            // by which it asks Android whether Advanced holds it.
+            val spikes = listOf("sensor-session", "sensor-row", "sensor-use", "sensor-ahead", "sensor-made-day", "sensor-started", "sensor-ops-read")
+            val recordCalls = listOf("getPackagesForOps", "getOpsForPackage")
+            absentNames.set(if (variant.buildType == "debug") emptyList() else listOf("nativeLabTrace") + spikes + if (play) recordCalls else emptyList())
             neverNames.set(
                 listOf("getHistoricalOps", "startInstrumentation").associateWith { "Android's history of use (ADR 0060)" } +
                     listOf("getLine1Number", "getSubscriberId", "getSimSerialNumber", "getIccId").associateWith { "a number of the user's SIM (ADR 0050)" },

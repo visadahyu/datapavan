@@ -63,6 +63,9 @@ class OwnCopyTest {
             assertTrue(added, asksBeyond(allowed + "android.permission.$added", allowed))
         }
         assertEquals(BuildConfig.ADVANCED, "android.permission.INTERNET" in allowed)
+        // The record of last use, which only a computer can open (ADR 0060): in every edition but Google Play's; DUMP in none.
+        assertEquals(!BuildConfig.PLAY, "android.permission.GET_APP_OPS_STATS" in allowed)
+        assertFalse("android.permission.DUMP" in allowed)
         assertTrue(neverRequested().none { it in allowed })
     }
 }

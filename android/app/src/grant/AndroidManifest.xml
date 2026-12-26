@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <!--
+        Datapavan Basic and Advanced, not Basic for Google Play (ADR 0060, decision 4; app/build.gradle.kts adds this file to
+        the variant): Android's own record of when each app last used the microphone, a camera and the clipboard. A development
+        permission: it does nothing until the user gives it once over USB (`adb shell pm grant`), and nothing is read before
+        they say so in the app as well (shared/.../record/AndroidRecord.kt, the one place that reads it).
+    -->
+    <uses-permission
+        android:name="android.permission.GET_APP_OPS_STATS"
+        tools:ignore="ProtectedPermissions" />
+</manifest>
