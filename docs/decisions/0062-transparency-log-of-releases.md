@@ -5,6 +5,9 @@
   update that comes first and holds none of this ([DESIGN §13.3](../DESIGN.md#133-v030-behaviour)). The text below keeps the
   number of its day.
 - Date: 2026-12-15
+- Amended on 2026-12-26, for its build (BH9), after the build's design and its one audit: the section "Amended on
+  2026-12-26" below, which decides over the text above it. The maintainer's own words that day, «بله، هر سه» ("yes, all
+  three"), are for the three matters it names; the rest is what the audit settled.
 - Decided by: the maintainer, 2026-11-30 (decision D3 of W9's part 4: Sigsum comes with 0.2.2, under a record that adds
   checking its proofs in the app and a monitor of the log), and 2026-12-13, on 0.2.2's plan (DESIGN §13.3): every
   recommendation taken, among them (the plan's decision 9) proofs delivered both as a file beside each release and in
@@ -290,6 +293,99 @@ With the acceptance («Yes, accept all»):
   before the first ceremony (decision 2).
 - **The second monitor, on the project's server,** comes after 0.2.2; a monitor run by an outside party is invited, and
   the website says how (decision 7).
+
+## Amended on 2026-12-26
+
+BH9's design read Sigsum's texts and code again (sigsum-go v1.0.0), and its audit found one critical fault and five major
+ones in it. What follows is as the audit has it, and as it is built.
+
+**By the maintainer:**
+- **Sigsum's own tools** (`sigsum-verify`, `sigsum-submit`, and `sigsum-c-verify` by another hand) are Debian's packages:
+  installed on the project's computer, and fetched by a weekly CI job, held to their SHA-256.
+- **When the submit key is made:** in boots of its own, after 0.2.2 is signed and before 0.3.0's tag.
+- **An urgent repair while no log answers** may go out after six hours without its proof, at the maintainer's word each
+  time, for a flaw that is being used. The proof must exist before the next data pack is built. Every other release waits.
+
+**Decision 2, the requests.** The submit key is a `signify` key with a passphrase, and `signify` signs each request offline:
+56 bytes, the text `sigsum.org/v1/tree-leaf`, a zero byte and the checksum. `sigsum-submit` checks each request again before it
+sends it. The other way, `sigsum-submit -k`, would bring a new program to the offline system, and a key that is unencrypted
+or behind an agent.
+
+**Decision 3, the policies.**
+- A named policy's bytes never change: where the APK and a pack differ, the APK's are used. Its end can only come earlier:
+  the earlier `until` of the two counts. A pack cannot drop a policy the APK holds. An `until` serves a policy that is
+  replaced; where its witnesses' keys were stolen, the thief writes the time too, and only an app release that drops the
+  policy helps.
+- Under a policy with an `until`, a proof passes only if the time at which its quorum was complete is not after that day.
+- A policy that fewer than two witnesses could meet is refused, whatever its form.
+- The files are `transparency/policy-<name>.txt`, listed in `transparency/policies.tsv`.
+
+**Decision 4, the proofs.**
+- The pack's list is `transparency/proofs.txt`. In it a proof keeps only its policy's witnesses' lines, which every
+  verifier still takes, and so does the published `.proof` file: a log with over 64 cosignatures would otherwise make a new
+  proof unreadable for an older version. The list holds the files that were published or withdrawn, and
+  `scripts/check-published.py` refuses a pack whose list lacks one of its two years.
+- One file for a release, `datapavan-<version>.proofs`, in the list's form, is published beside the `.proof` files, so that
+  one import serves both editions and the pack. Its names and hashes are signed by nobody, so it can only confirm, never
+  warn.
+
+**Decision 5, the check on the phone.**
+- **A copy with other parts is never confirmed.** The project publishes one APK for each edition, so a genuine copy has no
+  split. Android lets a split be added to an installed app under the same package, version code and signing key; its code
+  runs in the app, and `base.apk` stays as published, byte for byte. So whoever holds a leaked APK key, without the submit
+  key, could have been told "genuine". Before any verdict on a copy its parts are read, with the hash and again after it;
+  with a split nothing is confirmed, whatever the proof says.
+- **What a pass says:** "A sign that this copy is in the public record of releases. The entry for its bytes is signed with the
+  project's key, and two witnesses outside the project had seen it by [date]", and under every pass, the other edition's and
+  the pack's too: "This does not say that the version is safe, or that it is the newest." The record shows that the bytes were
+  entered and seen, not that the project published them. "Witnesses outside the project", in the place of "independent
+  witnesses": Glasklar, Mullvad VPN and Tillitis share funders and one country, which `/check/` says.
+- **The date** is the time at which the policy's quorum was first complete, its valid cosignatures taken by time: for two of
+  three the second earliest, as before, and right for nested groups too. A time outside 2026 to 2099 counts for the quorum
+  and is not told.
+- **The policy.** A proof does not name its policy: a file imported alone is tried under each policy held that knows its log,
+  the last row of the table first; a record of the pack's list names its own, and is tried under that one alone.
+- **A state "not in the list".** Where the signed data in use lists releases of an edition older and newer than the installed
+  one, and not that one, the page says so. Another signing key, another part, a version name the project does not use, and a
+  version before 0.3.0 each have words of their own.
+- **A key the project stopped using** counts for the files listed with it in the app's code alone.
+- **The reader's process** is an isolated one of its own, started for this and ended with it: the parsers' process has just
+  read the other edition's APK, and one that a crafted copy subverted could answer for itself. The app checks the range of
+  every number that comes back.
+- **`sha2` is not one crate** but brings seven more with it: `digest`, `block-buffer`, `crypto-common`, `hybrid-array`,
+  `typenum`, `cpufeatures` and, on arm64, `libc`. All are in the network part, and reviewed there.
+- **Debug builds** trust a made-up log of the project's own with public, thrown-away keys, in the place of Sigsum's test log:
+  CI makes a proof for each new APK with no network. `verifyApkRelease` fails for a release that holds either.
+- **Three readings,** by different hands, of each vector: the engine's, `sigsum-verify` (Go) and `sigsum-c-verify` (C), and a
+  fourth of the project's own in Python with OpenSSL. They differ on purpose where the vectors' tables say so; one difference
+  to know: the engine takes a signature whose R was moved by a point of small order, which only the key's holder can make,
+  and the others do not.
+
+**Decision 7, the list and the monitor.**
+- `log-submit.sh --submit` runs in step 8, after every check of step 7 has passed, and asks for its record. A row's state is
+  `published`, `withdrawn` (published, then taken back), `unpublished` (logged, never published) or `unsent` (never
+  submitted). For the monitor the first three are known entries; an entry for an `unsent` row is a finding, and only
+  `published` and `withdrawn` rows are looked for in the logs. The phone's list holds `published` and `withdrawn` alone. A
+  release signed a second time gets new rows; no row is ever deleted.
+- **The monitor is the project's own small program** (`scripts/log-monitor.py`), not `sigsum-monitor`: it reads every entry
+  and works the signed root out of them, so that it needs no other proof that it saw them all. Four times a day. Its place is
+  `transparency/watch.tsv`, moved by a commit with each release; once a week it reads from the first entry, so that a changed
+  place steps over nothing.
+- **What counts as told.** An issue counts as opened only if its author is the workflow's own bot account; titles, labels and
+  the state of others' issues count for nothing. One run opens at most one issue for each kind of finding, with the first 20
+  entries and the number of the rest; later runs add a comment to the bot's open issue, and a new entry after it was closed
+  opens a new one. Each entry says one of: *signature valid* (the key was used: ADR 0049's suspected compromise); *not valid
+  by OpenSSL* (a faulty log, or the difference above, which a phone may accept: looked at the same day, no public notice
+  before that). The issue names the maintainer's account, so that a mail goes out.
+- **Its silence is seen elsewhere:** it rewrites one issue with its last whole run and the number of known entries, and CI's
+  weekly run fails when that is older than three days.
+
+**The verdict, corrected.** "None of the references read does on the phone" was not true of proofs on a phone as such: since
+2026-09-17 Mullvad's app checks its relay list against a Sigsum log, on Android too. What was found nowhere is an app that
+checks a sibling's installed APK offline against a public log. Against whom it helps: a thief of Advanced's key, yes, since
+no proof can fit their copy, but the person learns it only by importing the proof, or one release later; a thief of Basic's
+stick, which holds the submit key too, only by the monitor; a computer that changed the code before signing, not at all,
+which is what the three builders are for.
 
 ## Consequences
 
