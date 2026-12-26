@@ -1,0 +1,68 @@
+# The engine's reading of the public record's proofs against two tools of others (ADR 0062): sigsum-verify (Go) and
+# sigsum-c-verify (C), Debian's packages, each fetched from Debian's archive of all versions and held to its SHA-256, and
+# unpacked without being installed. They must answer for every vector what core/engine/testdata/transparency/verdicts.tsv
+# records; then 500 made-up trees, some damaged, go through both, scripts/sigsum_ref.py and the engine. Weekly, since a
+# runner's libraries move, and where the reading or a vector changes.
+name: Proofs against Sigsum's own tools
+
+on:
+  push:
+    paths:
+      - ".github/workflows/proof-verdicts.yml"
+      - "core/engine/src/transparency/**"
+      - "core/engine/examples/proof.rs"
+      - "core/engine/testdata/transparency/**"
+      - "core/Cargo.lock"
+      - "scripts/sigsum_ref.py"
+      - "scripts/proof-verdicts.py"
+  schedule:
+    - cron: "37 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: proof-verdicts-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verdicts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install
+          rustup show active-toolchain
+
+      - name: The two tools, held to their SHA-256
+        env:
+          FROM: https://snapshot.debian.org/archive/debian/20261226T000000Z/pool/main/s
+        run: |
+          mkdir -p "$RUNNER_TEMP/tools"
+          while read -r sha256 path; do
+            file="$RUNNER_TEMP/${path##*/}"
+            curl --fail --silent --show-error --location --retry 5 --retry-all-errors --proto '=https' --output "$file" "$FROM/$path"
+            echo "$sha256  $file" | sha256sum --check --strict
+            dpkg-deb --extract "$file" "$RUNNER_TEMP/tools"
+          done <<'PACKAGES'
+          8fed432d381c184ee9bcaf991a8ac3701979f583a48d8b854c2785c9d2b12937 sigsum-go/sigsum-go_1.0.0-4_amd64.deb
+          b81b1257883b74dd6939449015753754e9310ca9fac12d1e521508d9b396d41d sigsum-c/sigsum-c_1.1.0-1_amd64.deb
+          e98126382cc2a22ed7ae4eea7dee0d3f6969f9bf01870e89d8fef8dc6399ba96 sigsum-c/libsigsum0_1.1.0-1_amd64.deb
+          PACKAGES
+          echo "$RUNNER_TEMP/tools/usr/bin" >> "$GITHUB_PATH"
+          echo "LD_LIBRARY_PATH=$RUNNER_TEMP/tools/usr/lib/x86_64-linux-gnu" >> "$GITHUB_ENV"
+
+      - name: Every vector, as recorded
+        run: python3 -I scripts/proof-verdicts.py --check
+
+      - name: The engine's reading, as a program
+        run: cargo build --locked --manifest-path core/Cargo.toml -p datapavan-engine --example proof
+
+      - name: Made-up trees through all four
+        run: python3 -I scripts/proof-verdicts.py --random 500 --engine core/target/debug/examples/proof

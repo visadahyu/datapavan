@@ -739,6 +739,24 @@ jobs:
           path: build/screenshots/
           if-no-files-found: ignore
 
+  # The monitor of the public record of releases (log-monitor.yml, ADR 0062) keeps one issue with its last whole run: a
+  # monitor that stopped is seen here, in another workflow than its own, each week.
+  monitor:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The monitor's last whole run is not older than three days
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/log-monitor.py --alive "$GITHUB_REPOSITORY"
+
   # The one result the ruleset on main requires (ADR 0043): it passes when everything this push needed
   # passed, and fails when anything failed, was cancelled or did not run when it had to.
   # The build and the emulator checks are let off only when the scope job said "false" for them: an empty

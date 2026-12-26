@@ -129,6 +129,8 @@ data_gates() {
     # The project's list of the files it entered there, their proofs, and the list the data pack carries.
     python3 -I "$ROOT/scripts/check-published.py" --self-test || failed=1
     python3 -I "$ROOT/scripts/check-published.py" || failed=1
+    # The monitor of the public logs (.github/workflows/log-monitor.yml), against logs of the test's own that lie.
+    python3 -I "$ROOT/scripts/log-monitor.py" --self-test || failed=1
     # The split backup of the signing keys (ADR 0049, decision 4): fixed vectors and round trips of key-shares.mjs, with
     # the vendored library it pins. Node is the one the offline system carries too (Debian's nodejs).
     if command -v node >/dev/null; then

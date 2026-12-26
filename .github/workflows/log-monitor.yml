@@ -1,0 +1,70 @@
+# The monitor of the public record of releases (ADR 0062, decision 7): four times a day it reads the logs that the app's
+# policies name, and an entry under the project's submit key that transparency/published.tsv does not have becomes an issue.
+# It keeps nothing between runs: it starts from transparency/watch.tsv, and once a week from each log's first entry, so that a
+# changed watch.tsv steps over nothing. No secret, and no right but to write issues. GitHub may delay a scheduled run or leave
+# it out: CI's weekly run fails when the last whole run is older than three days (ci.yml, "monitor").
+name: The public record's monitor
+
+on:
+  schedule:
+    - cron: "23 2,8,14,20 * * *"
+    - cron: "51 4 * * 3" # Wednesdays, from the first entry
+  # By hand it only prints what it finds, on any branch.
+  workflow_dispatch:
+    inputs:
+      from-zero:
+        description: "Read each log from its first entry"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: log-monitor-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  read:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The monitor's own test
+        run: python3 -I scripts/log-monitor.py --self-test
+      - name: Read the logs
+        env:
+          FROM_ZERO: ${{ inputs.from-zero }}
+        run: |
+          if [ "$FROM_ZERO" = true ]; then
+            python3 -I scripts/log-monitor.py --from-zero
+          else
+            python3 -I scripts/log-monitor.py
+          fi
+
+  watch:
+    if: github.event_name == 'schedule' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # published.tsv is read from main again after the entries, so that the project's own row of the day is there.
+      - name: Read the logs, and open an issue for what is not the project's
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          SCHEDULE: ${{ github.event.schedule }}
+          REPOSITORY: ${{ github.repository }}
+          # The account an issue names, so that a mail goes out.
+          NOTIFY: "@${{ vars.MONITOR_NOTIFY || github.repository_owner }}"
+        run: |
+          from=()
+          [ "$SCHEDULE" != "51 4 * * 3" ] || from=(--from-zero)
+          python3 -I scripts/log-monitor.py --remote origin --issues "$REPOSITORY" --notify "$NOTIFY" "${from[@]}"
