@@ -170,4 +170,8 @@
     <!-- Datapavan Advanced's page in Datapavan Basic, where its key is genuine. -->
     <string name="last_advanced_has">Datapavan Advanced on this phone has the permission to read Android\'s record of last use.</string>
     <string name="last_advanced_has_not">Datapavan Advanced on this phone does not have the permission to read Android\'s record of last use.</string>
+    <!-- On the overview of Datapavan Basic, while it is open (ADR 0060, decision 4; ui/InUseNow.kt). That nothing is in use is never said. -->
+    <string name="now_microphone">The microphone is in use now.</string>
+    <string name="now_camera">A camera is in use now.</string>
+    <string name="now_not_by_whom">Android does not tell Datapavan by which app.</string>
 </resources>

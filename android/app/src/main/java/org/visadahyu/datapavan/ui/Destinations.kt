@@ -124,6 +124,7 @@ internal fun Destinations(
     }
     val labels = remember(audit) { audit.apps.associate { (app, _) -> app.packageName to app.label } }
     val shown = remember(listed, filter, query, sort, facts) { AppQuery.list(listed, filter, query, sort, facts) }
+    val inUse = inUseNow()
     // Each destination keeps its own place in its list when the user switches (ADR 0027, point 1).
     val scroll = Destination.entries.associateWith { rememberLazyListState() }
     LazyColumn(
@@ -134,7 +135,7 @@ internal fun Destinations(
     ) {
         item { TopBar(if (tab == Destination.SUMMARY) R.string.app_name else tab.label, onSettings) }
         when (tab) {
-            Destination.SUMMARY -> summary(audit, scanProgress, usage, onTab, onReview, onData, onAbout, plan)
+            Destination.SUMMARY -> summary(audit, scanProgress, usage, inUse, onTab, onReview, onData, onAbout, plan)
             Destination.APPS -> {
                 item {
                     AppsControls(
@@ -202,6 +203,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.summary(
     audit: AuditResult,
     scanProgress: Pair<Int, Int>?,
     usage: UsageState,
+    inUse: InUse,
     onTab: (Destination) -> Unit,
     onReview: () -> Unit,
     onData: () -> Unit,
@@ -209,6 +211,8 @@ private fun androidx.compose.foundation.lazy.LazyListScope.summary(
     plan: @Composable () -> Unit,
 ) {
     item { Text(stringResource(R.string.tagline), style = MaterialTheme.typography.bodyLarge) }
+    // Datapavan Basic: what is in use now, while it is open. Nothing is said where nothing is.
+    if (inUse.words.isNotEmpty()) item { InUseCard(inUse) }
     if (DataPackRules.isStale(audit.dataDate, LocalDate.now())) item { StaleDataCard(audit.dataDate, onData) }
     // Google Play updates its build of Basic, so it has no reminder of the version's age (ADR 0031).
     if (!BuildConfig.PLAY && Release.isOld(Release.date, LocalDate.now())) item { OldVersionCard(onAbout) }

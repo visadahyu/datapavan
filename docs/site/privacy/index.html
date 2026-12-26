@@ -391,8 +391,9 @@ installed, Datapavan asks Android, with no permission, whether the phone&rsquo;s
 name, codes and country, whether it gives Datapavan special rights (carrier privileges), and whether airplane mode is
 on. It never asks for your phone number or the SIM&rsquo;s own numbers. Datapavan never asks Android for the phone&rsquo;s IMEI or
 serial number, which Android keeps from it. The hardware&rsquo;s statement can carry a number of the secure hardware itself;
-Datapavan checks it and keeps none of it. None of this is kept or sent: each audit reads it again, and the SIM is read
-anew each time that list shows it.</p>
+Datapavan checks it and keeps none of it. From 0.3.0, while Datapavan Basic is open, Android also tells it whether the
+microphone or a camera is in use, and not by which app; the overview shows that for as long as it is so. None of this is
+kept or sent: each audit reads it again, and the SIM is read anew each time that list shows it.</p>
 <p><strong>Android&rsquo;s record of each app&rsquo;s last use of the microphone and cameras, and of the clipboard</strong> (from 0.3.0, only if you
 grant it): if you give Datapavan the permission <code>GET_APP_OPS_STATS</code> once over USB from a computer, with its guide, and
 then say yes in the app, each app&rsquo;s page shows when that app last used the microphone or a camera, as Android recorded it
