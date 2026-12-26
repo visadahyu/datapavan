@@ -22,6 +22,7 @@ import argparse
 import base64
 import datetime
 import hashlib
+import http.client
 import http.server
 import importlib.util
 import json
@@ -42,6 +43,8 @@ import sigsum_ref as ref  # noqa: E402
 
 WATCH, TABLE, POLICIES = "transparency/watch.tsv", "transparency/published.tsv", "data/transparency/policies.tsv"
 BATCH, MAX_ANSWER, MAX_NEW = 4096, 4 << 20, 2_000_000
+# The seconds one attempt may take: a log that answers a byte at a time must not keep what another log showed from being told.
+ATTEMPT = 480
 DAY = 86400
 BOT = "github-actions[bot]"
 SHOWN = 20
@@ -106,7 +109,11 @@ def read_places(text):
                 sys.exit(f"{WATCH}: {len(hashes)} hashes for a tree of {size}")
             places[fields[1]] = Place(Edge(size, hashes))
         elif fields[0] == "entry" and len(fields) == 5 and fields[1] in places and fields[4] in ("known", "stranger"):
-            places[fields[1]].entries[int(fields[2])] = (bytes.fromhex(fields[3]), fields[4])
+            index, place = int(fields[2]), places[fields[1]]
+            if not 0 <= index < place.edge.size:
+                # A stranger's row for an entry still to come would step over it, from the place and from zero.
+                sys.exit(f"{WATCH}: entry {index} of a tree of {place.edge.size}")
+            place.entries[index] = (bytes.fromhex(fields[3]), fields[4])
         else:
             sys.exit(f"{WATCH}: not a row: {line[:80]}")
     return places
@@ -129,12 +136,17 @@ def write_places(places):
     return text
 
 
-def fetch(url):
+def fetch(url, until):
+    """What [url] answers, whole before [until] (time.monotonic)."""
+    body = b""
     try:
         request = urllib.request.Request(url, headers={"User-Agent": "sigsum-monitor"})
         with urllib.request.urlopen(request, timeout=30) as answer:
-            body = answer.read(MAX_ANSWER + 1)
-    except (OSError, urllib.error.URLError, ValueError) as error:
+            while len(body) <= MAX_ANSWER and (part := answer.read1(1 << 16)):
+                body += part
+                if time.monotonic() > until:
+                    raise NoAnswer("too slow")
+    except (OSError, urllib.error.URLError, http.client.HTTPException, ValueError) as error:
         raise NoAnswer(f"{type(error).__name__}") from None
     if len(body) > MAX_ANSWER:
         raise NoAnswer("an answer too long")
@@ -145,9 +157,9 @@ HEAD = re.compile(rb"size=" + ref.NUMBER + rb"\nroot_hash=" + ref.HASH + rb"\nsi
 LEAF = re.compile(rb"leaf=" + ref.HASH + rb" " + ref.SIGNATURE + rb" " + ref.HASH)
 
 
-def tree_head(url, key, policies, now):
+def tree_head(url, key, policies, now, until):
     """(size, root, when enough witnesses had seen it) of the log's own signed tree."""
-    found = HEAD.fullmatch(fetch(f"{url}/get-tree-head"))
+    found = HEAD.fullmatch(fetch(f"{url}/get-tree-head", until))
     if not found:
         raise NoAnswer("a tree head in another form")
     size, root, signature = int(found[1]), bytes.fromhex(found[2].decode()), bytes.fromhex(found[3].decode())
@@ -184,7 +196,8 @@ def day_of(when):
 def read_log(url, key, policies, place, ours, now, mark=0):
     """The edge at the log's end, the entries under a key of [ours] since [place] ({index: (checksum, valid)}), and the
     edge's hashes as they were at the size [mark]."""
-    size, root = tree_head(url, key, policies, now)
+    until = time.monotonic() + ATTEMPT
+    size, root = tree_head(url, key, policies, now, until)
     edge, entries, marked = Edge(place.edge.size, place.edge.hashes), {}, []
     if size < edge.size:
         raise LogError(f"it had {edge.size} entries and shows {size}")
@@ -192,7 +205,7 @@ def read_log(url, key, policies, place, ours, now, mark=0):
         raise NoAnswer(f"{size - edge.size} new entries, more than one run reads")
     while edge.size < size:
         end = min(size, edge.size + BATCH)
-        lines = fetch(f"{url}/get-leaves/{edge.size}/{end}").split(b"\n")
+        lines = fetch(f"{url}/get-leaves/{edge.size}/{end}", until).split(b"\n")
         if lines.pop() != b"" or not 0 < len(lines) <= end - edge.size:
             raise NoAnswer("entries in another form")
         for line in lines:
@@ -266,7 +279,7 @@ def run(root, remote, now, from_zero=False, pause=600):
     # The list is read after the entries: the project's own row of the day is on main before its entry is made.
     rows = published(root, remote)
     listed = {ref.checksum(bytes.fromhex(row.sha256)): row for row in rows if row.state != "unsent"}
-    counts = {}
+    counts, kept = {}, 0
     for log, entries in seen.items():
         place, name = places[log]
         for index, (checksum, valid) in sorted(entries.items()):
@@ -275,7 +288,9 @@ def run(root, remote, now, from_zero=False, pause=600):
             told = known.get(log, Place()).entries.get(index)
             if whose == "known":
                 counts[checksum] = counts.get(checksum, 0) + 1
-            elif not (told and told[1] == "stranger"):
+            elif told and told[1] == "stranger":
+                kept += 1
+            else:
                 word = "signature valid" if valid else "signature not valid by OpenSSL"
                 findings.append(("entry", (name, index), f"{name}, entry {index}: checksum {checksum.hex()}, {word}"))
     whole = len(places) == len(logs)
@@ -284,7 +299,9 @@ def run(root, remote, now, from_zero=False, pause=600):
             if row.is_out and checksum not in counts and now - DAY > datetime.datetime.combine(row.day, datetime.time(), datetime.timezone.utc).timestamp():
                 findings.append(("missing", row.listed, f"{row.listed} ({row.date}) is in no log"))
     dates = sorted({listed[checksum].date for checksum in counts})
-    note = f"known entries: {len(counts)}" + (f", the last on {dates[-1]}" if dates else "")
+    # Entries that the place holds as not ours are told no more, so their number stands where the maintainer looks: a row added
+    # to watch.tsv by another hand is seen there.
+    note = f"known entries: {len(counts)}" + (f", the last on {dates[-1]}" if dates else "") + (f"; not ours, told before: {kept}" if kept else "")
     return findings, {log: place for log, (place, _) in places.items()}, sizes, note if whole else None
 
 
@@ -327,7 +344,11 @@ class GitHub:
     def pages(self, path):
         for page in range(1, 11):
             found = self.ask("GET", f"{path}{'&' if '?' in path else '?'}per_page=100&page={page}")
-            yield from (one for one in found if one["user"]["login"] == BOT and one["user"]["type"] == "Bot")
+            for one in found:
+                # An account that was deleted since may be none at all.
+                who = one["user"] or {}
+                if who.get("login") == BOT and who.get("type") == "Bot":
+                    yield one
             if len(found) < 100:
                 return
 
@@ -429,6 +450,10 @@ class Lab:
             def do(self):
                 length = int(self.headers.get("Content-Length") or 0)
                 status, body = lab.answer(self.command, self.path, json.loads(self.rfile.read(length) or b"null"))
+                if status is None:
+                    self.wfile.write(body)
+                    self.close_connection = True
+                    return
                 self.send_response(status)
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
@@ -475,6 +500,7 @@ class Lab:
         self.leaves[log].append((ref.checksum(file_hash), signature, self.made.key_hash(submit)))
 
     def answer(self, method, path, body):
+        """(status, body); a status of None sends the body alone, which is then no answer in HTTP."""
         if path.startswith("/repos/"):
             return self.github(method, path, body)
         self.asked += 1
@@ -482,6 +508,10 @@ class Lab:
         lie, leaves = self.lie.get(log), list(self.leaves[log])
         if lie == "silent":
             return 503, b"no"
+        if lie == "not HTTP":
+            return None, b"no\r\n\r\n"
+        if lie == "cut":
+            return None, b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\nff\r\nsize=1"
         if lie == "silent once":
             self.lie = {}
             return 503, b"no"
@@ -559,7 +589,8 @@ def self_test():
             expect("our entry in both logs", ([], "known entries: 1, the last on 2026-12-24"), (lab.run()[0], lab.run()[3]))
 
             for lie, kind in (("another tree", "log"), ("changed entry", "log"), ("old", "log"), ("one witness", "log"), ("strangers", "log"),
-                              ("another signer", "log"), ("silent", "unread"), ("another form", "unread"), ("no entries", "unread")):
+                              ("another signer", "log"), ("silent", "unread"), ("another form", "unread"), ("no entries", "unread"),
+                              ("not HTTP", "unread"), ("cut", "unread")):
                 lab.lie = {"other-log": lie}
                 expect(f"a log that lies: {lie}", [kind], lab.kinds())
                 expect(f"a log that lies: {lie}: no whole run", None, lab.run()[3])
@@ -596,7 +627,10 @@ def self_test():
             expect("a place with another edge", ["log"], lab.kinds())
             expect("and from zero it is the place's fault", ["place"], lab.kinds(from_zero=True))
             lab.write(WATCH, text)
-            for wrong in (text.replace("\t31\t", "\t32\t"), text + "log\tx\n", text + "entry\tx\t1\t00\tknown\n"):
+            to_come = f"entry\t{next(iter(places))}\t{{}}\t{'0' * 64}\tstranger\n"
+            expect("a row within the tree is read", 2, len(read_places(text)))
+            for wrong in (text.replace("\t31\t", "\t32\t"), text + "log\tx\n", text + "entry\tx\t1\t00\tknown\n",
+                          text + to_come.format(31), text + to_come.format(10 ** 6), text + to_come.format(-1)):
                 try:
                     read_places(wrong)
                     failures.append("a place that is none is read")
@@ -605,6 +639,9 @@ def self_test():
             most, globals()["MAX_NEW"] = MAX_NEW, 11
             expect("more new entries than one run reads", ["unread"], lab.kinds())
             globals()["MAX_NEW"] = most
+            limit, globals()["ATTEMPT"] = ATTEMPT, 0
+            expect("a log that takes too long", ["unread"], lab.kinds())
+            globals()["ATTEMPT"] = limit
 
             # Entries that are not ours.
             unsent = lab.row("datapavan-basic-0.3.1.apk", "0.3.1", "unsent", "2026-12-24")
@@ -636,10 +673,12 @@ def self_test():
             told()
             expect("and says it once", (3, 0), (len(lab.issues), len(lab.issues[-1]["comments"])))
             lab.issues[-1]["comments"].append({"user": someone, "body": f"<!-- monitor:entry {fake} -->"})
+            # An account deleted since it wrote is none at all in GitHub's answer.
+            lab.issues[-1]["comments"].append({"user": None, "body": "gone"})
             for at in range(288):
                 lab.enter("log", ref.sha256(b"flood %d" % at))
             told()
-            expect("288 more make one comment", (3, 2), (len(lab.issues), len(lab.issues[-1]["comments"])))
+            expect("288 more make one comment", (3, 3), (len(lab.issues), len(lab.issues[-1]["comments"])))
             expect("with twenty of them and the number of the rest", (21, True), (lab.issues[-1]["comments"][-1]["body"].count("\n- "), "and 268 more" in lab.issues[-1]["comments"][-1]["body"]))
             lab.issues[-1]["state"] = "closed"
             told()
@@ -651,7 +690,7 @@ def self_test():
             # Strangers kept with the place are not told again, and stay in the count of nothing.
             _, places, _, note = lab.run()
             lab.write(WATCH, write_places(places))
-            expect("strangers kept with the place", ([], "known entries: 2, the last on 2026-12-24"), (lab.run()[0], lab.run()[3]))
+            expect("strangers kept with the place, and counted", ([], "known entries: 2, the last on 2026-12-24; not ours, told before: 291"), (lab.run()[0], lab.run()[3]))
             expect("from zero too", [], lab.kinds(from_zero=True))
 
             # Its own silence.
