@@ -560,8 +560,7 @@ private fun AuditApp(
                         SettingsPage.DATA_SOURCES -> DataSources(insets, onBack = back, onImported = { dataVersion++ })
                         SettingsPage.OWN_COPY -> {
                             val own = audit.apps.firstOrNull { it.first.packageName == context.packageName }?.first
-                            val debugSigned = remember(audit) { audit.apps.filter { it.first.signing?.debug == true }.map { it.first.packageName }.toSet() }
-                            OwnCopyScreen(own?.signing, audit.signatures, debugSigned, insets, onBack = back)
+                            OwnCopyScreen(own?.signing, audit.signatures[context.packageName], insets, onBack = back)
                         }
                         SettingsPage.PRIVACY -> TextPage(R.string.privacy_title, privacyParagraphs(), insets, back)
                         SettingsPage.LICENCES -> LicencesScreen(insets, back)

@@ -29,6 +29,17 @@ class InstalledFileTest {
         assertEquals("the same path, another time", "0.3.0", read(facts, facts.copy(updated = 2))?.version)
     }
 
+    /** Not the audit's reading, which is of when the app was opened: an edition installed or replaced since has another. */
+    @Test
+    fun `who signed an app is read with its file`() {
+        val one = AppSigning(listOf("a".repeat(64)), listOf("a".repeat(64)), debug = false)
+        val other = AppSigning(listOf("b".repeat(64)), listOf("b".repeat(64)), debug = false)
+        assertEquals(one, read(facts.copy(signing = one))?.signing)
+        // Taken off and another installed while the file was hashed.
+        assertEquals(other, read(facts.copy(signing = one), facts.copy(signing = other, updated = 2))?.signing)
+        assertEquals(other, read(facts.copy(signing = one), facts.copy(signing = other))?.signing)
+    }
+
     @Test
     fun `an app that is gone, cannot be read or never stands still is not read`() {
         assertNull(read(null))

@@ -179,6 +179,24 @@ class ReleaseProofsTest {
         assertEquals(RecordSigner.TEST, RecordReader.signerOf(SignatureVerdict.Modified("Datapavan", "f", debugKey = true), debug = true))
     }
 
+    /** By the file as just read: an edition that came, or took a fake one's place, since the audit ran is judged as it is now. */
+    @Test
+    fun `an edition is judged by the signature read with its file`() {
+        val advanced = RecordEdition.ADVANCED.packageName
+        val signers = AppSigners(listOf(advanced, RecordReader.PLAY).map { name ->
+            KnownApp(name, name, closed = true, listOf(SignerRecord("b".repeat(64), 1, "developer", debug = false)))
+        })
+        fun signed(key: String, debug: Boolean = false) = file().copy(signing = AppSigning(listOf(key.repeat(64)), listOf(key.repeat(64)), debug))
+        fun installed(file: InstalledFile.Read?, name: String = advanced) = RecordReader.installedCopy(name, file, signers, fresh = true)
+        assertEquals(InstalledCopy(RecordEdition.ADVANCED, RecordSigner.PROJECT, play = false, signed("b")), installed(signed("b")))
+        assertEquals(RecordState.Confirmed(day, 2), state(installed(signed("b")), listOf(seen)))
+        assertEquals(RecordState.OtherKey, state(installed(signed("c")), listOf(seen)))
+        assertEquals(RecordSigner.TEST, installed(signed("c", debug = true)).signer)
+        assertEquals(RecordState.Unreadable, state(installed(null), listOf(seen)))
+        assertEquals(RecordState.Unreadable, state(installed(file()), listOf(seen)))
+        assertEquals(InstalledCopy(RecordEdition.BASIC, RecordSigner.PROJECT, play = true, signed("b")), installed(signed("b"), RecordReader.PLAY))
+    }
+
     /** A pack's first line is signed by nobody: a changed one changes the file's hash and nothing in the pack. */
     @Test
     fun `a pack is asked about as stored and as signify wrote it`() {

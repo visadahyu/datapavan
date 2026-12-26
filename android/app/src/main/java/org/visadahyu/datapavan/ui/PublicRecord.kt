@@ -23,6 +23,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -32,19 +33,26 @@ import org.visadahyu.datapavan.audit.RecordEdition
 import org.visadahyu.datapavan.audit.RecordReader
 import org.visadahyu.datapavan.audit.RecordReading
 import org.visadahyu.datapavan.audit.RecordState
-import org.visadahyu.datapavan.audit.SignatureVerdict
 
 /**
  * Whether the files on this phone are in the public record of releases (ADR 0062): this copy, as a sign alone, since it
  * checks itself; the other edition, seen from outside; and the imported data pack. No colour of alarm, no notification and
- * nothing on the overview: what a state asks of the user stands in its words. Read again each time the page opens.
+ * nothing on the overview: what a state asks of the user stands in its words. Read when the page opens and at each return to it:
+ * the page itself sends the user away, to a proof or to the other edition.
  */
 @Composable
-internal fun RecordSection(signatures: Map<String, SignatureVerdict>, debugSigned: Set<String>) {
+internal fun RecordSection() {
     val context = LocalContext.current.applicationContext
-    val reader = remember(signatures, debugSigned) { RecordReader(context, signatures, debugSigned) }
+    val reader = remember { RecordReader(context) }
     var round by remember { mutableIntStateOf(0) }
-    val reading by produceState<RecordReading?>(null, reader, round) { value = withContext(Dispatchers.IO) { reader.read() } }
+    LifecycleResumeEffect(Unit) {
+        round += 1
+        onPauseOrDispose { }
+    }
+    val reading by produceState<RecordReading?>(null, round) {
+        // The page's first showing is a return too, and the reading is that one's.
+        if (round > 0) value = withContext(Dispatchers.IO) { reader.read() }
+    }
     var outcome by remember { mutableStateOf<Int?>(null) }
     var importing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()

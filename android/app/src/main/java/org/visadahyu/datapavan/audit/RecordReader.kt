@@ -5,7 +5,9 @@ import android.net.Uri
 import android.os.RemoteException
 import java.io.File
 import java.io.IOException
+import java.time.LocalDate
 import org.visadahyu.datapavan.core.NativePacks
+import org.visadahyu.datapavan.datapack.DataPackRules
 import org.visadahyu.datapavan.datapack.DataPackStore
 import org.visadahyu.datapavan.datapack.RecordPolicies
 import org.visadahyu.datapavan.safety.Stores
@@ -27,7 +29,7 @@ internal class RecordReading(
  * answer for itself. The answer's numbers are checked here ([ProofAnswer.decode]), and the pinned keys have their say here.
  * Nothing is sent, and no verdict is kept. Blocks: never on the main thread.
  */
-internal class RecordReader(context: Context, private val signatures: Map<String, SignatureVerdict>, private val debugSigned: Set<String>) {
+internal class RecordReader(context: Context) {
     private val context = context.applicationContext
     private val packs = DataPackStore.get(this.context, NativePacks)
     private val proofs = ProofStore(File(this.context.noBackupFilesDir, Stores.DATAPACK.name))
@@ -100,22 +102,17 @@ internal class RecordReader(context: Context, private val signatures: Map<String
 
     private fun phone(): Phone {
         val own = context.packageName
+        val signers = AppSigners.parse(packs.text(AppSigners.APPS_PATH).orEmpty(), packs.text(AppSigners.SIGNERS_PATH).orEmpty())
+        val fresh = !DataPackRules.isStale(packs.active.date, LocalDate.now())
+        fun copy(packageName: String) = installedCopy(packageName, InstalledFile.read(context, packageName), signers, fresh)
+        fun other(packageName: String) = if (InstalledFile.packageInfo(context, packageName) == null) null else copy(packageName)
         val advanced = own.startsWith(RecordEdition.ADVANCED.packageName)
-        val others = if (advanced) listOf(RecordEdition.BASIC.packageName, PLAY).mapNotNull(::copy).map { it.edition to it }.ifEmpty { listOf(RecordEdition.BASIC to null) }
-        else listOf(RecordEdition.ADVANCED to copy(RecordEdition.ADVANCED.packageName))
-        val file = InstalledFile.read(context, own)
-        val self = InstalledCopy(if (advanced) RecordEdition.ADVANCED else RecordEdition.BASIC, signer(own), own == PLAY, file)
+        val others = if (advanced) listOf(RecordEdition.BASIC.packageName, PLAY).mapNotNull(::other).map { it.edition to it }.ifEmpty { listOf(RecordEdition.BASIC to null) }
+        else listOf(RecordEdition.ADVANCED to other(RecordEdition.ADVANCED.packageName))
+        val self = copy(own).copy(edition = if (advanced) RecordEdition.ADVANCED else RecordEdition.BASIC)
         val pack = packs.importedBytes()
         return Phone(self, others, pack?.let { packFiles(it, packs.active.sequence) }.orEmpty(), packs.active.sequence)
     }
-
-    private fun copy(packageName: String): InstalledCopy? {
-        if (InstalledFile.packageInfo(context, packageName) == null) return null
-        val edition = RecordEdition.entries.firstOrNull { it.packageName == packageName } ?: RecordEdition.BASIC
-        return InstalledCopy(edition, signer(packageName), packageName == PLAY, InstalledFile.read(context, packageName))
-    }
-
-    private fun signer(packageName: String): RecordSigner = signerOf(signatures[packageName], packageName in debugSigned)
 
     companion object {
         /** Datapavan Basic for Google Play. */
@@ -125,8 +122,15 @@ internal class RecordReader(context: Context, private val signatures: Map<String
         /** The name of the reader's own isolated process, beside the parsers'. */
         private const val PROCESS = "proofs"
 
+        /** The app [packageName] with its main [file] as just read, and who signed it by the list of official keys in use. */
+        fun installedCopy(packageName: String, file: InstalledFile.Read?, signers: AppSigners, fresh: Boolean): InstalledCopy {
+            val edition = RecordEdition.entries.firstOrNull { it.packageName == packageName } ?: RecordEdition.BASIC
+            val signer = signerOf(signers.judge(packageName, file?.signing, fresh), file?.signing?.debug == true)
+            return InstalledCopy(edition, signer, packageName == PLAY, file)
+        }
+
         /**
-         * By the audit's verdict on the app's signature. A key of the project's that leaked is the project's here: a copy
+         * By the verdict on the app's signature (ADR 0018). A key of the project's that leaked is the project's here: a copy
          * signed with it is just what the record can tell from the published one.
          */
         fun signerOf(verdict: SignatureVerdict?, debug: Boolean): RecordSigner = when {
