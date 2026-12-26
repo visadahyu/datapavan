@@ -149,6 +149,32 @@ class SummaryTest {
     }
 
     /**
+     * What shows of the sensors outside the app asks for its own yes where it is posted, and not only in [org.visadahyu.datapavan.network.setup.Steps]:
+     * the lab's stage has both yeses, so it would pass without. And the notice comes only where there is more to look at, and Android shows it.
+     */
+    @Test
+    fun what_shows_of_the_sensors_asks_for_its_yes_where_it_is_posted() {
+        fun source(name: String) = File("src/main/java/org/visadahyu/datapavan/network/$name").readText().replace(Regex("\\s+"), " ")
+        fun String.has(vararg parts: String) = parts.fold(0) { from, part ->
+            val at = indexOf(part, from)
+            assertTrue("\"$part\" is not there, or not in its place", at >= 0)
+            at + part.length
+        }
+        val summary = source("summary/SummaryNotice.kt")
+        summary.has("val sensors = SensorWatch.current?.line()?.takeIf { Steps.sensorsShown(progress, profile, allowed) }", "Summary.parts(line, sensors)")
+        assertEquals("asked of the log in that one place", 1, Regex("SensorWatch\\.current").findAll(summary).count())
+        val notice = source("summary/EventsNotice.kt")
+        notice.has("if (!more || !wanted(context) || reach(context) != Reach.SHOWS) return", "QuietNotice.post(", "if (watch.new() == 0) cancel(context)")
+        notice.has("private fun wanted(context: Context) = Steps.eventsShown(Setup.read(context), Profile.value(context))")
+        assertEquals("posted in one place", 1, Regex("QuietNotice\\.post\\(").findAll(notice).count())
+        source("NetworkVpnService.kt").has("outside = { more ->", "summary.again()", "events.unlocked(more, it.new())")
+        source("summary/QuietNotice.kt").has(
+            "NotificationManager.IMPORTANCE_LOW", "setShowBadge(false)", "setSound(null, null)", "enableVibration(false)", "lockscreenVisibility = Notification.VISIBILITY_SECRET",
+            ".setVisibility(Notification.VISIBILITY_SECRET)", ".setLocalOnly(true)", ".setOnlyAlertOnce(true)", ".setNumber(0)",
+        )
+    }
+
+    /**
      * The words are facts, by ADR 0025's list, and say no more than what was counted: how much was sent with no app's name,
      * right after the time it is said of, and why, which on an Android 10 that is no longer asked is not Android's doing; and
      * that no app was seen to send in the background, with what is not counted there. None says that no app sent.

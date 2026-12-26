@@ -277,7 +277,8 @@ once; so a call's minutes there would be a line of a call log. What the two may 
 - **The opt-in notice** (ADR 0046's flag notice): one more input, the uses while the screen was off. Its text stays a count, "1 event to
   look at. Tap to see it.", of the uses since "Now" last showed them.
   - It comes at the unlock where the number has grown, and never as a call or a message lights the screen; it goes once "Now" showed them.
-    Swiped off, it stays away until the number grows.
+    Swiped off, it stays away until the number grows. On a phone with no lock the screen's coming on is the unlock, whatever lights it, a ring
+    too: were the two held back there while a phone rings, their lack at that one moment would tell of the ring.
   - A use counts once, its pieces as one, though Android gave it silence. One begun with the screen on counts once it ran on for ten
     seconds with it off, for the line too: so neither a camera closed as the phone is locked counts, nor one that opens as the screen comes on.
     The microphone and a camera at one time, counted at one unlock, are one.

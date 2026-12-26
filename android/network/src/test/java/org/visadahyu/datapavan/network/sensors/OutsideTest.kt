@@ -1006,4 +1006,147 @@ class OutsideTest {
         }
         assertTrue("$lines lines, $through uses that a call lay in, $gone counted late", lines > 1_000 && through > 150 && gone > 20)
     }
+
+    // Other calls than one that a normal mode ends.
+
+    /** A call of the phone's; [taken] null where nobody took it and it rang until [over]. For [held] after it an app holds a mode of its own. */
+    private data class AnyCall(val rings: Long, val taken: Long?, val over: Long, val likeA56: Boolean, val opposite: Boolean, val held: Long) {
+        val normal get() = over + held
+
+        /** Its early end, and ten minutes after that: from then on no edge is its. */
+        private val limit get() = if (held > 1_200) (if (likeA56) over + 1_200 else over) + Called.LATE_MS else Long.MAX_VALUE
+        val cuts get() = rings - 10_000..minOf(normal + 10_000, limit - 1)
+        val begins get() = rings - 10_000..minOf(normal + 120_000, limit - 1)
+    }
+
+    /** What the days of [anyDay] are like: [every], Android tells of each change of the mode; [lit], a ring lights the screen, which has a lock or not. */
+    private data class Calls(val count: Int, val every: Boolean = true, val held: Boolean = false, val missed: Boolean = false, val lit: Boolean = false, val lock: Boolean = true)
+
+    private fun anyDay(seed: Int, kind: Calls): Pair<Day, List<AnyCall>> {
+        val random = Random(seed)
+        val day = day(random)
+        val calls = ArrayList<AnyCall>()
+        var from = random.nextLong(2 * minute, 18 * hour)
+        repeat(kind.count) {
+            val rings = if (kind.lit) day.screens.first { it.second == Screen.ON && it.first >= from }.first - 300 else from
+            val taken = rings + if (kind.lit || random.nextBoolean()) 20 * second else 0
+            val missed = kind.missed && random.nextBoolean()
+            val held = if (!kind.held || missed) 0 else if (random.nextBoolean()) random.nextLong(2 * second, 12 * minute) else random.nextLong(12 * minute, 5 * hour)
+            val over = taken + if (missed) 15 * second else random.nextLong(30 * second, 40 * minute)
+            calls += AnyCall(rings, taken.takeUnless { missed }, over, random.nextBoolean(), random.nextInt(4) == 0, held)
+            from = calls.last().normal + if (random.nextBoolean()) random.nextLong(second, 3 * minute) else random.nextLong(3 * minute, 2 * hour)
+        }
+        // As in [dayWithACall]: near a call what Android gives a recording changes by the call alone.
+        fun beside(at: Long) = calls.any { at in it.rings - 10 * second..it.normal + Called.LATE_MS + 20 * second }
+        val last = HashMap<Int, Boolean>()
+        return day.copy(used = day.used.map { one ->
+            val kept = one.flips.filterNot(::beside)
+            val flips = if ((one.flips.size - kept.size) % 2 == 0) kept else kept.dropLast(1)
+            one.copy(flips = flips, silent = if (beside(one.from)) last[one.source] ?: one.silent else one.silent).also { last[one.source] = it.silent != (it.flips.size % 2 == 1) }
+        }) to calls
+    }
+
+    /** What is told of [day] at each unlock; the apps hold their own modes after the [calls] also where these are not [there]. */
+    private fun play(day: Day, calls: List<AnyCall>, there: Boolean, kind: Calls): List<SensorBench.Outside> {
+        val phone = SensorBench(toldEveryMode = kind.every, heard = false).also { it.service(FIXTURE, Candidates.TYPE_MICROPHONE) }
+        val steps = ArrayList<Pair<Long, () -> Unit>>()
+        val now = LinkedHashMap<Int, Boolean>()
+        var dialer = false
+        var opposite = false
+        fun ringsOrRuns(any: Boolean) = if (kind.every) Unit else phone.calls(any)
+        for (one in day.used) {
+            if (one.source < 0) {
+                steps += one.from to { phone.camera("${-one.source}", inUse = true) }
+                steps += one.until to { phone.camera("${-one.source}", inUse = false) }
+            } else {
+                steps += one.from to { now[one.source] = one.silent }
+                for (flip in one.flips) steps += flip to { now[one.source] = !now.getValue(one.source) }
+                steps += one.until to { now.remove(one.source).let { } }
+            }
+        }
+        for ((time, screen) in day.screens) steps += time to {
+            if (screen != Screen.UNLOCK) {
+                if (!kind.lock) phone.locked = false
+                phone.screen(screen == Screen.ON)
+            } else if (kind.lock) {
+                phone.unlock()
+            }
+        }
+        for (call in calls) {
+            if (call.held > 0) {
+                if (!there) steps += call.over to { phone.mode(IN_COMMUNICATION) }
+                steps += call.normal to { phone.mode(NORMAL) }
+            }
+            if (!there) continue
+            if (call.rings != call.taken) steps += call.rings to { phone.mode(RINGTONE).also { ringsOrRuns(true) } }
+            steps += call.over to {
+                ringsOrRuns(false)
+                phone.mode(if (call.held > 0) IN_COMMUNICATION else NORMAL)
+                phone.serviceStops(DIALER)
+                opposite = false
+            }
+            val taken = call.taken ?: continue
+            steps += taken to {
+                phone.mode(IN_CALL)
+                phone.service(DIALER, Candidates.TYPE_MICROPHONE)
+                ringsOrRuns(true)
+                opposite = call.opposite
+            }
+            if (call.likeA56) steps += taken + second to { phone.mode(IN_COMMUNICATION) }
+            steps += taken + 4 * second to { dialer = true }
+            steps += call.over - 1_800 to { dialer = false }
+        }
+        for ((time, step) in steps.sortedBy { it.first }) {
+            phone.pass(1_000_000 + time - phone.elapsed)
+            step()
+            val listed = now.map { (source, silent) -> SensorLog.Recording(source, source, silent != opposite) }
+            phone.recordings(*(if (dialer) listed + sound(90, VOICE_COMMUNICATION) else listed).toTypedArray())
+        }
+        return phone.outside
+    }
+
+    /** [day] as it is to be told at an unlock at [at]: without what a call began or cut till then, and what lies too near to one that may come as one that runs. */
+    private fun untouched(day: Day, calls: List<AnyCall>, at: Long): Day = Day(
+        uses(day).flatMap { use ->
+            val (from, until) = use.first().from to use.last().until
+            val taken = calls.filter { it.taken != null && at >= it.rings }
+            val ring = calls.firstOrNull { at in it.rings until (it.taken ?: it.over) }
+            if (taken.any { from in it.begins } || ring != null && from in ring.rings - 10 * second..at) return@flatMap emptyList()
+            val near = ring != null && until in ring.rings - 10 * second..at
+            if (!near && taken.none { until in it.cuts }) return@flatMap use
+            if (!near && until < at - 10 * second) emptyList() else use.dropLast(1) + use.last().copy(until = maxOf(until, at + 1))
+        },
+        day.screens,
+    )
+
+    /**
+     * The same of three calls a day that follow each other within seconds or hours; of calls that nobody takes; of a call whose mode an app holds on, for
+     * minutes or for hours; on Android 10 and 11, which tell of no change of the mode; and where the ring lights the screen, **on a phone with no lock
+     * too, for which that is an unlock:** at it the line and the number are what they are at any other, so nothing of them, nor their lack, marks the ring.
+     */
+    @Test
+    fun aDayWithAnyCallsIsToldAsTheSameDayWithout() {
+        for (kind in listOf(
+            Calls(3), Calls(3, missed = true), Calls(1, held = true), Calls(3, held = true), Calls(2, every = false, missed = true),
+            Calls(2, missed = true, lit = true), Calls(2, missed = true, lit = true, lock = false),
+        )) {
+            var lines = 0
+            for (seed in 0 until 40) {
+                val (day, calls) = anyDay(seed, kind)
+                val without = HashMap<Day, List<SensorBench.Outside>>()
+                val with = play(day, calls, there = true, kind)
+                with.forEachIndexed { i, told ->
+                    val at = told.at - 1_000_000
+                    val where = "$kind, seed $seed, $calls, the unlock at $at"
+                    val same = untouched(day, calls, at).let { without.getOrPut(it) { play(it, calls, there = false, kind) } }
+                    assertEquals(where, same[i].copy(more = false, new = 0), told.copy(more = false, new = 0))
+                    fun more(all: List<SensorBench.Outside>) = all[i].new - if (i == 0) 0 else all[i - 1].new
+                    val touched = uses(day).count { use -> calls.any { it.taken != null && it.rings - 10 * second <= at && (use.first().from in it.begins || use.last().until in it.cuts) } }
+                    assertTrue("$where: ${more(with)}, not ${more(same)}, $touched touched", more(with) - more(same) in 0..touched)
+                    if (told.line != null) lines++
+                }
+            }
+            assertTrue("$kind: $lines lines", lines > 200)
+        }
+    }
 }
