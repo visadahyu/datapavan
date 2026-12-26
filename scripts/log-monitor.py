@@ -582,7 +582,7 @@ def self_test():
             expect("an entry before the place changed: from the place, the tree is still what was signed", [], lab.kinds())
             expect("and from zero it is seen", ["log"], lab.kinds(from_zero=True))
             lab.lie = {"other-log": "shrank"}
-            expect("a log that shrank", ["log"], lab.kinds())
+            expect("a log that shrank", ["it had 31 entries and shows 22"], [text.split(": ", 1)[1] for _, _, text in lab.run()[0]])
             lab.lie = {}
 
             # A place that steps over an entry, by hand.
@@ -596,6 +596,15 @@ def self_test():
             expect("a place with another edge", ["log"], lab.kinds())
             expect("and from zero it is the place's fault", ["place"], lab.kinds(from_zero=True))
             lab.write(WATCH, text)
+            for wrong in (text.replace("\t31\t", "\t32\t"), text + "log\tx\n", text + "entry\tx\t1\t00\tknown\n"):
+                try:
+                    read_places(wrong)
+                    failures.append("a place that is none is read")
+                except SystemExit:
+                    pass
+            most, globals()["MAX_NEW"] = MAX_NEW, 11
+            expect("more new entries than one run reads", ["unread"], lab.kinds())
+            globals()["MAX_NEW"] = most
 
             # Entries that are not ours.
             unsent = lab.row("datapavan-basic-0.3.1.apk", "0.3.1", "unsent", "2026-12-24")
@@ -604,6 +613,10 @@ def self_test():
             lab.rows[-1][5] = "unpublished"
             lab.table()
             expect("an entry for a file entered and not published", [], lab.kinds())
+            lab.row("datapavan-basic-0.3.2.apk", "0.3.2", "unpublished", "2026-12-24")
+            lab.now += 2 * DAY
+            expect("a file not published that no log shows, days later", [], lab.kinds())
+            lab.now -= 2 * DAY
             lab.enter("log", ref.sha256(b"a thief's"))
             lab.enter("other-log", ref.sha256(b"not signed"), valid=False)
             texts = [text for _, _, text in lab.run()[0]]

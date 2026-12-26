@@ -336,6 +336,15 @@ def self_test():
                     assert passes, "a row turned back passes"
                 except Bad as bad:
                     assert not passes, bad
+        # In the rows alone, before any proof is read.
+        fifth, sixth = (line for line in table.splitlines() if "0.3.1.apk" in line and "\t2027-03-02\t" in line)
+        for text in (table.replace("\tunpublished", "\tpublished"), table.replace(sixth.split("\t")[1], fifth.split("\t")[1])):
+            try:
+                read_rows(text)
+            except Bad as bad:
+                assert "twice" in str(bad), bad
+                continue
+            sys.exit("check-published.py --self-test: a file or a hash twice passes")
         sums = "".join(f"{row.sha256}  {row.name}\n" for row in rows[:4]).encode().decode() + "0" * 64 + "  notes.txt.sig\n"
         lay_out()
         edit(TABLE, "\twithdrawn", "\tpublished")()
