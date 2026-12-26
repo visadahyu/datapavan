@@ -209,13 +209,11 @@ class OnlyOdohTest {
             "Kind.DNS_NO_ANSWER, notice == dns.OnlyOdoh.Notice.FAILING", "Kind.DNS_PAUSED, notice == dns.OnlyOdoh.Notice.PAUSED",
             "ends = Notices.Ends( left, R.string.dns_only_odoh_end,", "setAction(ACTION_END_NAMES_PAUSE)", "OnlyOdoh.lookAgainMs(status)",
         )
-        service.has("current = network beneathState.value = true", "current = null beneathState.value = false", "Engine.nativeNetworkChanged(\"\", true)", "showDnsNotice()")
+        service.has("current = network beneathState.value = true", "current = null beneathState.value = false", "Engine.nativeNetworkChanged(\"\", true) told = null toldDns = null showDnsNotice()")
         service.has("ACTION_END_NAMES_PAUSE -> if (active) Engine.nativePauseOnlyOdoh(false)")
         service.has("Engine.nativeStop()", "Notices.show(this, Notices.Kind.DNS_NO_ANSWER, false)", "Notices.show(this, Notices.Kind.DNS_PAUSED, false)")
         service.has("fun handNames(context: android.content.Context): IntArray {", "DnsSettings.apply(context)", "it.active }?.recomputeResolverProxy()")
         service.has("NetworkProxy.of(globalProxy()), onlyOdoh = dns.DnsSettings.of(this).onlyOdoh || settingsHeld,")
-        // The process's small pages are asked for before the roots are read ahead.
-        service.has("super.onCreate()", "SmallPages.ask()", "exchanger.readAhead()", "NetworkProcess.ensure(this)")
         code("Notices.kt").has("if (end != null) setActions(end)", "notice.setActions(end).setTimeoutAfter(ends.afterMs)")
         val process = code("NetworkProcess.kt")
         process.has("endPause = { Engine.nativePauseOnlyOdoh(false) },")

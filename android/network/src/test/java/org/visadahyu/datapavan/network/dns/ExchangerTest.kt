@@ -714,13 +714,16 @@ class ExchangerTest {
         }
     }
 
-    /** The reading begins with the service, before its work on the stores that the tunnel's start waits for. */
+    /**
+     * The reading begins with the service, before its work on the stores that the tunnel's start waits for; only the kernel is asked
+     * for small pages before it, one system call, since the reading takes memory at once (docs/network-memory.md, "Huge pages").
+     */
     @Test
     fun theServiceReadsTheRootsFirst() {
         val service = File("src/main/java/org/visadahyu/datapavan/network/NetworkVpnService.kt").readText()
         val created = service.substringAfter("override fun onCreate() {").substringBefore("\n    }\n")
         val calls = created.lines().map(String::trim).filter { it.isNotEmpty() && !it.startsWith("//") }
-        assertEquals(listOf("super.onCreate()", "exchanger.readAhead()", "NetworkProcess.ensure(this)"), calls.take(3))
+        assertEquals(listOf("super.onCreate()", "SmallPages.ask()", "exchanger.readAhead()", "NetworkProcess.ensure(this)"), calls.take(4))
     }
 
     /**
