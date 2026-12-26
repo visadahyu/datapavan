@@ -209,6 +209,9 @@ internal sealed interface RecordState {
     data class NotListed(val version: ReleaseVersion, val old: ReleaseVersion, val new: ReleaseVersion) : RecordState
 
     data class NoProof(val version: ReleaseVersion) : RecordState
+
+    /** A proof or a list is here and its reader gave no answer, so that "none has come" would not be true. */
+    data object NoAnswer : RecordState
 }
 
 /** The day in UTC of a time that a proof gives. */
@@ -223,13 +226,15 @@ internal fun confirmed(checks: List<ProofCheck>): RecordState.Confirmed? =
  * What to say of [copy] (null where it is not installed), in the one order that is safe: what makes its bytes meaningless
  * for the record comes before any proof. [proofs] are the checks of the proofs kept for it, which can only confirm.
  * [listed] is its place on the list in the signed data in use, and [releases] that list's versions of its edition; only
- * they can say that a copy is not the project's.
+ * they can say that a copy is not the project's. [isWhole] is false where the reader gave no answer about a proof or about the
+ * list.
  */
 internal fun recordState(
     copy: InstalledCopy?,
     proofs: List<ProofCheck>,
     listed: ProofCheck?,
     releases: ClosedRange<ReleaseVersion>?,
+    isWhole: Boolean = true,
     testBuildsCount: Boolean = TestRecord.TEST_BUILDS_COUNT,
 ): RecordState {
     copy ?: return RecordState.NotHere
@@ -249,7 +254,7 @@ internal fun recordState(
         version < ReleaseVersion.FIRST -> RecordState.TooOld
         listed is ProofCheck.NotListed && releases != null && version in releases ->
             RecordState.NotListed(version, releases.start, releases.endInclusive)
-        else -> RecordState.NoProof(version)
+        else -> if (isWhole) RecordState.NoProof(version) else RecordState.NoAnswer
     }
 }
 

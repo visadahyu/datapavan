@@ -18,8 +18,11 @@ internal class RecordReading(
     val ownEdition: RecordEdition,
     /** The other editions that this one looks at, by the name to show. */
     val others: List<Pair<RecordEdition, RecordState>>,
-    /** The imported pack in use: its number, and where its proof stands ([RecordState.Confirmed] or null). Null without one. */
-    val pack: Pair<Int, RecordState.Confirmed?>?,
+    /**
+     * The imported pack in use: its number, and where its proof stands ([RecordState.Confirmed], [RecordState.NoAnswer], or
+     * null for none). Null without a pack.
+     */
+    val pack: Pair<Int, RecordState?>?,
 )
 
 /**
@@ -43,27 +46,32 @@ internal class RecordReader(context: Context) {
         val asked = asked(phone)
         return Parsers(context, PROCESS).use { reader ->
             val checks = List(asked.size) { mutableListOf<ProofCheck>() }
+            var isWhole = true
             for (kept in proofs.all()) {
                 val found = when (val said = answer(reader, kept.text, asked)) {
                     is ProofAnswer.One -> listOfNotNull(said.file?.let { it to said.check })
                     is ProofAnswer.Listed -> said.checks.mapIndexed { index, check -> index to check }
-                    null -> continue
+                    null -> {
+                        isWhole = false
+                        continue
+                    }
                 }
                 val seen = found.map { (index, check) -> index to held(check, asked[index].sha256, keys) }.filter { it.second is ProofCheck.Seen }
                 // Kept until no file on the phone needs it.
                 if (seen.isEmpty()) proofs.drop(kept) else seen.forEach { (index, check) -> checks[index] += check }
             }
-            val list = packs.file(LIST)?.let { answer(reader, it, asked) } as? ProofAnswer.Listed
+            val answered = packs.file(LIST)?.let { text -> answer(reader, text, asked).also { if (it == null) isWhole = false } }
+            val list = answered as? ProofAnswer.Listed
             fun state(copy: InstalledCopy?): RecordState {
                 val index = copy?.file?.let { file -> asked.indexOfFirst { it.sha256 == file.sha256 && it.listed == listed(copy) } } ?: -1
                 val onList = list?.checks?.getOrNull(index)?.let { held(it, asked[index].sha256, keys) }
-                return recordState(copy, checks.getOrNull(index).orEmpty(), onList, copy?.let { list?.releases?.get(it.edition) })
+                return recordState(copy, checks.getOrNull(index).orEmpty(), onList, copy?.let { list?.releases?.get(it.edition) }, isWhole)
             }
             RecordReading(
                 state(phone.own),
                 phone.own.edition,
                 phone.others.map { (edition, copy) -> edition to state(copy) },
-                phone.pack.takeIf { it.isNotEmpty() }?.let { files -> phone.number to confirmed(files.flatMap { checks[asked.indexOf(it)] }) },
+                phone.pack.takeIf { it.isNotEmpty() }?.let { files -> phone.number to (confirmed(files.flatMap { checks[asked.indexOf(it)] }) ?: RecordState.NoAnswer.takeUnless { isWhole }) },
             )
         }
     }

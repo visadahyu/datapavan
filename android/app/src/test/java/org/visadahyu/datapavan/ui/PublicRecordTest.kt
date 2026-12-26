@@ -17,7 +17,7 @@ class PublicRecordTest {
     private val states = listOf(
         RecordState.NotHere, RecordState.Unreadable, RecordState.TestBuild, RecordState.OtherKey, RecordState.FromPlay, RecordState.Parts,
         confirmed, RecordState.OtherBytes(version), RecordState.StrangeVersion, RecordState.TooOld,
-        RecordState.NotListed(version, ReleaseVersion(0, 3, 0), ReleaseVersion(0, 4, 0)), RecordState.NoProof(version),
+        RecordState.NotListed(version, ReleaseVersion(0, 3, 0), ReleaseVersion(0, 4, 0)), RecordState.NoProof(version), RecordState.NoAnswer,
     )
 
     private fun ltr(text: String) = isolateLtr(text)
@@ -40,6 +40,7 @@ class PublicRecordTest {
         val pack = packRecordLines(4, confirmed)
         assertEquals(listOf(R.plurals.record_pack_seen, R.string.record_limit), pack.map { it.text })
         assertEquals(listOf(RecordLine(R.string.record_pack_none, listOf(4, ltr("datapavan-data-4.pack.proof")))), packRecordLines(4, null))
+        assertEquals(listOf(RecordLine(R.string.record_no_answer)), packRecordLines(4, RecordState.NoAnswer))
     }
 
     /** Only a copy in the record gets the limit, and each other state one text, which is no other state's. */

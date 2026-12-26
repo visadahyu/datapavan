@@ -117,6 +117,12 @@ class ReleaseProofsTest {
         assertEquals(RecordState.NoProof(version), state(copy(), listed = ProofCheck.Refused(ProofRefusal.UNKNOWN_RECORD)))
         assertEquals(RecordState.NoProof(version), state(copy(), listed = ProofCheck.NotListed, releases = null))
         assertEquals(RecordState.NoProof(version), state(copy()))
+        // No answer about a proof or the list: "none has come" is not said, and what is known without them still is.
+        val silent = { copy: InstalledCopy, proofs: List<ProofCheck>, listed: ProofCheck? -> recordState(copy, proofs, listed, versions, isWhole = false, testBuildsCount = false) }
+        assertEquals(RecordState.NoAnswer, silent(copy(), emptyList(), null))
+        assertEquals(RecordState.Confirmed(day, 2), silent(copy(), listOf(seen), null))
+        assertEquals(RecordState.OtherBytes(version), silent(copy(), emptyList(), ProofCheck.OtherBytes))
+        assertEquals(RecordState.TooOld, silent(copy(file("0.2.2")), emptyList(), null))
         // Newer than the list, as each new version is at first; within it, compared as numbers.
         assertEquals(RecordState.NoProof(ReleaseVersion(0, 10, 1)), state(copy(file("0.10.1")), listed = ProofCheck.NotListed))
         val ninth = ReleaseVersion(0, 9, 7)

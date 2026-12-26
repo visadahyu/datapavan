@@ -68,6 +68,8 @@
     <!-- Either copy. %1$s is the edition's name, %2$s and %3$s the oldest and the newest version on the list, %4$s this one. -->
     <string name="record_not_listed">The data in use lists the versions of %1$s that the project published from %2$s to %3$s. Version %4$s is not one of them. Do not rely on it until you have checked it with a computer: datapavan.org/check.</string>
     <string name="record_old">Versions before 0.3.0 are not in the record.</string>
+    <!-- A proof is on the phone, and the part of the app that reads it did not answer. Also of the data pack. -->
+    <string name="record_no_answer">The proofs on this phone could not be read this time, so this page cannot say more. Open it again.</string>
     <string name="record_unreadable">Android did not let Datapavan read this app\'s file, so it cannot compare it.</string>
 
     <!-- The imported data pack: %1$d is its number, %2$s a file name. -->

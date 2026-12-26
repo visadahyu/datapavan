@@ -118,6 +118,7 @@ internal fun ownRecordLines(state: RecordState, edition: RecordEdition): List<Re
     RecordState.NotHere, RecordState.Unreadable -> listOf(RecordLine(R.string.record_unreadable))
     RecordState.TooOld -> listOf(RecordLine(R.string.record_old))
     is RecordState.NotListed -> listOf(notListed(state, edition))
+    RecordState.NoAnswer -> listOf(RecordLine(R.string.record_no_answer))
 }
 
 /** What is said of the other edition, seen from outside. */
@@ -137,14 +138,17 @@ internal fun otherRecordLines(state: RecordState, edition: RecordEdition): List<
         RecordState.StrangeVersion -> listOf(RecordLine(R.string.record_other_strange, listOf(name)))
         RecordState.TooOld -> listOf(RecordLine(R.string.record_old))
         is RecordState.NotListed -> listOf(notListed(state, edition))
+        RecordState.NoAnswer -> listOf(RecordLine(R.string.record_no_answer))
         is RecordState.NoProof -> listOf(RecordLine(R.string.record_other_none, listOf(name, proofFile(edition, state), isolateLtr(state.version.toString()))))
     }
 }
 
 /** What is said of the imported pack [number]. */
-internal fun packRecordLines(number: Int, state: RecordState.Confirmed?): List<RecordLine> =
-    if (state == null) listOf(RecordLine(R.string.record_pack_none, listOf(number, isolateLtr("datapavan-data-$number.pack.proof"))))
-    else listOf(seen(state, R.plurals.record_pack_seen, R.plurals.record_pack_seen_undated, number), RecordLine(R.string.record_limit))
+internal fun packRecordLines(number: Int, state: RecordState?): List<RecordLine> = when (state) {
+    is RecordState.Confirmed -> listOf(seen(state, R.plurals.record_pack_seen, R.plurals.record_pack_seen_undated, number), RecordLine(R.string.record_limit))
+    RecordState.NoAnswer -> listOf(RecordLine(R.string.record_no_answer))
+    else -> listOf(RecordLine(R.string.record_pack_none, listOf(number, isolateLtr("datapavan-data-$number.pack.proof"))))
+}
 
 private fun seen(state: RecordState.Confirmed, dated: Int, undated: Int, vararg first: Any): RecordLine =
     if (state.day == null) RecordLine(undated, listOf(*first, state.witnesses), state.witnesses)
@@ -164,7 +168,7 @@ private fun ownLines(state: RecordState, edition: RecordEdition) = ownRecordLine
 private fun otherLines(state: RecordState, edition: RecordEdition) = otherRecordLines(state, edition).map { it.resolve() }
 
 @Composable
-private fun packLines(number: Int, state: RecordState.Confirmed?) = packRecordLines(number, state).map { it.resolve() }
+private fun packLines(number: Int, state: RecordState?) = packRecordLines(number, state).map { it.resolve() }
 
 @Composable
 private fun RecordLine.resolve(): String =
