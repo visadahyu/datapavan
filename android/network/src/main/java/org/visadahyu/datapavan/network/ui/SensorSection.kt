@@ -11,7 +11,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -104,10 +105,12 @@ private fun sensorLines(now: SensorSnapshot, kind: SensorKind, phone: SensorUses
 @Composable
 internal fun SensorSection(view: SensorsView, only: Set<String>?) {
     val section = sensorRows(view, only)
-    // Looked at once it stands on the screen: a list makes a row ready before it comes there.
-    var placed by remember { mutableStateOf(false) }
-    if (only == null && placed) view.now?.let { now -> LaunchedEffect(now.events, view.seen) { view.actions.onSeen(now.events) } }
-    Column(Modifier.testTag("now-sensors").onPlaced { placed = true }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+    // Looked at once a part of it stands on the screen. That it was placed says nothing of that: a list makes a row ready before it comes
+    // there, and in "Now" the section is a part of the first row, which can be longer than the screen: names without an answer, times
+    // without the VPN and what ended while the screen was off all stand above it.
+    var stood by remember { mutableStateOf(false) }
+    if (only == null && stood) view.now?.let { now -> LaunchedEffect(now.events, view.seen) { view.actions.onSeen(now.events) } }
+    Column(Modifier.testTag("now-sensors").onGloballyPositioned { if (!stood) stood = it.boundsInWindow().height > 0 }, verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringOf(section.title, view), style = MaterialTheme.typography.titleSmall, modifier = Modifier.semantics { heading() })
         for ((kind, lines) in section.rows) {
             val microphone = kind == SensorKind.MICROPHONE

@@ -280,6 +280,14 @@ class SensorsHeldTest {
         }
     }
 
+    /** Its uses count as looked at once it stands on the screen, not once its row is made: in "Now" much can stand above it. */
+    @Test
+    fun theSectionIsLookedAtOnlyWhereItStandsOnTheScreen() {
+        val section = File("src/main/java/org/visadahyu/datapavan/network/ui/SensorSection.kt").readText()
+        assertTrue("if (!stood) stood = it.boundsInWindow().height > 0" in section && "if (only == null && stood)" in section)
+        assertFalse("onPlaced" in section)
+    }
+
     /** In "Now" the section is one call, above the choice of the window and of the sort, and named by no app of the list. */
     @Test
     fun theSectionStandsAboveTheChoiceOfTheWindow() {
