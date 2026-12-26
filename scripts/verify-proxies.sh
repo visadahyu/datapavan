@@ -161,17 +161,20 @@ wifi_again() {
     within 60 wifi_connected && within 30 wifi_default
 }
 # Every connection out of the emulator rejected but on the loopback, into the VPN's interface and to the recorder's
-# proxy, first in OUTPUT; "-D" takes them out.
+# proxy, and the echo requests to this computer that tell whether Wi-Fi carries anything (over_wifi), first in OUTPUT;
+# "-D" takes them out.
 beneath_egress() {
     local op=$1
     if [ "$op" = -I ]; then
         adb shell iptables -w -I OUTPUT 1 -j REJECT && adb shell ip6tables -w -I OUTPUT 1 -j REJECT &&
             adb shell iptables -w -I OUTPUT 1 -d "$HOST" -p tcp --dport "$BENEATH_PORT" -j ACCEPT &&
+            adb shell iptables -w -I OUTPUT 1 -d "$HOST" -p icmp -j ACCEPT &&
             for table in iptables ip6tables; do
                 adb shell "$table" -w -I OUTPUT 1 -o tun+ -j ACCEPT && adb shell "$table" -w -I OUTPUT 1 -o lo -j ACCEPT || return 1
             done
     else
         adb shell iptables -w -D OUTPUT -d "$HOST" -p tcp --dport "$BENEATH_PORT" -j ACCEPT
+        adb shell iptables -w -D OUTPUT -d "$HOST" -p icmp -j ACCEPT
         for table in iptables ip6tables; do
             adb shell "$table" -w -D OUTPUT -o lo -j ACCEPT
             adb shell "$table" -w -D OUTPUT -o tun+ -j ACCEPT
@@ -249,11 +252,11 @@ fail() {
 }
 vpn_up() { vpn_is_up "$PKG"; }
 uid_of() { adb shell cmd package list packages -U "$1" | tr -d '\r' | sed -n "s/^package:$1 uid:\([0-9]*\)$/\1/p"; }
-# The fixture under package $1, with the extras given, until it logs "done"; its line for the action $2 must be
-# "$2 ok $3".
-fixture() {
-    local package=$1 action=$2 expected=$3
-    shift 3
+# The fixture under package $1, with the extras given, until it logs "done"; its line for the action $2 goes into
+# REQUEST_LINE, not to the output: in a subshell the log's mark (clear_log) would be lost.
+fixture_line() {
+    local package=$1 action=$2
+    shift 2
     clear_log
     # A task of its own each time: the fixture logs "done" before its activity finishes, and a start that comes while the
     # last one of the same package is still finishing is handed to it, and lost (docs/ci-flakes.md, 2026-12-01).
@@ -262,10 +265,46 @@ fixture() {
         grep -qx done <<<"$(fixture_log)" && break
         sleep 1
     done
-    local line
-    line=$(fixture_log | grep -E "^$action (ok|failed)" | tail -1 || true)
-    [ "$line" = "$action ok $expected" ] || fail "the fixture's $action through the lab: ${line:-no answer}"
+    REQUEST_LINE=$(fixture_log | grep -E "^$action (ok|failed)" | tail -1 || true)
 }
+# The same, and its line must be "$2 ok $3".
+fixture() {
+    local package=$1 action=$2 expected=$3
+    shift 3
+    fixture_line "$package" "$action" "$@"
+    [ "$REQUEST_LINE" = "$action ok $expected" ] || fail "the fixture's $action through the lab: ${REQUEST_LINE:-no answer}"
+}
+# A request on the Wi-Fi network that has just come back: the command given, which leaves the fixture's line in
+# REQUEST_LINE, wanted as $1. Behind the recorder Android finds the network without internet and looks for others: for
+# some four seconds nothing passes over the emulator's Wi-Fi, and a connection that begins then loses its first packets,
+# past the 3 s that the engine gives the network's proxy (docs/ci-flakes.md, runs 51734694165 and 51799159416). So an
+# echo request goes to this computer every 200 ms over Wi-Fi itself, beneath the VPN, while the request runs. A request
+# that failed while Wi-Fi stood still for a second or more is made again, twice at most, and the run says so; one that
+# failed while Wi-Fi carried everything fails the check at once, and so does one with no watch to tell.
+over_wifi() {
+    local wanted=$1 try watch end answers gap
+    shift
+    for try in 1 2 3; do
+        adb shell "echo begin \$(date +%s.%N); exec ping -n -D -i 0.2 -w 90 -I wlan0 $HOST" </dev/null >"$WORK/way.txt" 2>&1 &
+        watch=$!
+        REQUEST_LINE=""
+        "$@"
+        end=$(adb shell date +%s.%N </dev/null | tr -d '\r') || end=0
+        # Ended by its own signal, so that what it still held is written; the adb client is stopped only if it stays.
+        adb shell pkill -INT -x ping </dev/null >/dev/null 2>&1 || true
+        within 3 watch_over "$watch" || kill "$watch" 2>/dev/null || true
+        wait "$watch" 2>/dev/null || true
+        [ "$REQUEST_LINE" != "$wanted" ] || return 0
+        read -r answers gap <<<"$(python3 -I "$ROOT/scripts/proxy-measure/way.py" "$WORK/way.txt" "${end:-0}")"
+        [ "${gap:--}" != - ] ||
+            fail "the fixture's request over Wi-Fi: ${REQUEST_LINE:-no answer}, and no answer to the watch of Wi-Fi either: $(tail -2 "$WORK/way.txt" | tr -d '\r' | paste -sd ' ')"
+        [ "$gap" -ge 1000 ] ||
+            fail "the fixture's request over Wi-Fi: ${REQUEST_LINE:-no answer}, while Wi-Fi itself carried everything ($answers answers, $gap ms the longest without one)"
+        echo "  note: request $try over Wi-Fi: ${REQUEST_LINE:-no answer}, while the emulator's Wi-Fi itself stood still for $gap ms"
+    done
+    fail "the fixture's request over Wi-Fi: ${REQUEST_LINE:-no answer}, three times, the emulator's Wi-Fi standing still each time"
+}
+watch_over() { ! kill -0 "$1" 2>/dev/null; }
 # The proxied flow of the app $1 to the lab's port $2 whose fields after the UID match the pattern $3 (`kind how
 # flags asked proxy-name cover name`), within 10 s.
 proxied() {
@@ -876,7 +915,7 @@ PY
 
     routes_before=$(dump | sed -n "s/^ *flow-route $APP_UID network-proxy //p")
     adb shell am force-stop "$FIXTURE"
-    fixture "$FIXTURE" get 200 --es url "https://example.com/"
+    over_wifi "get ok 200" fixture_line "$FIXTURE" get --es url "https://example.com/"
     through() { [ "$(dump | sed -n "s/^ *flow-route $APP_UID network-proxy //p")" -gt "${routes_before:-0}" ] 2>/dev/null; }
     within 10 through || fail "the engine counts no flow of the fixture through the network's proxy: $(dump | grep 'flow-route' || echo none)"
     # Its flows opened to port 443 since the fixture's lab steps, whose destinations were addresses on the lab's network.
@@ -903,7 +942,7 @@ PY
     mark=$(wc -l <"$WORK/recorder.tsv")
     echo connect-443 >"$WORK/recorder.mode"
     adb shell am force-stop "$FIXTURE"
-    fixture "$FIXTURE" get 204 --es url "http://example.com/fwd"
+    over_wifi "get ok 204" fixture_line "$FIXTURE" get --es url "http://example.com/fwd"
     echo tunnel >"$WORK/recorder.mode"
     tail -n +"$((mark + 1))" "$WORK/recorder.tsv" >"$WORK/recorder-forwarder.tsv"
     line=$(awk -F'\t' '$2 == "proxy" && $3 == "GET http://example.com/fwd HTTP/1.1" { print $4 "\t" $6 }' "$WORK/recorder-forwarder.tsv" | tail -1)
@@ -997,10 +1036,11 @@ PY
     within 20 beneath_none || fail "the engine kept a setting with the switch off: $(dump beneath-proxy | grep 'beneath-proxy' || echo none)"
     held=$(held_count)
     before=$(fixture_flows)
-    line=$(fetch)
+    fetched() { REQUEST_LINE=$(fetch); }
+    over_wifi "get ok 200" fetched
+    line=$REQUEST_LINE
     sleep 1
     outcomes=$(outcomes_since "$before")
-    [ "$line" = "get ok 200" ] || fail "with the switch off, the fixture's request did not answer directly: ${line:-no answer}"
     [[ $outcomes == *opened=* ]] || fail "the engine kept no opened flow of the fixture with the switch off: ${outcomes:-none}"
     [ "$(held_count)" = "$held" ] || fail "the hold kept a flow waiting with the switch off: $held -> $(held_count)"
     echo "ok: with the switch off, the same request answers directly ($line), its flows ${outcomes% }"
