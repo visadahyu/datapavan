@@ -179,6 +179,9 @@ data_gates() {
     # The emulator checks ask in one way whether a tunnel is up (adb-ui.sh's vpn_is_up), where one look decides and the
     # failure says what it read (CI run 51326479041): with an adb made up for the test, and no script asking its own way.
     "$ROOT/scripts/vpn-up-test.sh" || failed=1
+    # The emulator checks read a screen whole before they search it (adb-ui.sh's screen_has, has_id, selected_id), with an adb
+    # that writes in two parts.
+    "$ROOT/scripts/screen-has-test.sh" || failed=1
     # The proxies check makes a request again only where the emulator's Wi-Fi itself stood still while it ran, and never
     # hides the engine's own failure (CI run 51799159416): with an adb and a fixture made up for the test.
     "$ROOT/scripts/over-wifi-test.sh" || failed=1
