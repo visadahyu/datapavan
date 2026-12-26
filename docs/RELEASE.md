@@ -132,13 +132,15 @@ or more, written on paper, never typed on an online computer; no dice and no pri
 10. **The rotation rehearsal**, a gate of 0.2.0 and of every release after a change to these procedures:
     `scripts/release-rehearsal.sh --rotate`, with throwaway keys, both editions, on the Android 10, 12 and 13
     emulators and the newest one. Its result and date go into "The rotation rehearsal" below.
-11. **Before 0.3.0: the Sigsum submit key** ([ADR 0062](decisions/0062-transparency-log-of-releases.md), decision 2,
-    to be built in DESIGN §13.3's BH9). An Ed25519 key of its own, made offline on Basic's key stick in a signing
-    session, never an APK key, the data key or the code transparency key, its public key published and pinned in both
-    editions' code in the release commit, and the backups written again with it (`ceremony.sh --backup --reformat`).
-    The maintainer adds the TXT record of the rate-limit token's key under `_sigsum_v1.datapavan.org` if the policy's
-    logs ask for one, checked against both logs before the first ceremony. Debug builds pin Sigsum's test policy and a
-    test key from `scripts/testdata` instead.
+11. **Before 0.3.0: the submit key of the public record** ([ADR 0062](decisions/0062-transparency-log-of-releases.md),
+    decision 2 and its amendment of 2026-12-26). A `signify` key of its own with a passphrase, made offline on Basic's key
+    stick in a boot of its own after 0.2.2 is signed, never an APK key, the data key or the code transparency key; then the
+    backup again with it (`ceremony.sh --backup --reformat`), compared with its public half on stick A. On the main system the
+    public half goes into `keys/` as `datapavan-record-1.pub`, into `SubmitKeys.kt`, `keys/README.md` and the website, in
+    the release commit with the monitor's first place (`scripts/log-monitor.py --from-zero --write-place`). The maintainer
+    adds the TXT record of the rate-limit token's key under `_sigsum_v1.datapavan.org`, whose value `sigsum-token record`
+    prints; its private half stays on the computer that submits and can only spend the day's share. A release build that pins
+    no submit key is no 0.3.0. Debug builds pin a made-up log's keys from `scripts/testdata` instead.
 
 ## Every release
 
@@ -301,13 +303,23 @@ or more, written on paper, never typed on an online computer; no dice and no pri
 
    On `dp-api30`, put Basic's signed APK through `INSTALL_ABI=armeabi-v7a scripts/smoke.sh <apk>` and
    `verify-shortcuts.sh`.
-8. **Publish.** From 0.3.0 (ADR 0062, BH9), first the transparency log: the requests signed offline in step 5, after
-   the APKs (`sigsum-submit -k`, one for each signed APK, the data pack and `notes.txt`), leave with the signed files;
-   on the main system `transparency/published.tsv` gains their rows in a commit before the submission, so that the
-   monitor never meets the project's own entry first; then the requests are submitted from an online computer, each
-   proof is checked with `sigsum-verify`, the project's key and the pinned policy, and nothing is published until every
-   file has its proof. The proofs go beside the files (`<file>.proof`), outside `SHA256SUMS`, which was written before
-   them. Then, on the main system, the tag run's attestations: for each of its three unsigned files,
+8. **Publish.** From 0.3.0 (ADR 0062), first the public record, once every check of step 7 has passed: a log cannot forget,
+   and a file that is entered and never published stays there under the project's name. The offline system signed one
+   request for each signed APK, the data pack and `notes.txt` in step 5 and left them in `signed-log/`, which
+   `scripts/log-submit.sh --check <signed> <signed-log> <version>` read with `verify-signed.py`. Step 7's record is on main
+   ("The record", above). The four files' rows go into `transparency/published.tsv` as `published`, in a commit
+   that reaches main before the files are entered, so that the monitor never meets the project's own entry first. Then
+   `scripts/log-submit.sh --submit <signed> <signed-log> <version> <proofs> --step-7 <its commit> --token <key>` refuses
+   until both are on main, enters the files, checks each proof with `sigsum-verify`, the engine and
+   `scripts/sigsum_ref.py`, and writes `<file>.proof` for each and `datapavan-<version>.proofs` for the release. Where no log
+   answers, nothing is published, and the same command is run again each hour: both logs and all three witnesses mend faults
+   in Swedish working hours only, so a release is not planned for a Friday evening or a holiday. An urgent repair of a flaw
+   that is being used may go out after six hours without its proof, at the maintainer's word each time, with a line that the
+   proof follows; the proof must exist before the next pack is built. The whole proofs go into `transparency/proofs/` and the
+   monitor's place forward (`scripts/log-monitor.py --write-place`), in a commit. A release that failed after its rows were
+   written keeps them: `unsent` where nothing was entered, `unpublished` where it was; one signed again gets new rows; a
+   withdrawn one's become `withdrawn`. The proofs go beside the files, outside `SHA256SUMS`, which was written before them.
+   Then, on the main system, the tag run's attestations: for each of its three unsigned files,
    `gh attestation verify <file> --repo visadahyu/datapavan --signer-workflow
    visadahyu/datapavan/.github/workflows/release-build.yml --source-ref refs/tags/v<version> --source-digest <commit>
    --deny-self-hosted-runners`, and the same with `--predicate-type https://cyclonedx.org/bom` for its SBOM's

@@ -9,6 +9,7 @@ the proofs of every file published in the two years before the pack, each with i
     scripts/check-published.py                          the table, the proofs, the policies and the pack's list (check.sh data)
     scripts/check-published.py --write                  writes data/transparency/proofs.txt again
     scripts/check-published.py --release 0.3.0 OUT      one release's proofs in one file, to publish beside its files
+    scripts/check-published.py --short NAME IN OUT      a whole proof IN as it is published: the policy NAME's witnesses alone
     scripts/check-published.py --since REF              the table against REF's: no row gone, no state turned back
     scripts/check-published.py --sums SHA256SUMS 0.3.0  the release's rows against its SHA256SUMS
     scripts/check-published.py --self-test              each rule, by breaking it (check.sh data)
@@ -31,6 +32,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import sigsum_ref as ref  # noqa: E402
 
 TABLE, PROOFS = "transparency/published.tsv", "transparency/proofs"
+PINS = "android/app/src/main/java/org/visadahyu/datapavan/audit/SubmitKeys.kt"
 LIST, POLICIES = "data/transparency/proofs.txt", "data/transparency/policies.tsv"
 VERSION = r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)"
 APK = re.compile(rf"datapavan-(basic|advanced)-({VERSION})\.apk")
@@ -178,6 +180,10 @@ def due(rows, made):
 
 def check(root):
     rows = read_rows((root / TABLE).read_text())
+    # What the apps pin is what keys/ publishes and the monitor watches, every key there ever was.
+    pinned = re.findall(r'\bSubmitKey\("([0-9a-f]*)"', (root / PINS).read_text())
+    if sorted(pinned) != sorted(key.hex() for key in submit_keys(root)):
+        raise Bad(f"{PINS} pins {pinned}, and keys/ holds other keys in datapavan-record-N.pub")
     if rows and not submit_keys(root):
         raise Bad("the table has rows, and keys/ holds no datapavan-record-N.pub")
     made, out = pack_date(root), [row for row in rows if row.is_out]
@@ -231,6 +237,7 @@ def self_test():
         def lay_out():
             for name in ("keys", "transparency", "data"):
                 shutil.rmtree(root / name, ignore_errors=True)
+            write(PINS, f'listOf(SubmitKey("{made.keys["submit"][1].hex()}"))')
             write("keys/datapavan-record-1.pub", "untrusted comment: a test\n" + base64.b64encode(b"Ed12345678" + made.keys["submit"][1]).decode() + "\n")
             write("data/PACK", "sequence 9\ndate 2027-06-01\n")
             policy = ref.policies()["test"]
@@ -280,8 +287,11 @@ def self_test():
         first = ref.sha256(b"datapavan-basic-0.3.0.apk 2027-01-20").hex()
         other = ref.sha256(b"datapavan-advanced-0.3.0.apk 2027-01-20").hex()
         broken = {
-            "no key": lambda: (root / "keys/datapavan-record-1.pub").unlink(),
-            "another key": lambda: write("keys/datapavan-record-1.pub", "x\n" + base64.b64encode(b"Ed12345678" + made.keys["other-submit"][1]).decode() + "\n"),
+            "no key": lambda: ((root / "keys/datapavan-record-1.pub").unlink(), write(PINS, "emptyList()")),
+            "a key that no app pins": lambda: write(PINS, "emptyList()"),
+            "an app that pins a key not published": lambda: (root / "keys/datapavan-record-1.pub").unlink(),
+            "another key": lambda: (write("keys/datapavan-record-1.pub", "x\n" + base64.b64encode(b"Ed12345678" + made.keys["other-submit"][1]).decode() + "\n"),
+                                    write(PINS, f'listOf(SubmitKey("{made.keys["other-submit"][1].hex()}"))')),
             "a file left out of the list": lambda: write(LIST, list_of(root, out[1:5])),
             "an empty list": lambda: write(LIST, b"datapavan-proofs 1\nend\n"),
             "a file never published on the list": edit(TABLE, "\tpublished", "\tunpublished"),
@@ -345,6 +355,7 @@ def main():
     what = parser.add_mutually_exclusive_group()
     what.add_argument("--write", action="store_true")
     what.add_argument("--release", nargs=2, metavar=("VERSION", "OUT"))
+    what.add_argument("--short", nargs=3, metavar=("NAME", "IN", "OUT"))
     what.add_argument("--since", metavar="REF")
     what.add_argument("--sums", nargs=2, metavar=("SHA256SUMS", "VERSION"))
     what.add_argument("--self-test", action="store_true")
@@ -361,6 +372,9 @@ def main():
                 raise Bad(f"no file of {args.release[0]} is published")
             pathlib.Path(args.release[1]).write_bytes(list_of(ROOT, files))
             print(f"ok: the proofs of {len(files)} files are in {args.release[1]}")
+        elif args.short:
+            name, whole, out = args.short
+            pathlib.Path(out).write_bytes(short(pathlib.Path(whole).read_bytes(), read_policies(ROOT)[name][0]))
         elif args.since:
             old = subprocess.run(["git", "-C", str(ROOT), "show", f"{args.since}:{TABLE}"], capture_output=True, text=True, check=True).stdout
             since(read_rows(old), rows)

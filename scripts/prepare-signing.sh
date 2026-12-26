@@ -72,6 +72,11 @@ basic_code=$(sed -n 's/^ *versionCode = \([0-9]*\)$/\1/p' "$gradle")
 case $version in
     "" | *-*) fail "\"$version\" is not a release's version" ;;
 esac
+# From 0.3.0 each release pins the submit key of the public record (ADR 0062), or its own page could confirm nothing.
+if [ "$(printf '%s\n' "$version" 0.3.0 | sort -V | head -1)" = 0.3.0 ]; then
+    grep -qE 'PROJECT: .*SubmitKey\("[0-9a-f]{64}"' <(tr '\n' ' ' <"$ROOT/android/app/src/main/java/org/visadahyu/datapavan/audit/SubmitKeys.kt") ||
+        fail "SubmitKeys.kt pins no submit key of the project's, which $version needs (docs/RELEASE.md, \"Once\", step 11)"
+fi
 # Advanced's and Play's versions are on lines of their own (app/build.gradle.kts), and must be Basic's.
 edition_line() { sed -n "s/^ *if ($1) { versionCode = \\([0-9]*\\); versionName = \"\\(.*\\)\" }\$/\\1 \\2/p" "$gradle"; }
 read -r advanced_code advanced_version <<<"$(edition_line advanced)" || true
