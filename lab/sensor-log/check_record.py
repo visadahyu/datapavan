@@ -20,7 +20,8 @@ cannot agree with each other. Beside the fixtures' log a run holds, in product/:
      record is read, some hundredths of a second after the last one's end, is no reason to lose its name, and "for a part" would hang on chance;
   3. no use is told as another app's alone, nor as beside an app that did not use the sensor within a second of it. A recording is found by its own
      number (`sensor-session key=`), not by its times: two at once are else taken for each other. And on Android 10, whose list leaves out a recording
-     that begins while another runs, no card stands for one app alone over a recording that it does not know of;
+     that begins while another runs, no card stands for one app alone over a recording that it does not know of. The cards are gone through too: none
+     names a fixture for a time in which that did not use the sensor, nor alone where no fixture made the use;
   4. from Android 12 a use that Android gave silence throughout names no app: by Android's own list, which says it at once, while the fixture first looks a
      tenth of a second after its start. One that had sound for its first moment is its app's, and one silent piece of a use takes no name from the others;
   5. a camera that never streams names no app from Android 12 on;
@@ -323,7 +324,7 @@ def check(out, quiet=False):
         dump = dumps.get(f"{label}.txt") or Dump()
         for one in (*dump, *dump.sessions):
             one.update({key: one[key] - by for key in ("start", "end") if one[key] is not None})
-    judged, problems, rows = {}, [], []
+    judged, problems, rows, whose = {}, [], [], set()
 
     def expect(key, ok, text):
         got = judged.setdefault(key, [0, 0])
@@ -360,6 +361,8 @@ def check(out, quiet=False):
                     expect("3 none stands alone over a recording that Android's list left out", not over["apps"] or who in over["apps"] or case in PROFILE,
                            f"{case}, {who}'s {use['kind']} from {span(use)[0]} is in no list, and the card of that time is told as {word(over)}")
                 continue
+            # One moment is told a few ms apart by two dumps.
+            whose.update((card["kind"], card.get("sensor"), card["start"] + by) for by in range(-CLOCKS_MS, CLOCKS_MS + 1))
             told, apps = card.get("recorded", "?"), card["apps"]
             here = f"{case}, {who}'s {use['kind']}: told as {word(card)}"
             if case in UNREAD:
@@ -378,6 +381,20 @@ def check(out, quiet=False):
                 expect("5 a camera that never streams names no app from Android 12 on, and its app before", (told == "UNSETTLED") if sdk >= SOUND_ONLY else (told, apps) == ("ONE", [who]), here)
             if case in PROFILE:
                 expect("6 the app in the work profile is named in no answer", FIX2 not in apps and (who != FIX2 or told in ("UNSETTLED", "SILENT")), here)
+
+    # The other way about: from the log's cards to the fixtures' lines, since a card of no fixture's use is met by none of the above. The dump made in the
+    # work profile's case has the cards of the cases before it too. An app that says of itself that it uses the microphone is in Android's record.
+    says = [u for u in base.read_fixture(os.path.join(out, "fixture.log"), run.get("run", "")) if u.get("kind") == "report" and u.get("at") and u.get("end")]
+    for name in ("record.txt", "profile.txt"):
+        for card in dumps[name] or []:
+            start, end = card["start"] or 0, card["end"] or float("inf")
+            used = {u.get("pkg") for u in made if u["kind"] == card["kind"] and span(u)[0] <= end + NEAR_MS and span(u)[2] >= start - NEAR_MS}
+            used |= {u.get("pkg") for u in says if card["kind"] == "mic" and card.get("recorded") == "SEVERAL" and int(u["at"]) <= end + NEAR_MS and int(u["end"]) >= start - NEAR_MS}
+            told, here = {FIX, FIX2} & set(card["apps"]), f"{name}, the {card['kind']} from {card['start']} to {card['end']}: told as {word(card)}"
+            if told:
+                expect("3 no app is told of a time in which it did not use the sensor", told <= used, here)
+            if (card["kind"], card.get("sensor"), card["start"]) not in whose:
+                expect("3 a use that no fixture made is told as neither's", not told or card.get("recorded") not in ("ONE", "PART"), here)
 
     for label, wanted in (("granted", ""), ("yes", "yes seen"), ("revoked", "none seen")):
         if f"rec-{label}" in cases:
@@ -595,6 +612,9 @@ def self_test():
     broken("a use of one app alone told as several", 34, told("fgs-camera-on", FIX, "SEVERAL", f"{FIX};{FIX2}"), 2)
     broken("the other app named for a camera that is idle", 34, told("rec-cam-idle", FIX, "ONE", FIX2), 3)
     broken("the other app named for a part", 34, told("two-mic-on", FIX, "PART", FIX2), 3)
+    broken("an app among several that did not use it then", 34, told("fgs-mic-on", FIX, "SEVERAL", f"{FIX};{FIX2}"), 3)
+    broken("a card of no fixture's use that names one", 34, lambda f: f["product/record.txt"].append(
+        next(x for x in f["product/record.txt"] if "sensor-use" in x and "kind=mic" in x).replace("sensor-use n=", "sensor-use n=9").replace("sensor=MIC", "sensor=CAMCORDER")), 3)
     broken("an app that only says it used it, beside", 34, told("mic-masked", FIX, "BESIDE", FIX2), 3)
 
     def left_out(answer, apps):
