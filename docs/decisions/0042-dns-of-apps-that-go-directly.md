@@ -547,7 +547,7 @@ looks up. Who asks whom, with the switch on:
 | The engine's own question (`.` NS) | by a pair that a name has just been asked by | relay · nothing to see |
 | A local name; one under the network's domain that the internet does not know; the name of the network's own proxy | the network's resolver | the network: both |
 | Android's global proxy, given by a name | not looked up: it counts as none while the switch is on ("Android's proxy", point 6). Given by an address it stays | nobody |
-| A connection that a network's own proxy carries because the address was refused ([ADR 0052](0052-apps-built-in-proxies.md), decision 11) | the proxy, by the name that the connection's own hello shows | the network: nothing it does not see in the hello. Nothing is looked up by Datapavan |
+| A connection that a network's own proxy carries because the address was refused ([ADR 0052](0052-apps-built-in-proxies.md), decision 11) | the proxy, by the one name that the app's own lookup had for that address, never one with ECH | the network: the name. A connection with TLS or plain HTTP shows it that name itself; of one with neither, as for mail or SSH, it would not learn it otherwise. Nothing is looked up by Datapavan |
 | The names of proxies of Android's setting, under Private DNS set to a provider | Android's resolver, by that provider | the provider: both, as for every app's names then |
 | The test of a resolver that the user types (`example.com`) | that resolver | that resolver |
 

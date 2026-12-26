@@ -294,9 +294,10 @@ and the tool's own go to your network's resolver, as said below. While it is on,
 proxy that Android's settings set for the whole phone. The target could still guess, as said above. If you
 tap "Use other encrypted ways for one hour", names go to those other resolvers again, encrypted, and each sees your
 address and the names; that ends after an hour, or sooner once Oblivious DoH answers or the network changes, and a
-notification says so meanwhile, but not with "Keep nothing on this phone". Some lookups never pass Datapavan, with this
-switch or without it: those of apps you left out, of apps that ask a DNS server of their own, and Android's own check of
-the network; and with Android's Private DNS set to a provider, every app's names go to that provider.
+notification says so meanwhile, but not with "Keep nothing on this phone", with which it also ends when the screen turns
+off. Some lookups never pass Datapavan, with this switch or without it: those of apps you left out, of apps that ask a DNS
+server of their own, and Android's own check of the network; and with Android's Private DNS set to a provider, every app's
+names go to that provider, whose own name Android looks up through Datapavan.
 
 When you send apps through your circumvention tool, their lookups go to the tool, and their other DNS questions go
 through the tool by the same encrypted ways, so the resolver sees the tool's address, not yours. Android 10 does not
