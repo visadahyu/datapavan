@@ -37,6 +37,9 @@ esac
 ADB
 chmod +x "$T/bin/adb"
 PATH="$T/bin:$PATH"
+# Unset, SECONDS is an ordinary variable that this alone moves: the shell's own counts the runner's seconds too.
+unset SECONDS
+SECONDS=0
 sleep() { SECONDS=$((SECONDS + $1)); }
 
 failed=0

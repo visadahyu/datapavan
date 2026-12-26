@@ -13,6 +13,10 @@ beside the scripts, and compares two APKs measured in turn (A B B A) with an exa
     python3 -I scripts/network-memory.py look RUN CYCLE SECONDS DUMP --bound-s S
         one look of the wait at `open`: DUMP's Java heap added to RUN's open-heap.tsv with the decision, which is
         printed first (`wait`, `settled`, `steady`, `bound` or `none`; below), then what the run's output says, if anything
+    python3 -I scripts/network-memory.py quiet RUN CYCLE POINT REOPENED SECONDS THREADS --reopen N
+        one look of the wait before the reads at `alone` and `after`: the network process's thread names (THREADS, one a
+        line) counted into RUN's quiet.tsv with the decision, which is printed first (`quiet`, `wait`, `again`, `bound` or
+        `none`; below), then what the run's output says, if anything
     python3 -I scripts/network-memory.py report RUN
         a run's medians, spreads and parts as Markdown, for the job summary
     python3 -I scripts/network-memory.py summary RUN
@@ -41,15 +45,28 @@ screen closed, the audit's screen in front; `load` 5 s after a fixed workload, w
 "Now" and the network screen closed, once the workload ended; `trim` 10 s after a forced `am send-trim-memory
 RUNNING_LOW`, reported apart and never gated.
 
+The wait before `alone` and `after` (2026-12-26, docs/network-memory.md, "A name asked before the read"): a name that an
+app asks goes through the network part's resolver, whose threads (RESOLVER_THREAD) live RESOLVER_THREAD_S after their
+last exchange, with a TLS connection and what its handshake left: 1.5 to 2 MB, gone or collected later. A read that
+found them took a second state of the same process. The app gives its freed pages back GIVE_BACK_S after its screens
+closed. So with none of the threads the process is `quiet` and is read; with some, until GIVE_BACK_S past the threads'
+life, it may be that their last exchange ended before the give-back: `wait`; from then on an exchange came after it, and
+what it left is not collected: `again`, the screen is opened and closed once more, as a user does, and the read comes 60 s
+after that; `bound` when that was done N times, or REOPEN_RUN times in the run: read as it is, and said. No cycle is left out, and nothing is read
+without its wait on record: a list with no thread is `none`, a defect of the reading.
+
 The baseline's rule (the audit of 2026-12-02, findings 1 and 6): a median of the footprint more than max(10 %, 3 x MAD)
 over the baseline fails, the MAD (unscaled) taken from the ten or more runs that set it; one as far below it says to
 lower it. A baseline taken on another image, emulator or device is not compared, and the verdicts say so ("baseline
 not compared"); an environment value that could not be read fails, since then nothing says which (the review of
 2026-12-03, critical 1).
 
-A screen-open burst: a cycle whose footprint at `open` reads more than 1.5 times the run's median at `alone`. In 6 of
-the baseline's 50 cycles the screen's start held about 30 MB more of freed Java heap (57 to 63 MB against 27 to 29);
-the open/alone ratio is 1.0 to 1.2 otherwise and 2.2 or more in a burst. A run on an emulator runs each burst's cycle
+A screen-open burst: a cycle whose footprint at `open` reads more than 1.5 times the run's median at `alone`, and whose
+Java heap still held more than OPEN_HELD_KB beyond its size when the wait at `open` ended (by the ratio alone where no
+look was kept). In 6 of the baseline's 50 cycles the screen's start held about 30 MB more of freed Java heap (57 to 63 MB
+against 27 to 29); the open/alone ratio was 1.0 to 1.2 otherwise and 2.2 or more in a burst. Since the app gives its freed
+pages back (2026-12-19) `alone` is 8 MB lower and every ordinary cycle's ratio is 1.48 to 1.61 on Android 15: by the ratio
+alone two ordinary cycles were run again in each of 29 runs (2026-12-26). A run on an emulator runs each burst's cycle
 once again, at most two (`rerun`), so that three bursts in five cycles do not move the median at `open` over its budget
 (about 1 run in 100 before). The run's median at `alone` is the reference, not its other cycles' median at `open`,
 which three bursts of five make a burst itself.
@@ -114,6 +131,16 @@ OPEN_STEADY_KB = 1024
 OPEN_STEADY_S = 4
 OPEN_WARN_S = 15
 OPEN_WARN_FIRST_KB = 30 * 1024
+# The wait before `alone` and `after`: the resolver's pool (Exchanger.kt: a cached pool, whose threads end 60 s after their
+# last work), and when the app gives its freed pages back once its screens closed (FreedPages.AFTER_MS). The shell's
+# self-test holds both to the app's code.
+RESOLVER_THREAD = "network-dns"
+RESOLVER_THREAD_S = 60
+GIVE_BACK_S = 5
+QUIET_POINTS = ["alone", "after"]
+# The most times a run opens and closes the screen again, about 70 s each: threads that never ended would otherwise take the
+# activity shard past its time, with no verdict at all.
+REOPEN_RUN = 6
 COMPARE_POINTS = ["open", "alone", "after"]
 COMPARE_ALPHA = 0.05
 COMPARE_FLOOR = 0.05
@@ -287,6 +314,102 @@ def look(run, cycle, seconds, dump, bound_s):
     return decision, line
 
 
+def thread_counts(text):
+    """How many of the resolver's threads, and how many threads in all, a list of thread names holds, one a line."""
+    names = [line.strip() for line in text.replace("\r", "").split("\n") if line.strip()]
+    return names.count(RESOLVER_THREAD), len(names)
+
+
+def decide_quiet(resolver, threads, seconds, reopened, reopen, in_run=0):
+    """Whether the read at `alone` or `after` comes now, `seconds` after the screen closed (the top of this file); `in_run`,
+    how many times this run opened the screen again so far, at any point."""
+    if not threads:
+        return "none"
+    if not resolver:
+        return "quiet"
+    if seconds < RESOLVER_THREAD_S + GIVE_BACK_S:
+        return "wait"
+    return "again" if reopened < reopen and in_run < REOPEN_RUN else "bound"
+
+
+def load_quiet(run):
+    """The looks before the reads (quiet.tsv): {(cycle, point): [(reopened, seconds, resolver, threads, decision), ...]}."""
+    looks = {}
+    path = os.path.join(run, "quiet.tsv")
+    if not os.path.exists(path):
+        return looks
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            cells = line.rstrip("\n").split("\t")
+            if len(cells) == 7:
+                looks.setdefault((int(cells[0]), cells[1]), []).append((*map(int, cells[2:6]), cells[6]))
+    return looks
+
+
+def quiet(run, cycle, point, reopened, seconds, names, reopen):
+    """One look of the wait before the read at `point`: kept in quiet.tsv with its decision, returned with a line for the
+    run's output, or "" where there is nothing to say."""
+    with open(names, encoding="utf-8", errors="replace") as f:
+        resolver, threads = thread_counts(f.read())
+    looks = load_quiet(run)
+    in_run = sum(row[4] == "again" for rows in looks.values() for row in rows)
+    decision = decide_quiet(resolver, threads, seconds, reopened, reopen, in_run)
+    before = looks.get((cycle, point), [])
+    with open(os.path.join(run, "quiet.tsv"), "a", encoding="utf-8") as f:
+        f.write(f"{cycle}\t{point}\t{reopened}\t{seconds}\t{resolver}\t{threads}\t{decision}\n")
+    at = f"cycle {cycle}, {point}"
+    if decision == "none":
+        return decision, f"{at}: no thread of the network process could be read"
+    if decision == "again":
+        return decision, (f"{at}: {resolver} of the resolver's threads {seconds} s after the screen closed: a name was asked "
+                          f"since the app gave its pages back; the screen is opened and closed again, and read 60 s later")
+    if decision == "bound":
+        return decision, (f"{at}: {resolver} of the resolver's threads still, after {reopened} more times of opening and "
+                          f"closing the screen: read as it is")
+    if decision == "quiet" and before and before[-1][4] == "wait":
+        return decision, f"{at}: read {seconds} s after the screen closed, once the resolver's threads had ended"
+    return decision, ""
+
+
+def quiet_lines(looks, seen_at_open=None):
+    """The verdicts' lines on the wait before `alone` and `after`: an `info` line, a `warn` for each read taken with the
+    resolver's threads there, a FAIL where no thread could be read; and a `warn` when no look at `open`, where the start's
+    own work has just run on them, saw one (`seen_at_open`, by cycle): the wait is then blind."""
+    if not looks:
+        return []
+    out, waited = [], []
+    for (cycle, point), rows in sorted(looks.items()):
+        reopened, seconds, resolver, _, decision = rows[-1]
+        if decision == "none":
+            out.append(f"FAIL: no thread of the network process could be read at {point} of cycle {cycle}: the wait before "
+                       f"the read could not look, a defect of the reading")
+        elif decision != "quiet":
+            out.append(f"warn: cycle {cycle}'s read at {point} was taken with {resolver} of the resolver's threads there, after "
+                       f"{reopened} more times of opening and closing the screen: names were asked all along, or the threads "
+                       f"no longer end")
+        if len(rows) > 1:
+            waited.append(f"{cycle} at {point} ({'the screen opened again ' + str(reopened) + ' times, ' if reopened else ''}"
+                          f"{decision} at {seconds} s)")
+    if seen_at_open and not any(seen_at_open.values()):
+        out.append(f"warn: no thread named {RESOLVER_THREAD} at open in any of {len(seen_at_open)} cycles, where the start's own work "
+                   f"runs on them: the wait before alone and after cannot see the resolver's threads")
+    out.insert(0, f"info: the reads at alone and after waited for the resolver's threads in {len(waited)} of {len(looks)}: "
+                  f"{'; '.join(waited) if waited else 'none'}")
+    return out
+
+
+def threads_at(run, point):
+    """The resolver's threads in the thread names kept at `point` (dumps/cycle<N>-<point>.threads), by cycle."""
+    out = {}
+    folder = os.path.join(run, "dumps")
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        found = re.match(rf"^cycle(\d+)-{point}\.threads$", name)
+        if found:
+            with open(os.path.join(folder, name), encoding="utf-8", errors="replace") as f:
+                out[int(found.group(1))] = thread_counts(f.read())[0]
+    return out
+
+
 def wait_lines(looks):
     """The verdicts' lines on the wait at `open`: an `info` line on how it went, a `warn` line for each wait past
     OPEN_WARN_S or first look over OPEN_WARN_FIRST_KB (never on how many cycles waited, which CI's bursts of 2026-12-13
@@ -410,6 +533,17 @@ def report(run):
                 continue
             lines.append(f"| {cycle} | {first_s} s | {mb(first['held'])} | {detail(first['los'])} | {detail(first['regions'])} | "
                          f"{last_s} s | {mb(last['held'])} | {decision or '-'} |")
+    quiets = load_quiet(run)
+    if quiets:
+        lines += ["", f"The reads at `alone` and `after`: the resolver's threads (`{RESOLVER_THREAD}`) and all threads of the network "
+                  "process at the first look and at the read, seconds from the screen's last close (quiet.tsv; the names in "
+                  "dumps/):", ""]
+        lines.append("| Cycle | Point | First look | Read at | Screen opened again | Ended |")
+        lines.append("|---|---|---|---|---|---|")
+        for (cycle, point), rows_of in sorted(quiets.items()):
+            first, last = rows_of[0], rows_of[-1]
+            lines.append(f"| {cycle} | {point} | {first[2]} of {first[3]}, {first[1]} s | {last[2]} of {last[3]}, {last[1]} s | "
+                         f"{last[0]} | {last[4]} |")
     return "\n".join(lines)
 
 
@@ -430,22 +564,25 @@ def read_baseline(path):
     return rows
 
 
-def bursts(cycles):
+def bursts(cycles, looks=None):
     """The cycles whose footprint at `open` reads more than BURST_RATIO times the run's median at `alone`, the highest
-    first: the screen-open bursts (the top of this file)."""
+    first, less those whose Java heap held nothing when the wait at `open` ended (`looks`, load_looks): the screen-open
+    bursts (the top of this file)."""
     opened = cycles.get(("open", "footprint"), {})
     alone = list(cycles.get(("alone", "footprint"), {}).values())
     if not alone:
         return []
     bound = BURST_RATIO * statistics.median(alone)
-    return sorted((c for c, kb in opened.items() if kb > bound), key=lambda c: -opened[c])
+    last = {c: rows[-1][1] for c, rows in (looks or {}).items()}
+    settled = {c for c, heap in last.items() if heap is not None and heap["held"] <= OPEN_HELD_KB}
+    return sorted((c for c, kb in opened.items() if kb > bound and c not in settled), key=lambda c: -opened[c])
 
 
 def rerun(run):
     """Moves the run's bursts, at most BURST_RERUNS, from cycles.tsv to reruns.tsv, with a line each in reruns.txt; returns
     the numbers of the cycles to run in their place."""
     cycles, _ = load_run(run)
-    chosen = bursts(cycles)[:BURST_RERUNS]
+    chosen = bursts(cycles, load_looks(run))[:BURST_RERUNS]
     if not chosen:
         return []
     path = os.path.join(run, "cycles.tsv")
@@ -487,16 +624,18 @@ def gate(run, baseline_path, budget_mb, load_slack_pct):
     if os.path.exists(os.path.join(run, "reruns.txt")):
         with open(os.path.join(run, "reruns.txt"), encoding="utf-8") as f:
             reruns = [line.rstrip("\n") for line in f if line.strip()]
-    return gate_cycles(cycles, env, baseline, baseline_path, budget_mb, load_slack_pct, reruns, load_looks(run))
+    return gate_cycles(cycles, env, baseline, baseline_path, budget_mb, load_slack_pct, reruns, load_looks(run),
+                       quiet_lines(load_quiet(run), threads_at(run, "open")))
 
 
-def gate_cycles(cycles, env, baseline, baseline_path, budget_mb, load_slack_pct, reruns=(), looks=None):
+def gate_cycles(cycles, env, baseline, baseline_path, budget_mb, load_slack_pct, reruns=(), looks=None, quiets=()):
     """The verdicts on one run's cycles, as lines, and whether it failed. A line "note: baseline not compared ..." names
     each reason a footprint's row of the baseline was not compared; the run "holds to its baseline" only without one.
-    `looks` are the wait at `open`'s (load_looks), said by wait_lines."""
+    `looks` are the wait at `open`'s (load_looks), said by wait_lines; `quiets` the lines of the wait before `alone` and
+    `after` (quiet_lines)."""
     rows = summarise(cycles)
     out, failed = [f"note: {line}" for line in reruns], False
-    waits = wait_lines(looks or {})
+    waits = wait_lines(looks or {}) + list(quiets)
     out += waits
     failed |= any(line.startswith("FAIL") for line in waits)
     ci_image = baseline.get(("open", "footprint"), {}).get("fingerprint") if baseline else None
@@ -627,15 +766,15 @@ def holm(pvalues):
     return adjusted
 
 
-def calm(cycles):
+def calm(cycles, looks=None):
     """A side's cycles less its screen-open bursts, unless that would leave fewer than half of them."""
     every = sorted(cycles.get(("open", "footprint"), {}))
-    burst = set(bursts(cycles))
+    burst = set(bursts(cycles, looks))
     kept = [c for c in every if c not in burst]
     return kept if 2 * len(kept) >= len(every) else every
 
 
-def compare_cycles(a_cycles, b_cycles):
+def compare_cycles(a_cycles, b_cycles, a_looks=None, b_looks=None):
     """The relative gate of B against A (the top of this file), as lines, and whether it failed."""
     rows = []
     for point in GATED_POINTS:
@@ -646,7 +785,7 @@ def compare_cycles(a_cycles, b_cycles):
                 continue
             left = ""
             if point == "open":
-                a_kept, b_kept = calm(a_cycles), calm(b_cycles)
+                a_kept, b_kept = calm(a_cycles, a_looks), calm(b_cycles, b_looks)
                 out_a, out_b = len(a_by) - len(a_kept), len(b_by) - len(b_kept)
                 if out_a or out_b:
                     left = f"; screen-open bursts left out: {out_a} of A, {out_b} of B"
@@ -684,9 +823,9 @@ def compare_cycles(a_cycles, b_cycles):
 def compare(run_a, run_b):
     a_cycles, _ = load_run(run_a)
     b_cycles, _ = load_run(run_b)
-    out, failed = compare_cycles(a_cycles, b_cycles)
+    out, failed = compare_cycles(a_cycles, b_cycles, load_looks(run_a), load_looks(run_b))
     for side, run in (("A", run_a), ("B", run_b)):
-        for line in wait_lines(load_looks(run)):
+        for line in wait_lines(load_looks(run)) + quiet_lines(load_quiet(run), threads_at(run, "open")):
             verdict, said = line.split(": ", 1)
             out.append(f"{verdict}: {side}, {said}")
             failed |= verdict == "FAIL"
@@ -955,6 +1094,94 @@ Uptime: 1 Realtime: 1
             expect("the look command", main(["look", waits, "6", "5", dumps[-7000], "--bound-s", "60"]), 0)
         expect("prints its decision", printed.getvalue(), "settled\n")
 
+        # A cycle over the ratio whose Java heap had settled is no burst (2026-12-26): the usual ratio passed 1.5 once the
+        # app gave its freed pages back. One whose heap still held pages when the wait ended is, and so is one with no look.
+        def looked(name, held_last):
+            run = run_dir(f"{tmp}/{name}", [cycle(27000, 17500), cycle(60000, 17500), cycle(26000, 17500)])
+            for number, held in enumerate(held_last, 1):
+                if held is not None:
+                    look(run, number, 5, dumps[held], 60)
+            return run
+        expect("a settled heap over the ratio is not run again", rerun(looked("ratio", (-7000, -7000, -7000))), [])
+        expect("a heap that still holds pages is", rerun(looked("holds", (-7000, 12900, -7000))), [4])
+        expect("a cycle with no look goes by the ratio", rerun(looked("no-look", (-7000, None, -7000))), [4])
+        expect("so does one whose look had no Java heap's row", bursts(load_run(looked("no-row", (-7000, -7000, -7000)))[0],
+                                                                        {1: [(5, None, "none")], 2: [(5, {"held": 0}, "settled")]}), [1])
+        near = run_dir(f"{tmp}/near", [cycle(kb, 17500) for kb in (26000, 26100, 26200, 26900, 27000)])
+        expect("the relative gate leaves a cycle over the ratio out with no look", any(
+            "bursts left out: 2 of A, 2 of B" in l for l in compare(near, near)[0]), True)
+        for number in range(1, 6):
+            look(near, number, 5, dumps[-7000], 60)
+        expect("and none whose heap had settled", any("bursts left out" in l for l in compare(near, near)[0]), False)
+
+        # The wait before alone and after: its decision, each look in quiet.tsv, the verdicts and the report.
+        def threads(name, resolver, others=30):
+            path_of = os.path.join(tmp, name)
+            with open(path_of, "w", encoding="utf-8") as f:
+                f.write("network-dns\n" * resolver + "network-engine\n" * others)
+            return path_of
+        calm_threads, busy = threads("calm-threads", 0), threads("busy-threads", 4)
+        expect("the resolver's threads by their name alone", thread_counts(
+            "main\nnetwork-dns\r\nnetwork-dns-tim\nnetwork-dns-pro\nnetwork-dns\nnetwork-engine\n\n"), (2, 6))
+        expect("none of them: read", decide_quiet(0, 30, 60, 0, 3), "quiet")
+        expect("some, their last exchange perhaps before the give-back: wait", decide_quiet(2, 30, 64, 0, 3), "wait")
+        expect("some, their last exchange after it: again", decide_quiet(2, 30, 65, 2, 3), "again")
+        expect("some, after the last time: as it is", decide_quiet(2, 30, 65, 3, 3), "bound")
+        expect("on a phone, as it is", decide_quiet(2, 30, 65, 0, 0), "bound")
+        expect("opened again six times in the run: as it is", [decide_quiet(2, 30, 65, 0, 3, n) for n in (5, 6)], ["again", "bound"])
+        many = run_dir(f"{tmp}/many", [cycle(30300, 20100)] * 5)
+        expect("counted over the run's cycles and points", [
+            quiet(many, number, point, 0, 65, busy, 3)[0] for number in range(1, 5) for point in QUIET_POINTS], ["again"] * 6 + ["bound"] * 2)
+        expect("no thread read", decide_quiet(0, 0, 60, 0, 3), "none")
+
+        def quieted(name, values):
+            run = run_dir(f"{tmp}/{name}", values)
+            for number in range(1, len(values) + 1):
+                for point in QUIET_POINTS:
+                    quiet(run, number, point, 0, 60, calm_threads, 3)
+            return run
+        waited = quieted("quiet", [cycle(30300, 20100)] * 5)
+        lines, failed = gate(waited, path, 48, 10)
+        expect("quiet reads pass", (failed, "info: the reads at alone and after waited for the resolver's threads in 0 of 10: none" in lines),
+               (False, True))
+        expect("a look that waits says nothing", quiet(waited, 6, "after", 0, 62, busy, 3), ("wait", ""))
+        expect("the threads' end is said", quiet(waited, 6, "after", 0, 63, calm_threads, 3),
+               ("quiet", "cycle 6, after: read 63 s after the screen closed, once the resolver's threads had ended"))
+        expect("a name after the give-back opens the screen again", quiet(waited, 7, "after", 0, 65, busy, 3)[0], "again")
+        expect("and the read after it is quiet", quiet(waited, 7, "after", 1, 60, calm_threads, 3), ("quiet", ""))
+        expect("names all along: read as it is", quiet(waited, 8, "alone", 3, 65, busy, 3)[0], "bound")
+        lines, failed = gate(waited, path, 48, 10)
+        expect("a read with the resolver's threads there warns, and does not fail by itself", (failed, [
+            l.split(":")[1] for l in lines if l.startswith("warn")]), (False, [
+                " cycle 8's read at alone was taken with 4 of the resolver's threads there, after 3 more times of opening and "
+                "closing the screen"]))
+        expect("the waits are said", "in 2 of 13: 6 at after (quiet at 63 s); 7 at after (the screen opened again 1 times, quiet at 60 s)"
+               in [l for l in lines if l.startswith("info: the reads at alone")][0], True)
+        expect("the report lists them", "| 7 | after | 4 of 34, 65 s | 0 of 30, 60 s | 1 | quiet |" in report(waited), True)
+        expect("no thread read fails the gate", (quiet(waited, 9, "after", 0, 60, threads("no-threads", 0, 0), 3)[0],
+                                                gate(waited, path, 48, 10)[1]), ("none", True))
+        # The start's work runs on the resolver's threads just before `open`: a run that saw none there is blind.
+        blind = quieted("blind", [cycle(30300, 20100)] * 5)
+        os.makedirs(os.path.join(blind, "dumps"))
+        for number, count in ((1, 0), (2, 0)):
+            with open(os.path.join(blind, "dumps", f"cycle{number}-open.threads"), "w", encoding="utf-8") as f:
+                f.write("network-dns\n" * count + "main\n")
+        expect("a wait that cannot see the threads warns", [l for l in gate(blind, path, 48, 10)[0] if l.startswith("warn")][0].startswith(
+            "warn: no thread named network-dns at open in any of 2 cycles"), True)
+        with open(os.path.join(blind, "dumps", "cycle2-open.threads"), "a", encoding="utf-8") as f:
+            f.write("network-dns\n")
+        expect("one that saw them does not", [l for l in gate(blind, path, 48, 10)[0] if l.startswith("warn")], [])
+        # A real leak after quiet reads fails as it did, and so does one of the resolver's own threads, which never end.
+        expect("a leak after quiet reads fails", gate(quieted("quiet-leak", [cycle(30300, 20100, 23000)] * 5), path, 48, 10)[1], True)
+        stuck = run_dir(f"{tmp}/stuck", [cycle(30300, 20100, 23000)] * 5)
+        for number in range(1, 6):
+            quiet(stuck, number, "after", 3, 65, busy, 3)
+        lines, failed = gate(stuck, path, 48, 10)
+        expect("a leak of the resolver's threads fails, and is named", (failed, sum("no longer end" in l for l in lines)), (True, 5))
+        with contextlib.redirect_stdout(io.StringIO()) as printed:
+            expect("the quiet command", main(["quiet", waited, "10", "after", "0", "60", calm_threads, "--reopen", "3"]), 0)
+        expect("prints its decision first", printed.getvalue(), "quiet\n")
+
         # The relative gate: eight cycles a side, as --compare's four blocks of four give.
         afters = [27000, 27300, 26800, 27500, 26900, 27200, 27600, 26700]
 
@@ -1006,6 +1233,10 @@ def main(args):
         return 0
     if len(args) == 7 and args[0] == "look" and args[5] == "--bound-s":
         decision, line = look(args[1], int(args[2]), int(args[3]), args[4], int(args[6]))
+        print(f"{decision} {line}".rstrip())
+        return 0
+    if len(args) == 9 and args[0] == "quiet" and args[7] == "--reopen":
+        decision, line = quiet(args[1], int(args[2]), args[3], int(args[4]), int(args[5]), args[6], int(args[8]))
         print(f"{decision} {line}".rstrip())
         return 0
     if len(args) == 2 and args[0] == "report":
