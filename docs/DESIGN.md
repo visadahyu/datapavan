@@ -1377,10 +1377,10 @@ that day and is **0.3.0**; records, notes and commits from before it say 0.2.2 a
 update that comes first, whose changes [CHANGELOG.md](../CHANGELOG.md) lists. It holds the tunnel's return after its
 process died and after an update; the routes in two halves after an update, ended at a quiet moment, and a word where Android's fault comes all the same; Android 10's stages ([ADR
 0066](decisions/0066-android-10s-lost-descriptors.md)); the names a clear left in memory; a faster answer where a way of
-encrypted DNS is down; four repairs that ask for the update, of names one app could learn of another's
+encrypted DNS is down; five repairs that ask for the update, of names one app could learn of another's
 ([ADR 0038](decisions/0038-dns-of-chained-apps.md)), of a connection taken for another app's
-([ADR 0044](decisions/0044-udp-mapping-and-budgets.md)), and of names that went past Oblivious DoH after a start or with the
-user's tool on ([ADR 0042](decisions/0042-dns-of-apps-that-go-directly.md)); tracker blocking and the summary for what
+([ADR 0044](decisions/0044-udp-mapping-and-budgets.md)), and of names that went past Oblivious DoH after a start, with the
+user's tool on, or after one name that no server answers ([ADR 0042](decisions/0042-dns-of-apps-that-go-directly.md)); tracker blocking and the summary for what
 Android names no app for (ADRs [0053](decisions/0053-tracker-blocking.md) and [0046](decisions/0046-live-activity.md)); and,
 of the milestones below, BH1's repairs and BH10's three units. Everything
 else below is 0.3.0's. 0.3.0 is a release's number, not the milestone v0.3 "Guard" (§5), whose blocking is not in it.
