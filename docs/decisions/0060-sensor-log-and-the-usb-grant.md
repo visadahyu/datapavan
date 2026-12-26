@@ -25,6 +25,8 @@
 - Amended on 2026-12-25, with the build of the sealed history: the day's one record says of each app whether it was an
   accessibility service, the assistant or the keyboard, and no other reason; and what a day's list of apps can tell beside the
   connection log (decisions 3, 7 and 8; the section "Amended on 2026-12-25", which the maintainer reads before it is merged).
+- Amended on 2026-12-26, with the screens as built: what "Now" holds of the log, on the maintainer's «بله، با تکمیل ها» ("yes, with
+  the additions") and «بله، ممکن است» ("yes, may") of 2026-12-23 to the design of BH2's screens (decision 3).
 - The release's number: what this record calls 0.2.2 is **0.3.0** since 2026-12-23 (the maintainer); 0.2.2 is now a small
   update that comes first and holds none of this ([DESIGN §13.3](../DESIGN.md#133-v030-behaviour)). The text below keeps the
   number of its day.
@@ -199,6 +201,13 @@ candidate: the system or an app Android lets record without these", never "no ap
 Android gave it silence, whether a call was up, the screen's state and the lock at its start and end, and its ranked
 candidates, or the app Android's record names (decision 4). Bounded as the live view's other windows; its bound is set
 by BH2 within the network part's memory gate (36 MB of footprint, [docs/network-memory.md](../network-memory.md)).
+As built (amended 2026-12-26) it holds **24 hours**, as uses joined by the history's rule below. An edge that is a phone call's is
+told for **one hour after the call's end** and then forgotten, in memory too: the use keeps its other edge alone, or, with both
+edges a call's, stands with no time beside the others; until the log holds six hours, such a use is left out after that hour. A
+use has two groups of apps, those active then and those that can use the sensor at any time, each with how it came to the phone,
+in no order that is claimed; the words are "may", never "probably" nor "most likely first", until the order is measured. No app is
+named in "Now" itself, only on the pages "Microphone" and "Cameras". On Android 10 and 11 the network part is told when a call
+rings, runs or ends, never the number.
 
 **In the history,** only with the user's retention, sealed as ADR 0037's records are, under the same day keys (the points on
 calls as amended on 2026-12-23; the text of 2026-12-15 kept a count and minutes for each day, that of 2026-12-22 a row for
@@ -234,8 +243,7 @@ each use a call touched):
     date a call to them. The hours count anew from a wipe and from a retention chosen after none.
   - **Not with a retention of one day,** since the day it is of is past by then. The choice says so.
 
-  "Now", in memory, keeps each session as it was, split where a call began or ended. Under retention "none" and the profile,
-  nothing is written.
+  Under retention "none" and the profile, nothing is written.
 
 **What this promises** (amended 2026-12-23): the sensor log never tells when a call of the phone was: no row of it does, alone or
 with the others, but for the gap that decision 8 names, where a recorder that pauses between its pieces was cut by a call. The

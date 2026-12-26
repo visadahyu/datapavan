@@ -20,7 +20,8 @@
   and 2026-12-25, with what the sensor log's record of a day says of the apps in it (ADR 0060), with the question
   that Datapavan Advanced itself asks a resolver that is late to answer, and with what it keeps in memory of
   connections that apps keep open; and 2026-12-26, with the switch "Only Oblivious DoH", which 0.3.0 brings to
-  Datapavan Advanced
+  Datapavan Advanced, with what that release reads of Android's own count of the traffic outside Datapavan's VPN, and
+  with how long "Now" holds the sensor log (ADR 0060)
 - **Responsible:** the Datapavan maintainer (mehdashti), until the Visadahyu Foundation is established
 
 **Datapavan collects no data about you.**
@@ -166,7 +167,12 @@ record. Datapavan Basic from Google Play does not ask for it.
   hashes that cannot be read back, each for an hour; and when Signal last reached a payment's or a debug log's server,
   which counts for ten minutes. Nothing of it is written anywhere. With tracker blocking on, it also counts in memory
   how many lookups and connections blocking stopped for each app and tracker, and since when. From 0.2.2, "Now" also
-  keeps in memory when apps were without the VPN, for how long and why. And it asks Android, for the apps it shows,
+  keeps in memory when apps were without the VPN, for how long and why. From 0.3.0 it also asks Android how much each app
+  sent and received over Wi-Fi and mobile data, when the VPN starts or stops, when you change which apps you leave out,
+  and once a minute while "Now" is open and an app is left out. It compares that with what the VPN carried for each app,
+  and so "Now" can say how much each app you left out sent and received while the VPN ran, and how much, at the least, all
+  the other apps together did in a time without the VPN, naming none of them. Those sums, and what Android answered for them, are in
+  memory only, and go at the latest when Datapavan's network part ends. And "Now" asks Android, for the apps it shows,
   whether each came with the phone and which app last installed or updated it; it keeps the answer in memory while the
   view is open. From 0.3.0 it also counts in memory, for each app, its packets each way, the bytes it sent to each
   kind of destination (such as analytics or advertising trackers, the app's own company, or other destinations), and a
@@ -179,19 +185,21 @@ record. Datapavan Basic from Google Play does not ask for it.
 - **The sensor log** (from 0.3.0): when the microphone or a camera was in use, from what Android tells every app without
   naming the app; the audio source, whether Android gave the recording silence, whether a call was up, whether the
   screen was on and the phone locked, and the apps that may have recorded, inferred from what was on screen and which
-  services ran (or the app Android's record names, with the grant above). In memory for the "Now" view; if you keep a
-  connection log, also in it, encrypted as its records are, for the days you chose: each use of the microphone or a
-  camera with its times and apps, a call through an app such as WhatsApp among them. A use that touches one of your
-  phone's own calls (through your mobile carrier, Wi-Fi Calling included) has no time there. One record for each day
-  says only how many such uses ran during calls and for how many minutes, which apps may have recorded, with their
-  minutes in coarse steps, and what was still in use as the day ended; and of each of these apps, whether it had an
-  accessibility service on, was the phone's assistant or was the keyboard. A day on which Datapavan's VPN ran for less
-  than six hours has no such record, and with a log of one day there is none at all. So the sensor log does not show
-  when you had a phone call; only an app that records in pieces, with pauses between them, can leave a gap where one
-  was. The rest of the connection log can show it: it keeps when each app connected, and your phone app or Google Play
-  services may connect as you call or are called; and an app in a day's record that was open only once that day can show
-  it too, by when it connected. With "Keep nothing on this phone", only this screen-on session's, in memory, and nothing
-  while the screen is off.
+  services ran (or the app Android's record names, with the grant above). On Android 10 and 11, Android also tells
+  Datapavan Advanced when a phone call rings, runs or ends, recording or not, never the number. In memory for the "Now"
+  view, for 24 hours; there a use that one of your phone's own calls began or ended keeps that time for one hour after
+  the call. If you keep a connection log, also in it, encrypted as its records are, for the days you chose: each use of
+  the microphone or a camera with its times and apps, a call through an app such as WhatsApp among them. A use that
+  touches one of your phone's own calls (through your mobile carrier, Wi-Fi Calling included) has no time there. One
+  record for each day says only how many such uses ran during calls and for how many minutes, which apps may have
+  recorded, with their minutes in coarse steps, and what was still in use as the day ended; and of each of these apps,
+  whether it had an accessibility service on, was the phone's assistant or was the keyboard. A day on which Datapavan's
+  VPN ran for less than six hours has no such record, and with a log of one day there is none at all. So the sensor log
+  does not show when you had a phone call; only an app that records in pieces, with pauses between them, can leave a gap
+  where one was. The rest of the connection log can show it: it keeps when each app connected, and your phone app or
+  Google Play services may connect as you call or are called; and an app in a day's record that was open only once that
+  day can show it too, by when it connected. With "Keep nothing on this phone", only this screen-on session's, in
+  memory, and nothing while the screen is off.
 - **A baseline for each app, only if you turn it on** (off until you do; never with "Keep nothing on this phone"): at
   most eleven numbers for each app, the most it sent in one day while you were not using it, in all and to each kind of
   destination, with no time, no destination and only the date you turned it on, encrypted under a key that opens only
@@ -384,7 +392,7 @@ without the camera permission: the phone's own camera app takes the photo for it
 |---|---|---|
 | See installed apps | Listing apps and their permissions | v0.1 |
 | Usage access (granted by you in Settings; optional) | Showing how much data each app has sent and received, and which apps you have not opened for a long time. For this, Datapavan reads only totals and the date each app was last used, and keeps none of it; Datapavan Basic never reads which app you opened when. When you check one activity in an app, it also reads the phone's total traffic counters, which need no permission, to see whether Android's count is up to date; these numbers stay in memory while the check is on screen | v0.1 |
-| Usage access, in Datapavan Advanced | Telling, for each connection, whether you were using its app at that moment, it ran with a notification Android showed (music, navigation), or neither. For this, Advanced also reads Android's record, back to the phone's start, of which app was on screen and when, which apps ran a foreground service, which ones you used in other ways (as by tapping their notification), and when the screen turned on or off and the lock screen showed; and whether each app may show notifications. It keeps what it learns in two places only: in memory for the "Now" view, and, if you keep a connection log, as the state of each record, for the days you chose | Datapavan Advanced, from 0.2.0 |
+| Usage access, in Datapavan Advanced | Telling, for each connection, whether you were using its app at that moment, it ran with a notification Android showed (music, navigation), or neither. For this, Advanced also reads Android's record, back to the phone's start, of which app was on screen and when, which apps ran a foreground service, which ones you used in other ways (as by tapping their notification), and when the screen turned on or off and the lock screen showed; and whether each app may show notifications. It keeps what it learns in two places only: in memory for the "Now" view, and, if you keep a connection log, as the state of each record, for the days you chose. From 0.3.0 it also serves the sensor log, which keeps in the same two places which apps may have used the microphone or a camera; and by it Advanced reads how much each app sent and received by Android's own count, for what "Now" says of traffic outside the VPN, in memory only | Datapavan Advanced, from 0.2.0 |
 | Network state | Telling whether a VPN is active. It does not allow any connection | v0.1 |
 | Hide other apps' overlays | From Android 12: while Datapavan is on the screen, other apps cannot draw over it. It does not allow any connection | Datapavan Basic after 0.1.2, and Datapavan Advanced |
 | Detect screenshots and screen recording | From Android 14, Android tells Datapavan when a screenshot is taken of its screen, and from Android 15 when its screen is being recorded, so that Datapavan can say so. Datapavan never gets the picture or the recording, and keeps only a count in memory while it runs. Android's screenshot preview then says that Datapavan detected the screenshot. It does not allow any connection | Both editions, from 0.2.0 |

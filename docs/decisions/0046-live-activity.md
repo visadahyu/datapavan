@@ -17,6 +17,9 @@
 - Amended on 2026-12-25 with DESIGN §13.3's BH7: decision 2 (d), a connection that an app kept open while it was not in use,
   and decision 5, what of such connections is missed. Where it is kept, what is kept of a night, and that the server's part
   is told without a number: by the maintainer on 2026-12-23.
+- Amended on 2026-12-26 with DESIGN §13.3's BH4: decision 2 (d), what went outside the tunnel, as Android counted it, with its
+  readings among the update rates, and decision 5, what of it is not told. In three parts, the third hidden until it has held on a
+  phone, and the second as one sum that names no app: by the maintainer on 2026-12-22 and 2026-12-23.
 - See also: [ADR 0053](0053-tracker-blocking.md), decision 1 (e), Proposed, not accepted: it would change decision 4's
   "Trackers are named only from the εxodus network signatures" so that εxodus names the tracker, and its hosts come
   from εxodus's signature or from Datapavan's graded table with a primary source; decision 2 (d)'s same-company rule
@@ -217,6 +220,10 @@ and go as the panel closes ([VPN.md](../VPN.md), "Onboarding, the checklist and 
   ([the record](../spikes/2026-12-bh7-own-connection.md)); that the user was not using the app is said only where its
   notification could not show and it ran no foreground service; no notice, no count of such apps and no place in the rows'
   order follows from it; and, once the screen came on, what of it ended while the screen was off, until it next goes off;
+- what went outside the tunnel, as Android counted it ([the record](../spikes/2026-12-bh4-byte-count.md)): each app the user left
+  out, with what it sent and received while the tunnel ran and from when to when, in a section of its own after the apps' rows, in
+  the order of the names; and under each stretch without the tunnel, the least that the apps it carries moved in it together, with
+  no app named, or that it is not known. Never that nothing went outside;
 - a tap on an app opens its history: W5's "who did this app talk to?" as a timeline from the log, with the state of
   each segment, for the days the user chose to keep.
 
@@ -237,6 +244,7 @@ the user asks, so nothing moves under a finger or a screen reader's focus.
 | Widget | at most every 5 minutes, when its numbers change | never; once when the screen comes on |
 | Tile | when the panel opens | when the panel opens (state only) |
 | "Now" | every second while open | not open |
+| Android's count of the apps' traffic (BH4) | two to four times within some 35 s of a start or a stop of the tunnel and of a change of the apps left out; once a minute while "Now" is open and an app is left out | only where the tunnel starts or stops then |
 
 The screen coming on, a clock set, and the network part's start and stop each read at once, so such a reading can
 come within 5 seconds of the one before; the screen turning off reads once more, past the readings' margin, at the
@@ -444,9 +452,12 @@ A short section "What this view cannot see" sits at the end of "Now", in plain w
 - **Gaps in the tunnel.** Nothing is seen while another VPN holds Android's one VPN slot, for apps the user left out
   (ADR 0041), for apps in a work profile, a private space or another user, which have VPNs of their own, before
   the first unlock after a restart, or when traffic goes around the VPN (DESIGN §7). Traffic between apps over
-  loopback never enters the tunnel.
+  loopback never enters the tunnel. Of the apps left out, "Now" has Android's count of their bytes, and no destination.
+- **What goes around the running tunnel is not told:** Android 10 and 11 give no app a way to tell it; from 12 on the engine
+  counts what a rule would need, and nothing is told until that rule has held on a phone (DESIGN §13.3, BH4). And on most phones a computer that uses the phone's
+  connection does not go through the tunnel.
 - **Sizes** are what the apps sent and received through the network part. Android's data-usage screen also counts
-  headers and resent packets, so it shows a little more.
+  headers and resent packets, so it shows a little more. What went outside the tunnel has Android's own sizes.
 - **"With its notification" is what Android allows, not what the user saw.** A channel the user turned off, a vendor
   that hides some notifications, and below Android 13 an app whose notifications the user turned off, which another
   app cannot see, still count "with its notification". A media notification shows without the permission, so a player
