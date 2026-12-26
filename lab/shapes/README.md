@@ -172,7 +172,7 @@ lab/shapes/programs-check.sh                                                    
 python3 -I lab/shapes/night.py run build/shapes-sets/study --cores 0-3 --cores 4-7 --registration FILE --with-programs
 ```
 
-**A night is held to its registration:** FILE must have the SHA-256 of the set's `set.tsv` and of its `frozen/SUMS`, and each row of the table that the set's own sessions foretell, all of which `registered`
+**A night is held to its registration,** [REGISTRATION.md](REGISTRATION.md): FILE must have the SHA-256 of the set's `set.tsv` and of its `frozen/SUMS`, and each row of the table that the set's own sessions foretell, all of which `registered`
 prints, or the night does not begin. So the sessions that are played are those that were registered, byte for byte. The emulator and the system images must be those the set was made with
 (`frozen/phones.tsv`). A trial (`sets.py study ... --trial`) needs none and is no part of the study.
 
