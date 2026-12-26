@@ -86,6 +86,14 @@ internal object Engine {
      */
     external fun nativeCounters(): LongArray
 
+    /**
+     * What the tunnel carried for each app since its engine began, or since the live view was last cleared, as Android may have
+     * counted it (BH4; core/net/src/engine/counted.rs): the least of all that was read and given to a flow, then for each app its UID, -1
+     * for traffic Android named no app for, the bytes received and the most of those sent. Read by [org.visadahyu.datapavan.network.outside.Counted].
+     * Empty when no engine runs.
+     */
+    external fun nativeCounted(): LongArray
+
     /** Hands the connection log every waiting record now, with each open flow's segment so far; debug builds' test only. */
     external fun nativeFlushLog()
 

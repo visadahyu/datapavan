@@ -47,6 +47,12 @@ object Profile {
      */
     const val ACTION_SCAN = "org.visadahyu.datapavan.profile.SCAN"
 
+    /**
+     * The action by which the audit's guided check asks Advanced's network part when it last asked Android for its counts (ADR 0025;
+     * BH4): answered at once, as an ordered broadcast's result, and nothing else.
+     */
+    const val ACTION_COUNTED = "org.visadahyu.datapavan.profile.COUNTED"
+
     /** The audit's receiver, in the main process of both editions. */
     const val AUDIT_RECEIVER = "org.visadahyu.datapavan.ProfileReceiver"
 

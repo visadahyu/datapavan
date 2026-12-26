@@ -149,7 +149,7 @@ object NetworkProcess {
             if (!on) NetworkVpnService.screenWentOff()
             // This screen-on's clear is raised only once it has run: "Now" waits meanwhile (review N6).
             screenFlow.value = screenFlow.value.copy(on = on, ons = ons)
-            if (profile) clearScreen(context, off, ons) else raiseCleared(ons)
+            if (profile) clearScreen(context, off, on, ons) else raiseCleared(ons)
             // The summary is read again at screen-on (W9, part 2).
             org.visadahyu.datapavan.network.summary.SummaryNotice.current?.again()
         }
@@ -168,18 +168,19 @@ object NetworkProcess {
      * screen-on after it, E1); then on the main thread, in that order, the running service hands the engine the choice
      * without them ([NetworkVpnService.handChoice]), the engine forgets the live view, and only then [Screen.cleared]
      * reaches [ons], so that "Now" opens only once the engine holds no earlier choice and no earlier view. A screen-on's
-     * clear queues behind a screen-off's.
+     * clear queues behind a screen-off's. [on] is whether the screen is on now, as it also is where its going off was missed.
      */
-    private fun clearScreen(context: Context, off: Boolean, ons: Int) {
+    private fun clearScreen(context: Context, off: Boolean, on: Boolean, ons: Int) {
         later {
             clearSequence(
                 off,
                 clearSession = { LoggedApps.of(context).clearSession(handOver = false) },
                 handOver = { after -> NetworkVpnService.handChoice(after) },
                 clear = {
+                    // Before the stretches: a reading under way tells none of them an amount after it.
+                    forgetLive(context, goesOn = on)
                     // What the user did before the screen went off; a stretch while it was off is the phone's own, and stays.
-                    if (off) Stretches.forget()
-                    forgetLive()
+                    if (off) Stretches.forget() else Stretches.forgetMoved()
                 },
                 raise = { raiseCleared(ons) },
             )
@@ -188,11 +189,12 @@ object NetworkProcess {
 
     /**
      * Forgets what this process's memory holds for "Now", all of it here, so that no clear leaves a part: the engine's live
-     * view; the sensor log, of which nothing is kept across a clear (ADR 0060, decision 5); and the chain section's line of
+     * view, with what Android counted of the apps outside the tunnel, which is compared with it and [goesOn] being counted while the
+     * screen is on (BH4); the sensor log, of which nothing is kept across a clear (ADR 0060, decision 5); and the chain section's line of
      * a stranger on the tool's port (E9), which is the session's as the view is. Done when it returns.
      */
-    internal fun forgetLive() {
-        Engine.nativeClearActivity()
+    internal fun forgetLive(context: Context, goesOn: Boolean) {
+        org.visadahyu.datapavan.network.outside.Outside.clear(context, goesOn) { Engine.nativeClearActivity() }
         SensorWatch.current?.clear()
         NetworkVpnService.forgetStranger()
         forgetsFlow.update { it + 1 }
@@ -350,7 +352,7 @@ object NetworkProcess {
             NowActivity.wipe(context)
             if (kind.deletesLock) AppLock.of(context).wipe()
             if (kind.deletesPin) PanicPin.write(context, null)
-            forgetLive()
+            forgetLive(context, goesOn = false)
             Stretches.forget()
             context.getSystemService(NotificationManager::class.java)?.cancelAll()
             SensitiveCopy.forget(context)
@@ -377,8 +379,12 @@ object NetworkProcess {
 class ProfileReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val app = context.applicationContext
-        NetworkProcess.ensure(app)
         val action = intent.action
+        if (action == Profile.ACTION_COUNTED) {
+            if (isOrderedBroadcast) resultData = org.visadahyu.datapavan.network.outside.Outside.lastAsked?.toString()
+            return
+        }
+        NetworkProcess.ensure(app)
         if (action == Profile.ACTION_LOCK) {
             // Any PanicKit trigger: lock, and clear nothing (ADR 0047, decision 7 as amended on 2026-11-24).
             AppLock.lock(app)

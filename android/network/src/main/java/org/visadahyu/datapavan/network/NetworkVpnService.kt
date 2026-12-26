@@ -2069,6 +2069,7 @@ class NetworkVpnService : VpnService() {
 
     private fun start(intent: Intent?) {
         if (active) return
+        val begun = org.visadahyu.datapavan.network.outside.Outside.starting(this, LeftOut.of(this).apps.isNotEmpty())
         // Before the first question to Android, which the engine's first flow asks (ADR 0066); and before this run clears
         // that Android's VPN slot was taken from the last one.
         val taken = SealedSettings.of(this).state == SealedSettings.State.OPEN && TunnelState.slotTaken(this)
@@ -2124,7 +2125,8 @@ class NetworkVpnService : VpnService() {
         upSince = countersSince
         active = true
         state.value = true
-        Stretches.began(System.currentTimeMillis())
+        org.visadahyu.datapavan.network.outside.Outside
+            .started(this, begun, leftOutside, Stretches.began(System.currentTimeMillis(), SystemClock.elapsedRealtime()))
         // Once the tunnel is up Android has bound the service as a VPN's, so that the return's own binding goes. The notice shown
         // before a return goes with [keepProcess]; the row ends after a longer while.
         if (returning) Return.release(this) else Notices.show(this, Notices.Kind.STOPPED, false)
@@ -2267,11 +2269,15 @@ class NetworkVpnService : VpnService() {
                 else -> Stretches.Why.SET_UP
             },
         )
+        // Another list of apps left out, a hold's end among its reasons: what each moves outside is counted from here on.
+        val lists = before?.disallowedApps != wanted.disallowedApps
+        val begun = org.visadahyu.datapavan.network.outside.Outside.changing(this, another = lists)
         try {
             setUpAs(before, wanted)
         } finally {
             gaps.made()
         }
+        if (lists && active) org.visadahyu.datapavan.network.outside.Outside.changed(this, begun, leftOutside)
     }
 
     /** [setUpAgain]'s own work: the tunnel established as [wanted], in place of the one set up as [before]. */
@@ -2637,8 +2643,25 @@ class NetworkVpnService : VpnService() {
             slotGone = false
             null
         }
-        if (tunnel != null) setup = wanted.copy(allowedApps = allowed, disallowedApps = disallowed)
+        if (tunnel != null) {
+            // Android reads the listed apps' UIDs only where the list itself is another ([TunnelSetup.changesNothing]).
+            if (leftOutside == null || setup?.disallowedApps != disallowed) leftOutside = leftOutsideOf(allowed, disallowed)
+            setup = wanted.copy(allowedApps = allowed, disallowedApps = disallowed)
+        }
         return tunnel
+    }
+
+    /**
+     * What the running tunnel leaves outside, by the UIDs its apps had as Android took their list; null with no tunnel, and for the
+     * end-to-end test's list of the apps inside, which leaves every other app out.
+     */
+    private var leftOutside: org.visadahyu.datapavan.network.outside.LeftOutside? = null
+
+    /** Of the apps that Android took as left out, [disallowed], those the user chose are named; the tool that ADR 0066 leaves out is not. */
+    private fun leftOutsideOf(allowed: List<String>, disallowed: List<String>): org.visadahyu.datapavan.network.outside.LeftOutside? {
+        if (allowed.isNotEmpty()) return null
+        val uids = disallowed.mapNotNull { app -> uidOfApp(app)?.let { app to it } }.toMap()
+        return org.visadahyu.datapavan.network.outside.LeftOutside(uids.filterKeys { it in leftOutTaken }, uids.values.toSet())
     }
 
     /**
@@ -2681,10 +2704,14 @@ class NetworkVpnService : VpnService() {
         return started
     }
 
+    /** The end of the tunnel under way, for what apps move without it ([stop], [close]). */
+    private var ending: org.visadahyu.datapavan.network.outside.Outside.Ending? = null
+
     /** Ends the tunnel, where it is up, and says [why] to "Now". */
     private fun stop(why: Stretches.Why = Stretches.Why.ITSELF) {
         if (active) {
-            Stretches.ended(why, System.currentTimeMillis())
+            ending = org.visadahyu.datapavan.network.outside.Outside.ending(this)
+            Stretches.ended(why, System.currentTimeMillis(), SystemClock.elapsedRealtime())
             // It ran and could not be set up again: nobody turned it off, and nothing else says so.
             if (why == Stretches.Why.ITSELF) Return.failed(this, slotGone)
         }
@@ -2757,6 +2784,13 @@ class NetworkVpnService : VpnService() {
             ConnectionLog.of(this).last(it.rows)
         }
         sensors = null
+        // Just before the engine stops: what it carries after this reading of its count is not known to be the tunnel's.
+        if (active) {
+            org.visadahyu.datapavan.network.outside.Outside
+                .ended(this, ending, org.visadahyu.datapavan.network.outside.Counted.parse(Engine.nativeCounted()))
+        }
+        ending = null
+        leftOutside = null
         Engine.nativeStop()
         // The encrypted resolver's connections go with the run, closed off the main thread: the engine is gone.
         exchanger.stop()
@@ -3047,6 +3081,15 @@ class NetworkVpnService : VpnService() {
                 }
             }
             writer.println("profile-applied ${applied.await(4, java.util.concurrent.TimeUnit.SECONDS)}")
+            return
+        }
+        // Debug builds: what "Now" says went outside the tunnel (BH4; lab/byte-count), and nothing else; asked as "Now" on the
+        // screen asks, so that the apps left out are read again.
+        if (debuggable && "outside" in args.orEmpty()) {
+            org.visadahyu.datapavan.network.outside.Outside.looked(this)
+            org.visadahyu.datapavan.network.outside.OutsideDump.lines(
+                org.visadahyu.datapavan.network.outside.Outside.told.value, Stretches.told.value,
+            ).forEach(writer::println)
             return
         }
         // Debug builds: the file as it is, before the status line below runs expiry.
@@ -3715,7 +3758,7 @@ class NetworkVpnService : VpnService() {
             writer.println("activity-read ${tracker?.readNow(ACTIVITY_READ_WAIT_MS) ?: false}")
         }
         if ("activity-clear" in args) {
-            NetworkProcess.forgetLive()
+            NetworkProcess.forgetLive(this, goesOn = true)
             writer.println("activity-cleared")
         }
         // The table of trackers from the data pack the audit verifies, as "Now" reads it, and what it finds for

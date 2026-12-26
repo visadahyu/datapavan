@@ -36,7 +36,7 @@
 //! **A tunnel that does not answer** holds its apps: packets wait in the core's bounded queue or are lost,
 //! and the tunnel's state says it does not answer. No code path here leads to a direct socket.
 
-use super::logbook::FlowBytes;
+use super::logbook::{FlowBytes, Segments};
 use super::tcp::{Parts, Waiting, way_now};
 use super::udp::UdpFlows;
 use super::upstream::{owner, protect};
@@ -630,6 +630,10 @@ pub(super) enum Forwarded {
 struct Later {
     up: Option<(Arc<FlowBytes>, usize, usize)>,
     down: Option<(Arc<FlowBytes>, usize, usize)>,
+    /// The same of a connection that the log keeps none of, a lookup over TCP to the network part's own DNS address: for its
+    /// app's count alone (`counted`).
+    unlogged_up: Option<(Segments, usize, usize)>,
+    unlogged_down: Option<(Segments, usize)>,
     lookup: Option<(Option<u32>, usize)>,
     answered: Option<(Option<u32>, usize)>,
     learn: Option<Vec<u8>>,
@@ -644,6 +648,12 @@ impl Later {
         }
         if let Some((bytes, app, wire)) = self.down {
             bytes.down(shared, app, wire);
+        }
+        if let Some((segments, app, wire)) = self.unlogged_up {
+            segments.up(shared, app, wire);
+        }
+        if let Some((segments, wire)) = self.unlogged_down {
+            segments.answered(wire);
         }
         if let Some((uid, length)) = self.lookup {
             shared.lookup(uid, length);
@@ -1652,6 +1662,10 @@ fn carry_up(
         parsed.length.saturating_sub(parsed.transport + 8)
     };
     Counters::add(&counters.bytes_up, app_bytes as u64);
+    if bytes.is_none() && parsed.protocol == TCP {
+        let segments = Segments::new(shared, (uid, parsed.source.is_ipv6()), None);
+        later.unlogged_up = Some((segments, app_bytes, sent.len()));
+    }
     later.up = bytes.map(|bytes| (bytes, app_bytes, sent.len()));
     Some((Forwarded::Sent(start), later))
 }
@@ -1789,6 +1803,10 @@ fn back(
                 parsed.length.saturating_sub(parsed.transport + 8)
             };
             Counters::add(&counters.bytes_down, app_bytes as u64);
+            if bytes.is_none() && parsed.protocol == TCP {
+                let segments = Segments::new(shared, (uid, app.is_ipv6()), None);
+                later.unlogged_down = Some((segments, packet.len()));
+            }
             later.down = bytes.map(|bytes| (bytes, app_bytes, packet.len()));
             packet
         }
@@ -1804,6 +1822,8 @@ fn back(
                 return (None, later);
             }
             Counters::add(&counters.echo_replies, 1);
+            // For the app that pinged, which the engine cannot name, as on the direct path.
+            shared.counted.answered_nobody(packet.len());
             packet
         }
         Back::Error(error) => {
@@ -1978,6 +1998,11 @@ impl super::Loop {
                     return;
                 };
                 tunnel.send(&packet[..request.length], counters, boot);
+                shared.counted.pinged(
+                    request.source.is_ipv6(),
+                    request.length.saturating_sub(request.icmp),
+                    request.length,
+                );
                 Counters::add(&counters.echo_carried, 1);
                 Counters::add(&counters.bytes_up, (request.length - request.icmp) as u64);
                 (restart(tunnel, t), None)
@@ -3729,6 +3754,154 @@ pub(super) mod tests {
         }
     }
 
+    /// BH4: what the tun carried of a tunnelled app's connection is in its count, each packet by its own length; so is a lookup over
+    /// TCP to the network part's own DNS address, of which the log keeps nothing. What the app is answered without its leaving, as
+    /// a packet too large for the tunnel, was never placed.
+    #[test]
+    fn what_a_tunnelled_app_moved_is_in_its_count() {
+        use super::super::counted::CountedNow;
+        let app = Some(10_300);
+        let shared = Arc::new(shared());
+        let configuration = || configured(1, "0.0.0.0/0", false);
+        shared
+            .tunnels
+            .set(&setting(vec![configuration()], &[(10_300, 1)], false));
+        lock(&shared.tunnels.table).tunnels.insert(
+            1,
+            Tunnel::with_core(&configuration(), Box::new(Kept(Arc::default())), 9),
+        );
+        let (syn, parsed) = syn_packet(&shared);
+        let (at, server) = (parsed.source, parsed.destination);
+        let dns = SocketAddr::from((shared.addresses.dns4, 53));
+        // The app's segment to `to` into the tunnel, and the server's of the same payload back.
+        let both = |to: SocketAddr, payload: &[u8]| {
+            let build = |from: SocketAddr, to: SocketAddr| {
+                let (IpAddr::V4(a), IpAddr::V4(b)) = (from.ip(), to.ip()) else {
+                    unreachable!("IPv4")
+                };
+                let mut packet = Vec::new();
+                let ip = etherparse::PacketBuilder::ipv4(a.octets(), b.octets(), 64);
+                let tcp = ip.tcp(from.port(), to.port(), 2, 64_240).ack(3);
+                assert!(tcp.write(&mut packet, payload).is_ok());
+                packet
+            };
+            let mut packet = build(at, to);
+            let Ok(parsed) = packet::parse(&packet) else {
+                unreachable!("unparsed")
+            };
+            let mut table = lock(&shared.tunnels.table);
+            let key = (TCP, at, to);
+            let up = forward(&mut table, &shared, key, (&mut packet, &parsed), false);
+            let Some((from, to)) = table.flows.get(&key).map(|flow| (flow.from, flow.to)) else {
+                unreachable!("no flow")
+            };
+            let (given, down) = back(&mut table, &shared, 1, build(to, from));
+            drop(table);
+            assert!(given.is_some(), "not the app's");
+            let Some((forwarded, up)) = up else {
+                unreachable!("not into the tunnel")
+            };
+            up.run(&shared);
+            down.run(&shared);
+            forwarded
+        };
+        let received = |counted: &CountedNow| counted.apps.first().map(|app| (app.1, app.2));
+
+        // A connection: its SYN, and 100 bytes each way with 40 of headers.
+        let _ = open_tcp(&shared, (app, 1), (syn.clone(), parsed));
+        assert!(matches!(both(server, &[7; 100]), Forwarded::Sent(_)));
+        let connection = shared.counted.now();
+        let sent = syn.len() as u64;
+        assert_eq!(received(&connection).map(|(down, _)| down), Some(140));
+        assert!(received(&connection).is_some_and(|(_, up)| up >= sent + 140));
+        assert!(connection.placed > sent && connection.placed <= sent + 140);
+
+        // The same to the DNS address, whose flow has no bytes for the log.
+        shared.counted.clear();
+        let mut lookup = syn;
+        assert!(packet::set_ends(&mut lookup, &parsed, at, dns).is_some());
+        let Ok(parsed) = packet::parse(&lookup) else {
+            unreachable!("unparsed")
+        };
+        let _ = open_tcp(&shared, (app, 1), (lookup, parsed));
+        assert!(matches!(both(dns, &[7; 100]), Forwarded::Sent(_)));
+        let counted = shared.counted.now();
+        assert_eq!(
+            counted, connection,
+            "a lookup over TCP counts as any connection"
+        );
+
+        // A packet larger than the tunnel takes is answered with an error, and none of it is placed.
+        let mut large = vec![0x45, 0, 0x05, 0xdc, 0, 0, 0x40, 0];
+        large.extend_from_slice(&[64, TCP, 0, 0]);
+        large.resize(1_500, 0);
+        let before = shared.counted.now();
+        let segment = Packet {
+            length: large.len(),
+            ..parsed
+        };
+        let forwarded = forward(
+            &mut lock(&shared.tunnels.table),
+            &shared,
+            (TCP, at, dns),
+            (&mut large, &segment),
+            false,
+        );
+        let Some((Forwarded::Answer(_), later)) = forwarded else {
+            unreachable!("not refused as too big")
+        };
+        later.run(&shared);
+        assert_eq!(shared.counted.now(), before);
+    }
+
+    /// A ping through the default tunnel, and its answer, are nobody's (BH4): Android cannot say whose it is.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_ping_through_the_tunnel_is_counted_as_nobodys() -> io::Result<()> {
+        let (state, _app, _moving) = super::super::tests::a_loop(4_000)?;
+        let shared = &state.shared;
+        let mut set = setting(
+            vec![configured(1, "0.0.0.0/0", false)],
+            &[(10_300, 1)],
+            false,
+        );
+        set.default = Some(1);
+        shared.tunnels.set(&set);
+        lock(&shared.tunnels.table).tunnels.insert(
+            1,
+            Tunnel::with_core(
+                &configured(1, "0.0.0.0/0", false),
+                Box::new(Kept(Arc::default())),
+                9,
+            ),
+        );
+        let mut ping = Vec::new();
+        let _ =
+            etherparse::PacketBuilder::ipv4(shared.addresses.tun4.octets(), [93, 184, 216, 34], 64)
+                .icmpv4_echo_request(7, 1)
+                .write(&mut ping, &[7; 56]);
+        let Ok(request) = packet::echo_request(&ping) else {
+            unreachable!("a ping")
+        };
+        state.tunnel_echo(&mut ping, &request, false).await;
+        let counted = shared.counted.now();
+        assert_eq!(counted.apps, vec![(None, 0, 84)]);
+        assert!(
+            counted.placed > 0 && counted.placed <= 84,
+            "{}",
+            counted.placed
+        );
+        // Its answer, which the app's kernel counts for whoever pinged.
+        let mut reply = Vec::new();
+        let _ = etherparse::PacketBuilder::ipv4([93, 184, 216, 34], [10, 77, 0, 2], 64)
+            .icmpv4_echo_reply(7, 1)
+            .write(&mut reply, &[7; 56]);
+        let (given, later) = back(&mut lock(&shared.tunnels.table), shared, 1, reply);
+        assert!(given.is_some(), "not the app's");
+        later.run(shared);
+        assert_eq!(shared.counted.now().apps, vec![(None, 84, 84)]);
+        Ok(())
+    }
+
     /// The app of the tests of a taken port, the one that is given its port, and their ends.
     const GIVES: Option<u32> = Some(10_300);
     const TAKES: Option<u32> = Some(10_400);
@@ -4156,6 +4329,13 @@ pub(super) mod tests {
                 unreachable!("no place")
             };
             judge(parts, waiting, (syn, parsed)).await;
+            // BH4: a SYN that goes on in the connection is its app's; one that begins its own is none of that app's.
+            let counted = lab.shared.counted.now();
+            let syns = if stays { 80 } else { 40 };
+            assert_eq!(
+                (counted.placed, counted.apps),
+                (syns, vec![(GIVES, 0, syns)])
+            );
             if stays {
                 assert_eq!(lab.connection(), Some(false));
                 assert_eq!(lock(&lab.sent).len(), before + 1, "the SYN goes on");

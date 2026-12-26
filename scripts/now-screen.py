@@ -94,7 +94,7 @@ def more_at(paths, package, gaps=None):
     last = found[-1]
     start = len(lines) - len(last)
     named = re.compile(r"(?<![\w.])" + re.escape(package) + r"(?!\w|\.\w)")
-    at = [i for i, line in enumerate(lines) if named.search(line)]
+    at = [i for i, line in in_rows(lines) if named.search(line)]
     if not at:
         return None
     first = at[-1]
@@ -109,13 +109,27 @@ def more_at(paths, package, gaps=None):
 NAMED = ("name the connection sent", "name from a DNS answer", "owner of the network", "no name known")
 
 
+# What comes after the apps' rows: the section on the apps that the user left out of the tunnel, where there is one, and the last.
+OUTSIDE = "Outside Datapavan's VPN, by your choice"
+CANNOT_SEE = "What this view cannot see"
+
+
+def in_rows(lines):
+    """Each line with its place, but those of the section on the apps left out, which names apps that have no row there."""
+    outside = False
+    for i, line in enumerate(lines):
+        outside = line == OUTSIDE or (outside and not line.startswith(CANNOT_SEE))
+        if not outside:
+            yield i, line
+
+
 def row_end(lines, first, whole):
     """Where the row that holds lines[first] ends: before the next app's label, the line before the line
     before the next "Now: ...", since each row is its label, its package line and its state now; or at the
     section after the rows. A destination's name, however much it looks like a package, ends nothing (review
     c1 of W5's third part, screens, M1: a row ended at `network.test`, so a chained app's place went unseen)."""
     for i in range(first + 1, len(lines)):
-        if lines[i].startswith("What this view cannot see"):
+        if lines[i].startswith((OUTSIDE, CANNOT_SEE)):
             return i
         # The row's own state line is the one after its package line; a later one is the next row's.
         if not whole and lines[i].startswith("Now: ") and i - 2 > first:
@@ -204,6 +218,14 @@ def self_test():
     assert "now in use" in read([dump(prefix)], "org.example.w"), read([dump(prefix)], "org.example.w")
     assert "now in the background" in read([dump(prefix)], "org.example.w.b")
     assert "no-row" in read([dump(chained)], "org.example")
+    # The section on the apps left out of the tunnel comes after the rows and names apps too (BH4): it ends the last row, and is no
+    # row, also where it has the only name of the app.
+    left = ["Outside Datapavan's VPN, by your choice", "You left these apps out.", "Workload", "Counted together: org.example.w, org.example.o",
+            "Sent 5 B and received 6 B. Counted from 9:00 to 9:05.", "What this view cannot see"]
+    beside = read([dump(chained + left)], "org.example.w")
+    assert "through-tool" in beside and "now in use" in beside and "open" not in beside, beside
+    assert "no-row" in read([dump(chained + left)], "org.example.o")
+    assert more_at([dump(chained + ["Show 1 more place"] + left)], "org.example.w") == "0 0 1 1"
     # Two dumps of one list scrolled half a page: the lines both show are read once, so the row's bytes are one line.
     upper = ["Now", "Showing one app."] + chained[1:5]
     lower = chained[3:] + ["What this view cannot see"]
@@ -302,7 +324,7 @@ def main(paths, package):
     else:
         # The package as a whole name: org.example.w is not in org.example.w.b's row.
         named = re.compile(r"(?<![\w.])" + re.escape(package) + r"(?!\w|\.\w)")
-        at = [i for i, line in enumerate(lines) if named.search(line)]
+        at = [i for i, line in in_rows(lines) if named.search(line)]
         first = at[-1] if at else -1
     if first < 0:
         out.append("no-row")

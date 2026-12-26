@@ -68,6 +68,7 @@ mod blocks;
 mod budget;
 mod chain;
 mod clock;
+mod counted;
 mod echo;
 mod errors;
 mod forwarding;
@@ -100,8 +101,10 @@ pub use blocks::{BlockSetting, Tally};
 use budget::Budget;
 pub use chain::Chain;
 pub use clock::{Clock, SystemClock};
+use counted::Counted;
+pub use counted::CountedNow;
 use echo::Echoes;
-use logbook::{FlowBytes, Live, Lookups, logger};
+use logbook::{Live, Lookups, Segments, logger};
 #[cfg(test)]
 use naming::Begun;
 pub use proxied::{MAX_TRACKERS, Proxied, ProxySetting};
@@ -1085,6 +1088,8 @@ pub struct Handover {
     blocking: BlockSetting,
     /// The network beneath's own proxy (S2), with what was learned of it.
     beneath: Option<Arc<Beneath>>,
+    /// What the tunnel carried for each app (BH4), which the next engine's flows add to.
+    counted: Arc<Counted>,
     /// The last flow number given: the next engine goes on from it, so that a number names one flow for the whole
     /// run. The segments handed over in `activity`, and the matches by number since unit A of the proxy record (a
     /// segment cut before its naming, a first hop held past its flow), would otherwise mistake an old flow for a new
@@ -1157,8 +1162,8 @@ struct Shared {
     live: Mutex<HashMap<u64, Live>>,
     /// Lookups each app sent to the network part's own DNS address since the last segment.
     lookups: Mutex<HashMap<Option<u32>, Lookups>>,
-    /// The bytes of open TCP flows by fake port, for the packets the tunnel carries.
-    wire: Mutex<HashMap<u16, Arc<FlowBytes>>>,
+    /// The open TCP connections by fake port, for the packets of theirs that the tunnel carries.
+    wire: Mutex<HashMap<u16, Segments>>,
     /// Records waiting to go to the network part's log.
     pending_log: Mutex<Vec<Record>>,
     /// Whether the network part's Kotlin side tells the apps' states ([`Platform::tells_states`]).
@@ -1233,6 +1238,8 @@ struct Shared {
     /// The network beneath's own proxy (the proxy record's unit S2): a leaf lock, taken only to clone the `Arc`, once
     /// for each new TCP connection.
     beneath: Mutex<Option<Arc<Beneath>>>,
+    /// What the tunnel carried for each app, as Android may have counted it (BH4).
+    counted: Arc<Counted>,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -1284,6 +1291,7 @@ impl Shared {
     fn clear_activity(&self) {
         let now = self.clock.wall_ms();
         lock(&self.activity).counts.clear(now);
+        self.counted.clear();
         self.clear_blocked();
         self.counters.forget_kinds();
         self.forget_names();
@@ -1415,6 +1423,7 @@ impl Engine {
             direct,
             mut blocking,
             mut beneath,
+            counted,
             next_id,
             taken_back,
         } = handover.unwrap_or_else(|| Handover {
@@ -1432,6 +1441,7 @@ impl Engine {
             direct: Vec::new(),
             blocking: BlockSetting::default(),
             beneath: None,
+            counted: Arc::default(),
             next_id: 0,
             taken_back: proxied::TakenBack::default(),
         });
@@ -1505,6 +1515,7 @@ impl Engine {
             blocks: Mutex::default(),
             blocking_set: AtomicU64::new(0),
             beneath: Mutex::new(beneath),
+            counted,
         });
         // In place before the thread reads its first packet: no direct app's lookup goes to the network's
         // resolver while the encrypted one is set.
@@ -1630,6 +1641,7 @@ impl Engine {
             direct,
             blocking: shared.blocking(),
             beneath: lock(&shared.beneath).clone(),
+            counted: Arc::clone(&shared.counted),
             next_id: shared.next_id.load(Ordering::Relaxed),
             taken_back,
         }
@@ -1898,6 +1910,13 @@ impl Engine {
             }
             None => false,
         }
+    }
+
+    /// What the tunnel carried for each app since the engine began, or since the last clear of the live view, as Android may
+    /// have counted it (BH4): an engine on a tunnel set up again goes on with the one before's.
+    #[must_use]
+    pub fn counted(&self) -> CountedNow {
+        self.shared.counted.now()
     }
 
     /// The latest flows kept, oldest first (only when [`Config::keep_flows`] is above 0).
@@ -2442,6 +2461,7 @@ mod tests {
             blocks: Mutex::default(),
             blocking_set: AtomicU64::new(0),
             beneath: Mutex::default(),
+            counted: Arc::default(),
         }
     }
 
@@ -3994,6 +4014,54 @@ mod tests {
         matches!(read, Ok(Err(e)) if e.kind() == io::ErrorKind::ConnectionReset)
     }
 
+    /// BH4: a SYN that an app sends again while its server is asked is read and given to nothing: it is not placed. The connection's
+    /// packets after are, the app's and the listener's, each once.
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_syn_sent_again_is_not_placed() -> io::Result<()> {
+        let (state, app_end, _moving) = a_loop(4_000)?;
+        let at = state.shared.addresses;
+        let server = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).await?;
+        let destination = server.local_addr()?;
+        let app = SocketAddr::from((at.tun4, 40_000));
+        for _ in 0..3 {
+            through(&state, segment(app, destination, packet::SYN)?).await?;
+        }
+        let Some((fake, listener, packet::SYN)) = written(&app_end).await else {
+            return Err(io::Error::other("the SYN never reached the listener"));
+        };
+        let counted = state.shared.counted.now();
+        assert_eq!((counted.placed, counted.apps), (40, vec![(None, 0, 40)]));
+        through(&state, segment(listener, fake, packet::SYN | packet::ACK)?).await?;
+        let counted = state.shared.counted.now();
+        assert_eq!((counted.placed, counted.apps), (80, vec![(None, 40, 40)]));
+        Ok(())
+    }
+
+    /// BH4: a segment's least is by the headers Android adds for its IP version, 52 bytes a piece or 72: 100 bytes of payload with the
+    /// smallest headers are 97 of 140 by IPv4, and 98 of 160 by IPv6.
+    #[test]
+    fn a_segments_least_is_by_its_ip_version() {
+        for (v6, length, least) in [(false, 140, 97), (true, 160, 98)] {
+            let shared = shared();
+            Segments::new(&shared, (Some(UID), v6), None).up(&shared, 100, length);
+            let counted = shared.counted.now();
+            assert_eq!((counted.placed, counted.apps[0].2), (least, length as u64));
+        }
+    }
+
+    /// BH4: a lookup to the network part's own DNS address and its answer are in their app's count, each by its packet's length: 70
+    /// bytes sent, which are 10 at the least, being 22 of payload in a piece of many, and 300 received.
+    #[test]
+    fn a_lookup_and_its_answer_are_in_their_apps_count() {
+        let shared = shared();
+        shared.lookup(Some(UID), 70);
+        shared.lookup_answered(Some(UID), 300);
+        shared.lookup_answered(None, 5);
+        let counted = shared.counted.now();
+        assert_eq!(counted.apps, vec![(None, 5, 0), (Some(UID), 300, 70)]);
+        assert_eq!(counted.placed, 10);
+    }
+
     /// Unit 12b, second round: once the listener stopped listening and another was bound, here on
     /// another port, only a connection the relay holds keeps the old port, both ways, since the engine's
     /// own socket holds its ends there; a segment from the new port to it is dropped. One rewritten to
@@ -4244,6 +4312,11 @@ mod tests {
             }
         }
         assert_eq!(state.shared.counters.snapshot()[8], 8, "skipped");
+        // The two resets of each version, which Android's kernel counts for an app the engine cannot name; and none of what was
+        // read is placed (BH4).
+        let counted = state.shared.counted.now();
+        let resets = 2 * (40 + 60);
+        assert_eq!((counted.placed, counted.apps), (0, vec![(None, resets, 0)]));
         assert!(
             lock(&state.pending).is_empty(),
             "a connection was opened for it"
@@ -4574,6 +4647,58 @@ mod tests {
             expected,
             "the noughts crossed the hand-over"
         );
+        Ok(())
+    }
+
+    /// BH4: what the tunnel carried for each app goes on in the next engine, whose flows add to the same count, and the one before may
+    /// still add to it while its last flows end; the clear of the live view sets all of it to nought.
+    #[test]
+    fn the_count_of_what_the_tunnel_carried_goes_on_in_the_next_engine_and_is_cleared()
+    -> io::Result<()> {
+        let config = || Config {
+            limits: Limits::default(),
+            mtu: 1500,
+            keep_flows: 0,
+            addresses: Addresses::COMMON,
+        };
+        let (end, _app) = std::os::unix::net::UnixDatagram::pair()?;
+        end.set_nonblocking(true)?;
+        let engine = Engine::start(OwnedFd::from(end), config(), Arc::new(NoPlatform), None)?;
+        // At the count itself: a lookup counted as one reads the log's clock, which is the engine's own thread's.
+        let app = engine.shared.counted.of(Some(UID));
+        engine
+            .shared
+            .counted
+            .sent(&app, counted::Kind::default(), (0, 70));
+        app.received(300);
+        let before = engine.counted();
+        assert_eq!(before.apps, vec![(Some(UID), 300, 70)]);
+        let late = Arc::clone(&engine.shared.counted);
+        let handover = engine.hand_over();
+        let (end, _app) = std::os::unix::net::UnixDatagram::pair()?;
+        end.set_nonblocking(true)?;
+        let next = Engine::start_with(
+            OwnedFd::from(end),
+            config(),
+            Arc::new(NoPlatform),
+            None,
+            (Some(handover), None),
+        )?;
+        assert_eq!(next.counted(), before, "the count crossed the hand-over");
+        late.answered_nobody(84);
+        next.shared.counted.of(Some(UID)).received(100);
+        assert_eq!(
+            next.counted().apps,
+            vec![(None, 84, 0), (Some(UID), 400, 70)]
+        );
+        next.clear_activity();
+        assert!(
+            next.counted()
+                .apps
+                .iter()
+                .all(|app| (app.1, app.2) == (0, 0))
+        );
+        assert_eq!(next.counted().placed, 0);
         Ok(())
     }
 

@@ -97,6 +97,8 @@ internal data class NowView(
     val beneathPassword: Boolean = false,
     /** Each stretch in which apps were without the tunnel ([Stretches]; ADR 0044, amended on 2026-12-22). */
     val stretches: Stretches.Told = Stretches.Told(),
+    /** The apps the user left out of the tunnel, with what Android counted of each outside it (BH4). */
+    val outside: org.visadahyu.datapavan.network.outside.Outside.Told = org.visadahyu.datapavan.network.outside.Outside.Told(),
     /** The taps of the network's own proxy's line (S2). */
     val networkProxy: NetworkProxyActions = NetworkProxyActions(),
     /** The sensor log's section, and the page of it that is open (BH2; ADR 0060, decision 3). */
@@ -346,6 +348,7 @@ private fun NowList(
             val app = byUid[uid]
             if (app != null) AppRow(context, app, window, view, onHistory, onLogSwitch, blockingActions, onChoice, onToolChoice)
         }
+        item { OutsideApps(view, onAllowAccess) }
         item { OwnerLines(always = false) }
         item { CannotSee() }
     }
@@ -459,6 +462,7 @@ private fun WithoutTheVpn(told: Stretches.Told) {
                 },
                 style = MaterialTheme.typography.bodyMedium,
             )
+            StretchMoved(one.moved)
         }
         val before = told.stretches.size - STRETCHES_SHOWN + told.dropped
         if (before > 0) Text(pluralStringResource(R.plurals.now_stretches_before, before, before), style = MaterialTheme.typography.bodyMedium)
@@ -1117,6 +1121,7 @@ private fun CannotSee() {
         )) {
             Text("• " + stringResource(line), style = MaterialTheme.typography.bodyMedium)
         }
+        CannotSeeOutside()
     }
 }
 

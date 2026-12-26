@@ -62,6 +62,7 @@ import org.visadahyu.datapavan.audit.CheckReading
 import org.visadahyu.datapavan.audit.CheckResult
 import org.visadahyu.datapavan.audit.Freshness
 import org.visadahyu.datapavan.audit.GuidedCheck
+import org.visadahyu.datapavan.audit.NetworkPartCounts
 import org.visadahyu.datapavan.audit.NetworkUse
 import org.visadahyu.datapavan.audit.NotCompared
 import org.visadahyu.datapavan.audit.Traffic
@@ -104,7 +105,7 @@ internal fun GuidedCheckScreen(app: AppFacts, carriesOthers: Boolean, sharedUid:
     LaunchedEffect(stage) {
         when (stage) {
             Stage.PREPARING -> {
-                waitForFreshCount { seconds = it }
+                waitForFreshCount(context) { seconds = it }
                 val reading = withContext(Dispatchers.IO) { reader.readCheck(app.uid, GuidedCheck.period(System.currentTimeMillis())) }
                 if (reading == null) {
                     stage = Stage.CHOOSE
@@ -120,7 +121,7 @@ internal fun GuidedCheckScreen(app: AppFacts, carriesOthers: Boolean, sharedUid:
                 val period = GuidedCheck.period(start.at)
                 var result: CheckResult? = null
                 for (attempt in 1..GuidedCheck.READS) {
-                    waitForFreshCount { seconds = it }
+                    waitForFreshCount(context) { seconds = it }
                     val second = withContext(Dispatchers.IO) { reader.readCheck(app.uid, period) } ?: break
                     result = GuidedCheck.result(activity, start, second, vpnActive(context)) { received ->
                         GuidedCheck.notCompared(app, carriesOthers, sharedUid, received, System.getProperty("os.version"))
@@ -248,13 +249,21 @@ private fun CheckLine(@StringRes line: Int, traffic: Traffic) {
     Text(stringResource(line, size(traffic.received), size(traffic.sent)), style = MaterialTheme.typography.bodyMedium)
 }
 
-/** Waits until Android will bring its counts up to date on the next query, showing the seconds left. */
-private suspend fun waitForFreshCount(onSeconds: (Int) -> Unit) {
+/**
+ * Waits until Android will bring its counts up to date on the next query, showing the seconds left. Advanced's network part may ask
+ * Android too, in its own process: it is asked when it last did, and once more when the wait is over.
+ */
+private suspend fun waitForFreshCount(context: Context, onSeconds: (Int) -> Unit) {
     while (true) {
-        val wait = GuidedCheck.wait(SystemClock.elapsedRealtime(), UsageReader.lastQuery)
+        NetworkPartCounts.lastAsked(context)?.let(UsageReader::alsoAsked)
+        var wait = GuidedCheck.wait(SystemClock.elapsedRealtime(), UsageReader.lastQuery)
         onSeconds(((wait + 999) / 1000).toInt())
         if (wait <= 0) return
-        delay(minOf(wait, 250))
+        while (wait > 0) {
+            delay(minOf(wait, 250))
+            wait = GuidedCheck.wait(SystemClock.elapsedRealtime(), UsageReader.lastQuery)
+            onSeconds(((wait + 999) / 1000).toInt())
+        }
     }
 }
 

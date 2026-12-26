@@ -1506,6 +1506,37 @@ pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeCounter
     })
 }
 
+/// `Engine.nativeCounted()`: what the tunnel carried for each app, as Android may have counted it
+/// (`datapavan_net::engine::CountedNow`, BH4): what was placed of all the tunnel read, then for each app its UID, -1 for
+/// traffic Android named no app for, the bytes received and the most counted of those sent. An empty array when no
+/// engine runs.
+// SAFETY: exported under the JNI name of the Kotlin method `external fun nativeCounted(): LongArray`.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_org_visadahyu_datapavan_network_Engine_nativeCounted<'caller>(
+    unowned_env: EnvUnowned<'caller>,
+    _class: JClass<'caller>,
+) -> JLongArray<'caller> {
+    entry(unowned_env, &mut |env| -> Result<_, Error> {
+        let values = engine()
+            .as_ref()
+            .map_or_else(Vec::new, |e| counted_values(&e.counted()));
+        let array = JLongArray::new(env, values.len())?;
+        array.set_region(env, 0, &values)?;
+        Ok(array)
+    })
+}
+
+/// The count as [`Java_org_visadahyu_datapavan_network_Engine_nativeCounted`] gives it.
+fn counted_values(counted: &datapavan_net::engine::CountedNow) -> Vec<i64> {
+    let number = |n: u64| i64::try_from(n).unwrap_or(i64::MAX);
+    let mut values = Vec::with_capacity(1 + 3 * counted.apps.len());
+    values.push(number(counted.placed));
+    for &(uid, down, up) in &counted.apps {
+        values.extend([uid.map_or(-1, i64::from), number(down), number(up)]);
+    }
+    values
+}
+
 /// `Engine.nativeStates(message)`: a reading of the apps' states (`datapavan_net::states`, ADR 0046,
 /// decision 1) for the running engine, which places every second it covers. Whether an engine took it:
 /// false when none runs or the message is not one of its version.
@@ -2245,6 +2276,23 @@ mod tests {
     #[test]
     fn the_purge_claims_nothing_off_android() {
         assert_eq!(purge_allocator(), 0);
+    }
+
+    /// The order that `Counted.parse` in Kotlin reads (outside/Reading.kt, whose test has the same numbers); nobody's traffic is -1.
+    #[test]
+    fn the_count_of_what_the_tunnel_carried_is_told_in_its_order() {
+        let counted = datapavan_net::engine::CountedNow {
+            placed: 900,
+            apps: vec![(None, 5, 6), (Some(10_001), 7, u64::MAX)],
+        };
+        assert_eq!(
+            counted_values(&counted),
+            [900, -1, 5, 6, 10_001, 7, i64::MAX]
+        );
+        assert_eq!(
+            counted_values(&datapavan_net::engine::CountedNow::default()),
+            [0]
+        );
     }
 
     /// ADR 0066: Kotlin's marks for flows of no named app reach the engine as the UIDs it reads them by, and blocking's as

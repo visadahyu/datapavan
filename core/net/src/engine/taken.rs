@@ -802,3 +802,91 @@ async fn questions_about_taken_ends_are_bounded_as_the_connections_that_wait() -
     assert_eq!(lab.android.asked(), cap + 1);
     Ok(())
 }
+
+/// What the tunnel carried, as Android may have counted it (BH4, `counted`): what was placed, and each app's bytes, received
+/// and sent. A SYN or a reset here is 40 bytes, with no payload, so that its least and its most are one.
+fn counted(lab: &Lab) -> (u64, Vec<(Option<u32>, u64, u64)>) {
+    let counted = lab.state.shared.counted.now();
+    (counted.placed, counted.apps)
+}
+
+/// BH4: the kernel counted each app's own SYN for it. So does the engine: the orphan's for the app that let the port go, the
+/// next one's for its own; and under no app what was asked about too late to be told whose it was, or not at all where
+/// nothing of it left the phone.
+#[tokio::test(flavor = "current_thread")]
+async fn the_syns_of_two_apps_on_one_port_are_each_apps_own_in_the_count() -> io::Result<()> {
+    let lab = Lab::new(Nat::default(), false)?;
+    let (listener, at) = server().await?;
+    lab.android.answers(1, GIVES);
+    lab.sends(PORT, at, (packet::SYN, FIRST)).await;
+    lab.waits(GIVES, 1).await;
+    lab.android.answers(2, TAKES);
+    lab.sends(PORT, at, (packet::SYN, NEXT)).await;
+    lab.waits(TAKES, 2).await;
+    lab.android.protects(1);
+    let mut orphan = accepted(&listener).await?;
+    assert!(is_reset(&mut orphan).await);
+    assert_eq!(counted(&lab), (40, vec![(Some(GIVES), 0, 40)]));
+    let at_the_tunnel = lock(&lab.state.shared.wire).len();
+    assert_eq!(at_the_tunnel, 0, "the orphan's packets have no place there");
+    let logged: Vec<_> = lock(&lab.state.shared.pending_log)
+        .iter()
+        .map(|record| match record {
+            Record::Segment { bytes, .. } => *bytes,
+            Record::Lookups { .. } => [1; 4],
+        })
+        .collect();
+    assert_eq!(logged, [[0; 4]], "nor any byte in its record");
+    lab.android.protects(2);
+    let _own = accepted(&listener).await?;
+    assert_eq!(lab.written(1).await, [(packet::SYN, NEXT)]);
+    let each = vec![(Some(GIVES), 0, 40), (Some(TAKES), 0, 40)];
+    assert_eq!(counted(&lab), (80, each));
+
+    for (routed, whose) in [
+        (false, vec![(None, 0, 40), (Some(TAKES), 0, 40)]),
+        (true, vec![(Some(TAKES), 0, 40)]),
+    ] {
+        let lab = Lab::new(Nat::default(), routed)?;
+        let (listener, at) = server().await?;
+        for (n, first) in [(1, FIRST), (2, NEXT)] {
+            lab.sends(PORT, at, (packet::SYN, first)).await;
+            lab.until("the question", |lab| lab.android.asked() == n)
+                .await;
+        }
+        lab.android.protects(2);
+        lab.android.names(PORT, TAKES);
+        let _ends = accepted(&listener).await?;
+        assert_eq!(lab.written(1).await, [(packet::SYN, NEXT)]);
+        lab.until("both are done", |lab| lab.flows().len() == whose.len())
+            .await;
+        let placed = 40 * whose.len() as u64;
+        assert_eq!(counted(&lab), (placed, whose), "routed: {routed}");
+    }
+    Ok(())
+}
+
+/// BH4: a SYN of another socket's that Android says is the same app's goes on in the connection, and is counted with it; one
+/// of another app's is that app's, with what it is answered, though it was sent on the other's ends.
+#[tokio::test(flavor = "current_thread")]
+async fn a_syn_on_an_open_connection_is_counted_for_the_app_that_sent_it() -> io::Result<()> {
+    let lab = Lab::new(Nat::default(), false)?;
+    let (listener, at) = server().await?;
+    lab.android.protects(9);
+    lab.android.names(PORT, GIVES);
+    lab.sends(PORT, at, (packet::SYN, FIRST)).await;
+    let _first = accepted(&listener).await?;
+    assert_eq!(lab.written(1).await, [(packet::SYN, FIRST)]);
+    lab.sends(PORT, at, (packet::SYN, NEXT)).await;
+    assert_eq!(lab.written(1).await, [(packet::SYN, NEXT)]);
+    assert_eq!(counted(&lab), (80, vec![(Some(GIVES), 0, 80)]));
+    // The port is another app's now, and its server refuses.
+    lab.android.names(PORT, TAKES);
+    drop(listener);
+    lab.sends(PORT, at, (packet::SYN, NEXT + 1)).await;
+    let refused = packet::RST | packet::ACK;
+    assert_eq!(lab.written(1).await, [(refused, 0)]);
+    let each = vec![(Some(GIVES), 0, 80), (Some(TAKES), 40, 40)];
+    assert_eq!(counted(&lab), (120, each));
+    Ok(())
+}

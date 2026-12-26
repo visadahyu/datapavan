@@ -345,6 +345,17 @@ lab_gates() {
         "$ROOT"/build/gaps-observer/gaps-observer.apk "$ROOT"/build/gaps-observer-peer/gaps-observer-peer.apk
     echo "== Lab: the release check's lab strings cover every lab app"
     python3 -I "$ROOT/scripts/check-lab-classes.py" --self-test --lab "$ROOT/lab"
+    # BH4's spike of Android's count against the tunnel (docs/spikes/2026-12-bh4-byte-count.md): its fixture asks for nothing
+    # beyond its list (its build refuses more); the check of a run, on made-up runs, each expectation broken once; the lab's
+    # server, on this computer's loopback; the run script on made-up devices, a minute.
+    echo "== Lab: BH4's byte fixture builds with the SDK's tools alone, and the spike's tools pass their self-tests"
+    "$ROOT/lab/byte-count/fixture/build.sh" >/dev/null
+    python3 -I "$ROOT/scripts/check-lab-offload.py" "$ROOT"/build/byte-fixture/*.apk
+    python3 -I "$ROOT/lab/byte-count/check.py" --self-test
+    python3 -I "$ROOT/lab/byte-count/product.py" --self-test
+    python3 -I "$ROOT/lab/byte-count/server.py" --self-test
+    "$ROOT/lab/byte-count/test-run.sh"
+    bash -n "$ROOT/lab/byte-count/build.sh"
     # What leaves outside the tunnel while it is replaced or gone (lab/handover, ADR 0044; handover.yml runs it): its fixture
     # asks for nothing beyond its list (its build refuses more); the check of a run, on made-up runs, each expectation
     # broken once; the lab's server, on this computer's loopback; the run script on a made-up device, a minute.

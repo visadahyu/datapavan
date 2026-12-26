@@ -218,5 +218,10 @@ class UsageReader(private val context: Context) {
         @Volatile
         var lastQuery: Long? = null
             private set
+
+        /** Datapavan asked Android at [at] in its other process ([NetworkPartCounts]). */
+        fun alsoAsked(at: Long) {
+            lastQuery = maxOf(at, lastQuery ?: at)
+        }
     }
 }

@@ -34,6 +34,7 @@
 //!   moment after a quarter hour falls in the quarter hour before.
 
 use super::activity::{Force, Mark, NO_SECOND, Of, Piece};
+use super::counted::{AppCount, Kind};
 use super::{Counters, DnsUse, Ech, Flow, LOG_DELAY, NamedBy, Outcome, Shared, Via, lock};
 use crate::log;
 use crate::packet;
@@ -55,6 +56,9 @@ use tokio::sync::watch;
 /// date changed at 02:31 or 03:01 UTC). The network part's Kotlin side checks it of the zones it knows, by their rules
 /// ahead (`LogDaysTest`; review 1 of W5's first part, names, finding 5).
 pub(super) const SEGMENT_MS: u64 = 15 * 60 * 1000;
+
+/// The headers of a lookup's packet, IPv6's and UDP's, the most of the two IP versions.
+const LOOKUP_HEADERS: usize = 48;
 
 /// Where an open segment ends, and where the next begins ([`cut`]).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -122,6 +126,10 @@ pub(crate) struct FlowBytes {
     ended: AtomicBool,
     /// The flow's app, whose share of what waits its marks count in (`activity`).
     uid: Option<u32>,
+    /// What the tunnel carried for that app, which all its flows share, and what the flow's packets are for it
+    /// (`counted`).
+    counted: Arc<AppCount>,
+    packets: Kind,
     /// The flow's id, for the lab's burst trace ([`super::labtrace`]).
     #[cfg(feature = "lab-trace")]
     id: u64,
@@ -142,11 +150,60 @@ impl Default for FlowBytes {
             marks: Mutex::default(),
             ended: AtomicBool::new(false),
             uid: None,
+            counted: Arc::default(),
+            packets: Kind::default(),
             #[cfg(feature = "lab-trace")]
             id: 0,
             #[cfg(feature = "lab-trace")]
             kind: super::packettrace::Kind::default(),
         }
+    }
+}
+
+/// The packets of one TCP connection at the tunnel: for its app's count (`counted`), and for its flow's bytes, where the log keeps the
+/// flow. It keeps none to the network part's own DNS address, nor of a connection that did not open.
+#[derive(Clone, Debug)]
+pub(super) struct Segments {
+    counted: Arc<AppCount>,
+    packets: Kind,
+    pub(super) bytes: Option<Arc<FlowBytes>>,
+}
+
+impl Segments {
+    pub(super) fn new(
+        log: &Shared,
+        (uid, v6): (Option<u32>, bool),
+        bytes: Option<Arc<FlowBytes>>,
+    ) -> Self {
+        Self {
+            counted: log.counted.of(uid),
+            packets: Kind { v6, tcp: true },
+            bytes,
+        }
+    }
+
+    /// Counts a packet the app sent into the tunnel, `wire` IP bytes with `payload` in them: the app's bytes are counted as the
+    /// relay reads them ([`FlowBytes::up`]).
+    pub(super) fn up(&self, log: &Shared, payload: usize, wire: usize) {
+        log.counted
+            .sent(&self.counted, self.packets, (payload, wire));
+        if let Some(bytes) = &self.bytes {
+            bytes.count_up(log, 0, wire);
+        }
+    }
+
+    /// Counts a packet for the app that the engine's own listener sent into the tunnel, as [`Segments::up`] counts one of the app's.
+    pub(super) fn down(&self, log: &Shared, payload: usize, wire: usize) {
+        log.counted.by_listener(self.packets, (payload, wire));
+        self.answered(wire);
+        if let Some(bytes) = &self.bytes {
+            bytes.count_down(log, 0, wire);
+        }
+    }
+
+    /// Counts a packet of `wire` bytes that the engine itself wrote for the app, and the log keeps none of.
+    pub(super) fn answered(&self, wire: usize) {
+        self.counted.received(wire);
     }
 }
 
@@ -156,6 +213,13 @@ impl FlowBytes {
     /// segment at any quarter hour passed since: the bytes fall in the quarter hour they were counted in,
     /// and in the second, whose mark comes before them.
     pub(super) fn up(&self, log: &Shared, app: usize, wire: usize) {
+        if wire > 0 {
+            log.counted.sent(&self.counted, self.packets, (app, wire));
+        }
+        self.count_up(log, app, wire);
+    }
+
+    fn count_up(&self, log: &Shared, app: usize, wire: usize) {
         #[cfg(feature = "lab-trace")]
         super::labtrace::count(&*log.clock, self.id, self.uid, false, app);
         let now = log.log_now();
@@ -168,6 +232,13 @@ impl FlowBytes {
 
     /// Counts what the app received, as [`FlowBytes::up`] counts what it sent.
     pub(super) fn down(&self, log: &Shared, app: usize, wire: usize) {
+        if wire > 0 {
+            self.counted.received(wire);
+        }
+        self.count_down(log, app, wire);
+    }
+
+    fn count_down(&self, log: &Shared, app: usize, wire: usize) {
         #[cfg(feature = "lab-trace")]
         super::labtrace::count(&*log.clock, self.id, self.uid, true, app);
         let now = log.log_now();
@@ -528,6 +599,11 @@ impl Shared {
         }
         let bytes = Arc::new(FlowBytes {
             uid: flow.uid,
+            counted: self.counted.of(flow.uid),
+            packets: Kind {
+                v6: flow.app.is_ipv6(),
+                tcp: flow.protocol == packet::TCP,
+            },
             #[cfg(feature = "lab-trace")]
             id: flow.id,
             #[cfg(feature = "lab-trace")]
@@ -556,6 +632,14 @@ impl Shared {
 
     /// Counts a lookup an app sent to the network part's own DNS address, `packet` bytes on the tunnel.
     pub(super) fn lookup(&self, uid: Option<u32>, packet: usize) {
+        // IPv6's, whose bounds are the wider ones: which of the two a lookup came by is not known here.
+        let lookup = Kind {
+            v6: true,
+            tcp: false,
+        };
+        let payload = packet.saturating_sub(LOOKUP_HEADERS);
+        self.counted
+            .sent(&self.counted.of(uid), lookup, (payload, packet));
         self.count_lookups(uid, [1, packet as u64, 0]);
         self.log_ready.notify_one();
     }
@@ -563,6 +647,7 @@ impl Shared {
     /// Counts an answer to an app's lookup, `packet` bytes on the tunnel. An answer whose lookup was
     /// counted in a quarter hour already cut is counted in its own, with no lookup.
     pub(super) fn lookup_answered(&self, uid: Option<u32>, packet: usize) {
+        self.counted.of(uid).received(packet);
         if self.count_lookups(uid, [0, 0, packet as u64]) {
             self.log_ready.notify_one();
         }

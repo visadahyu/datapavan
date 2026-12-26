@@ -1,0 +1,14 @@
+# BH4's system images (lab/byte-count, .github/workflows/bytes-spike.yml): the google_apis x86_64 image of each Android version,
+# 10 to 16 (17's image does not hold up on GitHub's runners). The spike's rule can be asked on 12 and later alone, since before it no
+# app is told what a VPN's interface dropped; what "Now" says (product.sh) on all. Pinned as scripts/emulator-images.tsv pins CI's, by its revision, its archive's SHA-1 and size, and the
+# device's ro.build.fingerprint; scripts/emulator-image.sh reads this table where EMULATOR_IMAGES names it. The rows are those of
+# BH2's and BH3's spikes (lab/sensor-log/emulator-images.tsv, where each row's source is told; 13's was read from the image in
+# BH3's first run, 50950026321).
+# android	api	package	revision	archive	sha1	bytes	fingerprint
+10	29	android-29	13	x86_64-29_r13.zip	50c2953ab13f312ed797a961577ee74a911d087d	1314706136	google/sdk_gphone_x86_64/generic_x86_64:10/QSR1.211112.011/13135432:userdebug/dev-keys
+11	30	android-30	16	x86_64-30_r16.zip	6ae21030eaadc041078444d3798e4b399f3e787d	1438186618	google/sdk_gphone_x86_64/generic_x86_64_arm64:11/RSR1.240422.006/12134477:userdebug/dev-keys
+12	31	android-31	14	x86_64-31_r14.zip	9aedd3e85cad7a479146f6858f4a94840c2a3f29	1470822277	google/sdk_gphone64_x86_64/emulator64_x86_64_arm64:12/SE1A.220826.008/10564458:userdebug/dev-keys
+13	33	android-33	17	x86_64-33_r17.zip	2b96f5bd5c79bfe1cc645e70b3e630b5755d9711	1707857511	google/sdk_gphone64_x86_64/emu64x:13/TE1A.240213.009/12342917:userdebug/dev-keys
+14	34	android-34	14	x86_64-34_r14.zip	e0f6c9a0691aa27bd597d0deb1bcfdc943ac8ca7	1563721130	google/sdk_gphone64_x86_64/emu64xa:14/UE1A.230829.050/12077443:userdebug/dev-keys
+15	35	android-35	9	x86_64-35_r09.zip	0103e6dab21290c4b9d16550a3ce99476f884eef	1738815903	google/sdk_gphone64_x86_64/emu64xa:15/AE3A.240806.043/12960925:userdebug/dev-keys
+16	36	android-36	7	x86_64-36_r07.zip	c6bf44bdcd885bb902b4ba752d111a073ad7a817	1895447397	google/sdk_gphone64_x86_64/emu64xa:16/BE2A.250530.026.F3/13894323:userdebug/dev-keys

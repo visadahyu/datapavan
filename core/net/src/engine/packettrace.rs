@@ -1353,7 +1353,8 @@ pub(super) mod tests {
         through(syn).await?;
         let (fake, listener) = written().await?;
         assert_eq!(listener, SocketAddr::from((at.tun4, 4_000)));
-        let Some(bytes) = lock(&state.shared.wire).get(&fake.port()).cloned() else {
+        let segments = lock(&state.shared.wire).get(&fake.port()).cloned();
+        let Some(bytes) = segments.and_then(|segments| segments.bytes) else {
             return Err(io::Error::other("no flow at the tunnel"));
         };
 

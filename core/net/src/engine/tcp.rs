@@ -5,10 +5,11 @@ use super::beneath::{self, Tried};
 use super::blocks::{Gate, Step};
 use super::budget::Place;
 use super::chain::{Route, connect_through};
-use super::logbook::FlowBytes;
+use super::logbook::{FlowBytes, Segments};
 use super::naming::Begun;
 use super::proxied::{Handshake, Sniff};
 use super::resolver::{TcpLookups, connect_lookups};
+use super::tunnels::tcp_payload;
 use super::unnamed::LookupRoute;
 use super::upstream::{connect_tcp, local_refused, owner};
 use super::{Counters, Ech, Flow, Loop, NamedBy, Opened, Outcome, Shared, is_unreachable, lock};
@@ -187,11 +188,12 @@ impl Loop {
         let lookup = lock(&self.nat).lookup(parsed.source, parsed.destination, first, now);
         match lookup {
             Lookup::Open { port, to, relayed } if relayed || to == listener => {
-                let bytes = lock(&self.shared.wire).get(&port).cloned();
-                if let Some(bytes) = bytes {
+                let segments = lock(&self.shared.wire).get(&port).cloned();
+                if let Some(segments) = segments {
                     #[cfg(feature = "lab-trace")]
                     let _segment = super::packettrace::Segment::of(packet, parsed);
-                    bytes.up(&self.shared, 0, packet.len());
+                    let payload = tcp_payload(packet, parsed);
+                    segments.up(&self.shared, payload, packet.len());
                 }
                 // The kernel's own answer to the listener's SYN-ACK: the app closed its socket before its server
                 // answered, and no packet said so then. Read before the rewriting, and passed on, so that the
@@ -310,11 +312,12 @@ impl Loop {
         // connection from the sweep: one dropped above leaves it to be forgotten.
         if packet::set_ends(packet, parsed, entry.destination, entry.app).is_some() {
             lock(&self.nat).seen(port, now);
-            let bytes = lock(&self.shared.wire).get(&port).cloned();
-            if let Some(bytes) = bytes {
+            let segments = lock(&self.shared.wire).get(&port).cloned();
+            if let Some(segments) = segments {
                 #[cfg(feature = "lab-trace")]
                 let _segment = super::packettrace::Segment::of(packet, parsed);
-                bytes.down(&self.shared, 0, packet.len());
+                let payload = tcp_payload(packet, parsed);
+                segments.down(&self.shared, payload, packet.len());
             }
             if reset && !entry.relayed {
                 self.tcp_parts().reset_before_the_relay(port, now, None);
@@ -347,6 +350,8 @@ impl Loop {
             None
         };
         if let Some(reset) = reset {
+            // For no flow of the app's, though Android counts it for the app.
+            self.shared.counted.answered_nobody(reset.len());
             self.send(&reset).await;
         }
     }
@@ -471,6 +476,13 @@ async fn judge(mut held: Held, waiting: Waiting, parts: Parts) {
     let listener = parts.shared.listener(app.is_ipv4()).now();
     let relayed = match judged {
         Judged::Same { to, .. } if to == listener => {
+            let segments = lock(&parts.shared.wire).get(&port).cloned();
+            if let Some(segments) = segments {
+                #[cfg(feature = "lab-trace")]
+                let _segment = super::packettrace::Segment::of(&held.packet, &held.parsed);
+                let payload = tcp_payload(&held.packet, &held.parsed);
+                segments.up(&parts.shared, payload, held.packet.len());
+            }
             let (tun, fake) = parts.shared.ends(app.is_ipv4());
             if packet::set_ends(
                 &mut held.packet,
@@ -652,7 +664,17 @@ async fn open(mut held: Held, _waiting: Waiting, parts: Parts) {
     if sniffs {
         shared.proxies_opened(&opened, dns_name.as_deref());
     }
-    if !lock(&nat).holds(held.ticket) {
+    // Its SYN was read from the tunnel whatever comes of it, and Android's kernel counted it for the app. The log has none of an
+    // orphan's packets, whose ends are another socket's now.
+    let orphan = !lock(&nat).holds(held.ticket);
+    let segments = Segments::new(&shared, (uid, app.is_ipv6()), bytes.filter(|_| !orphan));
+    {
+        #[cfg(feature = "lab-trace")]
+        let _segment = super::packettrace::Segment::of(&held.packet, &held.parsed);
+        let payload = tcp_payload(&held.packet, &held.parsed);
+        segments.up(&shared, payload, held.packet.len());
+    }
+    if orphan {
         if let Ok(stream) = upstream {
             let _ = stream.set_zero_linger();
             drop(stream);
@@ -660,6 +682,12 @@ async fn open(mut held: Held, _waiting: Waiting, parts: Parts) {
         }
         return;
     }
+    let refusal = |held: &Held| {
+        let sequence = packet::tcp_sequence(&held.packet, &held.parsed);
+        let reset = packet::tcp_reset(destination, app, 0, Some(sequence.wrapping_add(1)))?;
+        segments.answered(reset.len());
+        Some(reset)
+    };
     let owned = Owned {
         uid,
         way: if via.is_some() {
@@ -677,13 +705,12 @@ async fn open(mut held: Held, _waiting: Waiting, parts: Parts) {
             drop(stream);
             lock(&nat).release(held.ticket);
             listening.want();
-            let sequence = packet::tcp_sequence(&held.packet, &held.parsed);
-            packet::tcp_reset(destination, app, 0, Some(sequence.wrapping_add(1)))
+            refusal(&held)
         }
         Ok(stream) => rewritten(
             &mut held,
             stream,
-            (opened, bytes),
+            (opened, segments.clone()),
             (listener, owned),
             (&shared, &nat, &pending),
         ),
@@ -691,8 +718,7 @@ async fn open(mut held: Held, _waiting: Waiting, parts: Parts) {
             // The SYN never reached Android's stack, so no old connection can linger on the port.
             lock(&nat).release(held.ticket);
             if matches!(outcome, Outcome::Refused | Outcome::Blocked) {
-                let sequence = packet::tcp_sequence(&held.packet, &held.parsed);
-                packet::tcp_reset(destination, app, 0, Some(sequence.wrapping_add(1)))
+                refusal(&held)
             } else {
                 packet::unreachable(&held.packet, &held.parsed, Unreachable::Host)
             }
@@ -710,17 +736,13 @@ async fn open(mut held: Held, _waiting: Waiting, parts: Parts) {
 fn rewritten(
     held: &mut Held,
     stream: TcpStream,
-    (opened, bytes): (Opened, Option<Arc<FlowBytes>>),
+    (opened, segments): (Opened, Segments),
     (listener, owned): (Listener, Owned),
     (shared, nat, pending): (&Shared, &Mutex<Nat>, &Pending),
 ) -> Option<Vec<u8>> {
     let port = held.ticket.port;
-    if let Some(bytes) = &bytes {
-        #[cfg(feature = "lab-trace")]
-        let _segment = super::packettrace::Segment::of(&held.packet, &held.parsed);
-        bytes.up(shared, 0, held.packet.len());
-        lock(&shared.wire).insert(port, Arc::clone(bytes));
-    }
+    let bytes = segments.bytes.clone();
+    lock(&shared.wire).insert(port, segments);
     lock(pending).insert(
         port,
         Upstream {
