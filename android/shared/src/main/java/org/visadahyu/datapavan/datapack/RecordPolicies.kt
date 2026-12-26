@@ -30,6 +30,8 @@ class RecordPolicy(val name: String, val text: ByteArray, val until: LocalDate?)
 object RecordPolicies {
     const val DATASET = "transparency"
     const val TABLE = "$DATASET/policies.tsv"
+
+    /** The most that are held in all, as many as the engine takes in one question; the APK's own are never the ones left out. */
     private const val MAX_POLICIES = 16
     private val NAME = Regex("[a-z0-9][a-z0-9-]{0,63}")
 
@@ -44,7 +46,7 @@ object RecordPolicies {
         val theirs = installed?.let(::read).orEmpty().associateBy { it.name }
         val kept = ours.map { policy -> RecordPolicy(policy.name, policy.text, earlier(policy.until, theirs[policy.name]?.until)) }
         val names = ours.map { it.name }.toSet()
-        return theirs.values.filter { it.name !in names } + kept
+        return theirs.values.filter { it.name !in names }.take(MAX_POLICIES - kept.size) + kept
     }
 
     /** The policies of one pack, the last row first. A row whose file is missing or another one holds nothing. */

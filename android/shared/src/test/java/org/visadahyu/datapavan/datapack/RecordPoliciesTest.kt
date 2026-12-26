@@ -61,6 +61,16 @@ class RecordPoliciesTest {
         assertEquals(listOf(second, first), held(ours, pack()))
     }
 
+    /** The engine answers no question about more than 16: a pack that brings many could else keep every proof from passing. */
+    @Test
+    fun `a pack that brings many leaves the APK's own in place`() {
+        val many = (1..16).map { Triple("pack-$it", "log $it", "-") }
+        val both = held(ours, pack(*many.toTypedArray()))
+        assertEquals(16, both.size)
+        assertEquals(listOf(second, first), both.takeLast(2))
+        assertEquals(many.reversed().take(14), both.take(14))
+    }
+
     @Test
     fun `a row that does not fit its file, or whose end cannot be read, holds nothing`() {
         val rows = listOf(

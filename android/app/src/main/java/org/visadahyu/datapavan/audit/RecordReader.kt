@@ -42,10 +42,9 @@ internal class RecordReader(context: Context, private val signatures: Map<String
         return Parsers(context, PROCESS).use { reader ->
             val checks = List(asked.size) { mutableListOf<ProofCheck>() }
             for (kept in proofs.all()) {
-                val held = answer(reader, kept.text, asked)
-                val found = when (held) {
-                    is ProofAnswer.One -> listOfNotNull(held.file?.let { it to held.check })
-                    is ProofAnswer.Listed -> held.checks.mapIndexed { index, check -> index to check }
+                val found = when (val said = answer(reader, kept.text, asked)) {
+                    is ProofAnswer.One -> listOfNotNull(said.file?.let { it to said.check })
+                    is ProofAnswer.Listed -> said.checks.mapIndexed { index, check -> index to check }
                     null -> continue
                 }
                 val seen = found.map { (index, check) -> index to held(check, asked[index].sha256, keys) }.filter { it.second is ProofCheck.Seen }
