@@ -189,9 +189,10 @@ beneath_settled() {
 
 # Android looks the provider's name up through the tunnel once the VPN is up, so by the pairs alone with the switch on. With the relay
 # blocked there no app has a name: the section says so in the provider's words, the notification comes, and the button gives names back.
-# Not at the tap: Android asks for the provider's name again only when its own wait is over, which begins at a second and doubles with
-# each failure (NetworkMonitor's EvaluatingPrivateDnsState, up to ten minutes). So from the tap it can take about as long again as names
-# had been away; how long it took here is said. Then the pause's end: Android keeps an address that it has, and apps have names by it
+# Android by itself asks for the provider's name again only when its own wait is over, which begins at a second and doubles with each
+# failure (NetworkMonitor's EvaluatingPrivateDnsState, up to ten minutes), so that from the tap it took about as long again as names had
+# been away. Since 2026-12-26 Datapavan tells it at the tap to look at once; how long it took is said, and is not held to a bound yet:
+# the one below is of Android's own wait. Then the pause's end: Android keeps an address that it has, and apps have names by it
 # until Android asks for the provider's name anew. It does on each new network of the VPN's, which another list of the apps left out
 # brings (ADR 0044), the engine going on with what it holds; from then on no app has a name again.
 only_odoh_under_a_provider() {

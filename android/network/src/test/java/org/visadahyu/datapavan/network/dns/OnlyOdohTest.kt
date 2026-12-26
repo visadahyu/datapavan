@@ -242,8 +242,12 @@ class OnlyOdohTest {
         service.has("fun dnsChanged() { main.post(::showDnsNotice)")
         // Once names have a way again under a provider, Android looks up the provider's name at once, not after its own long wait.
         service.has("private fun showDnsNotice()", "if (!active) return", "namesOut(dns.OnlyOdoh.out(status))", "OnlyOdoh.says(")
+        service.has("val back = namesWereOut && !out namesWereOut = out if (back) providerAgain()")
+        // Nor on another network, or once this one is validated: none of them ends Android's wait for the tunnel. Never without one.
+        service.has("Engine.nativeNetworkChanged(dns, another)", "if (another) providerAgain()", "override fun onLost(")
+        service.has("val since = validated && toldDnsNetwork?.validated == false tellDnsNetwork(", "if (since) providerAgain()")
         service.has(
-            "val back = namesWereOut && !out namesWereOut = out", "if (!back || dnsState.value !is PrivateDns.Strict || !insideOwnTunnel()) return",
+            "private fun providerAgain() { if (current == null || dnsState.value !is PrivateDns.Strict || !insideOwnTunnel()) return",
             "connectivity.reportNetworkConnectivity(it, true)",
         )
         val notice = service.substring(service.indexOf("private fun showDnsNotice()"))

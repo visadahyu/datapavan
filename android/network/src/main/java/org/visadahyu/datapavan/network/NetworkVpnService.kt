@@ -340,11 +340,11 @@ class NetworkVpnService : VpnService() {
             // and a network can make Android say it is behind a captive portal. Behind one, a reset holds a way only as
             // long as a refusal; once Android validates the network after a portal, or first, the holds made before go
             // (W8, part 1, point 6; the measurement and the review of 2026-12-11).
-            tellDnsNetwork(
-                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL),
-                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
-                null,
-            )
+            val validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+            val since = validated && toldDnsNetwork?.validated == false
+            tellDnsNetwork(capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_CAPTIVE_PORTAL), validated, null)
+            // As once the user signed in to a captive portal.
+            if (since) providerAgain()
         }
 
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
@@ -365,9 +365,11 @@ class NetworkVpnService : VpnService() {
             recomputeResolverProxy()
             if (network == told && dns == toldDns) return
             main.post { chainHeld() }
-            Engine.nativeNetworkChanged(dns, network != told)
+            val another = network != told
+            Engine.nativeNetworkChanged(dns, another)
             told = network
             toldDns = dns
+            if (another) providerAgain()
         }
 
         override fun onLost(network: Network) {
@@ -3047,16 +3049,23 @@ class NetworkVpnService : VpnService() {
     /** Whether no name had a way when the names' state was last looked at ([org.visadahyu.datapavan.network.dns.OnlyOdoh.out]). */
     private var namesWereOut = false
 
-    /**
-     * Under Private DNS set to a provider Android looks up the provider's own name through the tunnel, and where that has no answer it
-     * asks again after a wait that doubles up to ten minutes; until then no app has a name. So once names have a way again, by the
-     * user's pause or because Oblivious DoH answers, Android is told that the tunnel works: where it holds that it does not, it then
-     * looks at once (`ConnectivityManager.reportNetworkConnectivity`, a forced evaluation in its `NetworkMonitor`). Main thread only.
-     */
+    /** Names had no way and have one again, by the user's pause or because one was answered: [providerAgain]. Main thread only. */
     private fun namesOut(out: Boolean) {
         val back = namesWereOut && !out
         namesWereOut = out
-        if (!back || dnsState.value !is PrivateDns.Strict || !insideOwnTunnel()) return
+        if (back) providerAgain()
+    }
+
+    /**
+     * Under Private DNS set to a provider Android looks up the provider's own name through the tunnel, and where that has no answer it
+     * asks again after a wait that doubles up to ten minutes; until then no app has a name. No change of the network beneath ends that
+     * wait for the tunnel of an app (AOSP's `NetworkMonitor`). So where names may have an answer from now on, which they had not before,
+     * Android is told that the tunnel works: where it holds that it does not, it looks at once, its wait beginning at a second again
+     * (`ConnectivityManager.reportNetworkConnectivity`); where it holds that it does, it does nothing. Nothing is told without a
+     * network beneath, where no name has an answer.
+     */
+    private fun providerAgain() {
+        if (current == null || dnsState.value !is PrivateDns.Strict || !insideOwnTunnel()) return
         connectivity.activeNetwork?.let { connectivity.reportNetworkConnectivity(it, true) }
     }
 
