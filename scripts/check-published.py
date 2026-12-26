@@ -99,6 +99,17 @@ def read_rows(text):
     for name in set(out):
         if out.count(name) > 1:
             raise Bad(f"{name} is published twice: the first one's row says what became of it")
+    # A phone warns about a version that lies between the oldest and the newest of its list and is not on it (ADR 0062). So an
+    # edition's versions only go up: a lower one published after a higher would be warned about wherever the list is older
+    # than it, and the higher one everywhere, once its own two years on the list are over.
+    newest = {}
+    for row in rows:
+        apk = APK.fullmatch(row.name)
+        if apk and row.is_out:
+            version = tuple(map(int, apk[2].split(".")))
+            if version < newest.get(apk[1], version):
+                raise Bad(f"{row.name} comes after a higher version: phones would warn about it")
+            newest[apk[1]] = version
     return rows
 
 
@@ -350,6 +361,14 @@ def self_test():
                 assert "twice" in str(bad), bad
                 continue
             sys.exit("check-published.py --self-test: a file or a hash twice passes")
+        # A version published after a higher one, of one edition; the other edition's own go by themselves.
+        higher = lambda edition, digest: table.replace(f"datapavan-{edition}-0.3.0.apk\t{digest}\t0.3.0", f"datapavan-{edition}-0.10.0.apk\t{digest}\t0.10.0")
+        read_rows(higher("advanced", other))
+        try:
+            read_rows(higher("basic", first))
+            sys.exit("check-published.py --self-test: a version after a higher one passes")
+        except Bad as bad:
+            assert "higher version" in str(bad), bad
         sums = "".join(f"{row.sha256}  {row.name}\n" for row in rows[:4]).encode().decode() + "0" * 64 + "  notes.txt.sig\n"
         lay_out()
         edit(TABLE, "\twithdrawn", "\tpublished")()
