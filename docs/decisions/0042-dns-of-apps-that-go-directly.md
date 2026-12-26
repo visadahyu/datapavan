@@ -541,6 +541,7 @@ looks up. Who asks whom, with the switch on:
 | An app through WireGuard, from Android 11 | its configuration's DNS server, in the tunnel | that provider: both, as the user chose |
 | A lookup of no app while the tool or a tunnel carries some app, or of no owner at all beside a tunnel | pairs, pairs through the tool for a time, then beside them the tool's path, which has the same pairs alone; never the tunnel, never in plain | relay or tool · target |
 | Any lookup on Android 10 once Android is no longer asked, with a tool (ADR 0066, decision 5) | through the tool, as a connection of the tool's apps; **the tool's own to the network's resolver**, since it is left out of the VPN | the tool and its server: both; the network: the tool's server. The screen says so in place of the switch's words |
+| The tool's own on Android 10 from some time before that, once the tool is left out of the VPN | the network's resolver, by Android | the network: the tool's server. The screen says so in place of the words on the tool's names |
 | The tool's own names; a configuration's server's | pairs; the tool's never through the tool | relay · target |
 | The name of a provider that Android's Private DNS is set to, which Android looks up through the tunnel | pairs, as an app's | relay · target |
 | A target's key | through the tool, else directly; no name in it | target · nobody. The accepted limit of point 5 stays: it could guess that names the relay brings moments later are the phone's, and the switch's own words say so |

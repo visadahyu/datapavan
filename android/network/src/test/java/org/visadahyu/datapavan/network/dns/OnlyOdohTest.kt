@@ -135,7 +135,7 @@ class OnlyOdohTest {
             it.startsWith("dns_only_odoh") || it.startsWith("dns_no_answer") || it.startsWith("dns_paused") || it.startsWith("unnamed_lookups_only") ||
                 it.startsWith("tunnel_state_name") || it in setOf("dns_odoh_detail_only", "dns_strict_part", "dns_own_server", "dns_notify_no_answer", "dns_names_channel")
         }
-        assertEquals("a string of the switch that no test reads", 30, ours.size)
+        assertEquals("a string of the switch that no test reads", 31, ours.size)
         val judging = listOf(
             "suspicious", "unusual", "abnormal", "excessive", "leak", "spying", "secretly", "malicious", "threat", "risk", "normal", "expected",
             "safe", "secure", "private", "anonymous", "dangerous", "always", "never",
@@ -179,6 +179,20 @@ class OnlyOdohTest {
         section.has("OnlyOdoh.Button.END -> { PauseUnderProfile()")
         section.has("private fun PauseUnderProfile() {", "if (profile) Text(stringResource(R.string.dns_only_odoh_pause_profile)")
         section.has("internal fun PauseOnlyOdoh(onPause: () -> Unit) {", "R.string.dns_only_odoh_pause_does", "PauseUnderProfile() }")
+    }
+
+    /**
+     * On Android 10 the tool leaves the VPN some time before the questions stop (ADR 0066, decision 5), and its server's name goes to
+     * the network's resolver from then on: the screen does not say meanwhile that the switch holds for it.
+     */
+    @Test
+    fun onceTheToolIsOutTheSwitchIsNotSaidToHoldForItsNames() {
+        assertTrue("does not hold for them" in said("dns_only_odoh_tool_out") && "go to the network" in said("dns_only_odoh_tool_out"))
+        code("ui/DnsSection.kt").has(
+            "around.stoppedTool -> add(R.string.owners_stopped_tool)", "around.toolOut -> add(R.string.dns_only_odoh_tool_out)",
+            "around.servers -> add(R.string.dns_only_odoh_servers)",
+        )
+        code("ui/NetworkScreen.kt").has("toolOut = owners?.toolOut == true")
     }
 
     private val main = File("src/main/java/org/visadahyu/datapavan/network")

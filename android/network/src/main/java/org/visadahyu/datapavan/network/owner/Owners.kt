@@ -62,8 +62,13 @@ internal object Owners {
         val toolPackage: String? = null,
     )
 
-    /** What the screens and the notification show: null where the phone loses nothing. */
-    data class View(val lines: List<OwnerStages.Line>, val stage: Stage, val leftMs: Long?, val warned: Boolean, val unseen: Boolean)
+    /**
+     * What the screens and the notification show: null where the phone loses nothing. [toolOut]: the user's tool is left out of the
+     * tunnel already, which it is from some time before the stop on ([OwnerStages.Bounds.turn]), its own lookups with it.
+     */
+    data class View(
+        val lines: List<OwnerStages.Line>, val stage: Stage, val leftMs: Long?, val warned: Boolean, val unseen: Boolean, val toolOut: Boolean = false,
+    )
 
     /** Where the count stands, as far as anything is done of it ([look]). */
     private data class Standing(val stage: Stage, val near: Boolean, val leaves: Int, val warned: Boolean, val unseen: Boolean)
@@ -224,6 +229,7 @@ internal object Owners {
     fun setUp(asked: Int, out: Int) {
         this.asked = asked
         toolOut = out
+        publish()
     }
 
     /** Whether another app on the phone can run a VPN, the user's tool among them. */
@@ -310,7 +316,7 @@ internal object Owners {
             val left = OwnerStages.leftMs(count(), perDay(), bounds, rules)
             val warned = warned()
             val sure = leak?.reading == OwnerLeak.Reading.LEAKS
-            View(OwnerStages.lines(sure, stage, warned, left, rules, unseen()), stage, left, warned, unseen())
+            View(OwnerStages.lines(sure, stage, warned, left, rules, unseen()), stage, left, warned, unseen(), toolOut != NOBODY)
         }
     }
 

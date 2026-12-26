@@ -108,6 +108,8 @@ internal data class DnsAround(
     val servers: Boolean = false,
     /** Android 10 is no longer asked whose a connection is, and every one goes through the tool (ADR 0066, decision 5). */
     val stoppedTool: Boolean = false,
+    /** The tool is left out of the VPN already, some time before that: its own names go to the network's resolver. */
+    val toolOut: Boolean = false,
     /** ADR 0047's profile, under which the switch leaves "Notify me" as it is. */
     val profile: Boolean = false,
 )
@@ -270,7 +272,8 @@ internal fun PauseOnlyOdoh(onPause: () -> Unit) {
 /**
  * The switch, under the choice Oblivious DoH alone, with what it does and what it costs: also for the names of the tool's and the
  * configurations' servers where one is in use ([DnsAround.servers]). Once Android 10 is no longer asked and every connection goes
- * through the tool, neither holds, and what the stop says stands in their place (ADR 0066).
+ * through the tool, neither holds, and what the stop says stands in their place (ADR 0066); some time before it the tool is left out
+ * of the VPN, and it does not hold for the tool's names from then on ([DnsAround.toolOut]).
  */
 @Composable
 private fun OnlyOdohRow(view: DnsView, around: DnsAround, actions: DnsActions) {
@@ -279,6 +282,7 @@ private fun OnlyOdohRow(view: DnsView, around: DnsAround, actions: DnsActions) {
         add(R.string.dns_only_odoh_does)
         when {
             around.stoppedTool -> add(R.string.owners_stopped_tool)
+            around.toolOut -> add(R.string.dns_only_odoh_tool_out)
             around.servers -> add(R.string.dns_only_odoh_servers)
         }
         if (!around.profile) add(R.string.dns_only_odoh_notifies)

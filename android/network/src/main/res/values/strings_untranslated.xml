@@ -13,6 +13,8 @@
     <string name="dns_only_odoh_does">Names that apps going directly look up then go by Oblivious DoH, or get no answer. One operator sees your address, another the names. The second also sees your address when Datapavan fetches its key, without a name, and could guess which names are yours. Where the relays are blocked and no tool of yours carries them, those apps cannot look up names, and most do not work.</string>
     <!-- Shown where a tool or a WireGuard configuration is in use. "Pause": dns_only_odoh_pause, below. -->
     <string name="dns_only_odoh_servers">This holds for the names of your tool\'s and your WireGuard servers too. Where the relays are blocked, a tool or a tunnel that knows its server only by name cannot connect until you pause this. You pause it again on each such network.</string>
+    <!-- In its place on an Android 10 that Datapavan is soon to ask no longer which app a connection belongs to (owners_then_tool). -->
+    <string name="dns_only_odoh_tool_out">Until this phone restarts, your tool is left out of Datapavan\'s VPN, and its own lookups go to the network. This does not hold for them.</string>
     <!-- "Notify me": the first words of dns_notify and dns_notify_no_answer. -->
     <string name="dns_only_odoh_notifies">It also turns on \"Notify me\" below. When you turn this off, Datapavan puts that back as it was.</string>
     <!-- The choice's own line while the switch is on, in place of dns_odoh_detail: nothing else is asked then. -->

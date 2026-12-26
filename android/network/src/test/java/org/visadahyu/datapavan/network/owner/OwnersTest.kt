@@ -150,6 +150,23 @@ class OwnersTest {
         assertEquals("past the reserve", 0, cost { assertEquals(NOBODY, owner(says = NOBODY)) })
     }
 
+    /** The screens know that the tool is out from its leaving on, which comes some time before the stop, and until the run's end. */
+    @Test
+    fun theScreensKnowThatTheToolIsOutBeforeTheStop() {
+        phone(count = 23_000, Rules(tool = true))
+        assertEquals(TOOL, Owners.leaves)
+        val out = { checkNotNull(Owners.view.value).toolOut }
+        assertFalse("not yet set up so", out())
+        Owners.setUp(asked = TOOL, out = TOOL)
+        assertTrue(out())
+        assertFalse("and nothing is stopped yet", OwnerStages.Line.STOPPED_TOOL in checkNotNull(Owners.view.value).lines)
+        Owners.setUp(asked = NOBODY, out = NOBODY)
+        assertFalse("in the tunnel again", out())
+        Owners.setUp(asked = TOOL, out = TOOL)
+        Owners.ended()
+        assertFalse(out())
+    }
+
     /**
      * A search for the tool is let ask within the reserve (the review's major 5): under ADR 0047's profile a process that starts
      * again after the stop remembers no tool, and its port is no port to watch.

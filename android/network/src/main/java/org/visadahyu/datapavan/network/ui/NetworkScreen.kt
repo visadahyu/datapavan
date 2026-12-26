@@ -206,7 +206,10 @@ internal fun NetworkScreen(
             if (!settingsClosed) {
                 DnsSection(
                     dns, privateDns, dnsActions,
-                    DnsAround(servers = chain.on || tunnels.configurations.isNotEmpty(), stoppedTool = stoppedTool, profile = profile),
+                    DnsAround(
+                        servers = chain.on || tunnels.configurations.isNotEmpty(), stoppedTool = stoppedTool,
+                        toolOut = owners?.toolOut == true, profile = profile,
+                    ),
                 )
                 BlockingSection(blocking, blockingActions)
             }
