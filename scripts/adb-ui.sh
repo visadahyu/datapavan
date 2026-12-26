@@ -761,10 +761,14 @@ window_hides_overlays() {
     grep -o -E 'pfl=[A-Z_ ]+' <<<"$attrs" | grep -w HIDE_NON_SYSTEM_OVERLAY_WINDOWS >/dev/null
 }
 
-# True when an element whose text starts with $1 is on screen.
+# True when an element whose text starts with $1 is on screen. The dump is read whole and then searched, here and below: a
+# grep -q at a pipe's end stops at the first find, and where adb had more to write then, pipefail made "found" a failure
+# (scripts/screen-has-test.sh). A text with a quotation mark in it stands between single quotes in Android 15's dumps.
 screen_has() {
+    local screen
     dump_screen || return 1
-    adb shell cat "$DUMP" 2>/dev/null | grep -q "text=\"$1"
+    screen=$(adb shell cat "$DUMP" 2>/dev/null) || return 1
+    grep -q "text=[\"']$1" <<<"$screen"
 }
 
 # Scrolls the list down by about half a screen. With $1 "dumped", from a caller whose last dump is of this screen: where
@@ -1030,8 +1034,10 @@ tap_dumped_id() {
 
 # True when the element whose resource-id is $1 is on screen and selected, as a navigation tab is.
 selected_id() {
+    local screen
     dump_screen || return 1
-    adb shell cat "$DUMP" 2>/dev/null | grep -o "resource-id=\"$1\"[^>]*" | grep -q 'selected="true"'
+    screen=$(adb shell cat "$DUMP" 2>/dev/null) || return 1
+    grep -q "resource-id=\"$1\"[^>]*selected=\"true\"" <<<"$screen"
 }
 
 # Opens a destination of the navigation bar: summary, apps, phone or network. The bar is missing
@@ -1457,8 +1463,10 @@ start_audit() {
 
 # True when an element whose resource-id is $1 is on screen; the navigation bar always is (ADR 0027).
 has_id() {
+    local screen
     dump_screen || return 1
-    adb shell cat "$DUMP" 2>/dev/null | grep -q "resource-id=\"$1\""
+    screen=$(adb shell cat "$DUMP" 2>/dev/null) || return 1
+    grep -q "resource-id=\"$1\"" <<<"$screen"
 }
 
 # True when the screen was read and holds no element whose resource-id is $1: the screen that had it
@@ -1681,7 +1689,9 @@ tap_now_idle() {
 
 # True when package $1 is installed.
 installed() {
-    adb shell pm path "$1" 2>/dev/null | grep -q '^package:'
+    local paths
+    paths=$(adb shell pm path "$1" 2>/dev/null) || return 1
+    grep -q '^package:' <<<"$paths"
 }
 
 # Taps the element whose text is exactly $1 on the current screen, without scrolling.

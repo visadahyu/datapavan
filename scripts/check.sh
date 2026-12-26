@@ -163,6 +163,8 @@ data_gates() {
     python3 -I "$ROOT/scripts/check-translations.py" || failed=1
     # The emulator checks read "Now" from the screen with now-screen.py, which must see a row's places.
     python3 -I "$ROOT/scripts/now-screen.py" --self-test || failed=1
+    # How long the emulator's Wi-Fi stood still while the proxies check made a request, on made-up answers.
+    python3 -I "$ROOT/scripts/proxy-measure/way.py" --self-test || failed=1
     # The speed budget's verdict for direct apps' names (ADR 0039), on made-up numbers: the measure itself needs the
     # public operators and runs before each release (docs/RELEASE.md).
     python3 -I "$ROOT/scripts/dns-latency.py" --self-test || failed=1
@@ -180,6 +182,12 @@ data_gates() {
     # The emulator checks ask in one way whether a tunnel is up (adb-ui.sh's vpn_is_up), where one look decides and the
     # failure says what it read (CI run 51326479041): with an adb made up for the test, and no script asking its own way.
     "$ROOT/scripts/vpn-up-test.sh" || failed=1
+    # The emulator checks read a screen whole before they search it (adb-ui.sh's screen_has, has_id, selected_id), with an adb
+    # that writes in two parts.
+    "$ROOT/scripts/screen-has-test.sh" || failed=1
+    # The proxies check makes a request again only where the emulator's Wi-Fi itself stood still while it ran, and never
+    # hides the engine's own failure (CI run 51799159416): with an adb and a fixture made up for the test.
+    "$ROOT/scripts/over-wifi-test.sh" || failed=1
     # The onboarding check taps the "Datapavan" tile once SystemUI shows it as its service drew it (CI run 51376831548), on
     # looks at the panel made up for the test.
     "$ROOT/scripts/tile-shown-test.sh" || failed=1
@@ -200,6 +208,9 @@ data_gates() {
     # workflow pinned by a full commit SHA.
     python3 -I "$ROOT/scripts/sbom.py" --self-test || failed=1
     python3 -I "$ROOT/scripts/compare-hashes.py" --self-test || failed=1
+    # What F-Droid's scanner refuses in the source, against each edition's recipe, before a tag and not on its day (v0.2.2).
+    python3 -I "$ROOT/scripts/fdroid-scan.py" --self-test || failed=1
+    python3 -I "$ROOT/scripts/fdroid-scan.py" || failed=1
     # The A56 battery windows' script reads dumps in the forms of Android 11 and 17 (docs/battery-windows.md): its parsing, on made-up dumps.
     "$ROOT/scripts/battery-window.sh" --self-test || failed=1
     # The network part's memory (W9 part 4): reading `dumpsys meminfo` in the forms of Android 11 (the A40's) and 15 and

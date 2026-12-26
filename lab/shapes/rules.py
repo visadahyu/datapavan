@@ -19,7 +19,7 @@ All arithmetic is in whole numbers, so that an engine that builds the same rule 
 """
 from dataclasses import asdict, dataclass, fields
 
-from counters import PAYLOAD
+from counters import PAYLOAD, derive
 
 DEVIATION = "deviation"  # the standard deviation over the mean stays below spread_pm
 MEDIAN = "median"  # at most off_s seconds of the window lie further than spread_pm of the median from it
@@ -73,6 +73,10 @@ class R1:
         if self.spread == DEVIATION:
             return below_deviation(n, total, sum(x * x for x in ups), self.spread_pm)
         return far_from_median(sorted(ups), self.spread_pm) <= self.off_s
+
+    def said(self, events):
+        """The rule's statements in a trace's events, by app and time: what a rule must have to be scored (scoring.py)."""
+        return [s for run in derive(events, self.small_max, self.counting) for s in statements(run, self)]
 
 
 def below_deviation(n, total, squares, bound_pm):

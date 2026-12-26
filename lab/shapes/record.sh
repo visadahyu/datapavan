@@ -6,23 +6,40 @@
 #
 #   lab/build-advanced.sh --lab-trace                    first: Advanced's debug build with the lab's traces, some minutes
 #   lab/shapes/record.sh API [SECONDS [CLASS...]]        by default 300 seconds of every class
+#   lab/shapes/record.sh --finish FOLDER                 a run that broke off (a crash, a loss of power): what it left running is ended, and what it
+#                                                        played is labelled, compared and told as at any run's end
 #
 # VIA=direct (the default) | wireguard | chain: where the sender's traffic goes: straight on; through Datapavan's own WireGuard tunnel to
 #   the lab's peer in Docker (image datapavan-wglab-peer, built already, never fetched); or through a tool on the phone, the lab's own test tool.
 # LINK=uplink-800 | uplink-500 | stall | loss-10 | loss-30: a worse link, link.py's levels (`link.py levels`), proposed and not registered;
 #   by default then the classes the level is for, and no others.
-# POOL=trial (the default) | training: what the sessions are for. Held-out ones are not recorded before the registration, so not by this script yet.
-# SESSIONS=1 a class, from SEED=1 on.
+# OVER=tcp | tls: the datagrams moved to a connection. SCREEN=off: the screen turned off before each session begins (not tried on Android yet).
+# POOL=trial (the default) | training | heldout: what the sessions are for. The last two are recorded from a set's list alone (sets.py), by night.py, which
+#   gives ROWS, the rows of this run, and the set's own copy of the tools and builds; held-out ones not before their REGISTRATION either. So no session
+#   of theirs is played twice for want of another SEED, and none is missing unsaid.
+#   study: the situations of the microphone's study (situations.py) in place of classes, by their sessions' names: `POOL=study record.sh 34 1 c01-a34-1`; study.sh
+#   says what is done otherwise.
+# SESSIONS=1 a class, from SEED=1 on, for trials.
 # ADVANCED_APK: another build of Advanced than android/app/build-advanced/outputs/apk/debug/app-debug.apk, with its record beside it.
 # ADB_PORT (5580, and the one after it) and PEER_PORT (18850, and the four after it) move its ports, for two at once; CORES, as "0-5", keeps the
-# emulator to those CPUs; AWAKE=1 has the sender hold a wake lock.
+# emulator to those CPUs; AWAKE=1 has the sender hold a wake lock. FLOOR_GB=50 of the disk stay free, or the run ends.
 #
-# Each run makes a folder of its own, build/shapes-record/apiAPI-TIME, which its first line names. A session counts only where the phone's state and
+# Each run makes a folder of its own, build/shapes-record/apiAPI-TIME-PORT, which its first line names. A session counts only where the phone's state and
 # the engine's were the same at both ends, its flows went the way asked, and its trace holds every packet; else it is played once more, and
-# what the first try left stays in broken/. A build without the trace, or packets that are not under the sender's UID, end the run. Whatever breaks, what was
-# played is labelled. The last line says PASS or not: PASS means that every session was whole, and that what the engine counted is what left the
+# what the first try left stays in broken/, and what Android's own log said of the lab's apps meanwhile in logs/. A build without the trace, or packets
+# that are not under the sender's UID, end the run. Whatever breaks, what was played is labelled. The last line says PASS or not: PASS means that every session was whole, and that what the engine counted is what left the
 # phone and came to it (with LINK, that the two could be compared).
 . "$(dirname "${BASH_SOURCE[0]}")/emulator.sh" || exit 1
+FINISH=''
+if [ "${1:-}" = --finish ]; then
+    [ $# -eq 2 ] || usage
+    FINISH=$(realpath -- "$2") && [ -f "$FINISH/how" ] && [ "$(sed -n 's/^KIND=//p' "$FINISH/how")" = shapes-record ] || refuse "$2 is no run of this script's"
+    [ ! -f "$FINISH/ended" ] || { echo "$FINISH ended already"; exit 0; }
+    ! runs_still "$FINISH" || refuse "$FINISH runs still"
+    told() { sed -n "s/^$1=//p" "$FINISH/how" | tail -1; }
+    set -- "$(told API)"
+    P=$(told P) PEER=$(told PEER) VIA=$(told VIA) POOL=$(told POOL) LINK='' SCREEN='' OVER=''
+fi
 [[ ${1:-} =~ ^[0-9]+$ ]] && [[ ${2:-300} =~ ^[1-9][0-9]*$ ]] || usage
 API=$1 SECONDS_EACH=${2:-300} KIND=shapes-record AROUND=90; shift; [ $# -eq 0 ] || shift
 CLASSES=("$@"); [ $# -gt 0 ] || CLASSES=(all)
@@ -35,19 +52,30 @@ APK=${ADVANCED_APK:-$R/android/app/build-advanced/outputs/apk/debug/app-debug.ap
 SENDER_UID='' ADVANCED_UID='' DEVICE='' LINKED='' WGLAB=''
 
 case $VIA in direct) WAY=direct ;; wireguard) WAY=tunnel:1 REACH=10.77.0.1 ;; chain) WAY=tool ;; *) usage ;; esac
-case $POOL in trial | training) ;; *) refuse "POOL=$POOL: trial or training; a held-out session waits for the registration" ;; esac
-if [ -n "$LINK" ]; then
+case ${OVER:-} in '' | tcp | tls) ;; *) usage ;; esac
+case ${SCREEN:-on} in on | off) ;; *) usage ;; esac
+case $POOL in trial | training | heldout | study) ;; *) refuse "POOL=$POOL: trial, training, heldout or study" ;; esac
+[ "$POOL" != study ] || [ "$VIA$LINK${OVER:-}${SCREEN:-}" = direct ] || refuse "a session of the study says its own way, link and screen"
+if [ "$POOL" != trial ] && [ "$POOL" != study ] && [ -z "$FINISH" ]; then
+    [ -n "${ROWS:-}" ] && [ -n "$FROZEN" ] || refuse "$POOL sessions are recorded from a set's list, by night.py: a seed typed by hand plays one twice"
+    [ "$POOL" = training ] || python3 -I "$TOOL/shapes.py" rules --registration "${REGISTRATION:-none}" >/dev/null 2>&1 || refuse "a held-out session waits for its registration (REGISTRATION)"
+fi
+if [ -n "${ROWS:-}" ]; then
+    [ -s "$ROWS" ] && ! awk -F'\t' -v api="$API" -v via="$VIA" '$8 != api || $9 != via { bad = 1 } END { exit !bad }' "$ROWS" || refuse "$ROWS holds no rows, or some of another version or way"
+elif [ -n "$LINK" ]; then
     fitting=$(python3 -I "$TOOL/link.py" classes "$LINK" $([ "$VIA" != wireguard ] || echo --wireguard) 2>/dev/null) || refuse "LINK=$LINK is no level of link.py"
     [ "${CLASSES[*]}" != all ] || mapfile -t CLASSES <<<"$fitting"
     for class in "${CLASSES[@]}"; do grep -qxF "$class" <<<"$fitting" || refuse "LINK=$LINK is not for $class, but for: $(paste -sd' ' <<<"$fitting")"; done
 fi
+if [ -z "$FINISH" ]; then
 [ -f "$APK" ] && [ -f "$APK.built-from" ] || refuse "no Advanced with a record at $APK: lab/build-advanced.sh --lab-trace"
 [ "$(sed -n 's/^apk_sha256 //p' "$APK.built-from")" = "$(sha256sum "$APK" | cut -d' ' -f1)" ] || refuse "$APK is not the build its record names"
 grep -qx "lab_trace yes" "$APK.built-from" || refuse "$APK was built without the lab's traces: lab/build-advanced.sh --lab-trace"
-[ "$POOL" = trial ] || grep -qx "dirty no" "$APK.built-from" || refuse "$APK was built from changes no commit holds: no $POOL session with it"
+[ "$POOL" = trial ] || [ "$POOL" = study ] && [ -z "${ROWS:-}" ] || grep -qx "dirty no" "$APK.built-from" || refuse "$APK was built from changes no commit holds: no $POOL session with it"
 if [ "$VIA" = wireguard ]; then
     timeout 20 docker image inspect "$IMAGE" >/dev/null 2>&1 || refuse "no image $IMAGE in Docker: scripts/wglab.sh builds it (it fetches packages)"
     [ -n "$FAKE" ] || [ -d /sys/module/wireguard ] || refuse "the wireguard module is not loaded on this computer"
+fi
 fi
 
 # ---- Asking the phone.
@@ -75,12 +103,14 @@ read_state() {
         echo "socket_room $(a shell cat /proc/sys/net/core/wmem_default 2>/dev/null | tr -d '\r')"
     } >"$1"
 }
-# What must be so at each end of a session, and what must not have changed between the two. Says in words what is not.
+# What must be so at each end of a session ($2: Awake, or where its screen was turned off `Asleep|Dozing`), and what must not have changed between the
+# two. Says in words what is not.
 right_state() {
     local want
-    for want in "uid_sender $SENDER_UID" "uid_advanced $ADVANCED_UID" "running true" "routes-held false" "mWakefulness=Awake"; do
+    for want in "uid_sender $SENDER_UID" "uid_advanced $ADVANCED_UID" "running true" "routes-held false"; do
         grep -qxF "$want" "$1" || { echo "not '$want'"; return 1; }
     done
+    grep -qxE "mWakefulness=($2)" "$1" || { echo "not 'mWakefulness=$2'"; return 1; }
     grep -qE "^vpn [0-9]+ $ADVANCED_UID$" "$1" || { echo "no VPN of Advanced's"; return 1; }
     grep -q '^mobile ' "$1" || { echo "no mobile data"; return 1; }
 }
@@ -95,6 +125,11 @@ tunnel_up() {
     grep -qE "(OwnerUid|EstablishingAppUid): $uid[] ]" <<<"$vpn"
 }
 end() { note "$*"; exit 1; }
+# The lab's own tool on the phone, a set's own or built anew, for a run that sends through it.
+take_tool() {
+    if [ -n "$FROZEN" ]; then cp "$FROZEN/test-tool.apk" "$W/" || refuse "no test tool in $FROZEN"
+    else { [ -n "$FAKE" ] || "$R/scripts/test-tool/build.sh" >/dev/null; } && cp "$R/build/test-tool/test-tool.apk" "$W/" || refuse "the test tool was not built"; fi
+}
 
 install_all() {
     install_app "$W/shapes-app.apk" "the sender"
@@ -103,6 +138,7 @@ install_all() {
     SENDER_UID=$(uid_of $SENDER) ADVANCED_UID=$(uid_of $ADVANCED)
     [ -n "$SENDER_UID" ] && [ -n "$ADVANCED_UID" ] && [ "$SENDER_UID" != "$ADVANCED_UID" ] || end "Android gives no UID for the sender or Advanced"
     note "the sender is UID $SENDER_UID, Advanced $ADVANCED_UID"
+    echo "SENDER_UID=$SENDER_UID" >>"$W/how"
 }
 # The consent as the user's tap gives it, onboarding seen and ADR 0047's switch off, which leaves the lock open: by files of the debug build,
 # as scripts/adb-ui.sh's profile_off and setup_done write them.
@@ -138,6 +174,7 @@ in_peer() { timeout 30 docker exec -i "$WGLAB" "$@"; }
 start_wireguard() {
     local private
     WGLAB=shapes-$STAMP-$$
+    echo "WGLAB=$WGLAB" >>"$W/how"
     timeout 60 docker run -d --rm --pull never --init --name "$WGLAB" --cap-add NET_ADMIN --sysctl net.ipv6.conf.all.disable_ipv6=0 \
         --sysctl net.ipv6.conf.default.disable_ipv6=0 -p "127.0.0.1:$WG:51820/udp" "$IMAGE" >/dev/null 2>"$W/docker.txt" || return 1
     for _ in $(seq 30); do ! in_peer test -e /run/wglab/ready 2>/dev/null || break; sleep 1; done
@@ -156,10 +193,12 @@ clean_up() { [ -z "$WGLAB" ] || timeout 60 docker rm -f "$WGLAB" "$WGLAB-peer" >
 chain_on() {
     grep -qx "chain on" <<<"$(net chain 127.0.0.1 $TOOL_PORT "${CHAIN[@]}")" && grep -qE '^known-apps-handed [1-9]' <<<"$(net known-apps-hand on)"
 }
-# A tunnel that went down is started again, three times in a run at the most. Its WireGuard configuration is kept by Advanced, the chain is not.
+# A tunnel that went down is started again, three times at the most without a whole session between. Its WireGuard configuration is kept by Advanced,
+# the chain is not.
 MENDS=0
 mend_tunnel() {
-    [ "$MENDS" -lt 3 ] && ! tunnel_up || return 0
+    # A phone that does not answer says nothing of its tunnel.
+    a shell true >/dev/null 2>&1 && [ "$MENDS" -lt 3 ] && ! tunnel_up || return 0
     MENDS=$((MENDS + 1))
     note "Advanced's tunnel is down: started again"
     start_tunnel && { [ "$VIA" != chain ] || chain_on; }
@@ -213,55 +252,56 @@ during() {
         while [ $((SECONDS - begun)) -lt "$at" ]; do alive || return; sleep 1; done
         [ "$what" != lift ] || { echo "$1 $(a shell su 0 tc -s class show dev "$DEVICE" 2>/dev/null | tr -d '\r' | tr '\n' ' ')" >>"$W/link.txt"; }
         link "$what" "$1" || LINKED=failed
-    done 4< <(python3 -I "$TOOL/link.py" times "$LINK" "$SECONDS_EACH")
+    done 4< <(python3 -I "$TOOL/link.py" times "$LINK" "$LASTS")
 }
 
 FILL='' EPOCH=''
+# Why a session was not begun, for the run's words and for the ledger.
+unready() { WHY="not played: $1"; [ -n "$HALT" ] || note "$name: $1"; return 1; }
 before() {
     local name=$1 room answer why
     mkdir -p "$W/state" "$W/broken"
-    read_state "$W/state/$name.before" || { note "$name: the state could not be read"; return 1; }
-    why=$(right_state "$W/state/$name.before") || { note "$name: $why"; return 1; }
+    read_state "$W/state/$name.before" || { unready "the state could not be read"; return 1; }
+    why=$(right_state "$W/state/$name.before" Awake) || { unready "$why"; return 1; }
+    # A file that came after its session was given up is not the next one's: the marks of a session's second try are those of its first.
+    a shell run-as $ADVANCED sh -c "'rm -f no_backup/lab/packets-*.bin'" >/dev/null 2>&1
     DEVICE=$(sed -n 's/^interface //p' "$W/state/$name.before" | head -1)
-    room=$(python3 -I "$TOOL/shapes.py" room "$W/plans/$name.plan" 2>&1) || { note "$name: $room"; return 1; }
+    room=$(room_of "$name" 2>&1) || { unready "$room"; return 1; }
     if [ -n "$LINK" ]; then
         LINKED=''
         link off "$name" >/dev/null 2>&1
-        link on "$name" || { HALT="the phone did not take the link's limits: $(tail -1 "$W/link.txt")"; return 1; }
+        link on "$name" || { HALT="the phone did not take the link's limits: $(tail -1 "$W/link.txt")"; unready "$HALT"; return 1; }
         LINKED=yes
     fi
-    answer=$(packets start "$SENDER_UID" "$room")
+    answer=$(packets start "${TRACED:-$SENDER_UID}" "$room")
     # No answer is adb's failure, and tried again; another answer is this build's, or this script's, and would be the same for every session.
-    [ -n "$answer" ] || { note "$name: the trace's start was not answered"; return 1; }
-    [ "$answer" = "lab-packets started $room" ] || { HALT="the trace was not started with room for $room: $answer"; return 1; }
+    [ -n "$answer" ] || { unready "the trace's start was not answered"; return 1; }
+    [ "$answer" = "lab-packets started $room" ] || { HALT="the trace was not started with room for $room: $answer"; unready "$HALT"; return 1; }
     answer=$(packets status)
-    [[ $answer =~ ^lab-packets\ on\ ([0-9]+)\ $room\ ([0-9]+)\ [0-9]+$ ]] || { note "$name: the trace is not on: $answer"; return 1; }
+    [[ $answer =~ ^lab-packets\ on\ ([0-9]+)\ $room\ ([0-9]+)\ [0-9]+$ ]] || { unready "the trace is not on: $answer"; return 1; }
     FILL=${BASH_REMATCH[1]} EPOCH=${BASH_REMATCH[2]}
+}
+
+room_of() { python3 -I "$TOOL/shapes.py" room "$W/plans/$1.plan"; }
+# The ways the flows of the app $1 went.
+ways_of() { net | sed -n "s/^flow-route $1 \([^ ]*\) [0-9]*$/\1/p" | sort -u | paste -sd' '; }
+right_ways() {
+    local ways
+    ways=$(ways_of "$SENDER_UID")
+    [ "$ways" = "$WAY" ] || { echo "its flows went ${ways:-no way}, not $WAY"; return 1; }
 }
 
 # Keeps the trace of the session $1 beside its log and says in words what is not as it should be; then the session is to be played again.
 after() {
-    local name=$1 folder=$W/sessions/$1 why
-    if why=$(take_trace "$name"); then
-        rm -f "$W/state/$name.why"
-        return 0
-    fi
-    note "$name: ${why:-its trace was not kept}"
+    local name=$1 why
+    if why=$(take_trace "$name"); then MENDS=0; return 0; fi
+    WHY="not kept: ${why:-its trace was not kept}"
+    note "$name: ${WHY#not kept: }"
     [[ $why != "under UID "* ]] || HALT="$why"
-    # Its line in the ledger, and out of the way of a second try.
-    if [ -d "$folder" ]; then
-        scoring_line "$name" "not kept: $why"
-        mv "$folder" "$W/broken/$name-$(date -u +%H%M%S)"
-    fi
     return 1
 }
-scoring_line() {
-    python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import plans, scoring
-plan = plans.parse(open(sys.argv[2] + "/session.plan", encoding="ascii").read())
-scoring.write_ledger(sys.argv[2], plan.session, plan.name, plan.made["pool"], sys.argv[3])' "$TOOL" "$W/sessions/$1" "$2"
-}
 take_trace() {
-    local name=$1 folder=$W/sessions/$1 status fill epoch others file='' size got='' why ways
+    local name=$1 folder=$W/sessions/$1 status fill epoch others file='' size got='' why
     [ "$LINKED" != failed ] || { echo "the link's limits were not all taken"; return 1; }
     status=$(packets status)
     for _ in 1 2 3; do [ "$(packets stop)" != "lab-packets stopped" ] || break; sleep 1; done
@@ -272,9 +312,8 @@ take_trace() {
     [ $((fill - FILL)) -ge 4 ] || { echo "under UID $SENDER_UID the engine counted $((fill - FILL)) packets, and $others of other apps: the wrong UID, or not in the tunnel"; return 1; }
     [ "$epoch" = "$EPOCH" ] || { echo "the engine started afresh"; return 1; }
     read_state "$W/state/$name.after" || { echo "the state after it could not be read"; return 1; }
-    why=$(right_state "$W/state/$name.after") && why=$(same_state "$W/state/$name.before" "$W/state/$name.after") || { echo "$why"; return 1; }
-    ways=$(net | sed -n "s/^flow-route $SENDER_UID \([^ ]*\) [0-9]*$/\1/p" | sort -u | paste -sd' ')
-    [ "$ways" = "$WAY" ] || { echo "its flows went ${ways:-no way}, not $WAY"; return 1; }
+    why=$(right_state "$W/state/$name.after" "$([ -n "$SCREEN" ] && echo 'Asleep|Dozing' || echo Awake)") && why=$(same_state "$W/state/$name.before" "$W/state/$name.after") || { echo "$why"; return 1; }
+    right_ways "$name" || return 1
     [[ $(packets status) == "lab-packets off "* ]] || { echo "the trace did not stop"; return 1; }
     # Once: a stopped trace gives its file once. Its answer may be lost, so the file is looked for whatever it was.
     packets drain >>"$W/drains.txt"
@@ -305,29 +344,60 @@ before_stop() {
     bare shell dumpsys activity service "$SERVICE" 2>/dev/null | tr -d '\r' | sed 's/^ *//' | grep -E '^(running|counters|counters-since|mtu|tunnel|flow-route|lab-) ?' >"$W/advanced.txt"
 }
 label_all() {
-    local folder done whole same
+    local folder done whole same link
     for folder in "$W"/sessions/*/; do
-        [ ! -d "$folder" ] ||
-            label_one "${folder%/}" --trace "${folder}engine-0.bin" --uid "${SENDER_UID:-0}" --condition "via=$VIA" ${LINK:+--condition "link=$LINK"}
-    done | tee "$W/labels.txt"
+        [ -d "$folder" ] && [ ! -f "$folder/session.json" ] || continue
+        rm -f "$folder/trace-0.bin"  # of a label that broke off
+        link=$(awk -F'\t' -v name="$(basename "$folder")" '$1 == name && $3 != "-" { print $3 }' "$W/sessions.txt")
+        label_one "${folder%/}" --trace "${folder}engine-0.bin" --uid "${SENDER_UID:-0}" --condition "via=$VIA" ${link:+--condition "link=$link"}
+    done | tee -a "$W/labels.txt"
     mapfile -t done < <(labelled)
-    whole=$(grep -c ': whole$' "$W/labels.txt")
     if [ "${#done[@]}" -gt 0 ]; then
         timeout -k 5 1800 python3 -I "$TOOL/shapes.py" score "${done[@]}" >"$W/table.tsv" || note "no table"
         timeout -k 5 1800 python3 -I "$TOOL/shapes.py" beside "${done[@]}" --capture "$W/capture.pcap" --uid "$SENDER_UID" --port "$PEER" \
             $([ "$VIA" != wireguard ] || echo "--wireguard $WG") >"$W/beside.tsv" || note "the capture could not be read beside the traces"
     fi
-    same=$(awk -F'\t' -v any="$LINK" 'NR > 1 && ($NF == "same" || any != "" && $NF !~ /^cannot be compared/)' "$W/beside.tsv" 2>/dev/null | wc -l)
+    close_ledger
+    whole=$WHOLE
+    # On a worse link the two may differ, and be compared all the same.
+    same=$(awk -F'\t' 'NR == FNR { any[$1] = $3 != "-"; next } FNR > 1 && ($NF == "same" || any[$1] && $NF !~ /^cannot be compared/)' "$W/sessions.txt" "$W/beside.tsv" 2>/dev/null | wc -l)
+    SAME=$same
     [ ! -f "$W/beside.tsv" ] || awk -F'\t' 'NR > 1 { print $1 ": beside the capture: " $NF }' "$W/beside.tsv" | tee -a "$W/labels.txt"
-    note "== ${#done[@]} of $PLANNED sessions fit the engine's trace, $whole of them whole, $same as the capture has them${LINK:+ or told apart from it}; $W"
+    note "== ${#done[@]} of $PLANNED sessions fit the engine's trace, $whole of them whole, $same as the capture has them$(cut -f3 "$W/sessions.txt" | grep -qvx -- - && echo ' or told apart from it'); $W"
     [ "$whole" -eq "$PLANNED" ] && [ "$same" -eq "$PLANNED" ]
 }
 
-prepare $([ "$VIA" != wireguard ] || echo "$WG")
-cp "$APK" "$W/advanced.apk" && cp "$APK.built-from" "$W/advanced.built-from" || refuse "no copy of $APK"
-if [ "$VIA" = chain ]; then
-    { [ -n "$FAKE" ] || "$R/scripts/test-tool/build.sh" >/dev/null; } && { [ -n "$FAKE" ] || cp "$R/build/test-tool/test-tool.apk" "$W/"; } || refuse "the test tool was not built"
+# Of the capture the numbers stay, in beside.tsv and each session's seconds.tsv; where one with its engine's trace has no label, could not be compared, or was told
+# void by it, someone may look. A session without its engine's trace, cut by the run's end, has nothing to be compared.
+SAME=0
+no_need_of_capture() { [ "$SAME" -eq "$(find "$W/sessions" -name engine-0.bin | wc -l)" ]; }
+
+MORE_PORTS=()
+[ "$VIA" != wireguard ] || MORE_PORTS=("$WG")
+[ "$POOL" != study ] || . "$TOOL/study.sh"
+
+if [ -n "$FINISH" ]; then
+    W=$FINISH API=$(how API) AVD=$(how AVD) STAMP=$(how STAMP) SENDER_UID=$(how SENDER_UID) WGLAB=$(how WGLAB) TOOL=$W/tools
+    PLANNED=$(wc -l <"$W/sessions.txt") HALT="the run broke off"
+    who $$ >"$W/owner"
+    note "finished $(date -u +%FT%TZ), after it broke off"
+    # Its emulator, its peer and its servers by the names no other has, its AVD and its folders of plans and of servers: never by a port.
+    for name in "$AVD" "$W/plans" "$W/servers/"; do
+        for signal in TERM KILL; do
+            pkill "-$signal" -f -- "$name" 2>/dev/null && sleep 3
+        done
+    done
+    clean_up
+    if conclude; then exit 0; else exit 1; fi
 fi
+
+# From here on the shell has read all of this file: an edit of it changes no run.
+{
+prepare "${MORE_PORTS[@]}"
+printf '%s\n' "VIA=$VIA" "POOL=$POOL" >>"$W/how"
+echo "engine=$(sed -n 's/^commit //p' "$APK.built-from" | cut -c1-12)/$(sed -n 's/^apk_sha256 //p' "$APK.built-from" | cut -c1-16)" >>"$W/made.txt"
+cp "$APK" "$W/advanced.apk" && cp "$APK.built-from" "$W/advanced.built-from" || refuse "no copy of $APK"
+[ "$VIA" != chain ] || take_tool
 note "via=$VIA link=${LINK:-none} pool=$POOL; Advanced: $(paste -sd' ' "$W/advanced.built-from")"
 start_emulator
 [ "$VIA" != wireguard ] || start_wireguard || end "the lab's WireGuard peer did not start: $(tail -1 "$W/docker.txt")"
@@ -342,3 +412,4 @@ set_way
 start_peer || end "the peer did not start; see $W/peer.log"
 play_all
 exit 0
+}

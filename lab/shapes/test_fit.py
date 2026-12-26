@@ -8,6 +8,7 @@ import itertools
 import json
 import os
 import random
+import shutil
 import tempfile
 import unittest
 
@@ -23,6 +24,7 @@ from tracefile import Packet, Trace, encode
 
 APP = 10001
 WALL = 1_000_000_000_000
+BY = {"engine": "e", "sender": "s", "tools": "t"}
 
 
 def session(name, seconds, family="own", number=0):
@@ -31,7 +33,7 @@ def session(name, seconds, family="own", number=0):
                for s, (small, large) in enumerate(seconds) for i in range(small + large) for us in (s * 1_000_000 + i * 1000,)]
     whole = [[0, len(seconds) * 1000]]
     steady, audio = classes.CLASSES[name]
-    label = {"format": 2, "session": f"{name}-{family}-{number}", "class": name, "split": "training", "family": family, "condition": {}, "uid": APP,
+    label = {"format": 3, "by": BY, "beside": None, "session": f"{name}-{family}-{number}", "class": name, "split": "training", "family": family, "condition": {}, "uid": APP,
              "made": {"pool": "training"}, "plan": f"{name}-{family}-{number}",
              "from_ms": 0, "to_ms": len(seconds) * 1000, "steady_ms": whole if steady else [], "audio_ms": whole if audio else [], "sends": {**dict.fromkeys(scoring.SENDS, 0), "received_pm": None}, "files": []}
     scoring.check_label(label)
@@ -80,8 +82,8 @@ class Choice(unittest.TestCase):
         return fit.choose([int(c == "x") for c in "".join(rows)], [int(c) for c in "".join(missed or ["00000"] * 5)], 9, self.GRID)
 
     def test_the_furthest_from_the_failing(self):
-        # The grid's edge is three steps from its middle row; the hold's closed side is no edge, so its first three all tie.
-        self.assertEqual(self.choose([".....", ".....", ".....", ".....", "....."]), fit.Choice((2, 1), 0, 9, 3, 25))
+        # The grid's edge is three steps from its middle row. Every hold does as well there: none is taken.
+        self.assertEqual(self.choose([".....", ".....", ".....", ".....", "....."]), fit.Choice((2, 0), 0, 9, 3, 25))
         self.assertEqual(self.choose(["xxxxx", "x...x", "x...x", "x...x", "xxxxx"]), fit.Choice((2, 2), 0, 9, 2, 9))
         # Two steps from the rate's open edge above and from the x's below: the second row, on the hold's closed side.
         self.assertEqual(self.choose(["....x", "....x", "....x", "xxxxx", "xxxxx"]), fit.Choice((1, 1), 0, 9, 2, 12))
@@ -101,6 +103,12 @@ class Choice(unittest.TestCase):
         self.assertEqual(self.choose(["xxxxx", "x.xxx", "xxxxx", "x.xxx", "xxxxx"]).point, (3, 1))
         # And the shorter hold.
         self.assertEqual(self.choose(["xxxxx", "x.x.x", "xxxxx", "xxxxx", "xxxxx"]).point, (1, 1))
+
+    def test_a_hold_that_nothing_asks_for_is_none(self):
+        self.assertEqual(self.choose(["xxxxx", "xxxxx", ".....", "xxxxx", "xxxxx"]).point, (2, 0))
+        # One value of it that does worse, and it is chosen as any other; and a rate is never taken so, whose first value means no such thing.
+        self.assertEqual(self.choose(["xxxxx", "xxxxx", "....x", "xxxxx", "xxxxx"]).point, (2, 1))
+        self.assertEqual(self.choose(["..xxx"] * 5).point, (2, 0))
 
     def test_no_point(self):
         self.assertIsNone(self.choose(["xxxxx"] * 5))
@@ -147,7 +155,7 @@ def swinging(low, high, length=60):
 class Known(unittest.TestCase):
     """Sessions that leave one value of a constant possible each."""
 
-    # The least rate: 9 a second must not be stated, 11 must. The share of small ones: 84 of 100 must not, 87 must. The deviation: 21 % must
+    # The least rate: 9 a second must not be stated, 11 must (the grid's next value is 12). The share of small ones: 84 of 100 must not, 87 must. The deviation: 21 % must
     # not, 18 % must.
     BELOW = [("backup", even(9)), ("upload", even(100, 16)), ("screen-share-15", swinging(79, 121))]
     ABOVE = [("game-sync-30", even(11)), ("datachannel-40", even(100, 13)), ("game-input-60", swinging(82, 118))]
@@ -158,8 +166,8 @@ class Known(unittest.TestCase):
     def test_the_one_point_there_is(self):
         f = fitted(self.sessions())
         choice = f.choose()
-        # The hold changes nothing here, so its six values tie: the middle of them, the shorter of the two.
-        self.assertEqual(f.constants(choice.point), {"small_share_pm": 850, "spread_pm": 200, "min_per_s": 10, "hold_s": 2})
+        # The hold changes nothing here, so there is none.
+        self.assertEqual(f.constants(choice.point), {"small_share_pm": 850, "spread_pm": 200, "min_per_s": 10, "hold_s": 0})
         self.assertEqual((choice.missed, choice.episodes, choice.margin, choice.kept), (0, 3, 1, 6))
         scored = scoring.table(self.sessions(), R1(**f.constants(choice.point)), R0())[0]
         self.assertEqual([(sum(x.false for x in row.sessions), sum(x.missed for x in row.sessions)) for row in scored], [(0, 0)] * 6)
@@ -207,7 +215,7 @@ class Known(unittest.TestCase):
         f = fitted(self.sessions())
         bounds = f.bounds(f.choose())
         self.assertEqual(bounds, {"small_share_pm": [(800, ["upload"], []), (900, [], ["datachannel-40"])], "spread_pm": [(150, [], ["game-input-60"]), (250, ["screen-share-15"], [])],
-                                  "min_per_s": [(8, ["backup"], []), (12, [], ["game-sync-30"])], "hold_s": [None, None]})
+                                  "min_per_s": [(9, ["backup"], []), (12, [], ["game-sync-30"])], "hold_s": [None, None]})
 
     def test_bounds_further_off_and_at_the_grids_end(self):
         # Between 6 a second, stated falsely at the grid's first rate alone, and 16, missed at its last: the choice lies between, and
@@ -229,7 +237,7 @@ class Known(unittest.TestCase):
         self.assertIn("  one family of steady senders: none to leave out", said)
         line = next(line for line in said if "without the class backup" in line)
         self.assertIn("it then has 1 false statements, 0 of 0 episodes missed", line)
-        self.assertIn("'min_per_s': 10", line)
+        self.assertIn("'min_per_s': 9", line)
         # Without the one steady class there is nothing to choose by; the other quiet one changes nothing.
         self.assertFalse(any("class game-sync-30" in line or "class upload" in line for line in said), said)
         self.assertIn("without each of 1 others nothing moves", said[-1])
@@ -276,6 +284,19 @@ class Classes(unittest.TestCase):
                 self.assertTrue(bounds[name][1] and bounds[name][1][2], (statistic, name, bounds[name]))
             self.assertLess(choice.kept, len(f.points) / 10)
 
+    def test_the_least_rate_lies_on_no_class(self):
+        # Between the slowest steady class and the fastest that is too slow, and a packet lost here and there costs neither.
+        fits = {statistic: fitted(self.sessions, statistic) for statistic in fit.GRIDS}
+        chosen = {statistic: f.constants(f.choose().point) for statistic, f in fits.items()}
+        self.assertEqual({c["min_per_s"] for c in chosen.values()}, {classes.MIN_PER_S})
+        for s in self.sessions:
+            if s.label["class"] == "sensor-12":
+                ups = [p for p in s.trace.events if not p.down and p.payload]
+                gone = {id(p) for p in ups[90::180]}  # one in fifteen seconds
+                thinned = scoring.Session(s.label, Trace(s.trace.wall_start, 0, [p for p in s.trace.events if id(p) not in gone], 0, True))
+                got = scoring.score(thinned, R1(**chosen[DEVIATION]), R0())
+                self.assertEqual((got.statements, got.missed), (1, 0))
+
     def test_which_classes_no_constants_could_state(self):
         ever = {}
         for s in self.sessions:
@@ -310,21 +331,67 @@ class CommandLine(unittest.TestCase):
             json.dump({**s.label, "split": split, "made": {"pool": split}, "files": [{"name": "t.bin", "sha256": hashlib.sha256(blob).hexdigest()}]}, f)
         return folder
 
+    def whole_set(self, without=()):
+        """A session of every class, quiet or as steady as can be, and Known's."""
+        return [self.keep(session(name, even(1) if fit.counted(name) or name in fit.EXEMPT else even(50), number=9)) for name in classes.CLASSES if name not in without] + [
+            self.keep(session(name, seconds)) for name, seconds in Known.BELOW + Known.ABOVE]
+
     def test_a_fit_written_and_read(self):
-        quiet = [self.keep(session(name, even(1), number=9)) for name in classes.CLASSES if fit.counted(name)]
-        folders = quiet + [self.keep(session(name, seconds)) for name, seconds in Known.BELOW + Known.ABOVE]
+        folders = self.whole_set()
         path = os.path.join(self.folder, "fit.json")
-        status, out, err = self.run_(fit, *folders, "--out", path)
+        status, out, err = self.run_(fit, *folders, "--out", path, "--least", "1")
         self.assertEqual((status, err), (0, ""))
+        self.assertIn("# sessions scored, and void: voice-20 1, ", out)
         with open(path, encoding="utf-8") as f:
             data = json.load(f)
         r1 = rules.from_json(R1, data["r1"])
         self.assertEqual((r1.small_share_pm, r1.spread, r1.spread_pm, r1.min_per_s, r1.counting), (850, DEVIATION, 200, 10, "payload"))
         self.assertEqual((len(data["fitted_on"]), data["void"], "registered_ms" in data), (len(folders), [], False))
+        self.assertEqual((data["least"], data["sessions"]["upload"], data["sessions"]["mqtt"], len(data["sessions"])), (1, 2, 1, len(classes.CLASSES)))
         self.assertEqual(data["limits"]["least_made_pm"]["value"], 950)
         self.assertIn('"small_share_pm": 850', self.run_(shapes, "score", "--rules", path, folders[-1])[1])
         self.assertIn("KeyError", self.run_(shapes, "score", "--registration", path, folders[-1])[2])  # no date: no registration
-        self.assertIn("FileExistsError", self.run_(fit, *folders, "--out", path)[2])
+        self.assertIn("FileExistsError", self.run_(fit, *folders, "--out", path, "--least", "1")[2])
+
+    def test_what_is_pooled_is_said_and_refused(self):
+        path = os.path.join(self.folder, "fit.json")
+        folders = self.whole_set()
+        for change, words in (({"condition": {"link": "uplink-500"}}, "more than one condition (--mixed takes them together): -; link=uplink-500"),
+                              ({"by": {**BY, "tools": "t2"}}, "more than one engine, sender or set of tools"), ({"by": {**BY, "tools": "-"}}, "do not say which engine")):
+            other = session("game-sync-30", even(50), "other")
+            other.label.update(change)
+            one = self.keep(other)
+            status, out, err = self.run_(fit, *folders, one, "--out", path, "--least", "1", *(["--mixed"] if "do not" in words else []))
+            self.assertEqual((status, os.path.exists(path)), (1, False))
+            self.assertIn(words, err)
+            if "condition" in change:
+                # Without --out too it is told; with --mixed it is written, and says so.
+                self.assertIn(f"# conditions: - {len(folders)}; link=uplink-500 1", self.run_(fit, *folders, one)[1])
+                self.assertEqual(self.run_(fit, *folders, one, "--out", path, "--least", "1", "--mixed")[0], 0)
+                with open(path, encoding="utf-8") as f:
+                    self.assertEqual(json.load(f)["conditions"], ["-", "link=uplink-500"])
+                os.remove(path)
+            shutil.rmtree(one)
+
+    def test_a_class_that_is_missing_or_void_stops_it(self):
+        path = os.path.join(self.folder, "fit.json")
+        for name in ("game-snapshot", "data-mixed"):  # a steady one, which nothing else would miss, and one that forbids
+            folders = self.whole_set(without=(name,))
+            status, _, err = self.run_(fit, *folders, "--out", path, "--least", "1")
+            self.assertEqual(status, 1)
+            self.assertIn(f"fewer than 1 sessions that can be scored: {name} 0:", err)
+            # There, and void: as good as missing.
+            void = session(name, even(1), number=9)
+            void.trace.dropped = 1
+            status, out, err = self.run_(fit, *folders, self.keep(void), "--out", path, "--least", "1")
+            self.assertEqual(status, 1)
+            self.assertIn(f"{name} 0 (1)", out)
+            self.assertIn(f"scored: {name} 0:", err)
+            for folder in os.listdir(self.folder):
+                shutil.rmtree(os.path.join(self.folder, folder))
+        # One session of a class that was to have two.
+        self.assertIn("fewer than 2 sessions that can be scored: voice-20 1, ", self.run_(fit, *self.whole_set(), "--out", path, "--least", "2")[2])
+        self.assertFalse(os.path.exists(path))
 
     def test_refused(self):
         path = os.path.join(self.folder, "fit.json")
@@ -332,20 +399,21 @@ class CommandLine(unittest.TestCase):
         held = self.keep(session("game-sync-30", even(50), "held"), "heldout")
         for args, words in (((made,), "training sessions alone"), ((made, "--out", path), "training sessions alone"), ((made, "--try", "--out", path), "fix no constant"),
                             ((real, "--try"), "--try takes made-up ones"), ((made, real), "one split at a time"), ((held,), "training sessions alone"),
-                            ((real, real), "given twice"), ((real, "--out", path), "no session of")):
+                            ((real, real), "given twice"), ((real, "--out", path), "--out asks for --least N")):
             status, out, err = self.run_(fit, *args)
             self.assertEqual((status, out), (1, ""), args)
             self.assertIn(words, err)
-        quiet = [self.keep(session(name, even(1), number=9)) for name in classes.CLASSES if fit.counted(name)]
-        self.assertIn("nothing to miss", self.run_(fit, *quiet, "--out", path)[2])
-        self.assertIn("no class rules out any point", self.run_(fit, *quiet, real, "--out", path)[2])
+        # Every steady stretch under a window; then one that is not.
+        short = [self.keep(session(name, even(1) if fit.counted(name) else even(50, 0, 20), number=9)) for name in classes.CLASSES]
+        self.assertIn("nothing to miss", self.run_(fit, *short, "--out", path, "--least", "1")[2])
+        self.assertIn("no class rules out any point", self.run_(fit, *short, real, "--out", path, "--least", "1")[2])
         self.assertFalse(os.path.exists(path))
         self.assertTrue(self.run_(fit, "--try", made)[1].startswith("# Made-up sessions"))
 
     def test_no_point_writes_nothing(self):
-        folders = [self.keep(session(name, even(50), number=9)) for name in classes.CLASSES if fit.counted(name)] + [self.keep(session("game-sync-30", even(50)))]
+        folders = [self.keep(session(name, even(50), number=9)) for name in classes.CLASSES]
         path = os.path.join(self.folder, "fit.json")
-        status, out, _ = self.run_(fit, *folders, "--out", path)
+        status, out, _ = self.run_(fit, *folders, "--out", path, "--least", "1")
         self.assertEqual((status, os.path.exists(path)), (1, False))
         self.assertIn("no constant is fixed", out)
 
